@@ -256,7 +256,7 @@
   "area": "gameplay",
   "status": "game_logic",
   "target": "gameplay systems (cosmetics, buffs)",
-  "note": ""
+  "note": "COSMETICS_REGISTRY is now data: game/data/libraries/cosmetics.json (all 98). Owning, buying and equipping still need a game mechanics home."
  },
  {
   "file": "classic/directory/game-materials.js",
@@ -928,7 +928,7 @@
   "area": "ui",
   "status": "game_logic",
   "target": "wardrobe UI + cloth",
-  "note": ""
+  "note": "Started: garments are Directory `garment` resources worn with humanoid.wear (game/data wardrobe.json); built so far the Sorcerer's sleeved_crop, pencil_skirt, heels and hair_ponytail."
  },
  {
   "file": "classic/ui/color-picker.js",

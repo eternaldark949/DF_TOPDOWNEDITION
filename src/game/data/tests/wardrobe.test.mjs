@@ -1,0 +1,64 @@
+// ===== GAME DATA =====
+// Every classic cosmetic is in the catalog, and every one whose garments are built dresses a person and draws.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { physicsSystem } from '../../../engine/basement/physics/index.mjs';
+import { drawComponents } from '../../../engine/basement/rendering/index.mjs';
+import { createEngineRegistry, validateLibrary } from '../../../engine/directory/index.mjs';
+import { humanoid } from '../../../engine/penthouse/index.mjs';
+
+const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
+const wardrobe = read('../libraries/wardrobe.json'), cosmetics = read('../libraries/cosmetics.json');
+const classic = read('../../../../reference/classic/game-db/cast.json').cosmetics;
+const registry = createEngineRegistry({ libraries: [wardrobe, cosmetics] });
+const items = registry.getResource('cosmetics:catalog').items;
+const built = id => registry.listResources({ kind: 'garment' }).includes(id);
+const ready = item => (item.wear ?? []).every(({ garment }) => built(garment));
+const COLOR = /^#[0-9a-f]{6}$/;
+
+test('the catalog holds every classic cosmetic, with its name, category and price', () => {
+    validateLibrary(wardrobe); validateLibrary(cosmetics);
+    assert.deepEqual(Object.keys(items).sort(), Object.keys(classic).sort());
+    for (const [id, item] of Object.entries(classic)) {
+        assert.equal(items[id].name, item.name, id); assert.equal(items[id].category, item.category, id); assert.equal(items[id].price, item.price, id);
+        assert.equal(items[id].description, item.desc, id);
+    }
+});
+
+test('each cosmetic says what it does: garments to wear, a skin, a voice or something held', () => {
+    for (const [id, item] of Object.entries(items)) {
+        const does = ['wear', 'look', 'voice', 'held'].filter(key => key in item);
+        assert.equal(does.length, 1, `${id} does one thing (${does})`);
+        for (const { garment, values } of item.wear ?? []) {
+            assert.match(garment, /^wardrobe:[a-z0-9_]+$/, id);
+            for (const [name, value] of Object.entries(values)) assert.match(value, COLOR, `${id} ${name}`);
+        }
+        if (item.look) assert.match(item.look.skin, COLOR, id);
+    }
+    assert.equal(Object.values(items).filter(item => item.category === 'skin').length, 23);
+});
+
+test('the built garments are the Sorcerer\'s, and the Sorcerer converts to exactly its port\'s colours', () => {
+    assert.deepEqual(registry.listResources({ kind: 'garment' }).sort(), ['wardrobe:hair_ponytail', 'wardrobe:heels', 'wardrobe:pencil_skirt', 'wardrobe:sleeved_crop']);
+    assert.deepEqual(Object.entries(items).filter(([, item]) => item.wear && ready(item)).map(([id]) => id).sort(), ['outfit_suited_long', 'outfit_sorcerer_long', 'wig_ponytail_black'].sort());
+    const values = Object.assign({}, ...items.outfit_sorcerer_long.wear.map(w => w.values), ...items.wig_ponytail_black.wear.map(w => w.values));
+    assert.deepEqual(values, { top: '#1a0a2a', top_seam: '#38234e', bottom: '#0a0a1a', bottom_seam: '#29253b', shoes: '#2a1a3a', shoes_sheen: '#69507d', hair: '#0a0008', hair_sheen: '#35223b', hair_tie: '#1e0c24' });
+});
+
+test('every ready cosmetic dresses the preview walker, and it draws in every one', () => {
+    const physics = new physicsSystem({ asset_library: registry });
+    for (const [id, item] of Object.entries(items)) {
+        if (!(item.look || item.wear && ready(item))) continue;
+        const person = new humanoid(physics, { template: 'wardrobe:preview_walker', position: [0, 0] });
+        if (item.look) person.setLook(item.look);
+        for (const { garment, values } of item.wear ?? []) person.wear(garment, { values });
+        physics.updateState();
+        const pose = physics.rigs.getPose(person.entity, { world_space: true }).joints;
+        assert.ok(drawComponents(person.entity, registry, 1, { joints: name => pose[name] }).length, id);   // a colour it lacks throws
+        const look = person.entity.get('look').values;
+        if (item.look) assert.equal(look.skin, item.look.skin, id);
+        for (const { values } of item.wear ?? []) for (const [name, value] of Object.entries(values)) assert.equal(look[name], value, `${id} ${name}`);
+        person.remove();
+    }
+});

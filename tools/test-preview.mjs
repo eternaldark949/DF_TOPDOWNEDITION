@@ -41,12 +41,13 @@ test('the preview boots, loads every map and travels between the apartment and t
         const sky = await page.evaluate(() => preview.weather.state);
         await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');   // Weather: one choice on
         await page.waitForFunction(sky => preview.weather.state !== sky, sky);
-        const outfit = page.getByRole('switch', { name: 'Street Sorcerer (Long Sleeve)' });
-        const wig = page.getByRole('switch', { name: 'Sorcerer’s Tail' });
-        await outfit.click();
-        await wig.click();
-        assert.equal(await outfit.getAttribute('aria-checked'), 'true');
-        assert.equal(await wig.getAttribute('aria-checked'), 'true');
+        // The wardrobe's pickers list the cosmetics whose garments are built: a click steps to the next one.
+        const outfit = page.locator('[data-ui="pause.settings"] [data-ui-item="wardrobe_outfit"]'), hair = page.locator('[data-ui="pause.settings"] [data-ui-item="wardrobe_hair"]');
+        assert.deepEqual(await page.evaluate(() => preview.ui.getValue('wardrobe')), { available: true, outfit: 'none', hair: 'none', skin: 'none' });
+        await hair.click();
+        await page.evaluate(() => { preview.ui.setValue('wardrobe.outfit', 'outfit_sorcerer_long'); preview.ui.setValue('wardrobe.skin', 'skin_ebony'); });
+        await page.waitForFunction(() => /Street Sorcerer \(Long Sleeve\)/.test(document.querySelector('[data-ui="pause.settings"] [data-ui-item="wardrobe_outfit"]').textContent));
+        assert.match(await hair.textContent(), /Sorcerer's Tail/);
         await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForFunction(() => !preview.ui.isOpen('pause'));
         assert.deepEqual(await screens(), { stack: ['hud'], paused: false, input: 'gameplay' });
         assert.equal(await page.evaluate(() => document.querySelector('[data-ui-item="location"]').textContent), 'Silver Queen Apartments', 'the HUD reads the place it is in');
@@ -55,22 +56,22 @@ test('the preview boots, loads every map and travels between the apartment and t
             const walker = elements.getEntities({ kind: 'character' }).find(entity => entity.name === 'walker');
             return {
                 id: walker.entity_id,
-                top: walker.get('look').values.sleeved_top ?? null,
+                top: walker.get('look').values.top ?? null, skin: walker.get('look').values.skin,
                 tail: walker.hasComponent('ponytail_0'),
                 segments: rigs.getPhysicalChains(walker).find(chain => chain.chain_id === 'ponytail')?.segments.length ?? 0
             };
         });
-        await page.waitForFunction(() => preview.ui.getValue('wardrobe.wig_ponytail_black') &&
+        await page.waitForFunction(() => preview.ui.getValue('wardrobe.hair') === 'wig_ponytail_black' &&
             preview.basement.physics.elements.getEntities({ kind: 'character' })[0].hasComponent('ponytail_0'));
         const dressed = await wardrobe();
-        assert.deepEqual(dressed, { id: dressed.id, top: '#1a0a2a', tail: true, segments: 6 });
+        assert.deepEqual(dressed, { id: dressed.id, top: '#1a0a2a', skin: '#2b1a12', tail: true, segments: 6 });
 
         // Clear just the wig, leaving the outfit equipped and the player on the same entity.
         await page.keyboard.press('Escape');
         await page.waitForFunction(() => preview.ui.isOpen('pause'));
         await page.locator('[data-ui="pause"] [data-ui-item="settings"]').first().click();
         await page.waitForFunction(() => preview.ui.isOpen('pause.settings'));
-        await wig.click();
+        await hair.click();   // past the only built wig, back to her own hair
         await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
         await page.waitForFunction(() => !preview.paused &&
             !preview.basement.physics.elements.getEntities({ kind: 'character' })[0].hasComponent('ponytail_0'));

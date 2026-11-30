@@ -38,6 +38,20 @@ person.entity.setMovement([1, 0]);
 | `reachFor(hand, target, {weight})` / `release(hand)` | Two-bone IK puts hand `l` or `r` on a world point, elbow outward / removes it. |
 | `lookAt(target, {max_angle:1.2, weight})` / `stopLooking()` | Turns the head toward a world point. |
 | `setPhysicalArm(arm, on, {follow_rate:20, follow_torque:1e5, mass:1})` / `physical_arms` | Makes an arm two hinged bodies that follow the pose, trail and take hits; `follow_torque:0` is limp. |
+| `wear(garment, {values})` | Puts on a `garment` resource by id (see the Directory). It fills its `slot`, taking off what was there; each of its components stands in for the body's component of the same name (a name the body lacks is added); `values` colour it over the garment's own. A garment with a `chain` swings it (a physical chain on its joints). Refuses anything that is not a garment, whose parts or chain need a joint the skeleton lacks, or whose values are not strings. Returns the person. |
+| `takeOff(slot)` | Takes off what fills `slot`: the body's own parts and colours come back where it stood in for them, and its chain goes. Nothing worn there: nothing happens. Returns the person. |
+| `wearing` | What it wears, `{ slot: garment id }`, in the order put on. |
+| `setLook(values)` | Sets values of its own look (`skin`, `hair` …), which sit under whatever it wears. Returns the person. |
 | `remove()` | Destroys the entity, its rig, goals and arms. |
 
-Tests: `node --test src/engine/penthouse/tests/*.test.mjs`.
+**Wearing.** The body is its template's components, coloured by its look; worn garments are laid over it in the order put on, each one's parts replacing the body's parts of the same names and its values laid over the look. The person keeps what it wears and its own look in its `wardrobe` property, so a person restored from a save (`new humanoid(physics, {entity})`) is dressed again, its chains rebuilt. Putting a garment on or off rebuilds its parts once (about half a millisecond a garment); a dressed person costs no more a step than a bare one.
+
+```js
+person.wear('wardrobe:sleeved_crop', { values: { top: '#1a0a2a', top_seam: '#38234e' } })
+      .wear('wardrobe:hair_ponytail')          // its own colours, and its chain swings
+      .setLook({ skin: '#2b1a12' });
+person.wearing;                                // { top: 'wardrobe:sleeved_crop', hair: 'wardrobe:hair_ponytail' }
+person.takeOff('hair');
+```
+
+Tests: `node --test src/engine/penthouse/tests/*.test.mjs` (`humanoid-wear.test.mjs` for wearing).
