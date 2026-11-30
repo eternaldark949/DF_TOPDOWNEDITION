@@ -8564,7 +8564,10 @@ function jointSolid(authored,drawn,values,place,view,z,fore,rise,bias){
     if(!projected||!rise)return projected;
     const local=localBox(authored,values);
     if(!local)return projected;
-    const a=z+local[0]*rise,b=z+local[2]*rise;
+    // Along the bone from the joint: a round end drawn behind the joint (a limb's cap) is the joint itself, so it
+    // stays at the joint's height rather than rising as the bone tips (a thigh swung back would lift its hip cap
+    // over the pelvis, and the frame would draw the whole thigh over it).
+    const a=z+Math.max(0,local[0])*rise,b=z+Math.max(0,local[2])*rise;
     const footprint=partSolid(authored,values,{...place,scale:[place.scale[0]*fore,place.scale[1]]},view,z,z,view.camera,bias);
     return {...projected,hulls:footprint?.hulls??projected.hulls,z0:Math.min(a,b),z1:Math.max(a,b)};
 }
