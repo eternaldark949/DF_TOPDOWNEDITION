@@ -44,8 +44,8 @@
       -11
      ],
      "height": "22 cm",
-     "rotation": -0.7854,
-     "pitch": -1.2629
+     "rotation": 0.4,
+     "pitch": -1.6513
     },
     {
      "name": "elbow_l",
@@ -53,9 +53,7 @@
      "position": [
       14,
       0
-     ],
-     "rotation": 1.3045,
-     "pitch": 0.3611
+     ]
     },
     {
      "name": "hand_l",
@@ -63,8 +61,7 @@
      "position": [
       13,
       0
-     ],
-     "pitch": 0.9018
+     ]
     },
     {
      "name": "hip_l",
@@ -100,8 +97,8 @@
       11
      ],
      "height": "22 cm",
-     "rotation": 0.7854,
-     "pitch": -1.2629
+     "rotation": -0.4,
+     "pitch": -1.6513
     },
     {
      "name": "elbow_r",
@@ -109,9 +106,7 @@
      "position": [
       14,
       0
-     ],
-     "rotation": -1.3045,
-     "pitch": 0.3611
+     ]
     },
     {
      "name": "hand_r",
@@ -119,8 +114,7 @@
      "position": [
       13,
       0
-     ],
-     "pitch": 0.9018
+     ]
     },
     {
      "name": "hip_r",
@@ -322,23 +316,23 @@
        "keys": [
         {
          "time": 0,
-         "value": -1.2629
+         "value": -1.6513
         },
         {
          "time": 0.25,
-         "value": -1.5629
+         "value": -1.9513
         },
         {
          "time": 0.5,
-         "value": -1.2629
+         "value": -1.6513
         },
         {
          "time": 0.75,
-         "value": -0.9629
+         "value": -1.3513
         },
         {
          "time": 1,
-         "value": -1.2629
+         "value": -1.6513
         }
        ]
       },
@@ -426,23 +420,23 @@
        "keys": [
         {
          "time": 0,
-         "value": -1.2629
+         "value": -1.6513
         },
         {
          "time": 0.25,
-         "value": -0.9629
+         "value": -1.3513
         },
         {
          "time": 0.5,
-         "value": -1.2629
+         "value": -1.6513
         },
         {
          "time": 0.75,
-         "value": -1.5629
+         "value": -1.9513
         },
         {
          "time": 1,
-         "value": -1.2629
+         "value": -1.6513
         }
        ]
       },
@@ -483,6 +477,118 @@
        "time": 0.75
       }
      ]
+    },
+    {
+     "clip_id": "arm_up_l",
+     "duration": 1,
+     "tracks": [
+      {
+       "joint": "shoulder_l",
+       "channel": "rotation",
+       "keys": [
+        {
+         "time": 0,
+         "value": -0.7854
+        }
+       ]
+      },
+      {
+       "joint": "shoulder_l",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": -1.2629
+        }
+       ]
+      },
+      {
+       "joint": "elbow_l",
+       "channel": "rotation",
+       "keys": [
+        {
+         "time": 0,
+         "value": 1.3045
+        }
+       ]
+      },
+      {
+       "joint": "elbow_l",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0.3611
+        }
+       ]
+      },
+      {
+       "joint": "hand_l",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0.9018
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "clip_id": "arm_up_r",
+     "duration": 1,
+     "tracks": [
+      {
+       "joint": "shoulder_r",
+       "channel": "rotation",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0.7854
+        }
+       ]
+      },
+      {
+       "joint": "shoulder_r",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": -1.2629
+        }
+       ]
+      },
+      {
+       "joint": "elbow_r",
+       "channel": "rotation",
+       "keys": [
+        {
+         "time": 0,
+         "value": -1.3045
+        }
+       ]
+      },
+      {
+       "joint": "elbow_r",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0.3611
+        }
+       ]
+      },
+      {
+       "joint": "hand_r",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0.9018
+        }
+       ]
+      }
+     ]
     }
    ]
   },
@@ -492,6 +598,187 @@
    "walk": "walk",
    "stride": 36,
    "moving_speed": 4
+  },
+  "body_female": {
+   "kind": "body",
+   "shoulder": 10.5,
+   "deltoid": 4.0,
+   "chest_front": 6.0,
+   "chest": 7.8,
+   "upper_back": -7.2,
+   "back": 8.8,
+   "bust": {
+    "x": 5.4,
+    "y": 4.9,
+    "radius": 3.3
+   },
+   "hip_front": 3.0,
+   "hip_back": -9.0,
+   "hip_width": 12.0,
+   "cleft": 0.8,
+   "leg": 5.4,
+   "thigh": [
+    4.7,
+    4.5,
+    3.3
+   ],
+   "thigh_belly": 0.28,
+   "calf": [
+    3.3,
+    3.6,
+    2.05
+   ],
+   "calf_belly": 0.3,
+   "upper_arm": [
+    3.5,
+    3.35,
+    2.55
+   ],
+   "upper_arm_belly": 0.35,
+   "forearm": [
+    2.55,
+    2.7,
+    1.8
+   ],
+   "forearm_belly": 0.22,
+   "hand": 1.0,
+   "foot": 1.0
+  },
+  "body_androgynous": {
+   "kind": "body",
+   "shoulder": 11.0,
+   "deltoid": 4.3,
+   "chest_front": 6.3,
+   "chest": 8.8,
+   "upper_back": -7.8,
+   "back": 9.4,
+   "bust": null,
+   "hip_front": 2.6,
+   "hip_back": -8.0,
+   "hip_width": 11.2,
+   "cleft": 0.6,
+   "leg": 5.0,
+   "thigh": [
+    4.75,
+    4.55,
+    3.45
+   ],
+   "thigh_belly": 0.28,
+   "calf": [
+    3.45,
+    3.75,
+    2.2
+   ],
+   "calf_belly": 0.3,
+   "upper_arm": [
+    3.8,
+    3.6,
+    2.75
+   ],
+   "upper_arm_belly": 0.35,
+   "forearm": [
+    2.75,
+    2.9,
+    1.95
+   ],
+   "forearm_belly": 0.22,
+   "hand": 1.04,
+   "foot": 1.02
+  },
+  "body_male": {
+   "kind": "body",
+   "shoulder": 12.5,
+   "deltoid": 4.8,
+   "chest_front": 6.6,
+   "chest": 10.0,
+   "upper_back": -8.0,
+   "back": 10.8,
+   "bust": null,
+   "hip_front": 2.5,
+   "hip_back": -7.5,
+   "hip_width": 10.8,
+   "cleft": 0.4,
+   "leg": 4.9,
+   "thigh": [
+    4.85,
+    4.65,
+    3.6
+   ],
+   "thigh_belly": 0.28,
+   "calf": [
+    3.6,
+    3.95,
+    2.35
+   ],
+   "calf_belly": 0.3,
+   "upper_arm": [
+    4.2,
+    4.0,
+    3.0
+   ],
+   "upper_arm_belly": 0.35,
+   "forearm": [
+    3.0,
+    3.2,
+    2.1
+   ],
+   "forearm_belly": 0.22,
+   "hand": 1.1,
+   "foot": 1.05
+  },
+  "build_slim": {
+   "kind": "body_build",
+   "width": 0.88,
+   "depth": 0.92,
+   "head": 0.98
+  },
+  "build_athletic": {
+   "kind": "body_build",
+   "width": 1.05,
+   "depth": 1.02,
+   "head": 1,
+   "scale": {
+    "shoulder": 1.08,
+    "deltoid": 1.064,
+    "chest": 1.048,
+    "back": 1.056
+   }
+  },
+  "build_curvy": {
+   "kind": "body_build",
+   "width": 1.04,
+   "depth": 1.04,
+   "head": 1,
+   "scale": {
+    "hip_width": 1.25,
+    "hip_back": 1.15,
+    "leg": 1.125,
+    "cleft": 1.25
+   }
+  },
+  "build_broad": {
+   "kind": "body_build",
+   "width": 1.15,
+   "depth": 1.08,
+   "head": 1.02,
+   "scale": {
+    "shoulder": 1.1,
+    "deltoid": 1.08,
+    "chest": 1.06,
+    "back": 1.07
+   }
+  },
+  "build_heavy": {
+   "kind": "body_build",
+   "width": 1.2,
+   "depth": 1.22,
+   "head": 1.05,
+   "scale": {
+    "hip_width": 1.1,
+    "hip_back": 1.06,
+    "leg": 1.05,
+    "cleft": 1.1
+   }
   },
   "door_double": {
    "kind": "door_kind",
@@ -759,7 +1046,8 @@
    "assets": {
     "skeleton": "humanoid_skeleton",
     "clips": "humanoid_clips",
-    "locomotion": "humanoid_locomotion"
+    "locomotion": "humanoid_locomotion",
+    "body": "body_androgynous"
    },
    "components": [
     {
@@ -772,11 +1060,17 @@
        "thickness": "8 cm",
        "steps": [
         {
-         "shape": "ellipse",
-         "x": 2.4,
-         "radius_x": 3.7,
-         "radius_y": 2.35,
-         "fill": "$shoes"
+         "shape": "group",
+         "scale": "$foot",
+         "steps": [
+          {
+           "shape": "ellipse",
+           "x": 2.35,
+           "radius_x": 3.63,
+           "radius_y": 2.3,
+           "fill": "$shoes"
+          }
+         ]
         }
        ]
       }
@@ -801,12 +1095,8 @@
           21,
           0
          ],
-         "radii": [
-          3.45,
-          3.75,
-          2.2
-         ],
-         "belly_at": 0.3,
+         "radii": "$calf",
+         "belly_at": "$calf_belly",
          "fill": "$trousers"
         }
        ]
@@ -832,12 +1122,8 @@
           22,
           0
          ],
-         "radii": [
-          4.75,
-          4.55,
-          3.45
-         ],
-         "belly_at": 0.28,
+         "radii": "$thigh",
+         "belly_at": "$thigh_belly",
          "fill": "$trousers"
         }
        ]
@@ -863,12 +1149,8 @@
           14,
           0
          ],
-         "radii": [
-          3.8,
-          3.6,
-          2.75
-         ],
-         "belly_at": 0.35,
+         "radii": "$upper_arm",
+         "belly_at": "$upper_arm_belly",
          "fill": "$shirt"
         }
        ]
@@ -894,12 +1176,8 @@
           13,
           0
          ],
-         "radii": [
-          2.75,
-          2.9,
-          1.95
-         ],
-         "belly_at": 0.22,
+         "radii": "$forearm",
+         "belly_at": "$forearm_belly",
          "fill": "$skin"
         }
        ]
@@ -916,9 +1194,15 @@
        "thickness": "6 cm",
        "steps": [
         {
-         "shape": "circle",
-         "radius": 2.35,
-         "fill": "$skin"
+         "shape": "group",
+         "scale": "$hand",
+         "steps": [
+          {
+           "shape": "circle",
+           "radius": 2.26,
+           "fill": "$skin"
+          }
+         ]
         }
        ]
       }
@@ -935,7 +1219,7 @@
        "steps": [
         {
          "shape": "circle",
-         "radius": 4.3,
+         "radius": "$deltoid",
          "fill": "$shirt"
         }
        ]
@@ -952,11 +1236,17 @@
        "thickness": "8 cm",
        "steps": [
         {
-         "shape": "ellipse",
-         "x": 2.4,
-         "radius_x": 3.7,
-         "radius_y": 2.35,
-         "fill": "$shoes"
+         "shape": "group",
+         "scale": "$foot",
+         "steps": [
+          {
+           "shape": "ellipse",
+           "x": 2.35,
+           "radius_x": 3.63,
+           "radius_y": 2.3,
+           "fill": "$shoes"
+          }
+         ]
         }
        ]
       }
@@ -981,12 +1271,8 @@
           21,
           0
          ],
-         "radii": [
-          3.45,
-          3.75,
-          2.2
-         ],
-         "belly_at": 0.3,
+         "radii": "$calf",
+         "belly_at": "$calf_belly",
          "fill": "$trousers"
         }
        ]
@@ -1012,12 +1298,8 @@
           22,
           0
          ],
-         "radii": [
-          4.75,
-          4.55,
-          3.45
-         ],
-         "belly_at": 0.28,
+         "radii": "$thigh",
+         "belly_at": "$thigh_belly",
          "fill": "$trousers"
         }
        ]
@@ -1043,12 +1325,8 @@
           14,
           0
          ],
-         "radii": [
-          3.8,
-          3.6,
-          2.75
-         ],
-         "belly_at": 0.35,
+         "radii": "$upper_arm",
+         "belly_at": "$upper_arm_belly",
          "fill": "$shirt"
         }
        ]
@@ -1074,12 +1352,8 @@
           13,
           0
          ],
-         "radii": [
-          2.75,
-          2.9,
-          1.95
-         ],
-         "belly_at": 0.22,
+         "radii": "$forearm",
+         "belly_at": "$forearm_belly",
          "fill": "$skin"
         }
        ]
@@ -1096,9 +1370,15 @@
        "thickness": "6 cm",
        "steps": [
         {
-         "shape": "circle",
-         "radius": 2.35,
-         "fill": "$skin"
+         "shape": "group",
+         "scale": "$hand",
+         "steps": [
+          {
+           "shape": "circle",
+           "radius": 2.26,
+           "fill": "$skin"
+          }
+         ]
         }
        ]
       }
@@ -1115,7 +1395,7 @@
        "steps": [
         {
          "shape": "circle",
-         "radius": 4.3,
+         "radius": "$deltoid",
          "fill": "$shirt"
         }
        ]
@@ -1133,56 +1413,7 @@
        "steps": [
         {
          "shape": "curve",
-         "points": [
-          [
-           2.6,
-           0
-          ],
-          [
-           1.8,
-           6.16
-          ],
-          [
-           -0.6,
-           10.416
-          ],
-          [
-           -3.3,
-           11.2
-          ],
-          [
-           -5.6,
-           9.632
-          ],
-          [
-           -7.75,
-           4.704
-          ],
-          [
-           -7.4,
-           0
-          ],
-          [
-           -7.75,
-           -4.704
-          ],
-          [
-           -5.6,
-           -9.632
-          ],
-          [
-           -3.3,
-           -11.2
-          ],
-          [
-           -0.6,
-           -10.416
-          ],
-          [
-           1.8,
-           -6.16
-          ]
-         ],
+         "points": "$pelvis",
          "fill": "$trousers"
         }
        ]
@@ -1200,64 +1431,7 @@
        "steps": [
         {
          "shape": "curve",
-         "points": [
-          [
-           6.3,
-           0
-          ],
-          [
-           5.4,
-           4.84
-          ],
-          [
-           3.7,
-           8.8
-          ],
-          [
-           1.505,
-           12.204
-          ],
-          [
-           -2.795,
-           11.516
-          ],
-          [
-           -5.8,
-           9.4
-          ],
-          [
-           -7.8,
-           3.948
-          ],
-          [
-           -7.45,
-           0
-          ],
-          [
-           -7.8,
-           -3.948
-          ],
-          [
-           -5.8,
-           -9.4
-          ],
-          [
-           -2.795,
-           -11.516
-          ],
-          [
-           1.505,
-           -12.204
-          ],
-          [
-           3.7,
-           -8.8
-          ],
-          [
-           5.4,
-           -4.84
-          ]
-         ],
+         "points": "$torso",
          "fill": "$shirt"
         }
        ]

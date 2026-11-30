@@ -86,7 +86,9 @@ are the source; edit them, not the classic data.
   arms), `pencil_skirt` (bottom: pelvis, thighs, bare shins), `heels` (shoes: feet) and `hair_ponytail` (hair: the head and a
   six-segment tail on a physical chain). Each slot's colours have one set of names, so any top reads `$top` and `$top_seam`,
   any bottom `$bottom` and `$bottom_seam`, shoes `$shoes` and `$shoes_sheen`, hair `$hair`, `$hair_sheen` and `$hair_tie`.
-  A garment is named for its classic type (a wig is `hair_<type>`, hosiery `hose_<style>`).
+  A garment is named for its classic type (a wig is `hair_<type>`, hosiery `hose_<style>`). Garments draw on the body's
+  numbers (`$torso`, `$pelvis`, `$deltoid`, limb radii such as `$thigh` with `$thigh_belly`, and `$foot` to size shoes), so
+  they fit any body. The preview walker is `engine:body_female` (its template's `body` asset).
 - `libraries/cosmetics.json`: every classic cosmetic, all 98, in `catalog` (`kind: cosmetic_catalog`, `items` by the classic
   ids), converted by `cosmetics_kit.py` (kept with the project's tools) from `reference/classic/game-db/cast.json`. Each keeps
   its `category`, `name`, `description` and `price` (and `default`, `crafted`, `pairs_with`, `options`), and does one thing:

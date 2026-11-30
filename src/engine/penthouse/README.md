@@ -32,17 +32,22 @@ person.entity.setMovement([1, 0]);
 
 | Member | Contract |
 |---|---|
-| `new humanoid(physics, {template:'engine:humanoid', height:1, entity:null, ...packet})` | Creates the body (the rest of the packet: position, rotation, name, data…) and its rig, playing the idle clip. The world's data source must hold `template` and its `skeleton`, `clips` and `locomotion` assets; every component's joint must be in the skeleton. `height` scales the skeleton. Pass a restored `entity` instead to take over a humanoid loaded from a save. |
+| `new humanoid(physics, {template:'engine:humanoid', body, build, height:1, entity:null, ...packet})` | Creates the body (the rest of the packet: position, rotation, name, data…) and its rig, playing the idle clip. The world's data source must hold `template` and its `skeleton`, `clips` and `locomotion` assets; every component's joint must be in the skeleton. `body` names a `body` resource (its proportions; the template's `body` asset by default) and `build` a `body_build` that changes it (the template's `build` asset, or none); `height` scales it all. Pass a restored `entity` instead to take over a humanoid loaded from a save. |
+| `body` | `{ body, build }`: the resource ids it was made with (build null), or null for a template with no body. |
 | `entity`, `rig` | The character entity and its animation controller. |
 | `updateState()` | Plays the walk clip, on distance travelled, while the body moves faster than the locomotion's `moving_speed`, otherwise idle. Steers the leg stride toward actual movement while leaving the torso’s facing free. Call it once per step before the world steps. |
-| `reachFor(hand, target, {weight})` / `release(hand)` | Two-bone IK puts hand `l` or `r` on a world point, elbow outward / removes it. |
+| `reachFor(hand, target, {weight})` / `release(hand)` | Two-bone IK puts hand `l` or `r` on a world point, elbow outward / removes it. The arm is lifted first by the clip set's `arm_up_<side>` clip (when there is one), as an arm hanging at rest is too short from above to reach. |
 | `lookAt(target, {max_angle:1.2, weight})` / `stopLooking()` | Turns the head toward a world point. |
-| `setPhysicalArm(arm, on, {follow_rate:20, follow_torque:1e5, mass:1})` / `physical_arms` | Makes an arm two hinged bodies that follow the pose, trail and take hits; `follow_torque:0` is limp. |
+| `setPhysicalArm(arm, on, {follow_rate:20, follow_torque:1e5, mass:1})` / `physical_arms` | Makes an arm two hinged bodies that follow the pose, trail and take hits; `follow_torque:0` is limp. A physical arm is lifted as a reaching one is. |
 | `wear(garment, {values})` | Puts on a `garment` resource by id (see the Directory). It fills its `slot`, taking off what was there; each of its components stands in for the body's component of the same name (a name the body lacks is added); `values` colour it over the garment's own. A garment with a `chain` swings it (a physical chain on its joints). Refuses anything that is not a garment, whose parts or chain need a joint the skeleton lacks, or whose values are not strings. Returns the person. |
 | `takeOff(slot)` | Takes off what fills `slot`: the body's own parts and colours come back where it stood in for them, and its chain goes. Nothing worn there: nothing happens. Returns the person. |
 | `wearing` | What it wears, `{ slot: garment id }`, in the order put on. |
 | `setLook(values)` | Sets values of its own look (`skin`, `hair` …), which sit under whatever it wears. Returns the person. |
 | `remove()` | Destroys the entity, its rig, goals and arms. |
+
+**Its shape.** A `body` resource holds the proportions classic drew each gender with: where the shoulder joints and thighs sit (`shoulder`, `leg`), the torso's chest and shoulder blades, the pelvis, each limb's radii, the hand and foot size. The engine has `engine:body_female`, `engine:body_androgynous` (the default) and `engine:body_male`, and five builds (`engine:build_slim`, `athletic`, `curvy`, `broad`, `heavy`) that scale it across (`width`), front to back (`depth`) and single numbers (`scale`: a curvy build's `hip_width` × 1.25), keeping the head's size (`head`). The humanoid sets its shoulder and hip joints across by them and gives its drawing every number as a look value: `$thigh` (radii), `$thigh_belly`, `$deltoid`, `$hand`, `$foot`, and the outlines `$torso` and `$pelvis` (classic's, from the chest, shoulder and hip numbers); `bodyValues(body, build)` returns the same values. Garments read them too, so a top fits whoever wears it. Tweak a body's numbers in data and every humanoid made with it changes. Making one costs about 0.2 ms more with a body; a step costs the same.
+
+**At rest** its arms hang at its sides, the hands just behind and outside the shoulders, as classic stood; walking swings them.
 
 **Wearing.** The body is its template's components, coloured by its look; worn garments are laid over it in the order put on, each one's parts replacing the body's parts of the same names and its values laid over the look. The person keeps what it wears and its own look in its `wardrobe` property, so a person restored from a save (`new humanoid(physics, {entity})`) is dressed again, its chains rebuilt. Putting a garment on or off rebuilds its parts once (about half a millisecond a garment); a dressed person costs no more a step than a bare one.
 
@@ -54,4 +59,4 @@ person.wearing;                                // { top: 'wardrobe:sleeved_crop'
 person.takeOff('hair');
 ```
 
-Tests: `node --test src/engine/penthouse/tests/*.test.mjs` (`humanoid-wear.test.mjs` for wearing).
+Tests: `node --test src/engine/penthouse/tests/*.test.mjs` (`humanoid-wear.test.mjs` for wearing, `humanoid-body.test.mjs` for bodies and the rest pose).

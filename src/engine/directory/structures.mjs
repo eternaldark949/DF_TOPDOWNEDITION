@@ -33,6 +33,18 @@
 //                named as the body part it stands in for (a skirt's `pelvis`, `thigh_l` …), the colours
 //                its steps read ("$top") with their defaults, and an optional physical chain for what
 //                swings (a ponytail). One garment fills one `slot`; any name is a slot.
+// body           { shoulder, deltoid, chest_front, chest, upper_back, back, bust, hip_front, hip_back, hip_width, cleft, leg,
+//                  thigh, thigh_belly, calf, calf_belly, upper_arm, upper_arm_belly, forearm, forearm_belly, hand, foot }
+//                A humanoid's proportions in px, seen from above, +x forward, y across. Shoulder joints at
+//                ±shoulder, thighs at ±leg; the torso from upper_back to chest_front with half-breadths chest
+//                (front) and back (shoulder blades); the pelvis from hip_back to hip_front, hip_width at the
+//                hip bones, cleft the seat's notch; deltoid the shoulder cap's radius; bust { x, y, radius } or
+//                null; each limb its radii [near, belly, far] and where the belly is (0..1); hand and foot
+//                scale their size. The humanoid places its joints by them and its drawing reads them ("$leg").
+// body_build     { width?, depth?, head?, scale?: { <body number>: factor } }
+//                Changes a body: width scales it across, depth front to back, head keeps the head's own
+//                size (1 = the body's), and `scale` multiplies single numbers of the body (a curvy build's
+//                hip_width).
 import { plain } from './values.mjs';
 import { DRAWING, MATERIAL, readEmits, readReflect, readLightGrid, readNight, readParticleLook, validateEffectsPreset } from '../basement/rendering/index.mjs';
 import { readParticleSystem } from '../basement/physics/index.mjs';
@@ -56,6 +68,8 @@ export const STRUCTURES = Object.freeze({
     material: 'How a substance looks and behaves: { fill?, stroke?, line_width?, line_cap?, line_join?, dash?, alpha?, blend?, shadow?, surface?: { friction?, restitution?, hit_sound?, hit_effect?, footstep? }, emits?, reflect?: true | { strength? (0..1), wet?, plane? } }; fill may be a colour, a gradient or a pattern { type: "pattern", image, repeat? }.',
     font: 'A font the UI\'s screens may name in their CSS: { family, src (a path or URL), weight?, style? }. Loaded with ui.addFonts(fontsOf(registry)).',
     screen: 'A UI screen (context) for the Basement UI: { name, items: [{ id, type, text?, value?, position?, style?, states?, animations?, on_click?, ... }], layout?, focus?, transition?, pauses_game?, controls?, modal?, closes_on_back?, open_with?, style?, css?, layer? }. Defined with ui.define(...screensOf(registry)).',
+    body: 'A humanoid\'s proportions in px: { shoulder, deltoid, chest_front, chest, upper_back, back, bust: { x, y, radius } | null, hip_front, hip_back, hip_width, cleft, leg, thigh, calf, upper_arm, forearm ([near, belly, far] radii), thigh_belly, calf_belly, upper_arm_belly, forearm_belly (0..1), hand, foot (scale) }. Built with new humanoid(physics, { body, build }).',
+    body_build: 'Changes a body: { width?, depth?, head? (scale across, front to back, of the head), scale?: { <body number>: factor } }.',
     garment: 'Something a humanoid wears: { slot, components: [{ name, joint, layers }], values?: { <name>: colour }, chain?: { chain_id, joints, ...physical chain fields } }. Each component stands in for the body part of the same name; worn with humanoid.wear(id, { values }).',
     texture: 'A surface that repeats, drawn once per set of values and tiled: { size: [w, h] (world units), steps (drawing steps, "$name" read from values), values (the default colours), base (the colour shown until the tile is ready), pixels_per_unit? (default 4) }. A material repeats it with fill: { type: "pattern", texture, values?, scale?, rotation?, offset? }.',
 });
@@ -314,7 +328,37 @@ export function validateGarment(garment, where = 'garment') {
     }
     return garment;
 }
-const VALIDATORS = { garment: validateGarment, font: validateFont, screen: validateScreen, world_clock: validateWorldClock, world_weather: validateWorldWeather, drawing: validateDrawing, material: validateMaterial, texture: validateTexture, prop_catalog: validatePropCatalog, skeleton: validateSkeleton, clip_set: validateClipSet, locomotion: validateLocomotion, door_kind: validateDoorKind, effects: validateEffectsPreset, particle_system: validateParticleSystem, map: validateMap };
+const BODY_NUMBERS = ['shoulder', 'deltoid', 'chest_front', 'chest', 'upper_back', 'back', 'hip_front', 'hip_back', 'hip_width', 'cleft', 'leg', 'thigh_belly', 'calf_belly', 'upper_arm_belly', 'forearm_belly', 'hand', 'foot'];
+const BODY_LIMBS = ['thigh', 'calf', 'upper_arm', 'forearm'];
+/** The numbers of a body a build may scale. */
+export const BODY_FIELDS = Object.freeze({ numbers: Object.freeze([...BODY_NUMBERS]), limbs: Object.freeze([...BODY_LIMBS]), other: Object.freeze(['kind', 'bust']) });
+export function validateBody(body, where = 'body') {
+    if (!plain(body)) fail(where, 'a body is { shoulder, chest, … } in px');
+    const known = new Set([...BODY_NUMBERS, ...BODY_LIMBS, 'kind', 'bust']);
+    for (const key of Object.keys(body)) if (!known.has(key)) fail(where, `unknown field ${key} (a body holds ${[...known].filter(k => k !== 'kind').join(', ')})`);
+    for (const key of BODY_NUMBERS) if (!Number.isFinite(body[key])) fail(where, `${key} is a number`);
+    for (const key of ['shoulder', 'deltoid', 'chest', 'back', 'hip_width', 'leg', 'hand', 'foot']) if (!(body[key] > 0)) fail(where, `${key} is above 0`);
+    for (const key of BODY_LIMBS) if (!Array.isArray(body[key]) || body[key].length !== 3 || !body[key].every(r => Number.isFinite(r) && r > 0)) fail(where, `${key} is its radii [near, belly, far], each above 0`);
+    for (const key of BODY_LIMBS) if (!(body[key + '_belly'] >= 0 && body[key + '_belly'] <= 1)) fail(where, `${key}_belly is from 0 to 1`);
+    if (!(body.chest_front > body.upper_back)) fail(where, 'chest_front is ahead of upper_back');
+    if (!(body.hip_front > body.hip_back)) fail(where, 'hip_front is ahead of hip_back');
+    if (body.bust !== null && body.bust !== undefined && !(plain(body.bust) && Object.keys(body.bust).every(k => ['x', 'y', 'radius'].includes(k)) && ['x', 'y', 'radius'].every(k => Number.isFinite(body.bust[k])) && body.bust.radius > 0)) fail(where, 'bust is { x, y, radius } or null');
+    return body;
+}
+export function validateBodyBuild(build, where = 'body_build') {
+    if (!plain(build)) fail(where, 'a build is { width?, depth?, head?, scale? }');
+    for (const key of Object.keys(build)) if (!['kind', 'width', 'depth', 'head', 'scale'].includes(key)) fail(where, `unknown field ${key} (a build holds width, depth, head, scale)`);
+    for (const key of ['width', 'depth', 'head']) if (build[key] !== undefined && !(Number.isFinite(build[key]) && build[key] > 0)) fail(where, `${key} is a number above 0`);
+    if (build.scale !== undefined) {
+        if (!plain(build.scale)) fail(where, 'scale is { <body number>: factor }');
+        for (const [key, k] of Object.entries(build.scale)) {
+            if (!BODY_NUMBERS.includes(key)) fail(where, `scale names a body number, not ${key}`);
+            if (!(Number.isFinite(k) && k > 0)) fail(where, `scale.${key} is a factor above 0`);
+        }
+    }
+    return build;
+}
+const VALIDATORS = { body: validateBody, body_build: validateBodyBuild, garment: validateGarment, font: validateFont, screen: validateScreen, world_clock: validateWorldClock, world_weather: validateWorldWeather, drawing: validateDrawing, material: validateMaterial, texture: validateTexture, prop_catalog: validatePropCatalog, skeleton: validateSkeleton, clip_set: validateClipSet, locomotion: validateLocomotion, door_kind: validateDoorKind, effects: validateEffectsPreset, particle_system: validateParticleSystem, map: validateMap };
 /** Validates every resource of a library whose kind has a structure here; other kinds pass through. Returns the library. */
 export function validateLibrary(library) {
     for (const [id, resource] of Object.entries(library?.resources ?? {})) VALIDATORS[resource?.kind]?.(resource, `${library.library_id}:${id}`);

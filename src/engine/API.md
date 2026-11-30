@@ -70,7 +70,7 @@ Each level plugs in through one jack. Every jack is frozen.
 | `engine.basement` | The running systems: `physics`, `elements`, `rigs`, `motion`, `traffic`, `controls`, `camera`, `render`, `ui`, and `units` (`engine.ui` is `basement.ui`) |
 | `engine.lobby` | The game loop: levels, systems, pausing and the clock (`lobby.clock`) |
 | `engine.directory` | The data functions (`assetLibrary`, `validateMapLayout`, `resolvePlacement`, …) plus `assets`, this engine's registry |
-| `engine.penthouse` | The prefabs: `createObject`, `objectPacket`, `humanoid` |
+| `engine.penthouse` | The prefabs: `createObject`, `objectPacket`, `humanoid`, `bodyValues` |
 | `engine.game` | The services your game passes in as `services` |
 
 Levels and systems get a **context** with the same jacks (`context.basement`, `context.lobby`, `context.directory`, `context.penthouse`, `context.game`), plus:
@@ -581,6 +581,7 @@ The data layer, through `engine.directory`. It defines what each kind of data lo
 | `assets.getTemplate(id)` / `assets.getResource(id)` / `assets.listTemplates()` | Finds data by id |
 | `directory.validateMapLayout(layout)`, `validatePropCatalog`, `validateSkeleton`, `validateGarment`, `validateDrawing`, `validateMaterial`, … | Checks data against its structure (a library is checked when it is registered) |
 | `directory.resolvePlacement`, `resolveLayout`, `resolvePropLook` | Turns layout data into what the map builder reads |
+| a `body` / `body_build` resource | A humanoid's proportions (`{ shoulder, chest, hip_width, leg, thigh, … }`, checked by `validateBody`) and a build that changes them (`{ width, depth, head, scale }`, `validateBodyBuild`); made with `new humanoid(physics, {body, build})` |
 | a `garment` resource | Something a humanoid wears: `{ slot, components, values?, chain? }`, its parts standing in for the body's of the same names (checked by `validateGarment`), put on with `humanoid.wear(id, {values})` |
 | a `world_clock` resource | The world's clock as data (checked by `readWorldClock`), handed to `new gameEngine({time})` or `engine.time.configure` |
 | a `world_weather` resource | The world's weather as data (checked by `readWorldWeather`, its inline particle systems too), handed to `new gameEngine({weather})` or `engine.weather.configure` |
@@ -597,7 +598,7 @@ Prefabs built only from the levels below, through `engine.penthouse`.
 |---|---|
 | `createObject(elements, record, at, overrides)` | Any object from a catalog record (see [Objects](#objects)); `engine.createObject` is the same with level lifetime |
 | `objectPacket(assets, record, at, overrides)` | The entity packet a record makes, without making it |
-| `humanoid` | A procedural humanoid with a rig, IK and physical arms, its body made of components on the rig's joints. It wears garments: `wear(garment, {values})`, `takeOff(slot)`, `wearing`, and `setLook(values)` for its own colours (see the [Penthouse README](penthouse/README.md#humanoid)) |
+| `humanoid` | A procedural humanoid with a rig, IK and physical arms, its body made of components on the rig's joints. Its shape is a `body` and a `body_build` (`new humanoid(physics, {body, build})`, `body`; `bodyValues(body, build)` gives the values its drawing reads). It wears garments: `wear(garment, {values})`, `takeOff(slot)`, `wearing`, and `setLook(values)` for its own colours (see the [Penthouse README](penthouse/README.md#humanoid)) |
 
 ### Objects
 
