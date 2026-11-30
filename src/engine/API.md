@@ -579,8 +579,9 @@ The data layer, through `engine.directory`. It defines what each kind of data lo
 | `directory.assets` | This engine's registry |
 | `assets.registerLibrary(library)` | Adds a library of templates and resources |
 | `assets.getTemplate(id)` / `assets.getResource(id)` / `assets.listTemplates()` | Finds data by id |
-| `directory.validateMapLayout(layout)`, `validatePropCatalog`, `validateSkeleton`, `validateDrawing`, `validateMaterial`, … | Checks data against its structure (a library is checked when it is registered) |
+| `directory.validateMapLayout(layout)`, `validatePropCatalog`, `validateSkeleton`, `validateGarment`, `validateDrawing`, `validateMaterial`, … | Checks data against its structure (a library is checked when it is registered) |
 | `directory.resolvePlacement`, `resolveLayout`, `resolvePropLook` | Turns layout data into what the map builder reads |
+| a `garment` resource | Something a humanoid wears: `{ slot, components, values?, chain? }`, its parts standing in for the body's of the same names (checked by `validateGarment`), put on with `humanoid.wear(id, {values})` |
 | a `world_clock` resource | The world's clock as data (checked by `readWorldClock`), handed to `new gameEngine({time})` or `engine.time.configure` |
 | a `world_weather` resource | The world's weather as data (checked by `readWorldWeather`, its inline particle systems too), handed to `new gameEngine({weather})` or `engine.weather.configure` |
 
@@ -596,7 +597,7 @@ Prefabs built only from the levels below, through `engine.penthouse`.
 |---|---|
 | `createObject(elements, record, at, overrides)` | Any object from a catalog record (see [Objects](#objects)); `engine.createObject` is the same with level lifetime |
 | `objectPacket(assets, record, at, overrides)` | The entity packet a record makes, without making it |
-| `humanoid` | A procedural humanoid with a rig, IK and physical arms, its body made of components on the rig's joints |
+| `humanoid` | A procedural humanoid with a rig, IK and physical arms, its body made of components on the rig's joints. It wears garments: `wear(garment, {values})`, `takeOff(slot)`, `wearing`, and `setLook(values)` for its own colours (see the [Penthouse README](penthouse/README.md#humanoid)) |
 
 ### Objects
 

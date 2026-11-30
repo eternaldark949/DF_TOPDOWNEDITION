@@ -28,6 +28,11 @@
 //                The leaves that fill a door's opening, positions as [fraction of the opening, px]
 //                from its start. A map door names the kind in its `type`. The Basement map builder
 //                has the full rules and the built-in kinds (plain, sliding, hinged, arch).
+// garment        { slot, components: [component], values?: { <name>: colour }, chain? }
+//                Something a humanoid wears: the body parts it brings, each a component on a rig joint
+//                named as the body part it stands in for (a skirt's `pelvis`, `thigh_l` …), the colours
+//                its steps read ("$top") with their defaults, and an optional physical chain for what
+//                swings (a ponytail). One garment fills one `slot`; any name is a slot.
 import { plain } from './values.mjs';
 import { DRAWING, MATERIAL, readEmits, readReflect, readLightGrid, readNight, readParticleLook, validateEffectsPreset } from '../basement/rendering/index.mjs';
 import { readParticleSystem } from '../basement/physics/index.mjs';
@@ -36,6 +41,8 @@ import { readWorldWeather } from '../basement/weather/index.mjs';
 import { readMarker, readRow } from '../basement/maps/index.mjs';
 import { readAgents } from '../basement/agents/index.mjs';
 import { readScreen } from '../basement/ui/index.mjs';
+import { readComponents } from '../basement/physics/index.mjs';
+import { readLengths } from '../basement/units/index.mjs';
 
 export const STRUCTURES = Object.freeze({
     prop_catalog: 'A catalog of prop types and the families they are presets of: { types: { <type>: { defaults, movable?, blocks_light?, light? } }, families?: { <family>: { look: { <field>: { kind, default } } } } }.',
@@ -49,6 +56,7 @@ export const STRUCTURES = Object.freeze({
     material: 'How a substance looks and behaves: { fill?, stroke?, line_width?, line_cap?, line_join?, dash?, alpha?, blend?, shadow?, surface?: { friction?, restitution?, hit_sound?, hit_effect?, footstep? }, emits?, reflect?: true | { strength? (0..1), wet?, plane? } }; fill may be a colour, a gradient or a pattern { type: "pattern", image, repeat? }.',
     font: 'A font the UI\'s screens may name in their CSS: { family, src (a path or URL), weight?, style? }. Loaded with ui.addFonts(fontsOf(registry)).',
     screen: 'A UI screen (context) for the Basement UI: { name, items: [{ id, type, text?, value?, position?, style?, states?, animations?, on_click?, ... }], layout?, focus?, transition?, pauses_game?, controls?, modal?, closes_on_back?, open_with?, style?, css?, layer? }. Defined with ui.define(...screensOf(registry)).',
+    garment: 'Something a humanoid wears: { slot, components: [{ name, joint, layers }], values?: { <name>: colour }, chain?: { chain_id, joints, ...physical chain fields } }. Each component stands in for the body part of the same name; worn with humanoid.wear(id, { values }).',
     texture: 'A surface that repeats, drawn once per set of values and tiled: { size: [w, h] (world units), steps (drawing steps, "$name" read from values), values (the default colours), base (the colour shown until the tile is ready), pixels_per_unit? (default 4) }. A material repeats it with fill: { type: "pattern", texture, values?, scale?, rotation?, offset? }.',
 });
 
@@ -286,7 +294,27 @@ export function validateFont(resource, where = 'font') {
     if (resource.style !== undefined && !['normal', 'italic', 'oblique'].includes(resource.style)) fail(where, 'style is normal, italic or oblique');
     return resource;
 }
-const VALIDATORS = { font: validateFont, screen: validateScreen, world_clock: validateWorldClock, world_weather: validateWorldWeather, drawing: validateDrawing, material: validateMaterial, texture: validateTexture, prop_catalog: validatePropCatalog, skeleton: validateSkeleton, clip_set: validateClipSet, locomotion: validateLocomotion, door_kind: validateDoorKind, effects: validateEffectsPreset, particle_system: validateParticleSystem, map: validateMap };
+const GARMENT_FIELDS = ['kind', 'slot', 'components', 'values', 'chain'];
+/** Throws unless `garment` is a garment: a slot, its components on rig joints, colour values and an optional chain. Returns it. */
+export function validateGarment(garment, where = 'garment') {
+    if (!plain(garment)) fail(where, 'a garment is { slot, components, values?, chain? }');
+    for (const key of Object.keys(garment)) if (!GARMENT_FIELDS.includes(key)) fail(where, `unknown field ${key} (a garment holds slot, components, values, chain)`);
+    if (!name(garment.slot)) fail(where, 'slot names what it fills (top, bottom, shoes, hair …)');
+    if (!Array.isArray(garment.components) || !garment.components.length) fail(where, 'components lists the body parts it brings');
+    let parts;
+    try { parts = readComponents(readLengths(garment.components)); } catch (error) { fail(where, error.message); }
+    for (const part of parts) if (!part.joint) fail(where, `component ${part.name} rides a rig joint`);
+    if (garment.values !== undefined) {
+        if (!plain(garment.values)) fail(where, 'values are { name: colour }');
+        for (const [key, value] of Object.entries(garment.values)) if (typeof value !== 'string' || !COLOR.test(value.trim())) fail(where, `value ${key} is a colour`);
+    }
+    if (garment.chain !== undefined) {
+        const { chain } = garment;
+        if (!plain(chain) || !name(chain.chain_id) || !Array.isArray(chain.joints) || chain.joints.length < 2 || !chain.joints.every(name)) fail(where, 'chain is { chain_id, joints: [two or more joint names], ... }');
+    }
+    return garment;
+}
+const VALIDATORS = { garment: validateGarment, font: validateFont, screen: validateScreen, world_clock: validateWorldClock, world_weather: validateWorldWeather, drawing: validateDrawing, material: validateMaterial, texture: validateTexture, prop_catalog: validatePropCatalog, skeleton: validateSkeleton, clip_set: validateClipSet, locomotion: validateLocomotion, door_kind: validateDoorKind, effects: validateEffectsPreset, particle_system: validateParticleSystem, map: validateMap };
 /** Validates every resource of a library whose kind has a structure here; other kinds pass through. Returns the library. */
 export function validateLibrary(library) {
     for (const [id, resource] of Object.entries(library?.resources ?? {})) VALIDATORS[resource?.kind]?.(resource, `${library.library_id}:${id}`);

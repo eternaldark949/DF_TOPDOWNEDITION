@@ -99,7 +99,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/core/config.js` | 505 | data | `partly` | Directory rules JSON | Tuning constants should move to Directory data. |
 | `@assets` | 0 | assets | `data` | Directory assets |  |
 | `classic/core/assets.js` | 56 | assets | `partly` | Directory asset libraries + renderSystem images |  |
-| `classic/core/registries.js` | 432 | gameplay | `game_logic` | gameplay systems (cosmetics, buffs) |  |
+| `classic/core/registries.js` | 432 | gameplay | `game_logic` | gameplay systems (cosmetics, buffs) | COSMETICS_REGISTRY is now data: game/data/libraries/cosmetics.json (all 98). Owning, buying and equipping still need a game mechanics home. |
 | `classic/directory/game-materials.js` | 16 | data | `data` | Directory |  |
 | `classic/core/resonance.js` | 196 | gameplay | `game_logic` | gameplay (progression) |  |
 | `classic/core/utils.js` | 433 | shared | `partly` | split into Basement values / Directory helpers | Review per function. |
@@ -195,7 +195,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/ui/expressions.js` | 85 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
 | `classic/ui/bodies.js` | 432 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
 | `classic/ui/cloth.js` | 244 | effects | `partly` | basement/physics cloth | Wardrobe cloth not fitted. |
-| `classic/ui/wardrobe.js` | 1034 | ui | `game_logic` | wardrobe UI + cloth |  |
+| `classic/ui/wardrobe.js` | 1034 | ui | `game_logic` | wardrobe UI + cloth | Started: garments are Directory `garment` resources worn with humanoid.wear (game/data wardrobe.json); built so far the Sorcerer's sleeved_crop, pencil_skirt, heels and hair_ponytail. |
 | `classic/ui/color-picker.js` | 105 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
 | `classic/ui/weapon-models.js` | 106 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
 | `classic/ui/humanoid-render.js` | 2157 | art | `art` | humanoid appearance packets (rig system) |  |
