@@ -602,6 +602,7 @@
   "body_female": {
    "kind": "body",
    "shoulder": 10.5,
+   "shoulder_back": 1.5,
    "deltoid": 4.0,
    "chest_front": 6.0,
    "chest": 7.8,
@@ -647,6 +648,7 @@
   "body_androgynous": {
    "kind": "body",
    "shoulder": 11.0,
+   "shoulder_back": 1.5,
    "deltoid": 4.3,
    "chest_front": 6.3,
    "chest": 8.8,
@@ -688,6 +690,7 @@
   "body_male": {
    "kind": "body",
    "shoulder": 12.5,
+   "shoulder_back": 1.5,
    "deltoid": 4.8,
    "chest_front": 6.6,
    "chest": 10.0,
@@ -1447,6 +1450,29 @@
          "shape": "curve",
          "points": "$torso",
          "fill": "$shirt"
+        },
+        {
+         "shape": "circle",
+         "x": "$bust_x",
+         "y": "$bust_y",
+         "radius": "$bust_radius",
+         "fill": "$shirt"
+        },
+        {
+         "shape": "group",
+         "scale": [
+          1,
+          -1
+         ],
+         "steps": [
+          {
+           "shape": "circle",
+           "x": "$bust_x",
+           "y": "$bust_y",
+           "radius": "$bust_radius",
+           "fill": "$shirt"
+          }
+         ]
         }
        ]
       }

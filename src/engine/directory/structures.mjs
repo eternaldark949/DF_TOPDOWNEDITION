@@ -33,10 +33,10 @@
 //                named as the body part it stands in for (a skirt's `pelvis`, `thigh_l` …), the colours
 //                its steps read ("$top") with their defaults, and an optional physical chain for what
 //                swings (a ponytail). One garment fills one `slot`; any name is a slot.
-// body           { shoulder, deltoid, chest_front, chest, upper_back, back, bust, hip_front, hip_back, hip_width, cleft, leg,
+// body           { shoulder, shoulder_back, deltoid, chest_front, chest, upper_back, back, bust, hip_front, hip_back, hip_width, cleft, leg,
 //                  thigh, thigh_belly, calf, calf_belly, upper_arm, upper_arm_belly, forearm, forearm_belly, hand, foot }
 //                A humanoid's proportions in px, seen from above, +x forward, y across. Shoulder joints at
-//                ±shoulder, thighs at ±leg; the torso from upper_back to chest_front with half-breadths chest
+//                ±shoulder (set shoulder_back behind the torso's centre), thighs at ±leg; the torso from upper_back to chest_front with half-breadths chest
 //                (front) and back (shoulder blades); the pelvis from hip_back to hip_front, hip_width at the
 //                hip bones, cleft the seat's notch; deltoid the shoulder cap's radius; bust { x, y, radius } or
 //                null; each limb its radii [near, belly, far] and where the belly is (0..1); hand and foot
@@ -68,7 +68,7 @@ export const STRUCTURES = Object.freeze({
     material: 'How a substance looks and behaves: { fill?, stroke?, line_width?, line_cap?, line_join?, dash?, alpha?, blend?, shadow?, surface?: { friction?, restitution?, hit_sound?, hit_effect?, footstep? }, emits?, reflect?: true | { strength? (0..1), wet?, plane? } }; fill may be a colour, a gradient or a pattern { type: "pattern", image, repeat? }.',
     font: 'A font the UI\'s screens may name in their CSS: { family, src (a path or URL), weight?, style? }. Loaded with ui.addFonts(fontsOf(registry)).',
     screen: 'A UI screen (context) for the Basement UI: { name, items: [{ id, type, text?, value?, position?, style?, states?, animations?, on_click?, ... }], layout?, focus?, transition?, pauses_game?, controls?, modal?, closes_on_back?, open_with?, style?, css?, layer? }. Defined with ui.define(...screensOf(registry)).',
-    body: 'A humanoid\'s proportions in px: { shoulder, deltoid, chest_front, chest, upper_back, back, bust: { x, y, radius } | null, hip_front, hip_back, hip_width, cleft, leg, thigh, calf, upper_arm, forearm ([near, belly, far] radii), thigh_belly, calf_belly, upper_arm_belly, forearm_belly (0..1), hand, foot (scale) }. Built with new humanoid(physics, { body, build }).',
+    body: 'A humanoid\'s proportions in px: { shoulder, shoulder_back, deltoid, chest_front, chest, upper_back, back, bust: { x, y, radius } | null, hip_front, hip_back, hip_width, cleft, leg, thigh, calf, upper_arm, forearm ([near, belly, far] radii), thigh_belly, calf_belly, upper_arm_belly, forearm_belly (0..1), hand, foot (scale) }. Built with new humanoid(physics, { body, build }).',
     body_build: 'Changes a body: { width?, depth?, head? (scale across, front to back, of the head), scale?: { <body number>: factor } }.',
     garment: 'Something a humanoid wears: { slot, components: [{ name, joint, layers }], values?: { <name>: colour }, chain?: { chain_id, joints, ...physical chain fields } }. Each component stands in for the body part of the same name; worn with humanoid.wear(id, { values }).',
     texture: 'A surface that repeats, drawn once per set of values and tiled: { size: [w, h] (world units), steps (drawing steps, "$name" read from values), values (the default colours), base (the colour shown until the tile is ready), pixels_per_unit? (default 4) }. A material repeats it with fill: { type: "pattern", texture, values?, scale?, rotation?, offset? }.',
@@ -328,7 +328,7 @@ export function validateGarment(garment, where = 'garment') {
     }
     return garment;
 }
-const BODY_NUMBERS = ['shoulder', 'deltoid', 'chest_front', 'chest', 'upper_back', 'back', 'hip_front', 'hip_back', 'hip_width', 'cleft', 'leg', 'thigh_belly', 'calf_belly', 'upper_arm_belly', 'forearm_belly', 'hand', 'foot'];
+const BODY_NUMBERS = ['shoulder', 'shoulder_back', 'deltoid', 'chest_front', 'chest', 'upper_back', 'back', 'hip_front', 'hip_back', 'hip_width', 'cleft', 'leg', 'thigh_belly', 'calf_belly', 'upper_arm_belly', 'forearm_belly', 'hand', 'foot'];
 const BODY_LIMBS = ['thigh', 'calf', 'upper_arm', 'forearm'];
 /** The numbers of a body a build may scale. */
 export const BODY_FIELDS = Object.freeze({ numbers: Object.freeze([...BODY_NUMBERS]), limbs: Object.freeze([...BODY_LIMBS]), other: Object.freeze(['kind', 'bust']) });

@@ -581,7 +581,7 @@ The data layer, through `engine.directory`. It defines what each kind of data lo
 | `assets.getTemplate(id)` / `assets.getResource(id)` / `assets.listTemplates()` | Finds data by id |
 | `directory.validateMapLayout(layout)`, `validatePropCatalog`, `validateSkeleton`, `validateGarment`, `validateDrawing`, `validateMaterial`, … | Checks data against its structure (a library is checked when it is registered) |
 | `directory.resolvePlacement`, `resolveLayout`, `resolvePropLook` | Turns layout data into what the map builder reads |
-| a `body` / `body_build` resource | A humanoid's proportions (`{ shoulder, chest, hip_width, leg, thigh, … }`, checked by `validateBody`) and a build that changes them (`{ width, depth, head, scale }`, `validateBodyBuild`); made with `new humanoid(physics, {body, build})` |
+| a `body` / `body_build` resource | A humanoid's proportions (`{ shoulder, shoulder_back, chest, hip_width, leg, thigh, … }`, checked by `validateBody`) and a build that changes them (`{ width, depth, head, scale }`, `validateBodyBuild`); made with `new humanoid(physics, {body, build})` |
 | a `garment` resource | Something a humanoid wears: `{ slot, components, values?, chain? }`, its parts standing in for the body's of the same names (checked by `validateGarment`), put on with `humanoid.wear(id, {values})` |
 | a `world_clock` resource | The world's clock as data (checked by `readWorldClock`), handed to `new gameEngine({time})` or `engine.time.configure` |
 | a `world_weather` resource | The world's weather as data (checked by `readWorldWeather`, its inline particle systems too), handed to `new gameEngine({weather})` or `engine.weather.configure` |

@@ -40,9 +40,9 @@ export function bodyValues(body, build = null) {
     const C = {};
     for (const key of BODY_FIELDS.numbers) C[key] = body[key] * (build?.scale?.[key] ?? 1);
     for (const key of BODY_FIELDS.limbs) C[key] = [...body[key]];
-    const { chest_front: tf, upper_back: tb, chest, back, shoulder: sh, deltoid: del, hip_front: hf, hip_back: hb, hip_width: hw, cleft } = C;
+    const { chest_front: tf, upper_back: tb, chest, back, shoulder: sh, shoulder_back: sb, deltoid: del, hip_front: hf, hip_back: hb, hip_width: hw, cleft } = C;
     const mirror = (front, side, end) => [front, ...side, end, ...side.slice().reverse().map(([x, y]) => [x, -y])].map(p => p.map(v => +v.toFixed(4)));
-    const torso = mirror([tf, 0], [[tf - .9, chest * .55], [tf - 2.6, chest], [del * .35, sh + del * .28], [-del * .65, sh + del * .12], [tb + 2, back], [tb, back * .42]], [tb + .35, 0]);
+    const torso = mirror([tf, 0], [[tf - .9, chest * .55], [tf - 2.6, chest], [del * .35 - sb, sh + del * .28], [-del * .65 - sb, sh + del * .12], [tb + 2, back], [tb, back * .42]], [tb + .35, 0]);
     const pelvis = mirror([hf, 0], [[hf - .8, hw * .55], [hf - 3.2, hw * .93], [(hf + hb) / 2 - .6, hw], [hb + 2.4, hw * .86], [hb + .25, hw * .42]], [hb + cleft, 0]);
     const bust = body.bust ?? null;
     return { ...C, torso, pelvis, bust_x: bust?.x ?? 0, bust_y: bust?.y ?? 0, bust_radius: bust?.radius ?? 0 };
@@ -84,7 +84,7 @@ export class humanoid {
             root.scale = (root.scale ?? [1, 1]).map((v, i) => v * height * (i ? width : depth));
             if (values) for (const joint of definition.joints) {
                 const across = PLACED[joint.name.replace(/_[lr]$/, '')], s = joint.name.endsWith('_l') ? -1 : 1;
-                if (across && /_[lr]$/.test(joint.name)) joint.position = [joint.position?.[0] ?? 0, s * values[across]];
+                if (across && /_[lr]$/.test(joint.name)) joint.position = [across === 'shoulder' ? -values.shoulder_back : joint.position?.[0] ?? 0, s * values[across]];
                 if (joint.name === 'head' && change) joint.scale = [head / depth, head / width];
             }
             this.entity = physics.elements.createEntity({ ...packet, template });

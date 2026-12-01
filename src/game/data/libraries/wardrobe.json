@@ -415,6 +415,8 @@
        "thickness": "32 cm",
        "steps": [
         {"shape": "curve", "points": [[5.9, 0], [5.4, 5.2], [2.9, 10.3], [-1.8, 11.7], [-5.3, 8.5], [-6.2, 3.7], [-6.2, -3.7], [-5.3, -8.5], [-1.8, -11.7], [2.9, -10.3], [5.4, -5.2]], "fill": "$top"},
+        {"shape": "circle", "x": "$bust_x", "y": "$bust_y", "radius": "$bust_radius", "fill": "$top"},
+        {"shape": "group", "scale": [1, -1], "steps": [{"shape": "circle", "x": "$bust_x", "y": "$bust_y", "radius": "$bust_radius", "fill": "$top"}]},
         {"shape": "curve", "points": [[5.3, 0], [5.9, 2.4], [5, 4.6], [3.2, 3.8], [2.4, 0], [3.2, -3.8], [5, -4.6], [5.9, -2.4]], "fill": "$skin"},
         {"shape": "line", "points": [[-5.4, -6.5], [-6, 0], [-5.4, 6.5]], "stroke": "$top_seam", "line_width": 0.65}
        ]
