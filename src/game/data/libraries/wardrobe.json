@@ -657,6 +657,130 @@
     "shoes_sheen": "#69507d"
    }
   },
+  "ruffle_top": {
+   "kind": "garment",
+   "slot": "top",
+   "components": [
+    {
+     "name": "torso",
+     "joint": "torso",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-30 cm",
+       "thickness": "52 cm",
+       "steps": [
+        {"shape": "group", "scale": 1.05, "steps": [{"shape": "curve", "points": "$torso", "fill": "$top"}]},
+        {"shape": "group", "scale": 1.08, "steps": [{"shape": "curve", "points": "$torso", "stroke": "$top", "line_width": 1.1, "dash": [0.01, 1.05], "line_cap": "round"}]},
+        {"shape": "group", "scale": 1.03, "steps": [{"shape": "curve", "points": "$torso", "stroke": "$top_seam", "line_width": 0.3}]},
+        {"shape": "curve", "points": "$torso", "fill": "$skin"},
+        {"shape": "line", "points": "$cleavage", "stroke": "rgba(0,0,0,0.3)", "line_width": 0.45}
+       ]
+      },
+      {
+       "layer": 1,
+       "height": "-10 cm",
+       "thickness": "32 cm",
+       "steps": [
+        {"shape": "group", "x": "$bust_x", "y": "$bust_y", "scale": ["$bust_forward", "$bust_radius"], "steps": [{"shape": "curve", "points": [[0.177, -1.005], [0.431, -0.924], [0.656, -0.781], [0.836, -0.585], [0.958, -0.349], [1.016, -0.089], [1.005, 0.177], [0.924, 0.431], [0.781, 0.656], [0.585, 0.836], [0.349, 0.958], [0.089, 1.016], [-0.177, 1.005], [-0.3, 0.95], [-0.22, 0.45], [-0.25, 0], [-0.05, -0.6], [0.17, -0.98]], "fill": "$top"}, {"shape": "line", "points": [[0.17, -0.98], [-0.05, -0.6], [-0.25, 0], [-0.22, 0.45], [-0.3, 0.95]], "stroke": "$top", "line_width": 0.16, "dash": [0.001, 0.15], "line_cap": "round"}, {"shape": "line", "points": [[0.27, -0.9506], [0.05, -0.582], [-0.15, 0.0], [-0.12, 0.4365], [-0.19999999999999998, 0.9215]], "stroke": "$top_seam", "line_width": 0.03}]},
+        {"shape": "group", "scale": [1, -1], "steps": [{"shape": "group", "x": "$bust_x", "y": "$bust_y", "scale": ["$bust_forward", "$bust_radius"], "steps": [{"shape": "curve", "points": [[0.177, -1.005], [0.431, -0.924], [0.656, -0.781], [0.836, -0.585], [0.958, -0.349], [1.016, -0.089], [1.005, 0.177], [0.924, 0.431], [0.781, 0.656], [0.585, 0.836], [0.349, 0.958], [0.089, 1.016], [-0.177, 1.005], [-0.3, 0.95], [-0.22, 0.45], [-0.25, 0], [-0.05, -0.6], [0.17, -0.98]], "fill": "$top"}, {"shape": "line", "points": [[0.17, -0.98], [-0.05, -0.6], [-0.25, 0], [-0.22, 0.45], [-0.3, 0.95]], "stroke": "$top", "line_width": 0.16, "dash": [0.001, 0.15], "line_cap": "round"}, {"shape": "line", "points": [[0.27, -0.9506], [0.05, -0.582], [-0.15, 0.0], [-0.12, 0.4365], [-0.19999999999999998, 0.9215]], "stroke": "$top_seam", "line_width": 0.03}]}]}
+       ]
+      }
+     ]
+    },
+    {
+     "name": "shoulder_l",
+     "joint": "shoulder_l",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-2 cm",
+       "thickness": "6 cm",
+       "steps": [
+        {"shape": "circle", "radius": "$deltoid", "fill": "$skin"}
+       ]
+      }
+     ]
+    },
+    {
+     "name": "shoulder_r",
+     "joint": "shoulder_r",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-2 cm",
+       "thickness": "6 cm",
+       "steps": [
+        {"shape": "circle", "radius": "$deltoid", "fill": "$skin"}
+       ]
+      }
+     ]
+    },
+    {
+     "name": "upper_arm_l",
+     "joint": "shoulder_l",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-4 cm",
+       "thickness": "8 cm",
+       "steps": [
+        {"shape": "limb", "from": [0, 0], "to": [14, 0], "radii": "$upper_arm", "belly_at": "$upper_arm_belly", "fill": "$skin"},
+        {"shape": "circle", "x": 1.4, "radius": 5.1, "fill": "$top"},
+        {"shape": "circle", "x": 1.4, "radius": 5.4, "stroke": "$top", "line_width": 1.0, "dash": [0.01, 1.0], "line_cap": "round"},
+        {"shape": "circle", "x": 1.4, "radius": 4.6, "stroke": "$top_seam", "line_width": 0.3}
+       ]
+      }
+     ]
+    },
+    {
+     "name": "upper_arm_r",
+     "joint": "shoulder_r",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-4 cm",
+       "thickness": "8 cm",
+       "steps": [
+        {"shape": "limb", "from": [0, 0], "to": [14, 0], "radii": "$upper_arm", "belly_at": "$upper_arm_belly", "fill": "$skin"},
+        {"shape": "circle", "x": 1.4, "radius": 5.1, "fill": "$top"},
+        {"shape": "circle", "x": 1.4, "radius": 5.4, "stroke": "$top", "line_width": 1.0, "dash": [0.01, 1.0], "line_cap": "round"},
+        {"shape": "circle", "x": 1.4, "radius": 4.6, "stroke": "$top_seam", "line_width": 0.3}
+       ]
+      }
+     ]
+    },
+    {
+     "name": "forearm_l",
+     "joint": "elbow_l",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-4 cm",
+       "thickness": "8 cm",
+       "steps": [
+        {"shape": "limb", "from": [0, 0], "to": [13, 0], "radii": "$forearm", "belly_at": "$forearm_belly", "fill": "$skin"}
+       ]
+      }
+     ]
+    },
+    {
+     "name": "forearm_r",
+     "joint": "elbow_r",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-4 cm",
+       "thickness": "8 cm",
+       "steps": [
+        {"shape": "limb", "from": [0, 0], "to": [13, 0], "radii": "$forearm", "belly_at": "$forearm_belly", "fill": "$skin"}
+       ]
+      }
+     ]
+    }
+   ],
+   "values": {"top": "#efe7da", "top_seam": "#b8a68f"}
+  },
   "hair_ponytail": {
    "kind": "garment",
    "slot": "hair",

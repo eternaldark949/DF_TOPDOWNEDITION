@@ -86,6 +86,9 @@ are the source; edit them, not the classic data.
   arms), `pencil_skirt` (bottom: pelvis, thighs, bare shins), `heels` (shoes: feet) and `hair_ponytail` (hair: the head and a
   six-segment tail on a physical chain). Each slot's colours have one set of names, so any top reads `$top` and `$top_seam`,
   any bottom `$bottom` and `$bottom_seam`, shoes `$shoes` and `$shoes_sheen`, hair `$hair`, `$hair_sheen` and `$hair_tie`.
+  `ruffle_top` (top) is the first garment drawn from a new design rather than classic: an off-shoulder top with a ruffled
+  band over the bust (each lobe covered in its own space, `$bust_x`/`$bust_y` scaled by `$bust_forward`/`$bust_radius`), a
+  frill round the torso and puffed sleeves, the shoulders and arms bare. It has no cosmetic in the catalog yet.
   A garment is named for its classic type (a wig is `hair_<type>`, hosiery `hose_<style>`). Garments draw on the body's
   numbers (`$torso`, `$pelvis`, the torso outline already shaped by the bust, the bust's `$bust_x`, `$bust_y`, `$bust_radius`, `$deltoid`, limb radii such as `$thigh` with `$thigh_belly`, and `$foot` to size shoes), so
   they fit any body. The preview walker is `engine:body_female` (its template's `body` asset).
