@@ -38,7 +38,8 @@
 //                A humanoid's proportions in px, seen from above, +x forward, y across. Shoulder joints at
 //                ±shoulder (set shoulder_back behind the torso's centre), thighs at ±leg; the torso from upper_back to chest_front with half-breadths chest
 //                (front) and back (shoulder blades); the pelvis from hip_back to hip_front, hip_width at the
-//                hip bones, cleft the seat's notch; deltoid the shoulder cap's radius; bust { x, y, radius } or
+//                hip bones, cleft the seat's notch; deltoid the shoulder cap's radius; bust { x, y, radius, forward?, cleavage? } (two lobes centred at
+//                x, ±y, `radius` across and `forward` ahead, and the crease's length) or
 //                null; each limb its radii [near, belly, far] and where the belly is (0..1); hand and foot
 //                scale their size. The humanoid places its joints by them and its drawing reads them ("$leg").
 // body_build     { width?, depth?, head?, scale?: { <body number>: factor } }
@@ -68,7 +69,7 @@ export const STRUCTURES = Object.freeze({
     material: 'How a substance looks and behaves: { fill?, stroke?, line_width?, line_cap?, line_join?, dash?, alpha?, blend?, shadow?, surface?: { friction?, restitution?, hit_sound?, hit_effect?, footstep? }, emits?, reflect?: true | { strength? (0..1), wet?, plane? } }; fill may be a colour, a gradient or a pattern { type: "pattern", image, repeat? }.',
     font: 'A font the UI\'s screens may name in their CSS: { family, src (a path or URL), weight?, style? }. Loaded with ui.addFonts(fontsOf(registry)).',
     screen: 'A UI screen (context) for the Basement UI: { name, items: [{ id, type, text?, value?, position?, style?, states?, animations?, on_click?, ... }], layout?, focus?, transition?, pauses_game?, controls?, modal?, closes_on_back?, open_with?, style?, css?, layer? }. Defined with ui.define(...screensOf(registry)).',
-    body: 'A humanoid\'s proportions in px: { shoulder, shoulder_back, deltoid, chest_front, chest, upper_back, back, bust: { x, y, radius } | null, hip_front, hip_back, hip_width, cleft, leg, thigh, calf, upper_arm, forearm ([near, belly, far] radii), thigh_belly, calf_belly, upper_arm_belly, forearm_belly (0..1), hand, foot (scale) }. Built with new humanoid(physics, { body, build }).',
+    body: 'A humanoid\'s proportions in px: { shoulder, shoulder_back, deltoid, chest_front, chest, upper_back, back, bust: { x, y, radius, forward?, cleavage? } | null, hip_front, hip_back, hip_width, cleft, leg, thigh, calf, upper_arm, forearm ([near, belly, far] radii), thigh_belly, calf_belly, upper_arm_belly, forearm_belly (0..1), hand, foot (scale) }. Built with new humanoid(physics, { body, build }).',
     body_build: 'Changes a body: { width?, depth?, head? (scale across, front to back, of the head), scale?: { <body number>: factor } }.',
     garment: 'Something a humanoid wears: { slot, components: [{ name, joint, layers }], values?: { <name>: colour }, chain?: { chain_id, joints, ...physical chain fields } }. Each component stands in for the body part of the same name; worn with humanoid.wear(id, { values }).',
     texture: 'A surface that repeats, drawn once per set of values and tiled: { size: [w, h] (world units), steps (drawing steps, "$name" read from values), values (the default colours), base (the colour shown until the tile is ready), pixels_per_unit? (default 4) }. A material repeats it with fill: { type: "pattern", texture, values?, scale?, rotation?, offset? }.',
@@ -342,7 +343,9 @@ export function validateBody(body, where = 'body') {
     for (const key of BODY_LIMBS) if (!(body[key + '_belly'] >= 0 && body[key + '_belly'] <= 1)) fail(where, `${key}_belly is from 0 to 1`);
     if (!(body.chest_front > body.upper_back)) fail(where, 'chest_front is ahead of upper_back');
     if (!(body.hip_front > body.hip_back)) fail(where, 'hip_front is ahead of hip_back');
-    if (body.bust !== null && body.bust !== undefined && !(plain(body.bust) && Object.keys(body.bust).every(k => ['x', 'y', 'radius'].includes(k)) && ['x', 'y', 'radius'].every(k => Number.isFinite(body.bust[k])) && body.bust.radius > 0)) fail(where, 'bust is { x, y, radius } or null');
+    const B = body.bust;
+    if (B !== null && B !== undefined && !(plain(B) && Object.keys(B).every(k => ['x', 'y', 'radius', 'forward', 'cleavage'].includes(k)) && ['x', 'y', 'radius'].every(k => Number.isFinite(B[k])) && B.radius > 0
+        && (B.forward === undefined || B.forward > 0) && (B.cleavage === undefined || B.cleavage >= 0))) fail(where, 'bust is { x, y, radius, forward?, cleavage? } or null');
     return body;
 }
 export function validateBodyBuild(build, where = 'body_build') {

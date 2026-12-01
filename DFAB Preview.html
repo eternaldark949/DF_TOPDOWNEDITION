@@ -14924,7 +14924,8 @@ Object.defineProperties(__exports, { "checkLook": { get: () => checkLook, enumer
 //                A humanoid's proportions in px, seen from above, +x forward, y across. Shoulder joints at
 //                ±shoulder (set shoulder_back behind the torso's centre), thighs at ±leg; the torso from upper_back to chest_front with half-breadths chest
 //                (front) and back (shoulder blades); the pelvis from hip_back to hip_front, hip_width at the
-//                hip bones, cleft the seat's notch; deltoid the shoulder cap's radius; bust { x, y, radius } or
+//                hip bones, cleft the seat's notch; deltoid the shoulder cap's radius; bust { x, y, radius, forward?, cleavage? } (two lobes centred at
+//                x, ±y, `radius` across and `forward` ahead, and the crease's length) or
 //                null; each limb its radii [near, belly, far] and where the belly is (0..1); hand and foot
 //                scale their size. The humanoid places its joints by them and its drawing reads them ("$leg").
 // body_build     { width?, depth?, head?, scale?: { <body number>: factor } }
@@ -14954,7 +14955,7 @@ const STRUCTURES = Object.freeze({
     material: 'How a substance looks and behaves: { fill?, stroke?, line_width?, line_cap?, line_join?, dash?, alpha?, blend?, shadow?, surface?: { friction?, restitution?, hit_sound?, hit_effect?, footstep? }, emits?, reflect?: true | { strength? (0..1), wet?, plane? } }; fill may be a colour, a gradient or a pattern { type: "pattern", image, repeat? }.',
     font: 'A font the UI\'s screens may name in their CSS: { family, src (a path or URL), weight?, style? }. Loaded with ui.addFonts(fontsOf(registry)).',
     screen: 'A UI screen (context) for the Basement UI: { name, items: [{ id, type, text?, value?, position?, style?, states?, animations?, on_click?, ... }], layout?, focus?, transition?, pauses_game?, controls?, modal?, closes_on_back?, open_with?, style?, css?, layer? }. Defined with ui.define(...screensOf(registry)).',
-    body: 'A humanoid\'s proportions in px: { shoulder, shoulder_back, deltoid, chest_front, chest, upper_back, back, bust: { x, y, radius } | null, hip_front, hip_back, hip_width, cleft, leg, thigh, calf, upper_arm, forearm ([near, belly, far] radii), thigh_belly, calf_belly, upper_arm_belly, forearm_belly (0..1), hand, foot (scale) }. Built with new humanoid(physics, { body, build }).',
+    body: 'A humanoid\'s proportions in px: { shoulder, shoulder_back, deltoid, chest_front, chest, upper_back, back, bust: { x, y, radius, forward?, cleavage? } | null, hip_front, hip_back, hip_width, cleft, leg, thigh, calf, upper_arm, forearm ([near, belly, far] radii), thigh_belly, calf_belly, upper_arm_belly, forearm_belly (0..1), hand, foot (scale) }. Built with new humanoid(physics, { body, build }).',
     body_build: 'Changes a body: { width?, depth?, head? (scale across, front to back, of the head), scale?: { <body number>: factor } }.',
     garment: 'Something a humanoid wears: { slot, components: [{ name, joint, layers }], values?: { <name>: colour }, chain?: { chain_id, joints, ...physical chain fields } }. Each component stands in for the body part of the same name; worn with humanoid.wear(id, { values }).',
     texture: 'A surface that repeats, drawn once per set of values and tiled: { size: [w, h] (world units), steps (drawing steps, "$name" read from values), values (the default colours), base (the colour shown until the tile is ready), pixels_per_unit? (default 4) }. A material repeats it with fill: { type: "pattern", texture, values?, scale?, rotation?, offset? }.',
@@ -15228,7 +15229,9 @@ function validateBody(body, where = 'body') {
     for (const key of BODY_LIMBS) if (!(body[key + '_belly'] >= 0 && body[key + '_belly'] <= 1)) fail(where, `${key}_belly is from 0 to 1`);
     if (!(body.chest_front > body.upper_back)) fail(where, 'chest_front is ahead of upper_back');
     if (!(body.hip_front > body.hip_back)) fail(where, 'hip_front is ahead of hip_back');
-    if (body.bust !== null && body.bust !== undefined && !(plain(body.bust) && Object.keys(body.bust).every(k => ['x', 'y', 'radius'].includes(k)) && ['x', 'y', 'radius'].every(k => Number.isFinite(body.bust[k])) && body.bust.radius > 0)) fail(where, 'bust is { x, y, radius } or null');
+    const B = body.bust;
+    if (B !== null && B !== undefined && !(plain(B) && Object.keys(B).every(k => ['x', 'y', 'radius', 'forward', 'cleavage'].includes(k)) && ['x', 'y', 'radius'].every(k => Number.isFinite(B[k])) && B.radius > 0
+        && (B.forward === undefined || B.forward > 0) && (B.cleavage === undefined || B.cleavage >= 0))) fail(where, 'bust is { x, y, radius, forward?, cleavage? } or null');
     return body;
 }
 function validateBodyBuild(build, where = 'body_build') {
@@ -15877,9 +15880,11 @@ __exports.default = {
    "upper_back": -7.2,
    "back": 8.8,
    "bust": {
-    "x": 5.4,
-    "y": 4.9,
-    "radius": 3.3
+    "x": 5.0,
+    "y": 4.7,
+    "radius": 5.3,
+    "forward": 4.4,
+    "cleavage": 2.6
    },
    "hip_front": 3.0,
    "hip_back": -9.0,
@@ -16722,8 +16727,8 @@ __exports.default = {
         {
          "shape": "line",
          "points": "$cleavage",
-         "stroke": "rgba(0,0,0,0.35)",
-         "line_width": 0.5
+         "stroke": "rgba(0,0,0,0.3)",
+         "line_width": 0.45
         }
        ]
       }
@@ -17016,6 +17021,7 @@ const TURN_CLIPS = [-1, 1].map(sign => ({
  * crease's points. The outlines are classic's: the chest across the front, the
  * shoulder joints, the shoulder blades and a shallow spine; the pelvis widest at the hip bones.
  */
+const LOBE_STEPS = 14, LOBE_OUT = 1.9;   // each lobe's outline: 14 points, from the notch round to 1.9 rad (just behind its middle, on the outside)
 function bodyValues(body, build = null) {
     validateBody(body); if (build) validateBodyBuild(build);
     const C = {};
@@ -17023,14 +17029,24 @@ function bodyValues(body, build = null) {
     for (const key of BODY_FIELDS.limbs) C[key] = [...body[key]];
     const { chest_front: tf, upper_back: tb, chest, back, shoulder: sh, shoulder_back: sb, deltoid: del, hip_front: hf, hip_back: hb, hip_width: hw, cleft } = C;
     const mirror = (front, side, end) => [front, ...side, end, ...side.slice().reverse().map(([x, y]) => [x, -y])].map(p => p.map(v => +v.toFixed(4)));
-    // With a bust the chest is two lobes with a notch between them (the cleavage), drawn into the outline itself.
-    const bust = body.bust ?? null, shoulders = [[tf - 2.6, chest], [del * .35 - sb, sh + del * .28], [-del * .65 - sb, sh + del * .12], [tb + 2, back], [tb, back * .42]];
-    const torso = bust
-        ? mirror([bust.x + bust.radius * .25, 0], [[bust.x + bust.radius * .9, bust.y - bust.radius * .75], [bust.x + bust.radius * 1.35, bust.y + bust.radius * .1], [bust.x + bust.radius * .6, bust.y + bust.radius * 1.05], ...shoulders], [tb + .35, 0])
-        : mirror([tf, 0], [[tf - .9, chest * .55], ...shoulders], [tb + .35, 0]);
+    // The torso's outline, front to back on the right (+y), mirrored. With a bust the chest is two lobes (ellipses
+    // centred at x, ±y, `radius` across and `forward` ahead) meeting at a notch on the middle line, the cleavage;
+    // past each lobe the outline runs back along the side of the chest to the shoulder. Sampled finely, so the
+    // drawing's smoothing keeps the lobes round and the notch sharp.
+    const bust = body.bust ?? null, shoulders = [[del * .35 - sb, sh + del * .28], [-del * .15 - sb, sh + del * .36], [-del * .65 - sb, sh + del * .12]];
+    const backs = [[tb + 2, back], [tb + .3, back * .7], [tb, back * .38]];
+    let torso, cleavage = [[0, 0], [0, 0]];
+    if (bust) {
+        const { x: bx, y: by, radius: rb } = bust, ra = bust.forward ?? rb, meet = by < rb ? -Math.asin(by / rb) : -Math.PI / 2, out = LOBE_OUT;
+        const notch = bx + ra * Math.cos(meet);
+        const lobe = Array.from({ length: LOBE_STEPS }, (_, i) => { const t = meet + (out - meet) * (i + 1) / LOBE_STEPS; return [bx + ra * Math.cos(t), by + rb * Math.sin(t)]; });
+        const end = lobe.at(-1), [fx, fy] = shoulders[0];
+        // the side of the chest: a little hollow under the arm on the way to the shoulder
+        const side = [[end[0] + (fx - end[0]) * .5, end[1] + (fy - end[1]) * .5 - .35]];
+        torso = mirror([notch, 0], [...lobe, ...side, ...shoulders, ...backs], [tb + .35, 0]);
+        cleavage = [[notch + .1, 0], [notch - (bust.cleavage ?? rb * .7), 0]].map(p => p.map(v => +v.toFixed(4)));
+    } else torso = mirror([tf, 0], [[tf - .9, chest * .55], [tf - 2.6, chest], ...shoulders, ...backs], [tb + .35, 0]);
     const pelvis = mirror([hf, 0], [[hf - .8, hw * .55], [hf - 3.2, hw * .93], [(hf + hb) / 2 - .6, hw], [hb + 2.4, hw * .86], [hb + .25, hw * .42]], [hb + cleft, 0]);
-    // the cleavage: a short crease back from the notch (none without a bust)
-    const notch = bust ? bust.x + bust.radius * .25 : 0, cleavage = bust ? [[notch + .2, 0], [notch - bust.radius * .45, 0]].map(p => p.map(v => +v.toFixed(4))) : [[0, 0], [0, 0]];
     return { ...C, torso, pelvis, cleavage, bust_x: bust?.x ?? 0, bust_y: bust?.y ?? 0, bust_radius: bust?.radius ?? 0 };
 }
 

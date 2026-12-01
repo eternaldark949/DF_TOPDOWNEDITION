@@ -10,7 +10,7 @@ test('the engine holds three bodies and five builds, every one well formed', () 
     assert.deepEqual(registry.listResources({ kind: 'body' }).sort(), ['engine:body_androgynous', 'engine:body_female', 'engine:body_male']);
     assert.equal(registry.listResources({ kind: 'body_build' }).length, 5);
     const her = registry.getResource('engine:body_female');
-    assert.equal(her.shoulder, 10.5); assert.deepEqual(her.bust, { x: 5.4, y: 4.9, radius: 3.3 });
+    assert.equal(her.shoulder, 10.5); assert.deepEqual(her.bust, { x: 5, y: 4.7, radius: 5.3, forward: 4.4, cleavage: 2.6 });
     assert.equal(registry.getResource('engine:body_male').bust, null);
 });
 

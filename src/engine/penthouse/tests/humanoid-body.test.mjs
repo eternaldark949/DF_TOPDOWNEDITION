@@ -22,11 +22,11 @@ test('a body places the shoulders and thighs and gives its drawing its numbers',
     near(at(p, her, 'hip_l')[1] - at(p, her, 'pelvis')[1], -5.4, 'her thighs hang at ±5.4');
     const values = her.entity.get('look').values;
     assert.deepEqual(values.thigh, [4.7, 4.5, 3.3]); assert.equal(values.thigh_belly, .28); assert.equal(values.hip_width, 12);
-    assert.deepEqual(values.torso[0], [6.225, 0], 'with a bust the torso outline starts at the notch between its lobes');
-    assert.ok(values.torso[2][0] > 9, 'and its lobes reach ahead of the chest');
+    assert.deepEqual(values.torso[0], [7.0335, 0], 'with a bust the torso outline starts at the notch between its lobes');
+    assert.ok(Math.max(...values.torso.map(p => p[0])) > 9, 'and its lobes reach ahead of the chest');
     assert.deepEqual(him.entity.get('look').values.torso[0], [6.6, 0], 'without one, at the chest front');
     assert.deepEqual(him.entity.get('look').values.cleavage, [[0, 0], [0, 0]]);
-    assert.equal(values.bust_radius, 3.3); assert.equal(him.entity.get('look').values.bust_radius, 0, 'a body without a bust has none');
+    assert.equal(values.bust_radius, 5.3); assert.equal(him.entity.get('look').values.bust_radius, 0, 'a body without a bust has none');
     assert.deepEqual(bodyValues(registry.getResource('engine:body_female')), Object.fromEntries(Object.entries(values).filter(([k]) => k in bodyValues(registry.getResource('engine:body_female')))));
     for (const person of [her, him, plain]) {
         const drawn = drawComponents(person.entity, registry, 1, { joints: name => p.rigs.getPose(person.entity, { world_space: true }).joints[name] });

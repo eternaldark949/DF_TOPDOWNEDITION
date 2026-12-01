@@ -36,6 +36,7 @@ const TURN_CLIPS = [-1, 1].map(sign => ({
  * crease's points. The outlines are classic's: the chest across the front, the
  * shoulder joints, the shoulder blades and a shallow spine; the pelvis widest at the hip bones.
  */
+const LOBE_STEPS = 14, LOBE_OUT = 1.9;   // each lobe's outline: 14 points, from the notch round to 1.9 rad (just behind its middle, on the outside)
 export function bodyValues(body, build = null) {
     validateBody(body); if (build) validateBodyBuild(build);
     const C = {};
@@ -43,14 +44,24 @@ export function bodyValues(body, build = null) {
     for (const key of BODY_FIELDS.limbs) C[key] = [...body[key]];
     const { chest_front: tf, upper_back: tb, chest, back, shoulder: sh, shoulder_back: sb, deltoid: del, hip_front: hf, hip_back: hb, hip_width: hw, cleft } = C;
     const mirror = (front, side, end) => [front, ...side, end, ...side.slice().reverse().map(([x, y]) => [x, -y])].map(p => p.map(v => +v.toFixed(4)));
-    // With a bust the chest is two lobes with a notch between them (the cleavage), drawn into the outline itself.
-    const bust = body.bust ?? null, shoulders = [[tf - 2.6, chest], [del * .35 - sb, sh + del * .28], [-del * .65 - sb, sh + del * .12], [tb + 2, back], [tb, back * .42]];
-    const torso = bust
-        ? mirror([bust.x + bust.radius * .25, 0], [[bust.x + bust.radius * .9, bust.y - bust.radius * .75], [bust.x + bust.radius * 1.35, bust.y + bust.radius * .1], [bust.x + bust.radius * .6, bust.y + bust.radius * 1.05], ...shoulders], [tb + .35, 0])
-        : mirror([tf, 0], [[tf - .9, chest * .55], ...shoulders], [tb + .35, 0]);
+    // The torso's outline, front to back on the right (+y), mirrored. With a bust the chest is two lobes (ellipses
+    // centred at x, ±y, `radius` across and `forward` ahead) meeting at a notch on the middle line, the cleavage;
+    // past each lobe the outline runs back along the side of the chest to the shoulder. Sampled finely, so the
+    // drawing's smoothing keeps the lobes round and the notch sharp.
+    const bust = body.bust ?? null, shoulders = [[del * .35 - sb, sh + del * .28], [-del * .15 - sb, sh + del * .36], [-del * .65 - sb, sh + del * .12]];
+    const backs = [[tb + 2, back], [tb + .3, back * .7], [tb, back * .38]];
+    let torso, cleavage = [[0, 0], [0, 0]];
+    if (bust) {
+        const { x: bx, y: by, radius: rb } = bust, ra = bust.forward ?? rb, meet = by < rb ? -Math.asin(by / rb) : -Math.PI / 2, out = LOBE_OUT;
+        const notch = bx + ra * Math.cos(meet);
+        const lobe = Array.from({ length: LOBE_STEPS }, (_, i) => { const t = meet + (out - meet) * (i + 1) / LOBE_STEPS; return [bx + ra * Math.cos(t), by + rb * Math.sin(t)]; });
+        const end = lobe.at(-1), [fx, fy] = shoulders[0];
+        // the side of the chest: a little hollow under the arm on the way to the shoulder
+        const side = [[end[0] + (fx - end[0]) * .5, end[1] + (fy - end[1]) * .5 - .35]];
+        torso = mirror([notch, 0], [...lobe, ...side, ...shoulders, ...backs], [tb + .35, 0]);
+        cleavage = [[notch + .1, 0], [notch - (bust.cleavage ?? rb * .7), 0]].map(p => p.map(v => +v.toFixed(4)));
+    } else torso = mirror([tf, 0], [[tf - .9, chest * .55], [tf - 2.6, chest], ...shoulders, ...backs], [tb + .35, 0]);
     const pelvis = mirror([hf, 0], [[hf - .8, hw * .55], [hf - 3.2, hw * .93], [(hf + hb) / 2 - .6, hw], [hb + 2.4, hw * .86], [hb + .25, hw * .42]], [hb + cleft, 0]);
-    // the cleavage: a short crease back from the notch (none without a bust)
-    const notch = bust ? bust.x + bust.radius * .25 : 0, cleavage = bust ? [[notch + .2, 0], [notch - bust.radius * .45, 0]].map(p => p.map(v => +v.toFixed(4))) : [[0, 0], [0, 0]];
     return { ...C, torso, pelvis, cleavage, bust_x: bust?.x ?? 0, bust_y: bust?.y ?? 0, bust_radius: bust?.radius ?? 0 };
 }
 

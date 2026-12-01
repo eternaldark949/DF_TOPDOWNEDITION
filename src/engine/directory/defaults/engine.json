@@ -609,9 +609,11 @@
    "upper_back": -7.2,
    "back": 8.8,
    "bust": {
-    "x": 5.4,
-    "y": 4.9,
-    "radius": 3.3
+    "x": 5.0,
+    "y": 4.7,
+    "radius": 5.3,
+    "forward": 4.4,
+    "cleavage": 2.6
    },
    "hip_front": 3.0,
    "hip_back": -9.0,
@@ -1454,8 +1456,8 @@
         {
          "shape": "line",
          "points": "$cleavage",
-         "stroke": "rgba(0,0,0,0.35)",
-         "line_width": 0.5
+         "stroke": "rgba(0,0,0,0.3)",
+         "line_width": 0.45
         }
        ]
       }
