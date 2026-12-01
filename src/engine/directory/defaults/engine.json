@@ -730,7 +730,13 @@
    "kind": "body_build",
    "width": 0.88,
    "depth": 0.92,
-   "head": 0.98
+   "head": 0.98,
+   "scale": {
+    "chest_front": 0.94,
+    "upper_back": 0.94,
+    "hip_front": 0.94,
+    "hip_back": 0.94
+   }
   },
   "build_athletic": {
    "kind": "body_build",
@@ -741,7 +747,9 @@
     "shoulder": 1.08,
     "deltoid": 1.064,
     "chest": 1.048,
-    "back": 1.056
+    "back": 1.056,
+    "chest_front": 1.06,
+    "upper_back": 1.05
    }
   },
   "build_curvy": {
@@ -751,9 +759,11 @@
    "head": 1,
    "scale": {
     "hip_width": 1.25,
-    "hip_back": 1.15,
+    "hip_back": 1.25,
     "leg": 1.125,
-    "cleft": 1.25
+    "cleft": 1.25,
+    "hip_front": 1.15,
+    "chest_front": 1.05
    }
   },
   "build_broad": {
@@ -765,7 +775,9 @@
     "shoulder": 1.1,
     "deltoid": 1.08,
     "chest": 1.06,
-    "back": 1.07
+    "back": 1.07,
+    "chest_front": 1.06,
+    "upper_back": 1.07
    }
   },
   "build_heavy": {
@@ -775,9 +787,11 @@
    "head": 1.05,
    "scale": {
     "hip_width": 1.1,
-    "hip_back": 1.06,
+    "hip_back": 1.1,
     "leg": 1.05,
-    "cleft": 1.1
+    "cleft": 1.1,
+    "chest_front": 1.1,
+    "hip_front": 1.3
    }
   },
   "door_double": {
