@@ -206,7 +206,7 @@ export class humanoid {
     /**
      * Puts on a garment by its resource id. It fills its own slot, taking off what was there; its parts
      * stand in for the body's parts of the same names, and `values` colour it over the garment's defaults.
-     * A garment with a chain swings it.
+     * A garment with a chain swings it; one with a cloth trails it, the cloth's anchors moving with the body.
      */
     wear(garment, { values = {} } = {}) {
         const record = this.#garment(garment);
@@ -220,8 +220,10 @@ export class humanoid {
     takeOff(slot) {
         const worn = this.#worn.get(slot);
         if (!worn) return this;
-        const { chain } = this.#garment(worn.garment);
+        const { chain, cloth } = this.#garment(worn.garment);
         if (chain) this.#physics.rigs.removePhysicalChain(this.entity, chain.chain_id);
+        const mesh = cloth ? this.#physics.findCloth(this.entity, cloth.name) : null;
+        if (mesh !== null) this.#physics.removeCloth(mesh);
         this.#worn.delete(slot); this.#dress();
         return this;
     }
@@ -257,8 +259,13 @@ export class humanoid {
         this.entity.set('look', { ...this.#own.look, values });
         this.entity.set(WARDROBE, { look: structuredClone(this.#own.look), worn: structuredClone([...this.#worn.values()]) });
     }
-    #hang({ chain }) {
+    #hang({ chain, cloth }) {
         if (chain && !this.#physics.rigs.getPhysicalChains(this.entity).some(current => current.chain_id === chain.chain_id)) this.#physics.rigs.createPhysicalChain(this.entity, structuredClone(chain));
+        // A cloth's points are px at height 1 around the body: at its rig's scale (height, depth, width) they lie round this one.
+        if (cloth && this.#physics.findCloth(this.entity, cloth.name) === null) {
+            const [sx, sy] = this.rig.definition.toJSON().joints.find(joint => joint.parent == null).scale ?? [1, 1];
+            this.#physics.createCloth({ ...structuredClone(cloth), points: cloth.points.map(([x, y]) => [x * sx, y * sy]), owner: this.entity });
+        }
     }
 
     /** Removes the body, which removes its rig, IK goals and physical arms. */

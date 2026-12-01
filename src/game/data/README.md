@@ -88,18 +88,23 @@ are the source; edit them, not the classic data.
   any bottom `$bottom` and `$bottom_seam`, shoes `$shoes` and `$shoes_sheen`, hair `$hair`, `$hair_sheen` and `$hair_tie`.
   `ruffle_top` (top) is the first garment drawn from a new design rather than classic: an off-shoulder top with a ruffled
   band over the bust (each lobe covered in its own space, `$bust_x`/`$bust_y` scaled by `$bust_forward`/`$bust_radius`), a
-  frill round the torso and puffed sleeves, the shoulders and arms bare. It has no cosmetic in the catalog yet.
+  frill round the torso and puffed sleeves, the shoulders and arms bare. `ruffle_gown` (bottom) goes under it: a floor-length
+  gown seen from above as its hem on the floor (beaded like the top's frill, `$bottom_shade` with faint folds), the bell
+  halfway up and the hips on top, the thighs and shins inside it in the gown's fabric so a stride pushes the skirt out, and a
+  sweep train: a `cloth` of 16 points (4 across, 4 back, the front row anchored under the back of the hem, threads `slack`,
+  `settle` 5) drawn through the cloth with `mesh` steps (its fill, its beaded edge and two folds). It reads `$bottom`,
+  `$bottom_shade` and `$bottom_seam`.
   A garment is named for its classic type (a wig is `hair_<type>`, hosiery `hose_<style>`). Garments draw on the body's
   numbers (`$torso`, `$pelvis`, the torso outline already shaped by the bust, the bust's `$bust_x`, `$bust_y`, `$bust_radius`, `$deltoid`, limb radii such as `$thigh` with `$thigh_belly`, and `$foot` to size shoes), so
   they fit any body. The preview walker is `engine:body_female` (its template's `body` asset).
-- `libraries/cosmetics.json`: every classic cosmetic, all 98, in `catalog` (`kind: cosmetic_catalog`, `items` by the classic
+- `libraries/cosmetics.json`: every classic cosmetic, all 98, and the ones made since (`outfit_glam_goddess_ivory`, Glam Goddess (Ivory): the ruffle top, the ruffle gown and ivory heels), in `catalog` (`kind: cosmetic_catalog`, `items` by the classic
   ids), converted by `cosmetics_kit.py` (kept with the project's tools) from `reference/classic/game-db/cast.json`. Each keeps
   its `category`, `name`, `description` and `price` (and `default`, `crafted`, `pairs_with`, `options`), and does one thing:
   `wear` (a list of `{ garment, values, details? }`, each put on with `humanoid.wear(garment, {values})`; `details` keeps the
   classic's fabric, finish, material, hem and length words for when garments have materials), `look` (a skin: `{ skin }`,
   set with `setLook`), `voice` (`{ caption_color }`, for the audio service) or `held` (`{ object, hand, values }`). A garment
   not built yet is still named, so a cosmetic is ready once all its garments exist: today the two long-sleeve Sorcerer
-  outfits, the ponytail and every skin. The classic list gives one colour per piece; seams and sheens are the Sorcerer port's
+  outfits, Glam Goddess (Ivory), the ponytail and every skin. The classic list gives one colour per piece; seams and sheens are the Sorcerer port's
   fixed lift toward lavender (top seam +30, +25, +36 in red, green, blue; bottom seam +31, +27, +33; shoe sheen +63, +54,
   +67; hair sheen +43, +34, +51; hair tie +20, +12, +28), so the Sorcerer converts to exactly its port's colours.
 - `libraries/screens.json`: the game's screens for the engine UI, after the classic's look: the main menu (`main`), the pause

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { physicsSystem } from '../../basement/physics/index.mjs';
 import { createEngineRegistry } from '../../directory/index.mjs';
 import { humanoid } from '../index.mjs';
+import { drawComponents } from '../../basement/rendering/index.mjs';
 
 const limb = (name, joint, fill) => ({ name, joint, layers: [{ layer: 0, height: '-4 cm', thickness: '8 cm', steps: [{ shape: 'limb', from: [0, 0], to: [14, 0], radii: [3.8, 3.6, 2.75], belly_at: 0.35, fill }] }] });
 const closet = {
@@ -14,12 +15,21 @@ const closet = {
         vest: { kind: 'garment', slot: 'top', components: [{ name: 'torso', joint: 'torso', layers: [{ layer: 0, height: '-30 cm', thickness: '52 cm', steps: [{ shape: 'ellipse', radius_x: 7, radius_y: 12, fill: '$top' }] }] }], values: { top: '#604020' } },
         boots: { kind: 'garment', slot: 'shoes', components: [limb('foot_l', 'foot_l', '$shoes'), limb('foot_r', 'foot_r', '$shoes')] },
         scarf: { kind: 'garment', slot: 'neck', components: [limb('scarf', 'torso', '$scarf')], values: { scarf: '#aa2030' }, chain: { chain_id: 'scarf', joints: ['shoulder_l', 'elbow_l', 'hand_l'], radius: 1, mass: 0.05 } },
-        tail: { kind: 'garment', slot: 'hair', components: [limb('tail', 'tail_0', '$hair')] }
+        tail: { kind: 'garment', slot: 'hair', components: [limb('tail', 'tail_0', '$hair')] },
+        // a train: two columns of cloth trailing 20 px behind the hips, drawn through the cloth
+        train: { kind: 'garment', slot: 'bottom', values: { bottom: '#eeeeee' },
+            components: [{ name: 'train', joint: 'pelvis', layers: [{ layer: 0, height: '-92 cm', thickness: '1 cm', steps: [
+                { shape: 'polygon', points: [[-6, -4], [-6, 4], [-26, 4], [-26, -4]], mesh: { name: 'train', vertices: [0, 1, 3, 2] }, fill: '$bottom' }] }] }],
+            cloth: { name: 'train', points: [[-6, -4], [-6, 4], [-26, -4], [-26, 4]], edges: [[0, 2], [1, 3], [2, 3], [0, 3], [1, 2]], anchors: [0, 1], settle: 5, slack: true, damping: 4, mass: 0.04 } }
     }
 };
 const world = () => new physicsSystem({ asset_library: createEngineRegistry({ libraries: [closet] }) });
 const parts = person => Object.fromEntries(person.entity.get('components').map(c => [c.name, c]));
 const steps = (p, person, n) => { for (let i = 0; i < n; i++) { person.updateState(); p.updateState(); } };
+const walk = (p, person, n, speed, turn = 0) => { for (let i = 0; i < n; i++) { const r = person.entity.rotation; person.entity.body.setLinearVelocity([Math.cos(r) * speed, Math.sin(r) * speed]); person.entity.body.setAngularVelocity(turn); person.updateState(); p.updateState(); } };
+// a point of the train in the body's own frame (+x ahead, +y to its left)
+const behind = (p, person, i) => { const id = p.findCloth(person.entity, 'train'), [x, y] = p.getClothState(id)[i].position, [ex, ey] = person.entity.position, r = person.entity.rotation;
+    return [(x - ex) * Math.cos(r) + (y - ey) * Math.sin(r), -(x - ex) * Math.sin(r) + (y - ey) * Math.cos(r)]; };
 
 test('a garment stands in for the body parts it names, coloured by its values over its defaults', () => {
     const p = world(), person = new humanoid(p, { position: [0, 0] }), own = parts(person);
@@ -65,6 +75,33 @@ test('a garment with a chain swings it, and taking it off removes it', () => {
     assert.ok(!person.entity.hasComponent('scarf'));
 });
 
+test('a garment with a cloth trails it behind the body: it drags on a walk, swings out on a turn, settles when they stop, and goes when it comes off', () => {
+    const p = world(), person = new humanoid(p, { position: [0, 0] }).wear('closet:train'), id = p.findCloth(person.entity, 'train');
+    assert.notEqual(id, null, 'the train is a cloth the body carries, by its name');
+    walk(p, person, 90, 70);
+    const tail = behind(p, person, 2);
+    assert.ok(tail[0] < -20, `walking, it trails behind (${tail[0].toFixed(1)})`);
+    walk(p, person, 30, 70, -2);
+    const swung = behind(p, person, 2)[1] + 4;
+    assert.ok(Math.abs(swung) > 3, `turning, it swings out to the side, lagging the turn (${swung.toFixed(1)})`);
+    walk(p, person, 240, 0);
+    const back = behind(p, person, 2);
+    assert.ok(Math.hypot(back[0] + 26, back[1] + 4) < 1.5, `stopped, it lies back where it rests (${back.map(v => v.toFixed(1))})`);
+    person.takeOff('bottom');
+    assert.equal(p.findCloth(person.entity, 'train'), null); assert.equal(p.getStatistics().constraints, 0);
+});
+
+test('a cloth step draws through the cloth where it lies, and its own rest points where there is none', () => {
+    const p = world(), person = new humanoid(p, { position: [0, 0] }).wear('closet:train'), id = p.findCloth(person.entity, 'train');
+    walk(p, person, 40, 70, 1.5);
+    const pose = p.rigs.getPose(person.entity, { world_space: true }).joints, joints = name => pose[name];
+    const corners = part => part.packets[0].commands ?? part.packets[0];
+    const live = drawComponents(person.entity, p.elements.asset_library, 1, { joints, meshes: name => name === 'train' ? p.getClothState(id).map(s => s.position) : null }).find(part => part.component === 'train');
+    const rest = drawComponents(person.entity, p.elements.asset_library, 1, { joints }).find(part => part.component === 'train');
+    assert.notDeepEqual(corners(live), corners(rest), 'the swinging train draws where the cloth is, not at rest');
+    assert.throws(() => drawComponents(person.entity, p.elements.asset_library, 1, { joints, meshes: () => [[0, 0]] }), /no vertex/);
+});
+
 test('a saved person comes back dressed, and can change again', () => {
     const p = world(), person = new humanoid(p, { position: [0, 0] }).setLook({ skin: '#4a2c1d' }).wear('closet:vest').wear('closet:scarf');
     steps(p, person, 5);
@@ -73,6 +110,10 @@ test('a saved person comes back dressed, and can change again', () => {
     assert.deepEqual(again.wearing, { top: 'closet:vest', neck: 'closet:scarf' });
     assert.deepEqual(parts(again), parts(person));
     assert.equal(copy.rigs.getPhysicalChains(again.entity).length, 1, 'its scarf still swings');
+    again.wear('closet:train'); steps(copy, again, 3);
+    const third = world(); third.loadPhysicsState(copy.savePhysicsState());
+    const trained = new humanoid(third, { entity: third.elements.fetchEntity(person.entity.entity_id) });
+    assert.notEqual(third.findCloth(trained.entity, 'train'), null, 'a saved train comes back, once');
     again.takeOff('top');
     assert.equal(again.entity.get('look').values.skin, '#4a2c1d', 'its own look came back with it');
     assert.equal(parts(again).torso.layers[0].steps[0].shape, 'curve', 'and its own torso');

@@ -63,7 +63,12 @@ export class particlePhysics {
         const anchor_set = new Set(anchors);
         const mass = number(packet.mass ?? 0.1, 'mass', 1e-7), radius = number(packet.radius ?? 0.2, 'radius', 1e-7);
         const stiffness = number(packet.stiffness ?? 30, 'stiffness', 0), damping = number(packet.damping ?? 3, 'damping', 0), wind = vector(packet.wind ?? [0, 0]);
+        const settle = number(packet.settle ?? 0, 'settle', 0), slack = packet.slack ?? false, name = packet.name ?? null;
+        if (typeof slack !== 'boolean') throw new TypeError('Cloth slack must be a boolean');
+        if (name !== null && (typeof name !== 'string' || !name)) throw new TypeError('A cloth name is a string');
         const owner = packet.owner ? this.world._record(packet.owner.body ?? packet.owner) : null;
+        if (settle && !owner) throw new TypeError('A cloth settles toward its owner: settle needs an owner');
+        if (name !== null && owner && this.findCloth(owner.handle, name) !== null) throw new TypeError(`Its owner already has a cloth named ${name}`);
         const local_points = clone(points), bodies = [], constraints = [], id = this.next_id++;
         try {
             for (let i = 0; i < points.length; i++) bodies.push(this.world.createBody({
@@ -73,8 +78,8 @@ export class particlePhysics {
                 collision_mask: packet.collide ? packet.collision_mask ?? (BODY_GROUP.ALL & ~BODY_GROUP.PARTICLE) : 0, query_mask: packet.collide ? BODY_GROUP.ALL : 0, collision_exclusions: owner ? [owner.id] : [],
                 axis_lock: { rotation: true }, linear_damping: damping,
             }));
-            for (const [a, b] of edges) constraints.push(this.world.createConstraint({ constraint_type: 'distance', body_a: bodies[a], body_b: bodies[b], rest_length: length(sub(points[a], points[b])), stiffness }));
-            const cloth = { bodies, constraints, anchors, local_points, owner_id: owner?.id ?? null, wind };
+            for (const [a, b] of edges) constraints.push(this.world.createConstraint({ constraint_type: 'distance', body_a: bodies[a], body_b: bodies[b], rest_length: length(sub(points[a], points[b])), stiffness, slack }));
+            const cloth = { bodies, constraints, anchors, local_points, owner_id: owner?.id ?? null, wind, settle, name };
             this.cloths.set(id, cloth); this._indexCloth(id, cloth); return id;
         } catch (error) { for (const c of constraints) this.world.removeConstraint(c); for (const b of bodies) this.world.removeBody(b); throw error; }
     }
@@ -91,9 +96,16 @@ export class particlePhysics {
         const c = this.cloths.get(cloth_id); if (!c) throw new Error('Unknown cloth');
         const value = vector(wind); this.world._mutate(() => { c.wind = value; });
     }
-    getClothState(cloth_id, results = []) {
+    /** The id of the cloth named `name` that `owner` carries, or null. */
+    findCloth(owner, name) {
+        const id = this.world._record(owner.body ?? owner).id;
+        for (const cloth_id of this.owner_cloths.get(id) ?? []) if (this.cloths.get(cloth_id).name === name) return cloth_id;
+        return null;
+    }
+    /** Each vertex's body state; with `blend` (0..1), where it is drawn between the last two steps. */
+    getClothState(cloth_id, results = [], blend = null) {
         const c = this.cloths.get(cloth_id); if (!c) throw new Error('Unknown cloth');
-        results.length = 0; for (const b of c.bodies) results.push(b.getState()); return results;
+        results.length = 0; for (const b of c.bodies) results.push(blend === null ? b.getState() : b.getRenderState(blend)); return results;
     }
     removeCloth(cloth_id) {
         const c = this.cloths.get(cloth_id); if (!c) return;
@@ -116,10 +128,14 @@ export class particlePhysics {
         for (const [id, c] of this.cloths) {
             const owner = c.owner_id === null ? null : this.world.fetchBody(c.owner_id);
             if (c.owner_id !== null && !owner) { this.removeCloth(id); continue; }
-            for (const b of c.bodies) {
+            const home = c.settle && owner ? this.world._record(owner) : null;
+            for (const [i, b] of c.bodies.entries()) {
                 const r = this.world._record(b);
                 if (r.config.physics_type === 'static') continue;
                 r.force = add(r.force, c.wind);
+                // Settling: each free point is pulled back toward where it lies on its owner at rest, as a spring of
+                // `settle` per second squared, so a train fans out again behind someone who stops.
+                if (home) { const [x, y] = add(home.position, rotate(c.local_points[i], home.rotation)), k = c.settle * r.config.mass; r.force = add(r.force, [(x - r.position[0]) * k, (y - r.position[1]) * k]); }
                 if (length(c.wind)) { r.sleeping = false; r.sleep_time = 0; }
             }
         }

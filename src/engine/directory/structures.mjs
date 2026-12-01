@@ -28,11 +28,14 @@
 //                The leaves that fill a door's opening, positions as [fraction of the opening, px]
 //                from its start. A map door names the kind in its `type`. The Basement map builder
 //                has the full rules and the built-in kinds (plain, sliding, hinged, arch).
-// garment        { slot, components: [component], values?: { <name>: colour }, chain? }
+// garment        { slot, components: [component], values?: { <name>: colour }, chain?, cloth? }
 //                Something a humanoid wears: the body parts it brings, each a component on a rig joint
 //                named as the body part it stands in for (a skirt's `pelvis`, `thigh_l` …), the colours
 //                its steps read ("$top") with their defaults, and an optional physical chain for what
-//                swings (a ponytail). One garment fills one `slot`; any name is a slot.
+//                swings (a ponytail) and an optional cloth mesh for what trails and drapes (a train): its points
+//                in px around the body (+x forward, at height 1), the edges between them and the anchored ones,
+//                which move with the body. A step with `mesh: { name, vertices }` draws through the cloth's points.
+//                One garment fills one `slot`; any name is a slot.
 // body           { shoulder, shoulder_back, deltoid, chest_front, chest, upper_back, back, bust, hip_front, hip_back, hip_width, cleft, leg,
 //                  thigh, thigh_belly, calf, calf_belly, upper_arm, upper_arm_belly, forearm, forearm_belly, hand, foot }
 //                A humanoid's proportions in px, seen from above, +x forward, y across. Shoulder joints at
@@ -71,7 +74,7 @@ export const STRUCTURES = Object.freeze({
     screen: 'A UI screen (context) for the Basement UI: { name, items: [{ id, type, text?, value?, position?, style?, states?, animations?, on_click?, ... }], layout?, focus?, transition?, pauses_game?, controls?, modal?, closes_on_back?, open_with?, style?, css?, layer? }. Defined with ui.define(...screensOf(registry)).',
     body: 'A humanoid\'s proportions in px: { shoulder, shoulder_back, deltoid, chest_front, chest, upper_back, back, bust: { x, y, radius, forward?, cleavage? } | null, hip_front, hip_back, hip_width, cleft, leg, thigh, calf, upper_arm, forearm ([near, belly, far] radii), thigh_belly, calf_belly, upper_arm_belly, forearm_belly (0..1), hand, foot (scale) }. Built with new humanoid(physics, { body, build }).',
     body_build: 'Changes a body: { width?, depth?, head? (scale across, front to back, of the head), scale?: { <body number>: factor } }.',
-    garment: 'Something a humanoid wears: { slot, components: [{ name, joint, layers }], values?: { <name>: colour }, chain?: { chain_id, joints, ...physical chain fields } }. Each component stands in for the body part of the same name; worn with humanoid.wear(id, { values }).',
+    garment: 'Something a humanoid wears: { slot, components: [{ name, joint, layers }], values?: { <name>: colour }, chain?: { chain_id, joints, ...physical chain fields }, cloth?: { name, points, edges, anchors, ...cloth fields } }. Each component stands in for the body part of the same name; worn with humanoid.wear(id, { values }).',
     texture: 'A surface that repeats, drawn once per set of values and tiled: { size: [w, h] (world units), steps (drawing steps, "$name" read from values), values (the default colours), base (the colour shown until the tile is ready), pixels_per_unit? (default 4) }. A material repeats it with fill: { type: "pattern", texture, values?, scale?, rotation?, offset? }.',
 });
 
@@ -309,11 +312,12 @@ export function validateFont(resource, where = 'font') {
     if (resource.style !== undefined && !['normal', 'italic', 'oblique'].includes(resource.style)) fail(where, 'style is normal, italic or oblique');
     return resource;
 }
-const GARMENT_FIELDS = ['kind', 'slot', 'components', 'values', 'chain'];
+const GARMENT_FIELDS = ['kind', 'slot', 'components', 'values', 'chain', 'cloth'];
+const CLOTH_FIELDS = ['name', 'points', 'edges', 'anchors', 'mass', 'radius', 'stiffness', 'damping', 'settle', 'slack', 'wind'];
 /** Throws unless `garment` is a garment: a slot, its components on rig joints, colour values and an optional chain. Returns it. */
 export function validateGarment(garment, where = 'garment') {
-    if (!plain(garment)) fail(where, 'a garment is { slot, components, values?, chain? }');
-    for (const key of Object.keys(garment)) if (!GARMENT_FIELDS.includes(key)) fail(where, `unknown field ${key} (a garment holds slot, components, values, chain)`);
+    if (!plain(garment)) fail(where, 'a garment is { slot, components, values?, chain?, cloth? }');
+    for (const key of Object.keys(garment)) if (!GARMENT_FIELDS.includes(key)) fail(where, `unknown field ${key} (a garment holds slot, components, values, chain, cloth)`);
     if (!name(garment.slot)) fail(where, 'slot names what it fills (top, bottom, shoes, hair …)');
     if (!Array.isArray(garment.components) || !garment.components.length) fail(where, 'components lists the body parts it brings');
     let parts;
@@ -326,6 +330,19 @@ export function validateGarment(garment, where = 'garment') {
     if (garment.chain !== undefined) {
         const { chain } = garment;
         if (!plain(chain) || !name(chain.chain_id) || !Array.isArray(chain.joints) || chain.joints.length < 2 || !chain.joints.every(name)) fail(where, 'chain is { chain_id, joints: [two or more joint names], ... }');
+    }
+    if (garment.cloth !== undefined) {
+        const { cloth } = garment, point = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite), n = cloth?.points?.length ?? 0, vertex = i => Number.isInteger(i) && i >= 0 && i < n;
+        if (!plain(cloth)) fail(where, 'cloth is { name, points, edges, anchors, ... }');
+        for (const key of Object.keys(cloth)) if (!CLOTH_FIELDS.includes(key)) fail(where, `unknown cloth field ${key} (a cloth holds ${CLOTH_FIELDS.join(', ')})`);
+        if (!name(cloth.name)) fail(where, 'cloth.name names the mesh its steps draw through');
+        if (!Array.isArray(cloth.points) || n < 2 || !cloth.points.every(point)) fail(where, 'cloth.points are [x, y] px around the body, two or more');
+        if (!Array.isArray(cloth.edges) || !cloth.edges.every(e => Array.isArray(e) && e.length === 2 && e.every(vertex) && e[0] !== e[1])) fail(where, 'cloth.edges are [vertex, vertex] pairs');
+        if (!Array.isArray(cloth.anchors) || !cloth.anchors.length || !cloth.anchors.every(vertex) || new Set(cloth.anchors).size !== cloth.anchors.length) fail(where, 'cloth.anchors are the vertices that move with the body, one or more');
+        for (const key of ['mass', 'radius']) if (cloth[key] !== undefined && !(Number.isFinite(cloth[key]) && cloth[key] > 0)) fail(where, `cloth.${key} is above 0`);
+        for (const key of ['stiffness', 'damping', 'settle']) if (cloth[key] !== undefined && !(Number.isFinite(cloth[key]) && cloth[key] >= 0)) fail(where, `cloth.${key} is 0 or more`);
+        if (cloth.slack !== undefined && typeof cloth.slack !== 'boolean') fail(where, 'cloth.slack is true or false');
+        if (cloth.wind !== undefined && !point(cloth.wind)) fail(where, 'cloth.wind is [x, y]');
     }
     return garment;
 }

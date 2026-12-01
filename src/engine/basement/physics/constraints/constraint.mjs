@@ -16,7 +16,7 @@ export const constraintRecord = c => records.get(c);
 function validate(world, packet) {
     const config = { constraint_type: 'distance', local_anchor_a: [0, 0], local_anchor_b: [0, 0], world_target: [0, 0], rest_length: 0,
         stiffness: 30, damping: 4, target_rotation: 0, min_rotation: -Math.PI, max_rotation: Math.PI, motor_speed: 0, max_torque: 0,
-        local_axis: [1, 0], min_translation: 0, max_translation: 100, max_force: 0, spring_stiffness: 0, spring_damping: 0, one_way: false,
+        local_axis: [1, 0], min_translation: 0, max_translation: 100, max_force: 0, spring_stiffness: 0, spring_damping: 0, one_way: false, slack: false,
         break_impulse: null, ...clone({ ...packet, body_a: undefined, body_b: undefined }) };
     if (!['distance', 'spring', 'hinge', 'attachment', 'drag', 'slider'].includes(config.constraint_type)) throw new TypeError('Invalid constraint_type');
     for (const k of ['local_anchor_a', 'local_anchor_b', 'world_target']) config[k] = vector(config[k]);
@@ -29,6 +29,7 @@ function validate(world, packet) {
     for (const k of ['target_rotation', 'min_rotation', 'max_rotation', 'motor_speed']) number(config[k], k);
     if (config.break_impulse !== null) number(config.break_impulse, 'break_impulse', 0);
     if (typeof config.one_way !== 'boolean') throw new TypeError('one_way must be a boolean');
+    if (typeof config.slack !== 'boolean') throw new TypeError('slack must be a boolean');
     if (config.min_rotation > config.max_rotation) throw new TypeError('Reversed angular limits');
     const a = world._record(referenceBody(packet.body_a)), b = packet.body_b ? world._record(referenceBody(packet.body_b)) : null;
     config.body_a = a.id; config.body_b = b?.id ?? null;
@@ -52,6 +53,7 @@ export class constraintSolver {
         if (c.constraint_type === 'hinge' || c.constraint_type === 'attachment') { solvePin(r, dt, ra, rb, ca, cb, d); solveAngle(r, dt); finish(r); return; }
         const rest = c.constraint_type === 'distance' || c.constraint_type === 'spring' ? c.rest_length : 0;
         const error = distance - rest;
+        if (c.slack && error <= 0) { finish(r); return; }   // a slack rope or cloth thread pulls but never pushes
         const ax = inverseMass(a, 'x'), ay = inverseMass(a, 'y'), bx = inverseMass(bm, 'x'), by = inverseMass(bm, 'y');
         const ia = inverseInertia(a), ib = inverseInertia(bm);
         const den = (ax + bx) * n[0] ** 2 + (ay + by) * n[1] ** 2 + cross(ca, n) ** 2 * ia + cross(cb, n) ** 2 * ib;

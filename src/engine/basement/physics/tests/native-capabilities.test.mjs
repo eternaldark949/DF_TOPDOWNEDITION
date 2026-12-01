@@ -76,6 +76,19 @@ test('cloth anchors follow their registered owner, use shared contacts, and clea
     step(p, 10); step(q, 10); assert.deepEqual(q.getClothState(cloth), p.getClothState(cloth));
     actor.destroy(); step(p, 2); assert.equal(p.getStatistics().bodies, 0); assert.equal(p.getStatistics().constraints, 0);
 });
+test('a named cloth is found on its owner; slack threads pull but never push; a settling cloth comes back to its rest shape', () => {
+    const p = new physicsSystem(), actor = p.createEntity({ kind: 'character', position: [0, 0] });
+    const rope = p.createCloth({ owner: actor, name: 'train', points: [[0, 0], [-10, 0]], anchors: [0], edges: [[0, 1]], slack: true, settle: 4 });
+    assert.equal(p.findCloth(actor, 'train'), rope); assert.equal(p.findCloth(actor, 'veil'), null);
+    assert.throws(() => p.createCloth({ owner: actor, name: 'train', points: [[0, 0]] }), /already has a cloth named train/);
+    assert.throws(() => p.createCloth({ points: [[0, 0]], settle: 1 }), /settle needs an owner/);
+    assert.throws(() => p.createCloth({ points: [[0, 0], [1, 0]], edges: [[0, 1]], slack: 'yes' }), /slack/);
+    actor.setPosition([-6, 0]); step(p);   // the owner steps back onto its train: a slack thread folds instead of shoving it away
+    close(p.getClothState(rope)[1].position[0], -10, 0.05);
+    step(p, 240); close(p.getClothState(rope)[1].position[0], -16, 0.3);   // and it settles back 10 behind its owner
+    const saved = p.savePhysicsState(), q = new physicsSystem(); q.loadPhysicsState(saved);
+    assert.equal(q.findCloth(q.elements.fetchEntity(actor.entity_id), 'train'), rope, 'a saved cloth keeps its name');
+});
 test('invalid cloth meshes leave no orphan bodies or constraints', () => {
     const p = new physicsSystem();
     for (const packet of [{ points: [[0, 0]], edges: [[0, 2]] }, { points: [[0, 0]], anchors: [0, 0] }, { points: [[0, 0]], mass: -1 }]) assert.throws(() => p.createCloth(packet));
