@@ -31,8 +31,9 @@ const TURN_CLIPS = [-1, 1].map(sign => ({
 /**
  * The values a body's drawing reads, for a `body` changed by a `build` (both Directory records; the build
  * may be null): each number of the body by its name, a limb's radii as [near, belly, far], the torso's and
- * the pelvis's outlines as curve points (`torso`, `pelvis`), and the bust (`bust_x`, `bust_y`, `bust_radius`:
- * 0 when the body has none) for a garment that shows it. The outlines are classic's: the chest across the front, the
+ * the pelvis's outlines as curve points (`torso`, `pelvis`), the bust (`bust_x`, `bust_y`, `bust_radius`: 0 when
+ * the body has none; a bust is drawn into the torso's outline as two lobes and a notch) and the `cleavage`
+ * crease's points. The outlines are classic's: the chest across the front, the
  * shoulder joints, the shoulder blades and a shallow spine; the pelvis widest at the hip bones.
  */
 export function bodyValues(body, build = null) {
@@ -42,10 +43,15 @@ export function bodyValues(body, build = null) {
     for (const key of BODY_FIELDS.limbs) C[key] = [...body[key]];
     const { chest_front: tf, upper_back: tb, chest, back, shoulder: sh, shoulder_back: sb, deltoid: del, hip_front: hf, hip_back: hb, hip_width: hw, cleft } = C;
     const mirror = (front, side, end) => [front, ...side, end, ...side.slice().reverse().map(([x, y]) => [x, -y])].map(p => p.map(v => +v.toFixed(4)));
-    const torso = mirror([tf, 0], [[tf - .9, chest * .55], [tf - 2.6, chest], [del * .35 - sb, sh + del * .28], [-del * .65 - sb, sh + del * .12], [tb + 2, back], [tb, back * .42]], [tb + .35, 0]);
+    // With a bust the chest is two lobes with a notch between them (the cleavage), drawn into the outline itself.
+    const bust = body.bust ?? null, shoulders = [[tf - 2.6, chest], [del * .35 - sb, sh + del * .28], [-del * .65 - sb, sh + del * .12], [tb + 2, back], [tb, back * .42]];
+    const torso = bust
+        ? mirror([bust.x + bust.radius * .25, 0], [[bust.x + bust.radius * .9, bust.y - bust.radius * .75], [bust.x + bust.radius * 1.35, bust.y + bust.radius * .1], [bust.x + bust.radius * .6, bust.y + bust.radius * 1.05], ...shoulders], [tb + .35, 0])
+        : mirror([tf, 0], [[tf - .9, chest * .55], ...shoulders], [tb + .35, 0]);
     const pelvis = mirror([hf, 0], [[hf - .8, hw * .55], [hf - 3.2, hw * .93], [(hf + hb) / 2 - .6, hw], [hb + 2.4, hw * .86], [hb + .25, hw * .42]], [hb + cleft, 0]);
-    const bust = body.bust ?? null;
-    return { ...C, torso, pelvis, bust_x: bust?.x ?? 0, bust_y: bust?.y ?? 0, bust_radius: bust?.radius ?? 0 };
+    // the cleavage: a short crease back from the notch (none without a bust)
+    const notch = bust ? bust.x + bust.radius * .25 : 0, cleavage = bust ? [[notch + .2, 0], [notch - bust.radius * .45, 0]].map(p => p.map(v => +v.toFixed(4))) : [[0, 0], [0, 0]];
+    return { ...C, torso, pelvis, cleavage, bust_x: bust?.x ?? 0, bust_y: bust?.y ?? 0, bust_radius: bust?.radius ?? 0 };
 }
 
 export class humanoid {

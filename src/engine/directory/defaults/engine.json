@@ -1452,27 +1452,10 @@
          "fill": "$shirt"
         },
         {
-         "shape": "circle",
-         "x": "$bust_x",
-         "y": "$bust_y",
-         "radius": "$bust_radius",
-         "fill": "$shirt"
-        },
-        {
-         "shape": "group",
-         "scale": [
-          1,
-          -1
-         ],
-         "steps": [
-          {
-           "shape": "circle",
-           "x": "$bust_x",
-           "y": "$bust_y",
-           "radius": "$bust_radius",
-           "fill": "$shirt"
-          }
-         ]
+         "shape": "line",
+         "points": "$cleavage",
+         "stroke": "rgba(0,0,0,0.35)",
+         "line_width": 0.5
         }
        ]
       }
