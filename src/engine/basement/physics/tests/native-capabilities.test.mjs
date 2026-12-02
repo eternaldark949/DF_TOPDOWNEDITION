@@ -89,6 +89,15 @@ test('a named cloth is found on its owner; slack threads pull but never push; a 
     const saved = p.savePhysicsState(), q = new physicsSystem(); q.loadPhysicsState(saved);
     assert.equal(q.findCloth(q.elements.fetchEntity(actor.entity_id), 'train'), rope, 'a saved cloth keeps its name');
 });
+test('a cloth grows with its owner: rest points, vertices, thread lengths and radius', () => {
+    const p = new physicsSystem(), actor = p.createEntity({ kind: 'character', position: [0, 0] });
+    const cloth = p.createCloth({ owner: actor, points: [[0, 0], [-10, 0], [-10, 4]], anchors: [0], edges: [[0, 1], [1, 2]], settle: 4, radius: 0.5 });
+    step(p, 5); actor.scaleTo([2, 3, 1]); step(p, 120);
+    const [, tail, corner] = p.getClothState(cloth);
+    close(tail.position[0], -20, 0.05); close(corner.position[1], 12, 0.05);
+    close(p.getBodyConstraints(p.fetchBody(tail.body_id)).map(c => c.getState().rest_length ?? c.getState().config?.rest_length).sort()[0], 12, 1e-9);
+    assert.equal(p.fetchBody(tail.body_id).getState().collision_shape.radius, 1.25);
+});
 test('invalid cloth meshes leave no orphan bodies or constraints', () => {
     const p = new physicsSystem();
     for (const packet of [{ points: [[0, 0]], edges: [[0, 2]] }, { points: [[0, 0]], anchors: [0, 0] }, { points: [[0, 0]], mass: -1 }]) assert.throws(() => p.createCloth(packet));

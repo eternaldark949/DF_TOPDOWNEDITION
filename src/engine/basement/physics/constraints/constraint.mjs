@@ -1,7 +1,7 @@
 // ===== LV0 BASEMENT =====
-import { impulseCenter, changeAngularSpeed, rotateAtCenter } from '../core/mass.mjs';
+import { impulseCenter, changeAngularSpeed, rotateAtCenter, massProperties } from '../core/mass.mjs';
 import { vector, number, clone, sub, add, rotate, length, scale, dot, cross, EPS, angleDelta } from '../core/values.mjs';
-import { bodyRecord, bodyActive, inverseMass, inverseInertia, changeVelocity } from '../core/state.mjs';
+import { bodyRecord, bodyActive, inverseMass, inverseInertia, changeVelocity, movable } from '../core/state.mjs';
 import { referenceBody } from '../spatial/queries.mjs';
 
 const records = new WeakMap();
@@ -45,6 +45,7 @@ export class constraintSolver {
     static solve(constraint, dt) {
         const r = constraintRecord(constraint), { a, b, config: c } = r, bm = c.one_way ? null : b;
         if (r.broken || !bodyActive(a) || (b && !bodyActive(b))) return;
+        if ((c.constraint_type === 'distance' || c.constraint_type === 'spring') && point(a, c.local_anchor_a) && (!b || point(b, c.local_anchor_b))) { solvePoints(r, dt); finish(r); return; }
         const ra = rotate(c.local_anchor_a, a.rotation), rb = b ? rotate(c.local_anchor_b, b.rotation) : [0, 0];
         const pa = add(a.position, ra), pb = b ? add(b.position, rb) : c.world_target;
         const ca = sub(pa, impulseCenter(a)), cb = b ? sub(pb, impulseCenter(b)) : [0, 0];
@@ -76,6 +77,44 @@ export class constraintSolver {
         finish(r);
     }
 }
+/**
+ * A body the solver can treat as a point: held at its own origin, which is its mass centre, with neither axis
+ * locked (a cloth or chain particle). Pulled through its centre, it takes no turn, so between two such points a
+ * distance or spring constraint has no turning terms at all and is solved directly: the same sums as the general
+ * path, without the rotations, centre offsets and the fresh vectors they make. Cloth spends most of its step here.
+ */
+function point(r, anchor) {
+    if (anchor[0] || anchor[1]) return false;
+    const lock = r.config.axis_lock;
+    if (lock.x || lock.y) return false;
+    const centre = massProperties(r).local_center;
+    return !centre[0] && !centre[1];
+}
+function solvePoints(r, dt) {
+    const { a, b, config: c } = r, bm = c.one_way ? null : b;
+    const pa = a.position, pb = b ? b.position : c.world_target;
+    let dx = pb[0] - pa[0], dy = pb[1] - pa[1];
+    const distance = Math.hypot(dx, dy);
+    if (distance > EPS) { dx /= distance; dy /= distance; } else { dx = 1; dy = 0; }
+    const error = distance - c.rest_length;
+    if (c.slack && error <= 0) return;
+    const ia = inverseMass(a, 'x'), ib = inverseMass(bm, 'x'), den = ia + ib;
+    if (den <= EPS) return;
+    const va = a.velocity, vb = b ? b.velocity : ZERO;
+    const relative = (vb[0] - va[0]) * dx + (vb[1] - va[1]) * dy;
+    const bias = error * Math.min(0.2 / dt, c.stiffness);
+    const request = (bias + relative * Math.min(1, c.damping * dt)) / den;
+    const impulse = c.max_force > 0 ? Math.max(-c.max_force * dt, Math.min(c.max_force * dt, request)) : request;
+    r.applied_impulse += Math.abs(impulse);
+    if (movable(a)) { a.velocity = [va[0] + dx * impulse * ia, va[1] + dy * impulse * ia]; a.sleeping = false; a.sleep_time = 0; }
+    if (bm && movable(bm)) { bm.velocity = [vb[0] - dx * impulse * ib, vb[1] - dy * impulse * ib]; bm.sleeping = false; bm.sleep_time = 0; }
+    if (c.constraint_type !== 'spring') {
+        const correction = error * 0.5 / den;
+        a.position[0] += dx * correction * ia; a.position[1] += dy * correction * ia;
+        if (bm) { bm.position[0] -= dx * correction * ib; bm.position[1] -= dy * correction * ib; }
+    }
+}
+const ZERO = Object.freeze([0, 0]);
 /**
  * A pin: the two anchors are one point. Solved on both axes at once (a 2×2 effective mass), so the
  * velocity at the pin is removed rather than softened and a hinged limb turns about its pin instead

@@ -92,7 +92,7 @@ are the source; edit them, not the classic data.
   gown seen from above as its hem on the floor (beaded like the top's frill, `$bottom_shade` with faint folds), the bell
   halfway up and the hips on top, the thighs and shins inside it in the gown's fabric so a stride pushes the skirt out, and a
   sweep train: a `cloth` of 16 points (4 across, 4 back, the front row anchored under the back of the hem, threads `slack`,
-  `settle` 5) drawn through the cloth with `mesh` steps (its fill, its beaded edge and two folds). It reads `$bottom`,
+  `settle` 5, `collide`, so it piles against walls) drawn through the cloth with `mesh` steps (its fill, its beaded edge and two folds). It reads `$bottom`,
   `$bottom_shade` and `$bottom_seam`.
   A garment is named for its classic type (a wig is `hair_<type>`, hosiery `hose_<style>`). Garments draw on the body's
   numbers (`$torso`, `$pelvis`, the torso outline already shaped by the bust, the bust's `$bust_x`, `$bust_y`, `$bust_radius`, `$deltoid`, limb radii such as `$thigh` with `$thigh_belly`, and `$foot` to size shoes), so

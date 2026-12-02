@@ -1,5 +1,12 @@
 # Changelog
 
+## Cloth for garments — 2026-12-02
+
+- `createCloth` takes `name` (found again with `findCloth(owner, name)`, saved with it), `settle` (each free vertex is pulled back toward where it lies on its owner at rest) and `slack` (its threads pull but never push). `getClothState(id, results, blend)` gives where each vertex is drawn between steps.
+- A `distance` constraint takes `slack: true`: a rope that pulls when stretched and never pushes.
+- A cloth grows and shrinks with its owner: when the owner's entity is scaled, its rest points, its vertices round the owner, its thread lengths and its particles' radius scale with it.
+- A distance or spring constraint between two point bodies (held at their origin, which is their mass centre, with no axis locked) is solved directly, without the turning terms that are zero for them. Results match the general path to rounding (1e-12 over 400 steps of a walking gown), and a 16-point train costs about 0.2 ms a step instead of 0.5 ms.
+
 ## One entity class — 2026-11-16
 
 - Breaking: there are no entity subclasses. `gameCharacter`, `gameVehicle`, `gameProjectile`, `gameProp`, `gameStatic`, `gameTrigger` and `gameDecoration` are gone, with `registerEntityType`, `listEntityTypes`, `physics_role` and the typed factories (`createCharacter`, `createVehicle`, `createProjectile`, `createProp`, `createStatic`, `createTrigger`, `createDecoration`, also on `physicsSystem`). Constructing a subclass of `gameEntity` throws.

@@ -767,6 +767,7 @@ export class physicsSystem {
     setClothWind(cloth, wind) { return this.#particles.setClothWind(cloth, wind); }
     getClothState(cloth, result, blend) { return this.#particles.getClothState(cloth, result, blend ?? null); }
     findCloth(owner, name) { return this.#particles.findCloth(owner, name); }
+    _rescaleCloths(body, previous, next) { return this.#particles._rescale(this._record(body).id, previous, next); }
     removeCloth(cloth) { return this.#particles.removeCloth(cloth); }
     createChain(packet) { return this.#particles.createChain(packet); }
     setChainAnchors(chain, positions) { return this.#particles.setChainAnchors(chain, positions); }

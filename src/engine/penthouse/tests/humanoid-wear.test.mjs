@@ -20,7 +20,9 @@ const closet = {
         train: { kind: 'garment', slot: 'bottom', values: { bottom: '#eeeeee' },
             components: [{ name: 'train', joint: 'pelvis', layers: [{ layer: 0, height: '-92 cm', thickness: '1 cm', steps: [
                 { shape: 'polygon', points: [[-6, -4], [-6, 4], [-26, 4], [-26, -4]], mesh: { name: 'train', vertices: [0, 1, 3, 2] }, fill: '$bottom' }] }] }],
-            cloth: { name: 'train', points: [[-6, -4], [-6, 4], [-26, -4], [-26, 4]], edges: [[0, 2], [1, 3], [2, 3], [0, 3], [1, 2]], anchors: [0, 1], settle: 5, slack: true, damping: 4, mass: 0.04 } }
+            cloth: { name: 'train', points: [[-6, -4], [-6, 4], [-26, -4], [-26, 4]], edges: [[0, 2], [1, 3], [2, 3], [0, 3], [1, 2]], anchors: [0, 1], settle: 5, slack: true, damping: 4, mass: 0.04 } },
+        walled_train: { kind: 'garment', slot: 'bottom', components: [{ name: 'train', joint: 'pelvis', layers: [{ layer: 0, height: '-92 cm', thickness: '1 cm', steps: [{ shape: 'circle', radius: 1 }] }] }],
+            cloth: { name: 'train', points: [[-6, -4], [-6, 4], [-26, -4], [-26, 4]], edges: [[0, 2], [1, 3], [2, 3]], anchors: [0, 1], settle: 5, slack: true, damping: 4, mass: 0.04, radius: 1, collide: true } }
     }
 };
 const world = () => new physicsSystem({ asset_library: createEngineRegistry({ libraries: [closet] }) });
@@ -89,6 +91,20 @@ test('a garment with a cloth trails it behind the body: it drags on a walk, swin
     assert.ok(Math.hypot(back[0] + 26, back[1] + 4) < 1.5, `stopped, it lies back where it rests (${back.map(v => v.toFixed(1))})`);
     person.takeOff('bottom');
     assert.equal(p.findCloth(person.entity, 'train'), null); assert.equal(p.getStatistics().constraints, 0);
+});
+
+test('a train that collides piles against a wall it backs up to, and grows with its person', () => {
+    const p = world(), garment = p.elements.asset_library.getResource('closet:train');
+    const person = new humanoid(p, { position: [0, -60], rotation: -Math.PI / 2 }).wear('closet:walled_train'), id = p.findCloth(person.entity, 'train');
+    p.elements.createEntity({ kind: 'static', position: [0, 40], collision_shape: { shape_type: 'box', dimensions: [200, 20] } });   // its face at y = 30
+    for (let k = 0; k < 240; k++) { if (k < 120) person.entity.body.setPosition([0, -60 + (k + 1) * 70 / 120]); person.updateState(); p.updateState(); }
+    const deepest = Math.max(...p.getClothState(id).map(s => s.position[1]));
+    assert.ok(deepest < 30, `its train stops at the wall (${deepest.toFixed(2)})`);
+    assert.ok(garment.cloth.collide === undefined, 'a cloth collides only when it says so');
+    const grown = world(), big = new humanoid(grown, { position: [0, 0] }).wear('closet:train'); steps(grown, big, 2);
+    big.entity.scaleTo(2); steps(grown, big, 240);
+    const tail = behind(grown, big, 2);
+    assert.ok(Math.hypot(tail[0] + 52, tail[1] + 8) < 2, `scaled twice as big, its train lies twice as far back (${tail.map(v => v.toFixed(1))})`);
 });
 
 test('a cloth step draws through the cloth where it lies, and its own rest points where there is none', () => {

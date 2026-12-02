@@ -1,6 +1,7 @@
 // ===== LV0 BASEMENT =====
 import { number, vector, clone, length, sub, add, rotate, BODY_GROUP } from '../core/values.mjs';
 import { particleSystems } from './particle-systems.mjs';
+import { constraintRecord, updateConstraint } from '../constraints/constraint.mjs';
 
 /** Particle bodies use the world's ONLY grid and common contact solver. */
 export class particlePhysics {
@@ -113,6 +114,32 @@ export class particlePhysics {
             for (const b of c.bodies) this.cloth_vertices.delete(b.body_id);
             if (c.owner_id !== null) { const list = this.owner_cloths.get(c.owner_id); list?.delete(cloth_id); if (!list?.size) this.owner_cloths.delete(c.owner_id); }
             for (const joint of c.constraints) this.world.removeConstraint(joint); for (const b of c.bodies) if (this.world.fetchBody(b.body_id)) this.world.removeBody(b); this.cloths.delete(cloth_id); });
+    }
+    /**
+     * Its owner was scaled from `previous` to `next` ([x, y, z] world scales): each cloth it carries is the same
+     * cloth at the new size, its rest points, where its points lie round the owner now, its threads' lengths and
+     * its particles' radius all scaled by the change (x along the owner's facing, y across it).
+     */
+    _rescale(owner_id, previous, next) {
+        const ids = this.owner_cloths.get(owner_id); if (!ids?.size) return;
+        const kx = next[0] / previous[0], ky = next[1] / previous[1], k = (kx + ky) / 2, owner = this.world._record(owner_id);
+        const local = p => rotate(sub(p, owner.position), -owner.rotation), world = p => add(owner.position, rotate(p, owner.rotation));
+        this.world._mutate(() => {
+            for (const id of ids) {
+                const c = this.cloths.get(id), index = new Map(c.bodies.map((b, i) => [b.body_id, i]));
+                c.local_points = c.local_points.map(([x, y]) => [x * kx, y * ky]);
+                for (const b of c.bodies) {
+                    const r = this.world._record(b), [x, y] = local(r.position);
+                    r.position = world([x * kx, y * ky]); r.previous_position = [...r.position];
+                    const shape = r.config.collision_shape; this.world.updateBody(b, { collision_shape: { ...shape, radius: shape.radius * k } });
+                }
+                for (const handle of c.constraints) {
+                    const joint = this.world.getConstraint(handle.constraint_id); if (!joint) continue;
+                    const v = constraintRecord(joint), i = index.get(v.a.id), j = index.get(v.b?.id);
+                    if (i !== undefined && j !== undefined) updateConstraint(joint, { rest_length: length(sub(c.local_points[i], c.local_points[j])) });
+                }
+            }
+        });
     }
     _indexCloth(id, c) {
         for (const b of c.bodies) this.cloth_vertices.set(b.body_id, id);

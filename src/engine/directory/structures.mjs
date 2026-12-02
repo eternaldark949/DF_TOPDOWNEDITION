@@ -313,7 +313,7 @@ export function validateFont(resource, where = 'font') {
     return resource;
 }
 const GARMENT_FIELDS = ['kind', 'slot', 'components', 'values', 'chain', 'cloth'];
-const CLOTH_FIELDS = ['name', 'points', 'edges', 'anchors', 'mass', 'radius', 'stiffness', 'damping', 'settle', 'slack', 'wind'];
+const CLOTH_FIELDS = ['name', 'points', 'edges', 'anchors', 'mass', 'radius', 'stiffness', 'damping', 'settle', 'slack', 'wind', 'collide'];
 /** Throws unless `garment` is a garment: a slot, its components on rig joints, colour values and an optional chain. Returns it. */
 export function validateGarment(garment, where = 'garment') {
     if (!plain(garment)) fail(where, 'a garment is { slot, components, values?, chain?, cloth? }');
@@ -341,7 +341,7 @@ export function validateGarment(garment, where = 'garment') {
         if (!Array.isArray(cloth.anchors) || !cloth.anchors.length || !cloth.anchors.every(vertex) || new Set(cloth.anchors).size !== cloth.anchors.length) fail(where, 'cloth.anchors are the vertices that move with the body, one or more');
         for (const key of ['mass', 'radius']) if (cloth[key] !== undefined && !(Number.isFinite(cloth[key]) && cloth[key] > 0)) fail(where, `cloth.${key} is above 0`);
         for (const key of ['stiffness', 'damping', 'settle']) if (cloth[key] !== undefined && !(Number.isFinite(cloth[key]) && cloth[key] >= 0)) fail(where, `cloth.${key} is 0 or more`);
-        if (cloth.slack !== undefined && typeof cloth.slack !== 'boolean') fail(where, 'cloth.slack is true or false');
+        for (const key of ['slack', 'collide']) if (cloth[key] !== undefined && typeof cloth[key] !== 'boolean') fail(where, `cloth.${key} is true or false`);
         if (cloth.wind !== undefined && !point(cloth.wind)) fail(where, 'cloth.wind is [x, y]');
     }
     return garment;
