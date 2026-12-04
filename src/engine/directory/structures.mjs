@@ -21,7 +21,7 @@
 //                packet, so a prefab compiles it as it is.
 // clip_set       { clips: [{ clip_id, duration, loop?, tracks, markers?, root_motion? }] }
 //                Animation clips for one skeleton: the Basement's animationClip packets.
-// locomotion     { idle, walk, stride, moving_speed }
+// locomotion     { idle, walk, feet | stride, moving_speed }
 //                Which clips stand and walk, the px travelled per walk cycle, and the px/s above
 //                which a body counts as moving.
 // door_kind      { name, leaves: [{ from, to, motion: 'slide'|'hinge', travel?, pivot?, hinge?, side?, suffix? }] }
@@ -66,7 +66,7 @@ export const STRUCTURES = Object.freeze({
     map: 'A whole map as data, the map builder\'s definition: { size: [w, h], setting?: "interior" | "exterior", spawn?, floors? (drawing steps in map space), wall_look?, walls?, wall_openings?, placements?, lights?, triggers?, rooms?, doors?, room_links?, cloths?, regions?, ...game data }. Built with mapDefinition(registry, id).',
     skeleton: 'A rig hierarchy: { rig_id, joints: [{ name, parent?, position?, rotation?, scale?, limits? }], anchors? }.',
     clip_set: 'Animation clips for one skeleton: { clips: [{ clip_id, duration, tracks, markers? }] }.',
-    locomotion: 'Which clips stand and walk: { idle, walk, stride (px per cycle), moving_speed (px/s) }.',
+    locomotion: 'Which clips stand and walk: { idle, walk, feet (the foot joints: the walk is measured from them so they never slide) or stride (px per cycle, a fixed clock), moving_speed (px/s) }.',
     door_kind: 'The leaves that fill a door\'s opening: { name, leaves: [{ from, to, motion, travel?, pivot?, hinge?, suffix? }] }.',
     drawing: 'An object\'s art in its own space, back to front: { steps: [{ shape, material?, solid?, ...fields }] }; shape is a drawing shape or group ({ shape: "group", x?, y?, rotation?, scale?, steps }). "$name" values are read from the object\'s look.',
     material: 'How a substance looks and behaves: { fill?, stroke?, line_width?, line_cap?, line_join?, dash?, alpha?, blend?, shadow?, surface?: { friction?, restitution?, hit_sound?, hit_effect?, footstep? }, emits?, reflect?: true | { strength? (0..1), wet?, plane? } }; fill may be a colour, a gradient or a pattern { type: "pattern", image, repeat? }.',
@@ -167,10 +167,13 @@ export function validateClipSet(data, where = 'clip_set') {
     return data;
 }
 
-/** Throws unless `data` is locomotion naming its clips, with a positive stride. Returns it. */
+/** Throws unless `data` is locomotion naming its clips, with its feet or a positive stride. Returns it. */
 export function validateLocomotion(data, where = 'locomotion') {
     if (!plain(data) || !name(data.idle) || !name(data.walk)) fail(where, 'requires idle and walk clip ids');
-    if (!(data.stride > 0) || !(data.moving_speed >= 0)) fail(where, 'requires a positive stride and a moving_speed of zero or more');
+    if (data.feet !== undefined && !(Array.isArray(data.feet) && data.feet.length && data.feet.every(name) && new Set(data.feet).size === data.feet.length)) fail(where, 'feet names the foot joints the walk is measured from');
+    if (data.stride !== undefined && !(data.stride > 0)) fail(where, 'stride is a positive px per cycle');
+    if (data.feet === undefined && data.stride === undefined) fail(where, 'requires its feet (measured) or a stride (px per cycle)');
+    if (!(data.moving_speed >= 0)) fail(where, 'requires a moving_speed of zero or more');
     return data;
 }
 

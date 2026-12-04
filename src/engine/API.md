@@ -273,7 +273,7 @@ Reference: [navigation](basement/physics/docs/navigation.md). The API spec merge
 
 ### Animation rigs
 
-`basement.rigs` runs skeletal animation: rig definitions, poses, clips, an animation controller per body, and inverse kinematics (`solveIk`). It shares the physics world's step.
+`basement.rigs` runs skeletal animation: rig definitions, poses, clips, an animation controller per body, inverse kinematics (`solveIk`), and `measureGait`, which measures a walk clip from its feet so a distance-driven walk never slides them. It shares the physics world's step.
 
 Reference: [physics README](basement/physics/README.md), animation section.
 

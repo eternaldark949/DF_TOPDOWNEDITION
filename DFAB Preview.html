@@ -1369,6 +1369,60 @@ function solveIk(pose,goals,{root=null}={}){
 }
 
 };
+__defs["src/engine/basement/physics/animation/gait.mjs"] = function (__exports, __req) {
+Object.defineProperties(__exports, { "measureGait": { get: () => measureGait, enumerable: true }, "readGaitCurve": { get: () => readGaitCurve, enumerable: true }, "gaitShare": { get: () => gaitShare, enumerable: true }, "gaitPhase": { get: () => gaitPhase, enumerable: true } });
+// ===== LV0 BASEMENT =====
+const { number } = __req("src/engine/basement/physics/core/values.mjs");
+const { name } = __req("src/engine/basement/physics/animation/values.mjs");
+const { rigPose } = __req("src/engine/basement/physics/animation/rig-pose.mjs");
+const { animationClip } = __req("src/engine/basement/physics/animation/animation-clip.mjs");
+/**
+ * How far a walk clip carries its rig over one cycle, measured from its feet, so a distance-driven walk
+ * never slides them. The clip is sampled at `samples` evenly spaced times. Between two samples, the foot on
+ * the ground is the one sweeping back along the rig's +x the most (`feet` names the joints; a swinging foot
+ * goes forward): the body moves over it, so it covers that much ground in that slice of the cycle. (Heights
+ * do not tell: a straight leg swinging through can stand as low as the one on the ground.) Returns
+ * `{distance, curve}`: the ground one cycle covers (rig units, at the definition's own scale) and the share
+ * of it covered by each sample's time, `samples + 1` values from 0 to 1. Played with both
+ * (`play(walk, {distance_per_cycle: distance, distance_curve: curve})`), the clip advances exactly as fast
+ * as the planted foot sweeps back, so that foot stays where it was put down.
+ * A slice where no foot moves back still takes a sliver of the share (`floor`, a fraction of an even
+ * slice), so the clock never jumps.
+ */
+function measureGait(definition,clip,{feet,samples=64,floor=.02}={}){
+    if(!(clip instanceof animationClip))clip=new animationClip(clip);
+    if(!Array.isArray(feet)||feet.length<1)throw new TypeError('A gait is measured from one or more feet');
+    feet=feet.map(name);if(!Number.isInteger(samples)||samples<4||samples>4096)throw new TypeError('samples is a whole number from 4 to 4096');number(floor,'floor',0,1);
+    const pose=new rigPose(definition),duration=clip.duration,at=[];
+    for(let i=0;i<=samples;i++){pose.resetPose();pose.setPose(clip.sample(i/samples*duration));at.push(feet.map(id=>pose.getJoint(id).position[0]));}
+    const steps=[];
+    for(let i=0;i<samples;i++)steps.push(Math.max(0,...feet.map((_,f)=>at[i][f]-at[i+1][f])));
+    const distance=steps.reduce((a,b)=>a+b,0);if(!(distance>1e-9))throw new TypeError('No planted foot moves back over the clip: it does not walk');
+    const slice=distance/samples*floor,total=distance+slice*samples,curve=[0];let sum=0;
+    for(const s of steps){sum+=s+slice;curve.push(sum/total);}
+    curve[samples]=1;return {distance,curve:readGaitCurve(curve)};
+}
+const READ=new WeakSet();
+/**
+ * Throws unless `curve` is a gait curve: two or more numbers from 0 to 1, never falling. Returns a frozen
+ * copy, or the curve itself when it is one already read, so a walker passing the same curve every step
+ * costs one lookup and keeps the same curve.
+ */
+function readGaitCurve(curve){
+    if(READ.has(curve))return curve;
+    if(!Array.isArray(curve)||curve.length<2||curve[0]!==0||curve.at(-1)!==1||curve.some((v,i)=>!Number.isFinite(v)||i&&v<curve[i-1]))throw new TypeError('A distance curve runs from 0 to 1 and never falls');
+    const copy=Object.freeze([...curve]);READ.add(copy);return copy;
+}
+/** The share of its distance a cycle has covered at phase u (0..1), on `curve`. */
+function gaitShare(curve,u){const n=curve.length-1,x=Math.min(n,Math.max(0,u*n)),i=Math.min(n-1,Math.floor(x));return curve[i]+(curve[i+1]-curve[i])*(x-i);}
+/** The phase (0..1) at which a cycle has covered share s, on `curve` (the first such phase). */
+function gaitPhase(curve,s){
+    const n=curve.length-1;if(s<=0)return 0;if(s>=1)return 1;
+    let lo=0,hi=n;while(hi-lo>1){const mid=(lo+hi)>>1;if(curve[mid]<=s)lo=mid;else hi=mid;}
+    const span=curve[lo+1]-curve[lo];return (lo+(span>0?(s-curve[lo])/span:0))/n;
+}
+
+};
 __defs["src/engine/basement/physics/animation/animation-controller.mjs"] = function (__exports, __req) {
 Object.defineProperties(__exports, { "animationController": { get: () => animationController, enumerable: true } });
 // ===== LV0 BASEMENT =====
@@ -1377,6 +1431,7 @@ const { rigPose } = __req("src/engine/basement/physics/animation/rig-pose.mjs");
 const { animationClip, clipRecord } = __req("src/engine/basement/physics/animation/animation-clip.mjs");
 const { name, fields, blendTransform } = __req("src/engine/basement/physics/animation/values.mjs");
 const { ikGoal, solveIk } = __req("src/engine/basement/physics/animation/ik.mjs");
+const { readGaitCurve, gaitShare, gaitPhase } = __req("src/engine/basement/physics/animation/gait.mjs");
 /** Evaluates clips, procedural overlays, then IK goals. Owned rigs are advanced only by their world. */
 class animationController {
     #pose;#clips=new Map();#layers=new Map();#overlay={};#goals=new Map();#root=null;#physical=null;#animated=null;#paused=false;#guard;#authority;#rest;#revision=0;#rootGuard;
@@ -1393,17 +1448,19 @@ class animationController {
         if(clipRecord(clip).tracks.some(track=>!names.has(track.joint)))throw new TypeError('Animation references an unknown joint');
         this.#clips.set(clip.clip_id,clip);return this;
     }
-    play(clip_id,{layer='base',fade=0,weight=1,speed=1,additive=false,mask=null,restart=false,distance_per_cycle=null,root_motion=false}={}){
+    play(clip_id,{layer='base',fade=0,weight=1,speed=1,additive=false,mask=null,restart=false,distance_per_cycle=null,distance_curve=null,root_motion=false}={}){
         this.#guard();name(layer);const clip=this.#clips.get(name(clip_id));if(!clip)throw new TypeError('Unknown animation clip');
         number(fade,'fade seconds',0,60);number(weight,'layer weight',0,1);number(speed,'animation speed',0,16);
         if(typeof additive!=='boolean'||typeof restart!=='boolean')throw new TypeError('Invalid animation flags');
         if(typeof root_motion!=='boolean'||root_motion&&(layer!=='base'||distance_per_cycle!==null||!clipRecord(clip).root_motion))throw new TypeError('Root motion needs a base-layer root track and a time clock');
         if(distance_per_cycle!==null)number(distance_per_cycle,'distance per cycle',1e-5);
+        if(distance_curve!==null){if(distance_per_cycle===null)throw new TypeError('A distance curve shapes a distance clock: give distance_per_cycle too');distance_curve=readGaitCurve(distance_curve);}
         if(mask!==null&&(!Array.isArray(mask)||mask.some(id=>!this.definition.getJointNames().includes(id))||new Set(mask).size!==mask.length))throw new TypeError('Invalid joint mask');
         if(root_motion)this.#rootGuard();
         const previous=this.#layers.get(layer);
-        if(previous?.clip_id===clip_id&&!restart)return this;
-        this.#layers.set(layer,{clip_id,time:0,started:false,weight,speed,additive,mask:clone(mask),distance_per_cycle,root_motion,fade,fade_age:0,from_pose:fade?(previous&&previous.additive===additive?this.#sampleLayer(previous):additive?{}:this.#pose.getLocalPose()):null});
+        // Playing the clip it already plays carries on; a new distance clock (the walker grew, its gait was measured again) is taken up without a restart.
+        if(previous?.clip_id===clip_id&&!restart){if(previous.distance_per_cycle!==distance_per_cycle||previous.distance_curve!==distance_curve)this.#layers.set(layer,{...previous,distance_per_cycle,distance_curve});return this;}
+        this.#layers.set(layer,{clip_id,time:0,started:false,weight,speed,additive,mask:clone(mask),distance_per_cycle,distance_curve,root_motion,fade,fade_age:0,from_pose:fade?(previous&&previous.additive===additive?this.#sampleLayer(previous):additive?{}:this.#pose.getLocalPose()):null});
         this.#evaluate();return this;
     }
     stop(layer='base'){this.#guard();if(this.#layers.delete(name(layer)))this.#evaluate();return this;}
@@ -1457,7 +1514,7 @@ class animationController {
         number(seconds,'animation step',0,.1);number(distance,'travel distance',0);if(this.#paused||!seconds)return [];
         const events=[],next=new Map();
         for(const [layer,state] of this.#layers){
-            const clip=this.#clips.get(state.clip_id),r=clipRecord(clip),delta=(state.distance_per_cycle===null?seconds:distance/state.distance_per_cycle*clip.duration)*state.speed,end=state.time+delta;
+            const clip=this.#clips.get(state.clip_id),r=clipRecord(clip),delta=state.distance_per_cycle===null?seconds*state.speed:this.#distanceStep(state,clip.duration,distance*state.speed),end=state.time+delta;
             number(end,'animation clock',0,1e9);
             // Bound pathological authored clips/speeds without partially advancing layers.
             if(delta&&r.markers.length&&delta/r.duration*r.markers.length>4096)throw new RangeError('Animation marker budget exceeded');
@@ -1473,6 +1530,12 @@ class animationController {
             next.set(layer,{...state,time:r.loop?end:Math.min(end,r.duration),started:state.started||delta>0,fade_age:Math.min(state.fade,state.fade_age+seconds)});
         }
         events.sort((a,b)=>a._offset-b._offset);this.#layers=next;this.#evaluate();return events.map(({_offset,...event})=>event);
+    }
+    /** Clip seconds a distance-driven layer moves for `distance`: evenly, or along its distance curve (the share of the cycle's ground covered by each phase). */
+    #distanceStep(state,duration,distance){
+        const cycles=distance/state.distance_per_cycle;if(!state.distance_curve)return cycles*duration;
+        const curve=state.distance_curve,phase=(state.time%duration)/duration,s=gaitShare(curve,phase)+cycles,whole=Math.floor(s);
+        return (whole+gaitPhase(curve,s-whole)-phase)*duration;
     }
     getRootMotion(seconds){
         number(seconds,'root motion step',0,.1);const state=this.#layers.get('base');
@@ -1493,8 +1556,8 @@ class animationController {
         if(!Array.isArray(order)||order.length!==Object.keys(snapshot.layers).length||new Set(order).size!==order.length||order.some(layer=>typeof layer!=='string'||!Object.hasOwn(snapshot.layers,layer)))throw new TypeError('Invalid animation layer order');
         for(const layer of order){
             const state=snapshot.layers[layer];
-            fields(state,['clip_id','time','started','weight','speed','additive','mask','distance_per_cycle','fade','fade_age','from_pose','root_motion']);
-            trial.play(state.clip_id,{...Object.fromEntries(['weight','speed','additive','mask','distance_per_cycle','fade','root_motion'].map(key=>[key,state[key]])),layer});
+            fields(state,['clip_id','time','started','weight','speed','additive','mask','distance_per_cycle','distance_curve','fade','fade_age','from_pose','root_motion']);
+            trial.play(state.clip_id,{...Object.fromEntries(['weight','speed','additive','mask','distance_per_cycle','distance_curve','fade','root_motion'].map(key=>[key,state[key]])),layer});
             number(state.time,'saved animation time',0,1e9);number(state.fade_age,'saved fade age',0,state.fade);if(typeof state.started!=='boolean')throw new TypeError('Invalid marker cursor');
             if(state.from_pose!==null){const pose=new rigPose(trial.definition);pose.setPose(state.from_pose);}
             trial.#layers.set(layer,clone(state));
@@ -6250,6 +6313,7 @@ __from(__exports, __req("src/engine/basement/physics/animation/rig-definition.mj
 __from(__exports, __req("src/engine/basement/physics/animation/rig-pose.mjs"), [["rigPose","rigPose"]]);
 __from(__exports, __req("src/engine/basement/physics/animation/animation-clip.mjs"), [["animationClip","animationClip"]]);
 __from(__exports, __req("src/engine/basement/physics/animation/animation-controller.mjs"), [["animationController","animationController"]]);
+__from(__exports, __req("src/engine/basement/physics/animation/gait.mjs"), [["measureGait","measureGait"]]);
 __from(__exports, __req("src/engine/basement/physics/animation/rig-system.mjs"), [["rigSystem","rigSystem"]]);
 __from(__exports, __req("src/engine/basement/physics/animation/ik.mjs"), [["IK_SOLVERS","IK_SOLVERS"],["ikGoal","ikGoal"],["solveIk","solveIk"]]);
 
@@ -15024,7 +15088,7 @@ Object.defineProperties(__exports, { "checkLook": { get: () => checkLook, enumer
 //                packet, so a prefab compiles it as it is.
 // clip_set       { clips: [{ clip_id, duration, loop?, tracks, markers?, root_motion? }] }
 //                Animation clips for one skeleton: the Basement's animationClip packets.
-// locomotion     { idle, walk, stride, moving_speed }
+// locomotion     { idle, walk, feet | stride, moving_speed }
 //                Which clips stand and walk, the px travelled per walk cycle, and the px/s above
 //                which a body counts as moving.
 // door_kind      { name, leaves: [{ from, to, motion: 'slide'|'hinge', travel?, pivot?, hinge?, side?, suffix? }] }
@@ -15069,7 +15133,7 @@ const STRUCTURES = Object.freeze({
     map: 'A whole map as data, the map builder\'s definition: { size: [w, h], setting?: "interior" | "exterior", spawn?, floors? (drawing steps in map space), wall_look?, walls?, wall_openings?, placements?, lights?, triggers?, rooms?, doors?, room_links?, cloths?, regions?, ...game data }. Built with mapDefinition(registry, id).',
     skeleton: 'A rig hierarchy: { rig_id, joints: [{ name, parent?, position?, rotation?, scale?, limits? }], anchors? }.',
     clip_set: 'Animation clips for one skeleton: { clips: [{ clip_id, duration, tracks, markers? }] }.',
-    locomotion: 'Which clips stand and walk: { idle, walk, stride (px per cycle), moving_speed (px/s) }.',
+    locomotion: 'Which clips stand and walk: { idle, walk, feet (the foot joints: the walk is measured from them so they never slide) or stride (px per cycle, a fixed clock), moving_speed (px/s) }.',
     door_kind: 'The leaves that fill a door\'s opening: { name, leaves: [{ from, to, motion, travel?, pivot?, hinge?, suffix? }] }.',
     drawing: 'An object\'s art in its own space, back to front: { steps: [{ shape, material?, solid?, ...fields }] }; shape is a drawing shape or group ({ shape: "group", x?, y?, rotation?, scale?, steps }). "$name" values are read from the object\'s look.',
     material: 'How a substance looks and behaves: { fill?, stroke?, line_width?, line_cap?, line_join?, dash?, alpha?, blend?, shadow?, surface?: { friction?, restitution?, hit_sound?, hit_effect?, footstep? }, emits?, reflect?: true | { strength? (0..1), wet?, plane? } }; fill may be a colour, a gradient or a pattern { type: "pattern", image, repeat? }.',
@@ -15170,10 +15234,13 @@ function validateClipSet(data, where = 'clip_set') {
     return data;
 }
 
-/** Throws unless `data` is locomotion naming its clips, with a positive stride. Returns it. */
+/** Throws unless `data` is locomotion naming its clips, with its feet or a positive stride. Returns it. */
 function validateLocomotion(data, where = 'locomotion') {
     if (!plain(data) || !name(data.idle) || !name(data.walk)) fail(where, 'requires idle and walk clip ids');
-    if (!(data.stride > 0) || !(data.moving_speed >= 0)) fail(where, 'requires a positive stride and a moving_speed of zero or more');
+    if (data.feet !== undefined && !(Array.isArray(data.feet) && data.feet.length && data.feet.every(name) && new Set(data.feet).size === data.feet.length)) fail(where, 'feet names the foot joints the walk is measured from');
+    if (data.stride !== undefined && !(data.stride > 0)) fail(where, 'stride is a positive px per cycle');
+    if (data.feet === undefined && data.stride === undefined) fail(where, 'requires its feet (measured) or a stride (px per cycle)');
+    if (!(data.moving_speed >= 0)) fail(where, 'requires a moving_speed of zero or more');
     return data;
 }
 
@@ -16001,7 +16068,7 @@ __exports.default = {
    "kind": "locomotion",
    "idle": "idle",
    "walk": "walk",
-   "stride": 36,
+   "feet": ["foot_l", "foot_r"],
    "moving_speed": 4
   },
   "body_female": {
@@ -17127,7 +17194,7 @@ Object.defineProperties(__exports, { "bodyValues": { get: () => bodyValues, enum
 // radii) changed by a build, and its drawing reads those numbers. It wears garments (the Directory's
 // `garment` resources): each brings body parts that stand in for its own, and colours them.
 // It is stepped by whoever owns it (`updateState()`), and never steps a world.
-const { physicsSystem, readComponents } = __req("src/engine/basement/physics/index.mjs");
+const { physicsSystem, readComponents, measureGait } = __req("src/engine/basement/physics/index.mjs");
 const { validateSkeleton, validateClipSet, validateLocomotion, validateBody, validateBodyBuild, BODY_FIELDS } = __req("src/engine/directory/index.mjs");
 
 const SIDES = Object.freeze(['l', 'r']);
@@ -17230,6 +17297,9 @@ class humanoid {
             this.rig.play(this.#kit.locomotion.idle);
         }
         for (const { clip_id } of this.rig.getSnapshot().clips) if (/^arm_up_[lr]$/.test(clip_id)) this.#lifts.add(clip_id);
+        // Its walk, measured from its feet at its own size (height, depth), so a planted foot stays where it was put down.
+        const { walk, feet } = this.#kit.locomotion;
+        if (feet) this.#kit.gait = measureGait(this.rig.definition, clips.clips.find(clip => clip.clip_id === walk), { feet });
         if (entity) {
             for (const arm of this.#arms) this.#raised.physical.add(arm);
             for (const goal of Object.keys(this.rig.getIkGoals())) if (/^reach_[lr]$/.test(goal)) this.#raised.reach.add(goal.slice(6));
@@ -17262,9 +17332,10 @@ class humanoid {
 
     /** Steers the distance-driven walk toward actual movement, independently of where the torso faces. */
     updateState() {
-        const { idle, walk, stride, moving_speed } = this.#kit.locomotion, [vx, vy] = this.entity.linear_velocity;
+        const { idle, walk, stride, moving_speed } = this.#kit.locomotion, gait = this.#kit.gait, [vx, vy] = this.entity.linear_velocity;
         const moving = Math.hypot(vx, vy) > moving_speed;
-        if (moving) this.rig.play(walk, { fade: .15, distance_per_cycle: stride });
+        // (a measured gait grows with the person: its entity's scale lengthens every bone)
+        if (moving) this.rig.play(walk, { fade: .15, ...(gait ? { distance_per_cycle: gait.distance * (this.entity.world_scale?.[0] ?? 1), distance_curve: gait.curve } : { distance_per_cycle: stride }) });
         else this.rig.play(idle, { fade: .25 });
         if (!this.#directional) return this;
         if (moving) {

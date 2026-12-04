@@ -8,7 +8,7 @@
 // radii) changed by a build, and its drawing reads those numbers. It wears garments (the Directory's
 // `garment` resources): each brings body parts that stand in for its own, and colours them.
 // It is stepped by whoever owns it (`updateState()`), and never steps a world.
-import { physicsSystem, readComponents } from '../../basement/physics/index.mjs';
+import { physicsSystem, readComponents, measureGait } from '../../basement/physics/index.mjs';
 import { validateSkeleton, validateClipSet, validateLocomotion, validateBody, validateBodyBuild, BODY_FIELDS } from '../../directory/index.mjs';
 
 const SIDES = Object.freeze(['l', 'r']);
@@ -111,6 +111,9 @@ export class humanoid {
             this.rig.play(this.#kit.locomotion.idle);
         }
         for (const { clip_id } of this.rig.getSnapshot().clips) if (/^arm_up_[lr]$/.test(clip_id)) this.#lifts.add(clip_id);
+        // Its walk, measured from its feet at its own size (height, depth), so a planted foot stays where it was put down.
+        const { walk, feet } = this.#kit.locomotion;
+        if (feet) this.#kit.gait = measureGait(this.rig.definition, clips.clips.find(clip => clip.clip_id === walk), { feet });
         if (entity) {
             for (const arm of this.#arms) this.#raised.physical.add(arm);
             for (const goal of Object.keys(this.rig.getIkGoals())) if (/^reach_[lr]$/.test(goal)) this.#raised.reach.add(goal.slice(6));
@@ -143,9 +146,10 @@ export class humanoid {
 
     /** Steers the distance-driven walk toward actual movement, independently of where the torso faces. */
     updateState() {
-        const { idle, walk, stride, moving_speed } = this.#kit.locomotion, [vx, vy] = this.entity.linear_velocity;
+        const { idle, walk, stride, moving_speed } = this.#kit.locomotion, gait = this.#kit.gait, [vx, vy] = this.entity.linear_velocity;
         const moving = Math.hypot(vx, vy) > moving_speed;
-        if (moving) this.rig.play(walk, { fade: .15, distance_per_cycle: stride });
+        // (a measured gait grows with the person: its entity's scale lengthens every bone)
+        if (moving) this.rig.play(walk, { fade: .15, ...(gait ? { distance_per_cycle: gait.distance * (this.entity.world_scale?.[0] ?? 1), distance_curve: gait.curve } : { distance_per_cycle: stride }) });
         else this.rig.play(idle, { fade: .25 });
         if (!this.#directional) return this;
         if (moving) {

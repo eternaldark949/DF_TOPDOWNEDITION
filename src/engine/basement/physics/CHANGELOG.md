@@ -1,5 +1,10 @@
 # Changelog
 
+## Feet that stay planted — 2026-12-04
+
+- `measureGait(definition, clip, {feet})` measures a walk clip from its feet: the ground one cycle covers and when it covers it (`{distance, curve}`).
+- `play` takes `distance_curve` next to `distance_per_cycle`: the distance clock follows the curve, so the clip runs as fast as the planted foot sweeps back. It saves with the controller. Playing the clip a layer already plays with a new `distance_per_cycle` or curve carries on without a restart.
+
 ## Cloth for garments — 2026-12-02
 
 - `createCloth` takes `name` (found again with `findCloth(owner, name)`, saved with it), `settle` (each free vertex is pulled back toward where it lies on its owner at rest) and `slack` (its threads pull but never push). `getClothState(id, results, blend)` gives where each vertex is drawn between steps.

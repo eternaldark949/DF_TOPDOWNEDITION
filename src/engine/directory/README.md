@@ -37,7 +37,7 @@ The Basement never imports the Directory. It defines the contract it needs (a *d
 | `engine:humanoid_clips` | `clip_set`: `idle` (breathing, head bob) and `walk` (steps, arm swing, torso sway, `footstep_l`/`footstep_r` markers). |
 | `engine:building` | A static, `building`-tagged template whose collision box fits every solid floor of its components: a building is one entity with a component per wing and a layer per floor. |
 | `engine:humanoid` components | The person's parts as data: feet, arms, hands, torso, head and hair on the skeleton's joints, with heights from the floor to 1.75 m and colours from its look values. |
-| `engine:humanoid_locomotion` | `locomotion`: idle `idle`, walk `walk`, stride 36 px, moving above 4 px/s. |
+| `engine:humanoid_locomotion` | `locomotion`: idle `idle`, walk `walk`, feet `foot_l` and `foot_r` (the walk is measured from them), moving above 4 px/s. |
 | `engine:door_double`, `engine:door_saloon` | `door_kind`s `double` (two hinged leaves, 7 kg each) and `saloon` (two light, fast-closing leaves). |
 
 A game registers its own libraries beside it (`createEngineRegistry({libraries: [...]})`), and its templates may extend `engine:` ones.
@@ -69,7 +69,7 @@ A template needs a `kind` (see the Basement's kinds); its `assets` map slots to 
 | `map_layout` | `{ map_id?, props: [{ type, x, y, ...fields }], ...other per-map lists }`. A placement's fields override its type's defaults; a field set to `null` removes that default. |
 | `skeleton` | `{ rig_id, joints: [{ name, parent?, position?, rotation?, scale?, limits? }], anchors? }`: the Basement's `rigDefinition` packet. px and radians, +x forward, −y left. |
 | `clip_set` | `{ clips: [...] }`: the Basement's `animationClip` packets for one skeleton. |
-| `locomotion` | `{ idle, walk, stride, moving_speed }`: the standing and walking clip ids, px per walk cycle, and the px/s above which a body is moving. |
+| `locomotion` | `{ idle, walk, feet \| stride, moving_speed }`: the standing and walking clip ids; either `feet`, the foot joints the walk is measured from (`measureGait`) so a planted foot never slides, or `stride`, a fixed px per walk cycle; and the px/s above which a body is moving. |
 | `door_kind` | `{ name, leaves: [{ from, to, motion: 'slide' \| 'hinge', travel?, pivot?, hinge?, side?, suffix? }] }`: the leaves that fill a door's opening. A map door names it in `type`. The Basement maps README has the full rules. |
 | `texture` | `{ size: [w, h], steps, values, base, pixels_per_unit? }`: a surface that repeats, drawn from steps over one tile in world units, its colours `"$name"` read from `values`. A material repeats it with `fill: { type: 'pattern', texture, values?, scale?, rotation?, offset? }` (a bare texture id is in the material's library), its values recolouring it. `validateTexture` checks it. |
 | `screen` | A UI screen for the Basement UI: `{ name, items, layout?, focus?, transition?, pauses_game?, controls?, modal?, closes_on_back?, open_with?, style?, class?, css?, layer? }`. `validateScreen` checks it (with the UI's `readScreen`); `screensOf(registry)` returns a registry's screens ready for `ui.define`. The [UI README](../basement/ui/README.md) has every field. |

@@ -160,3 +160,20 @@ test('a humanoid on a raised floor stands on it, and what it holds is at its han
     const hand = p.rigs.getPose(person.entity, { world_space: true }).joints.hand_r.height;
     assert.ok(Math.abs(cup.world_elevation - hand) < 1e-6 && hand > 190, 'the cup is at the hand, a metre up from the raised floor');
 });
+
+test('walking, the foot on the ground stays put: its walk is measured from its feet', () => {
+    for (const height of [1.75, 2.1]) {
+        const p = world(), person = new humanoid(p, { position: [100, 100], rotation: 0, height }), rows = [];
+        for (let i = 0; i < 300; i++) {
+            person.entity.motor.setMovement([1, 0], { speed: 55 }); person.updateState(); p.updateState();
+            const joints = p.rigs.getPose(person.entity, { world_space: true }).joints;
+            rows.push({ x: person.entity.position[0], l: [...joints.foot_l.position], r: [...joints.foot_r.position] });
+        }
+        let slid = 0, planted = 0;
+        for (let i = 121; i < rows.length; i++) {
+            const a = rows[i - 1], b = rows[i], back = side => (a[side][0] - a.x) - (b[side][0] - b.x), side = back('l') > back('r') ? 'l' : 'r';
+            slid += gap(a[side], b[side]); planted++;
+        }
+        assert.ok(slid / planted < .1, `at ${height} m the planted foot slides ${(slid / planted).toFixed(3)} a step while the body goes ${(55 / 60).toFixed(2)}`);
+    }
+});

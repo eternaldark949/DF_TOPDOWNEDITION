@@ -1,7 +1,7 @@
 // ===== LV0 BASEMENT =====
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {physicsSystem,rigDefinition,rigPose,animationClip,animationController} from '../index.mjs';
+import {physicsSystem,rigDefinition,rigPose,animationClip,animationController,measureGait} from '../index.mjs';
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,`${a} != ${b}`);
 const definition={rig_id:'arm',joints:[{name:'hand',parent:'root',position:[10,0]},{name:'root'}],anchors:{grip:{joint:'hand',position:[2,0]}}};
 const clip={clip_id:'reach',duration:1,tracks:[{joint:'hand',channel:'position',keys:[{time:0,value:[10,0]},{time:1,value:[20,0]}]}],markers:[{name:'contact',time:.5,data:{sound:'tap'}}]};
@@ -207,4 +207,39 @@ test('a chain with reaction false follows its body but never pushes it; a one-wa
     const tip=p.rigs.getPose(body,{world_space:true}).joints.tip.position;assert.ok(Math.hypot(tip[0]-60,tip[1]-100)<15,'and still hangs off it');
     p.rigs.removePhysicalChain(body,'tail');assert.throws(()=>p.rigs.createPhysicalChain(body,{chain_id:'x',joints:['a','b'],reaction:1}));
     assert.throws(()=>p.createConstraint({constraint_type:'hinge',body_a:body,one_way:'yes'}));
+});
+
+// Two feet on a hip: in the first half the left foot is down and sweeps back, easing in and out, while the right swings forward; then they swap.
+const legs={rig_id:'legs',joints:[{name:'hip'},{name:'foot_l',parent:'hip'},{name:'foot_r',parent:'hip'}]};
+const stepping={clip_id:'walk',duration:1,tracks:[
+    {joint:'foot_l',channel:'position',keys:[{time:0,value:[10,0]},{time:.5,value:[-10,0],interpolation:'smooth'},{time:1,value:[10,0]}].map((k,i)=>i===0?{...k,interpolation:'smooth'}:k)},
+    {joint:'foot_r',channel:'position',keys:[{time:0,value:[-10,0]},{time:.5,value:[10,0],interpolation:'smooth'},{time:1,value:[-10,0]}].map((k,i)=>i===0?{...k,interpolation:'smooth'}:k)}]};
+test('a gait is measured from the feet: the ground the planted foot covers, and when',()=>{
+    const gait=measureGait(new rigDefinition(legs),stepping,{feet:['foot_l','foot_r']});
+    near(gait.distance,40);assert.equal(gait.curve.length,65);assert.equal(gait.curve[0],0);assert.equal(gait.curve[64],1);near(gait.curve[32],.5);
+    assert.ok(gait.curve[4]<.04&&gait.curve[16]>.2,'little ground is covered as the foot eases in, most in mid stance');
+    assert.ok(gait.curve.every((v,i)=>!i||v>gait.curve[i-1]),'the share always climbs, so the clock never stalls');
+    assert.throws(()=>measureGait(new rigDefinition(legs),{clip_id:'stand',duration:1,tracks:[]},{feet:['foot_l']}),/does not walk/);
+    assert.throws(()=>measureGait(new rigDefinition(legs),stepping,{feet:[]}));
+});
+test('on its measured curve, a planted foot stays where it was put down',()=>{
+    const gait=measureGait(new rigDefinition(legs),stepping,{feet:['foot_l','foot_r']}),slide={curve:0,even:0};
+    for(const shaped of [true,false]){
+        const c=new animationController({definition:legs,clips:[stepping]});c.play('walk',{distance_per_cycle:gait.distance,...(shaped?{distance_curve:gait.curve}:{})});
+        let ground=0,worst=0;const foot=()=>c.getJoint('foot_l').position[0];
+        for(let i=0;i<40;i++){const before=foot(),d=.5;c.advance(.1,{distance:d});ground+=d;const after=foot();if(c.getState().layers.base.time%1<.5&&i<38)worst=Math.max(worst,Math.abs(before-after-d));}
+        slide[shaped?'curve':'even']=worst;
+    }
+    assert.ok(slide.curve<.05,`the planted foot moves back as far as the body goes (off by ${slide.curve.toFixed(3)})`);
+    assert.ok(slide.even>.3,`an even clock slides it (${slide.even.toFixed(3)})`);
+});
+test('a distance curve needs a distance clock, never falls, and saves with the controller',()=>{
+    const gait=measureGait(new rigDefinition(legs),stepping,{feet:['foot_l','foot_r']}),c=new animationController({definition:legs,clips:[stepping]});
+    assert.throws(()=>c.play('walk',{distance_curve:gait.curve}),/distance_per_cycle/);
+    assert.throws(()=>c.play('walk',{distance_per_cycle:40,distance_curve:[0,.6,.4,1]}),/never falls/);
+    c.play('walk',{distance_per_cycle:gait.distance,distance_curve:gait.curve});c.advance(.1,{distance:7});
+    const copy=new animationController({definition:legs,clips:[stepping]});copy.load(c.getSnapshot());
+    c.advance(.1,{distance:3});copy.advance(.1,{distance:3});near(copy.getJoint('foot_l').position[0],c.getJoint('foot_l').position[0]);
+    const time=c.getState().layers.base.time;c.play('walk',{distance_per_cycle:gait.distance*2,distance_curve:gait.curve});
+    assert.equal(c.getState().layers.base.time,time,'a new stride on the same clip carries on without a restart');
 });

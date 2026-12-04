@@ -596,7 +596,7 @@
    "kind": "locomotion",
    "idle": "idle",
    "walk": "walk",
-   "stride": 36,
+   "feet": ["foot_l", "foot_r"],
    "moving_speed": 4
   },
   "body_female": {
