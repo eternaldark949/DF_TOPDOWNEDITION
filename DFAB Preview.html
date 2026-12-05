@@ -1170,20 +1170,20 @@ const definitionRecord=definition=>{const record=internals.get(definition);if(!r
 
 };
 __defs["src/engine/basement/physics/animation/rig-pose.mjs"] = function (__exports, __req) {
-Object.defineProperties(__exports, { "rigPose": { get: () => rigPose, enumerable: true } });
+Object.defineProperties(__exports, { "rigPose": { get: () => rigPose, enumerable: true }, "carry": { get: () => carry, enumerable: true } });
 // ===== LV0 BASEMENT =====
 const { clone, number } = __req("src/engine/basement/physics/core/values.mjs");
 const { rigDefinition, definitionRecord } = __req("src/engine/basement/physics/animation/rig-definition.mjs");
 const { name, transform, fields, matrix, multiply, describe, blendTransform, copyTransform, CHANNELS } = __req("src/engine/basement/physics/animation/values.mjs");
 /** Mutable local pose with cached hierarchy resolution; all public reads are detached. */
 class rigPose{
- #definition;#local;#rest;#resolved=[];#heights=[];#pitches=[];#dirty=true;#revision=0;
+ #definition;#local;#rest;#resolved=[];#heights=[];#pitches=[];#at=[];#revision=0;
  constructor(definition){this.#definition=definition instanceof rigDefinition?definition:new rigDefinition(definition);this.#local=definitionRecord(this.#definition).joints.map(joint=>transform({position:joint.position,rotation:joint.rotation,scale:joint.scale,height:joint.height,pitch:joint.pitch}));this.#rest=this.#local;}
  get definition(){return this.#definition;}
  get revision(){return this.#revision;}
  #index(id){const i=definitionRecord(this.#definition).index.get(name(id));if(i===undefined)throw new TypeError('Unknown rig joint');return i;}
  resetPose(){this.#install(this.#rest);return this;}
- #install(next){if(next.every((t,i)=>{const p=this.#local[i];return t.rotation===p.rotation&&t.position[0]===p.position[0]&&t.position[1]===p.position[1]&&t.scale[0]===p.scale[0]&&t.scale[1]===p.scale[1]&&t.height===p.height&&t.pitch===p.pitch;}))return;this.#local=next;this.#dirty=true;this.#revision++;}
+ #install(next){if(next.every((t,i)=>{const p=this.#local[i];return t.rotation===p.rotation&&t.position[0]===p.position[0]&&t.position[1]===p.position[1]&&t.scale[0]===p.scale[0]&&t.scale[1]===p.scale[1]&&t.height===p.height&&t.pitch===p.pitch;}))return;this.#local=next;this.#revision++;}
  setJoint(id,packet){return this.setPose({[name(id)]:packet});}
  setPose(packet,{weight=1,additive=false,mask=null}={}){
   fields(packet,Object.keys(packet));number(weight,'pose weight',0,1);if(typeof additive!=='boolean'||mask!==null&&(!Array.isArray(mask)||new Set(mask).size!==mask.length))throw new TypeError('Invalid pose blend');if(mask)for(const id of mask)this.#index(id);
@@ -1199,14 +1199,16 @@ class rigPose{
  // as height. Heights count in the parent's length along x, so a bigger rig is taller too. Pitch adds up
  // down the chain; the ground matrix keeps the turn and scale (it never folds flat), and drawing shortens
  // a joint's own x by the cosine of its pitch.
- #resolve(){if(!this.#dirty)return;const r=definitionRecord(this.#definition);for(const i of r.order){const joint=r.joints[i],t=this.#local[i];
-  if(joint.parent===null){this.#resolved[i]=matrix(t);this.#heights[i]=t.height;this.#pitches[i]=t.pitch;continue;}
-  const p=r.index.get(joint.parent);this.#place(i,t,this.#resolved[p],this.#heights[p],this.#pitches[p]);}this.#dirty=false;}
+ // One joint and its parents only, each worked out once per change of the pose (a reach for one foot need not place the arms).
+ #joint(i){if(this.#at[i]===this.#revision)return;const joint=definitionRecord(this.#definition).joints[i],t=this.#local[i];
+  if(joint.parent===null){this.#resolved[i]=matrix(t);this.#heights[i]=t.height;this.#pitches[i]=t.pitch;}
+  else{const p=definitionRecord(this.#definition).index.get(joint.parent);this.#joint(p);this.#place(i,t,this.#resolved[p],this.#heights[p],this.#pitches[p]);}
+  this.#at[i]=this.#revision;}
  #place(i,t,m,z,pitch){const out=carry(t,m,z,pitch);this.#resolved[i]=out.matrix;this.#heights[i]=out.height;this.#pitches[i]=out.pitch;}
  /** A joint in rig space: {position, rotation, scale, matrix, height, pitch}. With `root` ({position, rotation, scale}), in the world:
   *  `elevation` is the root's height above the ground and `height_scale` stretches the rig's heights (the entity's height scale). */
- getJoint(id,{root,elevation=0,height_scale=1}={}){this.#resolve();const i=this.#index(id);return world(this.#resolved[i],this.#heights[i],this.#pitches[i],root,elevation,height_scale);}
- getAnchor(id,{root,elevation=0,height_scale=1}={}){name(id);const anchors=definitionRecord(this.#definition).anchors,anchor=Object.hasOwn(anchors,id)?anchors[id]:null;if(!anchor)throw new TypeError('Unknown rig anchor');this.#resolve();const j=this.#index(anchor.joint),out=carry(anchor,this.#resolved[j],this.#heights[j],this.#pitches[j]);return world(out.matrix,out.height,out.pitch,root,elevation,height_scale);}
+ getJoint(id,{root,elevation=0,height_scale=1}={}){const i=this.#index(id);this.#joint(i);return world(this.#resolved[i],this.#heights[i],this.#pitches[i],root,elevation,height_scale);}
+ getAnchor(id,{root,elevation=0,height_scale=1}={}){name(id);const anchors=definitionRecord(this.#definition).anchors,anchor=Object.hasOwn(anchors,id)?anchors[id]:null;if(!anchor)throw new TypeError('Unknown rig anchor');const j=this.#index(anchor.joint);this.#joint(j);const out=carry(anchor,this.#resolved[j],this.#heights[j],this.#pitches[j]);return world(out.matrix,out.height,out.pitch,root,elevation,height_scale);}
  getSnapshot(){return {format_version:1,rig_id:this.#definition.rig_id,locals:this.getLocalPose()};}
  load(snapshot){fields(snapshot,['format_version','rig_id','locals']);if(snapshot.format_version!==1||snapshot.rig_id!==this.#definition.rig_id||Object.keys(snapshot.locals??{}).length!==this.#local.length)throw new TypeError('Invalid rig pose snapshot');const r=definitionRecord(this.#definition),next=r.joints.map(joint=>{if(!Object.hasOwn(snapshot.locals,joint.name))throw new TypeError('Missing joint pose');const value=transform(snapshot.locals[joint.name]);if(joint.limits&&(value.rotation<joint.limits.min_rotation||value.rotation>joint.limits.max_rotation))throw new TypeError('Saved pose exceeds joint limits');return value;});for(const id of Object.keys(snapshot.locals))this.#index(id);this.#install(next);return this;}
 }
@@ -1302,14 +1304,19 @@ Object.defineProperties(__exports, { "ikGoal": { get: () => ikGoal, enumerable: 
 const { number, vector, clone, angleDelta } = __req("src/engine/basement/physics/core/values.mjs");
 const { definitionRecord } = __req("src/engine/basement/physics/animation/rig-definition.mjs");
 const { name, fields, inverse, matrix, transform } = __req("src/engine/basement/physics/animation/values.mjs");
+const { carry } = __req("src/engine/basement/physics/animation/rig-pose.mjs");
 /**
  * Inverse kinematics on a rigPose, in rig space. Each solver turns joints' local rotations so an
  * end reaches or faces a target; joint limits still clamp the result. Pure: no bodies, no clock.
  *  two_bone  joints [root, mid, end]   analytic reach, bend +1 or -1 picks the elbow side
  *  chain     joints [j0, …, end]       cyclic coordinate descent, any length
  *  look_at   joints [joint]            turns one joint's forward (+x, plus aim_offset) to the target
+ *  plant     joints [root, …, end]     a leg seen from above: turns the root about the ground and tips its pitch
+ *                                      so the end stands on the target, the end keeping its facing; the bends
+ *                                      below the root stay as animated. A root tipped more than max_angle from
+ *                                      its animated pitch stops there.
  */
-const IK_SOLVERS=Object.freeze(['two_bone','chain','look_at']);
+const IK_SOLVERS=Object.freeze(['two_bone','chain','look_at','plant']);
 const GOAL_FIELDS=['solver','joints','target','space','weight','bend','aim_offset','max_angle','iterations','tolerance'];
 const det=m=>m[0]*m[3]-m[1]*m[2];
 /** Validates a goal against a definition and returns a detached, normalised copy. */
@@ -1356,7 +1363,45 @@ function lookAt(pose,[id],target,{aim_offset,max_angle,weight}){
     const joint=pose.getJoint(id),wanted=angleDelta(joint.rotation+aim_offset,heading(joint.position,target));
     turn(pose,id,weight*Math.max(-max_angle,Math.min(max_angle,wanted)));
 }
-const SOLVE={two_bone:twoBone,chain,look_at:lookAt};
+/**
+ * A pitched leg reaches the ground along its root's heading: the end lies at a signed distance in front of
+ * or behind the root. Turn the root so that line passes through the target (whichever way round is nearer
+ * the animated heading), then tip its pitch by Newton steps until the distance matches. The end is turned
+ * back by the root's turn, so a planted foot keeps facing the way it was animated to.
+ */
+function plant(pose,joints,target,{weight,max_angle,iterations,tolerance}){
+    // Only the leg is placed while solving: its parent once, then the root (at a trial turn and pitch) and the bones below it.
+    const r=definitionRecord(pose.definition),root=joints[0],end=joints.at(-1),path=[];
+    for(let id=end;id!==root;id=r.joints[r.index.get(id)].parent)path.unshift(id);
+    const parent=r.joints[r.index.get(root)].parent,P=parent===null?null:pose.getJoint(parent),sign=P&&det(P.matrix)<0?-1:1;
+    const start=pose.getLocalJoint(root),below=path.map(id=>pose.getLocalJoint(id));
+    const place=(rotation,pitch)=>{
+        const t={...start,rotation,pitch};let out=P?carry(t,P.matrix,P.height,P.pitch):{matrix:matrix(t),height:t.height,pitch:t.pitch};
+        const m=out.matrix;for(const local of below)out=carry(local,out.matrix,out.height,out.pitch);
+        const heading=Math.atan2(m[1],m[0]),c=Math.cos(heading),s=Math.sin(heading);
+        return {a:[m[4],m[5]],e:[out.matrix[4],out.matrix[5]],heading,c,s,reach:(out.matrix[4]-m[4])*c+(out.matrix[5]-m[5])*s};
+    };
+    let rotation=start.rotation,pitch=start.pitch,leg=place(rotation,pitch);const yaw0=leg.heading;
+    if(Math.hypot(leg.e[0]-target[0],leg.e[1]-target[1])<=tolerance)return;   // already there, as a planted foot walking straight is
+    for(let pass=0;pass<iterations;pass++){
+        const t=[target[0]-leg.a[0],target[1]-leg.a[1]],distance=Math.hypot(t[0],t[1]);
+        // the reach line through the target: forward when the target is ahead of the animated heading, else backward
+        let want=0;if(distance>1e-9){const toward=Math.atan2(t[1],t[0]);want=angleDelta(leg.heading,Math.cos(angleDelta(leg.heading,toward))>=0?toward:toward+Math.PI);}
+        if(want){rotation+=sign*want;leg=place(rotation,pitch);}
+        const miss=t[0]*leg.c+t[1]*leg.s-leg.reach;
+        if(Math.abs(miss)<=tolerance&&Math.abs(want)*distance<=tolerance)break;
+        const probe=1e-3,slope=(place(rotation,pitch+probe).reach-leg.reach)/probe;
+        const next=pitch+(Math.abs(slope)>1e-6?Math.max(-.3,Math.min(.3,miss/slope)):0);
+        pitch=start.pitch+Math.max(-max_angle,Math.min(max_angle,angleDelta(start.pitch,next)));leg=place(rotation,pitch);
+    }
+    rotation=start.rotation+weight*(rotation-start.rotation);pitch=start.pitch+weight*(pitch-start.pitch);
+    // the end keeps its facing in rig space: turned back by the root's turn, in the sense its own parent gives it (a mirror flips it)
+    const changes={[root]:{rotation,pitch}};
+    if(path.length){const flips=[P?det(P.matrix):1,det(matrix(start)),...below.slice(0,-1).map(local=>det(matrix(local)))].filter(d=>d<0).length,local=below.at(-1);
+        changes[end]={rotation:local.rotation-(flips%2?-1:1)*angleDelta(yaw0,place(rotation,pitch).heading)};}
+    pose.setPose(changes);
+}
+const SOLVE={two_bone:twoBone,chain,look_at:lookAt,plant};
 /** Applies goals in order. `root` ({position, rotation}) maps world-space targets into rig space. */
 function solveIk(pose,goals,{root=null}={}){
     const toRig=root?inverse(matrix(transform(root))):null;
@@ -1370,7 +1415,7 @@ function solveIk(pose,goals,{root=null}={}){
 
 };
 __defs["src/engine/basement/physics/animation/gait.mjs"] = function (__exports, __req) {
-Object.defineProperties(__exports, { "measureGait": { get: () => measureGait, enumerable: true }, "readGaitCurve": { get: () => readGaitCurve, enumerable: true }, "gaitShare": { get: () => gaitShare, enumerable: true }, "gaitPhase": { get: () => gaitPhase, enumerable: true } });
+Object.defineProperties(__exports, { "measureGait": { get: () => measureGait, enumerable: true }, "readGaitCurve": { get: () => readGaitCurve, enumerable: true }, "gaitShare": { get: () => gaitShare, enumerable: true }, "gaitPhase": { get: () => gaitPhase, enumerable: true }, "gaitStance": { get: () => gaitStance, enumerable: true } });
 // ===== LV0 BASEMENT =====
 const { number } = __req("src/engine/basement/physics/core/values.mjs");
 const { name } = __req("src/engine/basement/physics/animation/values.mjs");
@@ -1385,7 +1430,9 @@ const { animationClip } = __req("src/engine/basement/physics/animation/animation
  * `{distance, curve}`: the ground one cycle covers (rig units, at the definition's own scale) and the share
  * of it covered by each sample's time, `samples + 1` values from 0 to 1. Played with both
  * (`play(walk, {distance_per_cycle: distance, distance_curve: curve})`), the clip advances exactly as fast
- * as the planted foot sweeps back, so that foot stays where it was put down.
+ * as the planted foot sweeps back, so that foot stays where it was put down. `stance` says which foot is
+ * planted in each slice (`samples` entries: its index in `feet`, or -1 when none moves back); `gaitStance`
+ * reads it at a phase.
  * A slice where no foot moves back still takes a sliver of the share (`floor`, a fraction of an even
  * slice), so the clock never jumps.
  */
@@ -1395,12 +1442,12 @@ function measureGait(definition,clip,{feet,samples=64,floor=.02}={}){
     feet=feet.map(name);if(!Number.isInteger(samples)||samples<4||samples>4096)throw new TypeError('samples is a whole number from 4 to 4096');number(floor,'floor',0,1);
     const pose=new rigPose(definition),duration=clip.duration,at=[];
     for(let i=0;i<=samples;i++){pose.resetPose();pose.setPose(clip.sample(i/samples*duration));at.push(feet.map(id=>pose.getJoint(id).position[0]));}
-    const steps=[];
-    for(let i=0;i<samples;i++)steps.push(Math.max(0,...feet.map((_,f)=>at[i][f]-at[i+1][f])));
+    const steps=[],stance=[];
+    for(let i=0;i<samples;i++){let best=0,foot=-1;feet.forEach((_,f)=>{const back=at[i][f]-at[i+1][f];if(back>best){best=back;foot=f;}});steps.push(best);stance.push(foot);}
     const distance=steps.reduce((a,b)=>a+b,0);if(!(distance>1e-9))throw new TypeError('No planted foot moves back over the clip: it does not walk');
     const slice=distance/samples*floor,total=distance+slice*samples,curve=[0];let sum=0;
     for(const s of steps){sum+=s+slice;curve.push(sum/total);}
-    curve[samples]=1;return {distance,curve:readGaitCurve(curve)};
+    curve[samples]=1;return {distance,curve:readGaitCurve(curve),stance:Object.freeze(stance)};
 }
 const READ=new WeakSet();
 /**
@@ -1421,6 +1468,8 @@ function gaitPhase(curve,s){
     let lo=0,hi=n;while(hi-lo>1){const mid=(lo+hi)>>1;if(curve[mid]<=s)lo=mid;else hi=mid;}
     const span=curve[lo+1]-curve[lo];return (lo+(span>0?(s-curve[lo])/span:0))/n;
 }
+/** Which foot (its index in the measured `feet`, or -1) is planted at phase u (0..1) of a measured gait. */
+function gaitStance(gait,u){const n=gait.stance.length;return gait.stance[Math.min(n-1,Math.max(0,Math.floor((u-Math.floor(u))*n)))];}
 
 };
 __defs["src/engine/basement/physics/animation/animation-controller.mjs"] = function (__exports, __req) {
@@ -1434,12 +1483,14 @@ const { ikGoal, solveIk } = __req("src/engine/basement/physics/animation/ik.mjs"
 const { readGaitCurve, gaitShare, gaitPhase } = __req("src/engine/basement/physics/animation/gait.mjs");
 /** Evaluates clips, procedural overlays, then IK goals. Owned rigs are advanced only by their world. */
 class animationController {
-    #pose;#clips=new Map();#layers=new Map();#overlay={};#goals=new Map();#root=null;#physical=null;#animated=null;#paused=false;#guard;#authority;#rest;#revision=0;#rootGuard;
+    #pose;#clips=new Map();#layers=new Map();#overlay={};#goals=new Map();#root=null;#physical=null;#animated=null;#paused=false;#guard;#authority;#rest;#revision=0;#rootGuard;#stale=false;
     constructor({definition,clips=[],guard=()=>{},authority,root_motion_guard=()=>{}}={}){
         this.#pose=new rigPose(definition);this.#rest=this.#pose.getLocalPose();this.#guard=guard;this.#authority=authority;this.#rootGuard=root_motion_guard;
         for(const clip of clips)this.addClip(clip);
     }
-    get revision(){return this.#revision;}
+    get revision(){this.#fresh();return this.#revision;}
+    // A goal change poses the rig when it is next read (or stepped), so several changes in one step pose it once.
+    #fresh(){if(this.#stale)this.#evaluate();}
     get definition(){return this.#pose.definition;}
     addClip(packet){
         this.#guard();const clip=packet instanceof animationClip?packet:new animationClip(packet);
@@ -1449,7 +1500,7 @@ class animationController {
         this.#clips.set(clip.clip_id,clip);return this;
     }
     play(clip_id,{layer='base',fade=0,weight=1,speed=1,additive=false,mask=null,restart=false,distance_per_cycle=null,distance_curve=null,root_motion=false}={}){
-        this.#guard();name(layer);const clip=this.#clips.get(name(clip_id));if(!clip)throw new TypeError('Unknown animation clip');
+        this.#guard();this.#fresh();name(layer);const clip=this.#clips.get(name(clip_id));if(!clip)throw new TypeError('Unknown animation clip');
         number(fade,'fade seconds',0,60);number(weight,'layer weight',0,1);number(speed,'animation speed',0,16);
         if(typeof additive!=='boolean'||typeof restart!=='boolean')throw new TypeError('Invalid animation flags');
         if(typeof root_motion!=='boolean'||root_motion&&(layer!=='base'||distance_per_cycle!==null||!clipRecord(clip).root_motion))throw new TypeError('Root motion needs a base-layer root track and a time clock');
@@ -1479,18 +1530,18 @@ class animationController {
         this.#guard();const trial=new rigPose(this.definition);trial.setPose(pose);this.#overlay=clone(pose);this.#evaluate();return this;
     }
     /** Sets or replaces an IK goal; goals solve in the order they were first set, after clips and the procedural pose. */
-    setIkGoal(goal_id,packet){this.#guard();name(goal_id);this.#goals.set(goal_id,ikGoal(this.definition,packet));this.#evaluate();return this;}
+    setIkGoal(goal_id,packet){this.#guard();name(goal_id);this.#goals.set(goal_id,ikGoal(this.definition,packet));this.#stale=true;return this;}
     /** Changes a goal's target (and optionally weight) without re-sending the rest. */
     moveIkGoal(goal_id,target,{weight}={}){this.#guard();const goal=this.#goals.get(name(goal_id));if(!goal)throw new TypeError('Unknown IK goal');return this.setIkGoal(goal_id,{...goal,target,...(weight===undefined?{}:{weight})});}
-    removeIkGoal(goal_id){this.#guard();if(this.#goals.delete(name(goal_id)))this.#evaluate();return this;}
+    removeIkGoal(goal_id){this.#guard();if(this.#goals.delete(name(goal_id)))this.#stale=true;return this;}
     getIkGoals(){return Object.fromEntries([...this.#goals].map(([id,goal])=>[id,clone(goal)]));}
     /** The world pose world-space goals are solved against. Only the owning world sets it for an owned rig. */
-    _setRoot(root,authority){if(this.#authority!==undefined&&authority!==this.#authority)throw new Error('Only the owning world may place this rig');const changed=JSON.stringify(root)!==JSON.stringify(this.#root);this.#root=root?clone(root):null;if(changed&&[...this.#goals.values()].some(goal=>goal.space==='world'))this.#evaluate();}
+    _setRoot(root,authority,defer=false){if(this.#authority!==undefined&&authority!==this.#authority)throw new Error('Only the owning world may place this rig');const changed=JSON.stringify(root)!==JSON.stringify(this.#root);this.#root=root?clone(root):null;if(changed&&[...this.#goals.values()].some(goal=>goal.space==='world')){if(defer)this.#stale=true;else this.#evaluate();}}
     /** Local rotations a world's physical chain measured; they override the animated pose for those joints. */
     _setPhysicalPose(locals,authority){if(this.#authority!==undefined&&authority!==this.#authority)throw new Error('Only the owning world may drive this rig physically');this.#physical=locals&&Object.keys(locals).length?clone(locals):null;this.#evaluate();}
     /** The pose before physical chains: clips, procedural pose and IK. What a chain's joints are driven toward. */
-    getAnimatedJoint(id,options){return (this.#animated??this.#pose).getJoint(id,options);}
-    getAnimatedPose(){return (this.#animated??this.#pose).getLocalPose();}
+    getAnimatedJoint(id,options){this.#fresh();return (this.#animated??this.#pose).getJoint(id,options);}
+    getAnimatedPose(){this.#fresh();return (this.#animated??this.#pose).getLocalPose();}
     #sampleLayer(state){
         const target=this.#clips.get(state.clip_id).sample(state.time),t=state.fade?Math.min(1,state.fade_age/state.fade):1;
         if(!state.from_pose||t===1)return target;
@@ -1503,7 +1554,7 @@ class animationController {
         return result;
     }
     #evaluate(){
-        this.#pose.resetPose();
+        this.#stale=false;this.#pose.resetPose();
         for(const state of this.#layers.values())this.#pose.setPose(this.#sampleLayer(state),{weight:state.weight,mask:state.mask,additive:state.additive});
         this.#pose.setPose(this.#overlay);if(this.#goals.size)solveIk(this.#pose,this.#goals.values(),{root:this.#root});
         if(this.#physical){(this.#animated??=new rigPose(this.definition)).setPose(this.#pose.getLocalPose());this.#pose.setPose(Object.fromEntries(Object.entries(this.#physical).map(([id,rotation])=>[id,{rotation}])));}else this.#animated=null;
@@ -1511,7 +1562,7 @@ class animationController {
     }
     advance(seconds,{distance=0}={},authority){
         this.#guard();if(this.#authority!==undefined&&authority!==this.#authority)throw new Error('Only the owning world may advance this rig');
-        number(seconds,'animation step',0,.1);number(distance,'travel distance',0);if(this.#paused||!seconds)return [];
+        number(seconds,'animation step',0,.1);number(distance,'travel distance',0);if(this.#paused||!seconds){if(this.#stale)this.#evaluate();return [];}
         const events=[],next=new Map();
         for(const [layer,state] of this.#layers){
             const clip=this.#clips.get(state.clip_id),r=clipRecord(clip),delta=state.distance_per_cycle===null?seconds*state.speed:this.#distanceStep(state,clip.duration,distance*state.speed),end=state.time+delta;
@@ -1542,9 +1593,11 @@ class animationController {
         if(!state?.root_motion||this.#paused)return null;
         return this.#clips.get(state.clip_id).getRootMotion(state.time,state.time+seconds*state.speed);
     }
-    getJoint(id,options){return this.#pose.getJoint(id,options);}
-    getAnchor(id,options){return this.#pose.getAnchor(id,options);}
-    getPose(){return this.#pose.getLocalPose();}
+    getJoint(id,options){this.#fresh();return this.#pose.getJoint(id,options);}
+    getAnchor(id,options){this.#fresh();return this.#pose.getAnchor(id,options);}
+    getPose(){this.#fresh();return this.#pose.getLocalPose();}
+    /** The clip a layer plays and how far into it (seconds, counting every loop), or null: a cheap read for a caller that steps with the clip. */
+    getClock(layer='base'){const state=this.#layers.get(name(layer));return state?{clip_id:state.clip_id,time:state.time}:null;}
     getState(){return {paused:this.#paused,layer_order:[...this.#layers.keys()],layers:Object.fromEntries([...this.#layers].map(([key,state])=>[key,clone(state)]))};}
     getSnapshot(){return {format_version:1,definition:this.definition.toJSON(),clips:[...this.#clips.values()].map(clip=>clip.toJSON()),...this.getState(),procedural_pose:clone(this.#overlay),ik_goals:this.getIkGoals()};}
     load(snapshot){
@@ -1687,7 +1740,8 @@ class rigSystem {
     #root(entry,pose={position:entry.record.position,rotation:entry.record.rotation}){const s=this.#world.elements.fetchEntity(entry.record.id)?.world_scale;return {position:[...pose.position],rotation:pose.rotation,...(s&&(s[0]!==1||s[1]!==1)?{scale:[s[0],s[1]]}:{})};}
     /** The world options a rig-space pose is read with: the root, the base's elevation and the entity's height scale. */
     #world_options(entry,state){return {root:this.#root(entry,state),elevation:state.elevation??0,height_scale:this.#world.elements.fetchEntity(entry.record.id)?.world_scale?.[2]??1};}
-    #place(entry){entry.controller._setRoot(this.#root(entry),this.#authority);}
+    // defer: the step's advance poses the rig right after, so a new root need not pose it first
+    #place(entry,defer=false){entry.controller._setRoot(this.#root(entry),this.#authority,defer);}
     getRig(body){return this.#rigs.get(this.#record(body).id)?.controller??null;}
     removeRig(body){
         this.#guard();const record=this.#record(body);
@@ -1752,7 +1806,7 @@ class rigSystem {
     _update(seconds){
         for(const entry of this.#rigs.values()){
             if(!entry.record.config.active)continue;
-            this.#place(entry);const distance=this.#world.getBodyMotion(entry.record.handle).distance;
+            this.#place(entry,true);const distance=this.#world.getBodyMotion(entry.record.handle).distance;
             for(const marker of entry.controller.advance(seconds,{distance},this.#authority))this.#world._emit('animationMarker',{body:entry.record.handle,...marker});
             if(entry.chains.size)this.#measure(entry);
             this.#posed(entry);
@@ -6313,7 +6367,7 @@ __from(__exports, __req("src/engine/basement/physics/animation/rig-definition.mj
 __from(__exports, __req("src/engine/basement/physics/animation/rig-pose.mjs"), [["rigPose","rigPose"]]);
 __from(__exports, __req("src/engine/basement/physics/animation/animation-clip.mjs"), [["animationClip","animationClip"]]);
 __from(__exports, __req("src/engine/basement/physics/animation/animation-controller.mjs"), [["animationController","animationController"]]);
-__from(__exports, __req("src/engine/basement/physics/animation/gait.mjs"), [["measureGait","measureGait"]]);
+__from(__exports, __req("src/engine/basement/physics/animation/gait.mjs"), [["measureGait","measureGait"],["gaitStance","gaitStance"]]);
 __from(__exports, __req("src/engine/basement/physics/animation/rig-system.mjs"), [["rigSystem","rigSystem"]]);
 __from(__exports, __req("src/engine/basement/physics/animation/ik.mjs"), [["IK_SOLVERS","IK_SOLVERS"],["ikGoal","ikGoal"],["solveIk","solveIk"]]);
 
@@ -15088,7 +15142,7 @@ Object.defineProperties(__exports, { "checkLook": { get: () => checkLook, enumer
 //                packet, so a prefab compiles it as it is.
 // clip_set       { clips: [{ clip_id, duration, loop?, tracks, markers?, root_motion? }] }
 //                Animation clips for one skeleton: the Basement's animationClip packets.
-// locomotion     { idle, walk, feet | stride, moving_speed }
+// locomotion     { idle, walk, feet | stride, moving_speed, plant? }
 //                Which clips stand and walk, the px travelled per walk cycle, and the px/s above
 //                which a body counts as moving.
 // door_kind      { name, leaves: [{ from, to, motion: 'slide'|'hinge', travel?, pivot?, hinge?, side?, suffix? }] }
@@ -15133,7 +15187,7 @@ const STRUCTURES = Object.freeze({
     map: 'A whole map as data, the map builder\'s definition: { size: [w, h], setting?: "interior" | "exterior", spawn?, floors? (drawing steps in map space), wall_look?, walls?, wall_openings?, placements?, lights?, triggers?, rooms?, doors?, room_links?, cloths?, regions?, ...game data }. Built with mapDefinition(registry, id).',
     skeleton: 'A rig hierarchy: { rig_id, joints: [{ name, parent?, position?, rotation?, scale?, limits? }], anchors? }.',
     clip_set: 'Animation clips for one skeleton: { clips: [{ clip_id, duration, tracks, markers? }] }.',
-    locomotion: 'Which clips stand and walk: { idle, walk, feet (the foot joints: the walk is measured from them so they never slide) or stride (px per cycle, a fixed clock), moving_speed (px/s) }.',
+    locomotion: 'Which clips stand and walk: { idle, walk, feet (the foot joints: the walk is measured from them so they never slide) or stride (px per cycle, a fixed clock), moving_speed (px/s), plant (optional: legs, one joint chain per foot, hip first; a planted foot is held where it came down while the body walks or turns over it, and a standing foot steps again past step_reach px or step_turn rad) }.',
     door_kind: 'The leaves that fill a door\'s opening: { name, leaves: [{ from, to, motion, travel?, pivot?, hinge?, suffix? }] }.',
     drawing: 'An object\'s art in its own space, back to front: { steps: [{ shape, material?, solid?, ...fields }] }; shape is a drawing shape or group ({ shape: "group", x?, y?, rotation?, scale?, steps }). "$name" values are read from the object\'s look.',
     material: 'How a substance looks and behaves: { fill?, stroke?, line_width?, line_cap?, line_join?, dash?, alpha?, blend?, shadow?, surface?: { friction?, restitution?, hit_sound?, hit_effect?, footstep? }, emits?, reflect?: true | { strength? (0..1), wet?, plane? } }; fill may be a colour, a gradient or a pattern { type: "pattern", image, repeat? }.',
@@ -15241,6 +15295,13 @@ function validateLocomotion(data, where = 'locomotion') {
     if (data.stride !== undefined && !(data.stride > 0)) fail(where, 'stride is a positive px per cycle');
     if (data.feet === undefined && data.stride === undefined) fail(where, 'requires its feet (measured) or a stride (px per cycle)');
     if (!(data.moving_speed >= 0)) fail(where, 'requires a moving_speed of zero or more');
+    if (data.plant !== undefined) {
+        const { plant } = data, keys = ['legs', 'step_reach', 'step_turn', 'step_time', 'lift_time'];
+        if (!plain(plant) || Object.keys(plant).some(key => !keys.includes(key))) fail(where, `plant has only ${keys.join(', ')}`);
+        if (!data.feet) fail(where, 'plant needs the feet its walk is measured from');
+        if (!Array.isArray(plant.legs) || plant.legs.length !== data.feet.length || plant.legs.some((leg, i) => !Array.isArray(leg) || leg.length < 2 || !leg.every(name) || leg.at(-1) !== data.feet[i])) fail(where, 'plant.legs is one joint chain per foot, hip first, ending on that foot');
+        for (const key of ['step_reach', 'step_turn', 'step_time', 'lift_time']) if (plant[key] !== undefined && !(plant[key] > 0)) fail(where, `plant.${key} is positive`);
+    }
     return data;
 }
 
@@ -16069,7 +16130,8 @@ __exports.default = {
    "idle": "idle",
    "walk": "walk",
    "feet": ["foot_l", "foot_r"],
-   "moving_speed": 4
+   "moving_speed": 4,
+   "plant": { "legs": [["hip_l", "knee_l", "foot_l"], ["hip_r", "knee_r", "foot_r"]], "step_reach": 4, "step_turn": 0.4, "step_time": 0.22, "lift_time": 0.1 }
   },
   "body_female": {
    "kind": "body",
@@ -17194,7 +17256,7 @@ Object.defineProperties(__exports, { "bodyValues": { get: () => bodyValues, enum
 // radii) changed by a build, and its drawing reads those numbers. It wears garments (the Directory's
 // `garment` resources): each brings body parts that stand in for its own, and colours them.
 // It is stepped by whoever owns it (`updateState()`), and never steps a world.
-const { physicsSystem, readComponents, measureGait } = __req("src/engine/basement/physics/index.mjs");
+const { physicsSystem, readComponents, measureGait, gaitStance } = __req("src/engine/basement/physics/index.mjs");
 const { validateSkeleton, validateClipSet, validateLocomotion, validateBody, validateBodyBuild, BODY_FIELDS } = __req("src/engine/directory/index.mjs");
 
 const SIDES = Object.freeze(['l', 'r']);
@@ -17254,7 +17316,7 @@ function bodyValues(body, build = null) {
 
 class humanoid {
     #physics; #kit; #arms = new Set(); #directional = false; #stepAxis = null; #stepWeight = 0;
-    #own; #worn = new Map(); #raised = { reach: new Set(), physical: new Set() }; #lifts = new Set();
+    #planted = []; #own; #worn = new Map(); #raised = { reach: new Set(), physical: new Set() }; #lifts = new Set();
     /**
      * `physics` is the world; its data source must hold `template` (the engine registry from
      * `createEngineRegistry()` does). Pass `entity` instead to take over a humanoid restored from a save.
@@ -17299,7 +17361,7 @@ class humanoid {
         for (const { clip_id } of this.rig.getSnapshot().clips) if (/^arm_up_[lr]$/.test(clip_id)) this.#lifts.add(clip_id);
         // Its walk, measured from its feet at its own size (height, depth), so a planted foot stays where it was put down.
         const { walk, feet } = this.#kit.locomotion;
-        if (feet) this.#kit.gait = measureGait(this.rig.definition, clips.clips.find(clip => clip.clip_id === walk), { feet });
+        if (feet) { const clip = clips.clips.find(clip => clip.clip_id === walk); this.#kit.gait = measureGait(this.rig.definition, clip, { feet }); this.#kit.walk_duration = clip.duration; }
         if (entity) {
             for (const arm of this.#arms) this.#raised.physical.add(arm);
             for (const goal of Object.keys(this.rig.getIkGoals())) if (/^reach_[lr]$/.test(goal)) this.#raised.reach.add(goal.slice(6));
@@ -17330,8 +17392,13 @@ class humanoid {
         }
     }
 
-    /** Steers the distance-driven walk toward actual movement, independently of where the torso faces. */
-    updateState() {
+    /**
+     * Steers the distance-driven walk toward actual movement, independently of where the torso faces, and
+     * holds each planted foot where it came down (the locomotion's `plant`).
+     */
+    updateState() { this.#walk(); this.#plant(); return this; }
+
+    #walk() {
         const { idle, walk, stride, moving_speed } = this.#kit.locomotion, gait = this.#kit.gait, [vx, vy] = this.entity.linear_velocity;
         const moving = Math.hypot(vx, vy) > moving_speed;
         // (a measured gait grows with the person: its entity's scale lengthens every bone)
@@ -17360,6 +17427,50 @@ class humanoid {
             else { this.rig.stop(STEP_AXIS); this.#stepAxis = null; }
         }
         return this;
+    }
+
+    /**
+     * A foot on the ground stays where it came down. Walking, the measured gait says which foot is planted at
+     * each moment; standing, both are, until the body has turned (`step_turn`) or moved (`step_reach`) so far
+     * over one that it steps: its hold fades over `step_time` and the foot swings back under the body, one
+     * foot at a time. Each hold is a `plant` IK goal on the leg at the foot's world spot, so the leg turns and
+     * tips to reach it, and a foot that lifts fades its hold over `lift_time`.
+     */
+    #plant() {
+        const plant = this.#kit.locomotion.plant, gait = this.#kit.gait;
+        if (!plant || !gait) return;
+        const { legs, step_reach = 4, step_turn = .4, step_time = .22, lift_time = .1 } = plant, dt = this.#physics.config.fixed_step;
+        const base = this.rig.getClock(), walking = base?.clip_id === this.#kit.locomotion.walk;
+        const stance = walking ? gaitStance(gait, base.time / this.#kit.walk_duration) : -1;
+        const root = { position: [...this.entity.position], rotation: this.entity.rotation, ...(this.entity.world_scale ? { scale: [this.entity.world_scale[0], this.entity.world_scale[1]] } : {}) };
+        const rotation = this.entity.rotation, feet = legs.map((leg, i) => (this.#planted[i] ??= { goal: 'plant_' + leg.at(-1), mode: 'free', weight: 0 }));
+        // where the free feet are now, read before any hold changes so the pose is worked out once this step
+        const at = feet.map((foot, i) => foot.mode === 'free' ? { world: [...this.rig.getJoint(legs[i].at(-1), { root }).position], rig: [...this.rig.getJoint(legs[i].at(-1)).position] } : null);
+        legs.forEach((leg, i) => {
+            const foot = feet[i];
+            let wants = walking ? stance === i : true;
+            if (!walking && foot.mode === 'held') {
+                // standing: has the body turned or moved too far over this foot? Then it steps, unless the other is stepping
+                const [x, y] = this.#toRig(foot.target), off = Math.hypot(x - foot.spot[0], y - foot.spot[1]);
+                const turned = Math.abs(Math.atan2(Math.sin(rotation - foot.rotation), Math.cos(rotation - foot.rotation)));
+                if ((off > step_reach || turned > step_turn) && !this.#planted.some(other => other !== foot && other.mode === 'lifting')) wants = false;
+            }
+            if (wants && foot.mode === 'free') {
+                foot.target = at[i].world; foot.spot = at[i].rig; foot.rotation = rotation; foot.mode = 'held'; foot.weight = 1;
+                this.rig.setIkGoal(foot.goal, { solver: 'plant', joints: leg, target: foot.target, space: 'world', max_angle: .6, iterations: 4, tolerance: .02 });
+            } else if (!wants && foot.mode === 'held') { foot.mode = 'lifting'; foot.fade = walking ? lift_time : step_time; }
+            if (foot.mode === 'lifting') {
+                foot.weight -= dt / foot.fade;
+                if (foot.weight <= 0) { this.rig.removeIkGoal(foot.goal); foot.mode = 'free'; foot.weight = 0; }
+                else this.rig.moveIkGoal(foot.goal, foot.target, { weight: foot.weight });
+            }
+        });
+    }
+
+    /** A world point in this rig's own space. */
+    #toRig([x, y]) {
+        const [px, py] = this.entity.position, r = this.entity.rotation, s = this.entity.world_scale ?? [1, 1], dx = x - px, dy = y - py;
+        return [(dx * Math.cos(r) + dy * Math.sin(r)) / s[0], (-dx * Math.sin(r) + dy * Math.cos(r)) / s[1]];
     }
 
     /** Puts a hand on a world point with two-bone IK, elbow outward. `weight` blends it in. */

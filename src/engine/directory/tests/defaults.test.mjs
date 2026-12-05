@@ -25,6 +25,12 @@ test('the structures refuse malformed skeletons, clip sets and locomotion', () =
     assert.throws(() => validateSkeleton({ rig_id: 'x', joints: [{ name: 'a' }], anchors: { hand: { joint: 'b' } } }), /anchor/);
     assert.throws(() => validateClipSet({ clips: [{ clip_id: 'a', duration: 0, tracks: [] }] }), /duration/);
     assert.throws(() => validateLocomotion({ idle: 'idle', walk: 'walk', stride: 0, moving_speed: 1 }), /stride/);
+    const walker = { idle: 'idle', walk: 'walk', feet: ['foot_l', 'foot_r'], moving_speed: 1 }, legs = [['hip_l', 'foot_l'], ['hip_r', 'foot_r']];
+    assert.doesNotThrow(() => validateLocomotion({ ...walker, plant: { legs, step_turn: .3 } }));
+    assert.throws(() => validateLocomotion({ idle: 'idle', walk: 'walk', stride: 30, moving_speed: 1, plant: { legs } }), /feet/);
+    assert.throws(() => validateLocomotion({ ...walker, plant: { legs: [['hip_l', 'foot_r'], ['hip_r', 'foot_l']] } }), /legs/);
+    assert.throws(() => validateLocomotion({ ...walker, plant: { legs, step_time: 0 } }), /step_time/);
+    assert.throws(() => validateLocomotion({ ...walker, plant: { legs, hop: 1 } }), /plant has only/);
     assert.deepEqual(validateLibrary({ library_id: 'x', resources: { y: { kind: 'unknown_kind' } } }).resources.y.kind, 'unknown_kind', 'kinds without a structure pass through');
 });
 

@@ -53,7 +53,7 @@ test('it reaches a world point with either hand, looks at one, and lets go', () 
     const pose = p.rigs.getPose(person.entity, { world_space: true }).joints;
     assert.ok(gap(pose.hand_r.position, [110, 108]) < 1e-6, 'the hand is on the point');
     assert.ok(Math.abs(pose.head.rotation - 1.2) < .02, `the head turns as far as it may (${pose.head.rotation.toFixed(3)}; the breathing torso's scale skews it a little)`);
-    person.release('r').stopLooking(); assert.deepEqual(person.rig.getIkGoals(), {});
+    person.release('r').stopLooking(); assert.deepEqual(Object.keys(person.rig.getIkGoals()).filter(goal => !goal.startsWith('plant_')), [], 'only the planted feet hold on');
     assert.throws(() => person.reachFor('x', [0, 0]));
 });
 
@@ -176,4 +176,30 @@ test('walking, the foot on the ground stays put: its walk is measured from its f
         }
         assert.ok(slid / planted < .1, `at ${height} m the planted foot slides ${(slid / planted).toFixed(3)} a step while the body goes ${(55 / 60).toFixed(2)}`);
     }
+});
+
+test('turning, planted feet hold their spots: walking a curve, and on the spot until it steps them round', () => {
+    const p = world(), person = new humanoid(p, { position: [100, 100], rotation: 0 }), feet = () => { const j = p.rigs.getPose(person.entity, { world_space: true }).joints; return [[...j.foot_l.position], [...j.foot_r.position]]; };
+    let rows = [];
+    for (let i = 0; i < 300; i++) {
+        const r = person.entity.rotation; person.entity.motor.setMovement([Math.cos(r), Math.sin(r)], { speed: 55 }); person.entity.body.setAngularVelocity(1.2);
+        person.updateState(); p.updateState(); rows.push({ x: [...person.entity.position], r: person.entity.rotation, f: feet() });
+    }
+    let slid = 0, planted = 0;
+    for (let i = 121; i < rows.length; i++) {
+        const a = rows[i - 1], b = rows[i], along = (row, k) => (row.f[k][0] - row.x[0]) * Math.cos(row.r) + (row.f[k][1] - row.x[1]) * Math.sin(row.r);
+        const k = along(a, 0) - along(b, 0) > along(a, 1) - along(b, 1) ? 0 : 1; slid += gap(a.f[k], b.f[k]); planted++;
+    }
+    assert.ok(slid / planted < .05, `walking a curve the planted foot slides ${(slid / planted).toFixed(3)} a step`);
+    person.entity.motor.setMovement([0, 0]); person.entity.body.setAngularVelocity(0); steps(p, person, 60);
+    let still = 0, last = feet(), turned = 0; const start = person.entity.rotation;
+    for (let i = 0; i < 180; i++) {
+        person.entity.body.setAngularVelocity(1.2); person.updateState(); p.updateState();
+        const now = feet(); for (let k = 0; k < 2; k++) if (gap(now[k], last[k]) < .01) still++; last = now;
+    }
+    turned = person.entity.rotation - start;
+    assert.ok(turned > 3, `it turned round (${turned.toFixed(2)} rad)`);
+    assert.ok(still / 360 > .5, `on the spot each foot holds still most of the time (${(still / 360).toFixed(2)}) and steps the rest`);
+    const goals = person.rig.getIkGoals();
+    assert.ok(Object.keys(goals).every(goal => goal.startsWith('plant_')) && Object.values(goals).every(goal => goal.solver === 'plant'), 'the holds are plant goals on the legs');
 });

@@ -21,7 +21,7 @@
 //                packet, so a prefab compiles it as it is.
 // clip_set       { clips: [{ clip_id, duration, loop?, tracks, markers?, root_motion? }] }
 //                Animation clips for one skeleton: the Basement's animationClip packets.
-// locomotion     { idle, walk, feet | stride, moving_speed }
+// locomotion     { idle, walk, feet | stride, moving_speed, plant? }
 //                Which clips stand and walk, the px travelled per walk cycle, and the px/s above
 //                which a body counts as moving.
 // door_kind      { name, leaves: [{ from, to, motion: 'slide'|'hinge', travel?, pivot?, hinge?, side?, suffix? }] }
@@ -66,7 +66,7 @@ export const STRUCTURES = Object.freeze({
     map: 'A whole map as data, the map builder\'s definition: { size: [w, h], setting?: "interior" | "exterior", spawn?, floors? (drawing steps in map space), wall_look?, walls?, wall_openings?, placements?, lights?, triggers?, rooms?, doors?, room_links?, cloths?, regions?, ...game data }. Built with mapDefinition(registry, id).',
     skeleton: 'A rig hierarchy: { rig_id, joints: [{ name, parent?, position?, rotation?, scale?, limits? }], anchors? }.',
     clip_set: 'Animation clips for one skeleton: { clips: [{ clip_id, duration, tracks, markers? }] }.',
-    locomotion: 'Which clips stand and walk: { idle, walk, feet (the foot joints: the walk is measured from them so they never slide) or stride (px per cycle, a fixed clock), moving_speed (px/s) }.',
+    locomotion: 'Which clips stand and walk: { idle, walk, feet (the foot joints: the walk is measured from them so they never slide) or stride (px per cycle, a fixed clock), moving_speed (px/s), plant (optional: legs, one joint chain per foot, hip first; a planted foot is held where it came down while the body walks or turns over it, and a standing foot steps again past step_reach px or step_turn rad) }.',
     door_kind: 'The leaves that fill a door\'s opening: { name, leaves: [{ from, to, motion, travel?, pivot?, hinge?, suffix? }] }.',
     drawing: 'An object\'s art in its own space, back to front: { steps: [{ shape, material?, solid?, ...fields }] }; shape is a drawing shape or group ({ shape: "group", x?, y?, rotation?, scale?, steps }). "$name" values are read from the object\'s look.',
     material: 'How a substance looks and behaves: { fill?, stroke?, line_width?, line_cap?, line_join?, dash?, alpha?, blend?, shadow?, surface?: { friction?, restitution?, hit_sound?, hit_effect?, footstep? }, emits?, reflect?: true | { strength? (0..1), wet?, plane? } }; fill may be a colour, a gradient or a pattern { type: "pattern", image, repeat? }.',
@@ -174,6 +174,13 @@ export function validateLocomotion(data, where = 'locomotion') {
     if (data.stride !== undefined && !(data.stride > 0)) fail(where, 'stride is a positive px per cycle');
     if (data.feet === undefined && data.stride === undefined) fail(where, 'requires its feet (measured) or a stride (px per cycle)');
     if (!(data.moving_speed >= 0)) fail(where, 'requires a moving_speed of zero or more');
+    if (data.plant !== undefined) {
+        const { plant } = data, keys = ['legs', 'step_reach', 'step_turn', 'step_time', 'lift_time'];
+        if (!plain(plant) || Object.keys(plant).some(key => !keys.includes(key))) fail(where, `plant has only ${keys.join(', ')}`);
+        if (!data.feet) fail(where, 'plant needs the feet its walk is measured from');
+        if (!Array.isArray(plant.legs) || plant.legs.length !== data.feet.length || plant.legs.some((leg, i) => !Array.isArray(leg) || leg.length < 2 || !leg.every(name) || leg.at(-1) !== data.feet[i])) fail(where, 'plant.legs is one joint chain per foot, hip first, ending on that foot');
+        for (const key of ['step_reach', 'step_turn', 'step_time', 'lift_time']) if (plant[key] !== undefined && !(plant[key] > 0)) fail(where, `plant.${key} is positive`);
+    }
     return data;
 }
 

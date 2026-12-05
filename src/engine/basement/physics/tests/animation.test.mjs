@@ -1,7 +1,7 @@
 // ===== LV0 BASEMENT =====
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {physicsSystem,rigDefinition,rigPose,animationClip,animationController,measureGait} from '../index.mjs';
+import {physicsSystem,rigDefinition,rigPose,animationClip,animationController,measureGait,gaitStance,solveIk,ikGoal} from '../index.mjs';
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,`${a} != ${b}`);
 const definition={rig_id:'arm',joints:[{name:'hand',parent:'root',position:[10,0]},{name:'root'}],anchors:{grip:{joint:'hand',position:[2,0]}}};
 const clip={clip_id:'reach',duration:1,tracks:[{joint:'hand',channel:'position',keys:[{time:0,value:[10,0]},{time:1,value:[20,0]}]}],markers:[{name:'contact',time:.5,data:{sound:'tap'}}]};
@@ -242,4 +242,32 @@ test('a distance curve needs a distance clock, never falls, and saves with the c
     c.advance(.1,{distance:3});copy.advance(.1,{distance:3});near(copy.getJoint('foot_l').position[0],c.getJoint('foot_l').position[0]);
     const time=c.getState().layers.base.time;c.play('walk',{distance_per_cycle:gait.distance*2,distance_curve:gait.curve});
     assert.equal(c.getState().layers.base.time,time,'a new stride on the same clip carries on without a restart');
+});
+test('the gait says which foot is down at each moment',()=>{
+    const gait=measureGait(new rigDefinition(legs),stepping,{feet:['foot_l','foot_r']});
+    assert.equal(gait.stance.length,64);assert.equal(gaitStance(gait,.1),0);assert.equal(gaitStance(gait,.7),1);assert.equal(gaitStance(gait,1.1),0,'it loops');
+});
+// A leg hanging from a hip, seen from above: the hip tips it down (pitch), the knee bends it.
+const leg={rig_id:'leg',joints:[{name:'pelvis'},{name:'hip',parent:'pelvis',position:[0,5],pitch:-Math.PI/2+.3},{name:'knee',parent:'hip',position:[20,0],pitch:.2},{name:'foot',parent:'knee',position:[20,0],pitch:Math.PI/2-.5,rotation:.1}]};
+test('a planted leg turns and tips so its foot stands on a point, the foot keeping its facing',()=>{
+    const definition=new rigDefinition(leg);
+    for(const shift of [[3,0],[0,4],[-4,-2],[-2,3]]){
+        const pose=new rigPose(definition),foot=pose.getJoint('foot'),target=[foot.position[0]+shift[0],foot.position[1]+shift[1]],knee=pose.getLocalJoint('knee');
+        solveIk(pose,[ikGoal(definition,{solver:'plant',joints:['hip','knee','foot'],target})]);
+        const now=pose.getJoint('foot');
+        assert.ok(Math.hypot(now.position[0]-target[0],now.position[1]-target[1])<.02,`the foot is on the point (${shift})`);
+        near(now.rotation,foot.rotation);assert.deepEqual(pose.getLocalJoint('knee'),knee,'the knee keeps its animated bend');
+    }
+    const pose=new rigPose(definition),before=pose.getLocalPose();solveIk(pose,[ikGoal(definition,{solver:'plant',joints:['hip','knee','foot'],target:pose.getJoint('foot').position})]);
+    assert.deepEqual(pose.getLocalPose(),before,'a foot already on its point changes nothing');
+    const half=new rigPose(definition),start=half.getJoint('foot').position;solveIk(half,[ikGoal(definition,{solver:'plant',joints:['hip','knee','foot'],target:[start[0],start[1]+4],weight:.5})]);
+    const moved=half.getJoint('foot').position[1]-start[1];assert.ok(moved>1.5&&moved<2.5,`half the weight goes about half way (${moved.toFixed(2)})`);
+    const far=new rigPose(definition);solveIk(far,[ikGoal(definition,{solver:'plant',joints:['hip','knee','foot'],target:[200,0],max_angle:.2})]);
+    assert.ok(Math.abs(far.getLocalJoint('hip').pitch-(-Math.PI/2+.3))<=.2+1e-9,'an unreachable point tips the hip no further than max_angle');
+});
+test('IK goal changes pose the rig once, when it is next read',()=>{
+    const c=new animationController({definition:leg,clips:[]}),foot=c.getJoint('foot').position,revision=c.revision;
+    c.setIkGoal('a',{solver:'plant',joints:['hip','knee','foot'],target:[foot[0]+2,foot[1]]}).moveIkGoal('a',[foot[0]+3,foot[1]]);
+    assert.ok(Math.abs(c.getJoint('foot').position[0]-foot[0]-3)<.01);assert.equal(c.revision,revision+1,'two changes, one pose');
+    c.removeIkGoal('a');near(c.getJoint('foot').position[0],foot[0]);
 });

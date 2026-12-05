@@ -597,7 +597,8 @@
    "idle": "idle",
    "walk": "walk",
    "feet": ["foot_l", "foot_r"],
-   "moving_speed": 4
+   "moving_speed": 4,
+   "plant": { "legs": [["hip_l", "knee_l", "foot_l"], ["hip_r", "knee_r", "foot_r"]], "step_reach": 4, "step_turn": 0.4, "step_time": 0.22, "lift_time": 0.1 }
   },
   "body_female": {
    "kind": "body",

@@ -12,7 +12,9 @@ import {animationClip} from './animation-clip.mjs';
  * `{distance, curve}`: the ground one cycle covers (rig units, at the definition's own scale) and the share
  * of it covered by each sample's time, `samples + 1` values from 0 to 1. Played with both
  * (`play(walk, {distance_per_cycle: distance, distance_curve: curve})`), the clip advances exactly as fast
- * as the planted foot sweeps back, so that foot stays where it was put down.
+ * as the planted foot sweeps back, so that foot stays where it was put down. `stance` says which foot is
+ * planted in each slice (`samples` entries: its index in `feet`, or -1 when none moves back); `gaitStance`
+ * reads it at a phase.
  * A slice where no foot moves back still takes a sliver of the share (`floor`, a fraction of an even
  * slice), so the clock never jumps.
  */
@@ -22,12 +24,12 @@ export function measureGait(definition,clip,{feet,samples=64,floor=.02}={}){
     feet=feet.map(name);if(!Number.isInteger(samples)||samples<4||samples>4096)throw new TypeError('samples is a whole number from 4 to 4096');number(floor,'floor',0,1);
     const pose=new rigPose(definition),duration=clip.duration,at=[];
     for(let i=0;i<=samples;i++){pose.resetPose();pose.setPose(clip.sample(i/samples*duration));at.push(feet.map(id=>pose.getJoint(id).position[0]));}
-    const steps=[];
-    for(let i=0;i<samples;i++)steps.push(Math.max(0,...feet.map((_,f)=>at[i][f]-at[i+1][f])));
+    const steps=[],stance=[];
+    for(let i=0;i<samples;i++){let best=0,foot=-1;feet.forEach((_,f)=>{const back=at[i][f]-at[i+1][f];if(back>best){best=back;foot=f;}});steps.push(best);stance.push(foot);}
     const distance=steps.reduce((a,b)=>a+b,0);if(!(distance>1e-9))throw new TypeError('No planted foot moves back over the clip: it does not walk');
     const slice=distance/samples*floor,total=distance+slice*samples,curve=[0];let sum=0;
     for(const s of steps){sum+=s+slice;curve.push(sum/total);}
-    curve[samples]=1;return {distance,curve:readGaitCurve(curve)};
+    curve[samples]=1;return {distance,curve:readGaitCurve(curve),stance:Object.freeze(stance)};
 }
 const READ=new WeakSet();
 /**
@@ -48,3 +50,5 @@ export function gaitPhase(curve,s){
     let lo=0,hi=n;while(hi-lo>1){const mid=(lo+hi)>>1;if(curve[mid]<=s)lo=mid;else hi=mid;}
     const span=curve[lo+1]-curve[lo];return (lo+(span>0?(s-curve[lo])/span:0))/n;
 }
+/** Which foot (its index in the measured `feet`, or -1) is planted at phase u (0..1) of a measured gait. */
+export function gaitStance(gait,u){const n=gait.stance.length;return gait.stance[Math.min(n-1,Math.max(0,Math.floor((u-Math.floor(u))*n)))];}

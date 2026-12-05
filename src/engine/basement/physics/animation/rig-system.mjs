@@ -26,7 +26,8 @@ export class rigSystem {
     #root(entry,pose={position:entry.record.position,rotation:entry.record.rotation}){const s=this.#world.elements.fetchEntity(entry.record.id)?.world_scale;return {position:[...pose.position],rotation:pose.rotation,...(s&&(s[0]!==1||s[1]!==1)?{scale:[s[0],s[1]]}:{})};}
     /** The world options a rig-space pose is read with: the root, the base's elevation and the entity's height scale. */
     #world_options(entry,state){return {root:this.#root(entry,state),elevation:state.elevation??0,height_scale:this.#world.elements.fetchEntity(entry.record.id)?.world_scale?.[2]??1};}
-    #place(entry){entry.controller._setRoot(this.#root(entry),this.#authority);}
+    // defer: the step's advance poses the rig right after, so a new root need not pose it first
+    #place(entry,defer=false){entry.controller._setRoot(this.#root(entry),this.#authority,defer);}
     getRig(body){return this.#rigs.get(this.#record(body).id)?.controller??null;}
     removeRig(body){
         this.#guard();const record=this.#record(body);
@@ -91,7 +92,7 @@ export class rigSystem {
     _update(seconds){
         for(const entry of this.#rigs.values()){
             if(!entry.record.config.active)continue;
-            this.#place(entry);const distance=this.#world.getBodyMotion(entry.record.handle).distance;
+            this.#place(entry,true);const distance=this.#world.getBodyMotion(entry.record.handle).distance;
             for(const marker of entry.controller.advance(seconds,{distance},this.#authority))this.#world._emit('animationMarker',{body:entry.record.handle,...marker});
             if(entry.chains.size)this.#measure(entry);
             this.#posed(entry);

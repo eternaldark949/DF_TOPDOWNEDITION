@@ -8,7 +8,7 @@
 // radii) changed by a build, and its drawing reads those numbers. It wears garments (the Directory's
 // `garment` resources): each brings body parts that stand in for its own, and colours them.
 // It is stepped by whoever owns it (`updateState()`), and never steps a world.
-import { physicsSystem, readComponents, measureGait } from '../../basement/physics/index.mjs';
+import { physicsSystem, readComponents, measureGait, gaitStance } from '../../basement/physics/index.mjs';
 import { validateSkeleton, validateClipSet, validateLocomotion, validateBody, validateBodyBuild, BODY_FIELDS } from '../../directory/index.mjs';
 
 const SIDES = Object.freeze(['l', 'r']);
@@ -68,7 +68,7 @@ export function bodyValues(body, build = null) {
 
 export class humanoid {
     #physics; #kit; #arms = new Set(); #directional = false; #stepAxis = null; #stepWeight = 0;
-    #own; #worn = new Map(); #raised = { reach: new Set(), physical: new Set() }; #lifts = new Set();
+    #planted = []; #own; #worn = new Map(); #raised = { reach: new Set(), physical: new Set() }; #lifts = new Set();
     /**
      * `physics` is the world; its data source must hold `template` (the engine registry from
      * `createEngineRegistry()` does). Pass `entity` instead to take over a humanoid restored from a save.
@@ -113,7 +113,7 @@ export class humanoid {
         for (const { clip_id } of this.rig.getSnapshot().clips) if (/^arm_up_[lr]$/.test(clip_id)) this.#lifts.add(clip_id);
         // Its walk, measured from its feet at its own size (height, depth), so a planted foot stays where it was put down.
         const { walk, feet } = this.#kit.locomotion;
-        if (feet) this.#kit.gait = measureGait(this.rig.definition, clips.clips.find(clip => clip.clip_id === walk), { feet });
+        if (feet) { const clip = clips.clips.find(clip => clip.clip_id === walk); this.#kit.gait = measureGait(this.rig.definition, clip, { feet }); this.#kit.walk_duration = clip.duration; }
         if (entity) {
             for (const arm of this.#arms) this.#raised.physical.add(arm);
             for (const goal of Object.keys(this.rig.getIkGoals())) if (/^reach_[lr]$/.test(goal)) this.#raised.reach.add(goal.slice(6));
@@ -144,8 +144,13 @@ export class humanoid {
         }
     }
 
-    /** Steers the distance-driven walk toward actual movement, independently of where the torso faces. */
-    updateState() {
+    /**
+     * Steers the distance-driven walk toward actual movement, independently of where the torso faces, and
+     * holds each planted foot where it came down (the locomotion's `plant`).
+     */
+    updateState() { this.#walk(); this.#plant(); return this; }
+
+    #walk() {
         const { idle, walk, stride, moving_speed } = this.#kit.locomotion, gait = this.#kit.gait, [vx, vy] = this.entity.linear_velocity;
         const moving = Math.hypot(vx, vy) > moving_speed;
         // (a measured gait grows with the person: its entity's scale lengthens every bone)
@@ -174,6 +179,50 @@ export class humanoid {
             else { this.rig.stop(STEP_AXIS); this.#stepAxis = null; }
         }
         return this;
+    }
+
+    /**
+     * A foot on the ground stays where it came down. Walking, the measured gait says which foot is planted at
+     * each moment; standing, both are, until the body has turned (`step_turn`) or moved (`step_reach`) so far
+     * over one that it steps: its hold fades over `step_time` and the foot swings back under the body, one
+     * foot at a time. Each hold is a `plant` IK goal on the leg at the foot's world spot, so the leg turns and
+     * tips to reach it, and a foot that lifts fades its hold over `lift_time`.
+     */
+    #plant() {
+        const plant = this.#kit.locomotion.plant, gait = this.#kit.gait;
+        if (!plant || !gait) return;
+        const { legs, step_reach = 4, step_turn = .4, step_time = .22, lift_time = .1 } = plant, dt = this.#physics.config.fixed_step;
+        const base = this.rig.getClock(), walking = base?.clip_id === this.#kit.locomotion.walk;
+        const stance = walking ? gaitStance(gait, base.time / this.#kit.walk_duration) : -1;
+        const root = { position: [...this.entity.position], rotation: this.entity.rotation, ...(this.entity.world_scale ? { scale: [this.entity.world_scale[0], this.entity.world_scale[1]] } : {}) };
+        const rotation = this.entity.rotation, feet = legs.map((leg, i) => (this.#planted[i] ??= { goal: 'plant_' + leg.at(-1), mode: 'free', weight: 0 }));
+        // where the free feet are now, read before any hold changes so the pose is worked out once this step
+        const at = feet.map((foot, i) => foot.mode === 'free' ? { world: [...this.rig.getJoint(legs[i].at(-1), { root }).position], rig: [...this.rig.getJoint(legs[i].at(-1)).position] } : null);
+        legs.forEach((leg, i) => {
+            const foot = feet[i];
+            let wants = walking ? stance === i : true;
+            if (!walking && foot.mode === 'held') {
+                // standing: has the body turned or moved too far over this foot? Then it steps, unless the other is stepping
+                const [x, y] = this.#toRig(foot.target), off = Math.hypot(x - foot.spot[0], y - foot.spot[1]);
+                const turned = Math.abs(Math.atan2(Math.sin(rotation - foot.rotation), Math.cos(rotation - foot.rotation)));
+                if ((off > step_reach || turned > step_turn) && !this.#planted.some(other => other !== foot && other.mode === 'lifting')) wants = false;
+            }
+            if (wants && foot.mode === 'free') {
+                foot.target = at[i].world; foot.spot = at[i].rig; foot.rotation = rotation; foot.mode = 'held'; foot.weight = 1;
+                this.rig.setIkGoal(foot.goal, { solver: 'plant', joints: leg, target: foot.target, space: 'world', max_angle: .6, iterations: 4, tolerance: .02 });
+            } else if (!wants && foot.mode === 'held') { foot.mode = 'lifting'; foot.fade = walking ? lift_time : step_time; }
+            if (foot.mode === 'lifting') {
+                foot.weight -= dt / foot.fade;
+                if (foot.weight <= 0) { this.rig.removeIkGoal(foot.goal); foot.mode = 'free'; foot.weight = 0; }
+                else this.rig.moveIkGoal(foot.goal, foot.target, { weight: foot.weight });
+            }
+        });
+    }
+
+    /** A world point in this rig's own space. */
+    #toRig([x, y]) {
+        const [px, py] = this.entity.position, r = this.entity.rotation, s = this.entity.world_scale ?? [1, 1], dx = x - px, dy = y - py;
+        return [(dx * Math.cos(r) + dy * Math.sin(r)) / s[0], (-dx * Math.sin(r) + dy * Math.cos(r)) / s[1]];
     }
 
     /** Puts a hand on a world point with two-bone IK, elbow outward. `weight` blends it in. */

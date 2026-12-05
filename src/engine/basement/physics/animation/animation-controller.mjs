@@ -7,12 +7,14 @@ import {ikGoal,solveIk} from './ik.mjs';
 import {readGaitCurve,gaitShare,gaitPhase} from './gait.mjs';
 /** Evaluates clips, procedural overlays, then IK goals. Owned rigs are advanced only by their world. */
 export class animationController {
-    #pose;#clips=new Map();#layers=new Map();#overlay={};#goals=new Map();#root=null;#physical=null;#animated=null;#paused=false;#guard;#authority;#rest;#revision=0;#rootGuard;
+    #pose;#clips=new Map();#layers=new Map();#overlay={};#goals=new Map();#root=null;#physical=null;#animated=null;#paused=false;#guard;#authority;#rest;#revision=0;#rootGuard;#stale=false;
     constructor({definition,clips=[],guard=()=>{},authority,root_motion_guard=()=>{}}={}){
         this.#pose=new rigPose(definition);this.#rest=this.#pose.getLocalPose();this.#guard=guard;this.#authority=authority;this.#rootGuard=root_motion_guard;
         for(const clip of clips)this.addClip(clip);
     }
-    get revision(){return this.#revision;}
+    get revision(){this.#fresh();return this.#revision;}
+    // A goal change poses the rig when it is next read (or stepped), so several changes in one step pose it once.
+    #fresh(){if(this.#stale)this.#evaluate();}
     get definition(){return this.#pose.definition;}
     addClip(packet){
         this.#guard();const clip=packet instanceof animationClip?packet:new animationClip(packet);
@@ -22,7 +24,7 @@ export class animationController {
         this.#clips.set(clip.clip_id,clip);return this;
     }
     play(clip_id,{layer='base',fade=0,weight=1,speed=1,additive=false,mask=null,restart=false,distance_per_cycle=null,distance_curve=null,root_motion=false}={}){
-        this.#guard();name(layer);const clip=this.#clips.get(name(clip_id));if(!clip)throw new TypeError('Unknown animation clip');
+        this.#guard();this.#fresh();name(layer);const clip=this.#clips.get(name(clip_id));if(!clip)throw new TypeError('Unknown animation clip');
         number(fade,'fade seconds',0,60);number(weight,'layer weight',0,1);number(speed,'animation speed',0,16);
         if(typeof additive!=='boolean'||typeof restart!=='boolean')throw new TypeError('Invalid animation flags');
         if(typeof root_motion!=='boolean'||root_motion&&(layer!=='base'||distance_per_cycle!==null||!clipRecord(clip).root_motion))throw new TypeError('Root motion needs a base-layer root track and a time clock');
@@ -52,18 +54,18 @@ export class animationController {
         this.#guard();const trial=new rigPose(this.definition);trial.setPose(pose);this.#overlay=clone(pose);this.#evaluate();return this;
     }
     /** Sets or replaces an IK goal; goals solve in the order they were first set, after clips and the procedural pose. */
-    setIkGoal(goal_id,packet){this.#guard();name(goal_id);this.#goals.set(goal_id,ikGoal(this.definition,packet));this.#evaluate();return this;}
+    setIkGoal(goal_id,packet){this.#guard();name(goal_id);this.#goals.set(goal_id,ikGoal(this.definition,packet));this.#stale=true;return this;}
     /** Changes a goal's target (and optionally weight) without re-sending the rest. */
     moveIkGoal(goal_id,target,{weight}={}){this.#guard();const goal=this.#goals.get(name(goal_id));if(!goal)throw new TypeError('Unknown IK goal');return this.setIkGoal(goal_id,{...goal,target,...(weight===undefined?{}:{weight})});}
-    removeIkGoal(goal_id){this.#guard();if(this.#goals.delete(name(goal_id)))this.#evaluate();return this;}
+    removeIkGoal(goal_id){this.#guard();if(this.#goals.delete(name(goal_id)))this.#stale=true;return this;}
     getIkGoals(){return Object.fromEntries([...this.#goals].map(([id,goal])=>[id,clone(goal)]));}
     /** The world pose world-space goals are solved against. Only the owning world sets it for an owned rig. */
-    _setRoot(root,authority){if(this.#authority!==undefined&&authority!==this.#authority)throw new Error('Only the owning world may place this rig');const changed=JSON.stringify(root)!==JSON.stringify(this.#root);this.#root=root?clone(root):null;if(changed&&[...this.#goals.values()].some(goal=>goal.space==='world'))this.#evaluate();}
+    _setRoot(root,authority,defer=false){if(this.#authority!==undefined&&authority!==this.#authority)throw new Error('Only the owning world may place this rig');const changed=JSON.stringify(root)!==JSON.stringify(this.#root);this.#root=root?clone(root):null;if(changed&&[...this.#goals.values()].some(goal=>goal.space==='world')){if(defer)this.#stale=true;else this.#evaluate();}}
     /** Local rotations a world's physical chain measured; they override the animated pose for those joints. */
     _setPhysicalPose(locals,authority){if(this.#authority!==undefined&&authority!==this.#authority)throw new Error('Only the owning world may drive this rig physically');this.#physical=locals&&Object.keys(locals).length?clone(locals):null;this.#evaluate();}
     /** The pose before physical chains: clips, procedural pose and IK. What a chain's joints are driven toward. */
-    getAnimatedJoint(id,options){return (this.#animated??this.#pose).getJoint(id,options);}
-    getAnimatedPose(){return (this.#animated??this.#pose).getLocalPose();}
+    getAnimatedJoint(id,options){this.#fresh();return (this.#animated??this.#pose).getJoint(id,options);}
+    getAnimatedPose(){this.#fresh();return (this.#animated??this.#pose).getLocalPose();}
     #sampleLayer(state){
         const target=this.#clips.get(state.clip_id).sample(state.time),t=state.fade?Math.min(1,state.fade_age/state.fade):1;
         if(!state.from_pose||t===1)return target;
@@ -76,7 +78,7 @@ export class animationController {
         return result;
     }
     #evaluate(){
-        this.#pose.resetPose();
+        this.#stale=false;this.#pose.resetPose();
         for(const state of this.#layers.values())this.#pose.setPose(this.#sampleLayer(state),{weight:state.weight,mask:state.mask,additive:state.additive});
         this.#pose.setPose(this.#overlay);if(this.#goals.size)solveIk(this.#pose,this.#goals.values(),{root:this.#root});
         if(this.#physical){(this.#animated??=new rigPose(this.definition)).setPose(this.#pose.getLocalPose());this.#pose.setPose(Object.fromEntries(Object.entries(this.#physical).map(([id,rotation])=>[id,{rotation}])));}else this.#animated=null;
@@ -84,7 +86,7 @@ export class animationController {
     }
     advance(seconds,{distance=0}={},authority){
         this.#guard();if(this.#authority!==undefined&&authority!==this.#authority)throw new Error('Only the owning world may advance this rig');
-        number(seconds,'animation step',0,.1);number(distance,'travel distance',0);if(this.#paused||!seconds)return [];
+        number(seconds,'animation step',0,.1);number(distance,'travel distance',0);if(this.#paused||!seconds){if(this.#stale)this.#evaluate();return [];}
         const events=[],next=new Map();
         for(const [layer,state] of this.#layers){
             const clip=this.#clips.get(state.clip_id),r=clipRecord(clip),delta=state.distance_per_cycle===null?seconds*state.speed:this.#distanceStep(state,clip.duration,distance*state.speed),end=state.time+delta;
@@ -115,9 +117,11 @@ export class animationController {
         if(!state?.root_motion||this.#paused)return null;
         return this.#clips.get(state.clip_id).getRootMotion(state.time,state.time+seconds*state.speed);
     }
-    getJoint(id,options){return this.#pose.getJoint(id,options);}
-    getAnchor(id,options){return this.#pose.getAnchor(id,options);}
-    getPose(){return this.#pose.getLocalPose();}
+    getJoint(id,options){this.#fresh();return this.#pose.getJoint(id,options);}
+    getAnchor(id,options){this.#fresh();return this.#pose.getAnchor(id,options);}
+    getPose(){this.#fresh();return this.#pose.getLocalPose();}
+    /** The clip a layer plays and how far into it (seconds, counting every loop), or null: a cheap read for a caller that steps with the clip. */
+    getClock(layer='base'){const state=this.#layers.get(name(layer));return state?{clip_id:state.clip_id,time:state.time}:null;}
     getState(){return {paused:this.#paused,layer_order:[...this.#layers.keys()],layers:Object.fromEntries([...this.#layers].map(([key,state])=>[key,clone(state)]))};}
     getSnapshot(){return {format_version:1,definition:this.definition.toJSON(),clips:[...this.#clips.values()].map(clip=>clip.toJSON()),...this.getState(),procedural_pose:clone(this.#overlay),ik_goals:this.getIkGoals()};}
     load(snapshot){

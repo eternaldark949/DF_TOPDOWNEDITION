@@ -1,8 +1,12 @@
 # Changelog
 
-## Feet that stay planted — 2026-12-04
+## Feet that stay planted — 2026-12-05
 
 - `measureGait(definition, clip, {feet})` measures a walk clip from its feet: the ground one cycle covers and when it covers it (`{distance, curve}`).
+- `gaitStance(gait, u)`: which foot is planted at a phase of the walk; `measureGait` returns `stance` for it.
+- IK solver `plant`: a pitched leg seen from above turns and tips so its foot stands on a world point, keeping the foot's facing. It does nothing while the foot is already there.
+- `animationController.getClock(layer)`: the clip and time a layer plays, without copying every layer.
+- An IK goal change (`setIkGoal`, `moveIkGoal`, `removeIkGoal`) poses the rig when it is next read or stepped, not at once, and a body's new place no longer poses its rig twice in a step. A `rigPose` works out only the joints read, and their parents.
 - `play` takes `distance_curve` next to `distance_per_cycle`: the distance clock follows the curve, so the clip runs as fast as the planted foot sweeps back. It saves with the controller. Playing the clip a layer already plays with a new `distance_per_cycle` or curve carries on without a restart.
 
 ## Cloth for garments — 2026-12-02
