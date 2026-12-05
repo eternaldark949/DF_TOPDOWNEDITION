@@ -1,6 +1,6 @@
 # LV3 Penthouse: prefab toys
 
-The proof that the levels below work. A prefab invents no mechanism: it is built only from Basement systems and Directory data, and boots on the Directory's default libraries with no game present. Built: `objects/`, `humanoid/`. Planned: `foliage/`.
+The proof that the levels below work. A prefab invents no mechanism: it is built only from Basement systems and Directory data, and boots on the Directory's default libraries with no game present. Built: `objects/`, `humanoid/` (with its `carrier`). Planned: `foliage/`.
 
 - **May import:** `src/engine/basement/`, `src/engine/directory/` and `src/engine/penthouse/`.
 - **Must never:** import the Lobby or the game, contain game rules, or contain a mechanism the Basement lacks. A missing mechanism is added to the Basement first.
@@ -64,3 +64,32 @@ person.takeOff('hair');
 ```
 
 Tests: `node --test src/engine/penthouse/tests/*.test.mjs` (`humanoid-wear.test.mjs` for wearing, `humanoid-body.test.mjs` for bodies and the rest pose).
+
+## `carrier`
+
+A humanoid's hands and what they carry, made of Basement attachments and rig layers and the Directory's `carry` data. It does what the body does; the game says when (draw, strike, fire), which weapon, and what a shot or a blow does.
+
+```js
+const hands = new carrier(physics, person, { kit: 'weapons:carry' });   // a `carry` resource, or its data
+hands.equip([gun], { holster: 'hip_r', hold_clip: 'pistol_hold', aim_clip: 'pistol_aim', stance: 'stance_pistol', sway: true }).draw();
+// each step: the game's choices before the world steps, then
+hands.aim(aiming); if (attack) hands.strike('slash_left'); if (shot) hands.fired();
+// after the world steps:
+hands.update(seconds, { turn: i => bearing - handRotation });
+```
+
+| Call | What it does |
+| --- | --- |
+| `equip(items, handling)` | Carries `items` (entities, one per hand of the `holster` place) on the body at that place; what it carried before is put down first. `handling`: `{holster, hold_clip, aim_clip?, hold_fade?, aim_fade?, stance?, kick?, sway?}` (fades 0.12 s when left out). |
+| `draw()` / `stow()` | The hands reach the place in its `reach` clip over `reach_time`, take the items (keeping the turn they had on the body, so nothing jumps) and come up into the hold over `draw_time`; stowing runs the other way and lets the arms go back to the walk. Either turns back the other halfway. |
+| `stage`, `ready`, `inHand`, `items`, `handling`, `place` | `empty`, `holstered`, `reaching`, `drawing`, `drawn`, `stowing` or `releasing`; drawn; in the hand. |
+| `aim(on)` | Drawn, it is held in its `aim_clip` (or its `hold_clip` when it has none) while on. |
+| `strike(clip, {fade, ease})` | Plays a strike over the joints it moves (`carry_strike`), and adds its lower body: the clip named with the kit's `strike_body` suffix, if there is one (`carry_body`). It ends with its clip, easing out over `ease` s when given. `striking` is true until then. |
+| `fired()` | A shot: the kit's `kick` clip at `kick / full` weight (`carry_kick`), and `attacking` for the kit's `sway.settle` s. |
+| `update(seconds, {turn})` | Each step after the world steps: moves the draw on, ends strikes and kicks, turns each item to `turn(i)` in its hand as it comes up (to how it lies on the body as it goes back), swings a `sway` item with the walk (the kit's `sway` clip on the walk's clock, full at `full_speed`, not while aiming or attacking), and stands the legs in the `stance` while it is in hand. |
+| `unequip()` / `clear()` | Takes the items off the body and returns them; or lets go of every layer and forgets them untouched (leaving a level). |
+
+Its layers blend over the humanoid's own, in this order: `carry_hold` 0, `carry_sway` 1, `carry_strike` 2, `carry_body` 3, `carry_kick` 4. Every clip plays over the joints it has tracks for, so a hold that leaves the torso alone lets the walk turn it.
+
+
+The crowd cost test (`tests/cost.test.mjs`) walks, stands, strikes and fires 20 humanoids with carriers: it fails if a step copies a whole rig (`getSnapshot`) or a humanoid costs over 0.4 ms a step (about 0.06 to 0.13 ms today).

@@ -191,17 +191,17 @@ test('every weapon rides on the body, is drawn into its hold in the hand, and go
     const { physicsSystem } = await import('../src/engine/basement/physics/index.mjs');
     const { createEngineRegistry } = await import('../src/engine/directory/index.mjs');
     const { humanoid } = await import('../src/engine/penthouse/index.mjs');
-    const { holster } = await import('./preview/holster.mjs');
+    const { carrier } = await import('../src/engine/penthouse/index.mjs');
+    const { handlingOf } = await import('./preview/weapons.mjs');
     const lib = name => JSON.parse(readFileSync(join(root, 'src/game/data/libraries', name + '.json'), 'utf8'));
     const libraries = [lib('wardrobe'), lib('weapons')], ids = libraries[1].resources.catalog.entries;
-    const ARMS = ['shoulder_l', 'elbow_l', 'hand_l', 'shoulder_r', 'elbow_r', 'hand_r'];
     for (const id of ids) {
         const registry = createEngineRegistry({ libraries }), physics = new physicsSystem({ asset_library: registry });
         const person = new humanoid(physics, { template: 'wardrobe:preview_walker', position: [0, 0], rotation: 0 });
         for (const clip of registry.getResource('wardrobe:preview_combat_clips').clips) person.rig.addClip(clip);
-        const two = registry.getResource('weapons:holsters').places[registry.getTemplate('weapons:' + id).data.holster].hands.length > 1, weapons = (two ? [0, 1] : [0]).map(() => physics.elements.createEntity({ template: 'weapons:' + id }));
-        const carried = holster({ registry, physics, rig: person.rig, body: person.entity, weapons, layer: 'weapon_stance', mask: { reach: [...ARMS, 'torso', 'head'], hold: ARMS } });
-        const step = () => { person.updateState(); physics.updateState(1 / 60); return carried.update(1 / 60, { aim: () => 0 }); };
+        const data = registry.getTemplate('weapons:' + id).data, weapons = registry.getResource('weapons:carry').places[data.holster].hands.map(() => physics.elements.createEntity({ template: 'weapons:' + id }));
+        const carried = new carrier(physics, person, { kit: 'weapons:carry' }).equip(weapons, handlingOf(data));
+        const step = () => { person.updateState(); physics.updateState(1 / 60); return carried.update(1 / 60); };
         const where = () => weapons.map(w => physics.getAttachmentState(w).rig_anchor);
         assert.deepEqual(where(), carried.place.spots.map(s => s.rig_anchor), `${id} starts on the body (${carried.place.name})`);
         carried.draw(); const seen = new Set(); let gap = Infinity;
@@ -213,11 +213,13 @@ test('every weapon rides on the body, is drawn into its hold in the hand, and go
         assert.ok(['reaching', 'drawing'].every(stage => seen.has(stage)), `${id} is reached for, then drawn`);
         assert.deepEqual(where(), carried.place.hands.map(h => 'hand_' + h), `${id} is in the hand`);
         assert.ok(gap < 3, `${id} goes from the body to the hand where the hand is (it moved ${gap.toFixed(2)} px as it was taken)`);
-        assert.equal(person.rig.getClock('weapon_stance').clip_id, carried.place.hold, `${id} is held in ${carried.place.hold}`);
+        assert.equal(person.rig.getClock('carry_hold').clip_id, data.hold_clip, `${id} is held in ${data.hold_clip}`);
+        assert.equal(person.stance, data.stance, `${id} stands in ${data.stance}`);
         carried.stow(); for (let i = 0; i < 90; i++) step();
         assert.equal(carried.stage, 'holstered', `${id} is put away`);
         assert.deepEqual(where(), carried.place.spots.map(s => s.rig_anchor), `${id} is back on the body`);
-        assert.equal(person.rig.getClock('weapon_stance'), null, `${id} put away leaves the arms to the walk`);
+        assert.equal(person.rig.getClock('carry_hold'), null, `${id} put away leaves the arms to the walk`);
+        assert.equal(person.stance, null, `${id} put away lets the legs stand as they like`);
     }
 });
 
@@ -238,17 +240,17 @@ test('a drawn weapon stands the legs in its stance, a strike turns the hips with
         const weapons = previewWeapons(engine, registry, person), context = { defer() {}, engine };
         weapons.attach(context);
         const layers = new Set();
-        const step = () => { weapons.beforePhysics(context, 1 / 60); person.updateState(); physics.updateState(1 / 60); weapons.afterPhysics(context, 1 / 60); for (const layer of ['weapon_hips', 'weapon_kick']) if (person.rig.getClock(layer)) layers.add(layer); };
+        const step = () => { weapons.beforePhysics(context, 1 / 60); person.updateState(); physics.updateState(1 / 60); weapons.afterPhysics(context, 1 / 60); for (const layer of ['carry_body', 'carry_kick']) if (person.rig.getClock(layer)) layers.add(layer); };
         const data = id === 'none' ? {} : registry.getTemplate('weapons:' + id).data, gun = !(id === 'none' || /slash|strike/.test(data.effect));
         input.aim = gun; for (let i = 0; i < 90; i++) step();   // drawn (a gun by aiming at once, a melee weapon at its first strike)
         input.fire = true; let attacking = false; for (let i = 0; i < 40; i++) { step(); attacking ||= weapons.attacking; }
         input.fire = false; for (let i = 0; i < 30; i++) step();
         assert.equal(person.stance, id === 'none' ? 'stance_boxing' : data.stance, `${id} stands in its stance`);
         assert.ok(attacking, `${id} counts as attacking (walking slower) while it strikes or shoots`);
-        assert.equal(layers.has('weapon_hips'), !gun, `${id} ${gun ? 'shoots without' : 'strikes with'} its hips`);
-        assert.equal(layers.has('weapon_kick'), Boolean(data.kick), `${id} ${data.kick ? 'kicks' : 'does not kick'}`);
+        assert.equal(layers.has('carry_body'), !gun, `${id} ${gun ? 'shoots without' : 'strikes with'} its hips`);
+        assert.equal(layers.has('carry_kick'), Boolean(data.kick), `${id} ${data.kick ? 'kicks' : 'does not kick'}`);
         for (let i = 0; i < 90; i++) step();
-        assert.equal(person.rig.getClock('weapon_hips') ?? person.rig.getClock('weapon_kick'), null, `${id}: the hips and the kick end with the strike and the shot`);
+        assert.equal(person.rig.getClock('carry_body') ?? person.rig.getClock('carry_kick'), null, `${id}: the hips and the kick end with the strike and the shot`);
     }
 });
 
@@ -267,12 +269,12 @@ test('a gun carried at the ready swings with her steps while she walks, and hold
         const engine = { basement: { physics, controls }, ui: { on: () => () => {}, getValue: () => id }, createEntity: packet => physics.elements.createEntity(packet) };
         const weapons = previewWeapons(engine, registry, person), context = { defer() {}, engine };
         weapons.attach(context);
-        const swaying = (n, move) => { let most = 0; for (let i = 0; i < n; i++) { weapons.beforePhysics(context, 1 / 60); person.entity.motor.setMovement(move, { speed: 70, face_movement: !input.aim }); person.updateState(); physics.updateState(1 / 60); weapons.afterPhysics(context, 1 / 60); most = Math.max(most, person.rig.getState().layers.weapon_sway?.weight ?? 0); } return most; };
+        const swaying = (n, move) => { let most = 0; for (let i = 0; i < n; i++) { weapons.beforePhysics(context, 1 / 60); person.entity.motor.setMovement(move, { speed: 70, face_movement: !input.aim }); person.updateState(); physics.updateState(1 / 60); weapons.afterPhysics(context, 1 / 60); most = Math.max(most, person.rig.getState().layers.carry_sway?.weight ?? 0); } return most; };
         assert.equal(swaying(90, [0, 0]), 0, `${id} standing holds steady`);
         const walking = swaying(90, [1, 0]);
         if (id === 'maiden_kukri') { assert.equal(walking, 0, 'a blade keeps its guard'); continue; }
         assert.ok(walking > .5, `${id} swings walking (${walking.toFixed(2)})`);
-        assert.deepEqual(person.rig.getState().layer_order.slice(-2), ['weapon_stance', 'weapon_sway'], 'the swing is added over the hold');
+        assert.deepEqual(person.rig.getState().layer_order.slice(-2), ['carry_hold', 'carry_sway'], 'the swing is added over the hold');
         input.aim = true; swaying(20, [1, 0]);
         assert.equal(swaying(30, [1, 0]), 0, `${id} aimed holds steady`);
     }

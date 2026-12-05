@@ -198,8 +198,7 @@
      {"joint": "elbow_r", "channel": "rotation", "keys": [{"time": 0, "value": -2.525139}, {"time": 0.8, "value": -2.525139}]},
      {"joint": "elbow_r", "channel": "pitch", "keys": [{"time": 0, "value": 0}, {"time": 0.8, "value": 0}]},
      {"joint": "hand_r", "channel": "rotation", "keys": [{"time": 0, "value": 1.97336}, {"time": 0.8, "value": 1.97336}]},
-     {"joint": "hand_r", "channel": "pitch", "keys": [{"time": 0, "value": 0}, {"time": 0.8, "value": 0}]},
-     {"joint": "torso", "channel": "rotation", "keys": [{"time": 0, "value": 0.0}, {"time": 0.8, "value": 0.0}]}
+     {"joint": "hand_r", "channel": "pitch", "keys": [{"time": 0, "value": 0}, {"time": 0.8, "value": 0}]}
     ]},
     {"clip_id": "slash_right", "duration": 0.22, "loop": false, "markers": [{"name": "contact", "time": 0.0924}, {"name": "recovered", "time": 0.22}], "tracks": [
      {"joint": "shoulder_r", "channel": "rotation", "keys": [{"time": 0.0, "value": 0.901779}, {"time": 0.009167, "value": 1.11705}, {"time": 0.018333, "value": 1.37195}, {"time": 0.0264, "value": 1.420704}, {"time": 0.0275, "value": 1.420038}, {"time": 0.036667, "value": 1.366367}, {"time": 0.045833, "value": 1.242958}, {"time": 0.055, "value": 1.075772}, {"time": 0.064167, "value": 0.890717}, {"time": 0.073333, "value": 0.714223}, {"time": 0.0825, "value": 0.575444}, {"time": 0.091667, "value": 0.499493}, {"time": 0.0924, "value": 0.496341}, {"time": 0.100833, "value": 0.483856}, {"time": 0.11, "value": 0.491935}, {"time": 0.119167, "value": 0.482508}, {"time": 0.128333, "value": 0.433745}, {"time": 0.1375, "value": 0.351113}, {"time": 0.146667, "value": 0.264879}, {"time": 0.155833, "value": 0.215241}, {"time": 0.1584, "value": 0.212453}, {"time": 0.165, "value": 0.228337}, {"time": 0.174167, "value": 0.297368}, {"time": 0.183333, "value": 0.413791}, {"time": 0.1925, "value": 0.566117}, {"time": 0.201667, "value": 0.726892}, {"time": 0.210833, "value": 0.852526}, {"time": 0.22, "value": 0.901779}]},
@@ -226,7 +225,6 @@
      {"joint": "elbow_r", "channel": "pitch", "keys": [{"time": 0, "value": 0}, {"time": 0.8, "value": 0}]},
      {"joint": "hand_r", "channel": "rotation", "keys": [{"time": 0, "value": 2.036425}, {"time": 0.8, "value": 2.036425}]},
      {"joint": "hand_r", "channel": "pitch", "keys": [{"time": 0, "value": 0}, {"time": 0.8, "value": 0}]},
-     {"joint": "torso", "channel": "rotation", "keys": [{"time": 0, "value": 0.0}, {"time": 0.8, "value": 0.0}]},
      {"joint": "shoulder_l", "channel": "rotation", "keys": [{"time": 0, "value": 0.179929}, {"time": 0.8, "value": 0.179929}]},
      {"joint": "shoulder_l", "channel": "pitch", "keys": [{"time": 0, "value": 0}, {"time": 0.8, "value": 0}]},
      {"joint": "elbow_l", "channel": "rotation", "keys": [{"time": 0, "value": 2.123738}, {"time": 0.8, "value": 2.123738}]},
@@ -276,9 +274,7 @@
      {"joint": "elbow_l", "channel": "rotation", "keys": [{"time": 0, "value": 2.644811}, {"time": 0.8, "value": 2.644811}]},
      {"joint": "elbow_l", "channel": "pitch", "keys": [{"time": 0, "value": 0}, {"time": 0.8, "value": 0}]},
      {"joint": "hand_l", "channel": "rotation", "keys": [{"time": 0, "value": -1.931057}, {"time": 0.8, "value": -1.931057}]},
-     {"joint": "hand_l", "channel": "pitch", "keys": [{"time": 0, "value": 0}, {"time": 0.8, "value": 0}]},
-     {"joint": "torso", "channel": "rotation", "keys": [{"time": 0, "value": -0.0}, {"time": 0.8, "value": -0.0}]},
-     {"joint": "torso", "channel": "position", "keys": [{"time": 0, "value": [-0.0, 0]}, {"time": 0.8, "value": [-0.0, 0]}]}
+     {"joint": "hand_l", "channel": "pitch", "keys": [{"time": 0, "value": 0}, {"time": 0.8, "value": 0}]}
     ]},
     {"clip_id": "punch_left", "duration": 0.25, "loop": false, "markers": [{"name": "contact", "time": 0.05}, {"name": "recovered", "time": 0.25}], "tracks": [
      {"joint": "shoulder_l", "channel": "rotation", "keys": [{"time": 0.0, "value": -0.713754}, {"time": 0.016667, "value": -1.039178}, {"time": 0.033333, "value": -1.145585}, {"time": 0.05, "value": -1.159369}, {"time": 0.066667, "value": -1.159369}, {"time": 0.083333, "value": -1.159369}, {"time": 0.1, "value": -1.155901}, {"time": 0.116667, "value": -1.136039}, {"time": 0.133333, "value": -1.088727}, {"time": 0.15, "value": -1.015017}, {"time": 0.166667, "value": -0.924503}, {"time": 0.183333, "value": -0.830053}, {"time": 0.2, "value": -0.749353}, {"time": 0.216667, "value": -0.713754}, {"time": 0.233333, "value": -0.713754}, {"time": 0.25, "value": -0.713754}]},

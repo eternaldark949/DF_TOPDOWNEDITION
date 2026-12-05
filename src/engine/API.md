@@ -70,7 +70,7 @@ Each level plugs in through one jack. Every jack is frozen.
 | `engine.basement` | The running systems: `physics`, `elements`, `rigs`, `motion`, `traffic`, `controls`, `camera`, `render`, `ui`, and `units` (`engine.ui` is `basement.ui`) |
 | `engine.lobby` | The game loop: levels, systems, pausing and the clock (`lobby.clock`) |
 | `engine.directory` | The data functions (`assetLibrary`, `validateMapLayout`, `resolvePlacement`, …) plus `assets`, this engine's registry |
-| `engine.penthouse` | The prefabs: `createObject`, `objectPacket`, `humanoid`, `bodyValues` |
+| `engine.penthouse` | The prefabs: `createObject`, `objectPacket`, `humanoid`, `bodyValues`, `carrier` |
 | `engine.game` | The services your game passes in as `services` |
 
 Levels and systems get a **context** with the same jacks (`context.basement`, `context.lobby`, `context.directory`, `context.penthouse`, `context.game`), plus:
@@ -584,6 +584,7 @@ The data layer, through `engine.directory`. It defines what each kind of data lo
 | `directory.resolvePlacement`, `resolveLayout`, `resolvePropLook` | Turns layout data into what the map builder reads |
 | a `body` / `body_build` resource | A humanoid's proportions (`{ shoulder, shoulder_back, chest, hip_width, leg, thigh, … }`, checked by `validateBody`) and a build that changes them (`{ width, depth, head, scale }`, `validateBodyBuild`); made with `new humanoid(physics, {body, build})` |
 | a `garment` resource | Something a humanoid wears: `{ slot, components, values?, chain?, cloth? }`, its parts standing in for the body's of the same names (checked by `validateGarment`), put on with `humanoid.wear(id, {values})`; a `cloth` (points around the body, edges, anchors) trails behind it, drawn by steps with `mesh` |
+| a `carry` resource | How a person carries what it holds: places on the body (`{hands, spots, reach, reach_time, draw_time}`), a strike's lower-body clip suffix, a shot's `kick` clip and the walk's `sway` clip (checked by `validateCarry`); used by the Penthouse `carrier` |
 | a `world_clock` resource | The world's clock as data (checked by `readWorldClock`), handed to `new gameEngine({time})` or `engine.time.configure` |
 | a `world_weather` resource | The world's weather as data (checked by `readWorldWeather`, its inline particle systems too), handed to `new gameEngine({weather})` or `engine.weather.configure` |
 
@@ -600,6 +601,7 @@ Prefabs built only from the levels below, through `engine.penthouse`.
 | `createObject(elements, record, at, overrides)` | Any object from a catalog record (see [Objects](#objects)); `engine.createObject` is the same with level lifetime |
 | `objectPacket(assets, record, at, overrides)` | The entity packet a record makes, without making it |
 | `humanoid` | A procedural humanoid with a rig, IK and physical arms, its body made of components on the rig's joints. Its shape is a `body` and a `body_build` (`new humanoid(physics, {body, build})`, `body`; `bodyValues(body, build)` gives the values its drawing reads). It wears garments: `wear(garment, {values})`, `takeOff(slot)`, `wearing`, and `setLook(values)` for its own colours. It turns round at its own pace: `setMovement(v, {face_movement: true, turn_speed: person.turn_speed})`, its shoulders leading the turn and its arms swinging out to the side when it steps sideways, its stride, arm swing and twist growing with its speed, and standing still it can stand in a stance, its feet stepping into it (`stand(clip)`, `stance`); `walk_clip` names the clip it walks in, whose clock a game's own layer can keep step with (see the [Penthouse README](penthouse/README.md#humanoid)) |
+| `carrier` | A humanoid's hands and what they carry: `new carrier(physics, person, {kit})` with a `carry` resource. `equip(items, handling)` puts things on the body at the handling's `holster` place (`handling`: `{holster, hold_clip, aim_clip?, hold_fade?, aim_fade?, stance?, kick?, sway?}`), `draw()` / `stow()` take them into the hands and back (`stage`, `ready`, `inHand`), `aim(on)` picks the aim or hold clip, the legs stand in its `stance` while in hand; `strike(clip, {fade, ease})` plays a strike with its lower body, `fired()` kicks by the handling's `kick`, carried at the ready it swings with the walk; `striking`, `attacking`; `update(seconds, {turn})` each step after the world; `unequip()`, `clear()`. When to draw, strike or fire is the game's call (see the [Penthouse README](penthouse/README.md#carrier)) |
 
 ### Objects
 

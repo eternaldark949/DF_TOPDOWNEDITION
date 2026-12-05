@@ -24,6 +24,11 @@
 // locomotion     { idle, walk, feet | stride, moving_speed, plant? }
 //                Which clips stand and walk, the px travelled per walk cycle, and the px/s above
 //                which a body counts as moving.
+// carry          { places: { <place>: { hands, spots, reach, reach_time, draw_time } }, strike_body?, kick?: { clip, full }, sway?: { clip, full_speed, fade, settle } }
+//                How a person carries what it holds: where each thing rides on the body (`hands`, `l` or
+//                `r`, take its pieces; `spots` are attach options, one per hand), the clip the hands reach
+//                it in and how long reaching and drawing take; the suffix of a strike's lower-body clip, a
+//                shot's kick clip (full at `full` px) and the swing clip carried things take walking.
 // door_kind      { name, leaves: [{ from, to, motion: 'slide'|'hinge', travel?, pivot?, hinge?, side?, suffix? }] }
 //                The leaves that fill a door's opening, positions as [fraction of the opening, px]
 //                from its start. A map door names the kind in its `type`. The Basement map builder
@@ -67,6 +72,7 @@ export const STRUCTURES = Object.freeze({
     skeleton: 'A rig hierarchy: { rig_id, joints: [{ name, parent?, position?, rotation?, scale?, limits? }], anchors? }.',
     clip_set: 'Animation clips for one skeleton: { clips: [{ clip_id, duration, tracks, markers? }] }.',
     locomotion: 'Which clips stand and walk: { idle, walk, feet (the foot joints: the walk is measured from them so they never slide) or stride (px per cycle, a fixed clock), moving_speed (px/s), plant (optional: legs, one joint chain per foot, hip first; a planted foot is held where it came down while the body walks or turns over it, and a standing foot steps again past step_reach px or step_turn rad) }.',
+    carry: 'How a person carries what it holds: { places: { <place>: { hands: ["r" | "l"], spots: [{ rig_anchor, at, rotation, elevation }], reach, reach_time, draw_time } }, strike_body? (suffix of a strike\'s lower-body clip), kick?: { clip, full (px) }, sway?: { clip, full_speed (px/s), fade (s), settle (s) } }.',
     door_kind: 'The leaves that fill a door\'s opening: { name, leaves: [{ from, to, motion, travel?, pivot?, hinge?, suffix? }] }.',
     drawing: 'An object\'s art in its own space, back to front: { steps: [{ shape, material?, solid?, ...fields }] }; shape is a drawing shape or group ({ shape: "group", x?, y?, rotation?, scale?, steps }). "$name" values are read from the object\'s look.',
     material: 'How a substance looks and behaves: { fill?, stroke?, line_width?, line_cap?, line_join?, dash?, alpha?, blend?, shadow?, surface?: { friction?, restitution?, hit_sound?, hit_effect?, footstep? }, emits?, reflect?: true | { strength? (0..1), wet?, plane? } }; fill may be a colour, a gradient or a pattern { type: "pattern", image, repeat? }.',
@@ -164,6 +170,20 @@ export function validateClipSet(data, where = 'clip_set') {
         if (!(clip.duration > 0) || !Array.isArray(clip.tracks)) fail(where, `clip ${clip.clip_id} needs a positive duration and tracks`);
         ids.add(clip.clip_id);
     }
+    return data;
+}
+
+/** Throws unless `data` is a carry kit: places with a spot per hand, reach clips and positive times, and well-formed kick and sway. Returns it. */
+export function validateCarry(data, where = 'carry') {
+    if (!plain(data) || !plain(data.places) || !Object.keys(data.places).length) fail(where, 'requires places');
+    for (const [place, at] of Object.entries(data.places)) {
+        if (!plain(at) || !Array.isArray(at.hands) || !at.hands.length || at.hands.some(hand => hand !== 'l' && hand !== 'r') || new Set(at.hands).size !== at.hands.length) fail(where, `${place}.hands lists l and/or r once each`);
+        if (!Array.isArray(at.spots) || at.spots.length !== at.hands.length || at.spots.some(spot => !plain(spot) || !name(spot.rig_anchor))) fail(where, `${place}.spots has one spot with a rig_anchor per hand`);
+        if (!name(at.reach) || !(at.reach_time > 0) || !(at.draw_time > 0)) fail(where, `${place} needs a reach clip and positive reach_time and draw_time`);
+    }
+    if (data.strike_body !== undefined && !name(data.strike_body)) fail(where, 'strike_body is a clip id suffix');
+    if (data.kick !== undefined && !(plain(data.kick) && name(data.kick.clip) && data.kick.full > 0)) fail(where, 'kick is { clip, full (px, positive) }');
+    if (data.sway !== undefined && !(plain(data.sway) && name(data.sway.clip) && data.sway.full_speed > 0 && data.sway.fade > 0 && data.sway.settle >= 0)) fail(where, 'sway is { clip, full_speed, fade (positive), settle (0 or more) }');
     return data;
 }
 
@@ -413,7 +433,7 @@ export function validateBodyBuild(build, where = 'body_build') {
     }
     return build;
 }
-const VALIDATORS = { body: validateBody, body_build: validateBodyBuild, garment: validateGarment, font: validateFont, screen: validateScreen, world_clock: validateWorldClock, world_weather: validateWorldWeather, drawing: validateDrawing, material: validateMaterial, texture: validateTexture, prop_catalog: validatePropCatalog, skeleton: validateSkeleton, clip_set: validateClipSet, locomotion: validateLocomotion, door_kind: validateDoorKind, effects: validateEffectsPreset, particle_system: validateParticleSystem, map: validateMap };
+const VALIDATORS = { body: validateBody, body_build: validateBodyBuild, garment: validateGarment, font: validateFont, screen: validateScreen, world_clock: validateWorldClock, world_weather: validateWorldWeather, drawing: validateDrawing, material: validateMaterial, texture: validateTexture, prop_catalog: validatePropCatalog, skeleton: validateSkeleton, clip_set: validateClipSet, carry: validateCarry, locomotion: validateLocomotion, door_kind: validateDoorKind, effects: validateEffectsPreset, particle_system: validateParticleSystem, map: validateMap };
 /** Validates every resource of a library whose kind has a structure here; other kinds pass through. Returns the library. */
 export function validateLibrary(library) {
     for (const [id, resource] of Object.entries(library?.resources ?? {})) VALIDATORS[resource?.kind]?.(resource, `${library.library_id}:${id}`);
