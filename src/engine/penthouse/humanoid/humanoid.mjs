@@ -53,7 +53,7 @@ function carried(clips, walk, style) {
 /**
  * The walk at one end of its pace (the locomotion's `pace.slow` or `pace.brisk`), made from the walk clip as the body
  * carries it: the arms' forward-and-back swing about its middle times `arms`, the elbows' bend times `elbows`, the
- * pelvis's, hips' and shoulders' turn times `twist`, the hips' sideways sway times `sway`, and each leg's stride
+ * pelvis's turn (and the hips' turn back against it) times `hips`, the shoulders' (torso's) turn times `shoulders`, the hips' sideways sway times `sway`, and each leg's stride
  * (the hip's swing about its middle, the knee's bend from its straightest) times `stride`, the foot turned back by
  * what the leg above it turned, so a foot that was flat stays flat. A missing factor is 1; timing is kept.
  */
@@ -66,7 +66,8 @@ function paced(walk, clip_id, end, legs) {
         const { joint, channel } = track, role = roles.get(joint);
         if (channel === 'pitch' && /^shoulder_[lr]$/.test(joint)) return about(track, middle(track.keys), k('arms'));
         if (channel === 'pitch' && /^elbow_[lr]$/.test(joint)) return about(track, 0, k('elbows'));
-        if (channel === 'rotation' && (joint === 'pelvis' || joint === 'torso' || role === 'hip')) return about(track, 0, k('twist'));
+        if (channel === 'rotation' && (joint === 'pelvis' || role === 'hip')) return about(track, 0, k('hips'));
+        if (channel === 'rotation' && joint === 'torso') return about(track, 0, k('shoulders'));
         if (channel === 'position' && joint === 'pelvis') return { ...track, keys: track.keys.map(key => ({ ...key, value: [key.value[0], key.value[1] * k('sway')] })) };
         if (channel === 'pitch' && role === 'hip') return about(track, middle(track.keys), k('stride'));
         if (channel === 'pitch' && role === 'knee') return about(track, track.keys.reduce((a, key) => Math.abs(key.value) < Math.abs(a) ? key.value : a, Infinity), k('stride'));

@@ -15334,7 +15334,7 @@ function validateLocomotion(data, where = 'locomotion') {
         if (steer.side_arms !== undefined && !(steer.side_arms >= 0 && steer.side_arms <= 1)) fail(where, 'steer.side_arms is 0..1');
     }
     if (data.pace !== undefined) {
-        const { pace } = data, ends = ['slow', 'brisk'], factors = ['arms', 'elbows', 'twist', 'stride', 'sway'];
+        const { pace } = data, ends = ['slow', 'brisk'], factors = ['arms', 'elbows', 'hips', 'shoulders', 'stride', 'sway'];
         if (!plain(pace) || Object.keys(pace).some(key => !['speed', ...ends].includes(key))) fail(where, 'pace has only speed, slow and brisk');
         if (!(pace.speed > 0)) fail(where, 'pace.speed is the positive px/s the walk clip is made for');
         if (!data.plant) fail(where, 'pace needs plant.legs, whose feet it keeps flat as the stride changes');
@@ -16529,13 +16529,13 @@ __exports.default = {
    "steer": { "turn_speed": 7, "lead": { "torso": 0.3, "head": 0.2 }, "side_clip": "strafe_arms", "side_arms": 0.9, "ease": 0.12 },
    "pace": {
     "speed": 70,
-    "slow": { "speed": 30, "arms": 0.45, "elbows": 0.6, "twist": 0.5, "stride": 0.7, "sway": 1.15 },
-    "brisk": { "speed": 160, "arms": 1.9, "elbows": 3, "twist": 1.6, "stride": 1.3, "sway": 0.5 }
+    "slow": { "speed": 30, "arms": 0.45, "elbows": 0.6, "hips": 0.5, "shoulders": 1, "stride": 0.7, "sway": 1.15 },
+    "brisk": { "speed": 160, "arms": 1.9, "elbows": 3, "hips": 2.8, "shoulders": 2.6, "stride": 1.3, "sway": 0.5 }
    }
   },
   "body_female": {
    "kind": "body",
-   "walk": { "pelvis_turn": 0.141, "shoulder_turn": 0.039, "hip_sway": 0.86 },
+   "walk": { "pelvis_turn": 0.141, "shoulder_turn": 0.062, "hip_sway": 0.86 },
    "shoulder": 10.5,
    "shoulder_back": 1.5,
    "deltoid": 4.0,
@@ -16584,7 +16584,7 @@ __exports.default = {
   },
   "body_androgynous": {
    "kind": "body",
-   "walk": { "pelvis_turn": 0.1, "shoulder_turn": 0.081, "hip_sway": 0.52 },
+   "walk": { "pelvis_turn": 0.1, "shoulder_turn": 0.13, "hip_sway": 0.52 },
    "shoulder": 11.0,
    "shoulder_back": 1.5,
    "deltoid": 4.3,
@@ -16627,7 +16627,7 @@ __exports.default = {
   },
   "body_male": {
    "kind": "body",
-   "walk": { "pelvis_turn": 0.061, "shoulder_turn": 0.12, "hip_sway": 0.17 },
+   "walk": { "pelvis_turn": 0.061, "shoulder_turn": 0.192, "hip_sway": 0.17 },
    "shoulder": 12.5,
    "shoulder_back": 1.5,
    "deltoid": 4.8,
@@ -17744,7 +17744,7 @@ function carried(clips, walk, style) {
 /**
  * The walk at one end of its pace (the locomotion's `pace.slow` or `pace.brisk`), made from the walk clip as the body
  * carries it: the arms' forward-and-back swing about its middle times `arms`, the elbows' bend times `elbows`, the
- * pelvis's, hips' and shoulders' turn times `twist`, the hips' sideways sway times `sway`, and each leg's stride
+ * pelvis's turn (and the hips' turn back against it) times `hips`, the shoulders' (torso's) turn times `shoulders`, the hips' sideways sway times `sway`, and each leg's stride
  * (the hip's swing about its middle, the knee's bend from its straightest) times `stride`, the foot turned back by
  * what the leg above it turned, so a foot that was flat stays flat. A missing factor is 1; timing is kept.
  */
@@ -17757,7 +17757,8 @@ function paced(walk, clip_id, end, legs) {
         const { joint, channel } = track, role = roles.get(joint);
         if (channel === 'pitch' && /^shoulder_[lr]$/.test(joint)) return about(track, middle(track.keys), k('arms'));
         if (channel === 'pitch' && /^elbow_[lr]$/.test(joint)) return about(track, 0, k('elbows'));
-        if (channel === 'rotation' && (joint === 'pelvis' || joint === 'torso' || role === 'hip')) return about(track, 0, k('twist'));
+        if (channel === 'rotation' && (joint === 'pelvis' || role === 'hip')) return about(track, 0, k('hips'));
+        if (channel === 'rotation' && joint === 'torso') return about(track, 0, k('shoulders'));
         if (channel === 'position' && joint === 'pelvis') return { ...track, keys: track.keys.map(key => ({ ...key, value: [key.value[0], key.value[1] * k('sway')] })) };
         if (channel === 'pitch' && role === 'hip') return about(track, middle(track.keys), k('stride'));
         if (channel === 'pitch' && role === 'knee') return about(track, track.keys.reduce((a, key) => Math.abs(key.value) < Math.abs(a) ? key.value : a, Infinity), k('stride'));

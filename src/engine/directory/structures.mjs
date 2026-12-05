@@ -190,7 +190,7 @@ export function validateLocomotion(data, where = 'locomotion') {
         if (steer.side_arms !== undefined && !(steer.side_arms >= 0 && steer.side_arms <= 1)) fail(where, 'steer.side_arms is 0..1');
     }
     if (data.pace !== undefined) {
-        const { pace } = data, ends = ['slow', 'brisk'], factors = ['arms', 'elbows', 'twist', 'stride', 'sway'];
+        const { pace } = data, ends = ['slow', 'brisk'], factors = ['arms', 'elbows', 'hips', 'shoulders', 'stride', 'sway'];
         if (!plain(pace) || Object.keys(pace).some(key => !['speed', ...ends].includes(key))) fail(where, 'pace has only speed, slow and brisk');
         if (!(pace.speed > 0)) fail(where, 'pace.speed is the positive px/s the walk clip is made for');
         if (!data.plant) fail(where, 'pace needs plant.legs, whose feet it keeps flat as the stride changes');
