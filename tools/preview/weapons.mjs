@@ -12,6 +12,9 @@ const KICK = 'weapon_kick';   // a shot's kick back through the body
 const LEG_JOINTS = ['pelvis', 'hip_l', 'knee_l', 'foot_l', 'hip_r', 'knee_r', 'foot_r'];
 const KICK_CLIP = 'shot_kick', KICK_FULL = 3;   // px: the torso's push back at the clip's full weight
 const UNARMED_STANCE = 'stance_boxing';
+// Carried at the ready while walking (not aiming, striking or shooting), a gun swings with the steps: `carry_sway`,
+// added over the hold on the walk's clock, full at SWAY_FULL px/s and less as she slows, fading over SWAY_FADE s.
+const SWAY = 'weapon_sway', SWAY_CLIP = 'carry_sway', SWAY_FULL = 110, SWAY_FADE = .2, SWAY_ORDER = 1;   // (over the hold, at order 0)
 const ATTACK_SLOWING = .3;   // s after a shot that it still counts as attacking (and walks shorter)
 const ARM_JOINTS = ['shoulder_l', 'elbow_l', 'hand_l', 'shoulder_r', 'elbow_r', 'hand_r'];
 const ATTACK_JOINTS = [...ARM_JOINTS, 'torso'];
@@ -36,6 +39,7 @@ export function previewWeapons(engine, registry, person) {
     for (const clip of clips) rig.addClip(clip);
     const known = new Set(clips.map(clip => clip.clip_id)), kickTime = clips.find(clip => clip.clip_id === KICK_CLIP)?.duration ?? 0;
     let sinceShot = Infinity;
+    let sway = 0;
     const projectiles = new Map();
     const effects = new Map();
     const meleeTraces = new Set();
@@ -134,6 +138,17 @@ export function previewWeapons(engine, registry, person) {
             ? () => held.toWorld(profile.edge.map(value => value * .95))
             : () => physics.rigs.getAnchor(walker, hand).position;
         meleeTraces.add(activeTrace);
+    }
+
+    // walking with a gun at the ready, it swings with her steps (following the walk's clock, so in step with her feet)
+    function swing(aiming) {
+        const [vx, vy] = walker.linear_velocity, speed = Math.hypot(vx, vy), base = rig.getClock();
+        const want = held && !melee() && carried.ready && !aiming && !attack && sinceShot >= ATTACK_SLOWING && base?.clip_id === person.walk_clip ? Math.min(1, speed / SWAY_FULL) : 0;
+        const was = sway;
+        sway = want > sway ? Math.min(want, sway + physics.config.fixed_step / SWAY_FADE) : Math.max(want, sway - physics.config.fixed_step / SWAY_FADE);
+        if (sway <= 0) { if (rig.getClock(SWAY)) rig.stop(SWAY); return; }
+        if (!rig.getClock(SWAY)) rig.play(SWAY_CLIP, { layer: SWAY, additive: true, mask: ['torso', 'head'], weight: sway, order: SWAY_ORDER, follow: 'base' });
+        else if (sway !== was) rig.setLayerWeight(SWAY, sway);
     }
 
     // the strike's hips and feet (its `_hips` clip), added over whatever the legs are doing; it ends with the strike
@@ -237,6 +252,7 @@ export function previewWeapons(engine, registry, person) {
                     guarding = guardNow;
                 }
             }
+            swing(aiming);
             // the legs: the weapon's stance once it is in hand, the boxer's while guarding unarmed, else none
             person.stand(held ? (carried.inHand ? held.get('stance', null) : null) : guarding ? UNARMED_STANCE : null);
             if ((!held || (melee() && carried.ready)) && !attack && cooldown <= 1e-8 && (requested || attackHeld || queuedPunch)) startAttack();
@@ -292,6 +308,8 @@ export function previewWeapons(engine, registry, person) {
             resetAttack();
             if (rig.getClock(STANCE)) rig.stop(STANCE);
             if (rig.getClock(KICK)) rig.stop(KICK);
+            if (rig.getClock(SWAY)) rig.stop(SWAY);
+            sway = 0;
             person.stand(null);
             sinceShot = Infinity;
             held = null;

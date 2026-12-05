@@ -282,3 +282,13 @@ test('layers blend lowest order first, whenever one is played again, and a save 
     const copy=new animationController({definition,clips:[at(10),at(20),at(30)]});copy.load(c.getSnapshot());
     assert.deepEqual(copy.getState().layer_order,['hold','walk']);assert.throws(()=>c.play('at10',{order:'first'}));
 });
+test('a layer that follows another keeps its phase, whatever drives that one, and a save keeps it following',()=>{
+    const cycle=d=>({clip_id:'c'+d,duration:d,tracks:[{joint:'hand',channel:'position',keys:[{time:0,value:[0,0]},{time:d,value:[1,0]}]}]});
+    const c=new animationController({definition,clips:[cycle(2),cycle(.5)]});
+    c.play('c2',{distance_per_cycle:100});c.play('c0.5',{layer:'sway',additive:true,follow:'base'});
+    for(let i=0;i<7;i++)c.advance(.1,{distance:30});
+    const phase=layer=>{const {time}=c.getClock(layer),d=layer==='base'?2:.5;return (time%d)/d;};
+    near(phase('sway'),phase('base'));assert.ok(c.getClock('sway').time>0,'it moved on');
+    const copy=new animationController({definition,clips:[cycle(2),cycle(.5)]});copy.load(c.getSnapshot());assert.equal(copy.getState().layers.sway.follow,'base');
+    assert.throws(()=>c.play('c0.5',{layer:'own',follow:'own'}));assert.throws(()=>c.play('c0.5',{layer:'x',follow:'base',distance_per_cycle:5}));
+});

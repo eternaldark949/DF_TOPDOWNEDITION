@@ -273,7 +273,7 @@ Reference: [navigation](basement/physics/docs/navigation.md). The API spec merge
 
 ### Animation rigs
 
-`basement.rigs` runs skeletal animation: rig definitions, poses, clips, an animation controller per body, inverse kinematics (`solveIk`), and `measureGait`, which measures a walk clip from its feet so a distance-driven walk never slides them. The `plant` IK solver holds a foot on a world point. Clip layers blend in their `order` (`play(clip, {layer, order})`, 0 by default, lowest first), so a walk's own layers stay under a weapon's hold however often they stop and start. It shares the physics world's step.
+`basement.rigs` runs skeletal animation: rig definitions, poses, clips, an animation controller per body, inverse kinematics (`solveIk`), and `measureGait`, which measures a walk clip from its feet so a distance-driven walk never slides them. The `plant` IK solver holds a foot on a world point. Clip layers blend in their `order` (`play(clip, {layer, order})`, 0 by default, lowest first), so a walk's own layers stay under a weapon's hold however often they stop and start. A layer can `follow` another's clock (`play(clip, {layer, follow: 'base'})`): it keeps that layer's phase, so it stays in step with a walk. It shares the physics world's step.
 
 Reference: [physics README](basement/physics/README.md), animation section.
 
@@ -599,7 +599,7 @@ Prefabs built only from the levels below, through `engine.penthouse`.
 |---|---|
 | `createObject(elements, record, at, overrides)` | Any object from a catalog record (see [Objects](#objects)); `engine.createObject` is the same with level lifetime |
 | `objectPacket(assets, record, at, overrides)` | The entity packet a record makes, without making it |
-| `humanoid` | A procedural humanoid with a rig, IK and physical arms, its body made of components on the rig's joints. Its shape is a `body` and a `body_build` (`new humanoid(physics, {body, build})`, `body`; `bodyValues(body, build)` gives the values its drawing reads). It wears garments: `wear(garment, {values})`, `takeOff(slot)`, `wearing`, and `setLook(values)` for its own colours. It turns round at its own pace: `setMovement(v, {face_movement: true, turn_speed: person.turn_speed})`, its shoulders leading the turn and its arms swinging out to the side when it steps sideways, its stride, arm swing and twist growing with its speed, and standing still it can stand in a stance, its feet stepping into it (`stand(clip)`, `stance`) (see the [Penthouse README](penthouse/README.md#humanoid)) |
+| `humanoid` | A procedural humanoid with a rig, IK and physical arms, its body made of components on the rig's joints. Its shape is a `body` and a `body_build` (`new humanoid(physics, {body, build})`, `body`; `bodyValues(body, build)` gives the values its drawing reads). It wears garments: `wear(garment, {values})`, `takeOff(slot)`, `wearing`, and `setLook(values)` for its own colours. It turns round at its own pace: `setMovement(v, {face_movement: true, turn_speed: person.turn_speed})`, its shoulders leading the turn and its arms swinging out to the side when it steps sideways, its stride, arm swing and twist growing with its speed, and standing still it can stand in a stance, its feet stepping into it (`stand(clip)`, `stance`); `walk_clip` names the clip it walks in, whose clock a game's own layer can keep step with (see the [Penthouse README](penthouse/README.md#humanoid)) |
 
 ### Objects
 

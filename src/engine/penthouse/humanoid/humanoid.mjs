@@ -242,10 +242,10 @@ export class humanoid {
      * into it one at a time (and back out, given null), as they step round a turn.
      */
     stand(clip, { fade = .2 } = {}) {
+        const stance = this.#stance;
+        if (clip === stance.clip) return this;   // (called each step with the same stance, it costs nothing)
         if (clip !== null && !this.rig.getSnapshot().clips.some(known => known.clip_id === clip)) throw new TypeError(`Unknown stance clip ${clip}`);
         if (!(fade > 0)) throw new TypeError('A stance fades in over a positive number of seconds');
-        const stance = this.#stance;
-        if (clip === stance.clip) return this;
         stance.clip = clip; stance.fade = fade; stance.restep = [0, 1]; stance.wait = fade;
         return this;
     }
@@ -267,6 +267,9 @@ export class humanoid {
             this.rig.play(clip, { layer: STANCE, mask: [...new Set(track.map(t => t.joint))], weight: stance.weight, fade: now ? stance.fade : 0, order: ORDER.stance });
         } else if (stance.weight !== was) this.rig.setLayerWeight(STANCE, stance.weight);
     }
+
+    /** The clip it walks in (its locomotion's `walk`): while the base layer plays it, it walks, and the layer's clock is its steps. */
+    get walk_clip() { return this.#kit.locomotion.walk; }
 
     /** How fast (rad/s) it turns round toward the way it walks (its locomotion's `steer.turn_speed`), for `setMovement`'s `turn_speed`; undefined turns at once. */
     get turn_speed() { return this.#kit.locomotion.steer?.turn_speed; }

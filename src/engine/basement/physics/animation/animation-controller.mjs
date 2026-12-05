@@ -23,9 +23,9 @@ export class animationController {
         if(clipRecord(clip).tracks.some(track=>!names.has(track.joint)))throw new TypeError('Animation references an unknown joint');
         this.#clips.set(clip.clip_id,clip);return this;
     }
-    play(clip_id,{layer='base',fade=0,weight=1,speed=1,additive=false,mask=null,restart=false,distance_per_cycle=null,distance_curve=null,root_motion=false,order=0}={}){
+    play(clip_id,{layer='base',fade=0,weight=1,speed=1,additive=false,mask=null,restart=false,distance_per_cycle=null,distance_curve=null,root_motion=false,order=0,follow=null}={}){
         this.#guard();name(layer);const clip=this.#clips.get(name(clip_id));if(!clip)throw new TypeError('Unknown animation clip');
-        number(fade,'fade seconds',0,60);number(weight,'layer weight',0,1);number(speed,'animation speed',0,16);number(order,'layer order',-1e6,1e6);
+        number(fade,'fade seconds',0,60);number(weight,'layer weight',0,1);number(speed,'animation speed',0,16);number(order,'layer order',-1e6,1e6);if(follow!==null)name(follow);if(follow!==null&&(distance_per_cycle!==null||follow===layer))throw new TypeError('A layer follows another layer\'s clock instead of its own');
         if(typeof additive!=='boolean'||typeof restart!=='boolean')throw new TypeError('Invalid animation flags');
         if(typeof root_motion!=='boolean'||root_motion&&(layer!=='base'||distance_per_cycle!==null||!clipRecord(clip).root_motion))throw new TypeError('Root motion needs a base-layer root track and a time clock');
         if(distance_per_cycle!==null)number(distance_per_cycle,'distance per cycle',1e-5);
@@ -34,9 +34,9 @@ export class animationController {
         if(root_motion)this.#rootGuard();
         const previous=this.#layers.get(layer);
         // Playing the clip it already plays carries on; a new distance clock (the walker grew, its gait was measured again) is taken up without a restart.
-        if(previous?.clip_id===clip_id&&!restart){if(previous.distance_per_cycle!==distance_per_cycle||previous.distance_curve!==distance_curve)this.#layers.set(layer,{...previous,distance_per_cycle,distance_curve});if((previous.order??0)!==order){this.#layers.get(layer).order=order;this.#sortLayers();this.#stale=true;}return this;}
+        if(previous?.clip_id===clip_id&&!restart){if(previous.distance_per_cycle!==distance_per_cycle||previous.distance_curve!==distance_curve)this.#layers.set(layer,{...previous,distance_per_cycle,distance_curve});if((previous.order??0)!==order){this.#layers.get(layer).order=order;this.#sortLayers();this.#stale=true;}if((previous.follow??null)!==follow)this.#layers.get(layer).follow=follow;return this;}
         this.#fresh();   // a new clip fades from the pose as it is now; carrying on needs no pose
-        this.#layers.set(layer,{clip_id,time:0,started:false,weight,speed,additive,mask:clone(mask),distance_per_cycle,distance_curve,root_motion,fade,fade_age:0,from_pose:fade?(previous&&previous.additive===additive?this.#sampleLayer(previous):additive?{}:this.#pose.getLocalPose()):null,order});
+        this.#layers.set(layer,{clip_id,time:0,started:false,weight,speed,additive,mask:clone(mask),distance_per_cycle,distance_curve,root_motion,fade,fade_age:0,from_pose:fade?(previous&&previous.additive===additive?this.#sampleLayer(previous):additive?{}:this.#pose.getLocalPose()):null,order,follow});
         if(!previous||(previous.order??0)!==order)this.#sortLayers();
         this.#evaluate();return this;
     }
@@ -53,7 +53,7 @@ export class animationController {
     }
     pause(){this.#guard();this.#paused=true;return this;}
     resume(){this.#guard();this.#paused=false;return this;}
-    seek(time,{layer='base'}={}){this.#guard();number(time,'seek seconds',0,1e9);const state=this.#layers.get(name(layer));if(!state)throw new TypeError('Unknown animation layer');state.time=time;state.started=true;this.#evaluate();return this;}
+    seek(time,{layer='base'}={}){this.#guard();number(time,'seek seconds',0,1e9);const state=this.#layers.get(name(layer));if(!state)throw new TypeError('Unknown animation layer');state.time=time;state.started=true;this.#stale=true;return this;}   // (posed when next read or stepped)
     setProceduralPose(pose={}){
         this.#guard();const trial=new rigPose(this.definition);trial.setPose(pose);this.#overlay=clone(pose);this.#evaluate();return this;
     }
@@ -91,9 +91,16 @@ export class animationController {
     advance(seconds,{distance=0}={},authority){
         this.#guard();if(this.#authority!==undefined&&authority!==this.#authority)throw new Error('Only the owning world may advance this rig');
         number(seconds,'animation step',0,.1);number(distance,'travel distance',0);if(this.#paused||!seconds){if(this.#stale)this.#evaluate();return [];}
-        const events=[],next=new Map();
-        for(const [layer,state] of this.#layers){
-            const clip=this.#clips.get(state.clip_id),r=clipRecord(clip),delta=state.distance_per_cycle===null?seconds*state.speed:this.#distanceStep(state,clip.duration,distance*state.speed),end=state.time+delta;
+        const events=[],next=new Map(),led=[];
+        // a layer that follows another keeps its phase: stepped after the others, to where that layer's clip has got to in its cycle
+        const follows=state=>state.follow!==null&&state.follow!==undefined&&this.#layers.has(state.follow);
+        for(const [layer,state] of this.#layers)if(follows(state))led.push(layer);
+        for(const layer of [...[...this.#layers.keys()].filter(layer=>!led.includes(layer)),...led]){
+            const state=this.#layers.get(layer),clip=this.#clips.get(state.clip_id),r=clipRecord(clip);
+            let delta;
+            if(led.includes(layer)){const leader=next.get(state.follow)??this.#layers.get(state.follow),span=this.#clips.get(leader.clip_id).duration,phase=(leader.time%span)/span,own=(state.time%r.duration)/r.duration;delta=((phase-own+1)%1)*r.duration;}
+            else delta=state.distance_per_cycle===null?seconds*state.speed:this.#distanceStep(state,clip.duration,distance*state.speed);
+            const end=state.time+delta;
             number(end,'animation clock',0,1e9);
             // Bound pathological authored clips/speeds without partially advancing layers.
             if(delta&&r.markers.length&&delta/r.duration*r.markers.length>4096)throw new RangeError('Animation marker budget exceeded');
@@ -108,7 +115,7 @@ export class animationController {
             }
             next.set(layer,{...state,time:r.loop?end:Math.min(end,r.duration),started:state.started||delta>0,fade_age:Math.min(state.fade,state.fade_age+seconds)});
         }
-        events.sort((a,b)=>a._offset-b._offset);this.#layers=next;this.#evaluate();return events.map(({_offset,...event})=>event);
+        events.sort((a,b)=>a._offset-b._offset);this.#layers=new Map([...this.#layers.keys()].map(layer=>[layer,next.get(layer)]));this.#evaluate();return events.map(({_offset,...event})=>event);
     }
     /** Clip seconds a distance-driven layer moves for `distance`: evenly, or along its distance curve (the share of the cycle's ground covered by each phase). */
     #distanceStep(state,duration,distance){
@@ -139,8 +146,8 @@ export class animationController {
         if(!Array.isArray(order)||order.length!==Object.keys(snapshot.layers).length||new Set(order).size!==order.length||order.some(layer=>typeof layer!=='string'||!Object.hasOwn(snapshot.layers,layer)))throw new TypeError('Invalid animation layer order');
         for(const layer of order){
             const state=snapshot.layers[layer];
-            fields(state,['clip_id','time','started','weight','speed','additive','mask','distance_per_cycle','distance_curve','fade','fade_age','from_pose','root_motion','order']);
-            trial.play(state.clip_id,{...Object.fromEntries(['weight','speed','additive','mask','distance_per_cycle','distance_curve','fade','root_motion'].map(key=>[key,state[key]])),order:state.order??0,layer});
+            fields(state,['clip_id','time','started','weight','speed','additive','mask','distance_per_cycle','distance_curve','fade','fade_age','from_pose','root_motion','order','follow']);
+            trial.play(state.clip_id,{...Object.fromEntries(['weight','speed','additive','mask','distance_per_cycle','distance_curve','fade','root_motion'].map(key=>[key,state[key]])),order:state.order??0,follow:state.follow??null,layer});
             number(state.time,'saved animation time',0,1e9);number(state.fade_age,'saved fade age',0,state.fade);if(typeof state.started!=='boolean')throw new TypeError('Invalid marker cursor');
             if(state.from_pose!==null){const pose=new rigPose(trial.definition);pose.setPose(state.from_pose);}
             trial.#layers.set(layer,{order:0,...clone(state)});

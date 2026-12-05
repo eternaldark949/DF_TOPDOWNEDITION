@@ -251,3 +251,29 @@ test('a drawn weapon stands the legs in its stance, a strike turns the hips with
         assert.equal(person.rig.getClock('weapon_hips') ?? person.rig.getClock('weapon_kick'), null, `${id}: the hips and the kick end with the strike and the shot`);
     }
 });
+
+test('a gun carried at the ready swings with her steps while she walks, and holds steady standing, aiming or in a blade', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { physicsSystem } = await import('../src/engine/basement/physics/index.mjs');
+    const { createEngineRegistry } = await import('../src/engine/directory/index.mjs');
+    const { humanoid } = await import('../src/engine/penthouse/index.mjs');
+    const { previewWeapons } = await import('./preview/weapons.mjs');
+    const lib = name => JSON.parse(readFileSync(join(root, 'src/game/data/libraries', name + '.json'), 'utf8'));
+    for (const id of ['rifle_rb98', 'maiden_kukri']) {
+        const registry = createEngineRegistry({ libraries: [lib('wardrobe'), lib('weapons')] }), physics = new physicsSystem({ asset_library: registry });
+        const person = new humanoid(physics, { template: 'wardrobe:preview_walker', position: [0, 0], rotation: 0 });
+        const input = { aim: false };
+        const controls = { direction: name => name === 'aim' && input.aim ? [1, 0] : [0, 0], justActivated: () => false, active: () => false, gamepad: { isActive: () => false } };
+        const engine = { basement: { physics, controls }, ui: { on: () => () => {}, getValue: () => id }, createEntity: packet => physics.elements.createEntity(packet) };
+        const weapons = previewWeapons(engine, registry, person), context = { defer() {}, engine };
+        weapons.attach(context);
+        const swaying = (n, move) => { let most = 0; for (let i = 0; i < n; i++) { weapons.beforePhysics(context, 1 / 60); person.entity.motor.setMovement(move, { speed: 70, face_movement: !input.aim }); person.updateState(); physics.updateState(1 / 60); weapons.afterPhysics(context, 1 / 60); most = Math.max(most, person.rig.getState().layers.weapon_sway?.weight ?? 0); } return most; };
+        assert.equal(swaying(90, [0, 0]), 0, `${id} standing holds steady`);
+        const walking = swaying(90, [1, 0]);
+        if (id === 'maiden_kukri') { assert.equal(walking, 0, 'a blade keeps its guard'); continue; }
+        assert.ok(walking > .5, `${id} swings walking (${walking.toFixed(2)})`);
+        assert.deepEqual(person.rig.getState().layer_order.slice(-2), ['weapon_stance', 'weapon_sway'], 'the swing is added over the hold');
+        input.aim = true; swaying(20, [1, 0]);
+        assert.equal(swaying(30, [1, 0]), 0, `${id} aimed holds steady`);
+    }
+});

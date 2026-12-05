@@ -1,5 +1,10 @@
 # Changelog
 
+## Layers in step — 2026-12-05
+
+- `play` takes `follow` (a layer name): the layer keeps the phase of that layer's clip instead of a clock of its own, so a gun's swing stays in step with a distance-driven walk at any pace. It saves with the controller.
+- `seek` poses the rig when it is next read or stepped, not at once (as `setLayerWeight` does).
+
 ## Layer order — 2026-12-05
 
 - `play` takes `order` (a number, 0 by default): layers blend lowest order first, layers of one order in the order they were first played, so a layer stopped and played again keeps its place under or over the others. It saves with the controller.

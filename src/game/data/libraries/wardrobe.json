@@ -572,6 +572,11 @@
      {"joint": "torso", "channel": "position", "keys": [{"time": 0, "value": [0, 0]}, {"time": 0.035, "value": [-3, 0]}, {"time": 0.12, "value": [-1.6, 0]}, {"time": 0.3, "value": [0, 0]}]},
      {"joint": "torso", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.035, "value": 0.05}, {"time": 0.3, "value": 0}]},
      {"joint": "pelvis", "channel": "position", "keys": [{"time": 0, "value": [0, 0]}, {"time": 0.06, "value": [-1.8, 0]}, {"time": 0.16, "value": [-0.9, 0]}, {"time": 0.3, "value": [0, 0]}]}
+    ]},
+    {"clip_id": "carry_sway", "duration": 1, "loop": true, "tracks": [
+     {"joint": "torso", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.25, "value": -0.09}, {"time": 0.5, "value": 0}, {"time": 0.75, "value": 0.09}, {"time": 1, "value": 0}]},
+     {"joint": "torso", "channel": "position", "keys": [{"time": 0, "value": [0, 0.4]}, {"time": 0.25, "value": [0.3, 0]}, {"time": 0.5, "value": [0, -0.4]}, {"time": 0.75, "value": [0.3, 0]}, {"time": 1, "value": [0, 0.4]}]},
+     {"joint": "head", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.25, "value": 0.09}, {"time": 0.5, "value": 0}, {"time": 0.75, "value": -0.09}, {"time": 1, "value": 0}]}
     ]}
    ]
   },
