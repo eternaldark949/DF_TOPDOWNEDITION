@@ -12,7 +12,7 @@ import { humanoid, objectPacket } from '../../src/engine/penthouse/index.mjs';
 
 const KEYMAP = {
     move_left: ['a', 'ArrowLeft'], move_right: ['d', 'ArrowRight'], move_up: ['w', 'ArrowUp'], move_down: ['s', 'ArrowDown'],
-    preview_fire: ['f'], aim_fire: ['touchAimFire', 'gamepadRTrigger'],
+    preview_fire: ['f'], holster: ['h', 'gamepadX'], aim_fire: ['touchAimFire', 'gamepadRTrigger'],
     interact: ['e', 'Enter', 'space', 'gamepadA', 'gamepadY', 'touchInteract'],
     run: ['Shift', 'gamepadRBumper'], pause: ['Escape', 'p', 'gamepadStart'], zoom_in: ['=', '+', 'gamepadDUp'], zoom_out: ['-', '_', 'gamepadDDown']
 };

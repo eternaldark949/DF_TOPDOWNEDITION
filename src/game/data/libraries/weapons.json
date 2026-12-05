@@ -269,6 +269,15 @@
   "catalog": {
    "kind": "weapon_catalog",
    "entries": ["gatling_gunner","pistol_fpx","pistol_anavia","pistol_ganger","rifle_rb98","sniper_sara","sniper_sr86","golden_child","maiden_kukri","blood_pact","empg","golden_retribution"]
+  },
+  "holsters": {
+   "kind": "holster_set",
+   "places": {
+    "hip_r": {"hands": ["r"], "spots": [{"rig_anchor": "seat", "at": [-2.1, 14.1], "rotation": 0.2, "elevation": -1.7}], "reach": "reach_hip_r", "reach_time": 0.14, "draw_time": 0.2},
+    "back": {"hands": ["r"], "spots": [{"rig_anchor": "back", "at": [4.3, 14.5], "rotation": -2, "elevation": 10.2}], "reach": "reach_back", "reach_time": 0.22, "draw_time": 0.3},
+    "hip_l": {"hands": ["r"], "spots": [{"rig_anchor": "seat", "at": [5.8, -8], "rotation": 2.8, "elevation": 5.4}], "reach": "reach_hip_l", "reach_time": 0.16, "draw_time": 0.2},
+    "belt": {"hands": ["r", "l"], "spots": [{"rig_anchor": "seat", "at": [-0.2, 13.8], "rotation": 0, "elevation": -1.5}, {"rig_anchor": "seat", "at": [-0.2, -13.8], "rotation": 0, "elevation": -1.5}], "reach": "reach_belt", "reach_time": 0.14, "draw_time": 0.16}
+   }
   }
  },
  "templates": {
@@ -283,6 +292,7 @@
    "data": {
     "fire_interval": 0.2,
     "label": "Gatling Gunner",
+    "holster": "back",
     "muzzle": [35,0],
     "effect_scale": 0.294118,
     "effect": "flash",
@@ -305,6 +315,7 @@
    "data": {
     "fire_interval": 0.366667,
     "label": "FP-X",
+    "holster": "hip_r",
     "muzzle": [13.4,1],
     "effect_scale": 0.294118,
     "effect": "flash",
@@ -327,6 +338,7 @@
    "data": {
     "fire_interval": 0.066667,
     "label": "Anavia",
+    "holster": "hip_r",
     "muzzle": [13.4,1],
     "effect_scale": 0.264706,
     "effect": "flash",
@@ -349,6 +361,7 @@
    "data": {
     "fire_interval": 0.2,
     "label": "Ganger Pistol",
+    "holster": "hip_r",
     "muzzle": [12.9,1],
     "effect_scale": 0.294118,
     "effect": "flash",
@@ -371,6 +384,7 @@
    "data": {
     "fire_interval": 0.1,
     "label": "RB-98",
+    "holster": "back",
     "hold": "rifle",
     "muzzle": [29.3,1.5],
     "effect_scale": 0.235294,
@@ -395,6 +409,7 @@
     "fire_interval": 1.166667,
     "fire_on_release": true,
     "label": "YourGirlSara",
+    "holster": "back",
     "hold": "sniper",
     "muzzle": [55.2,0.5],
     "effect_scale": 0.470588,
@@ -419,6 +434,7 @@
     "fire_interval": 0.833333,
     "fire_on_release": true,
     "label": "SR-86",
+    "holster": "back",
     "hold": "sniper",
     "muzzle": [55.2,0.5],
     "effect_scale": 0.352941,
@@ -442,6 +458,7 @@
    "data": {
     "fire_interval": 0.633333,
     "label": "Golden Child",
+    "holster": "hip_r",
     "muzzle": [20,1],
     "effect_scale": 0.264706,
     "effect": "flash",
@@ -464,6 +481,7 @@
    "data": {
     "fire_interval": 0.266667,
     "label": "Maiden's Kukri",
+    "holster": "hip_l",
     "swing_trail": {"edge": [19.4, 2.6], "cut": [0.0264, 0.1584], "span": 0.065, "life": 0.3, "strokes": [[7, "255, 200, 100", 0.22], [3, "255, 231, 160", 0.55], [1.2, "255, 250, 230", 0.85]]},
     "muzzle": [19,1.6],
     "effect_scale": 1,
@@ -482,6 +500,7 @@
    "data": {
     "fire_interval": 0.533333,
     "label": "Blood Pact",
+    "holster": "back",
     "swing_trail": {"edge": [50.5, -1.9], "cut": [0.0704, 0.224], "span": 0.1152, "life": 0.436364, "strokes": [[9, "200, 20, 50", 0.26], [3.4, "255, 70, 100", 0.6], [1.3, "255, 210, 220", 0.9]]},
     "attack_clip": "heavy_slash",
     "muzzle": [50,-1.6],
@@ -501,6 +520,7 @@
    "data": {
     "fire_interval": 0.2,
     "label": "EMP Blaster",
+    "holster": "hip_r",
     "muzzle": [14.6,1],
     "effect_scale": 0.294118,
     "effect": "flash",
@@ -523,6 +543,7 @@
    "data": {
     "fire_interval": 0.25,
     "label": "Golden Retribution",
+    "holster": "belt",
     "haymaker_every": 3,
     "combo_reset": 1.2,
     "muzzle": [6,0],

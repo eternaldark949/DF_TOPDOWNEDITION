@@ -1,5 +1,9 @@
 # Changelog
 
+## Weapons drawn from the body — 2026-12-05
+
+- (rendering) Solids of one `body` keep their given order even when another solid stands among them: a gun on the hip no longer lifts the head over the hair.
+
 ## A walk that grows with speed — 2026-12-05
 
 - `readGaitCurve(curve)` is exported: a checked, frozen distance curve, so a walker blending two measured gaits makes each blend once.

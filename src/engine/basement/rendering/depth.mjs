@@ -108,6 +108,8 @@ export function occlusionOrder(items,{solid=item=>item.solid??null,group=()=>0}=
         }
     }
     if(!edges)return items;
+    // a body's own parts keep their order even when another solid sits among them (a gun at the hip must not lift the head over the hair): each waits, firmly, on the one before it
+    const last=new Map();for(const p of pieces){const b=p.solid?.body;if(b===undefined)continue;const key=p.group+'|'+b,prev=last.get(key);if(prev){prev.after.push({then:p,firm:true});p.need++;p.firm++;}last.set(key,p);}
     // the given order, bent only where a piece must wait for the ones it can hide
     const heap=[],push=p=>{heap.push(p);let i=heap.length-1;while(i){const up=(i-1)>>1;if(heap[up].index<=heap[i].index)break;[heap[up],heap[i]]=[heap[i],heap[up]];i=up;}},
         pop=()=>{const top=heap[0],last=heap.pop();if(heap.length){heap[0]=last;let i=0;for(;;){const l=2*i+1,r=l+1;let m=i;if(l<heap.length&&heap[l].index<heap[m].index)m=l;if(r<heap.length&&heap[r].index<heap[m].index)m=r;if(m===i)break;[heap[m],heap[i]]=[heap[i],heap[m]];i=m;}}return top;};

@@ -185,3 +185,38 @@ test('Classic shot effects use the traveled path and keep distinct trail signatu
     assert.deepEqual(wisp.map(step => step.shape), ['glow', 'rectangle']);
     assert.ok(wisp.every(step => step.x < 350 && step.alpha > 0), 'dust lingers behind the ended streak');
 });
+
+test('every weapon rides on the body, is drawn into its hold in the hand, and goes back where it came from', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { physicsSystem } = await import('../src/engine/basement/physics/index.mjs');
+    const { createEngineRegistry } = await import('../src/engine/directory/index.mjs');
+    const { humanoid } = await import('../src/engine/penthouse/index.mjs');
+    const { holster } = await import('./preview/holster.mjs');
+    const lib = name => JSON.parse(readFileSync(join(root, 'src/game/data/libraries', name + '.json'), 'utf8'));
+    const libraries = [lib('wardrobe'), lib('weapons')], ids = libraries[1].resources.catalog.entries;
+    const ARMS = ['shoulder_l', 'elbow_l', 'hand_l', 'shoulder_r', 'elbow_r', 'hand_r'];
+    for (const id of ids) {
+        const registry = createEngineRegistry({ libraries }), physics = new physicsSystem({ asset_library: registry });
+        const person = new humanoid(physics, { template: 'wardrobe:preview_walker', position: [0, 0], rotation: 0 });
+        for (const clip of registry.getResource('wardrobe:preview_combat_clips').clips) person.rig.addClip(clip);
+        const two = registry.getTemplate('weapons:' + id).data.haymaker_every, weapons = (two ? [0, 1] : [0]).map(() => physics.elements.createEntity({ template: 'weapons:' + id }));
+        const carried = holster({ registry, physics, rig: person.rig, body: person.entity, weapons, layer: 'weapon_stance', mask: { reach: [...ARMS, 'torso', 'head'], hold: ARMS } });
+        const step = () => { person.updateState(); physics.updateState(1 / 60); return carried.update(1 / 60, { aim: () => 0 }); };
+        const where = () => weapons.map(w => physics.getAttachmentState(w).rig_anchor);
+        assert.deepEqual(where(), carried.place.spots.map(s => s.rig_anchor), `${id} starts on the body (${carried.place.name})`);
+        carried.draw(); const seen = new Set(); let gap = Infinity;
+        for (let i = 0; i < 90; i++) {
+            const before = weapons.map(w => [...w.position]), stage = step(); seen.add(stage);
+            if (stage === 'drawing' && gap === Infinity) gap = Math.max(...weapons.map((w, k) => Math.hypot(w.position[0] - before[k][0], w.position[1] - before[k][1])));
+        }
+        assert.equal(carried.stage, 'drawn', `${id} is drawn within a second and a half`);
+        assert.ok(['reaching', 'drawing'].every(stage => seen.has(stage)), `${id} is reached for, then drawn`);
+        assert.deepEqual(where(), carried.place.hands.map(h => 'hand_' + h), `${id} is in the hand`);
+        assert.ok(gap < 3, `${id} goes from the body to the hand where the hand is (it moved ${gap.toFixed(2)} px as it was taken)`);
+        assert.equal(person.rig.getClock('weapon_stance').clip_id, carried.place.hold, `${id} is held in ${carried.place.hold}`);
+        carried.stow(); for (let i = 0; i < 90; i++) step();
+        assert.equal(carried.stage, 'holstered', `${id} is put away`);
+        assert.deepEqual(where(), carried.place.spots.map(s => s.rig_anchor), `${id} is back on the body`);
+        assert.equal(person.rig.getClock('weapon_stance'), null, `${id} put away leaves the arms to the walk`);
+    }
+});

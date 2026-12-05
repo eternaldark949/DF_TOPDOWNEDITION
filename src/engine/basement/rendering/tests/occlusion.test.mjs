@@ -43,6 +43,15 @@ test('solids of one body keep the order given among themselves, and still sort a
  assert.deepEqual(order({...limb,body:7},{...chest,body:8}),['chest','limb'],'two bodies still sort');
 });
 
+test('another solid among one body\'s parts cannot reorder them (a gun at the hip does not lift the head over the hair)',()=>{
+ const sq=(x,y,w,h)=>[[[x,y],[x+w,y],[x+w,y+h],[x,y+h]]];
+ // the body's a over its b by their given order; the gun w can be hidden by a and can hide b, which alone would put b before a
+ const a=solid(sq(0,0,10,4),50,60,[0,0,10,4]),w=solid(sq(2,-2,6,8),50,50,[2,-2,8,6]),b=solid(sq(3,-3,4,10),40,40,[3,-3,7,7]);
+ assert.ok(canHide(a,w)&&canHide(w,b));
+ const order=occlusionOrder([{n:'a',solid:{...a,body:7}},{n:'b',solid:{...b,body:7}},{n:'w',solid:w}]).map(i=>i.n);
+ assert.ok(order.indexOf('a')<order.indexOf('b'),`the body's own order holds (${order.join(' ')})`);
+});
+
 const scene=async({camera=eye}={})=>{
  class Rec extends recordingRenderer{constructor(...a){super(...a);Rec.last=this;}}
  const world=new physicsSystem(),render=new renderSystem({physics_system:world,camera:new cameraSystem({position:camera,viewport:{width:1200,height:1200}})});

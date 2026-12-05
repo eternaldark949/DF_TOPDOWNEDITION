@@ -2,6 +2,7 @@
 import { readComponents } from '../../src/engine/basement/physics/index.mjs';
 import { shotSteps } from './shot-effects.mjs';
 import { meleeTrace, updateMeleeTrace } from './melee-effects.mjs';
+import { holster } from './holster.mjs';
 
 const CATALOG = 'weapons:catalog';
 const STANCE = 'weapon_stance';
@@ -30,7 +31,9 @@ export function previewWeapons(engine, registry, walker) {
     const meleeTraces = new Set();
     let held = null;
     let offhand = null;
+    let carried = null;   // the holster: where the weapon rides, and drawing it from there and putting it back
     let selection = 'none';
+    let wanted = 'none';   // the weapon picked: put the one in hand away first, then draw it
     let requested = false;
     let released = null;
     let cooldown = 0;
@@ -58,16 +61,18 @@ export function previewWeapons(engine, registry, walker) {
 
     function equip(id) {
         resetAttack();
-        rig.stop(STANCE);
+        if (rig.getClock(STANCE)) rig.stop(STANCE);
         held?.destroy();
         offhand?.destroy();
         offhand = null;
+        carried = null;
         held = id === 'none' ? null : engine.createEntity({ template: 'weapons:' + id });
-        if (held) walker.attach(held, { rig_anchor: 'hand_r', rotation: .52 });
-        if (held?.get('haymaker_every')) {
-            offhand = engine.createEntity({ template: 'weapons:' + id });
-            walker.attach(offhand, { rig_anchor: 'hand_l' });
-        }
+        if (held?.get('haymaker_every')) offhand = engine.createEntity({ template: 'weapons:' + id });
+        // a new weapon starts where it is carried, and is drawn from there
+        if (held) carried = holster({
+            registry, physics, rig, body: walker, weapons: offhand ? [held, offhand] : [held], layer: STANCE,
+            mask: { reach: GUN_JOINTS, hold: melee() ? ARM_JOINTS : GUN_JOINTS }
+        }).draw();
         selection = id;
         cooldown = 0;
         nextSide = 'left';
@@ -172,17 +177,23 @@ export function previewWeapons(engine, registry, walker) {
             }));
         },
         beforePhysics() {
-            const next = ui.getValue('preview_weapon');
-            if (next !== selection) equip(next);
+            wanted = ui.getValue('preview_weapon');
+            // a different weapon: the one in hand goes away first
+            if (wanted !== selection) { if (carried && carried.stage !== 'holstered') carried.stow(); else equip(wanted); }
+            if (carried && wanted === selection && controls.justActivated('holster')) carried.stage === 'drawn' || carried.stage === 'drawing' || carried.stage === 'reaching' ? carried.stow() : carried.draw();
             requested ||= controls.justActivated('preview_fire');
             const aiming = aimDirection().some(Boolean);
             const attackHeld = controls.active('preview_fire') || (aiming && controls.active('aim_fire'));
+            // aiming or attacking with the weapon put away draws it
+            if (carried && wanted === selection && (aiming || attackHeld || requested) && (carried.stage === 'holstered' || carried.stage === 'releasing' || carried.stage === 'stowing')) carried.draw();
             if (held) {
-                const family = held.get('hold', 'pistol');
-                const blade = bladeClip();
-                const pose = blade ? blade + '_guard' : melee() ? 'melee_hold' : family + (aiming ? '_aim' : '_hold');
-                const fade = family === 'sniper' ? (aiming ? .25 : .20) : .12;
-                rig.play(pose, { layer: STANCE, mask: melee() ? ARM_JOINTS : GUN_JOINTS, fade });
+                if (carried.ready) {   // (reaching for it and putting it away, the holster poses the arms)
+                    const family = held.get('hold', 'pistol');
+                    const blade = bladeClip();
+                    const pose = blade ? blade + '_guard' : melee() ? 'melee_hold' : family + (aiming ? '_aim' : '_hold');
+                    const fade = family === 'sniper' ? (aiming ? .25 : .20) : .12;
+                    rig.play(pose, { layer: STANCE, mask: melee() ? ARM_JOINTS : GUN_JOINTS, fade });
+                }
             } else {
                 if (requested && attack) queuedPunch = true;
                 const guardNow = Boolean(attack || requested || attackHeld || queuedPunch || sincePunch <= COMBO_WINDOW);
@@ -191,7 +202,7 @@ export function previewWeapons(engine, registry, walker) {
                     guarding = guardNow;
                 }
             }
-            if ((!held || melee()) && !attack && cooldown <= 1e-8 && (requested || attackHeld || queuedPunch)) startAttack();
+            if ((!held || (melee() && carried.ready)) && !attack && cooldown <= 1e-8 && (requested || attackHeld || queuedPunch)) startAttack();
         },
         afterPhysics(context, seconds) {
             sincePunch += seconds;
@@ -210,16 +221,14 @@ export function previewWeapons(engine, registry, walker) {
             const direction = aimDirection(), aiming = direction.some(Boolean);
             cooldown = Math.max(0, cooldown - seconds);
             if (held) {
-                const anchor = physics.rigs.getAnchor(walker, 'hand_r');
+                // drawn, a gun points where it aims (or ahead), a melee weapon sits square in the fist; the holster turns it there as it comes up
                 const bearing = aiming ? Math.atan2(direction[1], direction[0]) : walker.rotation;
-                const rotation = melee() ? 0 : bearing - anchor.rotation;
-                const mount = physics.getAttachmentState(held);
-                if (Math.abs(rotation - mount.anchor_offset_rotation) > 1e-5) {
-                    physics.setAttachmentPose(held, { local_rotation: rotation });
-                }
+                carried.update(seconds, { aim: () => melee() ? 0 : bearing - physics.rigs.getAnchor(walker, 'hand_r').rotation });
+            }
+            if (held && carried.inHand) {
                 const firing = aiming && controls.active('aim_fire') &&
                     (!firesOnRelease() || controls.gamepad.isActive('gamepadRTrigger'));
-                if (!melee() && (requested || ((released || firing) && cooldown === 0))) {
+                if (!melee() && carried.ready && (requested || ((released || firing) && cooldown === 0))) {
                     fire();
                     cooldown = held.get('fire_interval', .25);
                 }
@@ -239,9 +248,11 @@ export function previewWeapons(engine, registry, walker) {
         gameplayPaused() { released = null; queuedPunch = false; },
         levelLeaving() {
             resetAttack();
-            rig.stop(STANCE);
+            if (rig.getClock(STANCE)) rig.stop(STANCE);
             held = null;
             offhand = null;
+            carried = null;
+            wanted = 'none';
             selection = 'none';
             requested = false;
             released = null;
