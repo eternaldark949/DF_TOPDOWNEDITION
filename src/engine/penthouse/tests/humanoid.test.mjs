@@ -140,7 +140,7 @@ test('the feet stride sideways, diagonally and backwards without rotating the ai
             assert.ok(Math.abs(person.entity.rotation) < 1e-5, 'movement leaves the facing alone');
             for (const side of ['l', 'r']) {
                 const [dx, dy] = joints['foot_' + side].position.map((n, j) => n - joints['hip_' + side].position[j]);
-                assert.ok(Math.abs(dx * y - dy * x) < .01, 'the leg travels along the movement axis');
+                assert.ok(Math.abs(dx * y - dy * x) < 1, 'the leg travels along the movement axis (leaning a little as the hips sway over a planted foot)');
                 along[0] = Math.min(along[0], dx * x + dy * y);
                 along[1] = Math.max(along[1], dx * x + dy * y);
             }
@@ -214,4 +214,23 @@ test('walking, each hand swings about as far forward of its shoulder as behind i
         for (const side of ['l', 'r']) { const d = joints['hand_' + side].position[0] - joints['shoulder_' + side].position[0]; back = Math.max(back, -d); ahead = Math.max(ahead, d); }
     }
     assert.ok(Math.abs(ahead - back) < .15 * back, `forward ${ahead.toFixed(1)} against back ${back.toFixed(1)}`);
+});
+
+test('walking, the hips turn with the forward leg and the shoulders the other way, each body by its own numbers', () => {
+    const twist = body => {
+        const p = world(), person = new humanoid(p, { position: [100, 100], rotation: 0, body });
+        let hips = 0, shoulders = 0, opposite = 0;
+        for (let i = 0; i < 240; i++) {
+            person.entity.motor.setMovement([1, 0], { speed: 55 }); person.updateState(); p.updateState();
+            if (i < 90) continue;
+            const j = p.rigs.getPose(person.entity, { relative_to: 'root' }).joints, turn = (a, b) => Math.atan2(j[b].position[0] - j[a].position[0], j[a].position[1] - j[b].position[1]);   // the left side ahead of the right is positive
+            const hip = turn('hip_r', 'hip_l'), shoulder = turn('shoulder_r', 'shoulder_l'), lead = j.foot_l.position[0] - j.foot_r.position[0];
+            hips = Math.max(hips, Math.abs(hip)); shoulders = Math.max(shoulders, Math.abs(shoulder));
+            if (Math.abs(lead) > 20) opposite += Math.sign(hip) === Math.sign(lead) && Math.sign(shoulder) === -Math.sign(lead) ? 1 : -1;
+        }
+        return { hips, shoulders, opposite };
+    };
+    const her = twist('engine:body_female'), him = twist('engine:body_male');
+    assert.ok(her.opposite > 0 && him.opposite > 0, 'the hip goes forward with its leg, the shoulder on that side back');
+    assert.ok(her.hips > him.hips && her.shoulders < him.shoulders, `hers: hips ${her.hips.toFixed(3)}, shoulders ${her.shoulders.toFixed(3)}; his: hips ${him.hips.toFixed(3)}, shoulders ${him.shoulders.toFixed(3)}`);
 });

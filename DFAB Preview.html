@@ -15118,7 +15118,7 @@ __from(__exports, __req("src/engine/basement/agents/agents.mjs"), [["AGENTS","AG
 
 };
 __defs["src/engine/directory/structures.mjs"] = function (__exports, __req) {
-Object.defineProperties(__exports, { "checkLook": { get: () => checkLook, enumerable: true }, "validatePropCatalog": { get: () => validatePropCatalog, enumerable: true }, "validateMapLayout": { get: () => validateMapLayout, enumerable: true }, "validateSkeleton": { get: () => validateSkeleton, enumerable: true }, "validateClipSet": { get: () => validateClipSet, enumerable: true }, "validateLocomotion": { get: () => validateLocomotion, enumerable: true }, "validateDoorKind": { get: () => validateDoorKind, enumerable: true }, "validateDrawing": { get: () => validateDrawing, enumerable: true }, "validateTexture": { get: () => validateTexture, enumerable: true }, "validateMaterial": { get: () => validateMaterial, enumerable: true }, "validateMap": { get: () => validateMap, enumerable: true }, "mapDefinition": { get: () => mapDefinition, enumerable: true }, "validateParticleSystem": { get: () => validateParticleSystem, enumerable: true }, "validateWorldClock": { get: () => validateWorldClock, enumerable: true }, "validateWorldWeather": { get: () => validateWorldWeather, enumerable: true }, "validateScreen": { get: () => validateScreen, enumerable: true }, "validateFont": { get: () => validateFont, enumerable: true }, "validateGarment": { get: () => validateGarment, enumerable: true }, "validateBody": { get: () => validateBody, enumerable: true }, "validateBodyBuild": { get: () => validateBodyBuild, enumerable: true }, "validateLibrary": { get: () => validateLibrary, enumerable: true }, "screensOf": { get: () => screensOf, enumerable: true }, "fontsOf": { get: () => fontsOf, enumerable: true }, "doorKindsOf": { get: () => doorKindsOf, enumerable: true }, "STRUCTURES": { get: () => STRUCTURES, enumerable: true }, "BODY_FIELDS": { get: () => BODY_FIELDS, enumerable: true } });
+Object.defineProperties(__exports, { "checkLook": { get: () => checkLook, enumerable: true }, "validatePropCatalog": { get: () => validatePropCatalog, enumerable: true }, "validateMapLayout": { get: () => validateMapLayout, enumerable: true }, "validateSkeleton": { get: () => validateSkeleton, enumerable: true }, "validateClipSet": { get: () => validateClipSet, enumerable: true }, "validateLocomotion": { get: () => validateLocomotion, enumerable: true }, "validateDoorKind": { get: () => validateDoorKind, enumerable: true }, "validateDrawing": { get: () => validateDrawing, enumerable: true }, "validateTexture": { get: () => validateTexture, enumerable: true }, "validateMaterial": { get: () => validateMaterial, enumerable: true }, "validateMap": { get: () => validateMap, enumerable: true }, "mapDefinition": { get: () => mapDefinition, enumerable: true }, "validateParticleSystem": { get: () => validateParticleSystem, enumerable: true }, "validateWorldClock": { get: () => validateWorldClock, enumerable: true }, "validateWorldWeather": { get: () => validateWorldWeather, enumerable: true }, "validateScreen": { get: () => validateScreen, enumerable: true }, "validateFont": { get: () => validateFont, enumerable: true }, "validateGarment": { get: () => validateGarment, enumerable: true }, "validateBody": { get: () => validateBody, enumerable: true }, "validateBodyBuild": { get: () => validateBodyBuild, enumerable: true }, "validateLibrary": { get: () => validateLibrary, enumerable: true }, "screensOf": { get: () => screensOf, enumerable: true }, "fontsOf": { get: () => fontsOf, enumerable: true }, "doorKindsOf": { get: () => doorKindsOf, enumerable: true }, "STRUCTURES": { get: () => STRUCTURES, enumerable: true }, "WALK_STYLE": { get: () => WALK_STYLE, enumerable: true }, "BODY_FIELDS": { get: () => BODY_FIELDS, enumerable: true } });
 // ===== LV2 DIRECTORY =====
 // DATA STRUCTURES: what each kind of library resource looks like, and the checks that an entry is
 // well formed. A structure names fields, units and defaults; it never says what the data does.
@@ -15479,11 +15479,13 @@ function validateGarment(garment, where = 'garment') {
 }
 const BODY_NUMBERS = ['shoulder', 'shoulder_back', 'deltoid', 'chest_front', 'chest', 'upper_back', 'back', 'hip_front', 'hip_back', 'hip_width', 'cleft', 'leg', 'thigh_belly', 'calf_belly', 'upper_arm_belly', 'forearm_belly', 'hand', 'foot'];
 const BODY_LIMBS = ['thigh', 'calf', 'upper_arm', 'forearm'];
+/** How a body carries its walk: the pelvis's turn and the shoulders' turn each way (radians), and the hips' sway over the planted foot (px). */
+const WALK_STYLE = Object.freeze(['pelvis_turn', 'shoulder_turn', 'hip_sway']);
 /** The numbers of a body a build may scale. */
-const BODY_FIELDS = Object.freeze({ numbers: Object.freeze([...BODY_NUMBERS]), limbs: Object.freeze([...BODY_LIMBS]), other: Object.freeze(['kind', 'bust']) });
+const BODY_FIELDS = Object.freeze({ numbers: Object.freeze([...BODY_NUMBERS]), limbs: Object.freeze([...BODY_LIMBS]), other: Object.freeze(['kind', 'bust', 'walk']) });
 function validateBody(body, where = 'body') {
     if (!plain(body)) fail(where, 'a body is { shoulder, chest, … } in px');
-    const known = new Set([...BODY_NUMBERS, ...BODY_LIMBS, 'kind', 'bust']);
+    const known = new Set([...BODY_NUMBERS, ...BODY_LIMBS, 'kind', 'bust', 'walk']);
     for (const key of Object.keys(body)) if (!known.has(key)) fail(where, `unknown field ${key} (a body holds ${[...known].filter(k => k !== 'kind').join(', ')})`);
     for (const key of BODY_NUMBERS) if (!Number.isFinite(body[key])) fail(where, `${key} is a number`);
     for (const key of ['shoulder', 'deltoid', 'chest', 'back', 'hip_width', 'leg', 'hand', 'foot']) if (!(body[key] > 0)) fail(where, `${key} is above 0`);
@@ -15494,6 +15496,8 @@ function validateBody(body, where = 'body') {
     const B = body.bust;
     if (B !== null && B !== undefined && !(plain(B) && Object.keys(B).every(k => ['x', 'y', 'radius', 'forward', 'cleavage'].includes(k)) && ['x', 'y', 'radius'].every(k => Number.isFinite(B[k])) && B.radius > 0
         && (B.forward === undefined || B.forward > 0) && (B.cleavage === undefined || B.cleavage >= 0))) fail(where, 'bust is { x, y, radius, forward?, cleavage? } or null');
+    const W = body.walk;
+    if (W !== undefined && !(plain(W) && Object.keys(W).every(k => WALK_STYLE.includes(k)) && Object.values(W).every(v => Number.isFinite(v) && v >= 0))) fail(where, `walk is { ${WALK_STYLE.join(', ')} }, each 0 or more`);
     return body;
 }
 function validateBodyBuild(build, where = 'body_build') {
@@ -16026,6 +16030,110 @@ __exports.default = {
        ]
       },
       {
+       "joint": "hip_l",
+       "channel": "rotation",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0
+        },
+        {
+         "time": 0.25,
+         "value": -0.087
+        },
+        {
+         "time": 0.5,
+         "value": 0
+        },
+        {
+         "time": 0.75,
+         "value": 0.087
+        },
+        {
+         "time": 1,
+         "value": 0
+        }
+       ]
+      },
+      {
+       "joint": "hip_r",
+       "channel": "rotation",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0
+        },
+        {
+         "time": 0.25,
+         "value": -0.087
+        },
+        {
+         "time": 0.5,
+         "value": 0
+        },
+        {
+         "time": 0.75,
+         "value": 0.087
+        },
+        {
+         "time": 1,
+         "value": 0
+        }
+       ]
+      },
+      {
+       "joint": "pelvis",
+       "channel": "rotation",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0
+        },
+        {
+         "time": 0.25,
+         "value": 0.087
+        },
+        {
+         "time": 0.5,
+         "value": 0
+        },
+        {
+         "time": 0.75,
+         "value": -0.087
+        },
+        {
+         "time": 1,
+         "value": 0
+        }
+       ]
+      },
+      {
+       "joint": "pelvis",
+       "channel": "position",
+       "keys": [
+        {
+         "time": 0,
+         "value": [-1, 0.45]
+        },
+        {
+         "time": 0.25,
+         "value": [-1, 0]
+        },
+        {
+         "time": 0.5,
+         "value": [-1, -0.45]
+        },
+        {
+         "time": 0.75,
+         "value": [-1, 0]
+        },
+        {
+         "time": 1,
+         "value": [-1, 0.45]
+        }
+       ]
+      },
+      {
        "joint": "torso",
        "channel": "rotation",
        "keys": [
@@ -16035,7 +16143,7 @@ __exports.default = {
         },
         {
          "time": 0.25,
-         "value": 0.045
+         "value": -0.07
         },
         {
          "time": 0.5,
@@ -16043,7 +16151,7 @@ __exports.default = {
         },
         {
          "time": 0.75,
-         "value": -0.045
+         "value": 0.07
         },
         {
          "time": 1,
@@ -16187,6 +16295,7 @@ __exports.default = {
   },
   "body_female": {
    "kind": "body",
+   "walk": { "pelvis_turn": 0.105, "shoulder_turn": 0.052, "hip_sway": 0.6 },
    "shoulder": 10.5,
    "shoulder_back": 1.5,
    "deltoid": 4.0,
@@ -16235,6 +16344,7 @@ __exports.default = {
   },
   "body_androgynous": {
    "kind": "body",
+   "walk": { "pelvis_turn": 0.087, "shoulder_turn": 0.07, "hip_sway": 0.45 },
    "shoulder": 11.0,
    "shoulder_back": 1.5,
    "deltoid": 4.3,
@@ -16277,6 +16387,7 @@ __exports.default = {
   },
   "body_male": {
    "kind": "body",
+   "walk": { "pelvis_turn": 0.07, "shoulder_turn": 0.087, "hip_sway": 0.3 },
    "shoulder": 12.5,
    "shoulder_back": 1.5,
    "deltoid": 4.8,
@@ -17329,6 +17440,26 @@ const TURN_CLIPS = [-1, 1].map(sign => ({
 }));
 
 /**
+ * The walk as a body carries it (its `walk`): the walk clip's pelvis turn (and the hip joints' turn back against it,
+ * which keeps the legs swinging along the walk), shoulder (torso) turn and the hips'
+ * sideways sway each scaled so their peak is the body's number, their timing kept. A track the clip lacks, or
+ * one that never moves, is left alone. Other clips are passed through.
+ */
+function carried(clips, walk, style) {
+    const peak = (keys, at) => Math.max(...keys.map(key => Math.abs(at(key.value))));
+    const scaled = (track, at, to, set) => { const top = peak(track.keys, at); return top > 1e-9 && to !== undefined ? { ...track, keys: track.keys.map(key => ({ ...key, value: set(key.value, to / top) })) } : track; };
+    return clips.map(clip => clip.clip_id !== walk ? clip : {
+        ...clip, tracks: clip.tracks.map(track =>
+            track.joint === 'pelvis' && track.channel === 'rotation' ? scaled(track, v => v, style.pelvis_turn, (v, k) => v * k)
+            // the hips turn back by the pelvis's turn, so the legs still swing straight along the walk
+            : /^hip_[lr]$/.test(track.joint) && track.channel === 'rotation' ? scaled(track, v => v, style.pelvis_turn, (v, k) => v * k)
+            : track.joint === 'torso' && track.channel === 'rotation' ? scaled(track, v => v, style.shoulder_turn, (v, k) => v * k)
+            : track.joint === 'pelvis' && track.channel === 'position' ? scaled(track, v => v[1], style.hip_sway, (v, k) => [v[0], v[1] * k])
+            : track)
+    });
+}
+
+/**
  * The values a body's drawing reads, for a `body` changed by a `build` (both Directory records; the build
  * may be null): each number of the body by its name, a limb's radii as [near, belly, far], the torso's and
  * the pelvis's outlines as curve points (`torso`, `pelvis`), the bust (`bust_x`, `bust_y`, `bust_radius` across and
@@ -17407,13 +17538,13 @@ class humanoid {
             }
             this.entity = physics.elements.createEntity({ ...packet, template });
             if (shape) this.entity.set(BODY, { body, build });
-            this.rig = physics.rigs.createRig(this.entity, { definition, clips: clips.clips });
+            this.rig = physics.rigs.createRig(this.entity, { definition, clips: shape?.walk ? carried(clips.clips, this.#kit.locomotion.walk, shape.walk) : clips.clips });
             this.rig.play(this.#kit.locomotion.idle);
         }
         for (const { clip_id } of this.rig.getSnapshot().clips) if (/^arm_up_[lr]$/.test(clip_id)) this.#lifts.add(clip_id);
         // Its walk, measured from its feet at its own size (height, depth), so a planted foot stays where it was put down.
         const { walk, feet } = this.#kit.locomotion;
-        if (feet) { const clip = clips.clips.find(clip => clip.clip_id === walk); this.#kit.gait = measureGait(this.rig.definition, clip, { feet }); this.#kit.walk_duration = clip.duration; }
+        if (feet) { const clip = this.rig.getSnapshot().clips.find(clip => clip.clip_id === walk); this.#kit.gait = measureGait(this.rig.definition, clip, { feet }); this.#kit.walk_duration = clip.duration; }
         if (entity) {
             for (const arm of this.#arms) this.#raised.physical.add(arm);
             for (const goal of Object.keys(this.rig.getIkGoals())) if (/^reach_[lr]$/.test(goal)) this.#raised.reach.add(goal.slice(6));

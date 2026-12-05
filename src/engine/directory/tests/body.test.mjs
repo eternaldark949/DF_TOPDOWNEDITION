@@ -28,6 +28,10 @@ test('a malformed body or build is refused when its library is registered', () =
     for (const [id, record] of Object.entries(bad)) assert.throws(() => createEngineRegistry({ libraries: [{ library_id: 'shapes', resources: { [id]: record } }] }), new RegExp(`shapes:${id}`), id);
     assert.throws(() => validateBodyBuild({ kind: 'body_build', scale: { tail: 2 } }), /body number/);
     assert.throws(() => validateBodyBuild({ kind: 'body_build', width: 0 }), /width/);
+    const female = createEngineRegistry().getResource('engine:body_female');
+    assert.doesNotThrow(() => validateBody({ ...female, walk: { pelvis_turn: .1 } }));
+    assert.throws(() => validateBody({ ...female, walk: { pelvis_turn: -.1 } }), /walk/);
+    assert.throws(() => validateBody({ ...female, walk: { strut: 1 } }), /walk/);
     assert.throws(() => validateBodyBuild({ kind: 'body_build', scale: { thigh: 2 } }), /body number/, 'limb radii are not scaled by a build');
     assert.ok(validateBody(body) && validateBodyBuild({ kind: 'body_build', head: 1.1, scale: { hip_width: 1.2 } }));
 });

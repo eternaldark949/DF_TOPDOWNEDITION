@@ -29,6 +29,26 @@ const TURN_CLIPS = [-1, 1].map(sign => ({
 }));
 
 /**
+ * The walk as a body carries it (its `walk`): the walk clip's pelvis turn (and the hip joints' turn back against it,
+ * which keeps the legs swinging along the walk), shoulder (torso) turn and the hips'
+ * sideways sway each scaled so their peak is the body's number, their timing kept. A track the clip lacks, or
+ * one that never moves, is left alone. Other clips are passed through.
+ */
+function carried(clips, walk, style) {
+    const peak = (keys, at) => Math.max(...keys.map(key => Math.abs(at(key.value))));
+    const scaled = (track, at, to, set) => { const top = peak(track.keys, at); return top > 1e-9 && to !== undefined ? { ...track, keys: track.keys.map(key => ({ ...key, value: set(key.value, to / top) })) } : track; };
+    return clips.map(clip => clip.clip_id !== walk ? clip : {
+        ...clip, tracks: clip.tracks.map(track =>
+            track.joint === 'pelvis' && track.channel === 'rotation' ? scaled(track, v => v, style.pelvis_turn, (v, k) => v * k)
+            // the hips turn back by the pelvis's turn, so the legs still swing straight along the walk
+            : /^hip_[lr]$/.test(track.joint) && track.channel === 'rotation' ? scaled(track, v => v, style.pelvis_turn, (v, k) => v * k)
+            : track.joint === 'torso' && track.channel === 'rotation' ? scaled(track, v => v, style.shoulder_turn, (v, k) => v * k)
+            : track.joint === 'pelvis' && track.channel === 'position' ? scaled(track, v => v[1], style.hip_sway, (v, k) => [v[0], v[1] * k])
+            : track)
+    });
+}
+
+/**
  * The values a body's drawing reads, for a `body` changed by a `build` (both Directory records; the build
  * may be null): each number of the body by its name, a limb's radii as [near, belly, far], the torso's and
  * the pelvis's outlines as curve points (`torso`, `pelvis`), the bust (`bust_x`, `bust_y`, `bust_radius` across and
@@ -107,13 +127,13 @@ export class humanoid {
             }
             this.entity = physics.elements.createEntity({ ...packet, template });
             if (shape) this.entity.set(BODY, { body, build });
-            this.rig = physics.rigs.createRig(this.entity, { definition, clips: clips.clips });
+            this.rig = physics.rigs.createRig(this.entity, { definition, clips: shape?.walk ? carried(clips.clips, this.#kit.locomotion.walk, shape.walk) : clips.clips });
             this.rig.play(this.#kit.locomotion.idle);
         }
         for (const { clip_id } of this.rig.getSnapshot().clips) if (/^arm_up_[lr]$/.test(clip_id)) this.#lifts.add(clip_id);
         // Its walk, measured from its feet at its own size (height, depth), so a planted foot stays where it was put down.
         const { walk, feet } = this.#kit.locomotion;
-        if (feet) { const clip = clips.clips.find(clip => clip.clip_id === walk); this.#kit.gait = measureGait(this.rig.definition, clip, { feet }); this.#kit.walk_duration = clip.duration; }
+        if (feet) { const clip = this.rig.getSnapshot().clips.find(clip => clip.clip_id === walk); this.#kit.gait = measureGait(this.rig.definition, clip, { feet }); this.#kit.walk_duration = clip.duration; }
         if (entity) {
             for (const arm of this.#arms) this.#raised.physical.add(arm);
             for (const goal of Object.keys(this.rig.getIkGoals())) if (/^reach_[lr]$/.test(goal)) this.#raised.reach.add(goal.slice(6));

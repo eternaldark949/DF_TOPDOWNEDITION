@@ -493,6 +493,110 @@
        ]
       },
       {
+       "joint": "hip_l",
+       "channel": "rotation",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0
+        },
+        {
+         "time": 0.25,
+         "value": -0.087
+        },
+        {
+         "time": 0.5,
+         "value": 0
+        },
+        {
+         "time": 0.75,
+         "value": 0.087
+        },
+        {
+         "time": 1,
+         "value": 0
+        }
+       ]
+      },
+      {
+       "joint": "hip_r",
+       "channel": "rotation",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0
+        },
+        {
+         "time": 0.25,
+         "value": -0.087
+        },
+        {
+         "time": 0.5,
+         "value": 0
+        },
+        {
+         "time": 0.75,
+         "value": 0.087
+        },
+        {
+         "time": 1,
+         "value": 0
+        }
+       ]
+      },
+      {
+       "joint": "pelvis",
+       "channel": "rotation",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0
+        },
+        {
+         "time": 0.25,
+         "value": 0.087
+        },
+        {
+         "time": 0.5,
+         "value": 0
+        },
+        {
+         "time": 0.75,
+         "value": -0.087
+        },
+        {
+         "time": 1,
+         "value": 0
+        }
+       ]
+      },
+      {
+       "joint": "pelvis",
+       "channel": "position",
+       "keys": [
+        {
+         "time": 0,
+         "value": [-1, 0.45]
+        },
+        {
+         "time": 0.25,
+         "value": [-1, 0]
+        },
+        {
+         "time": 0.5,
+         "value": [-1, -0.45]
+        },
+        {
+         "time": 0.75,
+         "value": [-1, 0]
+        },
+        {
+         "time": 1,
+         "value": [-1, 0.45]
+        }
+       ]
+      },
+      {
        "joint": "torso",
        "channel": "rotation",
        "keys": [
@@ -502,7 +606,7 @@
         },
         {
          "time": 0.25,
-         "value": 0.045
+         "value": -0.07
         },
         {
          "time": 0.5,
@@ -510,7 +614,7 @@
         },
         {
          "time": 0.75,
-         "value": -0.045
+         "value": 0.07
         },
         {
          "time": 1,
@@ -654,6 +758,7 @@
   },
   "body_female": {
    "kind": "body",
+   "walk": { "pelvis_turn": 0.105, "shoulder_turn": 0.052, "hip_sway": 0.6 },
    "shoulder": 10.5,
    "shoulder_back": 1.5,
    "deltoid": 4.0,
@@ -702,6 +807,7 @@
   },
   "body_androgynous": {
    "kind": "body",
+   "walk": { "pelvis_turn": 0.087, "shoulder_turn": 0.07, "hip_sway": 0.45 },
    "shoulder": 11.0,
    "shoulder_back": 1.5,
    "deltoid": 4.3,
@@ -744,6 +850,7 @@
   },
   "body_male": {
    "kind": "body",
+   "walk": { "pelvis_turn": 0.07, "shoulder_turn": 0.087, "hip_sway": 0.3 },
    "shoulder": 12.5,
    "shoulder_back": 1.5,
    "deltoid": 4.8,

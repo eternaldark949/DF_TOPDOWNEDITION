@@ -358,11 +358,13 @@ export function validateGarment(garment, where = 'garment') {
 }
 const BODY_NUMBERS = ['shoulder', 'shoulder_back', 'deltoid', 'chest_front', 'chest', 'upper_back', 'back', 'hip_front', 'hip_back', 'hip_width', 'cleft', 'leg', 'thigh_belly', 'calf_belly', 'upper_arm_belly', 'forearm_belly', 'hand', 'foot'];
 const BODY_LIMBS = ['thigh', 'calf', 'upper_arm', 'forearm'];
+/** How a body carries its walk: the pelvis's turn and the shoulders' turn each way (radians), and the hips' sway over the planted foot (px). */
+export const WALK_STYLE = Object.freeze(['pelvis_turn', 'shoulder_turn', 'hip_sway']);
 /** The numbers of a body a build may scale. */
-export const BODY_FIELDS = Object.freeze({ numbers: Object.freeze([...BODY_NUMBERS]), limbs: Object.freeze([...BODY_LIMBS]), other: Object.freeze(['kind', 'bust']) });
+export const BODY_FIELDS = Object.freeze({ numbers: Object.freeze([...BODY_NUMBERS]), limbs: Object.freeze([...BODY_LIMBS]), other: Object.freeze(['kind', 'bust', 'walk']) });
 export function validateBody(body, where = 'body') {
     if (!plain(body)) fail(where, 'a body is { shoulder, chest, … } in px');
-    const known = new Set([...BODY_NUMBERS, ...BODY_LIMBS, 'kind', 'bust']);
+    const known = new Set([...BODY_NUMBERS, ...BODY_LIMBS, 'kind', 'bust', 'walk']);
     for (const key of Object.keys(body)) if (!known.has(key)) fail(where, `unknown field ${key} (a body holds ${[...known].filter(k => k !== 'kind').join(', ')})`);
     for (const key of BODY_NUMBERS) if (!Number.isFinite(body[key])) fail(where, `${key} is a number`);
     for (const key of ['shoulder', 'deltoid', 'chest', 'back', 'hip_width', 'leg', 'hand', 'foot']) if (!(body[key] > 0)) fail(where, `${key} is above 0`);
@@ -373,6 +375,8 @@ export function validateBody(body, where = 'body') {
     const B = body.bust;
     if (B !== null && B !== undefined && !(plain(B) && Object.keys(B).every(k => ['x', 'y', 'radius', 'forward', 'cleavage'].includes(k)) && ['x', 'y', 'radius'].every(k => Number.isFinite(B[k])) && B.radius > 0
         && (B.forward === undefined || B.forward > 0) && (B.cleavage === undefined || B.cleavage >= 0))) fail(where, 'bust is { x, y, radius, forward?, cleavage? } or null');
+    const W = body.walk;
+    if (W !== undefined && !(plain(W) && Object.keys(W).every(k => WALK_STYLE.includes(k)) && Object.values(W).every(v => Number.isFinite(v) && v >= 0))) fail(where, `walk is { ${WALK_STYLE.join(', ')} }, each 0 or more`);
     return body;
 }
 export function validateBodyBuild(build, where = 'body_build') {
