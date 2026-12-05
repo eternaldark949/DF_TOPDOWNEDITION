@@ -199,7 +199,7 @@ test('every weapon rides on the body, is drawn into its hold in the hand, and go
         const registry = createEngineRegistry({ libraries }), physics = new physicsSystem({ asset_library: registry });
         const person = new humanoid(physics, { template: 'wardrobe:preview_walker', position: [0, 0], rotation: 0 });
         for (const clip of registry.getResource('wardrobe:preview_combat_clips').clips) person.rig.addClip(clip);
-        const two = registry.getTemplate('weapons:' + id).data.haymaker_every, weapons = (two ? [0, 1] : [0]).map(() => physics.elements.createEntity({ template: 'weapons:' + id }));
+        const two = registry.getResource('weapons:holsters').places[registry.getTemplate('weapons:' + id).data.holster].hands.length > 1, weapons = (two ? [0, 1] : [0]).map(() => physics.elements.createEntity({ template: 'weapons:' + id }));
         const carried = holster({ registry, physics, rig: person.rig, body: person.entity, weapons, layer: 'weapon_stance', mask: { reach: [...ARMS, 'torso', 'head'], hold: ARMS } });
         const step = () => { person.updateState(); physics.updateState(1 / 60); return carried.update(1 / 60, { aim: () => 0 }); };
         const where = () => weapons.map(w => physics.getAttachmentState(w).rig_anchor);

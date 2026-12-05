@@ -2,7 +2,7 @@
 import { readComponents } from '../../src/engine/basement/physics/index.mjs';
 import { shotSteps } from './shot-effects.mjs';
 import { meleeTrace, updateMeleeTrace } from './melee-effects.mjs';
-import { holster } from './holster.mjs';
+import { holster, holsterFor } from './holster.mjs';
 
 const CATALOG = 'weapons:catalog';
 const STANCE = 'weapon_stance';
@@ -41,7 +41,6 @@ export function previewWeapons(engine, registry, walker) {
     let attack = null;
     let recovered = false;
     let nextSide = 'left';
-    let punches = 0;
     let sincePunch = Infinity;
     let activeTrace = null;
     let comboStep = 0;
@@ -72,7 +71,7 @@ export function previewWeapons(engine, registry, walker) {
         offhand = null;
         carried = null;
         held = id === 'none' ? null : engine.createEntity({ template: 'weapons:' + id });
-        if (held?.get('haymaker_every')) offhand = engine.createEntity({ template: 'weapons:' + id });
+        if (held && holsterFor(registry, id).hands.length > 1) offhand = engine.createEntity({ template: 'weapons:' + id });   // (a pair, one in each hand)
         // a new weapon starts where it is carried, and is drawn from there
         if (held) carried = holster({
             registry, physics, rig, body: walker, weapons: offhand ? [held, offhand] : [held], layer: STANCE,
@@ -81,7 +80,6 @@ export function previewWeapons(engine, registry, walker) {
         selection = id;
         cooldown = 0;
         nextSide = 'left';
-        punches = 0;
         sincePunch = Infinity;
         comboStep = 0;
         queuedPunch = false;
@@ -98,21 +96,27 @@ export function previewWeapons(engine, registry, walker) {
             rig.play(attack, { layer: ATTACK, mask: ATTACK_JOINTS, fade: .025 });
             return;
         }
-        const side = nextSide;
-        nextSide = side === 'left' ? 'right' : 'left';
-        const blade = bladeClip(), haymakerEvery = held?.get('haymaker_every');
-        if (haymakerEvery && sincePunch > held.get('combo_reset')) punches = 0;
-        const hook = haymakerEvery && ++punches % haymakerEvery === 0;
-        if (haymakerEvery) sincePunch = 0;
-        const clip = blade ?? (hook ? 'haymaker' : 'punch');
-        attack = clip + '_' + side;
+        // a weapon with a combo throws its punches in turn (starting over after a pause of `combo_reset` s); a blade swings left and right
+        const combo = held.get('combo'), blade = bladeClip();
+        let hand = 'hand_r', profile;
+        if (combo) {
+            if (sincePunch > held.get('combo_reset', COMBO_WINDOW)) comboStep = 0;
+            const punch = combo[comboStep];
+            comboStep = (comboStep + 1) % combo.length;
+            sincePunch = 0;
+            attack = punch.clip; hand = 'hand_' + punch.hand; profile = punch.trail === 'hook' ? HOOK_TRAIL : JAB_TRAIL;
+        } else {
+            const side = nextSide;
+            nextSide = side === 'left' ? 'right' : 'left';
+            attack = (blade ?? 'punch') + '_' + side;
+            if (!blade && side === 'left') hand = 'hand_l';
+            profile = blade ? held.get('swing_trail') : JAB_TRAIL;
+        }
         // from a guard of its own the punch eases in from it, and eases back out when it recovers
         const own = Boolean(held?.get('hold_clip'));
         rig.play(attack, { layer: ATTACK, mask: ATTACK_JOINTS, fade: own ? GUARD_EASE : 0 });
         if (own) { rig.setLayerWeight(ATTACK, 1); easing = 0; }
         cooldown = held?.get('fire_interval', .25) ?? .25;
-        const hand = blade || side === 'right' ? 'hand_r' : 'hand_l';
-        const profile = blade ? held.get('swing_trail') : hook ? HOOK_TRAIL : JAB_TRAIL;
         activeTrace = meleeTrace(engine, walker, physics.rigs.getAnchor(walker, hand), profile);
         activeTrace.source = blade
             ? () => held.toWorld(profile.edge.map(value => value * .95))

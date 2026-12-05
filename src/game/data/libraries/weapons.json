@@ -545,7 +545,7 @@
     "label": "Golden Retribution",
     "holster": "belt",
     "hold_clip": "knuckle_guard",
-    "haymaker_every": 3,
+    "combo": [{"clip": "unarmed_jab", "hand": "l"}, {"clip": "unarmed_jab", "hand": "l"}, {"clip": "unarmed_cross", "hand": "r"}, {"clip": "unarmed_hook", "hand": "l", "trail": "hook"}, {"clip": "unarmed_uppercut", "hand": "r", "trail": "hook"}],
     "combo_reset": 1.2,
     "muzzle": [6,0],
     "effect_scale": 1,
