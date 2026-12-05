@@ -311,3 +311,26 @@ test('steering: she turns round at her turn speed with her shoulders leading, an
     const copy = world(); copy.loadPhysicsState(p.savePhysicsState());
     const again = new humanoid(copy, { entity: copy.elements.fetchEntity(her.entity.entity_id) }); again.updateState();
 });
+
+test('a stance: standing still the feet step into it one at a time, walking it fades out, and given null they step back', () => {
+    const p = world(), person = new humanoid(p, { position: [100, 100], rotation: 0 });
+    const at = { l: [6, -6], r: [-7, 7] };
+    // a wide stance: the hips turned, the left foot ahead, the right behind (fitted angles for the default body)
+    person.rig.addClip({ clip_id: 'test_stance', duration: 1, tracks: Object.entries({ pelvis: { rotation: .45, position: [-1.5, 0] }, hip_l: { rotation: -.667, pitch: -1.325 }, knee_l: { pitch: -.25 }, foot_l: { pitch: 1.575, rotation: .067 }, hip_r: { rotation: -1.046, pitch: -1.538 }, knee_r: { pitch: -.25 }, foot_r: { pitch: 1.788, rotation: 1.346 } }).flatMap(([joint, channels]) => Object.entries(channels).map(([channel, value]) => ({ joint, channel, keys: [{ time: 0, value }] }))) });
+    const feet = () => { const j = p.rigs.getPose(person.entity, { relative_to: 'root' }).joints; return { l: j.foot_l.position, r: j.foot_r.position }; };
+    steps(p, person, 60);
+    const rest = feet(), moved = [];
+    assert.throws(() => person.stand('no_such_clip'), /Unknown stance/);
+    person.stand('test_stance'); assert.equal(person.stance, 'test_stance');
+    for (let i = 0; i < 60; i++) { steps(p, person, 1); const now = feet(); moved.push(['l', 'r'].map(s => gap(now[s], rest[s]) > .5)); }
+    const first = moved.findIndex(([l]) => l), second = moved.findIndex(([, r]) => r);
+    assert.ok(first > 0 && second > first + 5, `the left foot steps first (step ${first}), the right after it (step ${second})`);
+    const stood = feet();
+    for (const s of ['l', 'r']) assert.ok(gap(stood[s], at[s]) < 1.5, `the ${s} foot stands in the stance (${stood[s].map(v => v.toFixed(1))})`);
+    person.entity.motor.setMovement([1, 0], { speed: 70 }); steps(p, person, 40);
+    assert.equal(person.rig.getClock('stance'), null, 'walking, the stance fades out');
+    person.entity.motor.setMovement([0, 0]); steps(p, person, 90);
+    assert.ok(gap(feet().l, stood.l) < 1.5 && gap(feet().r, stood.r) < 1.5, 'stopping again, it stands back in it');
+    person.stand(null); steps(p, person, 90);
+    assert.ok(gap(feet().l, rest.l) < .5 && gap(feet().r, rest.r) < .5 && person.rig.getClock('stance') === null, 'given null, the feet step back to rest');
+});

@@ -220,3 +220,34 @@ test('every weapon rides on the body, is drawn into its hold in the hand, and go
         assert.equal(person.rig.getClock('weapon_stance'), null, `${id} put away leaves the arms to the walk`);
     }
 });
+
+test('a drawn weapon stands the legs in its stance, a strike turns the hips with it, a rifle shot kicks and a pistol shot does not', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { physicsSystem } = await import('../src/engine/basement/physics/index.mjs');
+    const { createEngineRegistry } = await import('../src/engine/directory/index.mjs');
+    const { humanoid } = await import('../src/engine/penthouse/index.mjs');
+    const { previewWeapons } = await import('./preview/weapons.mjs');
+    const lib = name => JSON.parse(readFileSync(join(root, 'src/game/data/libraries', name + '.json'), 'utf8'));
+    const libraries = [lib('wardrobe'), lib('weapons')];
+    for (const id of ['none', 'golden_retribution', 'blood_pact', 'rifle_rb98', 'pistol_fpx']) {
+        const registry = createEngineRegistry({ libraries }), physics = new physicsSystem({ asset_library: registry });
+        const person = new humanoid(physics, { template: 'wardrobe:preview_walker', position: [0, 0], rotation: 0 });
+        const input = { aim: false, fire: false };
+        const controls = { direction: name => name === 'aim' && input.aim ? [1, 0] : [0, 0], justActivated: name => name === 'preview_fire' && input.fire, active: name => (name === 'preview_fire' || name === 'aim_fire') && input.fire, gamepad: { isActive: () => input.fire } };
+        const engine = { basement: { physics, controls }, ui: { on: () => () => {}, getValue: () => id }, createEntity: packet => physics.elements.createEntity(packet) };
+        const weapons = previewWeapons(engine, registry, person), context = { defer() {}, engine };
+        weapons.attach(context);
+        const layers = new Set();
+        const step = () => { weapons.beforePhysics(context, 1 / 60); person.updateState(); physics.updateState(1 / 60); weapons.afterPhysics(context, 1 / 60); for (const layer of ['weapon_hips', 'weapon_kick']) if (person.rig.getClock(layer)) layers.add(layer); };
+        const data = id === 'none' ? {} : registry.getTemplate('weapons:' + id).data, gun = !(id === 'none' || /slash|strike/.test(data.effect));
+        input.aim = gun; for (let i = 0; i < 90; i++) step();   // drawn (a gun by aiming at once, a melee weapon at its first strike)
+        input.fire = true; let attacking = false; for (let i = 0; i < 40; i++) { step(); attacking ||= weapons.attacking; }
+        input.fire = false; for (let i = 0; i < 30; i++) step();
+        assert.equal(person.stance, id === 'none' ? 'stance_boxing' : data.stance, `${id} stands in its stance`);
+        assert.ok(attacking, `${id} counts as attacking (walking slower) while it strikes or shoots`);
+        assert.equal(layers.has('weapon_hips'), !gun, `${id} ${gun ? 'shoots without' : 'strikes with'} its hips`);
+        assert.equal(layers.has('weapon_kick'), Boolean(data.kick), `${id} ${data.kick ? 'kicks' : 'does not kick'}`);
+        for (let i = 0; i < 90; i++) step();
+        assert.equal(person.rig.getClock('weapon_hips') ?? person.rig.getClock('weapon_kick'), null, `${id}: the hips and the kick end with the strike and the shot`);
+    }
+});

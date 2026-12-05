@@ -17,6 +17,7 @@ const strip = ({ kind, ...data }) => data;
 const STEP_AXIS = 'step_axis', WALK_ANGLE = Math.PI;
 const SIDE = 'side_arms', LEAD = { [-1]: 'turn_lead_left', 1: 'turn_lead_right' }, LEAD_LAYER = 'turn_lead';
 const PACE = { slow: 'pace_slow', brisk: 'pace_brisk' }, PACE_LAYER = 'pace', PACE_STEPS = 32;
+const STANCE = 'stance';   // the layer a stance plays on
 const WARDROBE = 'wardrobe';
 const BODY = 'body';           // the property naming its body and build   // the property that keeps what it wears and its own look, so a save comes back dressed
 const PLACED = Object.freeze({ shoulder: 'shoulder', hip: 'leg' });   // joints set across by a body number
@@ -123,7 +124,7 @@ export function bodyValues(body, build = null) {
 }
 
 export class humanoid {
-    #physics; #kit; #arms = new Set(); #directional = false; #stepAxis = null; #stepWeight = 0; #steer = null; #tempo = null;
+    #physics; #kit; #arms = new Set(); #directional = false; #stepAxis = null; #stepWeight = 0; #steer = null; #tempo = null; #stance = { clip: null, fade: .2, weight: 0, restep: [], wait: 0 };
     #planted = []; #own; #worn = new Map(); #raised = { reach: new Set(), physical: new Set() }; #lifts = new Set();
     /**
      * `physics` is the world; its data source must hold `template` (the engine registry from
@@ -206,6 +207,9 @@ export class humanoid {
             for (const sign of [-1, 1]) if (lead.length && !has(LEAD[sign])) this.rig.addClip({ clip_id: LEAD[sign], duration: 1, tracks: lead.map(([joint, angle]) => ({ joint, channel: 'rotation', keys: [{ time: 0, value: sign * angle }] })) });
             this.#steer = { side: side ? saved?.layers[SIDE]?.weight ?? 0 : null, mask: side ? [...new Set(side.tracks.map(track => track.joint))] : null, lead: lead.length ? (saved?.layers[LEAD_LAYER] ? saved.layers[LEAD_LAYER].weight * (saved.layers[LEAD_LAYER].clip_id === LEAD[-1] ? -1 : 1) : 0) : null, facing: this.entity.rotation };
         }
+        // a stance it stood in comes back with its rig's layer
+        const kept_stance = entity ? this.rig.getSnapshot().layers?.[STANCE] : null;
+        if (kept_stance) Object.assign(this.#stance, { clip: kept_stance.clip_id, weight: kept_stance.weight });
         // Its own body: the template's parts and the look it was made with. A restored body brings both back
         // from its wardrobe property with what it wore, and is dressed again (a save keeps properties, not the
         // parts a garment swapped in), its swinging chains rebuilt where the save lost them.
@@ -227,7 +231,39 @@ export class humanoid {
      * Steers the distance-driven walk toward actual movement, independently of where the torso faces, and
      * holds each planted foot where it came down (the locomotion's `plant`).
      */
-    updateState() { const feet = this.#freeFeet(); this.#walk(); this.#steering(); this.#plant(feet); return this; }
+    updateState() { const feet = this.#freeFeet(); this.#walk(); this.#standing(); this.#steering(); this.#plant(feet); return this; }
+
+    /**
+     * Stands in `clip` (a clip over the pelvis and legs: where the feet stand, how the hips turn, the knees bend)
+     * while it stands still: fading in over `fade` seconds once it stops, and out as it walks. Its feet step
+     * into it one at a time (and back out, given null), as they step round a turn.
+     */
+    stand(clip, { fade = .2 } = {}) {
+        if (clip !== null && !this.rig.getSnapshot().clips.some(known => known.clip_id === clip)) throw new TypeError(`Unknown stance clip ${clip}`);
+        if (!(fade > 0)) throw new TypeError('A stance fades in over a positive number of seconds');
+        const stance = this.#stance;
+        if (clip === stance.clip) return this;
+        stance.clip = clip; stance.fade = fade; stance.restep = [0, 1]; stance.wait = fade;
+        return this;
+    }
+    /** The stance clip it stands in when still, or null. */
+    get stance() { return this.#stance.clip; }
+
+    #standing() {
+        const stance = this.#stance, now = this.rig.getClock(STANCE), [vx, vy] = this.entity.linear_velocity;
+        const still = Math.hypot(vx, vy) <= this.#kit.locomotion.moving_speed, want = stance.clip && still ? 1 : 0;
+        const was = stance.weight, dt = this.#physics.config.fixed_step;
+        stance.wait = Math.max(0, stance.wait - dt);
+        if (!now && !want) return;
+        stance.weight = Math.max(0, Math.min(1, was + Math.sign(want - was) * dt / stance.fade));
+        if (want && was === 0) { stance.restep = [0, 1]; stance.wait = stance.fade; }   // stopping: the feet step into it once it has faded in
+        if (stance.weight <= 0) { if (now) this.rig.stop(STANCE); if (!stance.clip) stance.restep = [0, 1]; return; }
+        const clip = stance.clip ?? now.clip_id;
+        if (now?.clip_id !== clip) {
+            const track = this.rig.getSnapshot().clips.find(known => known.clip_id === clip).tracks;
+            this.rig.play(clip, { layer: STANCE, mask: [...new Set(track.map(t => t.joint))], weight: stance.weight, fade: now ? stance.fade : 0 });
+        } else if (stance.weight !== was) this.rig.setLayerWeight(STANCE, stance.weight);
+    }
 
     /** How fast (rad/s) it turns round toward the way it walks (its locomotion's `steer.turn_speed`), for `setMovement`'s `turn_speed`; undefined turns at once. */
     get turn_speed() { return this.#kit.locomotion.steer?.turn_speed; }
@@ -350,7 +386,10 @@ export class humanoid {
                 // standing: has the body turned or moved too far over this foot? Then it steps, unless the other is stepping
                 const [x, y] = this.#toRig(foot.target), off = Math.hypot(x - foot.spot[0], y - foot.spot[1]);
                 const turned = Math.abs(Math.atan2(Math.sin(rotation - foot.rotation), Math.cos(rotation - foot.rotation)));
-                if ((off > step_reach || turned > step_turn) && !this.#planted.some(other => other !== foot && other.mode === 'lifting')) wants = false;
+                const calm = !this.#planted.some(other => other !== foot && other.mode === 'lifting');
+                if ((off > step_reach || turned > step_turn) && calm) wants = false;
+                // a new stance, once faded in: the feet step into it, the first in the queue first
+                else if (calm && !this.#stance.wait && this.#stance.restep[0] === i) { wants = false; this.#stance.restep.shift(); }
             }
             if (wants && foot.mode === 'free') {
                 foot.target = at[i].world; foot.spot = at[i].rig; foot.rotation = rotation; foot.mode = 'held'; foot.weight = 1;

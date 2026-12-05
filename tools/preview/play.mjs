@@ -81,6 +81,7 @@ export async function bootPreview({ libraries, hud }) {
     }
     engine.retainEntity(person.entity);
     let zoom = 3, place = '';
+    const ATTACK_WALK = .6;   // striking or shooting, it walks this much slower: a shorter, steadier step
     const WALK = 70;   // px/s: a 1.4 m/s walk; holding run walks 1.8 times as fast (2.5 m/s, a brisk walk)
 
     // The screens: the game's main menu, pause menu and its pages and HUD, all data (src/game/data/libraries/screens.json).
@@ -108,7 +109,7 @@ export async function bootPreview({ libraries, hud }) {
     ui.setValue('loot', { prompt: '', notice: '' });
     ui.setValue('options', { time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', dev_bar: true });
     ui.setValue('preview_weapon', 'none');
-    const weapons = previewWeapons(engine, registry, person.entity);
+    const weapons = previewWeapons(engine, registry, person);
     engine.registerSystem('preview_weapons', weapons);
     ui.setValue('wardrobe', { available: true, ...wearing });
     ui.on('set', ({ path, value }) => {
@@ -178,7 +179,7 @@ export async function bootPreview({ libraries, hud }) {
             const [x, y] = controls.direction('move'), fast = controls.active('run') ? 1.8 : 1;
             const aim = weapons.aimDirection(), aiming = aim.some(Boolean);
             const motor = person.entity.motor;
-            motor.setMovement([x, y], { speed: WALK * fast, face_movement: !aiming, turn_speed: person.turn_speed });
+            motor.setMovement([x, y], { speed: WALK * fast * (weapons.attacking ? ATTACK_WALK : 1), face_movement: !aiming, turn_speed: person.turn_speed });
             if (aiming) motor.lookInDirection(aim, { turn_speed: 60 });
             else if (motor.facing) motor.clearFacing();
             person.updateState();

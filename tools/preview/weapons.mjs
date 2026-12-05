@@ -7,6 +7,12 @@ import { holster, holsterFor } from './holster.mjs';
 const CATALOG = 'weapons:catalog';
 const STANCE = 'weapon_stance';
 const ATTACK = 'weapon_attack';
+const HIPS = 'weapon_hips';   // a strike's hips and feet, added on top of the walk or the stance
+const KICK = 'weapon_kick';   // a shot's kick back through the body
+const LEG_JOINTS = ['pelvis', 'hip_l', 'knee_l', 'foot_l', 'hip_r', 'knee_r', 'foot_r'];
+const KICK_CLIP = 'shot_kick', KICK_FULL = 3;   // px: the torso's push back at the clip's full weight
+const UNARMED_STANCE = 'stance_boxing';
+const ATTACK_SLOWING = .3;   // s after a shot that it still counts as attacking (and walks shorter)
 const ARM_JOINTS = ['shoulder_l', 'elbow_l', 'hand_l', 'shoulder_r', 'elbow_r', 'hand_r'];
 const ATTACK_JOINTS = [...ARM_JOINTS, 'torso'];
 const GUN_JOINTS = [...ATTACK_JOINTS, 'head'];
@@ -22,11 +28,14 @@ export function weaponChoices(registry) {
     }))];
 }
 
-export function previewWeapons(engine, registry, walker) {
+export function previewWeapons(engine, registry, person) {
     const { physics, controls } = engine.basement;
     const { ui } = engine;
-    const rig = physics.rigs.getRig(walker);
-    for (const clip of registry.getResource('wardrobe:preview_combat_clips').clips) rig.addClip(clip);
+    const walker = person.entity, rig = physics.rigs.getRig(walker);
+    const clips = registry.getResource('wardrobe:preview_combat_clips').clips;
+    for (const clip of clips) rig.addClip(clip);
+    const known = new Set(clips.map(clip => clip.clip_id)), kickTime = clips.find(clip => clip.clip_id === KICK_CLIP)?.duration ?? 0;
+    let sinceShot = Infinity;
     const projectiles = new Map();
     const effects = new Map();
     const meleeTraces = new Set();
@@ -57,6 +66,7 @@ export function previewWeapons(engine, registry, walker) {
 
     function resetAttack() {
         if (rig.getClock(ATTACK)) rig.stop(ATTACK);
+        if (rig.getClock(HIPS)) rig.stop(HIPS);
         easing = 0;
         attack = null;
         recovered = false;
@@ -94,6 +104,7 @@ export function previewWeapons(engine, registry, walker) {
             queuedPunch = false;
             sincePunch = 0;
             rig.play(attack, { layer: ATTACK, mask: ATTACK_JOINTS, fade: .025 });
+            hips();
             return;
         }
         // a weapon with a combo throws its punches in turn (starting over after a pause of `combo_reset` s); a blade swings left and right
@@ -114,7 +125,8 @@ export function previewWeapons(engine, registry, walker) {
         }
         // from a guard of its own the punch eases in from it, and eases back out when it recovers
         const own = Boolean(held?.get('hold_clip'));
-        rig.play(attack, { layer: ATTACK, mask: ATTACK_JOINTS, fade: own ? GUARD_EASE : 0 });
+        rig.play(attack, { layer: ATTACK, mask: ATTACK_JOINTS, fade: own ? GUARD_EASE : 0, restart: true });   // (a second jab while the first eases out starts over)
+        hips();
         if (own) { rig.setLayerWeight(ATTACK, 1); easing = 0; }
         cooldown = held?.get('fire_interval', .25) ?? .25;
         activeTrace = meleeTrace(engine, walker, physics.rigs.getAnchor(walker, hand), profile);
@@ -124,8 +136,17 @@ export function previewWeapons(engine, registry, walker) {
         meleeTraces.add(activeTrace);
     }
 
+    // the strike's hips and feet (its `_hips` clip), added over whatever the legs are doing; it ends with the strike
+    function hips() {
+        if (rig.getClock(HIPS)) rig.stop(HIPS);   // (stopped, it plays again last, after the stance)
+        if (known.has(attack + '_hips')) rig.play(attack + '_hips', { layer: HIPS, additive: true, mask: [...LEG_JOINTS, 'torso'] });
+    }
+
     function fire() {
-        const { effect, effect_scale, muzzle, projectile, color, trail, core, trail_color, streak_length } = held.data;
+        const { effect, effect_scale, muzzle, projectile, color, trail, core, trail_color, streak_length, kick = 0 } = held.data;
+        sinceShot = 0;
+        // a shot's kick rocks the weight back, as far as the weapon's `kick` (px); a pistol's has none
+        if (kick > 0) { if (rig.getClock(KICK)) rig.stop(KICK); rig.play(KICK_CLIP, { layer: KICK, additive: true, mask: ['torso', 'pelvis'], weight: Math.min(1, kick / KICK_FULL) }); }
         const position = held.toWorld(muzzle), rotation = held.rotation, elevation = held.world_elevation;
         const look = { values: { color, core } };
         const flash = engine.createEntity({ template: 'weapons:' + effect, position, rotation, elevation, look: { ...look, scale: effect_scale } });
@@ -176,6 +197,8 @@ export function previewWeapons(engine, registry, walker) {
     return {
         aimDirection,
         firesOnRelease,
+        /** True while it strikes, or just after a shot: it walks slower then, with a shorter step. */
+        get attacking() { return Boolean(attack) || sinceShot < ATTACK_SLOWING; },
         releaseShot(direction) { released = direction; },
         attach(context) {
             context.defer(ui.on('preview_fire', () => { requested = true; }));
@@ -214,10 +237,15 @@ export function previewWeapons(engine, registry, walker) {
                     guarding = guardNow;
                 }
             }
+            // the legs: the weapon's stance once it is in hand, the boxer's while guarding unarmed, else none
+            person.stand(held ? (carried.inHand ? held.get('stance', null) : null) : guarding ? UNARMED_STANCE : null);
             if ((!held || (melee() && carried.ready)) && !attack && cooldown <= 1e-8 && (requested || attackHeld || queuedPunch)) startAttack();
         },
         afterPhysics(context, seconds) {
             sincePunch += seconds;
+            sinceShot += seconds;
+            const kicked = rig.getClock(KICK);
+            if (kicked && kicked.time >= kickTime) rig.stop(KICK);
             for (const [effect, shot] of effects) {
                 shot.remaining -= seconds;
                 if (shot.remaining <= 1e-8) {
@@ -248,7 +276,7 @@ export function previewWeapons(engine, registry, walker) {
             for (const trace of meleeTraces) {
                 if (!updateMeleeTrace(trace, walker, trace === activeTrace ? trace.source : null, seconds)) meleeTraces.delete(trace);
             }
-            if (recovered && held?.get('hold_clip')) { attack = null; recovered = false; activeTrace = null; easing = 1; }
+            if (recovered && held?.get('hold_clip')) { attack = null; recovered = false; activeTrace = null; easing = 1; if (rig.getClock(HIPS)) rig.stop(HIPS); }
             else if (recovered) resetAttack();
             if (easing > 0) { easing = Math.max(0, easing - seconds / GUARD_EASE); if (easing > 0) rig.setLayerWeight(ATTACK, easing); else rig.stop(ATTACK); }
             requested = false;
@@ -263,6 +291,9 @@ export function previewWeapons(engine, registry, walker) {
         levelLeaving() {
             resetAttack();
             if (rig.getClock(STANCE)) rig.stop(STANCE);
+            if (rig.getClock(KICK)) rig.stop(KICK);
+            person.stand(null);
+            sinceShot = Infinity;
             held = null;
             offhand = null;
             carried = null;
