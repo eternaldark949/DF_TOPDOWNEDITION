@@ -1,5 +1,5 @@
 // ===== LV0 BASEMENT =====
-import {clone,number} from '../core/values.mjs';
+import {clone,number,angleDelta} from '../core/values.mjs';
 import {rigDefinition,definitionRecord} from './rig-definition.mjs';
 import {name,transform,fields,matrix,multiply,describe,blendTransform,copyTransform,CHANNELS} from './values.mjs';
 /** Mutable local pose with cached hierarchy resolution; all public reads are detached. */
@@ -17,6 +17,16 @@ export class rigPose{
   const record=definitionRecord(this.#definition),next=[...this.#local];
   for(const [id,changes] of Object.entries(packet)){const i=this.#index(id);fields(changes,CHANNELS);const base=additive?{position:[0,0],rotation:0,scale:[1,1],height:0,pitch:0}:next[i],valid=transform(changes,base),partial=Object.fromEntries(Object.keys(changes).map(key=>[key,valid[key]]));if(mask&&!mask.includes(id))continue;let result=blendTransform(next[i],partial,weight,additive),limits=record.joints[i].limits;if(limits)result.rotation=Math.max(limits.min_rotation,Math.min(limits.max_rotation,result.rotation));next[i]=result;
   }
+  this.#install(next);return this;
+ }
+ /** setPose for a clip's sample, which its clip checked when it was added: the same blend, without checking each channel again (this runs for every layer each time a rig is posed). */
+ _blendSampled(packet,weight,additive,mask){
+  if(weight===0)return this;const record=definitionRecord(this.#definition),next=[...this.#local];
+  for(const id in packet){if(mask&&!mask.includes(id))continue;const i=record.index.get(id),c=packet[id],t=next[i];
+   const out={position:[t.position[0],t.position[1]],rotation:t.rotation,scale:[t.scale[0],t.scale[1]],height:t.height??0,pitch:t.pitch??0};
+   if(weight===1&&!additive){if(c.position)out.position=[c.position[0],c.position[1]];if(c.rotation!==undefined)out.rotation=c.rotation;if(c.scale)out.scale=[c.scale[0],c.scale[1]];if(c.height!==undefined)out.height=c.height;if(c.pitch!==undefined)out.pitch=c.pitch;}
+   else{if(c.position)for(let k=0;k<2;k++)out.position[k]+=weight*(additive?c.position[k]:c.position[k]-out.position[k]);if(c.rotation!==undefined)out.rotation+=weight*(additive?c.rotation:angleDelta(out.rotation,c.rotation));if(c.scale)for(let k=0;k<2;k++)out.scale[k]=additive?out.scale[k]*(1+weight*(c.scale[k]-1)):out.scale[k]+weight*(c.scale[k]-out.scale[k]);if(c.height!==undefined)out.height+=weight*(additive?c.height:c.height-out.height);if(c.pitch!==undefined)out.pitch+=weight*(additive?c.pitch:angleDelta(out.pitch,c.pitch));}
+   const limits=record.joints[i].limits;if(limits)out.rotation=Math.max(limits.min_rotation,Math.min(limits.max_rotation,out.rotation));next[i]=out;}
   this.#install(next);return this;
  }
  getLocalJoint(id){return copyTransform(this.#local[this.#index(id)]);}

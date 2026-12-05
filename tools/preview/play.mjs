@@ -80,7 +80,8 @@ export async function bootPreview({ libraries, hud }) {
         if (skin !== wearing.skin) { person.setLook(cosmetics[skin]?.look ?? { skin: own_skin }); wearing.skin = skin; }
     }
     engine.retainEntity(person.entity);
-    let zoom = 3, speed = 1, place = '';
+    let zoom = 3, place = '';
+    const WALK = 70;   // px/s: a 1.4 m/s walk; holding run walks 1.8 times as fast (2.5 m/s, a brisk walk)
 
     // The screens: the game's main menu, pause menu and its pages and HUD, all data (src/game/data/libraries/screens.json).
     // The preview hands them live values by name and hears what they set and ask for.
@@ -177,7 +178,7 @@ export async function bootPreview({ libraries, hud }) {
             const [x, y] = controls.direction('move'), fast = controls.active('run') ? 1.8 : 1;
             const aim = weapons.aimDirection(), aiming = aim.some(Boolean);
             const motor = person.entity.motor;
-            motor.setMovement([x * speed * fast, y * speed * fast], { face_movement: !aiming, turn_speed: person.turn_speed });
+            motor.setMovement([x, y], { speed: WALK * fast, face_movement: !aiming, turn_speed: person.turn_speed });
             if (aiming) motor.lookInDirection(aim, { turn_speed: 60 });
             else if (motor.facing) motor.clearFacing();
             person.updateState();

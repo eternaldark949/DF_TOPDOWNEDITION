@@ -8,7 +8,7 @@
 // radii) changed by a build, and its drawing reads those numbers. It wears garments (the Directory's
 // `garment` resources): each brings body parts that stand in for its own, and colours them.
 // It is stepped by whoever owns it (`updateState()`), and never steps a world.
-import { physicsSystem, readComponents, measureGait, gaitStance } from '../../basement/physics/index.mjs';
+import { physicsSystem, readComponents, measureGait, gaitStance, animationClip, readGaitCurve } from '../../basement/physics/index.mjs';
 import { validateSkeleton, validateClipSet, validateLocomotion, validateBody, validateBodyBuild, BODY_FIELDS } from '../../directory/index.mjs';
 
 const SIDES = Object.freeze(['l', 'r']);
@@ -16,6 +16,7 @@ const side = value => { if (!SIDES.includes(value)) throw new TypeError('A side 
 const strip = ({ kind, ...data }) => data;
 const STEP_AXIS = 'step_axis', WALK_ANGLE = Math.PI;
 const SIDE = 'side_arms', LEAD = { [-1]: 'turn_lead_left', 1: 'turn_lead_right' }, LEAD_LAYER = 'turn_lead';
+const PACE = { slow: 'pace_slow', brisk: 'pace_brisk' }, PACE_LAYER = 'pace', PACE_STEPS = 32;
 const WARDROBE = 'wardrobe';
 const BODY = 'body';           // the property naming its body and build   // the property that keeps what it wears and its own look, so a save comes back dressed
 const PLACED = Object.freeze({ shoulder: 'shoulder', hip: 'leg' });   // joints set across by a body number
@@ -47,6 +48,37 @@ function carried(clips, walk, style) {
             : track.joint === 'pelvis' && track.channel === 'position' ? scaled(track, v => v[1], style.hip_sway, (v, k) => [v[0], v[1] * k])
             : track)
     });
+}
+
+/**
+ * The walk at one end of its pace (the locomotion's `pace.slow` or `pace.brisk`), made from the walk clip as the body
+ * carries it: the arms' forward-and-back swing about its middle times `arms`, the elbows' bend times `elbows`, the
+ * pelvis's, hips' and shoulders' turn times `twist`, the hips' sideways sway times `sway`, and each leg's stride
+ * (the hip's swing about its middle, the knee's bend from its straightest) times `stride`, the foot turned back by
+ * what the leg above it turned, so a foot that was flat stays flat. A missing factor is 1; timing is kept.
+ */
+function paced(walk, clip_id, end, legs) {
+    const k = key => end[key] ?? 1, middle = keys => (Math.max(...keys.map(key => key.value)) + Math.min(...keys.map(key => key.value))) / 2;
+    const about = (track, at, f) => ({ ...track, keys: track.keys.map(key => ({ ...key, value: at + (key.value - at) * f })) });
+    const roles = new Map();
+    for (const leg of legs) { roles.set(leg[0], 'hip'); for (const joint of leg.slice(1, -1)) roles.set(joint, 'knee'); roles.set(leg.at(-1), 'foot'); }
+    const tracks = walk.tracks.map(track => {
+        const { joint, channel } = track, role = roles.get(joint);
+        if (channel === 'pitch' && /^shoulder_[lr]$/.test(joint)) return about(track, middle(track.keys), k('arms'));
+        if (channel === 'pitch' && /^elbow_[lr]$/.test(joint)) return about(track, 0, k('elbows'));
+        if (channel === 'rotation' && (joint === 'pelvis' || joint === 'torso' || role === 'hip')) return about(track, 0, k('twist'));
+        if (channel === 'position' && joint === 'pelvis') return { ...track, keys: track.keys.map(key => ({ ...key, value: [key.value[0], key.value[1] * k('sway')] })) };
+        if (channel === 'pitch' && role === 'hip') return about(track, middle(track.keys), k('stride'));
+        if (channel === 'pitch' && role === 'knee') return about(track, track.keys.reduce((a, key) => Math.abs(key.value) < Math.abs(a) ? key.value : a, Infinity), k('stride'));
+        return track;
+    });
+    // each foot turns back by what its leg above turned, so it meets the ground as it did
+    const before = new animationClip(walk), after = new animationClip({ ...walk, tracks }), turned = (pose, leg) => leg.slice(0, -1).reduce((a, joint) => a + (pose[joint]?.pitch ?? 0), 0);
+    for (const leg of legs) {
+        const i = tracks.findIndex(track => track.joint === leg.at(-1) && track.channel === 'pitch'); if (i < 0) continue;
+        tracks[i] = { ...tracks[i], keys: tracks[i].keys.map(key => ({ ...key, value: key.value + turned(before.sample(key.time), leg) - turned(after.sample(key.time), leg) })) };
+    }
+    return { ...walk, clip_id, tracks };
 }
 
 /**
@@ -88,7 +120,7 @@ export function bodyValues(body, build = null) {
 }
 
 export class humanoid {
-    #physics; #kit; #arms = new Set(); #directional = false; #stepAxis = null; #stepWeight = 0; #steer = null;
+    #physics; #kit; #arms = new Set(); #directional = false; #stepAxis = null; #stepWeight = 0; #steer = null; #tempo = null;
     #planted = []; #own; #worn = new Map(); #raised = { reach: new Set(), physical: new Set() }; #lifts = new Set();
     /**
      * `physics` is the world; its data source must hold `template` (the engine registry from
@@ -135,6 +167,19 @@ export class humanoid {
         // Its walk, measured from its feet at its own size (height, depth), so a planted foot stays where it was put down.
         const { walk, feet } = this.#kit.locomotion;
         if (feet) { const clip = this.rig.getSnapshot().clips.find(clip => clip.clip_id === walk); this.#kit.gait = measureGait(this.rig.definition, clip, { feet }); this.#kit.walk_duration = clip.duration; }
+        // Its pace (the locomotion's `pace`): the walk at its slow and brisk ends, each measured, blended in by how fast it goes.
+        const pace = this.#kit.locomotion.pace;
+        if (pace && this.#kit.gait) {
+            const clips = this.rig.getSnapshot().clips, base = clips.find(clip => clip.clip_id === walk);
+            this.#kit.paces = {};
+            for (const end of ['slow', 'brisk']) if (pace[end]) {
+                let clip = clips.find(existing => existing.clip_id === PACE[end]);
+                if (!clip) this.rig.addClip(clip = paced(base, PACE[end], pace[end], this.#kit.locomotion.plant.legs));
+                this.#kit.paces[end] = { gait: measureGait(this.rig.definition, clip, { feet }), blends: new Map() };
+            }
+            const layer = this.rig.getSnapshot().layers?.[PACE_LAYER];
+            if (layer) this.#tempo = { end: layer.clip_id === PACE.slow ? 'slow' : 'brisk', weight: layer.weight };
+        }
         if (entity) {
             for (const arm of this.#arms) this.#raised.physical.add(arm);
             for (const goal of Object.keys(this.rig.getIkGoals())) if (/^reach_[lr]$/.test(goal)) this.#raised.reach.add(goal.slice(6));
@@ -186,9 +231,10 @@ export class humanoid {
 
     #walk() {
         const { idle, walk, moving_speed } = this.#kit.locomotion, [vx, vy] = this.entity.linear_velocity;
-        const moving = Math.hypot(vx, vy) > moving_speed;
-        if (moving) this.rig.play(walk, { fade: .15, ...this.#pace() });
-        else this.rig.play(idle, { fade: .25 });
+        const speed = Math.hypot(vx, vy), moving = speed > moving_speed;
+        this.#tempo = moving ? this.#tempoAt(speed) : null;
+        if (moving) { this.rig.play(walk, { fade: .15, ...this.#pace() }); this.#paced(); }
+        else { this.rig.play(idle, { fade: .25 }); if (this.rig.getClock(PACE_LAYER)) this.rig.stop(PACE_LAYER); }
         if (!this.#directional) return this;
         if (moving) {
             const direction = Math.atan2(vy, vx) - this.entity.rotation;
@@ -219,8 +265,37 @@ export class humanoid {
      * the same distance clock) takes over the arms by `side_arms` times how far sideways it moves (none walking forward or back). Turning, the shoulders and head
      * lead: the lead layer turns them toward the turn by how fast it turns, against `turn_speed`. Both ease over `ease` seconds.
      */
-    /** The walk's distance clock: a measured gait (grown with the person: its entity's scale lengthens every bone), or the locomotion's stride. */
-    #pace() { const gait = this.#kit.gait; return gait ? { distance_per_cycle: gait.distance * (this.entity.world_scale?.[0] ?? 1), distance_curve: gait.curve } : { distance_per_cycle: this.#kit.locomotion.stride }; }
+    /**
+     * The walk's distance clock: a measured gait (grown with the person: its entity's scale lengthens every bone), or the locomotion's stride.
+     * At a pace the gait is the walk's and its pace end's, blended as the clips are (the curve by 1/32 steps, kept once made).
+     */
+    #pace() {
+        const gait = this.#kit.gait; if (!gait) return { distance_per_cycle: this.#kit.locomotion.stride };
+        const scale = this.entity.world_scale?.[0] ?? 1, tempo = this.#tempo;
+        if (!tempo || tempo.weight <= 0) return { distance_per_cycle: gait.distance * scale, distance_curve: gait.curve };
+        const end = this.#kit.paces[tempo.end], step = Math.round(tempo.weight * PACE_STEPS), w = tempo.weight;
+        let curve = end.blends.get(step);
+        if (!curve) end.blends.set(step, curve = readGaitCurve(gait.curve.map((v, i) => i === 0 || i === gait.curve.length - 1 ? v : v + (end.gait.curve[i] - v) * step / PACE_STEPS)));
+        return { distance_per_cycle: (gait.distance + (end.gait.distance - gait.distance) * w) * scale, distance_curve: curve };
+    }
+
+    /** How far toward its slow or brisk end it walks at `speed` px/s (by its size: a taller person's walk is the same at a speed grown with it), or null without a pace. */
+    #tempoAt(speed) {
+        const pace = this.#kit.locomotion.pace; if (!pace || !this.#kit.paces) return null;
+        const s = speed / (this.entity.world_scale?.[0] ?? 1), end = s < pace.speed ? 'slow' : 'brisk', at = pace[end];
+        if (!at) return { end, weight: 0 };
+        return { end, weight: Math.min(1, Math.max(0, (s - pace.speed) / (at.speed - pace.speed))) };
+    }
+
+    /** Plays the pace end it walks toward over the walk, by how far toward it, on the walk's clock (started where the walk is in its cycle). */
+    #paced() {
+        const tempo = this.#tempo; if (!tempo) return;
+        const clip = PACE[tempo.end], now = this.rig.getClock(PACE_LAYER), base = this.rig.getClock();
+        if (now?.clip_id !== clip) {
+            this.rig.play(clip, { layer: PACE_LAYER, weight: tempo.weight, fade: now ? 0 : .15, ...this.#pace() });
+            this.rig.seek(base.time % this.#kit.walk_duration, { layer: PACE_LAYER });
+        } else { this.rig.play(clip, { layer: PACE_LAYER, ...this.#pace() }); this.rig.setLayerWeight(PACE_LAYER, tempo.weight); }
+    }
 
     #steering() {
         const steer = this.#kit.locomotion.steer, state = this.#steer; if (!steer || !state) return;
@@ -232,7 +307,7 @@ export class humanoid {
             state.side += ((steer.side_arms ?? 0) * side - state.side) * k;
             if (state.side > 1e-3 && base?.clip_id === this.#kit.locomotion.walk) {
                 if (was <= 1e-3) { this.rig.play(steer.side_clip, { layer: SIDE, mask: state.mask, weight: state.side, ...this.#pace() }); this.rig.seek(base.time % this.#kit.walk_duration, { layer: SIDE }); }
-                else this.rig.setLayerWeight(SIDE, state.side);
+                else { this.rig.play(steer.side_clip, { layer: SIDE, mask: state.mask, ...this.#pace() }); this.rig.setLayerWeight(SIDE, state.side); }   // kept on the walk's clock as the pace changes it
             } else if (was > 1e-3) { this.rig.stop(SIDE); state.side = 0; }
         }
         if (state.lead !== null) {

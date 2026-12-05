@@ -36,6 +36,11 @@ test('the structures refuse malformed skeletons, clip sets and locomotion', () =
     assert.throws(() => validateLocomotion({ ...walker, steer: { lead: { torso: 2 } } }), /lead/);
     assert.throws(() => validateLocomotion({ ...walker, steer: { side_arms: 1.5 } }), /side_arms/);
     assert.throws(() => validateLocomotion({ ...walker, steer: { lean: 1 } }), /steer has only/);
+    assert.doesNotThrow(() => validateLocomotion({ ...walker, plant: { legs }, pace: { speed: 70, slow: { speed: 30, arms: .5 }, brisk: { speed: 160, stride: 1.3, sway: .5 } } }));
+    assert.throws(() => validateLocomotion({ ...walker, pace: { speed: 70 } }), /plant/);
+    assert.throws(() => validateLocomotion({ ...walker, plant: { legs }, pace: { speed: 70, brisk: { speed: 50 } } }), /above/);
+    assert.throws(() => validateLocomotion({ ...walker, plant: { legs }, pace: { speed: 70, slow: { speed: 30, arms: -1 } } }), /0\.\.4/);
+    assert.throws(() => validateLocomotion({ ...walker, plant: { legs }, pace: { speed: 70, slow: { speed: 30, hop: 1 } } }), /has only/);
     assert.deepEqual(validateLibrary({ library_id: 'x', resources: { y: { kind: 'unknown_kind' } } }).resources.y.kind, 'unknown_kind', 'kinds without a structure pass through');
 });
 

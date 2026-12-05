@@ -945,7 +945,12 @@
    "feet": ["foot_l", "foot_r"],
    "moving_speed": 4,
    "plant": { "legs": [["hip_l", "knee_l", "foot_l"], ["hip_r", "knee_r", "foot_r"]], "step_reach": 4, "step_turn": 0.4, "step_time": 0.22, "lift_time": 0.1 },
-   "steer": { "turn_speed": 7, "lead": { "torso": 0.3, "head": 0.2 }, "side_clip": "strafe_arms", "side_arms": 0.9, "ease": 0.12 }
+   "steer": { "turn_speed": 7, "lead": { "torso": 0.3, "head": 0.2 }, "side_clip": "strafe_arms", "side_arms": 0.9, "ease": 0.12 },
+   "pace": {
+    "speed": 70,
+    "slow": { "speed": 30, "arms": 0.45, "elbows": 0.6, "twist": 0.5, "stride": 0.7, "sway": 1.15 },
+    "brisk": { "speed": 160, "arms": 1.9, "elbows": 3, "twist": 1.6, "stride": 1.3, "sway": 0.5 }
+   }
   },
   "body_female": {
    "kind": "body",

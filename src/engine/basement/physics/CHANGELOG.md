@@ -1,5 +1,11 @@
 # Changelog
 
+## A walk that grows with speed — 2026-12-05
+
+- `readGaitCurve(curve)` is exported: a checked, frozen distance curve, so a walker blending two measured gaits makes each blend once.
+- `play` on the clip a layer already plays (carrying on with a new distance clock) no longer poses the rig first: only a new clip, which fades from the pose as it is, does.
+- A rig's clip layers are blended without checking each sampled channel again (their clips were checked when added): posing a rig with several layers costs less.
+
 ## Turning round at a person's pace — 2026-12-05
 
 - `characterMotor.setMovement` takes `turn_speed` (rad/s): with `face_movement` the body turns toward the way it moves no faster than that, instead of at once. It saves with the motor.

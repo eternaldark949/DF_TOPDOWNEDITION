@@ -1176,7 +1176,7 @@ const definitionRecord=definition=>{const record=internals.get(definition);if(!r
 __defs["src/engine/basement/physics/animation/rig-pose.mjs"] = function (__exports, __req) {
 Object.defineProperties(__exports, { "rigPose": { get: () => rigPose, enumerable: true }, "carry": { get: () => carry, enumerable: true } });
 // ===== LV0 BASEMENT =====
-const { clone, number } = __req("src/engine/basement/physics/core/values.mjs");
+const { clone, number, angleDelta } = __req("src/engine/basement/physics/core/values.mjs");
 const { rigDefinition, definitionRecord } = __req("src/engine/basement/physics/animation/rig-definition.mjs");
 const { name, transform, fields, matrix, multiply, describe, blendTransform, copyTransform, CHANNELS } = __req("src/engine/basement/physics/animation/values.mjs");
 /** Mutable local pose with cached hierarchy resolution; all public reads are detached. */
@@ -1194,6 +1194,16 @@ class rigPose{
   const record=definitionRecord(this.#definition),next=[...this.#local];
   for(const [id,changes] of Object.entries(packet)){const i=this.#index(id);fields(changes,CHANNELS);const base=additive?{position:[0,0],rotation:0,scale:[1,1],height:0,pitch:0}:next[i],valid=transform(changes,base),partial=Object.fromEntries(Object.keys(changes).map(key=>[key,valid[key]]));if(mask&&!mask.includes(id))continue;let result=blendTransform(next[i],partial,weight,additive),limits=record.joints[i].limits;if(limits)result.rotation=Math.max(limits.min_rotation,Math.min(limits.max_rotation,result.rotation));next[i]=result;
   }
+  this.#install(next);return this;
+ }
+ /** setPose for a clip's sample, which its clip checked when it was added: the same blend, without checking each channel again (this runs for every layer each time a rig is posed). */
+ _blendSampled(packet,weight,additive,mask){
+  if(weight===0)return this;const record=definitionRecord(this.#definition),next=[...this.#local];
+  for(const id in packet){if(mask&&!mask.includes(id))continue;const i=record.index.get(id),c=packet[id],t=next[i];
+   const out={position:[t.position[0],t.position[1]],rotation:t.rotation,scale:[t.scale[0],t.scale[1]],height:t.height??0,pitch:t.pitch??0};
+   if(weight===1&&!additive){if(c.position)out.position=[c.position[0],c.position[1]];if(c.rotation!==undefined)out.rotation=c.rotation;if(c.scale)out.scale=[c.scale[0],c.scale[1]];if(c.height!==undefined)out.height=c.height;if(c.pitch!==undefined)out.pitch=c.pitch;}
+   else{if(c.position)for(let k=0;k<2;k++)out.position[k]+=weight*(additive?c.position[k]:c.position[k]-out.position[k]);if(c.rotation!==undefined)out.rotation+=weight*(additive?c.rotation:angleDelta(out.rotation,c.rotation));if(c.scale)for(let k=0;k<2;k++)out.scale[k]=additive?out.scale[k]*(1+weight*(c.scale[k]-1)):out.scale[k]+weight*(c.scale[k]-out.scale[k]);if(c.height!==undefined)out.height+=weight*(additive?c.height:c.height-out.height);if(c.pitch!==undefined)out.pitch+=weight*(additive?c.pitch:angleDelta(out.pitch,c.pitch));}
+   const limits=record.joints[i].limits;if(limits)out.rotation=Math.max(limits.min_rotation,Math.min(limits.max_rotation,out.rotation));next[i]=out;}
   this.#install(next);return this;
  }
  getLocalJoint(id){return copyTransform(this.#local[this.#index(id)]);}
@@ -1504,7 +1514,7 @@ class animationController {
         this.#clips.set(clip.clip_id,clip);return this;
     }
     play(clip_id,{layer='base',fade=0,weight=1,speed=1,additive=false,mask=null,restart=false,distance_per_cycle=null,distance_curve=null,root_motion=false}={}){
-        this.#guard();this.#fresh();name(layer);const clip=this.#clips.get(name(clip_id));if(!clip)throw new TypeError('Unknown animation clip');
+        this.#guard();name(layer);const clip=this.#clips.get(name(clip_id));if(!clip)throw new TypeError('Unknown animation clip');
         number(fade,'fade seconds',0,60);number(weight,'layer weight',0,1);number(speed,'animation speed',0,16);
         if(typeof additive!=='boolean'||typeof restart!=='boolean')throw new TypeError('Invalid animation flags');
         if(typeof root_motion!=='boolean'||root_motion&&(layer!=='base'||distance_per_cycle!==null||!clipRecord(clip).root_motion))throw new TypeError('Root motion needs a base-layer root track and a time clock');
@@ -1515,6 +1525,7 @@ class animationController {
         const previous=this.#layers.get(layer);
         // Playing the clip it already plays carries on; a new distance clock (the walker grew, its gait was measured again) is taken up without a restart.
         if(previous?.clip_id===clip_id&&!restart){if(previous.distance_per_cycle!==distance_per_cycle||previous.distance_curve!==distance_curve)this.#layers.set(layer,{...previous,distance_per_cycle,distance_curve});return this;}
+        this.#fresh();   // a new clip fades from the pose as it is now; carrying on needs no pose
         this.#layers.set(layer,{clip_id,time:0,started:false,weight,speed,additive,mask:clone(mask),distance_per_cycle,distance_curve,root_motion,fade,fade_age:0,from_pose:fade?(previous&&previous.additive===additive?this.#sampleLayer(previous):additive?{}:this.#pose.getLocalPose()):null});
         this.#evaluate();return this;
     }
@@ -1559,7 +1570,7 @@ class animationController {
     }
     #evaluate(){
         this.#stale=false;this.#pose.resetPose();
-        for(const state of this.#layers.values())this.#pose.setPose(this.#sampleLayer(state),{weight:state.weight,mask:state.mask,additive:state.additive});
+        for(const state of this.#layers.values())this.#pose._blendSampled(this.#sampleLayer(state),state.weight,state.additive,state.mask);
         this.#pose.setPose(this.#overlay);if(this.#goals.size)solveIk(this.#pose,this.#goals.values(),{root:this.#root});
         if(this.#physical){(this.#animated??=new rigPose(this.definition)).setPose(this.#pose.getLocalPose());this.#pose.setPose(Object.fromEntries(Object.entries(this.#physical).map(([id,rotation])=>[id,{rotation}])));}else this.#animated=null;
         this.#revision++;
@@ -6374,7 +6385,7 @@ __from(__exports, __req("src/engine/basement/physics/animation/rig-definition.mj
 __from(__exports, __req("src/engine/basement/physics/animation/rig-pose.mjs"), [["rigPose","rigPose"]]);
 __from(__exports, __req("src/engine/basement/physics/animation/animation-clip.mjs"), [["animationClip","animationClip"]]);
 __from(__exports, __req("src/engine/basement/physics/animation/animation-controller.mjs"), [["animationController","animationController"]]);
-__from(__exports, __req("src/engine/basement/physics/animation/gait.mjs"), [["measureGait","measureGait"],["gaitStance","gaitStance"]]);
+__from(__exports, __req("src/engine/basement/physics/animation/gait.mjs"), [["measureGait","measureGait"],["gaitStance","gaitStance"],["readGaitCurve","readGaitCurve"]]);
 __from(__exports, __req("src/engine/basement/physics/animation/rig-system.mjs"), [["rigSystem","rigSystem"]]);
 __from(__exports, __req("src/engine/basement/physics/animation/ik.mjs"), [["IK_SOLVERS","IK_SOLVERS"],["ikGoal","ikGoal"],["solveIk","solveIk"]]);
 
@@ -15322,6 +15333,19 @@ function validateLocomotion(data, where = 'locomotion') {
         if (steer.side_clip !== undefined && !name(steer.side_clip)) fail(where, 'steer.side_clip names the clip the arms swing by stepping sideways');
         if (steer.side_arms !== undefined && !(steer.side_arms >= 0 && steer.side_arms <= 1)) fail(where, 'steer.side_arms is 0..1');
     }
+    if (data.pace !== undefined) {
+        const { pace } = data, ends = ['slow', 'brisk'], factors = ['arms', 'elbows', 'twist', 'stride', 'sway'];
+        if (!plain(pace) || Object.keys(pace).some(key => !['speed', ...ends].includes(key))) fail(where, 'pace has only speed, slow and brisk');
+        if (!(pace.speed > 0)) fail(where, 'pace.speed is the positive px/s the walk clip is made for');
+        if (!data.plant) fail(where, 'pace needs plant.legs, whose feet it keeps flat as the stride changes');
+        for (const end of ends) {
+            const at = pace[end];
+            if (at === undefined) continue;
+            if (!plain(at) || Object.keys(at).some(key => !['speed', ...factors].includes(key))) fail(where, `pace.${end} has only speed, ${factors.join(', ')}`);
+            if (!(at.speed > 0) || (end === 'slow' ? !(at.speed < pace.speed) : !(at.speed > pace.speed))) fail(where, `pace.${end}.speed is a positive px/s ${end === 'slow' ? 'below' : 'above'} pace.speed`);
+            for (const key of factors) if (at[key] !== undefined && !(at[key] >= 0 && at[key] <= 4)) fail(where, `pace.${end}.${key} scales the walk by 0..4`);
+        }
+    }
     return data;
 }
 
@@ -16502,7 +16526,12 @@ __exports.default = {
    "feet": ["foot_l", "foot_r"],
    "moving_speed": 4,
    "plant": { "legs": [["hip_l", "knee_l", "foot_l"], ["hip_r", "knee_r", "foot_r"]], "step_reach": 4, "step_turn": 0.4, "step_time": 0.22, "lift_time": 0.1 },
-   "steer": { "turn_speed": 7, "lead": { "torso": 0.3, "head": 0.2 }, "side_clip": "strafe_arms", "side_arms": 0.9, "ease": 0.12 }
+   "steer": { "turn_speed": 7, "lead": { "torso": 0.3, "head": 0.2 }, "side_clip": "strafe_arms", "side_arms": 0.9, "ease": 0.12 },
+   "pace": {
+    "speed": 70,
+    "slow": { "speed": 30, "arms": 0.45, "elbows": 0.6, "twist": 0.5, "stride": 0.7, "sway": 1.15 },
+    "brisk": { "speed": 160, "arms": 1.9, "elbows": 3, "twist": 1.6, "stride": 1.3, "sway": 0.5 }
+   }
   },
   "body_female": {
    "kind": "body",
@@ -17670,7 +17699,7 @@ Object.defineProperties(__exports, { "bodyValues": { get: () => bodyValues, enum
 // radii) changed by a build, and its drawing reads those numbers. It wears garments (the Directory's
 // `garment` resources): each brings body parts that stand in for its own, and colours them.
 // It is stepped by whoever owns it (`updateState()`), and never steps a world.
-const { physicsSystem, readComponents, measureGait, gaitStance } = __req("src/engine/basement/physics/index.mjs");
+const { physicsSystem, readComponents, measureGait, gaitStance, animationClip, readGaitCurve } = __req("src/engine/basement/physics/index.mjs");
 const { validateSkeleton, validateClipSet, validateLocomotion, validateBody, validateBodyBuild, BODY_FIELDS } = __req("src/engine/directory/index.mjs");
 
 const SIDES = Object.freeze(['l', 'r']);
@@ -17678,6 +17707,7 @@ const side = value => { if (!SIDES.includes(value)) throw new TypeError('A side 
 const strip = ({ kind, ...data }) => data;
 const STEP_AXIS = 'step_axis', WALK_ANGLE = Math.PI;
 const SIDE = 'side_arms', LEAD = { [-1]: 'turn_lead_left', 1: 'turn_lead_right' }, LEAD_LAYER = 'turn_lead';
+const PACE = { slow: 'pace_slow', brisk: 'pace_brisk' }, PACE_LAYER = 'pace', PACE_STEPS = 32;
 const WARDROBE = 'wardrobe';
 const BODY = 'body';           // the property naming its body and build   // the property that keeps what it wears and its own look, so a save comes back dressed
 const PLACED = Object.freeze({ shoulder: 'shoulder', hip: 'leg' });   // joints set across by a body number
@@ -17709,6 +17739,37 @@ function carried(clips, walk, style) {
             : track.joint === 'pelvis' && track.channel === 'position' ? scaled(track, v => v[1], style.hip_sway, (v, k) => [v[0], v[1] * k])
             : track)
     });
+}
+
+/**
+ * The walk at one end of its pace (the locomotion's `pace.slow` or `pace.brisk`), made from the walk clip as the body
+ * carries it: the arms' forward-and-back swing about its middle times `arms`, the elbows' bend times `elbows`, the
+ * pelvis's, hips' and shoulders' turn times `twist`, the hips' sideways sway times `sway`, and each leg's stride
+ * (the hip's swing about its middle, the knee's bend from its straightest) times `stride`, the foot turned back by
+ * what the leg above it turned, so a foot that was flat stays flat. A missing factor is 1; timing is kept.
+ */
+function paced(walk, clip_id, end, legs) {
+    const k = key => end[key] ?? 1, middle = keys => (Math.max(...keys.map(key => key.value)) + Math.min(...keys.map(key => key.value))) / 2;
+    const about = (track, at, f) => ({ ...track, keys: track.keys.map(key => ({ ...key, value: at + (key.value - at) * f })) });
+    const roles = new Map();
+    for (const leg of legs) { roles.set(leg[0], 'hip'); for (const joint of leg.slice(1, -1)) roles.set(joint, 'knee'); roles.set(leg.at(-1), 'foot'); }
+    const tracks = walk.tracks.map(track => {
+        const { joint, channel } = track, role = roles.get(joint);
+        if (channel === 'pitch' && /^shoulder_[lr]$/.test(joint)) return about(track, middle(track.keys), k('arms'));
+        if (channel === 'pitch' && /^elbow_[lr]$/.test(joint)) return about(track, 0, k('elbows'));
+        if (channel === 'rotation' && (joint === 'pelvis' || joint === 'torso' || role === 'hip')) return about(track, 0, k('twist'));
+        if (channel === 'position' && joint === 'pelvis') return { ...track, keys: track.keys.map(key => ({ ...key, value: [key.value[0], key.value[1] * k('sway')] })) };
+        if (channel === 'pitch' && role === 'hip') return about(track, middle(track.keys), k('stride'));
+        if (channel === 'pitch' && role === 'knee') return about(track, track.keys.reduce((a, key) => Math.abs(key.value) < Math.abs(a) ? key.value : a, Infinity), k('stride'));
+        return track;
+    });
+    // each foot turns back by what its leg above turned, so it meets the ground as it did
+    const before = new animationClip(walk), after = new animationClip({ ...walk, tracks }), turned = (pose, leg) => leg.slice(0, -1).reduce((a, joint) => a + (pose[joint]?.pitch ?? 0), 0);
+    for (const leg of legs) {
+        const i = tracks.findIndex(track => track.joint === leg.at(-1) && track.channel === 'pitch'); if (i < 0) continue;
+        tracks[i] = { ...tracks[i], keys: tracks[i].keys.map(key => ({ ...key, value: key.value + turned(before.sample(key.time), leg) - turned(after.sample(key.time), leg) })) };
+    }
+    return { ...walk, clip_id, tracks };
 }
 
 /**
@@ -17750,7 +17811,7 @@ function bodyValues(body, build = null) {
 }
 
 class humanoid {
-    #physics; #kit; #arms = new Set(); #directional = false; #stepAxis = null; #stepWeight = 0; #steer = null;
+    #physics; #kit; #arms = new Set(); #directional = false; #stepAxis = null; #stepWeight = 0; #steer = null; #tempo = null;
     #planted = []; #own; #worn = new Map(); #raised = { reach: new Set(), physical: new Set() }; #lifts = new Set();
     /**
      * `physics` is the world; its data source must hold `template` (the engine registry from
@@ -17797,6 +17858,19 @@ class humanoid {
         // Its walk, measured from its feet at its own size (height, depth), so a planted foot stays where it was put down.
         const { walk, feet } = this.#kit.locomotion;
         if (feet) { const clip = this.rig.getSnapshot().clips.find(clip => clip.clip_id === walk); this.#kit.gait = measureGait(this.rig.definition, clip, { feet }); this.#kit.walk_duration = clip.duration; }
+        // Its pace (the locomotion's `pace`): the walk at its slow and brisk ends, each measured, blended in by how fast it goes.
+        const pace = this.#kit.locomotion.pace;
+        if (pace && this.#kit.gait) {
+            const clips = this.rig.getSnapshot().clips, base = clips.find(clip => clip.clip_id === walk);
+            this.#kit.paces = {};
+            for (const end of ['slow', 'brisk']) if (pace[end]) {
+                let clip = clips.find(existing => existing.clip_id === PACE[end]);
+                if (!clip) this.rig.addClip(clip = paced(base, PACE[end], pace[end], this.#kit.locomotion.plant.legs));
+                this.#kit.paces[end] = { gait: measureGait(this.rig.definition, clip, { feet }), blends: new Map() };
+            }
+            const layer = this.rig.getSnapshot().layers?.[PACE_LAYER];
+            if (layer) this.#tempo = { end: layer.clip_id === PACE.slow ? 'slow' : 'brisk', weight: layer.weight };
+        }
         if (entity) {
             for (const arm of this.#arms) this.#raised.physical.add(arm);
             for (const goal of Object.keys(this.rig.getIkGoals())) if (/^reach_[lr]$/.test(goal)) this.#raised.reach.add(goal.slice(6));
@@ -17848,9 +17922,10 @@ class humanoid {
 
     #walk() {
         const { idle, walk, moving_speed } = this.#kit.locomotion, [vx, vy] = this.entity.linear_velocity;
-        const moving = Math.hypot(vx, vy) > moving_speed;
-        if (moving) this.rig.play(walk, { fade: .15, ...this.#pace() });
-        else this.rig.play(idle, { fade: .25 });
+        const speed = Math.hypot(vx, vy), moving = speed > moving_speed;
+        this.#tempo = moving ? this.#tempoAt(speed) : null;
+        if (moving) { this.rig.play(walk, { fade: .15, ...this.#pace() }); this.#paced(); }
+        else { this.rig.play(idle, { fade: .25 }); if (this.rig.getClock(PACE_LAYER)) this.rig.stop(PACE_LAYER); }
         if (!this.#directional) return this;
         if (moving) {
             const direction = Math.atan2(vy, vx) - this.entity.rotation;
@@ -17881,8 +17956,37 @@ class humanoid {
      * the same distance clock) takes over the arms by `side_arms` times how far sideways it moves (none walking forward or back). Turning, the shoulders and head
      * lead: the lead layer turns them toward the turn by how fast it turns, against `turn_speed`. Both ease over `ease` seconds.
      */
-    /** The walk's distance clock: a measured gait (grown with the person: its entity's scale lengthens every bone), or the locomotion's stride. */
-    #pace() { const gait = this.#kit.gait; return gait ? { distance_per_cycle: gait.distance * (this.entity.world_scale?.[0] ?? 1), distance_curve: gait.curve } : { distance_per_cycle: this.#kit.locomotion.stride }; }
+    /**
+     * The walk's distance clock: a measured gait (grown with the person: its entity's scale lengthens every bone), or the locomotion's stride.
+     * At a pace the gait is the walk's and its pace end's, blended as the clips are (the curve by 1/32 steps, kept once made).
+     */
+    #pace() {
+        const gait = this.#kit.gait; if (!gait) return { distance_per_cycle: this.#kit.locomotion.stride };
+        const scale = this.entity.world_scale?.[0] ?? 1, tempo = this.#tempo;
+        if (!tempo || tempo.weight <= 0) return { distance_per_cycle: gait.distance * scale, distance_curve: gait.curve };
+        const end = this.#kit.paces[tempo.end], step = Math.round(tempo.weight * PACE_STEPS), w = tempo.weight;
+        let curve = end.blends.get(step);
+        if (!curve) end.blends.set(step, curve = readGaitCurve(gait.curve.map((v, i) => i === 0 || i === gait.curve.length - 1 ? v : v + (end.gait.curve[i] - v) * step / PACE_STEPS)));
+        return { distance_per_cycle: (gait.distance + (end.gait.distance - gait.distance) * w) * scale, distance_curve: curve };
+    }
+
+    /** How far toward its slow or brisk end it walks at `speed` px/s (by its size: a taller person's walk is the same at a speed grown with it), or null without a pace. */
+    #tempoAt(speed) {
+        const pace = this.#kit.locomotion.pace; if (!pace || !this.#kit.paces) return null;
+        const s = speed / (this.entity.world_scale?.[0] ?? 1), end = s < pace.speed ? 'slow' : 'brisk', at = pace[end];
+        if (!at) return { end, weight: 0 };
+        return { end, weight: Math.min(1, Math.max(0, (s - pace.speed) / (at.speed - pace.speed))) };
+    }
+
+    /** Plays the pace end it walks toward over the walk, by how far toward it, on the walk's clock (started where the walk is in its cycle). */
+    #paced() {
+        const tempo = this.#tempo; if (!tempo) return;
+        const clip = PACE[tempo.end], now = this.rig.getClock(PACE_LAYER), base = this.rig.getClock();
+        if (now?.clip_id !== clip) {
+            this.rig.play(clip, { layer: PACE_LAYER, weight: tempo.weight, fade: now ? 0 : .15, ...this.#pace() });
+            this.rig.seek(base.time % this.#kit.walk_duration, { layer: PACE_LAYER });
+        } else { this.rig.play(clip, { layer: PACE_LAYER, ...this.#pace() }); this.rig.setLayerWeight(PACE_LAYER, tempo.weight); }
+    }
 
     #steering() {
         const steer = this.#kit.locomotion.steer, state = this.#steer; if (!steer || !state) return;
@@ -17894,7 +17998,7 @@ class humanoid {
             state.side += ((steer.side_arms ?? 0) * side - state.side) * k;
             if (state.side > 1e-3 && base?.clip_id === this.#kit.locomotion.walk) {
                 if (was <= 1e-3) { this.rig.play(steer.side_clip, { layer: SIDE, mask: state.mask, weight: state.side, ...this.#pace() }); this.rig.seek(base.time % this.#kit.walk_duration, { layer: SIDE }); }
-                else this.rig.setLayerWeight(SIDE, state.side);
+                else { this.rig.play(steer.side_clip, { layer: SIDE, mask: state.mask, ...this.#pace() }); this.rig.setLayerWeight(SIDE, state.side); }   // kept on the walk's clock as the pace changes it
             } else if (was > 1e-3) { this.rig.stop(SIDE); state.side = 0; }
         }
         if (state.lead !== null) {
@@ -19143,7 +19247,8 @@ async function bootPreview({ libraries, hud }) {
         if (skin !== wearing.skin) { person.setLook(cosmetics[skin]?.look ?? { skin: own_skin }); wearing.skin = skin; }
     }
     engine.retainEntity(person.entity);
-    let zoom = 3, speed = 1, place = '';
+    let zoom = 3, place = '';
+    const WALK = 70;   // px/s: a 1.4 m/s walk; holding run walks 1.8 times as fast (2.5 m/s, a brisk walk)
 
     // The screens: the game's main menu, pause menu and its pages and HUD, all data (src/game/data/libraries/screens.json).
     // The preview hands them live values by name and hears what they set and ask for.
@@ -19240,7 +19345,7 @@ async function bootPreview({ libraries, hud }) {
             const [x, y] = controls.direction('move'), fast = controls.active('run') ? 1.8 : 1;
             const aim = weapons.aimDirection(), aiming = aim.some(Boolean);
             const motor = person.entity.motor;
-            motor.setMovement([x * speed * fast, y * speed * fast], { face_movement: !aiming, turn_speed: person.turn_speed });
+            motor.setMovement([x, y], { speed: WALK * fast, face_movement: !aiming, turn_speed: person.turn_speed });
             if (aiming) motor.lookInDirection(aim, { turn_speed: 60 });
             else if (motor.facing) motor.clearFacing();
             person.updateState();

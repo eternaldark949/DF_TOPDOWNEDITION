@@ -607,6 +607,8 @@ Markers are `{name,time,data:null}` with portable JSON payloads. A separate tran
 
 ### `measureGait`
 
+`readGaitCurve(curve)` throws unless `curve` is a distance curve (two or more numbers from 0 to 1, never falling) and returns a frozen copy, or the curve itself when it was read already; pass the same one each step and `play` carries on without taking it up again.
+
 `gaitStance(gait,u)` says which foot (its index in `feet`, or −1) is planted at phase `u` of a measured gait.
 
 `measureGait(definition,clip,{feet,samples:64,floor:.02})` measures how far a walk clip carries its rig over one cycle, from its feet, and returns `{distance,curve,stance}`; `stance` holds, per slice, the index of the planted foot (or −1). The clip is sampled at `samples` evenly spaced times; in each slice the planted foot is the one sweeping back along the rig's `+x` the most (a swinging foot goes forward, and heights do not tell them apart), and the ground it covers is the distance for that slice. `curve` is the share covered by each sample time, `samples + 1` values from 0 to 1, frozen. Played with `play(walk,{distance_per_cycle:distance × scale,distance_curve:curve})` the planted foot moves back exactly as far as the body goes forward, so it does not slide. A slice where no foot moves back keeps `floor` of an even slice, so the clock never jumps. It throws when no foot moves back over the clip.

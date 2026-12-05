@@ -189,6 +189,19 @@ export function validateLocomotion(data, where = 'locomotion') {
         if (steer.side_clip !== undefined && !name(steer.side_clip)) fail(where, 'steer.side_clip names the clip the arms swing by stepping sideways');
         if (steer.side_arms !== undefined && !(steer.side_arms >= 0 && steer.side_arms <= 1)) fail(where, 'steer.side_arms is 0..1');
     }
+    if (data.pace !== undefined) {
+        const { pace } = data, ends = ['slow', 'brisk'], factors = ['arms', 'elbows', 'twist', 'stride', 'sway'];
+        if (!plain(pace) || Object.keys(pace).some(key => !['speed', ...ends].includes(key))) fail(where, 'pace has only speed, slow and brisk');
+        if (!(pace.speed > 0)) fail(where, 'pace.speed is the positive px/s the walk clip is made for');
+        if (!data.plant) fail(where, 'pace needs plant.legs, whose feet it keeps flat as the stride changes');
+        for (const end of ends) {
+            const at = pace[end];
+            if (at === undefined) continue;
+            if (!plain(at) || Object.keys(at).some(key => !['speed', ...factors].includes(key))) fail(where, `pace.${end} has only speed, ${factors.join(', ')}`);
+            if (!(at.speed > 0) || (end === 'slow' ? !(at.speed < pace.speed) : !(at.speed > pace.speed))) fail(where, `pace.${end}.speed is a positive px/s ${end === 'slow' ? 'below' : 'above'} pace.speed`);
+            for (const key of factors) if (at[key] !== undefined && !(at[key] >= 0 && at[key] <= 4)) fail(where, `pace.${end}.${key} scales the walk by 0..4`);
+        }
+    }
     return data;
 }
 
