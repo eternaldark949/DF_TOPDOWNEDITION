@@ -407,6 +407,22 @@
      {"joint": "elbow_l", "channel": "pitch", "keys": [{"time": 0, "value": 0.323}]},
      {"joint": "hand_l", "channel": "rotation", "keys": [{"time": 0, "value": 0}]},
      {"joint": "hand_l", "channel": "pitch", "keys": [{"time": 0, "value": 0}]}
+    ]},
+    {"clip_id": "knuckle_guard", "duration": 0.8, "loop": true, "tracks": [
+     {"joint": "torso", "channel": "rotation", "keys": [{"time": 0, "value": 0.5}]},
+     {"joint": "head", "channel": "rotation", "keys": [{"time": 0, "value": -0.5}]},
+     {"joint": "shoulder_l", "channel": "rotation", "keys": [{"time": 0, "value": -0.299}]},
+     {"joint": "shoulder_l", "channel": "pitch", "keys": [{"time": 0, "value": -0.611}]},
+     {"joint": "elbow_l", "channel": "rotation", "keys": [{"time": 0, "value": 0.545}]},
+     {"joint": "elbow_l", "channel": "pitch", "keys": [{"time": 0, "value": 1.624}]},
+     {"joint": "hand_l", "channel": "rotation", "keys": [{"time": 0, "value": -0.2}]},
+     {"joint": "hand_l", "channel": "pitch", "keys": [{"time": 0, "value": -0.4}]},
+     {"joint": "shoulder_r", "channel": "rotation", "keys": [{"time": 0, "value": -0.213}]},
+     {"joint": "shoulder_r", "channel": "pitch", "keys": [{"time": 0, "value": -0.198}]},
+     {"joint": "elbow_r", "channel": "rotation", "keys": [{"time": 0, "value": -1.603}]},
+     {"joint": "elbow_r", "channel": "pitch", "keys": [{"time": 0, "value": 1.041}]},
+     {"joint": "hand_r", "channel": "rotation", "keys": [{"time": 0, "value": 0.9}]},
+     {"joint": "hand_r", "channel": "pitch", "keys": [{"time": 0, "value": -0.4}]}
     ]}
    ]
   },

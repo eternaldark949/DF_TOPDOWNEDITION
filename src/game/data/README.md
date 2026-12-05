@@ -83,7 +83,7 @@ are the source; edit them, not the classic data.
 - `libraries/wardrobe.json`: what people wear, as `garment` resources the humanoid puts on with `wear`, and the preview
   walker (`preview_walker`, the engine's humanoid on this library's `humanoid_skeleton`, which adds the ponytail's joints) and
   its combat clips, among them the poses the hands reach a carried weapon in (`reach_hip_r`, `reach_back`, `reach_hip_l`,
-  `reach_belt`, each found by putting the hand on the spot the weapon rides at). Garments built so far are the Street Sorcerer's, split by slot: `sleeved_crop` (top: torso, shoulders,
+  `reach_belt`, each found by putting the hand on the spot the weapon rides at) and the knuckles' `knuckle_guard`. Garments built so far are the Street Sorcerer's, split by slot: `sleeved_crop` (top: torso, shoulders,
   arms), `pencil_skirt` (bottom: pelvis, thighs, bare shins), `heels` (shoes: feet) and `hair_ponytail` (hair: the head and a
   six-segment tail on a physical chain). Each slot's colours have one set of names, so any top reads `$top` and `$top_seam`,
   any bottom `$bottom` and `$bottom_seam`, shoes `$shoes` and `$shoes_sheen`, hair `$hair`, `$hair_sheen` and `$hair_tie`.
@@ -100,7 +100,7 @@ are the source; edit them, not the classic data.
   numbers (`$torso`, `$pelvis`, the torso outline already shaped by the bust, the bust's `$bust_x`, `$bust_y`, `$bust_radius`, `$deltoid`, limb radii such as `$thigh` with `$thigh_belly`, and `$foot` to size shoes), so
   they fit any body. The preview walker is `engine:body_female` (its template's `body` asset).
 - `libraries/weapons.json`: the classic's twelve weapons, each a `drawing` and a template (`weapons:<id>`) whose `data` has
-  its label, fire interval, muzzle, effect, trail and hold, and `holster`: where it is carried, a place in `holsters`
+  its label, fire interval, muzzle, effect, trail and hold, `hold_clip` (optional: the clip it is held in drawn, over the arms, torso and head, in place of its family's; the knuckles' is `knuckle_guard`, a boxing guard: body turned, left fist forward at chin height, right fist at the chin, a punch easing in from it and back), and `holster`: where it is carried, a place in `holsters`
   (`kind: holster_set`). Each place (`hip_r`: the pistols, Golden Child and the EMP Blaster in a holster on the right hip;
   `back`: the rifle, the snipers, the Gatling Gunner and Blood Pact slung across the back, drawn over the right shoulder;
   `hip_l`: the kukri sheathed on the front of the left hip, drawn across the body; `belt`: the knuckles, one at each hip)

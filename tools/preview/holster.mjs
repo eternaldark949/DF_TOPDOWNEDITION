@@ -5,8 +5,9 @@
 // weapon's hold; putting it away runs the other way and lets the arms go back to the walk.
 const HOLSTERS = 'weapons:holsters';
 
-/** The clip a weapon is held in, drawn: a blade's guard, other melee's hold, or its family's hold (`hold`, pistol by default). */
+/** The clip a weapon is held in, drawn: its own `hold_clip`, a blade's guard, other melee's hold, or its family's hold (`hold`, pistol by default). */
 export function holdClip(data) {
+    if (data.hold_clip) return data.hold_clip;
     if (data.swing_trail) return (data.attack_clip ?? 'slash') + '_guard';
     if (data.effect === 'slash' || data.effect === 'strike') return 'melee_hold';
     return (data.hold ?? 'pistol') + '_hold';

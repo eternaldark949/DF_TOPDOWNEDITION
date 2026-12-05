@@ -12,6 +12,7 @@ const ATTACK_JOINTS = [...ARM_JOINTS, 'torso'];
 const GUN_JOINTS = [...ATTACK_JOINTS, 'head'];
 const UNARMED_COMBO = ['unarmed_jab', 'unarmed_jab', 'unarmed_cross', 'unarmed_hook', 'unarmed_uppercut'];
 const COMBO_WINDOW = .85;
+const GUARD_EASE = .06;   // s: a punch from the knuckles' own guard eases in and back out over this
 const JAB_TRAIL = { cut: [.015, .084], span: .069, life: .22, copies: 3 };
 const HOOK_TRAIL = { cut: [.036, .14], span: .104, life: .32, copies: 4 };
 
@@ -46,14 +47,18 @@ export function previewWeapons(engine, registry, walker) {
     let comboStep = 0;
     let queuedPunch = false;
     let guarding = false;
+    let easing = 0;   // the punch layer fading back to the guard (its weight left), or 0
 
     const aimDirection = () => released ?? controls.direction('aim');
     const melee = () => held?.get('effect') === 'slash' || held?.get('effect') === 'strike';
     const bladeClip = () => held?.get('swing_trail') ? held.get('attack_clip', 'slash') : null;
     const firesOnRelease = () => Boolean(held?.get('fire_on_release'));
+    // a melee hold moves the arms, unless the weapon has its own hold (the knuckles' boxing guard turns the body too)
+    const holdMask = () => melee() && !held.get('hold_clip') ? ARM_JOINTS : GUN_JOINTS;
 
     function resetAttack() {
-        rig.stop(ATTACK);
+        if (rig.getClock(ATTACK)) rig.stop(ATTACK);
+        easing = 0;
         attack = null;
         recovered = false;
         activeTrace = null;
@@ -71,7 +76,7 @@ export function previewWeapons(engine, registry, walker) {
         // a new weapon starts where it is carried, and is drawn from there
         if (held) carried = holster({
             registry, physics, rig, body: walker, weapons: offhand ? [held, offhand] : [held], layer: STANCE,
-            mask: { reach: GUN_JOINTS, hold: melee() ? ARM_JOINTS : GUN_JOINTS }
+            mask: { reach: GUN_JOINTS, hold: holdMask() }
         }).draw();
         selection = id;
         cooldown = 0;
@@ -101,7 +106,10 @@ export function previewWeapons(engine, registry, walker) {
         if (haymakerEvery) sincePunch = 0;
         const clip = blade ?? (hook ? 'haymaker' : 'punch');
         attack = clip + '_' + side;
-        rig.play(attack, { layer: ATTACK, mask: ATTACK_JOINTS });
+        // from a guard of its own the punch eases in from it, and eases back out when it recovers
+        const own = Boolean(held?.get('hold_clip'));
+        rig.play(attack, { layer: ATTACK, mask: ATTACK_JOINTS, fade: own ? GUARD_EASE : 0 });
+        if (own) { rig.setLayerWeight(ATTACK, 1); easing = 0; }
         cooldown = held?.get('fire_interval', .25) ?? .25;
         const hand = blade || side === 'right' ? 'hand_r' : 'hand_l';
         const profile = blade ? held.get('swing_trail') : hook ? HOOK_TRAIL : JAB_TRAIL;
@@ -190,9 +198,9 @@ export function previewWeapons(engine, registry, walker) {
                 if (carried.ready) {   // (reaching for it and putting it away, the holster poses the arms)
                     const family = held.get('hold', 'pistol');
                     const blade = bladeClip();
-                    const pose = blade ? blade + '_guard' : melee() ? 'melee_hold' : family + (aiming ? '_aim' : '_hold');
+                    const pose = held.get('hold_clip') ?? (blade ? blade + '_guard' : melee() ? 'melee_hold' : family + (aiming ? '_aim' : '_hold'));
                     const fade = family === 'sniper' ? (aiming ? .25 : .20) : .12;
-                    rig.play(pose, { layer: STANCE, mask: melee() ? ARM_JOINTS : GUN_JOINTS, fade });
+                    rig.play(pose, { layer: STANCE, mask: holdMask(), fade });
                 }
             } else {
                 if (requested && attack) queuedPunch = true;
@@ -236,7 +244,9 @@ export function previewWeapons(engine, registry, walker) {
             for (const trace of meleeTraces) {
                 if (!updateMeleeTrace(trace, walker, trace === activeTrace ? trace.source : null, seconds)) meleeTraces.delete(trace);
             }
-            if (recovered) resetAttack();
+            if (recovered && held?.get('hold_clip')) { attack = null; recovered = false; activeTrace = null; easing = 1; }
+            else if (recovered) resetAttack();
+            if (easing > 0) { easing = Math.max(0, easing - seconds / GUARD_EASE); if (easing > 0) rig.setLayerWeight(ATTACK, easing); else rig.stop(ATTACK); }
             requested = false;
             released = null;
             for (const [id, shot] of projectiles) {
