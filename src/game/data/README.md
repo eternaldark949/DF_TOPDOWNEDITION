@@ -90,7 +90,7 @@ are the source; edit them, not the classic data.
   band over the bust (each lobe covered in its own space, `$bust_x`/`$bust_y` scaled by `$bust_forward`/`$bust_radius`), a
   frill round the torso and puffed sleeves, the shoulders and arms bare. `ruffle_gown` (bottom) goes under it: a floor-length
   gown seen from above as its hem on the floor (beaded like the top's frill, `$bottom_shade` with faint folds), the bell
-  halfway up and the hips on top, the thighs and shins inside it in the gown's fabric so a stride pushes the skirt out, and a
+  halfway up and the hips on top (the hem 12 cm deep, so it stands over the shoes and covers them), the thighs and shins inside it in the gown's fabric so a stride pushes the skirt out, and a
   sweep train: a `cloth` of 16 points (4 across, 4 back, the front row anchored under the back of the hem, threads `slack`,
   `settle` 5, `collide`, so it piles against walls) drawn through the cloth with `mesh` steps (its fill, its beaded edge and two folds). It reads `$bottom`,
   `$bottom_shade` and `$bottom_seam`.

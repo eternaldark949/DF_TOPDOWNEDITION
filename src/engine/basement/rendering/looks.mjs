@@ -207,9 +207,11 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
     // tray): it draws whole, its layers in height order, and things on one base draw farthest from the camera
     // first, so a near one covers the foot of a far one, as from the eye above. Parts rising from the base (a
     // building's floors) and parts on joints keep drawing layer by layer, by height, so they sort with the world.
+    // A flat part on a joint (a forearm, a torso seen from above) sorts by its top, the face the eye sees: a forearm
+    // swinging past the chest goes under it, since the chest stands taller, though the forearm starts higher than the waist.
     const base=new Map();for(const p of parts)if(!p.c.joint)base.set(p.c,Math.min(base.get(p.c)??Infinity,p.z0));
     const whole=p=>view&&!p.c.joint&&base.get(p.c)>elevation;
-    for(const p of parts){const w=whole(p);p.key=w?base.get(p.c):p.z0;p.far=view?-Math.hypot(p.place.at[0]-view.camera[0],p.place.at[1]-view.camera[1]):0;p.then=w?[p.order,p.z0,p.layer.layer]:[p.layer.layer,p.order,0];}
+    for(const p of parts){const w=whole(p);p.key=w?base.get(p.c):p.c.joint&&!p.layer.sides?p.z1:p.z0;p.far=view?-Math.hypot(p.place.at[0]-view.camera[0],p.place.at[1]-view.camera[1]):0;p.then=w?[p.order,p.z0,p.layer.layer]:[p.layer.layer,p.order,0];}
     parts.sort((a,b)=>a.key-b.key||a.far-b.far||a.then[0]-b.then[0]||a.then[1]-b.then[1]||a.then[2]-b.then[2]);
     return parts.map(({c,layer,z0,z1,fore,rise,place,key})=>{
         // A tipped bone is drawn in the plane of its joint, but its far end is lower or higher: leaning toward

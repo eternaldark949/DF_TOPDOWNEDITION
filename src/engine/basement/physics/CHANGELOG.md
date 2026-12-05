@@ -1,5 +1,9 @@
 # Changelog
 
+## Drawing order on joints — 2026-12-05
+
+- (rendering) A flat component layer on a rig joint sorts by its top, not its base: a forearm swinging past the chest goes under it, since the chest stands taller. Layers with `sides` and parts off joints are unchanged.
+
 ## Feet that stay planted — 2026-12-05
 
 - `measureGait(definition, clip, {feet})` measures a walk clip from its feet: the ground one cycle covers and when it covers it (`{distance, curve}`).
