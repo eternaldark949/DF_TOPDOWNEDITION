@@ -277,7 +277,9 @@ src/
     lobby/                        LV1  level-lobby.mjs (the clock)
       runtime/                         gameEngine and gameLevel: the coordinator that runs the phases
     directory/                    LV2  the data layer: registry.mjs, structures.mjs, loading.mjs (to build: defaults)
-    penthouse/                    LV3  prefabs (to build: humanoid/, foliage/)
+    penthouse/                    LV3  prefabs (to build: foliage/)
+      humanoid/                   humanoid.mjs (the person: its public calls, updateState running its parts in order),
+                                  body.mjs, reach.mjs, walk.mjs, steer.mjs, feet.mjs (its parts), carry.mjs (the carrier)
   game/
     data/                         the game's content: Directory libraries only (.json), its README and tests/
       maps/                       one library per map (<id>.json), its `map` resource and what only it uses

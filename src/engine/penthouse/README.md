@@ -71,6 +71,8 @@ Tests: `node --test src/engine/penthouse/tests/*.test.mjs` (`humanoid-wear.test.
 - `reach.mjs`: its arms and head (`reachFor`, `release`, `lookAt`, `stopLooking`, `setPhysicalArm`, and lifting an arm by its `arm_up_<side>` clip while a reach or a physical arm wants it up).
 - `walk.mjs`: its walk (the walk clip on the distance it travels, its gait measured from its feet, the idle, and its pace: `pace_slow`/`pace_brisk` blended in by its speed, made from the walk as the body carries it). Each step it leaves the walk's distance clock in the record for the layers that keep step with it.
 - `steer.mjs`: how it steers (its stride turned toward the way it moves on the `step_axis` layer, its arms out to the side stepping sideways, its shoulders and head leading a turn).
+- `feet.mjs`: its feet (each planted foot held where it came down, a standing body stepping its feet round, and the stance it stands in when still).
+- `carry.mjs`: the `carrier` (below), which uses the humanoid from outside, through `stand` and `walk_clip`.
 
 ## `carrier`
 
