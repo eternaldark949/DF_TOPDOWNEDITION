@@ -69,6 +69,7 @@ Tests: `node --test src/engine/penthouse/tests/*.test.mjs` (`humanoid-wear.test.
 
 - `body.mjs`: its shape and wardrobe (`bodyValues`, the skeleton set across by the body, `wear`, `takeOff`, `setLook`, dressing a restored body again).
 - `reach.mjs`: its arms and head (`reachFor`, `release`, `lookAt`, `stopLooking`, `setPhysicalArm`, and lifting an arm by its `arm_up_<side>` clip while a reach or a physical arm wants it up).
+- `walk.mjs`: its walk (the walk clip on the distance it travels, its gait measured from its feet, the idle, and its pace: `pace_slow`/`pace_brisk` blended in by its speed, made from the walk as the body carries it). Each step it leaves the walk's distance clock in the record for the layers that keep step with it.
 
 ## `carrier`
 
