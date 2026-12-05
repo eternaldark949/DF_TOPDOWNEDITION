@@ -17,6 +17,13 @@ test('persistent facing can be cleared so movement-facing resumes',()=>{
  const p=new physicsSystem(),person=p.createEntity({ kind: 'character', collision_mask:0});person.motor.lookInDirection([0,1]);for(let i=0;i<10;i++)p.updateState();near(person.rotation,Math.PI/2);
  person.motor.clearFacing();person.motor.setMovement([1,0],{face_movement:true});p.updateState();near(person.rotation,0);
 });
+test('facing movement with a turn_speed turns toward it no faster than that, and keeps it through a save',()=>{
+ const p=new physicsSystem(),person=p.createEntity({ kind: 'character', collision_mask:0}),dt=p.config.fixed_step;
+ person.motor.setMovement([-1,0],{face_movement:true,turn_speed:6});p.updateState();near(Math.abs(person.rotation),6*dt);
+ assert.throws(()=>person.motor.setMovement([1,0],{face_movement:true,turn_speed:-1}),/turn_speed/);
+ const copy=new physicsSystem();copy.loadPhysicsState(p.savePhysicsState());const again=copy.elements.fetchEntity(person.entity_id);copy.updateState();near(Math.abs(again.rotation),12*dt);
+ for(let i=0;i<60;i++)p.updateState();near(Math.abs(person.rotation),Math.PI);
+});
 test('directional landing clips analytically to full-shape placement bounds',()=>{
  const p=new physicsSystem(),body=p.createEntity({ kind: 'character', position:[50,50],collision_shape:{shape_type:'circle',radius:3}});
  const bounds={left:0,top:0,right:100,bottom:100};

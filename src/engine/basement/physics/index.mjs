@@ -31,5 +31,6 @@ export {rigDefinition} from './animation/rig-definition.mjs';
 export {rigPose} from './animation/rig-pose.mjs';
 export {animationClip} from './animation/animation-clip.mjs';
 export {animationController} from './animation/animation-controller.mjs';
+export {measureGait,gaitStance,readGaitCurve} from './animation/gait.mjs';
 export {rigSystem} from './animation/rig-system.mjs';
 export {IK_SOLVERS,ikGoal,solveIk} from './animation/ik.mjs';

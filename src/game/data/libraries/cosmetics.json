@@ -672,6 +672,17 @@
       {"garment": "wardrobe:heels", "values": {"shoes": "#00e0b8", "shoes_sheen": "#3ffffb"}}
      ]
     },
+    "outfit_glam_goddess_ivory": {
+     "category": "outfit",
+     "name": "Glam Goddess (Ivory)",
+     "description": "An off-shoulder ivory ruffle top over a floor-length gown with a sweeping train. Ivory heels.",
+     "price": 900,
+     "wear": [
+      {"garment": "wardrobe:ruffle_top", "values": {"top": "#efe7da", "top_seam": "#b8a68f"}},
+      {"garment": "wardrobe:ruffle_gown", "values": {"bottom": "#efe7da", "bottom_shade": "#e2d8c8", "bottom_seam": "#b8a68f"}},
+      {"garment": "wardrobe:heels", "values": {"shoes": "#efe7da", "shoes_sheen": "#ffffff"}}
+     ]
+    },
     "hat_wide_brim": {
      "category": "hat",
      "name": "Wine Wide Brim",

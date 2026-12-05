@@ -82,19 +82,39 @@ are the source; edit them, not the classic data.
   Their look `lean` is 1.6, as the classic leaned its street buildings harder than the city so their fronts read from the road.
 - `libraries/wardrobe.json`: what people wear, as `garment` resources the humanoid puts on with `wear`, and the preview
   walker (`preview_walker`, the engine's humanoid on this library's `humanoid_skeleton`, which adds the ponytail's joints) and
-  its combat clips. Garments built so far are the Street Sorcerer's, split by slot: `sleeved_crop` (top: torso, shoulders,
+  its combat clips, among them the poses the hands reach a carried weapon in (`reach_hip_r`, `reach_back`, `reach_hip_l`,
+  `reach_belt`, each found by putting the hand on the spot the weapon rides at) and the knuckles' `knuckle_guard`; the stances the legs stand in (`stance_boxing`, a light bounce on the balls of the feet, `stance_pistol`, `stance_rifle`, `stance_sniper`, `stance_blade`: the pelvis and legs only, each foot fitted to where it stands); each strike's lower body, played added over the legs with it (`<strike>_hips`: the hips turning 0.6 of the torso's turn, the weight shifting half as far as the torso, the foot on the side the hips turn toward the front pivoting with them, and the heavy slashes lunging onto the lead foot); `shot_kick`, a shot's push back through the torso and hips; and `carry_sway`, a gun's swing as she walks with it at the ready (not aiming or shooting): the torso turning ±0.09 rad with her steps and bobbing on each footfall, the head turning back so it keeps facing ahead, added over the hold on the walk's clock, full at 110 px/s and less as she slows. Garments built so far are the Street Sorcerer's, split by slot: `sleeved_crop` (top: torso, shoulders,
   arms), `pencil_skirt` (bottom: pelvis, thighs, bare shins), `heels` (shoes: feet) and `hair_ponytail` (hair: the head and a
   six-segment tail on a physical chain). Each slot's colours have one set of names, so any top reads `$top` and `$top_seam`,
   any bottom `$bottom` and `$bottom_seam`, shoes `$shoes` and `$shoes_sheen`, hair `$hair`, `$hair_sheen` and `$hair_tie`.
-  A garment is named for its classic type (a wig is `hair_<type>`, hosiery `hose_<style>`).
-- `libraries/cosmetics.json`: every classic cosmetic, all 98, in `catalog` (`kind: cosmetic_catalog`, `items` by the classic
+  Bare skin a garment shows (arms, shins, the head) is edged with the body's `$outline` at `$outline_width`, like the body's own parts.
+  `ruffle_top` (top) is the first garment drawn from a new design rather than classic: an off-shoulder top with a ruffled
+  band over the bust (each lobe covered in its own space, `$bust_x`/`$bust_y` scaled by `$bust_forward`/`$bust_radius`), a
+  frill round the torso and puffed sleeves, the shoulders and arms bare. `ruffle_gown` (bottom) goes under it: a floor-length
+  gown seen from above as its hem on the floor (beaded like the top's frill, `$bottom_shade` with faint folds), the bell
+  halfway up and the hips on top (the hem 12 cm deep, so it stands over the shoes and covers them), the thighs and shins inside it in the gown's fabric so a stride pushes the skirt out, and a
+  sweep train: a `cloth` of 16 points (4 across, 4 back, the front row anchored under the back of the hem, threads `slack`,
+  `settle` 5, `collide`, so it piles against walls) drawn through the cloth with `mesh` steps (its fill, its beaded edge and two folds). It reads `$bottom`,
+  `$bottom_shade` and `$bottom_seam`.
+  A garment is named for its classic type (a wig is `hair_<type>`, hosiery `hose_<style>`). Garments draw on the body's
+  numbers (`$torso`, `$pelvis`, the torso outline already shaped by the bust, the bust's `$bust_x`, `$bust_y`, `$bust_radius`, `$deltoid`, limb radii such as `$thigh` with `$thigh_belly`, and `$foot` to size shoes), so
+  they fit any body. The preview walker is `engine:body_female` (its template's `body` asset).
+- `libraries/weapons.json`: the classic's twelve weapons, each a `drawing` and a template (`weapons:<id>`) whose `data` has
+  its label, fire interval, muzzle, effect, trail and hold, `hold_clip` (optional: the clip it is held in drawn, over the arms, torso and head, in place of its family's; the knuckles' is `knuckle_guard`, a boxing guard: body turned, left fist forward at chin height, right fist at the chin, a punch easing in from it and back), `combo` (optional: the punches thrown in turn, each `{clip, hand, trail}`, `hand` `l` or `r` for the fist the trail follows and `trail` `hook` for the wider one, starting over after `combo_reset` s without one; the knuckles throw the unarmed jab, jab, cross, hook and uppercut), `stance` (the clip its legs stand in while it is in hand, through the humanoid's `stand`: `stance_pistol` for the pistols, Golden Child, the EMP Blaster and the Gatling Gunner, `stance_rifle`, `stance_sniper`, `stance_blade` for the kukri and Blood Pact, `stance_boxing` for the knuckles), `kick` (optional, px: how far a shot rocks the body back, the `shot_kick` clip at `kick / 3` of its weight; the rifle 1.2, the SR-86 2.2, the Sara 2.6, the Gatling Gunner 0.6, none for the pistols), and `holster`: where it is carried, a place in `holsters`
+  (`kind: holster_set`). Each place (`hip_r`: the pistols, Golden Child and the EMP Blaster in a holster on the right hip;
+  `back`: the rifle, the snipers, the Gatling Gunner and Blood Pact slung across the back, drawn over the right shoulder;
+  `hip_l`: the kukri sheathed on the front of the left hip, drawn across the body; `belt`: the knuckles, one at each hip)
+  gives `hands` (which hand takes each piece, `r` or `l`), `spots` (one per hand: `attach` options on the person, a rig
+  anchor, `at`, `rotation` and `elevation`), `reach` (the clip the hands reach it in) and `reach_time` and `draw_time` in
+  seconds (reaching it; bringing it up into its hold, and letting the arms go back to the walk when it is put away).
+- `libraries/cosmetics.json`: every classic cosmetic, all 98, and the ones made since (`outfit_glam_goddess_ivory`, Glam Goddess (Ivory): the ruffle top, the ruffle gown and ivory heels), in `catalog` (`kind: cosmetic_catalog`, `items` by the classic
   ids), converted by `cosmetics_kit.py` (kept with the project's tools) from `reference/classic/game-db/cast.json`. Each keeps
   its `category`, `name`, `description` and `price` (and `default`, `crafted`, `pairs_with`, `options`), and does one thing:
   `wear` (a list of `{ garment, values, details? }`, each put on with `humanoid.wear(garment, {values})`; `details` keeps the
   classic's fabric, finish, material, hem and length words for when garments have materials), `look` (a skin: `{ skin }`,
   set with `setLook`), `voice` (`{ caption_color }`, for the audio service) or `held` (`{ object, hand, values }`). A garment
   not built yet is still named, so a cosmetic is ready once all its garments exist: today the two long-sleeve Sorcerer
-  outfits, the ponytail and every skin. The classic list gives one colour per piece; seams and sheens are the Sorcerer port's
+  outfits, Glam Goddess (Ivory), the ponytail and every skin. The classic list gives one colour per piece; seams and sheens are the Sorcerer port's
   fixed lift toward lavender (top seam +30, +25, +36 in red, green, blue; bottom seam +31, +27, +33; shoe sheen +63, +54,
   +67; hair sheen +43, +34, +51; hair tie +20, +12, +28), so the Sorcerer converts to exactly its port's colours.
 - `libraries/screens.json`: the game's screens for the engine UI, after the classic's look: the main menu (`main`), the pause

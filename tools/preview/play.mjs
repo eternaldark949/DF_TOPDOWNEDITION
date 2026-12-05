@@ -12,7 +12,7 @@ import { humanoid, objectPacket } from '../../src/engine/penthouse/index.mjs';
 
 const KEYMAP = {
     move_left: ['a', 'ArrowLeft'], move_right: ['d', 'ArrowRight'], move_up: ['w', 'ArrowUp'], move_down: ['s', 'ArrowDown'],
-    preview_fire: ['f'], aim_fire: ['touchAimFire', 'gamepadRTrigger'],
+    preview_fire: ['f'], holster: ['h', 'gamepadX'], aim_fire: ['touchAimFire', 'gamepadRTrigger'],
     interact: ['e', 'Enter', 'space', 'gamepadA', 'gamepadY', 'touchInteract'],
     run: ['Shift', 'gamepadRBumper'], pause: ['Escape', 'p', 'gamepadStart'], zoom_in: ['=', '+', 'gamepadDUp'], zoom_out: ['-', '_', 'gamepadDDown']
 };
@@ -80,7 +80,9 @@ export async function bootPreview({ libraries, hud }) {
         if (skin !== wearing.skin) { person.setLook(cosmetics[skin]?.look ?? { skin: own_skin }); wearing.skin = skin; }
     }
     engine.retainEntity(person.entity);
-    let zoom = 3, speed = 1, place = '';
+    let zoom = 3, place = '';
+    const ATTACK_WALK = .6;   // striking or shooting, it walks this much slower: a shorter, steadier step
+    const WALK = 70;   // px/s: a 1.4 m/s walk; holding run walks 1.8 times as fast (2.5 m/s, a brisk walk)
 
     // The screens: the game's main menu, pause menu and its pages and HUD, all data (src/game/data/libraries/screens.json).
     // The preview hands them live values by name and hears what they set and ask for.
@@ -107,7 +109,7 @@ export async function bootPreview({ libraries, hud }) {
     ui.setValue('loot', { prompt: '', notice: '' });
     ui.setValue('options', { time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', dev_bar: true });
     ui.setValue('preview_weapon', 'none');
-    const weapons = previewWeapons(engine, registry, person.entity);
+    const weapons = previewWeapons(engine, registry, person);
     engine.registerSystem('preview_weapons', weapons);
     ui.setValue('wardrobe', { available: true, ...wearing });
     ui.on('set', ({ path, value }) => {
@@ -170,14 +172,14 @@ export async function bootPreview({ libraries, hud }) {
     engine.registerSystem('travel', travel);
     engine.registerSystem('lost_property', loot);
     travel.onExitChanged(exit => hud.exit(exit));
-    // Each step: walk where the stick or keys say, face the way you walk, animate, take an exit when asked.
+    // Each step: walk where the stick or keys say, turn round toward the way you walk (at the body's own turn speed), animate, take an exit when asked.
     engine.registerSystem('walker', {
         beforePhysics(context) {
             if (wardrobe_changed) applyWardrobe();
             const [x, y] = controls.direction('move'), fast = controls.active('run') ? 1.8 : 1;
             const aim = weapons.aimDirection(), aiming = aim.some(Boolean);
             const motor = person.entity.motor;
-            motor.setMovement([x * speed * fast, y * speed * fast], { face_movement: !aiming });
+            motor.setMovement([x, y], { speed: WALK * fast * (weapons.attacking ? ATTACK_WALK : 1), face_movement: !aiming, turn_speed: person.turn_speed });
             if (aiming) motor.lookInDirection(aim, { turn_speed: 60 });
             else if (motor.facing) motor.clearFacing();
             person.updateState();

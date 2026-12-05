@@ -1,7 +1,7 @@
 // ===== LV0 BASEMENT =====
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {physicsSystem,rigDefinition,rigPose,animationClip,animationController} from '../index.mjs';
+import {physicsSystem,rigDefinition,rigPose,animationClip,animationController,measureGait,gaitStance,solveIk,ikGoal} from '../index.mjs';
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,`${a} != ${b}`);
 const definition={rig_id:'arm',joints:[{name:'hand',parent:'root',position:[10,0]},{name:'root'}],anchors:{grip:{joint:'hand',position:[2,0]}}};
 const clip={clip_id:'reach',duration:1,tracks:[{joint:'hand',channel:'position',keys:[{time:0,value:[10,0]},{time:1,value:[20,0]}]}],markers:[{name:'contact',time:.5,data:{sound:'tap'}}]};
@@ -207,4 +207,88 @@ test('a chain with reaction false follows its body but never pushes it; a one-wa
     const tip=p.rigs.getPose(body,{world_space:true}).joints.tip.position;assert.ok(Math.hypot(tip[0]-60,tip[1]-100)<15,'and still hangs off it');
     p.rigs.removePhysicalChain(body,'tail');assert.throws(()=>p.rigs.createPhysicalChain(body,{chain_id:'x',joints:['a','b'],reaction:1}));
     assert.throws(()=>p.createConstraint({constraint_type:'hinge',body_a:body,one_way:'yes'}));
+});
+
+// Two feet on a hip: in the first half the left foot is down and sweeps back, easing in and out, while the right swings forward; then they swap.
+const legs={rig_id:'legs',joints:[{name:'hip'},{name:'foot_l',parent:'hip'},{name:'foot_r',parent:'hip'}]};
+const stepping={clip_id:'walk',duration:1,tracks:[
+    {joint:'foot_l',channel:'position',keys:[{time:0,value:[10,0]},{time:.5,value:[-10,0],interpolation:'smooth'},{time:1,value:[10,0]}].map((k,i)=>i===0?{...k,interpolation:'smooth'}:k)},
+    {joint:'foot_r',channel:'position',keys:[{time:0,value:[-10,0]},{time:.5,value:[10,0],interpolation:'smooth'},{time:1,value:[-10,0]}].map((k,i)=>i===0?{...k,interpolation:'smooth'}:k)}]};
+test('a gait is measured from the feet: the ground the planted foot covers, and when',()=>{
+    const gait=measureGait(new rigDefinition(legs),stepping,{feet:['foot_l','foot_r']});
+    near(gait.distance,40);assert.equal(gait.curve.length,65);assert.equal(gait.curve[0],0);assert.equal(gait.curve[64],1);near(gait.curve[32],.5);
+    assert.ok(gait.curve[4]<.04&&gait.curve[16]>.2,'little ground is covered as the foot eases in, most in mid stance');
+    assert.ok(gait.curve.every((v,i)=>!i||v>gait.curve[i-1]),'the share always climbs, so the clock never stalls');
+    assert.throws(()=>measureGait(new rigDefinition(legs),{clip_id:'stand',duration:1,tracks:[]},{feet:['foot_l']}),/does not walk/);
+    assert.throws(()=>measureGait(new rigDefinition(legs),stepping,{feet:[]}));
+});
+test('on its measured curve, a planted foot stays where it was put down',()=>{
+    const gait=measureGait(new rigDefinition(legs),stepping,{feet:['foot_l','foot_r']}),slide={curve:0,even:0};
+    for(const shaped of [true,false]){
+        const c=new animationController({definition:legs,clips:[stepping]});c.play('walk',{distance_per_cycle:gait.distance,...(shaped?{distance_curve:gait.curve}:{})});
+        let ground=0,worst=0;const foot=()=>c.getJoint('foot_l').position[0];
+        for(let i=0;i<40;i++){const before=foot(),d=.5;c.advance(.1,{distance:d});ground+=d;const after=foot();if(c.getState().layers.base.time%1<.5&&i<38)worst=Math.max(worst,Math.abs(before-after-d));}
+        slide[shaped?'curve':'even']=worst;
+    }
+    assert.ok(slide.curve<.05,`the planted foot moves back as far as the body goes (off by ${slide.curve.toFixed(3)})`);
+    assert.ok(slide.even>.3,`an even clock slides it (${slide.even.toFixed(3)})`);
+});
+test('a distance curve needs a distance clock, never falls, and saves with the controller',()=>{
+    const gait=measureGait(new rigDefinition(legs),stepping,{feet:['foot_l','foot_r']}),c=new animationController({definition:legs,clips:[stepping]});
+    assert.throws(()=>c.play('walk',{distance_curve:gait.curve}),/distance_per_cycle/);
+    assert.throws(()=>c.play('walk',{distance_per_cycle:40,distance_curve:[0,.6,.4,1]}),/never falls/);
+    c.play('walk',{distance_per_cycle:gait.distance,distance_curve:gait.curve});c.advance(.1,{distance:7});
+    const copy=new animationController({definition:legs,clips:[stepping]});copy.load(c.getSnapshot());
+    c.advance(.1,{distance:3});copy.advance(.1,{distance:3});near(copy.getJoint('foot_l').position[0],c.getJoint('foot_l').position[0]);
+    const time=c.getState().layers.base.time;c.play('walk',{distance_per_cycle:gait.distance*2,distance_curve:gait.curve});
+    assert.equal(c.getState().layers.base.time,time,'a new stride on the same clip carries on without a restart');
+});
+test('the gait says which foot is down at each moment',()=>{
+    const gait=measureGait(new rigDefinition(legs),stepping,{feet:['foot_l','foot_r']});
+    assert.equal(gait.stance.length,64);assert.equal(gaitStance(gait,.1),0);assert.equal(gaitStance(gait,.7),1);assert.equal(gaitStance(gait,1.1),0,'it loops');
+});
+// A leg hanging from a hip, seen from above: the hip tips it down (pitch), the knee bends it.
+const leg={rig_id:'leg',joints:[{name:'pelvis'},{name:'hip',parent:'pelvis',position:[0,5],pitch:-Math.PI/2+.3},{name:'knee',parent:'hip',position:[20,0],pitch:.2},{name:'foot',parent:'knee',position:[20,0],pitch:Math.PI/2-.5,rotation:.1}]};
+test('a planted leg turns and tips so its foot stands on a point, the foot keeping its facing',()=>{
+    const definition=new rigDefinition(leg);
+    for(const shift of [[3,0],[0,4],[-4,-2],[-2,3]]){
+        const pose=new rigPose(definition),foot=pose.getJoint('foot'),target=[foot.position[0]+shift[0],foot.position[1]+shift[1]],knee=pose.getLocalJoint('knee');
+        solveIk(pose,[ikGoal(definition,{solver:'plant',joints:['hip','knee','foot'],target})]);
+        const now=pose.getJoint('foot');
+        assert.ok(Math.hypot(now.position[0]-target[0],now.position[1]-target[1])<.02,`the foot is on the point (${shift})`);
+        near(now.rotation,foot.rotation);assert.deepEqual(pose.getLocalJoint('knee'),knee,'the knee keeps its animated bend');
+    }
+    const pose=new rigPose(definition),before=pose.getLocalPose();solveIk(pose,[ikGoal(definition,{solver:'plant',joints:['hip','knee','foot'],target:pose.getJoint('foot').position})]);
+    assert.deepEqual(pose.getLocalPose(),before,'a foot already on its point changes nothing');
+    const half=new rigPose(definition),start=half.getJoint('foot').position;solveIk(half,[ikGoal(definition,{solver:'plant',joints:['hip','knee','foot'],target:[start[0],start[1]+4],weight:.5})]);
+    const moved=half.getJoint('foot').position[1]-start[1];assert.ok(moved>1.5&&moved<2.5,`half the weight goes about half way (${moved.toFixed(2)})`);
+    const far=new rigPose(definition);solveIk(far,[ikGoal(definition,{solver:'plant',joints:['hip','knee','foot'],target:[200,0],max_angle:.2})]);
+    assert.ok(Math.abs(far.getLocalJoint('hip').pitch-(-Math.PI/2+.3))<=.2+1e-9,'an unreachable point tips the hip no further than max_angle');
+});
+test('IK goal changes pose the rig once, when it is next read',()=>{
+    const c=new animationController({definition:leg,clips:[]}),foot=c.getJoint('foot').position,revision=c.revision;
+    c.setIkGoal('a',{solver:'plant',joints:['hip','knee','foot'],target:[foot[0]+2,foot[1]]}).moveIkGoal('a',[foot[0]+3,foot[1]]);
+    assert.ok(Math.abs(c.getJoint('foot').position[0]-foot[0]-3)<.01);assert.equal(c.revision,revision+1,'two changes, one pose');
+    c.removeIkGoal('a');near(c.getJoint('foot').position[0],foot[0]);
+});
+test('layers blend lowest order first, whenever one is played again, and a save keeps the order',()=>{
+    const at=x=>({clip_id:'at'+x,duration:1,tracks:[{joint:'hand',channel:'position',keys:[{time:0,value:[x,0]}]}]});
+    const c=new animationController({definition,clips:[at(10),at(20),at(30)]});
+    c.play('at20',{layer:'hold'});c.play('at10',{layer:'walk',order:-1});
+    assert.deepEqual(c.getState().layer_order,['walk','hold']);near(c.getJoint('hand').position[0],20);
+    c.stop('walk');c.play('at30',{layer:'walk',order:-1});   // stopped and played again, it still blends under the hold
+    near(c.getJoint('hand').position[0],20);assert.equal(c.getState().layers.walk.order,-1);
+    c.play('at30',{layer:'walk',order:1});near(c.getJoint('hand').position[0],30);   // carried on at a new order, it moves
+    const copy=new animationController({definition,clips:[at(10),at(20),at(30)]});copy.load(c.getSnapshot());
+    assert.deepEqual(copy.getState().layer_order,['hold','walk']);assert.throws(()=>c.play('at10',{order:'first'}));
+});
+test('a layer that follows another keeps its phase, whatever drives that one, and a save keeps it following',()=>{
+    const cycle=d=>({clip_id:'c'+d,duration:d,tracks:[{joint:'hand',channel:'position',keys:[{time:0,value:[0,0]},{time:d,value:[1,0]}]}]});
+    const c=new animationController({definition,clips:[cycle(2),cycle(.5)]});
+    c.play('c2',{distance_per_cycle:100});c.play('c0.5',{layer:'sway',additive:true,follow:'base'});
+    for(let i=0;i<7;i++)c.advance(.1,{distance:30});
+    const phase=layer=>{const {time}=c.getClock(layer),d=layer==='base'?2:.5;return (time%d)/d;};
+    near(phase('sway'),phase('base'));assert.ok(c.getClock('sway').time>0,'it moved on');
+    const copy=new animationController({definition,clips:[cycle(2),cycle(.5)]});copy.load(c.getSnapshot());assert.equal(copy.getState().layers.sway.follow,'base');
+    assert.throws(()=>c.play('c0.5',{layer:'own',follow:'own'}));assert.throws(()=>c.play('c0.5',{layer:'x',follow:'base',distance_per_cycle:5}));
 });

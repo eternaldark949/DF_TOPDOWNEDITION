@@ -343,6 +343,240 @@
      {"joint": "hand_l", "channel": "pitch", "keys": [{"time": 0.0, "value": 0}, {"time": 0.016667, "value": 0}, {"time": 0.033333, "value": 0}, {"time": 0.05, "value": 0}, {"time": 0.066667, "value": 0}, {"time": 0.083333, "value": 0}, {"time": 0.1, "value": 0}, {"time": 0.116667, "value": 0}, {"time": 0.133333, "value": 0}, {"time": 0.15, "value": 0}, {"time": 0.166667, "value": 0}, {"time": 0.183333, "value": 0}, {"time": 0.2, "value": 0}, {"time": 0.216667, "value": 0}, {"time": 0.233333, "value": 0}, {"time": 0.25, "value": 0}]},
      {"joint": "torso", "channel": "rotation", "keys": [{"time": 0.0, "value": -0.0}, {"time": 0.016667, "value": 0.064815}, {"time": 0.033333, "value": 0.296296}, {"time": 0.05, "value": 0.45}, {"time": 0.066667, "value": 0.048148}, {"time": 0.083333, "value": -0.698148}, {"time": 0.1, "value": -1.1}, {"time": 0.116667, "value": -1.175}, {"time": 0.133333, "value": -1.25}, {"time": 0.15, "value": -1.180758}, {"time": 0.166667, "value": -1.002187}, {"time": 0.183333, "value": -0.758017}, {"time": 0.2, "value": -0.491983}, {"time": 0.216667, "value": -0.247813}, {"time": 0.233333, "value": -0.069242}, {"time": 0.25, "value": -0.0}]},
      {"joint": "torso", "channel": "position", "keys": [{"time": 0.0, "value": [0.0, 0]}, {"time": 0.016667, "value": [-0.230453, 0]}, {"time": 0.033333, "value": [-1.053498, 0]}, {"time": 0.05, "value": [-1.6, 0]}, {"time": 0.066667, "value": [-0.148148, 0]}, {"time": 0.083333, "value": [2.548148, 0]}, {"time": 0.1, "value": [4.0, 0]}, {"time": 0.116667, "value": [4.0, 0]}, {"time": 0.133333, "value": [4, 0]}, {"time": 0.15, "value": [3.778426, 0]}, {"time": 0.166667, "value": [3.206997, 0]}, {"time": 0.183333, "value": [2.425656, 0]}, {"time": 0.2, "value": [1.574344, 0]}, {"time": 0.216667, "value": [0.793003, 0]}, {"time": 0.233333, "value": [0.221574, 0]}, {"time": 0.25, "value": [0.0, 0]}]}
+    ]},
+    {"clip_id": "reach_hip_r", "duration": 0.8, "loop": true, "tracks": [
+     {"joint": "torso", "channel": "rotation", "keys": [{"time": 0, "value": 0.12}]},
+     {"joint": "head", "channel": "rotation", "keys": [{"time": 0, "value": -0.12}]},
+     {"joint": "shoulder_r", "channel": "rotation", "keys": [{"time": 0, "value": 1.555}]},
+     {"joint": "shoulder_r", "channel": "pitch", "keys": [{"time": 0, "value": -1.499}]},
+     {"joint": "elbow_r", "channel": "rotation", "keys": [{"time": 0, "value": 0}]},
+     {"joint": "elbow_r", "channel": "pitch", "keys": [{"time": 0, "value": 0.149}]},
+     {"joint": "hand_r", "channel": "rotation", "keys": [{"time": 0, "value": 0.4}]},
+     {"joint": "hand_r", "channel": "pitch", "keys": [{"time": 0, "value": 0}]},
+     {"joint": "shoulder_l", "channel": "rotation", "keys": [{"time": 0, "value": 0.4}]},
+     {"joint": "shoulder_l", "channel": "pitch", "keys": [{"time": 0, "value": -1.6513}]},
+     {"joint": "elbow_l", "channel": "rotation", "keys": [{"time": 0, "value": 0}]},
+     {"joint": "elbow_l", "channel": "pitch", "keys": [{"time": 0, "value": 0.1}]},
+     {"joint": "hand_l", "channel": "rotation", "keys": [{"time": 0, "value": 0}]},
+     {"joint": "hand_l", "channel": "pitch", "keys": [{"time": 0, "value": 0}]}
+    ]},
+    {"clip_id": "reach_back", "duration": 0.8, "loop": true, "tracks": [
+     {"joint": "torso", "channel": "rotation", "keys": [{"time": 0, "value": 0.3}]},
+     {"joint": "head", "channel": "rotation", "keys": [{"time": 0, "value": -0.3}]},
+     {"joint": "shoulder_r", "channel": "rotation", "keys": [{"time": 0, "value": 3.2}]},
+     {"joint": "shoulder_r", "channel": "pitch", "keys": [{"time": 0, "value": 0.211}]},
+     {"joint": "elbow_r", "channel": "rotation", "keys": [{"time": 0, "value": -2.8}]},
+     {"joint": "elbow_r", "channel": "pitch", "keys": [{"time": 0, "value": -0.5}]},
+     {"joint": "hand_r", "channel": "rotation", "keys": [{"time": 0, "value": 0.5}]},
+     {"joint": "hand_r", "channel": "pitch", "keys": [{"time": 0, "value": 0}]},
+     {"joint": "shoulder_l", "channel": "rotation", "keys": [{"time": 0, "value": 0.4}]},
+     {"joint": "shoulder_l", "channel": "pitch", "keys": [{"time": 0, "value": -1.6513}]},
+     {"joint": "elbow_l", "channel": "rotation", "keys": [{"time": 0, "value": 0}]},
+     {"joint": "elbow_l", "channel": "pitch", "keys": [{"time": 0, "value": 0.1}]},
+     {"joint": "hand_l", "channel": "rotation", "keys": [{"time": 0, "value": 0}]},
+     {"joint": "hand_l", "channel": "pitch", "keys": [{"time": 0, "value": 0}]}
+    ]},
+    {"clip_id": "reach_hip_l", "duration": 0.8, "loop": true, "tracks": [
+     {"joint": "torso", "channel": "rotation", "keys": [{"time": 0, "value": -0.35}]},
+     {"joint": "head", "channel": "rotation", "keys": [{"time": 0, "value": 0.35}]},
+     {"joint": "shoulder_r", "channel": "rotation", "keys": [{"time": 0, "value": -1.039}]},
+     {"joint": "shoulder_r", "channel": "pitch", "keys": [{"time": 0, "value": -0.851}]},
+     {"joint": "elbow_r", "channel": "rotation", "keys": [{"time": 0, "value": -0.08}]},
+     {"joint": "elbow_r", "channel": "pitch", "keys": [{"time": 0, "value": 0.085}]},
+     {"joint": "hand_r", "channel": "rotation", "keys": [{"time": 0, "value": 0}]},
+     {"joint": "hand_r", "channel": "pitch", "keys": [{"time": 0, "value": 0}]},
+     {"joint": "shoulder_l", "channel": "rotation", "keys": [{"time": 0, "value": 0.4}]},
+     {"joint": "shoulder_l", "channel": "pitch", "keys": [{"time": 0, "value": -1.6513}]},
+     {"joint": "elbow_l", "channel": "rotation", "keys": [{"time": 0, "value": 0}]},
+     {"joint": "elbow_l", "channel": "pitch", "keys": [{"time": 0, "value": 0.1}]},
+     {"joint": "hand_l", "channel": "rotation", "keys": [{"time": 0, "value": 0}]},
+     {"joint": "hand_l", "channel": "pitch", "keys": [{"time": 0, "value": 0}]}
+    ]},
+    {"clip_id": "reach_belt", "duration": 0.8, "loop": true, "tracks": [
+     {"joint": "torso", "channel": "rotation", "keys": [{"time": 0, "value": 0}]},
+     {"joint": "head", "channel": "rotation", "keys": [{"time": 0, "value": 0}]},
+     {"joint": "shoulder_r", "channel": "rotation", "keys": [{"time": 0, "value": 1.255}]},
+     {"joint": "shoulder_r", "channel": "pitch", "keys": [{"time": 0, "value": -1.601}]},
+     {"joint": "elbow_r", "channel": "rotation", "keys": [{"time": 0, "value": 0.2}]},
+     {"joint": "elbow_r", "channel": "pitch", "keys": [{"time": 0, "value": 0.323}]},
+     {"joint": "hand_r", "channel": "rotation", "keys": [{"time": 0, "value": 0}]},
+     {"joint": "hand_r", "channel": "pitch", "keys": [{"time": 0, "value": 0}]},
+     {"joint": "shoulder_l", "channel": "rotation", "keys": [{"time": 0, "value": -1.255}]},
+     {"joint": "shoulder_l", "channel": "pitch", "keys": [{"time": 0, "value": -1.601}]},
+     {"joint": "elbow_l", "channel": "rotation", "keys": [{"time": 0, "value": -0.2}]},
+     {"joint": "elbow_l", "channel": "pitch", "keys": [{"time": 0, "value": 0.323}]},
+     {"joint": "hand_l", "channel": "rotation", "keys": [{"time": 0, "value": 0}]},
+     {"joint": "hand_l", "channel": "pitch", "keys": [{"time": 0, "value": 0}]}
+    ]},
+    {"clip_id": "knuckle_guard", "duration": 0.8, "loop": true, "tracks": [
+     {"joint": "torso", "channel": "rotation", "keys": [{"time": 0, "value": 0.5}]},
+     {"joint": "head", "channel": "rotation", "keys": [{"time": 0, "value": -0.5}]},
+     {"joint": "shoulder_l", "channel": "rotation", "keys": [{"time": 0, "value": -0.299}]},
+     {"joint": "shoulder_l", "channel": "pitch", "keys": [{"time": 0, "value": -0.611}]},
+     {"joint": "elbow_l", "channel": "rotation", "keys": [{"time": 0, "value": 0.545}]},
+     {"joint": "elbow_l", "channel": "pitch", "keys": [{"time": 0, "value": 1.624}]},
+     {"joint": "hand_l", "channel": "rotation", "keys": [{"time": 0, "value": -0.2}]},
+     {"joint": "hand_l", "channel": "pitch", "keys": [{"time": 0, "value": -0.4}]},
+     {"joint": "shoulder_r", "channel": "rotation", "keys": [{"time": 0, "value": -0.213}]},
+     {"joint": "shoulder_r", "channel": "pitch", "keys": [{"time": 0, "value": -0.198}]},
+     {"joint": "elbow_r", "channel": "rotation", "keys": [{"time": 0, "value": -1.603}]},
+     {"joint": "elbow_r", "channel": "pitch", "keys": [{"time": 0, "value": 1.041}]},
+     {"joint": "hand_r", "channel": "rotation", "keys": [{"time": 0, "value": 0.9}]},
+     {"joint": "hand_r", "channel": "pitch", "keys": [{"time": 0, "value": -0.4}]}
+    ]},
+    {"clip_id": "stance_boxing", "duration": 0.8, "loop": true, "tracks": [
+     {"joint": "pelvis", "channel": "rotation", "keys": [{"time": 0.0, "value": 0.45}, {"time": 0.4, "value": 0.45}, {"time": 0.8, "value": 0.45}]},
+     {"joint": "pelvis", "channel": "position", "keys": [{"time": 0.0, "value": [-1.5, 0]}, {"time": 0.4, "value": [-0.9, 0]}, {"time": 0.8, "value": [-1.5, 0]}]},
+     {"joint": "hip_l", "channel": "rotation", "keys": [{"time": 0.0, "value": -0.667}, {"time": 0.4, "value": -0.667}, {"time": 0.8, "value": -0.667}]},
+     {"joint": "hip_l", "channel": "pitch", "keys": [{"time": 0.0, "value": -1.325}, {"time": 0.4, "value": -1.325}, {"time": 0.8, "value": -1.325}]},
+     {"joint": "knee_l", "channel": "pitch", "keys": [{"time": 0.0, "value": -0.25}, {"time": 0.4, "value": -0.31}, {"time": 0.8, "value": -0.25}]},
+     {"joint": "foot_l", "channel": "pitch", "keys": [{"time": 0.0, "value": 1.575}, {"time": 0.4, "value": 1.635}, {"time": 0.8, "value": 1.575}]},
+     {"joint": "foot_l", "channel": "rotation", "keys": [{"time": 0.0, "value": 0.067}, {"time": 0.4, "value": 0.067}, {"time": 0.8, "value": 0.067}]},
+     {"joint": "hip_r", "channel": "rotation", "keys": [{"time": 0.0, "value": -1.046}, {"time": 0.4, "value": -1.046}, {"time": 0.8, "value": -1.046}]},
+     {"joint": "hip_r", "channel": "pitch", "keys": [{"time": 0.0, "value": -1.538}, {"time": 0.4, "value": -1.538}, {"time": 0.8, "value": -1.538}]},
+     {"joint": "knee_r", "channel": "pitch", "keys": [{"time": 0.0, "value": -0.25}, {"time": 0.4, "value": -0.31}, {"time": 0.8, "value": -0.25}]},
+     {"joint": "foot_r", "channel": "pitch", "keys": [{"time": 0.0, "value": 1.788}, {"time": 0.4, "value": 1.848}, {"time": 0.8, "value": 1.788}]},
+     {"joint": "foot_r", "channel": "rotation", "keys": [{"time": 0.0, "value": 1.346}, {"time": 0.4, "value": 1.346}, {"time": 0.8, "value": 1.346}]}
+    ]},
+    {"clip_id": "stance_pistol", "duration": 0.8, "loop": true, "tracks": [
+     {"joint": "pelvis", "channel": "rotation", "keys": [{"time": 0, "value": 0.15}]},
+     {"joint": "pelvis", "channel": "position", "keys": [{"time": 0, "value": [-1, 0]}]},
+     {"joint": "hip_l", "channel": "rotation", "keys": [{"time": 0, "value": 2.788}]},
+     {"joint": "hip_l", "channel": "pitch", "keys": [{"time": 0, "value": -1.574}]},
+     {"joint": "knee_l", "channel": "pitch", "keys": [{"time": 0, "value": -0.15}]},
+     {"joint": "foot_l", "channel": "pitch", "keys": [{"time": 0, "value": 1.724}]},
+     {"joint": "foot_l", "channel": "rotation", "keys": [{"time": 0, "value": -2.988}]},
+     {"joint": "hip_r", "channel": "rotation", "keys": [{"time": 0, "value": -0.922}]},
+     {"joint": "hip_r", "channel": "pitch", "keys": [{"time": 0, "value": -1.536}]},
+     {"joint": "knee_r", "channel": "pitch", "keys": [{"time": 0, "value": -0.15}]},
+     {"joint": "foot_r", "channel": "pitch", "keys": [{"time": 0, "value": 1.686}]},
+     {"joint": "foot_r", "channel": "rotation", "keys": [{"time": 0, "value": 1.022}]}
+    ]},
+    {"clip_id": "stance_rifle", "duration": 0.8, "loop": true, "tracks": [
+     {"joint": "pelvis", "channel": "rotation", "keys": [{"time": 0, "value": 0.6}]},
+     {"joint": "pelvis", "channel": "position", "keys": [{"time": 0, "value": [-2, 0.5]}]},
+     {"joint": "hip_l", "channel": "rotation", "keys": [{"time": 0, "value": -0.808}]},
+     {"joint": "hip_l", "channel": "pitch", "keys": [{"time": 0, "value": -1.355}]},
+     {"joint": "knee_l", "channel": "pitch", "keys": [{"time": 0, "value": -0.2}]},
+     {"joint": "foot_l", "channel": "pitch", "keys": [{"time": 0, "value": 1.555}]},
+     {"joint": "foot_l", "channel": "rotation", "keys": [{"time": 0, "value": 0.308}]},
+     {"joint": "hip_r", "channel": "rotation", "keys": [{"time": 0, "value": -1.269}]},
+     {"joint": "hip_r", "channel": "pitch", "keys": [{"time": 0, "value": -1.556}]},
+     {"joint": "knee_r", "channel": "pitch", "keys": [{"time": 0, "value": -0.15}]},
+     {"joint": "foot_r", "channel": "pitch", "keys": [{"time": 0, "value": 1.706}]},
+     {"joint": "foot_r", "channel": "rotation", "keys": [{"time": 0, "value": 1.669}]}
+    ]},
+    {"clip_id": "stance_sniper", "duration": 0.8, "loop": true, "tracks": [
+     {"joint": "pelvis", "channel": "rotation", "keys": [{"time": 0, "value": 0.75}]},
+     {"joint": "pelvis", "channel": "position", "keys": [{"time": 0, "value": [-2, 0.5]}]},
+     {"joint": "hip_l", "channel": "rotation", "keys": [{"time": 0, "value": 2.153}]},
+     {"joint": "hip_l", "channel": "pitch", "keys": [{"time": 0, "value": -1.577}]},
+     {"joint": "knee_l", "channel": "pitch", "keys": [{"time": 0, "value": -0.2}]},
+     {"joint": "foot_l", "channel": "pitch", "keys": [{"time": 0, "value": 1.777}]},
+     {"joint": "foot_l", "channel": "rotation", "keys": [{"time": 0, "value": -2.703}]},
+     {"joint": "hip_r", "channel": "rotation", "keys": [{"time": 0, "value": -1.749}]},
+     {"joint": "hip_r", "channel": "pitch", "keys": [{"time": 0, "value": -1.554}]},
+     {"joint": "knee_r", "channel": "pitch", "keys": [{"time": 0, "value": -0.15}]},
+     {"joint": "foot_r", "channel": "pitch", "keys": [{"time": 0, "value": 1.704}]},
+     {"joint": "foot_r", "channel": "rotation", "keys": [{"time": 0, "value": 2.099}]}
+    ]},
+    {"clip_id": "stance_blade", "duration": 0.8, "loop": true, "tracks": [
+     {"joint": "pelvis", "channel": "rotation", "keys": [{"time": 0, "value": 0.35}]},
+     {"joint": "pelvis", "channel": "position", "keys": [{"time": 0, "value": [-1, 0]}]},
+     {"joint": "hip_l", "channel": "rotation", "keys": [{"time": 0, "value": -0.677}]},
+     {"joint": "hip_l", "channel": "pitch", "keys": [{"time": 0, "value": -1.246}]},
+     {"joint": "knee_l", "channel": "pitch", "keys": [{"time": 0, "value": -0.3}]},
+     {"joint": "foot_l", "channel": "pitch", "keys": [{"time": 0, "value": 1.546}]},
+     {"joint": "foot_l", "channel": "rotation", "keys": [{"time": 0, "value": 0.227}]},
+     {"joint": "hip_r", "channel": "rotation", "keys": [{"time": 0, "value": -0.964}]},
+     {"joint": "hip_r", "channel": "pitch", "keys": [{"time": 0, "value": -1.544}]},
+     {"joint": "knee_r", "channel": "pitch", "keys": [{"time": 0, "value": -0.3}]},
+     {"joint": "foot_r", "channel": "pitch", "keys": [{"time": 0, "value": 1.844}]},
+     {"joint": "foot_r", "channel": "rotation", "keys": [{"time": 0, "value": 1.214}]}
+    ]},
+    {"clip_id": "unarmed_jab_hips", "duration": 0.22, "loop": false, "tracks": [
+     {"joint": "pelvis", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.025, "value": -0.114}, {"time": 0.052, "value": 0.108}, {"time": 0.075, "value": 0.189}, {"time": 0.095, "value": 0.189}, {"time": 0.124, "value": 0.15}, {"time": 0.22, "value": 0}]},
+     {"joint": "foot_r", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.025, "value": -0.114}, {"time": 0.052, "value": 0}, {"time": 0.075, "value": 0}, {"time": 0.095, "value": 0}, {"time": 0.124, "value": 0}, {"time": 0.22, "value": 0}]},
+     {"joint": "foot_l", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.025, "value": 0}, {"time": 0.052, "value": 0.108}, {"time": 0.075, "value": 0.189}, {"time": 0.095, "value": 0.189}, {"time": 0.124, "value": 0.15}, {"time": 0.22, "value": 0}]},
+     {"joint": "pelvis", "channel": "position", "keys": [{"time": 0, "value": [0, 0]}, {"time": 0.025, "value": [-0.5, -0.1]}, {"time": 0.052, "value": [0.9, -0.1]}, {"time": 0.075, "value": [1.625, -0.3]}, {"time": 0.095, "value": [1.625, -0.3]}, {"time": 0.124, "value": [1.275, -0.25]}, {"time": 0.22, "value": [0, 0]}]}
+    ]},
+    {"clip_id": "unarmed_cross_hips", "duration": 0.27, "loop": false, "tracks": [
+     {"joint": "pelvis", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.055, "value": 0.222}, {"time": 0.089, "value": -0.258}, {"time": 0.115, "value": -0.402}, {"time": 0.14, "value": -0.402}, {"time": 0.174, "value": -0.306}, {"time": 0.27, "value": 0}]},
+     {"joint": "foot_r", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.055, "value": 0}, {"time": 0.089, "value": -0.258}, {"time": 0.115, "value": -0.402}, {"time": 0.14, "value": -0.402}, {"time": 0.174, "value": -0.306}, {"time": 0.27, "value": 0}]},
+     {"joint": "foot_l", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.055, "value": 0.222}, {"time": 0.089, "value": 0}, {"time": 0.115, "value": 0}, {"time": 0.14, "value": 0}, {"time": 0.174, "value": 0}, {"time": 0.27, "value": 0}]},
+     {"joint": "pelvis", "channel": "position", "keys": [{"time": 0, "value": [0, 0]}, {"time": 0.055, "value": [-1.05, 0.375]}, {"time": 0.089, "value": [1.325, 0.125]}, {"time": 0.115, "value": [2, 0.225]}, {"time": 0.14, "value": [2, 0.225]}, {"time": 0.174, "value": [1.6, 0.175]}, {"time": 0.27, "value": [0, 0]}]}
+    ]},
+    {"clip_id": "unarmed_hook_hips", "duration": 0.29, "loop": false, "tracks": [
+     {"joint": "pelvis", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.07, "value": -0.228}, {"time": 0.105, "value": 0.072}, {"time": 0.13, "value": 0.366}, {"time": 0.18, "value": 0.45}, {"time": 0.29, "value": 0}]},
+     {"joint": "foot_r", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.07, "value": -0.228}, {"time": 0.105, "value": 0}, {"time": 0.13, "value": 0}, {"time": 0.18, "value": 0}, {"time": 0.29, "value": 0}]},
+     {"joint": "foot_l", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.07, "value": 0}, {"time": 0.105, "value": 0.072}, {"time": 0.13, "value": 0.366}, {"time": 0.18, "value": 0.45}, {"time": 0.29, "value": 0}]},
+     {"joint": "pelvis", "channel": "position", "keys": [{"time": 0, "value": [0, 0]}, {"time": 0.07, "value": [-0.95, -0.35]}, {"time": 0.105, "value": [0.6, -0.15]}, {"time": 0.13, "value": [1.45, 0.325]}, {"time": 0.18, "value": [1.25, 0.575]}, {"time": 0.29, "value": [0, 0]}]}
+    ]},
+    {"clip_id": "unarmed_uppercut_hips", "duration": 0.34, "loop": false, "tracks": [
+     {"joint": "pelvis", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.08, "value": 0.222}, {"time": 0.118, "value": -0.144}, {"time": 0.15, "value": -0.294}, {"time": 0.19, "value": -0.342}, {"time": 0.34, "value": 0}]},
+     {"joint": "foot_r", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.08, "value": 0}, {"time": 0.118, "value": -0.144}, {"time": 0.15, "value": -0.294}, {"time": 0.19, "value": -0.342}, {"time": 0.34, "value": 0}]},
+     {"joint": "foot_l", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.08, "value": 0.222}, {"time": 0.118, "value": 0}, {"time": 0.15, "value": 0}, {"time": 0.19, "value": 0}, {"time": 0.34, "value": 0}]},
+     {"joint": "pelvis", "channel": "position", "keys": [{"time": 0, "value": [0, 0]}, {"time": 0.08, "value": [-1.15, 0.325]}, {"time": 0.118, "value": [0.875, -0.05]}, {"time": 0.15, "value": [1.5, -0.375]}, {"time": 0.19, "value": [1.65, -0.45]}, {"time": 0.34, "value": [0, 0]}]}
+    ]},
+    {"clip_id": "punch_left_hips", "duration": 0.25, "loop": false, "tracks": [
+     {"joint": "pelvis", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.016667, "value": 0.25}, {"time": 0.033333, "value": 0.4}, {"time": 0.05, "value": 0.45}, {"time": 0.066667, "value": 0.45}, {"time": 0.083333, "value": 0.45}, {"time": 0.1, "value": 0.431}, {"time": 0.116667, "value": 0.38}, {"time": 0.133333, "value": 0.308}, {"time": 0.15, "value": 0.225}, {"time": 0.166667, "value": 0.142}, {"time": 0.183333, "value": 0.07}, {"time": 0.2, "value": 0.019}, {"time": 0.216667, "value": 0}, {"time": 0.233333, "value": 0}, {"time": 0.25, "value": 0}]},
+     {"joint": "foot_r", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.016667, "value": 0}, {"time": 0.033333, "value": 0}, {"time": 0.05, "value": 0}, {"time": 0.066667, "value": 0}, {"time": 0.083333, "value": 0}, {"time": 0.1, "value": 0}, {"time": 0.116667, "value": 0}, {"time": 0.133333, "value": 0}, {"time": 0.15, "value": 0}, {"time": 0.166667, "value": 0}, {"time": 0.183333, "value": 0}, {"time": 0.2, "value": 0}, {"time": 0.216667, "value": 0}, {"time": 0.233333, "value": 0}, {"time": 0.25, "value": 0}]},
+     {"joint": "foot_l", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.016667, "value": 0.25}, {"time": 0.033333, "value": 0.4}, {"time": 0.05, "value": 0.45}, {"time": 0.066667, "value": 0.45}, {"time": 0.083333, "value": 0.45}, {"time": 0.1, "value": 0.431}, {"time": 0.116667, "value": 0.38}, {"time": 0.133333, "value": 0.308}, {"time": 0.15, "value": 0.225}, {"time": 0.166667, "value": 0.142}, {"time": 0.183333, "value": 0.07}, {"time": 0.2, "value": 0.019}, {"time": 0.216667, "value": 0}, {"time": 0.233333, "value": 0}, {"time": 0.25, "value": 0}]},
+     {"joint": "pelvis", "channel": "position", "keys": [{"time": 0, "value": [0, 0]}, {"time": 0.016667, "value": [-0.833, 0]}, {"time": 0.033333, "value": [-1.333, 0]}, {"time": 0.05, "value": [-1.5, 0]}, {"time": 0.066667, "value": [-1.5, 0]}, {"time": 0.083333, "value": [-1.5, 0]}, {"time": 0.1, "value": [-1.436, 0]}, {"time": 0.116667, "value": [-1.266, 0]}, {"time": 0.133333, "value": [-1.025, 0]}, {"time": 0.15, "value": [-0.75, 0]}, {"time": 0.166667, "value": [-0.475, 0]}, {"time": 0.183333, "value": [-0.234, 0]}, {"time": 0.2, "value": [-0.064, 0]}, {"time": 0.216667, "value": [0, 0]}, {"time": 0.233333, "value": [0, 0]}, {"time": 0.25, "value": [0, 0]}]}
+    ]},
+    {"clip_id": "punch_right_hips", "duration": 0.25, "loop": false, "tracks": [
+     {"joint": "pelvis", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.016667, "value": -0.25}, {"time": 0.033333, "value": -0.4}, {"time": 0.05, "value": -0.45}, {"time": 0.066667, "value": -0.45}, {"time": 0.083333, "value": -0.45}, {"time": 0.1, "value": -0.431}, {"time": 0.116667, "value": -0.38}, {"time": 0.133333, "value": -0.308}, {"time": 0.15, "value": -0.225}, {"time": 0.166667, "value": -0.142}, {"time": 0.183333, "value": -0.07}, {"time": 0.2, "value": -0.019}, {"time": 0.216667, "value": 0}, {"time": 0.233333, "value": 0}, {"time": 0.25, "value": 0}]},
+     {"joint": "foot_r", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.016667, "value": -0.25}, {"time": 0.033333, "value": -0.4}, {"time": 0.05, "value": -0.45}, {"time": 0.066667, "value": -0.45}, {"time": 0.083333, "value": -0.45}, {"time": 0.1, "value": -0.431}, {"time": 0.116667, "value": -0.38}, {"time": 0.133333, "value": -0.308}, {"time": 0.15, "value": -0.225}, {"time": 0.166667, "value": -0.142}, {"time": 0.183333, "value": -0.07}, {"time": 0.2, "value": -0.019}, {"time": 0.216667, "value": 0}, {"time": 0.233333, "value": 0}, {"time": 0.25, "value": 0}]},
+     {"joint": "foot_l", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.016667, "value": 0}, {"time": 0.033333, "value": 0}, {"time": 0.05, "value": 0}, {"time": 0.066667, "value": 0}, {"time": 0.083333, "value": 0}, {"time": 0.1, "value": 0}, {"time": 0.116667, "value": 0}, {"time": 0.133333, "value": 0}, {"time": 0.15, "value": 0}, {"time": 0.166667, "value": 0}, {"time": 0.183333, "value": 0}, {"time": 0.2, "value": 0}, {"time": 0.216667, "value": 0}, {"time": 0.233333, "value": 0}, {"time": 0.25, "value": 0}]},
+     {"joint": "pelvis", "channel": "position", "keys": [{"time": 0, "value": [0, 0]}, {"time": 0.016667, "value": [-0.833, 0]}, {"time": 0.033333, "value": [-1.333, 0]}, {"time": 0.05, "value": [-1.5, 0]}, {"time": 0.066667, "value": [-1.5, 0]}, {"time": 0.083333, "value": [-1.5, 0]}, {"time": 0.1, "value": [-1.436, 0]}, {"time": 0.116667, "value": [-1.266, 0]}, {"time": 0.133333, "value": [-1.025, 0]}, {"time": 0.15, "value": [-0.75, 0]}, {"time": 0.166667, "value": [-0.475, 0]}, {"time": 0.183333, "value": [-0.234, 0]}, {"time": 0.2, "value": [-0.064, 0]}, {"time": 0.216667, "value": [0, 0]}, {"time": 0.233333, "value": [0, 0]}, {"time": 0.25, "value": [0, 0]}]}
+    ]},
+    {"clip_id": "haymaker_left_hips", "duration": 0.25, "loop": false, "tracks": [
+     {"joint": "pelvis", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.016667, "value": -0.039}, {"time": 0.033333, "value": -0.178}, {"time": 0.05, "value": -0.27}, {"time": 0.066667, "value": -0.029}, {"time": 0.083333, "value": 0.419}, {"time": 0.1, "value": 0.66}, {"time": 0.116667, "value": 0.705}, {"time": 0.133333, "value": 0.75}, {"time": 0.15, "value": 0.708}, {"time": 0.166667, "value": 0.601}, {"time": 0.183333, "value": 0.455}, {"time": 0.2, "value": 0.295}, {"time": 0.216667, "value": 0.149}, {"time": 0.233333, "value": 0.042}, {"time": 0.25, "value": 0}]},
+     {"joint": "foot_r", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.016667, "value": -0.039}, {"time": 0.033333, "value": -0.178}, {"time": 0.05, "value": -0.27}, {"time": 0.066667, "value": -0.029}, {"time": 0.083333, "value": 0}, {"time": 0.1, "value": 0}, {"time": 0.116667, "value": 0}, {"time": 0.133333, "value": 0}, {"time": 0.15, "value": 0}, {"time": 0.166667, "value": 0}, {"time": 0.183333, "value": 0}, {"time": 0.2, "value": 0}, {"time": 0.216667, "value": 0}, {"time": 0.233333, "value": 0}, {"time": 0.25, "value": 0}]},
+     {"joint": "foot_l", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.016667, "value": 0}, {"time": 0.033333, "value": 0}, {"time": 0.05, "value": 0}, {"time": 0.066667, "value": 0}, {"time": 0.083333, "value": 0.419}, {"time": 0.1, "value": 0.66}, {"time": 0.116667, "value": 0.705}, {"time": 0.133333, "value": 0.75}, {"time": 0.15, "value": 0.708}, {"time": 0.166667, "value": 0.601}, {"time": 0.183333, "value": 0.455}, {"time": 0.2, "value": 0.295}, {"time": 0.216667, "value": 0.149}, {"time": 0.233333, "value": 0.042}, {"time": 0.25, "value": 0}]},
+     {"joint": "pelvis", "channel": "position", "keys": [{"time": 0, "value": [0, 0]}, {"time": 0.016667, "value": [-0.115, 0]}, {"time": 0.033333, "value": [-0.527, 0]}, {"time": 0.05, "value": [-0.8, 0]}, {"time": 0.066667, "value": [-0.074, 0]}, {"time": 0.083333, "value": [1.274, 0]}, {"time": 0.1, "value": [2, 0]}, {"time": 0.116667, "value": [2, 0]}, {"time": 0.133333, "value": [2, 0]}, {"time": 0.15, "value": [1.889, 0]}, {"time": 0.166667, "value": [1.603, 0]}, {"time": 0.183333, "value": [1.213, 0]}, {"time": 0.2, "value": [0.787, 0]}, {"time": 0.216667, "value": [0.397, 0]}, {"time": 0.233333, "value": [0.111, 0]}, {"time": 0.25, "value": [0, 0]}]}
+    ]},
+    {"clip_id": "haymaker_right_hips", "duration": 0.25, "loop": false, "tracks": [
+     {"joint": "pelvis", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.016667, "value": 0.039}, {"time": 0.033333, "value": 0.178}, {"time": 0.05, "value": 0.27}, {"time": 0.066667, "value": 0.029}, {"time": 0.083333, "value": -0.419}, {"time": 0.1, "value": -0.66}, {"time": 0.116667, "value": -0.705}, {"time": 0.133333, "value": -0.75}, {"time": 0.15, "value": -0.708}, {"time": 0.166667, "value": -0.601}, {"time": 0.183333, "value": -0.455}, {"time": 0.2, "value": -0.295}, {"time": 0.216667, "value": -0.149}, {"time": 0.233333, "value": -0.042}, {"time": 0.25, "value": 0}]},
+     {"joint": "foot_r", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.016667, "value": 0}, {"time": 0.033333, "value": 0}, {"time": 0.05, "value": 0}, {"time": 0.066667, "value": 0}, {"time": 0.083333, "value": -0.419}, {"time": 0.1, "value": -0.66}, {"time": 0.116667, "value": -0.705}, {"time": 0.133333, "value": -0.75}, {"time": 0.15, "value": -0.708}, {"time": 0.166667, "value": -0.601}, {"time": 0.183333, "value": -0.455}, {"time": 0.2, "value": -0.295}, {"time": 0.216667, "value": -0.149}, {"time": 0.233333, "value": -0.042}, {"time": 0.25, "value": 0}]},
+     {"joint": "foot_l", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.016667, "value": 0.039}, {"time": 0.033333, "value": 0.178}, {"time": 0.05, "value": 0.27}, {"time": 0.066667, "value": 0.029}, {"time": 0.083333, "value": 0}, {"time": 0.1, "value": 0}, {"time": 0.116667, "value": 0}, {"time": 0.133333, "value": 0}, {"time": 0.15, "value": 0}, {"time": 0.166667, "value": 0}, {"time": 0.183333, "value": 0}, {"time": 0.2, "value": 0}, {"time": 0.216667, "value": 0}, {"time": 0.233333, "value": 0}, {"time": 0.25, "value": 0}]},
+     {"joint": "pelvis", "channel": "position", "keys": [{"time": 0, "value": [0, 0]}, {"time": 0.016667, "value": [-0.115, 0]}, {"time": 0.033333, "value": [-0.527, 0]}, {"time": 0.05, "value": [-0.8, 0]}, {"time": 0.066667, "value": [-0.074, 0]}, {"time": 0.083333, "value": [1.274, 0]}, {"time": 0.1, "value": [2, 0]}, {"time": 0.116667, "value": [2, 0]}, {"time": 0.133333, "value": [2, 0]}, {"time": 0.15, "value": [1.889, 0]}, {"time": 0.166667, "value": [1.603, 0]}, {"time": 0.183333, "value": [1.213, 0]}, {"time": 0.2, "value": [0.787, 0]}, {"time": 0.216667, "value": [0.397, 0]}, {"time": 0.233333, "value": [0.111, 0]}, {"time": 0.25, "value": [0, 0]}]}
+    ]},
+    {"clip_id": "slash_left_hips", "duration": 0.22, "loop": false, "tracks": [
+     {"joint": "pelvis", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.009167, "value": -0.03}, {"time": 0.018333, "value": -0.084}, {"time": 0.0264, "value": -0.108}, {"time": 0.0275, "value": -0.108}, {"time": 0.036667, "value": -0.108}, {"time": 0.045833, "value": -0.106}, {"time": 0.055, "value": -0.1}, {"time": 0.064167, "value": -0.088}, {"time": 0.073333, "value": -0.066}, {"time": 0.0825, "value": -0.037}, {"time": 0.091667, "value": -0.003}, {"time": 0.0924, "value": 0}, {"time": 0.100833, "value": 0.032}, {"time": 0.11, "value": 0.062}, {"time": 0.119167, "value": 0.085}, {"time": 0.128333, "value": 0.099}, {"time": 0.1375, "value": 0.106}, {"time": 0.146667, "value": 0.108}, {"time": 0.155833, "value": 0.108}, {"time": 0.1584, "value": 0.108}, {"time": 0.165, "value": 0.105}, {"time": 0.174167, "value": 0.09}, {"time": 0.183333, "value": 0.069}, {"time": 0.1925, "value": 0.045}, {"time": 0.201667, "value": 0.023}, {"time": 0.210833, "value": 0.006}, {"time": 0.22, "value": 0}]},
+     {"joint": "foot_r", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.009167, "value": -0.03}, {"time": 0.018333, "value": -0.084}, {"time": 0.0264, "value": -0.108}, {"time": 0.0275, "value": -0.108}, {"time": 0.036667, "value": -0.108}, {"time": 0.045833, "value": -0.106}, {"time": 0.055, "value": -0.1}, {"time": 0.064167, "value": -0.088}, {"time": 0.073333, "value": -0.066}, {"time": 0.0825, "value": -0.037}, {"time": 0.091667, "value": -0.003}, {"time": 0.0924, "value": 0}, {"time": 0.100833, "value": 0}, {"time": 0.11, "value": 0}, {"time": 0.119167, "value": 0}, {"time": 0.128333, "value": 0}, {"time": 0.1375, "value": 0}, {"time": 0.146667, "value": 0}, {"time": 0.155833, "value": 0}, {"time": 0.1584, "value": 0}, {"time": 0.165, "value": 0}, {"time": 0.174167, "value": 0}, {"time": 0.183333, "value": 0}, {"time": 0.1925, "value": 0}, {"time": 0.201667, "value": 0}, {"time": 0.210833, "value": 0}, {"time": 0.22, "value": 0}]},
+     {"joint": "foot_l", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.009167, "value": 0}, {"time": 0.018333, "value": 0}, {"time": 0.0264, "value": 0}, {"time": 0.0275, "value": 0}, {"time": 0.036667, "value": 0}, {"time": 0.045833, "value": 0}, {"time": 0.055, "value": 0}, {"time": 0.064167, "value": 0}, {"time": 0.073333, "value": 0}, {"time": 0.0825, "value": 0}, {"time": 0.091667, "value": 0}, {"time": 0.0924, "value": 0}, {"time": 0.100833, "value": 0.032}, {"time": 0.11, "value": 0.062}, {"time": 0.119167, "value": 0.085}, {"time": 0.128333, "value": 0.099}, {"time": 0.1375, "value": 0.106}, {"time": 0.146667, "value": 0.108}, {"time": 0.155833, "value": 0.108}, {"time": 0.1584, "value": 0.108}, {"time": 0.165, "value": 0.105}, {"time": 0.174167, "value": 0.09}, {"time": 0.183333, "value": 0.069}, {"time": 0.1925, "value": 0.045}, {"time": 0.201667, "value": 0.023}, {"time": 0.210833, "value": 0.006}, {"time": 0.22, "value": 0}]}
+    ]},
+    {"clip_id": "slash_right_hips", "duration": 0.22, "loop": false, "tracks": [
+     {"joint": "pelvis", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.009167, "value": 0.03}, {"time": 0.018333, "value": 0.084}, {"time": 0.0264, "value": 0.108}, {"time": 0.0275, "value": 0.108}, {"time": 0.036667, "value": 0.108}, {"time": 0.045833, "value": 0.106}, {"time": 0.055, "value": 0.1}, {"time": 0.064167, "value": 0.088}, {"time": 0.073333, "value": 0.066}, {"time": 0.0825, "value": 0.037}, {"time": 0.091667, "value": 0.003}, {"time": 0.0924, "value": 0}, {"time": 0.100833, "value": -0.032}, {"time": 0.11, "value": -0.062}, {"time": 0.119167, "value": -0.085}, {"time": 0.128333, "value": -0.099}, {"time": 0.1375, "value": -0.106}, {"time": 0.146667, "value": -0.108}, {"time": 0.155833, "value": -0.108}, {"time": 0.1584, "value": -0.108}, {"time": 0.165, "value": -0.105}, {"time": 0.174167, "value": -0.09}, {"time": 0.183333, "value": -0.069}, {"time": 0.1925, "value": -0.045}, {"time": 0.201667, "value": -0.023}, {"time": 0.210833, "value": -0.006}, {"time": 0.22, "value": 0}]},
+     {"joint": "foot_r", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.009167, "value": 0}, {"time": 0.018333, "value": 0}, {"time": 0.0264, "value": 0}, {"time": 0.0275, "value": 0}, {"time": 0.036667, "value": 0}, {"time": 0.045833, "value": 0}, {"time": 0.055, "value": 0}, {"time": 0.064167, "value": 0}, {"time": 0.073333, "value": 0}, {"time": 0.0825, "value": 0}, {"time": 0.091667, "value": 0}, {"time": 0.0924, "value": 0}, {"time": 0.100833, "value": -0.032}, {"time": 0.11, "value": -0.062}, {"time": 0.119167, "value": -0.085}, {"time": 0.128333, "value": -0.099}, {"time": 0.1375, "value": -0.106}, {"time": 0.146667, "value": -0.108}, {"time": 0.155833, "value": -0.108}, {"time": 0.1584, "value": -0.108}, {"time": 0.165, "value": -0.105}, {"time": 0.174167, "value": -0.09}, {"time": 0.183333, "value": -0.069}, {"time": 0.1925, "value": -0.045}, {"time": 0.201667, "value": -0.023}, {"time": 0.210833, "value": -0.006}, {"time": 0.22, "value": 0}]},
+     {"joint": "foot_l", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.009167, "value": 0.03}, {"time": 0.018333, "value": 0.084}, {"time": 0.0264, "value": 0.108}, {"time": 0.0275, "value": 0.108}, {"time": 0.036667, "value": 0.108}, {"time": 0.045833, "value": 0.106}, {"time": 0.055, "value": 0.1}, {"time": 0.064167, "value": 0.088}, {"time": 0.073333, "value": 0.066}, {"time": 0.0825, "value": 0.037}, {"time": 0.091667, "value": 0.003}, {"time": 0.0924, "value": 0}, {"time": 0.100833, "value": 0}, {"time": 0.11, "value": 0}, {"time": 0.119167, "value": 0}, {"time": 0.128333, "value": 0}, {"time": 0.1375, "value": 0}, {"time": 0.146667, "value": 0}, {"time": 0.155833, "value": 0}, {"time": 0.1584, "value": 0}, {"time": 0.165, "value": 0}, {"time": 0.174167, "value": 0}, {"time": 0.183333, "value": 0}, {"time": 0.1925, "value": 0}, {"time": 0.201667, "value": 0}, {"time": 0.210833, "value": 0}, {"time": 0.22, "value": 0}]}
+    ]},
+    {"clip_id": "heavy_slash_left_hips", "duration": 0.32, "loop": false, "tracks": [
+     {"joint": "pelvis", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.013333, "value": -0.025}, {"time": 0.026667, "value": -0.087}, {"time": 0.04, "value": -0.162}, {"time": 0.053333, "value": -0.23}, {"time": 0.066667, "value": -0.268}, {"time": 0.0704, "value": -0.27}, {"time": 0.08, "value": -0.27}, {"time": 0.093333, "value": -0.265}, {"time": 0.106667, "value": -0.244}, {"time": 0.12, "value": -0.194}, {"time": 0.133333, "value": -0.11}, {"time": 0.146667, "value": -0.004}, {"time": 0.1472, "value": 0}, {"time": 0.16, "value": 0.102}, {"time": 0.173333, "value": 0.188}, {"time": 0.186667, "value": 0.241}, {"time": 0.2, "value": 0.264}, {"time": 0.213333, "value": 0.27}, {"time": 0.224, "value": 0.27}, {"time": 0.226667, "value": 0.269}, {"time": 0.24, "value": 0.25}, {"time": 0.253333, "value": 0.21}, {"time": 0.266667, "value": 0.157}, {"time": 0.28, "value": 0.102}, {"time": 0.293333, "value": 0.051}, {"time": 0.306667, "value": 0.014}, {"time": 0.32, "value": 0}]},
+     {"joint": "foot_r", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.013333, "value": -0.025}, {"time": 0.026667, "value": -0.087}, {"time": 0.04, "value": -0.162}, {"time": 0.053333, "value": -0.23}, {"time": 0.066667, "value": -0.268}, {"time": 0.0704, "value": -0.27}, {"time": 0.08, "value": -0.27}, {"time": 0.093333, "value": -0.265}, {"time": 0.106667, "value": -0.244}, {"time": 0.12, "value": -0.194}, {"time": 0.133333, "value": -0.11}, {"time": 0.146667, "value": -0.004}, {"time": 0.1472, "value": 0}, {"time": 0.16, "value": 0}, {"time": 0.173333, "value": 0}, {"time": 0.186667, "value": 0}, {"time": 0.2, "value": 0}, {"time": 0.213333, "value": 0}, {"time": 0.224, "value": 0}, {"time": 0.226667, "value": 0}, {"time": 0.24, "value": 0}, {"time": 0.253333, "value": 0}, {"time": 0.266667, "value": 0}, {"time": 0.28, "value": 0}, {"time": 0.293333, "value": 0}, {"time": 0.306667, "value": 0}, {"time": 0.32, "value": 0}]},
+     {"joint": "foot_l", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.013333, "value": 0}, {"time": 0.026667, "value": 0}, {"time": 0.04, "value": 0}, {"time": 0.053333, "value": 0}, {"time": 0.066667, "value": 0}, {"time": 0.0704, "value": 0}, {"time": 0.08, "value": 0}, {"time": 0.093333, "value": 0}, {"time": 0.106667, "value": 0}, {"time": 0.12, "value": 0}, {"time": 0.133333, "value": 0}, {"time": 0.146667, "value": 0}, {"time": 0.1472, "value": 0}, {"time": 0.16, "value": 0.102}, {"time": 0.173333, "value": 0.188}, {"time": 0.186667, "value": 0.241}, {"time": 0.2, "value": 0.264}, {"time": 0.213333, "value": 0.27}, {"time": 0.224, "value": 0.27}, {"time": 0.226667, "value": 0.269}, {"time": 0.24, "value": 0.25}, {"time": 0.253333, "value": 0.21}, {"time": 0.266667, "value": 0.157}, {"time": 0.28, "value": 0.102}, {"time": 0.293333, "value": 0.051}, {"time": 0.306667, "value": 0.014}, {"time": 0.32, "value": 0}]},
+     {"joint": "pelvis", "channel": "position", "keys": [{"time": 0, "value": [0, 0]}, {"time": 0.059, "value": [-0.48, 0]}, {"time": 0.147, "value": [2.8, 0]}, {"time": 0.217, "value": [2.8, 0]}, {"time": 0.32, "value": [0, 0]}]},
+     {"joint": "torso", "channel": "position", "keys": [{"time": 0, "value": [0, 0]}, {"time": 0.059, "value": [-0.6, 0]}, {"time": 0.147, "value": [3.5, 0]}, {"time": 0.217, "value": [3.5, 0]}, {"time": 0.32, "value": [0, 0]}]},
+     {"joint": "torso", "channel": "height", "keys": [{"time": 0, "value": 0}, {"time": 0.059, "value": 0}, {"time": 0.147, "value": -1.4}, {"time": 0.217, "value": -1.4}, {"time": 0.32, "value": 0}]}
+    ]},
+    {"clip_id": "heavy_slash_right_hips", "duration": 0.32, "loop": false, "tracks": [
+     {"joint": "pelvis", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.013333, "value": 0.025}, {"time": 0.026667, "value": 0.087}, {"time": 0.04, "value": 0.162}, {"time": 0.053333, "value": 0.23}, {"time": 0.066667, "value": 0.268}, {"time": 0.0704, "value": 0.27}, {"time": 0.08, "value": 0.27}, {"time": 0.093333, "value": 0.265}, {"time": 0.106667, "value": 0.244}, {"time": 0.12, "value": 0.194}, {"time": 0.133333, "value": 0.11}, {"time": 0.146667, "value": 0.004}, {"time": 0.1472, "value": 0}, {"time": 0.16, "value": -0.102}, {"time": 0.173333, "value": -0.188}, {"time": 0.186667, "value": -0.241}, {"time": 0.2, "value": -0.264}, {"time": 0.213333, "value": -0.27}, {"time": 0.224, "value": -0.27}, {"time": 0.226667, "value": -0.269}, {"time": 0.24, "value": -0.25}, {"time": 0.253333, "value": -0.21}, {"time": 0.266667, "value": -0.157}, {"time": 0.28, "value": -0.102}, {"time": 0.293333, "value": -0.051}, {"time": 0.306667, "value": -0.014}, {"time": 0.32, "value": 0}]},
+     {"joint": "foot_r", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.013333, "value": 0}, {"time": 0.026667, "value": 0}, {"time": 0.04, "value": 0}, {"time": 0.053333, "value": 0}, {"time": 0.066667, "value": 0}, {"time": 0.0704, "value": 0}, {"time": 0.08, "value": 0}, {"time": 0.093333, "value": 0}, {"time": 0.106667, "value": 0}, {"time": 0.12, "value": 0}, {"time": 0.133333, "value": 0}, {"time": 0.146667, "value": 0}, {"time": 0.1472, "value": 0}, {"time": 0.16, "value": -0.102}, {"time": 0.173333, "value": -0.188}, {"time": 0.186667, "value": -0.241}, {"time": 0.2, "value": -0.264}, {"time": 0.213333, "value": -0.27}, {"time": 0.224, "value": -0.27}, {"time": 0.226667, "value": -0.269}, {"time": 0.24, "value": -0.25}, {"time": 0.253333, "value": -0.21}, {"time": 0.266667, "value": -0.157}, {"time": 0.28, "value": -0.102}, {"time": 0.293333, "value": -0.051}, {"time": 0.306667, "value": -0.014}, {"time": 0.32, "value": 0}]},
+     {"joint": "foot_l", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.013333, "value": 0.025}, {"time": 0.026667, "value": 0.087}, {"time": 0.04, "value": 0.162}, {"time": 0.053333, "value": 0.23}, {"time": 0.066667, "value": 0.268}, {"time": 0.0704, "value": 0.27}, {"time": 0.08, "value": 0.27}, {"time": 0.093333, "value": 0.265}, {"time": 0.106667, "value": 0.244}, {"time": 0.12, "value": 0.194}, {"time": 0.133333, "value": 0.11}, {"time": 0.146667, "value": 0.004}, {"time": 0.1472, "value": 0}, {"time": 0.16, "value": 0}, {"time": 0.173333, "value": 0}, {"time": 0.186667, "value": 0}, {"time": 0.2, "value": 0}, {"time": 0.213333, "value": 0}, {"time": 0.224, "value": 0}, {"time": 0.226667, "value": 0}, {"time": 0.24, "value": 0}, {"time": 0.253333, "value": 0}, {"time": 0.266667, "value": 0}, {"time": 0.28, "value": 0}, {"time": 0.293333, "value": 0}, {"time": 0.306667, "value": 0}, {"time": 0.32, "value": 0}]},
+     {"joint": "pelvis", "channel": "position", "keys": [{"time": 0, "value": [0, 0]}, {"time": 0.059, "value": [-0.48, 0]}, {"time": 0.147, "value": [2.8, 0]}, {"time": 0.217, "value": [2.8, 0]}, {"time": 0.32, "value": [0, 0]}]},
+     {"joint": "torso", "channel": "position", "keys": [{"time": 0, "value": [0, 0]}, {"time": 0.059, "value": [-0.6, 0]}, {"time": 0.147, "value": [3.5, 0]}, {"time": 0.217, "value": [3.5, 0]}, {"time": 0.32, "value": [0, 0]}]},
+     {"joint": "torso", "channel": "height", "keys": [{"time": 0, "value": 0}, {"time": 0.059, "value": 0}, {"time": 0.147, "value": -1.4}, {"time": 0.217, "value": -1.4}, {"time": 0.32, "value": 0}]}
+    ]},
+    {"clip_id": "shot_kick", "duration": 0.3, "loop": false, "tracks": [
+     {"joint": "torso", "channel": "position", "keys": [{"time": 0, "value": [0, 0]}, {"time": 0.035, "value": [-3, 0]}, {"time": 0.12, "value": [-1.6, 0]}, {"time": 0.3, "value": [0, 0]}]},
+     {"joint": "torso", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.035, "value": 0.05}, {"time": 0.3, "value": 0}]},
+     {"joint": "pelvis", "channel": "position", "keys": [{"time": 0, "value": [0, 0]}, {"time": 0.06, "value": [-1.8, 0]}, {"time": 0.16, "value": [-0.9, 0]}, {"time": 0.3, "value": [0, 0]}]}
+    ]},
+    {"clip_id": "carry_sway", "duration": 1, "loop": true, "tracks": [
+     {"joint": "torso", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.25, "value": -0.09}, {"time": 0.5, "value": 0}, {"time": 0.75, "value": 0.09}, {"time": 1, "value": 0}]},
+     {"joint": "torso", "channel": "position", "keys": [{"time": 0, "value": [0, 0.4]}, {"time": 0.25, "value": [0.3, 0]}, {"time": 0.5, "value": [0, -0.4]}, {"time": 0.75, "value": [0.3, 0]}, {"time": 1, "value": [0, 0.4]}]},
+     {"joint": "head", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.25, "value": 0.09}, {"time": 0.5, "value": 0}, {"time": 0.75, "value": -0.09}, {"time": 1, "value": 0}]}
     ]}
    ]
   },
@@ -354,15 +588,15 @@
     {"name": "pelvis", "parent": "root", "position": [-1, 0], "height": "92 cm"},
     {"name": "torso", "parent": "root", "height": "1.2 m"},
     {"name": "head", "parent": "torso", "position": [1, 0], "height": "40 cm", "limits": {"min_rotation": -1.3, "max_rotation": 1.3}},
-    {"name": "shoulder_l", "parent": "torso", "position": [0, -11], "height": "22 cm", "rotation": -0.7854, "pitch": -1.2629},
-    {"name": "elbow_l", "parent": "shoulder_l", "position": [14, 0], "rotation": 1.3045, "pitch": 0.3611},
-    {"name": "hand_l", "parent": "elbow_l", "position": [13, 0], "pitch": 0.9018},
+    {"name": "shoulder_l", "parent": "torso", "position": [0, -11], "height": "22 cm", "rotation": 0.4, "pitch": -1.6513},
+    {"name": "elbow_l", "parent": "shoulder_l", "position": [14, 0]},
+    {"name": "hand_l", "parent": "elbow_l", "position": [13, 0]},
     {"name": "hip_l", "parent": "pelvis", "position": [0, -5], "pitch": -1.5708},
     {"name": "knee_l", "parent": "hip_l", "position": ["44 cm", 0]},
     {"name": "foot_l", "parent": "knee_l", "position": ["42 cm", 0], "pitch": 1.5708},
-    {"name": "shoulder_r", "parent": "torso", "position": [0, 11], "height": "22 cm", "rotation": 0.7854, "pitch": -1.2629},
-    {"name": "elbow_r", "parent": "shoulder_r", "position": [14, 0], "rotation": -1.3045, "pitch": 0.3611},
-    {"name": "hand_r", "parent": "elbow_r", "position": [13, 0], "pitch": 0.9018},
+    {"name": "shoulder_r", "parent": "torso", "position": [0, 11], "height": "22 cm", "rotation": -0.4, "pitch": -1.6513},
+    {"name": "elbow_r", "parent": "shoulder_r", "position": [14, 0]},
+    {"name": "hand_r", "parent": "elbow_r", "position": [13, 0]},
     {"name": "hip_r", "parent": "pelvis", "position": [0, 5], "pitch": -1.5708},
     {"name": "knee_r", "parent": "hip_r", "position": ["44 cm", 0]},
     {"name": "foot_r", "parent": "knee_r", "position": ["42 cm", 0], "pitch": 1.5708},
@@ -406,7 +640,7 @@
        "height": "-30 cm",
        "thickness": "52 cm",
        "steps": [
-        {"shape": "curve", "points": [[6.3, 0], [5.4, 4.84], [3.7, 8.8], [1.505, 12.204], [-2.795, 11.516], [-5.8, 9.4], [-7.8, 3.948], [-7.45, 0], [-7.8, -3.948], [-5.8, -9.4], [-2.795, -11.516], [1.505, -12.204], [3.7, -8.8], [5.4, -4.84]], "fill": "$skin"}
+        {"shape": "curve", "points": "$torso", "fill": "$skin", "stroke": "$outline", "line_width": "$outline_width"}
        ]
       },
       {
@@ -414,8 +648,8 @@
        "height": "-10 cm",
        "thickness": "32 cm",
        "steps": [
-        {"shape": "curve", "points": [[5.9, 0], [5.4, 5.2], [2.9, 10.3], [-1.8, 11.7], [-5.3, 8.5], [-6.2, 3.7], [-6.2, -3.7], [-5.3, -8.5], [-1.8, -11.7], [2.9, -10.3], [5.4, -5.2]], "fill": "$top"},
-        {"shape": "curve", "points": [[5.3, 0], [5.9, 2.4], [5, 4.6], [3.2, 3.8], [2.4, 0], [3.2, -3.8], [5, -4.6], [5.9, -2.4]], "fill": "$skin"},
+        {"shape": "curve", "points": "$torso", "fill": "$top"},
+        {"shape": "curve", "points": [[5.3, 0], [5.9, 2.4], [5, 4.6], [3.2, 3.8], [2.4, 0], [3.2, -3.8], [5, -4.6], [5.9, -2.4]], "fill": "$skin", "stroke": "$outline", "line_width": "$outline_width"},
         {"shape": "line", "points": [[-5.4, -6.5], [-6, 0], [-5.4, 6.5]], "stroke": "$top_seam", "line_width": 0.65}
        ]
       }
@@ -430,7 +664,7 @@
        "height": "-2 cm",
        "thickness": "6 cm",
        "steps": [
-        {"shape": "circle", "radius": 4.3, "fill": "$top"}
+        {"shape": "circle", "radius": "$deltoid", "fill": "$top"}
        ]
       }
      ]
@@ -444,7 +678,7 @@
        "height": "-2 cm",
        "thickness": "6 cm",
        "steps": [
-        {"shape": "circle", "radius": 4.3, "fill": "$top"}
+        {"shape": "circle", "radius": "$deltoid", "fill": "$top"}
        ]
       }
      ]
@@ -455,10 +689,10 @@
      "layers": [
       {
        "layer": 0,
-       "height": "-4 cm",
-       "thickness": "8 cm",
+       "height": "-8 cm",
+       "thickness": "6 cm",
        "steps": [
-        {"shape": "limb", "from": [0, 0], "to": [14, 0], "radii": [3.8, 3.6, 2.75], "belly_at": 0.35, "fill": "$top"}
+        {"shape": "limb", "from": [0, 0], "to": [14, 0], "radii": "$upper_arm", "belly_at": "$upper_arm_belly", "fill": "$top"}
        ]
       }
      ]
@@ -469,10 +703,10 @@
      "layers": [
       {
        "layer": 0,
-       "height": "-4 cm",
-       "thickness": "8 cm",
+       "height": "-8 cm",
+       "thickness": "6 cm",
        "steps": [
-        {"shape": "limb", "from": [0, 0], "to": [14, 0], "radii": [3.8, 3.6, 2.75], "belly_at": 0.35, "fill": "$top"}
+        {"shape": "limb", "from": [0, 0], "to": [14, 0], "radii": "$upper_arm", "belly_at": "$upper_arm_belly", "fill": "$top"}
        ]
       }
      ]
@@ -486,7 +720,7 @@
        "height": "-4 cm",
        "thickness": "8 cm",
        "steps": [
-        {"shape": "limb", "from": [0, 0], "to": [13, 0], "radii": [2.85, 2.95, 2.05], "belly_at": 0.35, "fill": "$top"},
+        {"shape": "limb", "from": [0, 0], "to": [13, 0], "radii": "$forearm", "belly_at": "$forearm_belly", "fill": "$top"},
         {"shape": "line", "points": [[11.9, -1.65], [11.9, 1.65]], "stroke": "$top_seam", "line_width": 0.5}
        ]
       }
@@ -501,7 +735,7 @@
        "height": "-4 cm",
        "thickness": "8 cm",
        "steps": [
-        {"shape": "limb", "from": [0, 0], "to": [13, 0], "radii": [2.85, 2.95, 2.05], "belly_at": 0.35, "fill": "$top"},
+        {"shape": "limb", "from": [0, 0], "to": [13, 0], "radii": "$forearm", "belly_at": "$forearm_belly", "fill": "$top"},
         {"shape": "line", "points": [[11.9, -1.65], [11.9, 1.65]], "stroke": "$top_seam", "line_width": 0.5}
        ]
       }
@@ -526,7 +760,7 @@
        "height": "-6 cm",
        "thickness": "14 cm",
        "steps": [
-        {"shape": "curve", "points": [[2.6, 0], [1.8, 6.16], [-0.6, 10.416], [-3.3, 11.2], [-5.6, 9.632], [-7.75, 4.704], [-7.4, 0], [-7.75, -4.704], [-5.6, -9.632], [-3.3, -11.2], [-0.6, -10.416], [1.8, -6.16]], "fill": "$bottom"},
+        {"shape": "curve", "points": "$pelvis", "fill": "$bottom"},
         {"shape": "line", "points": [[-7.1, -2], [-6.5, 0], [-7.1, 2]], "stroke": "$bottom_seam", "line_width": 0.6},
         {"shape": "line", "points": [[0.8, -6], [1.4, 0], [0.8, 6]], "stroke": "$bottom_seam", "line_width": 0.6}
        ]
@@ -542,7 +776,7 @@
        "height": "-8 cm",
        "thickness": "12 cm",
        "steps": [
-        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": [4.75, 4.55, 3.45], "belly_at": 0.28, "fill": "$skin"}
+        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": "$thigh", "belly_at": "$thigh_belly", "fill": "$skin", "stroke": "$outline", "line_width": "$outline_width"}
        ]
       },
       {
@@ -564,7 +798,7 @@
        "height": "-8 cm",
        "thickness": "12 cm",
        "steps": [
-        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": [4.75, 4.55, 3.45], "belly_at": 0.28, "fill": "$skin"}
+        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": "$thigh", "belly_at": "$thigh_belly", "fill": "$skin", "stroke": "$outline", "line_width": "$outline_width"}
        ]
       },
       {
@@ -586,7 +820,7 @@
        "height": "-8 cm",
        "thickness": "10 cm",
        "steps": [
-        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": [3.45, 3.75, 2.2], "belly_at": 0.3, "fill": "$skin"}
+        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": "$calf", "belly_at": "$calf_belly", "fill": "$skin", "stroke": "$outline", "line_width": "$outline_width"}
        ]
       }
      ]
@@ -600,7 +834,7 @@
        "height": "-8 cm",
        "thickness": "10 cm",
        "steps": [
-        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": [3.45, 3.75, 2.2], "belly_at": 0.3, "fill": "$skin"}
+        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": "$calf", "belly_at": "$calf_belly", "fill": "$skin", "stroke": "$outline", "line_width": "$outline_width"}
        ]
       }
      ]
@@ -624,9 +858,11 @@
        "height": "-6 cm",
        "thickness": "8 cm",
        "steps": [
-        {"shape": "curve", "points": [[-1.2, -1.5], [2.2, -1.9], [6, -0.2], [5.7, 0.75], [2.6, 1.9], [-0.9, 1.1]], "fill": "$shoes"},
-        {"shape": "ellipse", "x": -0.45, "y": 0, "radius_x": 1, "radius_y": 1.15, "fill": "$shoes"},
-        {"shape": "line", "points": [[2.5, -0.85], [4.4, -0.5], [5, -0.2]], "stroke": "$shoes_sheen", "line_width": 0.45}
+        {"shape": "group", "scale": "$foot", "steps": [
+         {"shape": "curve", "points": [[-1.2, -1.5], [2.2, -1.9], [6, -0.2], [5.7, 0.75], [2.6, 1.9], [-0.9, 1.1]], "fill": "$shoes"},
+         {"shape": "ellipse", "x": -0.45, "y": 0, "radius_x": 1, "radius_y": 1.15, "fill": "$shoes"},
+         {"shape": "line", "points": [[2.5, -0.85], [4.4, -0.5], [5, -0.2]], "stroke": "$shoes_sheen", "line_width": 0.45}
+        ]}
        ]
       }
      ]
@@ -640,9 +876,11 @@
        "height": "-6 cm",
        "thickness": "8 cm",
        "steps": [
-        {"shape": "curve", "points": [[-1.2, -1.5], [2.2, -1.9], [6, -0.2], [5.7, 0.75], [2.6, 1.9], [-0.9, 1.1]], "fill": "$shoes"},
-        {"shape": "ellipse", "x": -0.45, "y": 0, "radius_x": 1, "radius_y": 1.15, "fill": "$shoes"},
-        {"shape": "line", "points": [[2.5, -0.85], [4.4, -0.5], [5, -0.2]], "stroke": "$shoes_sheen", "line_width": 0.45}
+        {"shape": "group", "scale": "$foot", "steps": [
+         {"shape": "curve", "points": [[-1.2, -1.5], [2.2, -1.9], [6, -0.2], [5.7, 0.75], [2.6, 1.9], [-0.9, 1.1]], "fill": "$shoes"},
+         {"shape": "ellipse", "x": -0.45, "y": 0, "radius_x": 1, "radius_y": 1.15, "fill": "$shoes"},
+         {"shape": "line", "points": [[2.5, -0.85], [4.4, -0.5], [5, -0.2]], "stroke": "$shoes_sheen", "line_width": 0.45}
+        ]}
        ]
       }
      ]
@@ -651,6 +889,278 @@
    "values": {
     "shoes": "#2a1a3a",
     "shoes_sheen": "#69507d"
+   }
+  },
+  "ruffle_top": {
+   "kind": "garment",
+   "slot": "top",
+   "components": [
+    {
+     "name": "torso",
+     "joint": "torso",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-30 cm",
+       "thickness": "52 cm",
+       "steps": [
+        {"shape": "group", "scale": 1.05, "steps": [{"shape": "curve", "points": "$torso", "fill": "$top"}]},
+        {"shape": "group", "scale": 1.08, "steps": [{"shape": "curve", "points": "$torso", "stroke": "$top", "line_width": 1.1, "dash": [0.01, 1.05], "line_cap": "round"}]},
+        {"shape": "group", "scale": 1.03, "steps": [{"shape": "curve", "points": "$torso", "stroke": "$top_seam", "line_width": 0.3}]},
+        {"shape": "curve", "points": "$torso", "fill": "$skin", "stroke": "$outline", "line_width": "$outline_width"},
+        {"shape": "line", "points": "$cleavage", "stroke": "rgba(0,0,0,0.3)", "line_width": 0.45}
+       ]
+      },
+      {
+       "layer": 1,
+       "height": "-10 cm",
+       "thickness": "32 cm",
+       "steps": [
+        {"shape": "group", "x": "$bust_x", "y": "$bust_y", "scale": ["$bust_forward", "$bust_radius"], "steps": [{"shape": "curve", "points": [[0.177, -1.005], [0.431, -0.924], [0.656, -0.781], [0.836, -0.585], [0.958, -0.349], [1.016, -0.089], [1.005, 0.177], [0.924, 0.431], [0.781, 0.656], [0.585, 0.836], [0.349, 0.958], [0.089, 1.016], [-0.177, 1.005], [-0.3, 0.95], [-0.22, 0.45], [-0.25, 0], [-0.05, -0.6], [0.17, -0.98]], "fill": "$top"}, {"shape": "line", "points": [[0.17, -0.98], [-0.05, -0.6], [-0.25, 0], [-0.22, 0.45], [-0.3, 0.95]], "stroke": "$top", "line_width": 0.16, "dash": [0.001, 0.15], "line_cap": "round"}, {"shape": "line", "points": [[0.27, -0.9506], [0.05, -0.582], [-0.15, 0.0], [-0.12, 0.4365], [-0.19999999999999998, 0.9215]], "stroke": "$top_seam", "line_width": 0.03}]},
+        {"shape": "group", "scale": [1, -1], "steps": [{"shape": "group", "x": "$bust_x", "y": "$bust_y", "scale": ["$bust_forward", "$bust_radius"], "steps": [{"shape": "curve", "points": [[0.177, -1.005], [0.431, -0.924], [0.656, -0.781], [0.836, -0.585], [0.958, -0.349], [1.016, -0.089], [1.005, 0.177], [0.924, 0.431], [0.781, 0.656], [0.585, 0.836], [0.349, 0.958], [0.089, 1.016], [-0.177, 1.005], [-0.3, 0.95], [-0.22, 0.45], [-0.25, 0], [-0.05, -0.6], [0.17, -0.98]], "fill": "$top"}, {"shape": "line", "points": [[0.17, -0.98], [-0.05, -0.6], [-0.25, 0], [-0.22, 0.45], [-0.3, 0.95]], "stroke": "$top", "line_width": 0.16, "dash": [0.001, 0.15], "line_cap": "round"}, {"shape": "line", "points": [[0.27, -0.9506], [0.05, -0.582], [-0.15, 0.0], [-0.12, 0.4365], [-0.19999999999999998, 0.9215]], "stroke": "$top_seam", "line_width": 0.03}]}]}
+       ]
+      }
+     ]
+    },
+    {
+     "name": "shoulder_l",
+     "joint": "shoulder_l",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-2 cm",
+       "thickness": "6 cm",
+       "steps": [
+        {"shape": "circle", "radius": "$deltoid", "fill": "$skin", "stroke": "$outline", "line_width": "$outline_width"}
+       ]
+      }
+     ]
+    },
+    {
+     "name": "shoulder_r",
+     "joint": "shoulder_r",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-2 cm",
+       "thickness": "6 cm",
+       "steps": [
+        {"shape": "circle", "radius": "$deltoid", "fill": "$skin", "stroke": "$outline", "line_width": "$outline_width"}
+       ]
+      }
+     ]
+    },
+    {
+     "name": "upper_arm_l",
+     "joint": "shoulder_l",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-8 cm",
+       "thickness": "6 cm",
+       "steps": [
+        {"shape": "limb", "from": [0, 0], "to": [14, 0], "radii": "$upper_arm", "belly_at": "$upper_arm_belly", "fill": "$skin", "stroke": "$outline", "line_width": "$outline_width"},
+        {"shape": "circle", "x": 1.4, "radius": 5.1, "fill": "$top"},
+        {"shape": "circle", "x": 1.4, "radius": 5.4, "stroke": "$top", "line_width": 1.0, "dash": [0.01, 1.0], "line_cap": "round"},
+        {"shape": "circle", "x": 1.4, "radius": 4.6, "stroke": "$top_seam", "line_width": 0.3}
+       ]
+      }
+     ]
+    },
+    {
+     "name": "upper_arm_r",
+     "joint": "shoulder_r",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-8 cm",
+       "thickness": "6 cm",
+       "steps": [
+        {"shape": "limb", "from": [0, 0], "to": [14, 0], "radii": "$upper_arm", "belly_at": "$upper_arm_belly", "fill": "$skin", "stroke": "$outline", "line_width": "$outline_width"},
+        {"shape": "circle", "x": 1.4, "radius": 5.1, "fill": "$top"},
+        {"shape": "circle", "x": 1.4, "radius": 5.4, "stroke": "$top", "line_width": 1.0, "dash": [0.01, 1.0], "line_cap": "round"},
+        {"shape": "circle", "x": 1.4, "radius": 4.6, "stroke": "$top_seam", "line_width": 0.3}
+       ]
+      }
+     ]
+    },
+    {
+     "name": "forearm_l",
+     "joint": "elbow_l",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-4 cm",
+       "thickness": "8 cm",
+       "steps": [
+        {"shape": "limb", "from": [0, 0], "to": [13, 0], "radii": "$forearm", "belly_at": "$forearm_belly", "fill": "$skin", "stroke": "$outline", "line_width": "$outline_width"}
+       ]
+      }
+     ]
+    },
+    {
+     "name": "forearm_r",
+     "joint": "elbow_r",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-4 cm",
+       "thickness": "8 cm",
+       "steps": [
+        {"shape": "limb", "from": [0, 0], "to": [13, 0], "radii": "$forearm", "belly_at": "$forearm_belly", "fill": "$skin", "stroke": "$outline", "line_width": "$outline_width"}
+       ]
+      }
+     ]
+    }
+   ],
+   "values": {"top": "#efe7da", "top_seam": "#b8a68f"}
+  },
+  "ruffle_gown": {
+   "kind": "garment",
+   "slot": "bottom",
+   "components": [
+    {
+     "name": "pelvis",
+     "joint": "pelvis",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-6 cm",
+       "thickness": "14 cm",
+       "steps": [
+        {"shape": "curve", "points": "$pelvis", "fill": "$bottom"},
+        {"shape": "group", "scale": 0.97, "steps": [{"shape": "curve", "points": "$pelvis", "stroke": "$bottom_seam", "line_width": 0.3, "alpha": 0.6}]}
+       ]
+      }
+     ]
+    },
+    {
+     "name": "gown_bell",
+     "joint": "pelvis",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-91.5 cm",
+       "thickness": "12 cm",
+       "steps": [
+        {"shape": "group", "scale": 1.04, "steps": [{"shape": "curve", "points": [[19.0, 0.0], [18.07, 5.871], [15.371, 11.168], [11.168, 15.371], [5.871, 18.07], [0.0, 19.0], [-5.562, 18.07], [-10.58, 15.371], [-14.562, 11.168], [-17.119, 5.871], [-18.0, 0.0], [-17.119, -5.871], [-14.562, -11.168], [-10.58, -15.371], [-5.562, -18.07], [-0.0, -19.0], [5.871, -18.07], [11.168, -15.371], [15.371, -11.168], [18.07, -5.871]], "stroke": "$bottom", "line_width": 1.3, "dash": [0.01, 1.2], "line_cap": "round"}]},
+        {"shape": "curve", "points": [[19.0, 0.0], [18.07, 5.871], [15.371, 11.168], [11.168, 15.371], [5.871, 18.07], [0.0, 19.0], [-5.562, 18.07], [-10.58, 15.371], [-14.562, 11.168], [-17.119, 5.871], [-18.0, 0.0], [-17.119, -5.871], [-14.562, -11.168], [-10.58, -15.371], [-5.562, -18.07], [-0.0, -19.0], [5.871, -18.07], [11.168, -15.371], [15.371, -11.168], [18.07, -5.871]], "fill": "$bottom_shade"},
+        {"shape": "group", "scale": 0.96, "steps": [{"shape": "curve", "points": [[19.0, 0.0], [18.07, 5.871], [15.371, 11.168], [11.168, 15.371], [5.871, 18.07], [0.0, 19.0], [-5.562, 18.07], [-10.58, 15.371], [-14.562, 11.168], [-17.119, 5.871], [-18.0, 0.0], [-17.119, -5.871], [-14.562, -11.168], [-10.58, -15.371], [-5.562, -18.07], [-0.0, -19.0], [5.871, -18.07], [11.168, -15.371], [15.371, -11.168], [18.07, -5.871]], "stroke": "$bottom_seam", "line_width": 0.3}]},
+        {"shape": "line", "points": [[10.094, 3.688], [17.802, 4.77]], "stroke": "$bottom_seam", "line_width": 0.35, "alpha": 0.45},
+        {"shape": "line", "points": [[7.389, 10.076], [13.032, 13.032]], "stroke": "$bottom_seam", "line_width": 0.35, "alpha": 0.45},
+        {"shape": "line", "points": [[2.705, 13.764], [4.77, 17.802]], "stroke": "$bottom_seam", "line_width": 0.35, "alpha": 0.45},
+        {"shape": "line", "points": [[-3.196, 13.764], [-4.519, 17.802]], "stroke": "$bottom_seam", "line_width": 0.35, "alpha": 0.45},
+        {"shape": "line", "points": [[-8.733, 10.076], [-12.346, 13.032]], "stroke": "$bottom_seam", "line_width": 0.35, "alpha": 0.45},
+        {"shape": "line", "points": [[-11.929, 3.688], [-16.865, 4.77]], "stroke": "$bottom_seam", "line_width": 0.35, "alpha": 0.45},
+        {"shape": "line", "points": [[-11.929, -3.688], [-16.865, -4.77]], "stroke": "$bottom_seam", "line_width": 0.35, "alpha": 0.45},
+        {"shape": "line", "points": [[-8.733, -10.076], [-12.346, -13.032]], "stroke": "$bottom_seam", "line_width": 0.35, "alpha": 0.45},
+        {"shape": "line", "points": [[-3.196, -13.764], [-4.519, -17.802]], "stroke": "$bottom_seam", "line_width": 0.35, "alpha": 0.45},
+        {"shape": "line", "points": [[2.705, -13.764], [4.77, -17.802]], "stroke": "$bottom_seam", "line_width": 0.35, "alpha": 0.45},
+        {"shape": "line", "points": [[7.389, -10.076], [13.032, -13.032]], "stroke": "$bottom_seam", "line_width": 0.35, "alpha": 0.45},
+        {"shape": "line", "points": [[10.094, -3.688], [17.802, -4.77]], "stroke": "$bottom_seam", "line_width": 0.35, "alpha": 0.45}
+       ]
+      },
+      {
+       "layer": 1,
+       "height": "-50 cm",
+       "thickness": "40 cm",
+       "steps": [
+        {"shape": "curve", "points": [[11.0, 0.0], [10.462, 4.635], [8.899, 8.817], [6.466, 12.135], [3.399, 14.266], [0.0, 15.0], [-4.017, 14.266], [-7.641, 12.135], [-10.517, 8.817], [-12.364, 4.635], [-13.0, 0.0], [-12.364, -4.635], [-10.517, -8.817], [-7.641, -12.135], [-4.017, -14.266], [-0.0, -15.0], [3.399, -14.266], [6.466, -12.135], [8.899, -8.817], [10.462, -4.635]], "fill": "$bottom"}
+       ]
+      }
+     ]
+    },
+    {
+     "name": "thigh_l",
+     "joint": "hip_l",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-8 cm",
+       "thickness": "12 cm",
+       "steps": [
+        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": [6.2, 5.8, 4.8], "belly_at": 0.3, "fill": "$bottom"}
+       ]
+      }
+     ]
+    },
+    {
+     "name": "thigh_r",
+     "joint": "hip_r",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-8 cm",
+       "thickness": "12 cm",
+       "steps": [
+        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": [6.2, 5.8, 4.8], "belly_at": 0.3, "fill": "$bottom"}
+       ]
+      }
+     ]
+    },
+    {
+     "name": "shin_l",
+     "joint": "knee_l",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-8 cm",
+       "thickness": "10 cm",
+       "steps": [
+        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": [4.8, 5.2, 5.6], "belly_at": 0.5, "fill": "$bottom_shade"}
+       ]
+      }
+     ]
+    },
+    {
+     "name": "shin_r",
+     "joint": "knee_r",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-8 cm",
+       "thickness": "10 cm",
+       "steps": [
+        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": [4.8, 5.2, 5.6], "belly_at": 0.5, "fill": "$bottom_shade"}
+       ]
+      }
+     ]
+    },
+    {
+     "name": "gown_train",
+     "joint": "pelvis",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-92 cm",
+       "thickness": "1 cm",
+       "steps": [
+        {"shape": "curve", "points": [[-14.0, -9.0], [-14.0, -3.0], [-14.0, 3.0], [-14.0, 9.0], [-24.7, 11.61], [-35.4, 14.22], [-46.1, 16.83], [-50.6, 5.61], [-50.6, -5.61], [-46.1, -16.83], [-35.4, -14.22], [-24.7, -11.61]], "mesh": {"name": "train", "vertices": [0, 1, 2, 3, 7, 11, 15, 14, 13, 12, 8, 4]}, "stroke": "$bottom", "line_width": 1.3, "dash": [0.01, 1.2], "line_cap": "round"},
+        {"shape": "curve", "points": [[-14.0, -9.0], [-14.0, -3.0], [-14.0, 3.0], [-14.0, 9.0], [-24.7, 11.61], [-35.4, 14.22], [-46.1, 16.83], [-50.6, 5.61], [-50.6, -5.61], [-46.1, -16.83], [-35.4, -14.22], [-24.7, -11.61]], "mesh": {"name": "train", "vertices": [0, 1, 2, 3, 7, 11, 15, 14, 13, 12, 8, 4]}, "fill": "$bottom_shade"},
+        {"shape": "line", "points": [[-14.0, -3.0], [-26.2, -3.87], [-38.4, -4.74], [-50.6, -5.61]], "mesh": {"name": "train", "vertices": [1, 5, 9, 13]}, "stroke": "$bottom_seam", "line_width": 0.35, "alpha": 0.45},
+        {"shape": "line", "points": [[-14.0, 3.0], [-26.2, 3.87], [-38.4, 4.74], [-50.6, 5.61]], "mesh": {"name": "train", "vertices": [2, 6, 10, 14]}, "stroke": "$bottom_seam", "line_width": 0.35, "alpha": 0.45}
+       ]
+      }
+     ]
+    }
+   ],
+   "values": {
+    "bottom": "#efe7da",
+    "bottom_shade": "#e2d8c8",
+    "bottom_seam": "#b8a68f"
+   },
+   "cloth": {
+    "name": "train",
+    "points": [[-14.0, -9.0], [-14.0, -3.0], [-14.0, 3.0], [-14.0, 9.0], [-24.7, -11.61], [-26.2, -3.87], [-26.2, 3.87], [-24.7, 11.61], [-35.4, -14.22], [-38.4, -4.74], [-38.4, 4.74], [-35.4, 14.22], [-46.1, -16.83], [-50.6, -5.61], [-50.6, 5.61], [-46.1, 16.83]],
+    "edges": [[0, 1], [0, 4], [1, 2], [1, 5], [2, 3], [2, 6], [3, 7], [4, 5], [4, 8], [5, 6], [5, 9], [6, 7], [6, 10], [7, 11], [8, 9], [8, 12], [9, 10], [9, 13], [10, 11], [10, 14], [11, 15], [12, 13], [13, 14], [14, 15]],
+    "anchors": [0, 1, 2, 3],
+    "mass": 0.04,
+    "radius": 1.5,
+    "stiffness": 30,
+    "damping": 4,
+    "settle": 5,
+    "slack": true,
+    "collide": true
    }
   },
   "hair_ponytail": {
@@ -666,9 +1176,9 @@
        "height": "-5 cm",
        "thickness": "20 cm",
        "steps": [
-        {"shape": "ellipse", "x": -0.4, "y": -7.05, "radius_x": 1.7, "radius_y": 1.15, "fill": "$skin"},
-        {"shape": "ellipse", "x": -0.4, "y": 7.05, "radius_x": 1.7, "radius_y": 1.15, "fill": "$skin"},
-        {"shape": "curve", "points": [[7.8, 0], [6.5, 4.9], [2.6, 7], [-1, 7.35], [-5, 6.4], [-7.6, 3.6], [-8.4, 0], [-7.6, -3.6], [-5, -6.4], [-1, -7.35], [2.6, -7], [6.5, -4.9]], "fill": "$skin"}
+        {"shape": "ellipse", "x": -0.4, "y": -7.05, "radius_x": 1.7, "radius_y": 1.15, "fill": "$skin", "stroke": "$outline", "line_width": "$outline_width"},
+        {"shape": "ellipse", "x": -0.4, "y": 7.05, "radius_x": 1.7, "radius_y": 1.15, "fill": "$skin", "stroke": "$outline", "line_width": "$outline_width"},
+        {"shape": "curve", "points": [[7.8, 0], [6.5, 4.9], [2.6, 7], [-1, 7.35], [-5, 6.4], [-7.6, 3.6], [-8.4, 0], [-7.6, -3.6], [-5, -6.4], [-1, -7.35], [2.6, -7], [6.5, -4.9]], "fill": "$skin", "stroke": "$outline", "line_width": "$outline_width"}
        ]
       },
       {
@@ -801,7 +1311,8 @@
   "preview_walker": {
    "extends": "engine:humanoid",
    "assets": {
-    "skeleton": "humanoid_skeleton"
+    "skeleton": "humanoid_skeleton",
+    "body": "engine:body_female"
    }
   }
  }
