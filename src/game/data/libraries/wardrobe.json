@@ -455,8 +455,8 @@
      "layers": [
       {
        "layer": 0,
-       "height": "-4 cm",
-       "thickness": "8 cm",
+       "height": "-8 cm",
+       "thickness": "6 cm",
        "steps": [
         {"shape": "limb", "from": [0, 0], "to": [14, 0], "radii": "$upper_arm", "belly_at": "$upper_arm_belly", "fill": "$top"}
        ]
@@ -469,8 +469,8 @@
      "layers": [
       {
        "layer": 0,
-       "height": "-4 cm",
-       "thickness": "8 cm",
+       "height": "-8 cm",
+       "thickness": "6 cm",
        "steps": [
         {"shape": "limb", "from": [0, 0], "to": [14, 0], "radii": "$upper_arm", "belly_at": "$upper_arm_belly", "fill": "$top"}
        ]
@@ -722,8 +722,8 @@
      "layers": [
       {
        "layer": 0,
-       "height": "-4 cm",
-       "thickness": "8 cm",
+       "height": "-8 cm",
+       "thickness": "6 cm",
        "steps": [
         {"shape": "limb", "from": [0, 0], "to": [14, 0], "radii": "$upper_arm", "belly_at": "$upper_arm_belly", "fill": "$skin"},
         {"shape": "circle", "x": 1.4, "radius": 5.1, "fill": "$top"},
@@ -739,8 +739,8 @@
      "layers": [
       {
        "layer": 0,
-       "height": "-4 cm",
-       "thickness": "8 cm",
+       "height": "-8 cm",
+       "thickness": "6 cm",
        "steps": [
         {"shape": "limb", "from": [0, 0], "to": [14, 0], "radii": "$upper_arm", "belly_at": "$upper_arm_belly", "fill": "$skin"},
         {"shape": "circle", "x": 1.4, "radius": 5.1, "fill": "$top"},

@@ -1315,8 +1315,8 @@
      "layers": [
       {
        "layer": 0,
-       "height": "-4 cm",
-       "thickness": "8 cm",
+       "height": "-8 cm",
+       "thickness": "6 cm",
        "steps": [
         {
          "shape": "limb",
@@ -1491,8 +1491,8 @@
      "layers": [
       {
        "layer": 0,
-       "height": "-4 cm",
-       "thickness": "8 cm",
+       "height": "-8 cm",
+       "thickness": "6 cm",
        "steps": [
         {
          "shape": "limb",
