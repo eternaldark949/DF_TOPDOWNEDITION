@@ -949,7 +949,7 @@
   },
   "body_female": {
    "kind": "body",
-   "walk": { "pelvis_turn": 0.105, "shoulder_turn": 0.052, "hip_sway": 0.6 },
+   "walk": { "pelvis_turn": 0.141, "shoulder_turn": 0.039, "hip_sway": 0.86 },
    "shoulder": 10.5,
    "shoulder_back": 1.5,
    "deltoid": 4.0,
@@ -998,7 +998,7 @@
   },
   "body_androgynous": {
    "kind": "body",
-   "walk": { "pelvis_turn": 0.087, "shoulder_turn": 0.07, "hip_sway": 0.45 },
+   "walk": { "pelvis_turn": 0.1, "shoulder_turn": 0.081, "hip_sway": 0.52 },
    "shoulder": 11.0,
    "shoulder_back": 1.5,
    "deltoid": 4.3,
@@ -1041,7 +1041,7 @@
   },
   "body_male": {
    "kind": "body",
-   "walk": { "pelvis_turn": 0.07, "shoulder_turn": 0.087, "hip_sway": 0.3 },
+   "walk": { "pelvis_turn": 0.061, "shoulder_turn": 0.12, "hip_sway": 0.17 },
    "shoulder": 12.5,
    "shoulder_back": 1.5,
    "deltoid": 4.8,
