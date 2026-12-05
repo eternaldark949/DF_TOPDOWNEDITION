@@ -204,16 +204,17 @@ test('turning, planted feet hold their spots: walking a curve, and on the spot u
     assert.ok(Object.keys(goals).every(goal => goal.startsWith('plant_')) && Object.values(goals).every(goal => goal.solver === 'plant'), 'the holds are plant goals on the legs');
 });
 
-test('walking, each hand swings about as far forward of its shoulder as behind it', () => {
+test('walking, each hand swings about as far forward of its shoulder as behind it, in a straight line', () => {
     const p = world(), person = new humanoid(p, { position: [100, 100], rotation: 0 });
-    let back = 0, ahead = 0;
+    let back = 0, ahead = 0, aside = 0;
     for (let i = 0; i < 240; i++) {
         person.entity.motor.setMovement([1, 0], { speed: 55 }); person.updateState(); p.updateState();
         if (i < 90) continue;
         const joints = p.rigs.getPose(person.entity, { relative_to: 'root' }).joints;
-        for (const side of ['l', 'r']) { const d = joints['hand_' + side].position[0] - joints['shoulder_' + side].position[0]; back = Math.max(back, -d); ahead = Math.max(ahead, d); }
+        for (const side of ['l', 'r']) { const d = joints['hand_' + side].position[0] - joints['shoulder_' + side].position[0]; back = Math.max(back, -d); ahead = Math.max(ahead, d); aside = Math.max(aside, Math.abs(joints['hand_' + side].position[1] - joints['shoulder_' + side].position[1])); }
     }
     assert.ok(Math.abs(ahead - back) < .15 * back, `forward ${ahead.toFixed(1)} against back ${back.toFixed(1)}`);
+    assert.ok(aside < .1 * (ahead + back), `each hand keeps to its shoulder's line (${aside.toFixed(1)} px aside over a ${(ahead + back).toFixed(1)} px swing)`);
 });
 
 test('walking, the hips turn with the forward leg and the shoulders the other way, each body by its own numbers', () => {

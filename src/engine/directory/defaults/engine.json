@@ -233,6 +233,34 @@
      "duration": 1,
      "tracks": [
       {
+       "joint": "shoulder_l",
+       "channel": "rotation",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0
+        },
+        {
+         "time": 1,
+         "value": 0
+        }
+       ]
+      },
+      {
+       "joint": "shoulder_r",
+       "channel": "rotation",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0
+        },
+        {
+         "time": 1,
+         "value": 0
+        }
+       ]
+      },
+      {
        "joint": "hip_l",
        "channel": "pitch",
        "keys": [
