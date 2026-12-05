@@ -140,7 +140,7 @@ test('the feet stride sideways, diagonally and backwards without rotating the ai
             assert.ok(Math.abs(person.entity.rotation) < 1e-5, 'movement leaves the facing alone');
             for (const side of ['l', 'r']) {
                 const [dx, dy] = joints['foot_' + side].position.map((n, j) => n - joints['hip_' + side].position[j]);
-                assert.ok(Math.abs(dx * y - dy * x) < 3, 'the leg travels along the movement axis (leaning a little as the hips sway and turn over a planted foot, more at a brisk pace)');
+                assert.ok(Math.abs(dx * y - dy * x) < 1, 'the leg travels along the movement axis (stepping sideways the hips stop turning with the stride, so the leg does not lean)');
                 along[0] = Math.min(along[0], dx * x + dy * y);
                 along[1] = Math.max(along[1], dx * x + dy * y);
             }

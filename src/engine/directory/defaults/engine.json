@@ -667,6 +667,9 @@
      "clip_id": "strafe_arms",
      "duration": 1,
      "tracks": [
+      {"joint": "pelvis", "channel": "rotation", "keys": [{"time": 0, "value": 0}]},
+      {"joint": "hip_l", "channel": "rotation", "keys": [{"time": 0, "value": 0}]},
+      {"joint": "hip_r", "channel": "rotation", "keys": [{"time": 0, "value": 0}]},
       {
        "joint": "shoulder_l",
        "channel": "rotation",

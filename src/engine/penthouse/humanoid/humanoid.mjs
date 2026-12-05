@@ -19,8 +19,9 @@ const SIDE = 'side_arms', LEAD = { [-1]: 'turn_lead_left', 1: 'turn_lead_right' 
 const PACE = { slow: 'pace_slow', brisk: 'pace_brisk' }, PACE_LAYER = 'pace', PACE_STEPS = 32;
 const STANCE = 'stance';   // the layer a stance plays on
 // Its own layers blend in this order, all before any layer a game plays over it (order 0: a weapon's hold, a strike)
-// however often one stops and starts again: the walk, its pace, the stance, the stride's turn, the side swing, the shoulders' lead.
-const ORDER = Object.freeze({ base: -60, pace: -50, stance: -40, step: -30, side: -20, lead: -10 });
+// however often one stops and starts again: the walk, its pace, the stance, the side step (arms out, hips square), the stride's
+// turn, the shoulders' lead.
+const ORDER = Object.freeze({ base: -60, pace: -50, stance: -40, side: -35, step: -30, lead: -10 });
 const WARDROBE = 'wardrobe';
 const BODY = 'body';           // the property naming its body and build   // the property that keeps what it wears and its own look, so a save comes back dressed
 const PLACED = Object.freeze({ shoulder: 'shoulder', hip: 'leg' });   // joints set across by a body number
