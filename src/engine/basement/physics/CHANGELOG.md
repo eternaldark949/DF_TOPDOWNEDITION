@@ -1,5 +1,9 @@
 # Changelog
 
+## Layer order — 2026-12-05
+
+- `play` takes `order` (a number, 0 by default): layers blend lowest order first, layers of one order in the order they were first played, so a layer stopped and played again keeps its place under or over the others. It saves with the controller.
+
 ## Weapons drawn from the body — 2026-12-05
 
 - (rendering) Solids of one `body` keep their given order even when another solid stands among them: a gun on the hip no longer lifts the head over the hair.

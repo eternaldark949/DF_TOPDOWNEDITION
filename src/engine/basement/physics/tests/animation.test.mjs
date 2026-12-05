@@ -271,3 +271,14 @@ test('IK goal changes pose the rig once, when it is next read',()=>{
     assert.ok(Math.abs(c.getJoint('foot').position[0]-foot[0]-3)<.01);assert.equal(c.revision,revision+1,'two changes, one pose');
     c.removeIkGoal('a');near(c.getJoint('foot').position[0],foot[0]);
 });
+test('layers blend lowest order first, whenever one is played again, and a save keeps the order',()=>{
+    const at=x=>({clip_id:'at'+x,duration:1,tracks:[{joint:'hand',channel:'position',keys:[{time:0,value:[x,0]}]}]});
+    const c=new animationController({definition,clips:[at(10),at(20),at(30)]});
+    c.play('at20',{layer:'hold'});c.play('at10',{layer:'walk',order:-1});
+    assert.deepEqual(c.getState().layer_order,['walk','hold']);near(c.getJoint('hand').position[0],20);
+    c.stop('walk');c.play('at30',{layer:'walk',order:-1});   // stopped and played again, it still blends under the hold
+    near(c.getJoint('hand').position[0],20);assert.equal(c.getState().layers.walk.order,-1);
+    c.play('at30',{layer:'walk',order:1});near(c.getJoint('hand').position[0],30);   // carried on at a new order, it moves
+    const copy=new animationController({definition,clips:[at(10),at(20),at(30)]});copy.load(c.getSnapshot());
+    assert.deepEqual(copy.getState().layer_order,['hold','walk']);assert.throws(()=>c.play('at10',{order:'first'}));
+});

@@ -18,6 +18,9 @@ const STEP_AXIS = 'step_axis', WALK_ANGLE = Math.PI;
 const SIDE = 'side_arms', LEAD = { [-1]: 'turn_lead_left', 1: 'turn_lead_right' }, LEAD_LAYER = 'turn_lead';
 const PACE = { slow: 'pace_slow', brisk: 'pace_brisk' }, PACE_LAYER = 'pace', PACE_STEPS = 32;
 const STANCE = 'stance';   // the layer a stance plays on
+// Its own layers blend in this order, all before any layer a game plays over it (order 0: a weapon's hold, a strike)
+// however often one stops and starts again: the walk, its pace, the stance, the stride's turn, the side swing, the shoulders' lead.
+const ORDER = Object.freeze({ base: -60, pace: -50, stance: -40, step: -30, side: -20, lead: -10 });
 const WARDROBE = 'wardrobe';
 const BODY = 'body';           // the property naming its body and build   // the property that keeps what it wears and its own look, so a save comes back dressed
 const PLACED = Object.freeze({ shoulder: 'shoulder', hip: 'leg' });   // joints set across by a body number
@@ -165,7 +168,7 @@ export class humanoid {
             this.entity = physics.elements.createEntity({ ...packet, template });
             if (shape) this.entity.set(BODY, { body, build });
             this.rig = physics.rigs.createRig(this.entity, { definition, clips: shape?.walk ? carried(clips.clips, this.#kit.locomotion.walk, shape.walk) : clips.clips });
-            this.rig.play(this.#kit.locomotion.idle);
+            this.rig.play(this.#kit.locomotion.idle, { order: ORDER.base });
         }
         for (const { clip_id } of this.rig.getSnapshot().clips) if (/^arm_up_[lr]$/.test(clip_id)) this.#lifts.add(clip_id);
         // Its walk, measured from its feet at its own size (height, depth), so a planted foot stays where it was put down.
@@ -261,7 +264,7 @@ export class humanoid {
         const clip = stance.clip ?? now.clip_id;
         if (now?.clip_id !== clip) {
             const track = this.rig.getSnapshot().clips.find(known => known.clip_id === clip).tracks;
-            this.rig.play(clip, { layer: STANCE, mask: [...new Set(track.map(t => t.joint))], weight: stance.weight, fade: now ? stance.fade : 0 });
+            this.rig.play(clip, { layer: STANCE, mask: [...new Set(track.map(t => t.joint))], weight: stance.weight, fade: now ? stance.fade : 0, order: ORDER.stance });
         } else if (stance.weight !== was) this.rig.setLayerWeight(STANCE, stance.weight);
     }
 
@@ -272,8 +275,8 @@ export class humanoid {
         const { idle, walk, moving_speed } = this.#kit.locomotion, [vx, vy] = this.entity.linear_velocity;
         const speed = Math.hypot(vx, vy), moving = speed > moving_speed;
         this.#tempo = moving ? this.#tempoAt(speed) : null;
-        if (moving) { this.rig.play(walk, { fade: .15, ...this.#pace() }); this.#paced(); }
-        else { this.rig.play(idle, { fade: .25 }); if (this.rig.getClock(PACE_LAYER)) this.rig.stop(PACE_LAYER); }
+        if (moving) { this.rig.play(walk, { fade: .15, order: ORDER.base, ...this.#pace() }); this.#paced(); }
+        else { this.rig.play(idle, { fade: .25, order: ORDER.base }); if (this.rig.getClock(PACE_LAYER)) this.rig.stop(PACE_LAYER); }
         if (!this.#directional) return this;
         if (moving) {
             const direction = Math.atan2(vy, vx) - this.entity.rotation;
@@ -287,7 +290,7 @@ export class humanoid {
                 return this;
             }
             if (clip !== this.#stepAxis) {
-                this.rig.play(clip, { layer: STEP_AXIS, additive: true, weight });
+                this.rig.play(clip, { layer: STEP_AXIS, additive: true, weight, order: ORDER.step });
                 this.#stepAxis = clip;
             } else this.rig.setLayerWeight(STEP_AXIS, weight);
             this.#stepWeight = weight;
@@ -331,9 +334,9 @@ export class humanoid {
         const tempo = this.#tempo; if (!tempo) return;
         const clip = PACE[tempo.end], now = this.rig.getClock(PACE_LAYER), base = this.rig.getClock();
         if (now?.clip_id !== clip) {
-            this.rig.play(clip, { layer: PACE_LAYER, weight: tempo.weight, fade: now ? 0 : .15, ...this.#pace() });
+            this.rig.play(clip, { layer: PACE_LAYER, weight: tempo.weight, fade: now ? 0 : .15, order: ORDER.pace, ...this.#pace() });
             this.rig.seek(base.time % this.#kit.walk_duration, { layer: PACE_LAYER });
-        } else { this.rig.play(clip, { layer: PACE_LAYER, ...this.#pace() }); this.rig.setLayerWeight(PACE_LAYER, tempo.weight); }
+        } else { this.rig.play(clip, { layer: PACE_LAYER, order: ORDER.pace, ...this.#pace() }); this.rig.setLayerWeight(PACE_LAYER, tempo.weight); }
     }
 
     #steering() {
@@ -345,15 +348,15 @@ export class humanoid {
             const side = moving ? Math.abs(Math.sin(Math.atan2(vy, vx) - rotation)) : 0, was = state.side, base = this.rig.getClock();
             state.side += ((steer.side_arms ?? 0) * side - state.side) * k;
             if (state.side > 1e-3 && base?.clip_id === this.#kit.locomotion.walk) {
-                if (was <= 1e-3) { this.rig.play(steer.side_clip, { layer: SIDE, mask: state.mask, weight: state.side, ...this.#pace() }); this.rig.seek(base.time % this.#kit.walk_duration, { layer: SIDE }); }
-                else { this.rig.play(steer.side_clip, { layer: SIDE, mask: state.mask, ...this.#pace() }); this.rig.setLayerWeight(SIDE, state.side); }   // kept on the walk's clock as the pace changes it
+                if (was <= 1e-3) { this.rig.play(steer.side_clip, { layer: SIDE, mask: state.mask, weight: state.side, order: ORDER.side, ...this.#pace() }); this.rig.seek(base.time % this.#kit.walk_duration, { layer: SIDE }); }
+                else { this.rig.play(steer.side_clip, { layer: SIDE, mask: state.mask, order: ORDER.side, ...this.#pace() }); this.rig.setLayerWeight(SIDE, state.side); }   // kept on the walk's clock as the pace changes it
             } else if (was > 1e-3) { this.rig.stop(SIDE); state.side = 0; }
         }
         if (state.lead !== null) {
             const want = steer.turn_speed ? Math.max(-1, Math.min(1, rate / steer.turn_speed)) : 0, was = state.lead;
             state.lead += (want - state.lead) * k;
             const on = Math.abs(state.lead) > 1e-3, clip = LEAD[state.lead < 0 ? -1 : 1];
-            if (on) { if (Math.abs(was) <= 1e-3 || Math.sign(was) !== Math.sign(state.lead)) this.rig.play(clip, { layer: LEAD_LAYER, additive: true, weight: Math.abs(state.lead) }); else this.rig.setLayerWeight(LEAD_LAYER, Math.abs(state.lead)); }
+            if (on) { if (Math.abs(was) <= 1e-3 || Math.sign(was) !== Math.sign(state.lead)) this.rig.play(clip, { layer: LEAD_LAYER, additive: true, weight: Math.abs(state.lead), order: ORDER.lead }); else this.rig.setLayerWeight(LEAD_LAYER, Math.abs(state.lead)); }
             else if (Math.abs(was) > 1e-3) { this.rig.stop(LEAD_LAYER); state.lead = 0; }
         }
     }

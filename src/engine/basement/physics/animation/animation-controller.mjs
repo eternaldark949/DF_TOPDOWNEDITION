@@ -23,9 +23,9 @@ export class animationController {
         if(clipRecord(clip).tracks.some(track=>!names.has(track.joint)))throw new TypeError('Animation references an unknown joint');
         this.#clips.set(clip.clip_id,clip);return this;
     }
-    play(clip_id,{layer='base',fade=0,weight=1,speed=1,additive=false,mask=null,restart=false,distance_per_cycle=null,distance_curve=null,root_motion=false}={}){
+    play(clip_id,{layer='base',fade=0,weight=1,speed=1,additive=false,mask=null,restart=false,distance_per_cycle=null,distance_curve=null,root_motion=false,order=0}={}){
         this.#guard();name(layer);const clip=this.#clips.get(name(clip_id));if(!clip)throw new TypeError('Unknown animation clip');
-        number(fade,'fade seconds',0,60);number(weight,'layer weight',0,1);number(speed,'animation speed',0,16);
+        number(fade,'fade seconds',0,60);number(weight,'layer weight',0,1);number(speed,'animation speed',0,16);number(order,'layer order',-1e6,1e6);
         if(typeof additive!=='boolean'||typeof restart!=='boolean')throw new TypeError('Invalid animation flags');
         if(typeof root_motion!=='boolean'||root_motion&&(layer!=='base'||distance_per_cycle!==null||!clipRecord(clip).root_motion))throw new TypeError('Root motion needs a base-layer root track and a time clock');
         if(distance_per_cycle!==null)number(distance_per_cycle,'distance per cycle',1e-5);
@@ -34,11 +34,14 @@ export class animationController {
         if(root_motion)this.#rootGuard();
         const previous=this.#layers.get(layer);
         // Playing the clip it already plays carries on; a new distance clock (the walker grew, its gait was measured again) is taken up without a restart.
-        if(previous?.clip_id===clip_id&&!restart){if(previous.distance_per_cycle!==distance_per_cycle||previous.distance_curve!==distance_curve)this.#layers.set(layer,{...previous,distance_per_cycle,distance_curve});return this;}
+        if(previous?.clip_id===clip_id&&!restart){if(previous.distance_per_cycle!==distance_per_cycle||previous.distance_curve!==distance_curve)this.#layers.set(layer,{...previous,distance_per_cycle,distance_curve});if((previous.order??0)!==order){this.#layers.get(layer).order=order;this.#sortLayers();this.#stale=true;}return this;}
         this.#fresh();   // a new clip fades from the pose as it is now; carrying on needs no pose
-        this.#layers.set(layer,{clip_id,time:0,started:false,weight,speed,additive,mask:clone(mask),distance_per_cycle,distance_curve,root_motion,fade,fade_age:0,from_pose:fade?(previous&&previous.additive===additive?this.#sampleLayer(previous):additive?{}:this.#pose.getLocalPose()):null});
+        this.#layers.set(layer,{clip_id,time:0,started:false,weight,speed,additive,mask:clone(mask),distance_per_cycle,distance_curve,root_motion,fade,fade_age:0,from_pose:fade?(previous&&previous.additive===additive?this.#sampleLayer(previous):additive?{}:this.#pose.getLocalPose()):null,order});
+        if(!previous||(previous.order??0)!==order)this.#sortLayers();
         this.#evaluate();return this;
     }
+    // Layers blend lowest `order` first, layers of one order in the order they were first played.
+    #sortLayers(){const entries=[...this.#layers];if(entries.every(([,state],i)=>!i||(entries[i-1][1].order??0)<=(state.order??0)))return;entries.sort(([,a],[,b])=>(a.order??0)-(b.order??0));this.#layers=new Map(entries);}
     stop(layer='base'){this.#guard();if(this.#layers.delete(name(layer)))this.#stale=true;return this;}
     /** Changes a playing layer's blend without restarting its clip or marker clock. */
     setLayerWeight(layer,weight){
@@ -136,11 +139,11 @@ export class animationController {
         if(!Array.isArray(order)||order.length!==Object.keys(snapshot.layers).length||new Set(order).size!==order.length||order.some(layer=>typeof layer!=='string'||!Object.hasOwn(snapshot.layers,layer)))throw new TypeError('Invalid animation layer order');
         for(const layer of order){
             const state=snapshot.layers[layer];
-            fields(state,['clip_id','time','started','weight','speed','additive','mask','distance_per_cycle','distance_curve','fade','fade_age','from_pose','root_motion']);
-            trial.play(state.clip_id,{...Object.fromEntries(['weight','speed','additive','mask','distance_per_cycle','distance_curve','fade','root_motion'].map(key=>[key,state[key]])),layer});
+            fields(state,['clip_id','time','started','weight','speed','additive','mask','distance_per_cycle','distance_curve','fade','fade_age','from_pose','root_motion','order']);
+            trial.play(state.clip_id,{...Object.fromEntries(['weight','speed','additive','mask','distance_per_cycle','distance_curve','fade','root_motion'].map(key=>[key,state[key]])),order:state.order??0,layer});
             number(state.time,'saved animation time',0,1e9);number(state.fade_age,'saved fade age',0,state.fade);if(typeof state.started!=='boolean')throw new TypeError('Invalid marker cursor');
             if(state.from_pose!==null){const pose=new rigPose(trial.definition);pose.setPose(state.from_pose);}
-            trial.#layers.set(layer,clone(state));
+            trial.#layers.set(layer,{order:0,...clone(state)});
         }
         if(snapshot.ik_goals!==undefined){fields(snapshot.ik_goals,Object.keys(snapshot.ik_goals));for(const [id,goal] of Object.entries(snapshot.ik_goals))trial.#goals.set(name(id),ikGoal(trial.definition,goal));}
         trial.setProceduralPose(snapshot.procedural_pose);trial.#paused=snapshot.paused;trial.#evaluate();

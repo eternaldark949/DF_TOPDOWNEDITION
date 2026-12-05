@@ -273,7 +273,7 @@ Reference: [navigation](basement/physics/docs/navigation.md). The API spec merge
 
 ### Animation rigs
 
-`basement.rigs` runs skeletal animation: rig definitions, poses, clips, an animation controller per body, inverse kinematics (`solveIk`), and `measureGait`, which measures a walk clip from its feet so a distance-driven walk never slides them. The `plant` IK solver holds a foot on a world point. It shares the physics world's step.
+`basement.rigs` runs skeletal animation: rig definitions, poses, clips, an animation controller per body, inverse kinematics (`solveIk`), and `measureGait`, which measures a walk clip from its feet so a distance-driven walk never slides them. The `plant` IK solver holds a foot on a world point. Clip layers blend in their `order` (`play(clip, {layer, order})`, 0 by default, lowest first), so a walk's own layers stay under a weapon's hold however often they stop and start. It shares the physics world's step.
 
 Reference: [physics README](basement/physics/README.md), animation section.
 
