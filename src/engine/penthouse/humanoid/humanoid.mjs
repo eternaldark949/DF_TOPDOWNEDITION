@@ -11,11 +11,10 @@
 import { physicsSystem, measureGait, gaitStance, animationClip, readGaitCurve } from '../../basement/physics/index.mjs';
 import { validateSkeleton, validateClipSet, validateLocomotion } from '../../directory/index.mjs';
 import * as bodywork from './body.mjs';
+import * as reach from './reach.mjs';
 
 export { bodyValues } from './body.mjs';
 
-const SIDES = Object.freeze(['l', 'r']);
-const side = value => { if (!SIDES.includes(value)) throw new TypeError('A side is l or r'); return value; };
 const strip = ({ kind, ...data }) => data;
 const STEP_AXIS = 'step_axis', WALK_ANGLE = Math.PI;
 const SIDE = 'side_arms', LEAD = { [-1]: 'turn_lead_left', 1: 'turn_lead_right' }, LEAD_LAYER = 'turn_lead';
@@ -91,10 +90,10 @@ function paced(walk, clip_id, end, legs) {
 
 
 export class humanoid {
-    // what its parts share: the world, its entity and rig, its own parts and look, and what it wears
-    #s = { physics: null, entity: null, rig: null, own: null, worn: new Map() };
-    #physics; #kit; #arms = new Set(); #directional = false; #stepAxis = null; #stepWeight = 0; #steer = null; #tempo = null; #stance = { clip: null, fade: .2, weight: 0, restep: [], wait: 0 };
-    #planted = []; #raised = { reach: new Set(), physical: new Set() }; #lifts = new Set();
+    // what its parts share: the world, its entity and rig; its own parts and look, and what it wears; its physical arms, the arms lifted and its lift clips
+    #s = { physics: null, entity: null, rig: null, own: null, worn: new Map(), arms: new Set(), raised: { reach: new Set(), physical: new Set() }, lifts: new Set() };
+    #physics; #kit; #directional = false; #stepAxis = null; #stepWeight = 0; #steer = null; #tempo = null; #stance = { clip: null, fade: .2, weight: 0, restep: [], wait: 0 };
+    #planted = [];
     /**
      * `physics` is the world; its data source must hold `template` (the engine registry from
      * `createEngineRegistry()` does). Pass `entity` instead to take over a humanoid restored from a save.
@@ -114,7 +113,6 @@ export class humanoid {
         if (entity) {
             this.entity = entity; this.rig = physics.rigs.getRig(entity);
             if (!this.rig) throw new TypeError('The restored entity has no rig');
-            for (const chain of physics.rigs.getPhysicalChains(entity)) if (chain.chain_id.startsWith('arm_')) this.#arms.add(chain.chain_id.slice(4));
         } else {
             if (!Number.isFinite(height) || height <= 0) throw new TypeError('A humanoid height is a positive number');
             const definition = strip(structuredClone(skeleton));
@@ -129,7 +127,8 @@ export class humanoid {
             this.rig = physics.rigs.createRig(this.entity, { definition, clips: shape?.walk ? carried(clips.clips, this.#kit.locomotion.walk, shape.walk) : clips.clips });
             this.rig.play(this.#kit.locomotion.idle, { order: ORDER.base });
         }
-        for (const { clip_id } of this.rig.getSnapshot().clips) if (/^arm_up_[lr]$/.test(clip_id)) this.#lifts.add(clip_id);
+        Object.assign(this.#s, { physics, entity: this.entity, rig: this.rig });
+        reach.findArms(this.#s, Boolean(entity));
         // Its walk, measured from its feet at its own size (height, depth), so a planted foot stays where it was put down.
         const { walk, feet } = this.#kit.locomotion;
         if (feet) { const clip = this.rig.getSnapshot().clips.find(clip => clip.clip_id === walk); this.#kit.gait = measureGait(this.rig.definition, clip, { feet }); this.#kit.walk_duration = clip.duration; }
@@ -145,10 +144,6 @@ export class humanoid {
             }
             const layer = this.rig.getSnapshot().layers?.[PACE_LAYER];
             if (layer) this.#tempo = { end: layer.clip_id === PACE.slow ? 'slow' : 'brisk', weight: layer.weight };
-        }
-        if (entity) {
-            for (const arm of this.#arms) this.#raised.physical.add(arm);
-            for (const goal of Object.keys(this.rig.getIkGoals())) if (/^reach_[lr]$/.test(goal)) this.#raised.reach.add(goal.slice(6));
         }
         const joints = new Set(this.rig.definition.getJointNames());
         for (const part of this.entity.components) if (part.joint && !joints.has(part.joint)) throw new TypeError(`Component ${part.name} rides a joint the skeleton lacks: ${part.joint}`);
@@ -173,7 +168,6 @@ export class humanoid {
         const kept_stance = entity ? this.rig.getSnapshot().layers?.[STANCE] : null;
         if (kept_stance) Object.assign(this.#stance, { clip: kept_stance.clip_id, weight: kept_stance.weight });
         // its own body and what it wears (a restored body is dressed again)
-        Object.assign(this.#s, { physics, entity: this.entity, rig: this.rig });
         bodywork.dressOwn(this.#s, Boolean(entity));
     }
 
@@ -363,35 +357,18 @@ export class humanoid {
     }
 
     /** Puts a hand on a world point with two-bone IK, elbow outward. `weight` blends it in. */
-    reachFor(hand, target, { weight = 1 } = {}) {
-        side(hand); this.#raise(hand, 'reach', true); this.rig.setIkGoal('reach_' + hand, { solver: 'two_bone', joints: ['shoulder_' + hand, 'elbow_' + hand, 'hand_' + hand], target, space: 'world', weight, bend: hand === 'l' ? 1 : -1 });
-        return this;
-    }
-    release(hand) { side(hand); this.rig.removeIkGoal('reach_' + hand); this.#raise(hand, 'reach', false); return this; }
-    // An arm at rest hangs at the side, foreshortened to almost nothing from above; to reach, or to swing
-    // as a physical arm, it is lifted first by its clip set's `arm_up_<side>` (when it has one).
-    #raise(arm, why, on) {
-        const layer = 'arm_up_' + arm, was = this.#raised.reach.has(arm) || this.#raised.physical.has(arm);
-        this.#raised[why][on ? 'add' : 'delete'](arm);
-        const now = this.#raised.reach.has(arm) || this.#raised.physical.has(arm);
-        if (now === was || !this.#lifts.has(layer)) return;
-        if (now) this.rig.play(layer, { layer }); else this.rig.stop(layer);
-    }
+    reachFor(hand, target, { weight = 1 } = {}) { reach.reachFor(this.#s, hand, target, weight); return this; }
+    release(hand) { reach.release(this.#s, hand); return this; }
     /** Turns the head toward a world point, at most `max_angle` from where the clip holds it. */
-    lookAt(target, { max_angle = 1.2, weight = 1 } = {}) { this.rig.setIkGoal('look', { solver: 'look_at', joints: ['head'], target, space: 'world', max_angle, weight }); return this; }
-    stopLooking() { this.rig.removeIkGoal('look'); return this; }
+    lookAt(target, { max_angle = 1.2, weight = 1 } = {}) { reach.lookAt(this.#s, target, max_angle, weight); return this; }
+    stopLooking() { reach.stopLooking(this.#s); return this; }
 
     /**
      * Makes an arm physical: upper arm and forearm become hinged bodies that follow the pose but
      * swing, trail and take hits. `follow_torque` 0 is a limp arm.
      */
-    setPhysicalArm(arm, on, { follow_rate = 20, follow_torque = 1e5, mass = 1 } = {}) {
-        side(arm); const id = 'arm_' + arm;
-        if (on && !this.#arms.has(arm)) { this.#raise(arm, 'physical', true); this.#physics.rigs.createPhysicalChain(this.entity, { chain_id: id, joints: ['shoulder_' + arm, 'elbow_' + arm, 'hand_' + arm], radius: 2.5, mass, follow_rate, follow_torque }); this.#arms.add(arm); }
-        else if (!on && this.#arms.has(arm)) { this.#physics.rigs.removePhysicalChain(this.entity, id); this.#arms.delete(arm); this.#raise(arm, 'physical', false); }
-        return this;
-    }
-    get physical_arms() { return [...this.#arms]; }
+    setPhysicalArm(arm, on, { follow_rate = 20, follow_torque = 1e5, mass = 1 } = {}) { reach.setPhysicalArm(this.#s, arm, on, { follow_rate, follow_torque, mass }); return this; }
+    get physical_arms() { return [...this.#s.arms]; }
 
     /**
      * Puts on a garment by its resource id. It fills its own slot, taking off what was there; its parts

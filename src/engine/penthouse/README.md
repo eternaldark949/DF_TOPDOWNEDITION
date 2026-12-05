@@ -68,6 +68,7 @@ Tests: `node --test src/engine/penthouse/tests/*.test.mjs` (`humanoid-wear.test.
 **Its files.** `humanoid/humanoid.mjs` builds the person (entity, rig, kit), holds every public call above and runs its parts each step in `updateState`. Each part is a module of functions of one private state record the humanoid hands it; the parts never call each other:
 
 - `body.mjs`: its shape and wardrobe (`bodyValues`, the skeleton set across by the body, `wear`, `takeOff`, `setLook`, dressing a restored body again).
+- `reach.mjs`: its arms and head (`reachFor`, `release`, `lookAt`, `stopLooking`, `setPhysicalArm`, and lifting an arm by its `arm_up_<side>` clip while a reach or a physical arm wants it up).
 
 ## `carrier`
 
