@@ -210,6 +210,20 @@ test('its walk grows with its speed: a longer stride, a wider arm swing and more
     assert.ok(gap(hand(p, person), hand(copy, again)) < 1e-6, 'the restored walker swings its arm as the original does');
 });
 
+test('walking, the head keeps facing ahead while the shoulders swing under it', () => {
+    for (const speed of [30, 70, 160]) {
+        const p = world(), person = new humanoid(p, { position: [100, 100], rotation: 0, body: 'engine:body_male' }), torso = [], head = [];
+        for (let i = 0; i < 240; i++) {
+            person.entity.motor.setMovement([1, 0], { speed }); person.updateState(); p.updateState();
+            if (i < 120) continue;
+            const { joints } = p.rigs.getPose(person.entity, { world_space: true }); torso.push(joints.torso.rotation); head.push(joints.head.rotation);
+        }
+        const swing = list => Math.max(...list) - Math.min(...list);
+        assert.ok(swing(torso) > .3, `at ${speed} px/s the shoulders swing (${swing(torso).toFixed(3)} rad)`);
+        assert.ok(swing(head) < .01, `and the head stays facing ahead (${swing(head).toFixed(4)} rad)`);
+    }
+});
+
 test('turning, planted feet hold their spots: walking a curve, and on the spot until it steps them round', () => {
     const p = world(), person = new humanoid(p, { position: [100, 100], rotation: 0 }), feet = () => { const j = p.rigs.getPose(person.entity, { world_space: true }).joints; return [[...j.foot_l.position], [...j.foot_r.position]]; };
     let rows = [];

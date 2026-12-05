@@ -32,7 +32,7 @@ const TURN_CLIPS = [-1, 1].map(sign => ({
 
 /**
  * The walk as a body carries it (its `walk`): the walk clip's pelvis turn (and the hip joints' turn back against it,
- * which keeps the legs swinging along the walk), shoulder (torso) turn and the hips'
+ * which keeps the legs swinging along the walk), shoulder (torso) turn (and the head's turn back against it, which keeps it facing ahead) and the hips'
  * sideways sway each scaled so their peak is the body's number, their timing kept. A track the clip lacks, or
  * one that never moves, is left alone. Other clips are passed through.
  */
@@ -45,6 +45,8 @@ function carried(clips, walk, style) {
             // the hips turn back by the pelvis's turn, so the legs still swing straight along the walk
             : /^hip_[lr]$/.test(track.joint) && track.channel === 'rotation' ? scaled(track, v => v, style.pelvis_turn, (v, k) => v * k)
             : track.joint === 'torso' && track.channel === 'rotation' ? scaled(track, v => v, style.shoulder_turn, (v, k) => v * k)
+            // the head turns back by the shoulders' turn, so it keeps looking where it goes
+            : track.joint === 'head' && track.channel === 'rotation' ? scaled(track, v => v, style.shoulder_turn, (v, k) => v * k)
             : track.joint === 'pelvis' && track.channel === 'position' ? scaled(track, v => v[1], style.hip_sway, (v, k) => [v[0], v[1] * k])
             : track)
     });
@@ -53,7 +55,7 @@ function carried(clips, walk, style) {
 /**
  * The walk at one end of its pace (the locomotion's `pace.slow` or `pace.brisk`), made from the walk clip as the body
  * carries it: the arms' forward-and-back swing about its middle times `arms`, the elbows' bend times `elbows`, the
- * pelvis's turn (and the hips' turn back against it) times `hips`, the shoulders' (torso's) turn times `shoulders`, the hips' sideways sway times `sway`, and each leg's stride
+ * pelvis's turn (and the hips' turn back against it) times `hips`, the shoulders' (torso's) turn (and the head's back against it) times `shoulders`, the hips' sideways sway times `sway`, and each leg's stride
  * (the hip's swing about its middle, the knee's bend from its straightest) times `stride`, the foot turned back by
  * what the leg above it turned, so a foot that was flat stays flat. A missing factor is 1; timing is kept.
  */
@@ -67,7 +69,7 @@ function paced(walk, clip_id, end, legs) {
         if (channel === 'pitch' && /^shoulder_[lr]$/.test(joint)) return about(track, middle(track.keys), k('arms'));
         if (channel === 'pitch' && /^elbow_[lr]$/.test(joint)) return about(track, 0, k('elbows'));
         if (channel === 'rotation' && (joint === 'pelvis' || role === 'hip')) return about(track, 0, k('hips'));
-        if (channel === 'rotation' && joint === 'torso') return about(track, 0, k('shoulders'));
+        if (channel === 'rotation' && (joint === 'torso' || joint === 'head')) return about(track, 0, k('shoulders'));   // the head turning back with them
         if (channel === 'position' && joint === 'pelvis') return { ...track, keys: track.keys.map(key => ({ ...key, value: [key.value[0], key.value[1] * k('sway')] })) };
         if (channel === 'pitch' && role === 'hip') return about(track, middle(track.keys), k('stride'));
         if (channel === 'pitch' && role === 'knee') return about(track, track.keys.reduce((a, key) => Math.abs(key.value) < Math.abs(a) ? key.value : a, Infinity), k('stride'));
