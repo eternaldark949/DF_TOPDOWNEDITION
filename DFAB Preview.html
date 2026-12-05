@@ -7706,7 +7706,8 @@ const boxesMeet=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
  * footprints in the world, the heights it spans, its box as drawn and the camera under the eye. Items in a
  * row that share one solid move together. `group(item)` keeps items of different groups (layers) apart.
  * Where two solids' boxes meet and one can hide the other but not the other way round, the one that can
- * hide goes after; among the rest, and where solids contradict each other, the given order holds.
+ * hide goes after; among the rest, and where solids contradict each other, the given order holds. Two solids
+ * of one `body` (a posed figure's limbs) are never weighed against each other: they keep the given order.
  */
 function occlusionOrder(items,{solid=item=>item.solid??null,group=()=>0}={}){
     const pieces=[];
@@ -7718,6 +7719,7 @@ function occlusionOrder(items,{solid=item=>item.solid??null,group=()=>0}={}){
     for(let i=0;i<byLeft.length;i++){const p=byLeft[i],pb=p.solid.box;
         for(let j=i+1;j<byLeft.length&&byLeft[j].solid.box[0]<pb[2];j++){
             const q=byLeft[j];if(q.group!==p.group||q.solid.bias!==p.solid.bias||!boxesMeet(pb,q.solid.box))continue;
+            if(p.solid.body!==undefined&&p.solid.body===q.solid.body)continue;   // (one body's own posed parts keep the order their heights gave them)
             const pq=canHide(p.solid,q.solid),qp=canHide(q.solid,p.solid);if(pq===qp)continue;
             // (a solid of one convex footprint is firm; one of several, spread apart, can stand on both sides of another)
             const [first,then]=pq?[q,p]:[p,q],firm=p.solid.hulls.length===1&&q.solid.hulls.length===1;first.after.push({then,firm});then.need++;if(firm)then.firm++;edges++;
@@ -8352,7 +8354,7 @@ function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=null,view=
         // (one marked `cover: true` gives it however low it stands, as a veil: only over glowing ground under it, a car on a lit stop bar)
         const low=layer.cover===true&&!(z1>covers),cover=covers!==null&&view&&layer.sides&&layer.cover!==false&&(z1>covers||low)&&!c.joint&&!lean?coverOf(steps,place,values,layer.sides.follow??'shapes',view,z0,z1):null;
         const solid=view&&!layer.slope?(c.joint
-            ? jointSolid(authored,steps,values,place,view,z1,fore,rise,look.depth??0)
+            ? jointSolid(authored,steps,values,place,view,z1,fore,rise,look.depth??0,entity.entity_id??entity)
             : partSolid(steps,values,place,view,z1,z1,fills.eye,fills.bias)):null;
         const whole_solid=cover&&fills?partSolid(steps,values,place,view,z0,z1,fills.eye,fills.bias):null;
         if(mirror!==null&&layer.sides&&z1>z0)sides=mirrorSides(steps,place,values,sidesPaint(layer.sides,values,materials),mirror,z0,z1,below);
@@ -8777,8 +8779,9 @@ function partSolid(steps,values,{at,rotation,scale},view,z0,z1,eye,bias){
     if(!hulls.length)return null;
     return {hulls,z0,z1,box:drawnBox(hulls.flat(),view,z0===z1?[view.k(z1)]:[view.k(z0),view.k(z1)]),eye,bias,world:true};
 }
-function jointSolid(authored,drawn,values,place,view,z,fore,rise,bias){
-    const projected=partSolid(drawn,values,place,view,z,z,view.camera,bias);
+// `body` marks it as one body's own (its entity): the frame leaves a body's parts among themselves in the order their heights gave them.
+function jointSolid(authored,drawn,values,place,view,z,fore,rise,bias,body){
+    const projected=partSolid(drawn,values,place,view,z,z,view.camera,bias);if(projected)projected.body=body;
     if(!projected||!rise)return projected;
     const local=localBox(authored,values);
     if(!local)return projected;

@@ -33,6 +33,16 @@ test('occlusionOrder keeps the order given except where one can hide another; a 
  assert.equal(occlusionOrder(ring).length,3);
 });
 
+test('solids of one body keep the order given among themselves, and still sort against the rest',()=>{
+ // a limb given under a chest (by its height) whose span, tipped, reaches over the chest's
+ const limb=solid([[[0,0],[10,0],[10,4],[0,4]]],50,60,[0,0,10,4]),chest=solid([[[2,-2],[8,-2],[8,6],[2,6]]],50,50,[2,-2,8,6]);
+ assert.equal(canHide(limb,chest),true);assert.equal(canHide(chest,limb),false);
+ const order=(a,b)=>occlusionOrder([{n:'limb',solid:a},{n:'chest',solid:b}]).map(i=>i.n);
+ assert.deepEqual(order(limb,chest),['chest','limb'],'two things: the one that can hide goes after');
+ assert.deepEqual(order({...limb,body:7},{...chest,body:7}),['limb','chest'],'one body: the given order holds');
+ assert.deepEqual(order({...limb,body:7},{...chest,body:8}),['chest','limb'],'two bodies still sort');
+});
+
 const scene=async({camera=eye}={})=>{
  class Rec extends recordingRenderer{constructor(...a){super(...a);Rec.last=this;}}
  const world=new physicsSystem(),render=new renderSystem({physics_system:world,camera:new cameraSystem({position:camera,viewport:{width:1200,height:1200}})});

@@ -237,7 +237,7 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
         // (one marked `cover: true` gives it however low it stands, as a veil: only over glowing ground under it, a car on a lit stop bar)
         const low=layer.cover===true&&!(z1>covers),cover=covers!==null&&view&&layer.sides&&layer.cover!==false&&(z1>covers||low)&&!c.joint&&!lean?coverOf(steps,place,values,layer.sides.follow??'shapes',view,z0,z1):null;
         const solid=view&&!layer.slope?(c.joint
-            ? jointSolid(authored,steps,values,place,view,z1,fore,rise,look.depth??0)
+            ? jointSolid(authored,steps,values,place,view,z1,fore,rise,look.depth??0,entity.entity_id??entity)
             : partSolid(steps,values,place,view,z1,z1,fills.eye,fills.bias)):null;
         const whole_solid=cover&&fills?partSolid(steps,values,place,view,z0,z1,fills.eye,fills.bias):null;
         if(mirror!==null&&layer.sides&&z1>z0)sides=mirrorSides(steps,place,values,sidesPaint(layer.sides,values,materials),mirror,z0,z1,below);
@@ -662,8 +662,9 @@ function partSolid(steps,values,{at,rotation,scale},view,z0,z1,eye,bias){
     if(!hulls.length)return null;
     return {hulls,z0,z1,box:drawnBox(hulls.flat(),view,z0===z1?[view.k(z1)]:[view.k(z0),view.k(z1)]),eye,bias,world:true};
 }
-function jointSolid(authored,drawn,values,place,view,z,fore,rise,bias){
-    const projected=partSolid(drawn,values,place,view,z,z,view.camera,bias);
+// `body` marks it as one body's own (its entity): the frame leaves a body's parts among themselves in the order their heights gave them.
+function jointSolid(authored,drawn,values,place,view,z,fore,rise,bias,body){
+    const projected=partSolid(drawn,values,place,view,z,z,view.camera,bias);if(projected)projected.body=body;
     if(!projected||!rise)return projected;
     const local=localBox(authored,values);
     if(!local)return projected;

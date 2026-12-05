@@ -88,7 +88,8 @@ const boxesMeet=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
  * footprints in the world, the heights it spans, its box as drawn and the camera under the eye. Items in a
  * row that share one solid move together. `group(item)` keeps items of different groups (layers) apart.
  * Where two solids' boxes meet and one can hide the other but not the other way round, the one that can
- * hide goes after; among the rest, and where solids contradict each other, the given order holds.
+ * hide goes after; among the rest, and where solids contradict each other, the given order holds. Two solids
+ * of one `body` (a posed figure's limbs) are never weighed against each other: they keep the given order.
  */
 export function occlusionOrder(items,{solid=item=>item.solid??null,group=()=>0}={}){
     const pieces=[];
@@ -100,6 +101,7 @@ export function occlusionOrder(items,{solid=item=>item.solid??null,group=()=>0}=
     for(let i=0;i<byLeft.length;i++){const p=byLeft[i],pb=p.solid.box;
         for(let j=i+1;j<byLeft.length&&byLeft[j].solid.box[0]<pb[2];j++){
             const q=byLeft[j];if(q.group!==p.group||q.solid.bias!==p.solid.bias||!boxesMeet(pb,q.solid.box))continue;
+            if(p.solid.body!==undefined&&p.solid.body===q.solid.body)continue;   // (one body's own posed parts keep the order their heights gave them)
             const pq=canHide(p.solid,q.solid),qp=canHide(q.solid,p.solid);if(pq===qp)continue;
             // (a solid of one convex footprint is firm; one of several, spread apart, can stand on both sides of another)
             const [first,then]=pq?[q,p]:[p,q],firm=p.solid.hulls.length===1&&q.solid.hulls.length===1;first.after.push({then,firm});then.need++;if(firm)then.firm++;edges++;
