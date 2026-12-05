@@ -18,7 +18,7 @@ Section 2 of [READ-FIRST/ENGINE-ARCHITECTURE.md](../../../READ-FIRST/ENGINE-ARCH
 
 ## `humanoid`
 
-A person made of engine parts: a character body from the `engine:humanoid` template, a rig built from its `skeleton` and `clip_set`, Basement IK and physical chains. Its body is made of components on the rig's joints (feet, upper arms, forearms, hands, torso, a head with hair as a second layer), each layer at its own height in the template's data, so the render system draws it like any entity, its look values (`skin`, `shirt`, `shoes`, `hair`) colour it, and its collision reaches 1.75 m tall. It boots with no game:
+A person made of engine parts: a character body from the `engine:humanoid` template, a rig built from its `skeleton` and `clip_set`, Basement IK and physical chains. Its body is made of components on the rig's joints (feet, upper arms, forearms, hands, torso, a head with hair as a second layer), each layer at its own height in the template's data, so the render system draws it like any entity, its look values (`skin`, `shirt`, `shoes`, `hair`) colour it, `outline` and `outline_width` (a translucent black, `rgba(0,0,0,0.22)`, 0.3 units wide) edge every body part so a forearm over an upper arm or a hand over a hip reads apart, on any skin tone, and its collision reaches 1.75 m tall. It boots with no game:
 
 ```js
 import { physicsSystem } from '../basement/physics/index.mjs';

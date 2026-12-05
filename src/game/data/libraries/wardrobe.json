@@ -406,7 +406,7 @@
        "height": "-30 cm",
        "thickness": "52 cm",
        "steps": [
-        {"shape": "curve", "points": "$torso", "fill": "$skin"}
+        {"shape": "curve", "points": "$torso", "fill": "$skin", "stroke": "$outline", "line_width": "$outline_width"}
        ]
       },
       {
@@ -415,7 +415,7 @@
        "thickness": "32 cm",
        "steps": [
         {"shape": "curve", "points": "$torso", "fill": "$top"},
-        {"shape": "curve", "points": [[5.3, 0], [5.9, 2.4], [5, 4.6], [3.2, 3.8], [2.4, 0], [3.2, -3.8], [5, -4.6], [5.9, -2.4]], "fill": "$skin"},
+        {"shape": "curve", "points": [[5.3, 0], [5.9, 2.4], [5, 4.6], [3.2, 3.8], [2.4, 0], [3.2, -3.8], [5, -4.6], [5.9, -2.4]], "fill": "$skin", "stroke": "$outline", "line_width": "$outline_width"},
         {"shape": "line", "points": [[-5.4, -6.5], [-6, 0], [-5.4, 6.5]], "stroke": "$top_seam", "line_width": 0.65}
        ]
       }
@@ -542,7 +542,7 @@
        "height": "-8 cm",
        "thickness": "12 cm",
        "steps": [
-        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": "$thigh", "belly_at": "$thigh_belly", "fill": "$skin"}
+        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": "$thigh", "belly_at": "$thigh_belly", "fill": "$skin", "stroke": "$outline", "line_width": "$outline_width"}
        ]
       },
       {
@@ -564,7 +564,7 @@
        "height": "-8 cm",
        "thickness": "12 cm",
        "steps": [
-        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": "$thigh", "belly_at": "$thigh_belly", "fill": "$skin"}
+        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": "$thigh", "belly_at": "$thigh_belly", "fill": "$skin", "stroke": "$outline", "line_width": "$outline_width"}
        ]
       },
       {
@@ -586,7 +586,7 @@
        "height": "-8 cm",
        "thickness": "10 cm",
        "steps": [
-        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": "$calf", "belly_at": "$calf_belly", "fill": "$skin"}
+        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": "$calf", "belly_at": "$calf_belly", "fill": "$skin", "stroke": "$outline", "line_width": "$outline_width"}
        ]
       }
      ]
@@ -600,7 +600,7 @@
        "height": "-8 cm",
        "thickness": "10 cm",
        "steps": [
-        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": "$calf", "belly_at": "$calf_belly", "fill": "$skin"}
+        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": "$calf", "belly_at": "$calf_belly", "fill": "$skin", "stroke": "$outline", "line_width": "$outline_width"}
        ]
       }
      ]
@@ -673,7 +673,7 @@
         {"shape": "group", "scale": 1.05, "steps": [{"shape": "curve", "points": "$torso", "fill": "$top"}]},
         {"shape": "group", "scale": 1.08, "steps": [{"shape": "curve", "points": "$torso", "stroke": "$top", "line_width": 1.1, "dash": [0.01, 1.05], "line_cap": "round"}]},
         {"shape": "group", "scale": 1.03, "steps": [{"shape": "curve", "points": "$torso", "stroke": "$top_seam", "line_width": 0.3}]},
-        {"shape": "curve", "points": "$torso", "fill": "$skin"},
+        {"shape": "curve", "points": "$torso", "fill": "$skin", "stroke": "$outline", "line_width": "$outline_width"},
         {"shape": "line", "points": "$cleavage", "stroke": "rgba(0,0,0,0.3)", "line_width": 0.45}
        ]
       },
@@ -697,7 +697,7 @@
        "height": "-2 cm",
        "thickness": "6 cm",
        "steps": [
-        {"shape": "circle", "radius": "$deltoid", "fill": "$skin"}
+        {"shape": "circle", "radius": "$deltoid", "fill": "$skin", "stroke": "$outline", "line_width": "$outline_width"}
        ]
       }
      ]
@@ -711,7 +711,7 @@
        "height": "-2 cm",
        "thickness": "6 cm",
        "steps": [
-        {"shape": "circle", "radius": "$deltoid", "fill": "$skin"}
+        {"shape": "circle", "radius": "$deltoid", "fill": "$skin", "stroke": "$outline", "line_width": "$outline_width"}
        ]
       }
      ]
@@ -725,7 +725,7 @@
        "height": "-8 cm",
        "thickness": "6 cm",
        "steps": [
-        {"shape": "limb", "from": [0, 0], "to": [14, 0], "radii": "$upper_arm", "belly_at": "$upper_arm_belly", "fill": "$skin"},
+        {"shape": "limb", "from": [0, 0], "to": [14, 0], "radii": "$upper_arm", "belly_at": "$upper_arm_belly", "fill": "$skin", "stroke": "$outline", "line_width": "$outline_width"},
         {"shape": "circle", "x": 1.4, "radius": 5.1, "fill": "$top"},
         {"shape": "circle", "x": 1.4, "radius": 5.4, "stroke": "$top", "line_width": 1.0, "dash": [0.01, 1.0], "line_cap": "round"},
         {"shape": "circle", "x": 1.4, "radius": 4.6, "stroke": "$top_seam", "line_width": 0.3}
@@ -742,7 +742,7 @@
        "height": "-8 cm",
        "thickness": "6 cm",
        "steps": [
-        {"shape": "limb", "from": [0, 0], "to": [14, 0], "radii": "$upper_arm", "belly_at": "$upper_arm_belly", "fill": "$skin"},
+        {"shape": "limb", "from": [0, 0], "to": [14, 0], "radii": "$upper_arm", "belly_at": "$upper_arm_belly", "fill": "$skin", "stroke": "$outline", "line_width": "$outline_width"},
         {"shape": "circle", "x": 1.4, "radius": 5.1, "fill": "$top"},
         {"shape": "circle", "x": 1.4, "radius": 5.4, "stroke": "$top", "line_width": 1.0, "dash": [0.01, 1.0], "line_cap": "round"},
         {"shape": "circle", "x": 1.4, "radius": 4.6, "stroke": "$top_seam", "line_width": 0.3}
@@ -759,7 +759,7 @@
        "height": "-4 cm",
        "thickness": "8 cm",
        "steps": [
-        {"shape": "limb", "from": [0, 0], "to": [13, 0], "radii": "$forearm", "belly_at": "$forearm_belly", "fill": "$skin"}
+        {"shape": "limb", "from": [0, 0], "to": [13, 0], "radii": "$forearm", "belly_at": "$forearm_belly", "fill": "$skin", "stroke": "$outline", "line_width": "$outline_width"}
        ]
       }
      ]
@@ -773,7 +773,7 @@
        "height": "-4 cm",
        "thickness": "8 cm",
        "steps": [
-        {"shape": "limb", "from": [0, 0], "to": [13, 0], "radii": "$forearm", "belly_at": "$forearm_belly", "fill": "$skin"}
+        {"shape": "limb", "from": [0, 0], "to": [13, 0], "radii": "$forearm", "belly_at": "$forearm_belly", "fill": "$skin", "stroke": "$outline", "line_width": "$outline_width"}
        ]
       }
      ]
@@ -942,9 +942,9 @@
        "height": "-5 cm",
        "thickness": "20 cm",
        "steps": [
-        {"shape": "ellipse", "x": -0.4, "y": -7.05, "radius_x": 1.7, "radius_y": 1.15, "fill": "$skin"},
-        {"shape": "ellipse", "x": -0.4, "y": 7.05, "radius_x": 1.7, "radius_y": 1.15, "fill": "$skin"},
-        {"shape": "curve", "points": [[7.8, 0], [6.5, 4.9], [2.6, 7], [-1, 7.35], [-5, 6.4], [-7.6, 3.6], [-8.4, 0], [-7.6, -3.6], [-5, -6.4], [-1, -7.35], [2.6, -7], [6.5, -4.9]], "fill": "$skin"}
+        {"shape": "ellipse", "x": -0.4, "y": -7.05, "radius_x": 1.7, "radius_y": 1.15, "fill": "$skin", "stroke": "$outline", "line_width": "$outline_width"},
+        {"shape": "ellipse", "x": -0.4, "y": 7.05, "radius_x": 1.7, "radius_y": 1.15, "fill": "$skin", "stroke": "$outline", "line_width": "$outline_width"},
+        {"shape": "curve", "points": [[7.8, 0], [6.5, 4.9], [2.6, 7], [-1, 7.35], [-5, 6.4], [-7.6, 3.6], [-8.4, 0], [-7.6, -3.6], [-5, -6.4], [-1, -7.35], [2.6, -7], [6.5, -4.9]], "fill": "$skin", "stroke": "$outline", "line_width": "$outline_width"}
        ]
       },
       {
