@@ -427,7 +427,7 @@
      "layers": [
       {
        "layer": 0,
-       "height": "-8 cm",
+       "height": "-2 cm",
        "thickness": "6 cm",
        "steps": [
         {"shape": "circle", "radius": "$deltoid", "fill": "$top"}
@@ -441,7 +441,7 @@
      "layers": [
       {
        "layer": 0,
-       "height": "-8 cm",
+       "height": "-2 cm",
        "thickness": "6 cm",
        "steps": [
         {"shape": "circle", "radius": "$deltoid", "fill": "$top"}
@@ -694,7 +694,7 @@
      "layers": [
       {
        "layer": 0,
-       "height": "-8 cm",
+       "height": "-2 cm",
        "thickness": "6 cm",
        "steps": [
         {"shape": "circle", "radius": "$deltoid", "fill": "$skin"}
@@ -708,7 +708,7 @@
      "layers": [
       {
        "layer": 0,
-       "height": "-8 cm",
+       "height": "-2 cm",
        "thickness": "6 cm",
        "steps": [
         {"shape": "circle", "radius": "$deltoid", "fill": "$skin"}
