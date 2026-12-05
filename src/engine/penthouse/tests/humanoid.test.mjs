@@ -203,3 +203,15 @@ test('turning, planted feet hold their spots: walking a curve, and on the spot u
     const goals = person.rig.getIkGoals();
     assert.ok(Object.keys(goals).every(goal => goal.startsWith('plant_')) && Object.values(goals).every(goal => goal.solver === 'plant'), 'the holds are plant goals on the legs');
 });
+
+test('walking, each hand swings about as far forward of its shoulder as behind it', () => {
+    const p = world(), person = new humanoid(p, { position: [100, 100], rotation: 0 });
+    let back = 0, ahead = 0;
+    for (let i = 0; i < 240; i++) {
+        person.entity.motor.setMovement([1, 0], { speed: 55 }); person.updateState(); p.updateState();
+        if (i < 90) continue;
+        const joints = p.rigs.getPose(person.entity, { relative_to: 'root' }).joints;
+        for (const side of ['l', 'r']) { const d = joints['hand_' + side].position[0] - joints['shoulder_' + side].position[0]; back = Math.max(back, -d); ahead = Math.max(ahead, d); }
+    }
+    assert.ok(Math.abs(ahead - back) < .15 * back, `forward ${ahead.toFixed(1)} against back ${back.toFixed(1)}`);
+});

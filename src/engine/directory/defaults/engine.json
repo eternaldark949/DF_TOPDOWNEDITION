@@ -328,11 +328,63 @@
         },
         {
          "time": 0.75,
-         "value": -1.3513
+         "value": -1.3
         },
         {
          "time": 1,
          "value": -1.6513
+        }
+       ]
+      },
+      {
+       "joint": "elbow_l",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0.1
+        },
+        {
+         "time": 0.25,
+         "value": 0.03
+        },
+        {
+         "time": 0.5,
+         "value": 0.1
+        },
+        {
+         "time": 0.75,
+         "value": 0.2
+        },
+        {
+         "time": 1,
+         "value": 0.1
+        }
+       ]
+      },
+      {
+       "joint": "elbow_r",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0.1
+        },
+        {
+         "time": 0.25,
+         "value": 0.2
+        },
+        {
+         "time": 0.5,
+         "value": 0.1
+        },
+        {
+         "time": 0.75,
+         "value": 0.03
+        },
+        {
+         "time": 1,
+         "value": 0.1
         }
        ]
       },
@@ -424,7 +476,7 @@
         },
         {
          "time": 0.25,
-         "value": -1.3513
+         "value": -1.3
         },
         {
          "time": 0.5,

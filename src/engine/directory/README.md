@@ -34,7 +34,7 @@ The Basement never imports the Directory. It defines the contract it needs (a *d
 | `engine:entity`, `engine:character`, `engine:prop`, `engine:static`, `engine:trigger`, `engine:decoration` | The base entity kinds: physics type, collision group and mask, a default shape and mass. |
 | `engine:humanoid` | A character (mass 15, radius 12) whose assets are the four resources below. The Penthouse humanoid boots from it. |
 | `engine:humanoid_skeleton` | `skeleton`: root, pelvis, torso, head, and per side shoulder → elbow → hand and hip → knee → foot. Anchors `hand_l`, `hand_r`, `head`, `back`, `seat`. |
-| `engine:humanoid_clips` | `clip_set`: `idle` (breathing, head bob) and `walk` (steps, arm swing, torso sway, `footstep_l`/`footstep_r` markers). |
+| `engine:humanoid_clips` | `clip_set`: `idle` (breathing, head bob) and `walk` (steps, arm swing as far forward as back with the elbow bending on the way forward, torso sway, `footstep_l`/`footstep_r` markers). |
 | `engine:building` | A static, `building`-tagged template whose collision box fits every solid floor of its components: a building is one entity with a component per wing and a layer per floor. |
 | `engine:humanoid` components | The person's parts as data: feet, arms, hands, torso, head and hair on the skeleton's joints, with heights from the floor to 1.75 m and colours from its look values. |
 | `engine:humanoid_locomotion` | `locomotion`: idle `idle`, walk `walk`, feet `foot_l` and `foot_r` (the walk is measured from them), moving above 4 px/s, planted: each leg hip to foot, a standing foot steps after 4 px or 0.4 rad, a step takes 0.22 s and a lift 0.1 s. |
