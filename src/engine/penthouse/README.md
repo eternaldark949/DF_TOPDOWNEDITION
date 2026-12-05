@@ -65,6 +65,10 @@ person.takeOff('hair');
 
 Tests: `node --test src/engine/penthouse/tests/*.test.mjs` (`humanoid-wear.test.mjs` for wearing, `humanoid-body.test.mjs` for bodies and the rest pose).
 
+**Its files.** `humanoid/humanoid.mjs` builds the person (entity, rig, kit), holds every public call above and runs its parts each step in `updateState`. Each part is a module of functions of one private state record the humanoid hands it; the parts never call each other:
+
+- `body.mjs`: its shape and wardrobe (`bodyValues`, the skeleton set across by the body, `wear`, `takeOff`, `setLook`, dressing a restored body again).
+
 ## `carrier`
 
 A humanoid's hands and what they carry, made of Basement attachments and rig layers and the Directory's `carry` data. It does what the body does; the game says when (draw, strike, fire), which weapon, and what a shot or a blow does.

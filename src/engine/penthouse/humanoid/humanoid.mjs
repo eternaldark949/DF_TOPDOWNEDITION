@@ -8,8 +8,11 @@
 // radii) changed by a build, and its drawing reads those numbers. It wears garments (the Directory's
 // `garment` resources): each brings body parts that stand in for its own, and colours them.
 // It is stepped by whoever owns it (`updateState()`), and never steps a world.
-import { physicsSystem, readComponents, measureGait, gaitStance, animationClip, readGaitCurve } from '../../basement/physics/index.mjs';
-import { validateSkeleton, validateClipSet, validateLocomotion, validateBody, validateBodyBuild, BODY_FIELDS } from '../../directory/index.mjs';
+import { physicsSystem, measureGait, gaitStance, animationClip, readGaitCurve } from '../../basement/physics/index.mjs';
+import { validateSkeleton, validateClipSet, validateLocomotion } from '../../directory/index.mjs';
+import * as bodywork from './body.mjs';
+
+export { bodyValues } from './body.mjs';
 
 const SIDES = Object.freeze(['l', 'r']);
 const side = value => { if (!SIDES.includes(value)) throw new TypeError('A side is l or r'); return value; };
@@ -22,9 +25,6 @@ const STANCE = 'stance';   // the layer a stance plays on
 // however often one stops and starts again: the walk, its pace, the stance, the side step (arms out, hips square), the stride's
 // turn, the shoulders' lead.
 const ORDER = Object.freeze({ base: -60, pace: -50, stance: -40, side: -35, step: -30, lead: -10 });
-const WARDROBE = 'wardrobe';
-const BODY = 'body';           // the property naming its body and build   // the property that keeps what it wears and its own look, so a save comes back dressed
-const PLACED = Object.freeze({ shoulder: 'shoulder', hip: 'leg' });   // joints set across by a body number
 const LEG_TURNS = ['hip_l', 'hip_r', 'foot_l', 'foot_r'];
 // Turn the two gait planes toward the motion. The shoes counter-turn to keep facing with the body.
 const TURN_CLIPS = [-1, 1].map(sign => ({
@@ -89,47 +89,12 @@ function paced(walk, clip_id, end, legs) {
     return { ...walk, clip_id, tracks };
 }
 
-/**
- * The values a body's drawing reads, for a `body` changed by a `build` (both Directory records; the build
- * may be null): each number of the body by its name, a limb's radii as [near, belly, far], the torso's and
- * the pelvis's outlines as curve points (`torso`, `pelvis`), the bust (`bust_x`, `bust_y`, `bust_radius` across and
- * `bust_forward`: 0 when
- * the body has none; a bust is drawn into the torso's outline as two lobes and a notch) and the `cleavage`
- * crease's points. The outlines are classic's: the chest across the front, the
- * shoulder joints, the shoulder blades and a shallow spine; the pelvis widest at the hip bones.
- */
-const LOBE_STEPS = 14, LOBE_OUT = 1.9;   // each lobe's outline: 14 points, from the notch round to 1.9 rad (just behind its middle, on the outside)
-export function bodyValues(body, build = null) {
-    validateBody(body); if (build) validateBodyBuild(build);
-    const C = {};
-    for (const key of BODY_FIELDS.numbers) C[key] = body[key] * (build?.scale?.[key] ?? 1);
-    for (const key of BODY_FIELDS.limbs) C[key] = [...body[key]];
-    const { chest_front: tf, upper_back: tb, chest, back, shoulder: sh, shoulder_back: sb, deltoid: del, hip_front: hf, hip_back: hb, hip_width: hw, cleft } = C;
-    const mirror = (front, side, end) => [front, ...side, end, ...side.slice().reverse().map(([x, y]) => [x, -y])].map(p => p.map(v => +v.toFixed(4)));
-    // The torso's outline, front to back on the right (+y), mirrored. With a bust the chest is two lobes (ellipses
-    // centred at x, ±y, `radius` across and `forward` ahead) meeting at a notch on the middle line, the cleavage;
-    // past each lobe the outline runs back along the side of the chest to the shoulder. Sampled finely, so the
-    // drawing's smoothing keeps the lobes round and the notch sharp.
-    const bust = body.bust ?? null, shoulders = [[del * .35 - sb, sh + del * .28], [-del * .15 - sb, sh + del * .36], [-del * .65 - sb, sh + del * .12]];
-    const backs = [[tb + 2, back], [tb + .3, back * .7], [tb, back * .38]];
-    let torso, cleavage = [[0, 0], [0, 0]];
-    if (bust) {
-        const { x: bx, y: by, radius: rb } = bust, ra = bust.forward ?? rb, meet = by < rb ? -Math.asin(by / rb) : -Math.PI / 2, out = LOBE_OUT;
-        const notch = bx + ra * Math.cos(meet);
-        const lobe = Array.from({ length: LOBE_STEPS }, (_, i) => { const t = meet + (out - meet) * (i + 1) / LOBE_STEPS; return [bx + ra * Math.cos(t), by + rb * Math.sin(t)]; });
-        const end = lobe.at(-1), [fx, fy] = shoulders[0];
-        // the side of the chest: a little hollow under the arm on the way to the shoulder
-        const side = [[end[0] + (fx - end[0]) * .5, end[1] + (fy - end[1]) * .5 - .35]];
-        torso = mirror([notch, 0], [...lobe, ...side, ...shoulders, ...backs], [tb + .35, 0]);
-        cleavage = [[notch + .1, 0], [notch - (bust.cleavage ?? rb * .7), 0]].map(p => p.map(v => +v.toFixed(4)));
-    } else torso = mirror([tf, 0], [[tf - .9, chest * .55], [tf - 2.6, chest], ...shoulders, ...backs], [tb + .35, 0]);
-    const pelvis = mirror([hf, 0], [[hf - .8, hw * .55], [hf - 3.2, hw * .93], [(hf + hb) / 2 - .6, hw], [hb + 2.4, hw * .86], [hb + .25, hw * .42]], [hb + cleft, 0]);
-    return { ...C, torso, pelvis, cleavage, bust_x: bust?.x ?? 0, bust_y: bust?.y ?? 0, bust_radius: bust?.radius ?? 0, bust_forward: bust ? bust.forward ?? bust.radius : 0 };
-}
 
 export class humanoid {
+    // what its parts share: the world, its entity and rig, its own parts and look, and what it wears
+    #s = { physics: null, entity: null, rig: null, own: null, worn: new Map() };
     #physics; #kit; #arms = new Set(); #directional = false; #stepAxis = null; #stepWeight = 0; #steer = null; #tempo = null; #stance = { clip: null, fade: .2, weight: 0, restep: [], wait: 0 };
-    #planted = []; #own; #worn = new Map(); #raised = { reach: new Set(), physical: new Set() }; #lifts = new Set();
+    #planted = []; #raised = { reach: new Set(), physical: new Set() }; #lifts = new Set();
     /**
      * `physics` is the world; its data source must hold `template` (the engine registry from
      * `createEngineRegistry()` does). Pass `entity` instead to take over a humanoid restored from a save.
@@ -152,22 +117,15 @@ export class humanoid {
             for (const chain of physics.rigs.getPhysicalChains(entity)) if (chain.chain_id.startsWith('arm_')) this.#arms.add(chain.chain_id.slice(4));
         } else {
             if (!Number.isFinite(height) || height <= 0) throw new TypeError('A humanoid height is a positive number');
-            const definition = strip(structuredClone(skeleton)), root = definition.joints.find(joint => joint.parent == null);
+            const definition = strip(structuredClone(skeleton));
             body ??= assets.body ?? null; build ??= assets.build ?? null;
             const shape = body ? source.getResource(body) : null, change = build ? source.getResource(build) : null;
             if (shape && shape.kind !== 'body') throw new TypeError(`${body} is not a body`);
             if (change && change.kind !== 'body_build') throw new TypeError(`${build} is not a body build`);
             if (change && !shape) throw new TypeError('A build changes a body; the humanoid has none');
-            const values = shape ? bodyValues(shape, change) : null;
-            const [depth, width, head] = [change?.depth ?? 1, change?.width ?? 1, change?.head ?? 1];
-            root.scale = (root.scale ?? [1, 1]).map((v, i) => v * height * (i ? width : depth));
-            if (values) for (const joint of definition.joints) {
-                const across = PLACED[joint.name.replace(/_[lr]$/, '')], s = joint.name.endsWith('_l') ? -1 : 1;
-                if (across && /_[lr]$/.test(joint.name)) joint.position = [across === 'shoulder' ? -values.shoulder_back : joint.position?.[0] ?? 0, s * values[across]];
-                if (joint.name === 'head' && change) joint.scale = [head / depth, head / width];
-            }
+            bodywork.shapeSkeleton(definition, shape ? bodywork.bodyValues(shape, change) : null, change, height);
             this.entity = physics.elements.createEntity({ ...packet, template });
-            if (shape) this.entity.set(BODY, { body, build });
+            if (shape) this.entity.set(bodywork.BODY, { body, build });
             this.rig = physics.rigs.createRig(this.entity, { definition, clips: shape?.walk ? carried(clips.clips, this.#kit.locomotion.walk, shape.walk) : clips.clips });
             this.rig.play(this.#kit.locomotion.idle, { order: ORDER.base });
         }
@@ -214,21 +172,9 @@ export class humanoid {
         // a stance it stood in comes back with its rig's layer
         const kept_stance = entity ? this.rig.getSnapshot().layers?.[STANCE] : null;
         if (kept_stance) Object.assign(this.#stance, { clip: kept_stance.clip_id, weight: kept_stance.weight });
-        // Its own body: the template's parts and the look it was made with. A restored body brings both back
-        // from its wardrobe property with what it wore, and is dressed again (a save keeps properties, not the
-        // parts a garment swapped in), its swinging chains rebuilt where the save lost them.
-        const kept = entity ? this.entity.get(WARDROBE) : null;
-        this.#own = { parts: source.resolveTemplate(this.entity.template_id).components ?? [], look: structuredClone(kept?.look ?? this.entity.get('look') ?? {}) };
-        if (!entity && this.entity.get(BODY)) {
-            const { body: id, build: by } = this.entity.get(BODY);
-            this.#own.look.values = { ...bodyValues(source.getResource(id), by ? source.getResource(by) : null), ...(this.#own.look.values ?? {}) };
-            this.#dress({ parts: false });   // nothing worn yet: its parts are the template's
-        }
-        if (kept) {
-            for (const worn of kept.worn) { this.#garment(worn.garment); this.#worn.set(worn.slot, structuredClone(worn)); }
-            this.#dress();
-            for (const { garment } of this.#worn.values()) this.#hang(this.#garment(garment));
-        }
+        // its own body and what it wears (a restored body is dressed again)
+        Object.assign(this.#s, { physics, entity: this.entity, rig: this.rig });
+        bodywork.dressOwn(this.#s, Boolean(entity));
     }
 
     /**
@@ -452,65 +398,15 @@ export class humanoid {
      * stand in for the body's parts of the same names, and `values` colour it over the garment's defaults.
      * A garment with a chain swings it; one with a cloth trails it, the cloth's anchors moving with the body.
      */
-    wear(garment, { values = {} } = {}) {
-        const record = this.#garment(garment);
-        if (values === null || typeof values !== 'object' || Array.isArray(values) || Object.values(values).some(v => typeof v !== 'string')) throw new TypeError('Garment values are { name: colour }');
-        if (this.#worn.has(record.slot)) this.takeOff(record.slot);
-        this.#worn.set(record.slot, { slot: record.slot, garment, values: { ...values } });
-        this.#dress(); this.#hang(record);
-        return this;
-    }
+    wear(garment, { values = {} } = {}) { bodywork.wear(this.#s, garment, values); return this; }
     /** Takes off whatever fills `slot`; the body's own parts come back where the garment stood in for them. */
-    takeOff(slot) {
-        const worn = this.#worn.get(slot);
-        if (!worn) return this;
-        const { chain, cloth } = this.#garment(worn.garment);
-        if (chain) this.#physics.rigs.removePhysicalChain(this.entity, chain.chain_id);
-        const mesh = cloth ? this.#physics.findCloth(this.entity, cloth.name) : null;
-        if (mesh !== null) this.#physics.removeCloth(mesh);
-        this.#worn.delete(slot); this.#dress();
-        return this;
-    }
+    takeOff(slot) { bodywork.takeOff(this.#s, slot); return this; }
     /** Its body and build: { body, build } (resource ids; build null), or null when it has none. */
-    get body() { const kept = this.entity.get(BODY); return kept ? { ...kept } : null; }
+    get body() { const kept = this.entity.get(bodywork.BODY); return kept ? { ...kept } : null; }
     /** What it wears: { slot: garment id }, in the order it put them on. */
-    get wearing() { return Object.fromEntries([...this.#worn.values()].map(({ slot, garment }) => [slot, garment])); }
+    get wearing() { return Object.fromEntries([...this.#s.worn.values()].map(({ slot, garment }) => [slot, garment])); }
     /** Sets values of its own look (`skin`, `hair` …), under whatever it wears. */
-    setLook(values) {
-        if (values === null || typeof values !== 'object' || Array.isArray(values)) throw new TypeError('Look values are { name: value }');
-        this.#own.look = { ...this.#own.look, values: { ...(this.#own.look.values ?? {}), ...values } };
-        this.#dress();
-        return this;
-    }
-
-    #garment(id) {
-        const record = this.#physics.elements.asset_library.getResource(id);
-        if (record.kind !== 'garment') throw new TypeError(`${id} is not a garment`);
-        const joints = this.rig.definition.getJointNames();
-        for (const part of record.components) if (!joints.includes(part.joint)) throw new TypeError(`Garment ${id}: ${part.name} rides a joint the skeleton lacks: ${part.joint}`);
-        for (const joint of record.chain?.joints ?? []) if (!joints.includes(joint)) throw new TypeError(`Garment ${id}: its chain needs joint ${joint}`);
-        return record;
-    }
-    // Its parts and look: its own, then each garment over them in the order it was put on.
-    #dress({ parts: rebuild = true } = {}) {
-        const parts = new Map(this.#own.parts.map(part => [part.name, part])), values = { ...(this.#own.look.values ?? {}) };
-        for (const { garment, values: own } of this.#worn.values()) {
-            const record = this.#physics.elements.asset_library.getResource(garment);
-            for (const part of record.components) parts.set(part.name, part);
-            Object.assign(values, record.values, own);
-        }
-        if (rebuild) this.entity.set('components', readComponents(structuredClone([...parts.values()])));
-        this.entity.set('look', { ...this.#own.look, values });
-        this.entity.set(WARDROBE, { look: structuredClone(this.#own.look), worn: structuredClone([...this.#worn.values()]) });
-    }
-    #hang({ chain, cloth }) {
-        if (chain && !this.#physics.rigs.getPhysicalChains(this.entity).some(current => current.chain_id === chain.chain_id)) this.#physics.rigs.createPhysicalChain(this.entity, structuredClone(chain));
-        // A cloth's points are px at height 1 around the body: at its rig's scale (height, depth, width) they lie round this one.
-        if (cloth && this.#physics.findCloth(this.entity, cloth.name) === null) {
-            const [sx, sy] = this.rig.definition.toJSON().joints.find(joint => joint.parent == null).scale ?? [1, 1];
-            this.#physics.createCloth({ ...structuredClone(cloth), points: cloth.points.map(([x, y]) => [x * sx, y * sy]), owner: this.entity });
-        }
-    }
+    setLook(values) { bodywork.setLook(this.#s, values); return this; }
 
     /** Removes the body, which removes its rig, IK goals and physical arms. */
     remove() { this.entity.destroy(); }
