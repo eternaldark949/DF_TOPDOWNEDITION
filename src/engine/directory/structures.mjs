@@ -182,11 +182,11 @@ export function validateLocomotion(data, where = 'locomotion') {
         for (const key of ['step_reach', 'step_turn', 'step_time', 'lift_time']) if (plant[key] !== undefined && !(plant[key] > 0)) fail(where, `plant.${key} is positive`);
     }
     if (data.steer !== undefined) {
-        const { steer } = data, keys = ['turn_speed', 'lead', 'arms', 'side_arms', 'ease'];
+        const { steer } = data, keys = ['turn_speed', 'lead', 'side_clip', 'side_arms', 'ease'];
         if (!plain(steer) || Object.keys(steer).some(key => !keys.includes(key))) fail(where, `steer has only ${keys.join(', ')}`);
         for (const key of ['turn_speed', 'ease']) if (steer[key] !== undefined && !(steer[key] > 0)) fail(where, `steer.${key} is positive`);
         if (steer.lead !== undefined && !(plain(steer.lead) && Object.entries(steer.lead).every(([joint, angle]) => name(joint) && Number.isFinite(angle) && Math.abs(angle) <= Math.PI / 2))) fail(where, 'steer.lead turns joints (by name) up to π/2 rad into a turn');
-        if (steer.arms !== undefined && !(Array.isArray(steer.arms) && steer.arms.every(name) && new Set(steer.arms).size === steer.arms.length)) fail(where, 'steer.arms names the arm joints whose swing calms');
+        if (steer.side_clip !== undefined && !name(steer.side_clip)) fail(where, 'steer.side_clip names the clip the arms swing by stepping sideways');
         if (steer.side_arms !== undefined && !(steer.side_arms >= 0 && steer.side_arms <= 1)) fail(where, 'steer.side_arms is 0..1');
     }
     return data;

@@ -15,7 +15,7 @@ const SIDES = Object.freeze(['l', 'r']);
 const side = value => { if (!SIDES.includes(value)) throw new TypeError('A side is l or r'); return value; };
 const strip = ({ kind, ...data }) => data;
 const STEP_AXIS = 'step_axis', WALK_ANGLE = Math.PI;
-const CALM = 'arms_calm', LEAD = { [-1]: 'turn_lead_left', 1: 'turn_lead_right' }, LEAD_LAYER = 'turn_lead';
+const SIDE = 'side_arms', LEAD = { [-1]: 'turn_lead_left', 1: 'turn_lead_right' }, LEAD_LAYER = 'turn_lead';
 const WARDROBE = 'wardrobe';
 const BODY = 'body';           // the property naming its body and build   // the property that keeps what it wears and its own look, so a save comes back dressed
 const PLACED = Object.freeze({ shoulder: 'shoulder', hip: 'leg' });   // joints set across by a body number
@@ -148,18 +148,15 @@ export class humanoid {
             this.#stepAxis = saved?.layers[STEP_AXIS]?.clip_id ?? null;
             this.#stepWeight = saved?.layers[STEP_AXIS]?.weight ?? 0;
         }
-        // How it steers (the locomotion's `steer`): the arms' swing calmed while it steps sideways (`arms_calm`, the walk's
-        // arm tracks held at their middle) and the shoulders and head turned ahead into a turn (`turn_lead_left`/`_right`).
+        // How it steers (the locomotion's `steer`): its arms swinging out to the side while it steps sideways (the `side_clip`,
+        // on the joints that clip moves) and the shoulders and head turned ahead into a turn (`turn_lead_left`/`_right`).
         const steer = this.#kit.locomotion.steer;
         if (steer) {
             const saved = entity ? this.rig.getSnapshot() : null, has = id => saved?.clips.some(clip => clip.clip_id === id);
-            const walkClip = this.rig.getSnapshot().clips.find(clip => clip.clip_id === this.#kit.locomotion.walk);
-            const arms = (steer.arms ?? []).filter(joint => joints.has(joint)), lead = Object.entries(steer.lead ?? {}).filter(([joint]) => joints.has(joint));
-            const held = walkClip.tracks.filter(track => arms.includes(track.joint) && track.keys.every(key => typeof key.value === 'number'))
-                .map(track => ({ joint: track.joint, channel: track.channel, keys: [{ time: 0, value: (Math.max(...track.keys.map(k => k.value)) + Math.min(...track.keys.map(k => k.value))) / 2 }] }));
-            if (held.length && !has(CALM)) this.rig.addClip({ clip_id: CALM, duration: 1, tracks: held });
+            const side = steer.side_clip ? this.rig.getSnapshot().clips.find(clip => clip.clip_id === steer.side_clip) : null, lead = Object.entries(steer.lead ?? {}).filter(([joint]) => joints.has(joint));
+            if (steer.side_clip && !side) throw new TypeError(`The locomotion's side_clip ${steer.side_clip} is not among the rig's clips`);
             for (const sign of [-1, 1]) if (lead.length && !has(LEAD[sign])) this.rig.addClip({ clip_id: LEAD[sign], duration: 1, tracks: lead.map(([joint, angle]) => ({ joint, channel: 'rotation', keys: [{ time: 0, value: sign * angle }] })) });
-            this.#steer = { calm: held.length ? saved?.layers[CALM]?.weight ?? 0 : null, mask: [...new Set(held.map(track => track.joint))], lead: lead.length ? (saved?.layers[LEAD_LAYER] ? saved.layers[LEAD_LAYER].weight * (saved.layers[LEAD_LAYER].clip_id === LEAD[-1] ? -1 : 1) : 0) : null, facing: this.entity.rotation };
+            this.#steer = { side: side ? saved?.layers[SIDE]?.weight ?? 0 : null, mask: side ? [...new Set(side.tracks.map(track => track.joint))] : null, lead: lead.length ? (saved?.layers[LEAD_LAYER] ? saved.layers[LEAD_LAYER].weight * (saved.layers[LEAD_LAYER].clip_id === LEAD[-1] ? -1 : 1) : 0) : null, facing: this.entity.rotation };
         }
         // Its own body: the template's parts and the look it was made with. A restored body brings both back
         // from its wardrobe property with what it wore, and is dressed again (a save keeps properties, not the
@@ -188,10 +185,9 @@ export class humanoid {
     get turn_speed() { return this.#kit.locomotion.steer?.turn_speed; }
 
     #walk() {
-        const { idle, walk, stride, moving_speed } = this.#kit.locomotion, gait = this.#kit.gait, [vx, vy] = this.entity.linear_velocity;
+        const { idle, walk, moving_speed } = this.#kit.locomotion, [vx, vy] = this.entity.linear_velocity;
         const moving = Math.hypot(vx, vy) > moving_speed;
-        // (a measured gait grows with the person: its entity's scale lengthens every bone)
-        if (moving) this.rig.play(walk, { fade: .15, ...(gait ? { distance_per_cycle: gait.distance * (this.entity.world_scale?.[0] ?? 1), distance_curve: gait.curve } : { distance_per_cycle: stride }) });
+        if (moving) this.rig.play(walk, { fade: .15, ...this.#pace() });
         else this.rig.play(idle, { fade: .25 });
         if (!this.#directional) return this;
         if (moving) {
@@ -219,20 +215,25 @@ export class humanoid {
     }
 
     /**
-     * Stepping sideways the arms swing less: the calm layer holds them toward the middle of their swing by
-     * `side_arms` times how far sideways it moves (none walking forward or back). Turning, the shoulders and head
+     * Stepping sideways the arms swing out to the side: the side clip (on its own layer, kept in step with the walk by
+     * the same distance clock) takes over the arms by `side_arms` times how far sideways it moves (none walking forward or back). Turning, the shoulders and head
      * lead: the lead layer turns them toward the turn by how fast it turns, against `turn_speed`. Both ease over `ease` seconds.
      */
+    /** The walk's distance clock: a measured gait (grown with the person: its entity's scale lengthens every bone), or the locomotion's stride. */
+    #pace() { const gait = this.#kit.gait; return gait ? { distance_per_cycle: gait.distance * (this.entity.world_scale?.[0] ?? 1), distance_curve: gait.curve } : { distance_per_cycle: this.#kit.locomotion.stride }; }
+
     #steering() {
         const steer = this.#kit.locomotion.steer, state = this.#steer; if (!steer || !state) return;
         const dt = this.#physics.config.fixed_step, k = 1 - Math.exp(-dt / (steer.ease ?? .12)), [vx, vy] = this.entity.linear_velocity;
         const moving = Math.hypot(vx, vy) > this.#kit.locomotion.moving_speed, rotation = this.entity.rotation;
         const rate = Math.atan2(Math.sin(rotation - state.facing), Math.cos(rotation - state.facing)) / dt; state.facing = rotation;
-        if (state.calm !== null) {
-            const side = moving ? Math.abs(Math.sin(Math.atan2(vy, vx) - rotation)) : 0, was = state.calm;
-            state.calm += ((steer.side_arms ?? 0) * side - state.calm) * k;
-            if (state.calm > 1e-3) { if (was <= 1e-3) this.rig.play(CALM, { layer: CALM, mask: state.mask, weight: state.calm }); else this.rig.setLayerWeight(CALM, state.calm); }
-            else if (was > 1e-3) { this.rig.stop(CALM); state.calm = 0; }
+        if (state.side !== null) {
+            const side = moving ? Math.abs(Math.sin(Math.atan2(vy, vx) - rotation)) : 0, was = state.side, base = this.rig.getClock();
+            state.side += ((steer.side_arms ?? 0) * side - state.side) * k;
+            if (state.side > 1e-3 && base?.clip_id === this.#kit.locomotion.walk) {
+                if (was <= 1e-3) { this.rig.play(steer.side_clip, { layer: SIDE, mask: state.mask, weight: state.side, ...this.#pace() }); this.rig.seek(base.time % this.#kit.walk_duration, { layer: SIDE }); }
+                else this.rig.setLayerWeight(SIDE, state.side);
+            } else if (was > 1e-3) { this.rig.stop(SIDE); state.side = 0; }
         }
         if (state.lead !== null) {
             const want = steer.turn_speed ? Math.max(-1, Math.min(1, rate / steer.turn_speed)) : 0, was = state.lead;

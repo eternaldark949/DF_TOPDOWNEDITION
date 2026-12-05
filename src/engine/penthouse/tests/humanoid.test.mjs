@@ -235,7 +235,7 @@ test('walking, the hips turn with the forward leg and the shoulders the other wa
     assert.ok(her.hips > him.hips && her.shoulders < him.shoulders, `hers: hips ${her.hips.toFixed(3)}, shoulders ${her.shoulders.toFixed(3)}; his: hips ${him.hips.toFixed(3)}, shoulders ${him.shoulders.toFixed(3)}`);
 });
 
-test('steering: she turns round at her turn speed with her shoulders leading, and her arms swing less stepping sideways', () => {
+test('steering: she turns round at her turn speed with her shoulders leading, and stepping sideways her arms swing out to the side', () => {
     const p = world(), her = new humanoid(p, { position: [0, 0], rotation: 0 }), dt = p.config.fixed_step;
     assert.equal(her.turn_speed, 7, 'the locomotion\'s steer.turn_speed');
     const go = (n, direction, face = null, each = () => {}) => { for (let i = 0; i < n; i++) {
@@ -254,7 +254,12 @@ test('steering: she turns round at her turn speed with her shoulders leading, an
     // the hand's swing along the body, walking and then stepping sideways while facing the same way
     const swing = (direction, face) => { const xs = []; go(150, direction, face, i => { if (i >= 60) xs.push(p.rigs.getPose(her.entity, { relative_to: 'root' }).joints.hand_l.position[0]); }); return Math.max(...xs) - Math.min(...xs); };
     const forward = swing([-1, 0], null), sideways = swing([0, 1], [-1, 0]);
-    assert.ok(sideways < forward * .45, `sideways the arms swing less (${sideways.toFixed(1)} against ${forward.toFixed(1)})`);
+    assert.ok(sideways < forward * .45, `sideways the arms swing less forward and back (${sideways.toFixed(1)} against ${forward.toFixed(1)})`);
+    // and out to the side instead, each hand out from where it hangs and never in past it (across the waist)
+    const across = []; go(120, [0, 1], [-1, 0], i => { if (i >= 40) across.push(p.rigs.getPose(her.entity, { relative_to: 'root' }).joints.hand_l.position[1]); });
+    const hang = p.rigs.getPose(her.entity, { relative_to: 'root' }).joints.shoulder_l.position[1];
+    assert.ok(Math.max(...across) - Math.min(...across) > 6, `the left hand swings out and back (${(Math.max(...across) - Math.min(...across)).toFixed(1)} px)`);
+    assert.ok(Math.max(...across) <= hang + .5, `and never in past its shoulder (${Math.max(...across).toFixed(1)} against ${hang.toFixed(1)})`);
     // a save keeps the layers
     const copy = world(); copy.loadPhysicsState(p.savePhysicsState());
     const again = new humanoid(copy, { entity: copy.elements.fetchEntity(her.entity.entity_id) }); again.updateState();

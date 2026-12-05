@@ -15315,11 +15315,11 @@ function validateLocomotion(data, where = 'locomotion') {
         for (const key of ['step_reach', 'step_turn', 'step_time', 'lift_time']) if (plant[key] !== undefined && !(plant[key] > 0)) fail(where, `plant.${key} is positive`);
     }
     if (data.steer !== undefined) {
-        const { steer } = data, keys = ['turn_speed', 'lead', 'arms', 'side_arms', 'ease'];
+        const { steer } = data, keys = ['turn_speed', 'lead', 'side_clip', 'side_arms', 'ease'];
         if (!plain(steer) || Object.keys(steer).some(key => !keys.includes(key))) fail(where, `steer has only ${keys.join(', ')}`);
         for (const key of ['turn_speed', 'ease']) if (steer[key] !== undefined && !(steer[key] > 0)) fail(where, `steer.${key} is positive`);
         if (steer.lead !== undefined && !(plain(steer.lead) && Object.entries(steer.lead).every(([joint, angle]) => name(joint) && Number.isFinite(angle) && Math.abs(angle) <= Math.PI / 2))) fail(where, 'steer.lead turns joints (by name) up to π/2 rad into a turn');
-        if (steer.arms !== undefined && !(Array.isArray(steer.arms) && steer.arms.every(name) && new Set(steer.arms).size === steer.arms.length)) fail(where, 'steer.arms names the arm joints whose swing calms');
+        if (steer.side_clip !== undefined && !name(steer.side_clip)) fail(where, 'steer.side_clip names the clip the arms swing by stepping sideways');
         if (steer.side_arms !== undefined && !(steer.side_arms >= 0 && steer.side_arms <= 1)) fail(where, 'steer.side_arms is 0..1');
     }
     return data;
@@ -16192,6 +16192,168 @@ __exports.default = {
      ]
     },
     {
+     "clip_id": "strafe_arms",
+     "duration": 1,
+     "tracks": [
+      {
+       "joint": "shoulder_l",
+       "channel": "rotation",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0.4,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.25,
+         "value": 1.4,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.5,
+         "value": 0.4,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 1,
+         "value": 0.4,
+         "interpolation": "smooth"
+        }
+       ]
+      },
+      {
+       "joint": "shoulder_l",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": -1.6513,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.25,
+         "value": -2.1,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.5,
+         "value": -1.6513,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 1,
+         "value": -1.6513,
+         "interpolation": "smooth"
+        }
+       ]
+      },
+      {
+       "joint": "elbow_l",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0.1,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.25,
+         "value": 0.18,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.5,
+         "value": 0.1,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 1,
+         "value": 0.1,
+         "interpolation": "smooth"
+        }
+       ]
+      },
+      {
+       "joint": "shoulder_r",
+       "channel": "rotation",
+       "keys": [
+        {
+         "time": 0,
+         "value": -0.4,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.5,
+         "value": -0.4,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.75,
+         "value": -1.4,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 1,
+         "value": -0.4,
+         "interpolation": "smooth"
+        }
+       ]
+      },
+      {
+       "joint": "shoulder_r",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": -1.6513,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.5,
+         "value": -1.6513,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.75,
+         "value": -2.1,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 1,
+         "value": -1.6513,
+         "interpolation": "smooth"
+        }
+       ]
+      },
+      {
+       "joint": "elbow_r",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0.1,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.5,
+         "value": 0.1,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.75,
+         "value": 0.18,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 1,
+         "value": 0.1,
+         "interpolation": "smooth"
+        }
+       ]
+      }
+     ]
+    },
+    {
      "clip_id": "arm_up_l",
      "duration": 1,
      "tracks": [
@@ -16312,7 +16474,7 @@ __exports.default = {
    "feet": ["foot_l", "foot_r"],
    "moving_speed": 4,
    "plant": { "legs": [["hip_l", "knee_l", "foot_l"], ["hip_r", "knee_r", "foot_r"]], "step_reach": 4, "step_turn": 0.4, "step_time": 0.22, "lift_time": 0.1 },
-   "steer": { "turn_speed": 7, "lead": { "torso": 0.3, "head": 0.2 }, "arms": ["shoulder_l", "elbow_l", "shoulder_r", "elbow_r"], "side_arms": 0.75, "ease": 0.12 }
+   "steer": { "turn_speed": 7, "lead": { "torso": 0.3, "head": 0.2 }, "side_clip": "strafe_arms", "side_arms": 0.9, "ease": 0.12 }
   },
   "body_female": {
    "kind": "body",
@@ -17487,7 +17649,7 @@ const SIDES = Object.freeze(['l', 'r']);
 const side = value => { if (!SIDES.includes(value)) throw new TypeError('A side is l or r'); return value; };
 const strip = ({ kind, ...data }) => data;
 const STEP_AXIS = 'step_axis', WALK_ANGLE = Math.PI;
-const CALM = 'arms_calm', LEAD = { [-1]: 'turn_lead_left', 1: 'turn_lead_right' }, LEAD_LAYER = 'turn_lead';
+const SIDE = 'side_arms', LEAD = { [-1]: 'turn_lead_left', 1: 'turn_lead_right' }, LEAD_LAYER = 'turn_lead';
 const WARDROBE = 'wardrobe';
 const BODY = 'body';           // the property naming its body and build   // the property that keeps what it wears and its own look, so a save comes back dressed
 const PLACED = Object.freeze({ shoulder: 'shoulder', hip: 'leg' });   // joints set across by a body number
@@ -17620,18 +17782,15 @@ class humanoid {
             this.#stepAxis = saved?.layers[STEP_AXIS]?.clip_id ?? null;
             this.#stepWeight = saved?.layers[STEP_AXIS]?.weight ?? 0;
         }
-        // How it steers (the locomotion's `steer`): the arms' swing calmed while it steps sideways (`arms_calm`, the walk's
-        // arm tracks held at their middle) and the shoulders and head turned ahead into a turn (`turn_lead_left`/`_right`).
+        // How it steers (the locomotion's `steer`): its arms swinging out to the side while it steps sideways (the `side_clip`,
+        // on the joints that clip moves) and the shoulders and head turned ahead into a turn (`turn_lead_left`/`_right`).
         const steer = this.#kit.locomotion.steer;
         if (steer) {
             const saved = entity ? this.rig.getSnapshot() : null, has = id => saved?.clips.some(clip => clip.clip_id === id);
-            const walkClip = this.rig.getSnapshot().clips.find(clip => clip.clip_id === this.#kit.locomotion.walk);
-            const arms = (steer.arms ?? []).filter(joint => joints.has(joint)), lead = Object.entries(steer.lead ?? {}).filter(([joint]) => joints.has(joint));
-            const held = walkClip.tracks.filter(track => arms.includes(track.joint) && track.keys.every(key => typeof key.value === 'number'))
-                .map(track => ({ joint: track.joint, channel: track.channel, keys: [{ time: 0, value: (Math.max(...track.keys.map(k => k.value)) + Math.min(...track.keys.map(k => k.value))) / 2 }] }));
-            if (held.length && !has(CALM)) this.rig.addClip({ clip_id: CALM, duration: 1, tracks: held });
+            const side = steer.side_clip ? this.rig.getSnapshot().clips.find(clip => clip.clip_id === steer.side_clip) : null, lead = Object.entries(steer.lead ?? {}).filter(([joint]) => joints.has(joint));
+            if (steer.side_clip && !side) throw new TypeError(`The locomotion's side_clip ${steer.side_clip} is not among the rig's clips`);
             for (const sign of [-1, 1]) if (lead.length && !has(LEAD[sign])) this.rig.addClip({ clip_id: LEAD[sign], duration: 1, tracks: lead.map(([joint, angle]) => ({ joint, channel: 'rotation', keys: [{ time: 0, value: sign * angle }] })) });
-            this.#steer = { calm: held.length ? saved?.layers[CALM]?.weight ?? 0 : null, mask: [...new Set(held.map(track => track.joint))], lead: lead.length ? (saved?.layers[LEAD_LAYER] ? saved.layers[LEAD_LAYER].weight * (saved.layers[LEAD_LAYER].clip_id === LEAD[-1] ? -1 : 1) : 0) : null, facing: this.entity.rotation };
+            this.#steer = { side: side ? saved?.layers[SIDE]?.weight ?? 0 : null, mask: side ? [...new Set(side.tracks.map(track => track.joint))] : null, lead: lead.length ? (saved?.layers[LEAD_LAYER] ? saved.layers[LEAD_LAYER].weight * (saved.layers[LEAD_LAYER].clip_id === LEAD[-1] ? -1 : 1) : 0) : null, facing: this.entity.rotation };
         }
         // Its own body: the template's parts and the look it was made with. A restored body brings both back
         // from its wardrobe property with what it wore, and is dressed again (a save keeps properties, not the
@@ -17660,10 +17819,9 @@ class humanoid {
     get turn_speed() { return this.#kit.locomotion.steer?.turn_speed; }
 
     #walk() {
-        const { idle, walk, stride, moving_speed } = this.#kit.locomotion, gait = this.#kit.gait, [vx, vy] = this.entity.linear_velocity;
+        const { idle, walk, moving_speed } = this.#kit.locomotion, [vx, vy] = this.entity.linear_velocity;
         const moving = Math.hypot(vx, vy) > moving_speed;
-        // (a measured gait grows with the person: its entity's scale lengthens every bone)
-        if (moving) this.rig.play(walk, { fade: .15, ...(gait ? { distance_per_cycle: gait.distance * (this.entity.world_scale?.[0] ?? 1), distance_curve: gait.curve } : { distance_per_cycle: stride }) });
+        if (moving) this.rig.play(walk, { fade: .15, ...this.#pace() });
         else this.rig.play(idle, { fade: .25 });
         if (!this.#directional) return this;
         if (moving) {
@@ -17691,20 +17849,25 @@ class humanoid {
     }
 
     /**
-     * Stepping sideways the arms swing less: the calm layer holds them toward the middle of their swing by
-     * `side_arms` times how far sideways it moves (none walking forward or back). Turning, the shoulders and head
+     * Stepping sideways the arms swing out to the side: the side clip (on its own layer, kept in step with the walk by
+     * the same distance clock) takes over the arms by `side_arms` times how far sideways it moves (none walking forward or back). Turning, the shoulders and head
      * lead: the lead layer turns them toward the turn by how fast it turns, against `turn_speed`. Both ease over `ease` seconds.
      */
+    /** The walk's distance clock: a measured gait (grown with the person: its entity's scale lengthens every bone), or the locomotion's stride. */
+    #pace() { const gait = this.#kit.gait; return gait ? { distance_per_cycle: gait.distance * (this.entity.world_scale?.[0] ?? 1), distance_curve: gait.curve } : { distance_per_cycle: this.#kit.locomotion.stride }; }
+
     #steering() {
         const steer = this.#kit.locomotion.steer, state = this.#steer; if (!steer || !state) return;
         const dt = this.#physics.config.fixed_step, k = 1 - Math.exp(-dt / (steer.ease ?? .12)), [vx, vy] = this.entity.linear_velocity;
         const moving = Math.hypot(vx, vy) > this.#kit.locomotion.moving_speed, rotation = this.entity.rotation;
         const rate = Math.atan2(Math.sin(rotation - state.facing), Math.cos(rotation - state.facing)) / dt; state.facing = rotation;
-        if (state.calm !== null) {
-            const side = moving ? Math.abs(Math.sin(Math.atan2(vy, vx) - rotation)) : 0, was = state.calm;
-            state.calm += ((steer.side_arms ?? 0) * side - state.calm) * k;
-            if (state.calm > 1e-3) { if (was <= 1e-3) this.rig.play(CALM, { layer: CALM, mask: state.mask, weight: state.calm }); else this.rig.setLayerWeight(CALM, state.calm); }
-            else if (was > 1e-3) { this.rig.stop(CALM); state.calm = 0; }
+        if (state.side !== null) {
+            const side = moving ? Math.abs(Math.sin(Math.atan2(vy, vx) - rotation)) : 0, was = state.side, base = this.rig.getClock();
+            state.side += ((steer.side_arms ?? 0) * side - state.side) * k;
+            if (state.side > 1e-3 && base?.clip_id === this.#kit.locomotion.walk) {
+                if (was <= 1e-3) { this.rig.play(steer.side_clip, { layer: SIDE, mask: state.mask, weight: state.side, ...this.#pace() }); this.rig.seek(base.time % this.#kit.walk_duration, { layer: SIDE }); }
+                else this.rig.setLayerWeight(SIDE, state.side);
+            } else if (was > 1e-3) { this.rig.stop(SIDE); state.side = 0; }
         }
         if (state.lead !== null) {
             const want = steer.turn_speed ? Math.max(-1, Math.min(1, rate / steer.turn_speed)) : 0, was = state.lead;

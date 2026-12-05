@@ -599,7 +599,7 @@ Prefabs built only from the levels below, through `engine.penthouse`.
 |---|---|
 | `createObject(elements, record, at, overrides)` | Any object from a catalog record (see [Objects](#objects)); `engine.createObject` is the same with level lifetime |
 | `objectPacket(assets, record, at, overrides)` | The entity packet a record makes, without making it |
-| `humanoid` | A procedural humanoid with a rig, IK and physical arms, its body made of components on the rig's joints. Its shape is a `body` and a `body_build` (`new humanoid(physics, {body, build})`, `body`; `bodyValues(body, build)` gives the values its drawing reads). It wears garments: `wear(garment, {values})`, `takeOff(slot)`, `wearing`, and `setLook(values)` for its own colours. It turns round at its own pace: `setMovement(v, {face_movement: true, turn_speed: person.turn_speed})`, its shoulders leading the turn and its arms swinging less when it steps sideways (see the [Penthouse README](penthouse/README.md#humanoid)) |
+| `humanoid` | A procedural humanoid with a rig, IK and physical arms, its body made of components on the rig's joints. Its shape is a `body` and a `body_build` (`new humanoid(physics, {body, build})`, `body`; `bodyValues(body, build)` gives the values its drawing reads). It wears garments: `wear(garment, {values})`, `takeOff(slot)`, `wearing`, and `setLook(values)` for its own colours. It turns round at its own pace: `setMovement(v, {face_movement: true, turn_speed: person.turn_speed})`, its shoulders leading the turn and its arms swinging out to the side when it steps sideways (see the [Penthouse README](penthouse/README.md#humanoid)) |
 
 ### Objects
 

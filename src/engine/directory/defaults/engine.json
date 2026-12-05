@@ -635,6 +635,168 @@
      ]
     },
     {
+     "clip_id": "strafe_arms",
+     "duration": 1,
+     "tracks": [
+      {
+       "joint": "shoulder_l",
+       "channel": "rotation",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0.4,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.25,
+         "value": 1.4,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.5,
+         "value": 0.4,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 1,
+         "value": 0.4,
+         "interpolation": "smooth"
+        }
+       ]
+      },
+      {
+       "joint": "shoulder_l",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": -1.6513,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.25,
+         "value": -2.1,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.5,
+         "value": -1.6513,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 1,
+         "value": -1.6513,
+         "interpolation": "smooth"
+        }
+       ]
+      },
+      {
+       "joint": "elbow_l",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0.1,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.25,
+         "value": 0.18,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.5,
+         "value": 0.1,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 1,
+         "value": 0.1,
+         "interpolation": "smooth"
+        }
+       ]
+      },
+      {
+       "joint": "shoulder_r",
+       "channel": "rotation",
+       "keys": [
+        {
+         "time": 0,
+         "value": -0.4,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.5,
+         "value": -0.4,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.75,
+         "value": -1.4,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 1,
+         "value": -0.4,
+         "interpolation": "smooth"
+        }
+       ]
+      },
+      {
+       "joint": "shoulder_r",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": -1.6513,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.5,
+         "value": -1.6513,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.75,
+         "value": -2.1,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 1,
+         "value": -1.6513,
+         "interpolation": "smooth"
+        }
+       ]
+      },
+      {
+       "joint": "elbow_r",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0.1,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.5,
+         "value": 0.1,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.75,
+         "value": 0.18,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 1,
+         "value": 0.1,
+         "interpolation": "smooth"
+        }
+       ]
+      }
+     ]
+    },
+    {
      "clip_id": "arm_up_l",
      "duration": 1,
      "tracks": [
@@ -755,7 +917,7 @@
    "feet": ["foot_l", "foot_r"],
    "moving_speed": 4,
    "plant": { "legs": [["hip_l", "knee_l", "foot_l"], ["hip_r", "knee_r", "foot_r"]], "step_reach": 4, "step_turn": 0.4, "step_time": 0.22, "lift_time": 0.1 },
-   "steer": { "turn_speed": 7, "lead": { "torso": 0.3, "head": 0.2 }, "arms": ["shoulder_l", "elbow_l", "shoulder_r", "elbow_r"], "side_arms": 0.75, "ease": 0.12 }
+   "steer": { "turn_speed": 7, "lead": { "torso": 0.3, "head": 0.2 }, "side_clip": "strafe_arms", "side_arms": 0.9, "ease": 0.12 }
   },
   "body_female": {
    "kind": "body",
