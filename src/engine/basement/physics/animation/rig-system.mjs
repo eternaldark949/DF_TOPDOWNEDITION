@@ -88,7 +88,7 @@ export class rigSystem {
         for(const request of requests)request();
         for(const entry of this.#rigs.values())if(entry.record.config.active)for(const chain of entry.chains.values())chain._drive();
     }
-    _capturePrevious(){for(const entry of this.#rigs.values()){entry.previous=entry.controller.getPose();entry.cached_pose=null;}}
+    _capturePrevious(){for(const entry of this.#rigs.values()){entry.previous=entry.controller._posedPose();entry.cached_pose=null;}}
     _update(seconds){
         for(const entry of this.#rigs.values()){
             if(!entry.record.config.active)continue;

@@ -170,14 +170,14 @@ export async function bootPreview({ libraries, hud }) {
     engine.registerSystem('travel', travel);
     engine.registerSystem('lost_property', loot);
     travel.onExitChanged(exit => hud.exit(exit));
-    // Each step: walk where the stick or keys say, face the way you walk, animate, take an exit when asked.
+    // Each step: walk where the stick or keys say, turn round toward the way you walk (at the body's own turn speed), animate, take an exit when asked.
     engine.registerSystem('walker', {
         beforePhysics(context) {
             if (wardrobe_changed) applyWardrobe();
             const [x, y] = controls.direction('move'), fast = controls.active('run') ? 1.8 : 1;
             const aim = weapons.aimDirection(), aiming = aim.some(Boolean);
             const motor = person.entity.motor;
-            motor.setMovement([x * speed * fast, y * speed * fast], { face_movement: !aiming });
+            motor.setMovement([x * speed * fast, y * speed * fast], { face_movement: !aiming, turn_speed: person.turn_speed });
             if (aiming) motor.lookInDirection(aim, { turn_speed: 60 });
             else if (motor.facing) motor.clearFacing();
             person.updateState();

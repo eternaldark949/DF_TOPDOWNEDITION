@@ -15,6 +15,7 @@ const SIDES = Object.freeze(['l', 'r']);
 const side = value => { if (!SIDES.includes(value)) throw new TypeError('A side is l or r'); return value; };
 const strip = ({ kind, ...data }) => data;
 const STEP_AXIS = 'step_axis', WALK_ANGLE = Math.PI;
+const CALM = 'arms_calm', LEAD = { [-1]: 'turn_lead_left', 1: 'turn_lead_right' }, LEAD_LAYER = 'turn_lead';
 const WARDROBE = 'wardrobe';
 const BODY = 'body';           // the property naming its body and build   // the property that keeps what it wears and its own look, so a save comes back dressed
 const PLACED = Object.freeze({ shoulder: 'shoulder', hip: 'leg' });   // joints set across by a body number
@@ -87,7 +88,7 @@ export function bodyValues(body, build = null) {
 }
 
 export class humanoid {
-    #physics; #kit; #arms = new Set(); #directional = false; #stepAxis = null; #stepWeight = 0;
+    #physics; #kit; #arms = new Set(); #directional = false; #stepAxis = null; #stepWeight = 0; #steer = null;
     #planted = []; #own; #worn = new Map(); #raised = { reach: new Set(), physical: new Set() }; #lifts = new Set();
     /**
      * `physics` is the world; its data source must hold `template` (the engine registry from
@@ -147,6 +148,19 @@ export class humanoid {
             this.#stepAxis = saved?.layers[STEP_AXIS]?.clip_id ?? null;
             this.#stepWeight = saved?.layers[STEP_AXIS]?.weight ?? 0;
         }
+        // How it steers (the locomotion's `steer`): the arms' swing calmed while it steps sideways (`arms_calm`, the walk's
+        // arm tracks held at their middle) and the shoulders and head turned ahead into a turn (`turn_lead_left`/`_right`).
+        const steer = this.#kit.locomotion.steer;
+        if (steer) {
+            const saved = entity ? this.rig.getSnapshot() : null, has = id => saved?.clips.some(clip => clip.clip_id === id);
+            const walkClip = this.rig.getSnapshot().clips.find(clip => clip.clip_id === this.#kit.locomotion.walk);
+            const arms = (steer.arms ?? []).filter(joint => joints.has(joint)), lead = Object.entries(steer.lead ?? {}).filter(([joint]) => joints.has(joint));
+            const held = walkClip.tracks.filter(track => arms.includes(track.joint) && track.keys.every(key => typeof key.value === 'number'))
+                .map(track => ({ joint: track.joint, channel: track.channel, keys: [{ time: 0, value: (Math.max(...track.keys.map(k => k.value)) + Math.min(...track.keys.map(k => k.value))) / 2 }] }));
+            if (held.length && !has(CALM)) this.rig.addClip({ clip_id: CALM, duration: 1, tracks: held });
+            for (const sign of [-1, 1]) if (lead.length && !has(LEAD[sign])) this.rig.addClip({ clip_id: LEAD[sign], duration: 1, tracks: lead.map(([joint, angle]) => ({ joint, channel: 'rotation', keys: [{ time: 0, value: sign * angle }] })) });
+            this.#steer = { calm: held.length ? saved?.layers[CALM]?.weight ?? 0 : null, mask: [...new Set(held.map(track => track.joint))], lead: lead.length ? (saved?.layers[LEAD_LAYER] ? saved.layers[LEAD_LAYER].weight * (saved.layers[LEAD_LAYER].clip_id === LEAD[-1] ? -1 : 1) : 0) : null, facing: this.entity.rotation };
+        }
         // Its own body: the template's parts and the look it was made with. A restored body brings both back
         // from its wardrobe property with what it wore, and is dressed again (a save keeps properties, not the
         // parts a garment swapped in), its swinging chains rebuilt where the save lost them.
@@ -168,7 +182,10 @@ export class humanoid {
      * Steers the distance-driven walk toward actual movement, independently of where the torso faces, and
      * holds each planted foot where it came down (the locomotion's `plant`).
      */
-    updateState() { this.#walk(); this.#plant(); return this; }
+    updateState() { const feet = this.#freeFeet(); this.#walk(); this.#steering(); this.#plant(feet); return this; }
+
+    /** How fast (rad/s) it turns round toward the way it walks (its locomotion's `steer.turn_speed`), for `setMovement`'s `turn_speed`; undefined turns at once. */
+    get turn_speed() { return this.#kit.locomotion.steer?.turn_speed; }
 
     #walk() {
         const { idle, walk, stride, moving_speed } = this.#kit.locomotion, gait = this.#kit.gait, [vx, vy] = this.entity.linear_velocity;
@@ -202,22 +219,51 @@ export class humanoid {
     }
 
     /**
+     * Stepping sideways the arms swing less: the calm layer holds them toward the middle of their swing by
+     * `side_arms` times how far sideways it moves (none walking forward or back). Turning, the shoulders and head
+     * lead: the lead layer turns them toward the turn by how fast it turns, against `turn_speed`. Both ease over `ease` seconds.
+     */
+    #steering() {
+        const steer = this.#kit.locomotion.steer, state = this.#steer; if (!steer || !state) return;
+        const dt = this.#physics.config.fixed_step, k = 1 - Math.exp(-dt / (steer.ease ?? .12)), [vx, vy] = this.entity.linear_velocity;
+        const moving = Math.hypot(vx, vy) > this.#kit.locomotion.moving_speed, rotation = this.entity.rotation;
+        const rate = Math.atan2(Math.sin(rotation - state.facing), Math.cos(rotation - state.facing)) / dt; state.facing = rotation;
+        if (state.calm !== null) {
+            const side = moving ? Math.abs(Math.sin(Math.atan2(vy, vx) - rotation)) : 0, was = state.calm;
+            state.calm += ((steer.side_arms ?? 0) * side - state.calm) * k;
+            if (state.calm > 1e-3) { if (was <= 1e-3) this.rig.play(CALM, { layer: CALM, mask: state.mask, weight: state.calm }); else this.rig.setLayerWeight(CALM, state.calm); }
+            else if (was > 1e-3) { this.rig.stop(CALM); state.calm = 0; }
+        }
+        if (state.lead !== null) {
+            const want = steer.turn_speed ? Math.max(-1, Math.min(1, rate / steer.turn_speed)) : 0, was = state.lead;
+            state.lead += (want - state.lead) * k;
+            const on = Math.abs(state.lead) > 1e-3, clip = LEAD[state.lead < 0 ? -1 : 1];
+            if (on) { if (Math.abs(was) <= 1e-3 || Math.sign(was) !== Math.sign(state.lead)) this.rig.play(clip, { layer: LEAD_LAYER, additive: true, weight: Math.abs(state.lead) }); else this.rig.setLayerWeight(LEAD_LAYER, Math.abs(state.lead)); }
+            else if (Math.abs(was) > 1e-3) { this.rig.stop(LEAD_LAYER); state.lead = 0; }
+        }
+    }
+
+    /**
      * A foot on the ground stays where it came down. Walking, the measured gait says which foot is planted at
      * each moment; standing, both are, until the body has turned (`step_turn`) or moved (`step_reach`) so far
      * over one that it steps: its hold fades over `step_time` and the foot swings back under the body, one
      * foot at a time. Each hold is a `plant` IK goal on the leg at the foot's world spot, so the leg turns and
      * tips to reach it, and a foot that lifts fades its hold over `lift_time`.
      */
-    #plant() {
+    /** Where the free feet stand now (world and rig), read first in a step, from the pose the last step left, so no change this step poses the rig twice. */
+    #freeFeet() {
+        const plant = this.#kit.locomotion.plant; if (!plant || !this.#kit.gait) return null;
+        const root = { position: [...this.entity.position], rotation: this.entity.rotation, ...(this.entity.world_scale ? { scale: [this.entity.world_scale[0], this.entity.world_scale[1]] } : {}) };
+        return plant.legs.map((leg, i) => (this.#planted[i]?.mode ?? 'free') === 'free' ? { world: [...this.rig.getJoint(leg.at(-1), { root }).position], rig: [...this.rig.getJoint(leg.at(-1)).position] } : null);
+    }
+
+    #plant(at) {
         const plant = this.#kit.locomotion.plant, gait = this.#kit.gait;
-        if (!plant || !gait) return;
+        if (!plant || !gait || !at) return;
         const { legs, step_reach = 4, step_turn = .4, step_time = .22, lift_time = .1 } = plant, dt = this.#physics.config.fixed_step;
         const base = this.rig.getClock(), walking = base?.clip_id === this.#kit.locomotion.walk;
         const stance = walking ? gaitStance(gait, base.time / this.#kit.walk_duration) : -1;
-        const root = { position: [...this.entity.position], rotation: this.entity.rotation, ...(this.entity.world_scale ? { scale: [this.entity.world_scale[0], this.entity.world_scale[1]] } : {}) };
         const rotation = this.entity.rotation, feet = legs.map((leg, i) => (this.#planted[i] ??= { goal: 'plant_' + leg.at(-1), mode: 'free', weight: 0 }));
-        // where the free feet are now, read before any hold changes so the pose is worked out once this step
-        const at = feet.map((foot, i) => foot.mode === 'free' ? { world: [...this.rig.getJoint(legs[i].at(-1), { root }).position], rig: [...this.rig.getJoint(legs[i].at(-1)).position] } : null);
         legs.forEach((leg, i) => {
             const foot = feet[i];
             let wants = walking ? stance === i : true;

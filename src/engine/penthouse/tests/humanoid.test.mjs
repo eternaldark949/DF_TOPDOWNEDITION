@@ -234,3 +234,28 @@ test('walking, the hips turn with the forward leg and the shoulders the other wa
     assert.ok(her.opposite > 0 && him.opposite > 0, 'the hip goes forward with its leg, the shoulder on that side back');
     assert.ok(her.hips > him.hips && her.shoulders < him.shoulders, `hers: hips ${her.hips.toFixed(3)}, shoulders ${her.shoulders.toFixed(3)}; his: hips ${him.hips.toFixed(3)}, shoulders ${him.shoulders.toFixed(3)}`);
 });
+
+test('steering: she turns round at her turn speed with her shoulders leading, and her arms swing less stepping sideways', () => {
+    const p = world(), her = new humanoid(p, { position: [0, 0], rotation: 0 }), dt = p.config.fixed_step;
+    assert.equal(her.turn_speed, 7, 'the locomotion\'s steer.turn_speed');
+    const go = (n, direction, face = null, each = () => {}) => { for (let i = 0; i < n; i++) {
+        her.entity.motor.setMovement(direction, { speed: 55, face_movement: !face, turn_speed: her.turn_speed });
+        if (face) her.entity.motor.lookInDirection(face, { turn_speed: 60 }); else if (her.entity.motor.facing) her.entity.motor.clearFacing();
+        her.updateState(); p.updateState(); each(i); } };
+    go(90, [1, 0]);
+    // turning round: never faster than 7 rad/s, and the torso turns ahead into the turn while it does
+    let before = her.entity.rotation, fastest = 0, lead = 0;
+    go(24, [-1, 0], null, () => { const r = her.entity.rotation; fastest = Math.max(fastest, Math.abs(Math.atan2(Math.sin(r - before), Math.cos(r - before))) / dt); before = r;
+        lead = Math.max(lead, Math.abs(her.rig.getPose().torso.rotation)); });
+    assert.ok(fastest <= 7 + 1e-9, `turns at most 7 rad/s (${fastest.toFixed(2)})`);
+    assert.ok(lead > .2, `the shoulders lead the turn (${lead.toFixed(2)} rad)`);
+    go(60, [-1, 0]); assert.ok(Math.abs(Math.abs(her.entity.rotation) - Math.PI) < 1e-6, 'and finishes facing the way she walks');
+    assert.ok(Math.abs(her.rig.getPose().torso.rotation) < .12, 'the lead settles once she walks straight');
+    // the hand's swing along the body, walking and then stepping sideways while facing the same way
+    const swing = (direction, face) => { const xs = []; go(150, direction, face, i => { if (i >= 60) xs.push(p.rigs.getPose(her.entity, { relative_to: 'root' }).joints.hand_l.position[0]); }); return Math.max(...xs) - Math.min(...xs); };
+    const forward = swing([-1, 0], null), sideways = swing([0, 1], [-1, 0]);
+    assert.ok(sideways < forward * .45, `sideways the arms swing less (${sideways.toFixed(1)} against ${forward.toFixed(1)})`);
+    // a save keeps the layers
+    const copy = world(); copy.loadPhysicsState(p.savePhysicsState());
+    const again = new humanoid(copy, { entity: copy.elements.fetchEntity(her.entity.entity_id) }); again.updateState();
+});

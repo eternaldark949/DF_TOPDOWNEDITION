@@ -1,5 +1,10 @@
 # Changelog
 
+## Turning round at a person's pace — 2026-12-05
+
+- `characterMotor.setMovement` takes `turn_speed` (rad/s): with `face_movement` the body turns toward the way it moves no faster than that, instead of at once. It saves with the motor.
+- `setLayerWeight` and `stop` pose the rig when it is next read or stepped, not at once (as IK goal changes do), and the world's previous pose for drawing between steps is the one last worked out: a humanoid that steers each step is posed once a step, not twice.
+
 ## Drawing order on joints — 2026-12-05
 
 - (rendering) A flat component layer on a rig joint sorts by its top, not its base: a forearm swinging past the chest goes under it, since the chest stands taller. Layers with `sides` and parts off joints are unchanged.

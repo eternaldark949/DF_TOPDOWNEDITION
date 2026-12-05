@@ -38,13 +38,13 @@ export class animationController {
         this.#layers.set(layer,{clip_id,time:0,started:false,weight,speed,additive,mask:clone(mask),distance_per_cycle,distance_curve,root_motion,fade,fade_age:0,from_pose:fade?(previous&&previous.additive===additive?this.#sampleLayer(previous):additive?{}:this.#pose.getLocalPose()):null});
         this.#evaluate();return this;
     }
-    stop(layer='base'){this.#guard();if(this.#layers.delete(name(layer)))this.#evaluate();return this;}
+    stop(layer='base'){this.#guard();if(this.#layers.delete(name(layer)))this.#stale=true;return this;}
     /** Changes a playing layer's blend without restarting its clip or marker clock. */
     setLayerWeight(layer,weight){
         this.#guard();const state=this.#layers.get(name(layer));
         if(!state)throw new TypeError('Unknown animation layer');
         number(weight,'layer weight',0,1);
-        if(state.weight!==weight){state.weight=weight;this.#evaluate();}
+        if(state.weight!==weight){state.weight=weight;this.#stale=true;}   // (posed when next read or stepped, as an IK goal change is)
         return this;
     }
     pause(){this.#guard();this.#paused=true;return this;}
@@ -120,6 +120,8 @@ export class animationController {
     getJoint(id,options){this.#fresh();return this.#pose.getJoint(id,options);}
     getAnchor(id,options){this.#fresh();return this.#pose.getAnchor(id,options);}
     getPose(){this.#fresh();return this.#pose.getLocalPose();}
+    /** The pose as last worked out, before any change still waiting to be posed (the world's previous pose, for drawing between steps). */
+    _posedPose(){return this.#pose.getLocalPose();}
     /** The clip a layer plays and how far into it (seconds, counting every loop), or null: a cheap read for a caller that steps with the clip. */
     getClock(layer='base'){const state=this.#layers.get(name(layer));return state?{clip_id:state.clip_id,time:state.time}:null;}
     getState(){return {paused:this.#paused,layer_order:[...this.#layers.keys()],layers:Object.fromEntries([...this.#layers].map(([key,state])=>[key,clone(state)]))};}

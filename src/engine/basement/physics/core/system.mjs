@@ -831,6 +831,7 @@ export class physicsSystem {
                 const target = t => t?.position ?? (t ? this._record(t.body_id).handle : null);
                 r.motor.intent = m.intent ? { ...m.intent, target: target(m.intent.target) } : null;
                 if(r.motor.intent?.acceleration!==undefined)number(r.motor.intent.acceleration,'acceleration',0);
+                if(r.motor.intent?.turn_speed!==undefined)number(r.motor.intent.turn_speed,'turn_speed',0);
                 if(r.motor.intent?.mode==='orbit'){characterMotor._validateOrbit(r.motor.intent);r.motor.intent.orbit_time=number(r.motor.intent.orbit_time??0,'orbit_time',0);}
                 r.motor.facing = m.facing ? { ...m.facing, target: target(m.facing.target) } : null;
                 r.motor.suspended_for = number(m.suspended_for ?? 0, 'suspended_for', 0);

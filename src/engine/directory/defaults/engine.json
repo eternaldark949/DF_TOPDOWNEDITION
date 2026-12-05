@@ -754,7 +754,8 @@
    "walk": "walk",
    "feet": ["foot_l", "foot_r"],
    "moving_speed": 4,
-   "plant": { "legs": [["hip_l", "knee_l", "foot_l"], ["hip_r", "knee_r", "foot_r"]], "step_reach": 4, "step_turn": 0.4, "step_time": 0.22, "lift_time": 0.1 }
+   "plant": { "legs": [["hip_l", "knee_l", "foot_l"], ["hip_r", "knee_r", "foot_r"]], "step_reach": 4, "step_turn": 0.4, "step_time": 0.22, "lift_time": 0.1 },
+   "steer": { "turn_speed": 7, "lead": { "torso": 0.3, "head": 0.2 }, "arms": ["shoulder_l", "elbow_l", "shoulder_r", "elbow_r"], "side_arms": 0.75, "ease": 0.12 }
   },
   "body_female": {
    "kind": "body",
