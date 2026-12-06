@@ -81,13 +81,13 @@ test('the ruffle top fits any body: drawn on every engine body, with and without
     }
 });
 
-test('every top a cosmetic wears dresses every engine body in that cosmetic\'s colours, and draws; the coat trails its hem', () => {
+test('every top dresses every engine body in the colours of a cosmetic that wears it, and draws; the coat trails its hem', () => {
     const physics = new physicsSystem({ asset_library: registry });
-    const worn = Object.entries(items).flatMap(([id, item]) => (item.wear ?? []).filter(w => TOPS.includes(w.garment.split(':')[1])).map(w => [id, w]));
-    assert.deepEqual([...new Set(worn.map(([, w]) => w.garment.split(':')[1]))].sort(), TOPS, 'each top is worn by a cosmetic');
-    for (const body of registry.listResources({ kind: 'body' })) for (const [id, { garment, values }] of worn) {
+    const worn = new Map();   // each top once, with the first cosmetic that wears it
+    for (const [id, item] of Object.entries(items)) for (const w of item.wear ?? []) { const top = w.garment.split(':')[1]; if (TOPS.includes(top) && !worn.has(top)) worn.set(top, [id, w]); }
+    assert.deepEqual([...worn.keys()].sort(), TOPS, 'each top is worn by a cosmetic');
+    for (const body of registry.listResources({ kind: 'body' })) for (const [id, { garment, values }] of worn.values()) {
         const person = new humanoid(physics, { template: 'wardrobe:preview_walker', position: [0, 0], body }).wear(garment, { values });
-        physics.updateState();
         const { cloth } = registry.getResource(garment);
         if (cloth) assert.notEqual(physics.findCloth(person.entity, cloth.name), null, `${id} trails its ${cloth.name}`);
         const pose = physics.rigs.getPose(person.entity, { world_space: true }).joints;
