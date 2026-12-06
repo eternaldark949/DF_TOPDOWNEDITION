@@ -622,8 +622,8 @@
      "description": "A silver sequin halter and mermaid gown. Pairs with the Silver Queen Tiara.",
      "price": 1200,
      "wear": [
-      {"garment": "wardrobe:halter", "values": {}, "details": {"material": "silver_sequin"}},
-      {"garment": "wardrobe:mermaid", "values": {}, "details": {"material": "silver_sequin"}},
+      {"garment": "wardrobe:halter", "values": {"top": "#c9ccd8", "top_seam": "#e7e5fc"}, "details": {"fabric": "sequin", "finish": "gloss"}},
+      {"garment": "wardrobe:mermaid", "values": {"bottom": "#c9ccd8", "bottom_seam": "#e8e7f9"}, "details": {"fabric": "sequin", "finish": "gloss"}},
       {"garment": "wardrobe:heels", "values": {"shoes": "#e6e8f0", "shoes_sheen": "#ffffff"}}
      ]
     },
@@ -634,8 +634,8 @@
      "price": 650,
      "pairs_with": "acc_glass",
      "wear": [
-      {"garment": "wardrobe:slip", "values": {}, "details": {"material": "champagne_satin", "finish": "gloss"}},
-      {"garment": "wardrobe:slip_skirt", "values": {}, "details": {"material": "champagne_satin"}},
+      {"garment": "wardrobe:slip", "values": {"top": "#e9d8b4", "top_seam": "#fff1d8"}, "details": {"fabric": "satin", "finish": "gloss"}},
+      {"garment": "wardrobe:slip_skirt", "values": {"bottom": "#e9d8b4", "bottom_seam": "#fff3d5"}, "details": {"fabric": "satin"}},
       {"garment": "wardrobe:heels", "values": {"shoes": "#e8c27a", "shoes_sheen": "#fff8bd"}}
      ]
     },
@@ -645,8 +645,8 @@
      "description": "Off-the-shoulder garnet velvet, floor length, slit to the thigh. Black heels.",
      "price": 850,
      "wear": [
-      {"garment": "wardrobe:off_shoulder", "values": {}, "details": {"material": "crimson_velvet"}},
-      {"garment": "wardrobe:slit_gown", "values": {}, "details": {"material": "crimson_velvet"}},
+      {"garment": "wardrobe:off_shoulder", "values": {"top": "#7a0f22", "top_seam": "#982846"}, "details": {"fabric": "velvet"}},
+      {"garment": "wardrobe:slit_gown", "values": {"bottom": "#7a0f22", "bottom_seam": "#992a43"}, "details": {"fabric": "velvet"}},
       {"garment": "wardrobe:heels", "values": {"shoes": "#1a0a0e", "shoes_sheen": "#594051"}}
      ]
     },

@@ -19,6 +19,8 @@ const COLOR = /^#[0-9a-f]{6}$/;
 
 // cosmetics made here, after classic
 const NEW = ['outfit_glam_goddess_ivory'];
+// classic's tops, built (batch one of the port)
+const TOPS = ['coat', 'corset', 'crop_top', 'halter', 'off_shoulder', 'slip', 'sports_bra', 'track_jacket', 'tshirt'];
 
 test('the catalog holds every classic cosmetic, with its name, category and price, and the ones made since', () => {
     validateLibrary(wardrobe); validateLibrary(cosmetics);
@@ -42,8 +44,8 @@ test('each cosmetic says what it does: garments to wear, a skin, a voice or some
     assert.equal(Object.values(items).filter(item => item.category === 'skin').length, 23);
 });
 
-test('the built garments are the Sorcerer\'s and the Glam Goddess\'s, and the Sorcerer converts to exactly its port\'s colours', () => {
-    assert.deepEqual(registry.listResources({ kind: 'garment' }).sort(), ['wardrobe:hair_ponytail', 'wardrobe:heels', 'wardrobe:pencil_skirt', 'wardrobe:ruffle_gown', 'wardrobe:ruffle_top', 'wardrobe:sleeved_crop']);
+test('the built garments are the Sorcerer\'s, the Glam Goddess\'s and the tops, and the Sorcerer converts to exactly its port\'s colours', () => {
+    assert.deepEqual(registry.listResources({ kind: 'garment' }).sort(), ['wardrobe:hair_ponytail', 'wardrobe:heels', 'wardrobe:pencil_skirt', 'wardrobe:ruffle_gown', 'wardrobe:ruffle_top', 'wardrobe:sleeved_crop', ...TOPS.map(id => 'wardrobe:' + id)].sort());
     assert.deepEqual(Object.entries(items).filter(([, item]) => item.wear && ready(item)).map(([id]) => id).sort(), ['outfit_glam_goddess_ivory', 'outfit_suited_long', 'outfit_sorcerer_long', 'wig_ponytail_black'].sort());
     const values = Object.assign({}, ...items.outfit_sorcerer_long.wear.map(w => w.values), ...items.wig_ponytail_black.wear.map(w => w.values));
     assert.deepEqual(values, { top: '#1a0a2a', top_seam: '#38234e', bottom: '#0a0a1a', bottom_seam: '#29253b', shoes: '#2a1a3a', shoes_sheen: '#69507d', hair: '#0a0008', hair_sheen: '#35223b', hair_tie: '#1e0c24' });
@@ -75,6 +77,23 @@ test('the ruffle top fits any body: drawn on every engine body, with and without
         const pose = physics.rigs.getPose(person.entity, { world_space: true }).joints;
         const drawn = drawComponents(person.entity, registry, 1, { joints: name => pose[name] });
         assert.ok(drawn.some(part => part.component === 'torso' && part.packets.length), `${body} ${build}`);
+        person.remove();
+    }
+});
+
+test('every top a cosmetic wears dresses every engine body in that cosmetic\'s colours, and draws; the coat trails its hem', () => {
+    const physics = new physicsSystem({ asset_library: registry });
+    const worn = Object.entries(items).flatMap(([id, item]) => (item.wear ?? []).filter(w => TOPS.includes(w.garment.split(':')[1])).map(w => [id, w]));
+    assert.deepEqual([...new Set(worn.map(([, w]) => w.garment.split(':')[1]))].sort(), TOPS, 'each top is worn by a cosmetic');
+    for (const body of registry.listResources({ kind: 'body' })) for (const [id, { garment, values }] of worn) {
+        const person = new humanoid(physics, { template: 'wardrobe:preview_walker', position: [0, 0], body }).wear(garment, { values });
+        physics.updateState();
+        const { cloth } = registry.getResource(garment);
+        if (cloth) assert.notEqual(physics.findCloth(person.entity, cloth.name), null, `${id} trails its ${cloth.name}`);
+        const pose = physics.rigs.getPose(person.entity, { world_space: true }).joints;
+        const drawn = drawComponents(person.entity, registry, 1, { joints: name => pose[name] });
+        assert.ok(drawn.some(part => part.component === 'torso' && part.packets.length), `${id} on ${body}`);
+        for (const [name, value] of Object.entries(values)) assert.equal(person.entity.get('look').values[name], value, `${id} ${name}`);
         person.remove();
     }
 });

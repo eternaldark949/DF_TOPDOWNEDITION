@@ -19,6 +19,12 @@ const PLACED = Object.freeze({ shoulder: 'shoulder', hip: 'leg' });   // joints 
  * crease's points. The outlines are classic's: the chest across the front, the
  * shoulder joints, the shoulder blades and a shallow spine; the pelvis widest at the hip bones.
  */
+const STRAPS = 7.5, BAND = 8.5, STRAPLESS = 9.5, PADDED = .8;   // classic's top bodies: how far across each reaches (±10 shoulder to shoulder), and a jacket's padding
+// an outline grown outward by `by` all round, each point along its normal (as classic padded a jacket's torso)
+const inflated = (points, by) => {
+    const n = points.length, area = points.reduce((a, p, i) => { const q = points[(i + 1) % n]; return a + p[0] * q[1] - q[0] * p[1]; }, 0), k = area > 0 ? 1 : -1;
+    return points.map((p, i) => { const a = points[(i + n - 1) % n], b = points[(i + 1) % n], tx = b[0] - a[0], ty = b[1] - a[1], l = Math.hypot(tx, ty) || 1; return [+(p[0] + k * ty / l * by).toFixed(4), +(p[1] - k * tx / l * by).toFixed(4)]; });
+};
 const LOBE_STEPS = 14, LOBE_OUT = 1.9;   // each lobe's outline: 14 points, from the notch round to 1.9 rad (just behind its middle, on the outside)
 export function bodyValues(body, build = null) {
     validateBody(body); if (build) validateBodyBuild(build);
@@ -33,19 +39,22 @@ export function bodyValues(body, build = null) {
     // drawing's smoothing keeps the lobes round and the notch sharp.
     const bust = body.bust ?? null, shoulders = [[del * .35 - sb, sh + del * .28], [-del * .15 - sb, sh + del * .36], [-del * .65 - sb, sh + del * .12]];
     const backs = [[tb + 2, back], [tb + .3, back * .7], [tb, back * .38]];
-    let torso, cleavage = [[0, 0], [0, 0]];
+    let front, side, cleavage = [[0, 0], [0, 0]];
     if (bust) {
         const { x: bx, y: by, radius: rb } = bust, ra = bust.forward ?? rb, meet = by < rb ? -Math.asin(by / rb) : -Math.PI / 2, out = LOBE_OUT;
         const notch = bx + ra * Math.cos(meet);
         const lobe = Array.from({ length: LOBE_STEPS }, (_, i) => { const t = meet + (out - meet) * (i + 1) / LOBE_STEPS; return [bx + ra * Math.cos(t), by + rb * Math.sin(t)]; });
         const end = lobe.at(-1), [fx, fy] = shoulders[0];
         // the side of the chest: a little hollow under the arm on the way to the shoulder
-        const side = [[end[0] + (fx - end[0]) * .5, end[1] + (fy - end[1]) * .5 - .35]];
-        torso = mirror([notch, 0], [...lobe, ...side, ...shoulders, ...backs], [tb + .35, 0]);
+        front = [notch, 0]; side = [...lobe, [end[0] + (fx - end[0]) * .5, end[1] + (fy - end[1]) * .5 - .35], ...shoulders, ...backs];
         cleavage = [[notch + .1, 0], [notch - (bust.cleavage ?? rb * .7), 0]].map(p => p.map(v => +v.toFixed(4)));
-    } else torso = mirror([tf, 0], [[tf - .9, chest * .55], [tf - 2.6, chest], ...shoulders, ...backs], [tb + .35, 0]);
+    } else { front = [tf, 0]; side = [[tf - .9, chest * .55], [tf - 2.6, chest], ...shoulders, ...backs]; }
+    // The torso, and the same outline kept to a band across (classic's top bodies: a top that leaves the shoulders bare
+    // reaches `reach` of the way out to them, ±10 being shoulder to shoulder) or padded out all round (a jacket).
+    const torsoTo = reach => { const lim = Math.round(reach / 10 * sh * 4) / 4; return mirror(front, side.map(([x, y]) => [x, Math.min(y, lim)]), [tb + .35, 0]); };
+    const torso = mirror(front, side, [tb + .35, 0]);
     const pelvis = mirror([hf, 0], [[hf - .8, hw * .55], [hf - 3.2, hw * .93], [(hf + hb) / 2 - .6, hw], [hb + 2.4, hw * .86], [hb + .25, hw * .42]], [hb + cleft, 0]);
-    return { ...C, torso, pelvis, cleavage, bust_x: bust?.x ?? 0, bust_y: bust?.y ?? 0, bust_radius: bust?.radius ?? 0, bust_forward: bust ? bust.forward ?? bust.radius : 0 };
+    return { ...C, torso, torso_straps: torsoTo(STRAPS), torso_band: torsoTo(BAND), torso_strapless: torsoTo(STRAPLESS), torso_padded: inflated(torso, PADDED), pelvis, cleavage, bust_x: bust?.x ?? 0, bust_y: bust?.y ?? 0, bust_radius: bust?.radius ?? 0, bust_forward: bust ? bust.forward ?? bust.radius : 0 };
 }
 
 /**
