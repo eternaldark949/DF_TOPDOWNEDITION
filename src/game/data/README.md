@@ -99,7 +99,7 @@ are the source; edit them, not the classic data.
   The tops are classic's nine, built by `tops_kit.py` (kept with the project's tools) from how classic drew each, all the
   same seven parts (torso, shoulder caps, upper arms, forearms): `sports_bra` (the Sorcerer's crop with bare arms),
   `tshirt` (short sleeves: the caps and upper arms in the top), `crop_top` (a band with a skin opening low on the back),
-  `halter` (straps, a ring round the neck), `off_shoulder` (strapless), `slip` (straps, its two thin straps over the
+  `halter` (after ETERNAL's sketch rather than classic's ring: a panel over each cup crossing to the far side of the neck, the left over the right, joined by a band behind the neck, the back and sides bare), `off_shoulder` (strapless), `slip` (straps, its two thin straps over the
   shoulders), `corset` (a band laced at the back in `$top_trim`), `track_jacket` (long sleeves striped in `$top_trim`, a
   ring collar) and `coat` (the padded torso, `$top_inner` showing at the neck, lapels, a turned-up collar behind the head,
   padded caps and a hem of two `cloth` panels from the hips, `coat_hem`, 32 points in 8 strands of 4, split at the back
