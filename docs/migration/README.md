@@ -22,10 +22,10 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | Status | Files | Lines | Meaning |
 |---|---:|---:|---|
 | `replaced` | 29 | 11,990 | A Basement/Directory replacement exists. Switch the remaining callers, then delete. |
-| `partly` | 48 | 22,398 | Part of it has a new home; the rest still needs porting. |
+| `partly` | 49 | 22,830 | Part of it has a new home; the rest still needs porting. |
 | `to_build` | 11 | 8,724 | No new home yet. The Basement or Directory service must be built first. |
 | `art` | 54 | 21,291 | Drawing code. Convert to appearance producers that submit render packets. |
-| `game_logic` | 69 | 23,760 | Game rules or UI that stay, but must run on the new runtime and native entities. |
+| `game_logic` | 68 | 23,328 | Game rules or UI that stay, but must run on the new runtime and native entities. |
 | `glue` | 7 | 3,506 | Classic engine wiring. Goes away when the new runtime boots the game. |
 | `data` | 15 | 408 | Data. Stays; native code reads the same files. |
 | `native` | 0 | 0 | Already the new engine. |
@@ -99,7 +99,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/core/config.js` | 505 | data | `partly` | Directory rules JSON | Tuning constants should move to Directory data. |
 | `@assets` | 0 | assets | `data` | Directory assets |  |
 | `classic/core/assets.js` | 56 | assets | `partly` | Directory asset libraries + renderSystem images |  |
-| `classic/core/registries.js` | 432 | gameplay | `game_logic` | gameplay systems (cosmetics, buffs) |  |
+| `classic/core/registries.js` | 432 | gameplay | `game_logic` | gameplay systems (cosmetics, buffs) | COSMETICS_REGISTRY is now data: game/data/libraries/cosmetics.json (all 98). Owning, buying and equipping still need a game mechanics home. |
 | `classic/directory/game-materials.js` | 16 | data | `data` | Directory |  |
 | `classic/core/resonance.js` | 196 | gameplay | `game_logic` | gameplay (progression) |  |
 | `classic/core/utils.js` | 433 | shared | `partly` | split into Basement values / Directory helpers | Review per function. |
@@ -193,9 +193,9 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/story/narrative-cutscenes.js` | 625 | story | `partly` | scene system on native entities | Cutscene actors/props still classic. |
 | `classic/ui/poses.js` | 155 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
 | `classic/ui/expressions.js` | 85 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
-| `classic/ui/bodies.js` | 432 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
+| `classic/ui/bodies.js` | 432 | ui | `partly` | Directory `body` / `body_build` + Penthouse humanoid | Started: the canons (female, androgynous, male) and builds are Directory `body` and `body_build` resources in engine.json; the humanoid places its shoulders and thighs by them and draws classic's torso and pelvis outlines and limb radii from them (bodyValues). Not yet: skinned limbs, android bodies, the shading. |
 | `classic/ui/cloth.js` | 244 | effects | `partly` | basement/physics cloth | Wardrobe cloth not fitted. |
-| `classic/ui/wardrobe.js` | 1034 | ui | `game_logic` | wardrobe UI + cloth |  |
+| `classic/ui/wardrobe.js` | 1034 | ui | `game_logic` | wardrobe UI + cloth | Started: garments are Directory `garment` resources worn with humanoid.wear (game/data wardrobe.json); built so far the Sorcerer's sleeved_crop, pencil_skirt, heels and hair_ponytail. |
 | `classic/ui/color-picker.js` | 105 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
 | `classic/ui/weapon-models.js` | 106 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
 | `classic/ui/humanoid-render.js` | 2157 | art | `art` | humanoid appearance packets (rig system) |  |

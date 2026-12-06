@@ -1,0 +1,914 @@
+{
+ "library_id": "cosmetics",
+ "description": "Every cosmetic the player can own, converted from the classic list by cosmetics_kit.py (kept with the project's tools): its category, name, description and price, and what it does: the garments it puts on (`wear`, each worn with humanoid.wear(garment, {values})), a skin colour (`look`), a voice (`voice`) or something held (`held`). A garment the wardrobe has not built yet is still named, by its classic type, so the entry is ready when it is.",
+ "resources": {
+  "catalog": {
+   "kind": "cosmetic_catalog",
+   "items": {
+    "wig_afro_black": {
+     "category": "wig",
+     "name": "Midnight Afro",
+     "description": "Classic volume. Jet black.",
+     "price": 0,
+     "default": true,
+     "wear": [
+      {"garment": "wardrobe:hair_afro", "values": {"hair": "#1a1a1a", "hair_sheen": "#453c4d", "hair_tie": "#2e2636"}}
+     ]
+    },
+    "wig_curls_black": {
+     "category": "wig",
+     "name": "Dark Curls",
+     "description": "Tight curls, darkest brown.",
+     "price": 0,
+     "default": true,
+     "wear": [
+      {"garment": "wardrobe:hair_curls", "values": {"hair": "#0a0505", "hair_sheen": "#352738", "hair_tie": "#1e1121"}}
+     ]
+    },
+    "wig_afro_violet": {
+     "category": "wig",
+     "name": "Violet Cloud",
+     "description": "Statement volume in electric violet.",
+     "price": 200,
+     "wear": [
+      {"garment": "wardrobe:hair_afro", "values": {"hair": "#8a2be2", "hair_sheen": "#b54dff", "hair_tie": "#9e37fe"}}
+     ]
+    },
+    "wig_afro_pink": {
+     "category": "wig",
+     "name": "Cotton Candy",
+     "description": "Soft pink afro. Sweet and loud.",
+     "price": 200,
+     "wear": [
+      {"garment": "wardrobe:hair_afro", "values": {"hair": "#ff69b4", "hair_sheen": "#ff8be7", "hair_tie": "#ff75d0"}}
+     ]
+    },
+    "wig_curls_crimson": {
+     "category": "wig",
+     "name": "Crimson Coils",
+     "description": "Deep red curls. Danger on sight.",
+     "price": 250,
+     "wear": [
+      {"garment": "wardrobe:hair_curls", "values": {"hair": "#dc143c", "hair_sheen": "#ff366f", "hair_tie": "#f02058"}}
+     ]
+    },
+    "wig_curls_gold": {
+     "category": "wig",
+     "name": "Golden Hour",
+     "description": "Warm gold curls catching light.",
+     "price": 300,
+     "wear": [
+      {"garment": "wardrobe:hair_curls", "values": {"hair": "#daa520", "hair_sheen": "#ffc753", "hair_tie": "#eeb13c"}}
+     ]
+    },
+    "wig_long_silver": {
+     "category": "wig",
+     "name": "Silver Stream",
+     "description": "Long silver flow. Angelic.",
+     "price": 350,
+     "wear": [
+      {"garment": "wardrobe:hair_long", "values": {"hair": "#c0c0c0", "hair_sheen": "#ebe2f3", "hair_tie": "#d4ccdc"}}
+     ]
+    },
+    "wig_long_white": {
+     "category": "wig",
+     "name": "Moonlight",
+     "description": "Luminous white. Ethereal.",
+     "price": 350,
+     "wear": [
+      {"garment": "wardrobe:hair_long", "values": {"hair": "#f0f0f0", "hair_sheen": "#ffffff", "hair_tie": "#fffcff"}}
+     ]
+    },
+    "wig_long_teal": {
+     "category": "wig",
+     "name": "Deep Current",
+     "description": "Dark teal cascade. Noir meets ocean.",
+     "price": 300,
+     "wear": [
+      {"garment": "wardrobe:hair_long", "values": {"hair": "#008080", "hair_sheen": "#2ba2b3", "hair_tie": "#148c9c"}}
+     ]
+    },
+    "wig_demon_black": {
+     "category": "wig",
+     "name": "Phantom Tendrils",
+     "description": "Wild flowing tendrils. Otherworldly.",
+     "price": 500,
+     "wear": [
+      {"garment": "wardrobe:hair_demon_dancer", "values": {"hair": "#0a0000", "hair_sheen": "#352233", "hair_tie": "#1e0c1c"}}
+     ]
+    },
+    "wig_demon_violet": {
+     "category": "wig",
+     "name": "Neon Wraith",
+     "description": "Violet tendrils trailing light.",
+     "price": 500,
+     "wear": [
+      {"garment": "wardrobe:hair_demon_dancer", "values": {"hair": "#9400d3", "hair_sheen": "#bf22ff", "hair_tie": "#a80cef"}}
+     ]
+    },
+    "wig_afro_teal": {
+     "category": "wig",
+     "name": "Cyan Halo",
+     "description": "Teal afro. City neon in hair form.",
+     "price": 250,
+     "wear": [
+      {"garment": "wardrobe:hair_afro", "values": {"hair": "#00bfbf", "hair_sheen": "#2be1f2", "hair_tie": "#14cbdb"}}
+     ]
+    },
+    "wig_short_black": {
+     "category": "wig",
+     "name": "Close Crop",
+     "description": "Clean and tight. No nonsense.",
+     "price": 150,
+     "wear": [
+      {"garment": "wardrobe:hair_short", "values": {"hair": "#1a1a1a", "hair_sheen": "#453c4d", "hair_tie": "#2e2636"}}
+     ]
+    },
+    "wig_short_silver": {
+     "category": "wig",
+     "name": "Platinum Buzz",
+     "description": "Cropped silver. Futuristic edge.",
+     "price": 250,
+     "wear": [
+      {"garment": "wardrobe:hair_short", "values": {"hair": "#c0c0c0", "hair_sheen": "#ebe2f3", "hair_tie": "#d4ccdc"}}
+     ]
+    },
+    "wig_braids_black": {
+     "category": "wig",
+     "name": "Midnight Braids",
+     "description": "Twin braids, jet black. Classic power.",
+     "price": 200,
+     "wear": [
+      {"garment": "wardrobe:hair_braids", "values": {"hair": "#0a0a0a", "hair_sheen": "#352c3d", "hair_tie": "#1e1626"}}
+     ]
+    },
+    "wig_braids_violet": {
+     "category": "wig",
+     "name": "Violet Braids",
+     "description": "Braided violet strands. Nightlife royalty.",
+     "price": 300,
+     "wear": [
+      {"garment": "wardrobe:hair_braids", "values": {"hair": "#8a2be2", "hair_sheen": "#b54dff", "hair_tie": "#9e37fe"}}
+     ]
+    },
+    "wig_braids_gold": {
+     "category": "wig",
+     "name": "Golden Braids",
+     "description": "Twin golden ropes. Crown energy.",
+     "price": 300,
+     "wear": [
+      {"garment": "wardrobe:hair_braids", "values": {"hair": "#daa520", "hair_sheen": "#ffc753", "hair_tie": "#eeb13c"}}
+     ]
+    },
+    "wig_ponytail_black": {
+     "category": "wig",
+     "name": "Sorcerer's Tail",
+     "description": "Sabrina's sleek ponytail. Near-black with a violet cast.",
+     "price": 250,
+     "wear": [
+      {"garment": "wardrobe:hair_ponytail", "values": {"hair": "#0a0008", "hair_sheen": "#35223b", "hair_tie": "#1e0c24"}}
+     ]
+    },
+    "acc_umbrella": {
+     "category": "accessory",
+     "name": "Moonlit Umbrella",
+     "description": "Lavender canopy, gold tips. Opens itself when it rains.",
+     "price": 250,
+     "held": {
+      "object": "umbrella",
+      "hand": "right",
+      "values": {"held": "#9d8cc8", "held_trim": "#e8c27a"}
+     }
+    },
+    "acc_glass": {
+     "category": "accessory",
+     "name": "Crystal Glass",
+     "description": "Something to sip on. Choose your pour.",
+     "price": 0,
+     "default": true,
+     "options": {"drink": "champagne"},
+     "held": {
+      "object": "glass",
+      "hand": "right",
+      "values": {}
+     }
+    },
+    "acc_mirror_glass": {
+     "category": "accessory",
+     "name": "Mirrored Glass",
+     "description": "The Crystal Glass, silvered. All damage +35%; turns 90 damage of shots back, then recharges.",
+     "price": 0,
+     "crafted": true,
+     "options": {"drink": "champagne"},
+     "held": {
+      "object": "glass",
+      "hand": "right",
+      "values": {},
+      "details": {"mirror": true}
+     }
+    },
+    "skin_caramel": {
+     "category": "skin",
+     "name": "Radiant Caramel",
+     "description": "Warm caramel. 949's natural tone.",
+     "price": 0,
+     "default": true,
+     "look": {"skin": "#c68e63"}
+    },
+    "skin_deep": {
+     "category": "skin",
+     "name": "Deep Mahogany",
+     "description": "Rich deep brown. Regal presence.",
+     "price": 0,
+     "default": true,
+     "look": {"skin": "#8d5524"}
+    },
+    "skin_warm_sienna": {
+     "category": "skin",
+     "name": "Warm Sienna",
+     "description": "Earthy warmth with golden undertones.",
+     "price": 150,
+     "look": {"skin": "#a0522d"}
+    },
+    "skin_bronze": {
+     "category": "skin",
+     "name": "Bronze Glow",
+     "description": "Sun-kissed metallic warmth.",
+     "price": 200,
+     "look": {"skin": "#cd7f32"}
+    },
+    "skin_onyx": {
+     "category": "skin",
+     "name": "Onyx",
+     "description": "Deep black with blue undertones.",
+     "price": 250,
+     "look": {"skin": "#3d2b1f"}
+    },
+    "skin_porcelain": {
+     "category": "skin",
+     "name": "Porcelain",
+     "description": "Pale luminous complexion.",
+     "price": 200,
+     "look": {"skin": "#f5deb3"}
+    },
+    "skin_synth_silver": {
+     "category": "skin",
+     "name": "Synth Chrome",
+     "description": "Metallic silver. Synthetic shell.",
+     "price": 500,
+     "look": {"skin": "#a8a8b0"}
+    },
+    "skin_synth_violet": {
+     "category": "skin",
+     "name": "Synth Violet",
+     "description": "Faint violet undertone. Otherworldly.",
+     "price": 500,
+     "look": {"skin": "#9088a0"}
+    },
+    "skin_ebony": {
+     "category": "skin",
+     "name": "Midnight Ebony",
+     "description": "Deepest brown, cool and velvety.",
+     "price": 200,
+     "look": {"skin": "#2b1a12"}
+    },
+    "skin_espresso": {
+     "category": "skin",
+     "name": "Espresso",
+     "description": "Dark roast brown with red warmth.",
+     "price": 200,
+     "look": {"skin": "#4a2c1d"}
+    },
+    "skin_cocoa": {
+     "category": "skin",
+     "name": "Cocoa Silk",
+     "description": "Smooth cocoa with a soft sheen.",
+     "price": 150,
+     "look": {"skin": "#6b4128"}
+    },
+    "skin_chestnut": {
+     "category": "skin",
+     "name": "Chestnut",
+     "description": "Burnished brown with copper notes.",
+     "price": 150,
+     "look": {"skin": "#7c4a2d"}
+    },
+    "skin_amber": {
+     "category": "skin",
+     "name": "Amber Honey",
+     "description": "Golden amber, glowing warm.",
+     "price": 150,
+     "look": {"skin": "#b5713f"}
+    },
+    "skin_almond": {
+     "category": "skin",
+     "name": "Almond",
+     "description": "Light tan with a neutral undertone.",
+     "price": 150,
+     "look": {"skin": "#c99a72"}
+    },
+    "skin_olive": {
+     "category": "skin",
+     "name": "Golden Olive",
+     "description": "Olive tan with green-gold undertones.",
+     "price": 150,
+     "look": {"skin": "#b08a5a"}
+    },
+    "skin_sand": {
+     "category": "skin",
+     "name": "Desert Sand",
+     "description": "Soft golden beige.",
+     "price": 150,
+     "look": {"skin": "#dbb48c"}
+    },
+    "skin_rose_ivory": {
+     "category": "skin",
+     "name": "Rose Ivory",
+     "description": "Fair with a rosy flush.",
+     "price": 200,
+     "look": {"skin": "#f0cdb8"}
+    },
+    "skin_peach": {
+     "category": "skin",
+     "name": "Fair Peach",
+     "description": "Light and warm, peach undertones.",
+     "price": 200,
+     "look": {"skin": "#f3c9a4"}
+    },
+    "skin_demoness": {
+     "category": "skin",
+     "name": "Demoness Crimson",
+     "description": "Deep radiant red. Born of red and black fire.",
+     "price": 600,
+     "look": {"skin": "#9e1b2a"}
+    },
+    "skin_angelic": {
+     "category": "skin",
+     "name": "Angelic Pearl",
+     "description": "Luminous pearl with a gold-white glow.",
+     "price": 600,
+     "look": {"skin": "#f4ecdf"}
+    },
+    "skin_sapphire": {
+     "category": "skin",
+     "name": "Sapphire Synth",
+     "description": "Midnight blue shell. Neural Systems exclusive.",
+     "price": 600,
+     "look": {"skin": "#2f4f8f"}
+    },
+    "skin_jade": {
+     "category": "skin",
+     "name": "Jade Synth",
+     "description": "Cool sea-green, smooth as polished stone.",
+     "price": 550,
+     "look": {"skin": "#5f9a86"}
+    },
+    "skin_ash": {
+     "category": "skin",
+     "name": "Ash Grey",
+     "description": "Matte stone grey. Quiet and unreadable.",
+     "price": 450,
+     "look": {"skin": "#7a7470"}
+    },
+    "vocal_default": {
+     "category": "vocal",
+     "name": "Natural",
+     "description": "Stella's unmodified voice signature.",
+     "price": 0,
+     "default": true,
+     "voice": {"caption_color": "#ffffff"}
+    },
+    "vocal_silk": {
+     "category": "vocal",
+     "name": "Silk",
+     "description": "Smooth and honeyed. Diplomatic.",
+     "price": 150,
+     "voice": {"caption_color": "#ffd700"}
+    },
+    "vocal_ghost": {
+     "category": "vocal",
+     "name": "Ghost",
+     "description": "Whispered and cold. Unnerving.",
+     "price": 200,
+     "voice": {"caption_color": "#88ccff"}
+    },
+    "vocal_ember": {
+     "category": "vocal",
+     "name": "Ember",
+     "description": "Warm rasp. Cigarettes and confidence.",
+     "price": 200,
+     "voice": {"caption_color": "#ff8844"}
+    },
+    "vocal_chrome": {
+     "category": "vocal",
+     "name": "Chrome",
+     "description": "Synthetic edge. Machine precision.",
+     "price": 350,
+     "voice": {"caption_color": "#c0c0ff"}
+    },
+    "vocal_void": {
+     "category": "vocal",
+     "name": "Void",
+     "description": "Deep resonance from somewhere else.",
+     "price": 400,
+     "voice": {"caption_color": "#cc44ff"}
+    },
+    "outfit_casual": {
+     "category": "outfit",
+     "name": "Street Casual",
+     "description": "Black sports bra, white slacks, white sneakers.",
+     "price": 0,
+     "default": true,
+     "wear": [
+      {"garment": "wardrobe:sports_bra", "values": {"top": "#111111", "top_seam": "#2f2a35"}},
+      {"garment": "wardrobe:pants", "values": {"bottom": "#e0e0e0", "bottom_seam": "#fffbff"}},
+      {"garment": "wardrobe:sneakers", "values": {"shoes": "#ffffff", "shoes_sheen": "#ffffff"}}
+     ]
+    },
+    "outfit_suited": {
+     "category": "outfit",
+     "name": "Periwinkle Silk",
+     "description": "Silk periwinkle top and skirt. Gold heels. Pairs with a Crystal Glass.",
+     "price": 0,
+     "default": true,
+     "pairs_with": "acc_glass",
+     "wear": [
+      {"garment": "wardrobe:sports_bra", "values": {"top": "#ccccff", "top_seam": "#eae5ff"}},
+      {"garment": "wardrobe:skirt", "values": {"bottom": "#ccccff", "bottom_seam": "#ebe7ff"}},
+      {"garment": "wardrobe:heels", "values": {"shoes": "#ffd700", "shoes_sheen": "#ffff43"}}
+     ]
+    },
+    "outfit_suited_long": {
+     "category": "outfit",
+     "name": "Periwinkle Silk (Long Sleeve)",
+     "description": "Silk periwinkle top with long sleeves, fitted pencil skirt. Gold heels. Pairs with a Crystal Glass.",
+     "price": 150,
+     "pairs_with": "acc_glass",
+     "wear": [
+      {"garment": "wardrobe:sleeved_crop", "values": {"top": "#ccccff", "top_seam": "#eae5ff"}},
+      {"garment": "wardrobe:pencil_skirt", "values": {"bottom": "#ccccff", "bottom_seam": "#ebe7ff"}},
+      {"garment": "wardrobe:heels", "values": {"shoes": "#ffd700", "shoes_sheen": "#ffff43"}}
+     ]
+    },
+    "outfit_stealth": {
+     "category": "outfit",
+     "name": "Blackout",
+     "description": "All-black tactical. Invisible in the dark.",
+     "price": 300,
+     "wear": [
+      {"garment": "wardrobe:sports_bra", "values": {"top": "#0a0a0a", "top_seam": "#28232e"}},
+      {"garment": "wardrobe:pants", "values": {"bottom": "#111111", "bottom_seam": "#302c32"}},
+      {"garment": "wardrobe:sneakers", "values": {"shoes": "#0a0a0a", "shoes_sheen": "#49404d"}}
+     ]
+    },
+    "outfit_crimson": {
+     "category": "outfit",
+     "name": "Crimson Flame",
+     "description": "Deep red dress. Danger on arrival.",
+     "price": 350,
+     "wear": [
+      {"garment": "wardrobe:sports_bra", "values": {"top": "#dc143c", "top_seam": "#fa2d60"}},
+      {"garment": "wardrobe:skirt", "values": {"bottom": "#8b0000", "bottom_seam": "#aa1b21"}, "details": {"hem": "none"}},
+      {"garment": "wardrobe:heels", "values": {"shoes": "#dc143c", "shoes_sheen": "#ff4a7f"}},
+      {"garment": "wardrobe:crimson_train", "values": {"train": "#8b0000"}}
+     ]
+    },
+    "outfit_gold": {
+     "category": "outfit",
+     "name": "Gold Standard",
+     "description": "Full gold tracksuit. Unmissable.",
+     "price": 400,
+     "wear": [
+      {"garment": "wardrobe:track_jacket", "values": {"top": "#daa520", "top_trim": "#fff4c9", "top_seam": "#f8be44"}},
+      {"garment": "wardrobe:joggers", "values": {"bottom": "#b8860b", "bottom_trim": "#fff4c9", "bottom_seam": "#d7a12c"}},
+      {"garment": "wardrobe:sneakers", "values": {"shoes": "#ffd700", "shoes_sheen": "#ffff43"}}
+     ]
+    },
+    "outfit_noir": {
+     "category": "outfit",
+     "name": "Midnight Noir",
+     "description": "Dark violet coat over black. Detective energy.",
+     "price": 350,
+     "wear": [
+      {"garment": "wardrobe:coat", "values": {"top": "#2a1a3a", "top_inner": "#111111", "top_seam": "#48335e"}},
+      {"garment": "wardrobe:pants", "values": {"bottom": "#1a1a1a", "bottom_seam": "#39353b"}},
+      {"garment": "wardrobe:boots", "values": {"shoes": "#222222", "shoes_sheen": "#615865"}}
+     ]
+    },
+    "outfit_neon": {
+     "category": "outfit",
+     "name": "Neon Circuit",
+     "description": "Teal and magenta. Walking billboard.",
+     "price": 300,
+     "wear": [
+      {"garment": "wardrobe:sports_bra", "values": {"top": "#00ffcc", "top_seam": "#1efff0"}},
+      {"garment": "wardrobe:skirt", "values": {"bottom": "#ff00ff", "bottom_seam": "#ff1bff"}},
+      {"garment": "wardrobe:heels", "values": {"shoes": "#00ffcc", "shoes_sheen": "#3fffff"}}
+     ]
+    },
+    "outfit_angel": {
+     "category": "outfit",
+     "name": "Angelic White",
+     "description": "Pure white everything. Heavenly.",
+     "price": 500,
+     "wear": [
+      {"garment": "wardrobe:sports_bra", "values": {"top": "#f0f0f0", "top_seam": "#ffffff"}},
+      {"garment": "wardrobe:skirt", "values": {"bottom": "#ffffff", "bottom_seam": "#ffffff"}},
+      {"garment": "wardrobe:heels", "values": {"shoes": "#f5f5f5", "shoes_sheen": "#ffffff"}}
+     ]
+    },
+    "outfit_amber": {
+     "category": "outfit",
+     "name": "Amber Warmth",
+     "description": "Warm amber tones. Like a sunset.",
+     "price": 250,
+     "wear": [
+      {"garment": "wardrobe:tshirt", "values": {"top": "#cc7722", "top_seam": "#ea9046"}},
+      {"garment": "wardrobe:pants", "values": {"bottom": "#8b5a2b", "bottom_seam": "#aa754c"}},
+      {"garment": "wardrobe:shoes", "values": {"shoes": "#a0522d", "shoes_sheen": "#df8870"}}
+     ]
+    },
+    "outfit_artbuilds": {
+     "category": "outfit",
+     "name": "Art Builds Freedom",
+     "description": "Long black coat over a black hoodie. Cargo pants, white sneakers.",
+     "price": 450,
+     "wear": [
+      {"garment": "wardrobe:coat", "values": {"top": "#141414", "top_inner": "#1c1c1c", "top_seam": "#322d38"}},
+      {"garment": "wardrobe:cargo", "values": {"bottom": "#232323", "bottom_seam": "#423e44"}},
+      {"garment": "wardrobe:sneakers", "values": {"shoes": "#f4f4f4", "shoes_sheen": "#ffffff"}}
+     ]
+    },
+    "outfit_anavia": {
+     "category": "outfit",
+     "name": "Anavia",
+     "description": "Periwinkle crop top and long skirt. Gold heels. Pairs with bangles and a headband.",
+     "price": 400,
+     "wear": [
+      {"garment": "wardrobe:crop_top", "values": {"top": "#aab0ff", "top_seam": "#c8c9ff"}},
+      {"garment": "wardrobe:long_skirt", "values": {"bottom": "#aab0ff", "bottom_seam": "#c9cbff"}},
+      {"garment": "wardrobe:heels", "values": {"shoes": "#e8c27a", "shoes_sheen": "#fff8bd"}}
+     ]
+    },
+    "outfit_runner": {
+     "category": "outfit",
+     "name": "Night Runner",
+     "description": "Violet track jacket, leggings, sneakers. Built for the late shift.",
+     "price": 300,
+     "wear": [
+      {"garment": "wardrobe:track_jacket", "values": {"top": "#4b2a7a", "top_trim": "#e8c27a", "top_seam": "#69439e"}},
+      {"garment": "wardrobe:leggings", "values": {"bottom": "#1a1424", "bottom_seam": "#392f45"}},
+      {"garment": "wardrobe:sneakers", "values": {"shoes": "#f0f0f0", "shoes_sheen": "#ffffff"}}
+     ]
+    },
+    "outfit_sorcerer": {
+     "category": "outfit",
+     "name": "Street Sorcerer",
+     "description": "Sabrina's look. Midnight violet top, black skirt, plum heels.",
+     "price": 400,
+     "wear": [
+      {"garment": "wardrobe:sports_bra", "values": {"top": "#1a0a2a", "top_seam": "#38234e"}},
+      {"garment": "wardrobe:skirt", "values": {"bottom": "#0a0a1a", "bottom_seam": "#29253b"}},
+      {"garment": "wardrobe:heels", "values": {"shoes": "#2a1a3a", "shoes_sheen": "#69507d"}}
+     ]
+    },
+    "outfit_sorcerer_long": {
+     "category": "outfit",
+     "name": "Street Sorcerer (Long Sleeve)",
+     "description": "Sabrina's look, sleeved. Midnight violet long-sleeve top, fitted black pencil skirt, plum heels.",
+     "price": 400,
+     "wear": [
+      {"garment": "wardrobe:sleeved_crop", "values": {"top": "#1a0a2a", "top_seam": "#38234e"}},
+      {"garment": "wardrobe:pencil_skirt", "values": {"bottom": "#0a0a1a", "bottom_seam": "#29253b"}},
+      {"garment": "wardrobe:heels", "values": {"shoes": "#2a1a3a", "shoes_sheen": "#69507d"}}
+     ]
+    },
+    "outfit_academy": {
+     "category": "outfit",
+     "name": "Moonlit Academy",
+     "description": "A crisp white blouse and a pleated midnight-violet circle skirt with a frilled hem. Black loafers.",
+     "price": 350,
+     "wear": [
+      {"garment": "wardrobe:tshirt", "values": {"top": "#f4f0f8", "top_seam": "#ffffff"}},
+      {"garment": "wardrobe:pleated_skirt", "values": {"bottom": "#3a2a6a", "bottom_trim": "#f4eee6", "bottom_seam": "#59458b"}},
+      {"garment": "wardrobe:loafers", "values": {"shoes": "#141018", "shoes_sheen": "#53465b"}}
+     ]
+    },
+    "outfit_academy_mono": {
+     "category": "outfit",
+     "name": "Moonlit Academy (Black & White)",
+     "description": "The Academy look in monochrome. A crisp white blouse and a pleated circle skirt striped jet-black and white, a white frilled hem. Black loafers.",
+     "price": 350,
+     "wear": [
+      {"garment": "wardrobe:tshirt", "values": {"top": "#f6f6f6", "top_seam": "#ffffff"}},
+      {"garment": "wardrobe:pleated_skirt", "values": {"bottom": "#1c1c1c", "bottom_stripe": "#f6f6f6", "bottom_trim": "#f6f6f6", "bottom_seam": "#3b373d"}},
+      {"garment": "wardrobe:loafers", "values": {"shoes": "#0c0c0c", "shoes_sheen": "#4b424f"}}
+     ]
+    },
+    "outfit_masquerade": {
+     "category": "outfit",
+     "name": "Midnight Masquerade",
+     "description": "A boned midnight corset laced in gold over a violet ball gown and tulle. Gold heels.",
+     "price": 900,
+     "wear": [
+      {"garment": "wardrobe:corset", "values": {"top": "#1a0f2e", "top_trim": "#e8c27a", "top_seam": "#382852"}},
+      {"garment": "wardrobe:ball_gown", "values": {"bottom": "#2a1450", "bottom_accent": "#120826", "bottom_seam": "#492f71"}, "details": {"fabric": "tulle"}},
+      {"garment": "wardrobe:heels", "values": {"shoes": "#e8c27a", "shoes_sheen": "#fff8bd"}}
+     ]
+    },
+    "outfit_silver_queen": {
+     "category": "outfit",
+     "name": "Silver Queen",
+     "description": "A silver sequin halter and mermaid gown. Pairs with the Silver Queen Tiara.",
+     "price": 1200,
+     "wear": [
+      {"garment": "wardrobe:halter", "values": {}, "details": {"material": "silver_sequin"}},
+      {"garment": "wardrobe:mermaid", "values": {}, "details": {"material": "silver_sequin"}},
+      {"garment": "wardrobe:heels", "values": {"shoes": "#e6e8f0", "shoes_sheen": "#ffffff"}}
+     ]
+    },
+    "outfit_moonlit_satin": {
+     "category": "outfit",
+     "name": "Moonlit Satin",
+     "description": "A champagne satin slip dress, bias-cut to mid-calf. Gold heels. Pairs with a Crystal Glass.",
+     "price": 650,
+     "pairs_with": "acc_glass",
+     "wear": [
+      {"garment": "wardrobe:slip", "values": {}, "details": {"material": "champagne_satin", "finish": "gloss"}},
+      {"garment": "wardrobe:slip_skirt", "values": {}, "details": {"material": "champagne_satin"}},
+      {"garment": "wardrobe:heels", "values": {"shoes": "#e8c27a", "shoes_sheen": "#fff8bd"}}
+     ]
+    },
+    "outfit_velvet_rose": {
+     "category": "outfit",
+     "name": "Velvet Rose",
+     "description": "Off-the-shoulder garnet velvet, floor length, slit to the thigh. Black heels.",
+     "price": 850,
+     "wear": [
+      {"garment": "wardrobe:off_shoulder", "values": {}, "details": {"material": "crimson_velvet"}},
+      {"garment": "wardrobe:slit_gown", "values": {}, "details": {"material": "crimson_velvet"}},
+      {"garment": "wardrobe:heels", "values": {"shoes": "#1a0a0e", "shoes_sheen": "#594051"}}
+     ]
+    },
+    "outfit_aurora": {
+     "category": "outfit",
+     "name": "Aurora Gala",
+     "description": "A blush corset over a ball gown that fades to lilac at the hem. Pearl heels.",
+     "price": 1000,
+     "wear": [
+      {"garment": "wardrobe:corset", "values": {"top": "#f3d6e4", "top_trim": "#fff6fb", "top_seam": "#ffefff"}},
+      {"garment": "wardrobe:ball_gown", "values": {"bottom": "#f3d6e4", "bottom_accent": "#b9a8e6", "bottom_seam": "#fff1ff"}, "details": {"fabric": "tulle"}},
+      {"garment": "wardrobe:heels", "values": {"shoes": "#f6f0ff", "shoes_sheen": "#ffffff"}}
+     ]
+    },
+    "outfit_neon_siren": {
+     "category": "outfit",
+     "name": "Neon Siren",
+     "description": "A teal sequin halter and a magenta mermaid gown burning to violet. Built for the club.",
+     "price": 950,
+     "wear": [
+      {"garment": "wardrobe:halter", "values": {"top": "#00e0b8", "top_seam": "#1ef9dc"}, "details": {"fabric": "sequin", "finish": "gloss"}},
+      {"garment": "wardrobe:mermaid", "values": {"bottom": "#e000c8", "bottom_accent": "#5a10d8", "bottom_seam": "#ff1be9"}, "details": {"fabric": "sequin", "finish": "gloss"}},
+      {"garment": "wardrobe:heels", "values": {"shoes": "#00e0b8", "shoes_sheen": "#3ffffb"}}
+     ]
+    },
+    "outfit_glam_goddess_ivory": {
+     "category": "outfit",
+     "name": "Glam Goddess (Ivory)",
+     "description": "An off-shoulder ivory ruffle top over a floor-length gown with a sweeping train. Ivory heels.",
+     "price": 900,
+     "wear": [
+      {"garment": "wardrobe:ruffle_top", "values": {"top": "#efe7da", "top_seam": "#b8a68f"}},
+      {"garment": "wardrobe:ruffle_gown", "values": {"bottom": "#efe7da", "bottom_shade": "#e2d8c8", "bottom_seam": "#b8a68f"}},
+      {"garment": "wardrobe:heels", "values": {"shoes": "#efe7da", "shoes_sheen": "#ffffff"}}
+     ]
+    },
+    "hat_wide_brim": {
+     "category": "hat",
+     "name": "Wine Wide Brim",
+     "description": "A wide wine-red brim. Arrives before you do.",
+     "price": 350,
+     "wear": [
+      {"garment": "wardrobe:wide_brim", "values": {"hat": "#590e18", "hat_crown": "#70121e"}}
+     ]
+    },
+    "hat_beret": {
+     "category": "hat",
+     "name": "Painter's Beret",
+     "description": "Soft black beret. Art school energy.",
+     "price": 150,
+     "wear": [
+      {"garment": "wardrobe:beret", "values": {"hat": "#1e1e1e"}}
+     ]
+    },
+    "hat_cap": {
+     "category": "hat",
+     "name": "Violet Cap",
+     "description": "Low brim, eyes forward.",
+     "price": 150,
+     "wear": [
+      {"garment": "wardrobe:cap", "values": {"hat": "#3a2560", "hat_trim": "#e8c27a"}}
+     ]
+    },
+    "hat_beanie": {
+     "category": "hat",
+     "name": "Lavender Beanie",
+     "description": "Ribbed knit for cold rooftops.",
+     "price": 150,
+     "wear": [
+      {"garment": "wardrobe:beanie", "values": {"hat": "#9d8cc8", "hat_trim": "#7a68a8"}}
+     ]
+    },
+    "hat_hood": {
+     "category": "hat",
+     "name": "Hood Up",
+     "description": "Pull the hood up. Long hair still spills out.",
+     "price": 200,
+     "wear": [
+      {"garment": "wardrobe:hood_up", "values": {"hat": "#1c1c1c"}}
+     ]
+    },
+    "hat_headband": {
+     "category": "hat",
+     "name": "Periwinkle Headband",
+     "description": "A thin band of periwinkle silk.",
+     "price": 150,
+     "wear": [
+      {"garment": "wardrobe:headband", "values": {"hat": "#8f8cf0"}}
+     ]
+    },
+    "hat_tiara": {
+     "category": "hat",
+     "name": "Silver Queen Tiara",
+     "description": "Gold filigree, one violet stone. Royalty of the 949.",
+     "price": 500,
+     "wear": [
+      {"garment": "wardrobe:tiara", "values": {"hat": "#e8c27a", "hat_trim": "#b89cff"}}
+     ]
+    },
+    "jew_bangles": {
+     "category": "jewelry",
+     "name": "Gold Bangles",
+     "description": "Stacked gold rings on both wrists.",
+     "price": 200,
+     "wear": [
+      {"garment": "wardrobe:bangles", "values": {"bangles": "#e8c27a"}}
+     ]
+    },
+    "jew_hoops": {
+     "category": "jewelry",
+     "name": "Gold Hoops",
+     "description": "Classic gold hoop earrings.",
+     "price": 200,
+     "wear": [
+      {"garment": "wardrobe:hoops", "values": {"hoops": "#e8c27a"}}
+     ]
+    },
+    "jew_necklace": {
+     "category": "jewelry",
+     "name": "Silver Pendant",
+     "description": "A fine silver chain with a diamond drop.",
+     "price": 250,
+     "wear": [
+      {"garment": "wardrobe:necklace", "values": {"necklace": "#d8d8e0"}}
+     ]
+    },
+    "jew_sunglasses": {
+     "category": "jewelry",
+     "name": "Night Shades",
+     "description": "Dark lenses. Wear them after sundown anyway.",
+     "price": 250,
+     "wear": [
+      {"garment": "wardrobe:sunglasses", "values": {"sunglasses": "#141414"}}
+     ]
+    },
+    "leg_thigh_bands": {
+     "category": "legwear",
+     "name": "Thigh Bands",
+     "description": "A pair of black satin bands high on the thighs, a fine gold edge.",
+     "price": 200,
+     "wear": [
+      {"garment": "wardrobe:thigh_bands", "values": {"bands": "#141014", "bands_trim": "#e8c27a"}}
+     ]
+    },
+    "leg_thigh_heels": {
+     "category": "legwear",
+     "name": "Thigh High Heels",
+     "description": "Glossy black stiletto boots that climb past the knee. Go with any outfit.",
+     "price": 400,
+     "wear": [
+      {"garment": "wardrobe:thigh_heels", "values": {"shoes": "#141016", "shoes_sheen": "#534659"}}
+     ]
+    },
+    "leg_thigh_heels_stardust": {
+     "category": "legwear",
+     "name": "Stardust Thigh Highs",
+     "description": "Silver stiletto boots dusted with slowly twinkling crystals.",
+     "price": 550,
+     "wear": [
+      {"garment": "wardrobe:thigh_heels", "values": {"shoes": "#cbd2ed", "shoes_sheen": "#ffffff"}, "details": {"finish": "sparkle"}}
+     ]
+    },
+    "leg_thigh_heels_velvet_red": {
+     "category": "legwear",
+     "name": "Crimson Velvet Thigh Highs",
+     "description": "Deep red velvet stilettos. Soft nap, rich color, no patent shine.",
+     "price": 500,
+     "wear": [
+      {"garment": "wardrobe:thigh_heels", "values": {"shoes": "#b93250", "shoes_sheen": "#f86893"}, "details": {"finish": "velvet"}}
+     ]
+    },
+    "leg_thigh_heels_violet": {
+     "category": "legwear",
+     "name": "Violet Patent Thigh Highs",
+     "description": "Electric violet stiletto boots with a glossy patent finish.",
+     "price": 450,
+     "wear": [
+      {"garment": "wardrobe:thigh_heels", "values": {"shoes": "#b88aff", "shoes_sheen": "#f7c0ff"}, "details": {"finish": "gloss"}}
+     ]
+    },
+    "leg_thigh_heels_pearl": {
+     "category": "legwear",
+     "name": "Pearl Patent Thigh Highs",
+     "description": "Ivory pearl stilettos with a polished glossy finish.",
+     "price": 450,
+     "wear": [
+      {"garment": "wardrobe:thigh_heels", "values": {"shoes": "#fff3e5", "shoes_sheen": "#ffffff"}, "details": {"finish": "gloss"}}
+     ]
+    },
+    "leg_thigh_heels_emerald": {
+     "category": "legwear",
+     "name": "Emerald Velvet Thigh Highs",
+     "description": "Jewel-green velvet stiletto boots with a soft fabric finish.",
+     "price": 500,
+     "wear": [
+      {"garment": "wardrobe:thigh_heels", "values": {"shoes": "#329676", "shoes_sheen": "#71ccb9"}, "details": {"finish": "velvet"}}
+     ]
+    },
+    "leg_hose_stripe": {
+     "category": "legwear",
+     "name": "Noir Stripe Stockings",
+     "description": "Sheer black thigh-highs with bold vertical stripes and a solid welt.",
+     "price": 250,
+     "wear": [
+      {"garment": "wardrobe:hose_stripe", "values": {"hose": "#0c0a0e"}, "details": {"length": "thigh"}}
+     ]
+    },
+    "leg_hose_net_stripe": {
+     "category": "legwear",
+     "name": "Net Stripe Tights",
+     "description": "Opaque black stripes between panels of fine fishnet.",
+     "price": 250,
+     "wear": [
+      {"garment": "wardrobe:hose_net_stripe", "values": {"hose": "#0c0a0e"}, "details": {"length": "full"}}
+     ]
+    },
+    "leg_hose_argyle": {
+     "category": "legwear",
+     "name": "Crimson Argyle Tights",
+     "description": "Red and cocoa diamonds over sheer black, a fine red overcheck.",
+     "price": 300,
+     "wear": [
+      {"garment": "wardrobe:hose_argyle", "values": {"hose": "#140c0e", "hose_accent": "#a3122e", "hose_accent2": "#4a3328"}, "details": {"length": "full"}}
+     ]
+    },
+    "leg_hose_pointelle": {
+     "category": "legwear",
+     "name": "Pointelle Knit Over-Knees",
+     "description": "Soft black knit with lacy eyelet columns and a scrunched cuff.",
+     "price": 250,
+     "wear": [
+      {"garment": "wardrobe:hose_pointelle", "values": {"hose": "#100c10"}, "details": {"length": "thigh", "cuff": true}}
+     ]
+    },
+    "leg_hose_heart_lace": {
+     "category": "legwear",
+     "name": "Sweetheart Lace Tights",
+     "description": "Fine-ribbed sheer black scattered with outlined hearts.",
+     "price": 300,
+     "wear": [
+      {"garment": "wardrobe:hose_heart_lace", "values": {"hose": "#0c0a10"}, "details": {"length": "full", "accent": "rgba(232,206,206,0.75)"}}
+     ]
+    },
+    "leg_hose_heart_net": {
+     "category": "legwear",
+     "name": "Heart Net Tights",
+     "description": "Delicate fishnet dotted with tiny solid hearts.",
+     "price": 250,
+     "wear": [
+      {"garment": "wardrobe:hose_heart_net", "values": {"hose": "#0c0a0e"}, "details": {"length": "full"}}
+     ]
+    },
+    "leg_hose_deco": {
+     "category": "legwear",
+     "name": "Gilded Deco Tights",
+     "description": "Art-deco panels: dotted columns, lace rosettes and a bold diagonal sweep.",
+     "price": 350,
+     "wear": [
+      {"garment": "wardrobe:hose_deco", "values": {"hose": "#0c0a0e"}, "details": {"length": "full"}}
+     ]
+    }
+   }
+  }
+ }
+}

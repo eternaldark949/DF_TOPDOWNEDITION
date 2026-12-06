@@ -12,7 +12,7 @@ import { humanoid, objectPacket } from '../../src/engine/penthouse/index.mjs';
 
 const KEYMAP = {
     move_left: ['a', 'ArrowLeft'], move_right: ['d', 'ArrowRight'], move_up: ['w', 'ArrowUp'], move_down: ['s', 'ArrowDown'],
-    preview_fire: ['f'], aim_fire: ['touchAimFire', 'gamepadRTrigger'],
+    preview_fire: ['f'], holster: ['h', 'gamepadX'], aim_fire: ['touchAimFire', 'gamepadRTrigger'],
     interact: ['e', 'Enter', 'space', 'gamepadA', 'gamepadY', 'touchInteract'],
     run: ['Shift', 'gamepadRBumper'], pause: ['Escape', 'p', 'gamepadStart'], zoom_in: ['=', '+', 'gamepadDUp'], zoom_out: ['-', '_', 'gamepadDDown']
 };
@@ -61,29 +61,28 @@ export async function bootPreview({ libraries, hud }) {
     const template = 'wardrobe:preview_walker';
     const person = new humanoid(physics, { template, position: [0, 0], name: 'walker', look: walker_look });
     const base_parts = registry.resolveTemplate(template).components;
-    const outfit = registry.resolveTemplate('wardrobe:outfit_sorcerer_long');
-    const wig = registry.resolveTemplate('wardrobe:wig_ponytail_black');
-    const chain = wig.data.chain;
+    // The wardrobe: the game's cosmetics (src/game/data/libraries/cosmetics.json) whose garments are built, put on
+    // with the humanoid's wear and takeOff; skins set its own look. Picked in Pause → Settings, put on as play resumes.
+    const cosmetics = registry.getResource('cosmetics:catalog').items, garments = new Set(registry.listResources({ kind: 'garment' }));
+    const wearable = category => Object.entries(cosmetics).filter(([, item]) => item.category === category && (item.look || item.wear?.every(({ garment }) => garments.has(garment))));
+    const own_skin = walker_look.values.skin, wearing = { outfit: 'none', hair: 'none', skin: 'none' };
     let wardrobe_changed = false;
-
     function applyWardrobe() {
         wardrobe_changed = false;
-        const outfit_on = ui.getValue('wardrobe.outfit_sorcerer_long');
-        const wig_on = ui.getValue('wardrobe.wig_ponytail_black');
-        const parts = new Map(base_parts.map(part => [part.name, part]));
-        const values = { ...walker_look.values };
-        for (const item of [outfit_on && outfit, wig_on && wig].filter(Boolean)) {
-            for (const part of item.components) parts.set(part.name, part);
-            Object.assign(values, item.look.values);
+        for (const key of ['outfit', 'hair']) {
+            const next = ui.getValue('wardrobe.' + key);
+            if (next === wearing[key]) continue;
+            for (const { garment } of cosmetics[wearing[key]]?.wear ?? []) person.takeOff(registry.getResource(garment).slot);
+            for (const { garment, values } of cosmetics[next]?.wear ?? []) person.wear(garment, { values });
+            wearing[key] = next;
         }
-        person.entity.set('components', readComponents([...parts.values()]));
-        person.entity.set('look', { ...walker_look, values });
-        const wearing_wig = physics.rigs.getPhysicalChains(person.entity).some(current => current.chain_id === chain.chain_id);
-        if (wig_on && !wearing_wig) physics.rigs.createPhysicalChain(person.entity, chain);
-        if (!wig_on && wearing_wig) physics.rigs.removePhysicalChain(person.entity, chain.chain_id);
+        const skin = ui.getValue('wardrobe.skin');
+        if (skin !== wearing.skin) { person.setLook(cosmetics[skin]?.look ?? { skin: own_skin }); wearing.skin = skin; }
     }
     engine.retainEntity(person.entity);
-    let zoom = 3, speed = 1, place = '';
+    let zoom = 3, place = '';
+    const ATTACK_WALK = .6;   // striking or shooting, it walks this much slower: a shorter, steadier step
+    const WALK = 70;   // px/s: a 1.4 m/s walk; holding run walks 1.8 times as fast (2.5 m/s, a brisk walk)
 
     // The screens: the game's main menu, pause menu and its pages and HUD, all data (src/game/data/libraries/screens.json).
     // The preview hands them live values by name and hears what they set and ask for.
@@ -91,7 +90,12 @@ export async function bootPreview({ libraries, hud }) {
     const choices = weaponChoices(registry);
     const screens = screensOf(registry);
     const settings = screens.find(screen => screen.name === 'pause.settings');
-    settings.items.find(item => item.id === 'panel').items.find(item => item.id === 'preview_weapon').choices = choices;
+    const panel = settings.items.find(item => item.id === 'panel').items;
+    panel.find(item => item.id === 'preview_weapon').choices = choices;
+    const choicesOf = (category, none) => [{ value: 'none', text: none }, ...wearable(category).map(([value, item]) => ({ value, text: item.name }))];
+    panel.find(item => item.id === 'wardrobe_outfit').choices = choicesOf('outfit', 'Own Clothes');
+    panel.find(item => item.id === 'wardrobe_hair').choices = choicesOf('wig', 'Own Hair');
+    panel.find(item => item.id === 'wardrobe_skin').choices = choicesOf('skin', 'Own Skin');
     ui.define(screens); ui.addFonts(fontsOf(registry)).catch(error => console.warn('A font did not load', error));
     const titled = word => word ? word[0].toUpperCase() + word.slice(1) : '';
     let saved = null;
@@ -105,11 +109,11 @@ export async function bootPreview({ libraries, hud }) {
     ui.setValue('loot', { prompt: '', notice: '' });
     ui.setValue('options', { time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', dev_bar: true });
     ui.setValue('preview_weapon', 'none');
-    const weapons = previewWeapons(engine, registry, person.entity);
+    const weapons = previewWeapons(engine, registry, person);
     engine.registerSystem('preview_weapons', weapons);
-    ui.setValue('wardrobe', { available: true, outfit_sorcerer_long: false, wig_ponytail_black: false });
+    ui.setValue('wardrobe', { available: true, ...wearing });
     ui.on('set', ({ path, value }) => {
-        if (path === 'wardrobe.outfit_sorcerer_long' || path === 'wardrobe.wig_ponytail_black') wardrobe_changed = true;
+        if (path.startsWith('wardrobe.')) wardrobe_changed = true;
         if (path === 'options.time_speed') engine.time.setSpeed(value);
         if (path === 'options.weather' && engine.weather.state !== value) engine.weather.set(value, 'normal');
         if (path === 'options.zoom' && ZOOMS[zoom] !== value) setZoom(ZOOMS.indexOf(value));
@@ -168,14 +172,14 @@ export async function bootPreview({ libraries, hud }) {
     engine.registerSystem('travel', travel);
     engine.registerSystem('lost_property', loot);
     travel.onExitChanged(exit => hud.exit(exit));
-    // Each step: walk where the stick or keys say, face the way you walk, animate, take an exit when asked.
+    // Each step: walk where the stick or keys say, turn round toward the way you walk (at the body's own turn speed), animate, take an exit when asked.
     engine.registerSystem('walker', {
         beforePhysics(context) {
             if (wardrobe_changed) applyWardrobe();
             const [x, y] = controls.direction('move'), fast = controls.active('run') ? 1.8 : 1;
             const aim = weapons.aimDirection(), aiming = aim.some(Boolean);
             const motor = person.entity.motor;
-            motor.setMovement([x * speed * fast, y * speed * fast], { face_movement: !aiming });
+            motor.setMovement([x, y], { speed: WALK * fast * (weapons.attacking ? ATTACK_WALK : 1), face_movement: !aiming, turn_speed: person.turn_speed });
             if (aiming) motor.lookInDirection(aim, { turn_speed: 60 });
             else if (motor.facing) motor.clearFacing();
             person.updateState();

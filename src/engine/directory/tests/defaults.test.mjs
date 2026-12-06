@@ -8,7 +8,7 @@ test('the engine registry holds the base entity kinds and a default humanoid', (
     for (const kind of ['entity', 'character', 'prop', 'static', 'trigger', 'decoration', 'humanoid']) assert.ok(registry.hasTemplate('engine:' + kind), kind);
     const person = registry.resolveTemplate('engine:humanoid');
     assert.equal(person.kind, 'character');
-    assert.deepEqual(Object.keys(person.assets).sort(), ['clips', 'locomotion', 'skeleton']);
+    assert.deepEqual(Object.keys(person.assets).sort(), ['body', 'clips', 'locomotion', 'skeleton']);
     assert.equal(registry.getResource(person.assets.skeleton).kind, 'skeleton');
     assert.ok(Object.isFrozen(ENGINE_LIBRARIES[0].resources.humanoid_skeleton.joints[0]));
 });
@@ -25,6 +25,22 @@ test('the structures refuse malformed skeletons, clip sets and locomotion', () =
     assert.throws(() => validateSkeleton({ rig_id: 'x', joints: [{ name: 'a' }], anchors: { hand: { joint: 'b' } } }), /anchor/);
     assert.throws(() => validateClipSet({ clips: [{ clip_id: 'a', duration: 0, tracks: [] }] }), /duration/);
     assert.throws(() => validateLocomotion({ idle: 'idle', walk: 'walk', stride: 0, moving_speed: 1 }), /stride/);
+    const walker = { idle: 'idle', walk: 'walk', feet: ['foot_l', 'foot_r'], moving_speed: 1 }, legs = [['hip_l', 'foot_l'], ['hip_r', 'foot_r']];
+    assert.doesNotThrow(() => validateLocomotion({ ...walker, plant: { legs, step_turn: .3 } }));
+    assert.throws(() => validateLocomotion({ idle: 'idle', walk: 'walk', stride: 30, moving_speed: 1, plant: { legs } }), /feet/);
+    assert.throws(() => validateLocomotion({ ...walker, plant: { legs: [['hip_l', 'foot_r'], ['hip_r', 'foot_l']] } }), /legs/);
+    assert.throws(() => validateLocomotion({ ...walker, plant: { legs, step_time: 0 } }), /step_time/);
+    assert.throws(() => validateLocomotion({ ...walker, plant: { legs, hop: 1 } }), /plant has only/);
+    assert.doesNotThrow(() => validateLocomotion({ ...walker, steer: { turn_speed: 7, lead: { torso: .3 }, side_clip: 'strafe_arms', side_arms: .75, ease: .1 } }));
+    assert.throws(() => validateLocomotion({ ...walker, steer: { turn_speed: 0 } }), /turn_speed/);
+    assert.throws(() => validateLocomotion({ ...walker, steer: { lead: { torso: 2 } } }), /lead/);
+    assert.throws(() => validateLocomotion({ ...walker, steer: { side_arms: 1.5 } }), /side_arms/);
+    assert.throws(() => validateLocomotion({ ...walker, steer: { lean: 1 } }), /steer has only/);
+    assert.doesNotThrow(() => validateLocomotion({ ...walker, plant: { legs }, pace: { speed: 70, slow: { speed: 30, arms: .5 }, brisk: { speed: 160, stride: 1.3, sway: .5 } } }));
+    assert.throws(() => validateLocomotion({ ...walker, pace: { speed: 70 } }), /plant/);
+    assert.throws(() => validateLocomotion({ ...walker, plant: { legs }, pace: { speed: 70, brisk: { speed: 50 } } }), /above/);
+    assert.throws(() => validateLocomotion({ ...walker, plant: { legs }, pace: { speed: 70, slow: { speed: 30, arms: -1 } } }), /0\.\.4/);
+    assert.throws(() => validateLocomotion({ ...walker, plant: { legs }, pace: { speed: 70, slow: { speed: 30, hop: 1 } } }), /has only/);
     assert.deepEqual(validateLibrary({ library_id: 'x', resources: { y: { kind: 'unknown_kind' } } }).resources.y.kind, 'unknown_kind', 'kinds without a structure pass through');
 });
 

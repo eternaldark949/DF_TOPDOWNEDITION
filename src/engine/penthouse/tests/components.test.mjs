@@ -40,7 +40,7 @@ test('component layers draw by height, over each other, and a component on a joi
     const packets = render.getFrameSnapshot().passes.flatMap(pass => pass.packets);
     const fills = packets.map(packet => packet.material.fill), depths = packets.map(packet => packet.depth);
     assert.deepEqual(fills, ['#999', '#000', '#ff0', '#733'], 'by height across entities: the floor, the hat at 1.7 m, the sign at 2 m, the roof at 3 m');
-    assert.deepEqual(depths, [0, 85, 100, 150], 'a layer\'s depth is its height');
+    assert.deepEqual(depths, [0, 90, 100, 150], 'a layer\'s depth is its height; a flat one on a joint (the hat, 85 to 90) sorts by its top, the face seen from above');
     const hat = packets.find(packet => packet.material.fill === '#000');
     assert.deepEqual(hat.transform.slice(4).map(Math.round), [58, 100], 'the hat sits on the head joint, not the body origin');
     shop.getComponent('hall').setLayerVisible(1, false); p.updateState(1 / 60);

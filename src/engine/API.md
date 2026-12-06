@@ -70,7 +70,7 @@ Each level plugs in through one jack. Every jack is frozen.
 | `engine.basement` | The running systems: `physics`, `elements`, `rigs`, `motion`, `traffic`, `controls`, `camera`, `render`, `ui`, and `units` (`engine.ui` is `basement.ui`) |
 | `engine.lobby` | The game loop: levels, systems, pausing and the clock (`lobby.clock`) |
 | `engine.directory` | The data functions (`assetLibrary`, `validateMapLayout`, `resolvePlacement`, …) plus `assets`, this engine's registry |
-| `engine.penthouse` | The prefabs: `createObject`, `objectPacket`, `humanoid` |
+| `engine.penthouse` | The prefabs: `createObject`, `objectPacket`, `humanoid`, `bodyValues`, `carrier` |
 | `engine.game` | The services your game passes in as `services` |
 
 Levels and systems get a **context** with the same jacks (`context.basement`, `context.lobby`, `context.directory`, `context.penthouse`, `context.game`), plus:
@@ -140,7 +140,8 @@ The systems and operations. Everything here runs on its own, without a game. Rea
 | Call | What it does |
 |---|---|
 | `physics.createEntity(packet)` | Any entity; `kind` says what it is (see [Elements and entities](#elements-and-entities)) |
-| `physics.createConstraint(packet)` / `physics.createChain(packet)` / `physics.createCloth(packet)` | Joints, chains and cloth |
+| `physics.createConstraint(packet)` / `physics.createChain(packet)` / `physics.createCloth(packet)` | Joints, chains and cloth (a cloth may be `name`d on its owner, `settle` back to its rest shape and hang `slack`) |
+| `physics.findCloth(owner, name)` | The id of the cloth of that name its owner carries, or null |
 | `physics.createParticleSystem(record or resource_id, {area, at})`, `setParticleArea`, `setParticleRate`, `burstParticles`, `removeParticleSystem`, `readParticleSystems()` | Particle systems as data (rain, snow, sparks, splashes): births by rate or by area, gravity, wind, drag, life, what happens on landing (`die`, `stop`, `bounce`, or a burst of another system), packed and cheap or real bodies that land on roofs (`collide: true`), and a `look` rendering draws. A `particle_system` resource in a library is one; see the physics API reference's Particle systems |
 | `physics.emitParticles(pool, packet)` | Particles from a pool made with `createParticlePool` |
 | `physics.attachBody(body, packet)` / `physics.detachBody(body)` / `physics.getAttachmentState(body)` | Riding one body on another, such as a driver in a car |
@@ -226,7 +227,7 @@ The world has one vertical axis, z, in the same world units as x and y (50 to a 
 
 #### Components
 
-An entity is made of components, each a list of layers with a base `height` and a `thickness`: a couch is a frame, a seat and a back; a building is one entity with a component per wing and a layer per floor (template `engine:building`). Leaning, a layer with `sides` shows its walls, standing on each shape's true outline; `cover: false` on one (a post, a pole) keeps the night from being laid back over it, and `cover: true` (a car's body) hides any glowing ground it stands over at night, however low it is. A layer's `pulse: {period, low}` makes it swell and fade over `period` seconds of play, and `shown_when: "occupied"` (or `"!occupied"`) shows it only while that property of its entity is set (or not), so one switch in data swaps a look; such a layer does not light the light grid. A layer's `slope: [across, down]` tilts its top (an awning falling to the street: `[0, -0.5]`), and a look's `lean` makes the whole thing lean that many times as hard as the street, as the classic leaned its shops and houses so their fronts read from across the road. Its `facade` puts windows, doors, piers and bands on those walls, all as data:
+An entity is made of components, each a list of layers with a base `height` and a `thickness`: a couch is a frame, a seat and a back; a building is one entity with a component per wing and a layer per floor (template `engine:building`). Leaning, a layer with `sides` shows its walls, standing on each shape's true outline; `cover: false` on one (a post, a pole) keeps the night from being laid back over it, and `cover: true` (a car's body) hides any glowing ground it stands over at night, however low it is. A layer's `pulse: {period, low}` makes it swell and fade over `period` seconds of play, and `shown_when: "occupied"` (or `"!occupied"`) shows it only while that property of its entity is set (or not), so one switch in data swaps a look; such a layer does not light the light grid. A step with `mesh: {name, vertices}` draws through a live cloth its entity carries (a garment's train): its points are those vertices where the cloth lies now, and its own `points` (the rest shape) where there is none. A layer's `slope: [across, down]` tilts its top (an awning falling to the street: `[0, -0.5]`), and a look's `lean` makes the whole thing lean that many times as hard as the street, as the classic leaned its shops and houses so their fronts read from across the road. Its `facade` puts windows, doors, piers and bands on those walls, all as data:
 
 ```json
 { "layer": 1, "height": 22, "thickness": 104, "steps": [{ "shape": "rectangle", "x": 0, "y": 0, "width": 700, "height": 500, "fill": "$stone" }],
@@ -272,7 +273,7 @@ Reference: [navigation](basement/physics/docs/navigation.md). The API spec merge
 
 ### Animation rigs
 
-`basement.rigs` runs skeletal animation: rig definitions, poses, clips, an animation controller per body, and inverse kinematics (`solveIk`). It shares the physics world's step.
+`basement.rigs` runs skeletal animation: rig definitions, poses, clips, an animation controller per body, inverse kinematics (`solveIk`), and `measureGait`, which measures a walk clip from its feet so a distance-driven walk never slides them. The `plant` IK solver holds a foot on a world point. Clip layers blend in their `order` (`play(clip, {layer, order})`, 0 by default, lowest first), so a walk's own layers stay under a weapon's hold however often they stop and start. A layer can `follow` another's clock (`play(clip, {layer, follow: 'base'})`): it keeps that layer's phase, so it stays in step with a walk. It shares the physics world's step.
 
 Reference: [physics README](basement/physics/README.md), animation section.
 
@@ -579,8 +580,11 @@ The data layer, through `engine.directory`. It defines what each kind of data lo
 | `directory.assets` | This engine's registry |
 | `assets.registerLibrary(library)` | Adds a library of templates and resources |
 | `assets.getTemplate(id)` / `assets.getResource(id)` / `assets.listTemplates()` | Finds data by id |
-| `directory.validateMapLayout(layout)`, `validatePropCatalog`, `validateSkeleton`, `validateDrawing`, `validateMaterial`, … | Checks data against its structure (a library is checked when it is registered) |
+| `directory.validateMapLayout(layout)`, `validatePropCatalog`, `validateSkeleton`, `validateGarment`, `validateDrawing`, `validateMaterial`, … | Checks data against its structure (a library is checked when it is registered) |
 | `directory.resolvePlacement`, `resolveLayout`, `resolvePropLook` | Turns layout data into what the map builder reads |
+| a `body` / `body_build` resource | A humanoid's proportions (`{ shoulder, shoulder_back, chest, hip_width, leg, thigh, … }`, checked by `validateBody`) and a build that changes them (`{ width, depth, head, scale }`, `validateBodyBuild`); made with `new humanoid(physics, {body, build})` |
+| a `garment` resource | Something a humanoid wears: `{ slot, components, values?, chain?, cloth? }`, its parts standing in for the body's of the same names (checked by `validateGarment`), put on with `humanoid.wear(id, {values})`; a `cloth` (points around the body, edges, anchors) trails behind it, drawn by steps with `mesh` |
+| a `carry` resource | How a person carries what it holds: places on the body (`{hands, spots, reach, reach_time, draw_time}`), a strike's lower-body clip suffix, a shot's `kick` clip and the walk's `sway` clip (checked by `validateCarry`); used by the Penthouse `carrier` |
 | a `world_clock` resource | The world's clock as data (checked by `readWorldClock`), handed to `new gameEngine({time})` or `engine.time.configure` |
 | a `world_weather` resource | The world's weather as data (checked by `readWorldWeather`, its inline particle systems too), handed to `new gameEngine({weather})` or `engine.weather.configure` |
 
@@ -596,7 +600,8 @@ Prefabs built only from the levels below, through `engine.penthouse`.
 |---|---|
 | `createObject(elements, record, at, overrides)` | Any object from a catalog record (see [Objects](#objects)); `engine.createObject` is the same with level lifetime |
 | `objectPacket(assets, record, at, overrides)` | The entity packet a record makes, without making it |
-| `humanoid` | A procedural humanoid with a rig, IK and physical arms, its body made of components on the rig's joints |
+| `humanoid` | A procedural humanoid with a rig, IK and physical arms, its body made of components on the rig's joints. Its shape is a `body` and a `body_build` (`new humanoid(physics, {body, build})`, `body`; `bodyValues(body, build)` gives the values its drawing reads). It wears garments: `wear(garment, {values})`, `takeOff(slot)`, `wearing`, and `setLook(values)` for its own colours. It turns round at its own pace: `setMovement(v, {face_movement: true, turn_speed: person.turn_speed})`, its shoulders leading the turn and its arms swinging out to the side when it steps sideways, its stride, arm swing and twist growing with its speed, and standing still it can stand in a stance, its feet stepping into it (`stand(clip)`, `stance`); `walk_clip` names the clip it walks in, whose clock a game's own layer can keep step with (see the [Penthouse README](penthouse/README.md#humanoid)) |
+| `carrier` | A humanoid's hands and what they carry: `new carrier(physics, person, {kit})` with a `carry` resource. `equip(items, handling)` puts things on the body at the handling's `holster` place (`handling`: `{holster, hold_clip, aim_clip?, hold_fade?, aim_fade?, stance?, kick?, sway?}`), `draw()` / `stow()` take them into the hands and back (`stage`, `ready`, `inHand`), `aim(on)` picks the aim or hold clip, the legs stand in its `stance` while in hand; `strike(clip, {fade, ease})` plays a strike with its lower body, `fired()` kicks by the handling's `kick`, carried at the ready it swings with the walk; `striking`, `attacking`; `update(seconds, {turn})` each step after the world; `unequip()`, `clear()`. When to draw, strike or fire is the game's call (see the [Penthouse README](penthouse/README.md#carrier)) |
 
 ### Objects
 

@@ -4,7 +4,7 @@
 // property ({values, scale, layer, depth, visible}). A step's `material` names a material resource
 // ({kind: 'material', fill, stroke, ..., surface}). `fitBounds` turns a drawing into the collision
 // shape that matches it, the way Blender's collision bounds are worked out from a mesh.
-import {artScene,DRAWING,readValues,readEmits} from './art.mjs';
+import {artScene,DRAWING,readValues,readEmits,readMesh} from './art.mjs';
 import {heightView} from './height.mjs';
 
 /** The collision bounds a drawing can be fitted to. */
@@ -183,10 +183,11 @@ export function componentSteps(components,source,{solid_only=false}={}){
  * camera, parts at one height draw farthest from the camera first, and a component set on the entity above
  * its base (a bottle on a tray) draws whole from that base, so a near bottle covers the foot of a far one.
  */
-export function drawComponents(entity,source,blend=1,{joints=()=>null,view=null,mirror=null,pictures=false,screen=null,shines=false,covers=null,time=0}={}){
+export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=null,view=null,mirror=null,pictures=false,screen=null,shines=false,covers=null,time=0}={}){
     if(!Number.isFinite(time))throw new TypeError('time is the seconds of play a pulsing layer follows');
     if(view!==null&&!(view instanceof heightView))throw new TypeError('A height view is a heightView or null');
     if(mirror!==null&&!(Number.isFinite(mirror)&&mirror>=0))throw new TypeError('A mirror is how far a reflection falls per unit of height, 0 or more');
+    if(meshes!==null&&typeof meshes!=='function')throw new TypeError('meshes is name => the world points of the entity\'s live mesh of that name (a cloth), or null');
     // A reflection: each part where it falls, in the plane of its depth below the floor (k(-z)) and `mirror` × its height down the world's y.
     const below=mirror!==null?view:null;if(mirror!==null)view=null;
     const components=entity.get('components')??[];if(!components.length)return [];
@@ -206,9 +207,11 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,view=null,
     // tray): it draws whole, its layers in height order, and things on one base draw farthest from the camera
     // first, so a near one covers the foot of a far one, as from the eye above. Parts rising from the base (a
     // building's floors) and parts on joints keep drawing layer by layer, by height, so they sort with the world.
+    // A flat part on a joint (a forearm, a torso seen from above) sorts by its top, the face the eye sees: a forearm
+    // swinging past the chest goes under it, since the chest stands taller, though the forearm starts higher than the waist.
     const base=new Map();for(const p of parts)if(!p.c.joint)base.set(p.c,Math.min(base.get(p.c)??Infinity,p.z0));
     const whole=p=>view&&!p.c.joint&&base.get(p.c)>elevation;
-    for(const p of parts){const w=whole(p);p.key=w?base.get(p.c):p.z0;p.far=view?-Math.hypot(p.place.at[0]-view.camera[0],p.place.at[1]-view.camera[1]):0;p.then=w?[p.order,p.z0,p.layer.layer]:[p.layer.layer,p.order,0];}
+    for(const p of parts){const w=whole(p);p.key=w?base.get(p.c):p.c.joint&&!p.layer.sides?p.z1:p.z0;p.far=view?-Math.hypot(p.place.at[0]-view.camera[0],p.place.at[1]-view.camera[1]):0;p.then=w?[p.order,p.z0,p.layer.layer]:[p.layer.layer,p.order,0];}
     parts.sort((a,b)=>a.key-b.key||a.far-b.far||a.then[0]-b.then[0]||a.then[1]-b.then[1]||a.then[2]-b.then[2]);
     return parts.map(({c,layer,z0,z1,fore,rise,place,key})=>{
         // A tipped bone is drawn in the plane of its joint, but its far end is lower or higher: leaning toward
@@ -216,7 +219,7 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,view=null,
         const lean=view&&rise?boneLean(view,place,z1,rise):null;
         // what the screen cannot show at all is not drawn: a still part whose box, leaning from its base to its top, misses it
         if(screen?.bounds&&view&&!c.joint&&offScreen(layerSteps(layer,source),values,place,view,z0,z1,screen.bounds))return null;
-        const authored=layerSteps(layer,source);
+        const own=layerSteps(layer,source),live=meshes&&own.some(step=>step?.mesh),authored=live?meshSteps(own,place,fore,meshes):own;
         const scene=new artScene(),steps=fore===1&&!lean?authored:foreshorten(authored,fore,lean??[0,0]);
         // Leaning toward the camera: the walls from the layer's base to its top, then its shapes in the plane of its top.
         const materials=name=>materialOf(source,qualifyResource(name,layer.drawing??entity.template_id??name));
@@ -234,7 +237,7 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,view=null,
         // (one marked `cover: true` gives it however low it stands, as a veil: only over glowing ground under it, a car on a lit stop bar)
         const low=layer.cover===true&&!(z1>covers),cover=covers!==null&&view&&layer.sides&&layer.cover!==false&&(z1>covers||low)&&!c.joint&&!lean?coverOf(steps,place,values,layer.sides.follow??'shapes',view,z0,z1):null;
         const solid=view&&!layer.slope?(c.joint
-            ? jointSolid(authored,steps,values,place,view,z1,fore,rise,look.depth??0)
+            ? jointSolid(authored,steps,values,place,view,z1,fore,rise,look.depth??0,entity.entity_id??entity)
             : partSolid(steps,values,place,view,z1,z1,fills.eye,fills.bias)):null;
         const whole_solid=cover&&fills?partSolid(steps,values,place,view,z0,z1,fills.eye,fills.bias):null;
         if(mirror!==null&&layer.sides&&z1>z0)sides=mirrorSides(steps,place,values,sidesPaint(layer.sides,values,materials),mirror,z0,z1,below);
@@ -244,7 +247,7 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,view=null,
         if(layer.pulse){const k=pulseAt(layer.pulse,time);for(const packet of sides)packet.opacity=(packet.opacity??1)*k;scene.enter({},{opacity:k});}
         // a sloped layer's top (an awning) is drawn in its own tilted plane, fitted through three corners of its box
         const tilt=view&&layer.slope?slopePlane(steps,values,place,view,z1,layer.slope,layer.thickness>0?(z1-z0)/layer.thickness:1):null;
-        if(pictures&&!layer.pulse&&mirror===null&&fore===1&&!lean&&!(shines&&glowing(steps,materials,values))){
+        if(pictures&&!live&&!layer.pulse&&mirror===null&&fore===1&&!lean&&!(shines&&glowing(steps,materials,values))){
             const art=stillArt(steps,values,materials);
             if(art){const m=placeMatrix(place),matrix=view?compose(tilt??view.plane(view.k(z1)),m):m;
                 return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),cover_solid:whole_solid,solid,packets:[],picture:{key:art.key,bounds:art.bounds,matrix,build:art.build}};}
@@ -659,12 +662,16 @@ function partSolid(steps,values,{at,rotation,scale},view,z0,z1,eye,bias){
     if(!hulls.length)return null;
     return {hulls,z0,z1,box:drawnBox(hulls.flat(),view,z0===z1?[view.k(z1)]:[view.k(z0),view.k(z1)]),eye,bias,world:true};
 }
-function jointSolid(authored,drawn,values,place,view,z,fore,rise,bias){
-    const projected=partSolid(drawn,values,place,view,z,z,view.camera,bias);
+// `body` marks it as one body's own (its entity): the frame leaves a body's parts among themselves in the order their heights gave them.
+function jointSolid(authored,drawn,values,place,view,z,fore,rise,bias,body){
+    const projected=partSolid(drawn,values,place,view,z,z,view.camera,bias);if(projected)projected.body=body;
     if(!projected||!rise)return projected;
     const local=localBox(authored,values);
     if(!local)return projected;
-    const a=z+local[0]*rise,b=z+local[2]*rise;
+    // Along the bone from the joint: a round end drawn behind the joint (a limb's cap) is the joint itself, so it
+    // stays at the joint's height rather than rising as the bone tips (a thigh swung back would lift its hip cap
+    // over the pelvis, and the frame would draw the whole thigh over it).
+    const a=z+Math.max(0,local[0])*rise,b=z+Math.max(0,local[2])*rise;
     const footprint=partSolid(authored,values,{...place,scale:[place.scale[0]*fore,place.scale[1]]},view,z,z,view.camera,bias);
     return {...projected,hulls:footprint?.hulls??projected.hulls,z0:Math.min(a,b),z1:Math.max(a,b)};
 }
@@ -690,6 +697,19 @@ function boneLean(view,{at,rotation,scale},z,rise){
     const k=view.k(z),d=(view.k(z+rise)-view.k(z-rise))/(2*k),[cx,cy]=view.camera,wx=(at[0]-cx)*d,wy=(at[1]-cy)*d;
     const cos=Math.cos(rotation),sin=Math.sin(rotation),[sx,sy]=typeof scale==='number'?[scale,scale]:scale;
     return [(wx*cos+wy*sin)/sx,(-wx*sin+wy*cos)/sy];
+}
+/**
+ * A step with `mesh: {name, vertices}` takes its points from a live mesh the entity carries (a garment's cloth):
+ * those vertices, in order, brought from the world into the part's own frame (and out of its foreshortening).
+ * Without the mesh (off the world: a portrait, a chart) it keeps its own `points`, the rest shape.
+ */
+function meshSteps(steps,place,fore,meshes){
+    const [sx,sy]=typeof place.scale==='number'?[place.scale,place.scale]:place.scale,c=Math.cos(place.rotation),s=Math.sin(place.rotation),[ax,ay]=place.at;
+    return steps.map(step=>{
+        if(!step?.mesh)return step;
+        const {name,vertices}=readMesh(step.mesh),world=meshes(name);if(!world)return step;
+        return {...step,points:vertices.map(i=>{const p=world[i];if(!p)throw new TypeError(`Mesh ${name} has no vertex ${i}`);const dx=p[0]-ax,dy=p[1]-ay;return [(dx*c+dy*s)/sx/fore,(-dx*s+dy*c)/sy];})};
+    });
 }
 function layerSteps(layer,source){return layer.steps??resource(source,layer.drawing,'drawing').steps;}
 // A material record, with a texture its paint repeats named in the material's own library when written bare.

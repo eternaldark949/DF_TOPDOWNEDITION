@@ -256,7 +256,7 @@
   "area": "gameplay",
   "status": "game_logic",
   "target": "gameplay systems (cosmetics, buffs)",
-  "note": ""
+  "note": "COSMETICS_REGISTRY is now data: game/data/libraries/cosmetics.json (all 98). Owning, buying and equipping still need a game mechanics home."
  },
  {
   "file": "classic/directory/game-materials.js",
@@ -912,9 +912,9 @@
  {
   "file": "classic/ui/bodies.js",
   "area": "ui",
-  "status": "game_logic",
-  "target": "UI layer (needs a Basement UI/HUD service)",
-  "note": ""
+  "status": "partly",
+  "target": "Directory `body` / `body_build` + Penthouse humanoid",
+  "note": "Started: the canons (female, androgynous, male) and builds are Directory `body` and `body_build` resources in engine.json; the humanoid places its shoulders and thighs by them and draws classic's torso and pelvis outlines and limb radii from them (bodyValues). Not yet: skinned limbs, android bodies, the shading."
  },
  {
   "file": "classic/ui/cloth.js",
@@ -928,7 +928,7 @@
   "area": "ui",
   "status": "game_logic",
   "target": "wardrobe UI + cloth",
-  "note": ""
+  "note": "Started: garments are Directory `garment` resources worn with humanoid.wear (game/data wardrobe.json); built so far the Sorcerer's sleeved_crop, pencil_skirt, heels and hair_ponytail."
  },
  {
   "file": "classic/ui/color-picker.js",

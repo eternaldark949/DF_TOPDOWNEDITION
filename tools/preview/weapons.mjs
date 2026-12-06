@@ -1,14 +1,17 @@
-// Preview controls exercise the game's weapon art without involving mission or inventory state.
+// Preview controls exercise the game's weapon art without involving mission or inventory state. The body's part
+// (carrying, drawing, holds, stances, strikes moving the hips, kicks, the swing) is the engine's `carrier`; this
+// decides when, and makes the shots, flashes and trails.
 import { readComponents } from '../../src/engine/basement/physics/index.mjs';
+import { carrier } from '../../src/engine/penthouse/index.mjs';
 import { shotSteps } from './shot-effects.mjs';
 import { meleeTrace, updateMeleeTrace } from './melee-effects.mjs';
 
 const CATALOG = 'weapons:catalog';
-const STANCE = 'weapon_stance';
-const ATTACK = 'weapon_attack';
+const KIT = 'weapons:carry';
+const GUARD = 'unarmed_guard';   // the layer the unarmed guard plays on
+const UNARMED_STANCE = 'stance_boxing';
 const ARM_JOINTS = ['shoulder_l', 'elbow_l', 'hand_l', 'shoulder_r', 'elbow_r', 'hand_r'];
-const ATTACK_JOINTS = [...ARM_JOINTS, 'torso'];
-const GUN_JOINTS = [...ATTACK_JOINTS, 'head'];
+const ATTACK_JOINTS = [...ARM_JOINTS, 'torso', 'head'];
 const UNARMED_COMBO = ['unarmed_jab', 'unarmed_jab', 'unarmed_cross', 'unarmed_hook', 'unarmed_uppercut'];
 const COMBO_WINDOW = .85;
 const JAB_TRAIL = { cut: [.015, .084], span: .069, life: .22, copies: 3 };
@@ -20,24 +23,30 @@ export function weaponChoices(registry) {
     }))];
 }
 
-export function previewWeapons(engine, registry, walker) {
+/** How weapon `data` is carried and held, for the carrier: the fields of its template's data it reads. */
+export function handlingOf(data) {
+    const { holster, hold_clip, aim_clip, hold_fade, aim_fade, stance, kick, sway } = data;
+    return Object.fromEntries(Object.entries({ holster, hold_clip, aim_clip, hold_fade, aim_fade, stance, kick, sway }).filter(([, value]) => value !== undefined));
+}
+
+export function previewWeapons(engine, registry, person) {
     const { physics, controls } = engine.basement;
     const { ui } = engine;
-    const rig = physics.rigs.getRig(walker);
+    const walker = person.entity, rig = physics.rigs.getRig(walker);
     for (const clip of registry.getResource('wardrobe:preview_combat_clips').clips) rig.addClip(clip);
+    const hands = new carrier(physics, person, { kit: KIT });
+    const places = registry.getResource(KIT).places;
     const projectiles = new Map();
     const effects = new Map();
     const meleeTraces = new Set();
     let held = null;
-    let offhand = null;
     let selection = 'none';
+    let wanted = 'none';   // the weapon picked: put the one in hand away first, then draw it
     let requested = false;
     let released = null;
     let cooldown = 0;
     let attack = null;
-    let recovered = false;
     let nextSide = 'left';
-    let punches = 0;
     let sincePunch = Infinity;
     let activeTrace = null;
     let comboStep = 0;
@@ -49,29 +58,22 @@ export function previewWeapons(engine, registry, walker) {
     const bladeClip = () => held?.get('swing_trail') ? held.get('attack_clip', 'slash') : null;
     const firesOnRelease = () => Boolean(held?.get('fire_on_release'));
 
-    function resetAttack() {
-        rig.stop(ATTACK);
-        attack = null;
-        recovered = false;
-        activeTrace = null;
-    }
-
     function equip(id) {
-        resetAttack();
-        rig.stop(STANCE);
-        held?.destroy();
-        offhand?.destroy();
-        offhand = null;
-        held = id === 'none' ? null : engine.createEntity({ template: 'weapons:' + id });
-        if (held) walker.attach(held, { rig_anchor: 'hand_r', rotation: .52 });
-        if (held?.get('haymaker_every')) {
-            offhand = engine.createEntity({ template: 'weapons:' + id });
-            walker.attach(offhand, { rig_anchor: 'hand_l' });
+        attack = null;
+        activeTrace = null;
+        for (const item of hands.unequip()) item.destroy();
+        if (rig.getClock(GUARD)) rig.stop(GUARD);
+        held = null;
+        if (id !== 'none') {
+            const data = registry.getTemplate('weapons:' + id).data;
+            // a new weapon starts where it is carried (a pair, one in each hand, where its place has two), and is drawn from there
+            const items = places[data.holster].hands.map(() => engine.createEntity({ template: 'weapons:' + id }));
+            held = items[0];
+            hands.equip(items, handlingOf(data)).draw();
         }
         selection = id;
         cooldown = 0;
         nextSide = 'left';
-        punches = 0;
         sincePunch = Infinity;
         comboStep = 0;
         queuedPunch = false;
@@ -85,21 +87,29 @@ export function previewWeapons(engine, registry, walker) {
             comboStep = (comboStep + 1) % UNARMED_COMBO.length;
             queuedPunch = false;
             sincePunch = 0;
-            rig.play(attack, { layer: ATTACK, mask: ATTACK_JOINTS, fade: .025 });
+            hands.strike(attack, { fade: .025 });
             return;
         }
-        const side = nextSide;
-        nextSide = side === 'left' ? 'right' : 'left';
-        const blade = bladeClip(), haymakerEvery = held?.get('haymaker_every');
-        if (haymakerEvery && sincePunch > held.get('combo_reset')) punches = 0;
-        const hook = haymakerEvery && ++punches % haymakerEvery === 0;
-        if (haymakerEvery) sincePunch = 0;
-        const clip = blade ?? (hook ? 'haymaker' : 'punch');
-        attack = clip + '_' + side;
-        rig.play(attack, { layer: ATTACK, mask: ATTACK_JOINTS });
+        // a weapon with a combo throws its punches in turn (starting over after a pause of `combo_reset` s); a blade swings left and right
+        const combo = held.get('combo'), blade = bladeClip();
+        let hand = 'hand_r', profile;
+        if (combo) {
+            if (sincePunch > held.get('combo_reset', COMBO_WINDOW)) comboStep = 0;
+            const punch = combo[comboStep];
+            comboStep = (comboStep + 1) % combo.length;
+            sincePunch = 0;
+            attack = punch.clip; hand = 'hand_' + punch.hand; profile = punch.trail === 'hook' ? HOOK_TRAIL : JAB_TRAIL;
+        } else {
+            const side = nextSide;
+            nextSide = side === 'left' ? 'right' : 'left';
+            attack = (blade ?? 'punch') + '_' + side;
+            if (!blade && side === 'left') hand = 'hand_l';
+            profile = blade ? held.get('swing_trail') : JAB_TRAIL;
+        }
+        // from a guard like the knuckles' the punch eases in from it and back out (`strike_ease` s)
+        const ease = held.get('strike_ease', 0);
+        hands.strike(attack, { fade: ease, ease });
         cooldown = held?.get('fire_interval', .25) ?? .25;
-        const hand = blade || side === 'right' ? 'hand_r' : 'hand_l';
-        const profile = blade ? held.get('swing_trail') : hook ? HOOK_TRAIL : JAB_TRAIL;
         activeTrace = meleeTrace(engine, walker, physics.rigs.getAnchor(walker, hand), profile);
         activeTrace.source = blade
             ? () => held.toWorld(profile.edge.map(value => value * .95))
@@ -109,6 +119,7 @@ export function previewWeapons(engine, registry, walker) {
 
     function fire() {
         const { effect, effect_scale, muzzle, projectile, color, trail, core, trail_color, streak_length } = held.data;
+        hands.fired();   // (its kick rocks the body back, as far as the weapon's `kick`)
         const position = held.toWorld(muzzle), rotation = held.rotation, elevation = held.world_elevation;
         const look = { values: { color, core } };
         const flash = engine.createEntity({ template: 'weapons:' + effect, position, rotation, elevation, look: { ...look, scale: effect_scale } });
@@ -159,39 +170,41 @@ export function previewWeapons(engine, registry, walker) {
     return {
         aimDirection,
         firesOnRelease,
+        /** True while it strikes, or just after a shot: it walks slower then, with a shorter step. */
+        get attacking() { return hands.attacking; },
+        /** The carrier: the body's side of carrying, drawing and using the weapon. */
+        hands,
         releaseShot(direction) { released = direction; },
         attach(context) {
             context.defer(ui.on('preview_fire', () => { requested = true; }));
-            context.defer(physics.on('animationMarker', ({ body, layer, clip_id, name }) => {
-                if (body.body_id !== walker.entity_id || layer !== ATTACK || clip_id !== attack) return;
-                if (name === 'recovered') recovered = true;
-            }));
             context.defer(physics.on('projectileHit', ({ body, world_point, sensor_only }) => {
                 const shot = projectiles.get(body.body_id);
                 if (shot && !sensor_only) shot.hit = world_point;
             }));
         },
         beforePhysics() {
-            const next = ui.getValue('preview_weapon');
-            if (next !== selection) equip(next);
+            wanted = ui.getValue('preview_weapon');
+            // a different weapon: the one in hand goes away first
+            const stage = hands.stage;
+            if (wanted !== selection) { if (stage !== 'holstered' && stage !== 'empty') hands.stow(); else equip(wanted); }
+            if (held && wanted === selection && controls.justActivated('holster')) stage === 'drawn' || stage === 'drawing' || stage === 'reaching' ? hands.stow() : hands.draw();
             requested ||= controls.justActivated('preview_fire');
             const aiming = aimDirection().some(Boolean);
             const attackHeld = controls.active('preview_fire') || (aiming && controls.active('aim_fire'));
-            if (held) {
-                const family = held.get('hold', 'pistol');
-                const blade = bladeClip();
-                const pose = blade ? blade + '_guard' : melee() ? 'melee_hold' : family + (aiming ? '_aim' : '_hold');
-                const fade = family === 'sniper' ? (aiming ? .25 : .20) : .12;
-                rig.play(pose, { layer: STANCE, mask: melee() ? ARM_JOINTS : GUN_JOINTS, fade });
-            } else {
+            // aiming or attacking with the weapon put away draws it
+            if (held && wanted === selection && (aiming || attackHeld || requested) && (stage === 'holstered' || stage === 'releasing' || stage === 'stowing')) hands.draw();
+            hands.aim(aiming);
+            if (!held) {
                 if (requested && attack) queuedPunch = true;
                 const guardNow = Boolean(attack || requested || attackHeld || queuedPunch || sincePunch <= COMBO_WINDOW);
                 if (guardNow !== guarding) {
-                    rig.play(guardNow ? 'unarmed_guard' : 'unarmed_release', { layer: STANCE, mask: ATTACK_JOINTS, fade: .15 });
+                    rig.play(guardNow ? 'unarmed_guard' : 'unarmed_release', { layer: GUARD, mask: ATTACK_JOINTS, fade: .15 });
                     guarding = guardNow;
                 }
+                // unarmed, the boxer's stance while guarding (a weapon's stance is the carrier's)
+                person.stand(guarding ? UNARMED_STANCE : null);
             }
-            if ((!held || melee()) && !attack && cooldown <= 1e-8 && (requested || attackHeld || queuedPunch)) startAttack();
+            if ((!held || (melee() && hands.ready)) && !attack && cooldown <= 1e-8 && (requested || attackHeld || queuedPunch)) startAttack();
         },
         afterPhysics(context, seconds) {
             sincePunch += seconds;
@@ -209,17 +222,14 @@ export function previewWeapons(engine, registry, walker) {
             }
             const direction = aimDirection(), aiming = direction.some(Boolean);
             cooldown = Math.max(0, cooldown - seconds);
-            if (held) {
-                const anchor = physics.rigs.getAnchor(walker, 'hand_r');
-                const bearing = aiming ? Math.atan2(direction[1], direction[0]) : walker.rotation;
-                const rotation = melee() ? 0 : bearing - anchor.rotation;
-                const mount = physics.getAttachmentState(held);
-                if (Math.abs(rotation - mount.anchor_offset_rotation) > 1e-5) {
-                    physics.setAttachmentPose(held, { local_rotation: rotation });
-                }
+            // drawn, a gun points where it aims (or ahead), a melee weapon sits square in the fist; it turns there as it comes up
+            const bearing = aiming ? Math.atan2(direction[1], direction[0]) : walker.rotation;
+            hands.update(seconds, { turn: () => melee() ? 0 : bearing - physics.rigs.getAnchor(walker, 'hand_r').rotation });
+            if (attack && !hands.striking) { attack = null; activeTrace = null; }
+            if (held && hands.inHand) {
                 const firing = aiming && controls.active('aim_fire') &&
                     (!firesOnRelease() || controls.gamepad.isActive('gamepadRTrigger'));
-                if (!melee() && (requested || ((released || firing) && cooldown === 0))) {
+                if (!melee() && hands.ready && (requested || ((released || firing) && cooldown === 0))) {
                     fire();
                     cooldown = held.get('fire_interval', .25);
                 }
@@ -227,7 +237,6 @@ export function previewWeapons(engine, registry, walker) {
             for (const trace of meleeTraces) {
                 if (!updateMeleeTrace(trace, walker, trace === activeTrace ? trace.source : null, seconds)) meleeTraces.delete(trace);
             }
-            if (recovered) resetAttack();
             requested = false;
             released = null;
             for (const [id, shot] of projectiles) {
@@ -238,10 +247,13 @@ export function previewWeapons(engine, registry, walker) {
         },
         gameplayPaused() { released = null; queuedPunch = false; },
         levelLeaving() {
-            resetAttack();
-            rig.stop(STANCE);
+            hands.clear();
+            if (rig.getClock(GUARD)) rig.stop(GUARD);
+            person.stand(null);
+            attack = null;
+            activeTrace = null;
             held = null;
-            offhand = null;
+            wanted = 'none';
             selection = 'none';
             requested = false;
             released = null;

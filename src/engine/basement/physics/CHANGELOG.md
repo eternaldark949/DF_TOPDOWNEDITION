@@ -1,5 +1,49 @@
 # Changelog
 
+## Layers in step — 2026-12-05
+
+- `play` takes `follow` (a layer name): the layer keeps the phase of that layer's clip instead of a clock of its own, so a gun's swing stays in step with a distance-driven walk at any pace. It saves with the controller.
+- `seek` poses the rig when it is next read or stepped, not at once (as `setLayerWeight` does).
+
+## Layer order — 2026-12-05
+
+- `play` takes `order` (a number, 0 by default): layers blend lowest order first, layers of one order in the order they were first played, so a layer stopped and played again keeps its place under or over the others. It saves with the controller.
+
+## Weapons drawn from the body — 2026-12-05
+
+- (rendering) Solids of one `body` keep their given order even when another solid stands among them: a gun on the hip no longer lifts the head over the hair.
+
+## A walk that grows with speed — 2026-12-05
+
+- `readGaitCurve(curve)` is exported: a checked, frozen distance curve, so a walker blending two measured gaits makes each blend once.
+- `play` on the clip a layer already plays (carrying on with a new distance clock) no longer poses the rig first: only a new clip, which fades from the pose as it is, does.
+- A rig's clip layers are blended without checking each sampled channel again (their clips were checked when added): posing a rig with several layers costs less.
+
+## Turning round at a person's pace — 2026-12-05
+
+- `characterMotor.setMovement` takes `turn_speed` (rad/s): with `face_movement` the body turns toward the way it moves no faster than that, instead of at once. It saves with the motor.
+- `setLayerWeight` and `stop` pose the rig when it is next read or stepped, not at once (as IK goal changes do), and the world's previous pose for drawing between steps is the one last worked out: a humanoid that steers each step is posed once a step, not twice.
+
+## Drawing order on joints — 2026-12-05
+
+- (rendering) A flat component layer on a rig joint sorts by its top, not its base: a forearm swinging past the chest goes under it, since the chest stands taller. Layers with `sides` and parts off joints are unchanged.
+
+## Feet that stay planted — 2026-12-05
+
+- `measureGait(definition, clip, {feet})` measures a walk clip from its feet: the ground one cycle covers and when it covers it (`{distance, curve}`).
+- `gaitStance(gait, u)`: which foot is planted at a phase of the walk; `measureGait` returns `stance` for it.
+- IK solver `plant`: a pitched leg seen from above turns and tips so its foot stands on a world point, keeping the foot's facing. It does nothing while the foot is already there.
+- `animationController.getClock(layer)`: the clip and time a layer plays, without copying every layer.
+- An IK goal change (`setIkGoal`, `moveIkGoal`, `removeIkGoal`) poses the rig when it is next read or stepped, not at once, and a body's new place no longer poses its rig twice in a step. A `rigPose` works out only the joints read, and their parents.
+- `play` takes `distance_curve` next to `distance_per_cycle`: the distance clock follows the curve, so the clip runs as fast as the planted foot sweeps back. It saves with the controller. Playing the clip a layer already plays with a new `distance_per_cycle` or curve carries on without a restart.
+
+## Cloth for garments — 2026-12-02
+
+- `createCloth` takes `name` (found again with `findCloth(owner, name)`, saved with it), `settle` (each free vertex is pulled back toward where it lies on its owner at rest) and `slack` (its threads pull but never push). `getClothState(id, results, blend)` gives where each vertex is drawn between steps.
+- A `distance` constraint takes `slack: true`: a rope that pulls when stretched and never pushes.
+- A cloth grows and shrinks with its owner: when the owner's entity is scaled, its rest points, its vertices round the owner, its thread lengths and its particles' radius scale with it.
+- A distance or spring constraint between two point bodies (held at their origin, which is their mass centre, with no axis locked) is solved directly, without the turning terms that are zero for them. Results match the general path to rounding (1e-12 over 400 steps of a walking gown), and a 16-point train costs about 0.2 ms a step instead of 0.5 ms.
+
 ## One entity class — 2026-11-16
 
 - Breaking: there are no entity subclasses. `gameCharacter`, `gameVehicle`, `gameProjectile`, `gameProp`, `gameStatic`, `gameTrigger` and `gameDecoration` are gone, with `registerEntityType`, `listEntityTypes`, `physics_role` and the typed factories (`createCharacter`, `createVehicle`, `createProjectile`, `createProp`, `createStatic`, `createTrigger`, `createDecoration`, also on `physicsSystem`). Constructing a subclass of `gameEntity` throws.

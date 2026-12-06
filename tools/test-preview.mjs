@@ -41,12 +41,13 @@ test('the preview boots, loads every map and travels between the apartment and t
         const sky = await page.evaluate(() => preview.weather.state);
         await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');   // Weather: one choice on
         await page.waitForFunction(sky => preview.weather.state !== sky, sky);
-        const outfit = page.getByRole('switch', { name: 'Street Sorcerer (Long Sleeve)' });
-        const wig = page.getByRole('switch', { name: 'Sorcerer’s Tail' });
-        await outfit.click();
-        await wig.click();
-        assert.equal(await outfit.getAttribute('aria-checked'), 'true');
-        assert.equal(await wig.getAttribute('aria-checked'), 'true');
+        // The wardrobe's pickers list the cosmetics whose garments are built: a click steps to the next one.
+        const outfit = page.locator('[data-ui="pause.settings"] [data-ui-item="wardrobe_outfit"]'), hair = page.locator('[data-ui="pause.settings"] [data-ui-item="wardrobe_hair"]');
+        assert.deepEqual(await page.evaluate(() => preview.ui.getValue('wardrobe')), { available: true, outfit: 'none', hair: 'none', skin: 'none' });
+        await hair.click();
+        await page.evaluate(() => { preview.ui.setValue('wardrobe.outfit', 'outfit_sorcerer_long'); preview.ui.setValue('wardrobe.skin', 'skin_ebony'); });
+        await page.waitForFunction(() => /Street Sorcerer \(Long Sleeve\)/.test(document.querySelector('[data-ui="pause.settings"] [data-ui-item="wardrobe_outfit"]').textContent));
+        assert.match(await hair.textContent(), /Sorcerer's Tail/);
         await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForFunction(() => !preview.ui.isOpen('pause'));
         assert.deepEqual(await screens(), { stack: ['hud'], paused: false, input: 'gameplay' });
         assert.equal(await page.evaluate(() => document.querySelector('[data-ui-item="location"]').textContent), 'Silver Queen Apartments', 'the HUD reads the place it is in');
@@ -55,22 +56,22 @@ test('the preview boots, loads every map and travels between the apartment and t
             const walker = elements.getEntities({ kind: 'character' }).find(entity => entity.name === 'walker');
             return {
                 id: walker.entity_id,
-                top: walker.get('look').values.sleeved_top ?? null,
+                top: walker.get('look').values.top ?? null, skin: walker.get('look').values.skin,
                 tail: walker.hasComponent('ponytail_0'),
                 segments: rigs.getPhysicalChains(walker).find(chain => chain.chain_id === 'ponytail')?.segments.length ?? 0
             };
         });
-        await page.waitForFunction(() => preview.ui.getValue('wardrobe.wig_ponytail_black') &&
+        await page.waitForFunction(() => preview.ui.getValue('wardrobe.hair') === 'wig_ponytail_black' &&
             preview.basement.physics.elements.getEntities({ kind: 'character' })[0].hasComponent('ponytail_0'));
         const dressed = await wardrobe();
-        assert.deepEqual(dressed, { id: dressed.id, top: '#1a0a2a', tail: true, segments: 6 });
+        assert.deepEqual(dressed, { id: dressed.id, top: '#1a0a2a', skin: '#2b1a12', tail: true, segments: 6 });
 
         // Clear just the wig, leaving the outfit equipped and the player on the same entity.
         await page.keyboard.press('Escape');
         await page.waitForFunction(() => preview.ui.isOpen('pause'));
         await page.locator('[data-ui="pause"] [data-ui-item="settings"]').first().click();
         await page.waitForFunction(() => preview.ui.isOpen('pause.settings'));
-        await wig.click();
+        await hair.click();   // past the only built wig, back to her own hair
         await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
         await page.waitForFunction(() => !preview.paused &&
             !preview.basement.physics.elements.getEntities({ kind: 'character' })[0].hasComponent('ponytail_0'));
@@ -183,4 +184,98 @@ test('Classic shot effects use the traveled path and keep distinct trail signatu
     });
     assert.deepEqual(wisp.map(step => step.shape), ['glow', 'rectangle']);
     assert.ok(wisp.every(step => step.x < 350 && step.alpha > 0), 'dust lingers behind the ended streak');
+});
+
+test('every weapon rides on the body, is drawn into its hold in the hand, and goes back where it came from', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { physicsSystem } = await import('../src/engine/basement/physics/index.mjs');
+    const { createEngineRegistry } = await import('../src/engine/directory/index.mjs');
+    const { humanoid } = await import('../src/engine/penthouse/index.mjs');
+    const { carrier } = await import('../src/engine/penthouse/index.mjs');
+    const { handlingOf } = await import('./preview/weapons.mjs');
+    const lib = name => JSON.parse(readFileSync(join(root, 'src/game/data/libraries', name + '.json'), 'utf8'));
+    const libraries = [lib('wardrobe'), lib('weapons')], ids = libraries[1].resources.catalog.entries;
+    for (const id of ids) {
+        const registry = createEngineRegistry({ libraries }), physics = new physicsSystem({ asset_library: registry });
+        const person = new humanoid(physics, { template: 'wardrobe:preview_walker', position: [0, 0], rotation: 0 });
+        for (const clip of registry.getResource('wardrobe:preview_combat_clips').clips) person.rig.addClip(clip);
+        const data = registry.getTemplate('weapons:' + id).data, weapons = registry.getResource('weapons:carry').places[data.holster].hands.map(() => physics.elements.createEntity({ template: 'weapons:' + id }));
+        const carried = new carrier(physics, person, { kit: 'weapons:carry' }).equip(weapons, handlingOf(data));
+        const step = () => { person.updateState(); physics.updateState(1 / 60); return carried.update(1 / 60); };
+        const where = () => weapons.map(w => physics.getAttachmentState(w).rig_anchor);
+        assert.deepEqual(where(), carried.place.spots.map(s => s.rig_anchor), `${id} starts on the body (${carried.place.name})`);
+        carried.draw(); const seen = new Set(); let gap = Infinity;
+        for (let i = 0; i < 90; i++) {
+            const before = weapons.map(w => [...w.position]), stage = step(); seen.add(stage);
+            if (stage === 'drawing' && gap === Infinity) gap = Math.max(...weapons.map((w, k) => Math.hypot(w.position[0] - before[k][0], w.position[1] - before[k][1])));
+        }
+        assert.equal(carried.stage, 'drawn', `${id} is drawn within a second and a half`);
+        assert.ok(['reaching', 'drawing'].every(stage => seen.has(stage)), `${id} is reached for, then drawn`);
+        assert.deepEqual(where(), carried.place.hands.map(h => 'hand_' + h), `${id} is in the hand`);
+        assert.ok(gap < 3, `${id} goes from the body to the hand where the hand is (it moved ${gap.toFixed(2)} px as it was taken)`);
+        assert.equal(person.rig.getClock('carry_hold').clip_id, data.hold_clip, `${id} is held in ${data.hold_clip}`);
+        assert.equal(person.stance, data.stance, `${id} stands in ${data.stance}`);
+        carried.stow(); for (let i = 0; i < 90; i++) step();
+        assert.equal(carried.stage, 'holstered', `${id} is put away`);
+        assert.deepEqual(where(), carried.place.spots.map(s => s.rig_anchor), `${id} is back on the body`);
+        assert.equal(person.rig.getClock('carry_hold'), null, `${id} put away leaves the arms to the walk`);
+        assert.equal(person.stance, null, `${id} put away lets the legs stand as they like`);
+    }
+});
+
+test('a drawn weapon stands the legs in its stance, a strike turns the hips with it, a rifle shot kicks and a pistol shot does not', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { physicsSystem } = await import('../src/engine/basement/physics/index.mjs');
+    const { createEngineRegistry } = await import('../src/engine/directory/index.mjs');
+    const { humanoid } = await import('../src/engine/penthouse/index.mjs');
+    const { previewWeapons } = await import('./preview/weapons.mjs');
+    const lib = name => JSON.parse(readFileSync(join(root, 'src/game/data/libraries', name + '.json'), 'utf8'));
+    const libraries = [lib('wardrobe'), lib('weapons')];
+    for (const id of ['none', 'golden_retribution', 'blood_pact', 'rifle_rb98', 'pistol_fpx']) {
+        const registry = createEngineRegistry({ libraries }), physics = new physicsSystem({ asset_library: registry });
+        const person = new humanoid(physics, { template: 'wardrobe:preview_walker', position: [0, 0], rotation: 0 });
+        const input = { aim: false, fire: false };
+        const controls = { direction: name => name === 'aim' && input.aim ? [1, 0] : [0, 0], justActivated: name => name === 'preview_fire' && input.fire, active: name => (name === 'preview_fire' || name === 'aim_fire') && input.fire, gamepad: { isActive: () => input.fire } };
+        const engine = { basement: { physics, controls }, ui: { on: () => () => {}, getValue: () => id }, createEntity: packet => physics.elements.createEntity(packet) };
+        const weapons = previewWeapons(engine, registry, person), context = { defer() {}, engine };
+        weapons.attach(context);
+        const layers = new Set();
+        const step = () => { weapons.beforePhysics(context, 1 / 60); person.updateState(); physics.updateState(1 / 60); weapons.afterPhysics(context, 1 / 60); for (const layer of ['carry_body', 'carry_kick']) if (person.rig.getClock(layer)) layers.add(layer); };
+        const data = id === 'none' ? {} : registry.getTemplate('weapons:' + id).data, gun = !(id === 'none' || /slash|strike/.test(data.effect));
+        input.aim = gun; for (let i = 0; i < 90; i++) step();   // drawn (a gun by aiming at once, a melee weapon at its first strike)
+        input.fire = true; let attacking = false; for (let i = 0; i < 40; i++) { step(); attacking ||= weapons.attacking; }
+        input.fire = false; for (let i = 0; i < 30; i++) step();
+        assert.equal(person.stance, id === 'none' ? 'stance_boxing' : data.stance, `${id} stands in its stance`);
+        assert.ok(attacking, `${id} counts as attacking (walking slower) while it strikes or shoots`);
+        assert.equal(layers.has('carry_body'), !gun, `${id} ${gun ? 'shoots without' : 'strikes with'} its hips`);
+        assert.equal(layers.has('carry_kick'), Boolean(data.kick), `${id} ${data.kick ? 'kicks' : 'does not kick'}`);
+        for (let i = 0; i < 90; i++) step();
+        assert.equal(person.rig.getClock('carry_body') ?? person.rig.getClock('carry_kick'), null, `${id}: the hips and the kick end with the strike and the shot`);
+    }
+});
+
+test('a gun carried at the ready swings with her steps while she walks, and holds steady standing, aiming or in a blade', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { physicsSystem } = await import('../src/engine/basement/physics/index.mjs');
+    const { createEngineRegistry } = await import('../src/engine/directory/index.mjs');
+    const { humanoid } = await import('../src/engine/penthouse/index.mjs');
+    const { previewWeapons } = await import('./preview/weapons.mjs');
+    const lib = name => JSON.parse(readFileSync(join(root, 'src/game/data/libraries', name + '.json'), 'utf8'));
+    for (const id of ['rifle_rb98', 'maiden_kukri']) {
+        const registry = createEngineRegistry({ libraries: [lib('wardrobe'), lib('weapons')] }), physics = new physicsSystem({ asset_library: registry });
+        const person = new humanoid(physics, { template: 'wardrobe:preview_walker', position: [0, 0], rotation: 0 });
+        const input = { aim: false };
+        const controls = { direction: name => name === 'aim' && input.aim ? [1, 0] : [0, 0], justActivated: () => false, active: () => false, gamepad: { isActive: () => false } };
+        const engine = { basement: { physics, controls }, ui: { on: () => () => {}, getValue: () => id }, createEntity: packet => physics.elements.createEntity(packet) };
+        const weapons = previewWeapons(engine, registry, person), context = { defer() {}, engine };
+        weapons.attach(context);
+        const swaying = (n, move) => { let most = 0; for (let i = 0; i < n; i++) { weapons.beforePhysics(context, 1 / 60); person.entity.motor.setMovement(move, { speed: 70, face_movement: !input.aim }); person.updateState(); physics.updateState(1 / 60); weapons.afterPhysics(context, 1 / 60); most = Math.max(most, person.rig.getState().layers.carry_sway?.weight ?? 0); } return most; };
+        assert.equal(swaying(90, [0, 0]), 0, `${id} standing holds steady`);
+        const walking = swaying(90, [1, 0]);
+        if (id === 'maiden_kukri') { assert.equal(walking, 0, 'a blade keeps its guard'); continue; }
+        assert.ok(walking > .5, `${id} swings walking (${walking.toFixed(2)})`);
+        assert.deepEqual(person.rig.getState().layer_order.slice(-2), ['carry_hold', 'carry_sway'], 'the swing is added over the hold');
+        input.aim = true; swaying(20, [1, 0]);
+        assert.equal(swaying(30, [1, 0]), 0, `${id} aimed holds steady`);
+    }
 });

@@ -765,7 +765,9 @@ export class physicsSystem {
     createCloth(packet) { return this.#particles.createCloth(packet); }
     setClothAnchors(cloth, positions) { return this.#particles.setClothAnchors(cloth, positions); }
     setClothWind(cloth, wind) { return this.#particles.setClothWind(cloth, wind); }
-    getClothState(cloth, result) { return this.#particles.getClothState(cloth, result); }
+    getClothState(cloth, result, blend) { return this.#particles.getClothState(cloth, result, blend ?? null); }
+    findCloth(owner, name) { return this.#particles.findCloth(owner, name); }
+    _rescaleCloths(body, previous, next) { return this.#particles._rescale(this._record(body).id, previous, next); }
     removeCloth(cloth) { return this.#particles.removeCloth(cloth); }
     createChain(packet) { return this.#particles.createChain(packet); }
     setChainAnchors(chain, positions) { return this.#particles.setChainAnchors(chain, positions); }
@@ -829,6 +831,7 @@ export class physicsSystem {
                 const target = t => t?.position ?? (t ? this._record(t.body_id).handle : null);
                 r.motor.intent = m.intent ? { ...m.intent, target: target(m.intent.target) } : null;
                 if(r.motor.intent?.acceleration!==undefined)number(r.motor.intent.acceleration,'acceleration',0);
+                if(r.motor.intent?.turn_speed!==undefined)number(r.motor.intent.turn_speed,'turn_speed',0);
                 if(r.motor.intent?.mode==='orbit'){characterMotor._validateOrbit(r.motor.intent);r.motor.intent.orbit_time=number(r.motor.intent.orbit_time??0,'orbit_time',0);}
                 r.motor.facing = m.facing ? { ...m.facing, target: target(m.facing.target) } : null;
                 r.motor.suspended_for = number(m.suspended_for ?? 0, 'suspended_for', 0);

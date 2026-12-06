@@ -804,20 +804,31 @@
        "visible": "{wardrobe.available}"
       },
       {
-       "id": "outfit_sorcerer_long",
-       "type": "toggle",
-       "text": "Street Sorcerer (Long Sleeve)",
+       "id": "wardrobe_outfit",
+       "type": "slider",
+       "text": "Outfit",
        "class": "set-row",
        "visible": "{wardrobe.available}",
-       "value": "{wardrobe.outfit_sorcerer_long}"
+       "value": "{wardrobe.outfit}",
+       "choices": [{"value": "none", "text": "Own Clothes"}]
       },
       {
-       "id": "wig_ponytail_black",
-       "type": "toggle",
-       "text": "Sorcerer’s Tail",
+       "id": "wardrobe_hair",
+       "type": "slider",
+       "text": "Hair",
        "class": "set-row",
        "visible": "{wardrobe.available}",
-       "value": "{wardrobe.wig_ponytail_black}"
+       "value": "{wardrobe.hair}",
+       "choices": [{"value": "none", "text": "Own Hair"}]
+      },
+      {
+       "id": "wardrobe_skin",
+       "type": "slider",
+       "text": "Skin",
+       "class": "set-row",
+       "visible": "{wardrobe.available}",
+       "value": "{wardrobe.skin}",
+       "choices": [{"value": "none", "text": "Own Skin"}]
       },
       {
        "id": "preview_weapon",

@@ -140,6 +140,11 @@ export class renderSystem {
             frame.endPass();entry.state='painted';this.#texturesPainted++;
         }
     }
+    /** An entity's live meshes for drawComponents: a cloth it carries (a garment's train), by name, where it is drawn now. */
+    #meshes(entity,blend){
+        const world=this.#world;if(!entity.body||!world.findCloth)return null;
+        return name=>{const id=world.findCloth(entity,name);return id===null?null:world.getClothState(id,[],blend).map(state=>state.position);};
+    }
     /** Draws every visible entity's look (a `drawing` asset) and its components into the open frame, at its `look.layer` and `look.depth`; a component layer's depth adds its height, so higher parts draw over lower ones. `time` (seconds of play) sets where pulsing layers are in their pulse. Returns how many entities it drew. */
     drawLooks(blend=1,{covers=null,time=0}={}){
         this.#live();if(!this.#collecting)throw new Error('Draw looks inside an open render frame');
@@ -159,7 +164,8 @@ export class renderSystem {
                 let pose;const rigs=this.#world.rigs,joints=name=>{pose??=rigs?.getRig(entity)?rigs.getPose(entity,{blend,world_space:true}):null;return pose?.joints[name]??null;};
                 const pictures=this.#still&&!!this.#backend?.capabilities.includes('picture'),screen=view?(shown??={bounds:this.#camera.getView(blend).bounds,zoom:this.#camera.getView(blend).zoom}):null;
                 const night=covers!==null&&view,lit=!this.#groupsOff.size||this.lightGroupOn(lightGroupOf(entity));
-                for(const part of drawComponents(entity,source,blend,{joints,view,pictures,screen,shines:night&&lit,covers:night?covers:null,time})){
+                const meshes=this.#meshes(entity,blend);
+                for(const part of drawComponents(entity,source,blend,{joints,meshes,view,pictures,screen,shines:night&&lit,covers:night?covers:null,time})){
                     if(part.cover)this.#over.push({packet:part.cover,over:part.cover_low?'veil':'cover',height:part.peak,layer,depth:depth+part.depth,solid:part.cover_solid??null});   // (at its base, before its own: under its walls' windows and its glowing steps, over what stands lower)
                     for(const packet of part.sides){if(packet.shine){this.#over.push({packet,over:'shine',layer,depth:depth+part.depth+packet.depth,solid:packet.solid??null});continue;}this.#frame.submit(this.#textured({...packet,layer,depth:depth+part.depth+packet.depth}));}
                     for(const packet of part.packets){this.#frame.submit(this.#textured({...packet,layer,depth:depth+part.top,solid:part.solid??null}));if(packet.shine)this.#over.push({packet,over:'shine',layer,depth:depth+part.top,solid:part.solid??null});}
@@ -307,7 +313,7 @@ export class renderSystem {
             if(entity.assets?.drawing){const scene=new artScene();if(mirror!==null)scene.enter({matrix:fallen(view,mirror,z+h/2)});if(drawLook(scene,entity,lib,blend,{view:mirror===null?view:null})){if(mirror!==null)scene.leave();parts.push({packets:scene.finish(),sides:[],z0:z,z1:z+h,drawing:true});}}
             if(entity.has('components')){
                 let pose;const rigs=this.#world.rigs,joints=name=>{pose??=rigs?.getRig(entity)?rigs.getPose(entity,{blend,world_space:true}):null;return pose?.joints[name]??null;};
-                for(const part of drawComponents(entity,lib,blend,{joints,view,mirror}))parts.push({packets:part.packets,sides:part.sides,z0:part.height,z1:part.peak,drawing:false});
+                for(const part of drawComponents(entity,lib,blend,{joints,meshes:this.#meshes(entity,blend),view,mirror}))parts.push({packets:part.packets,sides:part.sides,z0:part.height,z1:part.peak,drawing:false});
             }
             if(parts.length)out.push({entity,parts,layer:look.layer??0,depth:look.depth??0});
         }
