@@ -912,9 +912,9 @@
  {
   "file": "classic/ui/bodies.js",
   "area": "ui",
-  "status": "game_logic",
-  "target": "UI layer (needs a Basement UI/HUD service)",
-  "note": ""
+  "status": "partly",
+  "target": "Directory `body` / `body_build` + Penthouse humanoid",
+  "note": "Started: the canons (female, androgynous, male) and builds are Directory `body` and `body_build` resources in engine.json; the humanoid places its shoulders and thighs by them and draws classic's torso and pelvis outlines and limb radii from them (bodyValues). Not yet: skinned limbs, android bodies, the shading."
  },
  {
   "file": "classic/ui/cloth.js",

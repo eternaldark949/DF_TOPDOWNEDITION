@@ -21,18 +21,39 @@
 //                packet, so a prefab compiles it as it is.
 // clip_set       { clips: [{ clip_id, duration, loop?, tracks, markers?, root_motion? }] }
 //                Animation clips for one skeleton: the Basement's animationClip packets.
-// locomotion     { idle, walk, stride, moving_speed }
+// locomotion     { idle, walk, feet | stride, moving_speed, plant? }
 //                Which clips stand and walk, the px travelled per walk cycle, and the px/s above
 //                which a body counts as moving.
+// carry          { places: { <place>: { hands, spots, reach, reach_time, draw_time } }, strike_body?, kick?: { clip, full }, sway?: { clip, full_speed, fade, settle } }
+//                How a person carries what it holds: where each thing rides on the body (`hands`, `l` or
+//                `r`, take its pieces; `spots` are attach options, one per hand), the clip the hands reach
+//                it in and how long reaching and drawing take; the suffix of a strike's lower-body clip, a
+//                shot's kick clip (full at `full` px) and the swing clip carried things take walking.
 // door_kind      { name, leaves: [{ from, to, motion: 'slide'|'hinge', travel?, pivot?, hinge?, side?, suffix? }] }
 //                The leaves that fill a door's opening, positions as [fraction of the opening, px]
 //                from its start. A map door names the kind in its `type`. The Basement map builder
 //                has the full rules and the built-in kinds (plain, sliding, hinged, arch).
-// garment        { slot, components: [component], values?: { <name>: colour }, chain? }
+// garment        { slot, components: [component], values?: { <name>: colour }, chain?, cloth? }
 //                Something a humanoid wears: the body parts it brings, each a component on a rig joint
 //                named as the body part it stands in for (a skirt's `pelvis`, `thigh_l` …), the colours
 //                its steps read ("$top") with their defaults, and an optional physical chain for what
-//                swings (a ponytail). One garment fills one `slot`; any name is a slot.
+//                swings (a ponytail) and an optional cloth mesh for what trails and drapes (a train): its points
+//                in px around the body (+x forward, at height 1), the edges between them and the anchored ones,
+//                which move with the body. A step with `mesh: { name, vertices }` draws through the cloth's points.
+//                One garment fills one `slot`; any name is a slot.
+// body           { shoulder, shoulder_back, deltoid, chest_front, chest, upper_back, back, bust, hip_front, hip_back, hip_width, cleft, leg,
+//                  thigh, thigh_belly, calf, calf_belly, upper_arm, upper_arm_belly, forearm, forearm_belly, hand, foot }
+//                A humanoid's proportions in px, seen from above, +x forward, y across. Shoulder joints at
+//                ±shoulder (set shoulder_back behind the torso's centre), thighs at ±leg; the torso from upper_back to chest_front with half-breadths chest
+//                (front) and back (shoulder blades); the pelvis from hip_back to hip_front, hip_width at the
+//                hip bones, cleft the seat's notch; deltoid the shoulder cap's radius; bust { x, y, radius, forward?, cleavage? } (two lobes centred at
+//                x, ±y, `radius` across and `forward` ahead, and the crease's length) or
+//                null; each limb its radii [near, belly, far] and where the belly is (0..1); hand and foot
+//                scale their size. The humanoid places its joints by them and its drawing reads them ("$leg").
+// body_build     { width?, depth?, head?, scale?: { <body number>: factor } }
+//                Changes a body: width scales it across, depth front to back, head keeps the head's own
+//                size (1 = the body's), and `scale` multiplies single numbers of the body (a curvy build's
+//                hip_width).
 import { plain } from './values.mjs';
 import { DRAWING, MATERIAL, readEmits, readReflect, readLightGrid, readNight, readParticleLook, validateEffectsPreset } from '../basement/rendering/index.mjs';
 import { readParticleSystem } from '../basement/physics/index.mjs';
@@ -50,13 +71,16 @@ export const STRUCTURES = Object.freeze({
     map: 'A whole map as data, the map builder\'s definition: { size: [w, h], setting?: "interior" | "exterior", spawn?, floors? (drawing steps in map space), wall_look?, walls?, wall_openings?, placements?, lights?, triggers?, rooms?, doors?, room_links?, cloths?, regions?, ...game data }. Built with mapDefinition(registry, id).',
     skeleton: 'A rig hierarchy: { rig_id, joints: [{ name, parent?, position?, rotation?, scale?, limits? }], anchors? }.',
     clip_set: 'Animation clips for one skeleton: { clips: [{ clip_id, duration, tracks, markers? }] }.',
-    locomotion: 'Which clips stand and walk: { idle, walk, stride (px per cycle), moving_speed (px/s) }.',
+    locomotion: 'Which clips stand and walk: { idle, walk, feet (the foot joints: the walk is measured from them so they never slide) or stride (px per cycle, a fixed clock), moving_speed (px/s), plant (optional: legs, one joint chain per foot, hip first; a planted foot is held where it came down while the body walks or turns over it, and a standing foot steps again past step_reach px or step_turn rad) }.',
+    carry: 'How a person carries what it holds: { places: { <place>: { hands: ["r" | "l"], spots: [{ rig_anchor, at, rotation, elevation }], reach, reach_time, draw_time } }, strike_body? (suffix of a strike\'s lower-body clip), kick?: { clip, full (px) }, sway?: { clip, full_speed (px/s), fade (s), settle (s) } }.',
     door_kind: 'The leaves that fill a door\'s opening: { name, leaves: [{ from, to, motion, travel?, pivot?, hinge?, suffix? }] }.',
     drawing: 'An object\'s art in its own space, back to front: { steps: [{ shape, material?, solid?, ...fields }] }; shape is a drawing shape or group ({ shape: "group", x?, y?, rotation?, scale?, steps }). "$name" values are read from the object\'s look.',
     material: 'How a substance looks and behaves: { fill?, stroke?, line_width?, line_cap?, line_join?, dash?, alpha?, blend?, shadow?, surface?: { friction?, restitution?, hit_sound?, hit_effect?, footstep? }, emits?, reflect?: true | { strength? (0..1), wet?, plane? } }; fill may be a colour, a gradient or a pattern { type: "pattern", image, repeat? }.',
     font: 'A font the UI\'s screens may name in their CSS: { family, src (a path or URL), weight?, style? }. Loaded with ui.addFonts(fontsOf(registry)).',
     screen: 'A UI screen (context) for the Basement UI: { name, items: [{ id, type, text?, value?, position?, style?, states?, animations?, on_click?, ... }], layout?, focus?, transition?, pauses_game?, controls?, modal?, closes_on_back?, open_with?, style?, css?, layer? }. Defined with ui.define(...screensOf(registry)).',
-    garment: 'Something a humanoid wears: { slot, components: [{ name, joint, layers }], values?: { <name>: colour }, chain?: { chain_id, joints, ...physical chain fields } }. Each component stands in for the body part of the same name; worn with humanoid.wear(id, { values }).',
+    body: 'A humanoid\'s proportions in px: { shoulder, shoulder_back, deltoid, chest_front, chest, upper_back, back, bust: { x, y, radius, forward?, cleavage? } | null, hip_front, hip_back, hip_width, cleft, leg, thigh, calf, upper_arm, forearm ([near, belly, far] radii), thigh_belly, calf_belly, upper_arm_belly, forearm_belly (0..1), hand, foot (scale) }. Built with new humanoid(physics, { body, build }).',
+    body_build: 'Changes a body: { width?, depth?, head? (scale across, front to back, of the head), scale?: { <body number>: factor } }.',
+    garment: 'Something a humanoid wears: { slot, components: [{ name, joint, layers }], values?: { <name>: colour }, chain?: { chain_id, joints, ...physical chain fields }, cloth?: { name, points, edges, anchors, ...cloth fields } }. Each component stands in for the body part of the same name; worn with humanoid.wear(id, { values }).',
     texture: 'A surface that repeats, drawn once per set of values and tiled: { size: [w, h] (world units), steps (drawing steps, "$name" read from values), values (the default colours), base (the colour shown until the tile is ready), pixels_per_unit? (default 4) }. A material repeats it with fill: { type: "pattern", texture, values?, scale?, rotation?, offset? }.',
 });
 
@@ -149,10 +173,55 @@ export function validateClipSet(data, where = 'clip_set') {
     return data;
 }
 
-/** Throws unless `data` is locomotion naming its clips, with a positive stride. Returns it. */
+/** Throws unless `data` is a carry kit: places with a spot per hand, reach clips and positive times, and well-formed kick and sway. Returns it. */
+export function validateCarry(data, where = 'carry') {
+    if (!plain(data) || !plain(data.places) || !Object.keys(data.places).length) fail(where, 'requires places');
+    for (const [place, at] of Object.entries(data.places)) {
+        if (!plain(at) || !Array.isArray(at.hands) || !at.hands.length || at.hands.some(hand => hand !== 'l' && hand !== 'r') || new Set(at.hands).size !== at.hands.length) fail(where, `${place}.hands lists l and/or r once each`);
+        if (!Array.isArray(at.spots) || at.spots.length !== at.hands.length || at.spots.some(spot => !plain(spot) || !name(spot.rig_anchor))) fail(where, `${place}.spots has one spot with a rig_anchor per hand`);
+        if (!name(at.reach) || !(at.reach_time > 0) || !(at.draw_time > 0)) fail(where, `${place} needs a reach clip and positive reach_time and draw_time`);
+    }
+    if (data.strike_body !== undefined && !name(data.strike_body)) fail(where, 'strike_body is a clip id suffix');
+    if (data.kick !== undefined && !(plain(data.kick) && name(data.kick.clip) && data.kick.full > 0)) fail(where, 'kick is { clip, full (px, positive) }');
+    if (data.sway !== undefined && !(plain(data.sway) && name(data.sway.clip) && data.sway.full_speed > 0 && data.sway.fade > 0 && data.sway.settle >= 0)) fail(where, 'sway is { clip, full_speed, fade (positive), settle (0 or more) }');
+    return data;
+}
+
+/** Throws unless `data` is locomotion naming its clips, with its feet or a positive stride. Returns it. */
 export function validateLocomotion(data, where = 'locomotion') {
     if (!plain(data) || !name(data.idle) || !name(data.walk)) fail(where, 'requires idle and walk clip ids');
-    if (!(data.stride > 0) || !(data.moving_speed >= 0)) fail(where, 'requires a positive stride and a moving_speed of zero or more');
+    if (data.feet !== undefined && !(Array.isArray(data.feet) && data.feet.length && data.feet.every(name) && new Set(data.feet).size === data.feet.length)) fail(where, 'feet names the foot joints the walk is measured from');
+    if (data.stride !== undefined && !(data.stride > 0)) fail(where, 'stride is a positive px per cycle');
+    if (data.feet === undefined && data.stride === undefined) fail(where, 'requires its feet (measured) or a stride (px per cycle)');
+    if (!(data.moving_speed >= 0)) fail(where, 'requires a moving_speed of zero or more');
+    if (data.plant !== undefined) {
+        const { plant } = data, keys = ['legs', 'step_reach', 'step_turn', 'step_time', 'lift_time'];
+        if (!plain(plant) || Object.keys(plant).some(key => !keys.includes(key))) fail(where, `plant has only ${keys.join(', ')}`);
+        if (!data.feet) fail(where, 'plant needs the feet its walk is measured from');
+        if (!Array.isArray(plant.legs) || plant.legs.length !== data.feet.length || plant.legs.some((leg, i) => !Array.isArray(leg) || leg.length < 2 || !leg.every(name) || leg.at(-1) !== data.feet[i])) fail(where, 'plant.legs is one joint chain per foot, hip first, ending on that foot');
+        for (const key of ['step_reach', 'step_turn', 'step_time', 'lift_time']) if (plant[key] !== undefined && !(plant[key] > 0)) fail(where, `plant.${key} is positive`);
+    }
+    if (data.steer !== undefined) {
+        const { steer } = data, keys = ['turn_speed', 'lead', 'side_clip', 'side_arms', 'ease'];
+        if (!plain(steer) || Object.keys(steer).some(key => !keys.includes(key))) fail(where, `steer has only ${keys.join(', ')}`);
+        for (const key of ['turn_speed', 'ease']) if (steer[key] !== undefined && !(steer[key] > 0)) fail(where, `steer.${key} is positive`);
+        if (steer.lead !== undefined && !(plain(steer.lead) && Object.entries(steer.lead).every(([joint, angle]) => name(joint) && Number.isFinite(angle) && Math.abs(angle) <= Math.PI / 2))) fail(where, 'steer.lead turns joints (by name) up to π/2 rad into a turn');
+        if (steer.side_clip !== undefined && !name(steer.side_clip)) fail(where, 'steer.side_clip names the clip the arms swing by stepping sideways');
+        if (steer.side_arms !== undefined && !(steer.side_arms >= 0 && steer.side_arms <= 1)) fail(where, 'steer.side_arms is 0..1');
+    }
+    if (data.pace !== undefined) {
+        const { pace } = data, ends = ['slow', 'brisk'], factors = ['arms', 'elbows', 'hips', 'shoulders', 'stride', 'sway'];
+        if (!plain(pace) || Object.keys(pace).some(key => !['speed', ...ends].includes(key))) fail(where, 'pace has only speed, slow and brisk');
+        if (!(pace.speed > 0)) fail(where, 'pace.speed is the positive px/s the walk clip is made for');
+        if (!data.plant) fail(where, 'pace needs plant.legs, whose feet it keeps flat as the stride changes');
+        for (const end of ends) {
+            const at = pace[end];
+            if (at === undefined) continue;
+            if (!plain(at) || Object.keys(at).some(key => !['speed', ...factors].includes(key))) fail(where, `pace.${end} has only speed, ${factors.join(', ')}`);
+            if (!(at.speed > 0) || (end === 'slow' ? !(at.speed < pace.speed) : !(at.speed > pace.speed))) fail(where, `pace.${end}.speed is a positive px/s ${end === 'slow' ? 'below' : 'above'} pace.speed`);
+            for (const key of factors) if (at[key] !== undefined && !(at[key] >= 0 && at[key] <= 4)) fail(where, `pace.${end}.${key} scales the walk by 0..4`);
+        }
+    }
     return data;
 }
 
@@ -294,11 +363,12 @@ export function validateFont(resource, where = 'font') {
     if (resource.style !== undefined && !['normal', 'italic', 'oblique'].includes(resource.style)) fail(where, 'style is normal, italic or oblique');
     return resource;
 }
-const GARMENT_FIELDS = ['kind', 'slot', 'components', 'values', 'chain'];
+const GARMENT_FIELDS = ['kind', 'slot', 'components', 'values', 'chain', 'cloth'];
+const CLOTH_FIELDS = ['name', 'points', 'edges', 'anchors', 'mass', 'radius', 'stiffness', 'damping', 'settle', 'slack', 'wind', 'collide'];
 /** Throws unless `garment` is a garment: a slot, its components on rig joints, colour values and an optional chain. Returns it. */
 export function validateGarment(garment, where = 'garment') {
-    if (!plain(garment)) fail(where, 'a garment is { slot, components, values?, chain? }');
-    for (const key of Object.keys(garment)) if (!GARMENT_FIELDS.includes(key)) fail(where, `unknown field ${key} (a garment holds slot, components, values, chain)`);
+    if (!plain(garment)) fail(where, 'a garment is { slot, components, values?, chain?, cloth? }');
+    for (const key of Object.keys(garment)) if (!GARMENT_FIELDS.includes(key)) fail(where, `unknown field ${key} (a garment holds slot, components, values, chain, cloth)`);
     if (!name(garment.slot)) fail(where, 'slot names what it fills (top, bottom, shoes, hair …)');
     if (!Array.isArray(garment.components) || !garment.components.length) fail(where, 'components lists the body parts it brings');
     let parts;
@@ -312,9 +382,58 @@ export function validateGarment(garment, where = 'garment') {
         const { chain } = garment;
         if (!plain(chain) || !name(chain.chain_id) || !Array.isArray(chain.joints) || chain.joints.length < 2 || !chain.joints.every(name)) fail(where, 'chain is { chain_id, joints: [two or more joint names], ... }');
     }
+    if (garment.cloth !== undefined) {
+        const { cloth } = garment, point = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite), n = cloth?.points?.length ?? 0, vertex = i => Number.isInteger(i) && i >= 0 && i < n;
+        if (!plain(cloth)) fail(where, 'cloth is { name, points, edges, anchors, ... }');
+        for (const key of Object.keys(cloth)) if (!CLOTH_FIELDS.includes(key)) fail(where, `unknown cloth field ${key} (a cloth holds ${CLOTH_FIELDS.join(', ')})`);
+        if (!name(cloth.name)) fail(where, 'cloth.name names the mesh its steps draw through');
+        if (!Array.isArray(cloth.points) || n < 2 || !cloth.points.every(point)) fail(where, 'cloth.points are [x, y] px around the body, two or more');
+        if (!Array.isArray(cloth.edges) || !cloth.edges.every(e => Array.isArray(e) && e.length === 2 && e.every(vertex) && e[0] !== e[1])) fail(where, 'cloth.edges are [vertex, vertex] pairs');
+        if (!Array.isArray(cloth.anchors) || !cloth.anchors.length || !cloth.anchors.every(vertex) || new Set(cloth.anchors).size !== cloth.anchors.length) fail(where, 'cloth.anchors are the vertices that move with the body, one or more');
+        for (const key of ['mass', 'radius']) if (cloth[key] !== undefined && !(Number.isFinite(cloth[key]) && cloth[key] > 0)) fail(where, `cloth.${key} is above 0`);
+        for (const key of ['stiffness', 'damping', 'settle']) if (cloth[key] !== undefined && !(Number.isFinite(cloth[key]) && cloth[key] >= 0)) fail(where, `cloth.${key} is 0 or more`);
+        for (const key of ['slack', 'collide']) if (cloth[key] !== undefined && typeof cloth[key] !== 'boolean') fail(where, `cloth.${key} is true or false`);
+        if (cloth.wind !== undefined && !point(cloth.wind)) fail(where, 'cloth.wind is [x, y]');
+    }
     return garment;
 }
-const VALIDATORS = { garment: validateGarment, font: validateFont, screen: validateScreen, world_clock: validateWorldClock, world_weather: validateWorldWeather, drawing: validateDrawing, material: validateMaterial, texture: validateTexture, prop_catalog: validatePropCatalog, skeleton: validateSkeleton, clip_set: validateClipSet, locomotion: validateLocomotion, door_kind: validateDoorKind, effects: validateEffectsPreset, particle_system: validateParticleSystem, map: validateMap };
+const BODY_NUMBERS = ['shoulder', 'shoulder_back', 'deltoid', 'chest_front', 'chest', 'upper_back', 'back', 'hip_front', 'hip_back', 'hip_width', 'cleft', 'leg', 'thigh_belly', 'calf_belly', 'upper_arm_belly', 'forearm_belly', 'hand', 'foot'];
+const BODY_LIMBS = ['thigh', 'calf', 'upper_arm', 'forearm'];
+/** How a body carries its walk: the pelvis's turn and the shoulders' turn each way (radians), and the hips' sway over the planted foot (px). */
+export const WALK_STYLE = Object.freeze(['pelvis_turn', 'shoulder_turn', 'hip_sway']);
+/** The numbers of a body a build may scale. */
+export const BODY_FIELDS = Object.freeze({ numbers: Object.freeze([...BODY_NUMBERS]), limbs: Object.freeze([...BODY_LIMBS]), other: Object.freeze(['kind', 'bust', 'walk']) });
+export function validateBody(body, where = 'body') {
+    if (!plain(body)) fail(where, 'a body is { shoulder, chest, … } in px');
+    const known = new Set([...BODY_NUMBERS, ...BODY_LIMBS, 'kind', 'bust', 'walk']);
+    for (const key of Object.keys(body)) if (!known.has(key)) fail(where, `unknown field ${key} (a body holds ${[...known].filter(k => k !== 'kind').join(', ')})`);
+    for (const key of BODY_NUMBERS) if (!Number.isFinite(body[key])) fail(where, `${key} is a number`);
+    for (const key of ['shoulder', 'deltoid', 'chest', 'back', 'hip_width', 'leg', 'hand', 'foot']) if (!(body[key] > 0)) fail(where, `${key} is above 0`);
+    for (const key of BODY_LIMBS) if (!Array.isArray(body[key]) || body[key].length !== 3 || !body[key].every(r => Number.isFinite(r) && r > 0)) fail(where, `${key} is its radii [near, belly, far], each above 0`);
+    for (const key of BODY_LIMBS) if (!(body[key + '_belly'] >= 0 && body[key + '_belly'] <= 1)) fail(where, `${key}_belly is from 0 to 1`);
+    if (!(body.chest_front > body.upper_back)) fail(where, 'chest_front is ahead of upper_back');
+    if (!(body.hip_front > body.hip_back)) fail(where, 'hip_front is ahead of hip_back');
+    const B = body.bust;
+    if (B !== null && B !== undefined && !(plain(B) && Object.keys(B).every(k => ['x', 'y', 'radius', 'forward', 'cleavage'].includes(k)) && ['x', 'y', 'radius'].every(k => Number.isFinite(B[k])) && B.radius > 0
+        && (B.forward === undefined || B.forward > 0) && (B.cleavage === undefined || B.cleavage >= 0))) fail(where, 'bust is { x, y, radius, forward?, cleavage? } or null');
+    const W = body.walk;
+    if (W !== undefined && !(plain(W) && Object.keys(W).every(k => WALK_STYLE.includes(k)) && Object.values(W).every(v => Number.isFinite(v) && v >= 0))) fail(where, `walk is { ${WALK_STYLE.join(', ')} }, each 0 or more`);
+    return body;
+}
+export function validateBodyBuild(build, where = 'body_build') {
+    if (!plain(build)) fail(where, 'a build is { width?, depth?, head?, scale? }');
+    for (const key of Object.keys(build)) if (!['kind', 'width', 'depth', 'head', 'scale'].includes(key)) fail(where, `unknown field ${key} (a build holds width, depth, head, scale)`);
+    for (const key of ['width', 'depth', 'head']) if (build[key] !== undefined && !(Number.isFinite(build[key]) && build[key] > 0)) fail(where, `${key} is a number above 0`);
+    if (build.scale !== undefined) {
+        if (!plain(build.scale)) fail(where, 'scale is { <body number>: factor }');
+        for (const [key, k] of Object.entries(build.scale)) {
+            if (!BODY_NUMBERS.includes(key)) fail(where, `scale names a body number, not ${key}`);
+            if (!(Number.isFinite(k) && k > 0)) fail(where, `scale.${key} is a factor above 0`);
+        }
+    }
+    return build;
+}
+const VALIDATORS = { body: validateBody, body_build: validateBodyBuild, garment: validateGarment, font: validateFont, screen: validateScreen, world_clock: validateWorldClock, world_weather: validateWorldWeather, drawing: validateDrawing, material: validateMaterial, texture: validateTexture, prop_catalog: validatePropCatalog, skeleton: validateSkeleton, clip_set: validateClipSet, carry: validateCarry, locomotion: validateLocomotion, door_kind: validateDoorKind, effects: validateEffectsPreset, particle_system: validateParticleSystem, map: validateMap };
 /** Validates every resource of a library whose kind has a structure here; other kinds pass through. Returns the library. */
 export function validateLibrary(library) {
     for (const [id, resource] of Object.entries(library?.resources ?? {})) VALIDATORS[resource?.kind]?.(resource, `${library.library_id}:${id}`);

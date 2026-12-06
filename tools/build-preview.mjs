@@ -36,6 +36,7 @@ function transform(path) {
     const names = [], reexported = [], from = id => JSON.stringify(visit(resolve(dirname(path), id)));
     let source = readFileSync(path, 'utf8');
     source = source.replace(/^\s*import\s+([\s\S]*?)\s+from\s*(['"])([^'"]+)\2\s*(?:with\s*\{[^}]*\}\s*)?;?/gm, (all, what, q, id) => {
+        const every = what.match(/^\*\s*as\s+([\w$]+)$/); if (every) return `const ${every[1]} = __req(${from(id)});`;   // import * as name
         const m = what.match(/^(?:([\w$]+)\s*,?\s*)?(?:\{([\s\S]*)\})?$/); if (!m) throw new Error(`${key(path)}: cannot read import ${what}`);
         const out = []; if (m[1]) out.push(`const ${m[1]} = __req(${from(id)}).default;`);
         if (m[2] !== undefined) out.push(`const { ${list(m[2]).map(([a, b]) => a === b ? a : `${a}: ${b}`).join(', ')} } = __req(${from(id)});`);

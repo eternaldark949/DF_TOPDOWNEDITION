@@ -53,7 +53,7 @@ test('it reaches a world point with either hand, looks at one, and lets go', () 
     const pose = p.rigs.getPose(person.entity, { world_space: true }).joints;
     assert.ok(gap(pose.hand_r.position, [110, 108]) < 1e-6, 'the hand is on the point');
     assert.ok(Math.abs(pose.head.rotation - 1.2) < .02, `the head turns as far as it may (${pose.head.rotation.toFixed(3)}; the breathing torso's scale skews it a little)`);
-    person.release('r').stopLooking(); assert.deepEqual(person.rig.getIkGoals(), {});
+    person.release('r').stopLooking(); assert.deepEqual(Object.keys(person.rig.getIkGoals()).filter(goal => !goal.startsWith('plant_')), [], 'only the planted feet hold on');
     assert.throws(() => person.reachFor('x', [0, 0]));
 });
 
@@ -140,7 +140,7 @@ test('the feet stride sideways, diagonally and backwards without rotating the ai
             assert.ok(Math.abs(person.entity.rotation) < 1e-5, 'movement leaves the facing alone');
             for (const side of ['l', 'r']) {
                 const [dx, dy] = joints['foot_' + side].position.map((n, j) => n - joints['hip_' + side].position[j]);
-                assert.ok(Math.abs(dx * y - dy * x) < .01, 'the leg travels along the movement axis');
+                assert.ok(Math.abs(dx * y - dy * x) < 1, 'the leg travels along the movement axis (stepping sideways the hips stop turning with the stride, so the leg does not lean)');
                 along[0] = Math.min(along[0], dx * x + dy * y);
                 along[1] = Math.max(along[1], dx * x + dy * y);
             }
@@ -159,4 +159,178 @@ test('a humanoid on a raised floor stands on it, and what it holds is at its han
     person.entity.attach(cup, { rig_anchor: 'hand_r' }); p.updateState();
     const hand = p.rigs.getPose(person.entity, { world_space: true }).joints.hand_r.height;
     assert.ok(Math.abs(cup.world_elevation - hand) < 1e-6 && hand > 190, 'the cup is at the hand, a metre up from the raised floor');
+});
+
+test('walking, the foot on the ground stays put: its walk is measured from its feet', () => {
+    for (const height of [1.75, 2.1]) {
+        const p = world(), person = new humanoid(p, { position: [100, 100], rotation: 0, height }), rows = [];
+        for (let i = 0; i < 300; i++) {
+            person.entity.motor.setMovement([1, 0], { speed: 55 }); person.updateState(); p.updateState();
+            const joints = p.rigs.getPose(person.entity, { world_space: true }).joints;
+            rows.push({ x: person.entity.position[0], l: [...joints.foot_l.position], r: [...joints.foot_r.position] });
+        }
+        let slid = 0, planted = 0;
+        for (let i = 121; i < rows.length; i++) {
+            const a = rows[i - 1], b = rows[i], back = side => (a[side][0] - a.x) - (b[side][0] - b.x), side = back('l') > back('r') ? 'l' : 'r';
+            slid += gap(a[side], b[side]); planted++;
+        }
+        assert.ok(slid / planted < .1, `at ${height} m the planted foot slides ${(slid / planted).toFixed(3)} a step while the body goes ${(55 / 60).toFixed(2)}`);
+    }
+});
+
+test('its walk grows with its speed: a longer stride, a wider arm swing and more twist, less hip sway, the planted foot still put', () => {
+    const at = speed => {
+        const p = world(), person = new humanoid(p, { position: [100, 100], rotation: 0 }), rows = [];
+        for (let i = 0; i < 360; i++) {
+            person.entity.motor.setMovement([1, 0], { speed }); person.updateState(); p.updateState();
+            const { joints } = p.rigs.getPose(person.entity, { world_space: true }), local = person.rig.getPose();
+            rows.push({ x: person.entity.position[0], l: [...joints.foot_l.position], r: [...joints.foot_r.position], hand: joints.hand_l.position[0] - person.entity.position[0], pelvis: local.pelvis.rotation, sway: local.pelvis.position[1] });
+        }
+        const late = rows.slice(160), range = key => Math.max(...late.map(row => row[key])) - Math.min(...late.map(row => row[key]));
+        let slid = 0;
+        for (let i = 1; i < late.length; i++) { const a = late[i - 1], b = late[i], back = side => (a[side][0] - a.x) - (b[side][0] - b.x), side = back('l') > back('r') ? 'l' : 'r'; slid += gap(a[side], b[side]); }
+        return { stride: Math.max(...late.map(row => row.l[0] - row.x)) - Math.min(...late.map(row => row.l[0] - row.x)), arms: range('hand'), twist: range('pelvis'), sway: range('sway'), slid: slid / (late.length - 1), layers: person.rig.getState().layer_order };
+    };
+    const slow = at(30), normal = at(70), brisk = at(160);
+    for (const [a, b, what] of [[slow, normal, 'slow to normal'], [normal, brisk, 'normal to brisk']]) {
+        assert.ok(b.stride > a.stride * 1.1, `${what}: the stride lengthens (${a.stride.toFixed(1)} to ${b.stride.toFixed(1)})`);
+        assert.ok(b.arms > a.arms * 1.5, `${what}: the arms swing wider (${a.arms.toFixed(1)} to ${b.arms.toFixed(1)})`);
+        assert.ok(b.twist > a.twist * 1.4, `${what}: the hips turn more (${a.twist.toFixed(3)} to ${b.twist.toFixed(3)})`);
+        assert.ok(b.sway < a.sway, `${what}: the hips sway less (${a.sway.toFixed(2)} to ${b.sway.toFixed(2)})`);
+    }
+    for (const [run, speed] of [[slow, 30], [normal, 70], [brisk, 160]]) assert.ok(run.slid < .1, `at ${speed} px/s the planted foot slides ${run.slid.toFixed(3)} a step while the body goes ${(speed / 60).toFixed(2)}`);
+    // a save keeps its pace: the copy walks on exactly as the original does
+    const p = world(), person = new humanoid(p, { position: [100, 100], rotation: 0 }), walk = (who, world) => { who.entity.motor.setMovement([1, 0], { speed: 100 }); who.updateState(); world.updateState(); };
+    for (let i = 0; i < 100; i++) walk(person, p);
+    assert.ok(person.rig.getState().layer_order.includes('pace'), 'between its walk and brisk speeds the brisk walk blends in');
+    const copy = world(); copy.loadPhysicsState(p.savePhysicsState());
+    const again = new humanoid(copy, { entity: copy.elements.fetchEntity(person.entity.entity_id) });
+    for (let i = 0; i < 30; i++) { walk(person, p); walk(again, copy); }
+    const hand = (world, who) => world.rigs.getPose(who.entity, { world_space: true }).joints.hand_l.position;
+    assert.ok(gap(hand(p, person), hand(copy, again)) < 1e-6, 'the restored walker swings its arm as the original does');
+});
+
+test('walking, the head keeps facing ahead while the shoulders swing under it', () => {
+    for (const speed of [30, 70, 160]) {
+        const p = world(), person = new humanoid(p, { position: [100, 100], rotation: 0, body: 'engine:body_male' }), torso = [], head = [];
+        for (let i = 0; i < 240; i++) {
+            person.entity.motor.setMovement([1, 0], { speed }); person.updateState(); p.updateState();
+            if (i < 120) continue;
+            const { joints } = p.rigs.getPose(person.entity, { world_space: true }); torso.push(joints.torso.rotation); head.push(joints.head.rotation);
+        }
+        const swing = list => Math.max(...list) - Math.min(...list);
+        assert.ok(swing(torso) > .3, `at ${speed} px/s the shoulders swing (${swing(torso).toFixed(3)} rad)`);
+        assert.ok(swing(head) < .01, `and the head stays facing ahead (${swing(head).toFixed(4)} rad)`);
+    }
+});
+
+test('turning, planted feet hold their spots: walking a curve, and on the spot until it steps them round', () => {
+    const p = world(), person = new humanoid(p, { position: [100, 100], rotation: 0 }), feet = () => { const j = p.rigs.getPose(person.entity, { world_space: true }).joints; return [[...j.foot_l.position], [...j.foot_r.position]]; };
+    let rows = [];
+    for (let i = 0; i < 300; i++) {
+        const r = person.entity.rotation; person.entity.motor.setMovement([Math.cos(r), Math.sin(r)], { speed: 55 }); person.entity.body.setAngularVelocity(1.2);
+        person.updateState(); p.updateState(); rows.push({ x: [...person.entity.position], r: person.entity.rotation, f: feet() });
+    }
+    let slid = 0, planted = 0;
+    for (let i = 121; i < rows.length; i++) {
+        const a = rows[i - 1], b = rows[i], along = (row, k) => (row.f[k][0] - row.x[0]) * Math.cos(row.r) + (row.f[k][1] - row.x[1]) * Math.sin(row.r);
+        const k = along(a, 0) - along(b, 0) > along(a, 1) - along(b, 1) ? 0 : 1; slid += gap(a.f[k], b.f[k]); planted++;
+    }
+    assert.ok(slid / planted < .05, `walking a curve the planted foot slides ${(slid / planted).toFixed(3)} a step`);
+    person.entity.motor.setMovement([0, 0]); person.entity.body.setAngularVelocity(0); steps(p, person, 60);
+    let still = 0, last = feet(), turned = 0; const start = person.entity.rotation;
+    for (let i = 0; i < 180; i++) {
+        person.entity.body.setAngularVelocity(1.2); person.updateState(); p.updateState();
+        const now = feet(); for (let k = 0; k < 2; k++) if (gap(now[k], last[k]) < .01) still++; last = now;
+    }
+    turned = person.entity.rotation - start;
+    assert.ok(turned > 3, `it turned round (${turned.toFixed(2)} rad)`);
+    assert.ok(still / 360 > .5, `on the spot each foot holds still most of the time (${(still / 360).toFixed(2)}) and steps the rest`);
+    const goals = person.rig.getIkGoals();
+    assert.ok(Object.keys(goals).every(goal => goal.startsWith('plant_')) && Object.values(goals).every(goal => goal.solver === 'plant'), 'the holds are plant goals on the legs');
+});
+
+test('walking, each hand swings about as far forward of its shoulder as behind it, in a straight line', () => {
+    const p = world(), person = new humanoid(p, { position: [100, 100], rotation: 0 });
+    let back = 0, ahead = 0, aside = 0;
+    for (let i = 0; i < 240; i++) {
+        person.entity.motor.setMovement([1, 0], { speed: 55 }); person.updateState(); p.updateState();
+        if (i < 90) continue;
+        const joints = p.rigs.getPose(person.entity, { relative_to: 'root' }).joints;
+        for (const side of ['l', 'r']) { const d = joints['hand_' + side].position[0] - joints['shoulder_' + side].position[0]; back = Math.max(back, -d); ahead = Math.max(ahead, d); aside = Math.max(aside, Math.abs(joints['hand_' + side].position[1] - joints['shoulder_' + side].position[1])); }
+    }
+    assert.ok(Math.abs(ahead - back) < .15 * back, `forward ${ahead.toFixed(1)} against back ${back.toFixed(1)}`);
+    assert.ok(aside < .1 * (ahead + back), `each hand keeps to its shoulder's line (${aside.toFixed(1)} px aside over a ${(ahead + back).toFixed(1)} px swing)`);
+});
+
+test('walking, the hips turn with the forward leg and the shoulders the other way, each body by its own numbers', () => {
+    const twist = body => {
+        const p = world(), person = new humanoid(p, { position: [100, 100], rotation: 0, body });
+        let hips = 0, shoulders = 0, opposite = 0;
+        for (let i = 0; i < 240; i++) {
+            person.entity.motor.setMovement([1, 0], { speed: 55 }); person.updateState(); p.updateState();
+            if (i < 90) continue;
+            const j = p.rigs.getPose(person.entity, { relative_to: 'root' }).joints, turn = (a, b) => Math.atan2(j[b].position[0] - j[a].position[0], j[a].position[1] - j[b].position[1]);   // the left side ahead of the right is positive
+            const hip = turn('hip_r', 'hip_l'), shoulder = turn('shoulder_r', 'shoulder_l'), lead = j.foot_l.position[0] - j.foot_r.position[0];
+            hips = Math.max(hips, Math.abs(hip)); shoulders = Math.max(shoulders, Math.abs(shoulder));
+            if (Math.abs(lead) > 20) opposite += Math.sign(hip) === Math.sign(lead) && Math.sign(shoulder) === -Math.sign(lead) ? 1 : -1;
+        }
+        return { hips, shoulders, opposite };
+    };
+    const her = twist('engine:body_female'), him = twist('engine:body_male');
+    assert.ok(her.opposite > 0 && him.opposite > 0, 'the hip goes forward with its leg, the shoulder on that side back');
+    assert.ok(her.hips > him.hips && her.shoulders < him.shoulders, `hers: hips ${her.hips.toFixed(3)}, shoulders ${her.shoulders.toFixed(3)}; his: hips ${him.hips.toFixed(3)}, shoulders ${him.shoulders.toFixed(3)}`);
+});
+
+test('steering: she turns round at her turn speed with her shoulders leading, and stepping sideways her arms swing out to the side', () => {
+    const p = world(), her = new humanoid(p, { position: [0, 0], rotation: 0 }), dt = p.config.fixed_step;
+    assert.equal(her.turn_speed, 7, 'the locomotion\'s steer.turn_speed');
+    const go = (n, direction, face = null, each = () => {}) => { for (let i = 0; i < n; i++) {
+        her.entity.motor.setMovement(direction, { speed: 55, face_movement: !face, turn_speed: her.turn_speed });
+        if (face) her.entity.motor.lookInDirection(face, { turn_speed: 60 }); else if (her.entity.motor.facing) her.entity.motor.clearFacing();
+        her.updateState(); p.updateState(); each(i); } };
+    go(90, [1, 0]);
+    // turning round: never faster than 7 rad/s, and the torso turns ahead into the turn while it does
+    let before = her.entity.rotation, fastest = 0, lead = 0;
+    go(24, [-1, 0], null, () => { const r = her.entity.rotation; fastest = Math.max(fastest, Math.abs(Math.atan2(Math.sin(r - before), Math.cos(r - before))) / dt); before = r;
+        lead = Math.max(lead, Math.abs(her.rig.getPose().torso.rotation)); });
+    assert.ok(fastest <= 7 + 1e-9, `turns at most 7 rad/s (${fastest.toFixed(2)})`);
+    assert.ok(lead > .2, `the shoulders lead the turn (${lead.toFixed(2)} rad)`);
+    go(60, [-1, 0]); assert.ok(Math.abs(Math.abs(her.entity.rotation) - Math.PI) < 1e-6, 'and finishes facing the way she walks');
+    assert.ok(Math.abs(her.rig.getPose().torso.rotation) < .12, 'the lead settles once she walks straight');
+    // the hand's swing along the body, walking and then stepping sideways while facing the same way
+    const swing = (direction, face) => { const xs = []; go(150, direction, face, i => { if (i >= 60) xs.push(p.rigs.getPose(her.entity, { relative_to: 'root' }).joints.hand_l.position[0]); }); return Math.max(...xs) - Math.min(...xs); };
+    const forward = swing([-1, 0], null), sideways = swing([0, 1], [-1, 0]);
+    assert.ok(sideways < forward * .45, `sideways the arms swing less forward and back (${sideways.toFixed(1)} against ${forward.toFixed(1)})`);
+    // and out to the side instead, each hand out from where it hangs and never in past it (across the waist)
+    const across = []; go(120, [0, 1], [-1, 0], i => { if (i >= 40) across.push(p.rigs.getPose(her.entity, { relative_to: 'root' }).joints.hand_l.position[1]); });
+    const hang = p.rigs.getPose(her.entity, { relative_to: 'root' }).joints.shoulder_l.position[1];
+    assert.ok(Math.max(...across) - Math.min(...across) > 6, `the left hand swings out and back (${(Math.max(...across) - Math.min(...across)).toFixed(1)} px)`);
+    assert.ok(Math.max(...across) <= hang + .5, `and never in past its shoulder (${Math.max(...across).toFixed(1)} against ${hang.toFixed(1)})`);
+    // a save keeps the layers
+    const copy = world(); copy.loadPhysicsState(p.savePhysicsState());
+    const again = new humanoid(copy, { entity: copy.elements.fetchEntity(her.entity.entity_id) }); again.updateState();
+});
+
+test('a stance: standing still the feet step into it one at a time, walking it fades out, and given null they step back', () => {
+    const p = world(), person = new humanoid(p, { position: [100, 100], rotation: 0 });
+    const at = { l: [6, -6], r: [-7, 7] };
+    // a wide stance: the hips turned, the left foot ahead, the right behind (fitted angles for the default body)
+    person.rig.addClip({ clip_id: 'test_stance', duration: 1, tracks: Object.entries({ pelvis: { rotation: .45, position: [-1.5, 0] }, hip_l: { rotation: -.667, pitch: -1.325 }, knee_l: { pitch: -.25 }, foot_l: { pitch: 1.575, rotation: .067 }, hip_r: { rotation: -1.046, pitch: -1.538 }, knee_r: { pitch: -.25 }, foot_r: { pitch: 1.788, rotation: 1.346 } }).flatMap(([joint, channels]) => Object.entries(channels).map(([channel, value]) => ({ joint, channel, keys: [{ time: 0, value }] }))) });
+    const feet = () => { const j = p.rigs.getPose(person.entity, { relative_to: 'root' }).joints; return { l: j.foot_l.position, r: j.foot_r.position }; };
+    steps(p, person, 60);
+    const rest = feet(), moved = [];
+    assert.throws(() => person.stand('no_such_clip'), /Unknown stance/);
+    person.stand('test_stance'); assert.equal(person.stance, 'test_stance');
+    for (let i = 0; i < 60; i++) { steps(p, person, 1); const now = feet(); moved.push(['l', 'r'].map(s => gap(now[s], rest[s]) > .5)); }
+    const first = moved.findIndex(([l]) => l), second = moved.findIndex(([, r]) => r);
+    assert.ok(first > 0 && second > first + 5, `the left foot steps first (step ${first}), the right after it (step ${second})`);
+    const stood = feet();
+    for (const s of ['l', 'r']) assert.ok(gap(stood[s], at[s]) < 1.5, `the ${s} foot stands in the stance (${stood[s].map(v => v.toFixed(1))})`);
+    person.entity.motor.setMovement([1, 0], { speed: 70 }); steps(p, person, 40);
+    assert.equal(person.rig.getClock('stance'), null, 'walking, the stance fades out');
+    person.entity.motor.setMovement([0, 0]); steps(p, person, 90);
+    assert.ok(gap(feet().l, stood.l) < 1.5 && gap(feet().r, stood.r) < 1.5, 'stopping again, it stands back in it');
+    person.stand(null); steps(p, person, 90);
+    assert.ok(gap(feet().l, rest.l) < .5 && gap(feet().r, rest.r) < .5 && person.rig.getClock('stance') === null, 'given null, the feet step back to rest');
 });

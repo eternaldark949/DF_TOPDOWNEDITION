@@ -135,12 +135,13 @@ export class artScene{
         return this;
     }
     #step(step,values,materials){
-        const {shape,material,solid,emits,reflect,...fields}=step??{};
+        const {shape,material,solid,emits,reflect,mesh,...fields}=step??{};
         if(shape==='group'){const {steps,x=0,y=0,rotation=0,scale=1}=fields;return this.draw(steps,{at:[x,y],rotation,scale,values,materials});}
         const call=DRAWING[shape];if(!call)throw new TypeError(`Unknown drawing shape: ${shape} (one of ${Object.keys(DRAWING).join(', ')}, group)`);
         if(solid!==undefined&&typeof solid!=='boolean')throw new TypeError('solid is true or false');
         if(emits!==undefined)readEmits(emits);
         if(reflect!==undefined)readReflect(reflect);
+        if(mesh!==undefined)readMesh(mesh);
         // with `mark_shines` on, what a glowing step paints is marked `shine` (it shows through the night: renderSystem.nightOver)
         const n=this.packets.length,out=this[call](material===undefined?fields:{...materialPaint(material,materials),...fields});
         if(this.mark_shines&&this.packets.length>n){
@@ -179,6 +180,16 @@ export const MATERIAL=Object.freeze({paint:Object.freeze([...PAINT_KEYS]),other:
  * Drawing ignores it.
  */
 export const REFLECT=Object.freeze({strength:.5,wet:false,plane:false});
+/**
+ * `mesh` on a step whose points can follow a live mesh: {name, vertices}, the mesh's name on the entity
+ * (a garment's cloth) and the vertex indices its points run through, in order. The step's own `points`
+ * are its rest shape, drawn where there is no mesh. See drawComponents's `meshes`.
+ */
+export function readMesh(mesh){
+    if(!mesh||typeof mesh!=='object'||typeof mesh.name!=='string'||!mesh.name||!Array.isArray(mesh.vertices)||!mesh.vertices.length||!mesh.vertices.every(i=>Number.isInteger(i)&&i>=0)
+        ||Object.keys(mesh).some(k=>k!=='name'&&k!=='vertices'))throw new TypeError('mesh is {name, vertices: [vertex indices, in order]}');
+    return mesh;
+}
 /** `reflect` in its one form, {strength, wet, plane}, or null when it is off. Unknown fields are refused. */
 export function readReflect(reflect,where='reflect'){
     if(reflect===false||reflect===null)return null;
