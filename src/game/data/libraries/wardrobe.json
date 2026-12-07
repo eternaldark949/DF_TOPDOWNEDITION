@@ -5236,7 +5236,8 @@
     "radius": 0.5,
     "stiffness": 30,
     "damping": 8.71,
-    "settle": 276.5
+    "settle": 33.2,
+    "fall": [-900.0, 0]
    }
   },
   "hair_demon_dancer": {
@@ -5387,7 +5388,8 @@
     "radius": 0.5,
     "stiffness": 30,
     "damping": 4.28,
-    "settle": 95.4,
+    "settle": 11.4,
+    "fall": [-900.0, 0],
     "wiggle": {
      "force": 400,
      "rate": 5,
@@ -5521,7 +5523,8 @@
     "radius": 0.5,
     "stiffness": 30,
     "damping": 6.16,
-    "settle": 170.3
+    "settle": 20.4,
+    "fall": [-900.0, 0]
    }
   },
   "hair_afro": {
