@@ -4,7 +4,7 @@
 // property ({values, scale, layer, depth, visible}). A step's `material` names a material resource
 // ({kind: 'material', fill, stroke, ..., surface}). `fitBounds` turns a drawing into the collision
 // shape that matches it, the way Blender's collision bounds are worked out from a mesh.
-import {artScene,DRAWING,readValues,readEmits,readMesh} from './art.mjs';
+import {artScene,DRAWING,readValues,readEmits,readMesh,beside} from './art.mjs';
 import {heightView} from './height.mjs';
 
 /** The collision bounds a drawing can be fitted to. */
@@ -686,7 +686,7 @@ export function foreshorten(steps,k,[lx,ly]=[0,0]){
     return steps.map(step=>{const out={...step};
         if(typeof out.x==='number'){if(ly&&(out.y===undefined||typeof out.y==='number'))out.y=(out.y??0)+out.x*ly;out.x*=k+lx;}
         for(const key of ['from','to'])if(out[key]!==undefined)out[key]=p(out[key]);
-        if(Array.isArray(out.points))out.points=out.points.map(p);if(out.shape==='group'&&Array.isArray(out.steps))out.steps=foreshorten(out.steps,k,[lx,ly]);return out;});
+        if(Array.isArray(out.points))out.points=out.points.map(p);if(out.shape==='group'&&Array.isArray(out.steps)){out.steps=foreshorten(out.steps,k,[lx,ly]);if(out.clip)[out.clip]=foreshorten([out.clip],k,[lx,ly]);}return out;});
 }
 /**
  * How a tipped bone slants when the view leans: per unit along the bone, the extra offset (in the part's own
@@ -701,14 +701,20 @@ function boneLean(view,{at,rotation,scale},z,rise){
 /**
  * A step with `mesh: {name, vertices}` takes its points from a live mesh the entity carries (a garment's cloth):
  * those vertices, in order, brought from the world into the part's own frame (and out of its foreshortening).
- * Without the mesh (off the world: a portrait, a chart) it keeps its own `points`, the rest shape.
+ * A shape placed at one spot (`x`, `y`: an ellipse, a group) moves to its one vertex, or midway between its two and
+ * turned along them. Without the mesh (off the world: a portrait, a chart) it keeps its own `points` or spot, the rest shape.
  */
 function meshSteps(steps,place,fore,meshes){
     const [sx,sy]=typeof place.scale==='number'?[place.scale,place.scale]:place.scale,c=Math.cos(place.rotation),s=Math.sin(place.rotation),[ax,ay]=place.at;
     return steps.map(step=>{
         if(!step?.mesh)return step;
         const {name,vertices}=readMesh(step.mesh),world=meshes(name);if(!world)return step;
-        return {...step,points:vertices.map(i=>{const p=world[i];if(!p)throw new TypeError(`Mesh ${name} has no vertex ${i}`);const dx=p[0]-ax,dy=p[1]-ay;return [(dx*c+dy*s)/sx/fore,(-dx*s+dy*c)/sy];})};
+        const points=vertices.map(i=>{const p=world[i];if(!p)throw new TypeError(`Mesh ${name} has no vertex ${i}`);const dx=p[0]-ax,dy=p[1]-ay;return [(dx*c+dy*s)/sx/fore,(-dx*s+dy*c)/sy];});
+        // A shape placed at one spot (an ellipse, a group) rides its vertex (a curl that bounces), or the middle of its two,
+        // turned along them (a plait on a braid: its own `rotation` is how it lies at rest).
+        if(step.points!==undefined||step.x===undefined)return {...step,points};
+        if(points.length===1)return {...step,x:points[0][0],y:points[0][1]};
+        const [[x0,y0],[x1,y1]]=points;return {...step,x:(x0+x1)/2,y:(y0+y1)/2,rotation:Math.atan2(y1-y0,x1-x0)};
     });
 }
 function layerSteps(layer,source){return layer.steps??resource(source,layer.drawing,'drawing').steps;}
@@ -771,7 +777,8 @@ function outline(step,fine=false){
         case 'ellipse':return ring(x,y,step.radius_x,step.radius_y,step.rotation??0,fine?facets(Math.max(step.radius_x,step.radius_y)):SAMPLES);
         case 'capsule':return [...ring(...step.from,step.radius,step.radius),...ring(...step.to,step.radius,step.radius)];
         case 'limb':{const [r0,rb,r1]=step.radii,t=step.belly_at??.3,m=[step.from[0]+(step.to[0]-step.from[0])*t,step.from[1]+(step.to[1]-step.from[1])*t];return [...ring(...step.from,r0,r0),...ring(...m,rb,rb),...ring(...step.to,r1,r1)];}
-        case 'line':case 'polygon':case 'curve':return step.points.map(p=>[...p]);
+        case 'line':return step.offset?beside(step.points,step.offset):step.points.map(p=>[...p]);
+        case 'polygon':case 'curve':return step.points.map(p=>[...p]);
         case 'glow':return ring(x,y,step.radius,step.radius);
         case 'ground_shadow':return ring(x,y,step.radius_x,step.radius_y);
         case 'text':{const size=step.size??16,w=String(step.text).length*size*.6;return [[x,y-size],[x+w,y-size],[x+w,y],[x,y]];}

@@ -16,11 +16,26 @@ const closet = {
         boots: { kind: 'garment', slot: 'shoes', components: [limb('foot_l', 'foot_l', '$shoes'), limb('foot_r', 'foot_r', '$shoes')] },
         scarf: { kind: 'garment', slot: 'neck', components: [limb('scarf', 'torso', '$scarf')], values: { scarf: '#aa2030' }, chain: { chain_id: 'scarf', joints: ['shoulder_l', 'elbow_l', 'hand_l'], radius: 1, mass: 0.05 } },
         tail: { kind: 'garment', slot: 'hair', components: [limb('tail', 'tail_0', '$hair')] },
+        // a hood: a part of its own over the head, hiding the hair's crown
+        hood: { kind: 'garment', slot: 'hat', components: [limb('hood', 'head', '$hat')], values: { hat: '#222222' }, hides: ['crown'] },
         // a train: two columns of cloth trailing 20 px behind the hips, drawn through the cloth
         train: { kind: 'garment', slot: 'bottom', values: { bottom: '#eeeeee' },
             components: [{ name: 'train', joint: 'pelvis', layers: [{ layer: 0, height: '-92 cm', thickness: '1 cm', steps: [
                 { shape: 'polygon', points: [[-6, -4], [-6, 4], [-26, 4], [-26, -4]], mesh: { name: 'train', vertices: [0, 1, 3, 2] }, fill: '$bottom' }] }] }],
             cloth: { name: 'train', points: [[-6, -4], [-6, 4], [-26, -4], [-26, 4]], edges: [[0, 2], [1, 3], [2, 3], [0, 3], [1, 2]], anchors: [0, 1], settle: 5, slack: true, damping: 4, mass: 0.04 } },
+        // hair on the head: a strand of cloth riding the head joint, a curl on its vertex, a plait between two, a fibre beside it
+        locks: { kind: 'garment', slot: 'hair', values: { hair: '#302010' },
+            components: [{ name: 'locks', joint: 'head', layers: [{ layer: 0, height: '-3 cm', thickness: '6 cm', steps: [
+                { shape: 'ellipse', x: -8, y: 0, radius_x: 2, radius_y: 2, fill: '$hair', mesh: { name: 'locks', vertices: [1] } },
+                { shape: 'group', x: -10, y: 0, rotation: Math.PI, mesh: { name: 'locks', vertices: [1, 2] }, steps: [{ shape: 'ellipse', radius_x: 2, radius_y: 1, rotation: .5, fill: '$hair' }] },
+                { shape: 'line', points: [[-4, 0], [-8, 0], [-12, 0]], offset: [1, 0.5], stroke: '$hair', mesh: { name: 'locks', vertices: [0, 1, 2] } }] }] }],
+            cloth: { name: 'locks', joint: 'head', points: [[-4, 0], [-8, 0], [-12, 0]], edges: [[0, 1], [1, 2]], anchors: [0], settle: 200, damping: 8, mass: 0.02 } },
+        // the same, drawn where the test puts its cloth's points: what the live steps must match
+        locks_placed: { kind: 'garment', slot: 'hair', values: { hair: '#302010' },
+            components: [{ name: 'locks', joint: 'head', layers: [{ layer: 0, height: '-3 cm', thickness: '6 cm', steps: [
+                { shape: 'ellipse', x: -7, y: 3, radius_x: 2, radius_y: 2, fill: '$hair' },
+                { shape: 'group', x: -7, y: 5, rotation: Math.PI / 2, steps: [{ shape: 'ellipse', radius_x: 2, radius_y: 1, rotation: .5, fill: '$hair' }] },
+                { shape: 'line', points: [[-4, 0], [-7, 3], [-7, 7]], offset: [1, 0.5], stroke: '$hair' }] }] }] },
         walled_train: { kind: 'garment', slot: 'bottom', components: [{ name: 'train', joint: 'pelvis', layers: [{ layer: 0, height: '-92 cm', thickness: '1 cm', steps: [{ shape: 'circle', radius: 1 }] }] }],
             cloth: { name: 'train', points: [[-6, -4], [-6, 4], [-26, -4], [-26, 4]], edges: [[0, 2], [1, 3], [2, 3]], anchors: [0, 1], settle: 5, slack: true, damping: 4, mass: 0.04, radius: 1, collide: true } }
     }
@@ -56,6 +71,16 @@ test('one garment fills a slot: a new top takes the old one off and puts the bod
     assert.deepEqual(person.wearing, {});
     assert.deepEqual(parts(person), own, 'bare again: every part its own');
     assert.equal(person.entity.get('look').values.top, undefined, 'and its colours go with it');
+});
+
+test('a garment hides the parts it names while it is worn, whoever brought them, and they come back when it comes off', () => {
+    const p = world(), person = new humanoid(p, { position: [0, 0] }), own = parts(person);
+    assert.ok(own.crown, 'the body\'s own hair is its crown');
+    person.wear('closet:hood');
+    assert.equal(parts(person).crown, undefined, 'the hood hides it');
+    assert.ok(parts(person).hood && parts(person).head, 'and keeps the head');
+    person.takeOff('hat');
+    assert.deepEqual(parts(person), own, 'off again: the crown is back');
 });
 
 test('its own look sits under what it wears', () => {
@@ -142,4 +167,20 @@ test('it refuses what it cannot wear', () => {
     assert.throws(() => person.wear('closet:tail'), /joint the skeleton lacks: tail_0/);
     assert.throws(() => person.wear('closet:vest', { values: { top: 3 } }), /colour/);
     assert.deepEqual(person.wearing, {}, 'and nothing was put on');
+});
+
+test('hair rides the head: its cloth turns with the head, a curl sits on its vertex, a plait lies between two, and a fibre runs beside its lock', () => {
+    const p = world(), person = new humanoid(p, { position: [0, 0] }).wear('closet:locks'), id = p.findCloth(person.entity, 'locks');
+    steps(p, person, 30);
+    const pose = p.rigs.getPose(person.entity, { world_space: true }).joints, head = pose.head, joints = name => pose[name];
+    const [x, y] = p.getClothState(id)[0].position, [a, b] = [Math.cos(head.rotation), Math.sin(head.rotation)];
+    assert.ok(Math.hypot(x - (head.position[0] - 4 * a * head.scale[0]), y - (head.position[1] - 4 * b * head.scale[0])) < .05, 'its root is on the head');
+    // live points chosen in the head's own frame, so each step is drawn where it says
+    const on = ([u, v]) => { const m = head.matrix; return [m[0] * u + m[2] * v + m[4], m[1] * u + m[3] * v + m[5]]; };
+    const draw = points => drawComponents(person.entity, p.elements.asset_library, 1, { joints, meshes: name => name === 'locks' ? points.map(on) : null }).find(part => part.component === 'locks').packets;
+    const placed = draw([[-4, 0], [-7, 3], [-7, 7]]);
+    person.wear('closet:locks_placed');
+    const expected = drawComponents(person.entity, p.elements.asset_library, 1, { joints }).find(part => part.component === 'locks').packets;
+    const near = (u, v) => { if (typeof u === 'number') return assert.ok(Math.abs(u - v) < 1e-9, `${u} != ${v}`); if (u && typeof u === 'object') for (const k of Object.keys(u)) near(u[k], v[k]); else assert.equal(u, v); };
+    near(placed, expected);
 });

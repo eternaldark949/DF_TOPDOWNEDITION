@@ -195,9 +195,11 @@ const LIGHT_CASES = [
     { frame: [{ type: 'bokeh' }] },
     { frame: [], layer: [{ type: 'bokeh', blades: 8, radius: 12, rotation: .3, highlights: 4 }] },
     { pixel_ratio: 2, frame: [{ type: 'bokeh', blades: 4, radius: 5 }] },
+    { frame: [], layer: [{ type: 'halo' }] },
+    { pixel_ratio: 2, frame: [{ type: 'bloom' }], layer: [{ type: 'halo', radius: 6, strength: 2.5, color: '#80ffd0' }] },
 ];
 
-test('WebGL adds light as Canvas does: bloom, fog glow, star glow, a tinted bloom on one layer, bokeh on the frame and on one layer, and at twice the density', { skip: !chromium && 'Playwright is not installed' }, async () => {
+test('WebGL adds light as Canvas does: bloom, fog glow, star glow, a tinted bloom on one layer, bokeh on the frame and on one layer, a halo round one layer, and at twice the density', { skip: !chromium && 'Playwright is not installed' }, async () => {
     for (const options of LIGHT_CASES) {
         // Canvas adds light in 8-bit steps, each rounded to the nearest 255th, which leans up: a streak, some
         // fifty stamps of a few 255ths each, ends about 5% brighter on Canvas (measured), so star glow is held to less
