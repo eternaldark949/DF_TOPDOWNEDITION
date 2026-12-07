@@ -101,4 +101,4 @@ hands.update(seconds, { turn: i => bearing - handRotation });
 Its layers blend over the humanoid's own, in this order: `carry_hold` 0, `carry_sway` 1, `carry_strike` 2, `carry_body` 3, `carry_kick` 4. Every clip plays over the joints it has tracks for, so a hold that leaves the torso alone lets the walk turn it.
 
 
-The crowd cost test (`tests/cost.test.mjs`) walks, stands, strikes and fires 20 humanoids with carriers: it fails if a step copies a whole rig (`getSnapshot`) or a humanoid costs over 0.4 ms a step (about 0.06 to 0.13 ms today).
+The crowd cost test (`tests/cost.test.mjs`) walks, stands, strikes and fires 20 humanoids with carriers: it fails if a step copies a whole rig (`getSnapshot`) or a humanoid costs over 0.6 ms a step (about 0.1 to 0.2 ms today on a laptop, 0.2 to 0.45 ms on CI's shared runners).
