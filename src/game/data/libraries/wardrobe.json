@@ -5058,19 +5058,26 @@
        "height": "12 cm",
        "thickness": "5 cm",
        "steps": [
-        {
-         "shape": "group",
-         "x": 0,
-         "y": -4,
-         "mesh": {
-          "name": "hat",
-          "vertices": [1]
-         },
-         "steps": [
-          {"shape": "ellipse", "x": 0, "y": 0, "radius_x": 24, "radius_y": 18, "fill": "$hat", "stroke": "$hat_edge", "line_width": 2},
-          {"shape": "ellipse", "x": 0, "y": 0, "radius_x": 11, "radius_y": 11, "fill": "$hat_crown", "stroke": "$hat_edge", "line_width": 2}
-         ]
-        }
+        {"shape": "ellipse", "x": 0, "y": 0, "radius_x": 14.88, "radius_y": 11.16, "fill": "$hat", "stroke": "$hat_edge", "line_width": 1.4},
+        {"shape": "line", "points": [[-6.22, -1.8], [-9.976, -3.44]], "stroke": "$hat_ribbon", "line_width": 3.2, "line_cap": "round", "mesh": {"name": "hat", "vertices": [0, 1]}},
+        {"shape": "line", "points": [[-9.976, -3.44], [-13.732, -5.08]], "stroke": "$hat_ribbon", "line_width": 2.9, "line_cap": "round", "mesh": {"name": "hat", "vertices": [1, 2]}},
+        {"shape": "line", "points": [[-13.732, -5.08], [-17.488, -6.72]], "stroke": "$hat_ribbon", "line_width": 2.6, "line_cap": "round", "mesh": {"name": "hat", "vertices": [2, 3]}},
+        {"shape": "line", "points": [[-17.488, -6.72], [-21.244, -8.36]], "stroke": "$hat_ribbon", "line_width": 2.3, "line_cap": "round", "mesh": {"name": "hat", "vertices": [3, 4]}},
+        {"shape": "line", "points": [[-21.244, -8.36], [-25.0, -10.0]], "stroke": "$hat_ribbon", "line_width": 2.0, "line_cap": "round", "mesh": {"name": "hat", "vertices": [4, 5]}},
+        {"shape": "line", "points": [[-6.22, -1.8], [-9.976, -3.44], [-13.732, -5.08], [-17.488, -6.72], [-21.244, -8.36], [-25.0, -10.0]], "stroke": "rgba(0,0,0,0.25)", "line_width": 0.4, "line_cap": "round", "mesh": {"name": "hat", "vertices": [0, 1, 2, 3, 4, 5]}},
+        {"shape": "line", "points": [[-6.22, 1.8], [-9.776, 3.24]], "stroke": "$hat_ribbon", "line_width": 3.2, "line_cap": "round", "mesh": {"name": "hat", "vertices": [6, 7]}},
+        {"shape": "line", "points": [[-9.776, 3.24], [-13.332, 4.68]], "stroke": "$hat_ribbon", "line_width": 2.9, "line_cap": "round", "mesh": {"name": "hat", "vertices": [7, 8]}},
+        {"shape": "line", "points": [[-13.332, 4.68], [-16.888, 6.12]], "stroke": "$hat_ribbon", "line_width": 2.6, "line_cap": "round", "mesh": {"name": "hat", "vertices": [8, 9]}},
+        {"shape": "line", "points": [[-16.888, 6.12], [-20.444, 7.56]], "stroke": "$hat_ribbon", "line_width": 2.3, "line_cap": "round", "mesh": {"name": "hat", "vertices": [9, 10]}},
+        {"shape": "line", "points": [[-20.444, 7.56], [-24.0, 9.0]], "stroke": "$hat_ribbon", "line_width": 2.0, "line_cap": "round", "mesh": {"name": "hat", "vertices": [10, 11]}},
+        {"shape": "line", "points": [[-6.22, 1.8], [-9.776, 3.24], [-13.332, 4.68], [-16.888, 6.12], [-20.444, 7.56], [-24.0, 9.0]], "stroke": "rgba(0,0,0,0.25)", "line_width": 0.4, "line_cap": "round", "mesh": {"name": "hat", "vertices": [6, 7, 8, 9, 10, 11]}},
+        {"shape": "ellipse", "x": 0, "y": 0, "radius_x": 6.82, "radius_y": 6.82, "fill": "$hat_crown", "stroke": "$hat_edge", "line_width": 1.4},
+        {"shape": "ellipse", "x": 0, "y": 0, "radius_x": 7.02, "radius_y": 7.02, "stroke": "$hat_ribbon", "line_width": 1},
+        {"shape": "line", "points": [[-1.0, -6.52], [-4.5, -7.845]], "stroke": "$hat_feather", "line_width": 2.4, "line_cap": "round", "mesh": {"name": "hat", "vertices": [13, 14]}},
+        {"shape": "line", "points": [[-4.5, -7.845], [-8.0, -9.17]], "stroke": "$hat_feather", "line_width": 3.6, "line_cap": "round", "mesh": {"name": "hat", "vertices": [14, 15]}},
+        {"shape": "line", "points": [[-8.0, -9.17], [-11.5, -10.495]], "stroke": "$hat_feather", "line_width": 3.2, "line_cap": "round", "mesh": {"name": "hat", "vertices": [15, 16]}},
+        {"shape": "line", "points": [[-11.5, -10.495], [-15.0, -11.82]], "stroke": "$hat_feather", "line_width": 1.8, "line_cap": "round", "mesh": {"name": "hat", "vertices": [16, 17]}},
+        {"shape": "line", "points": [[-1.0, -6.52], [-4.5, -7.845], [-8.0, -9.17], [-11.5, -10.495], [-15.0, -11.82]], "stroke": "rgba(0,0,0,0.3)", "line_width": 0.35, "line_cap": "round", "mesh": {"name": "hat", "vertices": [13, 14, 15, 16, 17]}}
        ]
       }
      ]
@@ -5079,18 +5086,22 @@
    "values": {
     "hat": "#590e18",
     "hat_crown": "#70121e",
-    "hat_edge": "#1a0505"
+    "hat_edge": "#1a0505",
+    "hat_ribbon": "#e8c27a",
+    "hat_feather": "#f3e9ff"
    },
    "cloth": {
     "name": "hat",
     "joint": "head",
-    "points": [[0, 0], [0, -4]],
-    "edges": [],
-    "anchors": [0],
-    "mass": 0.03,
+    "points": [[-6.22, -1.8], [-9.976, -3.44], [-13.732, -5.08], [-17.488, -6.72], [-21.244, -8.36], [-25.0, -10.0], [-6.22, 1.8], [-9.776, 3.24], [-13.332, 4.68], [-16.888, 6.12], [-20.444, 7.56], [-24.0, 9.0], [3, -7.82], [-1.0, -6.52], [-4.5, -7.845], [-8.0, -9.17], [-11.5, -10.495], [-15.0, -11.82]],
+    "edges": [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [6, 7], [7, 8], [8, 9], [9, 10], [10, 11], [13, 14], [14, 15], [15, 16], [16, 17], [12, 14], [12, 15], [12, 16], [12, 17]],
+    "anchors": [0, 6, 12, 13],
+    "mass": 0.02,
     "radius": 0.5,
-    "damping": 10,
-    "settle": 600
+    "stiffness": 30,
+    "damping": 3,
+    "settle": 4,
+    "fall": [-250, 0]
    }
   },
   "beret": {

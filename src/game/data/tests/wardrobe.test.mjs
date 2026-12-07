@@ -157,7 +157,7 @@ test('a raised hood hides short hair and lets long hair spill out; other hats si
     person = wearing('jew_bangles', 'jew_hoops', 'jew_necklace', 'jew_sunglasses');
     assert.deepEqual(Object.keys(person.wearing).sort(), ['earrings', 'glasses', 'necklace', 'wrists']);
     person.remove();
-    person = wearing('hat_wide_brim'); assert.notEqual(physics.findCloth(person.entity, 'hat'), null, 'the wide brim rides a sprung vertex'); person.remove();
+    person = wearing('hat_wide_brim'); assert.notEqual(physics.findCloth(person.entity, 'hat'), null, 'the wide brim\'s ribbons and feather are a cloth'); person.remove();
 });
 
 test('the Crimson\'s train drags behind her on a walk and keeps its fan', () => {

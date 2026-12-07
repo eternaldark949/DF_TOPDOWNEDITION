@@ -155,8 +155,10 @@ are the source; edit them, not the classic data.
   so no grid shows) and `hair_fiber` (`$dark`, `$mid`). A wig's finish reads `$hair_dark`, `$hair_shade`, `$hair_deep`,
   `$hair_mid`, `$hair_lift` and `$hair_shine`, the shades classic took from its colour (see the cosmetics below).
   Batch five, by `accessories_kit.py` (kept with the project's tools): the hats (slot `hat`, a part `hat` on the head
-  over the crown and under nothing): `wide_brim` (`$hat`, its crown `$hat_crown`, edged `$hat_edge`; the whole hat rides a
-  sprung vertex of a cloth named `hat`, so it bobs with her steps), `beret` (slouched to her left), `cap` (its brim under a
+  over the crown and under nothing): `wide_brim` (`$hat`, its crown `$hat_crown`, edged `$hat_edge`; 0.62 of classic's size
+  and centred, so her shoulders and stride show, with two `$hat_ribbon` tails and a `$hat_feather` feather in its band, a
+  cloth named `hat` on the head that trails, falls back and swings out on turns; the feather's quill is tied to a brace so
+  it bends and springs back), `beret` (slouched to her left), `cap` (its brim under a
   black wash, a seam and a `$hat_trim` button), `beanie` (ribbed, a folded band in `$hat_trim` at the front), `hood_up`
   (its back, `hood_back`, under the head, and the hood round the face over it; it `hides` the `crown`, so short hair is
   hidden and long hair spills out below, as classic), `headband` (a band over the brow, knotted behind) and `tiara` (gold
