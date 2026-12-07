@@ -136,12 +136,14 @@ function garment(s, id) {
 }
 // Its parts and look: its own, then each garment over them in the order it was put on.
 function dress(s, { parts: rebuild = true } = {}) {
-    const parts = new Map(s.own.parts.map(part => [part.name, part])), values = { ...(s.own.look.values ?? {}) };
+    const parts = new Map(s.own.parts.map(part => [part.name, part])), values = { ...(s.own.look.values ?? {}) }, hidden = [];
     for (const { garment: id, values: own } of s.worn.values()) {
         const record = s.physics.elements.asset_library.getResource(id);
         for (const part of record.components) parts.set(part.name, part);
         Object.assign(values, record.values, own);
+        hidden.push(...record.hides ?? []);
     }
+    for (const name of hidden) parts.delete(name);   // a raised hood's hair: left out whichever garment brought it
     if (rebuild) s.entity.set('components', readComponents(structuredClone([...parts.values()])));
     s.entity.set('look', { ...s.own.look, values });
     s.entity.set(WARDROBE, { look: structuredClone(s.own.look), worn: structuredClone([...s.worn.values()]) });

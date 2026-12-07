@@ -33,7 +33,7 @@
 //                The leaves that fill a door's opening, positions as [fraction of the opening, px]
 //                from its start. A map door names the kind in its `type`. The Basement map builder
 //                has the full rules and the built-in kinds (plain, sliding, hinged, arch).
-// garment        { slot, components: [component], values?: { <name>: colour }, chain?, cloth? }
+// garment        { slot, components: [component], values?: { <name>: colour }, chain?, cloth?, hides? }
 //                Something a humanoid wears: the body parts it brings, each a component on a rig joint
 //                named as the body part it stands in for (a skirt's `pelvis`, `thigh_l` …), the colours
 //                its steps read ("$top") with their defaults, and an optional physical chain for what
@@ -42,6 +42,8 @@
 //                which move with the body. A step with `mesh: { name, vertices }` draws through the cloth's points.
 //                A cloth with `joint` rides that joint instead (hair on the head): its points are in the joint's
 //                frame, as its steps are, and it turns with it; `wiggle: { force, rate?, phase? }` sways it.
+//                `hides` names body parts (components) left out while it is worn, whoever brought them: a raised
+//                hood hides the hair's `crown`, and long hair hanging below it still shows.
 //                One garment fills one `slot`; any name is a slot.
 // body           { shoulder, shoulder_back, deltoid, chest_front, chest, upper_back, back, bust, hip_front, hip_back, hip_width, cleft, leg,
 //                  thigh, thigh_belly, calf, calf_belly, upper_arm, upper_arm_belly, forearm, forearm_belly, hand, foot }
@@ -83,7 +85,7 @@ export const STRUCTURES = Object.freeze({
     screen: 'A UI screen (context) for the Basement UI: { name, items: [{ id, type, text?, value?, position?, style?, states?, animations?, on_click?, ... }], layout?, focus?, transition?, pauses_game?, controls?, modal?, closes_on_back?, open_with?, style?, css?, layer? }. Defined with ui.define(...screensOf(registry)).',
     body: 'A humanoid\'s proportions in px: { shoulder, shoulder_back, deltoid, chest_front, chest, upper_back, back, bust: { x, y, radius, forward?, cleavage? } | null, hip_front, hip_back, hip_width, cleft, leg, thigh, calf, upper_arm, forearm ([near, belly, far] radii), thigh_belly, calf_belly, upper_arm_belly, forearm_belly (0..1), hand, foot (scale) }. Built with new humanoid(physics, { body, build }).',
     body_build: 'Changes a body: { width?, depth?, head? (scale across, front to back, of the head), scale?: { <body number>: factor } }.',
-    garment: 'Something a humanoid wears: { slot, components: [{ name, joint, layers }], values?: { <name>: colour }, chain?: { chain_id, joints, ...physical chain fields }, cloth?: { name, points, edges, anchors, joint?, wiggle?, ...cloth fields } }. Each component stands in for the body part of the same name; worn with humanoid.wear(id, { values }).',
+    garment: 'Something a humanoid wears: { slot, components: [{ name, joint, layers }], values?: { <name>: colour }, chain?: { chain_id, joints, ...physical chain fields }, cloth?: { name, points, edges, anchors, joint?, wiggle?, ...cloth fields }, hides?: [part name] }. Each component stands in for the body part of the same name, and the parts it hides are left out while it is worn; worn with humanoid.wear(id, { values }).',
     texture: 'A surface that repeats, drawn once per set of values and tiled: { size: [w, h] (world units), steps (drawing steps, "$name" read from values), values (the default colours), base (the colour shown until the tile is ready), pixels_per_unit? (default 4) }. A material repeats it with fill: { type: "pattern", texture, values?, scale?, rotation?, offset? }.',
 });
 
@@ -368,12 +370,12 @@ export function validateFont(resource, where = 'font') {
     if (resource.style !== undefined && !['normal', 'italic', 'oblique'].includes(resource.style)) fail(where, 'style is normal, italic or oblique');
     return resource;
 }
-const GARMENT_FIELDS = ['kind', 'slot', 'components', 'values', 'chain', 'cloth'];
+const GARMENT_FIELDS = ['kind', 'slot', 'components', 'values', 'chain', 'cloth', 'hides'];
 const CLOTH_FIELDS = ['name', 'points', 'edges', 'anchors', 'mass', 'radius', 'stiffness', 'damping', 'settle', 'slack', 'wind', 'collide', 'joint', 'wiggle'];
 /** Throws unless `garment` is a garment: a slot, its components on rig joints, colour values and an optional chain. Returns it. */
 export function validateGarment(garment, where = 'garment') {
-    if (!plain(garment)) fail(where, 'a garment is { slot, components, values?, chain?, cloth? }');
-    for (const key of Object.keys(garment)) if (!GARMENT_FIELDS.includes(key)) fail(where, `unknown field ${key} (a garment holds slot, components, values, chain, cloth)`);
+    if (!plain(garment)) fail(where, 'a garment is { slot, components, values?, chain?, cloth?, hides? }');
+    for (const key of Object.keys(garment)) if (!GARMENT_FIELDS.includes(key)) fail(where, `unknown field ${key} (a garment holds slot, components, values, chain, cloth, hides)`);
     if (!name(garment.slot)) fail(where, 'slot names what it fills (top, bottom, shoes, hair …)');
     if (!Array.isArray(garment.components) || !garment.components.length) fail(where, 'components lists the body parts it brings');
     let parts;
@@ -383,6 +385,7 @@ export function validateGarment(garment, where = 'garment') {
         if (!plain(garment.values)) fail(where, 'values are { name: colour }');
         for (const [key, value] of Object.entries(garment.values)) if (typeof value !== 'string' || !COLOR.test(value.trim())) fail(where, `value ${key} is a colour`);
     }
+    if (garment.hides !== undefined && !(Array.isArray(garment.hides) && garment.hides.every(name))) fail(where, 'hides lists the names of the body parts it hides');
     if (garment.chain !== undefined) {
         const { chain } = garment;
         if (!plain(chain) || !name(chain.chain_id) || !Array.isArray(chain.joints) || chain.joints.length < 2 || !chain.joints.every(name)) fail(where, 'chain is { chain_id, joints: [two or more joint names], ... }');
