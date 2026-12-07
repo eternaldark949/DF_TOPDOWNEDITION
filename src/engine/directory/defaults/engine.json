@@ -958,7 +958,7 @@
   },
   "body_female": {
    "kind": "body",
-   "walk": { "pelvis_turn": 0.141, "shoulder_turn": 0.062, "hip_sway": 0.86 },
+   "walk": { "pelvis_turn": 0.141, "shoulder_turn": 0.124, "hip_sway": 0.86 },
    "shoulder": 10.5,
    "shoulder_back": 1.5,
    "deltoid": 4.0,
