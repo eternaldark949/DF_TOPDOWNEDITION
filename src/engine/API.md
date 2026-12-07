@@ -465,6 +465,7 @@ ui.on('set', ({ path, value }) => settings.apply(path, value));
 | `ui.define(...screens)` | Adds screens from data (`screensOf(registry)` gives a registry's) |
 | `ui.open(name, data)` / `ui.back()` / `ui.close(name)` | Moves along the stack, with each screen's transitions |
 | `ui.focus(item)` / `ui.get(item)` / `ui.set(item, key, value)` / `ui.press(item)` | Reads or changes an item live |
+| Item switches `enabled`, `visible`, `active` and style values | Each a value or a `"{path}"` read live: `active` marks an item on (a chosen tab, a worn piece), a style can read `"{item.swatch}"` |
 | `ui.setValue(path, value)` / `ui.getValue(path)` / `ui.provide(name, source)` | The values items read: a store, plus live game data by name |
 | `ui.on(event, fn)` | The game's own events (`{event: "save"}`) and `open`, `close`, `focus`, `click`, `change`, `set` |
 | `ui.addFonts(...fonts)` | Loads fonts (`fontsOf(registry)`) |
