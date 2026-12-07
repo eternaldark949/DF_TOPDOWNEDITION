@@ -287,3 +287,23 @@ test('a sweep of two close shapes, one turning fast, ends in a contact or a clea
     let contact; assert.doesNotThrow(() => { contact = p.predictCollision({ body_a: a, body_b: b, seconds: 2 }); });
     assert.ok(contact && contact.seconds < .1, 'touching (a hair apart) counts from the start');
 });
+test('a cloth on a joint rides that joint: its anchors and rest shape turn with it, at its size when made, and a wiggle keeps it moving', () => {
+    const p = new physicsSystem(), actor = p.createEntity({ kind: 'character', position: [10, 0] });
+    const rig = p.rigs.createRig(actor, { definition: { rig_id: 'head_rig', joints: [{ name: 'root' }, { name: 'head', parent: 'root', position: [5, 0] }] } });
+    const hair = p.createCloth({ owner: actor, joint: 'head', points: [[-2, 0], [-6, 0], [-10, 0]], anchors: [0], edges: [[0, 1], [1, 2]], settle: 200, damping: 8 });
+    step(p, 60); let [root, , tip] = p.getClothState(hair);
+    close(root.position[0], 13); close(tip.position[0], 5, 0.05);   // 5 ahead of the body, the strand hanging back 8 more
+    rig.setProceduralPose({ head: { rotation: Math.PI / 2 } }); step(p, 120);
+    [root, , tip] = p.getClothState(hair);
+    close(root.position[0], 15); close(root.position[1], -2); close(tip.position[1], -10, 0.1);   // turned a quarter with the head
+    rig.setProceduralPose({ head: { scale: [2, 2] } });   // made on a bigger head (a build), it is that much bigger
+    const big = p.createCloth({ owner: actor, joint: 'head', points: [[-2, 0], [-6, 0]], anchors: [0], edges: [[0, 1]], settle: 200, damping: 8 });
+    step(p, 120); close(p.getClothState(big)[1].position[0], 3, 0.05);
+    assert.throws(() => p.createCloth({ points: [[0, 0]], joint: 'head' }), /joint/);
+    assert.throws(() => p.createCloth({ owner: actor, points: [[0, 0], [1, 0]], edges: [[0, 1]], wiggle: { force: 1, speed: 2 } }), /wiggle/);
+    const wiggly = p.createCloth({ owner: actor, joint: 'head', points: [[-2, 0], [-6, 0]], anchors: [0], edges: [[0, 1]], settle: 200, damping: 8, wiggle: { force: 300 } });
+    const ys = []; for (let i = 0; i < 120; i++) { step(p); ys.push(p.getClothState(wiggly)[1].position[1]); }
+    assert.ok(Math.max(...ys) - Math.min(...ys) > 0.5, 'it sways from side to side');
+    const saved = p.savePhysicsState(), q = new physicsSystem(); q.loadPhysicsState(saved);
+    step(p, 5); step(q, 5); assert.deepEqual(q.getClothState(hair), p.getClothState(hair));
+});

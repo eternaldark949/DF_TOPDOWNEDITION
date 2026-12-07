@@ -47,7 +47,9 @@ test('the preview boots, loads every map and travels between the apartment and t
         await hair.click();
         await page.evaluate(() => { preview.ui.setValue('wardrobe.outfit', 'outfit_sorcerer_long'); preview.ui.setValue('wardrobe.skin', 'skin_ebony'); });
         await page.waitForFunction(() => /Street Sorcerer \(Long Sleeve\)/.test(document.querySelector('[data-ui="pause.settings"] [data-ui-item="wardrobe_outfit"]').textContent));
-        assert.match(await hair.textContent(), /Sorcerer's Tail/);
+        assert.match(await hair.textContent(), /Midnight Afro/, 'the first wig in the catalog');
+        await page.evaluate(() => preview.ui.setValue('wardrobe.hair', 'wig_ponytail_black'));
+        await page.waitForFunction(() => /Sorcerer's Tail/.test(document.querySelector('[data-ui="pause.settings"] [data-ui-item="wardrobe_hair"]').textContent));
         await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForFunction(() => !preview.ui.isOpen('pause'));
         assert.deepEqual(await screens(), { stack: ['hud'], paused: false, input: 'gameplay' });
         assert.equal(await page.evaluate(() => document.querySelector('[data-ui-item="location"]').textContent), 'Silver Queen Apartments', 'the HUD reads the place it is in');

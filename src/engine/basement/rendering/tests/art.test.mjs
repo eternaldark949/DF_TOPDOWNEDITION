@@ -101,3 +101,12 @@ test('a drawing is data: steps in local space, groups, and $values from a look',
     assert.throws(()=>new artScene().draw([{shape:'star'}]),/Unknown drawing shape: star/);
     assert.throws(()=>new artScene().draw(drawing,{values:{body:'#000'}}),/reads \$lamp/);
 });
+
+test('a line drawn with an offset runs that far beside its path, eased from start to end', () => {
+    const path = [[0, 0], [10, 0], [10, 10]], shifted = new artScene().drawLine({ points: path, offset: [2, 1] }).finish();
+    // beside a path along +x is +y; the middle vertex goes along the normal of the chord through its neighbours, eased halfway (1.5)
+    const k = 1.5 / Math.SQRT2, expected = new artScene().drawLine({ points: [[0, 2], [10 - k, k], [9, 10]] }).finish();
+    assert.deepEqual(shifted[0].geometry, expected[0].geometry);
+    assert.deepEqual(new artScene().drawLine({ points: path, offset: 0 }).finish()[0].geometry, new artScene().drawLine({ points: path }).finish()[0].geometry);
+    assert.throws(() => new artScene().drawLine({ points: path, offset: 'wide' }), /offset/);
+});

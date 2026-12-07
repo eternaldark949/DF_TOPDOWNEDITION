@@ -16,6 +16,12 @@ const finite=(value,name)=>{if(!Number.isFinite(value))throw new TypeError(`Art 
 export const ellipse=(x,y,rx,ry,rotation=0,start=0,end=Math.PI*2,reverse=0)=>['ellipse',x,y,rx,ry,rotation,start,end,Number(reverse)];
 export const circle=(x,y,r,start=0,end=Math.PI*2)=>ellipse(x,y,r,r,0,start,end);
 /** An open run of straight lines through `points` ([x, y] each). Stroke it; filling closes it implicitly. */
+/** `points` moved `offset` beside the path through them, along each vertex's normal (see drawLine). */
+export function beside(points,offset){
+    const [a,b]=Array.isArray(offset)?offset.map(v=>finite(v,'offset')):[finite(offset,'offset'),offset],n=points.length-1;
+    if(!Array.isArray(points)||n<1)throw new TypeError('A polyline needs two points or more');
+    return points.map((p,i)=>{const q=points[Math.max(0,i-1)],r=points[Math.min(n,i+1)],dx=r[0]-q[0],dy=r[1]-q[1],m=Math.hypot(dx,dy)||1,w=a+(b-a)*i/n;return [p[0]-dy/m*w,p[1]+dx/m*w];});
+}
 export function polyline(points){if(!Array.isArray(points)||points.length<2)throw new TypeError('A polyline needs two points or more');const out=new Array(points.length);for(let i=0;i<points.length;i++){const p=points[i];out[i]=[i?'line':'move',finite(p[0],'x'),finite(p[1],'y')];}return out;}
 /** A closed polygon through `points`. */
 export function polygon(points){if(points?.length<3)throw new TypeError('A polygon needs three points or more');return [...polyline(points),['close']];}
@@ -106,8 +112,12 @@ export class artScene{
     drawCapsule({from,to,radius,...paint}){return this.#draw(capsule(from,to,radius),paint);}
     /** A limb from `from` to `to`, `radii` [start, belly, end], swelling `belly_at` of the way along. */
     drawLimb({from,to,radii,belly_at=.3,grow=0,...paint}){return this.#draw(limb(from,to,grow?radii.map(r=>r+grow):radii,belly_at),paint);}
-    /** An open line through `points`; it is stroked (black, 1 wide, unless told). */
-    drawLine({points,...paint}){return this.#draw(polyline(points),{stroke:'#000',...paint});}
+    /**
+     * An open line through `points`; it is stroked (black, 1 wide, unless told). `offset` runs it that far beside its
+     * path, on the +y side of a path along +x (a number, or [at the start, at the end] eased along it by vertex): a strand
+     * drawn beside a lock.
+     */
+    drawLine({points,offset=0,...paint}){return this.#draw(polyline(offset?beside(points,offset):points),{stroke:'#000',...paint});}
     /** A closed polygon through `points`. */
     drawPolygon({points,...paint}){return this.#draw(polygon(points),paint);}
     /** A closed shape through `points` with its corners rounded. */

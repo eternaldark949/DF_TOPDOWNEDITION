@@ -143,7 +143,9 @@ export class renderSystem {
     /** An entity's live meshes for drawComponents: a cloth it carries (a garment's train), by name, where it is drawn now. */
     #meshes(entity,blend){
         const world=this.#world;if(!entity.body||!world.findCloth)return null;
-        return name=>{const id=world.findCloth(entity,name);return id===null?null:world.getClothState(id,[],blend).map(state=>state.position);};
+        // read once a draw: every step drawn through a cloth (hair has dozens) asks for the same points
+        const seen=new Map();
+        return name=>{if(seen.has(name))return seen.get(name);const id=world.findCloth(entity,name),points=id===null?null:world.getClothState(id,[],blend).map(state=>state.position);seen.set(name,points);return points;};
     }
     /** Draws every visible entity's look (a `drawing` asset) and its components into the open frame, at its `look.layer` and `look.depth`; a component layer's depth adds its height, so higher parts draw over lower ones. `time` (seconds of play) sets where pulsing layers are in their pulse. Returns how many entities it drew. */
     drawLooks(blend=1,{covers=null,time=0}={}){

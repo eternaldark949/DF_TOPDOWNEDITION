@@ -26,9 +26,11 @@ const BOTTOMS = ['ball_gown', 'cargo', 'joggers', 'leggings', 'long_skirt', 'mer
 // its shoes, legwear and thigh bands (batch three)
 const SHOES = ['boots', 'loafers', 'shoes', 'sneakers', 'thigh_heels'];
 const LEGWEAR = ['hose_argyle', 'hose_deco', 'hose_heart_lace', 'hose_heart_net', 'hose_net_stripe', 'hose_pointelle', 'hose_stripe', 'thigh_bands'];
-const PORTED = [...TOPS, ...BOTTOMS, ...SHOES, ...LEGWEAR].sort();
+// its wigs (batch four; the ponytail came first, with the Sorcerer)
+const HAIR = ['hair_afro', 'hair_braids', 'hair_curls', 'hair_demon_dancer', 'hair_long', 'hair_short'];
+const PORTED = [...TOPS, ...BOTTOMS, ...SHOES, ...LEGWEAR, ...HAIR].sort();
 // the part each one is sure to draw
-const DRAWS = piece => TOPS.includes(piece) ? 'torso' : BOTTOMS.includes(piece) ? 'pelvis' : SHOES.includes(piece) ? 'foot_l' : piece === 'thigh_bands' ? 'band_l' : 'hose_thigh_l';
+const DRAWS = piece => HAIR.includes(piece) ? 'head' : TOPS.includes(piece) ? 'torso' : BOTTOMS.includes(piece) ? 'pelvis' : SHOES.includes(piece) ? 'foot_l' : piece === 'thigh_bands' ? 'band_l' : 'hose_thigh_l';
 
 test('the catalog holds every classic cosmetic, with its name, category and price, and the ones made since', () => {
     validateLibrary(wardrobe); validateLibrary(cosmetics);
@@ -52,7 +54,7 @@ test('each cosmetic says what it does: garments to wear, a skin, a voice or some
     assert.equal(Object.values(items).filter(item => item.category === 'skin').length, 23);
 });
 
-test('the built garments are the Sorcerer\'s, the Glam Goddess\'s, the tops, the bottoms, the shoes and the legwear, and the Sorcerer converts to exactly its port\'s colours', () => {
+test('the built garments are the Sorcerer\'s, the Glam Goddess\'s, the tops, the bottoms, the shoes, the legwear and the wigs, and the Sorcerer converts to exactly its port\'s colours', () => {
     assert.deepEqual(registry.listResources({ kind: 'garment' }).sort(), ['wardrobe:hair_ponytail', 'wardrobe:heels', 'wardrobe:pencil_skirt', 'wardrobe:ruffle_gown', 'wardrobe:ruffle_top', 'wardrobe:sleeved_crop', ...PORTED.map(id => 'wardrobe:' + id)].sort());
     // every outfit but the Crimson (its train is batch five), and all the legwear
     assert.deepEqual(Object.entries(items).filter(([, item]) => item.wear && ready(item)).map(([id]) => id).sort(), [
@@ -61,7 +63,8 @@ test('the built garments are the Sorcerer\'s, the Glam Goddess\'s, the tops, the
         'leg_thigh_heels_velvet_red', 'leg_thigh_heels_violet', 'outfit_academy', 'outfit_academy_mono', 'outfit_amber', 'outfit_anavia',
         'outfit_angel', 'outfit_artbuilds', 'outfit_aurora', 'outfit_casual', 'outfit_glam_goddess_ivory', 'outfit_gold', 'outfit_masquerade',
         'outfit_moonlit_satin', 'outfit_neon', 'outfit_neon_siren', 'outfit_noir', 'outfit_runner', 'outfit_silver_queen', 'outfit_sorcerer',
-        'outfit_sorcerer_long', 'outfit_stealth', 'outfit_suited', 'outfit_suited_long', 'outfit_velvet_rose', 'wig_ponytail_black'
+        'outfit_sorcerer_long', 'outfit_stealth', 'outfit_suited', 'outfit_suited_long', 'outfit_velvet_rose',
+        ...Object.keys(items).filter(id => id.startsWith('wig_'))
     ].sort());
     const values = Object.assign({}, ...items.outfit_sorcerer_long.wear.map(w => w.values), ...items.wig_ponytail_black.wear.map(w => w.values));
     assert.deepEqual(values, { top: '#1a0a2a', top_seam: '#38234e', bottom: '#0a0a1a', bottom_seam: '#29253b', shoes: '#2a1a3a', shoes_sheen: '#69507d', hair: '#0a0008', hair_sheen: '#35223b', hair_tie: '#1e0c24' });
@@ -97,7 +100,7 @@ test('the ruffle top fits any body: drawn on every engine body, with and without
     }
 });
 
-test('every top, bottom, shoe and legwear dresses every engine body in the colours of a cosmetic that wears it, and draws; a hem trails its cloth', () => {
+test('every top, bottom, shoe, legwear and wig dresses every engine body in the colours of a cosmetic that wears it, and draws; a hem trails its cloth', () => {
     const physics = new physicsSystem({ asset_library: registry });
     const worn = new Map();   // each top once, with the first cosmetic that wears it
     for (const [id, item] of Object.entries(items)) for (const w of item.wear ?? []) { const piece = w.garment.split(':')[1]; if (PORTED.includes(piece) && !worn.has(piece)) worn.set(piece, [id, w]); }
@@ -110,6 +113,22 @@ test('every top, bottom, shoe and legwear dresses every engine body in the colou
         const drawn = drawComponents(person.entity, registry, 1, { joints: name => pose[name] });
         assert.ok(drawn.some(part => part.component === DRAWS(garment.split(':')[1]) && part.packets.length), `${id} on ${body}`);
         for (const [name, value] of Object.entries(values)) assert.equal(person.entity.get('look').values[name], value, `${id} ${name}`);
+        person.remove();
+    }
+});
+
+test('loose hair rides the head: its strands turn with the head and hang back behind it, and the demon dancer\'s tendrils never settle', () => {
+    const physics = new physicsSystem({ asset_library: registry });
+    for (const style of ['long', 'braids', 'demon_dancer', 'afro']) {
+        const person = new humanoid(physics, { template: 'wardrobe:preview_walker', position: [0, 0] }).wear(`wardrobe:hair_${style}`, items[Object.keys(items).find(id => items[id].wear?.[0].garment === `wardrobe:hair_${style}`)].wear[0].values);
+        const cloth = physics.findCloth(person.entity, 'hair'), { points, anchors } = registry.getResource(`wardrobe:hair_${style}`).cloth;
+        for (let s = 0; s < 120; s++) physics.updateState(1 / 60);
+        const head = () => physics.rigs.getPose(person.entity, { world_space: true }).joints.head, at = () => physics.getClothState(cloth).map(b => b.position);
+        // where each vertex lies at rest, through the head joint
+        const rest = i => { const { position: [x, y], rotation: a } = head(), [px, py] = points[i]; return [x + px * Math.cos(a) - py * Math.sin(a), y + px * Math.sin(a) + py * Math.cos(a)]; };
+        for (const i of anchors) { const off = Math.hypot(...at()[i].map((v, k) => v - rest(i)[k])); assert.ok(off < .05, `${style}: root ${i} on the head (${off})`); }
+        const tip = points.length - 1, d = Math.hypot(...at()[tip].map((v, k) => v - rest(tip)[k]));
+        assert.ok(style === 'demon_dancer' ? d > .05 : d < 1.5, `${style}: the last vertex ${style === 'demon_dancer' ? 'wiggles' : 'settles'} (${d.toFixed(3)} px off its rest)`);
         person.remove();
     }
 });
