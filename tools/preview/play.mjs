@@ -32,9 +32,14 @@ export async function bootPreview({ libraries, hud }) {
     });
     const { physics, camera, render, controls } = engine.basement;
     await render.setRenderer('canvas');
+    // Frames start from the page's own colour (shell.html's --bg) rather than see-through: it looks the same, and an
+    // opaque frame spares the night's grade two copies of the whole screen each frame.
+    render.setBackground('#07060b');
     const stage = document.getElementById('stage'), visible = window.visualViewport;
     const fit = () => {
-        const { width, height } = stage.getBoundingClientRect(), pixel_ratio = Math.min(devicePixelRatio || 1, 2);
+        // The screen's pixels a CSS pixel, up to the Resolution setting's cap: classic drew one a CSS pixel; a high-DPI
+        // screen at 2 draws four times the pixels, and every layer and screen effect costs that much more.
+        const { width, height } = stage.getBoundingClientRect(), pixel_ratio = Math.min(devicePixelRatio || 1, engine.ui.getValue('options.resolution') ?? 2);
         const old = camera.viewport;
         if (width >= 1 && height >= 1 && (width !== old.width || height !== old.height || pixel_ratio !== old.pixel_ratio)) {
             render.resize({ width, height, pixel_ratio });
@@ -90,7 +95,7 @@ export async function bootPreview({ libraries, hud }) {
     ui.setValue('saves', { can_save: true, slots: saveSlots() });
     ui.setValue('loot', { prompt: '', notice: '' });
     const grain = filmGrainOf(registry);   // the game's film grain, on by default as classic's was; the settings switch it
-    ui.setValue('options', { time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', dev_bar: true, film_grain: !!grain });
+    ui.setValue('options', { time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 2, dev_bar: true, film_grain: !!grain });
     ui.setGrain(grain);
     ui.setValue('preview_weapon', 'none');
     const weapons = previewWeapons(engine, registry, person);
@@ -101,6 +106,7 @@ export async function bootPreview({ libraries, hud }) {
         if (path === 'options.weather' && engine.weather.state !== value) engine.weather.set(value, 'normal');
         if (path === 'options.zoom' && ZOOMS[zoom] !== value) setZoom(ZOOMS.indexOf(value));
         if (path === 'options.renderer' && render.renderer_id !== value) switchRenderer(value).then(id => hud.rendered(id), error => { hud.error(error); ui.setValue('options.renderer', render.renderer_id); });
+        if (path === 'options.resolution') fit();
         if (path === 'options.dev_bar') document.body.classList.toggle('no-bar', !value);
     });
     ui.on('new_game', () => { loot.restore(null); ui.close('main'); });
