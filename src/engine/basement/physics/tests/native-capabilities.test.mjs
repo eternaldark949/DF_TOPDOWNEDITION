@@ -307,3 +307,18 @@ test('a cloth on a joint rides that joint: its anchors and rest shape turn with 
     const saved = p.savePhysicsState(), q = new physicsSystem(); q.loadPhysicsState(saved);
     step(p, 5); step(q, 5); assert.deepEqual(q.getClothState(hair), p.getClothState(hair));
 });
+
+test('a cloth that falls comes to lie behind its owner, whichever way it faces', () => {
+    const p = new physicsSystem(), actor = p.createEntity({ kind: 'character', position: [0, 0], rotation: Math.PI / 2 });
+    // laid out to its owner's side, nothing holding it there: it swings round behind (-x its owner's way, -y here)
+    const hair = p.createCloth({ owner: actor, points: [[0, 0], [0, 4], [0, 8]], anchors: [0], edges: [[0, 1], [1, 2]], damping: 6, fall: [-300, 0] });
+    step(p, 240); let tip = p.getClothState(hair)[2].position;
+    close(tip[0], 0, 0.1); close(tip[1], -8, 0.1);
+    const settled = p.createCloth({ owner: actor, points: [[0, 0], [0, 4]], anchors: [0], edges: [[0, 1]], damping: 6, settle: 300, fall: [-300, 0] });
+    step(p, 240); tip = p.getClothState(settled)[1].position;
+    assert.ok(tip[0] < -3 && tip[1] < -0.5, 'a settle holds it near its rest shape, pulled the way it falls');
+    assert.throws(() => p.createCloth({ owner: actor, points: [[0, 0], [1, 0]], edges: [[0, 1]], fall: [1] }), /vector|2/i);
+    const saved = p.savePhysicsState(), q = new physicsSystem(); q.loadPhysicsState(saved);
+    p.updateEntity?.(actor, { rotation: 0 }); step(p, 5); step(q, 5);
+    assert.deepEqual(q.getClothState(hair).map(b => b.position), p.getClothState(hair).map(b => b.position));
+});

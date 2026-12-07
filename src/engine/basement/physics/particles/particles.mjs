@@ -64,7 +64,7 @@ export class particlePhysics {
         const anchor_set = new Set(anchors);
         const mass = number(packet.mass ?? 0.1, 'mass', 1e-7), radius = number(packet.radius ?? 0.2, 'radius', 1e-7);
         const stiffness = number(packet.stiffness ?? 30, 'stiffness', 0), damping = number(packet.damping ?? 3, 'damping', 0), wind = vector(packet.wind ?? [0, 0]);
-        const settle = number(packet.settle ?? 0, 'settle', 0), slack = packet.slack ?? false, name = packet.name ?? null, joint = packet.joint ?? null, wiggle = readWiggle(packet.wiggle);
+        const settle = number(packet.settle ?? 0, 'settle', 0), slack = packet.slack ?? false, name = packet.name ?? null, joint = packet.joint ?? null, wiggle = readWiggle(packet.wiggle), fall = packet.fall === undefined || packet.fall === null ? null : vector(packet.fall);
         if (typeof slack !== 'boolean') throw new TypeError('Cloth slack must be a boolean');
         if (name !== null && (typeof name !== 'string' || !name)) throw new TypeError('A cloth name is a string');
         const owner = packet.owner ? this.world._record(packet.owner.body ?? packet.owner) : null;
@@ -83,7 +83,7 @@ export class particlePhysics {
                 axis_lock: { rotation: true }, linear_damping: damping,
             }));
             for (const [a, b] of edges) constraints.push(this.world.createConstraint({ constraint_type: 'distance', body_a: bodies[a], body_b: bodies[b], rest_length: length(sub(at(points[a]), at(points[b]))), stiffness, slack }));
-            const cloth = { bodies, constraints, anchors, local_points, owner_id: owner?.id ?? null, wind, settle, name, ...(joint !== null ? { joint } : {}), ...(wiggle ? { wiggle } : {}) };
+            const cloth = { bodies, constraints, anchors, local_points, owner_id: owner?.id ?? null, wind, settle, name, ...(joint !== null ? { joint } : {}), ...(wiggle ? { wiggle } : {}), ...(fall && length(fall) ? { fall } : {}) };
             this.cloths.set(id, cloth); this._indexCloth(id, cloth); return id;
         } catch (error) { for (const c of constraints) this.world.removeConstraint(c); for (const b of bodies) this.world.removeBody(b); throw error; }
     }
@@ -169,10 +169,14 @@ export class particlePhysics {
             const frame = home ? [...c.frame, ...ahead] : null, turn = home ? home.rotation + home.angular_velocity * seconds : 0;
             // Wiggling: a push across the cloth's frame, a wave along its vertices (`rate` radians a second, `phase` a vertex).
             const w = c.wiggle, side = w && owner ? rotate(c.frame ? norm([c.frame[2], c.frame[3]]) : [0, 1], this.world._record(owner).rotation) : w ? [0, 1] : null;
+            // Falling: a steady pull, per second squared, the way its owner faces (or the world's way without one), so a
+            // cloth no other force holds up comes to lie that way: hair down its owner's back.
+            const fall = c.fall ? owner ? rotate(c.fall, this.world._record(owner).rotation) : c.fall : null;
             for (const [i, b] of c.bodies.entries()) {
                 const r = this.world._record(b);
                 if (r.config.physics_type === 'static') continue;
                 r.force = add(r.force, c.wind);
+                if (fall) r.force = add(r.force, [fall[0] * r.config.mass, fall[1] * r.config.mass]);
                 // Settling: each free point is pulled back toward where it lies on its owner at rest, as a spring of
                 // `settle` per second squared, so a train fans out again behind someone who stops.
                 if (home) { const [x, y] = place(frame, c.local_points[i], turn), k = c.settle * r.config.mass; r.force = add(r.force, [(x - r.position[0]) * k, (y - r.position[1]) * k]); }

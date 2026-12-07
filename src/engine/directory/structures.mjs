@@ -42,6 +42,7 @@
 //                which move with the body. A step with `mesh: { name, vertices }` draws through the cloth's points.
 //                A cloth with `joint` rides that joint instead (hair on the head): its points are in the joint's
 //                frame, as its steps are, and it turns with it; `wiggle: { force, rate?, phase? }` sways it.
+//                `fall: [x, y]` pulls it the way the body faces, per second squared (hair lies down its back).
 //                `hides` names body parts (components) left out while it is worn, whoever brought them: a raised
 //                hood hides the hair's `crown`, and long hair hanging below it still shows.
 //                One garment fills one `slot`; any name is a slot.
@@ -85,7 +86,7 @@ export const STRUCTURES = Object.freeze({
     screen: 'A UI screen (context) for the Basement UI: { name, items: [{ id, type, text?, value?, position?, style?, states?, animations?, on_click?, ... }], layout?, focus?, transition?, pauses_game?, controls?, modal?, closes_on_back?, open_with?, style?, css?, layer? }. Defined with ui.define(...screensOf(registry)).',
     body: 'A humanoid\'s proportions in px: { shoulder, shoulder_back, deltoid, chest_front, chest, upper_back, back, bust: { x, y, radius, forward?, cleavage? } | null, hip_front, hip_back, hip_width, cleft, leg, thigh, calf, upper_arm, forearm ([near, belly, far] radii), thigh_belly, calf_belly, upper_arm_belly, forearm_belly (0..1), hand, foot (scale) }. Built with new humanoid(physics, { body, build }).',
     body_build: 'Changes a body: { width?, depth?, head? (scale across, front to back, of the head), scale?: { <body number>: factor } }.',
-    garment: 'Something a humanoid wears: { slot, components: [{ name, joint, layers }], values?: { <name>: colour }, chain?: { chain_id, joints, ...physical chain fields }, cloth?: { name, points, edges, anchors, joint?, wiggle?, ...cloth fields }, hides?: [part name] }. Each component stands in for the body part of the same name, and the parts it hides are left out while it is worn; worn with humanoid.wear(id, { values }).',
+    garment: 'Something a humanoid wears: { slot, components: [{ name, joint, layers }], values?: { <name>: colour }, chain?: { chain_id, joints, ...physical chain fields }, cloth?: { name, points, edges, anchors, joint?, wiggle?, fall?, ...cloth fields }, hides?: [part name] }. Each component stands in for the body part of the same name, and the parts it hides are left out while it is worn; worn with humanoid.wear(id, { values }).',
     texture: 'A surface that repeats, drawn once per set of values and tiled: { size: [w, h] (world units), steps (drawing steps, "$name" read from values), values (the default colours), base (the colour shown until the tile is ready), pixels_per_unit? (default 4) }. A material repeats it with fill: { type: "pattern", texture, values?, scale?, rotation?, offset? }.',
 });
 
@@ -371,7 +372,7 @@ export function validateFont(resource, where = 'font') {
     return resource;
 }
 const GARMENT_FIELDS = ['kind', 'slot', 'components', 'values', 'chain', 'cloth', 'hides'];
-const CLOTH_FIELDS = ['name', 'points', 'edges', 'anchors', 'mass', 'radius', 'stiffness', 'damping', 'settle', 'slack', 'wind', 'collide', 'joint', 'wiggle'];
+const CLOTH_FIELDS = ['name', 'points', 'edges', 'anchors', 'mass', 'radius', 'stiffness', 'damping', 'settle', 'slack', 'wind', 'collide', 'joint', 'wiggle', 'fall'];
 /** Throws unless `garment` is a garment: a slot, its components on rig joints, colour values and an optional chain. Returns it. */
 export function validateGarment(garment, where = 'garment') {
     if (!plain(garment)) fail(where, 'a garment is { slot, components, values?, chain?, cloth?, hides? }');
@@ -405,6 +406,7 @@ export function validateGarment(garment, where = 'garment') {
         if (cloth.joint !== undefined && !name(cloth.joint)) fail(where, 'cloth.joint names the joint the cloth rides');
         if (cloth.wiggle !== undefined && !(plain(cloth.wiggle) && Object.keys(cloth.wiggle).every(k => ['force', 'rate', 'phase'].includes(k)) && Number.isFinite(cloth.wiggle.force) && cloth.wiggle.force >= 0
             && ['rate', 'phase'].every(k => cloth.wiggle[k] === undefined || Number.isFinite(cloth.wiggle[k])))) fail(where, 'cloth.wiggle is { force, rate?, phase? }');
+        if (cloth.fall !== undefined && !(Array.isArray(cloth.fall) && cloth.fall.length === 2 && cloth.fall.every(Number.isFinite))) fail(where, 'cloth.fall is [x, y], a pull per second squared the way its owner faces');
     }
     return garment;
 }

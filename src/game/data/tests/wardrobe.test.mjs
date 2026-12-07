@@ -121,7 +121,7 @@ test('every top, bottom, shoe, legwear, wig, hat, piece of jewelry and the train
     }
 });
 
-test('loose hair rides the head: its strands turn with the head and hang back behind it, and the demon dancer\'s tendrils never settle', () => {
+test('loose hair rides the head: its strands turn with the head and fall down her back, and the demon dancer\'s tendrils never settle', () => {
     const physics = new physicsSystem({ asset_library: registry });
     for (const style of ['long', 'braids', 'demon_dancer', 'afro']) {
         const person = new humanoid(physics, { template: 'wardrobe:preview_walker', position: [0, 0] }).wear(`wardrobe:hair_${style}`, items[Object.keys(items).find(id => items[id].wear?.[0].garment === `wardrobe:hair_${style}`)].wear[0].values);
@@ -131,8 +131,13 @@ test('loose hair rides the head: its strands turn with the head and hang back be
         // where each vertex lies at rest, through the head joint
         const rest = i => { const { position: [x, y], rotation: a } = head(), [px, py] = points[i]; return [x + px * Math.cos(a) - py * Math.sin(a), y + px * Math.sin(a) + py * Math.cos(a)]; };
         for (const i of anchors) { const off = Math.hypot(...at()[i].map((v, k) => v - rest(i)[k])); assert.ok(off < .05, `${style}: root ${i} on the head (${off})`); }
-        const tip = points.length - 1, d = Math.hypot(...at()[tip].map((v, k) => v - rest(tip)[k]));
-        assert.ok(style === 'demon_dancer' ? d > .05 : d < 1.5, `${style}: the last vertex ${style === 'demon_dancer' ? 'wiggles' : 'settles'} (${d.toFixed(3)} px off its rest)`);
+        const tip = points.length - 1, was = at()[tip]; physics.updateState(1 / 60);
+        const moved = Math.hypot(...at()[tip].map((v, k) => v - was[k]));
+        assert.ok(style === 'demon_dancer' ? moved > .001 : moved < .05, `${style}: the last vertex ${style === 'demon_dancer' ? 'wiggles' : 'comes to rest'} (${moved.toFixed(4)} px a step)`);
+        // a strand falls down her back: its tip behind its root, the way she faces (+x at rotation 0)
+        const fall = registry.getResource(`wardrobe:hair_${style}`).cloth.fall;
+        if (fall) assert.ok(at()[tip][0] < at()[anchors[anchors.length - 1]][0] - 5, `${style}: the last strand lies behind its root`);
+        else { const d = Math.hypot(...at()[tip].map((v, k) => v - rest(tip)[k])); assert.ok(d < 1.5, `${style}: the last lobe settles (${d.toFixed(3)} px off its rest)`); }
         person.remove();
     }
 });

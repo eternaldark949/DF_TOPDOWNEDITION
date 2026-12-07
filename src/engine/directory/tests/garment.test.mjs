@@ -14,7 +14,7 @@ test('a garment is a slot, its parts on rig joints, colour values, an optional c
     assert.equal(validateGarment(vest), vest, 'lengths may be written in cm');
     assert.ok(validateGarment({ ...vest, chain: { chain_id: 'tail', joints: ['a', 'b'], radius: 1 } }));
     assert.ok(validateGarment({ ...vest, cloth: { ...train, settle: 5, slack: true, damping: 4 } }));
-    assert.ok(validateGarment({ ...vest, cloth: { ...train, joint: 'head', wiggle: { force: 400, rate: 5, phase: .9 } } }));
+    assert.ok(validateGarment({ ...vest, cloth: { ...train, joint: 'head', wiggle: { force: 400, rate: 5, phase: .9 }, fall: [-900, 0] } }));
     assert.ok(validateGarment({ ...vest, hides: ['crown'] }), 'hides names the parts it hides');
     const registry = createEngineRegistry({ libraries: [library({ vest })] });
     assert.equal(registry.getResource('closet:vest').components[0].layers[0].thickness, 26, 'registered in world units');
@@ -38,7 +38,8 @@ test('a malformed garment is refused when its library is registered', () => {
         odd_wiggle: { ...vest, cloth: { ...train, wiggle: { force: 1, speed: 2 } } },
         backward_wiggle: { ...vest, cloth: { ...train, wiggle: { force: -1 } } },
         hides_a_word: { ...vest, hides: 'crown' },
-        hides_nameless: { ...vest, hides: [''] }
+        hides_nameless: { ...vest, hides: [''] },
+        odd_fall: { ...vest, cloth: { ...train, fall: -900 } }
     };
     for (const [id, garment] of Object.entries(bad)) {
         assert.throws(() => validateGarment(garment, id), new RegExp(id), id);
