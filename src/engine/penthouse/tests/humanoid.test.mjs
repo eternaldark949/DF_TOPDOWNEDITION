@@ -25,7 +25,7 @@ test('a humanoid boots on the engine defaults with a body, a rig and an idle pos
     const drawn = drawComponents(person.entity, p.elements.asset_library, 1, { joints: name => p.rigs.getPose(person.entity, { world_space: true }).joints[name] });
     assert.deepEqual(drawn.map(part => part.component).slice(0, 2), ['foot_l', 'foot_r'], 'drawn lowest first');
     const order = drawn.map(part => part.component);
-    assert.deepEqual(order.slice(-2), ['head', 'head'], 'the head, then the hair over it, on top');
+    assert.deepEqual(order.slice(-2), ['head', 'crown'], 'the head, then the hair (its crown) over it, on top');
     assert.ok(order.indexOf('pelvis') < order.indexOf('torso') && order.indexOf('torso') < order.indexOf('shoulder_l'), 'the pelvis under the torso, the shoulder caps over it');
     for (const part of ['thigh_l', 'shin_r', 'pelvis', 'shoulder_r', 'upper_arm_l', 'forearm_r', 'hand_l']) assert.ok(order.includes(part), `it has a ${part}`);
     const head = drawn.find(part => part.component === 'head'), headJoint = p.rigs.getPose(person.entity, { world_space: true }).joints.head;

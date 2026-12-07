@@ -3,7 +3,7 @@
 // the menu actions move focus and press items; items read live values ("{player.money}") and do what their data
 // says ({open}, {back}, {close}, {event}, {set}, {focus}). It works without a page (the state alone, for tests and
 // servers); given a root element it draws every screen as page elements with CSS through uiView.
-import { readScreen, readAction, FOCUSABLE, UI_BINDINGS, UI_ACTIONS } from './values.mjs';
+import { readScreen, readAction, readGrain, FOCUSABLE, UI_BINDINGS, UI_ACTIONS } from './values.mjs';
 import { uiView } from './ui-view.mjs';
 
 const TEMPLATE = /\{([a-z_][a-z0-9_]*(?:\.[a-z0-9_]+)*)\}/gi;
@@ -13,7 +13,7 @@ const shown = v => v === undefined || v === null ? '' : typeof v === 'number' ? 
 
 export class uiSystem {
     #screens = new Map(); #stack = []; #listeners = new Map(); #providers = new Map(); #store; #controls; #pause; #view = null;
-    #base_input = null; #disposed = false; #serial = 0;
+    #base_input = null; #disposed = false; #serial = 0; #grain = null;
 
     /**
      * `controls` is the engine's controlSystem (menu actions are read from it and its `menu` input context is used
@@ -91,7 +91,7 @@ export class uiSystem {
     /** An item as it is now: { id, type, text, value, enabled, visible, focused, hovered, pressed }. */
     get(id, screen = null) {
         const [s, node] = this.#find(id, screen);
-        return Object.freeze({ id: node.id, type: node.def.type, screen: s.name, text: node.text, value: node.value, enabled: node.enabled, visible: node.visible, focused: s.focus === node, hovered: !!node.hovered, pressed: !!node.pressed, count: node.children.length });
+        return Object.freeze({ id: node.id, type: node.def.type, screen: s.name, text: node.text, value: node.value, enabled: node.enabled, visible: node.visible, active: node.active, focused: s.focus === node, hovered: !!node.hovered, pressed: !!node.pressed, count: node.children.length });
     }
     /** Changes an item live: any of its data fields (text, value, enabled, visible, style, states, on_click, …). */
     set(id, key, value, screen = null) {
@@ -104,6 +104,13 @@ export class uiSystem {
     /** Presses an item as a click would (for touch screens, tests and scripted UI). */
     press(id, screen = null) { const [s, node] = this.#find(id, screen); return this.#activate(s, node); }
 
+    /**
+     * Film grain over the game picture, under the screens (`readGrain`: { amount, size, fps }), or null for none. On a
+     * page it is a layer the browser lays over the game and moves itself, so it costs the game's frame nothing.
+     */
+    setGrain(grain) { this.#grain = grain === null || grain === false ? null : readGrain(grain); this.#view?.setGrain(this.#grain); return this; }
+    /** The film grain set, or null. */
+    get grain() { return this.#grain; }
     /** Loads fonts for the screens' CSS: each { family, src, weight?, style? }. Without a page it does nothing. Resolves when all can be drawn. */
     async addFonts(...fonts) {
         this.#live();
@@ -174,8 +181,9 @@ export class uiSystem {
         throw new TypeError(`No open screen has an item ${id}`);
     }
     #node(screen, def, parent, entry = null, index = 0) {
-        const id = entry ? `${parent.id}.${index}` : def.id;
-        const node = { id, def, parent, entry, index, children: [], text: '', value: undefined, enabled: true, visible: true, source: undefined, hovered: false, pressed: false, rendered: null, element: null };
+        // A list entry is `<list>.<index>`; an item inside an entry is `<list>.<index>.<its id>`, so every entry's parts are its own.
+        const id = entry ? `${parent.id}.${index}` : parent && this.#entry(parent) ? `${parent.id}.${def.id}` : def.id;
+        const node = { id, def, parent, entry, index, children: [], text: '', value: undefined, enabled: true, visible: true, active: false, style: undefined, source: undefined, hovered: false, pressed: false, rendered: null, element: null };
         screen.nodes.set(id, node);
         if (def.items) node.children = def.items.map(child => this.#node(screen, child, node));
         return node;
@@ -209,6 +217,9 @@ export class uiSystem {
                 if (bound || first || node.value === undefined) node.value = v ?? (d.type === 'toggle' ? false : d.type === 'slider' ? (d.choices ? this.#choice(d.choices[0]) : d.min) : d.type === 'input' ? '' : v);
             }
             node.text = d.text === undefined ? '' : shown(this.#resolve(screen, node, d.text));
+            // On (a toggle that is on, the tab that is chosen, the piece that is worn): its own switch, else a toggle's value.
+            node.active = d.active === undefined ? d.type === 'toggle' && !!node.value : !!this.#resolve(screen, node, d.active);
+            node.style = d.style && Object.fromEntries(Object.entries(d.style).map(([k, v]) => [k, shown(this.#resolve(screen, node, v))]));
             if (d.from !== undefined) {
                 const list = this.#resolve(screen, node, d.from), entries = Array.isArray(list) ? list : [];
                 if (entries !== node.source || entries.length !== node.children.length) {
@@ -241,9 +252,13 @@ export class uiSystem {
         const order = this.#order(screen); if (!order.length) return;
         const at = order.indexOf(screen.focus), layout = screen.focus?.parent?.def.layout ?? (screen.focus?.parent ? null : screen.record.layout);
         let next;
-        if (at >= 0 && layout?.kind === 'grid' && (way === 'up' || way === 'down')) {
-            const siblings = order.filter(n => n.parent === screen.focus.parent), i = siblings.indexOf(screen.focus), j = i + step * (layout.columns ?? 1);
-            next = siblings[j] ?? null; if (!next) return;
+        const across = layout?.kind === 'grid' || layout?.kind !== 'free' && layout?.direction === 'row';
+        if (at >= 0 && across && (way === 'up' || way === 'down')) {
+            // Up and down go by rows in a grid and out of a row: past its edge, to what comes before or after the group.
+            const siblings = order.filter(n => n.parent === screen.focus.parent), i = siblings.indexOf(screen.focus);
+            next = layout.kind === 'grid' ? siblings[i + step * (layout.columns ?? 1)] ?? null : null;
+            if (!next) next = order[order.indexOf(step > 0 ? siblings.at(-1) : siblings[0]) + step] ?? null;
+            if (!next) return;
         } else next = order[at < 0 ? 0 : (at + step + order.length) % order.length];
         this.#setFocus(screen, next);
     }

@@ -131,16 +131,19 @@ function garment(s, id) {
     const joints = s.rig.definition.getJointNames();
     for (const part of record.components) if (!joints.includes(part.joint)) throw new TypeError(`Garment ${id}: ${part.name} rides a joint the skeleton lacks: ${part.joint}`);
     for (const joint of record.chain?.joints ?? []) if (!joints.includes(joint)) throw new TypeError(`Garment ${id}: its chain needs joint ${joint}`);
+    if (record.cloth?.joint !== undefined && !joints.includes(record.cloth.joint)) throw new TypeError(`Garment ${id}: its cloth rides joint ${record.cloth.joint}, which the skeleton lacks`);
     return record;
 }
 // Its parts and look: its own, then each garment over them in the order it was put on.
 function dress(s, { parts: rebuild = true } = {}) {
-    const parts = new Map(s.own.parts.map(part => [part.name, part])), values = { ...(s.own.look.values ?? {}) };
+    const parts = new Map(s.own.parts.map(part => [part.name, part])), values = { ...(s.own.look.values ?? {}) }, hidden = [];
     for (const { garment: id, values: own } of s.worn.values()) {
         const record = s.physics.elements.asset_library.getResource(id);
         for (const part of record.components) parts.set(part.name, part);
         Object.assign(values, record.values, own);
+        hidden.push(...record.hides ?? []);
     }
+    for (const name of hidden) parts.delete(name);   // a raised hood's hair: left out whichever garment brought it
     if (rebuild) s.entity.set('components', readComponents(structuredClone([...parts.values()])));
     s.entity.set('look', { ...s.own.look, values });
     s.entity.set(WARDROBE, { look: structuredClone(s.own.look), worn: structuredClone([...s.worn.values()]) });
@@ -148,8 +151,9 @@ function dress(s, { parts: rebuild = true } = {}) {
 function hang(s, { chain, cloth }) {
     if (chain && !s.physics.rigs.getPhysicalChains(s.entity).some(current => current.chain_id === chain.chain_id)) s.physics.rigs.createPhysicalChain(s.entity, structuredClone(chain));
     // A cloth's points are px at height 1 around the body: at its rig's scale (height, depth, width) they lie round this one.
+    // On a joint (hair on the head) they are in that joint's frame, which already has the rig's sizes.
     if (cloth && s.physics.findCloth(s.entity, cloth.name) === null) {
-        const [sx, sy] = s.rig.definition.toJSON().joints.find(joint => joint.parent == null).scale ?? [1, 1];
+        const [sx, sy] = cloth.joint ? [1, 1] : s.rig.definition.toJSON().joints.find(joint => joint.parent == null).scale ?? [1, 1];
         s.physics.createCloth({ ...structuredClone(cloth), points: cloth.points.map(([x, y]) => [x * sx, y * sy]), owner: s.entity });
     }
 }

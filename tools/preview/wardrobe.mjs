@@ -1,0 +1,96 @@
+// The preview's wardrobe: the phone's NEU.ME app (src/game/data/libraries/screens.json, `phone.neume`) and the settings'
+// pickers put the game's cosmetics on the walker while the game is paused, so the change shows at once.
+// Everything it lists comes from the data: the tabs and their order from the cosmetics library's `cosmetic_tabs`,
+// the pieces from its catalog. A piece is ready once every garment it wears is built (or it sets a look), so hair,
+// hats and the rest show up here on their own as their garments arrive; a tab with nothing ready is left out.
+const COLOUR = /^(#|rgb|hsl)/;
+
+export function previewWardrobe({ registry, ui, person, own_look }) {
+    const catalog = registry.getResource('cosmetics:catalog').items, garments = new Set(registry.listResources({ kind: 'garment' }));
+    const ready = item => !!item.look || !!item.wear?.length && item.wear.every(({ garment }) => garments.has(garment));
+    const tabs = registry.listResources({ kind: 'cosmetic_tabs' }).flatMap(id => registry.getResource(id).tabs);
+    const pieces = new Map(tabs.map(tab => [tab.category, Object.entries(catalog).filter(([, item]) => item.category === tab.category && ready(item)).map(([id]) => id)]));
+    const shown = tabs.filter(tab => pieces.get(tab.category).length);
+    const tabOf = new Map(tabs.map(tab => [tab.category, tab]));
+    const worn = new Map(tabs.map(tab => [tab.category, []]));   // category → the ids worn, in the order put on
+    const slotsOf = id => (catalog[id].wear ?? []).map(({ garment }) => registry.getResource(garment).slot);
+    let applied = new Map(), skin = null, timer = null;
+
+    /** The colour a card shows: the item's own `swatch`, its skin, or the first colours of what it wears, top over bottom. */
+    function swatch(item) {
+        if (item.swatch) return item.swatch;
+        if (item.look?.skin) return item.look.skin;
+        const colours = (item.wear ?? []).map(({ values = {} }) => Object.values(values).find(v => COLOUR.test(v))).filter(Boolean);
+        if (colours.length > 1) return `linear-gradient(160deg, ${colours[0]} 0 46%, ${colours[1]} 54% 100%)`;
+        return colours[0] ?? item.voice?.caption_color ?? '#555';
+    }
+
+    // The cards of the open tab, and the tabs' marks, kept as the same objects while only what is worn changes
+    // (the screen reads them again each poll, so focus stays on the card that was pressed).
+    const tabEntries = shown.map(tab => ({ category: tab.category, label: tab.label, on: false, worn: false }));
+    function openTab(category) {
+        const tab = tabOf.get(category) ?? shown[0]; if (!tab) return;
+        const cards = (tab.none ? [{ id: '', category: tab.category, name: tab.none, swatch: 'transparent', on: false }] : [])
+            .concat(pieces.get(tab.category).map(id => ({ id, category: tab.category, name: catalog[id].name, swatch: swatch(catalog[id]), on: false })));
+        ui.setValue('wardrobe.cards', cards);
+        ui.setValue('wardrobe.note', tab.note ?? '');
+        if (ui.getValue('wardrobe.tab') !== tab.category) ui.setValue('wardrobe.tab', tab.category);
+        mark();
+    }
+    function mark() {
+        const tab = ui.getValue('wardrobe.tab');
+        for (const entry of tabEntries) { entry.on = entry.category === tab; entry.worn = worn.get(entry.category).length > 0; }
+        for (const card of ui.getValue('wardrobe.cards') ?? []) card.on = card.id ? worn.get(card.category).includes(card.id) : !worn.get(card.category).length;
+        ui.setValue('wardrobe.look', shown.flatMap(tab => worn.get(tab.category).map(id => catalog[id].name)).join(' · ') || 'Her own look');
+        // The settings' pickers read one piece per tab: wardrobe.<category>, 'none' for nothing.
+        for (const tab of tabs) if (!tab.many) { const v = worn.get(tab.category)[0] ?? 'none'; if (ui.getValue('wardrobe.' + tab.category) !== v) ui.setValue('wardrobe.' + tab.category, v); }
+    }
+
+    /** Puts on or takes off what the tabs hold: each slot from the last tab (in the data's order) that fills it. */
+    function apply() {
+        const want = new Map(); let look = null;
+        for (const tab of tabs) for (const id of worn.get(tab.category)) {
+            const item = catalog[id];
+            for (const { garment, values = {} } of item.wear ?? []) want.set(registry.getResource(garment).slot, { garment, values, key: garment + JSON.stringify(values) });
+            if (item.look) look = { ...look, ...item.look };
+        }
+        for (const slot of applied.keys()) if (!want.has(slot)) person.takeOff(slot);
+        for (const [slot, w] of want) if (applied.get(slot)?.key !== w.key) person.wear(w.garment, { values: w.values });
+        applied = want;
+        const next = JSON.stringify(look);
+        if (next !== skin) { person.setLook(look ?? own_look); skin = next; }
+    }
+
+    /** A card pressed: a one-piece tab swaps to it ('' is the tab's none); a many-piece tab puts it on or takes it off. */
+    function wear(category, id) {
+        const tab = tabOf.get(category); if (!tab) return;
+        const list = worn.get(category);
+        if (!id) list.length = 0;
+        else if (!tab.many) list.splice(0, list.length, id);
+        else if (list.includes(id)) list.splice(list.indexOf(id), 1);
+        else {   // a second piece in the same slot (two pairs of tights) takes the first one's place
+            const slots = new Set(slotsOf(id));
+            worn.set(category, [...list.filter(other => !slotsOf(other).some(s => slots.has(s))), id]);
+        }
+        apply(); mark();
+        ui.setValue('wardrobe.sequenced', false); ui.setValue('wardrobe.sequenced', true);
+        clearTimeout(timer); timer = setTimeout(() => ui.setValue('wardrobe.sequenced', false), 1500);
+    }
+
+    ui.setValue('wardrobe', { available: true, tabs: tabEntries, cards: [], note: '', look: '', sequenced: false, tab: shown[0]?.category ?? '' });
+    openTab(shown[0]?.category);
+    ui.on('wardrobe_wear', ({ data }) => wear(data.category, data.id));
+    ui.on('set', ({ path, value }) => {
+        if (path === 'wardrobe.tab' && !(ui.getValue('wardrobe.cards') ?? []).some(card => card.category === value)) openTab(value);
+        // A settings picker: one piece of a one-piece tab.
+        const category = path.startsWith('wardrobe.') && path.slice(9);
+        if (tabOf.has(category) && !tabOf.get(category).many && value !== (worn.get(category)[0] ?? 'none')) wear(category, value === 'none' ? '' : value);
+    });
+
+    return {
+        /** The settings picker's choices for a one-piece tab: its none, then each ready piece. */
+        choices(category) { const tab = tabOf.get(category); return [{ value: 'none', text: tab?.none ?? 'None' }, ...(pieces.get(category) ?? []).map(id => ({ value: id, text: catalog[id].name }))]; },
+        /** What is worn, by category. */
+        get worn() { return Object.fromEntries([...worn].map(([k, v]) => [k, [...v]])); }
+    };
+}

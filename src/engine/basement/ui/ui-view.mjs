@@ -3,6 +3,7 @@
 // state; this turns it into elements, writes only what changed each poll, plays the transitions and animations
 // (Web Animations), and hands mouse and touch back to the system as hover, press, click and input.
 import { ANIMATIONS } from './values.mjs';
+import { GRAIN_SIZE, grainPixels, grainOffset } from '../rendering/effects.mjs';   // the one grain texture, as the grain effect draws it
 
 const BASE_CSS = `
 .ui-root { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 10; font-family: system-ui, sans-serif; color: #f3eef7; user-select: none; -webkit-user-select: none; }
@@ -31,7 +32,7 @@ const ANCHOR = {
 const kebab = k => k.startsWith('--') ? k : k.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
 
 export class uiView {
-    #document; #handlers; #css = new Map(); #base;
+    #document; #handlers; #css = new Map(); #base; #grain = null; #grainStyle = null; #grainTile = null;
     /** `root` is the element to draw in; `handlers` are the system's {hover, press, click, input}. */
     constructor(root, handlers) {
         if (!root?.ownerDocument) throw new TypeError('The UI draws into a page element');
@@ -40,6 +41,29 @@ export class uiView {
         this.#base = this.#style('ui-base', BASE_CSS);
     }
     #style(key, css) { const el = this.#document.createElement('style'); el.dataset.ui = key; el.textContent = css; this.root.prepend(el); return el; }
+    /**
+     * The film grain (readGrain's record, or null): a layer just under the UI's own, beside it in its parent, so it
+     * lays over whatever the page draws there (the game canvas) by overlay, as classic's did. It is the engine's
+     * grain texture (grainPixels), each pixel `size` CSS pixels, jumped by a CSS animation `fps` times a second
+     * through the offsets the grain effect uses, so the browser's compositor moves it and the game draws nothing.
+     */
+    setGrain(grain) {
+        this.#grain?.remove(); this.#grain = null; this.#grainStyle?.remove(); this.#grainStyle = null;
+        const parent = this.root.parentNode, doc = this.#document; if (!grain || !parent) return;
+        if (!this.#grainTile) { const c = doc.createElement('canvas'); c.width = c.height = GRAIN_SIZE; const g = c.getContext('2d'); if (!g) return; const data = g.createImageData(GRAIN_SIZE, GRAIN_SIZE); data.data.set(grainPixels()); g.putImageData(data, 0, 0); this.#grainTile = c.toDataURL(); }
+        const side = GRAIN_SIZE * grain.size, cs = doc.defaultView?.getComputedStyle(this.root), z = Number.parseInt(cs?.zIndex, 10), el = doc.createElement('div');
+        el.className = 'ui-grain'; el.setAttribute('aria-hidden', 'true');
+        Object.assign(el.style, { position: cs?.position === 'fixed' ? 'fixed' : 'absolute', inset: `-${side}px`, pointerEvents: 'none', backgroundImage: `url(${this.#grainTile})`, backgroundSize: `${side}px ${side}px`,
+            backgroundRepeat: 'repeat', imageRendering: 'pixelated', mixBlendMode: 'overlay', opacity: String(grain.amount), willChange: 'transform', ...(Number.isFinite(z) ? { zIndex: String(z - 1) } : {}) });
+        if (grain.fps > 0) {
+            const STEPS = 12, at = k => grainOffset(k, true).map(v => -v * grain.size);
+            const frames = Array.from({ length: STEPS }, (_, k) => `${(k * 100 / STEPS).toFixed(3)}% { transform: translate(${at(k)[0]}px, ${at(k)[1]}px); }`).join(' ');
+            this.#grainStyle = doc.createElement('style'); this.#grainStyle.dataset.ui = 'grain';
+            this.#grainStyle.textContent = `@keyframes ui-grain { ${frames} } .ui-grain { animation: ui-grain ${(STEPS / grain.fps).toFixed(3)}s steps(1, end) infinite; } @media (prefers-reduced-motion: reduce) { .ui-grain { animation: none; } }`;
+            parent.insertBefore(this.#grainStyle, this.root);
+        }
+        parent.insertBefore(el, this.root); this.#grain = el;
+    }
     openScreen(screen) {
         const r = screen.record, el = this.#document.createElement('div');
         el.className = `ui-screen${r.modal ? ' ui-modal' : ''}${r.class ? ' ' + r.class : ''}`; el.dataset.ui = screen.name;
@@ -145,10 +169,10 @@ export class uiView {
     #syncNode(screen, node) {
         if (node.rebuilt) { node.rebuilt = false; this.#rebuild(screen, node); }
         const el = node.element; if (!el) return;
-        const d = node.def, focus = screen.focus === node, on = d.type === 'toggle' && !!node.value;
-        const states = d.states ?? {}, style = { ...d.style, ...(!node.enabled && states.inactive), ...(on && states.active), ...(focus && states.focus), ...(node.hovered && node.enabled && states.hover), ...(node.pressed && node.enabled && states.pressed) };
+        const d = node.def, focus = screen.focus === node, on = node.active;
+        const states = d.states ?? {}, style = { ...node.style, ...(!node.enabled && states.inactive), ...(on && states.active), ...(focus && states.focus), ...(node.hovered && node.enabled && states.hover), ...(node.pressed && node.enabled && states.pressed) };
         const value_text = this.#valueText(screen, node);
-        const key = JSON.stringify([node.text, value_text, node.value, node.enabled, node.visible, focus, node.hovered, node.pressed, style, d.src, d.class]);
+        const key = JSON.stringify([node.text, value_text, node.value, node.enabled, node.visible, focus, node.hovered, node.pressed, style, d.src, d.class, on]);
         if (key === node.rendered) return;
         const before = node.rendered ? JSON.parse(node.rendered) : null; node.rendered = key;
         el.hidden = !node.visible;
@@ -159,7 +183,8 @@ export class uiView {
         if (d.position) el.style.position = 'absolute';
         if (d.type === 'toggle' || d.type === 'slider' || d.type === 'input') el.querySelector('.ui-label').textContent = node.text;
         if (d.type === 'toggle' || d.type === 'slider') el.querySelector('.ui-value').textContent = value_text;
-        if (d.type === 'toggle') el.setAttribute('aria-checked', String(on));
+        if (d.type === 'toggle') el.setAttribute('aria-checked', String(!!node.value));
+        else if (d.type === 'button' && d.active !== undefined) el.setAttribute('aria-pressed', String(on));
         if (d.type === 'slider' && !d.choices) el.querySelector('.ui-fill').style.width = `${Math.max(0, Math.min(1, ((node.value ?? d.min) - d.min) / ((d.max - d.min) || 1))) * 100}%`;
         if (d.type === 'bar') { const max = d.max ?? 1, min = d.min ?? 0; el.querySelector('.ui-fill').style.width = `${Math.max(0, Math.min(1, ((Number(node.value) || 0) - min) / ((max - min) || 1))) * 100}%`; }
         if (d.type === 'input') { const input = el.querySelector('input'); if (input.value !== String(node.value ?? '')) input.value = String(node.value ?? ''); if (d.placeholder) input.placeholder = d.placeholder; }
@@ -182,5 +207,5 @@ export class uiView {
         for (const child of node.children) { const built = this.#build(screen, child); empty ? el.insertBefore(built, empty) : el.append(built); }
         const visit = n => { this.#enter(n, n.index); n.children.forEach(visit); }; node.children.forEach(visit);
     }
-    dispose() { for (const el of [...this.root.children]) if (el.classList?.contains('ui-screen')) el.remove(); this.#base?.remove(); for (const s of this.#css.values()) s.remove(); this.#css.clear(); this.root.classList.remove('ui-root'); }
+    dispose() { this.setGrain(null); for (const el of [...this.root.children]) if (el.classList?.contains('ui-screen')) el.remove(); this.#base?.remove(); for (const s of this.#css.values()) s.remove(); this.#css.clear(); this.root.classList.remove('ui-root'); }
 }

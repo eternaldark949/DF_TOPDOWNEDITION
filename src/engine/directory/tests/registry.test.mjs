@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { physicsSystem, gameEntity } from '../../basement/physics/index.mjs';
-import { assetLibrary } from '../index.mjs';
+import { assetLibrary, filmGrainOf, validateLibrary } from '../index.mjs';
 
 const definition = () => ({ library_id: 'test', resources: { image: { kind: 'image', url: 'hero.png' } }, templates: {
     actor: { kind: 'character', collision_shape: { shape_type: 'circle', radius: 3 }, mass: 10, movement: { max_speed: 60 }, assets: { portrait: 'image' }, data: { health: 100, inventory: [] } },
@@ -71,4 +71,12 @@ test('a library writes lengths in metres or centimetres and the registry holds w
     assert.equal(assets.getTemplate('yard:post').data.label, 'tall 3 m');
     const p = new physicsSystem({ asset_library: assets }), post = p.createEntity({ template: 'yard:post' });
     assert.deepEqual(post.collision_shape.dimensions, [15, 150]);
+});
+
+test('a library\'s film grain is read for ui.setGrain, checked as a library is, and there is none without one', () => {
+    const grain = new assetLibrary({ libraries: [{ library_id: 'look', resources: { grain: { kind: 'film_grain', amount: .2, fps: 12 } } }] });
+    assert.deepEqual(filmGrainOf(grain), { amount: .2, fps: 12 });
+    assert.equal(filmGrainOf(library()), null);
+    assert.throws(() => validateLibrary({ library_id: 'bad', resources: { grain: { kind: 'film_grain', amount: 2 } } }), /amount/);
+    assert.throws(() => validateLibrary({ library_id: 'bad', resources: { grain: { kind: 'film_grain', speed: 2 } } }), /Unknown/);
 });
