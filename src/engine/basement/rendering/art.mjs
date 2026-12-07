@@ -16,6 +16,12 @@ const finite=(value,name)=>{if(!Number.isFinite(value))throw new TypeError(`Art 
 export const ellipse=(x,y,rx,ry,rotation=0,start=0,end=Math.PI*2,reverse=0)=>['ellipse',x,y,rx,ry,rotation,start,end,Number(reverse)];
 export const circle=(x,y,r,start=0,end=Math.PI*2)=>ellipse(x,y,r,r,0,start,end);
 /** An open run of straight lines through `points` ([x, y] each). Stroke it; filling closes it implicitly. */
+/** `points` moved `offset` beside the path through them, along each vertex's normal (see drawLine). */
+export function beside(points,offset){
+    const [a,b]=Array.isArray(offset)?offset.map(v=>finite(v,'offset')):[finite(offset,'offset'),offset],n=points.length-1;
+    if(!Array.isArray(points)||n<1)throw new TypeError('A polyline needs two points or more');
+    return points.map((p,i)=>{const q=points[Math.max(0,i-1)],r=points[Math.min(n,i+1)],dx=r[0]-q[0],dy=r[1]-q[1],m=Math.hypot(dx,dy)||1,w=a+(b-a)*i/n;return [p[0]-dy/m*w,p[1]+dx/m*w];});
+}
 export function polyline(points){if(!Array.isArray(points)||points.length<2)throw new TypeError('A polyline needs two points or more');const out=new Array(points.length);for(let i=0;i<points.length;i++){const p=points[i];out[i]=[i?'line':'move',finite(p[0],'x'),finite(p[1],'y')];}return out;}
 /** A closed polygon through `points`. */
 export function polygon(points){if(points?.length<3)throw new TypeError('A polygon needs three points or more');return [...polyline(points),['close']];}
@@ -105,9 +111,13 @@ export class artScene{
     /** A stadium from `from` to `to` with round ends of `radius`. */
     drawCapsule({from,to,radius,...paint}){return this.#draw(capsule(from,to,radius),paint);}
     /** A limb from `from` to `to`, `radii` [start, belly, end], swelling `belly_at` of the way along. */
-    drawLimb({from,to,radii,belly_at=.3,...paint}){return this.#draw(limb(from,to,radii,belly_at),paint);}
-    /** An open line through `points`; it is stroked (black, 1 wide, unless told). */
-    drawLine({points,...paint}){return this.#draw(polyline(points),{stroke:'#000',...paint});}
+    drawLimb({from,to,radii,belly_at=.3,grow=0,...paint}){return this.#draw(limb(from,to,grow?radii.map(r=>r+grow):radii,belly_at),paint);}
+    /**
+     * An open line through `points`; it is stroked (black, 1 wide, unless told). `offset` runs it that far beside its
+     * path, on the +y side of a path along +x (a number, or [at the start, at the end] eased along it by vertex): a strand
+     * drawn beside a lock.
+     */
+    drawLine({points,offset=0,...paint}){return this.#draw(polyline(offset?beside(points,offset):points),{stroke:'#000',...paint});}
     /** A closed polygon through `points`. */
     drawPolygon({points,...paint}){return this.#draw(polygon(points),paint);}
     /** A closed shape through `points` with its corners rounded. */
@@ -136,7 +146,11 @@ export class artScene{
     }
     #step(step,values,materials){
         const {shape,material,solid,emits,reflect,mesh,...fields}=step??{};
-        if(shape==='group'){const {steps,x=0,y=0,rotation=0,scale=1}=fields;return this.draw(steps,{at:[x,y],rotation,scale,values,materials});}
+        if(shape==='group'){const {steps,x=0,y=0,rotation=0,scale=1,clip}=fields;if(clip===undefined)return this.draw(steps,{at:[x,y],rotation,scale,values,materials});
+            // clipped: the group's steps paint only inside the clip shape's outline (in the group's own frame)
+            this.enter({position:[x,y],rotation,scale:typeof scale==='number'?[scale,scale]:scale});
+            try{const outline=new artScene();outline.matrix=this.matrix;outline.#step(readValues(clip,values),values,materials);for(const packet of outline.packets)if(packet.type==='shape')this.clips.push({geometry:packet.geometry,matrix:packet.matrix,rule:'nonzero'});this.draw(steps,{values,materials});}finally{this.leave();}
+            return this;}
         const call=DRAWING[shape];if(!call)throw new TypeError(`Unknown drawing shape: ${shape} (one of ${Object.keys(DRAWING).join(', ')}, group)`);
         if(solid!==undefined&&typeof solid!=='boolean')throw new TypeError('solid is true or false');
         if(emits!==undefined)readEmits(emits);
@@ -241,7 +255,9 @@ export function readValues(step,values){
         if(Array.isArray(value))return value.map(read);
         return value;
     };
-    return Object.fromEntries(Object.entries(step??{}).map(([k,v])=>[k,k==='steps'?v:read(v)]));
+    // a paint object (a gradient, a pattern) reads its values too: its stops' colours, a texture's values
+    const deep=value=>value&&typeof value==='object'?(Array.isArray(value)?value.map(deep):Object.fromEntries(Object.entries(value).map(([k,v])=>[k,deep(v)]))):read(value);
+    return Object.fromEntries(Object.entries(step??{}).map(([k,v])=>[k,k==='steps'||k==='clip'?v:(k==='fill'||k==='stroke')&&v&&typeof v==='object'?deep(v):read(v)]));
 }
 const rgbString=colour=>typeof colour==='string'&&colour.startsWith('#')?hexToRgb(colour).join(','):colour;
 

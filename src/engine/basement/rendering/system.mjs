@@ -1,7 +1,7 @@
 // ===== LV0 BASEMENT =====
 import {renderFrame} from './frame.mjs';
 import {geometry,material,requirements} from './packets.mjs';
-import {effectStack,effectsAt,effectNeeds,effectTargets} from './effects.mjs';
+import {effect,effectStack,effectsAt,effectNeeds,effectTargets} from './effects.mjs';
 import {finite,identifier,freezeData,CAPABILITIES} from './values.mjs';
 import {artScene} from './art.mjs';
 import {drawLook,drawComponents,componentCovers,carriedLookSolid,fallen} from './looks.mjs';
@@ -36,7 +36,7 @@ const methods=['initialize','resize','render','registerResource','releaseResourc
  */
 export class renderSystem {
     #createSurface=null;#lean=null;#still=true;#texturesPainted=0;#textures=new Map();#texturesWanted=[];#textureChain=Promise.resolve();#world;#camera;#frame=new renderFrame();#renderers=new Map();#resources=new Map();#backend=null;#backendId=null;#surface=null;
-    #effects=Object.freeze([]);#layerEffects=new Map();#collecting=false;#busy=false;#disposed=false;#generation=0;#last=null;#surfaceListeners=new Set();#frameListeners=new Set();#requirements=[];#visible=[];#over=[];#lightsMemo=null;#groupsOff=new Set();#shadows=null;#shadowCache=new WeakMap();
+    #effects=Object.freeze([]);#layerEffects=new Map();#collecting=false;#busy=false;#disposed=false;#generation=0;#last=null;#surfaceListeners=new Set();#frameListeners=new Set();#requirements=[];#visible=[];#over=[];#halos=new Map();#haloMemo=null;#lightsMemo=null;#groupsOff=new Set();#shadows=null;#shadowCache=new WeakMap();
     constructor({physics_system,camera,create_surface=null}={}){if(create_surface!==null&&typeof create_surface!=='function')throw new TypeError('create_surface makes a surface for a renderer id');this.#createSurface=create_surface;if(!physics_system?.queryEntitiesInBounds||!camera?.getView)throw new TypeError('renderSystem requires native world and camera');this.#world=physics_system;this.#camera=camera;}
     get renderer_id(){return this.#backendId;}
     get disposed(){return this.#disposed;}
@@ -143,20 +143,24 @@ export class renderSystem {
     /** An entity's live meshes for drawComponents: a cloth it carries (a garment's train), by name, where it is drawn now. */
     #meshes(entity,blend){
         const world=this.#world;if(!entity.body||!world.findCloth)return null;
-        return name=>{const id=world.findCloth(entity,name);return id===null?null:world.getClothState(id,[],blend).map(state=>state.position);};
+        // read once a draw: every step drawn through a cloth (hair has dozens) asks for the same points
+        const seen=new Map();
+        return name=>{if(seen.has(name))return seen.get(name);const id=world.findCloth(entity,name),points=id===null?null:world.getClothState(id,[],blend).map(state=>state.position);seen.set(name,points);return points;};
     }
     /** Draws every visible entity's look (a `drawing` asset) and its components into the open frame, at its `look.layer` and `look.depth`; a component layer's depth adds its height, so higher parts draw over lower ones. `time` (seconds of play) sets where pulsing layers are in their pulse. Returns how many entities it drew. */
     drawLooks(blend=1,{covers=null,time=0}={}){
         this.#live();if(!this.#collecting)throw new Error('Draw looks inside an open render frame');
-        const source=this.#world.elements.asset_library,view=this.#height?new heightView({camera:this.#camera.getView(blend).position,...this.#height}):null;let drawn=0,shown=null;this.#over=[];if(covers!==null&&!(Number.isFinite(covers)))throw new TypeError('covers is the height (world units) a part stands over to cover the light under it');
+        const source=this.#world.elements.asset_library,view=this.#height?new heightView({camera:this.#camera.getView(blend).position,...this.#height}):null;let drawn=0,shown=null;this.#over=[];this.#halos=new Map();if(covers!==null&&!(Number.isFinite(covers)))throw new TypeError('covers is the height (world units) a part stands over to cover the light under it');
         for(const {entity} of this.getVisibleEntities({blend},this.#visible)){
             if(!entity)continue;
             const look=entity.get('look',{}),layer=look.layer??0,depth=look.depth??0;let drew=false;
+            const halo=look.halo?this.#haloOf(look.halo):null,ring=halo?this.#halos.get(halo.key)??this.#halos.set(halo.key,{effect:halo.effect,packets:[]}).get(halo.key):null;
+            const put=packet=>{this.#frame.submit(packet);if(ring)ring.packets.push(packet);};
             if(entity.assets?.drawing){
                 const scene=new artScene();
                 if(drawLook(scene,entity,source,blend,{view})){
                     const z=entity.world_elevation??0,solid=view&&entity.parent?carriedLookSolid(entity,source,blend,view):null;
-                    for(const packet of scene.finish())this.#frame.submit(this.#textured({...packet,layer,depth:depth+z,solid}));
+                    for(const packet of scene.finish())put(this.#textured({...packet,layer,depth:depth+z,solid}));
                     drew=true;
                 }
             }
@@ -167,15 +171,37 @@ export class renderSystem {
                 const meshes=this.#meshes(entity,blend);
                 for(const part of drawComponents(entity,source,blend,{joints,meshes,view,pictures,screen,shines:night&&lit,covers:night?covers:null,time})){
                     if(part.cover)this.#over.push({packet:part.cover,over:part.cover_low?'veil':'cover',height:part.peak,layer,depth:depth+part.depth,solid:part.cover_solid??null});   // (at its base, before its own: under its walls' windows and its glowing steps, over what stands lower)
-                    for(const packet of part.sides){if(packet.shine){this.#over.push({packet,over:'shine',layer,depth:depth+part.depth+packet.depth,solid:packet.solid??null});continue;}this.#frame.submit(this.#textured({...packet,layer,depth:depth+part.depth+packet.depth}));}
-                    for(const packet of part.packets){this.#frame.submit(this.#textured({...packet,layer,depth:depth+part.top,solid:part.solid??null}));if(packet.shine)this.#over.push({packet,over:'shine',layer,depth:depth+part.top,solid:part.solid??null});}
+                    for(const packet of part.sides){if(packet.shine){this.#over.push({packet,over:'shine',layer,depth:depth+part.depth+packet.depth,solid:packet.solid??null});continue;}put(this.#textured({...packet,layer,depth:depth+part.depth+packet.depth}));}
+                    for(const packet of part.packets){put(this.#textured({...packet,layer,depth:depth+part.top,solid:part.solid??null}));if(packet.shine)this.#over.push({packet,over:'shine',layer,depth:depth+part.top,solid:part.solid??null});}
                     if(part.picture){const {key,bounds,matrix,build}=part.picture,gen=this.#texturesPainted;   // (a texture painted later is a new picture: the old one held its base colour)
-                        this.#frame.submit({type:'picture',picture:{key:`${key}@${gen}`,bounds,matrix,layered:true,build:()=>build().map(packet=>this.#textured(packet))},layer,depth:depth+part.top,solid:part.solid??null});}
+                        put({type:'picture',picture:{key:`${key}@${gen}`,bounds,matrix,layered:true,build:()=>build().map(packet=>this.#textured(packet))},layer,depth:depth+part.top,solid:part.solid??null});}
                     drew=true;}
             }
             if(drew)drawn++;
         }
         return drawn;
+    }
+    // A look's `halo` (true, or the halo effect's changes) read once per setting: the effect and a key for its pass.
+    #haloOf(halo){
+        const memo=this.#haloMemo??=new Map(),key=halo===true?'true':JSON.stringify(halo);let out=memo.get(key);
+        if(!out){if(halo!==true&&(typeof halo!=='object'||Array.isArray(halo)))throw new TypeError('A look\'s halo is true or {color, strength, radius}');
+            out={key,effect:effect({...(halo===true?{}:halo),type:'halo'})};memo.set(key,out);}
+        return out;
+    }
+    /**
+     * The halos of the looks drawn by the last drawLooks: each look whose `halo` is set (true, or {color, strength,
+     * radius} as the halo effect takes them) drawn again on a layer pass that the halo effect turns into the soft ring
+     * round its outside. Call it after the night (drawNight) so the ring reads by day and by night alike, as a halo
+     * is light. Looks with the same setting share one pass. Returns how many passes it drew.
+     */
+    drawHalos(){
+        this.#live();if(!this.#collecting)throw new Error('Draw halos inside an open render frame');
+        let passes=0;
+        for(const {effect:e,packets} of this.#halos.values()){if(!packets.length)continue;
+            this.#frame.beginPass({layer:{effects:[e]},clear_color:'transparent'});
+            try{for(const packet of packets)this.#frame.submit(packet);}finally{this.#frame.endPass();}
+            passes++;}
+        this.#halos=new Map();return passes;
     }
     /**
      * What stood over the light in the last drawLooks({covers}), for the light layer's `over`, in the order the

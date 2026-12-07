@@ -42,15 +42,21 @@ test('the preview boots, loads every map and travels between the apartment and t
         await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');   // Weather: one choice on
         await page.waitForFunction(sky => preview.weather.state !== sky, sky);
         // The wardrobe's pickers list the cosmetics whose garments are built: a click steps to the next one.
-        const outfit = page.locator('[data-ui="pause.settings"] [data-ui-item="wardrobe_outfit"]'), hair = page.locator('[data-ui="pause.settings"] [data-ui-item="wardrobe_hair"]');
-        assert.deepEqual(await page.evaluate(() => preview.ui.getValue('wardrobe')), { available: true, outfit: 'none', hair: 'none', skin: 'none' });
+        const outfit = page.locator('[data-ui="pause.settings"] [data-ui-item="wardrobe_outfit"]'), hair = page.locator('[data-ui="pause.settings"] [data-ui-item="wardrobe_wig"]');
+        assert.deepEqual(await page.evaluate(() => ['outfit', 'wig', 'skin'].map(k => preview.ui.getValue('wardrobe.' + k))), ['none', 'none', 'none']);
         await hair.click();
         await page.evaluate(() => { preview.ui.setValue('wardrobe.outfit', 'outfit_sorcerer_long'); preview.ui.setValue('wardrobe.skin', 'skin_ebony'); });
         await page.waitForFunction(() => /Street Sorcerer \(Long Sleeve\)/.test(document.querySelector('[data-ui="pause.settings"] [data-ui-item="wardrobe_outfit"]').textContent));
-        assert.match(await hair.textContent(), /Sorcerer's Tail/);
+        assert.match(await hair.textContent(), /Midnight Afro/, 'the first wig in the catalog');
+        await page.evaluate(() => preview.ui.setValue('wardrobe.wig', 'wig_ponytail_black'));
+        await page.waitForFunction(() => /Sorcerer's Tail/.test(document.querySelector('[data-ui="pause.settings"] [data-ui-item="wardrobe_wig"]').textContent));
         await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForFunction(() => !preview.ui.isOpen('pause'));
         assert.deepEqual(await screens(), { stack: ['hud'], paused: false, input: 'gameplay' });
         assert.equal(await page.evaluate(() => document.querySelector('[data-ui-item="location"]').textContent), 'Silver Queen Apartments', 'the HUD reads the place it is in');
+        const grain = () => page.evaluate(() => { const el = document.querySelector('.ui-grain'); return el && { blend: getComputedStyle(el).mixBlendMode, opacity: getComputedStyle(el).opacity, moving: getComputedStyle(el).animationName }; });
+        assert.deepEqual(await grain(), { blend: 'overlay', opacity: '0.2', moving: 'ui-grain' }, 'the game\'s film grain lies over the game from its data, moving');
+        await page.evaluate(() => preview.ui.setValue('options.film_grain', false)); assert.equal(await grain(), null, 'and the setting takes it away');
+        await page.evaluate(() => preview.ui.setValue('options.film_grain', true));
         const wardrobe = () => page.evaluate(() => {
             const { elements, rigs } = preview.basement.physics;
             const walker = elements.getEntities({ kind: 'character' }).find(entity => entity.name === 'walker');
@@ -61,7 +67,7 @@ test('the preview boots, loads every map and travels between the apartment and t
                 segments: rigs.getPhysicalChains(walker).find(chain => chain.chain_id === 'ponytail')?.segments.length ?? 0
             };
         });
-        await page.waitForFunction(() => preview.ui.getValue('wardrobe.hair') === 'wig_ponytail_black' &&
+        await page.waitForFunction(() => preview.ui.getValue('wardrobe.wig') === 'wig_ponytail_black' &&
             preview.basement.physics.elements.getEntities({ kind: 'character' })[0].hasComponent('ponytail_0'));
         const dressed = await wardrobe();
         assert.deepEqual(dressed, { id: dressed.id, top: '#1a0a2a', skin: '#2b1a12', tail: true, segments: 6 });
@@ -76,6 +82,20 @@ test('the preview boots, loads every map and travels between the apartment and t
         await page.waitForFunction(() => !preview.paused &&
             !preview.basement.physics.elements.getEntities({ kind: 'character' })[0].hasComponent('ponytail_0'));
         assert.deepEqual(await wardrobe(), { ...dressed, tail: false, segments: 0 });
+        // The phone (P): its NEU.ME app puts a piece on at once, the game still paused, and Escape twice puts the phone away.
+        await page.keyboard.press('p'); await page.waitForFunction(() => preview.ui.isOpen('phone'));
+        await page.keyboard.press('Enter'); await page.waitForFunction(() => preview.ui.isOpen('phone.neume'));
+        assert.deepEqual(await page.evaluate(() => preview.ui.getValue('wardrobe.tabs').map(t => t.category)), ['outfit', 'wig', 'skin', 'legwear', 'hat', 'jewelry'], 'the tabs with something ready to wear, in the data\'s order');
+        const gold = await page.evaluate(() => preview.ui.getValue('wardrobe.cards').findIndex(c => c.id === 'outfit_gold'));
+        await page.click(`[data-ui="phone.neume"] [data-ui-item="cards.${gold}"]`);
+        await page.waitForFunction(() => preview.basement.physics.elements.getEntities({ kind: 'character' })[0].get('look').values.top === '#daa520');
+        assert.equal(await page.evaluate(() => preview.paused), true, 'dressed while the game waits');
+        assert.equal(await page.evaluate(() => preview.ui.getValue('wardrobe.outfit')), 'outfit_gold', 'the settings picker follows the phone');
+        await page.click('[data-ui="phone.neume"] [data-ui-item="tabs.3"]');
+        await page.waitForFunction(() => preview.ui.getValue('wardrobe.cards')[0]?.category === 'legwear');
+        await page.click('[data-ui="phone.neume"] [data-ui-item="cards.0"]'); await page.click('[data-ui="phone.neume"] [data-ui-item="cards.7"]');
+        assert.equal(await page.evaluate(() => preview.ui.getValue('wardrobe.cards').filter(c => c.on).length), 2, 'legwear layers: bands and tights at once');
+        await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForFunction(() => !preview.ui.isOpen('phone') && !preview.paused);
         // Every map from the picker.
         const maps = await page.evaluate(async () => {
             const out = {}, select = document.getElementById('maps');

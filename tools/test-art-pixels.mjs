@@ -189,3 +189,31 @@ test('the light grid: a neon bar beside a wall lights its own side of the street
         assert.deepEqual(px.again, px.near, 'a still frame draws the same'); assert.equal(px.after, px.painted, 'from the pictures it painted once');
     } finally { await browser.close(); server.close(); }
 });
+
+test('a halo is the glow round the outside of what its layer holds: the shape itself cut away, the ring in its colour, fading out', { skip: !chromium && 'Playwright is not installed' }, async () => {
+    const server = createServer(async (req, res) => {
+        try { const body = await readFile(join(root, decodeURIComponent(req.url.split('?')[0])));
+            res.writeHead(200, { 'content-type': extname(req.url) === '.mjs' ? 'text/javascript' : extname(req.url) === '.json' ? 'application/json' : 'text/html' }); res.end(body); }
+        catch { res.writeHead(404); res.end(); }
+    }).listen(0);
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage();
+        await page.goto(`http://127.0.0.1:${server.address().port}/tools/fixtures/blank.html`).catch(() => {});
+        const pixels = await page.evaluate(async () => {
+            const R = await import('/src/engine/basement/rendering/index.mjs'), { physicsSystem } = await import('/src/engine/basement/physics/index.mjs');
+            const canvas = Object.assign(document.createElement('canvas'), { width: 80, height: 80 });
+            const render = new R.renderSystem({ physics_system: new physicsSystem(), camera: new R.cameraSystem({ position: [40, 40], viewport: { width: 80, height: 80 } }), create_surface: () => canvas });
+            render.registerRenderer('canvas', R.canvasRenderer); await render.setRenderer('canvas');
+            const f = render.beginFrame(); f.clear('#000000');
+            f.beginPass({ layer: { effects: [{ type: 'halo', color: '#ff00ff', radius: 3, strength: 2 }] }, clear_color: 'transparent' });
+            f.submit({ type: 'shape', geometry: { type: 'ellipse', radii: [10, 10] }, position: [40, 40], material: { fill: '#ffffff' } });
+            f.endPass(); render.endFrame();
+            const ctx = canvas.getContext('2d'), at = (x, y) => [...ctx.getImageData(x, y, 1, 1).data];
+            return { inside: at(40, 40), edge: at(51, 40), out: at(65, 40) };
+        });
+        assert.deepEqual(pixels.inside.slice(0, 3), [0, 0, 0], `the shape is cut away: what is under it shows (${pixels.inside})`);
+        assert.ok(pixels.edge[0] > 120 && pixels.edge[2] > 120 && pixels.edge[1] < 20, `the ring just outside is in the halo's colour (${pixels.edge})`);
+        assert.ok(pixels.out[0] < 8, `and gone three radii out (${pixels.out})`);
+    } finally { await browser.close(); server.close(); }
+});
