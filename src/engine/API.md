@@ -307,7 +307,7 @@ Reference: [maps README](basement/maps/README.md).
 | `render.measureText(text, font)` | One line's width, ascent and descent, as that backend draws it |
 | `render.resize({ width, height, pixel_ratio })` | Matches the screen |
 | `render.getVisibleEntities()` | What is on screen |
-| `render.setEffects(stack)`, `render.setLayerEffects(layer, stack)` | Post effects on the whole picture, or on one drawing layer alone: `grade` (exposure, contrast, saturation, hue, tint), `vignette`, film `grain`, and light: `bloom`, `fog_glow` and `star_glow`, and `bokeh` (lights become sharp aperture-shaped discs over a soft picture). A stack is a list, `[{ type: 'grain', amount: .1 }]`, or a preset from the data with changes, `{ preset: 'engine:film', grain: { amount: .12 } }`; `null` removes it |
+| `render.setEffects(stack)`, `render.setLayerEffects(layer, stack)` | Post effects on the whole picture, or on one drawing layer alone: `grade` (exposure, contrast, saturation, hue, tint), `vignette`, film `grain`, and light: `bloom`, `fog_glow` and `star_glow`, and `bokeh` (lights become sharp aperture-shaped discs over a soft picture), and `halo` (a layer becomes the soft glow round the outside of what it holds; see `look.halo`). A stack is a list, `[{ type: 'grain', amount: .1 }]`, or a preset from the data with changes, `{ preset: 'engine:film', grain: { amount: .12 } }`; `null` removes it |
 
 **Drawing.** Draw in an `artScene` with readable calls, each placed around the scene's origin, then hand `finish()` to the frame:
 
@@ -332,11 +332,12 @@ The calls are `drawRectangle`, `drawCircle`, `drawEllipse`, `drawCapsule`, `draw
 
 **Materials and textures.** A step's `material` names a material record, so many drawings share one substance. A material holds paint fields (`fill`, `stroke`, `line_width`, `alpha`, `blend`, `shadow`, `blur`, …) and an optional `surface` (`friction`, `restitution`, `hit_sound`, `hit_effect`, `footstep`); any other field is refused. A step's own paint wins over its material's. **Glowing shapes.** `emits` on a step or a material marks a shape that glows and lights what is round it: `true`, or `{strength = 1, reach = 96, color, height = 0}` (`EMITS`; reach and height in world units, `color` '#rrggbb' defaulting to the step's fill, then its stroke, then white). A step's `emits` wins over its material's, and `false` turns its material's off. Drawing ignores it. `drawingEmitters(steps, {at, rotation, scale, values, materials, elevation})` lists a drawing's glowing shapes in world space (`{outline, open, width, bounds, color, strength, reach, height}`), the one list the light grid and reflections read; `readEmits(emits)` gives the one form or throws. A texture is a fill: `{ "type": "pattern", "image": "bricks", "repeat": "repeat" }` repeats a registered image and moves with its object.
 
-**Looks.** An entity whose `drawing` asset names a drawing is drawn by the engine every frame at its own position and rotation; nothing else is needed. Its `look` property (`{values, scale, layer, depth, visible}`) says what the drawing reads and where it sits, so `entity.set('look', {...})` changes how it looks and `entity.setAsset('drawing', id)` swaps its art.
+**Looks.** An entity whose `drawing` asset names a drawing is drawn by the engine every frame at its own position and rotation; nothing else is needed. Its `look` property (`{values, scale, layer, depth, visible, halo}`) says what the drawing reads and where it sits, and `halo: true` (or `{color, strength, radius}`) gives it a soft glow round its outline that reads by day and by night (her lavender halo), so `entity.set('look', {...})` changes how it looks and `entity.setAsset('drawing', id)` swaps its art.
 
 | Call | What it does |
 |---|---|
 | `render.drawLooks(blend, {covers, time})` | Draws every visible look into the open frame (the loop calls it for you, with `time: lobby.played`, the seconds of play) |
+| `render.drawHalos()` | Draws the halos of the looks the last `drawLooks` drew whose `look.halo` is set, after the night so they read in the dark (the loop calls it for you after the level's night) |
 | `fitBounds(steps, bounds)` | The collision shape that fits a drawing's solid steps: `circle`, `box`, `capsule`, `hull`, or `parts` (a box round each top-level step, as one compound shape) |
 | `drawingReach(steps)` | The circle round everything a drawing paints, glows included |
 
@@ -611,7 +612,7 @@ One call makes anything: `engine.createObject(record, at)`. A record is a templa
 |---|---|
 | `kind` | What it is to physics: `prop`, `static`, `character`, `vehicle`, `trigger`, … |
 | `assets.drawing` | Its look: a drawing resource, drawn every frame |
-| `look` | `{values, scale, layer, depth, visible}`, kept as the object's `look` property |
+| `look` | `{values, scale, layer, depth, visible, halo}`, kept as the object's `look` property |
 | `bounds` | Collision bounds fitted from the drawing's solid steps: `circle`, `box`, `capsule`, `hull`, or `parts`: a box round each component's layer, so a building collides as its wings and the lamps before it, not one box over its forecourt (the `engine:building` default) |
 | `collision_shape` | An exact shape; it always wins over `bounds` |
 | `assets.material` | A material whose `surface` sets the body's friction and restitution |

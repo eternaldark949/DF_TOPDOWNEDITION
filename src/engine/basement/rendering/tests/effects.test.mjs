@@ -82,3 +82,19 @@ test('bokeh grows lights along each side of its aperture by whole pixels, and ce
  assert.deepEqual(square.steps.reduce((a,[x,y])=>[a[0]+x,a[1]+y],[0,0]),[side,side]);assert.deepEqual(square.steps.slice(0,2),[[1,0],[2,0]],'1, 2, 4… pixels along each side');
  assert.throws(()=>effect({type:'bokeh',blades:5}),/4, 6, 8, 10 or 12/);assert.throws(()=>effect({type:'bokeh',blades:14}),/at most 12/);
 });
+
+test('a look with a halo is drawn again after the looks on a layer pass the halo effect turns into the ring round it, one pass per setting',async()=>{
+ const halo=effect({type:'halo'});assert.deepEqual({...halo},{type:'halo',radius:4.5,strength:1.7,color:'#e2ceff'},'her lavender halo, as classic drew it');
+ assert.throws(()=>effect({type:'halo',radius:0}),/halo radius/);
+ const world=new physicsSystem(),render=new renderSystem({physics_system:world,camera:new cameraSystem({position:[50,50],viewport:{width:100,height:100}})});
+ const frames=[];class Capture{constructor(){this.capabilities=new canvasRenderer().capabilities;}initialize(){}resize(){}getSurfaceBounds(){return {left:0,top:0,width:100,height:100};}registerResource(){}releaseResource(){}measureText(){return {width:1,ascent:1,descent:0};}render(f){frames.push(f);}dispose(){}}
+ render.registerRenderer('capture',Capture);await render.setRenderer('capture',{surface:{}});
+ const disc=(x,look)=>world.elements.createEntity({kind:'static',position:[x,50],look,components:[{name:'b',layers:[{layer:0,height:0,thickness:4,steps:[{shape:'circle',x:0,y:0,radius:5,fill:'#a33'}]}]}]});
+ disc(30,{halo:true});disc(50,{halo:true});disc(70,{});disc(90,{halo:{color:'#80ffd0',radius:8}});world.updateState(1/60);
+ render.beginFrame();render.drawLooks(1);assert.equal(render.drawHalos(),2,'two settings, two passes');render.endFrame();
+ const rings=frames[0].passes.filter(p=>p.layer?.effects[0]?.type==='halo');
+ assert.equal(rings.length,2);assert.equal(rings[0].packets.length,2,'both lavender ones share a pass');assert.equal(rings[1].layer.effects[0].color,'#80ffd0');assert.equal(rings[1].layer.effects[0].radius,8);
+ assert.equal(frames[0].passes.indexOf(rings[0])>0,true,'after the looks');
+ render.beginFrame();assert.equal(render.drawHalos(),0,'a frame without drawLooks has no halos to draw');render.endFrame();
+ disc(10,{halo:'bright'});render.beginFrame();assert.throws(()=>render.drawLooks(1),/halo is true or/);render.abortFrame();render.dispose();
+});

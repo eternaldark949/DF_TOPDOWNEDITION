@@ -36,7 +36,7 @@ const BLEND_FUNCTIONS=Object.freeze({
  * surface outside the shape (`source-in`, `source-out`); `destination-in` only inside it.
  */
 const INLINE_KEEP=256;
-export const WEBGL_CAPABILITIES=Object.freeze(['shape','sprite','text','picture','geometry:rect','geometry:ellipse','geometry:path','gradient:linear','gradient:radial','pattern','clip','shadow','blur','dash','target','layer','effect:grade','effect:vignette','effect:grain','effect:bloom','effect:fog_glow','effect:star_glow','effect:bokeh','effect:reflection',...Object.keys(BLEND_FUNCTIONS).map(name=>`blend:${name}`)]);
+export const WEBGL_CAPABILITIES=Object.freeze(['shape','sprite','text','picture','geometry:rect','geometry:ellipse','geometry:path','gradient:linear','gradient:radial','pattern','clip','shadow','blur','dash','target','layer','effect:grade','effect:vignette','effect:grain','effect:bloom','effect:fog_glow','effect:star_glow','effect:bokeh','effect:halo','effect:reflection',...Object.keys(BLEND_FUNCTIONS).map(name=>`blend:${name}`)]);
 if(WEBGL_CAPABILITIES.some(need=>!CAPABILITIES.includes(need)))throw new Error('WebGL declares a capability the engine does not name');
 
 const VERTEX=`#version 300 es
@@ -108,9 +108,11 @@ void main(){
   color=vec4(c.rgb*(1.-d.a)+d.rgb*(1.-c.a)+c.a*d.a*max(cd,cc),c.a+d.a-c.a*d.a);return;}
  if(u_type==8){vec4 b=texelFetch(u_texture,ivec2(gl_FragCoord.xy),0),s=texelFetch(u_glow0,ivec2(gl_FragCoord.xy),0);float k=u_a.x*s.a,a=b.a;vec3 cb=a>0.?b.rgb/a:vec3(0),cs=s.a>0.?s.rgb/s.a:vec3(0);
   color=vec4(cs*k*(1.-a)+cb*a*(1.-k)+k*a*abs(cb-cs),k+a-k*a);return;}
+ if(u_type==9){color=u_b*texture(u_texture,uv).a;return;}   // the shape in one colour (premultiplied)
  if(u_type==3){vec4 s=texture(u_texture,uv);if(s.a<=0.){color=vec4(0);return;}float a=s.a;vec3 g=clamp((s.rgb/a-u_a.x)/(1.-u_a.x),0.,1.)*a;
   color=vec4(u_a.y>.5?u_b.rgb*(a*(1.-a)+a*g):g,a);return;}
  vec4 src=texelFetch(u_texture,ivec2(gl_FragCoord.xy),0);vec2 at=vec2(gl_FragCoord.x,u_size.y-gl_FragCoord.y);
+ if(u_type==10){color=min(u_a.x*texture(u_glow0,uv),1.)*(1.-src.a);return;}   // a halo: the spread shape with the shape cut out
  if(u_type==5){color=min(src+u_a.x*texture(u_glow0,uv)+u_a.y*texture(u_glow1,uv)+u_a.z*texture(u_glow2,uv)+u_a.w*texture(u_glow3,uv),1.);return;}
  if(u_type==1){float d=distance(at,u_size*.5),t=clamp((d-u_a.x)/max(u_a.y-u_a.x,1e-6),0.,1.),k=u_a.z*t*u_b.a;color=vec4(u_b.rgb*k,k)+src*(1.-k);return;}
  if(src.a<=0.){color=src;return;}
@@ -515,7 +517,7 @@ export class webglRenderer {
         if(!this.#grain)this.#grain=this.#texture(GRAIN_SIZE,GRAIN_SIZE,{pixels:grainPixels()});
         try{
             stack.forEach((e,i)=>{
-                const glows=GLOWS.includes(e.type)?this.#glowSpreads(current,e,sx):null,bokeh=e.type==='bokeh'?this.#bokehSum(current,e,sx):null;
+                const glows=GLOWS.includes(e.type)||e.type==='halo'?this.#glowSpreads(current,e,sx):null,bokeh=e.type==='bokeh'?this.#bokehSum(current,e,sx):null;
                 const into=i===stack.length-1&&final?final:current===source?(this.#spare=this.#sized(this.#spare,W,H,false)):source;
                 if(e.type==='reflection'){this.#reflect(current,into,e,sx);current=into;return;}
                 this.#postOver(into===this.#main?null:into.resolve,W,H);
@@ -527,7 +529,7 @@ export class webglRenderer {
                 else{
                     const weights=[0,0,0,0];glows.forEach(([target,weight],k)=>{weights[k]=weight;gl.activeTexture(gl.TEXTURE2+k);gl.bindTexture(gl.TEXTURE_2D,target.texture);gl.bindSampler(2+k,this.#samplers.clamp);});
                     for(let k=glows.length;k<4;k++){gl.activeTexture(gl.TEXTURE2+k);gl.bindTexture(gl.TEXTURE_2D,this.#grain);}
-                    gl.activeTexture(gl.TEXTURE0);gl.uniform1i(u.u_type,5);gl.uniform4f(u.u_a,...weights);
+                    gl.activeTexture(gl.TEXTURE0);gl.uniform1i(u.u_type,e.type==='halo'?10:5);gl.uniform4f(u.u_a,...weights);
                 }
                 this.#draw(quad(0,0,W,H));current=into;
                 // a glow surface left bound would be a loop when the next light effect draws into it
@@ -583,7 +585,8 @@ export class webglRenderer {
         gl.activeTexture(gl.TEXTURE0);gl.bindSampler(0,this.#samplers.clamp);
         for(let l=1;l<=plan.levels;l++){
             const [w,h]=sizes[l],t=this.#glowTarget(`level${l}`,w,h);this.#postOver(t.resolve,w,h);gl.bindTexture(gl.TEXTURE_2D,levels[l-1].texture);
-            if(l===1){gl.uniform1i(u.u_type,3);gl.uniform4f(u.u_a,plan.threshold,r<1||g<1||b<1?1:0,0,0);gl.uniform4f(u.u_b,r,g,b,1);}else{gl.uniform1i(u.u_type,4);gl.uniform4f(u.u_a,1,0,0,0);}
+            if(l===1&&e.type==='halo'){const c=readColor(plan.color);gl.uniform1i(u.u_type,9);gl.uniform4f(u.u_b,c[0]*c[3],c[1]*c[3],c[2]*c[3],c[3]);}
+            else if(l===1){gl.uniform1i(u.u_type,3);gl.uniform4f(u.u_a,plan.threshold,r<1||g<1||b<1?1:0,0,0);gl.uniform4f(u.u_b,r,g,b,1);}else{gl.uniform1i(u.u_type,4);gl.uniform4f(u.u_a,1,0,0,0);}
             this.#draw(quad(0,0,w,h));levels.push(t);
         }
         const spreads=plan.spreads.map((sp,i)=>{

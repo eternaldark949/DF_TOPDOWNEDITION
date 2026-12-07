@@ -22,6 +22,9 @@ import {readColor} from './colors.mjs';
  * - bokeh: out of focus, as a lens sees it. What is brighter than `threshold` is taken out and grown into
  *   the aperture's shape (`blades` sides, 4 to 12, turned by `rotation`) `radius` wide, at `highlights`
  *   times its brightness, so lights become discs; the rest is blurred as wide.
+ * - halo: a soft glow round the outside of what the pass holds (a layer pass of one character, as her halo):
+ *   the pass's shape in `color`, spread at `radius` and laid at `strength`, with the shape itself cut away,
+ *   so the pass becomes the ring alone and what it held reads as it was where it was first drawn.
  * - reflection: screen-space reflection on a wet or polished floor (reflections.mjs fills its targets). For
  *   each pixel of the ground (nothing on it in the `height` target) where the `mask` target says it shines,
  *   it marches up in height until it meets what stands there (a pixel at that height `fall` × it up the
@@ -41,6 +44,7 @@ export const EFFECTS=Object.freeze({
     bloom:Object.freeze({threshold:.65,strength:1.2,radius:8,color:'#ffffff'}),
     fog_glow:Object.freeze({threshold:.45,strength:2,radius:40,color:'#ffffff'}),
     star_glow:Object.freeze({threshold:.75,strength:1.5,length:60,rays:4,angle:Math.PI/4,color:'#ffffff'}),
+    halo:Object.freeze({radius:4.5,strength:1.7,color:'#e2ceff'}),
     bokeh:Object.freeze({radius:12,blades:6,rotation:0,threshold:.6,highlights:1}),
     reflection:Object.freeze({height:null,mask:null,probe:null,plane:null,strength:1,fall:.75,reach:360,steps:32,ripple:0,ripple_scale:.12,time:0,hmax:1024,eye:0,lean:1}),
 });
@@ -82,7 +86,7 @@ export function effectStack(value,resolve=null){
 }
 // Each effect's fields at no effect at all: `effectsAt` blends towards them.
 const NEUTRAL=Object.freeze({grade:{exposure:0,contrast:1,saturation:1,hue_amount:0,tint_amount:0},vignette:{strength:0},grain:{amount:0},
-    bloom:{strength:0},fog_glow:{strength:0},star_glow:{strength:0},bokeh:{highlights:0},reflection:{strength:0}});
+    bloom:{strength:0},fog_glow:{strength:0},star_glow:{strength:0},bokeh:{highlights:0},halo:{strength:0},reflection:{strength:0}});
 /**
  * A read stack (effectStack) laid at `amount` (0 to 1): each effect's strengths blended from none (0) to its own (1),
  * so a stack can come in by degrees (a night's grade at dusk). 1 gives the stack itself; 0 an empty one.
@@ -132,9 +136,9 @@ export function glowPlan(e,sx){
     const level=(sigma,most)=>Math.min(8,Math.max(1,Math.ceil(Math.log2(sigma/most)))),spread=(sigma,weight,dir=null)=>{const l=level(sigma,dir?STREAK_SIGMA:GLOW_SIGMA);return {level:l,sigma:sigma/2**l,weight,dir};};
     let spreads;
     if(e.type==='bloom')spreads=[spread(e.radius*sx,.5),spread(e.radius*sx*2,.3),spread(e.radius*sx*4,.2)];
-    else if(e.type==='fog_glow')spreads=[spread(e.radius*sx,1)];
+    else if(e.type==='fog_glow'||e.type==='halo')spreads=[spread(e.radius*sx,1)];
     else{const lines=e.rays/2;spreads=Array.from({length:lines},(_,k)=>{const t=e.angle+k*Math.PI/lines;return spread(e.length*sx/3,1,[Math.cos(t),Math.sin(t)]);});}
-    return {threshold:e.threshold,strength:e.strength,color:e.color,levels:Math.max(...spreads.map(s=>s.level)),sum:Math.min(...spreads.map(s=>s.level)),spreads};
+    return {threshold:e.threshold??0,strength:e.strength,color:e.color,levels:Math.max(...spreads.map(s=>s.level)),sum:Math.min(...spreads.map(s=>s.level)),spreads};
 }
 /** CSS filter that keeps what is above `t`, stretched back to 0 to 1: brightness(1/(1+t)) then contrast((1+t)/(1-t)). */
 export const thresholdFilter=t=>`brightness(${1/(1+t)}) contrast(${(1+t)/(1-t)})`;
