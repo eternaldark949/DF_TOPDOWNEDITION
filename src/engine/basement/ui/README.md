@@ -109,7 +109,7 @@ The menu actions are `ui_up`, `ui_down`, `ui_left`, `ui_right`, `ui_accept` and 
 
 ## Drawing
 
-Given a root element, each open screen is a `div.ui-screen[data-ui="<name>"]` and each item a `.ui-item.ui-<type>[data-ui-item="<id>"]` with the classes `is-focus`, `is-hover`, `is-pressed`, `is-inactive` and `is-active` as they change. Only what changed is written each poll. The root carries `data-ui-open="hud pause pause.settings"` and `data-ui-top`, for CSS across screens (a page hiding the menu beneath it). Transitions and animations use the Web Animations API. Without a root (`new gameEngine({ ui: false })`, or in Node) it keeps the state only, so every rule above can be tested without a page.
+Given a root element, each open screen is a `div.ui-screen[data-ui="<name>"]` and each item a `.ui-item.ui-<type>[data-ui-item="<id>"]` with the classes `is-focus`, `is-hover`, `is-pressed`, `is-inactive` and `is-active` as they change. Only what changed is written each poll. The root carries `data-ui-open="hud pause pause.settings"` and `data-ui-top`, for CSS across screens (a page hiding the menu beneath it). When an item takes focus, the panels that hold it and scroll (`overflow-y: auto`) scroll just far enough to show it, so keys and the pad reach every row of a panel taller than the screen. Transitions and animations use the Web Animations API. Without a root (`new gameEngine({ ui: false })`, or in Node) it keeps the state only, so every rule above can be tested without a page.
 
 ## Files and verification
 
