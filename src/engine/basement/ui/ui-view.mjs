@@ -169,10 +169,10 @@ export class uiView {
     #syncNode(screen, node) {
         if (node.rebuilt) { node.rebuilt = false; this.#rebuild(screen, node); }
         const el = node.element; if (!el) return;
-        const d = node.def, focus = screen.focus === node, on = d.type === 'toggle' && !!node.value;
-        const states = d.states ?? {}, style = { ...d.style, ...(!node.enabled && states.inactive), ...(on && states.active), ...(focus && states.focus), ...(node.hovered && node.enabled && states.hover), ...(node.pressed && node.enabled && states.pressed) };
+        const d = node.def, focus = screen.focus === node, on = node.active;
+        const states = d.states ?? {}, style = { ...node.style, ...(!node.enabled && states.inactive), ...(on && states.active), ...(focus && states.focus), ...(node.hovered && node.enabled && states.hover), ...(node.pressed && node.enabled && states.pressed) };
         const value_text = this.#valueText(screen, node);
-        const key = JSON.stringify([node.text, value_text, node.value, node.enabled, node.visible, focus, node.hovered, node.pressed, style, d.src, d.class]);
+        const key = JSON.stringify([node.text, value_text, node.value, node.enabled, node.visible, focus, node.hovered, node.pressed, style, d.src, d.class, on]);
         if (key === node.rendered) return;
         const before = node.rendered ? JSON.parse(node.rendered) : null; node.rendered = key;
         el.hidden = !node.visible;
@@ -183,7 +183,8 @@ export class uiView {
         if (d.position) el.style.position = 'absolute';
         if (d.type === 'toggle' || d.type === 'slider' || d.type === 'input') el.querySelector('.ui-label').textContent = node.text;
         if (d.type === 'toggle' || d.type === 'slider') el.querySelector('.ui-value').textContent = value_text;
-        if (d.type === 'toggle') el.setAttribute('aria-checked', String(on));
+        if (d.type === 'toggle') el.setAttribute('aria-checked', String(!!node.value));
+        else if (d.type === 'button' && d.active !== undefined) el.setAttribute('aria-pressed', String(on));
         if (d.type === 'slider' && !d.choices) el.querySelector('.ui-fill').style.width = `${Math.max(0, Math.min(1, ((node.value ?? d.min) - d.min) / ((d.max - d.min) || 1))) * 100}%`;
         if (d.type === 'bar') { const max = d.max ?? 1, min = d.min ?? 0; el.querySelector('.ui-fill').style.width = `${Math.max(0, Math.min(1, ((Number(node.value) || 0) - min) / ((max - min) || 1))) * 100}%`; }
         if (d.type === 'input') { const input = el.querySelector('input'); if (input.value !== String(node.value ?? '')) input.value = String(node.value ?? ''); if (d.placeholder) input.placeholder = d.placeholder; }

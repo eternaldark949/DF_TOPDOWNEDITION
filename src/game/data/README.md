@@ -156,17 +156,23 @@ are the source; edit them, not the classic data.
   `wear` (a list of `{ garment, values, details? }`, each put on with `humanoid.wear(garment, {values})`; `details` keeps the
   classic's fabric, finish, hem and length words for when garments have materials, and a shoe's `finish` is also
   written into its values (see the thigh heels above); a piece classic coloured by a named material, such as `silver_sequin`, takes that material's colour, fabric and finish from classic's `materials` list), `look` (a skin: `{ skin }`,
-  set with `setLook`), `voice` (`{ caption_color }`, for the audio service) or `held` (`{ object, hand, values }`). A garment
+  set with `setLook`), `voice` (`{ caption_color }`, for the audio service) or `held` (`{ object, hand, values }`). Beside the catalog, `wardrobe` (`kind: cosmetic_tabs`) lists the phone wardrobe's tabs, each `{ category, label, none?, many?, note? }`:
+  `none` names the card that wears nothing from the tab (a one-piece tab without it always has one on), `many` lets pieces layer (two pieces
+  sharing a slot still swap), `note` is the line under its cards. The order is the order pieces go on, so a later tab's garment takes a
+  slot from an earlier one's (thigh highs over an outfit's shoes). A tab shows only once a piece in it is ready; an item may carry a `swatch` (CSS paint) for its card,
+  else the card shows its skin or the first colours it wears. A garment
   not built yet is still named, so a cosmetic is ready once all its garments exist: today every outfit but the Crimson (its train
   is not built yet), all the legwear, the ponytail and every skin. The classic list gives one colour per piece; seams and sheens are the Sorcerer port's
   fixed lift toward lavender (top seam +30, +25, +36 in red, green, blue; bottom seam +31, +27, +33; shoe sheen +63, +54,
   +67; hair sheen +43, +34, +51; hair tie +20, +12, +28), so the Sorcerer converts to exactly its port's colours.
 - `libraries/screens.json`: the game's screens for the engine UI, after the classic's look: the main menu (`main`), the pause
-  menu (`pause`) with its pages `pause.settings` and `pause.saves`, and the `hud`; and the classic's three fonts (Anthropology,
+  menu (`pause`) with its pages `pause.settings` and `pause.saves`, the `hud`, the phone (`phone`, opened by the `phone` action or the HUD's M, its apps
+  as items) and its NEU.ME wardrobe (`phone.neume`: tabs and cards filled from `{wardrobe.tabs}` and `{wardrobe.cards}`, each card's
+  swatch read into its style and the worn ones `active`); and the classic's three fonts (Anthropology,
   Feminine, Brooklyn, from `assets/fonts/`), and its `film_grain` (a fifth strong, grains 1.5 CSS pixels, moving 14 times a
   second, classic's 192-pixel tile jumped twelve times in 0.84 s), switched by the settings' Film Grain toggle (`options.film_grain`). Pause items whose systems are not built yet (inventory, map, team, DLC, manual)
   are there but inactive, and Save Game is live only when `{saves.can_save}` is. The game hands the screens `place`, `clock`,
-  `weather`, `player` and `saves`, and hears `new_game`, `exit`, `save`, `load` and the `options.*` they set.
+  `weather`, `player`, `saves` and `wardrobe`, and hears `new_game`, `exit`, `save`, `load`, `wardrobe_wear` and the `options.*` and `wardrobe.*` they set.
 - `libraries/traffic.json`: the city's cars, `sedan` (72 by 40), `suv` (78 by 44) and `sports` (63 by 36), the classic's
   brand sizes, each extending the engine's `vehicle`: tyres, a body in `$paint` with a `$paint_hi` swage and `$paint_lo` sides,
   the glass cabin set back as the classic's cabin fractions, the roof, mirrors, and headlights and tail lights that glow;

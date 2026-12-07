@@ -1,7 +1,20 @@
 {
  "library_id": "cosmetics",
- "description": "Every cosmetic the player can own, converted from the classic list by cosmetics_kit.py (kept with the project's tools): its category, name, description and price, and what it does: the garments it puts on (`wear`, each worn with humanoid.wear(garment, {values})), a skin colour (`look`), a voice (`voice`) or something held (`held`). A garment the wardrobe has not built yet is still named, by its classic type, so the entry is ready when it is.",
+ "description": "Every cosmetic the player can own, converted from the classic list by cosmetics_kit.py (kept with the project's tools): its category, name, description and price, and what it does: the garments it puts on (`wear`, each worn with humanoid.wear(garment, {values})), a skin colour (`look`), a voice (`voice`) or something held (`held`); and `wardrobe`, the phone wardrobe's tabs in the order pieces are put on. A garment the wardrobe has not built yet is still named, by its classic type, so the entry is ready when it is.",
  "resources": {
+  "wardrobe": {
+   "kind": "cosmetic_tabs",
+   "tabs": [
+    {"category": "outfit", "label": "Outfit", "none": "Own Clothes"},
+    {"category": "wig", "label": "Hair", "none": "Own Hair"},
+    {"category": "skin", "label": "Skin", "none": "Own Skin"},
+    {"category": "legwear", "label": "Legs", "many": true, "note": "Tap to put on or take off. Wear as many as you like."},
+    {"category": "hat", "label": "Hat", "none": "None"},
+    {"category": "jewelry", "label": "Jewelry", "many": true, "note": "Tap to put on or take off. Wear as many as you like."},
+    {"category": "accessory", "label": "In hand", "none": "None"},
+    {"category": "vocal", "label": "Voice"}
+   ]
+  },
   "catalog": {
    "kind": "cosmetic_catalog",
    "items": {

@@ -60,13 +60,14 @@ ui.setGrain(filmGrainOf(registry));   // the game's film grain, if its data has 
 | `text` | What it says; `"{path}"` reads a value live: `"PP: {player.pp}"` |
 | `value` | A toggle's, slider's, bar's or input's value. A lone `"{options.volume}"` binds it both ways: changing the item writes the value |
 | `position` | `{ anchor: top_left \| top \| top_right \| left \| centre \| right \| bottom_left \| bottom \| bottom_right, offset: [x, y] }`, or leave it to the layout |
-| `style`, `class` | Its look |
-| `states` | Style laid over its own for `inactive`, `active` (a toggle that is on), `focus`, `hover`, `pressed` |
+| `style`, `class` | Its look. A style value may read `"{…}"` like text does: a list entry's swatch is `"background": "{item.swatch}"` |
+| `active` | `true`, `false` or a `"{value}"` read live: the item is on (the chosen tab, the piece being worn), drawn with `is-active` and its `active` state. A toggle without it is on while its value is |
+| `states` | Style laid over its own for `inactive`, `active` (on, by `active` or a toggle's value), `focus`, `hover`, `pressed` |
 | `animations` | `{ enter, leave, hover, click, focus }`, each `{ name, seconds, delay, stagger, easing }`. Names: fade, slide_left, slide_right, slide_up, slide_down, pop, pulse, press, glow, shake. `stagger` delays each sibling a little more |
 | `on_click`, `on_hover`, `on_focus`, `on_change` | What happens: one verb, or a list run in order (below) |
 | `enabled`, `visible`, `focusable` | `true`, `false` or a `"{value}"` read live. Inactive and hidden items are skipped by focus |
 | `items`, `layout` | A `panel` or `list` holds items and lays them out |
-| `from`, `template`, `empty` | A `list` filled from a list value: one `template` item per entry, which reads `{item.x}` and `{index}`; `empty` is shown when there is none. Entries are `<list id>.<index>` |
+| `from`, `template`, `empty` | A `list` filled from a list value: one `template` item per entry, which reads `{item.x}` and `{index}`; `empty` is shown when there is none. Entries are `<list id>.<index>`, and an item inside an entry `<list id>.<index>.<its id>`. A new list builds the entries again; an entry changed in place is only read again, so focus stays where it was |
 | `min`, `max`, `step` | A slider's range (a bar's too: `max` defaults to 1) |
 | `choices` | A slider that steps through values: `[1, 2]` or `[{ value, text }]` |
 | `value_text`, `on_text`, `off_text` | How a slider shows its value (`"{value}%"`), and a toggle's words (ON and OFF) |
@@ -93,7 +94,7 @@ Strings in `data` and `value` read `"{…}"` too, so a save slot's button can se
 | `ui.open(name, data)` / `ui.close(name)` / `ui.back()` | Moves along the stack. `back()` is false when there is no modal screen to close |
 | `ui.stack` / `ui.top` / `ui.isOpen(name)` / `ui.list()` | Reads it |
 | `ui.focus(item)` / `ui.press(item)` | Moves focus; presses as a click would |
-| `ui.get(item)` | `{ id, type, screen, text, value, enabled, visible, focused, hovered, pressed, count }` |
+| `ui.get(item)` | `{ id, type, screen, text, value, enabled, visible, active, focused, hovered, pressed, count }` |
 | `ui.set(item, key, value)` | Changes any data field of an open item live (not its id, type or children) |
 | `ui.setValue(path, value)` / `ui.getValue(path)` | The store items read and write |
 | `ui.provide(name, fn \| object)` | Live game data under a name: `ui.provide('clock', () => engine.time.text())` makes `{clock}` read it each poll. `null` removes it |
@@ -104,7 +105,7 @@ Strings in `data` and `value` read `"{…}"` too, so a save slot's button can se
 
 ## Menu actions and input contexts
 
-The menu actions are `ui_up`, `ui_down`, `ui_left`, `ui_right`, `ui_accept` and `ui_back`. They live in the controls' `menu` input context; when a game gives none, `UI_BINDINGS` is used: arrows and WASD (repeating while held), the d-pad, Enter, Space, E and A to accept, Escape, Backspace, B and Start to go back. A screen with `controls: 'menu'` switches to it while it is on top, and the game's bindings come back when it closes. Up and down move focus (a grid moves by rows), left and right change a focused toggle or slider and otherwise move focus too. Two presses between polls both count, in order.
+The menu actions are `ui_up`, `ui_down`, `ui_left`, `ui_right`, `ui_accept` and `ui_back`. They live in the controls' `menu` input context; when a game gives none, `UI_BINDINGS` is used: arrows and WASD (repeating while held), the d-pad, Enter, Space, E and A to accept, Escape, Backspace, B and Start to go back. A screen with `controls: 'menu'` switches to it while it is on top, and the game's bindings come back when it closes. Up and down move focus (a grid moves by rows; past a grid's top or bottom row, or from anywhere in a `direction: row` list, they step out of the group to what comes before or after it, so a row of tabs over a grid of cards is one press apart), left and right change a focused toggle or slider and otherwise move focus too. Two presses between polls both count, in order.
 
 ## Drawing
 
