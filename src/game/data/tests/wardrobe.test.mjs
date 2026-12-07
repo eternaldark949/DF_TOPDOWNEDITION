@@ -28,9 +28,12 @@ const SHOES = ['boots', 'loafers', 'shoes', 'sneakers', 'thigh_heels'];
 const LEGWEAR = ['hose_argyle', 'hose_deco', 'hose_heart_lace', 'hose_heart_net', 'hose_net_stripe', 'hose_pointelle', 'hose_stripe', 'thigh_bands'];
 // its wigs (batch four; the ponytail came first, with the Sorcerer)
 const HAIR = ['hair_afro', 'hair_braids', 'hair_curls', 'hair_demon_dancer', 'hair_long', 'hair_short'];
-const PORTED = [...TOPS, ...BOTTOMS, ...SHOES, ...LEGWEAR, ...HAIR].sort();
+// its hats, jewelry and the Crimson's train (batch five)
+const HATS = ['beanie', 'beret', 'cap', 'headband', 'hood_up', 'tiara', 'wide_brim'];
+const JEWELRY = { bangles: 'bangles_l', hoops: 'hoops', necklace: 'necklace', sunglasses: 'sunglasses' };
+const PORTED = [...TOPS, ...BOTTOMS, ...SHOES, ...LEGWEAR, ...HAIR, ...HATS, ...Object.keys(JEWELRY), 'crimson_train'].sort();
 // the part each one is sure to draw
-const DRAWS = piece => HAIR.includes(piece) ? 'head' : TOPS.includes(piece) ? 'torso' : BOTTOMS.includes(piece) ? 'pelvis' : SHOES.includes(piece) ? 'foot_l' : piece === 'thigh_bands' ? 'band_l' : 'hose_thigh_l';
+const DRAWS = piece => HATS.includes(piece) ? 'hat' : JEWELRY[piece] ?? (piece === 'crimson_train' ? 'crimson_train' : HAIR.includes(piece) ? 'head' : TOPS.includes(piece) ? 'torso' : BOTTOMS.includes(piece) ? 'pelvis' : SHOES.includes(piece) ? 'foot_l' : piece === 'thigh_bands' ? 'band_l' : 'hose_thigh_l');
 
 test('the catalog holds every classic cosmetic, with its name, category and price, and the ones made since', () => {
     validateLibrary(wardrobe); validateLibrary(cosmetics);
@@ -54,18 +57,19 @@ test('each cosmetic says what it does: garments to wear, a skin, a voice or some
     assert.equal(Object.values(items).filter(item => item.category === 'skin').length, 23);
 });
 
-test('the built garments are the Sorcerer\'s, the Glam Goddess\'s, the tops, the bottoms, the shoes, the legwear and the wigs, and the Sorcerer converts to exactly its port\'s colours', () => {
+test('the built garments are the Sorcerer\'s, the Glam Goddess\'s, the tops, the bottoms, the shoes, the legwear, the wigs, the hats, the jewelry and the train, and the Sorcerer converts to exactly its port\'s colours', () => {
     assert.deepEqual(registry.listResources({ kind: 'garment' }).sort(), ['wardrobe:hair_ponytail', 'wardrobe:heels', 'wardrobe:pencil_skirt', 'wardrobe:ruffle_gown', 'wardrobe:ruffle_top', 'wardrobe:sleeved_crop', ...PORTED.map(id => 'wardrobe:' + id)].sort());
-    // every outfit but the Crimson (its train is batch five), and all the legwear
+    // every outfit, all the legwear, every wig, hat and piece of jewelry
     assert.deepEqual(Object.entries(items).filter(([, item]) => item.wear && ready(item)).map(([id]) => id).sort(), [
         'leg_hose_argyle', 'leg_hose_deco', 'leg_hose_heart_lace', 'leg_hose_heart_net', 'leg_hose_net_stripe', 'leg_hose_pointelle',
         'leg_hose_stripe', 'leg_thigh_bands', 'leg_thigh_heels', 'leg_thigh_heels_emerald', 'leg_thigh_heels_pearl', 'leg_thigh_heels_stardust',
         'leg_thigh_heels_velvet_red', 'leg_thigh_heels_violet', 'outfit_academy', 'outfit_academy_mono', 'outfit_amber', 'outfit_anavia',
-        'outfit_angel', 'outfit_artbuilds', 'outfit_aurora', 'outfit_casual', 'outfit_glam_goddess_ivory', 'outfit_gold', 'outfit_masquerade',
+        'outfit_angel', 'outfit_artbuilds', 'outfit_aurora', 'outfit_casual', 'outfit_crimson', 'outfit_glam_goddess_ivory', 'outfit_gold', 'outfit_masquerade',
         'outfit_moonlit_satin', 'outfit_neon', 'outfit_neon_siren', 'outfit_noir', 'outfit_runner', 'outfit_silver_queen', 'outfit_sorcerer',
         'outfit_sorcerer_long', 'outfit_stealth', 'outfit_suited', 'outfit_suited_long', 'outfit_velvet_rose',
-        ...Object.keys(items).filter(id => id.startsWith('wig_'))
+        ...Object.keys(items).filter(id => /^(wig|hat|jew)_/.test(id))
     ].sort());
+    assert.deepEqual(Object.entries(items).filter(([, item]) => item.wear && !ready(item)), [], 'nothing worn is left to build');
     const values = Object.assign({}, ...items.outfit_sorcerer_long.wear.map(w => w.values), ...items.wig_ponytail_black.wear.map(w => w.values));
     assert.deepEqual(values, { top: '#1a0a2a', top_seam: '#38234e', bottom: '#0a0a1a', bottom_seam: '#29253b', shoes: '#2a1a3a', shoes_sheen: '#69507d', hair: '#0a0008', hair_sheen: '#35223b', hair_tie: '#1e0c24' });
 });
@@ -100,7 +104,7 @@ test('the ruffle top fits any body: drawn on every engine body, with and without
     }
 });
 
-test('every top, bottom, shoe, legwear and wig dresses every engine body in the colours of a cosmetic that wears it, and draws; a hem trails its cloth', () => {
+test('every top, bottom, shoe, legwear, wig, hat, piece of jewelry and the train dresses every engine body in the colours of a cosmetic that wears it, and draws; a hem trails its cloth', () => {
     const physics = new physicsSystem({ asset_library: registry });
     const worn = new Map();   // each top once, with the first cosmetic that wears it
     for (const [id, item] of Object.entries(items)) for (const w of item.wear ?? []) { const piece = w.garment.split(':')[1]; if (PORTED.includes(piece) && !worn.has(piece)) worn.set(piece, [id, w]); }
@@ -136,4 +140,33 @@ test('loose hair rides the head: its strands turn with the head and fall down he
         else { const d = Math.hypot(...at()[tip].map((v, k) => v - rest(tip)[k])); assert.ok(d < 1.5, `${style}: the last lobe settles (${d.toFixed(3)} px off its rest)`); }
         person.remove();
     }
+});
+
+test('a raised hood hides short hair and lets long hair spill out; other hats sit over the hair; the jewelry is worn all together', () => {
+    const physics = new physicsSystem({ asset_library: registry });
+    const drawn = person => { physics.updateState(); const pose = physics.rigs.getPose(person.entity, { world_space: true }).joints;
+        return new Set(drawComponents(person.entity, registry, 1, { joints: name => pose[name] }).filter(part => part.packets.length).map(part => part.component)); };
+    const wearing = (...ids) => { const person = new humanoid(physics, { template: 'wardrobe:preview_walker', position: [0, 0] });
+        for (const id of ids) for (const { garment, values } of items[id].wear) person.wear(garment, { values }); return person; };
+    let person = wearing('wig_short_black', 'hat_hood'), parts = drawn(person);
+    assert.ok(!parts.has('crown') && parts.has('head') && parts.has('hat') && parts.has('hood_back'), 'short hair hidden under the hood');
+    person.takeOff('hat'); assert.ok(drawn(person).has('crown'), 'and back when it comes down'); person.remove();
+    person = wearing('wig_long_teal', 'hat_hood'), parts = drawn(person);
+    assert.ok(!parts.has('crown') && parts.has('hair'), 'long hair spills out from under it'); person.remove();
+    person = wearing('wig_curls_black', 'hat_beanie'); assert.ok(drawn(person).has('crown'), 'a beanie hides nothing'); person.remove();
+    person = wearing('jew_bangles', 'jew_hoops', 'jew_necklace', 'jew_sunglasses');
+    assert.deepEqual(Object.keys(person.wearing).sort(), ['earrings', 'glasses', 'necklace', 'wrists']);
+    person.remove();
+    person = wearing('hat_wide_brim'); assert.notEqual(physics.findCloth(person.entity, 'hat'), null, 'the wide brim\'s ribbons and feather are a cloth'); person.remove();
+});
+
+test('the Crimson\'s train drags behind her on a walk and keeps its fan', () => {
+    const physics = new physicsSystem({ asset_library: registry });
+    const person = new humanoid(physics, { template: 'wardrobe:preview_walker', position: [0, 0], rotation: 0 });
+    for (const { garment, values } of items.outfit_crimson.wear) person.wear(garment, { values });
+    for (let s = 0; s < 120; s++) { person.entity.motor.setMovement([1, 0], { speed: 70, face_movement: true }); person.updateState(); physics.updateState(1 / 60); }
+    const id = physics.findCloth(person.entity, 'train'), at = physics.getClothState(id).map(b => b.position), [x] = person.entity.position;
+    const per = at.length / 5, tips = [0, 1, 2, 3, 4].map(c => at[c * per + per - 1]);   // five chains, root to tip
+    assert.ok(tips.every(([tx]) => tx < x - 25), 'every chain trails behind');
+    assert.ok(tips[4][1] - tips[0][1] > 18, `its outer chains stay apart (${(tips[4][1] - tips[0][1]).toFixed(1)})`);
 });

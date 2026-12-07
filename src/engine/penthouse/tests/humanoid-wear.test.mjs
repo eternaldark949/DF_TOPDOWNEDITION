@@ -16,6 +16,8 @@ const closet = {
         boots: { kind: 'garment', slot: 'shoes', components: [limb('foot_l', 'foot_l', '$shoes'), limb('foot_r', 'foot_r', '$shoes')] },
         scarf: { kind: 'garment', slot: 'neck', components: [limb('scarf', 'torso', '$scarf')], values: { scarf: '#aa2030' }, chain: { chain_id: 'scarf', joints: ['shoulder_l', 'elbow_l', 'hand_l'], radius: 1, mass: 0.05 } },
         tail: { kind: 'garment', slot: 'hair', components: [limb('tail', 'tail_0', '$hair')] },
+        // a hood: a part of its own over the head, hiding the hair's crown
+        hood: { kind: 'garment', slot: 'hat', components: [limb('hood', 'head', '$hat')], values: { hat: '#222222' }, hides: ['crown'] },
         // a train: two columns of cloth trailing 20 px behind the hips, drawn through the cloth
         train: { kind: 'garment', slot: 'bottom', values: { bottom: '#eeeeee' },
             components: [{ name: 'train', joint: 'pelvis', layers: [{ layer: 0, height: '-92 cm', thickness: '1 cm', steps: [
@@ -69,6 +71,16 @@ test('one garment fills a slot: a new top takes the old one off and puts the bod
     assert.deepEqual(person.wearing, {});
     assert.deepEqual(parts(person), own, 'bare again: every part its own');
     assert.equal(person.entity.get('look').values.top, undefined, 'and its colours go with it');
+});
+
+test('a garment hides the parts it names while it is worn, whoever brought them, and they come back when it comes off', () => {
+    const p = world(), person = new humanoid(p, { position: [0, 0] }), own = parts(person);
+    assert.ok(own.crown, 'the body\'s own hair is its crown');
+    person.wear('closet:hood');
+    assert.equal(parts(person).crown, undefined, 'the hood hides it');
+    assert.ok(parts(person).hood && parts(person).head, 'and keeps the head');
+    person.takeOff('hat');
+    assert.deepEqual(parts(person), own, 'off again: the crown is back');
 });
 
 test('its own look sits under what it wears', () => {

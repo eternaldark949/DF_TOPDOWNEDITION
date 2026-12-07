@@ -465,6 +465,7 @@ ui.on('set', ({ path, value }) => settings.apply(path, value));
 | `ui.define(...screens)` | Adds screens from data (`screensOf(registry)` gives a registry's) |
 | `ui.open(name, data)` / `ui.back()` / `ui.close(name)` | Moves along the stack, with each screen's transitions |
 | `ui.focus(item)` / `ui.get(item)` / `ui.set(item, key, value)` / `ui.press(item)` | Reads or changes an item live |
+| Item switches `enabled`, `visible`, `active` and style values | Each a value or a `"{path}"` read live: `active` marks an item on (a chosen tab, a worn piece), a style can read `"{item.swatch}"` |
 | `ui.setValue(path, value)` / `ui.getValue(path)` / `ui.provide(name, source)` | The values items read: a store, plus live game data by name |
 | `ui.on(event, fn)` | The game's own events (`{event: "save"}`) and `open`, `close`, `focus`, `click`, `change`, `set` |
 | `ui.addFonts(...fonts)` | Loads fonts (`fontsOf(registry)`) |
@@ -585,7 +586,7 @@ The data layer, through `engine.directory`. It defines what each kind of data lo
 | `directory.validateMapLayout(layout)`, `validatePropCatalog`, `validateSkeleton`, `validateGarment`, `validateDrawing`, `validateMaterial`, … | Checks data against its structure (a library is checked when it is registered) |
 | `directory.resolvePlacement`, `resolveLayout`, `resolvePropLook` | Turns layout data into what the map builder reads |
 | a `body` / `body_build` resource | A humanoid's proportions (`{ shoulder, shoulder_back, chest, hip_width, leg, thigh, … }`, checked by `validateBody`) and a build that changes them (`{ width, depth, head, scale }`, `validateBodyBuild`); made with `new humanoid(physics, {body, build})` |
-| a `garment` resource | Something a humanoid wears: `{ slot, components, values?, chain?, cloth? }`, its parts standing in for the body's of the same names (checked by `validateGarment`), put on with `humanoid.wear(id, {values})`; a `cloth` (points around the body, edges, anchors) trails behind it, drawn by steps with `mesh`; a cloth with `joint` rides that joint (loose hair on the head) and may `wiggle` and `fall` |
+| a `garment` resource | Something a humanoid wears: `{ slot, components, values?, chain?, cloth?, hides? }`, its parts standing in for the body's of the same names and the parts it `hides` left out while it is worn (a hood hides the hair's `crown`) (checked by `validateGarment`), put on with `humanoid.wear(id, {values})`; a `cloth` (points around the body, edges, anchors) trails behind it, drawn by steps with `mesh`; a cloth with `joint` rides that joint (loose hair on the head) and may `wiggle` and `fall` |
 | a `carry` resource | How a person carries what it holds: places on the body (`{hands, spots, reach, reach_time, draw_time}`), a strike's lower-body clip suffix, a shot's `kick` clip and the walk's `sway` clip (checked by `validateCarry`); used by the Penthouse `carrier` |
 | a `world_clock` resource | The world's clock as data (checked by `readWorldClock`), handed to `new gameEngine({time})` or `engine.time.configure` |
 | a `world_weather` resource | The world's weather as data (checked by `readWorldWeather`, its inline particle systems too), handed to `new gameEngine({weather})` or `engine.weather.configure` |
