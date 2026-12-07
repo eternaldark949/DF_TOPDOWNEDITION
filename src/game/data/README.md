@@ -113,8 +113,8 @@ are the source; edit them, not the classic data.
   and `ball_gown`, circle skirts: a `cloth` hem of 16 strands round the hips (radius 10.5, the ball gown's 16, each strand
   3 px out) and a valley point between each two, so the hem is fluted, shaded in bands from the hips (darkest at the hem, as
   classic's gradient), with folds, the hips (`$pelvis_skirt`) over it; `long_skirt`, `mermaid`
-  and `slit_gown`, a `cloth` hem of 8 strands from one front side round the back to the other, the hips (`$pelvis_gown`)
-  over it; and `pleated_skirt`, 16 pleats on a `cloth` hem (every other one deep, and in `$bottom_stripe` where a
+  and `slit_gown`, a `cloth` hem of 8 strands from one front side round the back to the other, the gown filled in from
+  the hips (`$pelvis_gown`) out to it and darker toward the hem, open at the front where the legs step through; and `pleated_skirt`, 16 pleats on a `cloth` hem (every other one deep, and in `$bottom_stripe` where a
   cosmetic gives it), beaded with `$bottom_trim` round the hem and a dark waistband. The skirts leave the legs bare,
   the gowns and trousers cover them, the shins darker than the thighs as classic drew them. A skirt's cloth drags less
   and springs back harder than the gown's train (`damping` 1.5, `settle` 20), so it swings and bells out but stays round
