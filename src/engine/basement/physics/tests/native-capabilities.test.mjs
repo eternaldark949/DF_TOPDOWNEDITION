@@ -322,3 +322,34 @@ test('a cloth that falls comes to lie behind its owner, whichever way it faces',
     p.updateEntity?.(actor, { rotation: 0 }); step(p, 5); step(q, 5);
     assert.deepEqual(q.getClothState(hair).map(b => b.position), p.getClothState(hair).map(b => b.position));
 });
+test('walking along a wall of pieces never snags on a seam, even one a hair proud of its neighbour', () => {
+    for (const proud of [0, 1e-4, 0.01, 0.1]) {
+        const p = new physicsSystem(), actor = p.createEntity({ kind: 'character', collision_shape: { shape_type: 'circle', radius: 12 }, mass: 15 });
+        for (let i = 0; i < 40; i++) p.createBody({ physics_type: 'static', position: [i * 32 + 16, 22 + (i % 2) * proud], collision_shape: { shape_type: 'box', dimensions: [32, 20] } });
+        let previous = 0, slowest = Infinity;
+        for (let i = 0; i < 300; i++) {
+            actor.motor.setMovement([1, .4], { speed: 126 }); step(p);
+            if (i > 20) slowest = Math.min(slowest, actor.position[0] - previous);
+            previous = actor.position[0];
+        }
+        assert.ok(slowest > 1.8, `seam ${proud}: a step fell to ${slowest}`);
+    }
+});
+test('walking round a round pillar made of straight pieces slides all the way round', () => {
+    for (const piece of [8, 16, 40]) {
+        // a round pillar of boxes, walked round from outside while pressing into it
+        const p = new physicsSystem(), radius = 60, n = Math.ceil(2 * Math.PI * radius / piece), apothem = radius * Math.cos(Math.PI / n), side = 2 * radius * Math.sin(Math.PI / n);
+        for (let i = 0; i < n; i++) { const a = (i + .5) / n * 2 * Math.PI; p.createBody({ physics_type: 'static', position: [Math.cos(a) * (apothem - 10), Math.sin(a) * (apothem - 10)], rotation: a, collision_shape: { shape_type: 'box', dimensions: [20, side + .3] } }); }
+        const actor = p.createEntity({ kind: 'character', position: [radius + 12.5, 0], collision_shape: { shape_type: 'circle', radius: 12 }, mass: 15 });
+        let turned = 0, last = 0, slowest = Infinity, before = [...actor.position];
+        for (let i = 0; i < 300; i++) {
+            const a = Math.atan2(actor.position[1], actor.position[0]);
+            actor.motor.setMovement([-Math.cos(a) * .5 - Math.sin(a), -Math.sin(a) * .5 + Math.cos(a)], { speed: 126 }); step(p);
+            const now = Math.atan2(actor.position[1], actor.position[0]); turned += Math.atan2(Math.sin(now - last), Math.cos(now - last)); last = now;
+            if (i > 20) slowest = Math.min(slowest, Math.hypot(actor.position[0] - before[0], actor.position[1] - before[1]));
+            before = [...actor.position];
+        }
+        assert.ok(slowest > 1, `pieces of ${piece}: a step fell to ${slowest}`);
+        assert.ok(turned > Math.PI * 2, `pieces of ${piece}: went round ${turned} rad`);
+    }
+});

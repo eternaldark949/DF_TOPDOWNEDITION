@@ -5999,6 +5999,22 @@ class physicsSystem {
         }
         return contact;
     }
+    /**
+     * Move and slide: a body stopped at the moment of impact keeps the rest of its step along the surface it met
+     * (only the part heading into it is dropped). Without this, every first touch of a surface, such as the next
+     * wall piece along a corridor, or a seam a hair proud of its neighbour, cost the whole step and the walker
+     * snagged for a frame. The slide is held to half the body's narrowest width, so it can never carry it through
+     * anything; whatever it meets is caught by the later checks in this step (a moved body's later contacts are
+     * swept again, and the solver's passes push out of any overlap).
+     */
+    #slideRest(r, rest, inward) {
+        const into = dot(rest, inward);
+        let slide = into > 0 ? sub(rest, scale(inward, into)) : rest;
+        const size = length(slide); if (size <= EPS) return;
+        const b = shapeBounds(r.shape, [0, 0], r.rotation), cap = Math.min(b.right - b.left, b.bottom - b.top) / 2;
+        if (size > cap) slide = scale(slide, cap / size);
+        r.position = add(r.position, slide);
+    }
     #collide(moving, iteration) {
         let candidates;
         const revision=this.spatial_grid.revision,cache=this.#candidateCache;
@@ -6035,8 +6051,10 @@ class physicsSystem {
             }
             if (c.fraction !== undefined && !sensor) {
                 for (const [i, r] of [a, b].entries()) if (r.config.physics_type !== 'static' && (c.rewind?.[i] ?? true)) {
-                    r.position = add(r.previous_position, scale(sub(r.position, r.previous_position), c.fraction));
+                    const end = r.position;
+                    r.position = add(r.previous_position, scale(sub(end, r.previous_position), c.fraction));
                     r.rotation = r.previous_rotation + (r.rotation - r.previous_rotation) * c.fraction;
+                    this.#slideRest(r, sub(end, r.position), i ? scale(c.normal, -1) : c.normal);
                     corrected.add(r);
                 }
             } else if (c.fraction === undefined) c = collisionDetector.contact(a.shape, pose(a), b.shape, pose(b));
