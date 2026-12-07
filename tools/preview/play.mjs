@@ -4,7 +4,7 @@ import { gameEngine } from '../../src/engine/game-engine.mjs';
 import { readComponents } from '../../src/engine/basement/physics/index.mjs';
 import { mapLevel } from '../../src/engine/lobby/runtime/map-level.mjs';
 import { travelSystem } from '../../src/engine/lobby/runtime/travel-system.mjs';
-import { createEngineRegistry, mapDefinition, doorKindsOf, screensOf, fontsOf } from '../../src/engine/directory/index.mjs';
+import { createEngineRegistry, mapDefinition, doorKindsOf, screensOf, fontsOf, filmGrainOf } from '../../src/engine/directory/index.mjs';
 import { mountPreviewSticks } from './sticks.mjs';
 import { previewWeapons, weaponChoices } from './weapons.mjs';
 import { lostProperty, readPreviewSave, writePreviewSave } from './lost-property.mjs';
@@ -107,7 +107,9 @@ export async function bootPreview({ libraries, hud }) {
       .provide('player', () => ({ health: 100, pp: loot.balance }));
     ui.setValue('saves', { can_save: true, slots: saveSlots() });
     ui.setValue('loot', { prompt: '', notice: '' });
-    ui.setValue('options', { time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', dev_bar: true });
+    const grain = filmGrainOf(registry);   // the game's film grain, on by default as classic's was; the settings switch it
+    ui.setValue('options', { time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', dev_bar: true, film_grain: !!grain });
+    ui.setGrain(grain);
     ui.setValue('preview_weapon', 'none');
     const weapons = previewWeapons(engine, registry, person);
     engine.registerSystem('preview_weapons', weapons);
@@ -115,6 +117,7 @@ export async function bootPreview({ libraries, hud }) {
     ui.on('set', ({ path, value }) => {
         if (path.startsWith('wardrobe.')) wardrobe_changed = true;
         if (path === 'options.time_speed') engine.time.setSpeed(value);
+        if (path === 'options.film_grain') ui.setGrain(value ? grain : null);
         if (path === 'options.weather' && engine.weather.state !== value) engine.weather.set(value, 'normal');
         if (path === 'options.zoom' && ZOOMS[zoom] !== value) setZoom(ZOOMS.indexOf(value));
         if (path === 'options.renderer' && render.renderer_id !== value) switchRenderer(value).then(id => hud.rendered(id), error => { hud.error(error); ui.setValue('options.renderer', render.renderer_id); });

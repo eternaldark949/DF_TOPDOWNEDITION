@@ -128,3 +128,11 @@ test('dispose releases the pauses it holds', () => {
     ui.open('pause'); assert.equal(pauses.length, 1);
     ui.dispose(); assert.equal(pauses.length, 0); assert.throws(() => ui.open('pause'), /disposed/);
 });
+
+test('film grain is one setting, filled in from its defaults, cleared by null, and refused out of range; without a page it is the state alone', () => {
+    const ui = new uiSystem();
+    assert.equal(ui.grain, null);
+    assert.deepEqual({ ...ui.setGrain({ fps: 12 }).grain }, { amount: .2, size: 1.5, fps: 12 }, 'classic\'s: a fifth strong, moving a dozen times a second');
+    assert.equal(ui.setGrain(null).grain, null);
+    assert.throws(() => ui.setGrain({ amount: 1.5 }), /amount/); assert.throws(() => ui.setGrain({ colour: 'red' }), /Unknown grain field/); assert.throws(() => ui.setGrain(true), /grain is/);
+});

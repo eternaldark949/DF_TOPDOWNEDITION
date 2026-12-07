@@ -468,6 +468,7 @@ ui.on('set', ({ path, value }) => settings.apply(path, value));
 | `ui.setValue(path, value)` / `ui.getValue(path)` / `ui.provide(name, source)` | The values items read: a store, plus live game data by name |
 | `ui.on(event, fn)` | The game's own events (`{event: "save"}`) and `open`, `close`, `focus`, `click`, `change`, `set` |
 | `ui.addFonts(...fonts)` | Loads fonts (`fontsOf(registry)`) |
+| `ui.setGrain({ amount, size, fps } \| null)` | Film grain laid over the game by the browser, under the screens, at no cost to the frame (`filmGrainOf(registry)`); null takes it away |
 
 Item types: `button`, `label`, `list`, `slider`, `toggle`, `image`, `bar`, `panel`, `input`. Verbs: `open`, `back`, `close`, `event`, `set`, `focus`. The game's own screens are in `src/game/data/libraries/screens.json`.
 

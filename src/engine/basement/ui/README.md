@@ -29,9 +29,10 @@ That is a working pause menu: Escape opens it and pauses the game, arrows or the
 From the Directory, screens are `screen` resources in a library and fonts are `font` resources:
 
 ```js
-import { screensOf, fontsOf } from './engine/directory/index.mjs';
+import { screensOf, fontsOf, filmGrainOf } from './engine/directory/index.mjs';
 ui.define(screensOf(registry));
 await ui.addFonts(fontsOf(registry));
+ui.setGrain(filmGrainOf(registry));   // the game's film grain, if its data has one
 ```
 
 ## A screen
@@ -98,6 +99,7 @@ Strings in `data` and `value` read `"{…}"` too, so a save slot's button can se
 | `ui.provide(name, fn \| object)` | Live game data under a name: `ui.provide('clock', () => engine.time.text())` makes `{clock}` read it each poll. `null` removes it |
 | `ui.on(event, fn)` | The game's own events, and `open`, `close`, `focus`, `click`, `change`, `set`. Returns a call that stops |
 | `ui.addFonts(...fonts)` | Loads `{ family, src, weight, style }` fonts for the screens' CSS |
+| `ui.setGrain({ amount, size, fps } \| null)`, `ui.grain` | Film grain over the game, as classic laid it (`GRAIN`, `readGrain`: amount .2, size 1.5, fps 14). On a page it is a layer just under the UI's, beside it in its parent, laid over the game canvas by overlay: the grain effect's texture (`grainPixels`), each pixel `size` CSS pixels, jumped by a CSS animation through the grain effect's offsets `fps` times a second (still under reduced motion). The browser moves it, so the game's frame does no work for it; the canvas's own pictures (screenshots, recordings) do not hold it. The frame's `grain` effect is the drawn alternative |
 | `ui.updateState()` | The Lobby's call |
 
 ## Menu actions and input contexts

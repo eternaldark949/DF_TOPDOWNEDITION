@@ -163,7 +163,8 @@ are the source; edit them, not the classic data.
   +67; hair sheen +43, +34, +51; hair tie +20, +12, +28), so the Sorcerer converts to exactly its port's colours.
 - `libraries/screens.json`: the game's screens for the engine UI, after the classic's look: the main menu (`main`), the pause
   menu (`pause`) with its pages `pause.settings` and `pause.saves`, and the `hud`; and the classic's three fonts (Anthropology,
-  Feminine, Brooklyn, from `assets/fonts/`). Pause items whose systems are not built yet (inventory, map, team, DLC, manual)
+  Feminine, Brooklyn, from `assets/fonts/`), and its `film_grain` (a fifth strong, grains 1.5 CSS pixels, moving 14 times a
+  second, classic's 192-pixel tile jumped twelve times in 0.84 s), switched by the settings' Film Grain toggle (`options.film_grain`). Pause items whose systems are not built yet (inventory, map, team, DLC, manual)
   are there but inactive, and Save Game is live only when `{saves.can_save}` is. The game hands the screens `place`, `clock`,
   `weather`, `player` and `saves`, and hears `new_game`, `exit`, `save`, `load` and the `options.*` they set.
 - `libraries/traffic.json`: the city's cars, `sedan` (72 by 40), `suv` (78 by 44) and `sports` (63 by 36), the classic's

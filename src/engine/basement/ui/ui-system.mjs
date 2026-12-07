@@ -3,7 +3,7 @@
 // the menu actions move focus and press items; items read live values ("{player.money}") and do what their data
 // says ({open}, {back}, {close}, {event}, {set}, {focus}). It works without a page (the state alone, for tests and
 // servers); given a root element it draws every screen as page elements with CSS through uiView.
-import { readScreen, readAction, FOCUSABLE, UI_BINDINGS, UI_ACTIONS } from './values.mjs';
+import { readScreen, readAction, readGrain, FOCUSABLE, UI_BINDINGS, UI_ACTIONS } from './values.mjs';
 import { uiView } from './ui-view.mjs';
 
 const TEMPLATE = /\{([a-z_][a-z0-9_]*(?:\.[a-z0-9_]+)*)\}/gi;
@@ -13,7 +13,7 @@ const shown = v => v === undefined || v === null ? '' : typeof v === 'number' ? 
 
 export class uiSystem {
     #screens = new Map(); #stack = []; #listeners = new Map(); #providers = new Map(); #store; #controls; #pause; #view = null;
-    #base_input = null; #disposed = false; #serial = 0;
+    #base_input = null; #disposed = false; #serial = 0; #grain = null;
 
     /**
      * `controls` is the engine's controlSystem (menu actions are read from it and its `menu` input context is used
@@ -104,6 +104,13 @@ export class uiSystem {
     /** Presses an item as a click would (for touch screens, tests and scripted UI). */
     press(id, screen = null) { const [s, node] = this.#find(id, screen); return this.#activate(s, node); }
 
+    /**
+     * Film grain over the game picture, under the screens (`readGrain`: { amount, size, fps }), or null for none. On a
+     * page it is a layer the browser lays over the game and moves itself, so it costs the game's frame nothing.
+     */
+    setGrain(grain) { this.#grain = grain === null || grain === false ? null : readGrain(grain); this.#view?.setGrain(this.#grain); return this; }
+    /** The film grain set, or null. */
+    get grain() { return this.#grain; }
     /** Loads fonts for the screens' CSS: each { family, src, weight?, style? }. Without a page it does nothing. Resolves when all can be drawn. */
     async addFonts(...fonts) {
         this.#live();

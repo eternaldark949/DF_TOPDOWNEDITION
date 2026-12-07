@@ -140,3 +140,16 @@ export function readScreen(screen, where = 'screen') {
     if (screen.layer !== undefined && !Number.isInteger(screen.layer)) fail(where, 'layer is a whole number (higher draws over lower)');
     return screen;
 }
+
+/**
+ * Film grain over the game, as classic laid it: a tile of grey noise over the whole picture by overlay, jumped to
+ * a new place `fps` times a second (0: still). `amount` is its opacity (0 to 1), `size` each grain in CSS pixels.
+ */
+export const GRAIN = Object.freeze({ amount: .2, size: 1.5, fps: 14 });
+export function readGrain(grain, where = 'grain') {
+    if (!grain || typeof grain !== 'object' || Array.isArray(grain)) throw new TypeError(`${where} is { ${Object.keys(GRAIN).join(', ')} }`);
+    for (const k of Object.keys(grain)) if (!Object.hasOwn(GRAIN, k)) throw new TypeError(`Unknown ${where} field: ${k} (one of ${Object.keys(GRAIN).join(', ')})`);
+    const out = { ...GRAIN, ...grain }, range = (k, lo, hi) => { if (!(Number.isFinite(out[k]) && out[k] >= lo && out[k] <= hi)) throw new RangeError(`${where}.${k} is a number from ${lo} to ${hi}`); };
+    range('amount', 0, 1); range('size', .5, 16); range('fps', 0, 60);
+    return Object.freeze(out);
+}

@@ -51,6 +51,10 @@ test('the preview boots, loads every map and travels between the apartment and t
         await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForFunction(() => !preview.ui.isOpen('pause'));
         assert.deepEqual(await screens(), { stack: ['hud'], paused: false, input: 'gameplay' });
         assert.equal(await page.evaluate(() => document.querySelector('[data-ui-item="location"]').textContent), 'Silver Queen Apartments', 'the HUD reads the place it is in');
+        const grain = () => page.evaluate(() => { const el = document.querySelector('.ui-grain'); return el && { blend: getComputedStyle(el).mixBlendMode, opacity: getComputedStyle(el).opacity, moving: getComputedStyle(el).animationName }; });
+        assert.deepEqual(await grain(), { blend: 'overlay', opacity: '0.2', moving: 'ui-grain' }, 'the game\'s film grain lies over the game from its data, moving');
+        await page.evaluate(() => preview.ui.setValue('options.film_grain', false)); assert.equal(await grain(), null, 'and the setting takes it away');
+        await page.evaluate(() => preview.ui.setValue('options.film_grain', true));
         const wardrobe = () => page.evaluate(() => {
             const { elements, rigs } = preview.basement.physics;
             const walker = elements.getEntities({ kind: 'character' }).find(entity => entity.name === 'walker');

@@ -1,6 +1,6 @@
 {
  "library_id": "screens",
- "description": "The game's screens for the engine UI, after the classic look: the main menu, the pause menu and its pages (settings, saved games), the HUD, and the classic's three fonts.",
+ "description": "The game's screens for the engine UI, after the classic look: the main menu, the pause menu and its pages (settings, saved games), the HUD, the classic's three fonts and its film grain.",
  "resources": {
   "font_anthropology": {
    "kind": "font",
@@ -16,6 +16,12 @@
    "kind": "font",
    "family": "Brooklyn",
    "src": "assets/fonts/Brooklyn.ttf"
+  },
+  "film_grain": {
+   "kind": "film_grain",
+   "amount": 0.2,
+   "size": 1.5,
+   "fps": 14
   },
   "main": {
    "kind": "screen",
@@ -788,6 +794,20 @@
        "text": "Developer Bar",
        "class": "set-row",
        "value": "{options.dev_bar}",
+       "animations": {
+        "enter": {
+         "name": "slide_up",
+         "seconds": 0.3,
+         "stagger": 0.03
+        }
+       }
+      },
+      {
+       "id": "film_grain",
+       "type": "toggle",
+       "text": "Film Grain",
+       "class": "set-row",
+       "value": "{options.film_grain}",
        "animations": {
         "enter": {
          "name": "slide_up",
