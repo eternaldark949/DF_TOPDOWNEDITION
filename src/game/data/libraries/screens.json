@@ -1,6 +1,6 @@
 {
  "library_id": "screens",
- "description": "The game's screens for the engine UI, after the classic look: the main menu, the pause menu and its pages (settings, saved games), the HUD, and the classic's three fonts.",
+ "description": "The game's screens for the engine UI, after the classic look: the main menu, the pause menu and its pages (settings, saved games), the HUD, the phone and its NEU.ME wardrobe, the classic's three fonts and its film grain.",
  "resources": {
   "font_anthropology": {
    "kind": "font",
@@ -16,6 +16,12 @@
    "kind": "font",
    "family": "Brooklyn",
    "src": "assets/fonts/Brooklyn.ttf"
+  },
+  "film_grain": {
+   "kind": "film_grain",
+   "amount": 0.2,
+   "size": 1.5,
+   "fps": 14
   },
   "main": {
    "kind": "screen",
@@ -797,6 +803,20 @@
        }
       },
       {
+       "id": "film_grain",
+       "type": "toggle",
+       "text": "Film Grain",
+       "class": "set-row",
+       "value": "{options.film_grain}",
+       "animations": {
+        "enter": {
+         "name": "slide_up",
+         "seconds": 0.3,
+         "stagger": 0.03
+        }
+       }
+      },
+      {
        "id": "wardrobe_label",
        "type": "label",
        "class": "set-section",
@@ -813,12 +833,12 @@
        "choices": [{"value": "none", "text": "Own Clothes"}]
       },
       {
-       "id": "wardrobe_hair",
+       "id": "wardrobe_wig",
        "type": "slider",
        "text": "Hair",
        "class": "set-row",
        "visible": "{wardrobe.available}",
-       "value": "{wardrobe.hair}",
+       "value": "{wardrobe.wig}",
        "choices": [{"value": "none", "text": "Own Hair"}]
       },
       {
@@ -1004,6 +1024,325 @@
     }
    ]
   },
+  "phone": {
+   "kind": "screen",
+   "name": "phone",
+   "modal": true,
+   "pauses_game": true,
+   "controls": "menu",
+   "open_with": "phone",
+   "class": "ph-shade",
+   "layer": 2,
+   "transition": {
+    "in": {
+     "kind": "slide",
+     "from": "bottom",
+     "seconds": 0.3
+    },
+    "out": {
+     "kind": "fade",
+     "seconds": 0.15
+    }
+   },
+   "items": [
+    {
+     "id": "close_x",
+     "type": "button",
+     "class": "ph-x",
+     "text": "✕",
+     "focusable": false,
+     "position": {
+      "anchor": "top_right",
+      "offset": [
+       -12,
+       12
+      ]
+     },
+     "on_click": {
+      "close": "phone"
+     }
+    },
+    {
+     "id": "frame",
+     "type": "panel",
+     "class": "ph-frame ph-home",
+     "layout": {
+      "kind": "list",
+      "align": "stretch"
+     },
+     "items": [
+      {
+       "id": "notch",
+       "type": "panel",
+       "class": "ph-notch"
+      },
+      {
+       "id": "brand",
+       "type": "label",
+       "class": "ph-m",
+       "text": "M"
+      },
+      {
+       "id": "time",
+       "type": "label",
+       "class": "ph-time",
+       "text": "{clock}"
+      },
+      {
+       "id": "weather",
+       "type": "label",
+       "class": "ph-weather",
+       "text": "{weather}"
+      },
+      {
+       "id": "apps",
+       "type": "list",
+       "class": "ph-apps",
+       "layout": {
+        "kind": "grid",
+        "columns": 4,
+        "spacing": 8
+       },
+       "items": [
+        {
+         "id": "app_neume",
+         "type": "panel",
+         "focusable": true,
+         "class": "ph-app",
+         "on_click": {
+          "open": "phone.neume"
+         },
+         "animations": {
+          "enter": {
+           "name": "pop",
+           "seconds": 0.3,
+           "delay": 0.1
+          }
+         },
+         "items": [
+          {
+           "id": "app_neume_icon",
+           "type": "label",
+           "class": "ph-icon",
+           "text": "🧬",
+           "style": {
+            "border-color": "rgba(255, 0, 255, 0.2)"
+           }
+          },
+          {
+           "id": "app_neume_name",
+           "type": "label",
+           "class": "ph-app-name",
+           "text": "NEU.ME"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "close",
+       "type": "button",
+       "class": "ph-close",
+       "text": "CLOSE  ✕",
+       "on_click": {
+        "close": "phone"
+       }
+      }
+     ]
+    }
+   ],
+   "css": [
+    ".ui-root .ph-shade { background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }\n.ui-root[data-ui-top=\"phone.neume\"] [data-ui=\"phone\"] { display: none; }\n.ui-root .ph-frame { position: relative; flex-shrink: 0; width: 300px; height: min(600px, calc(100% - 40px)); border-radius: 16px; border: 2px solid rgba(140, 20, 30, 0.6); overflow: hidden;\n  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.95), 0 0 30px rgba(140, 20, 30, 0.15); }\n.ui-root .ph-home { background: linear-gradient(180deg, rgba(5,2,10,0.85) 0%, rgba(8,3,15,0.7) 30%, rgba(10,5,20,0.6) 50%, rgba(20,8,5,0.75) 70%, rgba(40,15,5,0.9) 85%, rgba(15,5,2,0.95) 100%),\n  radial-gradient(ellipse at 30% 80%, rgba(255,120,20,0.25) 0%, transparent 50%), radial-gradient(ellipse at 70% 75%, rgba(255,80,0,0.2) 0%, transparent 40%),\n  radial-gradient(ellipse at 50% 90%, rgba(200,100,20,0.3) 0%, transparent 35%), radial-gradient(circle at 25% 85%, rgba(255,200,50,0.15) 0%, transparent 20%),\n  radial-gradient(circle at 75% 85%, rgba(255,150,30,0.15) 0%, transparent 20%), linear-gradient(180deg, #050210 0%, #0a0415 40%, #1a0808 100%); }\n.ui-root .ph-notch { position: absolute; top: 0; left: 50%; translate: -50% 0; width: 96px; height: 18px; border-radius: 0 0 12px 12px; background: #000; }\n.ui-root .ph-m { position: absolute; top: 14px; left: 18px; font: 700 1rem var(--font-tech); color: #daa520; text-shadow: 0 0 8px rgba(218, 165, 32, 0.4); }\n.ui-root .ph-time { margin: 55px 0 6px; text-align: center; font: 400 3.5rem/0.9 var(--font-script); color: #fff; text-shadow: 0 0 15px rgba(255, 255, 255, 0.2); }\n.ui-root .ph-weather { text-align: center; font: 500 0.75rem var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: #ccc; text-shadow: 0 2px 4px rgba(0,0,0,0.8); }\n.ui-root .ph-apps { margin-top: auto; padding: 8px 20px; }\n.ui-root .ph-app { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; background: none; border-radius: 12px; transition: transform 0.2s ease; }\n.ui-root .ph-app.is-focus, .ui-root .ph-app.is-hover { background: none; transform: translateY(-3px); }\n.ui-root .ph-app.is-pressed .ph-icon { transform: scale(0.88); }\n.ui-root .ph-icon { width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; border-radius: 12px; font-size: 1.1rem;\n  background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.08); box-shadow: 0 2px 8px rgba(0,0,0,0.3); transition: all 0.2s; }\n.ui-root .ph-app:is(.is-focus, .is-hover) .ph-icon { background: rgba(255, 170, 60, 0.12); border-color: rgba(255, 196, 92, 0.5) !important; box-shadow: 0 0 12px rgba(255, 184, 72, 0.3); }\n.ui-root .ph-app-name { font: 400 0.55rem var(--font-ui); letter-spacing: 0.3px; color: rgba(255, 255, 255, 0.5); }\n.ui-root .ph-close { align-self: center; flex-shrink: 0; margin: 12px 0 10px; padding: 4px 16px; border-radius: 12px; white-space: nowrap; font: 700 0.55rem var(--font-ui); letter-spacing: 2px;\n  color: #23055d; background: var(--lavender-pale); box-shadow: 0 0 10px rgba(202, 176, 250, 0.4); }\n.ui-root .ph-close:is(.is-focus, .is-hover) { background: #fff; box-shadow: 0 0 20px rgba(202, 176, 250, 0.75); }\n.ui-root .ph-x { width: 40px; height: 40px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 1rem; color: #fff;\n  background: rgba(35, 5, 93, 0.5); border: 1px solid rgba(202, 176, 250, 0.35); }\n.ui-root .ph-x.is-hover { background: rgba(93, 20, 226, 0.5); }\n"
+   ]
+  },
+  "phone_neume": {
+   "kind": "screen",
+   "name": "phone.neume",
+   "modal": true,
+   "controls": "menu",
+   "class": "nm-page",
+   "layer": 2,
+   "transition": {
+    "in": {
+     "kind": "slide",
+     "from": "right",
+     "seconds": 0.3
+    },
+    "out": {
+     "kind": "fade",
+     "seconds": 0.15
+    }
+   },
+   "items": [
+    {
+     "id": "frame",
+     "type": "panel",
+     "class": "ph-frame nm-frame",
+     "layout": {
+      "kind": "list",
+      "align": "stretch"
+     },
+     "items": [
+      {
+       "id": "head",
+       "type": "panel",
+       "class": "nm-head",
+       "layout": {
+        "kind": "list",
+        "direction": "row",
+        "align": "centre",
+        "spacing": 8
+       },
+       "items": [
+        {
+         "id": "back",
+         "type": "button",
+         "class": "nm-back",
+         "text": "◀",
+         "focusable": false,
+         "on_click": {
+          "back": true
+         }
+        },
+        {
+         "id": "title",
+         "type": "label",
+         "class": "nm-title",
+         "text": "Neu.me"
+        },
+        {
+         "id": "sub",
+         "type": "label",
+         "class": "nm-sub",
+         "text": "Identity protocols"
+        }
+       ]
+      },
+      {
+       "id": "caption",
+       "type": "panel",
+       "class": "nm-caption",
+       "items": [
+        {
+         "id": "look",
+         "type": "label",
+         "class": "nm-look",
+         "text": "{wardrobe.look}"
+        },
+        {
+         "id": "status",
+         "type": "label",
+         "class": "nm-status",
+         "text": "Re-sequenced",
+         "visible": "{wardrobe.sequenced}"
+        }
+       ]
+      },
+      {
+       "id": "tabs",
+       "type": "list",
+       "class": "nm-tabs",
+       "layout": {
+        "kind": "list",
+        "direction": "row",
+        "spacing": 4
+       },
+       "from": "{wardrobe.tabs}",
+       "template": {
+        "type": "panel",
+        "focusable": true,
+        "class": "nm-tab",
+        "active": "{item.on}",
+        "on_click": {
+         "set": "wardrobe.tab",
+         "value": "{item.category}"
+        },
+        "items": [
+         {
+          "id": "tab_name",
+          "type": "label",
+          "class": "nm-tab-name",
+          "text": "{item.label}"
+         },
+         {
+          "id": "tab_worn",
+          "type": "panel",
+          "class": "nm-worn",
+          "visible": "{item.worn}"
+         }
+        ]
+       }
+      },
+      {
+       "id": "cards",
+       "type": "list",
+       "class": "nm-grid",
+       "layout": {
+        "kind": "grid",
+        "columns": 2,
+        "spacing": 5
+       },
+       "from": "{wardrobe.cards}",
+       "template": {
+        "type": "panel",
+        "focusable": true,
+        "class": "nm-card",
+        "active": "{item.on}",
+        "on_click": {
+         "event": "wardrobe_wear",
+         "data": {
+          "id": "{item.id}",
+          "category": "{item.category}"
+         }
+        },
+        "animations": {
+         "click": {
+          "name": "press",
+          "seconds": 0.15
+         }
+        },
+        "items": [
+         {
+          "id": "card_swatch",
+          "type": "panel",
+          "class": "nm-swatch",
+          "style": {
+           "background": "{item.swatch}"
+          }
+         },
+         {
+          "id": "card_name",
+          "type": "label",
+          "class": "nm-name",
+          "text": "{item.name}"
+         }
+        ]
+       },
+       "empty": "Nothing here is ready to wear yet."
+      },
+      {
+       "id": "note",
+       "type": "label",
+       "class": "nm-note",
+       "text": "{wardrobe.note}",
+       "visible": "{wardrobe.note}"
+      },
+      {
+       "id": "close",
+       "type": "button",
+       "class": "ph-close",
+       "text": "CLOSE  ✕",
+       "on_click": {
+        "close": "phone"
+       }
+      }
+     ]
+    }
+   ],
+   "css": [
+    ".ui-root .nm-page { align-items: flex-end; padding: 0 max(6vw, 24px); background: linear-gradient(90deg, transparent 45%, rgba(5, 2, 10, 0.55)); }\n@media (max-aspect-ratio: 1/1) { .ui-root .nm-page { align-items: center; justify-content: flex-end; padding: 0 12px max(12px, env(safe-area-inset-bottom)); background: linear-gradient(180deg, transparent 40%, rgba(5, 2, 10, 0.6)); }\n  .ui-root .ph-frame.nm-frame { width: min(360px, 100%); height: min(54%, 460px); } }\n.ui-root .nm-frame { padding: 8px 10px 0; background: radial-gradient(ellipse 70% 45% at 50% 30%, rgba(93, 20, 226, 0.22), transparent 70%), linear-gradient(180deg, rgba(14, 4, 24, 0.94), rgba(6, 2, 10, 0.97)); }\n.ui-root .nm-head { flex-shrink: 0; padding: 0 2px 4px; align-items: baseline; }\n.ui-root .nm-back { width: 26px; height: 26px; padding: 0; align-self: center; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 0.7rem;\n  background: rgba(10, 4, 16, 0.6); color: var(--champagne); border: 1px solid rgba(216, 198, 162, 0.3); }\n.ui-root .nm-back.is-hover { background: rgba(93, 20, 226, 0.5); }\n.ui-root .nm-title { font: 400 1.5rem/1 var(--font-script); color: #f6dfa8; text-shadow: 0 0 12px rgba(255, 194, 72, 0.35); }\n.ui-root .nm-sub { font: 500 0.42rem var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: var(--lilac-grey); }\n.ui-root .nm-caption { flex-shrink: 0; align-items: center; gap: 1px; padding: 2px 0 6px; min-height: 30px; }\n.ui-root .nm-look { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: italic 600 0.85rem/1.1 'Cormorant Garamond', Georgia, serif; color: var(--cream); text-shadow: 0 1px 6px #000; }\n.ui-root .nm-status { font: 600 0.42rem var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: var(--gold); opacity: 0.9; animation: nm-sequenced 1.5s ease-out both; }\n@keyframes nm-sequenced { 0% { opacity: 0; } 15%, 70% { opacity: 0.9; } 100% { opacity: 0; } }\n.ui-root .nm-tabs { flex-shrink: 0; overflow-x: auto; scrollbar-width: none; padding: 2px 0 6px; -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }\n.ui-root .nm-tabs::-webkit-scrollbar { display: none; }\n.ui-root .nm-tab { position: relative; flex-shrink: 0; padding: 4px 10px; border-radius: 999px; border: 1px dotted rgba(202, 176, 250, 0.35); background: rgba(35, 5, 93, 0.25); }\n.ui-root .nm-tab-name { font: 600 0.5rem var(--font-ui); letter-spacing: 1px; color: var(--lilac-grey); }\n.ui-root .nm-tab:is(.is-focus, .is-hover) { background: rgba(93, 20, 226, 0.45); border-style: solid; }\n.ui-root .nm-tab.is-active { background: var(--lavender-pale); border: 1px solid #fff; box-shadow: 0 0 10px rgba(202, 176, 250, 0.45); }\n.ui-root .nm-tab.is-active .nm-tab-name { color: #23055d; }\n.ui-root .nm-tab.is-active.is-focus { box-shadow: 0 0 0 2px var(--gold), 0 0 12px rgba(255, 194, 72, 0.5); }\n.ui-root .nm-worn { position: absolute; top: 2px; right: 3px; width: 4px; height: 4px; border-radius: 50%; background: var(--gold); opacity: 0.8; }\n.ui-root .nm-grid { flex: 1 1 auto; min-height: 0; overflow-y: auto; align-content: start; padding: 2px 2px 8px; scrollbar-width: thin; scrollbar-color: rgba(202, 176, 250, 0.35) transparent; }\n.ui-root .nm-grid > .ui-empty, .ui-root .nm-note { grid-column: 1 / -1; margin: 4px 2px 0; font: italic 0.7rem 'Cormorant Garamond', Georgia, serif; color: var(--lilac-grey); }\n.ui-root .nm-note { flex-shrink: 0; margin: 0 2px 2px; }\n.ui-root .nm-card { display: flex; flex-direction: row; align-items: center; gap: 6px; min-height: 30px; padding: 4px 7px 4px 5px; border-radius: 8px; text-align: left;\n  border: 1px solid rgba(202, 176, 250, 0.16); background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015)); transition: border-color 0.2s, background 0.2s, transform 0.12s; }\n.ui-root .nm-card:is(.is-focus, .is-hover) { border-color: rgba(202, 176, 250, 0.6); background: linear-gradient(180deg, rgba(202, 176, 250, 0.16), rgba(202, 176, 250, 0.05)); }\n.ui-root .nm-card.is-active { border-color: var(--champagne); background: linear-gradient(180deg, rgba(93, 20, 226, 0.55), rgba(35, 5, 93, 0.6)); box-shadow: 0 0 12px rgba(93, 20, 226, 0.45), inset 0 0 0 1px rgba(255, 194, 72, 0.25); }\n.ui-root .nm-card.is-active.is-focus { box-shadow: 0 0 0 2px var(--gold), 0 0 12px rgba(93, 20, 226, 0.45); }\n.ui-root .nm-swatch { flex-shrink: 0; width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 -3px 5px rgba(0, 0, 0, 0.4), inset 0 2px 3px rgba(255, 255, 255, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.12); }\n.ui-root .nm-name { font: 500 0.6rem/1.15 var(--font-ui); color: #b6acc4; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }\n.ui-root .nm-card.is-active .nm-name { color: #fff; }\n"
+   ]
+  },
   "hud": {
    "kind": "screen",
    "name": "hud",
@@ -1081,6 +1420,22 @@
      }
     },
     {
+     "id": "phone_button",
+     "type": "button",
+     "class": "hud-phone",
+     "text": "M",
+     "position": {
+      "anchor": "top_right",
+      "offset": [
+       -76,
+       56
+      ]
+     },
+     "on_click": {
+      "open": "phone"
+     }
+    },
+    {
      "id": "pause_button",
      "type": "button",
      "class": "hud-pause",
@@ -1146,7 +1501,7 @@
     "\n.ui-root :is(.df-move-zone, .df-aim-zone) { display: none; }\nbody.touch .ui-root[data-ui-top=\"hud\"] :is(.df-move-zone, .df-aim-zone) { display: block; position: absolute; pointer-events: auto; touch-action: none; }\n.df-move-zone { left: 0; bottom: 0; width: 50%; height: 55%; }\n.df-aim-zone { right: max(44px, calc(env(safe-area-inset-right) + 32px)); bottom: max(44px, calc(env(safe-area-inset-bottom) + 32px)); width: 100px; height: 100px; }\n.df-stick { position: absolute; border-radius: 50%; background: rgba(20, 0, 10, .4); box-shadow: 0 4px 15px rgba(0, 0, 0, .5); backdrop-filter: blur(2px); pointer-events: none; }\n.ui-root .df-move-base { display: none; position: fixed; width: 128px; height: 128px; }\n.df-aim-base { left: 50%; top: 50%; translate: -50% -50%; width: 80px; height: 80px; }\n.df-stick-knob { position: absolute; top: 50%; left: 50%; width: 36px; height: 36px; border-radius: 50%; pointer-events: none;\n  transform: translate(calc(-50% + var(--lx, 0px)), calc(-50% + var(--ly, 0px)));\n  background: radial-gradient(circle at 35% 35%, #fffbf2 0%, #e8dcc0 40%, #c4a980 100%);\n  box-shadow: inset 2px 2px 3px #fff, inset -2px -2px 4px rgba(100, 80, 60, .4), 0 5px 10px rgba(0, 0, 0, .5); }\n.df-aim-ring, .df-aim-band { position: absolute; left: 50%; top: 50%; translate: -50% -50%; border-radius: 50%; pointer-events: none; }\n.df-aim-ring { width: 84px; height: 84px; border: 1.5px solid rgba(232, 194, 122, .35); box-shadow: 0 0 6px rgba(232, 194, 122, .15); }\n.df-aim-band { width: 128px; height: 128px; border: 3px solid currentColor; color: rgba(232, 194, 122, .55); opacity: 0; transition: opacity .15s, color .12s; }\n.df-aim-zone[data-stick-state]:not([data-stick-state=\"idle\"]) .df-aim-band { opacity: 1; }\n.df-aim-zone[data-stick-state=\"firing\"] :is(.df-aim-ring,.df-aim-band) { color: #ffd68c; border-color: #ffd68c; box-shadow: 0 0 14px rgba(255, 190, 90, .75); }\n.df-aim-zone[data-stick-state=\"armed\"] :is(.df-aim-ring,.df-aim-band) { color: #c8aaff; border-color: #c8aaff; box-shadow: 0 0 14px rgba(170, 130, 255, .8); animation: df-aim-armed .8s ease-in-out infinite; }\n@keyframes df-aim-armed { 50% { box-shadow: 0 0 22px #aa82ff; } }\n@media (prefers-reduced-motion: reduce) { .df-aim-zone[data-stick-state=\"armed\"] :is(.df-aim-ring,.df-aim-band) { animation: none; } }\n",
     "@import url('https://fonts.googleapis.com/css2?family=Great+Vibes&family=Montserrat:wght@400;500;600;700&family=Orbitron:wght@500;700&family=Raleway:wght@400;500&display=swap');",
     ".ui-root { --font-script: 'Anthropology', 'Great Vibes', cursive; --font-ui: 'Montserrat', sans-serif; --font-menu: 'Feminine', 'Raleway', 'Montserrat', sans-serif;\n  --font-menu-body: 'Brooklyn', 'Raleway', 'Montserrat', sans-serif; --font-tech: 'Orbitron', sans-serif;\n  --lavender: #cab0fa; --lavender-pale: #f1e8fe; --lilac-grey: #b9aec4; --cream: #f3e4c6; --champagne: #d8c6a2; --gold: #ffc248; }",
-    "\n.hud-health { width: 200px; height: 12px; border-radius: 0; background: rgba(30,5,5,.95); color: #8b0000; }\n.hud-health .ui-fill { background: linear-gradient(90deg, #3a0000, #6b0000, #8b0000); box-shadow: inset 0 1px 0 rgba(255,100,100,.15); border-radius: 0; transition: width .2s ease-out; }\n.hud-pause { width: 44px; height: 44px; padding: 0 !important; border-radius: 50% !important; display: flex; align-items: center; justify-content: center;\n  background: rgba(20,0,10,.4) !important; border: 1px solid rgba(255,255,255,.2); color: #fff; font-size: calc(1.2rem - 2px); }\n.hud-pause.is-hover { background: rgba(60,10,40,.6) !important; }\n.hud-time { font: 500 calc(1.2rem - 2px) var(--font-tech); color: #fff; text-shadow: 0 0 5px #fff; letter-spacing: 2px; }\n.hud-money { font: 400 calc(.9rem - 2px) var(--font-ui); color: #ffd700; text-shadow: 0 0 5px #ffd700; }\n.hud-location { font: 400 calc(1.3rem - 2px) var(--font-script); color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,.8), 0 0 15px rgba(164,105,255,.3); }\n"
+    "\n.hud-health { width: 200px; height: 12px; border-radius: 0; background: rgba(30,5,5,.95); color: #8b0000; }\n.hud-health .ui-fill { background: linear-gradient(90deg, #3a0000, #6b0000, #8b0000); box-shadow: inset 0 1px 0 rgba(255,100,100,.15); border-radius: 0; transition: width .2s ease-out; }\n.hud-pause { width: 44px; height: 44px; padding: 0 !important; border-radius: 50% !important; display: flex; align-items: center; justify-content: center;\n  background: rgba(20,0,10,.4) !important; border: 1px solid rgba(255,255,255,.2); color: #fff; font-size: calc(1.2rem - 2px); }\n.hud-pause.is-hover { background: rgba(60,10,40,.6) !important; }\n.hud-phone { width: 44px; height: 44px; padding: 0 !important; border-radius: 4px !important; display: flex; align-items: center; justify-content: center; background: rgba(10,8,5,.7) !important;\n  border: 1px solid rgba(218,165,32,.15); color: #daa520; font: 700 calc(1.3rem - 2px) var(--font-tech); transition: transform .12s ease, border-color .25s ease, box-shadow .25s ease; }\n.hud-phone.is-hover { border-color: rgba(255,196,92,.55); box-shadow: 0 0 14px rgba(255,184,72,.35); }\n.hud-phone.is-pressed { transform: scale(.88); }\n.hud-time { font: 500 calc(1.2rem - 2px) var(--font-tech); color: #fff; text-shadow: 0 0 5px #fff; letter-spacing: 2px; }\n.hud-money { font: 400 calc(.9rem - 2px) var(--font-ui); color: #ffd700; text-shadow: 0 0 5px #ffd700; }\n.hud-location { font: 400 calc(1.3rem - 2px) var(--font-script); color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,.8), 0 0 15px rgba(164,105,255,.3); }\n"
    ]
   }
  }

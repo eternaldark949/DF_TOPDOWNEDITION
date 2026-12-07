@@ -1,7 +1,20 @@
 {
  "library_id": "cosmetics",
- "description": "Every cosmetic the player can own, converted from the classic list by cosmetics_kit.py (kept with the project's tools): its category, name, description and price, and what it does: the garments it puts on (`wear`, each worn with humanoid.wear(garment, {values})), a skin colour (`look`), a voice (`voice`) or something held (`held`). A garment the wardrobe has not built yet is still named, by its classic type, so the entry is ready when it is.",
+ "description": "Every cosmetic the player can own, converted from the classic list by cosmetics_kit.py (kept with the project's tools): its category, name, description and price, and what it does: the garments it puts on (`wear`, each worn with humanoid.wear(garment, {values})), a skin colour (`look`), a voice (`voice`) or something held (`held`); and `wardrobe`, the phone wardrobe's tabs in the order pieces are put on. A garment the wardrobe has not built yet is still named, by its classic type, so the entry is ready when it is.",
  "resources": {
+  "wardrobe": {
+   "kind": "cosmetic_tabs",
+   "tabs": [
+    {"category": "outfit", "label": "Outfit", "none": "Own Clothes"},
+    {"category": "wig", "label": "Hair", "none": "Own Hair"},
+    {"category": "skin", "label": "Skin", "none": "Own Skin"},
+    {"category": "legwear", "label": "Legs", "many": true, "note": "Tap to put on or take off. Wear as many as you like."},
+    {"category": "hat", "label": "Hat", "none": "None"},
+    {"category": "jewelry", "label": "Jewelry", "many": true, "note": "Tap to put on or take off. Wear as many as you like."},
+    {"category": "accessory", "label": "In hand", "none": "None"},
+    {"category": "vocal", "label": "Voice"}
+   ]
+  },
   "catalog": {
    "kind": "cosmetic_catalog",
    "items": {
@@ -12,7 +25,7 @@
      "price": 0,
      "default": true,
      "wear": [
-      {"garment": "wardrobe:hair_afro", "values": {"hair": "#1a1a1a", "hair_sheen": "#453c4d", "hair_tie": "#2e2636"}}
+      {"garment": "wardrobe:hair_afro", "values": {"hair": "#1a1a1a", "hair_sheen": "#453c4d", "hair_tie": "#2e2636", "hair_dark": "#000000", "hair_shade": "#000000", "hair_mid": "#474747", "hair_deep": "#000000", "hair_lift": "#6a6a6a", "hair_shine": "#797979"}}
      ]
     },
     "wig_curls_black": {
@@ -22,7 +35,7 @@
      "price": 0,
      "default": true,
      "wear": [
-      {"garment": "wardrobe:hair_curls", "values": {"hair": "#0a0505", "hair_sheen": "#352738", "hair_tie": "#1e1121"}}
+      {"garment": "wardrobe:hair_curls", "values": {"hair": "#0a0505", "hair_sheen": "#352738", "hair_tie": "#1e1121", "hair_dark": "#000000", "hair_shade": "#000000", "hair_mid": "#373232", "hair_deep": "#000000", "hair_lift": "#5a5555", "hair_shine": "#696464"}}
      ]
     },
     "wig_afro_violet": {
@@ -31,7 +44,7 @@
      "description": "Statement volume in electric violet.",
      "price": 200,
      "wear": [
-      {"garment": "wardrobe:hair_afro", "values": {"hair": "#8a2be2", "hair_sheen": "#b54dff", "hair_tie": "#9e37fe"}}
+      {"garment": "wardrobe:hair_afro", "values": {"hair": "#8a2be2", "hair_sheen": "#b54dff", "hair_tie": "#9e37fe", "hair_dark": "#0b0063", "hair_shade": "#3e0096", "hair_mid": "#a647fe", "hair_deep": "#5d00b5", "hair_lift": "#bc5dff", "hair_shine": "#c667ff"}}
      ]
     },
     "wig_afro_pink": {
@@ -40,7 +53,7 @@
      "description": "Soft pink afro. Sweet and loud.",
      "price": 200,
      "wear": [
-      {"garment": "wardrobe:hair_afro", "values": {"hair": "#ff69b4", "hair_sheen": "#ff8be7", "hair_tie": "#ff75d0"}}
+      {"garment": "wardrobe:hair_afro", "values": {"hair": "#ff69b4", "hair_sheen": "#ff8be7", "hair_tie": "#ff75d0", "hair_dark": "#800035", "hair_shade": "#b31d68", "hair_mid": "#ff85d0", "hair_deep": "#d23c87", "hair_lift": "#ff9be6", "hair_shine": "#ffa5f0"}}
      ]
     },
     "wig_curls_crimson": {
@@ -49,7 +62,7 @@
      "description": "Deep red curls. Danger on sight.",
      "price": 250,
      "wear": [
-      {"garment": "wardrobe:hair_curls", "values": {"hair": "#dc143c", "hair_sheen": "#ff366f", "hair_tie": "#f02058"}}
+      {"garment": "wardrobe:hair_curls", "values": {"hair": "#dc143c", "hair_sheen": "#ff366f", "hair_tie": "#f02058", "hair_dark": "#5d0000", "hair_shade": "#900000", "hair_mid": "#f83058", "hair_deep": "#af000f", "hair_lift": "#ff466e", "hair_shine": "#ff5078"}}
      ]
     },
     "wig_curls_gold": {
@@ -58,7 +71,7 @@
      "description": "Warm gold curls catching light.",
      "price": 300,
      "wear": [
-      {"garment": "wardrobe:hair_curls", "values": {"hair": "#daa520", "hair_sheen": "#ffc753", "hair_tie": "#eeb13c"}}
+      {"garment": "wardrobe:hair_curls", "values": {"hair": "#daa520", "hair_sheen": "#ffc753", "hair_tie": "#eeb13c", "hair_dark": "#5b2600", "hair_shade": "#8e5900", "hair_mid": "#f6c13c", "hair_deep": "#ad7800", "hair_lift": "#ffd752", "hair_shine": "#ffe15c"}}
      ]
     },
     "wig_long_silver": {
@@ -67,7 +80,7 @@
      "description": "Long silver flow. Angelic.",
      "price": 350,
      "wear": [
-      {"garment": "wardrobe:hair_long", "values": {"hair": "#c0c0c0", "hair_sheen": "#ebe2f3", "hair_tie": "#d4ccdc"}}
+      {"garment": "wardrobe:hair_long", "values": {"hair": "#c0c0c0", "hair_sheen": "#ebe2f3", "hair_tie": "#d4ccdc", "hair_dark": "#414141", "hair_shade": "#747474", "hair_mid": "#dcdcdc", "hair_deep": "#939393", "hair_lift": "#f2f2f2", "hair_shine": "#fcfcfc"}}
      ]
     },
     "wig_long_white": {
@@ -76,7 +89,7 @@
      "description": "Luminous white. Ethereal.",
      "price": 350,
      "wear": [
-      {"garment": "wardrobe:hair_long", "values": {"hair": "#f0f0f0", "hair_sheen": "#ffffff", "hair_tie": "#fffcff"}}
+      {"garment": "wardrobe:hair_long", "values": {"hair": "#f0f0f0", "hair_sheen": "#ffffff", "hair_tie": "#fffcff", "hair_dark": "#717171", "hair_shade": "#a4a4a4", "hair_mid": "#ffffff", "hair_deep": "#c3c3c3", "hair_lift": "#ffffff", "hair_shine": "#ffffff"}}
      ]
     },
     "wig_long_teal": {
@@ -85,7 +98,7 @@
      "description": "Dark teal cascade. Noir meets ocean.",
      "price": 300,
      "wear": [
-      {"garment": "wardrobe:hair_long", "values": {"hair": "#008080", "hair_sheen": "#2ba2b3", "hair_tie": "#148c9c"}}
+      {"garment": "wardrobe:hair_long", "values": {"hair": "#008080", "hair_sheen": "#2ba2b3", "hair_tie": "#148c9c", "hair_dark": "#000101", "hair_shade": "#003434", "hair_mid": "#1c9c9c", "hair_deep": "#005353", "hair_lift": "#32b2b2", "hair_shine": "#3cbcbc"}}
      ]
     },
     "wig_demon_black": {
@@ -94,7 +107,7 @@
      "description": "Wild flowing tendrils. Otherworldly.",
      "price": 500,
      "wear": [
-      {"garment": "wardrobe:hair_demon_dancer", "values": {"hair": "#0a0000", "hair_sheen": "#352233", "hair_tie": "#1e0c1c"}}
+      {"garment": "wardrobe:hair_demon_dancer", "values": {"hair": "#0a0000", "hair_sheen": "#352233", "hair_tie": "#1e0c1c", "hair_dark": "#000000", "hair_shade": "#000000", "hair_mid": "#372d2d", "hair_deep": "#000000", "hair_lift": "#5a5050", "hair_shine": "#695f5f"}}
      ]
     },
     "wig_demon_violet": {
@@ -103,7 +116,7 @@
      "description": "Violet tendrils trailing light.",
      "price": 500,
      "wear": [
-      {"garment": "wardrobe:hair_demon_dancer", "values": {"hair": "#9400d3", "hair_sheen": "#bf22ff", "hair_tie": "#a80cef"}}
+      {"garment": "wardrobe:hair_demon_dancer", "values": {"hair": "#9400d3", "hair_sheen": "#bf22ff", "hair_tie": "#a80cef", "hair_dark": "#150054", "hair_shade": "#480087", "hair_mid": "#b01cef", "hair_deep": "#6700a6", "hair_lift": "#c632ff", "hair_shine": "#d03cff"}}
      ]
     },
     "wig_afro_teal": {
@@ -112,7 +125,7 @@
      "description": "Teal afro. City neon in hair form.",
      "price": 250,
      "wear": [
-      {"garment": "wardrobe:hair_afro", "values": {"hair": "#00bfbf", "hair_sheen": "#2be1f2", "hair_tie": "#14cbdb"}}
+      {"garment": "wardrobe:hair_afro", "values": {"hair": "#00bfbf", "hair_sheen": "#2be1f2", "hair_tie": "#14cbdb", "hair_dark": "#004040", "hair_shade": "#007373", "hair_mid": "#1cdbdb", "hair_deep": "#009292", "hair_lift": "#32f1f1", "hair_shine": "#3cfbfb"}}
      ]
     },
     "wig_short_black": {
@@ -121,7 +134,7 @@
      "description": "Clean and tight. No nonsense.",
      "price": 150,
      "wear": [
-      {"garment": "wardrobe:hair_short", "values": {"hair": "#1a1a1a", "hair_sheen": "#453c4d", "hair_tie": "#2e2636"}}
+      {"garment": "wardrobe:hair_short", "values": {"hair": "#1a1a1a", "hair_sheen": "#453c4d", "hair_tie": "#2e2636", "hair_dark": "#000000", "hair_shade": "#000000", "hair_mid": "#474747", "hair_deep": "#000000", "hair_lift": "#6a6a6a", "hair_shine": "#797979"}}
      ]
     },
     "wig_short_silver": {
@@ -130,7 +143,7 @@
      "description": "Cropped silver. Futuristic edge.",
      "price": 250,
      "wear": [
-      {"garment": "wardrobe:hair_short", "values": {"hair": "#c0c0c0", "hair_sheen": "#ebe2f3", "hair_tie": "#d4ccdc"}}
+      {"garment": "wardrobe:hair_short", "values": {"hair": "#c0c0c0", "hair_sheen": "#ebe2f3", "hair_tie": "#d4ccdc", "hair_dark": "#414141", "hair_shade": "#747474", "hair_mid": "#dcdcdc", "hair_deep": "#939393", "hair_lift": "#f2f2f2", "hair_shine": "#fcfcfc"}}
      ]
     },
     "wig_braids_black": {
@@ -139,7 +152,7 @@
      "description": "Twin braids, jet black. Classic power.",
      "price": 200,
      "wear": [
-      {"garment": "wardrobe:hair_braids", "values": {"hair": "#0a0a0a", "hair_sheen": "#352c3d", "hair_tie": "#1e1626"}}
+      {"garment": "wardrobe:hair_braids", "values": {"hair": "#0a0a0a", "hair_sheen": "#352c3d", "hair_tie": "#1e1626", "hair_dark": "#000000", "hair_shade": "#000000", "hair_mid": "#373737", "hair_deep": "#000000", "hair_lift": "#5a5a5a", "hair_shine": "#696969"}}
      ]
     },
     "wig_braids_violet": {
@@ -148,7 +161,7 @@
      "description": "Braided violet strands. Nightlife royalty.",
      "price": 300,
      "wear": [
-      {"garment": "wardrobe:hair_braids", "values": {"hair": "#8a2be2", "hair_sheen": "#b54dff", "hair_tie": "#9e37fe"}}
+      {"garment": "wardrobe:hair_braids", "values": {"hair": "#8a2be2", "hair_sheen": "#b54dff", "hair_tie": "#9e37fe", "hair_dark": "#0b0063", "hair_shade": "#3e0096", "hair_mid": "#a647fe", "hair_deep": "#5d00b5", "hair_lift": "#bc5dff", "hair_shine": "#c667ff"}}
      ]
     },
     "wig_braids_gold": {
@@ -157,7 +170,7 @@
      "description": "Twin golden ropes. Crown energy.",
      "price": 300,
      "wear": [
-      {"garment": "wardrobe:hair_braids", "values": {"hair": "#daa520", "hair_sheen": "#ffc753", "hair_tie": "#eeb13c"}}
+      {"garment": "wardrobe:hair_braids", "values": {"hair": "#daa520", "hair_sheen": "#ffc753", "hair_tie": "#eeb13c", "hair_dark": "#5b2600", "hair_shade": "#8e5900", "hair_mid": "#f6c13c", "hair_deep": "#ad7800", "hair_lift": "#ffd752", "hair_shine": "#ffe15c"}}
      ]
     },
     "wig_ponytail_black": {

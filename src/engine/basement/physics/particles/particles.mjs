@@ -64,23 +64,26 @@ export class particlePhysics {
         const anchor_set = new Set(anchors);
         const mass = number(packet.mass ?? 0.1, 'mass', 1e-7), radius = number(packet.radius ?? 0.2, 'radius', 1e-7);
         const stiffness = number(packet.stiffness ?? 30, 'stiffness', 0), damping = number(packet.damping ?? 3, 'damping', 0), wind = vector(packet.wind ?? [0, 0]);
-        const settle = number(packet.settle ?? 0, 'settle', 0), slack = packet.slack ?? false, name = packet.name ?? null;
+        const settle = number(packet.settle ?? 0, 'settle', 0), slack = packet.slack ?? false, name = packet.name ?? null, joint = packet.joint ?? null, wiggle = readWiggle(packet.wiggle), fall = packet.fall === undefined || packet.fall === null ? null : vector(packet.fall);
         if (typeof slack !== 'boolean') throw new TypeError('Cloth slack must be a boolean');
         if (name !== null && (typeof name !== 'string' || !name)) throw new TypeError('A cloth name is a string');
         const owner = packet.owner ? this.world._record(packet.owner.body ?? packet.owner) : null;
         if (settle && !owner) throw new TypeError('A cloth settles toward its owner: settle needs an owner');
         if (name !== null && owner && this.findCloth(owner.handle, name) !== null) throw new TypeError(`Its owner already has a cloth named ${name}`);
+        if (joint !== null && (typeof joint !== 'string' || !owner)) throw new TypeError('A cloth on a joint names a joint of its owner\'s rig');
         const local_points = clone(points), bodies = [], constraints = [], id = this.next_id++;
+        // On a joint its points are in that joint's frame (its pose and size this step); otherwise in its owner's.
+        const frame = owner ? [...this._jointFrame({ owner_id: owner.id, joint }), ...owner.position] : null, at = p => frame ? place(frame, p, owner.rotation) : p;
         try {
             for (let i = 0; i < points.length; i++) bodies.push(this.world.createBody({
-                position: owner ? add(owner.position, rotate(points[i], owner.rotation)) : points[i], mass,
+                position: owner ? at(points[i]) : points[i], mass,
                 physics_type: anchor_set.has(i) ? 'static' : packet.collide ? 'rigid' : 'no_collision',
                 collision_shape: { shape_type: 'circle', radius }, collision_group: BODY_GROUP.PARTICLE,
                 collision_mask: packet.collide ? packet.collision_mask ?? (BODY_GROUP.ALL & ~BODY_GROUP.PARTICLE) : 0, query_mask: packet.collide ? BODY_GROUP.ALL : 0, collision_exclusions: owner ? [owner.id] : [],
                 axis_lock: { rotation: true }, linear_damping: damping,
             }));
-            for (const [a, b] of edges) constraints.push(this.world.createConstraint({ constraint_type: 'distance', body_a: bodies[a], body_b: bodies[b], rest_length: length(sub(points[a], points[b])), stiffness, slack }));
-            const cloth = { bodies, constraints, anchors, local_points, owner_id: owner?.id ?? null, wind, settle, name };
+            for (const [a, b] of edges) constraints.push(this.world.createConstraint({ constraint_type: 'distance', body_a: bodies[a], body_b: bodies[b], rest_length: length(sub(at(points[a]), at(points[b]))), stiffness, slack }));
+            const cloth = { bodies, constraints, anchors, local_points, owner_id: owner?.id ?? null, wind, settle, name, ...(joint !== null ? { joint } : {}), ...(wiggle ? { wiggle } : {}), ...(fall && length(fall) ? { fall } : {}) };
             this.cloths.set(id, cloth); this._indexCloth(id, cloth); return id;
         } catch (error) { for (const c of constraints) this.world.removeConstraint(c); for (const b of bodies) this.world.removeBody(b); throw error; }
     }
@@ -90,7 +93,8 @@ export class particlePhysics {
         const validated = positions.map(p => vector(p));
         this.world._mutate(() => {
             const owner = c.owner_id === null ? null : this.world._record(c.owner_id);
-            validated.forEach((p, i) => { c.local_points[c.anchors[i]] = p; c.bodies[c.anchors[i]].setPosition(owner ? add(owner.position, rotate(p, owner.rotation)) : p); });
+            const frame = owner ? [...this._jointFrame(c), ...owner.position] : null;
+            validated.forEach((p, i) => { c.local_points[c.anchors[i]] = p; c.bodies[c.anchors[i]].setPosition(owner ? place(frame, p, owner.rotation) : p); });
         });
     }
     setClothWind(cloth_id, wind) {
@@ -127,7 +131,8 @@ export class particlePhysics {
         this.world._mutate(() => {
             for (const id of ids) {
                 const c = this.cloths.get(id), index = new Map(c.bodies.map((b, i) => [b.body_id, i]));
-                c.local_points = c.local_points.map(([x, y]) => [x * kx, y * ky]);
+                if (c.joint === undefined) c.local_points = c.local_points.map(([x, y]) => [x * kx, y * ky]);
+                const frame = c.joint === undefined ? null : [...this._jointFrame(c, next), 0, 0], rest = p => frame ? place(frame, p, 0) : p;
                 for (const b of c.bodies) {
                     const r = this.world._record(b), [x, y] = local(r.position);
                     r.position = world([x * kx, y * ky]); r.previous_position = [...r.position];
@@ -136,7 +141,7 @@ export class particlePhysics {
                 for (const handle of c.constraints) {
                     const joint = this.world.getConstraint(handle.constraint_id); if (!joint) continue;
                     const v = constraintRecord(joint), i = index.get(v.a.id), j = index.get(v.b?.id);
-                    if (i !== undefined && j !== undefined) updateConstraint(joint, { rest_length: length(sub(c.local_points[i], c.local_points[j])) });
+                    if (i !== undefined && j !== undefined) updateConstraint(joint, { rest_length: length(sub(rest(c.local_points[i]), rest(c.local_points[j]))) });
                 }
             }
         });
@@ -151,32 +156,56 @@ export class particlePhysics {
         const own = this.cloth_vertices.get(body_id); if (own !== undefined) this.removeCloth(own);
         for (const id of [...(this.owner_cloths.get(body_id) ?? [])]) this.removeCloth(id);
     }
-    _beforeStep() {
+    _beforeStep(seconds = 0) {
+        const time = this.world.simulation_tick * seconds;
         for (const [id, c] of this.cloths) {
             const owner = c.owner_id === null ? null : this.world.fetchBody(c.owner_id);
             if (c.owner_id !== null && !owner) { this.removeCloth(id); continue; }
-            const home = c.settle && owner ? this.world._record(owner) : null;
+            // Its joint's pose is read once a step, as the rig stands after the last one; its owner moves it within the step.
+            c.frame = owner ? this._jointFrame(c) : null;
+            // Its rest shape lies where its owner will stand after this step (moving on at its speed), not where it stood
+            // before it: a spring toward the old place would leave a cloth a step behind a walking owner.
+            const home = c.settle && owner ? this.world._record(owner) : null, ahead = home ? [home.position[0] + home.velocity[0] * seconds, home.position[1] + home.velocity[1] * seconds] : null;
+            const frame = home ? [...c.frame, ...ahead] : null, turn = home ? home.rotation + home.angular_velocity * seconds : 0;
+            // Wiggling: a push across the cloth's frame, a wave along its vertices (`rate` radians a second, `phase` a vertex).
+            const w = c.wiggle, side = w && owner ? rotate(c.frame ? norm([c.frame[2], c.frame[3]]) : [0, 1], this.world._record(owner).rotation) : w ? [0, 1] : null;
+            // Falling: a steady pull, per second squared, the way its owner faces (or the world's way without one), so a
+            // cloth no other force holds up comes to lie that way: hair down its owner's back.
+            const fall = c.fall ? owner ? rotate(c.fall, this.world._record(owner).rotation) : c.fall : null;
             for (const [i, b] of c.bodies.entries()) {
                 const r = this.world._record(b);
                 if (r.config.physics_type === 'static') continue;
                 r.force = add(r.force, c.wind);
+                if (fall) r.force = add(r.force, [fall[0] * r.config.mass, fall[1] * r.config.mass]);
                 // Settling: each free point is pulled back toward where it lies on its owner at rest, as a spring of
                 // `settle` per second squared, so a train fans out again behind someone who stops.
-                if (home) { const [x, y] = add(home.position, rotate(c.local_points[i], home.rotation)), k = c.settle * r.config.mass; r.force = add(r.force, [(x - r.position[0]) * k, (y - r.position[1]) * k]); }
-                if (length(c.wind)) { r.sleeping = false; r.sleep_time = 0; }
+                if (home) { const [x, y] = place(frame, c.local_points[i], turn), k = c.settle * r.config.mass; r.force = add(r.force, [(x - r.position[0]) * k, (y - r.position[1]) * k]); }
+                if (w) { const f = w.force * r.config.mass * Math.sin(time * w.rate + i * w.phase); r.force = add(r.force, [side[0] * f, side[1] * f]); }
+                if (length(c.wind) || w) { r.sleeping = false; r.sleep_time = 0; }
             }
         }
+    }
+    /**
+     * Where a cloth's points lie on its owner: [a, b, c, d] taking a point of its frame into its owner's (unturned)
+     * frame: its joint's pose in the owner's rig at the owner's size, or none for a cloth on the owner itself.
+     */
+    _jointFrame(c, scale = null) {
+        if (c.joint === undefined || c.joint === null) return [1, 0, 0, 1, 0, 0];
+        const rig = this.world.rigs.getRig(this.world._record(c.owner_id).handle);
+        if (!rig) throw new TypeError(`A cloth on joint ${c.joint} needs a rig on its owner`);
+        const m = rig.getJoint(c.joint).matrix, [sx, sy] = scale ?? this.world.elements.fetchEntity(c.owner_id)?.world_scale ?? [1, 1];
+        return [m[0] * sx, m[1] * sy, m[2] * sx, m[3] * sy, m[4] * sx, m[5] * sy];
     }
     _syncAnchors() {
         for (const c of this.cloths.values()) {
             const owner = c.owner_id === null ? null : this.world.fetchBody(c.owner_id);
             if (owner) {
-                const r = this.world._record(owner);
+                const r = this.world._record(owner), frame = [...(c.frame ?? this._jointFrame(c)), ...r.position];
                 // Anchor updates are internal to the engine step, before constraint solving.
                 for (const i of c.anchors) {
                     const anchor = this.world._record(c.bodies[i]);
                     if (anchor.anchor_tick !== this.world.simulation_tick) { anchor.previous_position = [...anchor.position]; anchor.previous_rotation = anchor.rotation; anchor.anchor_tick = this.world.simulation_tick; }
-                    anchor.position = add(r.position, rotate(c.local_points[i], r.rotation)); this.world._syncBody(anchor.handle);
+                    anchor.position = place(frame, c.local_points[i], r.rotation); this.world._syncBody(anchor.handle);
                 }
             }
         }
@@ -191,7 +220,7 @@ export class particlePhysics {
     _clear() { this.systems._clear(); this.pools.clear(); this.chains.clear(); this.cloths.clear(); this.cloth_vertices.clear(); this.owner_cloths.clear(); this.next_id = 1; }
     _saveState() {
         return { next_id: this.next_id,
-            cloths: [...this.cloths].map(([id, c]) => ({ id, ...clone({ ...c, bodies: c.bodies.map(b => b.body_id), constraints: c.constraints.map(v => v.constraint_id) }) })),
+            cloths: [...this.cloths].map(([id, c]) => ({ id, ...clone({ ...c, frame: undefined, bodies: c.bodies.map(b => b.body_id), constraints: c.constraints.map(v => v.constraint_id) }) })),
             pools: [...this.pools].map(([id, p]) => ({ id, capacity: p.capacity, config: clone(p.config), particles: [...p.particles].map(([body_id, v]) => ({ body_id, remaining: v.remaining })) })),
             chains: [...this.chains].map(([id, c]) => ({ id, bodies: c.bodies.map(b => b.body_id), constraints: c.constraints.map(v => v.constraint_id), anchors: [...c.anchors] })) };
     }
@@ -212,4 +241,17 @@ export class particlePhysics {
         for (const c of packet.chains) this.chains.set(c.id, { bodies: c.bodies.map(id => { const body = this.world.fetchBody(id); if (!body) throw new TypeError('Missing chain body'); return body; }),
             constraints: c.constraints.map(constraint_id => ({ constraint_id })), anchors: [...c.anchors] });
     }
+}
+
+/** A point of a cloth's frame in the world: through [a, b, c, d, e, f] (its joint, then its owner's place), turned by the owner. */
+function place(m, [x, y], turn) {
+    const [px, py] = rotate([m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]], turn);
+    return [px + m[6], py + m[7]];
+}
+function norm([x, y]) { const l = Math.hypot(x, y) || 1; return [x / l, y / l]; }
+/** A cloth's `wiggle`: `{force, rate?, phase?}` (force per unit mass, radians a second, radians a vertex), or none. */
+function readWiggle(w) {
+    if (w === undefined || w === null) return null;
+    if (typeof w !== 'object' || Array.isArray(w) || Object.keys(w).some(k => !['force', 'rate', 'phase'].includes(k))) throw new TypeError('A cloth wiggle is {force, rate, phase}');
+    return { force: number(w.force, 'wiggle force', 0), rate: number(w.rate ?? 5, 'wiggle rate', 0), phase: number(w.phase ?? 0.9, 'wiggle phase') };
 }

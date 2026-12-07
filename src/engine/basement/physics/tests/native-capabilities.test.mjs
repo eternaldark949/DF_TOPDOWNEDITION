@@ -287,3 +287,38 @@ test('a sweep of two close shapes, one turning fast, ends in a contact or a clea
     let contact; assert.doesNotThrow(() => { contact = p.predictCollision({ body_a: a, body_b: b, seconds: 2 }); });
     assert.ok(contact && contact.seconds < .1, 'touching (a hair apart) counts from the start');
 });
+test('a cloth on a joint rides that joint: its anchors and rest shape turn with it, at its size when made, and a wiggle keeps it moving', () => {
+    const p = new physicsSystem(), actor = p.createEntity({ kind: 'character', position: [10, 0] });
+    const rig = p.rigs.createRig(actor, { definition: { rig_id: 'head_rig', joints: [{ name: 'root' }, { name: 'head', parent: 'root', position: [5, 0] }] } });
+    const hair = p.createCloth({ owner: actor, joint: 'head', points: [[-2, 0], [-6, 0], [-10, 0]], anchors: [0], edges: [[0, 1], [1, 2]], settle: 200, damping: 8 });
+    step(p, 60); let [root, , tip] = p.getClothState(hair);
+    close(root.position[0], 13); close(tip.position[0], 5, 0.05);   // 5 ahead of the body, the strand hanging back 8 more
+    rig.setProceduralPose({ head: { rotation: Math.PI / 2 } }); step(p, 120);
+    [root, , tip] = p.getClothState(hair);
+    close(root.position[0], 15); close(root.position[1], -2); close(tip.position[1], -10, 0.1);   // turned a quarter with the head
+    rig.setProceduralPose({ head: { scale: [2, 2] } });   // made on a bigger head (a build), it is that much bigger
+    const big = p.createCloth({ owner: actor, joint: 'head', points: [[-2, 0], [-6, 0]], anchors: [0], edges: [[0, 1]], settle: 200, damping: 8 });
+    step(p, 120); close(p.getClothState(big)[1].position[0], 3, 0.05);
+    assert.throws(() => p.createCloth({ points: [[0, 0]], joint: 'head' }), /joint/);
+    assert.throws(() => p.createCloth({ owner: actor, points: [[0, 0], [1, 0]], edges: [[0, 1]], wiggle: { force: 1, speed: 2 } }), /wiggle/);
+    const wiggly = p.createCloth({ owner: actor, joint: 'head', points: [[-2, 0], [-6, 0]], anchors: [0], edges: [[0, 1]], settle: 200, damping: 8, wiggle: { force: 300 } });
+    const ys = []; for (let i = 0; i < 120; i++) { step(p); ys.push(p.getClothState(wiggly)[1].position[1]); }
+    assert.ok(Math.max(...ys) - Math.min(...ys) > 0.5, 'it sways from side to side');
+    const saved = p.savePhysicsState(), q = new physicsSystem(); q.loadPhysicsState(saved);
+    step(p, 5); step(q, 5); assert.deepEqual(q.getClothState(hair), p.getClothState(hair));
+});
+
+test('a cloth that falls comes to lie behind its owner, whichever way it faces', () => {
+    const p = new physicsSystem(), actor = p.createEntity({ kind: 'character', position: [0, 0], rotation: Math.PI / 2 });
+    // laid out to its owner's side, nothing holding it there: it swings round behind (-x its owner's way, -y here)
+    const hair = p.createCloth({ owner: actor, points: [[0, 0], [0, 4], [0, 8]], anchors: [0], edges: [[0, 1], [1, 2]], damping: 6, fall: [-300, 0] });
+    step(p, 240); let tip = p.getClothState(hair)[2].position;
+    close(tip[0], 0, 0.1); close(tip[1], -8, 0.1);
+    const settled = p.createCloth({ owner: actor, points: [[0, 0], [0, 4]], anchors: [0], edges: [[0, 1]], damping: 6, settle: 300, fall: [-300, 0] });
+    step(p, 240); tip = p.getClothState(settled)[1].position;
+    assert.ok(tip[0] < -3 && tip[1] < -0.5, 'a settle holds it near its rest shape, pulled the way it falls');
+    assert.throws(() => p.createCloth({ owner: actor, points: [[0, 0], [1, 0]], edges: [[0, 1]], fall: [1] }), /vector|2/i);
+    const saved = p.savePhysicsState(), q = new physicsSystem(); q.loadPhysicsState(saved);
+    p.updateEntity?.(actor, { rotation: 0 }); step(p, 5); step(q, 5);
+    assert.deepEqual(q.getClothState(hair).map(b => b.position), p.getClothState(hair).map(b => b.position));
+});

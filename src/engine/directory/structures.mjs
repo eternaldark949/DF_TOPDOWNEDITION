@@ -33,13 +33,18 @@
 //                The leaves that fill a door's opening, positions as [fraction of the opening, px]
 //                from its start. A map door names the kind in its `type`. The Basement map builder
 //                has the full rules and the built-in kinds (plain, sliding, hinged, arch).
-// garment        { slot, components: [component], values?: { <name>: colour }, chain?, cloth? }
+// garment        { slot, components: [component], values?: { <name>: colour }, chain?, cloth?, hides? }
 //                Something a humanoid wears: the body parts it brings, each a component on a rig joint
 //                named as the body part it stands in for (a skirt's `pelvis`, `thigh_l` …), the colours
 //                its steps read ("$top") with their defaults, and an optional physical chain for what
 //                swings (a ponytail) and an optional cloth mesh for what trails and drapes (a train): its points
 //                in px around the body (+x forward, at height 1), the edges between them and the anchored ones,
 //                which move with the body. A step with `mesh: { name, vertices }` draws through the cloth's points.
+//                A cloth with `joint` rides that joint instead (hair on the head): its points are in the joint's
+//                frame, as its steps are, and it turns with it; `wiggle: { force, rate?, phase? }` sways it.
+//                `fall: [x, y]` pulls it the way the body faces, per second squared (hair lies down its back).
+//                `hides` names body parts (components) left out while it is worn, whoever brought them: a raised
+//                hood hides the hair's `crown`, and long hair hanging below it still shows.
 //                One garment fills one `slot`; any name is a slot.
 // body           { shoulder, shoulder_back, deltoid, chest_front, chest, upper_back, back, bust, hip_front, hip_back, hip_width, cleft, leg,
 //                  thigh, thigh_belly, calf, calf_belly, upper_arm, upper_arm_belly, forearm, forearm_belly, hand, foot }
@@ -61,7 +66,7 @@ import { readWorldClock } from '../basement/timers/index.mjs';
 import { readWorldWeather } from '../basement/weather/index.mjs';
 import { readMarker, readRow } from '../basement/maps/index.mjs';
 import { readAgents } from '../basement/agents/index.mjs';
-import { readScreen } from '../basement/ui/index.mjs';
+import { readScreen, readGrain } from '../basement/ui/index.mjs';
 import { readComponents } from '../basement/physics/index.mjs';
 import { readLengths } from '../basement/units/index.mjs';
 
@@ -76,11 +81,12 @@ export const STRUCTURES = Object.freeze({
     door_kind: 'The leaves that fill a door\'s opening: { name, leaves: [{ from, to, motion, travel?, pivot?, hinge?, suffix? }] }.',
     drawing: 'An object\'s art in its own space, back to front: { steps: [{ shape, material?, solid?, ...fields }] }; shape is a drawing shape or group ({ shape: "group", x?, y?, rotation?, scale?, steps, clip? }, clip one shape its steps paint inside). "$name" values are read from the object\'s look.',
     material: 'How a substance looks and behaves: { fill?, stroke?, line_width?, line_cap?, line_join?, dash?, alpha?, blend?, shadow?, surface?: { friction?, restitution?, hit_sound?, hit_effect?, footstep? }, emits?, reflect?: true | { strength? (0..1), wet?, plane? } }; fill may be a colour, a gradient or a pattern { type: "pattern", image, repeat? }.',
+    film_grain: 'Film grain over the game, under the UI: { amount (opacity, 0 to 1), size (CSS pixels a grain), fps (jumps a second, 0 still) }. Laid with ui.setGrain(filmGrainOf(registry)).',
     font: 'A font the UI\'s screens may name in their CSS: { family, src (a path or URL), weight?, style? }. Loaded with ui.addFonts(fontsOf(registry)).',
     screen: 'A UI screen (context) for the Basement UI: { name, items: [{ id, type, text?, value?, position?, style?, states?, animations?, on_click?, ... }], layout?, focus?, transition?, pauses_game?, controls?, modal?, closes_on_back?, open_with?, style?, css?, layer? }. Defined with ui.define(...screensOf(registry)).',
     body: 'A humanoid\'s proportions in px: { shoulder, shoulder_back, deltoid, chest_front, chest, upper_back, back, bust: { x, y, radius, forward?, cleavage? } | null, hip_front, hip_back, hip_width, cleft, leg, thigh, calf, upper_arm, forearm ([near, belly, far] radii), thigh_belly, calf_belly, upper_arm_belly, forearm_belly (0..1), hand, foot (scale) }. Built with new humanoid(physics, { body, build }).',
     body_build: 'Changes a body: { width?, depth?, head? (scale across, front to back, of the head), scale?: { <body number>: factor } }.',
-    garment: 'Something a humanoid wears: { slot, components: [{ name, joint, layers }], values?: { <name>: colour }, chain?: { chain_id, joints, ...physical chain fields }, cloth?: { name, points, edges, anchors, ...cloth fields } }. Each component stands in for the body part of the same name; worn with humanoid.wear(id, { values }).',
+    garment: 'Something a humanoid wears: { slot, components: [{ name, joint, layers }], values?: { <name>: colour }, chain?: { chain_id, joints, ...physical chain fields }, cloth?: { name, points, edges, anchors, joint?, wiggle?, fall?, ...cloth fields }, hides?: [part name] }. Each component stands in for the body part of the same name, and the parts it hides are left out while it is worn; worn with humanoid.wear(id, { values }).',
     texture: 'A surface that repeats, drawn once per set of values and tiled: { size: [w, h] (world units), steps (drawing steps, "$name" read from values), values (the default colours), base (the colour shown until the tile is ready), pixels_per_unit? (default 4) }. A material repeats it with fill: { type: "pattern", texture, values?, scale?, rotation?, offset? }.',
 });
 
@@ -355,6 +361,8 @@ export function validateWorldWeather(resource, where = 'world_weather') {
 }
 /** Throws unless `resource` is a UI screen (see readScreen in basement/ui). Returns it. */
 export function validateScreen(resource, where = 'screen') { const { kind, ...screen } = resource; readScreen(screen, where); return resource; }
+/** Throws unless `resource` is film grain: { amount?, size?, fps? }. Returns it. */
+export function validateFilmGrain(resource, where = 'film_grain') { const { kind, ...grain } = resource; readGrain(grain, where); return resource; }
 /** Throws unless `resource` is a font: { family, src, weight?, style? }. Returns it. */
 export function validateFont(resource, where = 'font') {
     for (const k of Object.keys(resource)) if (!['kind', 'family', 'src', 'weight', 'style'].includes(k)) fail(where, `unknown font field ${k}`);
@@ -363,12 +371,12 @@ export function validateFont(resource, where = 'font') {
     if (resource.style !== undefined && !['normal', 'italic', 'oblique'].includes(resource.style)) fail(where, 'style is normal, italic or oblique');
     return resource;
 }
-const GARMENT_FIELDS = ['kind', 'slot', 'components', 'values', 'chain', 'cloth'];
-const CLOTH_FIELDS = ['name', 'points', 'edges', 'anchors', 'mass', 'radius', 'stiffness', 'damping', 'settle', 'slack', 'wind', 'collide'];
+const GARMENT_FIELDS = ['kind', 'slot', 'components', 'values', 'chain', 'cloth', 'hides'];
+const CLOTH_FIELDS = ['name', 'points', 'edges', 'anchors', 'mass', 'radius', 'stiffness', 'damping', 'settle', 'slack', 'wind', 'collide', 'joint', 'wiggle', 'fall'];
 /** Throws unless `garment` is a garment: a slot, its components on rig joints, colour values and an optional chain. Returns it. */
 export function validateGarment(garment, where = 'garment') {
-    if (!plain(garment)) fail(where, 'a garment is { slot, components, values?, chain?, cloth? }');
-    for (const key of Object.keys(garment)) if (!GARMENT_FIELDS.includes(key)) fail(where, `unknown field ${key} (a garment holds slot, components, values, chain, cloth)`);
+    if (!plain(garment)) fail(where, 'a garment is { slot, components, values?, chain?, cloth?, hides? }');
+    for (const key of Object.keys(garment)) if (!GARMENT_FIELDS.includes(key)) fail(where, `unknown field ${key} (a garment holds slot, components, values, chain, cloth, hides)`);
     if (!name(garment.slot)) fail(where, 'slot names what it fills (top, bottom, shoes, hair …)');
     if (!Array.isArray(garment.components) || !garment.components.length) fail(where, 'components lists the body parts it brings');
     let parts;
@@ -378,6 +386,7 @@ export function validateGarment(garment, where = 'garment') {
         if (!plain(garment.values)) fail(where, 'values are { name: colour }');
         for (const [key, value] of Object.entries(garment.values)) if (typeof value !== 'string' || !COLOR.test(value.trim())) fail(where, `value ${key} is a colour`);
     }
+    if (garment.hides !== undefined && !(Array.isArray(garment.hides) && garment.hides.every(name))) fail(where, 'hides lists the names of the body parts it hides');
     if (garment.chain !== undefined) {
         const { chain } = garment;
         if (!plain(chain) || !name(chain.chain_id) || !Array.isArray(chain.joints) || chain.joints.length < 2 || !chain.joints.every(name)) fail(where, 'chain is { chain_id, joints: [two or more joint names], ... }');
@@ -394,6 +403,10 @@ export function validateGarment(garment, where = 'garment') {
         for (const key of ['stiffness', 'damping', 'settle']) if (cloth[key] !== undefined && !(Number.isFinite(cloth[key]) && cloth[key] >= 0)) fail(where, `cloth.${key} is 0 or more`);
         for (const key of ['slack', 'collide']) if (cloth[key] !== undefined && typeof cloth[key] !== 'boolean') fail(where, `cloth.${key} is true or false`);
         if (cloth.wind !== undefined && !point(cloth.wind)) fail(where, 'cloth.wind is [x, y]');
+        if (cloth.joint !== undefined && !name(cloth.joint)) fail(where, 'cloth.joint names the joint the cloth rides');
+        if (cloth.wiggle !== undefined && !(plain(cloth.wiggle) && Object.keys(cloth.wiggle).every(k => ['force', 'rate', 'phase'].includes(k)) && Number.isFinite(cloth.wiggle.force) && cloth.wiggle.force >= 0
+            && ['rate', 'phase'].every(k => cloth.wiggle[k] === undefined || Number.isFinite(cloth.wiggle[k])))) fail(where, 'cloth.wiggle is { force, rate?, phase? }');
+        if (cloth.fall !== undefined && !(Array.isArray(cloth.fall) && cloth.fall.length === 2 && cloth.fall.every(Number.isFinite))) fail(where, 'cloth.fall is [x, y], a pull per second squared the way its owner faces');
     }
     return garment;
 }
@@ -433,7 +446,7 @@ export function validateBodyBuild(build, where = 'body_build') {
     }
     return build;
 }
-const VALIDATORS = { body: validateBody, body_build: validateBodyBuild, garment: validateGarment, font: validateFont, screen: validateScreen, world_clock: validateWorldClock, world_weather: validateWorldWeather, drawing: validateDrawing, material: validateMaterial, texture: validateTexture, prop_catalog: validatePropCatalog, skeleton: validateSkeleton, clip_set: validateClipSet, carry: validateCarry, locomotion: validateLocomotion, door_kind: validateDoorKind, effects: validateEffectsPreset, particle_system: validateParticleSystem, map: validateMap };
+const VALIDATORS = { body: validateBody, body_build: validateBodyBuild, garment: validateGarment, font: validateFont, film_grain: validateFilmGrain, screen: validateScreen, world_clock: validateWorldClock, world_weather: validateWorldWeather, drawing: validateDrawing, material: validateMaterial, texture: validateTexture, prop_catalog: validatePropCatalog, skeleton: validateSkeleton, clip_set: validateClipSet, carry: validateCarry, locomotion: validateLocomotion, door_kind: validateDoorKind, effects: validateEffectsPreset, particle_system: validateParticleSystem, map: validateMap };
 /** Validates every resource of a library whose kind has a structure here; other kinds pass through. Returns the library. */
 export function validateLibrary(library) {
     for (const [id, resource] of Object.entries(library?.resources ?? {})) VALIDATORS[resource?.kind]?.(resource, `${library.library_id}:${id}`);
@@ -443,6 +456,11 @@ export function validateLibrary(library) {
 /** A registry's UI screens, ready for ui.define (each without its kind), in library order. */
 export function screensOf(registry) {
     return registry.listResources({ kind: 'screen' }).map(id => { const { kind, ...screen } = registry.getResource(id); return structuredClone(screen); });
+}
+/** A registry's film grain, ready for ui.setGrain (without its kind): the first `film_grain` resource, or null. */
+export function filmGrainOf(registry) {
+    const [id] = registry.listResources({ kind: 'film_grain' }); if (id === undefined) return null;
+    const { kind, ...grain } = registry.getResource(id); return structuredClone(grain);
 }
 /** A registry's fonts, ready for ui.addFonts (each without its kind). */
 export function fontsOf(registry) {
