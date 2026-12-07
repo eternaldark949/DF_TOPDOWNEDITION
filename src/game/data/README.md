@@ -111,7 +111,8 @@ are the source; edit them, not the classic data.
   thighs and shins: `pants`, `leggings` (a sheen down each leg), `joggers` (a `$bottom_trim` stripe down each thigh, dark
   cuffs at the ankles) and `cargo` (a pocket on each thigh) in the bottom's colour to the ankle; `skirt`, `slip_skirt`
   and `ball_gown`, circle skirts: a `cloth` hem of 16 strands round the hips (radius 10.5, the ball gown's 16, each strand
-  3 px out) over the still skirt it hangs from, with folds, the hips (`$pelvis_skirt`) over it; `long_skirt`, `mermaid`
+  3 px out) and a valley point between each two, so the hem is fluted, shaded in bands from the hips (darkest at the hem, as
+  classic's gradient), with folds, the hips (`$pelvis_skirt`) over it; `long_skirt`, `mermaid`
   and `slit_gown`, a `cloth` hem of 8 strands from one front side round the back to the other, the hips (`$pelvis_gown`)
   over it; and `pleated_skirt`, 16 pleats on a `cloth` hem (every other one deep, and in `$bottom_stripe` where a
   cosmetic gives it), beaded with `$bottom_trim` round the hem and a dark waistband. The skirts leave the legs bare,
