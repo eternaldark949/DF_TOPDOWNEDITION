@@ -26,6 +26,11 @@ test('a body places the shoulders and thighs and gives its drawing its numbers',
     assert.ok(Math.max(...values.torso.map(p => p[0])) > 9, 'and its lobes reach ahead of the chest');
     assert.deepEqual(him.entity.get('look').values.torso[0], [6.6, 0], 'without one, at the chest front');
     assert.deepEqual(him.entity.get('look').values.cleavage, [[0, 0], [0, 0]]);
+    const across = points => Math.max(...points.map(p => p[1]));
+    assert.deepEqual([values.torso_straps, values.torso_band, values.torso_strapless].map(across), [8, 9, 10], 'a top kept to a band reaches 7.5, 8.5 or 9.5 tenths of the way out to the shoulders (rounded to quarters)');
+    assert.ok(across(values.torso_padded) > across(values.torso) + .7 && values.torso_padded.length === values.torso.length, 'and a padded one stands out all round');
+    assert.ok(across(values.pelvis_skirt) > across(values.pelvis) + .4 && across(values.pelvis_gown) > across(values.pelvis) + 1.7, 'the hips grow out under a skirt and more under a long one');
+    assert.ok(values.thigh_gown[0] > values.leg && values.thigh_gown[2] === values.calf_gown[0] && values.calf_gown[2] > values.calf[2], 'a long gown over the legs meets in the middle at the hip, is one fall at the knee and stands out from the ankle');
     assert.equal(values.bust_radius, 5.3); assert.equal(him.entity.get('look').values.bust_radius, 0, 'a body without a bust has none');
     assert.deepEqual(bodyValues(registry.getResource('engine:body_female')), Object.fromEntries(Object.entries(values).filter(([k]) => k in bodyValues(registry.getResource('engine:body_female')))));
     for (const person of [her, him, plain]) {

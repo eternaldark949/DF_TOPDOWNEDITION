@@ -19,6 +19,15 @@ const PLACED = Object.freeze({ shoulder: 'shoulder', hip: 'leg' });   // joints 
  * crease's points. The outlines are classic's: the chest across the front, the
  * shoulder joints, the shoulder blades and a shallow spine; the pelvis widest at the hip bones.
  */
+const STRAPS = 7.5, BAND = 8.5, STRAPLESS = 9.5, PADDED = .8;   // classic's top bodies: how far across each reaches (±10 shoulder to shoulder), and a jacket's padding
+const SKIRT = .5, GOWN = 1.8;   // classic's skirted hips: grown out under a short skirt and a long one
+// a long gown over the legs: from past the middle line at the hip (so the two meet) down to stand out from the knee and the ankle
+const DRAPE_HIP = 1.2, DRAPE_KNEE = 1.8, DRAPE_ANKLE = 1.2;
+// an outline grown outward by `by` all round, each point along its normal (as classic padded a jacket's torso)
+const inflated = (points, by) => {
+    const n = points.length, area = points.reduce((a, p, i) => { const q = points[(i + 1) % n]; return a + p[0] * q[1] - q[0] * p[1]; }, 0), k = area > 0 ? 1 : -1;
+    return points.map((p, i) => { const a = points[(i + n - 1) % n], b = points[(i + 1) % n], tx = b[0] - a[0], ty = b[1] - a[1], l = Math.hypot(tx, ty) || 1; return [+(p[0] + k * ty / l * by).toFixed(4), +(p[1] - k * tx / l * by).toFixed(4)]; });
+};
 const LOBE_STEPS = 14, LOBE_OUT = 1.9;   // each lobe's outline: 14 points, from the notch round to 1.9 rad (just behind its middle, on the outside)
 export function bodyValues(body, build = null) {
     validateBody(body); if (build) validateBodyBuild(build);
@@ -33,19 +42,25 @@ export function bodyValues(body, build = null) {
     // drawing's smoothing keeps the lobes round and the notch sharp.
     const bust = body.bust ?? null, shoulders = [[del * .35 - sb, sh + del * .28], [-del * .15 - sb, sh + del * .36], [-del * .65 - sb, sh + del * .12]];
     const backs = [[tb + 2, back], [tb + .3, back * .7], [tb, back * .38]];
-    let torso, cleavage = [[0, 0], [0, 0]];
+    let front, side, cleavage = [[0, 0], [0, 0]];
     if (bust) {
         const { x: bx, y: by, radius: rb } = bust, ra = bust.forward ?? rb, meet = by < rb ? -Math.asin(by / rb) : -Math.PI / 2, out = LOBE_OUT;
         const notch = bx + ra * Math.cos(meet);
         const lobe = Array.from({ length: LOBE_STEPS }, (_, i) => { const t = meet + (out - meet) * (i + 1) / LOBE_STEPS; return [bx + ra * Math.cos(t), by + rb * Math.sin(t)]; });
         const end = lobe.at(-1), [fx, fy] = shoulders[0];
         // the side of the chest: a little hollow under the arm on the way to the shoulder
-        const side = [[end[0] + (fx - end[0]) * .5, end[1] + (fy - end[1]) * .5 - .35]];
-        torso = mirror([notch, 0], [...lobe, ...side, ...shoulders, ...backs], [tb + .35, 0]);
+        front = [notch, 0]; side = [...lobe, [end[0] + (fx - end[0]) * .5, end[1] + (fy - end[1]) * .5 - .35], ...shoulders, ...backs];
         cleavage = [[notch + .1, 0], [notch - (bust.cleavage ?? rb * .7), 0]].map(p => p.map(v => +v.toFixed(4)));
-    } else torso = mirror([tf, 0], [[tf - .9, chest * .55], [tf - 2.6, chest], ...shoulders, ...backs], [tb + .35, 0]);
+    } else { front = [tf, 0]; side = [[tf - .9, chest * .55], [tf - 2.6, chest], ...shoulders, ...backs]; }
+    // The torso, and the same outline kept to a band across (classic's top bodies: a top that leaves the shoulders bare
+    // reaches `reach` of the way out to them, ±10 being shoulder to shoulder) or padded out all round (a jacket).
+    const torsoTo = reach => { const lim = Math.round(reach / 10 * sh * 4) / 4; return mirror(front, side.map(([x, y]) => [x, Math.min(y, lim)]), [tb + .35, 0]); };
+    const torso = mirror(front, side, [tb + .35, 0]);
     const pelvis = mirror([hf, 0], [[hf - .8, hw * .55], [hf - 3.2, hw * .93], [(hf + hb) / 2 - .6, hw], [hb + 2.4, hw * .86], [hb + .25, hw * .42]], [hb + cleft, 0]);
-    return { ...C, torso, pelvis, cleavage, bust_x: bust?.x ?? 0, bust_y: bust?.y ?? 0, bust_radius: bust?.radius ?? 0, bust_forward: bust ? bust.forward ?? bust.radius : 0 };
+    // a long gown's fabric over each leg, the thigh's and the shin's radii: wide at the hip, tapering to the ankle
+    const top = C.leg + DRAPE_HIP, knee = C.thigh[2] + DRAPE_KNEE, ankle = C.calf[2] + DRAPE_ANKLE, r = v => +v.toFixed(4);
+    const thigh_gown = [top, (top + knee) / 2, knee].map(r), calf_gown = [knee, (knee + ankle) / 2, ankle].map(r);
+    return { ...C, torso, torso_straps: torsoTo(STRAPS), torso_band: torsoTo(BAND), torso_strapless: torsoTo(STRAPLESS), torso_padded: inflated(torso, PADDED), pelvis, pelvis_skirt: inflated(pelvis, SKIRT), pelvis_gown: inflated(pelvis, GOWN), thigh_gown, calf_gown, cleavage, bust_x: bust?.x ?? 0, bust_y: bust?.y ?? 0, bust_radius: bust?.radius ?? 0, bust_forward: bust ? bust.forward ?? bust.radius : 0 };
 }
 
 /**
@@ -116,16 +131,19 @@ function garment(s, id) {
     const joints = s.rig.definition.getJointNames();
     for (const part of record.components) if (!joints.includes(part.joint)) throw new TypeError(`Garment ${id}: ${part.name} rides a joint the skeleton lacks: ${part.joint}`);
     for (const joint of record.chain?.joints ?? []) if (!joints.includes(joint)) throw new TypeError(`Garment ${id}: its chain needs joint ${joint}`);
+    if (record.cloth?.joint !== undefined && !joints.includes(record.cloth.joint)) throw new TypeError(`Garment ${id}: its cloth rides joint ${record.cloth.joint}, which the skeleton lacks`);
     return record;
 }
 // Its parts and look: its own, then each garment over them in the order it was put on.
 function dress(s, { parts: rebuild = true } = {}) {
-    const parts = new Map(s.own.parts.map(part => [part.name, part])), values = { ...(s.own.look.values ?? {}) };
+    const parts = new Map(s.own.parts.map(part => [part.name, part])), values = { ...(s.own.look.values ?? {}) }, hidden = [];
     for (const { garment: id, values: own } of s.worn.values()) {
         const record = s.physics.elements.asset_library.getResource(id);
         for (const part of record.components) parts.set(part.name, part);
         Object.assign(values, record.values, own);
+        hidden.push(...record.hides ?? []);
     }
+    for (const name of hidden) parts.delete(name);   // a raised hood's hair: left out whichever garment brought it
     if (rebuild) s.entity.set('components', readComponents(structuredClone([...parts.values()])));
     s.entity.set('look', { ...s.own.look, values });
     s.entity.set(WARDROBE, { look: structuredClone(s.own.look), worn: structuredClone([...s.worn.values()]) });
@@ -133,8 +151,9 @@ function dress(s, { parts: rebuild = true } = {}) {
 function hang(s, { chain, cloth }) {
     if (chain && !s.physics.rigs.getPhysicalChains(s.entity).some(current => current.chain_id === chain.chain_id)) s.physics.rigs.createPhysicalChain(s.entity, structuredClone(chain));
     // A cloth's points are px at height 1 around the body: at its rig's scale (height, depth, width) they lie round this one.
+    // On a joint (hair on the head) they are in that joint's frame, which already has the rig's sizes.
     if (cloth && s.physics.findCloth(s.entity, cloth.name) === null) {
-        const [sx, sy] = s.rig.definition.toJSON().joints.find(joint => joint.parent == null).scale ?? [1, 1];
+        const [sx, sy] = cloth.joint ? [1, 1] : s.rig.definition.toJSON().joints.find(joint => joint.parent == null).scale ?? [1, 1];
         s.physics.createCloth({ ...structuredClone(cloth), points: cloth.points.map(([x, y]) => [x * sx, y * sy]), owner: s.entity });
     }
 }

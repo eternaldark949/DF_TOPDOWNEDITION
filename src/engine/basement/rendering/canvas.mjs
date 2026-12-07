@@ -250,7 +250,7 @@ export class canvasRenderer {
                 for(const draw of pass.packets)this.#draw(ctx,draw,frame.view,sx,sy,!!layer);
             }finally{ctx.restore();this.#set={};}
             if(layer){
-                if(layer.effects.length)this.#applyEffects(target,layer.effects,sx);
+                if(layer.effects.length)this.#applyEffects(target,layer.effects,sx,false,layer.effects.every(e=>e.type==='halo')?this.#region(pass.packets,frame.view,sx,sy):null);
                 const out=into.context;out.save();
                 try{out.setTransform(1,0,0,1,0,0);out.globalAlpha=layer.opacity;out.globalCompositeOperation=COMPOSITE[layer.blend];out.shadowColor='transparent';out.shadowBlur=0;out.filter='none';out.imageSmoothingEnabled=true;out.drawImage(target.surface,0,0,into.surface.width,into.surface.height);}
                 finally{out.restore();}
@@ -311,6 +311,42 @@ export class canvasRenderer {
         for(const [o,weight] of spreads)for(let k=plan.strength*weight;k>1e-4;k-=1){c.globalAlpha=Math.min(1,k);c.drawImage(o,0,0,sw,sh);}
         ctx.setTransform(1,0,0,1,0,0);ctx.globalCompositeOperation='lighter';ctx.imageSmoothingEnabled=true;ctx.globalAlpha=1;ctx.drawImage(sum.surface,0,0,W,H);
     }
+    // The halo round what `surface` holds, in its place (see effects.mjs): its shape in the colour, taken at half
+    // size and halved down to the spread's level, blurred there, added back `strength` times over (clamped, as
+    // lighter is) and the shape cut out of it.
+    // With `region` (where the pass's packets draw, [left, top, right, bottom] in its pixels) only that much of it,
+    // grown by the halo's reach, is worked on: a halo round one character is a small part of the screen.
+    #halo(surface,ctx,e,sx,region=null){
+        const pad=Math.ceil(e.radius*sx*3)+2,[x0,y0,x1,y1]=region?[Math.max(0,Math.floor(region[0])-pad),Math.max(0,Math.floor(region[1])-pad),Math.min(surface.width,Math.ceil(region[2])+pad),Math.min(surface.height,Math.ceil(region[3])+pad)]:[0,0,surface.width,surface.height];
+        const W=x1-x0,H=y1-y0;if(W<=0||H<=0){ctx.clearRect(0,0,surface.width,surface.height);return;}
+        const plan=glowPlan(e,sx),sizes=glowSizes(W,H,plan.levels),levels=[null],[sp]=plan.spreads;
+        for(let l=1;l<=plan.levels;l++){
+            const [w,h]=sizes[l],s=this.#glowSurface(`level${l}`,w,h),c=s.context;
+            if(l===1){c.drawImage(surface,x0,y0,W,H,0,0,w,h);c.globalCompositeOperation='source-in';c.fillStyle=plan.color;c.fillRect(0,0,w,h);c.globalCompositeOperation='source-over';}
+            else c.drawImage(levels[l-1].surface,0,0,w,h);
+            levels.push(s);
+        }
+        const [w,h]=sizes[sp.level],o=this.#glowSurface('spread0',w,h),c=o.context;c.filter=`blur(${sp.sigma}px)`;c.drawImage(levels[sp.level].surface,0,0);c.filter='none';
+        const shape=this.#glowSurface('halo_shape',W,H);shape.context.drawImage(surface,x0,y0,W,H,0,0,W,H);
+        ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,surface.width,surface.height);ctx.globalCompositeOperation='lighter';ctx.imageSmoothingEnabled=true;
+        for(let k=plan.strength;k>1e-4;k-=1){ctx.globalAlpha=Math.min(1,k);ctx.drawImage(o.surface,0,0,w,h,x0,y0,W,H);}
+        ctx.globalAlpha=1;ctx.globalCompositeOperation='destination-out';ctx.drawImage(shape.surface,x0,y0);ctx.globalCompositeOperation='source-over';
+    }
+    // Where a pass's packets draw, [left, top, right, bottom] in its pixels (sx, sy per pass unit), or null when
+    // one of them cannot say (a picture) or none draws.
+    #region(packets,view,sx,sy){
+        let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity;
+        for(const draw of packets){
+            const v=draw.space==='world'?view.world_to_screen:[1,0,0,1,0,0],V=[v[0]*sx,v[1]*sy,v[2]*sx,v[3]*sy,v[4]*sx,v[5]*sy];
+            let M=times(V,draw.transform),box,m=null;
+            if(draw.type==='picture'){const [x,y,w,h]=draw.picture.bounds;M=times(M,draw.picture.matrix);box=[Infinity,Infinity,-Infinity,-Infinity];
+                for(const [px,py] of [[x,y],[x+w,y],[x,y+h],[x+w,y+h]]){const X=M[0]*px+M[2]*py+M[4],Y=M[1]*px+M[3]*py+M[5];box=[Math.min(box[0],X),Math.min(box[1],Y),Math.max(box[2],X),Math.max(box[3],Y)];}}
+            else{m=draw.material_id?this.#resources.get(draw.material_id)?.descriptor.material:draw.material;box=m?this.#extent(draw,m,M):null;if(!box)return null;}
+            const grow=!m?0:((m.blur||0)*3+(m.shadow?m.shadow.blur*2+Math.hypot(...m.shadow.offset):0))*Math.max(sx,sy);   // a blurred shape and a shadow reach past the outline
+            if(box[0]-grow<l)l=box[0]-grow;if(box[1]-grow<t)t=box[1]-grow;if(box[2]+grow>r)r=box[2]+grow;if(box[3]+grow>b)b=box[3]+grow;
+        }
+        return l<=r?[l,t,r,b]:null;
+    }
     // A copy of a surface's pixels, on a kept surface the same size.
     #copyOf(surface){
         if(!this.#copy){const s=this.#createSurface(surface.width,surface.height);this.#copy={surface:s,context:s.getContext('2d')};}
@@ -318,7 +354,7 @@ export class canvasRenderer {
         c.context.setTransform(1,0,0,1,0,0);c.context.globalAlpha=1;c.context.globalCompositeOperation='copy';c.context.filter='none';c.context.drawImage(surface,0,0);return c.surface;
     }
     /** A surface's image changed in place by each effect in turn (see effects.mjs); `sx` is its pixels per pass unit. */
-    #applyEffects({surface,context:ctx},stack,sx,opaque=false){
+    #applyEffects({surface,context:ctx},stack,sx,opaque=false,region=null){
         const W=surface.width,H=surface.height;
         ctx.save();
         try{
@@ -340,6 +376,7 @@ export class canvasRenderer {
                     if(shape){ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='destination-in';ctx.drawImage(shape,0,0);}
                 }else if(GLOWS.includes(e.type))this.#glow(surface,ctx,e,sx,opaque);
                 else if(e.type==='bokeh')this.#bokeh(surface,ctx,e,sx);
+                else if(e.type==='halo')this.#halo(surface,ctx,e,sx,region);
             }
         }finally{ctx.restore();this.#set={};}
     }
@@ -352,6 +389,8 @@ export class canvasRenderer {
     dispose(){if(this.#disposed)return;this.#disposed=true;this.#generation++;for(const entry of this.#resources.values())this.#release(entry);this.#resources.clear();this.#pictures.clear();if(this.#layer)this.#release(this.#layer);this.#layer=null;this.#scratch=null;this.#glows.clear();this.#copy=null;this.#context=null;this.#surface=null;}
 }
 
+// The 2D matrix a then b (b's coordinates into a's).
+const times=(a,b)=>[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];
 // A Gaussian's 2n+1 weights in 255ths summing to exactly 255: Canvas keeps an opacity in 255ths, so weights
 // rounded one by one would add up to more or less than the whole and brighten or dim a streak.
 function steps255(n,sigma){

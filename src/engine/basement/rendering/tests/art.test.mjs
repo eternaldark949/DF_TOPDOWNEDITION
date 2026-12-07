@@ -76,6 +76,18 @@ test('the readable drawing calls make the same packets as the shapes they name',
     assert.throws(()=>new artScene().drawCircle({radius:1,colour:'#fff'}),/Unknown drawing field: colour/);
 });
 
+test('a group can be clipped to one shape, a limb can grow, and a paint reads its $values', () => {
+    const leg={shape:'limb',from:[0,0],to:[20,0],radii:'$calf'};
+    const [knit,band]=new artScene().draw([
+        {shape:'group',clip:{...leg,grow:.5},steps:[{shape:'polygon',points:[[0,-9],[30,-9],[30,9],[0,9]],fill:{type:'linear',from:[0,-4],to:[0,4],stops:[[0,'$hose'],[1,'rgba(0,0,0,0)']]}}]},
+        {...leg,grow:1,fill:{type:'pattern',texture:'knit',values:{ink:'$hose'}}}],{values:{calf:[3,3.5,2],hose:'#123456'}}).finish();accepted([knit]);
+    assert.equal(knit.clips.length,1,'the knit paints only inside the leg');assert.equal(knit.material.fill.stops[0][1],'#123456','a gradient stop reads the look');
+    assert.equal(band.clips.length,0,'the clip ends with its group');assert.deepEqual(band.material.fill.values,{ink:'#123456'},'and a pattern its texture values');
+    const r=new artScene().draw([{shape:'limb',from:[0,0],to:[20,0],radii:[3,3.5,2],grow:1}]).finish()[0].geometry,w=new artScene().draw([{shape:'limb',from:[0,0],to:[20,0],radii:[4,4.5,3]}]).finish()[0].geometry;
+    assert.deepEqual(r,w,'grown by 1 it is the limb 1 wider all round');
+    assert.throws(()=>new artScene().draw([{shape:'group',clip:{shape:'star'},steps:[]}]),/Unknown drawing shape: star/);
+});
+
 test('a drawing is data: steps in local space, groups, and $values from a look', () => {
     const drawing=[
         {shape:'rectangle',x:-10,y:-6,width:20,height:12,fill:'$body'},
@@ -88,4 +100,13 @@ test('a drawing is data: steps in local space, groups, and $values from a look',
     assert.deepEqual(m,[0,2,-2,0,110,50],'the group sits at its offset, scaled and turned with its parent');
     assert.throws(()=>new artScene().draw([{shape:'star'}]),/Unknown drawing shape: star/);
     assert.throws(()=>new artScene().draw(drawing,{values:{body:'#000'}}),/reads \$lamp/);
+});
+
+test('a line drawn with an offset runs that far beside its path, eased from start to end', () => {
+    const path = [[0, 0], [10, 0], [10, 10]], shifted = new artScene().drawLine({ points: path, offset: [2, 1] }).finish();
+    // beside a path along +x is +y; the middle vertex goes along the normal of the chord through its neighbours, eased halfway (1.5)
+    const k = 1.5 / Math.SQRT2, expected = new artScene().drawLine({ points: [[0, 2], [10 - k, k], [9, 10]] }).finish();
+    assert.deepEqual(shifted[0].geometry, expected[0].geometry);
+    assert.deepEqual(new artScene().drawLine({ points: path, offset: 0 }).finish()[0].geometry, new artScene().drawLine({ points: path }).finish()[0].geometry);
+    assert.throws(() => new artScene().drawLine({ points: path, offset: 'wide' }), /offset/);
 });
