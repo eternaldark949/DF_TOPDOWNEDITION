@@ -180,6 +180,7 @@ export class uiView {
         el.classList.toggle('is-inactive', !node.enabled); el.classList.toggle('is-active', on);
         if (before) for (const k of Object.keys(before[7] ?? {})) if (!(k in style)) el.style.removeProperty(kebab(k));
         this.#apply(el, style);
+        if (focus && !before?.[5]) this.#reveal(screen, el);
         if (d.position) el.style.position = 'absolute';
         if (d.type === 'toggle' || d.type === 'slider' || d.type === 'input') el.querySelector('.ui-label').textContent = node.text;
         if (d.type === 'toggle' || d.type === 'slider') el.querySelector('.ui-value').textContent = value_text;
@@ -191,6 +192,15 @@ export class uiView {
         if (d.type === 'image' && d.src && el.getAttribute('src') !== d.src) el.setAttribute('src', d.src);
         if (['button', 'label'].includes(d.type) && !node.children.length) el.textContent = node.text;
         if (d.type === 'list' && d.empty !== undefined) { const empty = el.querySelector(':scope > .ui-empty'); if (empty) empty.hidden = node.children.length > 0; }
+    }
+    /** Scrolls the panels that hold a newly focused item just far enough to show it, so keys and the pad reach every row of a panel taller than the screen. */
+    #reveal(screen, el) {
+        const view = this.#document.defaultView;
+        for (let box = el.parentElement; box && box !== screen.element; box = box.parentElement) {
+            if (box.scrollHeight <= box.clientHeight + 1 || !/auto|scroll/.test(view?.getComputedStyle(box).overflowY ?? '')) continue;
+            const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+            if (r.top < b.top) box.scrollTop -= b.top - r.top; else if (r.bottom > b.bottom) box.scrollTop += Math.min(r.bottom - b.bottom, r.top - b.top);
+        }
     }
     #valueText(screen, node) {
         const d = node.def;
