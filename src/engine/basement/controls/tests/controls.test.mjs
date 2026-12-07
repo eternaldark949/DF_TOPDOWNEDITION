@@ -194,3 +194,16 @@ test('a click or a tap is a hit: the picker says what it landed on, the hover fo
  emit(button,'pointerdown',{pointerType:'touch',pointerId:8,button:0,clientX:90,clientY:40});
  assert.equal(input.touch.isActive('touchScreen'),false,'a touch button keeps its press to itself');input.dispose();
 });
+
+test('hover picks when the mouse moves, and while it rests at most once an interval',()=>{
+ let t=0;const target=new EventTarget(),doc=new EventTarget();doc.hidden=false;
+ const input=new controlSystem({event_target:target,document:doc,now:()=>t});let picks=0;
+ const crate={name:'crate'};input.setPicker(point=>{picks++;return {entity:crate,position:point};});
+ const changes=[];input.onHover(({entity})=>changes.push(entity?.name??null));
+ const move=(x,y)=>{const e=new Event('mousemove');Object.assign(e,{clientX:x,clientY:y});target.dispatchEvent(e);};
+ move(10,10);input.updateState();assert.equal(picks,1);
+ input.updateState();input.updateState();assert.equal(picks,1,'a resting mouse in the same moment picks once');
+ t=.01;input.updateState();assert.equal(picks,1);t=.04;input.updateState();assert.equal(picks,2,'and again once the interval has passed');
+ move(20,10);input.updateState();assert.equal(picks,3,'a move picks at once');
+ assert.deepEqual(changes,['crate']);input.dispose();
+});

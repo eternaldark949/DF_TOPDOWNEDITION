@@ -790,6 +790,34 @@
        ]
       },
       {
+       "id": "resolution",
+       "type": "slider",
+       "text": "Resolution",
+       "class": "set-row",
+       "value": "{options.resolution}",
+       "animations": {
+        "enter": {
+         "name": "slide_up",
+         "seconds": 0.3,
+         "stagger": 0.03
+        }
+       },
+       "choices": [
+        {
+         "value": 2,
+         "text": "Sharp"
+        },
+        {
+         "value": 1.5,
+         "text": "Balanced"
+        },
+        {
+         "value": 1,
+         "text": "Classic"
+        }
+       ]
+      },
+      {
        "id": "dev_bar",
        "type": "toggle",
        "text": "Developer Bar",

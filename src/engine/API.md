@@ -308,6 +308,7 @@ Reference: [maps README](basement/maps/README.md).
 | `render.resize({ width, height, pixel_ratio })` | Matches the screen |
 | `render.getVisibleEntities()` | What is on screen |
 | `render.setEffects(stack)`, `render.setLayerEffects(layer, stack)` | Post effects on the whole picture, or on one drawing layer alone: `grade` (exposure, contrast, saturation, hue, tint), `vignette`, film `grain`, and light: `bloom`, `fog_glow` and `star_glow`, and `bokeh` (lights become sharp aperture-shaped discs over a soft picture), and `halo` (a layer becomes the soft glow round the outside of what it holds; see `look.halo`). A stack is a list, `[{ type: 'grain', amount: .1 }]`, or a preset from the data with changes, `{ preset: 'engine:film', grain: { amount: .12 } }`; `null` removes it |
+| `render.setBackground(color)` | The colour a frame starts from where nothing is drawn (transparent by default). Give it the page's own colour when the page behind is opaque: the picture is the same, and screen effects need no copies of the whole screen to keep its shape |
 
 **Drawing.** Draw in an `artScene` with readable calls, each placed around the scene's origin, then hand `finish()` to the frame:
 
@@ -411,7 +412,7 @@ Like UPBGE's mouse-over sensor: the camera casts a ray down through the screen p
 | `controls.hit(filters)` | What the mouse is over now (UPBGE's `hitObject`), or null: `{ entity, body, position, height, layer }`, `position` in the world |
 | `controls.hitAt([x, y], filters)` | The same for any point on the page |
 | `controls.hitOf(action)` | What the last click or tap of `action` landed on, while it waits in the queue |
-| `controls.onHover(handler, filters)` | `handler({ entity, hit, previous })` whenever what the mouse is over changes; returns a call that stops |
+| `controls.onHover(handler, filters, {interval})` | `handler({ entity, hit, previous })` whenever what the mouse is over changes (checked when the mouse moves, and while it rests at most every `interval` seconds, a thirtieth by default); returns a call that stops |
 | `render.pickAt([x, y], filters)` / `render.pickAllAt([x, y], filters)` | The same picks from a world point: the top hit, or every hit top first |
 
 Filters: `kind`, `tag`, `property` (it must have that property, like UPBGE's `propName`), `ignore` (entities to look past), `bounds` (`collision`, the default, or `render`), and `xray`. Without `xray` the top thing blocks the ray: a crate under a roof can't be clicked through it. With `xray: true` the ray passes everything that fails the filters.

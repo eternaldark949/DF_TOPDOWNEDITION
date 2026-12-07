@@ -2,7 +2,7 @@
 import {renderFrame} from './frame.mjs';
 import {geometry,material,requirements} from './packets.mjs';
 import {effect,effectStack,effectsAt,effectNeeds,effectTargets} from './effects.mjs';
-import {finite,identifier,freezeData,CAPABILITIES} from './values.mjs';
+import {color,finite,identifier,freezeData,CAPABILITIES} from './values.mjs';
 import {artScene} from './art.mjs';
 import {drawLook,drawComponents,componentCovers,carriedLookSolid,fallen} from './looks.mjs';
 import {heightView} from './height.mjs';
@@ -36,7 +36,7 @@ const methods=['initialize','resize','render','registerResource','releaseResourc
  */
 export class renderSystem {
     #createSurface=null;#lean=null;#still=true;#texturesPainted=0;#textures=new Map();#texturesWanted=[];#textureChain=Promise.resolve();#world;#camera;#frame=new renderFrame();#renderers=new Map();#resources=new Map();#backend=null;#backendId=null;#surface=null;
-    #effects=Object.freeze([]);#layerEffects=new Map();#collecting=false;#busy=false;#disposed=false;#generation=0;#last=null;#surfaceListeners=new Set();#frameListeners=new Set();#requirements=[];#visible=[];#over=[];#halos=new Map();#haloMemo=null;#lightsMemo=null;#groupsOff=new Set();#shadows=null;#shadowCache=new WeakMap();
+    #background='transparent';#effects=Object.freeze([]);#layerEffects=new Map();#collecting=false;#busy=false;#disposed=false;#generation=0;#last=null;#surfaceListeners=new Set();#frameListeners=new Set();#requirements=[];#visible=[];#over=[];#halos=new Map();#haloMemo=null;#lightsMemo=null;#groupsOff=new Set();#shadows=null;#shadowCache=new WeakMap();
     constructor({physics_system,camera,create_surface=null}={}){if(create_surface!==null&&typeof create_surface!=='function')throw new TypeError('create_surface makes a surface for a renderer id');this.#createSurface=create_surface;if(!physics_system?.queryEntitiesInBounds||!camera?.getView)throw new TypeError('renderSystem requires native world and camera');this.#world=physics_system;this.#camera=camera;}
     get renderer_id(){return this.#backendId;}
     get disposed(){return this.#disposed;}
@@ -386,9 +386,16 @@ export class renderSystem {
     /** A stack read from a list or a preset in the world's data. */
     #stack(value){return effectStack(value,id=>this.#world.elements.asset_library.getResource(id));}
     getEffects(){return {frame:this.#effects,layers:Object.fromEntries(this.#layerEffects)};}
+    /**
+     * The colour each frame starts from, where nothing is drawn ('transparent' by default, showing the page
+     * behind). An opaque one, such as the page's own background, lets a backend skip keeping the frame's shape
+     * through its screen effects: a grade, tint or grain then needs no copies of the whole screen.
+     */
+    setBackground(clear_color='transparent'){this.#live();color(clear_color);this.#background=clear_color;return this;}
+    getBackground(){return this.#background;}
     beginFrame(blend=1){
         this.#live();if(this.#collecting)throw new Error('A render frame is already open');this.#collecting=true;this.#lightsMemo=null;
-        try{const frame=this.#frame.begin(this.#camera.getView(blend));if(this.#effects.length)frame.setEffects(this.#effects);for(const [layer,stack] of this.#layerEffects)frame.setLayerEffects(layer,stack);this.#paintTextures(frame);return frame;}
+        try{const frame=this.#frame.begin(this.#camera.getView(blend),{clear_color:this.#background});if(this.#effects.length)frame.setEffects(this.#effects);for(const [layer,stack] of this.#layerEffects)frame.setLayerEffects(layer,stack);this.#paintTextures(frame);return frame;}
         catch(error){this.#collecting=false;this.#frame.abort();throw error;}
     }
     endFrame(){

@@ -289,3 +289,11 @@ test('a pick meets what is drawn at a point top first: layer, then height, and f
  assert.throws(()=>render.pickAt([0,0],{bounds:'light'}),/collision or render/);
  render.dispose();
 });
+
+test('a background colour starts every frame; transparent by default, a non-colour refused',async()=>{
+ const {render}=fixture();render.registerRenderer('capture',Capture);await render.setRenderer('capture',{surface:{}});
+ render.beginFrame();render.endFrame();const backend=Capture.instances.at(-1);assert.equal(backend.frames.at(-1).passes[0].clear_color,'transparent');
+ assert.equal(render.setBackground('#07060b'),render);assert.equal(render.getBackground(),'#07060b');
+ render.beginFrame();render.endFrame();assert.equal(backend.frames.at(-1).passes[0].clear_color,'#07060b');
+ assert.throws(()=>render.setBackground(''));assert.throws(()=>render.setBackground(7));assert.equal(render.getBackground(),'#07060b');render.dispose();
+});

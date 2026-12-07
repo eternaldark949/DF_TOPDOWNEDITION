@@ -192,12 +192,18 @@ export class controlSystem {
     /**
      * Follows what the mouse is over, every frame: `handler({entity, hit, previous})` is called when it
      * changes (null when it leaves everything). `options` are pickAt's filters. Returns a call that stops.
+     * The pick runs whenever the mouse moves; while it rests, at most once every `interval` seconds (a thirtieth
+     * by default), for what moves under it: a slow frame catches up several steps, and each would pick again.
      */
-    onHover(handler, options = {}) {
+    onHover(handler, options = {}, { interval = 1 / 30 } = {}) {
         if (typeof handler !== 'function') throw new TypeError('A hover handler is a function');
-        let last = null;
-        const hook = () => {
-            const hit = this.#picker && this.mouse.known ? this.#picker([this.mouse.x, this.mouse.y], options) : null, entity = hit?.entity ?? null;
+        if (!(interval >= 0)) throw new TypeError('A hover interval is seconds, 0 or more');
+        let last = null, at = null;
+        const hook = (_, now = this.now()) => {
+            const known = this.#picker && this.mouse.known, x = this.mouse.x, y = this.mouse.y;
+            if (at && at.known === known && at.x === x && at.y === y && now >= at.time && now - at.time < interval) return;
+            at = { known, x, y, time: now };
+            const hit = known ? this.#picker([x, y], options) : null, entity = hit?.entity ?? null;
             if (entity !== last) { const previous = last; last = entity; handler({ entity, hit, previous }); }
         };
         this.hooks.push(hook);
