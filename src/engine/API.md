@@ -321,7 +321,7 @@ for (const packet of art.finish()) frame.submit(packet);
 
 The calls are `drawRectangle`, `drawCircle`, `drawEllipse`, `drawCapsule`, `drawLimb`, `drawLine`, `drawPolygon`, `drawCurve`, `drawText`, `drawGlow` and `drawGroundShadow`. Paint fields on any of them: `fill`, `stroke`, `line_width`, `alpha`, `blend`, `shadow`, and gradients through `linear` and `radial`.
 
-**Drawings as data.** The same shapes can be a list of steps in data, so a thing's appearance needs no code. `art.draw(steps, { at, rotation, scale, values })` paints them; a `group` step nests steps at its own offset, turn and size, and a value `"$name"` is read from `values` (a look's fields), so one drawing serves every variant:
+**Drawings as data.** The same shapes can be a list of steps in data, so a thing's appearance needs no code. `art.draw(steps, { at, rotation, scale, values })` paints them; a `group` step nests steps at its own offset, turn and size (and, with `clip`, paints them only inside one shape's outline), a `limb` can `grow` past its radii, and a value `"$name"` is read from `values` (a look's fields, inside a gradient's stops or a pattern's texture values too), so one drawing serves every variant:
 
 ```json
 [

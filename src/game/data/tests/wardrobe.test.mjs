@@ -15,7 +15,7 @@ const registry = createEngineRegistry({ libraries: [wardrobe, cosmetics] });
 const items = registry.getResource('cosmetics:catalog').items;
 const built = id => registry.listResources({ kind: 'garment' }).includes(id);
 const ready = item => (item.wear ?? []).every(({ garment }) => built(garment));
-const COLOR = /^#[0-9a-f]{6}$/;
+const COLOR = /^(#[0-9a-f]{6}|rgba\(\d+,\d+,\d+,[0-9.]+\))$/;   // a shoe's finish is washes and glints with alpha
 
 // cosmetics made here, after classic
 const NEW = ['outfit_glam_goddess_ivory'];
@@ -23,7 +23,12 @@ const NEW = ['outfit_glam_goddess_ivory'];
 const TOPS = ['coat', 'corset', 'crop_top', 'halter', 'off_shoulder', 'slip', 'sports_bra', 'track_jacket', 'tshirt'];
 // and its bottoms (batch two)
 const BOTTOMS = ['ball_gown', 'cargo', 'joggers', 'leggings', 'long_skirt', 'mermaid', 'pants', 'pleated_skirt', 'skirt', 'slip_skirt', 'slit_gown'];
-const PORTED = [...TOPS, ...BOTTOMS].sort();
+// its shoes, legwear and thigh bands (batch three)
+const SHOES = ['boots', 'loafers', 'shoes', 'sneakers', 'thigh_heels'];
+const LEGWEAR = ['hose_argyle', 'hose_deco', 'hose_heart_lace', 'hose_heart_net', 'hose_net_stripe', 'hose_pointelle', 'hose_stripe', 'thigh_bands'];
+const PORTED = [...TOPS, ...BOTTOMS, ...SHOES, ...LEGWEAR].sort();
+// the part each one is sure to draw
+const DRAWS = piece => TOPS.includes(piece) ? 'torso' : BOTTOMS.includes(piece) ? 'pelvis' : SHOES.includes(piece) ? 'foot_l' : piece === 'thigh_bands' ? 'band_l' : 'hose_thigh_l';
 
 test('the catalog holds every classic cosmetic, with its name, category and price, and the ones made since', () => {
     validateLibrary(wardrobe); validateLibrary(cosmetics);
@@ -47,10 +52,17 @@ test('each cosmetic says what it does: garments to wear, a skin, a voice or some
     assert.equal(Object.values(items).filter(item => item.category === 'skin').length, 23);
 });
 
-test('the built garments are the Sorcerer\'s, the Glam Goddess\'s, the tops and the bottoms, and the Sorcerer converts to exactly its port\'s colours', () => {
+test('the built garments are the Sorcerer\'s, the Glam Goddess\'s, the tops, the bottoms, the shoes and the legwear, and the Sorcerer converts to exactly its port\'s colours', () => {
     assert.deepEqual(registry.listResources({ kind: 'garment' }).sort(), ['wardrobe:hair_ponytail', 'wardrobe:heels', 'wardrobe:pencil_skirt', 'wardrobe:ruffle_gown', 'wardrobe:ruffle_top', 'wardrobe:sleeved_crop', ...PORTED.map(id => 'wardrobe:' + id)].sort());
-    assert.deepEqual(Object.entries(items).filter(([, item]) => item.wear && ready(item)).map(([id]) => id).sort(), ['outfit_anavia', 'outfit_angel', 'outfit_aurora', 'outfit_glam_goddess_ivory', 'outfit_masquerade', 'outfit_moonlit_satin', 'outfit_neon',
-        'outfit_neon_siren', 'outfit_silver_queen', 'outfit_sorcerer', 'outfit_sorcerer_long', 'outfit_suited', 'outfit_suited_long', 'outfit_velvet_rose', 'wig_ponytail_black'].sort());
+    // every outfit but the Crimson (its train is batch five), and all the legwear
+    assert.deepEqual(Object.entries(items).filter(([, item]) => item.wear && ready(item)).map(([id]) => id).sort(), [
+        'leg_hose_argyle', 'leg_hose_deco', 'leg_hose_heart_lace', 'leg_hose_heart_net', 'leg_hose_net_stripe', 'leg_hose_pointelle',
+        'leg_hose_stripe', 'leg_thigh_bands', 'leg_thigh_heels', 'leg_thigh_heels_emerald', 'leg_thigh_heels_pearl', 'leg_thigh_heels_stardust',
+        'leg_thigh_heels_velvet_red', 'leg_thigh_heels_violet', 'outfit_academy', 'outfit_academy_mono', 'outfit_amber', 'outfit_anavia',
+        'outfit_angel', 'outfit_artbuilds', 'outfit_aurora', 'outfit_casual', 'outfit_glam_goddess_ivory', 'outfit_gold', 'outfit_masquerade',
+        'outfit_moonlit_satin', 'outfit_neon', 'outfit_neon_siren', 'outfit_noir', 'outfit_runner', 'outfit_silver_queen', 'outfit_sorcerer',
+        'outfit_sorcerer_long', 'outfit_stealth', 'outfit_suited', 'outfit_suited_long', 'outfit_velvet_rose', 'wig_ponytail_black'
+    ].sort());
     const values = Object.assign({}, ...items.outfit_sorcerer_long.wear.map(w => w.values), ...items.wig_ponytail_black.wear.map(w => w.values));
     assert.deepEqual(values, { top: '#1a0a2a', top_seam: '#38234e', bottom: '#0a0a1a', bottom_seam: '#29253b', shoes: '#2a1a3a', shoes_sheen: '#69507d', hair: '#0a0008', hair_sheen: '#35223b', hair_tie: '#1e0c24' });
 });
@@ -85,7 +97,7 @@ test('the ruffle top fits any body: drawn on every engine body, with and without
     }
 });
 
-test('every top and bottom dresses every engine body in the colours of a cosmetic that wears it, and draws; a hem trails its cloth', () => {
+test('every top, bottom, shoe and legwear dresses every engine body in the colours of a cosmetic that wears it, and draws; a hem trails its cloth', () => {
     const physics = new physicsSystem({ asset_library: registry });
     const worn = new Map();   // each top once, with the first cosmetic that wears it
     for (const [id, item] of Object.entries(items)) for (const w of item.wear ?? []) { const piece = w.garment.split(':')[1]; if (PORTED.includes(piece) && !worn.has(piece)) worn.set(piece, [id, w]); }
@@ -96,7 +108,7 @@ test('every top and bottom dresses every engine body in the colours of a cosmeti
         if (cloth) assert.notEqual(physics.findCloth(person.entity, cloth.name), null, `${id} trails its ${cloth.name}`);
         const pose = physics.rigs.getPose(person.entity, { world_space: true }).joints;
         const drawn = drawComponents(person.entity, registry, 1, { joints: name => pose[name] });
-        assert.ok(drawn.some(part => part.component === (TOPS.includes(garment.split(':')[1]) ? 'torso' : 'pelvis') && part.packets.length), `${id} on ${body}`);
+        assert.ok(drawn.some(part => part.component === DRAWS(garment.split(':')[1]) && part.packets.length), `${id} on ${body}`);
         for (const [name, value] of Object.entries(values)) assert.equal(person.entity.get('look').values[name], value, `${id} ${name}`);
         person.remove();
     }

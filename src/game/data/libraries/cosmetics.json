@@ -672,17 +672,6 @@
       {"garment": "wardrobe:heels", "values": {"shoes": "#00e0b8", "shoes_sheen": "#3ffffb"}}
      ]
     },
-    "outfit_glam_goddess_ivory": {
-     "category": "outfit",
-     "name": "Glam Goddess (Ivory)",
-     "description": "An off-shoulder ivory ruffle top over a floor-length gown with a sweeping train. Ivory heels.",
-     "price": 900,
-     "wear": [
-      {"garment": "wardrobe:ruffle_top", "values": {"top": "#efe7da", "top_seam": "#b8a68f"}},
-      {"garment": "wardrobe:ruffle_gown", "values": {"bottom": "#efe7da", "bottom_shade": "#e2d8c8", "bottom_seam": "#b8a68f"}},
-      {"garment": "wardrobe:heels", "values": {"shoes": "#efe7da", "shoes_sheen": "#ffffff"}}
-     ]
-    },
     "hat_wide_brim": {
      "category": "hat",
      "name": "Wine Wide Brim",
@@ -806,7 +795,7 @@
      "description": "Silver stiletto boots dusted with slowly twinkling crystals.",
      "price": 550,
      "wear": [
-      {"garment": "wardrobe:thigh_heels", "values": {"shoes": "#cbd2ed", "shoes_sheen": "#ffffff"}, "details": {"finish": "sparkle"}}
+      {"garment": "wardrobe:thigh_heels", "values": {"shoes": "#cbd2ed", "shoes_sheen": "#ffffff", "shoes_shade": "rgba(0,0,0,0.22)", "shoes_welt": "rgba(0,0,0,0.34)", "shoes_pump": "rgba(0,0,0,0.26)", "shoes_shine": "rgba(255,255,255,0.28)", "shoes_gloss": "rgba(255,255,255,0.16)", "shoes_fleck": "rgba(250,248,255,0.7)", "shoes_fleck_blue": "rgba(184,190,255,0.8)", "shoes_nap_dark": "rgba(0,0,0,0)", "shoes_nap_light": "rgba(0,0,0,0)", "shoes_nap_deep": "rgba(0,0,0,0)"}, "details": {"finish": "sparkle"}}
      ]
     },
     "leg_thigh_heels_velvet_red": {
@@ -815,7 +804,7 @@
      "description": "Deep red velvet stilettos. Soft nap, rich color, no patent shine.",
      "price": 500,
      "wear": [
-      {"garment": "wardrobe:thigh_heels", "values": {"shoes": "#b93250", "shoes_sheen": "#f86893"}, "details": {"finish": "velvet"}}
+      {"garment": "wardrobe:thigh_heels", "values": {"shoes": "#b93250", "shoes_sheen": "#f86893", "shoes_shade": "rgba(0,0,0,0.16)", "shoes_welt": "rgba(0,0,0,0.28)", "shoes_pump": "rgba(0,0,0,0.2)", "shoes_shine": "rgba(0,0,0,0)", "shoes_gloss": "rgba(0,0,0,0)", "shoes_fleck": "rgba(0,0,0,0)", "shoes_fleck_blue": "rgba(0,0,0,0)", "shoes_nap_dark": "rgba(0,0,0,0.18)", "shoes_nap_light": "rgba(255,220,225,0.13)", "shoes_nap_deep": "rgba(0,0,0,0.24)"}, "details": {"finish": "velvet"}}
      ]
     },
     "leg_thigh_heels_violet": {
@@ -824,7 +813,7 @@
      "description": "Electric violet stiletto boots with a glossy patent finish.",
      "price": 450,
      "wear": [
-      {"garment": "wardrobe:thigh_heels", "values": {"shoes": "#b88aff", "shoes_sheen": "#f7c0ff"}, "details": {"finish": "gloss"}}
+      {"garment": "wardrobe:thigh_heels", "values": {"shoes": "#b88aff", "shoes_sheen": "#f7c0ff", "shoes_shade": "rgba(0,0,0,0.22)", "shoes_welt": "rgba(0,0,0,0.34)", "shoes_pump": "rgba(0,0,0,0.26)", "shoes_shine": "rgba(255,255,255,0.28)", "shoes_gloss": "rgba(255,255,255,0.16)", "shoes_fleck": "rgba(0,0,0,0)", "shoes_fleck_blue": "rgba(0,0,0,0)", "shoes_nap_dark": "rgba(0,0,0,0)", "shoes_nap_light": "rgba(0,0,0,0)", "shoes_nap_deep": "rgba(0,0,0,0)"}, "details": {"finish": "gloss"}}
      ]
     },
     "leg_thigh_heels_pearl": {
@@ -833,7 +822,7 @@
      "description": "Ivory pearl stilettos with a polished glossy finish.",
      "price": 450,
      "wear": [
-      {"garment": "wardrobe:thigh_heels", "values": {"shoes": "#fff3e5", "shoes_sheen": "#ffffff"}, "details": {"finish": "gloss"}}
+      {"garment": "wardrobe:thigh_heels", "values": {"shoes": "#fff3e5", "shoes_sheen": "#ffffff", "shoes_shade": "rgba(0,0,0,0.22)", "shoes_welt": "rgba(0,0,0,0.34)", "shoes_pump": "rgba(0,0,0,0.26)", "shoes_shine": "rgba(255,255,255,0.28)", "shoes_gloss": "rgba(255,255,255,0.16)", "shoes_fleck": "rgba(0,0,0,0)", "shoes_fleck_blue": "rgba(0,0,0,0)", "shoes_nap_dark": "rgba(0,0,0,0)", "shoes_nap_light": "rgba(0,0,0,0)", "shoes_nap_deep": "rgba(0,0,0,0)"}, "details": {"finish": "gloss"}}
      ]
     },
     "leg_thigh_heels_emerald": {
@@ -842,7 +831,7 @@
      "description": "Jewel-green velvet stiletto boots with a soft fabric finish.",
      "price": 500,
      "wear": [
-      {"garment": "wardrobe:thigh_heels", "values": {"shoes": "#329676", "shoes_sheen": "#71ccb9"}, "details": {"finish": "velvet"}}
+      {"garment": "wardrobe:thigh_heels", "values": {"shoes": "#329676", "shoes_sheen": "#71ccb9", "shoes_shade": "rgba(0,0,0,0.16)", "shoes_welt": "rgba(0,0,0,0.28)", "shoes_pump": "rgba(0,0,0,0.2)", "shoes_shine": "rgba(0,0,0,0)", "shoes_gloss": "rgba(0,0,0,0)", "shoes_fleck": "rgba(0,0,0,0)", "shoes_fleck_blue": "rgba(0,0,0,0)", "shoes_nap_dark": "rgba(0,0,0,0.18)", "shoes_nap_light": "rgba(255,220,225,0.13)", "shoes_nap_deep": "rgba(0,0,0,0.24)"}, "details": {"finish": "velvet"}}
      ]
     },
     "leg_hose_stripe": {
@@ -906,6 +895,17 @@
      "price": 350,
      "wear": [
       {"garment": "wardrobe:hose_deco", "values": {"hose": "#0c0a0e"}, "details": {"length": "full"}}
+     ]
+    },
+    "outfit_glam_goddess_ivory": {
+     "category": "outfit",
+     "name": "Glam Goddess (Ivory)",
+     "description": "An off-shoulder ivory ruffle top over a floor-length gown with a sweeping train. Ivory heels.",
+     "price": 900,
+     "wear": [
+      {"garment": "wardrobe:ruffle_top", "values": {"top": "#efe7da", "top_seam": "#b8a68f"}},
+      {"garment": "wardrobe:ruffle_gown", "values": {"bottom": "#efe7da", "bottom_shade": "#e2d8c8", "bottom_seam": "#b8a68f"}},
+      {"garment": "wardrobe:heels", "values": {"shoes": "#efe7da", "shoes_sheen": "#ffffff"}}
      ]
     }
    }

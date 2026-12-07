@@ -686,7 +686,7 @@ export function foreshorten(steps,k,[lx,ly]=[0,0]){
     return steps.map(step=>{const out={...step};
         if(typeof out.x==='number'){if(ly&&(out.y===undefined||typeof out.y==='number'))out.y=(out.y??0)+out.x*ly;out.x*=k+lx;}
         for(const key of ['from','to'])if(out[key]!==undefined)out[key]=p(out[key]);
-        if(Array.isArray(out.points))out.points=out.points.map(p);if(out.shape==='group'&&Array.isArray(out.steps))out.steps=foreshorten(out.steps,k,[lx,ly]);return out;});
+        if(Array.isArray(out.points))out.points=out.points.map(p);if(out.shape==='group'&&Array.isArray(out.steps)){out.steps=foreshorten(out.steps,k,[lx,ly]);if(out.clip)[out.clip]=foreshorten([out.clip],k,[lx,ly]);}return out;});
 }
 /**
  * How a tipped bone slants when the view leans: per unit along the bone, the extra offset (in the part's own

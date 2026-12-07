@@ -121,6 +121,24 @@ are the source; edit them, not the classic data.
   ankle, so a stride draws a fold of the gown out ahead and behind with no gap to the body. A skirt's cloth drags less
   and springs back harder than the gown's train (`damping` 1.5, `settle` 20), so it swings and bells out but stays round
   the hips.
+  Batch three, by `shoes_kit.py` (kept with the project's tools), the shoes, legwear and thigh bands. A shoe (slot `shoes`)
+  is the foot: classic's foot outline fitted onto the engine's smaller foot and grown out a little, in `$shoes` under a black
+  wash of classic's darkening: `sneakers` (a white sole round it, `$shoes_sole`, and a lace line), `loafers` and `shoes`
+  (classic's old name for them: a glint at the toe), `boots` (a shaft from the ankle 0.45 of the way up the shin) and
+  `thigh_heels` (a pointed pump, a shaft up the whole shin and the lower 0.6 of the thigh, `grow` 0.3 past the leg, a darker
+  welt round its top). The thigh heels' finish is look values (written by the cosmetics kit from classic's `finishes`):
+  `$shoes_shade`, `$shoes_welt` and `$shoes_pump` (black washes), `$shoes_shine` (the pump's glint), `$shoes_gloss` (a soft
+  highlight along each shaft), velvet's nap (`$shoes_nap_dark`, `$shoes_nap_light`, `$shoes_nap_deep`, a gradient across
+  the shaft) and stardust's flecks (`$shoes_fleck`, `$shoes_fleck_blue`, the texture `boot_flecks`), each clear where the
+  finish has none. Legwear (slot `legwear`) is `hose_<style>`: tights to the toes, or stockings (`hose_stripe`,
+  `hose_pointelle`) from 0.2 of the way down the thigh under a welt or a scrunched cuff; its knit is painted inside the leg
+  (a group `clip`ped to the leg grown 0.15): a sheer `$hose` darker toward the edges, and its pattern in bands across
+  the leg or a texture repeated along it (`hose_net_*`, `hose_argyle_*`, `hose_pointelle_*`, `hose_heart_lace_*`,
+  `hose_heart_net_*`, `hose_deco_*`, one for the thigh and one for the calf, recoloured by `$hose`, `$hose_accent`,
+  `$hose_accent2` and, through the pointelle's eyelets, `$skin`). `thigh_bands` (slot `leg_bands`) is a band round each
+  thigh above the knee, `$bands` edged in `$bands_trim`. They stack over the legs by height: the skin's legs (top 4 cm at
+  the thigh, 2 cm at the shin), legwear 0.1 cm over, every bottom's covered legs 0.2 cm over (so trousers hide the
+  legwear), a boot 0.3 cm and the bands 0.4 cm.
   A garment is named for its classic type (a wig is `hair_<type>`, hosiery `hose_<style>`). Garments draw on the body's
   numbers (`$torso`, `$pelvis`, the torso outline already shaped by the bust, the bust's `$bust_x`, `$bust_y`, `$bust_radius`, `$deltoid`, limb radii such as `$thigh` with `$thigh_belly`, and `$foot` to size shoes), so
   they fit any body. The preview walker is `engine:body_female` (its template's `body` asset).
@@ -136,10 +154,11 @@ are the source; edit them, not the classic data.
   ids), converted by `cosmetics_kit.py` (kept with the project's tools) from `reference/classic/game-db/cast.json`. Each keeps
   its `category`, `name`, `description` and `price` (and `default`, `crafted`, `pairs_with`, `options`), and does one thing:
   `wear` (a list of `{ garment, values, details? }`, each put on with `humanoid.wear(garment, {values})`; `details` keeps the
-  classic's fabric, finish, hem and length words for when garments have materials; a piece classic coloured by a named material, such as `silver_sequin`, takes that material's colour, fabric and finish from classic's `materials` list), `look` (a skin: `{ skin }`,
+  classic's fabric, finish, hem and length words for when garments have materials, and a shoe's `finish` is also
+  written into its values (see the thigh heels above); a piece classic coloured by a named material, such as `silver_sequin`, takes that material's colour, fabric and finish from classic's `materials` list), `look` (a skin: `{ skin }`,
   set with `setLook`), `voice` (`{ caption_color }`, for the audio service) or `held` (`{ object, hand, values }`). A garment
-  not built yet is still named, so a cosmetic is ready once all its garments exist: today every outfit whose top, bottom and shoes are
-  built (fourteen, the heels being the only shoes so far), the ponytail and every skin. The classic list gives one colour per piece; seams and sheens are the Sorcerer port's
+  not built yet is still named, so a cosmetic is ready once all its garments exist: today every outfit but the Crimson (its train
+  is not built yet), all the legwear, the ponytail and every skin. The classic list gives one colour per piece; seams and sheens are the Sorcerer port's
   fixed lift toward lavender (top seam +30, +25, +36 in red, green, blue; bottom seam +31, +27, +33; shoe sheen +63, +54,
   +67; hair sheen +43, +34, +51; hair tie +20, +12, +28), so the Sorcerer converts to exactly its port's colours.
 - `libraries/screens.json`: the game's screens for the engine UI, after the classic's look: the main menu (`main`), the pause

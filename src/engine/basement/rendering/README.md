@@ -195,18 +195,18 @@ art.draw([
 | `drawCircle` | `circle` | `x`, `y`, `radius` |
 | `drawEllipse` | `ellipse` | `x`, `y`, `radius_x`, `radius_y`, `rotation` |
 | `drawCapsule` | `capsule` | `from`, `to`, `radius` |
-| `drawLimb` | `limb` | `from`, `to`, `radii` ([start, belly, end]), `belly_at` (0..1, default 0.3): round at each joint, swelling between |
+| `drawLimb` | `limb` | `from`, `to`, `radii` ([start, belly, end]), `belly_at` (0..1, default 0.3), `grow` (added to every radius, default 0: a sleeve or a boot over the limb): round at each joint, swelling between |
 | `drawLine` | `line` | `points` (open; stroked black, 1 wide, unless told) |
 | `drawPolygon` | `polygon` | `points` (closed) |
 | `drawCurve` | `curve` | `points` (closed, corners rounded) |
 | `drawText` | `text` | `text`, `x`, `y`, `size`, `family`, `weight`, `style`, `align`, `baseline` |
 | `drawGlow` | `glow` | `x`, `y`, `radius`, `color` ('#rrggbb' or 'r,g,b'), `core`, `alpha`, `blend` |
 | `drawGroundShadow` | `ground_shadow` | `x`, `y`, `radius_x`, `radius_y`, `strength` |
-| `draw(steps, {at, rotation, scale, values, materials})` | `group` | `x`, `y`, `rotation`, `scale`, `steps` |
+| `draw(steps, {at, rotation, scale, values, materials})` | `group` | `x`, `y`, `rotation`, `scale`, `steps`, `clip` (one step, not a group: the group's steps paint only inside its outline, in the group's frame; a stocking's knit inside the leg) |
 
 Paint fields on any shape: `fill` and `stroke` (a colour or a `linear` / `radial` gradient; black fill when neither is given), `line_width`, `line_cap`, `line_join`, `dash`, `alpha` (0 to 1), `blend`, `shadow` (`{color, blur, offset}`), `blur` (a soft edge: the shape is drawn blurred by this spread, in screen units like a shadow's; `{spread: [along, across], angle}` streaks it along an angle in the drawing's frame, for motion). An unknown field is refused, so a typo never draws silently wrong. `DRAWING` lists every step shape and the call it is.
 
-A string value `"$name"` in a step is read from `values`, usually a look's fields, so one drawing serves every variant of a thing.
+A string value `"$name"` in a step is read from `values`, usually a look's fields, so one drawing serves every variant of a thing; inside a `fill` or `stroke` object too (a gradient's stop colours, a pattern's texture `values`), so a texture is recoloured by the look.
 
 ### Materials, textures and looks (`looks.mjs`)
 

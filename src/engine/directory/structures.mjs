@@ -74,7 +74,7 @@ export const STRUCTURES = Object.freeze({
     locomotion: 'Which clips stand and walk: { idle, walk, feet (the foot joints: the walk is measured from them so they never slide) or stride (px per cycle, a fixed clock), moving_speed (px/s), plant (optional: legs, one joint chain per foot, hip first; a planted foot is held where it came down while the body walks or turns over it, and a standing foot steps again past step_reach px or step_turn rad) }.',
     carry: 'How a person carries what it holds: { places: { <place>: { hands: ["r" | "l"], spots: [{ rig_anchor, at, rotation, elevation }], reach, reach_time, draw_time } }, strike_body? (suffix of a strike\'s lower-body clip), kick?: { clip, full (px) }, sway?: { clip, full_speed (px/s), fade (s), settle (s) } }.',
     door_kind: 'The leaves that fill a door\'s opening: { name, leaves: [{ from, to, motion, travel?, pivot?, hinge?, suffix? }] }.',
-    drawing: 'An object\'s art in its own space, back to front: { steps: [{ shape, material?, solid?, ...fields }] }; shape is a drawing shape or group ({ shape: "group", x?, y?, rotation?, scale?, steps }). "$name" values are read from the object\'s look.',
+    drawing: 'An object\'s art in its own space, back to front: { steps: [{ shape, material?, solid?, ...fields }] }; shape is a drawing shape or group ({ shape: "group", x?, y?, rotation?, scale?, steps, clip? }, clip one shape its steps paint inside). "$name" values are read from the object\'s look.',
     material: 'How a substance looks and behaves: { fill?, stroke?, line_width?, line_cap?, line_join?, dash?, alpha?, blend?, shadow?, surface?: { friction?, restitution?, hit_sound?, hit_effect?, footstep? }, emits?, reflect?: true | { strength? (0..1), wet?, plane? } }; fill may be a colour, a gradient or a pattern { type: "pattern", image, repeat? }.',
     font: 'A font the UI\'s screens may name in their CSS: { family, src (a path or URL), weight?, style? }. Loaded with ui.addFonts(fontsOf(registry)).',
     screen: 'A UI screen (context) for the Basement UI: { name, items: [{ id, type, text?, value?, position?, style?, states?, animations?, on_click?, ... }], layout?, focus?, transition?, pauses_game?, controls?, modal?, closes_on_back?, open_with?, style?, css?, layer? }. Defined with ui.define(...screensOf(registry)).',
@@ -243,7 +243,7 @@ export function validateDrawing(drawing, where = 'drawing') {
     const walk = (steps, at) => steps.forEach((step, i) => {
         const here = `${at}[${i}]`;
         if (!plain(step) || typeof step.shape !== 'string') fail(here, 'a step is { shape, ... }');
-        if (step.shape === 'group') { if (!Array.isArray(step.steps)) fail(here, 'a group holds steps'); walk(step.steps, `${here}.steps`); }
+        if (step.shape === 'group') { if (!Array.isArray(step.steps)) fail(here, 'a group holds steps'); walk(step.steps, `${here}.steps`); if (step.clip !== undefined) { if (!plain(step.clip) || step.clip.shape === 'group') fail(here, 'a group clips to one shape'); walk([step.clip], `${here}.clip`); } }
         else if (!Object.hasOwn(DRAWING, step.shape)) fail(here, `unknown shape ${step.shape} (one of ${Object.keys(DRAWING).join(', ')}, group)`);
         if (step.solid !== undefined && typeof step.solid !== 'boolean') fail(here, 'solid is true or false');
         if (step.material !== undefined && (typeof step.material !== 'string' || !step.material)) fail(here, 'material names a material resource');

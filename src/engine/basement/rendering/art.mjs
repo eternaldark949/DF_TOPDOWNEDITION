@@ -105,7 +105,7 @@ export class artScene{
     /** A stadium from `from` to `to` with round ends of `radius`. */
     drawCapsule({from,to,radius,...paint}){return this.#draw(capsule(from,to,radius),paint);}
     /** A limb from `from` to `to`, `radii` [start, belly, end], swelling `belly_at` of the way along. */
-    drawLimb({from,to,radii,belly_at=.3,...paint}){return this.#draw(limb(from,to,radii,belly_at),paint);}
+    drawLimb({from,to,radii,belly_at=.3,grow=0,...paint}){return this.#draw(limb(from,to,grow?radii.map(r=>r+grow):radii,belly_at),paint);}
     /** An open line through `points`; it is stroked (black, 1 wide, unless told). */
     drawLine({points,...paint}){return this.#draw(polyline(points),{stroke:'#000',...paint});}
     /** A closed polygon through `points`. */
@@ -136,7 +136,11 @@ export class artScene{
     }
     #step(step,values,materials){
         const {shape,material,solid,emits,reflect,mesh,...fields}=step??{};
-        if(shape==='group'){const {steps,x=0,y=0,rotation=0,scale=1}=fields;return this.draw(steps,{at:[x,y],rotation,scale,values,materials});}
+        if(shape==='group'){const {steps,x=0,y=0,rotation=0,scale=1,clip}=fields;if(clip===undefined)return this.draw(steps,{at:[x,y],rotation,scale,values,materials});
+            // clipped: the group's steps paint only inside the clip shape's outline (in the group's own frame)
+            this.enter({position:[x,y],rotation,scale:typeof scale==='number'?[scale,scale]:scale});
+            try{const outline=new artScene();outline.matrix=this.matrix;outline.#step(readValues(clip,values),values,materials);for(const packet of outline.packets)if(packet.type==='shape')this.clips.push({geometry:packet.geometry,matrix:packet.matrix,rule:'nonzero'});this.draw(steps,{values,materials});}finally{this.leave();}
+            return this;}
         const call=DRAWING[shape];if(!call)throw new TypeError(`Unknown drawing shape: ${shape} (one of ${Object.keys(DRAWING).join(', ')}, group)`);
         if(solid!==undefined&&typeof solid!=='boolean')throw new TypeError('solid is true or false');
         if(emits!==undefined)readEmits(emits);
@@ -241,7 +245,9 @@ export function readValues(step,values){
         if(Array.isArray(value))return value.map(read);
         return value;
     };
-    return Object.fromEntries(Object.entries(step??{}).map(([k,v])=>[k,k==='steps'?v:read(v)]));
+    // a paint object (a gradient, a pattern) reads its values too: its stops' colours, a texture's values
+    const deep=value=>value&&typeof value==='object'?(Array.isArray(value)?value.map(deep):Object.fromEntries(Object.entries(value).map(([k,v])=>[k,deep(v)]))):read(value);
+    return Object.fromEntries(Object.entries(step??{}).map(([k,v])=>[k,k==='steps'||k==='clip'?v:(k==='fill'||k==='stroke')&&v&&typeof v==='object'?deep(v):read(v)]));
 }
 const rgbString=colour=>typeof colour==='string'&&colour.startsWith('#')?hexToRgb(colour).join(','):colour;
 
