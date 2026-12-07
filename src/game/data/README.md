@@ -114,7 +114,7 @@ are the source; edit them, not the classic data.
   3 px out) and a valley point between each two, so the hem is fluted, shaded in bands from the hips (darkest at the hem, as
   classic's gradient), with folds, the hips (`$pelvis_skirt`) over it; `long_skirt`, `mermaid`
   and `slit_gown`, a `cloth` hem of 8 strands from one front side round the back to the other, the gown filled in from
-  the hips (`$pelvis_gown`) out to it and darker toward the hem, open at the front where the legs step through; and `pleated_skirt`, 16 pleats on a `cloth` hem (every other one deep, and in `$bottom_stripe` where a
+  the hips (`$pelvis_gown`) out to it in one piece that moves with the hem (so it never pulls away from the body) and darker toward the hem, open at the front where the legs step through; and `pleated_skirt`, 16 pleats on a `cloth` hem (every other one deep, and in `$bottom_stripe` where a
   cosmetic gives it), beaded with `$bottom_trim` round the hem and a dark waistband. The skirts leave the legs bare,
   the trousers and the ball gown cover them, the shins darker than the thighs as classic drew them; the long gowns
   draw their fabric over them (`$thigh_gown`, `$calf_gown`), one shade, wide from the middle of the hips down to the
