@@ -84,7 +84,7 @@ test('bokeh grows lights along each side of its aperture by whole pixels, and ce
 });
 
 test('a look with a halo is drawn again after the looks on a layer pass the halo effect turns into the ring round it, one pass per setting',async()=>{
- const halo=effect({type:'halo'});assert.deepEqual({...halo},{type:'halo',radius:4.5,strength:1.7,color:'#e2ceff'},'her lavender halo, as classic drew it');
+ const halo=effect({type:'halo'});assert.deepEqual({...halo},{type:'halo',radius:6,strength:3,color:'#e2ceff'},'her lavender halo, as bright as classic showed it');
  assert.throws(()=>effect({type:'halo',radius:0}),/halo radius/);
  const world=new physicsSystem(),render=new renderSystem({physics_system:world,camera:new cameraSystem({position:[50,50],viewport:{width:100,height:100}})});
  const frames=[];class Capture{constructor(){this.capabilities=new canvasRenderer().capabilities;}initialize(){}resize(){}getSurfaceBounds(){return {left:0,top:0,width:100,height:100};}registerResource(){}releaseResource(){}measureText(){return {width:1,ascent:1,descent:0};}render(f){frames.push(f);}dispose(){}}

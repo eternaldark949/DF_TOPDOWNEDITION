@@ -44,7 +44,7 @@ export const EFFECTS=Object.freeze({
     bloom:Object.freeze({threshold:.65,strength:1.2,radius:8,color:'#ffffff'}),
     fog_glow:Object.freeze({threshold:.45,strength:2,radius:40,color:'#ffffff'}),
     star_glow:Object.freeze({threshold:.75,strength:1.5,length:60,rays:4,angle:Math.PI/4,color:'#ffffff'}),
-    halo:Object.freeze({radius:4.5,strength:1.7,color:'#e2ceff'}),
+    halo:Object.freeze({radius:6,strength:3,color:'#e2ceff'}),
     bokeh:Object.freeze({radius:12,blades:6,rotation:0,threshold:.6,highlights:1}),
     reflection:Object.freeze({height:null,mask:null,probe:null,plane:null,strength:1,fall:.75,reach:360,steps:32,ripple:0,ripple_scale:.12,time:0,hmax:1024,eye:0,lean:1}),
 });
