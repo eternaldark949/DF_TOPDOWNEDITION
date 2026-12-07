@@ -21,6 +21,8 @@ const PLACED = Object.freeze({ shoulder: 'shoulder', hip: 'leg' });   // joints 
  */
 const STRAPS = 7.5, BAND = 8.5, STRAPLESS = 9.5, PADDED = .8;   // classic's top bodies: how far across each reaches (±10 shoulder to shoulder), and a jacket's padding
 const SKIRT = .5, GOWN = 1.8;   // classic's skirted hips: grown out under a short skirt and a long one
+// a long gown over the legs: from past the middle line at the hip (so the two meet) down to stand out from the knee and the ankle
+const DRAPE_HIP = 1.2, DRAPE_KNEE = 1.8, DRAPE_ANKLE = 1.2;
 // an outline grown outward by `by` all round, each point along its normal (as classic padded a jacket's torso)
 const inflated = (points, by) => {
     const n = points.length, area = points.reduce((a, p, i) => { const q = points[(i + 1) % n]; return a + p[0] * q[1] - q[0] * p[1]; }, 0), k = area > 0 ? 1 : -1;
@@ -55,7 +57,10 @@ export function bodyValues(body, build = null) {
     const torsoTo = reach => { const lim = Math.round(reach / 10 * sh * 4) / 4; return mirror(front, side.map(([x, y]) => [x, Math.min(y, lim)]), [tb + .35, 0]); };
     const torso = mirror(front, side, [tb + .35, 0]);
     const pelvis = mirror([hf, 0], [[hf - .8, hw * .55], [hf - 3.2, hw * .93], [(hf + hb) / 2 - .6, hw], [hb + 2.4, hw * .86], [hb + .25, hw * .42]], [hb + cleft, 0]);
-    return { ...C, torso, torso_straps: torsoTo(STRAPS), torso_band: torsoTo(BAND), torso_strapless: torsoTo(STRAPLESS), torso_padded: inflated(torso, PADDED), pelvis, pelvis_skirt: inflated(pelvis, SKIRT), pelvis_gown: inflated(pelvis, GOWN), cleavage, bust_x: bust?.x ?? 0, bust_y: bust?.y ?? 0, bust_radius: bust?.radius ?? 0, bust_forward: bust ? bust.forward ?? bust.radius : 0 };
+    // a long gown's fabric over each leg, the thigh's and the shin's radii: wide at the hip, tapering to the ankle
+    const top = C.leg + DRAPE_HIP, knee = C.thigh[2] + DRAPE_KNEE, ankle = C.calf[2] + DRAPE_ANKLE, r = v => +v.toFixed(4);
+    const thigh_gown = [top, (top + knee) / 2, knee].map(r), calf_gown = [knee, (knee + ankle) / 2, ankle].map(r);
+    return { ...C, torso, torso_straps: torsoTo(STRAPS), torso_band: torsoTo(BAND), torso_strapless: torsoTo(STRAPLESS), torso_padded: inflated(torso, PADDED), pelvis, pelvis_skirt: inflated(pelvis, SKIRT), pelvis_gown: inflated(pelvis, GOWN), thigh_gown, calf_gown, cleavage, bust_x: bust?.x ?? 0, bust_y: bust?.y ?? 0, bust_radius: bust?.radius ?? 0, bust_forward: bust ? bust.forward ?? bust.radius : 0 };
 }
 
 /**

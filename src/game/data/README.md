@@ -116,7 +116,9 @@ are the source; edit them, not the classic data.
   and `slit_gown`, a `cloth` hem of 8 strands from one front side round the back to the other, the gown filled in from
   the hips (`$pelvis_gown`) out to it and darker toward the hem, open at the front where the legs step through; and `pleated_skirt`, 16 pleats on a `cloth` hem (every other one deep, and in `$bottom_stripe` where a
   cosmetic gives it), beaded with `$bottom_trim` round the hem and a dark waistband. The skirts leave the legs bare,
-  the gowns and trousers cover them, the shins darker than the thighs as classic drew them. A skirt's cloth drags less
+  the trousers and the ball gown cover them, the shins darker than the thighs as classic drew them; the long gowns
+  draw their fabric over them (`$thigh_gown`, `$calf_gown`), one shade, wide from the middle of the hips down to the
+  ankle, so a stride draws a fold of the gown out ahead and behind with no gap to the body. A skirt's cloth drags less
   and springs back harder than the gown's train (`damping` 1.5, `settle` 20), so it swings and bells out but stays round
   the hips.
   A garment is named for its classic type (a wig is `hair_<type>`, hosiery `hose_<style>`). Garments draw on the body's

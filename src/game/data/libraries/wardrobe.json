@@ -3387,8 +3387,8 @@
        "height": "-8 cm",
        "thickness": "12 cm",
        "steps": [
-        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": "$thigh", "belly_at": "$thigh_belly", "fill": "$bottom", "stroke": "$outline", "line_width": "$outline_width"},
-        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": "$thigh", "belly_at": "$thigh_belly", "fill": "rgba(0,0,0,0.207)"}
+        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": "$thigh_gown", "belly_at": 0.5, "fill": "$bottom", "stroke": "$outline", "line_width": "$outline_width"},
+        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": "$thigh_gown", "belly_at": 0.5, "fill": "rgba(0,0,0,0.085)"}
        ]
       }
      ]
@@ -3402,8 +3402,8 @@
        "height": "-8 cm",
        "thickness": "12 cm",
        "steps": [
-        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": "$thigh", "belly_at": "$thigh_belly", "fill": "$bottom", "stroke": "$outline", "line_width": "$outline_width"},
-        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": "$thigh", "belly_at": "$thigh_belly", "fill": "rgba(0,0,0,0.207)"}
+        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": "$thigh_gown", "belly_at": 0.5, "fill": "$bottom", "stroke": "$outline", "line_width": "$outline_width"},
+        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": "$thigh_gown", "belly_at": 0.5, "fill": "rgba(0,0,0,0.085)"}
        ]
       }
      ]
@@ -3417,8 +3417,8 @@
        "height": "-8 cm",
        "thickness": "10 cm",
        "steps": [
-        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": "$calf", "belly_at": "$calf_belly", "fill": "$bottom", "stroke": "$outline", "line_width": "$outline_width"},
-        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": "$calf", "belly_at": "$calf_belly", "fill": "rgba(0,0,0,0.085)"}
+        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": "$calf_gown", "belly_at": 0.5, "fill": "$bottom", "stroke": "$outline", "line_width": "$outline_width"},
+        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": "$calf_gown", "belly_at": 0.5, "fill": "rgba(0,0,0,0.085)"}
        ]
       }
      ]
@@ -3432,8 +3432,8 @@
        "height": "-8 cm",
        "thickness": "10 cm",
        "steps": [
-        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": "$calf", "belly_at": "$calf_belly", "fill": "$bottom", "stroke": "$outline", "line_width": "$outline_width"},
-        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": "$calf", "belly_at": "$calf_belly", "fill": "rgba(0,0,0,0.085)"}
+        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": "$calf_gown", "belly_at": 0.5, "fill": "$bottom", "stroke": "$outline", "line_width": "$outline_width"},
+        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": "$calf_gown", "belly_at": 0.5, "fill": "rgba(0,0,0,0.085)"}
        ]
       }
      ]
@@ -3504,8 +3504,8 @@
        "height": "-8 cm",
        "thickness": "12 cm",
        "steps": [
-        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": "$thigh", "belly_at": "$thigh_belly", "fill": "$bottom", "stroke": "$outline", "line_width": "$outline_width"},
-        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": "$thigh", "belly_at": "$thigh_belly", "fill": "rgba(0,0,0,0.207)"}
+        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": "$thigh_gown", "belly_at": 0.5, "fill": "$bottom", "stroke": "$outline", "line_width": "$outline_width"},
+        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": "$thigh_gown", "belly_at": 0.5, "fill": "rgba(0,0,0,0.049)"}
        ]
       }
      ]
@@ -3519,8 +3519,8 @@
        "height": "-8 cm",
        "thickness": "12 cm",
        "steps": [
-        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": "$thigh", "belly_at": "$thigh_belly", "fill": "$bottom", "stroke": "$outline", "line_width": "$outline_width"},
-        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": "$thigh", "belly_at": "$thigh_belly", "fill": "rgba(0,0,0,0.207)"}
+        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": "$thigh_gown", "belly_at": 0.5, "fill": "$bottom", "stroke": "$outline", "line_width": "$outline_width"},
+        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": "$thigh_gown", "belly_at": 0.5, "fill": "rgba(0,0,0,0.049)"}
        ]
       }
      ]
@@ -3534,8 +3534,8 @@
        "height": "-8 cm",
        "thickness": "10 cm",
        "steps": [
-        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": "$calf", "belly_at": "$calf_belly", "fill": "$bottom", "stroke": "$outline", "line_width": "$outline_width"},
-        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": "$calf", "belly_at": "$calf_belly", "fill": "rgba(0,0,0,0.049)"}
+        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": "$calf_gown", "belly_at": 0.5, "fill": "$bottom", "stroke": "$outline", "line_width": "$outline_width"},
+        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": "$calf_gown", "belly_at": 0.5, "fill": "rgba(0,0,0,0.049)"}
        ]
       }
      ]
@@ -3549,8 +3549,8 @@
        "height": "-8 cm",
        "thickness": "10 cm",
        "steps": [
-        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": "$calf", "belly_at": "$calf_belly", "fill": "$bottom", "stroke": "$outline", "line_width": "$outline_width"},
-        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": "$calf", "belly_at": "$calf_belly", "fill": "rgba(0,0,0,0.049)"}
+        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": "$calf_gown", "belly_at": 0.5, "fill": "$bottom", "stroke": "$outline", "line_width": "$outline_width"},
+        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": "$calf_gown", "belly_at": 0.5, "fill": "rgba(0,0,0,0.049)"}
        ]
       }
      ]
@@ -3621,8 +3621,8 @@
        "height": "-8 cm",
        "thickness": "12 cm",
        "steps": [
-        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": "$thigh", "belly_at": "$thigh_belly", "fill": "$bottom", "stroke": "$outline", "line_width": "$outline_width"},
-        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": "$thigh", "belly_at": "$thigh_belly", "fill": "rgba(0,0,0,0.207)"}
+        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": "$thigh_gown", "belly_at": 0.5, "fill": "$bottom", "stroke": "$outline", "line_width": "$outline_width"},
+        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": "$thigh_gown", "belly_at": 0.5, "fill": "rgba(0,0,0,0.085)"}
        ]
       }
      ]
@@ -3636,8 +3636,8 @@
        "height": "-8 cm",
        "thickness": "12 cm",
        "steps": [
-        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": "$thigh", "belly_at": "$thigh_belly", "fill": "$bottom", "stroke": "$outline", "line_width": "$outline_width"},
-        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": "$thigh", "belly_at": "$thigh_belly", "fill": "rgba(0,0,0,0.207)"}
+        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": "$thigh_gown", "belly_at": 0.5, "fill": "$bottom", "stroke": "$outline", "line_width": "$outline_width"},
+        {"shape": "limb", "from": [0, 0], "to": [22, 0], "radii": "$thigh_gown", "belly_at": 0.5, "fill": "rgba(0,0,0,0.085)"}
        ]
       }
      ]
@@ -3651,8 +3651,8 @@
        "height": "-8 cm",
        "thickness": "10 cm",
        "steps": [
-        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": "$calf", "belly_at": "$calf_belly", "fill": "$bottom", "stroke": "$outline", "line_width": "$outline_width"},
-        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": "$calf", "belly_at": "$calf_belly", "fill": "rgba(0,0,0,0.085)"}
+        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": "$calf_gown", "belly_at": 0.5, "fill": "$bottom", "stroke": "$outline", "line_width": "$outline_width"},
+        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": "$calf_gown", "belly_at": 0.5, "fill": "rgba(0,0,0,0.085)"}
        ]
       }
      ]
@@ -3666,8 +3666,8 @@
        "height": "-8 cm",
        "thickness": "10 cm",
        "steps": [
-        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": "$calf", "belly_at": "$calf_belly", "fill": "$bottom", "stroke": "$outline", "line_width": "$outline_width"},
-        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": "$calf", "belly_at": "$calf_belly", "fill": "rgba(0,0,0,0.085)"}
+        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": "$calf_gown", "belly_at": 0.5, "fill": "$bottom", "stroke": "$outline", "line_width": "$outline_width"},
+        {"shape": "limb", "from": [0, 0], "to": [21, 0], "radii": "$calf_gown", "belly_at": 0.5, "fill": "rgba(0,0,0,0.085)"}
        ]
       }
      ]
