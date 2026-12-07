@@ -149,7 +149,8 @@ are the source; edit them, not the classic data.
   (classic fanned it out, 0.35 of its roots' spread; here 0.15). Long hair, the
   demon dancer's tendrils and the braids are strands of it (a root anchored, the rest settling back to their rest
   shape), drawn under the crown (component `hair`) as tapered strokes with fibres beside each lock; the tendrils
-  `wiggle`; the braids' plaits ride between two vertices. The afro's lobes, the curls' ring and the short cut's back
+  `wiggle`; the braids' plaits ride between two vertices. Where a tendril or a braid leaves the head, a tuft in `$hair` (a wedge riding its root and the next
+  vertex or two, with a few hair lines) runs over the crown's edge so the lock grows out of it. The afro's lobes, the curls' ring and the short cut's back
   ruffles each ride a vertex of their own, so they bounce; their lobes are textured with `hair_coil` (22 coils scattered over 12 units,
   so no grid shows) and `hair_fiber` (`$dark`, `$mid`). A wig's finish reads `$hair_dark`, `$hair_shade`, `$hair_deep`,
   `$hair_mid`, `$hair_lift` and `$hair_shine`, the shades classic took from its colour (see the cosmetics below).
