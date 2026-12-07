@@ -112,6 +112,39 @@ test('items change live through set; hidden items take no focus', () => {
     assert.throws(() => ui.set('resume', 'type', 'label'), /cannot change/);
 });
 
+test('an item is on by its own switch, and its style reads values: a filled list of tabs and swatches', () => {
+    const ui = new uiSystem();
+    ui.define({ name: 'closet', items: [
+        { id: 'music', type: 'toggle', value: '{options.music}' },
+        { id: 'pieces', type: 'list', from: '{cards}', template: { type: 'button', text: '{item.name}', active: '{item.on}', style: { background: '{item.swatch}', width: '{item.w}px' }, on_click: { event: 'wear', data: { id: '{item.id}' } }, } },
+        { id: 'rows', type: 'list', from: '{cards}', template: { type: 'panel', focusable: true, items: [{ id: 'name', type: 'label', text: '{item.name}' }] } }
+    ] });
+    const cards = [{ id: 'a', name: 'Noir', on: false, swatch: '#111', w: 40 }, { id: 'b', name: 'Gold', on: true, swatch: '#e8c27a', w: 40 }];
+    ui.setValue('options', { music: true }); ui.setValue('cards', cards); ui.open('closet');
+    assert.equal(ui.get('music').active, true, 'a toggle is on while its value is');
+    assert.deepEqual([ui.get('pieces.0').active, ui.get('pieces.1').active], [false, true]);
+    const worn = []; ui.on('wear', e => { worn.push(e.data.id); for (const c of cards) c.on = c.id === e.data.id; });
+    ui.press('pieces.0'); ui.updateState();
+    assert.deepEqual(worn, ['a']); assert.deepEqual([ui.get('pieces.0').active, ui.get('pieces.1').active], [true, false], 'an entry changed in place is read again, its list kept');
+    assert.deepEqual([ui.get('rows.0.name').text, ui.get('rows.1.name').text], ['Noir', 'Gold'], 'each entry\'s parts are its own: <list>.<index>.<id>');
+    assert.throws(() => readScreen({ name: 'p', items: [{ id: 'a', type: 'button', active: 3 }] }), /active is true, false/);
+});
+
+test('up and down go by rows in a grid and step out of a row, past its edge to what is before or after it', () => {
+    const { ui, key } = setup();
+    ui.define({ name: 'closet', modal: true, controls: 'menu', items: [
+        { id: 'tabs', type: 'list', layout: { direction: 'row' }, items: [{ id: 't1', type: 'button' }, { id: 't2', type: 'button' }, { id: 't3', type: 'button' }] },
+        { id: 'cards', type: 'list', layout: { kind: 'grid', columns: 2 }, items: [{ id: 'c1', type: 'button' }, { id: 'c2', type: 'button' }, { id: 'c3', type: 'button' }] },
+        { id: 'close', type: 'button' }
+    ] });
+    ui.open('closet'); const at = () => ['t1', 't2', 't3', 'c1', 'c2', 'c3', 'close'].find(id => ui.get(id).focused);
+    key('ArrowRight'); assert.equal(at(), 't2', 'along the row');
+    key('ArrowDown'); assert.equal(at(), 'c1', 'out of the row, into the grid');
+    key('ArrowRight'); key('ArrowDown'); assert.equal(at(), 'close', 'no card under c2: out of the grid');
+    key('ArrowUp'); assert.equal(at(), 'c3'); key('ArrowUp'); assert.equal(at(), 'c1', 'up a row');
+    key('ArrowUp'); assert.equal(at(), 't3', 'out of the grid\'s top, to the row above');
+});
+
 test('readScreen refuses what a screen cannot hold, and says why', () => {
     assert.throws(() => readScreen({ name: 'Pause', items: [] }), /needs a name/);
     assert.throws(() => readScreen({ name: 'p', items: [{ id: 'a', type: 'knob' }] }), /type is one of/);

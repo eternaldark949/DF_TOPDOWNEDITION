@@ -86,7 +86,7 @@ function readPosition(position, where) {
     if (position.offset !== undefined && !(Array.isArray(position.offset) && position.offset.length === 2 && position.offset.every(Number.isFinite))) fail(where, 'offset is [x, y] in pixels');
     for (const k of Object.keys(position)) if (!['anchor', 'offset'].includes(k)) fail(where, `unknown position field ${k}`);
 }
-const ITEM_FIELDS = ['id', 'type', 'text', 'value', 'value_text', 'position', 'style', 'class', 'states', 'animations', 'enabled', 'visible', 'focusable', 'items', 'layout', 'from', 'template', 'empty', 'min', 'max', 'step', 'choices', 'src', 'placeholder', 'on_text', 'off_text', ...EVENTS];
+const ITEM_FIELDS = ['id', 'type', 'text', 'value', 'value_text', 'position', 'style', 'class', 'states', 'animations', 'enabled', 'visible', 'focusable', 'active', 'items', 'layout', 'from', 'template', 'empty', 'min', 'max', 'step', 'choices', 'src', 'placeholder', 'on_text', 'off_text', ...EVENTS];
 const TEMPLATE_FIELDS = ITEM_FIELDS.filter(k => !['id', 'from', 'template', 'empty'].includes(k));
 function readItem(item, where, ids, template = false) {
     if (!plain(item)) fail(where, 'an item is an object');
@@ -94,7 +94,7 @@ function readItem(item, where, ids, template = false) {
     if (!ITEM_TYPES.includes(item.type)) fail(where, `type is one of ${ITEM_TYPES.join(', ')}`);
     for (const k of Object.keys(item)) if (!(template ? TEMPLATE_FIELDS : ITEM_FIELDS).includes(k)) fail(where, `unknown item field ${k}`);
     for (const k of ['text', 'value_text', 'class', 'src', 'placeholder', 'on_text', 'off_text', 'from']) if (item[k] !== undefined && !text(item[k])) fail(where, `${k} is text`);
-    for (const k of ['enabled', 'visible', 'focusable']) if (item[k] !== undefined && typeof item[k] !== 'boolean' && !text(item[k])) fail(where, `${k} is true, false or a "{value}" it reads`);
+    for (const k of ['enabled', 'visible', 'focusable', 'active']) if (item[k] !== undefined && typeof item[k] !== 'boolean' && !text(item[k])) fail(where, `${k} is true, false or a "{value}" it reads`);
     for (const k of ['min', 'max', 'step']) if (item[k] !== undefined && !Number.isFinite(item[k])) fail(where, `${k} is a number`);
     if (item.choices !== undefined && (!Array.isArray(item.choices) || !item.choices.length || !item.choices.every(c => text(c) || Number.isFinite(c) || typeof c === 'boolean' || plain(c) && Object.hasOwn(c, 'value') && (c.text === undefined || text(c.text))))) fail(where, 'choices is a list of values or { value, text }');
     readPosition(item.position, `${where}.position`); readStyle(item.style, `${where}.style`); readLayout(item.layout, `${where}.layout`);
