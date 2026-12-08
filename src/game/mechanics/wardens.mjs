@@ -1,0 +1,218 @@
+// WARDENS: the Sanctum's three, the Triumvirate (classic's reference/classic/entities/enemies.js, `GatlingGunner` with a
+// persona). Each is a mantled war automaton twice her size with a gatling, and each has a move of its own, wound up
+// where she can see it coming: Vesper lobs a burning censer over cover, Matins sings a hymn through walls that
+// reveals her, Compline throws its chain hook past cover and drags her out. Together they hold a slowly turning
+// triangle round her (a circle strafe when one is left), fire only with a line on her (or on her cover, a moment after
+// she slips behind it; anywhere once a hymn has revealed her) after a long readable telegraph, stagger their bursts
+// so the line is never quiet, send one of them to a spot with a shot on where she went when she has hidden too long,
+// and fire faster each time one falls. They kneel dark until woken (`wake`).
+//
+// `enemyForces` (enemies.mjs) plays one when an enemy record's `brain` is `warden`; its numbers are the record's
+// `warden` block and each warden's `variants` entry (`readWarden`). The moves lay hazards (hazards.mjs) through the
+// forces' `hazards`.
+
+export const WARDEN_STATES = ['dormant', 'fighting', 'dead'];
+export const WARDEN_MOVES = ['censer', 'hymn', 'hook'];
+const TAU = Math.PI * 2;
+
+const number = (value, where) => { if (!(Number.isFinite(value) && value >= 0)) throw new TypeError(`${where} is a number >= 0`); return value; };
+
+/** Checks a warden enemy record's `warden` block and its `variants`, and returns the record. */
+export function readWarden(record, where = 'enemy') {
+    const w = record.warden;
+    if (!w || typeof w !== 'object') throw new TypeError(`${where}.warden is missing`);
+    const fields = {
+        gun: ['burst', 'gap', 'reload', 'telegraph', 'spread', 'extend', 'extend_times', 'cover_fire', 'stagger', 'wake_hold'],
+        enrage: ['gap_less', 'gap_min', 'reload_times', 'reload_min', 'burst_more'],
+        squad: ['range', 'spin', 'separation', 'flank_after', 'flank_near', 'flank_far'],
+        solo: ['near', 'far', 'flip'],
+        speeds: ['formation', 'solo', 'flank']
+    };
+    for (const [group, names] of Object.entries(fields)) {
+        if (!w[group] || typeof w[group] !== 'object') throw new TypeError(`${where}.warden.${group} is missing`);
+        for (const name of names) number(w[group][name], `${where}.warden.${group}.${name}`);
+    }
+    if (!record.variants || !Object.keys(record.variants).length) throw new TypeError(`${where}.variants names the wardens`);
+    for (const [name, v] of Object.entries(record.variants)) {
+        if (!WARDEN_MOVES.includes(v.move)) throw new TypeError(`${where}.variants.${name}.move is one of ${WARDEN_MOVES.join(', ')}`);
+        for (const field of ['every', 'wind', 'range']) number(v[field], `${where}.variants.${name}.${field}`);
+        if (typeof v.hazard !== 'string') throw new TypeError(`${where}.variants.${name}.hazard is a hazard record id`);
+        if (typeof v.name !== 'string') throw new TypeError(`${where}.variants.${name}.name is its name`);
+    }
+    return record;
+}
+
+const angleTo = (from, to) => Math.atan2(to[1] - from[1], to[0] - from[0]);
+const distance = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+
+/**
+ * One warden. `squad()` is every warden of its squad that still stands (itself among them), `shared` an object the
+ * squad keeps together (who flanks). `think(seconds)` each step. Its fields are what a page draws: `state`,
+ * `telegraph` (`{kind: 'burst', angle, share}` before a burst), `winding` (`{kind, angle, share}` while its move winds
+ * up), `firing` (a burst is on), `rage` (how many of the squad have fallen), `seen` (`{at, t}`, the last place and time
+ * it saw her). `told(event, packet)` hears `woke`, `move` and `enraged`.
+ */
+export class wardenBrain {
+    state = 'fighting'; telegraph = null; winding = null; firing = false; rage = 0; seen = null; variant; move; slot;
+    #k; #w; #v; #physics; #entity; #target; #shoot; #random; #told; #blocks; #hazards; #squad; #shared;
+    #t = 0; #hold = 0; #cooldown; #fired = 0; #gap = 0; #extended = 0; #burst; #reload; #shot_gap;
+    #move_at = 0; #tell = null; #strafe = 1; #flank = null; #flank_at = 0;
+    projectile_speed = 780;
+
+    constructor({ physics, entity, kind, variant, slot = 0, target, shoot, squad, shared, hazards = null, blocks_sight = null, random = Math.random, told = () => {}, dormant = false }) {
+        this.#k = kind; this.#w = kind.warden; this.#v = kind.variants[variant]; this.#physics = physics; this.#entity = entity; this.#target = target; this.#shoot = shoot;
+        this.#squad = squad; this.#shared = shared; this.#hazards = hazards; this.#blocks = blocks_sight; this.#random = random; this.#told = told;
+        this.variant = variant; this.move = this.#v.move; this.slot = slot;
+        const g = this.#w.gun;
+        this.#burst = g.burst; this.#reload = g.reload; this.#shot_gap = g.gap; this.#cooldown = g.telegraph + .02;
+        if (dormant) this.state = 'dormant'; else this.wake();
+    }
+    get entity() { return this.#entity; }
+    get motor() { return this.#entity.motor; }
+    /** Seconds before its next burst may begin. */
+    get cooldown() { return this.#cooldown; }
+
+    /** Wakes it: it moves at once, but its first burst waits `hold` s more its place in the squad's stagger. */
+    wake(hold = this.#w.gun.wake_hold) {
+        if (this.state === 'dead') return;
+        this.state = 'fighting';
+        this.#hold = hold + this.slot * this.#w.gun.stagger;
+        this.#move_at = this.#t + 2 + this.#v.every * (.3 + .25 * this.slot);
+        this.#told('woke', {});
+    }
+    /** One of its squad has fallen: it fires faster. */
+    enrage() {
+        const e = this.#w.enrage;
+        this.#shot_gap = Math.max(e.gap_min, this.#shot_gap - e.gap_less);
+        this.#reload = Math.max(e.reload_min, this.#reload * e.reload_times);
+        this.#burst += e.burst_more; this.rage++;
+        this.#told('enraged', { rage: this.rage });
+    }
+
+    interrupt() { return false; }
+    struck() {}
+    hear() { return false; }
+    die() {
+        if (this.state === 'dead') return;
+        this.state = 'dead'; this.telegraph = null; this.winding = null; this.firing = false; this.motor?.stopMovement();
+        if (this.#shared.flanker === this) this.#shared.flanker = null;
+        for (const other of this.#squad()) if (other !== this && other.state !== 'dead') other.enrage();
+    }
+
+    think(seconds) {
+        if (this.state !== 'fighting') return;
+        this.#t += seconds; this.#hold = Math.max(0, this.#hold - seconds);
+        const me = this.#entity, motor = this.motor, g = this.#w.gun, target = this.#target();
+        const here = target && !target.destroyed && !target.get('dead') ? target : null;
+        if (!here) { motor?.stopMovement(); this.telegraph = null; this.firing = false; return; }
+        const her = [...here.position];
+        // what it knows of her: sight (a clear line, and no smoke between), a hymn's reveal, and where it last saw her
+        const look = this.#physics.observeTarget(me, here, { near_range: 1e5, fov: TAU });
+        const sight = look.line_clear && !this.#blocks?.(me.position, her), revealed = !!here.get('revealed');
+        if (sight || revealed) this.seen = { at: her, t: this.#t };
+        const cover = !sight && !!this.seen && (revealed || (this.#fired > 0 && this.#t - this.seen.t < g.cover_fire));
+        const aim = sight || revealed ? her : cover ? this.seen.at : her;
+
+        this.#ownMove(her, sight, revealed);
+        this.#steer(her, look, seconds);
+
+        // the gatling: no burst begins (or goes on) without a line on her or her cover, in the grace after waking, or
+        // while Compline's hands are on its hook; it will telegraph again first
+        const blind = !(sight || cover || revealed), busy = this.move === 'hook' && !!this.#tell;
+        if (this.#hold > 0 || blind || busy) {
+            this.telegraph = null; this.firing = false; this.#fired = 0; this.#gap = 0;
+            this.#cooldown = Math.max(this.#cooldown, g.telegraph + 1 / 60);
+            motor?.lookAtTarget(aim, { turn_speed: 4 });
+            return;
+        }
+        if (this.#cooldown > 0) {
+            this.#cooldown -= seconds; this.firing = false;
+            if (this.#cooldown > 0 && this.#cooldown <= g.telegraph) {
+                // the telegraph, leading where she is going
+                const lead = sight ? this.#physics.predictTargetPosition(me, here, { projectile_speed: this.projectile_speed, max_seconds: 1 }).position : aim;
+                this.telegraph = { kind: 'burst', angle: angleTo(me.position, lead), share: 1 - this.#cooldown / g.telegraph };
+                motor?.lookAtTarget(lead, { turn_speed: 10 });
+            } else { this.telegraph = null; motor?.lookAtTarget(aim, { turn_speed: 4 }); }
+            return;
+        }
+        this.telegraph = null;
+        motor?.lookAtTarget(aim, { turn_speed: 8 });
+        if (this.#fired < this.#burst) {
+            this.firing = true;
+            if ((this.#gap -= seconds) <= 0) {
+                this.#gap += this.#shot_gap; this.#fired++;
+                this.#shoot(me.rotation, { spread: g.spread, at: aim });
+            }
+            return;
+        }
+        // the burst is spent: while the others reload it keeps the line hot a little longer
+        const squad = this.#squad();
+        if (squad.length > 1 && this.#extended < g.extend_times && squad.every(o => o === this || o.cooldown > g.telegraph)) { this.#fired -= g.extend; this.#extended++; return; }
+        this.#cooldown = this.#reload; this.#fired = 0; this.#gap = 0; this.#extended = 0; this.firing = false;
+    }
+
+    /** Its formation place round her, a circle strafe alone, a route to her with no line, or the flank. */
+    #steer(her, look, seconds) {
+        const w = this.#w, me = this.#entity, motor = this.motor, squad = this.#squad(), dist = look.distance;
+        this.#flanking(squad);
+        if (this.#flank) { motor?.moveTo(this.#flank, { speed: w.speeds.flank, arrival_distance: 16, personal_space: w.squad.separation }); return; }
+        if (!look.line_clear) { motor?.moveTo(her, { speed: w.speeds.formation, arrival_distance: w.squad.range * .6, personal_space: w.squad.separation }); return; }
+        if (squad.length > 1) {
+            const index = squad.indexOf(this), a = this.#t * w.squad.spin + index * TAU / squad.length;
+            const place = [her[0] + Math.cos(a) * w.squad.range, her[1] + Math.sin(a) * w.squad.range];
+            // (straight there: its place moves every step, and a fresh route each step would cost a path search each)
+            motor?.moveTo(place, { speed: w.speeds.formation, arrival_distance: 10, personal_space: w.squad.separation, direct: true });
+            return;
+        }
+        if (this.#random() < w.solo.flip * seconds) this.#strafe *= -1;   // (it turns its strafe about now and then)
+        const toHer = angleTo(me.position, her);
+        const a = dist < w.solo.near ? toHer + Math.PI : dist > w.solo.far ? toHer : toHer + Math.PI / 2 * this.#strafe;
+        motor?.setMovement([Math.cos(a), Math.sin(a)], { speed: w.speeds.solo });
+    }
+
+    /** Hidden too long: one of the squad (only one) goes to a spot with a shot on where she was. */
+    #flanking(squad) {
+        const w = this.#w, shared = this.#shared;
+        if (shared.flanker && (shared.flanker.state === 'dead' || !squad.includes(shared.flanker))) shared.flanker = null;
+        const last = Math.max(...squad.map(o => o.seen ? o.seen.t : -Infinity));
+        if (!this.seen || this.#t - last < w.squad.flank_after) { if (shared.flanker === this) shared.flanker = null; this.#flank = null; return; }
+        if (!shared.flanker) shared.flanker = this;
+        if (shared.flanker !== this) { this.#flank = null; return; }
+        if (!this.#flank || this.#t > this.#flank_at) {
+            this.#flank_at = this.#t + 1;
+            const spot = this.#physics.findFiringPlacement?.(this.#entity, this.seen.at, { near_range: w.squad.flank_far, inner_range: w.squad.flank_near, max_candidates: 12 });
+            this.#flank = spot ? spot.position : null;
+        }
+    }
+
+    /** Its own move, one at a time: a wind-up that reads, then the censer, the hymn or the hook. */
+    #ownMove(her, sight, revealed) {
+        const v = this.#v, me = this.#entity, hazards = this.#hazards;
+        if (!hazards) return;
+        const knows = sight || revealed, hidden = this.seen ? this.#t - this.seen.t : Infinity;
+        if (this.#tell) {
+            const T = this.#tell;
+            if (this.move === 'hook' && knows) T.angle = angleTo(me.position, her);   // it tracks her while it winds
+            this.winding = { kind: this.move, angle: T.angle, share: Math.min(1, (this.#t - T.from) / v.wind) };
+            if (this.#t < T.from + v.wind) return;
+            this.#tell = null; this.winding = null;
+            if (this.move === 'censer') {
+                const to = knows ? her : this.seen?.at;
+                if (to) hazards.lay(v.hazard, to, { owner: me, from: [...me.position] });
+            } else if (this.move === 'hymn') hazards.lay(v.hazard, [...me.position], { owner: me });
+            else hazards.lay(v.hazard, [...me.position], { owner: me, angle: T.angle });
+            this.#told('move', { move: this.move });
+            return;
+        }
+        if (this.#t < this.#move_at || this.#hold > 0) return;
+        if (this.move === 'censer') {
+            const to = knows ? her : hidden < 4 ? this.seen.at : null;
+            if (!to || distance(to, me.position) > v.range) return;
+        } else if (this.move === 'hook') {
+            if (distance(her, me.position) > v.range || !(knows || hidden < 2)) return;
+        }
+        this.#move_at = this.#t + v.every;
+        const to = knows ? her : this.seen?.at ?? her;
+        this.#tell = { from: this.#t, angle: angleTo(me.position, to) };
+    }
+}

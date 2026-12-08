@@ -21,11 +21,11 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 
 | Status | Files | Lines | Meaning |
 |---|---:|---:|---|
-| `replaced` | 29 | 11,990 | A Basement/Directory replacement exists. Switch the remaining callers, then delete. |
-| `partly` | 58 | 26,829 | Part of it has a new home; the rest still needs porting. |
+| `replaced` | 27 | 11,392 | A Basement/Directory replacement exists. Switch the remaining callers, then delete. |
+| `partly` | 68 | 28,995 | Part of it has a new home; the rest still needs porting. |
 | `to_build` | 7 | 6,661 | No new home yet. The Basement or Directory service must be built first. |
 | `art` | 53 | 21,131 | Drawing code. Convert to appearance producers that submit render packets. |
-| `game_logic` | 65 | 21,638 | Game rules or UI that stay, but must run on the new runtime and native entities. |
+| `game_logic` | 57 | 20,070 | Game rules or UI that stay, but must run on the new runtime and native entities. |
 | `glue` | 6 | 3,420 | Classic engine wiring. Goes away when the new runtime boots the game. |
 | `data` | 15 | 408 | Data. Stays; native code reads the same files. |
 | `native` | 0 | 0 | Already the new engine. |
@@ -139,9 +139,9 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/engine/furniture.js` | 56 | gameplay | `partly` | native furniture grip (apartment) | Generalise for every map. |
 | `classic/presentation/gatling-gunner.js` | 190 | art | `art` | actor appearance packets |  |
 | `classic/presentation/classic-actor-packets.js` | 9 | art | `art` | actor appearance packets |  |
-| `classic/entities/enemies.js` | 1878 | entities | `partly` | src/game/mechanics/enemies.mjs (enemies:* records; the ganger as the gunnerBrain), damage through basement/combat | The ganger is ported (states, suspicion, telegraph, lead, suppression, search). Its room sweep, the Gatling Gunner, Velvet Cat, RestrictedZone, HordeGauntlet and LastKnownMarker still classic. |
-| `classic/entities/hunters.js` | 340 | entities | `replaced` | game/entities/hunter.mjs, demoness.mjs |  |
-| `classic/entities/drones.js` | 258 | entities | `replaced` | game/entities/drone.mjs |  |
+| `classic/entities/enemies.js` | 1878 | entities | `partly` | src/game/mechanics/enemies.mjs (enemies:* records; the ganger and the Gatling Gunner as the gunnerBrain), wardens.mjs (the Triumvirate), damage through basement/combat | The ganger, the Gatling Gunner, elites and the Sanctum's wardens are ported. The ganger's room sweep, the wardens' own art and intro, Velvet Cat, RestrictedZone, HordeGauntlet and LastKnownMarker still classic. |
+| `classic/entities/hunters.js` | 340 | entities | `partly` | src/game/mechanics/hunters.mjs (enemies:hunter, hunter_alpha, demoness, lilitu, lilitu_mirror; the hunterBrain played by enemyForces) | The hunters, the Demoness and Lilitu's duel are ported. Their art (classic's appearances were not kept), the palace's dimming, the boss intro and the drops still classic. |
+| `classic/entities/drones.js` | 258 | entities | `partly` | src/game/mechanics/drones.mjs (enemies:drone; the droneBrain played by enemyForces) | The three drones' flight, shell, bolts and moves (lance, grapple, beam) are ported. Its drawing is the preview's (classic's packets were not kept); the Resonance credit for the killer and the Double Nights ambush still classic. |
 | `classic/presentation/marionette.js` | 107 | art | `art` | actor appearance packets |  |
 | `classic/entities/marionettes.js` | 126 | entities | `replaced` | game/entities/marionette.mjs |  |
 | `classic/buildings/building-v1.js` | 229 | buildings | `art` | compound statics + building appearance packets |  |
@@ -232,33 +232,33 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/engine/events.js` | 252 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
 | `classic/engine/combat-effects.js` | 609 | effects | `partly` | combat presentation + particles |  |
 | `classic/engine/breach-fx.js` | 80 | art | `art` | map/effect appearance producers |  |
-| `classic/engine/quick-draw.js` | 89 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
+| `classic/engine/quick-draw.js` | 89 | gameplay | `partly` | src/game/mechanics/quick-draw.mjs (combat:quick_draw); the preview's weapons draw and fire | Arming, the release, the draw and shot, the dropped release while recovering and the holster are ported. The holster button's labels and Resonance's quick-draw bonus are still classic. |
 | `classic/engine/player-fire.js` | 85 | gameplay | `partly` | weaponSystem / attackSystem |  |
 | `classic/engine/combat-fx.js` | 160 | art | `partly` | src/game/mechanics/marks.mjs (blood decals by kind); damage numbers, health bars and sprays still to port | BLOOD_KINDS moved to src/game/data/libraries/combat.json. |
 | `classic/engine/boss-intro.js` | 139 | art | `art` | map/effect appearance producers |  |
-| `classic/engine/boss-hazards.js` | 244 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
+| `classic/engine/boss-hazards.js` | 244 | gameplay | `partly` | src/game/mechanics/hazards.mjs (combat:* hazard records); burn through basement/combat | Sigil, fire, smoke, censer, hymn, rite and Compline's hook ported; the duel's dimming and the boss loot are still classic. |
 | `classic/engine/noise.js` | 194 | ai | `partly` | awareness / hearing (room exposure can drive it) |  |
 | `classic/world/map-edge.js` | 189 | maps | `partly` | map boundary + render |  |
-| `classic/engine/finisher.js` | 207 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
+| `classic/engine/finisher.js` | 207 | gameplay | `partly` | src/game/mechanics/finisher.mjs (combat:finisher) over engine.slowTime; the camera and glitter in tools/preview/finisher.mjs | When a finisher is earned, its slow beats, the cut and the setting are ported. Her gun's twirl, the capture prompt, the wave reason (the gauntlet) and the lying corpses are still classic. |
 | `classic/engine/reflections.js` | 1258 | rendering | `to_build` | Basement lighting/reflection pass |  |
 | `classic/engine/street-mist.js` | 135 | art | `art` | map/effect appearance producers |  |
 | `classic/engine/shopfront-light.js` | 135 | art | `art` | map/effect appearance producers |  |
 | `classic/engine/paving-inlays.js` | 184 | art | `art` | map/effect appearance producers |  |
 | `classic/engine/footsteps.js` | 93 | audio | `partly` | map level footsteps (shoe x floor from a map audio footsteps table) | The sound of each step is built. Left: the noise a step makes for enemies to hear (combat), puddles and spills as water. |
 | `classic/engine/status-effects.js` | 432 | gameplay | `game_logic` | gameplay |  |
-| `classic/engine/executions.js` | 105 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
-| `classic/engine/sneak.js` | 39 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
+| `classic/engine/executions.js` | 105 | gameplay | `partly` | src/game/mechanics/executions.mjs (combat:execution); the cue in tools/preview/takedowns.mjs | Who can be taken, the step in, the one blow, the heal and the noise are ported. The Resonance it earns and the health bar's pulse are still classic. |
+| `classic/engine/sneak.js` | 39 | gameplay | `partly` | src/game/mechanics/moves.mjs (player:moves; playerMoves.sneak) | Her sneak is ported: slower, quieter steps, harder to see. The crew's half (crouching with her, holding fire on the unaware) and what ends a sneak (driving, scenes, furniture) are still classic. |
 | `classic/engine/npc-posts.js` | 50 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
 | `classic/engine/spills.js` | 123 | art | `art` | map/effect appearance producers |  |
 | `classic/engine/dyer.js` | 169 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
-| `classic/engine/knuckles.js` | 150 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
+| `classic/engine/knuckles.js` | 150 | gameplay | `partly` | src/game/mechanics/knuckles.mjs (the knuckles block in weapons:golden_retribution); the look in tools/preview/takedowns.mjs | Haymakers (every third punch, the stagger, a boss's resist), the wall slam and the step in are ported. Flit-Strike's haymaker and Vampiric Fists wait for the Resonance and the attachments; the gold afterimages are the preview's melee trails. |
 | `classic/engine/pools.js` | 161 | art | `art` | map/effect appearance producers |  |
 | `classic/ui/dev-overlay.js` | 396 | tools | `game_logic` | dev overlay |  |
 | `classic/ui/render-layers.js` | 166 | rendering | `partly` | renderSystem layers |  |
-| `classic/engine/scope.js` | 135 | ui | `game_logic` | UI layer |  |
+| `classic/engine/scope.js` | 135 | ui | `partly` | src/game/mechanics/sights.mjs (combat:scope) over engine.slowTime; the veil and lane in tools/preview/sights.mjs | The scope's ease, lane, sway, lean and focus slow-mo are ported. The settings' Scope View and Scope Slow-mo switches are not in the settings yet (scope's setting() takes them). |
 | `classic/engine/tuning-ui.js` | 141 | ui | `game_logic` | UI layer |  |
 | `classic/engine/shops-menus.js` | 496 | ui | `game_logic` | UI layer |  |
-| `classic/engine/daytime-flit.js` | 599 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
+| `classic/engine/daytime-flit.js` | 599 | gameplay | `partly` | src/game/mechanics/moves.mjs (playerMoves.flit); the look in tools/preview/moves.mjs | The flit's look (a ghost where she stood, crackling arcs, a bloom where she lands) is redrawn in the preview. Daytime exposure and the graveyard ghosts are still classic. |
 | `classic/engine/screens-ui.js` | 1490 | ui | `game_logic` | UI layer |  |
 | `classic/engine/save-load.js` | 862 | saves | `partly` | engine/basement/saves (saveSystem: sections, slots, migrations, checks, new game) | The envelope is built; sections today: the world's clock and weather, the player's vitals, inventory and status effects (src/game/mechanics/player-state.mjs), and the preview's place and lost property. Story, phone, crew and settings sections come as those systems are written. |
 | `classic/engine/map-loading.js` | 1758 | maps | `partly` | basement/maps + Directory layouts | The classic loader; shrinks as maps go native. |

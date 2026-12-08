@@ -1,6 +1,6 @@
 {
  "library_id": "combat",
- "description": "How fighting marks the world (classic's combat-fx.js and DecalSystem, reference/classic/engine/combat-fx.js and world/particles-decals.js): blood by kind, and the holes rounds leave. Colours are \"r, g, b\". Read by src/game/mechanics/marks.mjs.",
+ "description": "How fighting marks the world (classic's combat-fx.js and DecalSystem, reference/classic/engine/combat-fx.js and world/particles-decals.js): blood by kind, and the holes rounds leave. Colours are \"r, g, b\". Read by src/game/mechanics/marks.mjs; the hazards (classic's boss-hazards.js and GAME_DB.enemies.hazards) by src/game/mechanics/hazards.mjs.",
  "resources": {
   "marks": {
    "kind": "combat_marks",
@@ -15,7 +15,20 @@
    "splash": {"distance": [6, 12], "size": [2.5, 4], "per_damage": 0.1, "droplets": [2, 4], "spread": 0.6, "splatter_chance": 0.4},
    "drip": {"spread": 8, "size": [1.6, 3]},
    "hole": {"radius": 1.8, "color": "14, 10, 16", "rim": "200, 190, 200", "debris": 4, "debris_spread": 8, "debris_color": "60, 54, 64", "seconds": 20}
-  }
+  },
+  "sigil": {"kind": "hazard", "label": "Ember Sigil", "radius": 58, "arm": 1, "hit": 16, "burn": {"dps": 6, "seconds": 2}, "then": [{"hazard": "combat:fire", "radius": 46}], "color": "255, 90, 26"},
+  "fire": {"kind": "hazard", "label": "Fire", "radius": 46, "seconds": 1.6, "burn": {"dps": 8, "seconds": 1.2}, "color": "255, 120, 40"},
+  "censer": {"kind": "hazard", "label": "Censer", "radius": 62, "arm": 0.9, "hit": 12, "thrown": true, "then": [{"hazard": "combat:censer_fire"}, {"hazard": "combat:smoke"}], "color": "255, 170, 51"},
+  "censer_fire": {"kind": "hazard", "label": "Censer fire", "radius": 62, "seconds": 4, "burn": {"dps": 9, "seconds": 1.2}, "color": "255, 120, 40"},
+  "smoke": {"kind": "hazard", "label": "Incense", "radius": 96, "seconds": 6, "blocks_sight": true, "color": "70, 62, 72"},
+  "hymn": {"kind": "hazard", "label": "Hymn", "shape": "ring", "radius": 760, "seconds": 1.1, "band": 22, "hit": 10, "reveal": 2.5, "color": "255, 190, 80"},
+  "execution": {"kind": "execution", "label": "Execution", "reach": 56, "blade_reach": 66, "behind": 1.22, "step": 24, "blade_step": 30, "step_seconds": 0.14, "strike": 0.16, "done": 0.45, "heal": 0.15, "noise": 70, "blade_noise": 55, "quiet_speed": 96.6, "quiet_visibility": 0.75, "fall_push": 210},
+  "finisher": {"kind": "finisher", "label": "Finisher", "cooldown": 20, "slow": 0.25, "subtle_slow": 0.5, "body": 1.1, "stella": 1.1, "subtle_body": 0.5, "subtle_stella": 0.8, "zoom_body": 1.6, "zoom_stella": 1.8, "ramp_in": 0.15, "ramp_out": 0.6, "cut_out": 0.25, "cut_after": 0.2, "alert_near": 900, "flit_window": 1, "untouched": 30},
+  "night_vision": {"kind": "night_vision", "label": "Night vision", "ease": 5, "exposure": 0.485, "contrast": 1.2, "saturation": 0},
+  "scope": {"kind": "scope", "label": "Scope", "ease_in": 7, "ease_out": 9, "veil": 0.55, "veil_color": "10, 6, 20", "width": 30, "range": 950, "lean": 0.3, "sway": 0.014, "steady": 0.6, "slow": 0.35, "focus": 3, "recharge": 0.6, "fade": 0.6},
+  "quick_draw": {"kind": "quick_draw", "label": "Quick draw", "draw": 0.116667, "shot": 0.166667, "recover": 0.6, "recover_add": 0.3},
+  "hook": {"kind": "hazard", "label": "Compline's hook", "shape": "hook", "radius": 20, "seconds": 3, "speed": 714, "range": 430, "hit": 8, "pull": 330, "hold": 0.6, "stop": 80, "color": "200, 120, 255"},
+  "rite": {"kind": "hazard", "label": "Infernal Rite", "shape": "outside", "radius": 430, "radius_to": 140, "seconds": 8, "warn": 1, "burn": {"dps": 14, "seconds": 0.8}, "color": "220, 30, 40"}
  },
  "templates": {}
 }

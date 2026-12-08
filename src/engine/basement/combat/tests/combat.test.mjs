@@ -65,3 +65,27 @@ test('a projectile that carries damage deals it to what it hits, as its owner\'s
     fire({ damage: 25, team: 'player' }); step(physics, damage, 20);
     assert.ok(target.get('dead')); assert.equal(deaths[0], shooter, 'killed by the shooter');
 });
+
+test('a guard stops a hit before it lands, and says so', () => {
+    const { physics, damage } = world(), target = body(physics, [0, 0]), heard = [];
+    damage.on('blocked', p => heard.push(p.amount));
+    const stop = damage.guard(({ kind }) => kind === 'shot');
+    assert.equal(damage.damage(target, { amount: 9, kind: 'shot', grace: false }), null);
+    assert.ok(damage.damage(target, { amount: 9, kind: 'cut', grace: false }));
+    stop(); assert.ok(damage.damage(target, { amount: 9, kind: 'shot', grace: false }));
+    assert.deepEqual(heard, [9]); assert.equal(target.get('health'), 22);
+});
+
+test('an adjuster scales a hit before armor, and can be taken away', () => {
+    const { physics, damage } = world(), target = body(physics, [0, 0], { armor: .5 });
+    const stop = damage.adjust(({ at }) => at && at[0] > 5 ? 2 : .25);
+    assert.equal(damage.damage(target, { amount: 8, at: [0, 0], grace: false }).amount, 1);
+    assert.equal(damage.damage(target, { amount: 8, at: [10, 0], grace: false }).amount, 8);
+    stop(); assert.equal(damage.damage(target, { amount: 8, at: [10, 0], grace: false }).amount, 4);
+});
+
+test('a wound renewed every step still ticks', () => {
+    const { physics, damage } = world(), target = body(physics, [0, 0]);
+    for (let i = 0; i < 60; i++) { damage.afflict(target, { kind: 'burn', dps: 8, seconds: 1.2 }); damage.afflict(target, { kind: 'burn', dps: 8, seconds: 1.2 }); step(physics, damage); }
+    assert.ok(Math.abs(target.get('health') - 32) < 1e-6, 'two ticks of 4 in a second');
+});
