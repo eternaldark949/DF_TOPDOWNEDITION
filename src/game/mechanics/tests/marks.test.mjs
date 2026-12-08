@@ -1,0 +1,46 @@
+// Marks: a hit leaves blood in the colour of what was hit, a bleed drips, a round in a wall leaves a hole.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { gameEngine } from '../../../engine/game-engine.mjs';
+import { createEngineRegistry } from '../../../engine/directory/index.mjs';
+import { gameLevel } from '../../../engine/lobby/runtime/game-level.mjs';
+import { combatMarks, readMarks } from '../marks.mjs';
+
+const read = name => JSON.parse(readFileSync(new URL(`../../data/libraries/${name}.json`, import.meta.url), 'utf8'));
+async function arena() {
+    const registry = createEngineRegistry({ libraries: ['combat', 'weapons', 'time'].map(read) });
+    const engine = new gameEngine({ asset_library: registry, time: registry.getResource('time:city_clock'), schedule_frame: null, ui: false });
+    engine.registerLevel('arena', class extends gameLevel {}); await engine.loadLevel('arena'); engine.start();
+    combatMarks({ engine, random: () => .5 });
+    return { engine, registry, run: n => { for (let i = 0; i < n; i++) engine.updateState(); } };
+}
+const fills = entity => entity.get('components')[0].layers[0].steps.map(s => s.fill);
+
+test('the record reads', () => { readMarks(read('combat').resources.marks); assert.throws(() => readMarks({ kind: 'combat_marks', blood: {} }), /red/); });
+
+test('a hit sprays blood of its kind; none bleeds nothing; a bleed drips; the marks fade and go', async () => {
+    const { engine, run } = await arena();
+    const her = engine.createEntity({ kind: 'character', position: [0, 0], data: { health: 100, blood: 'wine' } });
+    const robot = engine.createEntity({ kind: 'character', position: [300, 0], data: { health: 100, blood: 'none' } });
+    engine.damage.damage(her, { amount: 20, direction: [1, 0], grace: false });
+    engine.damage.damage(robot, { amount: 20, grace: false });
+    assert.equal(engine.decals.count, 1);
+    const [mark] = engine.basement.elements.getEntities().filter(e => e.get('components')?.[0]?.name === 'mark');
+    assert.ok(fills(mark).every(f => f.startsWith('rgba(70, 10, 26') || f.startsWith('rgba(150, 40, 70')), 'wine');
+    assert.ok(mark.position[0] > 5, 'along the hit');
+    engine.damage.damage(her, { amount: 3, kind: 'bleed', grace: false }); assert.equal(engine.decals.count, 2);
+    run(31 * 60); assert.equal(engine.decals.count, 0);
+    engine.dispose();
+});
+
+test('a round into a wall leaves a pock at its foot', async () => {
+    const { engine, run } = await arena();
+    engine.createEntity({ kind: 'static', position: [100, 0], collision_shape: { shape_type: 'box', dimensions: [10, 200] } });
+    engine.createEntity({ template: 'weapons:round', position: [0, 0], rotation: 0, direction: [1, 0], elevation: 30, data: { damage: 10 } });
+    run(20);
+    assert.equal(engine.decals.count, 1);
+    const hole = engine.basement.elements.getEntities().find(e => e.get('components')?.[0]?.name === 'mark');
+    assert.ok(hole.position[0] < 95 && hole.position[0] > 90, 'on this side of the wall');
+    engine.dispose();
+});

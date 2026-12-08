@@ -7,16 +7,19 @@ import { travelSystem } from '../../src/engine/lobby/runtime/travel-system.mjs';
 import { createEngineRegistry, mapDefinition, doorKindsOf, screensOf, fontsOf, filmGrainOf } from '../../src/engine/directory/index.mjs';
 import { mountPreviewSticks } from './sticks.mjs';
 import { previewWeapons, weaponChoices } from './weapons.mjs';
+import { previewEnemies } from './enemies.mjs';
+import { combatMarks } from '../../src/game/mechanics/marks.mjs';
 import { lostProperty, checkLostProperty } from './lost-property.mjs';
 import { webStorage, memoryStorage } from '../../src/engine/basement/saves/index.mjs';
 import { humanoid, objectPacket } from '../../src/engine/penthouse/index.mjs';
 import { previewWardrobe } from './wardrobe.mjs';
+import { webAudioBackend } from '../../src/engine/basement/audio/index.mjs';
 import { playerState } from '../../src/game/mechanics/player-state.mjs';
 import { gameFlow } from '../../src/game/mechanics/game-flow.mjs';
 
 const KEYMAP = {
     move_left: ['a', 'ArrowLeft'], move_right: ['d', 'ArrowRight'], move_up: ['w', 'ArrowUp'], move_down: ['s', 'ArrowDown'],
-    preview_fire: ['f'], holster: ['h', 'gamepadX'], aim_fire: ['touchAimFire', 'gamepadRTrigger'],
+    preview_fire: ['f'], preview_spawn: ['g'], holster: ['h', 'gamepadX'], aim_fire: ['touchAimFire', 'gamepadRTrigger'],
     interact: ['e', 'Enter', 'space', 'gamepadA', 'gamepadY', 'touchInteract'],
     run: ['Shift', 'gamepadRBumper'], pause: ['Escape', 'gamepadStart'], phone: ['p', 'gamepadBack'], zoom_in: ['=', '+', 'gamepadDUp'], zoom_out: ['-', '_', 'gamepadDDown']
 };
@@ -36,6 +39,15 @@ export async function bootPreview({ libraries, hud }) {
         render: { create_surface: () => { const old = document.getElementById('view'), next = old.cloneNode(false); old.replaceWith(next); return next; } }
     });
     const { physics, camera, render, controls } = engine.basement;
+    // The sound: Web Audio, the page's own sound files (the build put them in as base64), woken by the first gesture.
+    const files = JSON.parse(document.getElementById('preview-audio')?.textContent || '{}');
+    const bytes = name => { const text = files[name]; if (!text) return null; const raw = atob(text), out = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i); return out.buffer; };
+    try {
+        engine.audio.setBackend(new webAudioBackend({ load: bytes }));
+        const wake = () => engine.audio.wake();
+        for (const type of ['pointerdown', 'keydown', 'touchend']) addEventListener(type, wake, { capture: true, passive: true });
+        document.addEventListener('visibilitychange', () => document.hidden ? engine.audio.backend.suspend?.() : wake());
+    } catch (error) { console.warn('No sound on this page', error); }
     await render.setRenderer('canvas');
     // Frames start from the page's own colour (shell.html's --bg) rather than see-through: it looks the same, and an
     // opaque frame spares the night's grade two copies of the whole screen each frame.
@@ -99,13 +111,25 @@ export async function bootPreview({ libraries, hud }) {
     ui.provide('place', () => place).provide('clock', () => engine.time.text()).provide('weather', () => titled(engine.weather.state));
     ui.setValue('loot', { prompt: '', notice: '' });
     const grain = filmGrainOf(registry);   // the game's film grain, on by default as classic's was; the settings switch it
-    ui.setValue('options', { time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 2, dev_bar: true, film_grain: !!grain });
+    ui.setValue('options', { sound: true, music_volume: .7, footsteps: true, time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 2, dev_bar: true, film_grain: !!grain });
     ui.setGrain(grain);
+    engine.audio.setLevel('music', .7);
     ui.setValue('preview_weapon', 'none');
     const weapons = previewWeapons(engine, registry, person);
     engine.registerSystem('preview_weapons', weapons);
+    // Who fights back (enemies.mjs): G brings a ganger in, `?enemies=N` brings N on every map. She is on her own team;
+    // down, she gets up again at full health a moment later and the fight is cleared.
+    person.entity.set('team', 'player'); person.entity.set('blood', 'wine');   // (Stella's own: deep wine)
+    combatMarks({ engine });
+    const foes = previewEnemies(engine, registry, { target: () => person.entity, look });
+    globalThis.previewEnemies = { ...foes, bringHere: distance => foes.bring(person.entity, distance) };   // (for the preview's tests and the console)
+    const crowd = Math.min(12, Number(new URLSearchParams(location.search).get('enemies')) || 0);
+    let bringOnEntry = 0, downFor = null;
+    engine.damage.on('death', ({ target }) => { if (target === person.entity) { downFor = 0; loot.notify('DOWN'); } });
     ui.on('set', ({ path, value }) => {
         if (path === 'options.time_speed') engine.time.setSpeed(value);
+        if (path === 'options.sound') engine.audio.setLevel('master', value ? 1 : 0);
+        if (path === 'options.music_volume') engine.audio.setLevel('music', value);
         if (path === 'options.film_grain') ui.setGrain(value ? grain : null);
         if (path === 'options.weather' && engine.weather.state !== value) engine.weather.set(value, 'normal');
         if (path === 'options.zoom' && ZOOMS[zoom] !== value) setZoom(ZOOMS.indexOf(value));
@@ -131,6 +155,8 @@ export async function bootPreview({ libraries, hud }) {
         mapDefinition({ assets }) {
             return { definition: mapDefinition(assets, `${this.level_id}:map`), map_options: { door_kinds: doorKindsOf(assets), make_object: (record, at, overrides) => objectPacket(assets, record, at, overrides) } };
         }
+        // The footsteps setting quiets every step.
+        footstepVolume(context, entity) { return ui.getValue('options.footsteps') === false ? 0 : super.footstepVolume(context, entity); }
         // Only the walker streams the map and stands on its exits.
         mapFocuses() { return [{ position: person.entity.position, velocity: person.entity.linear_velocity }]; }
         exitFocuses() { return [person.entity]; }
@@ -148,6 +174,7 @@ export async function bootPreview({ libraries, hud }) {
             camera.follow(person.entity, { smoothing: .12 });
             place = this.definition.label ?? this.level_id;
             hud.arrived(this.level_id, place);
+            bringOnEntry = crowd;
         }
     }
     for (const { id } of maps) engine.registerLevel(id, mapPlace);
@@ -158,7 +185,9 @@ export async function bootPreview({ libraries, hud }) {
     // Each step: walk where the stick or keys say, turn round toward the way you walk (at the body's own turn speed), animate, take an exit when asked.
     engine.registerSystem('walker', {
         beforePhysics(context) {
-            const [x, y] = controls.direction('move'), fast = controls.active('run') ? 1.8 : 1;
+            if (controls.justActivated('preview_spawn')) foes.bring(person.entity);
+            for (; bringOnEntry > 0; bringOnEntry--) foes.bring(person.entity, 220 + 60 * bringOnEntry);
+            const [x, y] = downFor === null ? controls.direction('move') : [0, 0], fast = controls.active('run') ? 1.8 : 1;
             const aim = weapons.aimDirection(), aiming = aim.some(Boolean);
             const motor = person.entity.motor;
             motor.setMovement([x, y], { speed: player.value('speed', WALK) * fast * (weapons.attacking ? ATTACK_WALK : 1), face_movement: !aiming, turn_speed: person.turn_speed });
@@ -173,7 +202,8 @@ export async function bootPreview({ libraries, hud }) {
             if (controls.justActivated('zoom_out')) setZoom(zoom - 1);
         },
         // An exit's doorway may open onto the map's edge: the walker stays on the map.
-        afterPhysics(context) {
+        afterPhysics(context, seconds) {
+            if (downFor !== null && (downFor += seconds) > 1.5) { downFor = null; foes.forces.clear(); engine.damage.revive(person.entity); }
             const level = context.engine.active_level, size = level?.definition?.size; if (!size) return;
             const [x, y] = person.entity.position, r = 12, cx = Math.min(Math.max(x, r), size[0] - r), cy = Math.min(Math.max(y, r), size[1] - r);
             if (cx !== x || cy !== y) physics.updateBody(person.entity, { position: [cx, cy] });

@@ -22,10 +22,10 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | Status | Files | Lines | Meaning |
 |---|---:|---:|---|
 | `replaced` | 29 | 11,990 | A Basement/Directory replacement exists. Switch the remaining callers, then delete. |
-| `partly` | 53 | 25,375 | Part of it has a new home; the rest still needs porting. |
-| `to_build` | 10 | 7,862 | No new home yet. The Basement or Directory service must be built first. |
-| `art` | 54 | 21,291 | Drawing code. Convert to appearance producers that submit render packets. |
-| `game_logic` | 66 | 21,731 | Game rules or UI that stay, but must run on the new runtime and native entities. |
+| `partly` | 58 | 26,829 | Part of it has a new home; the rest still needs porting. |
+| `to_build` | 7 | 6,661 | No new home yet. The Basement or Directory service must be built first. |
+| `art` | 53 | 21,131 | Drawing code. Convert to appearance producers that submit render packets. |
+| `game_logic` | 65 | 21,638 | Game rules or UI that stay, but must run on the new runtime and native entities. |
 | `glue` | 6 | 3,420 | Classic engine wiring. Goes away when the new runtime boots the game. |
 | `data` | 15 | 408 | Data. Stays; native code reads the same files. |
 | `native` | 0 | 0 | Already the new engine. |
@@ -67,8 +67,8 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/basement/timer-kit.js` | 62 | runtime | `partly` | runtime lifecycle hooks | Gameplay timers need a runtime-owned timer service or level hooks. |
 | `classic/basement/canvas-kit.js` | 76 | rendering | `replaced` | basement/rendering canvasRenderer |  |
 | `classic/basement/life-kit.js` | 19 | runtime | `partly` | gameEntity lifetime / level scope |  |
-| `classic/basement/sound-kit.js` | 168 | audio | `to_build` | a Basement audio service (none yet) | No Basement audio package exists. |
-| `classic/basement/sound-system.js` | 388 | audio | `to_build` | a Basement audio service (none yet) | Channels, inserts, reverb and volume dials need a Basement home. |
+| `classic/basement/sound-kit.js` | 168 | audio | `partly` | basement/audio (webAudioBackend: tones, noise bursts, noise beds, voice caps; sounds as data, readSound) | Its tones, bursts and noise beds are sound steps in data. Left: looped beds (the ambience), countVoices profiling. |
+| `classic/basement/sound-system.js` | 388 | audio | `partly` | basement/audio (audioSystem, webAudioBackend) | Channels, levels, the dial under dialogue, room reverb with echoes and files by name are built. Left: the insert chains (delay, chorus, phaser, tremolo, autopan, drive, crush, comp) and the tempo clock. |
 | `classic/basement/entity-base.js` | 424 | entities | `replaced` | basement/physics gameEntity | Delete once every subclass is rewritten. |
 | `classic/basement/shape-kit.js` | 540 | physics | `replaced` | basement/physics collision shapes and geometry |  |
 | `classic/basement/spatial-grid.js` | 392 | physics | `replaced` | basement/physics spatialGrid | RenderGrid/EffectRenderGrid/TransitionGrid indexes go too. |
@@ -111,11 +111,11 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/core/settings.js` | 489 | ui | `game_logic` | settings / ObjectPool | ObjectPool can go once native pools are used. |
 | `classic/story/story-db.js` | 191 | story | `game_logic` | story data and hooks |  |
 | `classic/story/captions.js` | 487 | ui | `game_logic` | UI layer |  |
-| `classic/directory/game-sound.js` | 645 | audio | `to_build` | Basement audio service + Directory sound data | Room-aware music now reads map rooms in the apartment. |
+| `classic/directory/game-sound.js` | 645 | audio | `partly` | basement/audio + game/data/libraries/sounds.json + map audio (lobby map level) | The sfx recipes, foley, door sounds, footsteps, reverbs and music by map, area and room are data and play. Left: the ambience beds (rain, wind, city, fire, room tone), the car motor and tyres, splashes, door sounds on door motion. |
 | `classic/directory/game-controls.js` | 141 | controls | `partly` | basement/controls profiles |  |
 | `classic/world/weather.js` | 1331 | effects | `to_build` | Basement weather/effects on particles + rendering |  |
 | `classic/world/weather-response.js` | 104 | effects | `game_logic` | Directory weather policy |  |
-| `classic/world/particles-decals.js` | 516 | effects | `partly` | basement/physics particles + render packets | Decals need a render-side home. |
+| `classic/world/particles-decals.js` | 516 | effects | `partly` | basement/physics particles + render packets; basement/decals (DecalSystem) | Blood marks live in basement/decals, laid by src/game/mechanics/marks.mjs; skids and debris not yet. |
 | `classic/presentation/indoor-door.js` | 69 | art | `art` | door appearance producer |  |
 | `classic/world/rooms.js` | 1052 | maps | `partly` | basement/maps roomGraph | Rooms, links and occupancy are ported; windows, linens, lighting veil and drawing are not. |
 | `classic/world/maps.js` | 23 | maps | `partly` | Directory places.json + game-maps.mjs |  |
@@ -139,7 +139,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/engine/furniture.js` | 56 | gameplay | `partly` | native furniture grip (apartment) | Generalise for every map. |
 | `classic/presentation/gatling-gunner.js` | 190 | art | `art` | actor appearance packets |  |
 | `classic/presentation/classic-actor-packets.js` | 9 | art | `art` | actor appearance packets |  |
-| `classic/entities/enemies.js` | 1878 | entities | `partly` | native enemy classes (ganger.mjs, gatling-gunner.mjs, velvet-cat.mjs ...) | RestrictedZone, HordeGauntlet, LastKnownMarker still classic. |
+| `classic/entities/enemies.js` | 1878 | entities | `partly` | src/game/mechanics/enemies.mjs (enemies:* records; the ganger as the gunnerBrain), damage through basement/combat | The ganger is ported (states, suspicion, telegraph, lead, suppression, search). Its room sweep, the Gatling Gunner, Velvet Cat, RestrictedZone, HordeGauntlet and LastKnownMarker still classic. |
 | `classic/entities/hunters.js` | 340 | entities | `replaced` | game/entities/hunter.mjs, demoness.mjs |  |
 | `classic/entities/drones.js` | 258 | entities | `replaced` | game/entities/drone.mjs |  |
 | `classic/presentation/marionette.js` | 107 | art | `art` | actor appearance packets |  |
@@ -234,7 +234,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/engine/breach-fx.js` | 80 | art | `art` | map/effect appearance producers |  |
 | `classic/engine/quick-draw.js` | 89 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
 | `classic/engine/player-fire.js` | 85 | gameplay | `partly` | weaponSystem / attackSystem |  |
-| `classic/engine/combat-fx.js` | 160 | art | `art` | map/effect appearance producers |  |
+| `classic/engine/combat-fx.js` | 160 | art | `partly` | src/game/mechanics/marks.mjs (blood decals by kind); damage numbers, health bars and sprays still to port | BLOOD_KINDS moved to src/game/data/libraries/combat.json. |
 | `classic/engine/boss-intro.js` | 139 | art | `art` | map/effect appearance producers |  |
 | `classic/engine/boss-hazards.js` | 244 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
 | `classic/engine/noise.js` | 194 | ai | `partly` | awareness / hearing (room exposure can drive it) |  |
@@ -244,7 +244,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/engine/street-mist.js` | 135 | art | `art` | map/effect appearance producers |  |
 | `classic/engine/shopfront-light.js` | 135 | art | `art` | map/effect appearance producers |  |
 | `classic/engine/paving-inlays.js` | 184 | art | `art` | map/effect appearance producers |  |
-| `classic/engine/footsteps.js` | 93 | audio | `game_logic` | audio service |  |
+| `classic/engine/footsteps.js` | 93 | audio | `partly` | map level footsteps (shoe x floor from a map audio footsteps table) | The sound of each step is built. Left: the noise a step makes for enemies to hear (combat), puddles and spills as water. |
 | `classic/engine/status-effects.js` | 432 | gameplay | `game_logic` | gameplay |  |
 | `classic/engine/executions.js` | 105 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
 | `classic/engine/sneak.js` | 39 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |

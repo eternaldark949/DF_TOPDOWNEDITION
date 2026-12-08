@@ -69,7 +69,7 @@ Each level plugs in through one jack. Every jack is frozen.
 
 | Jack | What it holds |
 |---|---|
-| `engine.basement` | The running systems: `physics`, `elements`, `rigs`, `motion`, `traffic`, `controls`, `camera`, `render`, `ui`, `saves`, and `units` (`engine.ui` is `basement.ui`) |
+| `engine.basement` | The running systems: `physics`, `elements`, `rigs`, `motion`, `traffic`, `controls`, `camera`, `render`, `ui`, `audio`, `damage`, `decals`, `saves`, and `units` (`engine.ui` is `basement.ui`, `engine.audio` is `basement.audio`, `engine.damage` is `basement.damage`, `engine.decals` is `basement.decals`) |
 | `engine.lobby` | The game loop: levels, systems, pausing and the clock (`lobby.clock`) |
 | `engine.directory` | The data functions (`assetLibrary`, `validateMapLayout`, `resolvePlacement`, …) plus `assets`, this engine's registry |
 | `engine.penthouse` | The prefabs: `createObject`, `objectPacket`, `humanoid`, `bodyValues`, `carrier` |
@@ -89,6 +89,9 @@ Levels and systems get a **context** with the same jacks (`context.basement`, `c
 | `new gameEngine({ physics, controls, camera, clock, time, services })` | Makes the engine (also `weather`, the world weather's record). `time` is the world clock's record (see [The world's clock](#the-worlds-clock-time-of-day)); `services` are your game's own systems, found later under `engine.game` |
 | `engine.time` | The world's clock: date, time of day, the day's phase and how dark it is |
 | `engine.weather` | The world's weather: its state and intensity, fading from one to the next |
+| `engine.audio` | The sound: channels, sounds as data, the room's reverb, the music (see [Audio](#audio)); `new gameEngine({audio: {levels, duck, backend}})` sets it up |
+| `engine.damage` | Health and hits on any object: `damage`, wounds, grace, `hit` and `death` events (see [Damage](#damage)) |
+| `engine.decals` | Marks on the world that fade: `add({position, steps, layer, seconds})` (see [Damage](#damage)) |
 | `engine.saves` | The save service: sections, slots, `save`, `load` and `newGame` (see [Saves](#saves)); `new gameEngine({saves: {storage, prefix, version, migrations}})` sets it up |
 | `engine.registerLevel(id, LevelClass)` | Adds a level (a `gameLevel` subclass) |
 | `await engine.loadLevel(id, options)` | Leaves the current level and enters this one |
@@ -479,6 +482,50 @@ Item types: `button`, `label`, `list`, `slider`, `toggle`, `image`, `bar`, `pane
 
 Reference: [UI README](basement/ui/README.md).
 
+### Audio
+
+`engine.audio` owns the sound: dialogue, music and sfx channels into a master, a room's reverb, and sounds as data
+(a list of tone, noise and file steps, like a drawing's shapes). It starts silent (a recording backend that logs what
+would play); a page hands it a `webAudioBackend`. The Lobby updates it every frame, paused or not.
+
+```js
+engine.audio.setBackend(new webAudioBackend({ load: name => fetch(`audio/${name}.ogg`).then(r => r.arrayBuffer()) }));
+addEventListener('pointerdown', () => engine.audio.wake());
+engine.audio.playSound('sounds:shoot', { at: muzzle });   // heard from the listener: nearer is louder, to its side, muffled through walls
+engine.audio.setLevel('music', .7);
+```
+
+| Call | What it does |
+| --- | --- |
+| `audio.playSound(sound, {at, volume, pan, rate, muffle})` | Plays a `sound` record or its id; null when out of reach or its voices are all ringing |
+| `audio.listen(position)` / `audio.setHearing(fn)` | Where the ears are; how muffled a point is (a map level sets both) |
+| `audio.setRoom(reverb)` / `audio.music(spec)` | The room's reverb; the music `{track, level, cutoff, bpm}` |
+| `audio.setLevel(name, v)` / `audio.duck(on)` / `audio.musicBeat()` | Levels (`master`, `dialogue`, `music`, `sfx`), the music lowered, the track's beat |
+
+A map level plays its map's `audio` section for you (see [Map levels](#map-levels)). Reference: [Audio README](basement/audio/README.md).
+
+### Damage
+
+`engine.damage` is the one way health is lost. Any object with a `health` property can be hit; its `armor`,
+`resist`, `team` and `hit_grace` properties say how it takes it. A projectile with a `damage` property deals it on
+contact. Hits and deaths are `hit` and `death` events on the object (`entity.on('hit')`) and on the system
+(`engine.damage.on('death')`). Wounds (`afflict`) tick on the game's clock; the Lobby steps it after physics.
+
+```js
+engine.damage.damage(enemy, { amount: 28, kind: 'cut', from: player, at: point, direction, push: 60 });
+engine.damage.afflict(enemy, { kind: 'bleed', dps: 6, seconds: 3, from: player });
+physics.createEntity({ kind: 'projectile', position, direction, speed: 1400, lifetime: 1, owner_id, data: { damage: 10, team: 'hostile' } });
+```
+
+`engine.decals` leaves the marks a fight (or a skid) leaves: still decorations drawn from steps that fade out on
+the game's clock, the oldest going past 200.
+
+```js
+engine.decals.add({ position: at, steps: [{ shape: 'ellipse', x: 0, y: 0, radius_x: 4, radius_y: 3, fill: 'rgba(110, 6, 8, .7)' }], seconds: 30 });
+```
+
+Reference: [Combat README](basement/combat/README.md), [Decals README](basement/decals/README.md).
+
 ### Saves
 
 `engine.saves` is one save for the whole game. Each system that has something to keep registers a **section**: what to capture, how to restore it, and how to reset it for a new game. A save writes every section to a slot; a load checks every section before any changes, so a bad save changes nothing. The engine keeps the world's clock and weather itself.
@@ -621,7 +668,7 @@ A level is a `gameLevel` subclass. It holds content and policy; it never owns th
 
 ### Map levels
 
-`mapLevel` is a level that loads a map: give it a map definition and it builds the map, streams it, places travellers and exposes its exits. With `switches: {light_grid: true}` in the map it also keeps the map's light grid (`level.light_grid`): glowing art lights its surroundings, baked per region and re-baked round moving emitters within a budget after physics. Draw it with `createLightLayerParts({..., grids: level.light_grid.grids(view)})`, add `level.light_grid.liveLights()` to the live lights, and read `level.light_grid.sample(x, y)` for reflections. With `switches: {traffic: true, walkers: true}` and an `agents` record it brings its streets to life (`level.agents`, see [the Basement's agents](basement/agents/README.md)): cars and people on foot on the map's street network (`streetNetwork`), kept round the first focus, the junctions' lights cycling, and with the record's `settings.looks` their heads, stop bars and walk strips drawn on the ground (`level.makeStreetLook(context, template, pose)` makes each; a level overrides it). A map's `height_view: {eye, lean = 1}` sets the camera's height view on entry (`renderSystem.setHeightView`; how high the eye stands over the ground in world units, and how far walls lean from it) and clears it on leaving: a low eye (a few hundred) shows tall facades, a high one keeps the view near flat. A map's `night` record is kept as `level.night` for whoever draws the frame (`drawNight` with the night's tint, scale and glare), its `particles: [{system, area: 'view' | [x, y, w, h], at, margin = 96}]` are made on entry as `level.particles` (a `system` is a record or a `particle_system` resource id; `area: 'view'` keeps the births over the camera's view, `margin` past it, after each step) and drawn by `render.drawParticles`, and `level.setNight(context, on)` puts the night's `effects` on the frame (`render.setEffects`) or takes them off. With `switches: {day_night: true}` the world's clock says when: after each step the night is on while `engine.time.darkness` is above nothing and laid at that darkness (`drawNight({amount})`), so a dusk deepens into the night and a dawn lifts it; a clock with no phases leaves `setNight` to the game. With `switches: {lighting: true}` (a lamp-lit interior) the night is on from entry at full strength without the clock (its `night`, or the engine's `NIGHT` when it gives none), every lamp with `shadows: 'static'` or `'dynamic'` is stopped by the walls (`render.setLightShadows`), and the map's rooms thin the dark: an indoor room to its `fill` while its `lights_off` flag is unset, an outdoor one (a veranda) to the clock's darkness (`nightAreas`). Each of the clock's windows also turns the light group of its name on while it holds and off when not, in the render system and the light grid: street lamps with `light_group: 'street_lights'` light from 18:00 to 07:00 in the game's clock, so the last of the dawn's dark is unlit. With `switches: {weather: true}` the map takes the world's weather: every state's particle systems are made on entry (with the map's own `particles`) and after each step each is born at its own rate times `engine.weather.amount(state)`, so rain thins out as snow comes in. After each step each exit's `occupied` property is set while one of `level.exitFocuses(context)` (by default every active character; a game overrides it for the player) stands in it, which is what a marker's active look follows. The loop draws the rest itself: a level's `lookOptions(context, blend)` is what its `drawLooks` gets (`{covers: night.covers}` while the night is on), and `mapLevel.render` draws the night (tint, scale, glare, the light grid) and then the particles. Leaving the map takes them off and removes its particle systems.
+`mapLevel` is a level that loads a map: give it a map definition and it builds the map, streams it, places travellers and exposes its exits. With `switches: {light_grid: true}` in the map it also keeps the map's light grid (`level.light_grid`): glowing art lights its surroundings, baked per region and re-baked round moving emitters within a budget after physics. Draw it with `createLightLayerParts({..., grids: level.light_grid.grids(view)})`, add `level.light_grid.liveLights()` to the live lights, and read `level.light_grid.sample(x, y)` for reflections. With `switches: {traffic: true, walkers: true}` and an `agents` record it brings its streets to life (`level.agents`, see [the Basement's agents](basement/agents/README.md)): cars and people on foot on the map's street network (`streetNetwork`), kept round the first focus, the junctions' lights cycling, and with the record's `settings.looks` their heads, stop bars and walk strips drawn on the ground (`level.makeStreetLook(context, template, pose)` makes each; a level overrides it). A map's `height_view: {eye, lean = 1}` sets the camera's height view on entry (`renderSystem.setHeightView`; how high the eye stands over the ground in world units, and how far walls lean from it) and clears it on leaving: a low eye (a few hundred) shows tall facades, a high one keeps the view near flat. A map's `night` record is kept as `level.night` for whoever draws the frame (`drawNight` with the night's tint, scale and glare), its `particles: [{system, area: 'view' | [x, y, w, h], at, margin = 96}]` are made on entry as `level.particles` (a `system` is a record or a `particle_system` resource id; `area: 'view'` keeps the births over the camera's view, `margin` past it, after each step) and drawn by `render.drawParticles`, and `level.setNight(context, on)` puts the night's `effects` on the frame (`render.setEffects`) or takes them off. With `switches: {day_night: true}` the world's clock says when: after each step the night is on while `engine.time.darkness` is above nothing and laid at that darkness (`drawNight({amount})`), so a dusk deepens into the night and a dawn lifts it; a clock with no phases leaves `setNight` to the game. With `switches: {lighting: true}` (a lamp-lit interior) the night is on from entry at full strength without the clock (its `night`, or the engine's `NIGHT` when it gives none), every lamp with `shadows: 'static'` or `'dynamic'` is stopped by the walls (`render.setLightShadows`), and the map's rooms thin the dark: an indoor room to its `fill` while its `lights_off` flag is unset, an outdoor one (a veranda) to the clock's darkness (`nightAreas`). Each of the clock's windows also turns the light group of its name on while it holds and off when not, in the render system and the light grid: street lamps with `light_group: 'street_lights'` light from 18:00 to 07:00 in the game's clock, so the last of the dawn's dark is unlit. With `switches: {weather: true}` the map takes the world's weather: every state's particle systems are made on entry (with the map's own `particles`) and after each step each is born at its own rate times `engine.weather.amount(state)`, so rain thins out as snow comes in. After each step each exit's `occupied` property is set while one of `level.exitFocuses(context)` (by default every active character; a game overrides it for the player) stands in it, which is what a marker's active look follows. The loop draws the rest itself: a level's `lookOptions(context, blend)` is what its `drawLooks` gets (`{covers: night.covers}` while the night is on), and `mapLevel.render` draws the night (tint, scale, glare, the light grid) and then the particles. Leaving the map takes them off and removes its particle systems. A map's `audio` section (`readMapAudio`) is its sound: after each step the listener is the first map focus, the reverb is its room's (`audio.rooms[room].reverb`) or the map's, the music is `musicMix` of its tracks (an `area` track rises as you come up to it; from outside a track's `room` it is heard through the doors, quieter and darker), every sound placed in another room is muffled by how shut the way between is (`rooms.exposure`), and every `footstep_l` and `footstep_r` animation marker plays the floor's sound (its `floors` areas, then the room's `floor`, then the map's) and the walker's shoes (`shoes` property, else the table's `shoe`) from the map's `footsteps` table, as loud as `level.footstepVolume(context, entity)` says (its `step_volume`, 1 by default). Leaving stops the music and the reverb.
 
 | Member | What it does |
 |---|---|

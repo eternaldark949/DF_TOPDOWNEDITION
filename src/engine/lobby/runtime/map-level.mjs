@@ -4,6 +4,7 @@ import { mapInstance, streetNetwork } from '../../basement/maps/index.mjs';
 import { agentSystem } from '../../basement/agents/index.mjs';
 import { lightGridSystem, readNight, nightAreas } from '../../basement/rendering/index.mjs';
 import { readParticleSystem } from '../../basement/physics/index.mjs';
+import { readMapAudio, readFootsteps, musicMix, floorAt } from '../../basement/audio/index.mjs';
 
 /**
  * A level that is one Basement map. A subclass says which map with `mapDefinition`; the level builds
@@ -63,6 +64,7 @@ export class mapLevel extends gameLevel {
         this.agents = this.makeAgents(context, prepared.definition);
         if (this.agents) this.agents.populate(this.agentFocus(context));
         this.light_grid?.updateState({ budget_ms: Infinity });
+        this.startSound(context, prepared.definition);
     }
     beforePhysics(context, seconds) { this.agents?.updateState(seconds, this.agentFocus(context)); }
     /**
@@ -96,7 +98,7 @@ export class mapLevel extends gameLevel {
         return { focus: focus ? [focus[0], focus[1]] : null, view: b ? [b.left, b.top, b.right, b.bottom] : null };
     }
     afterPhysics(context, seconds) {
-        this.followWeather(context); this.followView(context); this.followClock(context); this.followExits(context);
+        this.followWeather(context); this.followView(context); this.followClock(context); this.followExits(context); this.followSound(context);
         this.map.setFocus(this.mapFocuses(context), { budget_ms: this.mapStreamBudget(context) }); this.map.updateState(this.mapUpdateOptions(context));
         // (on a map with a night, its movers only while the night shows: by day the grid is not drawn, and dusk brings them in again)
         if (this.light_grid) { if (this.night_on || !this.night) this.light_grid.setMovers(this.light_grid.moversOf(this.lightGridMovers(context))); this.light_grid.updateState({ budget_ms: this.lightGridBudget(context) }); }
@@ -193,7 +195,56 @@ export class mapLevel extends gameLevel {
         const camera = context.basement.camera; if (!camera) return;
         for (const p of this.particles ?? []) if (p.view) { const b = camera.getVisibleBounds({ margin: p.margin }); context.basement.physics.setParticleArea(p.id, [b.left, b.top, b.right - b.left, b.bottom - b.top]); }
     }
-    leave(context) { this.agents?.dispose(); this.agents = null; for (const name of this.light_groups ?? []) context.basement.render?.setLightGroup(name, true); this.light_groups = null; for (const p of this.particles ?? []) context.basement.physics.removeParticleSystem(p.id); this.particles = []; if (this.night_on) this.setNight(context, false); if (this.lighting) context.basement.render?.setLightShadows(null); this.lighting = false; this.night = null; this.map?.destroy(); this.map = null; this.light_grid = null; if (this.height_view) context.basement.render?.setHeightView(null); this.height_view = null; }
+    /**
+     * The map's sound, from its `audio` section (readMapAudio): the room's reverb (a room's own, else the map's), its
+     * music by area and by the room its speakers are in, heard through the doors between, sounds muffled through the
+     * walls and doors between them and the listener, and the footsteps of anyone whose walk marks a step (`footstep_l`,
+     * `footstep_r`), from the floor underfoot and the shoes they wear (their `shoes` property). The listener is the first
+     * map focus. A map with no `audio` is silent: no reverb, no music.
+     */
+    startSound(context, definition) {
+        const audio = context.basement.audio; if (!audio) return;
+        this.sound = definition.audio ? readMapAudio(definition.audio, `${this.level_id}.audio`) : null;
+        const assets = context.basement.physics.elements?.asset_library;
+        this.footsteps = this.sound?.footsteps ? readFootsteps(assets.getResource(this.sound.footsteps), this.sound.footsteps) : null;
+        this.listener_room = undefined; this.exposure = null;
+        const rooms = this.map.rooms;
+        // How muffled a point is from the listener: nothing between in the same room (or where either stands in no room),
+        // else as shut as the most open way through the doors between.
+        audio.setHearing(at => {
+            const here = this.listener_room, there = rooms.roomAt(at)?.id ?? null;
+            if (!here || !there || here === there) return 0;
+            this.exposure ??= rooms.exposure(here);
+            return 1 - (this.exposure.get(there) ?? 0);
+        });
+        if (this.footsteps) context.on('animationMarker', marker => this.footstep(context, marker));
+        this.followSound(context);
+    }
+    followSound(context) {
+        const audio = context.basement.audio; if (!audio || !this.map) return;
+        const focus = this.mapFocuses(context)[0]; if (!focus) return;
+        const position = focus.position ?? focus, rooms = this.map.rooms, room = rooms.roomAt(position);   // (a focus is a point, or {position, velocity})
+        audio.listen(position);
+        this.listener_room = room?.id ?? null; this.exposure = null;   // (the doors move: the ways through are asked again each step, when a sound needs them)
+        if (!this.sound) { audio.setRoom(null); audio.music(null); return; }
+        const reverb = (room && this.sound.rooms[room.id]?.reverb) || this.sound.reverb;
+        audio.setRoom(reverb ?? null);
+        audio.music(musicMix(this.sound.music, { position, room: room?.id ?? null, outdoor: room?.type === 'outdoor',
+            openness: target => { this.exposure ??= rooms.exposure(room.id); return this.exposure.get(target) ?? 0; } }));
+    }
+    /** A walker's step: the floor's sound, and the shoes' own through it as far as the floor lets them be heard. */
+    footstep(context, { entity, name }) {
+        if ((name !== 'footstep_l' && name !== 'footstep_r') || !entity || entity.destroyed) return;
+        const at = entity.position, floor = floorAt(this.sound, at, this.map.rooms.roomAt(at)?.id ?? null);
+        const table = this.footsteps, spec = floor && table.floors[floor]; if (!spec) return;
+        const audio = context.basement.audio, shoe = entity.get('shoes') ?? table.shoe, volume = table.volume * this.footstepVolume(context, entity);
+        if (!(volume > 0)) return;
+        audio.playSound(spec.sound, { at, volume });
+        if (shoe && table.shoes[shoe] && spec.soft > 0) audio.playSound(table.shoes[shoe], { at, volume: volume * spec.soft });
+    }
+    /** How loud a walker's steps are (0 silent): its `step_volume` property (1 by default). A game's level may turn them all down (a footsteps setting). */
+    footstepVolume(context, entity) { return entity.get('step_volume') ?? 1; }
+    leave(context) { const audio = context.basement.audio; if (audio) { audio.setHearing(null); audio.music(null); audio.setRoom(null); } this.sound = null; this.footsteps = null; this.agents?.dispose(); this.agents = null; for (const name of this.light_groups ?? []) context.basement.render?.setLightGroup(name, true); this.light_groups = null; for (const p of this.particles ?? []) context.basement.physics.removeParticleSystem(p.id); this.particles = []; if (this.night_on) this.setNight(context, false); if (this.lighting) context.basement.render?.setLightShadows(null); this.lighting = false; this.night = null; this.map?.destroy(); this.map = null; this.light_grid = null; if (this.height_view) context.basement.render?.setHeightView(null); this.height_view = null; }
     /**
      * Who counts as standing on an exit (its `occupied` property, which a marker's look switches on): by default
      * every active character. A level overrides it for the player alone.

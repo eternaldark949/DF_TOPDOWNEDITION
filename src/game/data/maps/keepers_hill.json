@@ -36,6 +36,7 @@
     },
     "map": {
       "kind": "map",
+      "audio": {"reverb": "sounds:reverb_open", "footsteps": "sounds:footsteps", "floor": "grass", "music": [{"track": "the visitor", "volume": 0.5}]},
       "height_view": {"eye": 600, "lean": 1},
       "label": "Somewhere between the realms",
       "setting": "interior",

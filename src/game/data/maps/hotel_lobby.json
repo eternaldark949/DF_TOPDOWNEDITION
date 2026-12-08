@@ -12,6 +12,7 @@
     },
     "map": {
       "kind": "map",
+      "audio": {"reverb": "sounds:reverb_hall", "footsteps": "sounds:footsteps", "floor": "marble", "floors": [{"x": 440, "y": 612, "w": 120, "h": 538, "floor": "carpet"}]},
       "height_view": {"eye": 600, "lean": 1},
       "label": "Double Nights Hotel | Lobby",
       "setting": "interior",

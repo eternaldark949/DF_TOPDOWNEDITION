@@ -43,6 +43,7 @@
     },
     "map": {
       "kind": "map",
+      "audio": {"reverb": "sounds:reverb_hall", "footsteps": "sounds:footsteps", "rooms": {"powder": {"reverb": "sounds:reverb_bathroom"}, "gents": {"reverb": "sounds:reverb_bathroom"}}, "floor": "wood", "floors": [{"x": 590, "y": 310, "w": 420, "h": 380, "floor": "marble"}], "music": [{"track": "moon city nightclub - swig", "volume": 0.55, "room": "hall", "bpm": 140, "beat0": 0}]},
       "height_view": {"eye": 600, "lean": 1},
       "label": "Moon City Nightclub",
       "setting": "interior",

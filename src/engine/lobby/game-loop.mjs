@@ -25,7 +25,7 @@ function failures(errors, message) { if (errors.length) throw new AggregateError
 
 
 export class gameLoop {
-    #engine; #jacks; #world; #step; #controls; #ui; #camera; #render; #clock; #time; #weather; #played = 0;
+    #engine; #jacks; #world; #step; #controls; #ui; #audio; #damage; #decals; #camera; #render; #clock; #time; #weather; #played = 0;
     #levels = new Map(); #systems = new Map(); #active = null; #persistent = new Set();
     #running = false; #destroyed = false; #phase = 'idle'; #loading = false; #pauses = new Map();
     #schedule; #cancel; #frame = null; #generation = 0;
@@ -42,7 +42,7 @@ export class gameLoop {
         if (typeof step_world !== 'function') throw new TypeError('The loop needs step_world');
         this.#engine = engine; this.#jacks = jacks; this.#step = step_world;
         const { physics, controls, camera, render } = jacks.basement;
-        this.#world = physics; this.#controls = controls; this.#ui = jacks.basement.ui ?? null; this.#camera = camera; this.#render = render;
+        this.#world = physics; this.#controls = controls; this.#ui = jacks.basement.ui ?? null; this.#audio = jacks.basement.audio ?? null; this.#damage = jacks.basement.damage ?? null; this.#decals = jacks.basement.decals ?? null; this.#camera = camera; this.#render = render;
         this.#world.rigs._setGuard(()=>{if(this.#phase==='render')throw new Error('Render hooks cannot change animation');});
         const config = { STEP_MS: this.#world.config.fixed_step * 1000, MAX_FRAME_MS: 100, MAX_STEPS: 6, GAME_SPEED: 1, ...clock };
         if (config.STEP_MS !== this.#world.config.fixed_step * 1000) throw new TypeError('Lobby and physics fixed steps must match');
@@ -206,7 +206,7 @@ export class gameLoop {
             this.#phase = 'beforePhysics';
             this.#callSystems('beforePhysics', seconds); synchronous(level.beforePhysics, level, [context, seconds]);
             this.#phase = 'physics'; this.#step(seconds);
-            this.#phase = 'afterPhysics'; this.#played += seconds; this.#time.updateState(seconds); this.#weather.updateState(seconds);
+            this.#phase = 'afterPhysics'; this.#played += seconds; this.#time.updateState(seconds); this.#weather.updateState(seconds); this.#damage?.updateState(seconds); this.#decals?.updateState(seconds);
             synchronous(level.afterPhysics, level, [context, seconds]); this.#callSystems('afterPhysics', seconds);this.#world.commitCommands();
             this.#camera.updateState(seconds);
             return true;
@@ -215,7 +215,7 @@ export class gameLoop {
     }
     #pollControls() {
         this.#phase='input';
-        try { this.#controls.updateState(); this.#ui?.updateState(); }   // UI runs paused or not: it is how a pause ends
+        try { this.#controls.updateState(); this.#ui?.updateState(); this.#audio?.updateState({ paused: this.paused }); }   // UI runs paused or not: it is how a pause ends; the sound plays on under a pause
         catch(error){this.stop();throw error;}
         finally{this.#phase='idle';}
     }
@@ -257,6 +257,7 @@ export class gameLoop {
             }
             this.#systems.clear(); this.#persistent.clear(); this.#pauses.clear();
             attempt(errors, () => this.#ui?.dispose());
+            attempt(errors, () => this.#audio?.dispose());
             attempt(errors, () => this.#controls.dispose());
             attempt(errors, () => this.#render.dispose());
             attempt(errors, () => this.#camera.stopFollowing());

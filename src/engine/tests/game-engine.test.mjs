@@ -395,6 +395,35 @@ test('the UI runs in the input phase while paused: a pausing screen opens from a
     e.dispose();
 });
 
+test('a map level plays its audio: the listener\'s room\'s reverb, its music through the doors, muffled sounds and footsteps from the floor', async () => {
+    const { mapLevel } = await import('../lobby/runtime/map-level.mjs');
+    const tone = { kind: 'sound', steps: [{ shape: 'tone', wave: 'sine', from: 440, amp: .1, decay: .1 }] };
+    const library = { library_id: 'snd', resources: { step: tone, heel: tone, bang: tone, room: { kind: 'reverb', decay: .5, predelay: 6, damp: 6000, wet: .14 }, tile: { kind: 'reverb', decay: 1.1, predelay: 4, damp: 9000, wet: .26 },
+        feet: { kind: 'footsteps', floors: { wood: { sound: 'snd:step' }, carpet: { sound: 'snd:step', soft: .5 } }, shoes: { heels: 'snd:heel' }, shoe: 'heels' } } };
+    const place = { map_id: 'flat', size: [400, 200], rooms: { lounge: { x: 0, y: 0, w: 200, h: 200 }, bath: { x: 200, y: 0, w: 200, h: 200 } },
+        audio: { reverb: 'snd:room', rooms: { bath: { reverb: 'snd:tile' } }, footsteps: 'snd:feet', floor: 'wood', floors: [{ x: 0, y: 0, w: 50, h: 50, floor: 'carpet' }], music: [{ track: 'song', room: 'bath', volume: .5 }] } };
+    class Place extends mapLevel { mapDefinition() { return { definition: place }; } }
+    const e = new gameEngine({ asset_library: createEngineRegistry({ libraries: [library] }), schedule_frame: null });
+    e.registerLevel('flat', Place);
+    const walker = e.createEntity({ kind: 'character', position: [100, 100] }, { lifetime: 'session' });
+    await e.loadLevel('flat');
+    const audio = e.audio, backend = audio.backend;
+    assert.equal(backend.room.decay, .5, 'in the lounge: the map\'s reverb');
+    const song = backend.log.find(entry => entry.op === 'music');
+    assert.equal(song.track, 'song'); assert.ok(song.level > 0 && song.level < .5 && song.cutoff < 2000, 'the bath\'s music, heard through a shut wall');
+    audio.playSound('snd:bang', { at: [300, 100] });
+    assert.ok(backend.played().at(-1).cutoff < 1000, 'a bang in the bath is muffled from the lounge');
+    e.start(); e.basement.physics._emit('animationMarker', { body: walker.body, name: 'footstep_l' }); e.updateState();   // (events reach their listeners with the step)
+    assert.deepEqual(backend.played().slice(-2).map(p => p.volume > 0), [true, true], 'a step: the wood and the heel on it');
+    walker.set('shoes', 'heels'); walker.moveTo([20, 20]); e.updateState();
+    const before = backend.log.length;
+    e.basement.physics._emit('animationMarker', { body: walker.body, name: 'footstep_r' }); e.updateState();
+    const [floor, heel] = backend.played(before); assert.ok(Math.abs(heel.volume / floor.volume - .5) < 1e-9, 'carpet lets half the heel through');
+    walker.moveTo([300, 100]); e.updateState();
+    assert.equal(backend.room.decay, 1.1, 'into the bath: its tiles\' reverb');
+    e.dispose();
+});
+
 test('the engine keeps its world clock and weather in every save, and a new game puts back how they began', () => {
     const e = runtime({ time: { start: { time: '08:00' } }, weather: { states: { clear: {}, rain: {} } } });
     assert.equal(e.saves, e.basement.saves);

@@ -4,6 +4,7 @@
   "resources": {
     "map": {
       "kind": "map",
+      "audio": {"reverb": "sounds:reverb_hall", "footsteps": "sounds:footsteps", "floor": "wood"},
       "height_view": {"eye": 600, "lean": 1},
       "label": "Enni Cole",
       "setting": "interior",

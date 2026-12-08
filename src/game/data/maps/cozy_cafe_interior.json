@@ -26,6 +26,7 @@
     },
     "map": {
       "kind": "map",
+      "audio": {"reverb": "sounds:reverb_room", "footsteps": "sounds:footsteps", "floor": "wood"},
       "height_view": {"eye": 600, "lean": 1},
       "label": "Cozy Cafe",
       "setting": "interior",
