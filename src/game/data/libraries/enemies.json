@@ -9,6 +9,7 @@
    "team": "hostile",
    "health": 40,
    "hit_grace": 0.333333,
+   "blood": "red",
    "radius": 15,
    "weapon": "weapons:pistol_ganger",
    "vision": {"range": 320, "fov": 1.256637, "personal_space": 50, "touch": 32},

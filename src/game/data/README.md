@@ -200,7 +200,15 @@ are the source; edit them, not the classic data.
   of aim line before each shot, `suppress_interval` 0.25 s firing at the last place seen); `suspicion` (per second:
   `close` 300 up close, `sight` 150 at most in plain sight, `drain` 30, `search_drain` 6 while searching, `give_up` 60 once
   it has looked; seconds: `hold` 2 before it drains, `bump_hold` 3 after a bump or a noise, `suppress` 1.5 of suppressing,
-  `look` 0.75 looking round); `looks` (humanoid look values, one picked at random: the gang's hot pink over maroon).
+  `look` 0.75 looking round); `looks` (humanoid look values, one picked at random: the gang's hot pink over maroon); `blood` (a kind in `combat:marks`, `red`).
+- `libraries/combat.json`: `marks` (`kind: combat_marks`, read by `src/game/mechanics/marks.mjs`), how fighting marks the
+  world, after classic's combat-fx and DecalSystem: marks last `seconds` 30 and fade from `fade_start` 0.7 of that;
+  `blood` kinds as classic's BLOOD_KINDS, each `{drop, decal, sheen?}` in "r, g, b" (`red`, `ink`, `oil`, and `wine`,
+  Stella's); `splash` (a hit's pool lands `distance` 6 to 12 along the hit, `size` 2.5 plus `per_damage` 0.1 of the damage
+  up to 4 more, `droplets` 2 to 4 trailing within `spread` 0.6 rad, a second splatter at `splatter_chance` 0.4); `drip`
+  (a bleed's drop, within `spread` 8, `size` 1.6 to 3); `hole` (a round's pock at a wall's foot, made up as classic had
+  none: `radius` 1.8 in `color` with a chipped `rim`, `debris` 4 chips within `debris_spread` 8 in `debris_color`,
+  lasting `seconds` 20). Characters say their kind by their `blood` property.
 - `libraries/cosmetics.json`: every classic cosmetic, all 98, and the ones made since (`outfit_glam_goddess_ivory`, Glam Goddess (Ivory): the ruffle top, the ruffle gown and ivory heels), in `catalog` (`kind: cosmetic_catalog`, `items` by the classic
   ids), converted by `cosmetics_kit.py` (kept with the project's tools) from `reference/classic/game-db/cast.json`. Each keeps
   its `category`, `name`, `description` and `price` (and `default`, `crafted`, `pairs_with`, `options`), and does one thing:

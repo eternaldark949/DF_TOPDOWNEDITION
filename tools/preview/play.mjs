@@ -8,6 +8,7 @@ import { createEngineRegistry, mapDefinition, doorKindsOf, screensOf, fontsOf, f
 import { mountPreviewSticks } from './sticks.mjs';
 import { previewWeapons, weaponChoices } from './weapons.mjs';
 import { previewEnemies } from './enemies.mjs';
+import { combatMarks } from '../../src/game/mechanics/marks.mjs';
 import { lostProperty, checkLostProperty } from './lost-property.mjs';
 import { webStorage, memoryStorage } from '../../src/engine/basement/saves/index.mjs';
 import { humanoid, objectPacket } from '../../src/engine/penthouse/index.mjs';
@@ -118,9 +119,10 @@ export async function bootPreview({ libraries, hud }) {
     engine.registerSystem('preview_weapons', weapons);
     // Who fights back (enemies.mjs): G brings a ganger in, `?enemies=N` brings N on every map. She is on her own team;
     // down, she gets up again at full health a moment later and the fight is cleared.
-    person.entity.set('team', 'player');
+    person.entity.set('team', 'player'); person.entity.set('blood', 'wine');   // (Stella's own: deep wine)
+    combatMarks({ engine });
     const foes = previewEnemies(engine, registry, { target: () => person.entity, look });
-    globalThis.previewEnemies = foes;   // (for the preview's tests and the console)
+    globalThis.previewEnemies = { ...foes, bringHere: distance => foes.bring(person.entity, distance) };   // (for the preview's tests and the console)
     const crowd = Math.min(12, Number(new URLSearchParams(location.search).get('enemies')) || 0);
     let bringOnEntry = 0, downFor = null;
     engine.damage.on('death', ({ target }) => { if (target === person.entity) { downFor = 0; loot.notify('DOWN'); } });

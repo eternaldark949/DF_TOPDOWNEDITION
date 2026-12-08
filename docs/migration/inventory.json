@@ -367,8 +367,8 @@
   "file": "classic/world/particles-decals.js",
   "area": "effects",
   "status": "partly",
-  "target": "basement/physics particles + render packets",
-  "note": "Decals need a render-side home."
+  "target": "basement/physics particles + render packets; basement/decals (DecalSystem)",
+  "note": "Blood marks live in basement/decals, laid by src/game/mechanics/marks.mjs; skids and debris not yet."
  },
  {
   "file": "classic/presentation/indoor-door.js",
@@ -1199,9 +1199,9 @@
  {
   "file": "classic/engine/combat-fx.js",
   "area": "art",
-  "status": "art",
-  "target": "map/effect appearance producers",
-  "note": ""
+  "status": "partly",
+  "target": "src/game/mechanics/marks.mjs (blood decals by kind); damage numbers, health bars and sprays still to port",
+  "note": "BLOOD_KINDS moved to src/game/data/libraries/combat.json."
  },
  {
   "file": "classic/engine/boss-intro.js",
