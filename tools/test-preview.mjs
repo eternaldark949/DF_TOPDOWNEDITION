@@ -250,13 +250,15 @@ test('a drawn weapon stands the legs in its stance, a strike turns the hips with
     const { humanoid } = await import('../src/engine/penthouse/index.mjs');
     const { previewWeapons } = await import('./preview/weapons.mjs');
     const lib = name => JSON.parse(readFileSync(join(root, 'src/game/data/libraries', name + '.json'), 'utf8'));
-    const libraries = [lib('wardrobe'), lib('weapons')];
+    const { audioSystem } = await import('../src/engine/basement/audio/index.mjs');
+    const libraries = [lib('wardrobe'), lib('weapons'), lib('sounds')];
     for (const id of ['none', 'golden_retribution', 'blood_pact', 'rifle_rb98', 'pistol_fpx']) {
         const registry = createEngineRegistry({ libraries }), physics = new physicsSystem({ asset_library: registry });
         const person = new humanoid(physics, { template: 'wardrobe:preview_walker', position: [0, 0], rotation: 0 });
         const input = { aim: false, fire: false };
         const controls = { direction: name => name === 'aim' && input.aim ? [1, 0] : [0, 0], justActivated: name => name === 'preview_fire' && input.fire, active: name => (name === 'preview_fire' || name === 'aim_fire') && input.fire, gamepad: { isActive: () => input.fire } };
-        const engine = { basement: { physics, controls }, ui: { on: () => () => {}, getValue: () => id }, createEntity: packet => physics.elements.createEntity(packet) };
+        const audio = new audioSystem({ source: registry });
+        const engine = { audio, basement: { physics, controls, audio }, ui: { on: () => () => {}, getValue: () => id }, createEntity: packet => physics.elements.createEntity(packet) };
         const weapons = previewWeapons(engine, registry, person), context = { defer() {}, engine };
         weapons.attach(context);
         const layers = new Set();
@@ -267,6 +269,7 @@ test('a drawn weapon stands the legs in its stance, a strike turns the hips with
         input.fire = false; for (let i = 0; i < 30; i++) step();
         assert.equal(person.stance, id === 'none' ? 'stance_boxing' : data.stance, `${id} stands in its stance`);
         assert.ok(attacking, `${id} counts as attacking (walking slower) while it strikes or shoots`);
+        if (gun) assert.ok(audio.backend.played().some(p => p.sound.steps[0].wave === 'square'), `${id}'s shot is heard`);
         assert.equal(layers.has('carry_body'), !gun, `${id} ${gun ? 'shoots without' : 'strikes with'} its hips`);
         assert.equal(layers.has('carry_kick'), Boolean(data.kick), `${id} ${data.kick ? 'kicks' : 'does not kick'}`);
         for (let i = 0; i < 90; i++) step();
@@ -276,17 +279,19 @@ test('a drawn weapon stands the legs in its stance, a strike turns the hips with
 
 test('a gun carried at the ready swings with her steps while she walks, and holds steady standing, aiming or in a blade', async () => {
     const { readFileSync } = await import('node:fs');
+    const { audioSystem } = await import('../src/engine/basement/audio/index.mjs');
     const { physicsSystem } = await import('../src/engine/basement/physics/index.mjs');
     const { createEngineRegistry } = await import('../src/engine/directory/index.mjs');
     const { humanoid } = await import('../src/engine/penthouse/index.mjs');
     const { previewWeapons } = await import('./preview/weapons.mjs');
     const lib = name => JSON.parse(readFileSync(join(root, 'src/game/data/libraries', name + '.json'), 'utf8'));
     for (const id of ['rifle_rb98', 'maiden_kukri']) {
-        const registry = createEngineRegistry({ libraries: [lib('wardrobe'), lib('weapons')] }), physics = new physicsSystem({ asset_library: registry });
+        const registry = createEngineRegistry({ libraries: [lib('wardrobe'), lib('weapons'), lib('sounds')] }), physics = new physicsSystem({ asset_library: registry });
         const person = new humanoid(physics, { template: 'wardrobe:preview_walker', position: [0, 0], rotation: 0 });
         const input = { aim: false };
         const controls = { direction: name => name === 'aim' && input.aim ? [1, 0] : [0, 0], justActivated: () => false, active: () => false, gamepad: { isActive: () => false } };
-        const engine = { basement: { physics, controls }, ui: { on: () => () => {}, getValue: () => id }, createEntity: packet => physics.elements.createEntity(packet) };
+        const audio = new audioSystem({ source: registry });
+        const engine = { audio, basement: { physics, controls, audio }, ui: { on: () => () => {}, getValue: () => id }, createEntity: packet => physics.elements.createEntity(packet) };
         const weapons = previewWeapons(engine, registry, person), context = { defer() {}, engine };
         weapons.attach(context);
         const swaying = (n, move) => { let most = 0; for (let i = 0; i < n; i++) { weapons.beforePhysics(context, 1 / 60); person.entity.motor.setMovement(move, { speed: 70, face_movement: !input.aim }); person.updateState(); physics.updateState(1 / 60); weapons.afterPhysics(context, 1 / 60); most = Math.max(most, person.rig.getState().layers.carry_sway?.weight ?? 0); } return most; };

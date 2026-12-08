@@ -12,6 +12,7 @@
     },
     "map": {
       "kind": "map",
+      "audio": {"reverb": "sounds:reverb_stone", "footsteps": "sounds:footsteps", "floor": "stone", "music": [{"track": "triumvirate boss fight", "volume": 0.55}]},
       "height_view": {"eye": 600, "lean": 1},
       "label": "Abandoned Church",
       "setting": "exterior",

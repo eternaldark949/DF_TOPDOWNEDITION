@@ -91,6 +91,7 @@
     },
     "map": {
       "kind": "map",
+      "audio": {"reverb": "sounds:reverb_stone", "footsteps": "sounds:footsteps", "rooms": {"bath": {"reverb": "sounds:reverb_bathroom"}, "courtyard": {"reverb": "sounds:reverb_street"}}, "floor": "wood", "floors": [{"x": 840, "y": 1014, "w": 120, "h": 486, "floor": "carpet"}, {"x": 840, "y": 130, "w": 120, "h": 300, "floor": "carpet"}, {"x": 1250, "y": 1064, "w": 480, "h": 50, "floor": "carpet"}, {"x": 1686, "y": 1064, "w": 50, "h": 412, "floor": "carpet"}, {"x": 574, "y": 1014, "w": 652, "h": 486, "floor": "marble"}, {"x": 574, "y": 444, "w": 652, "h": 556, "floor": "marble"}, {"x": 1574, "y": 14, "w": 212, "h": 416, "floor": "marble"}, {"x": 574, "y": 14, "w": 652, "h": 416, "floor": "stone"}, {"x": 14, "y": 1014, "w": 546, "h": 472, "floor": "concrete"}, {"x": 1240, "y": 14, "w": 320, "h": 416, "floor": "carpet"}, {"x": 1240, "y": 444, "w": 546, "h": 556, "floor": "stone"}, {"x": 1240, "y": 1178, "w": 382, "h": 308, "floor": "stone"}]},
       "height_view": {"eye": 600, "lean": 1},
       "label": "The House of Death",
       "setting": "interior",

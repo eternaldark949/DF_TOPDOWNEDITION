@@ -61,6 +61,7 @@
     "blush_lattice": {"kind": "material", "fill": {"type": "pattern", "texture": "diamond_lattice"}},
     "map": {
       "kind": "map",
+      "audio": {"reverb": "sounds:reverb_room", "footsteps": "sounds:footsteps", "rooms": {"veranda": {"reverb": "sounds:reverb_street"}, "bathroom": {"reverb": "sounds:reverb_bathroom"}}, "floor": "wood", "music": [{"track": "silver queen tst", "volume": 0.5, "room": "main_room"}]},
       "height_view": {"eye": 600, "lean": 1},
       "label": "Silver Queen Apartments",
       "setting": "interior",

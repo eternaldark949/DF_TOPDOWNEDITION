@@ -846,6 +846,55 @@
        }
       },
       {
+       "id": "audio_label",
+       "type": "label",
+       "class": "set-section",
+       "text": "Audio"
+      },
+      {
+       "id": "sound",
+       "type": "toggle",
+       "text": "Sound",
+       "class": "set-row",
+       "value": "{options.sound}",
+       "animations": {
+        "enter": {
+         "name": "slide_up",
+         "seconds": 0.3,
+         "stagger": 0.03
+        }
+       }
+      },
+      {
+       "id": "music_volume",
+       "type": "slider",
+       "text": "Music",
+       "class": "set-row",
+       "value": "{options.music_volume}",
+       "choices": [{"value": 0, "text": "Off"}, {"value": 0.35, "text": "Low"}, {"value": 0.7, "text": "Normal"}, {"value": 1, "text": "Full"}],
+       "animations": {
+        "enter": {
+         "name": "slide_up",
+         "seconds": 0.3,
+         "stagger": 0.03
+        }
+       }
+      },
+      {
+       "id": "footsteps",
+       "type": "toggle",
+       "text": "Footsteps",
+       "class": "set-row",
+       "value": "{options.footsteps}",
+       "animations": {
+        "enter": {
+         "name": "slide_up",
+         "seconds": 0.3,
+         "stagger": 0.03
+        }
+       }
+      },
+      {
        "id": "wardrobe_label",
        "type": "label",
        "class": "set-section",

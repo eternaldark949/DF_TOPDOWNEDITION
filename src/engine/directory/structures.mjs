@@ -69,11 +69,12 @@ import { readAgents } from '../basement/agents/index.mjs';
 import { readScreen, readGrain } from '../basement/ui/index.mjs';
 import { readComponents } from '../basement/physics/index.mjs';
 import { readLengths } from '../basement/units/index.mjs';
+import { readSound, readReverb, readFootsteps, readMapAudio } from '../basement/audio/index.mjs';
 
 export const STRUCTURES = Object.freeze({
     prop_catalog: 'A catalog of prop types and the families they are presets of: { types: { <type>: { defaults, movable?, blocks_light?, light? } }, families?: { <family>: { look: { <field>: { kind, default } } } } }.',
     map_layout: 'A map\'s placements over a prop catalog: { props: [{ type, x, y, ...fields }], ... }.',
-    map: 'A whole map as data, the map builder\'s definition: { size: [w, h], setting?: "interior" | "exterior", spawn?, floors? (drawing steps in map space), wall_look?, walls?, wall_openings?, placements?, lights?, triggers?, rooms?, doors?, room_links?, cloths?, regions?, ...game data }. Built with mapDefinition(registry, id).',
+    map: 'A whole map as data, the map builder\'s definition: { size: [w, h], setting?: "interior" | "exterior", spawn?, floors? (drawing steps in map space), wall_look?, walls?, wall_openings?, placements?, lights?, triggers?, rooms?, doors?, room_links?, cloths?, regions?, audio? ({ reverb?, rooms?, floor?, floors?, footsteps?, music? }: its sound, played by the map level), ...game data }. Built with mapDefinition(registry, id).',
     skeleton: 'A rig hierarchy: { rig_id, joints: [{ name, parent?, position?, rotation?, scale?, limits? }], anchors? }.',
     clip_set: 'Animation clips for one skeleton: { clips: [{ clip_id, duration, tracks, markers? }] }.',
     locomotion: 'Which clips stand and walk: { idle, walk, feet (the foot joints: the walk is measured from them so they never slide) or stride (px per cycle, a fixed clock), moving_speed (px/s), plant (optional: legs, one joint chain per foot, hip first; a planted foot is held where it came down while the body walks or turns over it, and a standing foot steps again past step_reach px or step_turn rad) }.',
@@ -87,6 +88,9 @@ export const STRUCTURES = Object.freeze({
     body: 'A humanoid\'s proportions in px: { shoulder, shoulder_back, deltoid, chest_front, chest, upper_back, back, bust: { x, y, radius, forward?, cleavage? } | null, hip_front, hip_back, hip_width, cleft, leg, thigh, calf, upper_arm, forearm ([near, belly, far] radii), thigh_belly, calf_belly, upper_arm_belly, forearm_belly (0..1), hand, foot (scale) }. Built with new humanoid(physics, { body, build }).',
     body_build: 'Changes a body: { width?, depth?, head? (scale across, front to back, of the head), scale?: { <body number>: factor } }.',
     garment: 'Something a humanoid wears: { slot, components: [{ name, joint, layers }], values?: { <name>: colour }, chain?: { chain_id, joints, ...physical chain fields }, cloth?: { name, points, edges, anchors, joint?, wiggle?, fall?, ...cloth fields }, hides?: [part name] }. Each component stands in for the body part of the same name, and the parts it hides are left out while it is worn; worn with humanoid.wear(id, { values }).',
+    sound: 'A sound as data, played with audio.playSound(id, { at?, volume? }): { channel? (dialogue | music | sfx), steps: [{ shape: "tone", wave, from, to?, glide?, filter?, amp, attack?, decay, at? } | { shape: "noise", color (white | pink | brown), filter: [type, Hz, Q?, gain?], sweep?: [Hz, s], amp, attack?, decay, rate?, at? } | { shape: "file", file, amp?, rate?, loop?, at? }], volume?, voices?, length?, reach? (world units), vary? (0..0.5), dry? }.',
+    reverb: 'A room\'s reverb, set with audio.setRoom(id): { decay (s), predelay (ms), damp (Hz), wet, echo? (s), feedback?, echo_level? }.',
+    footsteps: 'Which sound each floor makes underfoot, and each shoe on it: { floors: { <floor>: { sound, soft? (0..1) } }, shoes?: { <shoe>: sound }, shoe?, volume? }. A map\'s audio names one.',
     texture: 'A surface that repeats, drawn once per set of values and tiled: { size: [w, h] (world units), steps (drawing steps, "$name" read from values), values (the default colours), base (the colour shown until the tile is ready), pixels_per_unit? (default 4) }. A material repeats it with fill: { type: "pattern", texture, values?, scale?, rotation?, offset? }.',
 });
 
@@ -304,6 +308,7 @@ export function validateMap(map, where = 'map') {
     if (map.wall_look !== undefined && !(plain(map.wall_look) && typeof map.wall_look.material === 'string')) fail(where, 'wall_look is { material, sides?, height?, layer? }');
     if (map.switches !== undefined && !(plain(map.switches) && Object.values(map.switches).every(v => typeof v === 'boolean'))) fail(where, 'switches are { system: true | false }');
     if (map.height_view !== undefined && !(plain(map.height_view) && Object.keys(map.height_view).every(k => k === 'eye' || k === 'lean') && Number.isFinite(map.height_view.eye) && map.height_view.eye > 0 && (map.height_view.lean === undefined || (Number.isFinite(map.height_view.lean) && map.height_view.lean >= 0)))) fail(where, 'height_view is { eye: world units above the ground (> 0), lean: how far walls lean (>= 0, default 1) }');
+    if (map.audio !== undefined) { try { readMapAudio(map.audio); } catch (error) { fail(where, error.message); } }
     if (map.light_grid !== undefined) { try { readLightGrid(map.light_grid); } catch (error) { fail(where, error.message); } }
     if (map.night !== undefined) { try { readNight(map.night); } catch (error) { fail(where, error.message); } }
     if (map.agents !== undefined) { try { readAgents(map.agents); } catch (error) { fail(where, error.message); } }
@@ -446,7 +451,7 @@ export function validateBodyBuild(build, where = 'body_build') {
     }
     return build;
 }
-const VALIDATORS = { body: validateBody, body_build: validateBodyBuild, garment: validateGarment, font: validateFont, film_grain: validateFilmGrain, screen: validateScreen, world_clock: validateWorldClock, world_weather: validateWorldWeather, drawing: validateDrawing, material: validateMaterial, texture: validateTexture, prop_catalog: validatePropCatalog, skeleton: validateSkeleton, clip_set: validateClipSet, carry: validateCarry, locomotion: validateLocomotion, door_kind: validateDoorKind, effects: validateEffectsPreset, particle_system: validateParticleSystem, map: validateMap };
+const VALIDATORS = { sound: (r, w) => (readSound(r, w), r), reverb: (r, w) => (readReverb(r, w), r), footsteps: (r, w) => (readFootsteps(r, w), r), body: validateBody, body_build: validateBodyBuild, garment: validateGarment, font: validateFont, film_grain: validateFilmGrain, screen: validateScreen, world_clock: validateWorldClock, world_weather: validateWorldWeather, drawing: validateDrawing, material: validateMaterial, texture: validateTexture, prop_catalog: validatePropCatalog, skeleton: validateSkeleton, clip_set: validateClipSet, carry: validateCarry, locomotion: validateLocomotion, door_kind: validateDoorKind, effects: validateEffectsPreset, particle_system: validateParticleSystem, map: validateMap };
 /** Validates every resource of a library whose kind has a structure here; other kinds pass through. Returns the library. */
 export function validateLibrary(library) {
     for (const [id, resource] of Object.entries(library?.resources ?? {})) VALIDATORS[resource?.kind]?.(resource, `${library.library_id}:${id}`);

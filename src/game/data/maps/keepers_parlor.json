@@ -4,6 +4,7 @@
   "resources": {
     "map": {
       "kind": "map",
+      "audio": {"reverb": "sounds:reverb_room", "footsteps": "sounds:footsteps", "floor": "wood", "music": [{"track": "the visitor", "volume": 0.5}]},
       "height_view": {"eye": 600, "lean": 1},
       "label": "The Keeper's parlor",
       "setting": "interior",

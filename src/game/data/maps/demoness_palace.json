@@ -28,6 +28,7 @@
     },
     "map": {
       "kind": "map",
+      "audio": {"reverb": "sounds:reverb_stone", "footsteps": "sounds:footsteps", "rooms": {"garden": {"reverb": "sounds:reverb_street"}, "bath": {"reverb": "sounds:reverb_bathroom"}}, "floor": "stone", "floors": [{"x": 840, "y": 760, "w": 120, "h": 226, "floor": "carpet"}, {"x": 840, "y": 1000, "w": 120, "h": 386, "floor": "carpet"}, {"x": 14, "y": 1000, "w": 572, "h": 386, "floor": "carpet"}, {"x": 600, "y": 380, "w": 600, "h": 606, "floor": "marble"}, {"x": 600, "y": 1000, "w": 600, "h": 386, "floor": "marble"}, {"x": 14, "y": 14, "w": 872, "h": 352, "floor": "grass"}]},
       "height_view": {"eye": 600, "lean": 1},
       "label": "The Demoness Palace",
       "setting": "interior",

@@ -78,6 +78,14 @@ const libraries = [JSON.parse(readFileSync(join(ROOT, 'src/engine/penthouse/exam
 // Fonts the screens name are files under the repository: each goes in the page as a data URL, so the page stays one file.
 for (const library of libraries) for (const resource of Object.values(library.resources ?? {}))
     if (resource?.kind === 'font' && !/^(data:|https?:)/.test(resource.src)) resource.src = `data:font/${resource.src.split('.').pop()};base64,${readFileSync(join(ROOT, resource.src)).toString('base64')}`;
+// The sound files the game's data names (each map's tracks, the sounds made of files), from assets/audio: each goes
+// in the page as base64, so the page stays one file and plays offline (the music is most of the page's weight).
+const audioFiles = new Set();
+for (const library of libraries) for (const resource of Object.values(library.resources ?? {})) {
+    if (resource?.kind === 'map') for (const track of resource.audio?.music ?? []) audioFiles.add(track.track);
+    if (resource?.kind === 'sound') for (const step of resource.steps ?? []) if (step.shape === 'file') audioFiles.add(step.file);
+}
+const audio = Object.fromEntries([...audioFiles].sort().map(name => [name, readFileSync(join(ROOT, 'assets/audio', `${name}.ogg`)).toString('base64')]));
 // Inside a script element only "</script" could end it early; "<\/" means the same in JSON and in a string.
 const safe = text => text.replace(/<\/(script)/gi, '<\\/$1');
 const script = `"use strict";
@@ -89,6 +97,6 @@ ${order.map(id => `__defs[${JSON.stringify(id)}] = ${id === entry ? 'async ' : '
 __req(${JSON.stringify(entry)});
 })();`;
 const page = readFileSync(join(ROOT, 'tools/preview/shell.html'), 'utf8').replace('<!--PREVIEW-->', () =>
-    `<script type="application/json" id="preview-data">${safe(JSON.stringify(libraries))}</script>\n<script>\n${safe(script)}\n</script>`);
+    `<script type="application/json" id="preview-data">${safe(JSON.stringify(libraries))}</script>\n<script type="application/json" id="preview-audio">${JSON.stringify(audio)}</script>\n<script>\n${safe(script)}\n</script>`);
 writeFileSync(OUT, page);
 console.log(`${relative(ROOT, OUT)}: ${order.length} modules, ${libraries.length} libraries, ${(page.length / 1e6).toFixed(1)} MB`);

@@ -109,6 +109,7 @@ export function previewWeapons(engine, registry, person) {
         // from a guard like the knuckles' the punch eases in from it and back out (`strike_ease` s)
         const ease = held.get('strike_ease', 0);
         hands.strike(attack, { fade: ease, ease });
+        if (blade) engine.audio.playSound('sounds:slash', { at: walker.position });   // a blade through the air
         cooldown = held?.get('fire_interval', .25) ?? .25;
         activeTrace = meleeTrace(engine, walker, physics.rigs.getAnchor(walker, hand), profile);
         activeTrace.source = blade
@@ -121,6 +122,7 @@ export function previewWeapons(engine, registry, person) {
         const { effect, effect_scale, muzzle, projectile, color, trail, core, trail_color, streak_length } = held.data;
         hands.fired();   // (its kick rocks the body back, as far as the weapon's `kick`)
         const position = held.toWorld(muzzle), rotation = held.rotation, elevation = held.world_elevation;
+        engine.audio.playSound(held.get('shot_sound', 'sounds:shoot'), { at: position });
         const look = { values: { color, core } };
         const flash = engine.createEntity({ template: 'weapons:' + effect, position, rotation, elevation, look: { ...look, scale: effect_scale } });
         const lifetime = flash.get('lifetime');

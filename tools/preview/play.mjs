@@ -10,6 +10,7 @@ import { previewWeapons, weaponChoices } from './weapons.mjs';
 import { lostProperty, readPreviewSave, writePreviewSave } from './lost-property.mjs';
 import { humanoid, objectPacket } from '../../src/engine/penthouse/index.mjs';
 import { previewWardrobe } from './wardrobe.mjs';
+import { webAudioBackend } from '../../src/engine/basement/audio/index.mjs';
 
 const KEYMAP = {
     move_left: ['a', 'ArrowLeft'], move_right: ['d', 'ArrowRight'], move_up: ['w', 'ArrowUp'], move_down: ['s', 'ArrowDown'],
@@ -31,6 +32,15 @@ export async function bootPreview({ libraries, hud }) {
         render: { create_surface: () => { const old = document.getElementById('view'), next = old.cloneNode(false); old.replaceWith(next); return next; } }
     });
     const { physics, camera, render, controls } = engine.basement;
+    // The sound: Web Audio, the page's own sound files (the build put them in as base64), woken by the first gesture.
+    const files = JSON.parse(document.getElementById('preview-audio')?.textContent || '{}');
+    const bytes = name => { const text = files[name]; if (!text) return null; const raw = atob(text), out = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i); return out.buffer; };
+    try {
+        engine.audio.setBackend(new webAudioBackend({ load: bytes }));
+        const wake = () => engine.audio.wake();
+        for (const type of ['pointerdown', 'keydown', 'touchend']) addEventListener(type, wake, { capture: true, passive: true });
+        document.addEventListener('visibilitychange', () => document.hidden ? engine.audio.backend.suspend?.() : wake());
+    } catch (error) { console.warn('No sound on this page', error); }
     await render.setRenderer('canvas');
     // Frames start from the page's own colour (shell.html's --bg) rather than see-through: it looks the same, and an
     // opaque frame spares the night's grade two copies of the whole screen each frame.
@@ -95,13 +105,16 @@ export async function bootPreview({ libraries, hud }) {
     ui.setValue('saves', { can_save: true, slots: saveSlots() });
     ui.setValue('loot', { prompt: '', notice: '' });
     const grain = filmGrainOf(registry);   // the game's film grain, on by default as classic's was; the settings switch it
-    ui.setValue('options', { time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 2, dev_bar: true, film_grain: !!grain });
+    ui.setValue('options', { sound: true, music_volume: .7, footsteps: true, time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 2, dev_bar: true, film_grain: !!grain });
     ui.setGrain(grain);
+    engine.audio.setLevel('music', .7);
     ui.setValue('preview_weapon', 'none');
     const weapons = previewWeapons(engine, registry, person);
     engine.registerSystem('preview_weapons', weapons);
     ui.on('set', ({ path, value }) => {
         if (path === 'options.time_speed') engine.time.setSpeed(value);
+        if (path === 'options.sound') engine.audio.setLevel('master', value ? 1 : 0);
+        if (path === 'options.music_volume') engine.audio.setLevel('music', value);
         if (path === 'options.film_grain') ui.setGrain(value ? grain : null);
         if (path === 'options.weather' && engine.weather.state !== value) engine.weather.set(value, 'normal');
         if (path === 'options.zoom' && ZOOMS[zoom] !== value) setZoom(ZOOMS.indexOf(value));
@@ -137,6 +150,8 @@ export async function bootPreview({ libraries, hud }) {
         mapDefinition({ assets }) {
             return { definition: mapDefinition(assets, `${this.level_id}:map`), map_options: { door_kinds: doorKindsOf(assets), make_object: (record, at, overrides) => objectPacket(assets, record, at, overrides) } };
         }
+        // The footsteps setting quiets every step.
+        footstepVolume(context, entity) { return ui.getValue('options.footsteps') === false ? 0 : super.footstepVolume(context, entity); }
         // Only the walker streams the map and stands on its exits.
         mapFocuses() { return [{ position: person.entity.position, velocity: person.entity.linear_velocity }]; }
         exitFocuses() { return [person.entity]; }

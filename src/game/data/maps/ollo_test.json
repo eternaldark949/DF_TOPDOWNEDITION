@@ -4,6 +4,7 @@
   "resources": {
     "map": {
       "kind": "map",
+      "audio": {"reverb": "sounds:reverb_street", "footsteps": "sounds:footsteps", "floor": "concrete"},
       "height_view": {"eye": 600, "lean": 1},
       "label": "OllO Plaza",
       "setting": "exterior",
