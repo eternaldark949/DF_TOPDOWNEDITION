@@ -1,0 +1,143 @@
+// THE GAME'S FLOW: the title screen and its story list, New Game, the saves, Load, and the quiet autosave when
+// the page goes to the background, as classic's menus ran them (reference/classic/app/menu-wiring.js and
+// ui/save-slots-pause-menu.js). The screens are data (src/game/data/libraries/screens.json); this hears their events.
+// Where she is (the map and her place on it) is kept in every save here; how a map is loaded is the caller's
+// `travel`, so the page's fade and level loading stay with the page.
+
+/**
+ * Saves are numbered, as many as the page's storage holds (classic had three cards): `save_1`, `save_2`, ... A new save
+ * takes the next number. The autosave, made when the app goes to the background, has a slot of its own.
+ */
+export const AUTOSAVE = 'auto', NEW_SAVE = 'new';
+const NUMBERED = /^save_([1-9][0-9]*)$/;
+/** The number of a numbered save's slot, or 0 for any other. */
+export const saveNumber = slot => Number(NUMBERED.exec(slot)?.[1] ?? 0);
+
+/**
+ * Runs the menus' flow on `engine` for `player` (playerState) and her `entity`. `maps` lists the map ids that can be
+ * loaded; `travel(map, save)` loads a map (and then restores `save` over it when given) and resolves true when it
+ * did; `notify(words)` shows a message; `label()` names the moment for a save card ("Silver Queen · 340 PP");
+ * `start` is the player_start record (its `map` is where a new game wakes). `page` is the page whose hiding makes
+ * the autosave (null for none). Returns its calls.
+ */
+export function gameFlow({ engine, entity, maps, travel, notify = () => {}, label = () => '', start = 'player:start', page = globalThis.document ?? null }) {
+    const { ui, saves } = engine, registry = engine.directory.assets;
+    const begin = registry.getResource(start);
+    if (!maps.includes(begin.map)) throw new TypeError(`gameFlow: ${start}.map (${begin.map}) is not a map`);
+    let busy = false;
+
+    // Where she is: the map and her place on it.
+    saves.section('player.place', {
+        capture: () => ({ level: engine.active_level?.level_id ?? null, position: [...entity.position], rotation: entity.rotation }),
+        check: place => {
+            if (!place || !maps.includes(place.level) || !Array.isArray(place.position) || place.position.length !== 2 ||
+                !place.position.every(Number.isFinite) || !Number.isFinite(place.rotation)) throw new TypeError('player.place: is {level, position: [x, y], rotation}');
+        },
+        restore: place => engine.basement.physics.updateBody(entity, { position: place.position, rotation: place.rotation, linear_velocity: [0, 0] }),
+        reset: () => {}
+    });
+
+    /**
+     * The lists the save pages read: `saves.slots` (every save to load, the autosave too, newest first) and
+     * `saves.write_slots` (a new save on top, then every numbered save to write over). A delete asks twice: the first
+     * press marks the save (`confirming`), the second takes it away.
+     */
+    let confirming = null;
+    const name = slot => slot === AUTOSAVE ? 'Autosave' : `Save ${saveNumber(slot)}`;
+    const written = () => saves.list().filter(entry => !entry.error && (saveNumber(entry.slot) || entry.slot === AUTOSAVE))
+        .sort((a, b) => b.saved_at - a.saved_at || saveNumber(b.slot) - saveNumber(a.slot));   // newest first; in the same instant, the higher number
+    const row = entry => ({ slot: entry.slot, label: `${name(entry.slot)} · ${entry.label}`, can_delete: true, confirming: confirming === entry.slot,
+        delete_text: confirming === entry.slot ? 'Delete?' : '✕' });
+    function showSlots() {
+        const all = written();
+        ui.setValue('saves', {
+            can_save: !!engine.active_level,
+            slots: all.map(row),
+            write_slots: [{ slot: NEW_SAVE, label: 'New Save', can_delete: false, confirming: false, delete_text: '' }, ...all.filter(entry => saveNumber(entry.slot)).map(row)]
+        });
+    }
+    /** Marks the save being deleted in the lists as they stand: changed in place, so the lists keep their focus. */
+    function markConfirming() {
+        for (const path of ['saves.slots', 'saves.write_slots']) for (const entry of ui.getValue(path) ?? []) {
+            if (!entry.can_delete) continue;
+            entry.confirming = entry.slot === confirming; entry.delete_text = entry.confirming ? 'Delete?' : '✕';
+        }
+    }
+    /** The slot a new save takes: one past the highest number written. */
+    const nextSlot = () => `save_${Math.max(0, ...written().map(entry => saveNumber(entry.slot))) + 1}`;
+    showSlots();
+    ui.setValue('title', { notice: '' });
+
+    const closeMenus = (...names) => { for (const screen of names) if (ui.isOpen(screen)) ui.close(screen); };
+    async function run(work) { if (busy) return false; busy = true; try { return await work(); } finally { busy = false; } }
+
+    /** A new game: every save section back to its start, and she wakes on the start map. */
+    function newGame() {
+        return run(async () => {
+            saves.newGame();
+            if (!await travel(begin.map, null)) return false;
+            closeMenus('main.story', 'main');
+            showSlots();
+            return true;
+        });
+    }
+    /** Writes the moment to `slot` (a numbered save, or NEW_SAVE for the next number). Returns the slot written, or null. */
+    function save(slot = NEW_SAVE) {
+        if (busy || !engine.active_level) return null;
+        const target = slot === NEW_SAVE ? nextSlot() : slot;
+        if (!saveNumber(target)) throw new TypeError(`${slot} is not a save slot`);
+        saves.save(target, { label: label(), meta: { level: engine.active_level.level_id } });
+        confirming = null; showSlots();
+        return target;
+    }
+    /** Takes a save away (`AUTOSAVE` too). */
+    function remove(slot) {
+        if (!saveNumber(slot) && slot !== AUTOSAVE) throw new TypeError(`${slot} is not a save slot`);
+        saves.remove(slot); confirming = null; showSlots();
+    }
+    /** Loads `slot`: its map, then everything in it. Resolves whether it did (an empty or bad save changes nothing). */
+    function load(slot) {
+        return run(async () => {
+            const snapshot = saves.read(slot);
+            const level = snapshot?.sections['player.place']?.data?.level;
+            if (!snapshot || !maps.includes(level)) return false;
+            if (!await travel(level, snapshot)) return false;
+            closeMenus('pause.saves', 'pause', 'main.story', 'main');
+            return true;
+        });
+    }
+
+    ui.on('new_game', () => { newGame().catch(error => notify(String(error.message ?? error))); });
+    ui.on('timeline_locked', ({ data }) => ui.setValue('title.notice', `TIMELINE ${data?.timeline ?? ''} LOCKED.`));
+    ui.on('close', ({ screen }) => { if (screen === 'main.story') ui.setValue('title.notice', ''); });
+    ui.on('open', ({ screen }) => { if (screen === 'pause' || screen === 'pause.saves' || screen === 'pause.save') { confirming = null; showSlots(); } });
+    ui.on('exit', () => notify('TERMINATING SESSION'));
+    ui.on('save', ({ data }) => {
+        try { const slot = save(data?.slot ?? NEW_SAVE); if (slot) { closeMenus('pause.save'); notify(`MOMENT IMPRINTED · ${name(slot).toUpperCase()}`); } }
+        catch (error) { notify(`COULD NOT SAVE: ${error.message}`); }
+    });
+    ui.on('delete_save', ({ data }) => {
+        const slot = data?.slot; if (!slot || slot === NEW_SAVE) return;
+        if (confirming !== slot) { confirming = slot; markConfirming(); return; }
+        try { remove(slot); notify(`${name(slot).toUpperCase()} FADED`); } catch (error) { notify(`COULD NOT DELETE: ${error.message}`); }
+    });
+    ui.on('load', ({ data }) => {
+        if (!data?.slot) return;
+        load(data.slot).then(done => { if (done) notify('MOMENT RECALLED'); }, error => notify(`COULD NOT LOAD: ${error.message}`));
+    });
+
+    // The quiet autosave when the app goes to the background (a phone's home button, another tab): its own card,
+    // never one of hers, and only while she is in the world (not on the title screen).
+    const hidden = () => {
+        if (page?.visibilityState !== 'hidden' || busy || !engine.active_level || ui.isOpen('main')) return;
+        try { saves.save(AUTOSAVE, { label: label(), meta: { level: engine.active_level.level_id } }); showSlots(); } catch { /* storage full: skip, as classic did */ }
+    };
+    page?.addEventListener?.('visibilitychange', hidden);
+
+    return {
+        newGame, save, load, remove,
+        get busy() { return busy; },
+        /** Stops listening to the page. */
+        dispose() { page?.removeEventListener?.('visibilitychange', hidden); }
+    };
+}

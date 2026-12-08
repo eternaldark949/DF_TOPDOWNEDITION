@@ -30,8 +30,11 @@ test('the preview boots, loads every map and travels between the apartment and t
         const screens = () => page.evaluate(() => ({ stack: preview.ui.stack, paused: preview.paused, input: preview.basement.controls.input_context }));
         await page.waitForFunction(() => preview.ui.isOpen('main'), null, { timeout: 10000 });
         assert.deepEqual(await screens(), { stack: ['hud', 'main'], paused: true, input: 'menu' });
-        // A click on the words of a row starts the game as Enter would (the words are labels inside the pressable row).
-        await page.click('[data-ui-item="new_game_text"]'); await page.waitForFunction(() => !preview.ui.isOpen('main'));
+        // A click on the words of a row works as Enter would (the words are labels inside the pressable row): Start New
+        // Game opens classic's story list, where 747 is still locked and 949 starts the game in her apartment.
+        await page.click('[data-ui-item="new_game_text"]'); await page.waitForFunction(() => preview.ui.isOpen('main.story'));
+        await page.click('[data-ui-item="story_747_text"]'); await page.waitForFunction(() => preview.ui.getValue('title.notice') === 'TIMELINE 747 LOCKED.');
+        await page.click('[data-ui-item="story_949_text"]'); await page.waitForFunction(() => !preview.ui.isOpen('main') && !previewFlow.busy);
         assert.deepEqual(await screens(), { stack: ['hud'], paused: false, input: 'gameplay' });
         // Escape pauses into the pause menu; down four times reaches Settings past Save, Load and Inventory (inactive items are skipped), Enter opens it, and Escape twice returns to play.
         await page.keyboard.press('Escape'); await page.waitForFunction(() => preview.ui.isOpen('pause'));
@@ -143,15 +146,17 @@ test('the preview boots, loads every map and travels between the apartment and t
         assert.equal(await page.evaluate(() => previewPlayer.value('speed', 70)), 84);
         await page.keyboard.press('Escape'); await until(() => !preview.ui.isOpen('pause.inventory'));
         assert.match(await page.evaluate(() => document.querySelector('[data-ui-item="effects.0"]').textContent), /NEON RUSH ACTIVE · 2h 00m/);
-        await page.click('[data-ui="pause"] [data-ui-item="save"]');
-        await until(() => preview.ui.getValue('saves.slots').length === 1);
+        await page.click('[data-ui="pause"] [data-ui-item="save"]'); await until(() => preview.ui.isOpen('pause.save'));
+        assert.deepEqual(await page.evaluate(() => preview.ui.getValue('saves.write_slots').map(s => s.label)), ['New Save']);
+        await page.click('[data-ui="pause.save"] [data-ui-item="slots.0.pick"]');
+        await until(() => preview.ui.getValue('saves.slots').length === 1 && !preview.ui.isOpen('pause.save'));
         const kept = await page.evaluate(() => ({ clock: preview.time.time_of_day, slot: preview.ui.getValue('saves.slots')[0] }));
-        assert.match(kept.slot.label, /^Silver Queen Apartments · \d+ PP$/);
+        assert.match(kept.slot.label, /^Save 1 · Silver Queen Apartments · 70 PP$/);
         await page.keyboard.press('Escape'); await until(() => !preview.paused);
         await page.evaluate(() => { preview.time.setTime({ hour: (preview.time.hour + 5) % 24 }); previewPlayer.spend(70); previewPlayer.status.clear('player'); });
         await go('sdc');
         await page.evaluate(() => preview.ui.open('pause.saves')); await until(() => preview.ui.isOpen('pause.saves'));
-        await page.click('[data-ui="pause.saves"] [data-ui-item="slots.0"]');
+        await page.click('[data-ui="pause.saves"] [data-ui-item="slots.0.pick"]');
         await until(() => preview.active_level?.level_id === 'apt_949' && !preview.ui.isOpen('pause.saves'));
         const loaded = await state();
         assert.ok(Math.abs(loaded.at[0] - inside.at[0]) < 2 && Math.abs(loaded.at[1] - inside.at[1]) < 2, `back where she was saved (${loaded.at})`);

@@ -1,9 +1,10 @@
 {
  "library_id": "player",
- "description": "The player's new-game state (classic's resetGameState, reference/classic/directory/new-game-state.js): health, what she carries and what is equipped. Read by the game's player state; New Game puts it back.",
+ "description": "The player's new-game state (classic's resetGameState, reference/classic/directory/new-game-state.js): the map she wakes in (her apartment), health, what she carries and what is equipped. Read by the game's player state; New Game puts it back.",
  "resources": {
   "start": {
    "kind": "player_start",
+   "map": "apt_949",
    "health": 100,
    "max_health": 100,
    "items": [

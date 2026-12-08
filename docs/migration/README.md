@@ -22,11 +22,11 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | Status | Files | Lines | Meaning |
 |---|---:|---:|---|
 | `replaced` | 29 | 11,990 | A Basement/Directory replacement exists. Switch the remaining callers, then delete. |
-| `partly` | 55 | 25,194 | Part of it has a new home; the rest still needs porting. |
+| `partly` | 57 | 26,669 | Part of it has a new home; the rest still needs porting. |
 | `to_build` | 7 | 6,661 | No new home yet. The Basement or Directory service must be built first. |
 | `art` | 54 | 21,291 | Drawing code. Convert to appearance producers that submit render packets. |
-| `game_logic` | 66 | 23,027 | Game rules or UI that stay, but must run on the new runtime and native entities. |
-| `glue` | 7 | 3,506 | Classic engine wiring. Goes away when the new runtime boots the game. |
+| `game_logic` | 65 | 21,638 | Game rules or UI that stay, but must run on the new runtime and native entities. |
+| `glue` | 6 | 3,420 | Classic engine wiring. Goes away when the new runtime boots the game. |
 | `data` | 15 | 408 | Data. Stays; native code reads the same files. |
 | `native` | 0 | 0 | Already the new engine. |
 | `unlinked` | 5 | 1,279 | Not linked by the last classic build; read only for reference. |
@@ -284,7 +284,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/engine/apartment-rooms.js` | 16 | maps | `replaced` | basement/maps roomGraph | Thin shim over the room graph. |
 | `classic/engine/apartment-renderer.js` | 110 | rendering | `partly` | render packets for the native apartment |  |
 | `classic/engine/apartment-level.js` | 113 | runtime | `partly` | native scene host | Generalise into a native map host for every map. |
-| `classic/app/menu-wiring.js` | 86 | runtime | `glue` | runtime boot |  |
+| `classic/app/menu-wiring.js` | 86 | runtime | `partly` | src/game/mechanics/game-flow.mjs and the screens main / main.story | The title's story list and New Game into her apartment run on the engine. Still to port: tap to begin (fullscreen, sound), the loading screen and the prologue (with story and audio), the freelancer navs. |
 | `classic/ui/phone.js` | 1112 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
 | `classic/ui/app-launch.js` | 144 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
 | `classic/ui/messages.js` | 1279 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
@@ -293,7 +293,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/ui/screens.js` | 104 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
 | `classic/ui/sidebars.js` | 190 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
 | `classic/ui/pause-look.js` | 39 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
-| `classic/ui/save-slots-pause-menu.js` | 1389 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
+| `classic/ui/save-slots-pause-menu.js` | 1389 | ui | `partly` | src/game/mechanics/game-flow.mjs and the screens pause.save / pause.saves (engine/basement/ui) | Saves without a limit (classic had three cards) and the autosave: save, load and delete (asked twice), through engine.saves. Still to port: the card art (the keepsake picture, objective, date), export and import. |
 | `classic/app/boot.js` | 352 | runtime | `glue` | runtime boot (createGameRuntime) |  |
 | `classic/ui/gamepad.js` | 224 | controls | `replaced` | basement/controls gamepadInstance |  |
 | `classic/app/boot-loader.js` | 198 | unlinked | `unlinked` |  | Not linked by the last classic build; reference only. |
