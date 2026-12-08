@@ -63,7 +63,7 @@ export class gunnerBrain {
             seen = this.#physics.observeTarget(me, target, { near_range: range, fov: v.fov, personal_space: v.personal_space, touch_distance: v.touch });
             // (night vision, a hunter's: shadow does not hide her from it, and in the dark it still picks her out)
             const night = v.night ?? 0;
-            const visible = target.get('visible') !== false && (night > 0 || !target.get('hidden')), visibility = Math.max(target.get('visibility') ?? 1, night);
+            const visible = target.get('visible') !== false && (night > 0 || !target.get('hidden')), visibility = Math.max((target.get('visibility') ?? 1) * (target.get('visibility_scale') ?? 1), night);   // (`visibility_scale`: a sneak's crouch)
             const speed = Math.hypot(...(target.linear_velocity ?? [0, 0]));
             const sneaking = seen.behind && (target.get('sneaking') || (!night && target.get('hidden')) || (speed < 50 && visibility < .75));
             // bumped into from any side, in any light: he startles round to face it

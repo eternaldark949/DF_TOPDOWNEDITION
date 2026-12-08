@@ -1290,9 +1290,9 @@
  {
   "file": "classic/engine/sneak.js",
   "area": "gameplay",
-  "status": "game_logic",
-  "target": "a runtime system",
-  "note": "Classic GameEngine mixin; review"
+  "status": "partly",
+  "target": "src/game/mechanics/moves.mjs (player:moves; playerMoves.sneak)",
+  "note": "Her sneak is ported: slower, quieter steps, harder to see. The crew's half (crouching with her, holding fire on the unaware) and what ends a sneak (driving, scenes, furniture) are still classic."
  },
  {
   "file": "classic/engine/npc-posts.js",
@@ -1367,9 +1367,9 @@
  {
   "file": "classic/engine/daytime-flit.js",
   "area": "gameplay",
-  "status": "game_logic",
-  "target": "a runtime system",
-  "note": "Classic GameEngine mixin; review"
+  "status": "partly",
+  "target": "src/game/mechanics/moves.mjs (playerMoves.flit); the look in tools/preview/moves.mjs",
+  "note": "The flit's look (a ghost where she stood, crackling arcs, a bloom where she lands) is redrawn in the preview. Daytime exposure and the graveyard ghosts are still classic."
  },
  {
   "file": "classic/engine/screens-ui.js",

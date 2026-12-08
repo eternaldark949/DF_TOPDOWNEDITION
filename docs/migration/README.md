@@ -22,10 +22,10 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | Status | Files | Lines | Meaning |
 |---|---:|---:|---|
 | `replaced` | 27 | 11,392 | A Basement/Directory replacement exists. Switch the remaining callers, then delete. |
-| `partly` | 61 | 27,671 | Part of it has a new home; the rest still needs porting. |
+| `partly` | 63 | 28,309 | Part of it has a new home; the rest still needs porting. |
 | `to_build` | 7 | 6,661 | No new home yet. The Basement or Directory service must be built first. |
 | `art` | 53 | 21,131 | Drawing code. Convert to appearance producers that submit render packets. |
-| `game_logic` | 64 | 21,394 | Game rules or UI that stay, but must run on the new runtime and native entities. |
+| `game_logic` | 62 | 20,756 | Game rules or UI that stay, but must run on the new runtime and native entities. |
 | `glue` | 6 | 3,420 | Classic engine wiring. Goes away when the new runtime boots the game. |
 | `data` | 15 | 408 | Data. Stays; native code reads the same files. |
 | `native` | 0 | 0 | Already the new engine. |
@@ -247,7 +247,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/engine/footsteps.js` | 93 | audio | `partly` | map level footsteps (shoe x floor from a map audio footsteps table) | The sound of each step is built. Left: the noise a step makes for enemies to hear (combat), puddles and spills as water. |
 | `classic/engine/status-effects.js` | 432 | gameplay | `game_logic` | gameplay |  |
 | `classic/engine/executions.js` | 105 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
-| `classic/engine/sneak.js` | 39 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
+| `classic/engine/sneak.js` | 39 | gameplay | `partly` | src/game/mechanics/moves.mjs (player:moves; playerMoves.sneak) | Her sneak is ported: slower, quieter steps, harder to see. The crew's half (crouching with her, holding fire on the unaware) and what ends a sneak (driving, scenes, furniture) are still classic. |
 | `classic/engine/npc-posts.js` | 50 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
 | `classic/engine/spills.js` | 123 | art | `art` | map/effect appearance producers |  |
 | `classic/engine/dyer.js` | 169 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
@@ -258,7 +258,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/engine/scope.js` | 135 | ui | `game_logic` | UI layer |  |
 | `classic/engine/tuning-ui.js` | 141 | ui | `game_logic` | UI layer |  |
 | `classic/engine/shops-menus.js` | 496 | ui | `game_logic` | UI layer |  |
-| `classic/engine/daytime-flit.js` | 599 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
+| `classic/engine/daytime-flit.js` | 599 | gameplay | `partly` | src/game/mechanics/moves.mjs (playerMoves.flit); the look in tools/preview/moves.mjs | The flit's look (a ghost where she stood, crackling arcs, a bloom where she lands) is redrawn in the preview. Daytime exposure and the graveyard ghosts are still classic. |
 | `classic/engine/screens-ui.js` | 1490 | ui | `game_logic` | UI layer |  |
 | `classic/engine/save-load.js` | 862 | saves | `partly` | engine/basement/saves (saveSystem: sections, slots, migrations, checks, new game) | The envelope is built; sections today: the world's clock and weather, the player's vitals, inventory and status effects (src/game/mechanics/player-state.mjs), and the preview's place and lost property. Story, phone, crew and settings sections come as those systems are written. |
 | `classic/engine/map-loading.js` | 1758 | maps | `partly` | basement/maps + Directory layouts | The classic loader; shrinks as maps go native. |
