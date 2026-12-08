@@ -268,6 +268,9 @@ test('the loop draws a map\'s night and particles from its data: covers in drawL
     level.setNight(context, true); calls.length = 0; e.render(1);
     assert.deepEqual(calls.map(c => c[0]), ['drawLooks', 'drawNight', 'drawParticles'], 'at night: the night between them');
     assert.deepEqual(calls[0][1], { time: e.lobby.played, covers: 30 }, 'the looks keep the night\'s covers'); assert.equal(calls[1][1].tint, night.tint); assert.equal(calls[1][1].scale, 0.4); assert.equal(calls[1][1].glare.reach, 40);
+    assert.equal(calls[1][1].amount, 1);
+    level.night_scale = .3; calls.length = 0; e.render(1);
+    assert.ok(Math.abs(calls[1][1].amount - .3) < 1e-9, 'a game\'s sight thins the dark (night vision)');
     e.dispose();
 });
 
@@ -446,6 +449,8 @@ test('slow motion eases in, holds, eases back out on real time, stands still whi
  scale(300);assert.ok(Math.abs(e.time_scale-.625)<1e-9,'half way back out, on an S-curve');
  scale(250);assert.equal(e.time_scale,1);
  const stop=e.slowTime(.5);scale(16);assert.equal(e.time_scale,.5);stop(0);scale(16);assert.equal(e.time_scale,1,'ended at once');
+ const breath=e.slowTime(.35,{slot:'breath'}),beat=e.slowTime(.25,{seconds:1});scale(16);assert.equal(e.time_scale,.25,'the slowest of the slots');
+ beat(0);scale(16);assert.equal(e.time_scale,.35,'the other slot holds');breath(0);scale(16);assert.equal(e.time_scale,1);
  assert.throws(()=>e.slowTime(0));assert.throws(()=>e.slowTime(.5,{seconds:-1}));
  void end;e.dispose();
 });

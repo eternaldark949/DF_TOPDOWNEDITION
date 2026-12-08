@@ -65,7 +65,7 @@ export function finisher({ engine, entity, forces, weapon = () => null, moves = 
     function start(enemy, why, at) {
         const subtle = setting() === 'subtle', body = subtle ? F.subtle_body : F.body, stella = subtle ? F.subtle_stella : F.stella;
         last = clock;
-        const end = engine.slowTime(subtle ? F.subtle_slow : F.slow, { seconds: body + stella, ramp_in: F.ramp_in, ramp_out: F.ramp_out });
+        const end = engine.slowTime(subtle ? F.subtle_slow : F.slow, { seconds: body + stella, ramp_in: F.ramp_in, ramp_out: F.ramp_out, slot: 'finisher' });
         run = { reason: why, at: [...at], enemy, subtle, body, stella, age: 0, burst: false, end };
         emit('finisher', { reason: why, at: run.at, subtle, enemy });
     }
