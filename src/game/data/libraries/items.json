@@ -1,0 +1,108 @@
+{
+ "library_id": "items",
+ "description": "What she can carry: money, weapons and drinks, from the classic GAME_DB's items (reference/classic/game-db/items.json). Ids are kept in saves: never rename one.",
+ "resources": {
+  "personics": {
+   "kind": "item",
+   "name": "Personics",
+   "description": "The city's money. PP for short.",
+   "icon": "◎",
+   "category": "currency",
+   "stack": null
+  },
+  "scrap": {
+   "kind": "item",
+   "name": "Scrap",
+   "description": "Salvage the crafting table turns into gear.",
+   "icon": "⚙",
+   "category": "currency",
+   "stack": null
+  },
+  "pistol_fpx": {
+   "kind": "item",
+   "name": "FP-X",
+   "description": "The Freelancer experimental pistol. Packs quite a punch.",
+   "icon": "🔫",
+   "category": "weapon",
+   "slot": "weapon"
+  },
+  "sniper_sara": {
+   "kind": "item",
+   "name": "YourGirlSara",
+   "description": "Mayhem incarnate. Damn, Sara.",
+   "icon": "🔭",
+   "category": "weapon",
+   "slot": "weapon"
+  },
+  "rifle_rb98": {
+   "kind": "item",
+   "name": "RB-98",
+   "description": "High-velocity rifle blaster. SMG-class fire rate.",
+   "icon": "🧬",
+   "category": "weapon",
+   "slot": "weapon"
+  },
+  "pistol_anavia": {
+   "kind": "item",
+   "name": "Anavia",
+   "description": "A specialized energy blaster that fires ethereal periwinkle bolts.",
+   "icon": "💠",
+   "category": "weapon",
+   "slot": "weapon"
+  },
+  "sniper_sr86": {
+   "kind": "item",
+   "name": "SR-86",
+   "description": "Semi-automatic crimson death.",
+   "icon": "🎯",
+   "category": "weapon",
+   "slot": "weapon"
+  },
+  "maiden_kukri": {
+   "kind": "item",
+   "name": "Maiden's Kukri",
+   "description": "A curved golden knife, light as a promise. Cuts that keep bleeding.",
+   "icon": "🗡",
+   "category": "weapon",
+   "slot": "weapon"
+  },
+  "blood_pact": {
+   "kind": "item",
+   "name": "Blood Pact",
+   "description": "A long blood-red katana. Twice the Kukri's reach, half its pace; its cuts bleed and crit more often.",
+   "icon": "⚔",
+   "category": "weapon",
+   "slot": "weapon"
+  },
+  "bubble_tea": {
+   "kind": "item",
+   "name": "Bubble Tea",
+   "description": "Speed increased.",
+   "icon": "🧋",
+   "category": "consumable",
+   "stack": 9,
+   "price": 30,
+   "status": "status:neon_rush"
+  },
+  "jean_soda": {
+   "kind": "item",
+   "name": "Ms. Jean Soda",
+   "description": "Enemies less perceptive.",
+   "icon": "🥤",
+   "category": "consumable",
+   "stack": 9,
+   "price": 20,
+   "status": "status:jean_charm"
+  },
+  "stellar_lemonade": {
+   "kind": "item",
+   "name": "Stellar Lemonade",
+   "description": "Speed blazing, shield up, HP halved.",
+   "icon": "🍋",
+   "category": "consumable",
+   "stack": 9,
+   "price": 75,
+   "status": "status:stellar_rush"
+  }
+ }
+}

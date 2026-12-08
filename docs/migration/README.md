@@ -22,11 +22,11 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | Status | Files | Lines | Meaning |
 |---|---:|---:|---|
 | `replaced` | 29 | 11,990 | A Basement/Directory replacement exists. Switch the remaining callers, then delete. |
-| `partly` | 49 | 22,830 | Part of it has a new home; the rest still needs porting. |
-| `to_build` | 11 | 8,724 | No new home yet. The Basement or Directory service must be built first. |
+| `partly` | 53 | 25,375 | Part of it has a new home; the rest still needs porting. |
+| `to_build` | 10 | 7,862 | No new home yet. The Basement or Directory service must be built first. |
 | `art` | 54 | 21,291 | Drawing code. Convert to appearance producers that submit render packets. |
-| `game_logic` | 68 | 23,328 | Game rules or UI that stay, but must run on the new runtime and native entities. |
-| `glue` | 7 | 3,506 | Classic engine wiring. Goes away when the new runtime boots the game. |
+| `game_logic` | 66 | 21,731 | Game rules or UI that stay, but must run on the new runtime and native entities. |
+| `glue` | 6 | 3,420 | Classic engine wiring. Goes away when the new runtime boots the game. |
 | `data` | 15 | 408 | Data. Stays; native code reads the same files. |
 | `native` | 0 | 0 | Already the new engine. |
 | `unlinked` | 5 | 1,279 | Not linked by the last classic build; read only for reference. |
@@ -260,7 +260,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/engine/shops-menus.js` | 496 | ui | `game_logic` | UI layer |  |
 | `classic/engine/daytime-flit.js` | 599 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
 | `classic/engine/screens-ui.js` | 1490 | ui | `game_logic` | UI layer |  |
-| `classic/engine/save-load.js` | 862 | saves | `to_build` | runtime-wide save envelope over physics snapshots | Per-scene native saves exist; no game-wide envelope yet. |
+| `classic/engine/save-load.js` | 862 | saves | `partly` | engine/basement/saves (saveSystem: sections, slots, migrations, checks, new game) | The envelope is built; sections today: the world's clock and weather, the player's vitals, inventory and status effects (src/game/mechanics/player-state.mjs), and the preview's place and lost property. Story, phone, crew and settings sections come as those systems are written. |
 | `classic/engine/map-loading.js` | 1758 | maps | `partly` | basement/maps + Directory layouts | The classic loader; shrinks as maps go native. |
 | `classic/engine/world-state.js` | 880 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
 | `classic/engine/cars.js` | 300 | vehicles | `partly` | gameVehicle + driving |  |
@@ -278,13 +278,13 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/engine/lighting.js` | 915 | rendering | `to_build` | a Basement lighting pass (light shapes exist, no renderer) | Room light, veil, darkness. |
 | `classic/engine/daylight.js` | 236 | rendering | `to_build` | Basement lighting pass |  |
 | `classic/engine/player-draw-input.js` | 455 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
-| `classic/directory/new-game-state.js` | 208 | saves | `game_logic` | new game state |  |
+| `classic/directory/new-game-state.js` | 208 | saves | `partly` | saves.newGame() (engine/basement/saves) and each section's reset; the player's start is src/game/data/libraries/player.json | Player health, money, inventory and status effects, the world clock and weather reset natively. Story, missions, phone, crew, driving and the rest reset as those systems are written. |
 | `classic/directory/world-session.js` | 135 | runtime | `partly` | gameSession |  |
 | `classic/engine/loop.js` | 81 | runtime | `glue` | runtime frame scheduling |  |
 | `classic/engine/apartment-rooms.js` | 16 | maps | `replaced` | basement/maps roomGraph | Thin shim over the room graph. |
 | `classic/engine/apartment-renderer.js` | 110 | rendering | `partly` | render packets for the native apartment |  |
 | `classic/engine/apartment-level.js` | 113 | runtime | `partly` | native scene host | Generalise into a native map host for every map. |
-| `classic/app/menu-wiring.js` | 86 | runtime | `glue` | runtime boot |  |
+| `classic/app/menu-wiring.js` | 86 | runtime | `partly` | src/game/mechanics/game-flow.mjs and the screens main / main.story | The title's story list and New Game into her apartment run on the engine. Still to port: tap to begin (fullscreen, sound), the loading screen and the prologue (with story and audio), the freelancer navs. |
 | `classic/ui/phone.js` | 1112 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
 | `classic/ui/app-launch.js` | 144 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
 | `classic/ui/messages.js` | 1279 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
@@ -293,7 +293,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/ui/screens.js` | 104 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
 | `classic/ui/sidebars.js` | 190 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
 | `classic/ui/pause-look.js` | 39 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
-| `classic/ui/save-slots-pause-menu.js` | 1389 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
+| `classic/ui/save-slots-pause-menu.js` | 1389 | ui | `partly` | src/game/mechanics/game-flow.mjs and the screens pause.save / pause.saves (engine/basement/ui) | Saves without a limit (classic had three cards) and the autosave: save, load and delete, with overwrite and delete each asked twice, through engine.saves. Still to port: the card art (the keepsake picture, objective, date), export and import. |
 | `classic/app/boot.js` | 352 | runtime | `glue` | runtime boot (createGameRuntime) |  |
 | `classic/ui/gamepad.js` | 224 | controls | `replaced` | basement/controls gamepadInstance |  |
 | `classic/app/boot-loader.js` | 198 | unlinked | `unlinked` |  | Not linked by the last classic build; reference only. |
