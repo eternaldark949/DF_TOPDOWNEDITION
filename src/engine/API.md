@@ -99,6 +99,7 @@ Levels and systems get a **context** with the same jacks (`context.basement`, `c
 | `engine.registerSystem(id, system)` / `engine.removeSystem(id)` | Adds or removes a system that runs every tick (see [Systems](#systems)) |
 | `engine.start()` / `engine.stop()` | Starts or stops the loop |
 | `const resume = engine.pause(reason)` | Pauses for a reason; call `resume()` to release it (see [The clock and pausing](#the-clock-and-pausing)) |
+| `const end = engine.slowTime(scale, {seconds, ramp_in, ramp_out})` / `engine.time_scale` | Slow motion, and how fast the game runs now (see [The clock and pausing](#the-clock-and-pausing)) |
 | `engine.createObject(record, at, overrides, {lifetime})` | Makes any object from a catalog record (a template id or a record) at `at`; it leaves with the level unless `lifetime` is `session` (see [Objects](#objects)) |
 | `engine.createEntity(packet, {lifetime})` | Makes an entity outside a context from a raw packet |
 | `engine.retainEntity(entity)` / `engine.releaseEntity(entity)` | Keeps an entity across level changes, or lets it go |
@@ -601,6 +602,13 @@ The game loop. It owns time and runs every system in order each tick: input, UI,
 const resume = engine.pause('menu');
 // later
 resume();
+```
+
+`engine.slowTime(scale, {seconds, ramp_in, ramp_out})` is slow motion: the game runs at `scale` (0.05 to 1) of its speed, eased in over `ramp_in` real seconds, held for `seconds` (forever by default), then eased back out over `ramp_out` on an S-curve. The steps stay the same length of game time and are spaced further apart in real time, so everything slows together and still draws smoothly between steps. Real seconds count only while the game is not paused. A new slow motion takes over from the one running, from where it is. It returns `end(ramp_out)`, which eases back from wherever it is (`end(0)`: at once). `engine.time_scale` is how fast the game runs now.
+
+```js
+const end = engine.slowTime(.25, { seconds: 2.2, ramp_in: .15, ramp_out: .6 });   // a finisher's beat
+end(.25);                                                                       // cut short
 ```
 
 ### The world's clock: time of day

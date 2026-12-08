@@ -10,6 +10,7 @@ import { previewWeapons, weaponChoices } from './weapons.mjs';
 import { previewEnemies } from './enemies.mjs';
 import { previewMoves } from './moves.mjs';
 import { previewTakedowns } from './takedowns.mjs';
+import { previewFinisher } from './finisher.mjs';
 import { combatMarks } from '../../src/game/mechanics/marks.mjs';
 import { hazardField } from '../../src/game/mechanics/hazards.mjs';
 import { lostProperty, checkLostProperty } from './lost-property.mjs';
@@ -114,7 +115,7 @@ export async function bootPreview({ libraries, hud }) {
     ui.provide('place', () => place).provide('clock', () => engine.time.text()).provide('weather', () => titled(engine.weather.state));
     ui.setValue('loot', { prompt: '', notice: '' });
     const grain = filmGrainOf(registry);   // the game's film grain, on by default as classic's was; the settings switch it
-    ui.setValue('options', { sound: true, music_volume: .7, footsteps: true, time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 2, dev_bar: true, film_grain: !!grain });
+    ui.setValue('options', { sound: true, music_volume: .7, footsteps: true, time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 2, dev_bar: true, film_grain: !!grain, finisher: 'full' });
     ui.setGrain(grain);
     engine.audio.setLevel('music', .7);
     ui.setValue('preview_weapon', 'none');
@@ -143,6 +144,8 @@ export async function bootPreview({ libraries, hud }) {
     // Golden Retribution's haymakers and slams (knuckles.mjs), and executions from behind (executions.mjs): F does both.
     const takedowns = previewTakedowns(engine, { entity: person.entity, forces: foes.forces, weapons, noise: (at, radius) => foes.forces.hear(at, { radius }), notify: words => loot.notify(words) });
     globalThis.previewTakedowns = takedowns;
+    // The finisher (finisher.mjs): a boss's death or a stylish kill of hers slows time while the camera goes to the body, then to her.
+    globalThis.previewFinisher = previewFinisher(engine, { entity: person.entity, forces: foes.forces, moves, weapons });
     globalThis.previewEnemies = { ...foes, hazards, tryHazard, bringHere: (distance, id, options) => foes.bring(person.entity, distance, id, options) };   // (for the preview's tests and the console)
     const crowd = Math.min(12, Number(new URLSearchParams(location.search).get('enemies')) || 0);
     let bringOnEntry = 0, downFor = null;

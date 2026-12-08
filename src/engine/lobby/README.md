@@ -2,7 +2,7 @@
 
 The clock, the fixed timestep, pausing and slow motion, the update order (`input` → `beforePhysics` → `physics` → `afterPhysics` → `camera`, then `render(blend)`), and the loading of levels between ticks. The Lobby runs the clock, so it updates everything; nothing else may run its own loop.
 
-- `game-loop.mjs`: `gameLoop`, the loop itself: levels, systems and their hooks in order, pausing, entity lifetimes across level changes, start and stop. The engine (`src/engine/game-engine.mjs`) builds one and exposes it as `engine.lobby`.
+- `game-loop.mjs`: `gameLoop`, the loop itself: levels, systems and their hooks in order, pausing, slow motion (`slowTime`, through the clock's `timeScale` jack), entity lifetimes across level changes, start and stop. The engine (`src/engine/game-engine.mjs`) builds one and exposes it as `engine.lobby`.
 - `level-lobby.mjs`: `levelLobby`, the clock: fixed steps, the frame-rate limit, and the blend between steps (`engine.lobby.clock`).
 - `runtime/game-level.mjs`: `gameLevel`, the contract every level fills in.
 

@@ -434,3 +434,18 @@ test('the engine keeps its world clock and weather in every save, and a new game
     e.saves.load('one'); assert.equal(e.time.text(), '22:30'); assert.equal(e.weather.state, 'rain');
     e.dispose();
 });
+
+test('slow motion eases in, holds, eases back out on real time, stands still while paused, and can be ended early',async()=>{
+ const e=await ready(),scale=ms=>e.lobby.clock.jacks.timeScale(ms);
+ assert.equal(e.time_scale,1);
+ const end=e.slowTime(.25,{seconds:1,ramp_in:.1,ramp_out:.5});
+ assert.ok(Math.abs(scale(50)-.625)<1e-9,'half way in');
+ assert.ok(Math.abs(scale(50)-.25)<1e-9);assert.equal(e.time_scale,.25);
+ const resume=e.pause('menu');scale(5000);assert.equal(e.time_scale,.25,'paused: no real time passes');resume();
+ scale(950);assert.ok(Math.abs(e.time_scale-.25)<1e-9,'held for its second');
+ scale(300);assert.ok(Math.abs(e.time_scale-.625)<1e-9,'half way back out, on an S-curve');
+ scale(250);assert.equal(e.time_scale,1);
+ const stop=e.slowTime(.5);scale(16);assert.equal(e.time_scale,.5);stop(0);scale(16);assert.equal(e.time_scale,1,'ended at once');
+ assert.throws(()=>e.slowTime(0));assert.throws(()=>e.slowTime(.5,{seconds:-1}));
+ void end;e.dispose();
+});

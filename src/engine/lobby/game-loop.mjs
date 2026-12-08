@@ -28,7 +28,7 @@ export class gameLoop {
     #engine; #jacks; #world; #step; #controls; #ui; #audio; #damage; #decals; #camera; #render; #clock; #time; #weather; #played = 0;
     #levels = new Map(); #systems = new Map(); #active = null; #persistent = new Set();
     #running = false; #destroyed = false; #phase = 'idle'; #loading = false; #pauses = new Map();
-    #schedule; #cancel; #frame = null; #generation = 0;
+    #schedule; #cancel; #frame = null; #generation = 0; #slow = null; #scale = 1;
 
     /**
      * `engine` is what contexts call `engine`; `jacks` are `{basement, directory, penthouse, game}`;
@@ -53,8 +53,38 @@ export class gameLoop {
         this.#weather = weather instanceof worldWeather ? weather : new worldWeather(weather);
         this.#clock.plugIn({ isRunning: () => this.running, isPaused: () => this.paused || !this.active_level,
             beginFrame: () => { if(this.paused || !this.active_level)this.#pollControls(); },
-            simulateStep: () => this.updateState(), renderFrame: blend => this.render(blend),
+            simulateStep: () => this.updateState(), renderFrame: blend => this.render(blend), timeScale: ms => this.#timeScale(ms),
             scheduleNextFrame: () => this.#queueFrame() });
+    }
+    /**
+     * Slow motion: the game runs at `scale` (0.05..1) of its speed, eased in over `ramp_in` real seconds, held for
+     * `seconds`, then eased back out over `ramp_out` on an S-curve. The steps stay fixed and are spaced further apart.
+     * A new slow motion takes over from the one running. Returns `end(ramp_out)`, which eases back from wherever it is
+     * (0: at once). Real seconds pass only while the game is not paused.
+     */
+    slowTime(scale, { seconds = Infinity, ramp_in = 0, ramp_out = 0 } = {}) {
+        this.#live();
+        if (!(Number.isFinite(scale) && scale >= .05 && scale <= 1)) throw new RangeError('A slow motion scale is between 0.05 and 1');
+        for (const [name, value] of Object.entries({ seconds, ramp_in, ramp_out })) if (!(value >= 0)) throw new RangeError(`slowTime's ${name} is a number >= 0`);
+        const slow = { scale, from: this.#scale, age: 0, ramp_in, hold: seconds, ramp_out, ending: null };
+        this.#slow = slow;
+        return (out = ramp_out) => { if (this.#slow === slow && !slow.ending) slow.ending = { from: this.#scale, age: 0, ramp: out }; };
+    }
+    /** How fast the game runs now: 1, or less in a slow motion. */
+    get time_scale() { return this.#scale; }
+    #timeScale(ms) {
+        const s = this.#slow;
+        if (!s) return this.#scale = 1;
+        if (this.paused || !this.active_level) return this.#scale;
+        const t = ms / 1000;
+        if (!s.ending) {
+            s.age += t;
+            if (s.age < s.ramp_in + s.hold) { const k = s.ramp_in ? Math.min(1, s.age / s.ramp_in) : 1; return this.#scale = s.from + (s.scale - s.from) * k; }
+            s.ending = { from: s.scale, age: s.age - s.ramp_in - s.hold, ramp: s.ramp_out };   // (the time past the hold counts)
+        } else s.ending.age += t;
+        const e = s.ending, k = e.ramp ? Math.min(1, e.age / e.ramp) : 1;
+        if (k >= 1) { this.#slow = null; return this.#scale = 1; }
+        return this.#scale = e.from + (1 - e.from) * k * k * (3 - 2 * k);
     }
     /** The clock: fixed steps, frames drawn between them. */
     get clock() { return this.#clock; }

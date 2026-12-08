@@ -56,7 +56,7 @@ export function previewWeapons(engine, registry, person) {
     let queuedPunch = false;
     let guarding = false;
     let landing = null;   // a strike on its way: {left, weapon, haymaker}
-    let fists = null, takes = null;   // the game's knuckles and executions, once the preview has its enemies (fight)
+    let fists = null, takes = null, onFired = null;   // the game's knuckles and executions, once the preview has its enemies (fight)
 
     const aimDirection = () => released ?? controls.direction('aim');
     const melee = () => held?.get('effect') === 'slash' || held?.get('effect') === 'strike';
@@ -145,6 +145,7 @@ export function previewWeapons(engine, registry, person) {
     function fire() {
         const { effect, effect_scale, muzzle, projectile, color, trail, core, trail_color, streak_length } = held.data;
         hands.fired();   // (its kick rocks the body back, as far as the weapon's `kick`)
+        onFired?.();
         const position = held.toWorld(muzzle), rotation = held.rotation, elevation = held.world_elevation;
         engine.audio.playSound(held.get('shot_sound', 'sounds:shoot'), { at: position });
         const look = { values: { color, core } };
@@ -204,6 +205,10 @@ export function previewWeapons(engine, registry, person) {
         releaseShot(direction) { released = direction; },
         /** The game's knuckles and executions to fight with (knuckles.mjs, executions.mjs). */
         fight(with_fists, with_takes) { fists = with_fists; takes = with_takes; },
+        /** `fn()` on every shot she fires (a finisher is cut short by one). */
+        whenFired(fn) { onFired = fn; },
+        /** The colour of what she holds (a finisher's glitter), or null. */
+        get color() { return held?.get('color') ?? null; },
         /** A blade in hand (an execution's reach and its draw-cut). */
         get blade() { return !!bladeClip(); },
         attach(context) {
