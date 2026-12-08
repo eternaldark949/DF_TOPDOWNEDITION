@@ -45,6 +45,12 @@ test('the render system keeps its stacks between frames, reads presets from the 
  class NoGrain extends Capture{constructor(){super();this.capabilities=this.capabilities.filter(c=>c!=='effect:grain');}}
  render.registerRenderer('nograin',NoGrain);await render.setRenderer('nograin',{surface:{}});render.beginFrame().submit({type:'shape',layer:4,geometry:{type:'rect',size:[4,4]},position:[0,0],material:{fill:'#fff'}});
  assert.throws(()=>render.endFrame(),/capability unavailable: effect:grain/);
+ // slots: a second stack is drawn after the first, and each is set and emptied alone
+ render.setEffects([{type:'grade',saturation:0}],{slot:'sight'});
+ assert.deepEqual(render.getEffects().frame.map(e=>e.type),['grade','vignette','grade']);
+ render.setEffects([{type:'vignette'}]);assert.deepEqual(render.getEffects().frame.map(e=>e.type),['vignette','grade'],'the main slot replaced, the sight kept');
+ render.setEffects(null,{slot:'sight'});assert.deepEqual(render.getEffects().frame.map(e=>e.type),['vignette']);
+ assert.throws(()=>render.setEffects(null,{slot:''}));
  render.setLayerEffects(4,null);render.setEffects(null);assert.deepEqual(render.getEffects(),{frame:[],layers:{}});render.dispose();
 });
 

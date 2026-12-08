@@ -43,6 +43,8 @@ export class mapLevel extends gameLevel {
         this.lighting = !!prepared.definition.switches?.lighting;
         this.night = prepared.definition.night ? readNight(prepared.definition.night) : this.lighting ? readNight({}) : null;
         this.night_on = false; this.night_amount = 1;
+        // A game's sight thins the dark it draws (0 none of it, 1 all): night vision lifts it; the frame effects stay.
+        this.night_scale ??= 1;
         // With the map's `day_night` switch its night follows the world's clock: on while the clock's darkness is
         // above nothing, laid at that darkness (a dusk deepens into the night, a dawn lifts it).
         this.day_night = !!(prepared.definition.switches?.day_night && this.night);
@@ -158,7 +160,7 @@ export class mapLevel extends gameLevel {
         const render = context.basement.render; if (!render) return;
         if (this.night_on) {
             const view = context.basement.camera?.getVisibleBounds({ blend, margin: 64 }) ?? null;
-            render.drawNight({ tint: this.night.tint, scale: this.night.scale, glare: this.night.glare, amount: this.day_night ? this.night_amount : 1, grids: this.light_grid?.grids(view) ?? [], lights: this.light_grid?.liveLights() ?? [], areas: this.nightAreas(context), blend });
+            render.drawNight({ tint: this.night.tint, scale: this.night.scale, glare: this.night.glare, amount: (this.day_night ? this.night_amount : 1) * Math.max(0, Math.min(1, this.night_scale ?? 1)), grids: this.light_grid?.grids(view) ?? [], lights: this.light_grid?.liveLights() ?? [], areas: this.nightAreas(context), blend });
         }
         if (this.particles?.length) render.drawParticles({ blend });
     }

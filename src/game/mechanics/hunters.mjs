@@ -70,7 +70,7 @@ export class hunterBrain extends gunnerBrain {
     }
 
     /** A haymaker (or a spill): nothing for `seconds`, and whatever she was winding up is lost. */
-    stagger(seconds) { this.staggered = Math.max(this.staggered, seconds); this.tell = null; this.telegraph = null; this.motor?.stopMovement(); }
+    stagger(seconds) { super.stagger(seconds); this.tell = null; }
     struck(from) { super.struck(from); this.#hit = true; }
     /** Lilitu remembers where she last heard her (her sigils go there). */
     hear(at, strength = 1) { const heard = super.hear(at, strength); if (heard || this.state === 'alert') this.#heard = { at: [...at], t: this.#t }; return heard; }

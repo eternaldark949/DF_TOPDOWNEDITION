@@ -55,8 +55,8 @@ export function previewWeapons(engine, registry, person) {
     let comboStep = 0;
     let queuedPunch = false;
     let guarding = false;
-    let landing = null;   // a strike on its way: {left, weapon, multiplier}
-    let punches = 0;
+    let landing = null;   // a strike on its way: {left, weapon, haymaker}
+    let fists = null, takes = null, onFired = null, quick = null;   // (quick: the game's quick draw, once armed it holds the gun)   // the game's knuckles and executions, once the preview has its enemies (fight)
 
     const aimDirection = () => released ?? controls.direction('aim');
     const melee = () => held?.get('effect') === 'slash' || held?.get('effect') === 'strike';
@@ -85,7 +85,21 @@ export function previewWeapons(engine, registry, person) {
         guarding = false;
     }
 
+    const facingNow = () => { const aim = aimDirection(); return aim.some(Boolean) ? Math.atan2(aim[1], aim[0]) : walker.rotation; };
+    // from behind, quietly, a press takes them (executions.mjs): a strike to the neck, or a blade's draw-cut
+    function tryExecution() {
+        if (!takes || (held && !melee())) return false;
+        const blade = bladeClip(), target = takes.target({ blade: !!blade });
+        if (!target || !takes.execute(target, { blade: !!blade })) return false;
+        attack = blade ? blade + '_right' : 'unarmed_cross';
+        hands.strike(attack, { fade: .025 });
+        if (blade) engine.audio.playSound('sounds:slash', { at: walker.position });
+        queuedPunch = false; sincePunch = 0; cooldown = .45;
+        return true;
+    }
+
     function startAttack() {
+        if (tryExecution()) return;
         if (!held) {
             if (sincePunch > COMBO_WINDOW) comboStep = 0;
             attack = UNARMED_COMBO[comboStep];
@@ -93,7 +107,8 @@ export function previewWeapons(engine, registry, person) {
             queuedPunch = false;
             sincePunch = 0;
             hands.strike(attack, { fade: .025 });
-            landing = { left: LANDS, weapon: FISTS, multiplier: 1 };
+            fists?.punch(FISTS, facingNow());
+            landing = { left: LANDS, weapon: FISTS, haymaker: false };
             return;
         }
         // a weapon with a combo throws its punches in turn (starting over after a pause of `combo_reset` s); a blade swings left and right
@@ -115,10 +130,9 @@ export function previewWeapons(engine, registry, person) {
         // from a guard like the knuckles' the punch eases in from it and back out (`strike_ease` s)
         const ease = held.get('strike_ease', 0);
         hands.strike(attack, { fade: ease, ease });
-        // the hit lands a moment in; every `haymaker_every`-th punch of a fist weapon is a haymaker
-        punches++;
-        const data = held.data, haymaker = data.haymaker_every && punches % data.haymaker_every === 0;
-        landing = { left: LANDS + ease, weapon: data, multiplier: haymaker ? data.haymaker : 1 };
+        // the hit lands a moment in; every `haymaker_every`-th punch of a fist weapon is a haymaker (knuckles.mjs, which steps her in too)
+        const data = held.data, haymaker = fists ? fists.punch(data, facingNow()).haymaker : false;
+        landing = { left: LANDS + ease, weapon: data, haymaker };
         if (blade) engine.audio.playSound('sounds:slash', { at: walker.position });   // a blade through the air
         cooldown = held?.get('fire_interval', .25) ?? .25;
         activeTrace = meleeTrace(engine, walker, physics.rigs.getAnchor(walker, hand), profile);
@@ -128,10 +142,14 @@ export function previewWeapons(engine, registry, person) {
         meleeTraces.add(activeTrace);
     }
 
-    function fire() {
+    // (a quick draw fires along its release before the gun is up: from just ahead of her, that way)
+    function fire(angle = null) {
         const { effect, effect_scale, muzzle, projectile, color, trail, core, trail_color, streak_length } = held.data;
         hands.fired();   // (its kick rocks the body back, as far as the weapon's `kick`)
-        const position = held.toWorld(muzzle), rotation = held.rotation, elevation = held.world_elevation;
+        onFired?.();
+        const quickShot = angle !== null;
+        const position = quickShot ? [walker.position[0] + Math.cos(angle) * 20, walker.position[1] + Math.sin(angle) * 20] : held.toWorld(muzzle);
+        const rotation = quickShot ? angle : held.rotation, elevation = held.world_elevation;
         engine.audio.playSound(held.get('shot_sound', 'sounds:shoot'), { at: position });
         const look = { values: { color, core } };
         const flash = engine.createEntity({ template: 'weapons:' + effect, position, rotation, elevation, look: { ...look, scale: effect_scale } });
@@ -188,6 +206,27 @@ export function previewWeapons(engine, registry, person) {
         /** The carrier: the body's side of carrying, drawing and using the weapon. */
         hands,
         releaseShot(direction) { released = direction; },
+        /** The game's knuckles and executions to fight with (knuckles.mjs, executions.mjs). */
+        fight(with_fists, with_takes) { fists = with_fists; takes = with_takes; },
+        /** The game's quick draw (quick-draw.mjs) on this weapon: its draw, shot and holster are these hands'. */
+        quickDrawWith(make) {
+            quick = make({ draw: angle => { physics.updateBody(walker, { rotation: angle }); hands.draw(); },
+                fire: angle => { if (held && !melee()) { fire(angle); cooldown = held.get('fire_interval', .25); } },
+                holster: () => hands.stow(), wait: () => cooldown });
+            return quick;
+        },
+        /** A gun that fires rounds in hand (not a blade, not the knuckles): what a quick draw needs. */
+        get gun() { return !!held && !melee(); },
+        /** A sniper in hand, drawn: what the scope needs. */
+        get sniper() { return !!held && /^sniper/.test(selection) && hands.inHand; },
+        /** Where her next round leaves from and which way (the scope's lane). */
+        shot() { if (!held) return null; const aim = aimDirection(); return { from: held.toWorld(held.data.muzzle), angle: aim.some(Boolean) ? Math.atan2(aim[1], aim[0]) : walker.rotation }; },
+        /** `fn()` on every shot she fires (a finisher is cut short by one). */
+        whenFired(fn) { onFired = fn; },
+        /** The colour of what she holds (a finisher's glitter), or null. */
+        get color() { return held?.get('color') ?? null; },
+        /** A blade in hand (an execution's reach and its draw-cut). */
+        get blade() { return !!bladeClip(); },
         attach(context) {
             context.defer(ui.on('preview_fire', () => { requested = true; }));
             context.defer(physics.on('projectileHit', ({ body, world_point, sensor_only }) => {
@@ -205,6 +244,12 @@ export function previewWeapons(engine, registry, person) {
             const aiming = aimDirection().some(Boolean);
             const attackHeld = controls.active('preview_fire') || (aiming && controls.active('aim_fire'));
             // aiming or attacking with the weapon put away draws it
+            // armed for a quick draw, a press is its release (quick-draw.mjs): the gun stays put until then
+            if (quick?.armed) {
+                if (requested && quick.phase === 'ready') quick.request(facingNow());
+                requested = false; hands.aim(false);
+                return;
+            }
             if (held && wanted === selection && (aiming || attackHeld || requested) && (stage === 'holstered' || stage === 'releasing' || stage === 'stowing')) hands.draw();
             hands.aim(aiming);
             if (!held) {
@@ -222,8 +267,9 @@ export function previewWeapons(engine, registry, person) {
         afterPhysics(context, seconds) {
             sincePunch += seconds;
             if (landing && (landing.left -= seconds) <= 0) {
-                const aim = aimDirection();
-                meleeStrike(engine, walker, landing.weapon, { facing: aim.some(Boolean) ? Math.atan2(aim[1], aim[0]) : walker.rotation, multiplier: landing.multiplier });
+                const facing = facingNow();
+                if (fists) fists.land(landing.weapon, { facing, haymaker: landing.haymaker });
+                else meleeStrike(engine, walker, landing.weapon, { facing, multiplier: landing.haymaker ? landing.weapon.haymaker ?? 1 : 1 });
                 landing = null;
             }
             for (const [effect, shot] of effects) {

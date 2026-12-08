@@ -14,10 +14,10 @@ const distance = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
  * Classic's ganger brain for one enemy. `think(seconds)` each step reads its target, moves its state and its
  * suspicion on, steers the body's motor and fires through `shoot(angle, {spread, at})`. Its fields are what a page
  * draws: `state`, `suspicion` (0..100), `telegraph` (`{angle, share}` while it lines up a shot, else null),
- * `investigate` (the last place it saw its target).
+ * `investigate` (the last place it saw its target), `seeing` (it saw her this step), `staggered` (seconds left of a stagger).
  */
 export class gunnerBrain {
-    state = 'idle'; suspicion = 0; telegraph = null; investigate = null;
+    state = 'idle'; suspicion = 0; telegraph = null; investigate = null; seeing = false; staggered = 0;
     #k; #physics; #entity; #target; #shoot; #random; #turn;
     #hold = 0; #cooldown = 0; #suppress = 0; #look = 0; #bumped = false; #interrupt = 0; #resist = 0;
     #home; #wander = null; #wander_wait = 0; #flank = null; #progress = null; #aim = null; #burst = 0; #gap = 0; #blocks;
@@ -50,10 +50,17 @@ export class gunnerBrain {
         this.#hold = this.#k.suspicion.bump_hold; this.investigate = [...at]; this.state = 'searching'; this.#progress = null; this.#look = 0;
         return true;
     }
+    /** A haymaker (or an execution's grip): nothing for `seconds`, and the shot it was lining up is lost, as classic's `_staggerUntil`. */
+    stagger(seconds) {
+        if (this.state === 'dead') return;
+        this.staggered = Math.max(this.staggered, seconds); this.telegraph = null; this.#aim = null; this.#burst = 0;
+        this.#cooldown = Math.max(this.#cooldown, this.#k.gun.telegraph + .02); this.motor?.stopMovement();
+    }
     die() { this.state = 'dead'; this.telegraph = null; this.#burst = 0; this.motor?.stopMovement(); }
 
     think(seconds) {
         if (this.state === 'dead') return;
+        if (this.staggered > 0) { this.staggered = Math.max(0, this.staggered - seconds); this.seeing = false; this.motor?.stopMovement(); return; }
         const k = this.#k, me = this.#entity, target = this.#target();
         this.#interrupt = Math.max(0, this.#interrupt - seconds); this.#resist = Math.max(0, this.#resist - seconds);
         const interrupted = this.#interrupt > 0;
@@ -63,7 +70,7 @@ export class gunnerBrain {
             seen = this.#physics.observeTarget(me, target, { near_range: range, fov: v.fov, personal_space: v.personal_space, touch_distance: v.touch });
             // (night vision, a hunter's: shadow does not hide her from it, and in the dark it still picks her out)
             const night = v.night ?? 0;
-            const visible = target.get('visible') !== false && (night > 0 || !target.get('hidden')), visibility = Math.max(target.get('visibility') ?? 1, night);
+            const visible = target.get('visible') !== false && (night > 0 || !target.get('hidden')), visibility = Math.max((target.get('visibility') ?? 1) * (target.get('visibility_scale') ?? 1), night);   // (`visibility_scale`: a sneak's crouch)
             const speed = Math.hypot(...(target.linear_velocity ?? [0, 0]));
             const sneaking = seen.behind && (target.get('sneaking') || (!night && target.get('hidden')) || (speed < 50 && visibility < .75));
             // bumped into from any side, in any light: he startles round to face it
@@ -82,6 +89,7 @@ export class gunnerBrain {
             }
             if (canSee) { this.investigate = seen.position; this.#flank = null; }
         }
+        this.seeing = canSee;
         if (!canSee && this.state !== 'suppressing') {
             if (this.#hold > 0) this.#hold -= seconds;
             else this.suspicion -= (this.state === 'searching' ? k.suspicion.search_drain : k.suspicion.drain) * seconds;

@@ -846,6 +846,21 @@
        }
       },
       {
+       "id": "finisher",
+       "type": "slider",
+       "text": "Finisher",
+       "class": "set-row",
+       "value": "{options.finisher}",
+       "choices": [{"value": "full", "text": "Full"}, {"value": "subtle", "text": "Subtle"}, {"value": "off", "text": "Off"}],
+       "animations": {
+        "enter": {
+         "name": "slide_up",
+         "seconds": 0.3,
+         "stagger": 0.03
+        }
+       }
+      },
+      {
        "id": "audio_label",
        "type": "label",
        "class": "set-section",
