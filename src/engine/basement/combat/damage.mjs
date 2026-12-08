@@ -16,7 +16,7 @@ const clamp01 = v => Math.min(1, Math.max(0, v));
 export const WOUND_TICK = .5;
 
 export class damageSystem {
-    #physics; #grace = new Map(); #wounds = new Map(); #listeners = new Map(); #guards = new Set(); #stats = { hits: 0, deaths: 0, refused: 0, blocked: 0 };
+    #physics; #grace = new Map(); #wounds = new Map(); #listeners = new Map(); #guards = new Set(); #adjusters = new Set(); #stats = { hits: 0, deaths: 0, refused: 0, blocked: 0 };
     /** Whether one team's hits land on its own side (default false). */
     friendly_fire = false;
 
@@ -44,6 +44,12 @@ export class damageSystem {
      * event. Returns the call that takes the guard away.
      */
     guard(fn) { if (typeof fn !== 'function') throw new TypeError('A guard is a function'); this.#guards.add(fn); return () => this.#guards.delete(fn); }
+    /**
+     * Adds an adjuster: `fn({target, amount, kind, from, at, direction})` sees every hit that got past the guards and
+     * returns a number that multiplies it (a shell that turns most of a shot, a weak spot that takes more), or nothing
+     * to leave it be. Armor and resist still apply after. Returns the call that takes it away.
+     */
+    adjust(fn) { if (typeof fn !== 'function') throw new TypeError('An adjuster is a function'); this.#adjusters.add(fn); return () => this.#adjusters.delete(fn); }
 
     /** Whether `target` can still be hurt: it has health, is not dead and is still in the world. */
     alive(target) { return !!target && !target.destroyed && Number.isFinite(target.get('health')) && !target.get('dead'); }
@@ -68,8 +74,13 @@ export class damageSystem {
             const asked = { target, amount: amount * crit, kind, from: from ?? null, at: at ? [at[0], at[1]] : [...target.position], direction: direction ? [direction[0], direction[1]] : null };
             for (const fn of [...this.#guards]) if (fn(asked) === true) { this.#stats.blocked++; this.#emit('blocked', asked); return null; }
         }
+        let scale = 1;
+        if (this.#adjusters.size) {
+            const asked = { target, amount: amount * crit, kind, from: from ?? null, at: at ? [at[0], at[1]] : [...target.position], direction: direction ? [direction[0], direction[1]] : null };
+            for (const fn of [...this.#adjusters]) { const m = fn(asked); if (Number.isFinite(m) && m >= 0) scale *= m; }
+        }
         const resist = target.get('resist')?.[kind] ?? 0;
-        const dealt = amount * crit * (1 - clamp01(target.get('armor') ?? 0)) * (1 - clamp01(resist));
+        const dealt = amount * crit * scale * (1 - clamp01(target.get('armor') ?? 0)) * (1 - clamp01(resist));
         const health = Math.max(0, target.get('health') - dealt);
         target.set('health', health);
         if (grace && target.get('hit_grace') > 0) this.#grace.set(target.entity_id, target.get('hit_grace'));

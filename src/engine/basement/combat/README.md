@@ -36,5 +36,6 @@ melee and bumps only.
 | `heal(target, amount)` / `revive(target, health?)` | Health back, never past `max_health`; a dead object back |
 | `alive(target)` / `graceOf(target)` | Whether it can be hurt; its grace left |
 | `guard(fn)` | `fn({target, amount, kind, from, at, direction})` sees every hit about to land (after grace and teams, before armor) and returns true to stop it: a shield, a ward, a dodge. Returns the call that takes it away |
+| `adjust(fn)` | `fn({target, amount, kind, from, at, direction})` sees every hit past the guards and returns a number that multiplies it (a shell that turns most of a shot, a weak spot that takes more), or nothing to leave it be; armor and resist apply after. Returns the call that takes it away |
 | `on('hit' \| 'death' \| 'blocked', fn)` | Hears `{target, from, amount, kind, at, direction, health, crit, killed}` as it happens; `entity.on` hears the same on the object, with the next step's events |
 | `updateState(seconds)` | Grace and wounds; the Lobby calls it after physics |

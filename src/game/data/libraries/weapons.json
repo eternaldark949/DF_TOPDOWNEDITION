@@ -397,6 +397,20 @@
     "core": "#fff5dc"
    }
   },
+  "drone_bolt": {
+   "extends": "engine:decoration",
+   "data": {
+    "damage": 10,
+    "label": "Drone Bolt",
+    "muzzle": [0,0],
+    "color": "#a469ff",
+    "trail_color": "#a469ff",
+    "streak_length": 12.0,
+    "projectile": "weapons:round",
+    "trail": "weapons:trail_tracer",
+    "core": "#efe4ff"
+   }
+  },
   "rifle_rb98": {
    "extends": "engine:decoration",
    "assets": {

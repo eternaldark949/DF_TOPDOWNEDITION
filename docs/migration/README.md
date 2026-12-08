@@ -21,8 +21,8 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 
 | Status | Files | Lines | Meaning |
 |---|---:|---:|---|
-| `replaced` | 29 | 11,990 | A Basement/Directory replacement exists. Switch the remaining callers, then delete. |
-| `partly` | 59 | 27,073 | Part of it has a new home; the rest still needs porting. |
+| `replaced` | 28 | 11,732 | A Basement/Directory replacement exists. Switch the remaining callers, then delete. |
+| `partly` | 60 | 27,331 | Part of it has a new home; the rest still needs porting. |
 | `to_build` | 7 | 6,661 | No new home yet. The Basement or Directory service must be built first. |
 | `art` | 53 | 21,131 | Drawing code. Convert to appearance producers that submit render packets. |
 | `game_logic` | 64 | 21,394 | Game rules or UI that stay, but must run on the new runtime and native entities. |
@@ -141,7 +141,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/presentation/classic-actor-packets.js` | 9 | art | `art` | actor appearance packets |  |
 | `classic/entities/enemies.js` | 1878 | entities | `partly` | src/game/mechanics/enemies.mjs (enemies:* records; the ganger as the gunnerBrain), damage through basement/combat | The ganger is ported (states, suspicion, telegraph, lead, suppression, search). Its room sweep, the Gatling Gunner, Velvet Cat, RestrictedZone, HordeGauntlet and LastKnownMarker still classic. |
 | `classic/entities/hunters.js` | 340 | entities | `replaced` | game/entities/hunter.mjs, demoness.mjs |  |
-| `classic/entities/drones.js` | 258 | entities | `replaced` | game/entities/drone.mjs |  |
+| `classic/entities/drones.js` | 258 | entities | `partly` | src/game/mechanics/drones.mjs (enemies:drone; the droneBrain played by enemyForces) | The three drones' flight, shell, bolts and moves (lance, grapple, beam) are ported. Its drawing is the preview's (classic's packets were not kept); the Resonance credit for the killer and the Double Nights ambush still classic. |
 | `classic/presentation/marionette.js` | 107 | art | `art` | actor appearance packets |  |
 | `classic/entities/marionettes.js` | 126 | entities | `replaced` | game/entities/marionette.mjs |  |
 | `classic/buildings/building-v1.js` | 229 | buildings | `art` | compound statics + building appearance packets |  |

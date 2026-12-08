@@ -548,9 +548,9 @@
  {
   "file": "classic/entities/drones.js",
   "area": "entities",
-  "status": "replaced",
-  "target": "game/entities/drone.mjs",
-  "note": ""
+  "status": "partly",
+  "target": "src/game/mechanics/drones.mjs (enemies:drone; the droneBrain played by enemyForces)",
+  "note": "The three drones' flight, shell, bolts and moves (lance, grapple, beam) are ported. Its drawing is the preview's (classic's packets were not kept); the Resonance credit for the killer and the Double Nights ambush still classic."
  },
  {
   "file": "classic/presentation/marionette.js",

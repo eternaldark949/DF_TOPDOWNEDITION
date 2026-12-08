@@ -45,6 +45,31 @@
     {"shirt": "#3a3a44", "trousers": "#22222a", "shoes": "#111111", "hair": "#0a0a0a"}
    ]
   },
+  "drone": {
+   "kind": "enemy",
+   "label": "Drone",
+   "brain": "drone",
+   "team": "hostile",
+   "health": 110,
+   "hit_grace": 0.25,
+   "blood": "oil",
+   "radius": 20,
+   "weapon": "weapons:drone_bolt",
+   "drone": {
+    "shell": {"armor": 0.3, "open": 0.7, "blade": 0.6, "eye": 1.8, "eye_radius": 10, "eye_forward": 15},
+    "flight": {"descent": 0.9, "rise": 0.6, "lost": 5, "land_hit": 10, "land_radius": 48, "land_push": 40, "drop_near": 130, "drop_far": 220, "lift": 7},
+    "speeds": {"keep": 84, "strafe": 170},
+    "bolt": {"every": 2.2, "tell": 0.25, "range": 500},
+    "lance": {"every": 4.5, "range": 330, "tell": 0.65, "lock": 0.15, "speed": 630, "distance": 400, "hit": 18, "burn_dps": 6, "burn_seconds": 2.5, "recover": 1, "push": 40},
+    "grapple": {"every": 6.5, "range": 320, "tell": 0.5, "speed": 630, "hit": 6, "pull": 120, "seconds": 2.4, "tick": 0.5, "tick_damage": 4, "hold": 64, "catch": 18},
+    "beam": {"every": 5.5, "range": 640, "charge": 1.2, "lock": 0.2, "fire": 0.3, "hit": 22, "width": 15, "burn_dps": 4, "burn_seconds": 1.5}
+   },
+   "variants": {
+    "lancer": {"move": "lance", "keep": 230, "bolts": true},
+    "grappler": {"move": "grapple", "keep": 210, "bolts": true},
+    "seer": {"move": "beam", "keep": 330, "bolts": false}
+   }
+  },
   "elites": {
    "kind": "enemy_elites",
    "ward_arc": 1.05,

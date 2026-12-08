@@ -510,7 +510,8 @@ A map level plays its map's `audio` section for you (see [Map levels](#map-level
 `resist`, `team` and `hit_grace` properties say how it takes it. A projectile with a `damage` property deals it on
 contact. Hits and deaths are `hit` and `death` events on the object (`entity.on('hit')`) and on the system
 (`engine.damage.on('death')`). Wounds (`afflict`) tick on the game's clock; the Lobby steps it after physics. A
-guard (`engine.damage.guard(fn)`) sees each hit before it lands and can stop it (a `blocked` event): a ward, a shield.
+guard (`engine.damage.guard(fn)`) sees each hit before it lands and can stop it (a `blocked` event): a ward, a shield. An adjuster (`engine.damage.adjust(fn)`) returns a multiplier
+for each hit that gets past them: a shell that turns most of a shot, a weak spot that takes more.
 
 ```js
 engine.damage.damage(enemy, { amount: 28, kind: 'cut', from: player, at: point, direction, push: 60 });

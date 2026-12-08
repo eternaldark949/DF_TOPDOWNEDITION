@@ -207,6 +207,23 @@ are the source; edit them, not the classic data.
   420 sight, closing to 260, both made up as classic's gunner always knew where she was. `elites` (`kind:
   enemy_elites`, classic's `elites`): `marks` `armored` (`resist` bleed and burn 0.5), `swift` (`speed` 1.3) and
   `warded` (`ward` 0.6 of its health), each with its `label` and `color`, and `ward_arc` 1.05 rad either side of its front.
+  `drone` (brain `drone`, read by `src/game/mechanics/drones.mjs`; classic's `drone` and `drone_kinds`): health 110, radius 20,
+  `hit_grace` 0.25 s (15 frames), `blood` `oil`, `weapon` `weapons:drone_bolt` (a violet bolt of 10, outside the catalog: no
+  one carries it). `drone.shell`: the share of a hit it takes, `armor` 0.3 on the shell, `open` 0.7 in the second after a
+  dive, `blade` 0.6 for a cut, blunt or pierce, `eye` 1.8 within `eye_radius` 10 (+5) of its eye `eye_forward` 15 ahead.
+  `drone.flight`: `descent` 0.9 s and `rise` 0.6 s, `lost` 5 s out of sight before it rises, landing on anyone within
+  `land_radius` 48 for `land_hit` 10 (`land_push` 40), coming down `drop_near` 130 to `drop_far` 220 from her, hanging `lift`
+  7 px over its shadow. `drone.speeds` (px/s): `keep` 84 holding its distance, `strafe` 170 sliding round for a line (both
+  made up from classic's 0.2 and 0.4 px/frame² pushes against 0.9 drag, scaled like the walkers). `drone.bolt`: `every` 2.2
+  s (0.8–1.2 of it), `tell` 0.25 s, within `range` 500. `drone.lance`: `every` 4.5 s, `range` 330, `tell` 0.65 s locking for
+  the last `lock` 0.15, a dive at `speed` 630 (classic's 15 px/frame scaled) for `distance` 400, `hit` 18 and a burn of
+  `burn_dps` 6 for `burn_seconds` 2.5, `push` 40, then `recover` 1 s open. `drone.grapple`: `every` 6.5 s, `range` 320,
+  `tell` 0.5 s, the tether flying at `speed` 630 and catching within `catch` 18 for `hit` 6, then holding `seconds` 2.4,
+  hauling her at `pull` 120 px/s (made up) while she is beyond `hold` 64, `tick_damage` 4 every `tick` 0.5 s. `drone.beam`:
+  `every` 5.5 s, `range` 640, `charge` 1.2 s locking for the last `lock` 0.2, shown for `fire` 0.3 s, `hit` 22 within
+  `width` 15 of its line, through walls, and a burn of `burn_dps` 4 for `burn_seconds` 1.5. `variants`: each drone kind's
+  `move` (`lance`, `grapple` or `beam`), the distance it `keep`s (lancer 230, grappler 210, seer 330) and whether it fires
+  `bolts` (not the seer); a spawn names one or gets one at random.
 - `libraries/combat.json`: `marks` (`kind: combat_marks`, read by `src/game/mechanics/marks.mjs`), how fighting marks the
   world, after classic's combat-fx and DecalSystem: marks last `seconds` 30 and fade from `fade_start` 0.7 of that;
   `blood` kinds as classic's BLOOD_KINDS, each `{drop, decal, sheen?}` in "r, g, b" (`red`, `ink`, `oil`, and `wine`,

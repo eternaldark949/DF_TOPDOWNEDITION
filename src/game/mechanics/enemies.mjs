@@ -15,7 +15,10 @@
 // the gun in its hand.
 
 import { readComponents } from '../../engine/basement/physics/index.mjs';
+import { droneBrain, readDrone } from './drones.mjs';
 
+/** The brains an enemy record can name: classic's ganger (`gunner`) and its drones (`drone`, drones.mjs). */
+export const BRAINS = ['gunner', 'drone'];
 export const ENEMY_STATES = ['idle', 'suspicious', 'alert', 'suppressing', 'searching', 'dead'];
 const TAU = Math.PI * 2;
 const FALLBACK_SPEED = 780;   // (a round's speed when its template gives none)
@@ -26,11 +29,12 @@ const atLeast0 = (value, where) => { if (!(Number.isFinite(value) && value >= 0)
 /** Checks an `enemy` record and returns it: `{brain, team, health, radius, weapon, vision, speeds, ranges, gun, suspicion, looks?}`. */
 export function readEnemy(record, where = 'enemy') {
     if (!record || record.kind !== 'enemy') throw new TypeError(`${where} is not an enemy record`);
-    if (record.brain !== 'gunner') throw new TypeError(`${where}.brain: the brains are 'gunner'`);
+    if (!BRAINS.includes(record.brain)) throw new TypeError(`${where}.brain: the brains are ${BRAINS.map(b => `'${b}'`).join(', ')}`);
     if (typeof record.team !== 'string' || !record.team) throw new TypeError(`${where}.team is a name`);
     positive(record.health, `${where}.health`); positive(record.radius, `${where}.radius`); atLeast0(record.hit_grace ?? 0, `${where}.hit_grace`);
     if (record.blood !== undefined && typeof record.blood !== 'string') throw new TypeError(`${where}.blood names a blood kind`);
     if (typeof record.weapon !== 'string') throw new TypeError(`${where}.weapon is a weapon template id`);
+    if (record.brain === 'drone') return readDrone(record, where);
     const fields = { vision: ['range', 'fov', 'personal_space', 'touch'], speeds: ['wander', 'search', 'chase', 'back_off'], ranges: ['close_in', 'back_off', 'arrive', 'wander'],
         gun: ['interval', 'jitter', 'spread', 'telegraph', 'suppress_interval'], suspicion: ['close', 'sight', 'hold', 'bump_hold', 'drain', 'search_drain', 'suppress', 'look', 'give_up'] };
     for (const [group, names] of Object.entries(fields)) {
@@ -238,8 +242,9 @@ export class gunnerBrain {
  * The game's enemies on `engine`, fighting `target()` (the player's entity). Registers the system `enemies`, which
  * runs every brain before physics and each body after it, and clears them when the level is left. `makeBody(kind,
  * at, rotation, look)` makes a body (`{entity, remove, updateState?(seconds, enemy), muzzle?(), fired?(round)}`);
- * by default a character circle. Returns its calls: `spawn(id, at, {rotation, weapon})`, `list()`, `hear(at,
- * {radius, strength})`, `clear()`, `on('spawned' | 'shot' | 'state' | 'death', fn)`.
+ * by default a character circle. Returns its calls: `spawn(id, at, {rotation, weapon, elite, variant})`, `list()`, `hear(at,
+ * {radius, strength})`, `clear()`, `on('spawned' | 'shot' | 'state' | 'death' | 'drone', fn)` (`drone`: `{enemy, event, ...}`,
+ * a drone's `landed`, `lance`, `impaled`, `grapple`, `grappled`, `broke_free`, `beam` or `rose`).
  */
 export function enemyForces({ engine, target, makeBody = null, random = Math.random, corpse_seconds = 1.5, blocks_sight = null, elites = 'enemies:elites' }) {
     const physics = engine.basement.physics, registry = engine.directory.assets, damage = engine.damage;
@@ -251,14 +256,20 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
 
     const eliteKinds = registry.listResources({ kind: 'enemy_elites' }).includes(elites) ? readElites(registry.getResource(elites), elites) : null;
     // a warded elite's ward turns shots from in front of it until it has taken its share of the elite's health
-    const stopWard = damage.guard(({ target: hurt, amount, kind, direction }) => {
+    const byEntity = new Map();
+    const stopWard = damage.guard(hit => {
+        if (byEntity.get(hit.target)?.brain.guard?.(hit)) return true;   // (a drone still up there)
+        const { target: hurt, amount, kind, direction } = hit;
         const ward = hurt.get('ward'); if (!(ward > 0) || kind !== 'shot' || !direction) return false;
         const from = Math.atan2(-direction[1], -direction[0]); let off = Math.abs(from - hurt.rotation) % TAU; if (off > Math.PI) off = TAU - off;
         if (off > hurt.get('ward_arc')) return false;
         hurt.set('ward', Math.max(0, ward - amount)); return true;
     });
 
-    function spawn(id, at, { rotation = random() * TAU, weapon = null, elite = null } = {}) {
+    // a brain's own say in a hit on it (a drone's shell and eye)
+    const stopAdjust = damage.adjust(hit => byEntity.get(hit.target)?.brain.adjust?.(hit));
+
+    function spawn(id, at, { rotation = random() * TAU, weapon = null, elite = null, variant = null } = {}) {
         let kind = kindOf(id);
         const mark = elite ? eliteKinds?.marks[elite] : null;
         if (elite && !mark) throw new TypeError(`No elite ${elite}`);
@@ -280,7 +291,14 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
         if (ring) entity.attach(ring);
         const round = gun.projectile ? registry.getTemplate(gun.projectile) : null;
         const enemy = { id, kind, body, entity, weapon: weapon_id, gun, elite, ring, dead_for: 0, brain: null, stops: [] };
-        enemy.brain = new gunnerBrain({ physics, entity, kind, random, blocks_sight, target: focus, turn_speed: body.turn_speed ?? 8, shoot: (angle, options) => shoot(enemy, angle, options) });
+        const fire = (angle, options) => shoot(enemy, angle, options);
+        if (kind.brain === 'drone') {
+            const kinds = Object.keys(kind.variants);
+            if (variant !== null && !kinds.includes(variant)) throw new TypeError(`${id} has no variant ${variant}`);
+            enemy.variant = variant ?? kinds[Math.floor(random() * kinds.length)];
+            enemy.brain = new droneBrain({ physics, damage, entity, kind, variant: enemy.variant, random, target: focus, shoot: fire, told: (event, packet) => emit('drone', { enemy, event, ...packet }) });
+        } else enemy.brain = new gunnerBrain({ physics, entity, kind, random, blocks_sight, target: focus, turn_speed: body.turn_speed ?? 8, shoot: fire });
+        byEntity.set(entity, enemy);
         enemy.brain.projectile_speed = round?.speed ?? FALLBACK_SPEED;
         enemy.stops.push(damage.on('hit', ({ target: hurt, from, kind: hurt_kind }) => {
             if (hurt !== entity) return;
@@ -314,8 +332,9 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
     function remove(enemy) {
         for (const stop of enemy.stops) stop();
         if (enemy.ring && !enemy.ring.destroyed) enemy.ring.destroy();
+        if (enemy.brain.state !== 'dead' && !enemy.entity.destroyed) enemy.brain.die();   // (a drone lets go of whoever it held)
         if (!enemy.entity.destroyed) enemy.body.remove();
-        enemies.delete(enemy);
+        enemies.delete(enemy); byEntity.delete(enemy.entity);
     }
 
     engine.registerSystem('enemies', {
@@ -342,7 +361,7 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
         spawn, clear,
         /** The elites' marks (`enemies:elites`): `{label, color, ...}` by name. */
         elites: () => eliteKinds?.marks ?? {},
-        dispose() { clear(); stopWard(); },
+        dispose() { clear(); stopWard(); stopAdjust(); },
         list: () => [...enemies],
         /** A noise at `at` heard by every enemy within `radius`, louder nearer. */
         hear(at, { radius = 200, strength = 1 } = {}) {

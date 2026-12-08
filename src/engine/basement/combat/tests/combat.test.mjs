@@ -76,6 +76,14 @@ test('a guard stops a hit before it lands, and says so', () => {
     assert.deepEqual(heard, [9]); assert.equal(target.get('health'), 22);
 });
 
+test('an adjuster scales a hit before armor, and can be taken away', () => {
+    const { physics, damage } = world(), target = body(physics, [0, 0], { armor: .5 });
+    const stop = damage.adjust(({ at }) => at && at[0] > 5 ? 2 : .25);
+    assert.equal(damage.damage(target, { amount: 8, at: [0, 0], grace: false }).amount, 1);
+    assert.equal(damage.damage(target, { amount: 8, at: [10, 0], grace: false }).amount, 8);
+    stop(); assert.equal(damage.damage(target, { amount: 8, at: [10, 0], grace: false }).amount, 4);
+});
+
 test('a wound renewed every step still ticks', () => {
     const { physics, damage } = world(), target = body(physics, [0, 0]);
     for (let i = 0; i < 60; i++) { damage.afflict(target, { kind: 'burn', dps: 8, seconds: 1.2 }); damage.afflict(target, { kind: 'burn', dps: 8, seconds: 1.2 }); step(physics, damage); }
