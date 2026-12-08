@@ -39,29 +39,34 @@ export function gameFlow({ engine, entity, maps, travel, notify = () => {}, labe
 
     /**
      * The lists the save pages read: `saves.slots` (every save to load, the autosave too, newest first) and
-     * `saves.write_slots` (a new save on top, then every numbered save to write over). A delete asks twice: the first
-     * press marks the save (`confirming`), the second takes it away.
+     * `saves.write_slots` (a new save on top, then every numbered save to write over). Deleting a save and saving over
+     * one each ask twice: the first press marks the save (`confirming` for a delete, `overwriting` for a save over it),
+     * the second does it. Pressing anything else's first press moves the mark.
      */
-    let confirming = null;
+    let pending = null;   // {action: 'delete' | 'overwrite', slot}
+    const marked = (action, slot) => pending?.action === action && pending.slot === slot;
     const name = slot => slot === AUTOSAVE ? 'Autosave' : `Save ${saveNumber(slot)}`;
     const written = () => saves.list().filter(entry => !entry.error && (saveNumber(entry.slot) || entry.slot === AUTOSAVE))
         .sort((a, b) => b.saved_at - a.saved_at || saveNumber(b.slot) - saveNumber(a.slot));   // newest first; in the same instant, the higher number
-    const row = entry => ({ slot: entry.slot, label: `${name(entry.slot)} · ${entry.label}`, can_delete: true, confirming: confirming === entry.slot,
-        delete_text: confirming === entry.slot ? 'Delete?' : '✕' });
+    const row = entry => mark({ slot: entry.slot, base_label: `${name(entry.slot)} · ${entry.label}`, can_delete: true });
+    /** Fills in an entry's words for the mark as it stands. */
+    function mark(entry) {
+        entry.confirming = marked('delete', entry.slot); entry.delete_text = entry.confirming ? 'Delete?' : '✕';
+        entry.overwriting = marked('overwrite', entry.slot); entry.label = entry.overwriting ? `Overwrite ${entry.base_label.split(' · ')[0]}?` : entry.base_label;
+        return entry;
+    }
     function showSlots() {
         const all = written();
         ui.setValue('saves', {
             can_save: !!engine.active_level,
             slots: all.map(row),
-            write_slots: [{ slot: NEW_SAVE, label: 'New Save', can_delete: false, confirming: false, delete_text: '' }, ...all.filter(entry => saveNumber(entry.slot)).map(row)]
+            write_slots: [{ slot: NEW_SAVE, label: 'New Save', base_label: 'New Save', can_delete: false, confirming: false, overwriting: false, delete_text: '' }, ...all.filter(entry => saveNumber(entry.slot)).map(row)]
         });
     }
-    /** Marks the save being deleted in the lists as they stand: changed in place, so the lists keep their focus. */
-    function markConfirming() {
-        for (const path of ['saves.slots', 'saves.write_slots']) for (const entry of ui.getValue(path) ?? []) {
-            if (!entry.can_delete) continue;
-            entry.confirming = entry.slot === confirming; entry.delete_text = entry.confirming ? 'Delete?' : '✕';
-        }
+    /** Marks the save waiting for its second press in the lists as they stand: changed in place, so the lists keep their focus. */
+    function markPending(next) {
+        pending = next;
+        for (const path of ['saves.slots', 'saves.write_slots']) for (const entry of ui.getValue(path) ?? []) if (entry.can_delete) mark(entry);
     }
     /** The slot a new save takes: one past the highest number written. */
     const nextSlot = () => `save_${Math.max(0, ...written().map(entry => saveNumber(entry.slot))) + 1}`;
@@ -87,13 +92,13 @@ export function gameFlow({ engine, entity, maps, travel, notify = () => {}, labe
         const target = slot === NEW_SAVE ? nextSlot() : slot;
         if (!saveNumber(target)) throw new TypeError(`${slot} is not a save slot`);
         saves.save(target, { label: label(), meta: { level: engine.active_level.level_id } });
-        confirming = null; showSlots();
+        pending = null; showSlots();
         return target;
     }
     /** Takes a save away (`AUTOSAVE` too). */
     function remove(slot) {
         if (!saveNumber(slot) && slot !== AUTOSAVE) throw new TypeError(`${slot} is not a save slot`);
-        saves.remove(slot); confirming = null; showSlots();
+        saves.remove(slot); pending = null; showSlots();
     }
     /** Loads `slot`: its map, then everything in it. Resolves whether it did (an empty or bad save changes nothing). */
     function load(slot) {
@@ -110,15 +115,17 @@ export function gameFlow({ engine, entity, maps, travel, notify = () => {}, labe
     ui.on('new_game', () => { newGame().catch(error => notify(String(error.message ?? error))); });
     ui.on('timeline_locked', ({ data }) => ui.setValue('title.notice', `TIMELINE ${data?.timeline ?? ''} LOCKED.`));
     ui.on('close', ({ screen }) => { if (screen === 'main.story') ui.setValue('title.notice', ''); });
-    ui.on('open', ({ screen }) => { if (screen === 'pause' || screen === 'pause.saves' || screen === 'pause.save') { confirming = null; showSlots(); } });
+    ui.on('open', ({ screen }) => { if (screen === 'pause' || screen === 'pause.saves' || screen === 'pause.save') { pending = null; showSlots(); } });
     ui.on('exit', () => notify('TERMINATING SESSION'));
     ui.on('save', ({ data }) => {
-        try { const slot = save(data?.slot ?? NEW_SAVE); if (slot) { closeMenus('pause.save'); notify(`MOMENT IMPRINTED · ${name(slot).toUpperCase()}`); } }
+        const slot = data?.slot ?? NEW_SAVE;
+        if (slot !== NEW_SAVE && saves.has(slot) && !marked('overwrite', slot)) { markPending({ action: 'overwrite', slot }); return; }
+        try { const written_to = save(slot); if (written_to) { closeMenus('pause.save'); notify(`MOMENT IMPRINTED · ${name(written_to).toUpperCase()}`); } }
         catch (error) { notify(`COULD NOT SAVE: ${error.message}`); }
     });
     ui.on('delete_save', ({ data }) => {
         const slot = data?.slot; if (!slot || slot === NEW_SAVE) return;
-        if (confirming !== slot) { confirming = slot; markConfirming(); return; }
+        if (!marked('delete', slot)) { markPending({ action: 'delete', slot }); return; }
         try { remove(slot); notify(`${name(slot).toUpperCase()} FADED`); } catch (error) { notify(`COULD NOT DELETE: ${error.message}`); }
     });
     ui.on('load', ({ data }) => {
