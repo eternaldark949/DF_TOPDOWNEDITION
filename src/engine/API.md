@@ -19,6 +19,8 @@ What the engine is meant to become is in [READ-FIRST/ENGINE-API.md](../../READ-F
   - [Camera](#camera)
   - [Controls](#controls)
   - [UI](#ui)
+  - [Saves](#saves)
+  - [Inventory and status effects](#inventory-and-status-effects)
 - [Lobby (LV1)](#lobby-lv1)
   - [The clock and pausing](#the-clock-and-pausing)
   - [The world's clock: time of day](#the-worlds-clock-time-of-day)
@@ -67,7 +69,7 @@ Each level plugs in through one jack. Every jack is frozen.
 
 | Jack | What it holds |
 |---|---|
-| `engine.basement` | The running systems: `physics`, `elements`, `rigs`, `motion`, `traffic`, `controls`, `camera`, `render`, `ui`, `audio`, and `units` (`engine.ui` is `basement.ui`, `engine.audio` is `basement.audio`) |
+| `engine.basement` | The running systems: `physics`, `elements`, `rigs`, `motion`, `traffic`, `controls`, `camera`, `render`, `ui`, `audio`, `saves`, and `units` (`engine.ui` is `basement.ui`, `engine.audio` is `basement.audio`) |
 | `engine.lobby` | The game loop: levels, systems, pausing and the clock (`lobby.clock`) |
 | `engine.directory` | The data functions (`assetLibrary`, `validateMapLayout`, `resolvePlacement`, …) plus `assets`, this engine's registry |
 | `engine.penthouse` | The prefabs: `createObject`, `objectPacket`, `humanoid`, `bodyValues`, `carrier` |
@@ -88,6 +90,7 @@ Levels and systems get a **context** with the same jacks (`context.basement`, `c
 | `engine.time` | The world's clock: date, time of day, the day's phase and how dark it is |
 | `engine.weather` | The world's weather: its state and intensity, fading from one to the next |
 | `engine.audio` | The sound: channels, sounds as data, the room's reverb, the music (see [Audio](#audio)); `new gameEngine({audio: {levels, duck, backend}})` sets it up |
+| `engine.saves` | The save service: sections, slots, `save`, `load` and `newGame` (see [Saves](#saves)); `new gameEngine({saves: {storage, prefix, version, migrations}})` sets it up |
 | `engine.registerLevel(id, LevelClass)` | Adds a level (a `gameLevel` subclass) |
 | `await engine.loadLevel(id, options)` | Leaves the current level and enters this one |
 | `engine.unloadLevel()` | Leaves the current level |
@@ -498,6 +501,63 @@ engine.audio.setLevel('music', .7);
 | `audio.setLevel(name, v)` / `audio.duck(on)` / `audio.musicBeat()` | Levels (`master`, `dialogue`, `music`, `sfx`), the music lowered, the track's beat |
 
 A map level plays its map's `audio` section for you (see [Map levels](#map-levels)). Reference: [Audio README](basement/audio/README.md).
+
+### Saves
+
+`engine.saves` is one save for the whole game. Each system that has something to keep registers a **section**: what to capture, how to restore it, and how to reset it for a new game. A save writes every section to a slot; a load checks every section before any changes, so a bad save changes nothing. The engine keeps the world's clock and weather itself.
+
+```js
+import { webStorage } from './engine/basement/saves/index.mjs';
+const engine = new gameEngine({ saves: { storage: webStorage(localStorage), prefix: 'mygame' } });
+engine.saves.section('wallet', { capture: () => ({ money }), restore: data => { money = data.money; }, reset: () => { money = 100; },
+    check: data => { if (!Number.isSafeInteger(data.money)) throw new TypeError('wallet: money is whole'); } });
+engine.saves.save('slot_1', { label: 'Downtown · 340', meta: { map: 'city' } });
+engine.saves.load('slot_1');          // or null for an empty slot
+engine.saves.newGame();               // every section back to its reset
+engine.saves.list();                  // [{slot, label, saved_at, meta}], newest first
+```
+
+| Call | What it does |
+| --- | --- |
+| `saves.section(name, {capture, restore, reset, check, version, migrations, order})` | Keeps a part of the game in every save; returns the call that removes it |
+| `saves.save(slot, {label, meta})` / `saves.load(slot)` / `saves.read(slot)` | Writes, restores, or reads without restoring |
+| `saves.capture()` / `saves.restore(save)` | The same in memory, without storage |
+| `saves.newGame()` | Resets every section |
+| `saves.list()` / `saves.has(slot)` / `saves.remove(slot)` | The slots written |
+| `saves.on('saved' \| 'loaded' \| 'new_game' \| 'removed', fn)` | Hears each one |
+
+Load between steps (from a UI event or a level change), never during `render`. Which map to load is the game's: keep it in a section or in `meta`, and call `engine.loadLevel` before `saves.load`.
+
+Reference: [Saves README](basement/saves/README.md).
+
+### Inventory and status effects
+
+Two small Basement tools for what someone carries and what is affecting them, both reading records from the Directory (`item` and `status_effect` resources) through a lookup you hand in, both with state as plain data for a save section.
+
+```js
+import { inventory } from './engine/basement/inventory/index.mjs';
+import { statusSystem } from './engine/basement/status/index.mjs';
+const lookup = kind => id => { const r = registry.getResource(id); return r.kind === kind ? r : null; };
+const bag = new inventory({ items: lookup('item') });
+bag.add('items:coin', 100); bag.add('items:pistol'); bag.equip('items:pistol');
+if (bag.spend('items:coin', 30)) bag.add('items:tea');
+
+const status = new statusSystem({ effects: lookup('status_effect') });
+engine.registerSystem('status', status);            // its afterPhysics steps it with the game
+status.apply('hero', 'status:rush');                // {speed: ×1.2} for its seconds
+const speed = status.value('hero', 'speed', 70);    // 84 while it holds
+engine.saves.section('hero.bag', { capture: () => bag.state(), check: s => bag.check(s), restore: s => bag.restore(s), reset: () => bag.restore(null) });
+```
+
+| Call | What it does |
+| --- | --- |
+| `bag.add(id, n)` / `remove` / `spend` / `count` / `has` / `room` / `entries({category})` | Counts within each item's `stack` (null: no limit) |
+| `bag.equip(id)` / `unequip(slot)` / `equipped(slot)` | One held item per slot, the slot its record names |
+| `status.apply(holder, id)` / `clear` / `has` / `active` | Effects by holder id, with `refresh`, `extend`, `stack` or `ignore` on a second application |
+| `status.value(holder, property, base)` | A property with every modifier applied |
+| `state` / `check` / `restore` on both | For a save |
+
+References: [Inventory README](basement/inventory/README.md), [Status README](basement/status/README.md).
 
 ---
 

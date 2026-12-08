@@ -1381,9 +1381,9 @@
  {
   "file": "classic/engine/save-load.js",
   "area": "saves",
-  "status": "to_build",
-  "target": "runtime-wide save envelope over physics snapshots",
-  "note": "Per-scene native saves exist; no game-wide envelope yet."
+  "status": "partly",
+  "target": "engine/basement/saves (saveSystem: sections, slots, migrations, checks, new game)",
+  "note": "The envelope is built; sections today: the world's clock and weather, the player's vitals, inventory and status effects (src/game/mechanics/player-state.mjs), and the preview's place and lost property. Story, phone, crew and settings sections come as those systems are written."
  },
  {
   "file": "classic/engine/map-loading.js",
@@ -1507,9 +1507,9 @@
  {
   "file": "classic/directory/new-game-state.js",
   "area": "saves",
-  "status": "game_logic",
-  "target": "new game state",
-  "note": ""
+  "status": "partly",
+  "target": "saves.newGame() (engine/basement/saves) and each section's reset; the player's start is src/game/data/libraries/player.json",
+  "note": "Player health, money, inventory and status effects, the world clock and weather reset natively. Story, missions, phone, crew, driving and the rest reset as those systems are written."
  },
  {
   "file": "classic/directory/world-session.js",

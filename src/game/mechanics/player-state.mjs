@@ -1,0 +1,126 @@
+// THE PLAYER'S STATE: health, money, what she carries and the status effects on her, kept in every save and put
+// back by New Game. It is game code on the engine: an inventory and the status system from the Basement, records
+// from the game's data (`player:start`, `items:*`, `status:*`), the player entity's own `health` and `max_health`
+// properties (the same ones damage uses on everyone), and the save sections that keep them. The HUD reads it as the
+// UI value `player`.
+import { inventory } from '../../engine/basement/inventory/index.mjs';
+import { statusSystem } from '../../engine/basement/status/index.mjs';
+
+const HOLDER = 'player';
+
+/**
+ * A list for the UI that stays the same array while it holds the same entries: the UI rebuilds a list (and plays its
+ * entries' entrances) only when it gets a new array, and reads an entry changed in place again. So a timer counting
+ * down changes the entry, and a new effect or item makes a new list.
+ */
+/** Seconds of the world's clock as the HUD writes them: "1h 59m", "12m", "<1m". */
+function clockLeft(seconds) {
+    const minutes = Math.floor(seconds / 60), h = Math.floor(minutes / 60), m = minutes % 60;
+    return h ? `${h}h ${String(m).padStart(2, '0')}m` : m ? `${m}m` : '<1m';
+}
+
+function steadyList() {
+    let last = [];
+    return next => {
+        if (next.length === last.length && next.every((entry, i) => entry.id === last[i].id)) { next.forEach((entry, i) => Object.assign(last[i], entry)); return last; }
+        return (last = next);
+    };
+}
+
+/** Looks up a record of `kind` by qualified id in the registry, or null (an id the data lacks, or of another kind). */
+const lookup = (registry, kind) => id => { try { const r = registry.getResource(id); return r?.kind === kind ? r : null; } catch { return null; } };
+
+/**
+ * The player's state on `engine`, for the player `entity`. `start` is the `player_start` record New Game puts back;
+ * `money` is the item that is money. Registers the system `player_state` (its effects run on the world's clock) and
+ * the save sections `player.vitals`, `player.inventory` and `player.status`, and provides the UI value `player`.
+ * Returns its calls.
+ */
+export function playerState({ engine, entity, start = 'player:start', money = 'items:personics' }) {
+    const registry = engine.directory.assets, ui = engine.ui, saves = engine.saves;
+    const begin = lookup(registry, 'player_start')(start);
+    if (!begin) throw new TypeError(`playerState: ${start} is not a player_start record`);
+    const bag = new inventory({ items: lookup(registry, 'item') });
+    const status = new statusSystem({ effects: lookup(registry, 'status_effect') });
+    bag.item(money);   // (refuses a money id the data lacks, now rather than at the first sale)
+    const listeners = new Map();
+    const emit = (event, payload) => { for (const fn of [...(listeners.get(event) ?? [])]) fn(payload); };
+
+    const health = () => entity.get('health') ?? 0, max_health = () => entity.get('max_health') ?? 0;
+    function setVitals({ health: hp, max_health: max }) {
+        if (!(Number.isFinite(max) && max > 0) || !(Number.isFinite(hp) && hp >= 0 && hp <= max)) throw new TypeError('player.vitals: is {health, max_health}, 0 <= health <= max_health');
+        entity.set('max_health', max); entity.set('health', hp);
+    }
+    function reset() {
+        setVitals(begin);
+        bag.restore({ items: begin.items ?? [], equipped: begin.equipped ?? {} });
+        status.restore(HOLDER, []);
+    }
+    reset();
+
+    saves.section('player.vitals', {
+        capture: () => ({ health: health(), max_health: max_health() }),
+        check: data => { if (!data || !(Number.isFinite(data.max_health) && data.max_health > 0) || !(Number.isFinite(data.health) && data.health >= 0 && data.health <= data.max_health)) throw new TypeError('player.vitals: is {health, max_health}, 0 <= health <= max_health'); },
+        restore: setVitals, reset: () => setVitals(begin)
+    });
+    saves.section('player.inventory', { capture: () => bag.state(), check: state => bag.check(state), restore: state => bag.restore(state), reset: () => bag.restore({ items: begin.items ?? [], equipped: begin.equipped ?? {} }) });
+    saves.section('player.status', { capture: () => status.state(HOLDER), check: state => status.check(state), restore: state => status.restore(HOLDER, state), reset: () => status.restore(HOLDER, []) });
+
+    status.on('expired', ({ id }) => emit('status_ended', { id, effect: status.effect(id) }));
+    // Effects last in world-clock time, as classic's buffs did (its durations were in-game minutes): a step of play
+    // moves them as far as it moves the world's clock, so they pause with the game and run fast with a fast clock.
+    engine.registerSystem('player_state', { afterPhysics(context, seconds) { status.updateState(seconds * engine.time.state().speed); } });
+
+    /** The status effects as the HUD shows them: those with a label, and how long each has left on the world's clock. */
+    const shown = () => status.active(HOLDER).filter(e => e.effect.label).map(e => ({ id: e.id, label: e.effect.label, color: e.effect.color ?? '#ffffff', icon: e.effect.icon, stacks: e.stacks,
+        left: e.left === null ? '' : clockLeft(e.left) }));
+    /** What she carries as the inventory page lists it: money first, then the rest in the order picked up. */
+    const carried = () => bag.entries().filter(e => e.id !== money).map(({ id, count, item }) => {
+        const worn = item.slot && bag.equipped(item.slot) === id;
+        return { id, icon: item.icon, name: item.name, count_text: item.stack === 1 ? '' : ` ×${count}`,
+            note: worn ? ' · equipped' : item.status ? ' · use' : '', usable: !!item.status };
+    });
+    const effects_list = steadyList(), items_list = steadyList();
+    ui.provide('player', () => {
+        const hp = health(), max = max_health();
+        return { health: hp, max_health: max, health_share: max ? hp / max : 0, money: bag.count(money), pp: bag.count(money), effects: effects_list(shown()), items: items_list(carried()) };
+    });
+
+    return {
+        inventory: bag, status, entity,
+        get health() { return health(); },
+        get max_health() { return max_health(); },
+        get money() { return bag.count(money); },
+        /** Adds `n` money. */
+        earn(n) { return bag.add(money, n); },
+        /** Takes `n` money if she has it. Returns whether she did. */
+        spend(n) { return bag.spend(money, n); },
+        /**
+         * Buys `item` at its price (or `price`), if she has the money and room. Returns whether she did. Nothing is
+         * taken when she cannot.
+         */
+        buy(item, { price = bag.item(item).price ?? 0 } = {}) {
+            if (bag.room(item) < 1 || !bag.has(money, price)) return false;
+            if (price) bag.spend(money, price);
+            bag.add(item);
+            return true;
+        },
+        /** Uses one of `item`: it is taken and its status effect given. Returns the effect's entry, or null if she has none. */
+        use(item) {
+            const { status: effect } = bag.item(item);
+            if (!effect || !bag.has(item)) return null;
+            bag.remove(item);
+            const entry = status.apply(HOLDER, effect);
+            emit('status_started', { id: effect, effect: status.effect(effect) });
+            return entry;
+        },
+        /** `property` as her status effects make it from `base` (her walking `speed`, say). */
+        value(property, base) { return status.value(HOLDER, property, base); },
+        /** Sets her health, kept within 0 and her max_health. */
+        setHealth(hp) { entity.set('health', Math.max(0, Math.min(max_health(), hp))); },
+        /** Puts everything back as a new game starts (the save service's newGame does this too). */
+        reset,
+        /** Hears `status_started` and `status_ended` (`{id, effect}`). Returns the call that stops listening. */
+        on(event, fn) { if (!listeners.has(event)) listeners.set(event, new Set()); listeners.get(event).add(fn); return () => listeners.get(event).delete(fn); }
+    };
+}

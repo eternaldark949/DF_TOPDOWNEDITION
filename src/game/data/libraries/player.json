@@ -1,0 +1,46 @@
+{
+ "library_id": "player",
+ "description": "The player's new-game state (classic's resetGameState, reference/classic/directory/new-game-state.js): health, what she carries and what is equipped. Read by the game's player state; New Game puts it back.",
+ "resources": {
+  "start": {
+   "kind": "player_start",
+   "health": 100,
+   "max_health": 100,
+   "items": [
+    [
+     "items:personics",
+     100
+    ],
+    [
+     "items:pistol_fpx",
+     1
+    ],
+    [
+     "items:sniper_sara",
+     1
+    ],
+    [
+     "items:rifle_rb98",
+     1
+    ],
+    [
+     "items:pistol_anavia",
+     1
+    ],
+    [
+     "items:sniper_sr86",
+     1
+    ],
+    [
+     "items:maiden_kukri",
+     1
+    ],
+    [
+     "items:blood_pact",
+     1
+    ]
+   ],
+   "equipped": {}
+  }
+ }
+}
