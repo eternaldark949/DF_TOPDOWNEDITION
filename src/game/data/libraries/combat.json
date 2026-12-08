@@ -22,6 +22,7 @@
   "censer_fire": {"kind": "hazard", "label": "Censer fire", "radius": 62, "seconds": 4, "burn": {"dps": 9, "seconds": 1.2}, "color": "255, 120, 40"},
   "smoke": {"kind": "hazard", "label": "Incense", "radius": 96, "seconds": 6, "blocks_sight": true, "color": "70, 62, 72"},
   "hymn": {"kind": "hazard", "label": "Hymn", "shape": "ring", "radius": 760, "seconds": 1.1, "band": 22, "hit": 10, "reveal": 2.5, "color": "255, 190, 80"},
+  "hook": {"kind": "hazard", "label": "Compline's hook", "shape": "hook", "radius": 20, "seconds": 3, "speed": 714, "range": 430, "hit": 8, "pull": 330, "hold": 0.6, "stop": 80, "color": "200, 120, 255"},
   "rite": {"kind": "hazard", "label": "Infernal Rite", "shape": "outside", "radius": 430, "radius_to": 140, "seconds": 8, "warn": 1, "burn": {"dps": 14, "seconds": 0.8}, "color": "220, 30, 40"}
  },
  "templates": {}

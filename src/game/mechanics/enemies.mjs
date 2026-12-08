@@ -16,9 +16,10 @@
 
 import { readComponents } from '../../engine/basement/physics/index.mjs';
 import { droneBrain, readDrone } from './drones.mjs';
+import { readWarden, wardenBrain } from './wardens.mjs';
 
-/** The brains an enemy record can name: classic's ganger (`gunner`) and its drones (`drone`, drones.mjs). */
-export const BRAINS = ['gunner', 'drone'];
+/** The brains an enemy record can name: classic's ganger (`gunner`), its drones (`drone`, drones.mjs) and the Sanctum's wardens (`warden`, wardens.mjs). */
+export const BRAINS = ['gunner', 'drone', 'warden'];
 export const ENEMY_STATES = ['idle', 'suspicious', 'alert', 'suppressing', 'searching', 'dead'];
 const TAU = Math.PI * 2;
 const FALLBACK_SPEED = 780;   // (a round's speed when its template gives none)
@@ -35,6 +36,7 @@ export function readEnemy(record, where = 'enemy') {
     if (record.blood !== undefined && typeof record.blood !== 'string') throw new TypeError(`${where}.blood names a blood kind`);
     if (typeof record.weapon !== 'string') throw new TypeError(`${where}.weapon is a weapon template id`);
     if (record.brain === 'drone') return readDrone(record, where);
+    if (record.brain === 'warden') return readWarden(record, where);
     const fields = { vision: ['range', 'fov', 'personal_space', 'touch'], speeds: ['wander', 'search', 'chase', 'back_off'], ranges: ['close_in', 'back_off', 'arrive', 'wander'],
         gun: ['interval', 'jitter', 'spread', 'telegraph', 'suppress_interval'], suspicion: ['close', 'sight', 'hold', 'bump_hold', 'drain', 'search_drain', 'suppress', 'look', 'give_up'] };
     for (const [group, names] of Object.entries(fields)) {
@@ -241,12 +243,13 @@ export class gunnerBrain {
 /**
  * The game's enemies on `engine`, fighting `target()` (the player's entity). Registers the system `enemies`, which
  * runs every brain before physics and each body after it, and clears them when the level is left. `makeBody(kind,
- * at, rotation, look)` makes a body (`{entity, remove, updateState?(seconds, enemy), muzzle?(), fired?(round)}`);
- * by default a character circle. Returns its calls: `spawn(id, at, {rotation, weapon, elite, variant})`, `list()`, `hear(at,
- * {radius, strength})`, `clear()`, `on('spawned' | 'shot' | 'state' | 'death' | 'drone', fn)` (`drone`: `{enemy, event, ...}`,
- * a drone's `landed`, `lance`, `impaled`, `grapple`, `grappled`, `broke_free`, `beam` or `rose`).
+ * at, rotation, look, weapon, variant)` makes a body (`{entity, remove, updateState?(seconds, enemy), muzzle?(), fired?(round)}`);
+ * by default a character circle. Returns its calls: `spawn(id, at, {rotation, weapon, elite, variant, slot, dormant})`, `list()`, `hear(at,
+ * {radius, strength})`, `clear()`, `on('spawned' | 'shot' | 'state' | 'death' | 'drone' | 'warden', fn)` (`drone`: `{enemy, event, ...}`,
+ * a drone's `landed`, `lance`, `impaled`, `grapple`, `grappled`, `broke_free`, `beam` or `rose`; `warden`: a warden's
+ * `woke`, `move` or `enraged`). `hazards` (a hazardField) is where the wardens lay their moves.
  */
-export function enemyForces({ engine, target, makeBody = null, random = Math.random, corpse_seconds = 1.5, blocks_sight = null, elites = 'enemies:elites' }) {
+export function enemyForces({ engine, target, makeBody = null, random = Math.random, corpse_seconds = 1.5, blocks_sight = null, elites = 'enemies:elites', hazards = null }) {
     const physics = engine.basement.physics, registry = engine.directory.assets, damage = engine.damage;
     const enemies = new Set(), listeners = new Map();
     const emit = (event, packet) => { for (const fn of [...(listeners.get(event) ?? [])]) fn(packet); };
@@ -269,7 +272,11 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
     // a brain's own say in a hit on it (a drone's shell and eye)
     const stopAdjust = damage.adjust(hit => byEntity.get(hit.target)?.brain.adjust?.(hit));
 
-    function spawn(id, at, { rotation = random() * TAU, weapon = null, elite = null, variant = null } = {}) {
+    // the wardens fight as one squad: in their slots' order, sharing who flanks
+    const squadShared = { flanker: null };
+    const squad = () => [...enemies].filter(e => e.kind.brain === 'warden' && e.brain.state !== 'dead').sort((a, b) => a.brain.slot - b.brain.slot).map(e => e.brain);
+
+    function spawn(id, at, { rotation = random() * TAU, weapon = null, elite = null, variant = null, slot = null, dormant = false } = {}) {
         let kind = kindOf(id);
         const mark = elite ? eliteKinds?.marks[elite] : null;
         if (elite && !mark) throw new TypeError(`No elite ${elite}`);
@@ -277,7 +284,14 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
         if (mark?.speed) kind = { ...kind, speeds: Object.fromEntries(Object.entries(kind.speeds).map(([name, v]) => [name, v * mark.speed])) };
         const weapon_id = weapon ?? kind.weapon, gun = registry.getTemplate(weapon_id).data;
         const look = kind.looks?.length ? kind.looks[Math.floor(random() * kind.looks.length)] : null;
-        const body = (makeBody ?? ((k, a, r) => plainBody(engine, k, a, r)))(kind, at, rotation, look, weapon_id);
+        // a drone's or a warden's kind among its record's `variants` (one at random unless named)
+        let chosen = null;
+        if (kind.variants) {
+            const kinds = Object.keys(kind.variants);
+            if (variant !== null && !kinds.includes(variant)) throw new TypeError(`${id} has no variant ${variant}`);
+            chosen = variant ?? kinds[Math.floor(random() * kinds.length)];
+        }
+        const body = (makeBody ?? ((k, a, r) => plainBody(engine, k, a, r)))(kind, at, rotation, look, weapon_id, chosen);
         const entity = body.entity;
         for (const [name, value] of Object.entries({ team: kind.team, max_health: kind.health, health: kind.health, hit_grace: kind.hit_grace ?? 0, blood: kind.blood ?? 'red', enemy: id })) entity.set(name, value);
         if (mark) {
@@ -292,10 +306,11 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
         const round = gun.projectile ? registry.getTemplate(gun.projectile) : null;
         const enemy = { id, kind, body, entity, weapon: weapon_id, gun, elite, ring, dead_for: 0, brain: null, stops: [] };
         const fire = (angle, options) => shoot(enemy, angle, options);
-        if (kind.brain === 'drone') {
-            const kinds = Object.keys(kind.variants);
-            if (variant !== null && !kinds.includes(variant)) throw new TypeError(`${id} has no variant ${variant}`);
-            enemy.variant = variant ?? kinds[Math.floor(random() * kinds.length)];
+        enemy.variant = chosen;
+        if (kind.brain === 'warden') {
+            enemy.brain = new wardenBrain({ physics, entity, kind, variant: enemy.variant, slot: slot ?? squad().length, dormant, random, blocks_sight, hazards, squad, shared: squadShared, target: focus, shoot: fire,
+                told: (event, packet) => emit('warden', { enemy, event, ...packet }) });
+        } else if (kind.brain === 'drone') {
             enemy.brain = new droneBrain({ physics, damage, entity, kind, variant: enemy.variant, random, target: focus, shoot: fire, told: (event, packet) => emit('drone', { enemy, event, ...packet }) });
         } else enemy.brain = new gunnerBrain({ physics, entity, kind, random, blocks_sight, target: focus, turn_speed: body.turn_speed ?? 8, shoot: fire });
         byEntity.set(entity, enemy);
@@ -363,6 +378,8 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
         elites: () => eliteKinds?.marks ?? {},
         dispose() { clear(); stopWard(); stopAdjust(); },
         list: () => [...enemies],
+        /** Wakes every dormant warden (the Sanctum's intro): they move at once and open fire `hold` s later, staggered. */
+        wake(hold) { for (const e of enemies) if (e.brain.state === 'dormant') e.brain.wake(hold); },
         /** A noise at `at` heard by every enemy within `radius`, louder nearer. */
         hear(at, { radius = 200, strength = 1 } = {}) {
             for (const enemy of enemies) { const d = distance(enemy.entity.position, at); if (d <= radius) enemy.brain.hear(at, strength * (1 - d / radius)); }

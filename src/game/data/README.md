@@ -224,6 +224,21 @@ are the source; edit them, not the classic data.
   `width` 15 of its line, through walls, and a burn of `burn_dps` 4 for `burn_seconds` 1.5. `variants`: each drone kind's
   `move` (`lance`, `grapple` or `beam`), the distance it `keep`s (lancer 230, grappler 210, seer 330) and whether it fires
   `bolts` (not the seer); a spawn names one or gets one at random.
+  `warden` (brain `warden`, read by `src/game/mechanics/wardens.mjs`; classic's `warden`, `wardens` and the boss mode of
+  its GatlingGunner): health 1500, radius 30 (twice hers), `hit_grace` 1/6 s, `steady`, `blood` `oil`, `weapon`
+  `weapons:warden_gatling` (the Gatling Gunner's gun in classic's #ffaa00, 10 a round). `warden.gun`: `burst` 10 rounds `gap`
+  0.1 s apart, `reload` 2 s, `telegraph` 0.5 s, `spread` 0.15 rad, `extend` 4 rounds more (at most `extend_times` 2) when
+  its burst ends while the others reload, `cover_fire` 0.5 s at her cover after she slips behind it, `stagger` 2/3 s
+  between the squad's first bursts after a `wake_hold` 1 s. `warden.enrage` when one falls: the gap 1/60 s shorter
+  (`gap_less`, down to `gap_min` 0.05), the reload `reload_times` 0.75 (down to `reload_min` 1 s), `burst_more` 3.
+  `warden.squad`: a triangle `range` 280 round her turning `spin` 0.5 rad/s, `separation` 90, and after `flank_after` 2 s
+  with none of them seeing her one goes to a spot `flank_near` 140 to `flank_far` 420 from where she was. `warden.solo`:
+  the last one backs off inside `near` 180, closes beyond `far` 300 and strafes between, turning about `flip` 0.6 times a
+  second. `warden.speeds` (px/s, classic's px a frame scaled like the walkers): `formation` 63, `solo` 84, `flank` 101.
+  `variants`: `vesper`, `matins`, `compline`, each with its `name`, colours (`accent`, `trim`, `mantle`, `eye`), its
+  `move` and the `hazard` it lays, `every` s between moves, a `wind` s wind-up and the `range` it will use it in: Vesper's
+  `censer` every 7 s (0.5 s, within 640, at her or where she hid in the last 4 s), Matins' `hymn` every 6 s (0.6 s),
+  Compline's `hook` every 8 s (0.7 s, within 420, its gun quiet while it winds).
 - `libraries/combat.json`: `marks` (`kind: combat_marks`, read by `src/game/mechanics/marks.mjs`), how fighting marks the
   world, after classic's combat-fx and DecalSystem: marks last `seconds` 30 and fade from `fade_start` 0.7 of that;
   `blood` kinds as classic's BLOOD_KINDS, each `{drop, decal, sheen?}` in "r, g, b" (`red`, `ink`, `oil`, and `wine`,
@@ -238,7 +253,10 @@ are the source; edit them, not the classic data.
   with 12 on whoever is under it, then `censer_fire`, 62 for 4 s at 9 a second, and `smoke`, 96 for 6 s that
   `blocks_sight`), `hymn` (Matins' pulse, a `ring` out to 760 in 1.1 s through walls, `band` 22, hitting 10 and revealing
   for 2.5 s), `rite` (Lilitu's Infernal Rite, `outside` a circle shrinking from 430 to 140 over 8 s after a 1 s warning,
-  burning 14 a second). Compline's hook comes with the wardens.
+  burning 14 a second), `hook` (Compline's chain, shape `hook`: it flies out at `speed` 714 px/s, classic's 17 a frame
+  scaled, past cover but not walls for `range` 430, catches whoever comes within `radius` 20 for `hit` 8, and drags them
+  to its owner at `pull` 330 px/s for up to `hold` 0.6 s or until within `stop` 80; a flit breaks it; `seconds` 3 is the
+  longest its chain is ever out).
 - `libraries/cosmetics.json`: every classic cosmetic, all 98, and the ones made since (`outfit_glam_goddess_ivory`, Glam Goddess (Ivory): the ruffle top, the ruffle gown and ivory heels), in `catalog` (`kind: cosmetic_catalog`, `items` by the classic
   ids), converted by `cosmetics_kit.py` (kept with the project's tools) from `reference/classic/game-db/cast.json`. Each keeps
   its `category`, `name`, `description` and `price` (and `default`, `crafted`, `pairs_with`, `options`), and does one thing:

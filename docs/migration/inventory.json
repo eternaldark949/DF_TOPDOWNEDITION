@@ -535,8 +535,8 @@
   "file": "classic/entities/enemies.js",
   "area": "entities",
   "status": "partly",
-  "target": "src/game/mechanics/enemies.mjs (enemies:* records; the ganger as the gunnerBrain), damage through basement/combat",
-  "note": "The ganger is ported (states, suspicion, telegraph, lead, suppression, search). Its room sweep, the Gatling Gunner, Velvet Cat, RestrictedZone, HordeGauntlet and LastKnownMarker still classic."
+  "target": "src/game/mechanics/enemies.mjs (enemies:* records; the ganger and the Gatling Gunner as the gunnerBrain), wardens.mjs (the Triumvirate), damage through basement/combat",
+  "note": "The ganger, the Gatling Gunner, elites and the Sanctum's wardens are ported. The ganger's room sweep, the wardens' own art and intro, Velvet Cat, RestrictedZone, HordeGauntlet and LastKnownMarker still classic."
  },
  {
   "file": "classic/entities/hunters.js",
@@ -1215,7 +1215,7 @@
   "area": "gameplay",
   "status": "partly",
   "target": "src/game/mechanics/hazards.mjs (combat:* hazard records); burn through basement/combat",
-  "note": "Sigil, fire, smoke, censer, hymn and rite ported; the hook, the duel's dimming and the boss loot are still classic."
+  "note": "Sigil, fire, smoke, censer, hymn, rite and Compline's hook ported; the duel's dimming and the boss loot are still classic."
  },
  {
   "file": "classic/engine/noise.js",

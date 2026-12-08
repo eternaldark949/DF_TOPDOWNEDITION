@@ -139,7 +139,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/engine/furniture.js` | 56 | gameplay | `partly` | native furniture grip (apartment) | Generalise for every map. |
 | `classic/presentation/gatling-gunner.js` | 190 | art | `art` | actor appearance packets |  |
 | `classic/presentation/classic-actor-packets.js` | 9 | art | `art` | actor appearance packets |  |
-| `classic/entities/enemies.js` | 1878 | entities | `partly` | src/game/mechanics/enemies.mjs (enemies:* records; the ganger as the gunnerBrain), damage through basement/combat | The ganger is ported (states, suspicion, telegraph, lead, suppression, search). Its room sweep, the Gatling Gunner, Velvet Cat, RestrictedZone, HordeGauntlet and LastKnownMarker still classic. |
+| `classic/entities/enemies.js` | 1878 | entities | `partly` | src/game/mechanics/enemies.mjs (enemies:* records; the ganger and the Gatling Gunner as the gunnerBrain), wardens.mjs (the Triumvirate), damage through basement/combat | The ganger, the Gatling Gunner, elites and the Sanctum's wardens are ported. The ganger's room sweep, the wardens' own art and intro, Velvet Cat, RestrictedZone, HordeGauntlet and LastKnownMarker still classic. |
 | `classic/entities/hunters.js` | 340 | entities | `replaced` | game/entities/hunter.mjs, demoness.mjs |  |
 | `classic/entities/drones.js` | 258 | entities | `partly` | src/game/mechanics/drones.mjs (enemies:drone; the droneBrain played by enemyForces) | The three drones' flight, shell, bolts and moves (lance, grapple, beam) are ported. Its drawing is the preview's (classic's packets were not kept); the Resonance credit for the killer and the Double Nights ambush still classic. |
 | `classic/presentation/marionette.js` | 107 | art | `art` | actor appearance packets |  |
@@ -236,7 +236,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/engine/player-fire.js` | 85 | gameplay | `partly` | weaponSystem / attackSystem |  |
 | `classic/engine/combat-fx.js` | 160 | art | `partly` | src/game/mechanics/marks.mjs (blood decals by kind); damage numbers, health bars and sprays still to port | BLOOD_KINDS moved to src/game/data/libraries/combat.json. |
 | `classic/engine/boss-intro.js` | 139 | art | `art` | map/effect appearance producers |  |
-| `classic/engine/boss-hazards.js` | 244 | gameplay | `partly` | src/game/mechanics/hazards.mjs (combat:* hazard records); burn through basement/combat | Sigil, fire, smoke, censer, hymn and rite ported; the hook, the duel's dimming and the boss loot are still classic. |
+| `classic/engine/boss-hazards.js` | 244 | gameplay | `partly` | src/game/mechanics/hazards.mjs (combat:* hazard records); burn through basement/combat | Sigil, fire, smoke, censer, hymn, rite and Compline's hook ported; the duel's dimming and the boss loot are still classic. |
 | `classic/engine/noise.js` | 194 | ai | `partly` | awareness / hearing (room exposure can drive it) |  |
 | `classic/world/map-edge.js` | 189 | maps | `partly` | map boundary + render |  |
 | `classic/engine/finisher.js` | 207 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |

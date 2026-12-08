@@ -20,7 +20,7 @@ import { gameFlow } from '../../src/game/mechanics/game-flow.mjs';
 
 const KEYMAP = {
     move_left: ['a', 'ArrowLeft'], move_right: ['d', 'ArrowRight'], move_up: ['w', 'ArrowUp'], move_down: ['s', 'ArrowDown'],
-    preview_fire: ['f'], preview_spawn: ['g'], preview_heavy: ['b'], preview_hazard: ['j'], preview_drone: ['n'], holster: ['h', 'gamepadX'], aim_fire: ['touchAimFire', 'gamepadRTrigger'],
+    preview_fire: ['f'], preview_spawn: ['g'], preview_heavy: ['b'], preview_hazard: ['j'], preview_drone: ['n'], preview_wardens: ['m'], holster: ['h', 'gamepadX'], aim_fire: ['touchAimFire', 'gamepadRTrigger'],
     interact: ['e', 'Enter', 'space', 'gamepadA', 'gamepadY', 'touchInteract'],
     run: ['Shift', 'gamepadRBumper'], pause: ['Escape', 'gamepadStart'], phone: ['p', 'gamepadBack'], zoom_in: ['=', '+', 'gamepadDUp'], zoom_out: ['-', '_', 'gamepadDDown']
 };
@@ -118,13 +118,13 @@ export async function bootPreview({ libraries, hud }) {
     ui.setValue('preview_weapon', 'none');
     const weapons = previewWeapons(engine, registry, person);
     engine.registerSystem('preview_weapons', weapons);
-    // Who fights back (enemies.mjs): G brings a ganger in, N a drone (lancer, grappler, seer in turn), `?enemies=N` brings N on every map. She is on her own team;
+    // Who fights back (enemies.mjs): G brings a ganger in, N a drone (lancer, grappler, seer in turn), M the Sanctum's three wardens, `?enemies=N` brings N on every map. She is on her own team;
     // down, she gets up again at full health a moment later and the fight is cleared.
     person.entity.set('team', 'player'); person.entity.set('blood', 'wine');   // (Stella's own: deep wine)
     combatMarks({ engine });
     // Boss hazards (hazards.mjs): J lays the next one round her, to try them; their smoke hides her from the enemies.
     const hazards = hazardField({ engine });
-    const foes = previewEnemies(engine, registry, { target: () => person.entity, look, blocks_sight: (a, b) => hazards.blocksSight(a, b) });
+    const foes = previewEnemies(engine, registry, { target: () => person.entity, look, hazards, blocks_sight: (a, b) => hazards.blocksSight(a, b) });
     const HAZARD_TRIES = ['sigil', 'censer', 'hymn', 'rite'], ELITES = [null, null, 'armored', null, null, 'swift', null, null, 'warded'];
     let hazardTry = 0, brought = 0, drones = 0;
     const DRONES = ['lancer', 'grappler', 'seer'];
@@ -200,6 +200,7 @@ export async function bootPreview({ libraries, hud }) {
             if (controls.justActivated('preview_spawn')) foes.bring(person.entity, 260, 'enemies:ganger', { elite: ELITES[brought++ % ELITES.length] });
             if (controls.justActivated('preview_heavy')) foes.bring(person.entity, 300, 'enemies:gatling_gunner');
             if (controls.justActivated('preview_hazard')) tryHazard();
+            if (controls.justActivated('preview_wardens')) ['vesper', 'matins', 'compline'].forEach((variant, slot) => foes.bring(person.entity, 300 + slot * 40, 'enemies:warden', { variant, slot }));
             if (controls.justActivated('preview_drone')) foes.bring(person.entity, 240, 'enemies:drone', { variant: DRONES[drones++ % DRONES.length] });
             for (; bringOnEntry > 0; bringOnEntry--) foes.bring(person.entity, 220 + 60 * bringOnEntry);
             const [x, y] = downFor === null ? controls.direction('move') : [0, 0], fast = controls.active('run') ? 1.8 : 1;

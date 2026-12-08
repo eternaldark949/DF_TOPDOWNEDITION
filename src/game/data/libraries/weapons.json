@@ -397,6 +397,38 @@
     "core": "#fff5dc"
    }
   },
+  "warden_gatling": {
+   "extends": "engine:decoration",
+   "assets": {
+    "drawing": "gatling_gunner"
+   },
+   "look": {
+    "layer": 5
+   },
+   "data": {
+    "fire_interval": 0.2,
+    "damage": 10,
+    "label": "Warden Gatling",
+    "holster": "back",
+    "hold_clip": "gatling_hold",
+    "aim_clip": "gatling_aim",
+    "sway": true,
+    "stance": "stance_braced",
+    "kick": 0.6,
+    "muzzle": [
+     35,
+     0
+    ],
+    "effect_scale": 0.294118,
+    "effect": "flash",
+    "color": "#ffaa00",
+    "trail_color": "#ffaa00",
+    "streak_length": 12.0,
+    "projectile": "weapons:round",
+    "trail": "weapons:trail_tracer",
+    "core": "#fff5dc"
+   }
+  },
   "drone_bolt": {
    "extends": "engine:decoration",
    "data": {

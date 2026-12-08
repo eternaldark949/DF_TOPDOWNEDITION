@@ -70,6 +70,30 @@
     "seer": {"move": "beam", "keep": 330, "bolts": false}
    }
   },
+  "warden": {
+   "kind": "enemy",
+   "label": "Warden",
+   "brain": "warden",
+   "team": "hostile",
+   "health": 1500,
+   "hit_grace": 0.166667,
+   "blood": "oil",
+   "radius": 30,
+   "steady": true,
+   "weapon": "weapons:warden_gatling",
+   "warden": {
+    "gun": {"burst": 10, "gap": 0.1, "reload": 2, "telegraph": 0.5, "spread": 0.15, "extend": 4, "extend_times": 2, "cover_fire": 0.5, "stagger": 0.666667, "wake_hold": 1},
+    "enrage": {"gap_less": 0.016667, "gap_min": 0.05, "reload_times": 0.75, "reload_min": 1, "burst_more": 3},
+    "squad": {"range": 280, "spin": 0.5, "separation": 90, "flank_after": 2, "flank_near": 140, "flank_far": 420},
+    "solo": {"near": 180, "far": 300, "flip": 0.6},
+    "speeds": {"formation": 63, "solo": 84, "flank": 101}
+   },
+   "variants": {
+    "vesper": {"name": "Vesper, the Censer", "move": "censer", "hazard": "combat:censer", "every": 7, "wind": 0.5, "range": 640, "accent": "#c42a3c", "trim": "#e8c27a", "mantle": "#5a0c1c", "eye": "255, 60, 40"},
+    "matins": {"name": "Matins, the Choir", "move": "hymn", "hazard": "combat:hymn", "every": 6, "wind": 0.6, "range": 760, "accent": "#e8c27a", "trim": "#fff1c2", "mantle": "#1a1216", "eye": "255, 190, 80"},
+    "compline": {"name": "Compline, the Penitent", "move": "hook", "hazard": "combat:hook", "every": 8, "wind": 0.7, "range": 420, "accent": "#8a5cff", "trim": "#e6ddd0", "mantle": "#24163a", "eye": "200, 120, 255"}
+   }
+  },
   "elites": {
    "kind": "enemy_elites",
    "ward_arc": 1.05,
