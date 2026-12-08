@@ -1,12 +1,13 @@
-// The preview's lost-property interaction uses native entities, the world clock and HUD bindings.
+// The preview's lost-property interaction uses native entities, the world clock and HUD bindings; what it finds
+// goes into the player's wallet (src/game/mechanics/player-state.mjs).
 const SEARCH_RANGE = 60;
-const STARTING_PERSONICS = 100;
 const EMPTY = 'EMPTY. SOMEONE BEAT YOU TO IT.';
 
-export function lostProperty({ engine, walker, canInteract }) {
+/** `wallet` is where the money goes: `{earn(n)}` (the player's state). */
+export function lostProperty({ engine, walker, wallet, canInteract }) {
     const { ui, time } = engine;
     const { elements } = engine.basement.physics;
-    let balance = STARTING_PERSONICS, claims = new Map(), props = [], target = null;
+    let claims = new Map(), props = [], target = null;
     let currentDay = '', noticeLeft = 0;
     const date = () => [time.year, time.month, time.day].join('-');
     const key = prop => engine.active_level.level_id + ':' + prop.get('authored_id');
@@ -38,7 +39,6 @@ export function lostProperty({ engine, walker, canInteract }) {
     }
 
     return {
-        get balance() { return balance; },
         levelEntered() { props = elements.getEntities({ tag: 'lost_property' }); refresh(); },
         levelLeaving() {
             props = [];
@@ -67,13 +67,12 @@ export function lostProperty({ engine, walker, canInteract }) {
             const amount = minimum + Math.floor(Math.random() * (maximum - minimum + 1));
             claims.set(id, currentDay);
             prop.set('searched', true);
-            balance += amount;
+            wallet.earn(amount);
             notify('+' + amount + ' PERSONICS — ' + messages[Math.floor(Math.random() * messages.length)]);
             return true;
         },
-        state() { return { balance, claims: [...claims] }; },
+        state() { return { claims: [...claims] }; },
         restore(state) {
-            balance = state?.balance ?? STARTING_PERSONICS;
             claims = new Map(state?.claims ?? []);
             refresh();
         },
@@ -81,10 +80,10 @@ export function lostProperty({ engine, walker, canInteract }) {
     };
 }
 
-/** Refuses a lost-property section that is not `{balance, claims: [[id, day]]}` (the save service runs it before any section restores). */
+/** Refuses a lost-property section that is not `{claims: [[id, day]]}` (the save service runs it before any section restores). */
 export function checkLostProperty(state) {
-    if (!state || !Number.isSafeInteger(state.balance) || state.balance < 0 || !Array.isArray(state.claims) ||
+    if (!state || !Array.isArray(state.claims) ||
         !state.claims.every(entry => Array.isArray(entry) && entry.length === 2 && entry.every(value => typeof value === 'string'))) {
-        throw new TypeError('lost_property: is {balance, claims: [[id, day]]}');
+        throw new TypeError('lost_property: is {claims: [[id, day]]}');
     }
 }

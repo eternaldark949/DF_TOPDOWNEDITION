@@ -20,6 +20,7 @@ What the engine is meant to become is in [READ-FIRST/ENGINE-API.md](../../READ-F
   - [Controls](#controls)
   - [UI](#ui)
   - [Saves](#saves)
+  - [Inventory and status effects](#inventory-and-status-effects)
 - [Lobby (LV1)](#lobby-lv1)
   - [The clock and pausing](#the-clock-and-pausing)
   - [The world's clock: time of day](#the-worlds-clock-time-of-day)
@@ -505,6 +506,35 @@ engine.saves.list();                  // [{slot, label, saved_at, meta}], newest
 Load between steps (from a UI event or a level change), never during `render`. Which map to load is the game's: keep it in a section or in `meta`, and call `engine.loadLevel` before `saves.load`.
 
 Reference: [Saves README](basement/saves/README.md).
+
+### Inventory and status effects
+
+Two small Basement tools for what someone carries and what is affecting them, both reading records from the Directory (`item` and `status_effect` resources) through a lookup you hand in, both with state as plain data for a save section.
+
+```js
+import { inventory } from './engine/basement/inventory/index.mjs';
+import { statusSystem } from './engine/basement/status/index.mjs';
+const lookup = kind => id => { const r = registry.getResource(id); return r.kind === kind ? r : null; };
+const bag = new inventory({ items: lookup('item') });
+bag.add('items:coin', 100); bag.add('items:pistol'); bag.equip('items:pistol');
+if (bag.spend('items:coin', 30)) bag.add('items:tea');
+
+const status = new statusSystem({ effects: lookup('status_effect') });
+engine.registerSystem('status', status);            // its afterPhysics steps it with the game
+status.apply('hero', 'status:rush');                // {speed: ×1.2} for its seconds
+const speed = status.value('hero', 'speed', 70);    // 84 while it holds
+engine.saves.section('hero.bag', { capture: () => bag.state(), check: s => bag.check(s), restore: s => bag.restore(s), reset: () => bag.restore(null) });
+```
+
+| Call | What it does |
+| --- | --- |
+| `bag.add(id, n)` / `remove` / `spend` / `count` / `has` / `room` / `entries({category})` | Counts within each item's `stack` (null: no limit) |
+| `bag.equip(id)` / `unequip(slot)` / `equipped(slot)` | One held item per slot, the slot its record names |
+| `status.apply(holder, id)` / `clear` / `has` / `active` | Effects by holder id, with `refresh`, `extend`, `stack` or `ignore` on a second application |
+| `status.value(holder, property, base)` | A property with every modifier applied |
+| `state` / `check` / `restore` on both | For a save |
+
+References: [Inventory README](basement/inventory/README.md), [Status README](basement/status/README.md).
 
 ---
 

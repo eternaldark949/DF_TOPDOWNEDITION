@@ -11,6 +11,7 @@ import { lostProperty, checkLostProperty } from './lost-property.mjs';
 import { webStorage, memoryStorage } from '../../src/engine/basement/saves/index.mjs';
 import { humanoid, objectPacket } from '../../src/engine/penthouse/index.mjs';
 import { previewWardrobe } from './wardrobe.mjs';
+import { playerState } from '../../src/game/mechanics/player-state.mjs';
 
 const KEYMAP = {
     move_left: ['a', 'ArrowLeft'], move_right: ['d', 'ArrowRight'], move_up: ['w', 'ArrowUp'], move_down: ['s', 'ArrowDown'],
@@ -91,9 +92,11 @@ export async function bootPreview({ libraries, hud }) {
     const saves = engine.saves, SLOT = 'slot_1';
     const saveSlots = () => saves.list().filter(entry => !entry.error).map(entry => ({ slot: entry.slot, label: entry.label }));
     const travel = new travelSystem({ get_travellers: () => [person.entity] });
-    const loot = lostProperty({ engine, walker: person.entity, canInteract: () => !travel.exit?.available });
-    ui.provide('place', () => place).provide('clock', () => engine.time.text()).provide('weather', () => titled(engine.weather.state))
-      .provide('player', () => ({ health: 100, pp: loot.balance }));
+    // Her health, money, what she carries and the effects on her (the game's player state, kept in every save).
+    const player = playerState({ engine, entity: person.entity });
+    const loot = lostProperty({ engine, walker: person.entity, wallet: player, canInteract: () => !travel.exit?.available });
+    globalThis.previewPlayer = player;   // (for the preview's tests and the console)
+    ui.provide('place', () => place).provide('clock', () => engine.time.text()).provide('weather', () => titled(engine.weather.state));
     ui.setValue('saves', { can_save: true, slots: saveSlots() });
     ui.setValue('loot', { prompt: '', notice: '' });
     const grain = filmGrainOf(registry);   // the game's film grain, on by default as classic's was; the settings switch it
@@ -128,10 +131,13 @@ export async function bootPreview({ libraries, hud }) {
     ui.on('new_game', () => { saves.newGame(); ui.close('main'); });
     ui.on('exit', () => ui.close('main'));
     ui.on('search_lost_property', () => { if (!engine.paused && !busy) loot.search(); });
+    // The inventory page: a drink is drunk (its effect starts, and shows on the HUD); it ends with a word, as classic's did.
+    ui.on('use_item', ({ data }) => { if (data?.id && player.use(data.id)) loot.notify(player.inventory.item(data.id).name.toUpperCase()); });
+    player.on('status_ended', ({ effect }) => { if (effect.ends) loot.notify(effect.ends); });
     ui.on('save', () => {
         if (!engine.active_level || busy) return;
         try {
-            saves.save(SLOT, { label: (place || engine.active_level.level_id) + ' · ' + loot.balance + ' PP', meta: { level: engine.active_level.level_id } });
+            saves.save(SLOT, { label: (place || engine.active_level.level_id) + ' · ' + player.money + ' PP', meta: { level: engine.active_level.level_id } });
             ui.setValue('saves.slots', saveSlots());
             loot.notify('GAME SAVED');
         }
@@ -184,7 +190,7 @@ export async function bootPreview({ libraries, hud }) {
             const [x, y] = controls.direction('move'), fast = controls.active('run') ? 1.8 : 1;
             const aim = weapons.aimDirection(), aiming = aim.some(Boolean);
             const motor = person.entity.motor;
-            motor.setMovement([x, y], { speed: WALK * fast * (weapons.attacking ? ATTACK_WALK : 1), face_movement: !aiming, turn_speed: person.turn_speed });
+            motor.setMovement([x, y], { speed: player.value('speed', WALK) * fast * (weapons.attacking ? ATTACK_WALK : 1), face_movement: !aiming, turn_speed: person.turn_speed });
             if (aiming) motor.lookInDirection(aim, { turn_speed: 60 });
             else if (motor.facing) motor.clearFacing();
             person.updateState();
