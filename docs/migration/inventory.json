@@ -1185,9 +1185,9 @@
  {
   "file": "classic/engine/quick-draw.js",
   "area": "gameplay",
-  "status": "game_logic",
-  "target": "a runtime system",
-  "note": "Classic GameEngine mixin; review"
+  "status": "partly",
+  "target": "src/game/mechanics/quick-draw.mjs (combat:quick_draw); the preview's weapons draw and fire",
+  "note": "Arming, the release, the draw and shot, the dropped release while recovering and the holster are ported. The holster button's labels and Resonance's quick-draw bonus are still classic."
  },
  {
   "file": "classic/engine/player-fire.js",
@@ -1234,9 +1234,9 @@
  {
   "file": "classic/engine/finisher.js",
   "area": "gameplay",
-  "status": "game_logic",
-  "target": "a runtime system",
-  "note": "Classic GameEngine mixin; review"
+  "status": "partly",
+  "target": "src/game/mechanics/finisher.mjs (combat:finisher) over engine.slowTime; the camera and glitter in tools/preview/finisher.mjs",
+  "note": "When a finisher is earned, its slow beats, the cut and the setting are ported. Her gun's twirl, the capture prompt, the wave reason (the gauntlet) and the lying corpses are still classic."
  },
  {
   "file": "classic/engine/reflections.js",
@@ -1283,9 +1283,9 @@
  {
   "file": "classic/engine/executions.js",
   "area": "gameplay",
-  "status": "game_logic",
-  "target": "a runtime system",
-  "note": "Classic GameEngine mixin; review"
+  "status": "partly",
+  "target": "src/game/mechanics/executions.mjs (combat:execution); the cue in tools/preview/takedowns.mjs",
+  "note": "Who can be taken, the step in, the one blow, the heal and the noise are ported. The Resonance it earns and the health bar's pulse are still classic."
  },
  {
   "file": "classic/engine/sneak.js",
@@ -1318,9 +1318,9 @@
  {
   "file": "classic/engine/knuckles.js",
   "area": "gameplay",
-  "status": "game_logic",
-  "target": "a runtime system",
-  "note": "Classic GameEngine mixin; review"
+  "status": "partly",
+  "target": "src/game/mechanics/knuckles.mjs (the knuckles block in weapons:golden_retribution); the look in tools/preview/takedowns.mjs",
+  "note": "Haymakers (every third punch, the stagger, a boss's resist), the wall slam and the step in are ported. Flit-Strike's haymaker and Vampiric Fists wait for the Resonance and the attachments; the gold afterimages are the preview's melee trails."
  },
  {
   "file": "classic/engine/pools.js",
@@ -1346,9 +1346,9 @@
  {
   "file": "classic/engine/scope.js",
   "area": "ui",
-  "status": "game_logic",
-  "target": "UI layer",
-  "note": ""
+  "status": "partly",
+  "target": "src/game/mechanics/sights.mjs (combat:scope) over engine.slowTime; the veil and lane in tools/preview/sights.mjs",
+  "note": "The scope's ease, lane, sway, lean and focus slow-mo are ported. The settings' Scope View and Scope Slow-mo switches are not in the settings yet (scope's setting() takes them)."
  },
  {
   "file": "classic/engine/tuning-ui.js",
