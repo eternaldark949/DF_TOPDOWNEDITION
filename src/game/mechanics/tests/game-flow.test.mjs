@@ -6,7 +6,7 @@ import { gameEngine } from '../../../engine/game-engine.mjs';
 import { createEngineRegistry } from '../../../engine/directory/index.mjs';
 import { gameLevel } from '../../../engine/lobby/runtime/game-level.mjs';
 import { playerState } from '../player-state.mjs';
-import { gameFlow, SAVE_SLOTS, AUTOSAVE } from '../game-flow.mjs';
+import { gameFlow, AUTOSAVE, NEW_SAVE } from '../game-flow.mjs';
 
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 const libraries = ['items', 'status', 'player', 'screens'].map(name => read(`../../data/libraries/${name}.json`));
@@ -39,16 +39,28 @@ test('the title opens the story list; 949 starts a new game in her apartment, 74
     engine.dispose();
 });
 
-test('three cards to save to, a load brings back the map and her place, and the autosave is its own card', async () => {
+test('as many saves as the page holds: a new one takes the next number, any loads back, a delete asks twice', async () => {
     const { engine, entity, player, flow, page } = await boot();
     await flow.newGame();
     engine.basement.physics.updateBody(entity, { position: [120, 80] }); player.earn(40);
-    assert.ok(flow.save(SAVE_SLOTS[2])); assert.deepEqual(engine.ui.getValue('saves.write_slots').map(s => s.label), ['Imprint I · Empty', 'Imprint II · Empty', 'Imprint III · apt_949 · 140 PP']);
+    for (let i = 0; i < 12; i++) assert.equal(flow.save(NEW_SAVE), `save_${i + 1}`);
+    const write = engine.ui.getValue('saves.write_slots');
+    assert.equal(write.length, 13); assert.equal(write[0].label, 'New Save');
+    assert.match(write.at(-1).label, /^Save \d+ · apt_949 · 140 PP$/);
     await engine.loadLevel('sdc'); engine.basement.physics.updateBody(entity, { position: [5, 5] }); player.spend(140);
-    assert.ok(await flow.load(SAVE_SLOTS[2]));
+    assert.ok(await flow.load('save_7'));
     assert.equal(engine.active_level.level_id, 'apt_949'); assert.deepEqual([...entity.position], [120, 80]); assert.equal(player.money, 140);
+    // Delete: the first press marks it, in place; the second takes it away. A new save after it still takes the next number.
+    engine.ui.open('pause'); engine.ui.open('pause.saves');
+    const list = engine.ui.getValue('saves.slots'), seven = list.findIndex(e => e.slot === 'save_7');
+    engine.ui.press(`slots.${seven}.delete`);
+    assert.equal(engine.ui.getValue('saves.slots'), list, 'the same list, marked'); assert.equal(list[seven].delete_text, 'Delete?'); assert.ok(engine.saves.has('save_7'));
+    engine.ui.press(`slots.${seven}.delete`); assert.ok(!engine.saves.has('save_7'));
+    assert.equal(flow.save(NEW_SAVE), 'save_13'); assert.equal(flow.save('save_3'), 'save_3', 'over an old one');
+    assert.throws(() => flow.save('auto'), /not a save slot/);
     page.visibilityState = 'hidden'; page.dispatchEvent(new Event('visibilitychange'));
-    assert.ok(engine.saves.has(AUTOSAVE)); assert.deepEqual(engine.ui.getValue('saves.slots').map(s => s.label.split(' · ')[0]).sort(), ['Autosave', 'Imprint III']);
-    assert.equal(await flow.load('slot_1'), false, 'an empty card loads nothing');
+    assert.ok(engine.saves.has(AUTOSAVE)); assert.ok(engine.ui.getValue('saves.slots').some(s => s.label.startsWith('Autosave · ')));
+    assert.ok(!engine.ui.getValue('saves.write_slots').some(s => s.slot === AUTOSAVE), 'never written over by hand');
+    assert.equal(await flow.load('save_99'), false, 'an empty slot loads nothing');
     flow.dispose(); engine.dispose();
 });

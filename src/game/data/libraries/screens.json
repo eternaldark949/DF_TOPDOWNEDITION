@@ -972,22 +972,15 @@
         "align": "stretch"
        },
        "template": {
-        "type": "button",
-        "class": "save-slot",
-        "text": "{item.label}",
-        "on_click": {
-         "event": "load",
-         "data": {
-          "slot": "{item.slot}"
-         }
-        },
-        "animations": {
-         "enter": {
-          "name": "slide_up",
-          "seconds": 0.3,
-          "stagger": 0.04
-         }
-        }
+        "type": "panel",
+        "class": "save-row",
+        "layout": {"kind": "list", "direction": "row", "spacing": 6, "align": "stretch"},
+        "animations": {"enter": {"name": "slide_up", "seconds": 0.3, "stagger": 0.04}},
+        "items": [
+         {"id": "pick", "type": "button", "class": "save-slot", "text": "{item.label}", "on_click": {"event": "load", "data": {"slot": "{item.slot}"}}},
+         {"id": "delete", "type": "button", "class": "save-delete", "text": "{item.delete_text}", "visible": "{item.can_delete}", "active": "{item.confirming}",
+          "on_click": {"event": "delete_save", "data": {"slot": "{item.slot}"}}}
+        ]
        }
       },
       {
@@ -1005,7 +998,7 @@
    "css": [
     ".ui-root { --font-script: 'Anthropology', 'Great Vibes', cursive; --font-ui: 'Montserrat', sans-serif; --font-menu: 'Feminine', 'Raleway', 'Montserrat', sans-serif;\n  --font-menu-body: 'Brooklyn', 'Raleway', 'Montserrat', sans-serif; --font-tech: 'Orbitron', sans-serif;\n  --lavender: #cab0fa; --lavender-pale: #f1e8fe; --lilac-grey: #b9aec4; --cream: #f3e4c6; --champagne: #d8c6a2; --gold: #ffc248; }",
     "\n.ui-root { --pm-pad: min(24px, 3vh); --pm-title-font: min(calc(3.4rem - 2px), 7.5vh); --pm-title-pad: min(14px, 1.3vh); --pm-title-gap: min(26px, 2.4vh);\n  --pm-top: max(0px, (100vh - 2 * var(--pm-pad) - min(456px, 55vh)) / 2);\n  --pm-head: calc(var(--pm-top) + var(--pm-title-font) * 1.35 + var(--pm-title-pad) + 1px + var(--pm-title-gap)); }\n.pm-page { padding: var(--pm-pad) 7% var(--pm-pad) 3%; align-items: flex-start !important; }\n.pm-page-panel { width: min(520px, 46vw); margin-top: var(--pm-head); max-height: calc(100vh - 2 * var(--pm-pad) - var(--pm-head)); overflow-y: auto; overscroll-behavior: contain;\n  scrollbar-width: thin; scrollbar-color: rgba(200,180,220,.35) transparent; }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page-panel { margin: auto; max-height: calc(100vh - 2 * var(--pm-pad)); }\n.ui-root[data-ui-open~=\"pause.settings\"] .pm-nav, .ui-root[data-ui-open~=\"pause.saves\"] .pm-nav, .ui-root[data-ui-open~=\"pause.inventory\"] .pm-nav, .ui-root[data-ui-open~=\"pause.save\"] .pm-nav { visibility: hidden; }\n.set-section { font: 600 calc(.6rem - 2px) var(--font-ui); letter-spacing: 4px; color: var(--champagne); text-transform: uppercase; text-align: right; margin-top: min(10px, 1vh); }\n.ui-root .set-back { align-self: center; margin-top: min(14px, 1.3vh); background: none !important; font: 500 calc(.8rem - 2px) var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: #888; padding: clamp(4px, 1vh, 10px) 22px; }\n.set-back.is-focus { color: #fff; text-shadow: 0 0 8px rgba(255,255,255,.7); }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page { background: rgba(8,1,8,.86); backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }\n",
-    "\n.save-slots .ui-empty { font: italic 400 calc(.68rem - 2px) var(--font-ui); color: rgba(185,174,196,.55); text-align: center; padding: 18px 0; }\n.save-slot { background: linear-gradient(90deg, rgba(20,6,26,.55), transparent) !important; border-left: 2px solid var(--lavender); border-radius: 0; text-align: left;\n  font: 500 calc(.72rem - 2px) var(--font-ui); letter-spacing: 2px; color: #e6dff0; }\n.save-slot.is-focus { background: linear-gradient(90deg, rgba(202,176,250,.25), transparent) !important; color: #fff; }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page { background: rgba(8,1,8,.86); backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page-panel { margin: auto; }\n"
+    "\n.save-slots .ui-empty { font: italic 400 calc(.68rem - 2px) var(--font-ui); color: rgba(185,174,196,.55); text-align: center; padding: 18px 0; }\n.save-slot { background: linear-gradient(90deg, rgba(20,6,26,.55), transparent) !important; border-left: 2px solid var(--lavender); border-radius: 0; text-align: left;\n  font: 500 calc(.72rem - 2px) var(--font-ui); letter-spacing: 2px; color: #e6dff0; }\n.save-slot.is-focus { background: linear-gradient(90deg, rgba(202,176,250,.25), transparent) !important; color: #fff; }\n.save-row > .save-slot { flex: 1; }\n.ui-root .save-delete { flex: none; min-width: 44px; display: flex; align-items: center; justify-content: center; background: none !important; border: 1px solid rgba(185,174,196,.25); border-radius: 0; font: 600 calc(.62rem - 2px) var(--font-ui); letter-spacing: 2px; color: rgba(185,174,196,.7); padding: 0 12px; }\n.ui-root .save-delete.is-focus { color: #fff; border-color: var(--lavender); }\n.ui-root .save-delete.is-active { color: #ff4d6d; border-color: #ff4d6d; }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page { background: rgba(8,1,8,.86); backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page-panel { margin: auto; }\n"
    ]
   },
   "pause_inventory": {
@@ -1627,6 +1620,9 @@
    "name": "pause.save",
    "modal": true,
    "controls": "menu",
+   "css": [
+    "\n.save-slots .ui-empty { font: italic 400 calc(.68rem - 2px) var(--font-ui); color: rgba(185,174,196,.55); text-align: center; padding: 18px 0; }\n.save-slot { background: linear-gradient(90deg, rgba(20,6,26,.55), transparent) !important; border-left: 2px solid var(--lavender); border-radius: 0; text-align: left;\n  font: 500 calc(.72rem - 2px) var(--font-ui); letter-spacing: 2px; color: #e6dff0; }\n.save-slot.is-focus { background: linear-gradient(90deg, rgba(202,176,250,.25), transparent) !important; color: #fff; }\n.save-row > .save-slot { flex: 1; }\n.ui-root .save-delete { flex: none; min-width: 44px; display: flex; align-items: center; justify-content: center; background: none !important; border: 1px solid rgba(185,174,196,.25); border-radius: 0; font: 600 calc(.62rem - 2px) var(--font-ui); letter-spacing: 2px; color: rgba(185,174,196,.7); padding: 0 12px; }\n.ui-root .save-delete.is-focus { color: #fff; border-color: var(--lavender); }\n.ui-root .save-delete.is-active { color: #ff4d6d; border-color: #ff4d6d; }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page { background: rgba(8,1,8,.86); backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page-panel { margin: auto; }\n"
+   ],
    "class": "pm-page",
    "layout": {
     "kind": "list",
@@ -1659,7 +1655,7 @@
        "id": "saves_label",
        "type": "label",
        "class": "set-section",
-       "text": "Save to a Slot"
+       "text": "Save Game"
       },
       {
        "id": "slots",
@@ -1672,22 +1668,15 @@
         "align": "stretch"
        },
        "template": {
-        "type": "button",
-        "class": "save-slot",
-        "text": "{item.label}",
-        "on_click": {
-         "event": "save",
-         "data": {
-          "slot": "{item.slot}"
-         }
-        },
-        "animations": {
-         "enter": {
-          "name": "slide_up",
-          "seconds": 0.3,
-          "stagger": 0.04
-         }
-        }
+        "type": "panel",
+        "class": "save-row",
+        "layout": {"kind": "list", "direction": "row", "spacing": 6, "align": "stretch"},
+        "animations": {"enter": {"name": "slide_up", "seconds": 0.3, "stagger": 0.04}},
+        "items": [
+         {"id": "pick", "type": "button", "class": "save-slot", "text": "{item.label}", "on_click": {"event": "save", "data": {"slot": "{item.slot}"}}},
+         {"id": "delete", "type": "button", "class": "save-delete", "text": "{item.delete_text}", "visible": "{item.can_delete}", "active": "{item.confirming}",
+          "on_click": {"event": "delete_save", "data": {"slot": "{item.slot}"}}}
+        ]
        }
       },
       {

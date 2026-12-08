@@ -1,13 +1,17 @@
-// THE GAME'S FLOW: the title screen and its story list, New Game, the save slots, Load, and the quiet autosave when
+// THE GAME'S FLOW: the title screen and its story list, New Game, the saves, Load, and the quiet autosave when
 // the page goes to the background, as classic's menus ran them (reference/classic/app/menu-wiring.js and
 // ui/save-slots-pause-menu.js). The screens are data (src/game/data/libraries/screens.json); this hears their events.
 // Where she is (the map and her place on it) is kept in every save here; how a map is loaded is the caller's
 // `travel`, so the page's fade and level loading stay with the page.
 
-/** Classic's three save cards (Imprint I, II and III) and the autosave made when the app goes to the background. */
-export const SAVE_SLOTS = Object.freeze(['slot_1', 'slot_2', 'slot_3']);
-export const AUTOSAVE = 'auto';
-const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
+/**
+ * Saves are numbered, as many as the page's storage holds (classic had three cards): `save_1`, `save_2`, ... A new save
+ * takes the next number. The autosave, made when the app goes to the background, has a slot of its own.
+ */
+export const AUTOSAVE = 'auto', NEW_SAVE = 'new';
+const NUMBERED = /^save_([1-9][0-9]*)$/;
+/** The number of a numbered save's slot, or 0 for any other. */
+export const saveNumber = slot => Number(NUMBERED.exec(slot)?.[1] ?? 0);
 
 /**
  * Runs the menus' flow on `engine` for `player` (playerState) and her `entity`. `maps` lists the map ids that can be
@@ -33,16 +37,34 @@ export function gameFlow({ engine, entity, maps, travel, notify = () => {}, labe
         reset: () => {}
     });
 
-    /** The cards: those to load from (written slots and the autosave, newest first) and the three to save to. */
-    const name = slot => slot === AUTOSAVE ? 'Autosave' : `Imprint ${ROMAN[SAVE_SLOTS.indexOf(slot)] ?? slot}`;
+    /**
+     * The lists the save pages read: `saves.slots` (every save to load, the autosave too, newest first) and
+     * `saves.write_slots` (a new save on top, then every numbered save to write over). A delete asks twice: the first
+     * press marks the save (`confirming`), the second takes it away.
+     */
+    let confirming = null;
+    const name = slot => slot === AUTOSAVE ? 'Autosave' : `Save ${saveNumber(slot)}`;
+    const written = () => saves.list().filter(entry => !entry.error && (saveNumber(entry.slot) || entry.slot === AUTOSAVE))
+        .sort((a, b) => b.saved_at - a.saved_at || saveNumber(b.slot) - saveNumber(a.slot));   // newest first; in the same instant, the higher number
+    const row = entry => ({ slot: entry.slot, label: `${name(entry.slot)} · ${entry.label}`, can_delete: true, confirming: confirming === entry.slot,
+        delete_text: confirming === entry.slot ? 'Delete?' : '✕' });
     function showSlots() {
-        const written = new Map(saves.list().filter(entry => !entry.error && (SAVE_SLOTS.includes(entry.slot) || entry.slot === AUTOSAVE)).map(entry => [entry.slot, entry]));
+        const all = written();
         ui.setValue('saves', {
             can_save: !!engine.active_level,
-            slots: [...written.values()].map(entry => ({ slot: entry.slot, label: `${name(entry.slot)} · ${entry.label}` })),
-            write_slots: SAVE_SLOTS.map(slot => ({ slot, label: `${name(slot)} · ${written.get(slot)?.label ?? 'Empty'}` }))
+            slots: all.map(row),
+            write_slots: [{ slot: NEW_SAVE, label: 'New Save', can_delete: false, confirming: false, delete_text: '' }, ...all.filter(entry => saveNumber(entry.slot)).map(row)]
         });
     }
+    /** Marks the save being deleted in the lists as they stand: changed in place, so the lists keep their focus. */
+    function markConfirming() {
+        for (const path of ['saves.slots', 'saves.write_slots']) for (const entry of ui.getValue(path) ?? []) {
+            if (!entry.can_delete) continue;
+            entry.confirming = entry.slot === confirming; entry.delete_text = entry.confirming ? 'Delete?' : '✕';
+        }
+    }
+    /** The slot a new save takes: one past the highest number written. */
+    const nextSlot = () => `save_${Math.max(0, ...written().map(entry => saveNumber(entry.slot))) + 1}`;
     showSlots();
     ui.setValue('title', { notice: '' });
 
@@ -59,12 +81,19 @@ export function gameFlow({ engine, entity, maps, travel, notify = () => {}, labe
             return true;
         });
     }
-    /** Writes the moment to `slot`. */
-    function save(slot) {
-        if (busy || !engine.active_level) return false;
-        saves.save(slot, { label: label(), meta: { level: engine.active_level.level_id } });
-        showSlots();
-        return true;
+    /** Writes the moment to `slot` (a numbered save, or NEW_SAVE for the next number). Returns the slot written, or null. */
+    function save(slot = NEW_SAVE) {
+        if (busy || !engine.active_level) return null;
+        const target = slot === NEW_SAVE ? nextSlot() : slot;
+        if (!saveNumber(target)) throw new TypeError(`${slot} is not a save slot`);
+        saves.save(target, { label: label(), meta: { level: engine.active_level.level_id } });
+        confirming = null; showSlots();
+        return target;
+    }
+    /** Takes a save away (`AUTOSAVE` too). */
+    function remove(slot) {
+        if (!saveNumber(slot) && slot !== AUTOSAVE) throw new TypeError(`${slot} is not a save slot`);
+        saves.remove(slot); confirming = null; showSlots();
     }
     /** Loads `slot`: its map, then everything in it. Resolves whether it did (an empty or bad save changes nothing). */
     function load(slot) {
@@ -81,12 +110,16 @@ export function gameFlow({ engine, entity, maps, travel, notify = () => {}, labe
     ui.on('new_game', () => { newGame().catch(error => notify(String(error.message ?? error))); });
     ui.on('timeline_locked', ({ data }) => ui.setValue('title.notice', `TIMELINE ${data?.timeline ?? ''} LOCKED.`));
     ui.on('close', ({ screen }) => { if (screen === 'main.story') ui.setValue('title.notice', ''); });
-    ui.on('open', ({ screen }) => { if (screen === 'pause' || screen === 'pause.saves' || screen === 'pause.save') showSlots(); });
+    ui.on('open', ({ screen }) => { if (screen === 'pause' || screen === 'pause.saves' || screen === 'pause.save') { confirming = null; showSlots(); } });
     ui.on('exit', () => notify('TERMINATING SESSION'));
     ui.on('save', ({ data }) => {
-        const slot = SAVE_SLOTS.includes(data?.slot) ? data.slot : SAVE_SLOTS[0];
-        try { if (save(slot)) { closeMenus('pause.save'); notify(`MOMENT IMPRINTED · ${ROMAN[SAVE_SLOTS.indexOf(slot)]}`); } }
+        try { const slot = save(data?.slot ?? NEW_SAVE); if (slot) { closeMenus('pause.save'); notify(`MOMENT IMPRINTED · ${name(slot).toUpperCase()}`); } }
         catch (error) { notify(`COULD NOT SAVE: ${error.message}`); }
+    });
+    ui.on('delete_save', ({ data }) => {
+        const slot = data?.slot; if (!slot || slot === NEW_SAVE) return;
+        if (confirming !== slot) { confirming = slot; markConfirming(); return; }
+        try { remove(slot); notify(`${name(slot).toUpperCase()} FADED`); } catch (error) { notify(`COULD NOT DELETE: ${error.message}`); }
     });
     ui.on('load', ({ data }) => {
         if (!data?.slot) return;
@@ -102,7 +135,7 @@ export function gameFlow({ engine, entity, maps, travel, notify = () => {}, labe
     page?.addEventListener?.('visibilitychange', hidden);
 
     return {
-        newGame, save, load,
+        newGame, save, load, remove,
         get busy() { return busy; },
         /** Stops listening to the page. */
         dispose() { page?.removeEventListener?.('visibilitychange', hidden); }
