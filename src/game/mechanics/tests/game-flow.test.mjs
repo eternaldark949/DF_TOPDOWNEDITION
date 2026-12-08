@@ -57,6 +57,15 @@ test('as many saves as the page holds: a new one takes the next number, any load
     assert.equal(engine.ui.getValue('saves.slots'), list, 'the same list, marked'); assert.equal(list[seven].delete_text, 'Delete?'); assert.ok(engine.saves.has('save_7'));
     engine.ui.press(`slots.${seven}.delete`); assert.ok(!engine.saves.has('save_7'));
     assert.equal(flow.save(NEW_SAVE), 'save_13'); assert.equal(flow.save('save_3'), 'save_3', 'over an old one');
+    // Saving over a save from the save page asks too: the first press marks it, the second writes over it.
+    engine.ui.close('pause.saves'); engine.ui.open('pause.save');
+    const over = engine.ui.getValue('saves.write_slots'), three = over.findIndex(e => e.slot === 'save_3'), before = engine.saves.read('save_3').saved_at;
+    player.earn(1); engine.ui.press(`slots.${three}.pick`);
+    assert.equal(engine.ui.getValue('saves.write_slots'), over, 'the same list, marked'); assert.equal(over[three].label, 'Overwrite Save 3?');
+    assert.equal(engine.saves.read('save_3').sections['player.inventory'].data.items[0][1], 140, 'not written yet');
+    engine.ui.press(`slots.${three}.pick`);
+    assert.equal(engine.saves.read('save_3').sections['player.inventory'].data.items[0][1], 141); assert.ok(engine.saves.read('save_3').saved_at >= before);
+    assert.ok(!engine.ui.isOpen('pause.save'), 'saved, the page closes');
     assert.throws(() => flow.save('auto'), /not a save slot/);
     page.visibilityState = 'hidden'; page.dispatchEvent(new Event('visibilitychange'));
     assert.ok(engine.saves.has(AUTOSAVE)); assert.ok(engine.ui.getValue('saves.slots').some(s => s.label.startsWith('Autosave · ')));

@@ -293,7 +293,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/ui/screens.js` | 104 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
 | `classic/ui/sidebars.js` | 190 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
 | `classic/ui/pause-look.js` | 39 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
-| `classic/ui/save-slots-pause-menu.js` | 1389 | ui | `partly` | src/game/mechanics/game-flow.mjs and the screens pause.save / pause.saves (engine/basement/ui) | Saves without a limit (classic had three cards) and the autosave: save, load and delete (asked twice), through engine.saves. Still to port: the card art (the keepsake picture, objective, date), export and import. |
+| `classic/ui/save-slots-pause-menu.js` | 1389 | ui | `partly` | src/game/mechanics/game-flow.mjs and the screens pause.save / pause.saves (engine/basement/ui) | Saves without a limit (classic had three cards) and the autosave: save, load and delete, with overwrite and delete each asked twice, through engine.saves. Still to port: the card art (the keepsake picture, objective, date), export and import. |
 | `classic/app/boot.js` | 352 | runtime | `glue` | runtime boot (createGameRuntime) |  |
 | `classic/ui/gamepad.js` | 224 | controls | `replaced` | basement/controls gamepadInstance |  |
 | `classic/app/boot-loader.js` | 198 | unlinked | `unlinked` |  | Not linked by the last classic build; reference only. |
