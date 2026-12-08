@@ -395,6 +395,17 @@ test('the UI runs in the input phase while paused: a pausing screen opens from a
     e.dispose();
 });
 
+test('the engine keeps its world clock and weather in every save, and a new game puts back how they began', () => {
+    const e = runtime({ time: { start: { time: '08:00' } }, weather: { states: { clear: {}, rain: {} } } });
+    assert.equal(e.saves, e.basement.saves);
+    assert.deepEqual(e.saves.sections, ['world.clock', 'world.weather']);
+    e.time.setTime({ time: '22:30' }); e.weather.set('rain', undefined, { fade: 0 });
+    e.saves.save('one');
+    e.saves.newGame(); assert.equal(e.time.text(), '08:00'); assert.equal(e.weather.state, 'clear');
+    e.saves.load('one'); assert.equal(e.time.text(), '22:30'); assert.equal(e.weather.state, 'rain');
+    e.dispose();
+});
+
 test('a map level plays its audio: the listener\'s room\'s reverb, its music through the doors, muffled sounds and footsteps from the floor', async () => {
     const { mapLevel } = await import('../lobby/runtime/map-level.mjs');
     const tone = { kind: 'sound', steps: [{ shape: 'tone', wave: 'sine', from: 440, amp: .1, decay: .1 }] };

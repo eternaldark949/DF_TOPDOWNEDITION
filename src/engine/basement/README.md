@@ -1,6 +1,6 @@
 # LV0 Basement: base engine systems
 
-The mechanisms any game could use: physics, forces, joints, motors, rigs and animation, maths, the world's one spatial grid, navigation, maps and rooms, rendering, controls, the UI overlay, audio, and the services still to build (lighting, saves).
+The mechanisms any game could use: physics, forces, joints, motors, rigs and animation, maths, the world's one spatial grid, navigation, maps and rooms, rendering, controls, the UI overlay, audio, the save envelope, and the services still to build (lighting).
 
 - **May import:** only `src/engine/basement/`.
 - **Must never:** import another level or the game, contain a game name, read game globals, or advance itself. Each system exposes `updateState()` and the Lobby calls it.
@@ -9,6 +9,9 @@ The mechanisms any game could use: physics, forces, joints, motors, rigs and ani
 - **Agents:** street life, [`agents/`](agents/README.md): cars and people on foot as one kind of agent on a map's street network, the junctions' lights, kept round a focus.
 - **Audio:** the sound service, [`audio/`](audio/README.md): channels into a master, sounds as data, placed sounds heard from a listener and muffled through walls, rooms' reverb, the music, footsteps tables.
 - **UI:** one overlay for every screen, [`ui/`](ui/README.md): screens as data on a stack, focus and the menu actions through Controls' `menu` context, live values, transitions, drawn as page elements with CSS.
+- **Saves:** the game-wide save envelope, [`saves/`](saves/README.md): sections any system keeps, slots in a storage the game hands in, migrations, checks before anything restores, and new-game resets.
+- **Inventory:** what someone carries, [`inventory/`](inventory/README.md): counts of catalog items within their stacks (money is an item with no limit), equipment slots, state for a save.
+- **Status effects:** timed changes to properties as data, [`status/`](status/README.md): modifiers that multiply or add, refresh, extend or stack, stepped by the Lobby.
 - **Units:** one length unit everywhere, the world unit; [`units/`](units/README.md) says how many make a metre and reads `"3 m"` or `"24 cm"` in data.
 - **Layout:** one package per folder, each with its own `README.md` (API), `tests/` and, where useful, `examples/` and `benchmarks/`.
 - **Banner:** every `.mjs` file starts with `// ===== LV0 BASEMENT =====`.

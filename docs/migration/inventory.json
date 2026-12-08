@@ -1381,9 +1381,9 @@
  {
   "file": "classic/engine/save-load.js",
   "area": "saves",
-  "status": "to_build",
-  "target": "runtime-wide save envelope over physics snapshots",
-  "note": "Per-scene native saves exist; no game-wide envelope yet."
+  "status": "partly",
+  "target": "engine/basement/saves (saveSystem: sections, slots, migrations, checks, new game)",
+  "note": "The envelope is built; sections today: the world's clock and weather, the player's vitals, inventory and status effects (src/game/mechanics/player-state.mjs), and the preview's place and lost property. Story, phone, crew and settings sections come as those systems are written."
  },
  {
   "file": "classic/engine/map-loading.js",
@@ -1507,9 +1507,9 @@
  {
   "file": "classic/directory/new-game-state.js",
   "area": "saves",
-  "status": "game_logic",
-  "target": "new game state",
-  "note": ""
+  "status": "partly",
+  "target": "saves.newGame() (engine/basement/saves) and each section's reset; the player's start is src/game/data/libraries/player.json",
+  "note": "Player health, money, inventory and status effects, the world clock and weather reset natively. Story, missions, phone, crew, driving and the rest reset as those systems are written."
  },
  {
   "file": "classic/directory/world-session.js",
@@ -1549,9 +1549,9 @@
  {
   "file": "classic/app/menu-wiring.js",
   "area": "runtime",
-  "status": "glue",
-  "target": "runtime boot",
-  "note": ""
+  "status": "partly",
+  "target": "src/game/mechanics/game-flow.mjs and the screens main / main.story",
+  "note": "The title's story list and New Game into her apartment run on the engine. Still to port: tap to begin (fullscreen, sound), the loading screen and the prologue (with story and audio), the freelancer navs."
  },
  {
   "file": "classic/ui/phone.js",
@@ -1612,9 +1612,9 @@
  {
   "file": "classic/ui/save-slots-pause-menu.js",
   "area": "ui",
-  "status": "game_logic",
-  "target": "UI layer (needs a Basement UI/HUD service)",
-  "note": ""
+  "status": "partly",
+  "target": "src/game/mechanics/game-flow.mjs and the screens pause.save / pause.saves (engine/basement/ui)",
+  "note": "Saves without a limit (classic had three cards) and the autosave: save, load and delete, with overwrite and delete each asked twice, through engine.saves. Still to port: the card art (the keepsake picture, objective, date), export and import."
  },
  {
   "file": "classic/app/boot.js",

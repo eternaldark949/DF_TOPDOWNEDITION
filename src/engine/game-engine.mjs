@@ -7,6 +7,7 @@ import { controlSystem } from './basement/controls/index.mjs';
 import { cameraSystem, renderSystem, canvasRenderer, recordingRenderer, webglRenderer } from './basement/rendering/index.mjs';
 import { uiSystem } from './basement/ui/index.mjs';
 import { audioSystem } from './basement/audio/index.mjs';
+import { saveSystem } from './basement/saves/index.mjs';
 import { gameLoop } from './lobby/game-loop.mjs';
 import { UNITS_PER_METRE, metres, centimetres, toMetres, isLength, readLength, readLengths } from './basement/units/index.mjs';
 import { assetLibrary, mergeDefinition, identifier, nonnegative, jsonCopy, STRUCTURES, validatePropCatalog, validateMapLayout, checkLook, validateSkeleton, validateClipSet, validateLocomotion, validateDoorKind, validateDrawing, validateMaterial, validateTexture, validateMap, mapDefinition, validateLibrary, doorKindsOf, screensOf, fontsOf, ENGINE_LIBRARIES, createEngineRegistry, resolvePlacement, resolveLayout, resolvePropLook, isMovable } from './directory/index.mjs';
@@ -24,7 +25,7 @@ const PENTHOUSE = Object.freeze({ humanoid, objectPacket, createObject });
 export class gameEngine {
     #authority = Symbol('runtime simulation clock'); #basement; #directory; #penthouse; #game; #loop;
 
-    constructor({ asset_library, physics = {}, controls = {}, camera = {}, clock = {}, time = {}, weather = {}, frame_clock, schedule_frame, cancel_frame, render = {}, render_target, ui = {}, audio = {}, services = {} } = {}) {
+    constructor({ asset_library, physics = {}, controls = {}, camera = {}, clock = {}, time = {}, weather = {}, frame_clock, schedule_frame, cancel_frame, render = {}, render_target, ui = {}, audio = {}, saves = {}, services = {} } = {}) {
         if (!services || typeof services !== 'object' || Array.isArray(services) || Object.keys(services).some(key => ['__proto__','constructor','prototype'].includes(key))) throw new TypeError('Game services are a plain object of named services');
         if (render_target !== undefined) throw new TypeError('Mount a renderer surface through basement.render.setRenderer; render hooks receive a frame');
         if (Object.hasOwn(physics, 'step_authority') || Object.hasOwn(physics, 'asset_library')) throw new TypeError('The runtime owns physics authority and its asset library');
@@ -46,8 +47,10 @@ export class gameEngine {
         const screens = new uiSystem({ controls: input, root: overlay, values: ui.values ?? {}, pause: reason => this.pause(reason) });
         // The sound: silent (a recording backend) until the game hands it a backend that plays (audio.setBackend).
         const sound = new audioSystem({ source: asset_library ?? null, levels: audio.levels ?? {}, duck: audio.duck ?? [.3, 2], backend: audio.backend ?? null });
+        // The save service: one envelope of every section the game and its systems keep (basement/saves).
+        const kept = new saveSystem(saves);
         this.#basement = Object.freeze({ physics: world, elements: world.elements, rigs: world.rigs, motion: world.motion,
-            traffic: world.traffic, controls: input, camera: view, render: draw, ui: screens, audio: sound, units: UNITS });
+            traffic: world.traffic, controls: input, camera: view, render: draw, ui: screens, audio: sound, saves: kept, units: UNITS });
         this.#directory = Object.freeze({ ...DIRECTORY, assets: world.elements.asset_library });
         this.#penthouse = Object.freeze({ ...PENTHOUSE });
         this.#game = Object.freeze({ ...services });
@@ -55,8 +58,12 @@ export class gameEngine {
         this.#loop = new gameLoop({ engine: this, jacks: { basement: this.#basement, directory: this.#directory, penthouse: this.#penthouse, game: this.#game },
             step_world: seconds => world.updateState(seconds, authority), clock, time, weather, frame_clock,
             ...(schedule_frame !== undefined ? { schedule_frame } : {}), ...(cancel_frame !== undefined ? { cancel_frame } : {}) });
+        // The world's clock and weather are the engine's own, so every save keeps them; a new game puts back how they began.
+        const { time: clock_now, weather: sky } = this.#loop, clock_start = clock_now.state(), sky_start = sky.save();
+        kept.section('world.clock', { capture: () => clock_now.state(), restore: state => clock_now.restore(state), reset: () => clock_now.restore(clock_start), order: -100 });
+        kept.section('world.weather', { capture: () => sky.save(), restore: state => sky.restore(state), reset: () => sky.restore(sky_start), order: -100 });
     }
-    /** LV0: the running systems (physics, elements, rigs, motion, traffic, controls, camera, render, ui, audio) and the units. */
+    /** LV0: the running systems (physics, elements, rigs, motion, traffic, controls, camera, render, ui, audio, saves) and the units. */
     get basement() { return this.#basement; }
     /** LV0: the UI overlay (`basement.ui`): screens as data, opened along a stack. */
     get ui() { return this.#basement.ui; }
@@ -68,6 +75,8 @@ export class gameEngine {
     get time() { return this.#loop.time; }
     /** The world's weather (`lobby.weather`): its state and intensity, and how much of each state there is. */
     get weather() { return this.#loop.weather; }
+    /** The save service (`basement.saves`): sections, slots, `save(slot)`, `load(slot)`, `newGame()`. */
+    get saves() { return this.#basement.saves; }
     /** LV2: the data layer's functions, plus `assets`, this runtime's registry. */
     get directory() { return this.#directory; }
     /** LV3: the prefabs. */

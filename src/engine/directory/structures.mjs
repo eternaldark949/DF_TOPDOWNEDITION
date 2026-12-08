@@ -68,6 +68,8 @@ import { readMarker, readRow } from '../basement/maps/index.mjs';
 import { readAgents } from '../basement/agents/index.mjs';
 import { readScreen, readGrain } from '../basement/ui/index.mjs';
 import { readComponents } from '../basement/physics/index.mjs';
+import { readItem } from '../basement/inventory/index.mjs';
+import { readStatusEffect } from '../basement/status/index.mjs';
 import { readLengths } from '../basement/units/index.mjs';
 import { readSound, readReverb, readFootsteps, readMapAudio } from '../basement/audio/index.mjs';
 
@@ -88,6 +90,8 @@ export const STRUCTURES = Object.freeze({
     body: 'A humanoid\'s proportions in px: { shoulder, shoulder_back, deltoid, chest_front, chest, upper_back, back, bust: { x, y, radius, forward?, cleavage? } | null, hip_front, hip_back, hip_width, cleft, leg, thigh, calf, upper_arm, forearm ([near, belly, far] radii), thigh_belly, calf_belly, upper_arm_belly, forearm_belly (0..1), hand, foot (scale) }. Built with new humanoid(physics, { body, build }).',
     body_build: 'Changes a body: { width?, depth?, head? (scale across, front to back, of the head), scale?: { <body number>: factor } }.',
     garment: 'Something a humanoid wears: { slot, components: [{ name, joint, layers }], values?: { <name>: colour }, chain?: { chain_id, joints, ...physical chain fields }, cloth?: { name, points, edges, anchors, joint?, wiggle?, fall?, ...cloth fields }, hides?: [part name] }. Each component stands in for the body part of the same name, and the parts it hides are left out while it is worn; worn with humanoid.wear(id, { values }).',
+    item: 'Something an inventory holds (the Basement inventory\'s ITEM): { name, description?, icon?, category?, stack? (the most one holds; null for no limit, as money), slot? (the equipment slot it goes in), price?, status? (a status effect it gives when used), tags?, ...fields other systems read }.',
+    status_effect: 'A timed change to someone\'s properties (the Basement status system\'s STATUS_EFFECT): { name, label?, color?, icon?, seconds? (null until cleared), stacking?: refresh | extend | stack | ignore, max_stacks?, modifiers: [{ property, multiply?, add? }], ...fields other systems read }.',
     sound: 'A sound as data, played with audio.playSound(id, { at?, volume? }): { channel? (dialogue | music | sfx), steps: [{ shape: "tone", wave, from, to?, glide?, filter?, amp, attack?, decay, at? } | { shape: "noise", color (white | pink | brown), filter: [type, Hz, Q?, gain?], sweep?: [Hz, s], amp, attack?, decay, rate?, at? } | { shape: "file", file, amp?, rate?, loop?, at? }], volume?, voices?, length?, reach? (world units), vary? (0..0.5), dry? }.',
     reverb: 'A room\'s reverb, set with audio.setRoom(id): { decay (s), predelay (ms), damp (Hz), wet, echo? (s), feedback?, echo_level? }.',
     footsteps: 'Which sound each floor makes underfoot, and each shoe on it: { floors: { <floor>: { sound, soft? (0..1) } }, shoes?: { <shoe>: sound }, shoe?, volume? }. A map\'s audio names one.',
@@ -364,6 +368,10 @@ export function validateWorldWeather(resource, where = 'world_weather') {
     for (const [name, s] of Object.entries(r.states)) s.particles.forEach((p, i) => { if (typeof p.system !== 'string') validateParticleSystem(p.system, `${where}.states.${name}.particles[${i}].system`); });
     return resource;
 }
+/** Throws unless `resource` is an item record (see readItem in basement/inventory). Returns it. */
+export function validateItem(resource, where = 'item') { readItem(resource, where); return resource; }
+/** Throws unless `resource` is a status effect record (see readStatusEffect in basement/status). Returns it. */
+export function validateStatusEffect(resource, where = 'status_effect') { readStatusEffect(resource, where); return resource; }
 /** Throws unless `resource` is a UI screen (see readScreen in basement/ui). Returns it. */
 export function validateScreen(resource, where = 'screen') { const { kind, ...screen } = resource; readScreen(screen, where); return resource; }
 /** Throws unless `resource` is film grain: { amount?, size?, fps? }. Returns it. */
@@ -451,7 +459,7 @@ export function validateBodyBuild(build, where = 'body_build') {
     }
     return build;
 }
-const VALIDATORS = { sound: (r, w) => (readSound(r, w), r), reverb: (r, w) => (readReverb(r, w), r), footsteps: (r, w) => (readFootsteps(r, w), r), body: validateBody, body_build: validateBodyBuild, garment: validateGarment, font: validateFont, film_grain: validateFilmGrain, screen: validateScreen, world_clock: validateWorldClock, world_weather: validateWorldWeather, drawing: validateDrawing, material: validateMaterial, texture: validateTexture, prop_catalog: validatePropCatalog, skeleton: validateSkeleton, clip_set: validateClipSet, carry: validateCarry, locomotion: validateLocomotion, door_kind: validateDoorKind, effects: validateEffectsPreset, particle_system: validateParticleSystem, map: validateMap };
+const VALIDATORS = { item: validateItem, status_effect: validateStatusEffect, sound: (r, w) => (readSound(r, w), r), reverb: (r, w) => (readReverb(r, w), r), footsteps: (r, w) => (readFootsteps(r, w), r), body: validateBody, body_build: validateBodyBuild, garment: validateGarment, font: validateFont, film_grain: validateFilmGrain, screen: validateScreen, world_clock: validateWorldClock, world_weather: validateWorldWeather, drawing: validateDrawing, material: validateMaterial, texture: validateTexture, prop_catalog: validatePropCatalog, skeleton: validateSkeleton, clip_set: validateClipSet, carry: validateCarry, locomotion: validateLocomotion, door_kind: validateDoorKind, effects: validateEffectsPreset, particle_system: validateParticleSystem, map: validateMap };
 /** Validates every resource of a library whose kind has a structure here; other kinds pass through. Returns the library. */
 export function validateLibrary(library) {
     for (const [id, resource] of Object.entries(library?.resources ?? {})) VALIDATORS[resource?.kind]?.(resource, `${library.library_id}:${id}`);

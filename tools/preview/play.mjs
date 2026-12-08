@@ -7,10 +7,13 @@ import { travelSystem } from '../../src/engine/lobby/runtime/travel-system.mjs';
 import { createEngineRegistry, mapDefinition, doorKindsOf, screensOf, fontsOf, filmGrainOf } from '../../src/engine/directory/index.mjs';
 import { mountPreviewSticks } from './sticks.mjs';
 import { previewWeapons, weaponChoices } from './weapons.mjs';
-import { lostProperty, readPreviewSave, writePreviewSave } from './lost-property.mjs';
+import { lostProperty, checkLostProperty } from './lost-property.mjs';
+import { webStorage, memoryStorage } from '../../src/engine/basement/saves/index.mjs';
 import { humanoid, objectPacket } from '../../src/engine/penthouse/index.mjs';
 import { previewWardrobe } from './wardrobe.mjs';
 import { webAudioBackend } from '../../src/engine/basement/audio/index.mjs';
+import { playerState } from '../../src/game/mechanics/player-state.mjs';
+import { gameFlow } from '../../src/game/mechanics/game-flow.mjs';
 
 const KEYMAP = {
     move_left: ['a', 'ArrowLeft'], move_right: ['d', 'ArrowRight'], move_up: ['w', 'ArrowUp'], move_down: ['s', 'ArrowDown'],
@@ -28,6 +31,8 @@ export async function bootPreview({ libraries, hud }) {
         asset_library: registry, time: registry.getResource('time:city_clock'), weather: registry.getResource('weather:city_weather'),
         controls: { keymap: KEYMAP, vectors: { move: { gamepad: 'left', touch: 'move', dead_zone: .15 }, aim: { gamepad: 'right', touch: 'aim', dead_zone: .08 } } },
         camera: { zoom: 1 },
+        // Saves go to the page's own storage, under a prefix of their own (a page that cannot keep any keeps them in memory).
+        saves: { storage: pageStorage(), prefix: 'dfab.preview.saves' },
         // Each backend draws on a fresh canvas (a canvas keeps the first kind of context it gives): it takes the old one's place.
         render: { create_surface: () => { const old = document.getElementById('view'), next = old.cloneNode(false); old.replaceWith(next); return next; } }
     });
@@ -95,14 +100,13 @@ export async function bootPreview({ libraries, hud }) {
     for (const category of ['outfit', 'wig', 'skin']) panel.find(item => item.id === 'wardrobe_' + category).choices = wardrobe.choices(category);
     ui.define(screens); ui.addFonts(fontsOf(registry)).catch(error => console.warn('A font did not load', error));
     const titled = word => word ? word[0].toUpperCase() + word.slice(1) : '';
-    let saved = null;
-    try { saved = readPreviewSave(); } catch (error) { console.warn('Could not read the preview save', error); }
-    const saveSlots = () => saved ? [{ slot: 'preview', label: (maps.find(map => map.id === saved.level)?.label ?? saved.level) + ' · ' + saved.loot.balance + ' PP' }] : [];
+    const saves = engine.saves;
     const travel = new travelSystem({ get_travellers: () => [person.entity] });
-    const loot = lostProperty({ engine, walker: person.entity, canInteract: () => !travel.exit?.available });
-    ui.provide('place', () => place).provide('clock', () => engine.time.text()).provide('weather', () => titled(engine.weather.state))
-      .provide('player', () => ({ health: 100, pp: loot.balance }));
-    ui.setValue('saves', { can_save: true, slots: saveSlots() });
+    // Her health, money, what she carries and the effects on her (the game's player state, kept in every save).
+    const player = playerState({ engine, entity: person.entity });
+    const loot = lostProperty({ engine, walker: person.entity, wallet: player, canInteract: () => !travel.exit?.available });
+    globalThis.previewPlayer = player;   // (for the preview's tests and the console)
+    ui.provide('place', () => place).provide('clock', () => engine.time.text()).provide('weather', () => titled(engine.weather.state));
     ui.setValue('loot', { prompt: '', notice: '' });
     const grain = filmGrainOf(registry);   // the game's film grain, on by default as classic's was; the settings switch it
     ui.setValue('options', { sound: true, music_volume: .7, footsteps: true, time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 2, dev_bar: true, film_grain: !!grain });
@@ -122,29 +126,19 @@ export async function bootPreview({ libraries, hud }) {
         if (path === 'options.resolution') fit();
         if (path === 'options.dev_bar') document.body.classList.toggle('no-bar', !value);
     });
-    ui.on('new_game', () => { loot.restore(null); ui.close('main'); });
-    ui.on('exit', () => ui.close('main'));
+    // What a save keeps besides the engine's clock and weather, her state and where she is (game-flow.mjs): the lost property searched.
+    saves.section('lost_property', { capture: () => loot.state(), check: checkLostProperty, restore: state => loot.restore(state), reset: () => loot.restore(null) });
+    // A load or a new game moves the clock and the weather: the settings show what they are now.
+    const showWorld = () => { ui.setValue('options.time_speed', engine.time.state().speed); ui.setValue('options.weather', engine.weather.state); };
+    saves.on('loaded', showWorld); saves.on('new_game', showWorld);
     ui.on('search_lost_property', () => { if (!engine.paused && !busy) loot.search(); });
-    ui.on('save', () => {
-        if (!engine.active_level || busy) return;
-        const next = { level: engine.active_level.level_id, position: person.entity.position, rotation: person.entity.rotation, clock: engine.time.state(), loot: loot.state() };
-        try {
-            writePreviewSave(next);
-            saved = next;
-            ui.setValue('saves.slots', saveSlots());
-            loot.notify('GAME SAVED');
-        }
-        catch (error) { hud.error(error); }
-    });
-    ui.on('load', async ({ data }) => {
-        if (data?.slot !== 'preview' || !saved || busy || !maps.some(map => map.id === saved.level)) return;
-        const snapshot = saved;
-        if (!await go(snapshot.level, snapshot)) return;
-        ui.close('pause.saves');
-        ui.close('pause');
-        ui.close('main');
-        loot.notify('GAME LOADED');
-    });
+    // The inventory page: a drink is drunk (its effect starts, and shows on the HUD); it ends with a word, as classic's did.
+    ui.on('use_item', ({ data }) => { if (data?.id && player.use(data.id)) loot.notify(player.inventory.item(data.id).name.toUpperCase()); });
+    player.on('status_ended', ({ effect }) => { if (effect.ends) loot.notify(effect.ends); });
+    // The title screen, New Game, the save cards and the autosave (the game's flow); maps load through the page's fade.
+    const flow = gameFlow({ engine, entity: person.entity, maps: maps.map(map => map.id), travel: (level, snapshot) => go(level, snapshot),
+        notify: words => loot.notify(words), label: () => `${place || engine.active_level?.level_id} · ${player.money} PP` });
+    globalThis.previewFlow = flow;
 
     class mapPlace extends mapLevel {
         mapDefinition({ assets }) {
@@ -182,7 +176,7 @@ export async function bootPreview({ libraries, hud }) {
             const [x, y] = controls.direction('move'), fast = controls.active('run') ? 1.8 : 1;
             const aim = weapons.aimDirection(), aiming = aim.some(Boolean);
             const motor = person.entity.motor;
-            motor.setMovement([x, y], { speed: WALK * fast * (weapons.attacking ? ATTACK_WALK : 1), face_movement: !aiming, turn_speed: person.turn_speed });
+            motor.setMovement([x, y], { speed: player.value('speed', WALK) * fast * (weapons.attacking ? ATTACK_WALK : 1), face_movement: !aiming, turn_speed: person.turn_speed });
             if (aiming) motor.lookInDirection(aim, { turn_speed: 60 });
             else if (motor.facing) motor.clearFacing();
             person.updateState();
@@ -226,12 +220,7 @@ export async function bootPreview({ libraries, hud }) {
             try {
                 if (target) await engine.loadLevel(target, { travellers: [person.entity.entity_id] });
                 else await travel.travel();
-                if (snapshot) {
-                    engine.time.restore(snapshot.clock);
-                    ui.setValue('options.time_speed', snapshot.clock.speed);
-                    physics.updateBody(person.entity, { position: snapshot.position, rotation: snapshot.rotation, linear_velocity: [0, 0] });
-                    loot.restore(snapshot.loot);
-                }
+                if (snapshot) saves.restore(snapshot);
                 camera.setView({ position: person.entity.position, zoom: ZOOMS[zoom] });
                 return true;
             } catch (error) { hud.error(error); return false; }
@@ -261,4 +250,10 @@ export async function bootPreview({ libraries, hud }) {
     if (!new URLSearchParams(location.search).has('nomenu')) ui.open('main');   // (?nomenu goes straight to walking)
     engine.start();
     return engine;
+}
+
+/** The page's localStorage, or memory where the page may not keep any (a private window, a file page that refuses it). */
+function pageStorage() {
+    try { const probe = '__dfab_probe__'; localStorage.setItem(probe, '1'); localStorage.removeItem(probe); return webStorage(localStorage); }
+    catch { return memoryStorage(); }
 }

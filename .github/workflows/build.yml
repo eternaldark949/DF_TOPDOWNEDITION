@@ -30,8 +30,8 @@ jobs:
       - name: Check the folder rules (src holds the engine and the game's data, classic code in reference/classic)
         run: node tools/check-layout.mjs
 
-      - name: Check the engine (every level, standalone) and the game's data
-        run: node --test src/engine/tests/*.test.mjs src/engine/*/tests/*.test.mjs src/engine/basement/*/tests/*.test.mjs src/game/data/tests/*.test.mjs
+      - name: Check the engine (every level, standalone), the game's data and its mechanics
+        run: node --test src/engine/tests/*.test.mjs src/engine/*/tests/*.test.mjs src/engine/basement/*/tests/*.test.mjs src/game/data/tests/*.test.mjs src/game/mechanics/tests/*.test.mjs
 
       - name: Check the drawing on a real canvas
         run: node --test tools/test-art-pixels.mjs
