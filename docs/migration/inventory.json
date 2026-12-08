@@ -1185,9 +1185,9 @@
  {
   "file": "classic/engine/quick-draw.js",
   "area": "gameplay",
-  "status": "game_logic",
-  "target": "a runtime system",
-  "note": "Classic GameEngine mixin; review"
+  "status": "partly",
+  "target": "src/game/mechanics/quick-draw.mjs (combat:quick_draw); the preview's weapons draw and fire",
+  "note": "Arming, the release, the draw and shot, the dropped release while recovering and the holster are ported. The holster button's labels and Resonance's quick-draw bonus are still classic."
  },
  {
   "file": "classic/engine/player-fire.js",
@@ -1346,9 +1346,9 @@
  {
   "file": "classic/engine/scope.js",
   "area": "ui",
-  "status": "game_logic",
-  "target": "UI layer",
-  "note": ""
+  "status": "partly",
+  "target": "src/game/mechanics/sights.mjs (combat:scope) over engine.slowTime; the veil and lane in tools/preview/sights.mjs",
+  "note": "The scope's ease, lane, sway, lean and focus slow-mo are ported. The settings' Scope View and Scope Slow-mo switches are not in the settings yet (scope's setting() takes them)."
  },
  {
   "file": "classic/engine/tuning-ui.js",
