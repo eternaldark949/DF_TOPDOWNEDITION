@@ -75,3 +75,9 @@ test('a guard stops a hit before it lands, and says so', () => {
     stop(); assert.ok(damage.damage(target, { amount: 9, kind: 'shot', grace: false }));
     assert.deepEqual(heard, [9]); assert.equal(target.get('health'), 22);
 });
+
+test('a wound renewed every step still ticks', () => {
+    const { physics, damage } = world(), target = body(physics, [0, 0]);
+    for (let i = 0; i < 60; i++) { damage.afflict(target, { kind: 'burn', dps: 8, seconds: 1.2 }); damage.afflict(target, { kind: 'burn', dps: 8, seconds: 1.2 }); step(physics, damage); }
+    assert.ok(Math.abs(target.get('health') - 32) < 1e-6, 'two ticks of 4 in a second');
+});

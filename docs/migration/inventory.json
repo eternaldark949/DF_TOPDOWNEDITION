@@ -1213,9 +1213,9 @@
  {
   "file": "classic/engine/boss-hazards.js",
   "area": "gameplay",
-  "status": "game_logic",
-  "target": "a runtime system",
-  "note": "Classic GameEngine mixin; review"
+  "status": "partly",
+  "target": "src/game/mechanics/hazards.mjs (combat:* hazard records); burn through basement/combat",
+  "note": "Sigil, fire, smoke, censer, hymn and rite ported; the hook, the duel's dimming and the boss loot are still classic."
  },
  {
   "file": "classic/engine/noise.js",

@@ -95,7 +95,8 @@ export class damageSystem {
         let wounds = this.#wounds.get(target.entity_id); if (!wounds) this.#wounds.set(target.entity_id, wounds = new Map());
         const old = wounds.get(kind);
         if (old && old.dps * old.left >= dps * seconds) return true;
-        wounds.set(kind, { target, kind, dps, left: seconds, from, tick, next: tick });
+        // (a fresh wound over an old one keeps the old one's tick, so a fire stood in ticks on rather than starting over each step)
+        wounds.set(kind, { target, kind, dps, left: seconds, from, tick, next: old ? Math.min(old.next, tick) : tick });
         return true;
     }
     /** The wounds on `target`: `[{kind, dps, left}]`. */

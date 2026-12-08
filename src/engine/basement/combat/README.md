@@ -31,9 +31,10 @@ melee and bumps only.
 | Call | What it does |
 | --- | --- |
 | `damage(target, {amount, kind, from, at, direction, push, grace = true, crit = 1})` | Hurts it; returns `{amount, health, killed}`, or null when it did not land |
-| `afflict(target, {kind, dps, seconds, from, tick = .5})` | A wound ticking on the game's clock; the same kind again keeps the worse |
+| `afflict(target, {kind, dps, seconds, from, tick = .5})` | A wound ticking on the game's clock; the same kind again keeps the worse, and keeps its tick (a fire stood in, renewing it every step, still ticks) |
 | `woundsOf(target)` / `cure(target, kind?)` | The wounds on it; ends them |
 | `heal(target, amount)` / `revive(target, health?)` | Health back, never past `max_health`; a dead object back |
 | `alive(target)` / `graceOf(target)` | Whether it can be hurt; its grace left |
-| `on('hit' \| 'death', fn)` | Hears `{target, from, amount, kind, at, direction, health, crit, killed}` as it happens; `entity.on` hears the same on the object, with the next step's events |
+| `guard(fn)` | `fn({target, amount, kind, from, at, direction})` sees every hit about to land (after grace and teams, before armor) and returns true to stop it: a shield, a ward, a dodge. Returns the call that takes it away |
+| `on('hit' \| 'death' \| 'blocked', fn)` | Hears `{target, from, amount, kind, at, direction, health, crit, killed}` as it happens; `entity.on` hears the same on the object, with the next step's events |
 | `updateState(seconds)` | Grace and wounds; the Lobby calls it after physics |

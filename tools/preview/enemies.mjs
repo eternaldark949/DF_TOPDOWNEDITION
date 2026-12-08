@@ -1,6 +1,7 @@
 // The preview's enemies: the game's enemy forces (src/game/mechanics/enemies.mjs) with humanoid bodies holding their
 // guns in hand, a telegraph line while one lines up a shot, and hit and death sounds. The `G` key (or the dev bar's
-// button) brings a ganger in near the walker; `?enemies=N` brings N on every map entered.
+// button) brings a ganger in near the walker, every third an elite; B the Gatling Gunner; `?enemies=N` brings N on
+// every map entered.
 import { readComponents } from '../../src/engine/basement/physics/index.mjs';
 import { carrier, humanoid } from '../../src/engine/penthouse/index.mjs';
 import { enemyForces } from '../../src/game/mechanics/enemies.mjs';
@@ -10,7 +11,7 @@ const KIT = 'weapons:carry';
 const TELEGRAPH_LENGTH = 260;   // world units the aim line reaches at its fullest
 const HIT_SOUNDS = { shot: 'sounds:crunch', blunt: 'sounds:crunch', cut: 'sounds:cut' };
 
-export function previewEnemies(engine, registry, { target, look }) {
+export function previewEnemies(engine, registry, { target, look, blocks_sight = null }) {
     const physics = engine.basement.physics;
     const clips = registry.getResource('wardrobe:preview_combat_clips').clips;
     function makeBody(kind, at, rotation, values, weapon) {
@@ -47,17 +48,17 @@ export function previewEnemies(engine, registry, { target, look }) {
             remove() { hands.clear(); for (const item of items) if (!item.destroyed) item.destroy(); line.destroy(); person.remove(); }
         };
     }
-    const forces = enemyForces({ engine, target, makeBody });
+    const forces = enemyForces({ engine, target, makeBody, blocks_sight });
     engine.damage.on('hit', ({ target: hurt, kind, at, crit }) => {
         if (HIT_SOUNDS[kind]) engine.audio.playSound(HIT_SOUNDS[kind], { at });
         if (crit) engine.audio.playSound('sounds:crit', { at });
     });
-    /** Brings a ganger in `distance` ahead of `near` (an entity), on clear ground. */
-    function bring(near, distance = 260) {
+    /** Brings an enemy (`id`, a ganger by default) in `distance` ahead of `near` (an entity), on clear ground. */
+    function bring(near, distance = 260, id = 'enemies:ganger', options = {}) {
         for (let i = 0; i < 12; i++) {
             const angle = near.rotation + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .5;
             const spot = physics.findClearPlacement({ body: near, from: near.position, to: [near.position[0] + Math.cos(angle) * distance, near.position[1] + Math.sin(angle) * distance], query_unmounted: true, include_ghosts: false });
-            if (spot && Math.hypot(spot.position[0] - near.position[0], spot.position[1] - near.position[1]) > distance * .5) return forces.spawn('enemies:ganger', spot.position, { rotation: angle + Math.PI });
+            if (spot && Math.hypot(spot.position[0] - near.position[0], spot.position[1] - near.position[1]) > distance * .5) return forces.spawn(id, spot.position, { rotation: angle + Math.PI, ...options });
         }
         return null;
     }

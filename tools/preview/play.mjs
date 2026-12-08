@@ -9,6 +9,7 @@ import { mountPreviewSticks } from './sticks.mjs';
 import { previewWeapons, weaponChoices } from './weapons.mjs';
 import { previewEnemies } from './enemies.mjs';
 import { combatMarks } from '../../src/game/mechanics/marks.mjs';
+import { hazardField } from '../../src/game/mechanics/hazards.mjs';
 import { lostProperty, checkLostProperty } from './lost-property.mjs';
 import { webStorage, memoryStorage } from '../../src/engine/basement/saves/index.mjs';
 import { humanoid, objectPacket } from '../../src/engine/penthouse/index.mjs';
@@ -19,7 +20,7 @@ import { gameFlow } from '../../src/game/mechanics/game-flow.mjs';
 
 const KEYMAP = {
     move_left: ['a', 'ArrowLeft'], move_right: ['d', 'ArrowRight'], move_up: ['w', 'ArrowUp'], move_down: ['s', 'ArrowDown'],
-    preview_fire: ['f'], preview_spawn: ['g'], holster: ['h', 'gamepadX'], aim_fire: ['touchAimFire', 'gamepadRTrigger'],
+    preview_fire: ['f'], preview_spawn: ['g'], preview_heavy: ['b'], preview_hazard: ['j'], holster: ['h', 'gamepadX'], aim_fire: ['touchAimFire', 'gamepadRTrigger'],
     interact: ['e', 'Enter', 'space', 'gamepadA', 'gamepadY', 'touchInteract'],
     run: ['Shift', 'gamepadRBumper'], pause: ['Escape', 'gamepadStart'], phone: ['p', 'gamepadBack'], zoom_in: ['=', '+', 'gamepadDUp'], zoom_out: ['-', '_', 'gamepadDDown']
 };
@@ -121,8 +122,18 @@ export async function bootPreview({ libraries, hud }) {
     // down, she gets up again at full health a moment later and the fight is cleared.
     person.entity.set('team', 'player'); person.entity.set('blood', 'wine');   // (Stella's own: deep wine)
     combatMarks({ engine });
-    const foes = previewEnemies(engine, registry, { target: () => person.entity, look });
-    globalThis.previewEnemies = { ...foes, bringHere: distance => foes.bring(person.entity, distance) };   // (for the preview's tests and the console)
+    // Boss hazards (hazards.mjs): J lays the next one round her, to try them; their smoke hides her from the enemies.
+    const hazards = hazardField({ engine });
+    const foes = previewEnemies(engine, registry, { target: () => person.entity, look, blocks_sight: (a, b) => hazards.blocksSight(a, b) });
+    const HAZARD_TRIES = ['sigil', 'censer', 'hymn', 'rite'], ELITES = [null, null, 'armored', null, null, 'swift', null, null, 'warded'];
+    let hazardTry = 0, brought = 0;
+    function tryHazard() {
+        const id = HAZARD_TRIES[hazardTry++ % HAZARD_TRIES.length], [x, y] = person.entity.position, a = person.entity.rotation;
+        if (id === 'censer') hazards.lay('combat:censer', [x + Math.cos(a) * 40, y + Math.sin(a) * 40], { from: [x + Math.cos(a) * 320, y + Math.sin(a) * 320] });
+        else if (id === 'hymn') hazards.lay('combat:hymn', [x + Math.cos(a) * 300, y + Math.sin(a) * 300]);
+        else hazards.lay('combat:' + id, [x, y]);
+    }
+    globalThis.previewEnemies = { ...foes, hazards, tryHazard, bringHere: (distance, id, options) => foes.bring(person.entity, distance, id, options) };   // (for the preview's tests and the console)
     const crowd = Math.min(12, Number(new URLSearchParams(location.search).get('enemies')) || 0);
     let bringOnEntry = 0, downFor = null;
     engine.damage.on('death', ({ target }) => { if (target === person.entity) { downFor = 0; loot.notify('DOWN'); } });
@@ -185,7 +196,9 @@ export async function bootPreview({ libraries, hud }) {
     // Each step: walk where the stick or keys say, turn round toward the way you walk (at the body's own turn speed), animate, take an exit when asked.
     engine.registerSystem('walker', {
         beforePhysics(context) {
-            if (controls.justActivated('preview_spawn')) foes.bring(person.entity);
+            if (controls.justActivated('preview_spawn')) foes.bring(person.entity, 260, 'enemies:ganger', { elite: ELITES[brought++ % ELITES.length] });
+            if (controls.justActivated('preview_heavy')) foes.bring(person.entity, 300, 'enemies:gatling_gunner');
+            if (controls.justActivated('preview_hazard')) tryHazard();
             for (; bringOnEntry > 0; bringOnEntry--) foes.bring(person.entity, 220 + 60 * bringOnEntry);
             const [x, y] = downFor === null ? controls.direction('move') : [0, 0], fast = controls.active('run') ? 1.8 : 1;
             const aim = weapons.aimDirection(), aiming = aim.some(Boolean);

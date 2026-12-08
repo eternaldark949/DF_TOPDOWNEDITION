@@ -201,6 +201,12 @@ are the source; edit them, not the classic data.
   `close` 300 up close, `sight` 150 at most in plain sight, `drain` 30, `search_drain` 6 while searching, `give_up` 60 once
   it has looked; seconds: `hold` 2 before it drains, `bump_hold` 3 after a bump or a noise, `suppress` 1.5 of suppressing,
   `look` 0.75 looking round); `looks` (humanoid look values, one picked at random: the gang's hot pink over maroon); `blood` (a kind in `combat:marks`, `red`).
+  `gatling_gunner` (classic's `kinds.gatling_gunner`): health 200, radius 20, `hit_grace` 1/6 s, `steady` (melee does not
+  break its aim), `weapon` `weapons:gatling_gunner`, `gun.burst` 10 shots 0.1 s apart (classic's 6 frames) after a 0.2 s
+  telegraph, then `interval` 3.5 s to reload (210 frames); speeds 0.8 of the ganger's (classic's 2 against 2.5), and a
+  420 sight, closing to 260, both made up as classic's gunner always knew where she was. `elites` (`kind:
+  enemy_elites`, classic's `elites`): `marks` `armored` (`resist` bleed and burn 0.5), `swift` (`speed` 1.3) and
+  `warded` (`ward` 0.6 of its health), each with its `label` and `color`, and `ward_arc` 1.05 rad either side of its front.
 - `libraries/combat.json`: `marks` (`kind: combat_marks`, read by `src/game/mechanics/marks.mjs`), how fighting marks the
   world, after classic's combat-fx and DecalSystem: marks last `seconds` 30 and fade from `fade_start` 0.7 of that;
   `blood` kinds as classic's BLOOD_KINDS, each `{drop, decal, sheen?}` in "r, g, b" (`red`, `ink`, `oil`, and `wine`,
@@ -209,6 +215,13 @@ are the source; edit them, not the classic data.
   (a bleed's drop, within `spread` 8, `size` 1.6 to 3); `hole` (a round's pock at a wall's foot, made up as classic had
   none: `radius` 1.8 in `color` with a chipped `rim`, `debris` 4 chips within `debris_spread` 8 in `debris_color`,
   lasting `seconds` 20). Characters say their kind by their `blood` property.
+  The boss hazards, from classic's `GAME_DB.enemies.hazards` (`kind: hazard`, read by `src/game/mechanics/hazards.mjs`,
+  each with a `color`): `sigil` (Lilitu's Ember Sigil: radius 58, arms in 1 s, hits 16 and burns 6 a second for 2 s,
+  then `fire` at 46), `fire` (46 for 1.6 s, burning 8 a second), `censer` (Vesper's thurible, `thrown`, lands in 0.9 s
+  with 12 on whoever is under it, then `censer_fire`, 62 for 4 s at 9 a second, and `smoke`, 96 for 6 s that
+  `blocks_sight`), `hymn` (Matins' pulse, a `ring` out to 760 in 1.1 s through walls, `band` 22, hitting 10 and revealing
+  for 2.5 s), `rite` (Lilitu's Infernal Rite, `outside` a circle shrinking from 430 to 140 over 8 s after a 1 s warning,
+  burning 14 a second). Compline's hook comes with the wardens.
 - `libraries/cosmetics.json`: every classic cosmetic, all 98, and the ones made since (`outfit_glam_goddess_ivory`, Glam Goddess (Ivory): the ruffle top, the ruffle gown and ivory heels), in `catalog` (`kind: cosmetic_catalog`, `items` by the classic
   ids), converted by `cosmetics_kit.py` (kept with the project's tools) from `reference/classic/game-db/cast.json`. Each keeps
   its `category`, `name`, `description` and `price` (and `default`, `crafted`, `pairs_with`, `options`), and does one thing:
