@@ -8,6 +8,7 @@ import { cameraSystem, renderSystem, canvasRenderer, recordingRenderer, webglRen
 import { uiSystem } from './basement/ui/index.mjs';
 import { audioSystem } from './basement/audio/index.mjs';
 import { damageSystem } from './basement/combat/index.mjs';
+import { decalSystem } from './basement/decals/index.mjs';
 import { saveSystem } from './basement/saves/index.mjs';
 import { gameLoop } from './lobby/game-loop.mjs';
 import { UNITS_PER_METRE, metres, centimetres, toMetres, isLength, readLength, readLengths } from './basement/units/index.mjs';
@@ -51,7 +52,7 @@ export class gameEngine {
         // The save service: one envelope of every section the game and its systems keep (basement/saves).
         const kept = new saveSystem(saves);
         this.#basement = Object.freeze({ physics: world, elements: world.elements, rigs: world.rigs, motion: world.motion,
-            traffic: world.traffic, controls: input, camera: view, render: draw, ui: screens, audio: sound, saves: kept, damage: new damageSystem({ physics: world }), units: UNITS });
+            traffic: world.traffic, controls: input, camera: view, render: draw, ui: screens, audio: sound, saves: kept, damage: new damageSystem({ physics: world }), decals: new decalSystem({ physics: world }), units: UNITS });
         this.#directory = Object.freeze({ ...DIRECTORY, assets: world.elements.asset_library });
         this.#penthouse = Object.freeze({ ...PENTHOUSE });
         this.#game = Object.freeze({ ...services });
@@ -64,7 +65,7 @@ export class gameEngine {
         kept.section('world.clock', { capture: () => clock_now.state(), restore: state => clock_now.restore(state), reset: () => clock_now.restore(clock_start), order: -100 });
         kept.section('world.weather', { capture: () => sky.save(), restore: state => sky.restore(state), reset: () => sky.restore(sky_start), order: -100 });
     }
-    /** LV0: the running systems (physics, elements, rigs, motion, traffic, controls, camera, render, ui, audio, saves, damage) and the units. */
+    /** LV0: the running systems (physics, elements, rigs, motion, traffic, controls, camera, render, ui, audio, saves, damage, decals) and the units. */
     get basement() { return this.#basement; }
     /** LV0: the UI overlay (`basement.ui`): screens as data, opened along a stack. */
     get ui() { return this.#basement.ui; }
@@ -72,6 +73,8 @@ export class gameEngine {
     get audio() { return this.#basement.audio; }
     /** LV0: health and how it is lost (`basement.damage`): hits, wounds, `hit` and `death` events. */
     get damage() { return this.#basement.damage; }
+    /** LV0: marks left on the world that fade (`basement.decals`): blood, holes, skids. */
+    get decals() { return this.#basement.decals; }
     /** LV1: the game loop (its clock is `lobby.clock`). */
     get lobby() { return this.#loop; }
     /** The world's clock (`lobby.time`): the date and time of day, the day's phase and how dark it is. */

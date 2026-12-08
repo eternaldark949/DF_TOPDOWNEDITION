@@ -9,6 +9,7 @@ The mechanisms any game could use: physics, forces, joints, motors, rigs and ani
 - **Agents:** street life, [`agents/`](agents/README.md): cars and people on foot as one kind of agent on a map's street network, the junctions' lights, kept round a focus.
 - **Audio:** the sound service, [`audio/`](audio/README.md): channels into a master, sounds as data, placed sounds heard from a listener and muffled through walls, rooms' reverb, the music, footsteps tables.
 - **Combat:** health and hits, [`combat/`](combat/README.md): damage by kind through armor and resistances, teams, hit grace, wounds that tick, `hit` and `death` events; projectiles carrying `damage` deal it.
+- **Decals:** marks on the world that fade, [`decals/`](decals/README.md): still decorations drawn from steps, aged on the game's clock, the oldest going past a cap.
 - **UI:** one overlay for every screen, [`ui/`](ui/README.md): screens as data on a stack, focus and the menu actions through Controls' `menu` context, live values, transitions, drawn as page elements with CSS.
 - **Saves:** the game-wide save envelope, [`saves/`](saves/README.md): sections any system keeps, slots in a storage the game hands in, migrations, checks before anything restores, and new-game resets.
 - **Inventory:** what someone carries, [`inventory/`](inventory/README.md): counts of catalog items within their stacks (money is an item with no limit), equipment slots, state for a save.

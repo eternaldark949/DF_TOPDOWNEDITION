@@ -1,0 +1,21 @@
+{
+ "library_id": "combat",
+ "description": "How fighting marks the world (classic's combat-fx.js and DecalSystem, reference/classic/engine/combat-fx.js and world/particles-decals.js): blood by kind, and the holes rounds leave. Colours are \"r, g, b\". Read by src/game/mechanics/marks.mjs.",
+ "resources": {
+  "marks": {
+   "kind": "combat_marks",
+   "seconds": 30,
+   "fade_start": 0.7,
+   "blood": {
+    "red": {"drop": "150, 10, 14", "decal": "110, 6, 8"},
+    "ink": {"drop": "40, 18, 58", "decal": "11, 6, 16", "sheen": "120, 70, 170"},
+    "oil": {"drop": "40, 40, 40", "decal": "18, 18, 18"},
+    "wine": {"drop": "112, 16, 38", "decal": "70, 10, 26", "sheen": "150, 40, 70"}
+   },
+   "splash": {"distance": [6, 12], "size": [2.5, 4], "per_damage": 0.1, "droplets": [2, 4], "spread": 0.6, "splatter_chance": 0.4},
+   "drip": {"spread": 8, "size": [1.6, 3]},
+   "hole": {"radius": 1.8, "color": "14, 10, 16", "rim": "200, 190, 200", "debris": 4, "debris_spread": 8, "debris_color": "60, 54, 64", "seconds": 20}
+  }
+ },
+ "templates": {}
+}

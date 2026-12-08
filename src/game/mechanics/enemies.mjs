@@ -27,6 +27,7 @@ export function readEnemy(record, where = 'enemy') {
     if (record.brain !== 'gunner') throw new TypeError(`${where}.brain: the brains are 'gunner'`);
     if (typeof record.team !== 'string' || !record.team) throw new TypeError(`${where}.team is a name`);
     positive(record.health, `${where}.health`); positive(record.radius, `${where}.radius`); atLeast0(record.hit_grace ?? 0, `${where}.hit_grace`);
+    if (record.blood !== undefined && typeof record.blood !== 'string') throw new TypeError(`${where}.blood names a blood kind`);
     if (typeof record.weapon !== 'string') throw new TypeError(`${where}.weapon is a weapon template id`);
     const fields = { vision: ['range', 'fov', 'personal_space', 'touch'], speeds: ['wander', 'search', 'chase', 'back_off'], ranges: ['close_in', 'back_off', 'arrive', 'wander'],
         gun: ['interval', 'jitter', 'spread', 'telegraph', 'suppress_interval'], suspicion: ['close', 'sight', 'hold', 'bump_hold', 'drain', 'search_drain', 'suppress', 'look', 'give_up'] };
@@ -225,7 +226,7 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
         const look = kind.looks?.length ? kind.looks[Math.floor(random() * kind.looks.length)] : null;
         const body = (makeBody ?? ((k, a, r) => plainBody(engine, k, a, r)))(kind, at, rotation, look, weapon_id);
         const entity = body.entity;
-        for (const [name, value] of Object.entries({ team: kind.team, max_health: kind.health, health: kind.health, hit_grace: kind.hit_grace ?? 0, enemy: id })) entity.set(name, value);
+        for (const [name, value] of Object.entries({ team: kind.team, max_health: kind.health, health: kind.health, hit_grace: kind.hit_grace ?? 0, blood: kind.blood ?? 'red', enemy: id })) entity.set(name, value);
         const round = gun.projectile ? registry.getTemplate(gun.projectile) : null;
         const enemy = { id, kind, body, entity, weapon: weapon_id, gun, dead_for: 0, brain: null, stops: [] };
         enemy.brain = new gunnerBrain({ physics, entity, kind, random, target: focus, turn_speed: body.turn_speed ?? 8, shoot: (angle, options) => shoot(enemy, angle, options) });
