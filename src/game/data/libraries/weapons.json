@@ -679,6 +679,7 @@
     "arc": 1.2,
     "haymaker_every": 3,
     "haymaker": 2.5,
+    "knuckles": {"haymaker_push": 3, "stagger": 0.5, "boss_stagger": 0.3, "boss_resist": 1.5, "slam": 0.5, "slam_seconds": 0.45, "step_reach": 46, "step_max": 16},
     "label": "Golden Retribution",
     "holster": "belt",
     "stance": "stance_boxing",

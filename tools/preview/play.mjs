@@ -9,6 +9,7 @@ import { mountPreviewSticks } from './sticks.mjs';
 import { previewWeapons, weaponChoices } from './weapons.mjs';
 import { previewEnemies } from './enemies.mjs';
 import { previewMoves } from './moves.mjs';
+import { previewTakedowns } from './takedowns.mjs';
 import { combatMarks } from '../../src/game/mechanics/marks.mjs';
 import { hazardField } from '../../src/game/mechanics/hazards.mjs';
 import { lostProperty, checkLostProperty } from './lost-property.mjs';
@@ -139,6 +140,9 @@ export async function bootPreview({ libraries, hud }) {
     // Her moves (moves.mjs): C sneaks, Q flits, R takes a booster; a flit is heard by the enemies near it.
     const moves = previewMoves(engine, { entity: person.entity, player, noise: (at, radius) => foes.forces.hear(at, { radius }), notify: words => loot.notify(words) });
     globalThis.previewMoves = moves;
+    // Golden Retribution's haymakers and slams (knuckles.mjs), and executions from behind (executions.mjs): F does both.
+    const takedowns = previewTakedowns(engine, { entity: person.entity, forces: foes.forces, weapons, noise: (at, radius) => foes.forces.hear(at, { radius }), notify: words => loot.notify(words) });
+    globalThis.previewTakedowns = takedowns;
     globalThis.previewEnemies = { ...foes, hazards, tryHazard, bringHere: (distance, id, options) => foes.bring(person.entity, distance, id, options) };   // (for the preview's tests and the console)
     const crowd = Math.min(12, Number(new URLSearchParams(location.search).get('enemies')) || 0);
     let bringOnEntry = 0, downFor = null;

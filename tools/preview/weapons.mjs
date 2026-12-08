@@ -55,8 +55,8 @@ export function previewWeapons(engine, registry, person) {
     let comboStep = 0;
     let queuedPunch = false;
     let guarding = false;
-    let landing = null;   // a strike on its way: {left, weapon, multiplier}
-    let punches = 0;
+    let landing = null;   // a strike on its way: {left, weapon, haymaker}
+    let fists = null, takes = null;   // the game's knuckles and executions, once the preview has its enemies (fight)
 
     const aimDirection = () => released ?? controls.direction('aim');
     const melee = () => held?.get('effect') === 'slash' || held?.get('effect') === 'strike';
@@ -85,7 +85,21 @@ export function previewWeapons(engine, registry, person) {
         guarding = false;
     }
 
+    const facingNow = () => { const aim = aimDirection(); return aim.some(Boolean) ? Math.atan2(aim[1], aim[0]) : walker.rotation; };
+    // from behind, quietly, a press takes them (executions.mjs): a strike to the neck, or a blade's draw-cut
+    function tryExecution() {
+        if (!takes || (held && !melee())) return false;
+        const blade = bladeClip(), target = takes.target({ blade: !!blade });
+        if (!target || !takes.execute(target, { blade: !!blade })) return false;
+        attack = blade ? blade + '_right' : 'unarmed_cross';
+        hands.strike(attack, { fade: .025 });
+        if (blade) engine.audio.playSound('sounds:slash', { at: walker.position });
+        queuedPunch = false; sincePunch = 0; cooldown = .45;
+        return true;
+    }
+
     function startAttack() {
+        if (tryExecution()) return;
         if (!held) {
             if (sincePunch > COMBO_WINDOW) comboStep = 0;
             attack = UNARMED_COMBO[comboStep];
@@ -93,7 +107,8 @@ export function previewWeapons(engine, registry, person) {
             queuedPunch = false;
             sincePunch = 0;
             hands.strike(attack, { fade: .025 });
-            landing = { left: LANDS, weapon: FISTS, multiplier: 1 };
+            fists?.punch(FISTS, facingNow());
+            landing = { left: LANDS, weapon: FISTS, haymaker: false };
             return;
         }
         // a weapon with a combo throws its punches in turn (starting over after a pause of `combo_reset` s); a blade swings left and right
@@ -115,10 +130,9 @@ export function previewWeapons(engine, registry, person) {
         // from a guard like the knuckles' the punch eases in from it and back out (`strike_ease` s)
         const ease = held.get('strike_ease', 0);
         hands.strike(attack, { fade: ease, ease });
-        // the hit lands a moment in; every `haymaker_every`-th punch of a fist weapon is a haymaker
-        punches++;
-        const data = held.data, haymaker = data.haymaker_every && punches % data.haymaker_every === 0;
-        landing = { left: LANDS + ease, weapon: data, multiplier: haymaker ? data.haymaker : 1 };
+        // the hit lands a moment in; every `haymaker_every`-th punch of a fist weapon is a haymaker (knuckles.mjs, which steps her in too)
+        const data = held.data, haymaker = fists ? fists.punch(data, facingNow()).haymaker : false;
+        landing = { left: LANDS + ease, weapon: data, haymaker };
         if (blade) engine.audio.playSound('sounds:slash', { at: walker.position });   // a blade through the air
         cooldown = held?.get('fire_interval', .25) ?? .25;
         activeTrace = meleeTrace(engine, walker, physics.rigs.getAnchor(walker, hand), profile);
@@ -188,6 +202,10 @@ export function previewWeapons(engine, registry, person) {
         /** The carrier: the body's side of carrying, drawing and using the weapon. */
         hands,
         releaseShot(direction) { released = direction; },
+        /** The game's knuckles and executions to fight with (knuckles.mjs, executions.mjs). */
+        fight(with_fists, with_takes) { fists = with_fists; takes = with_takes; },
+        /** A blade in hand (an execution's reach and its draw-cut). */
+        get blade() { return !!bladeClip(); },
         attach(context) {
             context.defer(ui.on('preview_fire', () => { requested = true; }));
             context.defer(physics.on('projectileHit', ({ body, world_point, sensor_only }) => {
@@ -222,8 +240,9 @@ export function previewWeapons(engine, registry, person) {
         afterPhysics(context, seconds) {
             sincePunch += seconds;
             if (landing && (landing.left -= seconds) <= 0) {
-                const aim = aimDirection();
-                meleeStrike(engine, walker, landing.weapon, { facing: aim.some(Boolean) ? Math.atan2(aim[1], aim[0]) : walker.rotation, multiplier: landing.multiplier });
+                const facing = facingNow();
+                if (fists) fists.land(landing.weapon, { facing, haymaker: landing.haymaker });
+                else meleeStrike(engine, walker, landing.weapon, { facing, multiplier: landing.haymaker ? landing.weapon.haymaker ?? 1 : 1 });
                 landing = null;
             }
             for (const [effect, shot] of effects) {

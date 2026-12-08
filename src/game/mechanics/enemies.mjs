@@ -38,6 +38,7 @@ export function readEnemy(record, where = 'enemy') {
     positive(record.health, `${where}.health`); positive(record.radius, `${where}.radius`); atLeast0(record.hit_grace ?? 0, `${where}.hit_grace`);
     if (record.blood !== undefined && typeof record.blood !== 'string') throw new TypeError(`${where}.blood names a blood kind`);
     if (typeof record.weapon !== 'string') throw new TypeError(`${where}.weapon is a weapon template id`);
+    for (const flag of ['boss', 'no_execute']) if (record[flag] !== undefined && typeof record[flag] !== 'boolean') throw new TypeError(`${where}.${flag} is true or false`);
     if (record.brain === 'drone') return readDrone(record, where);
     if (record.brain === 'warden') return readWarden(record, where);
     const fields = { vision: ['range', 'fov', 'personal_space', 'touch'], speeds: ['wander', 'search', 'chase', 'back_off'], ranges: ['close_in', 'back_off', 'arrive', 'wander'],
@@ -225,6 +226,8 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
         elites: () => eliteKinds?.marks ?? {},
         dispose() { clear(); stopWard(); stopAdjust(); },
         list: () => [...enemies],
+        /** The enemy whose body is `entity`, or null. */
+        of: entity => byEntity.get(entity) ?? null,
         /** Wakes every dormant warden (the Sanctum's intro): they move at once and open fire `hold` s later, staggered. */
         wake(hold) { for (const e of enemies) if (e.brain.state === 'dormant') e.brain.wake(hold); },
         /** A noise at `at` heard by every enemy within `radius`, louder nearer. */

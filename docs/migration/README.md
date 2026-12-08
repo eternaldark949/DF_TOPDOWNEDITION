@@ -22,10 +22,10 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | Status | Files | Lines | Meaning |
 |---|---:|---:|---|
 | `replaced` | 27 | 11,392 | A Basement/Directory replacement exists. Switch the remaining callers, then delete. |
-| `partly` | 63 | 28,309 | Part of it has a new home; the rest still needs porting. |
+| `partly` | 65 | 28,564 | Part of it has a new home; the rest still needs porting. |
 | `to_build` | 7 | 6,661 | No new home yet. The Basement or Directory service must be built first. |
 | `art` | 53 | 21,131 | Drawing code. Convert to appearance producers that submit render packets. |
-| `game_logic` | 62 | 20,756 | Game rules or UI that stay, but must run on the new runtime and native entities. |
+| `game_logic` | 60 | 20,501 | Game rules or UI that stay, but must run on the new runtime and native entities. |
 | `glue` | 6 | 3,420 | Classic engine wiring. Goes away when the new runtime boots the game. |
 | `data` | 15 | 408 | Data. Stays; native code reads the same files. |
 | `native` | 0 | 0 | Already the new engine. |
@@ -246,12 +246,12 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/engine/paving-inlays.js` | 184 | art | `art` | map/effect appearance producers |  |
 | `classic/engine/footsteps.js` | 93 | audio | `partly` | map level footsteps (shoe x floor from a map audio footsteps table) | The sound of each step is built. Left: the noise a step makes for enemies to hear (combat), puddles and spills as water. |
 | `classic/engine/status-effects.js` | 432 | gameplay | `game_logic` | gameplay |  |
-| `classic/engine/executions.js` | 105 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
+| `classic/engine/executions.js` | 105 | gameplay | `partly` | src/game/mechanics/executions.mjs (combat:execution); the cue in tools/preview/takedowns.mjs | Who can be taken, the step in, the one blow, the heal and the noise are ported. The Resonance it earns and the health bar's pulse are still classic. |
 | `classic/engine/sneak.js` | 39 | gameplay | `partly` | src/game/mechanics/moves.mjs (player:moves; playerMoves.sneak) | Her sneak is ported: slower, quieter steps, harder to see. The crew's half (crouching with her, holding fire on the unaware) and what ends a sneak (driving, scenes, furniture) are still classic. |
 | `classic/engine/npc-posts.js` | 50 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
 | `classic/engine/spills.js` | 123 | art | `art` | map/effect appearance producers |  |
 | `classic/engine/dyer.js` | 169 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
-| `classic/engine/knuckles.js` | 150 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
+| `classic/engine/knuckles.js` | 150 | gameplay | `partly` | src/game/mechanics/knuckles.mjs (the knuckles block in weapons:golden_retribution); the look in tools/preview/takedowns.mjs | Haymakers (every third punch, the stagger, a boss's resist), the wall slam and the step in are ported. Flit-Strike's haymaker and Vampiric Fists wait for the Resonance and the attachments; the gold afterimages are the preview's melee trails. |
 | `classic/engine/pools.js` | 161 | art | `art` | map/effect appearance producers |  |
 | `classic/ui/dev-overlay.js` | 396 | tools | `game_logic` | dev overlay |  |
 | `classic/ui/render-layers.js` | 166 | rendering | `partly` | renderSystem layers |  |
