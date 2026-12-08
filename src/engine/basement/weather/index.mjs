@@ -92,7 +92,7 @@ export class worldWeather {
         if (!(Number.isFinite(seconds) && seconds >= 0)) throw new RangeError('The weather steps by seconds (>= 0)');
         const k = all || this.#fade === 0 ? Infinity : seconds / this.#fade, step = (v, to, d) => v < to ? Math.min(to, v + d) : Math.max(to, v - d);
         for (const [name, w] of this.#weights) this.#weights.set(name, step(w, name === this.#state ? 1 : 0, k));
-        const want = this.#settings.intensities[this.#intensity]; this.#scale = step(this.#scale, want, k * this.#scale_rate);
+        const want = this.#settings.intensities[this.#intensity]; this.#scale = step(this.#scale, want, k === Infinity ? Infinity : k * this.#scale_rate);   // (at once: Infinity × a rate of 0 would be NaN)
     }
     /** The weather as plain data, for a save. */
     save() { return { state: this.#state, intensity: this.#intensity }; }

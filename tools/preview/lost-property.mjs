@@ -2,7 +2,6 @@
 const SEARCH_RANGE = 60;
 const STARTING_PERSONICS = 100;
 const EMPTY = 'EMPTY. SOMEONE BEAT YOU TO IT.';
-const SAVE_KEY = 'dfab.preview.lost_property.v1';
 
 export function lostProperty({ engine, walker, canInteract }) {
     const { ui, time } = engine;
@@ -82,22 +81,10 @@ export function lostProperty({ engine, walker, canInteract }) {
     };
 }
 
-export function readPreviewSave() {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return null;
-    const save = JSON.parse(raw), clock = save.clock;
-    if (save.version !== 1 || typeof save.level !== 'string' || !Array.isArray(save.position) ||
-        save.position.length !== 2 || !save.position.every(Number.isFinite) || !Number.isFinite(save.rotation) ||
-        !clock || ![clock.year, clock.month, clock.day].every(Number.isInteger) ||
-        !Number.isFinite(clock.time_of_day) || clock.time_of_day < 0 || clock.time_of_day >= 86400 ||
-        !Number.isFinite(clock.speed) || clock.speed < 0 ||
-        !Number.isSafeInteger(save.loot?.balance) || save.loot.balance < 0 || !Array.isArray(save.loot.claims) ||
-        !save.loot.claims.every(entry => Array.isArray(entry) && entry.length === 2 && entry.every(value => typeof value === 'string'))) {
-        throw new TypeError('Invalid preview save');
+/** Refuses a lost-property section that is not `{balance, claims: [[id, day]]}` (the save service runs it before any section restores). */
+export function checkLostProperty(state) {
+    if (!state || !Number.isSafeInteger(state.balance) || state.balance < 0 || !Array.isArray(state.claims) ||
+        !state.claims.every(entry => Array.isArray(entry) && entry.length === 2 && entry.every(value => typeof value === 'string'))) {
+        throw new TypeError('lost_property: is {balance, claims: [[id, day]]}');
     }
-    return save;
-}
-
-export function writePreviewSave(save) {
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ ...save, version: 1 }));
 }

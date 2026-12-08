@@ -22,8 +22,8 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | Status | Files | Lines | Meaning |
 |---|---:|---:|---|
 | `replaced` | 29 | 11,990 | A Basement/Directory replacement exists. Switch the remaining callers, then delete. |
-| `partly` | 49 | 22,830 | Part of it has a new home; the rest still needs porting. |
-| `to_build` | 11 | 8,724 | No new home yet. The Basement or Directory service must be built first. |
+| `partly` | 50 | 23,692 | Part of it has a new home; the rest still needs porting. |
+| `to_build` | 10 | 7,862 | No new home yet. The Basement or Directory service must be built first. |
 | `art` | 54 | 21,291 | Drawing code. Convert to appearance producers that submit render packets. |
 | `game_logic` | 68 | 23,328 | Game rules or UI that stay, but must run on the new runtime and native entities. |
 | `glue` | 7 | 3,506 | Classic engine wiring. Goes away when the new runtime boots the game. |
@@ -260,7 +260,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/engine/shops-menus.js` | 496 | ui | `game_logic` | UI layer |  |
 | `classic/engine/daytime-flit.js` | 599 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
 | `classic/engine/screens-ui.js` | 1490 | ui | `game_logic` | UI layer |  |
-| `classic/engine/save-load.js` | 862 | saves | `to_build` | runtime-wide save envelope over physics snapshots | Per-scene native saves exist; no game-wide envelope yet. |
+| `classic/engine/save-load.js` | 862 | saves | `partly` | engine/basement/saves (saveSystem: sections, slots, migrations, checks, new game) | The envelope is built and the preview saves through it (place, clock, weather, lost property). The game's own sections (player, inventory, story, phone, crew, settings) come as those systems are written. |
 | `classic/engine/map-loading.js` | 1758 | maps | `partly` | basement/maps + Directory layouts | The classic loader; shrinks as maps go native. |
 | `classic/engine/world-state.js` | 880 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
 | `classic/engine/cars.js` | 300 | vehicles | `partly` | gameVehicle + driving |  |

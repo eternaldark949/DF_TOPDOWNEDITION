@@ -19,6 +19,7 @@ What the engine is meant to become is in [READ-FIRST/ENGINE-API.md](../../READ-F
   - [Camera](#camera)
   - [Controls](#controls)
   - [UI](#ui)
+  - [Saves](#saves)
 - [Lobby (LV1)](#lobby-lv1)
   - [The clock and pausing](#the-clock-and-pausing)
   - [The world's clock: time of day](#the-worlds-clock-time-of-day)
@@ -67,7 +68,7 @@ Each level plugs in through one jack. Every jack is frozen.
 
 | Jack | What it holds |
 |---|---|
-| `engine.basement` | The running systems: `physics`, `elements`, `rigs`, `motion`, `traffic`, `controls`, `camera`, `render`, `ui`, and `units` (`engine.ui` is `basement.ui`) |
+| `engine.basement` | The running systems: `physics`, `elements`, `rigs`, `motion`, `traffic`, `controls`, `camera`, `render`, `ui`, `saves`, and `units` (`engine.ui` is `basement.ui`) |
 | `engine.lobby` | The game loop: levels, systems, pausing and the clock (`lobby.clock`) |
 | `engine.directory` | The data functions (`assetLibrary`, `validateMapLayout`, `resolvePlacement`, …) plus `assets`, this engine's registry |
 | `engine.penthouse` | The prefabs: `createObject`, `objectPacket`, `humanoid`, `bodyValues`, `carrier` |
@@ -87,6 +88,7 @@ Levels and systems get a **context** with the same jacks (`context.basement`, `c
 | `new gameEngine({ physics, controls, camera, clock, time, services })` | Makes the engine (also `weather`, the world weather's record). `time` is the world clock's record (see [The world's clock](#the-worlds-clock-time-of-day)); `services` are your game's own systems, found later under `engine.game` |
 | `engine.time` | The world's clock: date, time of day, the day's phase and how dark it is |
 | `engine.weather` | The world's weather: its state and intensity, fading from one to the next |
+| `engine.saves` | The save service: sections, slots, `save`, `load` and `newGame` (see [Saves](#saves)); `new gameEngine({saves: {storage, prefix, version, migrations}})` sets it up |
 | `engine.registerLevel(id, LevelClass)` | Adds a level (a `gameLevel` subclass) |
 | `await engine.loadLevel(id, options)` | Leaves the current level and enters this one |
 | `engine.unloadLevel()` | Leaves the current level |
@@ -475,6 +477,34 @@ ui.on('set', ({ path, value }) => settings.apply(path, value));
 Item types: `button`, `label`, `list`, `slider`, `toggle`, `image`, `bar`, `panel`, `input`. Verbs: `open`, `back`, `close`, `event`, `set`, `focus`. The game's own screens are in `src/game/data/libraries/screens.json`.
 
 Reference: [UI README](basement/ui/README.md).
+
+### Saves
+
+`engine.saves` is one save for the whole game. Each system that has something to keep registers a **section**: what to capture, how to restore it, and how to reset it for a new game. A save writes every section to a slot; a load checks every section before any changes, so a bad save changes nothing. The engine keeps the world's clock and weather itself.
+
+```js
+import { webStorage } from './engine/basement/saves/index.mjs';
+const engine = new gameEngine({ saves: { storage: webStorage(localStorage), prefix: 'mygame' } });
+engine.saves.section('wallet', { capture: () => ({ money }), restore: data => { money = data.money; }, reset: () => { money = 100; },
+    check: data => { if (!Number.isSafeInteger(data.money)) throw new TypeError('wallet: money is whole'); } });
+engine.saves.save('slot_1', { label: 'Downtown · 340', meta: { map: 'city' } });
+engine.saves.load('slot_1');          // or null for an empty slot
+engine.saves.newGame();               // every section back to its reset
+engine.saves.list();                  // [{slot, label, saved_at, meta}], newest first
+```
+
+| Call | What it does |
+| --- | --- |
+| `saves.section(name, {capture, restore, reset, check, version, migrations, order})` | Keeps a part of the game in every save; returns the call that removes it |
+| `saves.save(slot, {label, meta})` / `saves.load(slot)` / `saves.read(slot)` | Writes, restores, or reads without restoring |
+| `saves.capture()` / `saves.restore(save)` | The same in memory, without storage |
+| `saves.newGame()` | Resets every section |
+| `saves.list()` / `saves.has(slot)` / `saves.remove(slot)` | The slots written |
+| `saves.on('saved' \| 'loaded' \| 'new_game' \| 'removed', fn)` | Hears each one |
+
+Load between steps (from a UI event or a level change), never during `render`. Which map to load is the game's: keep it in a section or in `meta`, and call `engine.loadLevel` before `saves.load`.
+
+Reference: [Saves README](basement/saves/README.md).
 
 ---
 

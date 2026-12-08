@@ -1381,9 +1381,9 @@
  {
   "file": "classic/engine/save-load.js",
   "area": "saves",
-  "status": "to_build",
-  "target": "runtime-wide save envelope over physics snapshots",
-  "note": "Per-scene native saves exist; no game-wide envelope yet."
+  "status": "partly",
+  "target": "engine/basement/saves (saveSystem: sections, slots, migrations, checks, new game)",
+  "note": "The envelope is built and the preview saves through it (place, clock, weather, lost property). The game's own sections (player, inventory, story, phone, crew, settings) come as those systems are written."
  },
  {
   "file": "classic/engine/map-loading.js",

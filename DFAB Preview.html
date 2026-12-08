@@ -12886,6 +12886,214 @@ __from(__exports, __req("src/engine/basement/ui/ui-view.mjs"), [["uiView","uiVie
 __from(__exports, __req("src/engine/basement/ui/values.mjs"), [["readScreen","readScreen"],["readAction","readAction"],["ITEM_TYPES","ITEM_TYPES"],["FOCUSABLE","FOCUSABLE"],["ITEM_STATES","ITEM_STATES"],["ANCHORS","ANCHORS"],["LAYOUTS","LAYOUTS"],["TRANSITIONS","TRANSITIONS"],["VERBS","VERBS"],["UI_BINDINGS","UI_BINDINGS"],["UI_ACTIONS","UI_ACTIONS"],["ANIMATIONS","ANIMATIONS"],["GRAIN","GRAIN"],["readGrain","readGrain"]]);
 
 };
+__defs["src/engine/basement/saves/index.mjs"] = function (__exports, __req) {
+Object.defineProperties(__exports, { "memoryStorage": { get: () => memoryStorage, enumerable: true }, "webStorage": { get: () => webStorage, enumerable: true }, "saveSystem": { get: () => saveSystem, enumerable: true } });
+// ===== LV0 BASEMENT =====
+// SAVES: the game-wide save envelope. Any system keeps its part of the game in a named section (`capture` what to
+// keep, `restore` it, `reset` it for a new game, and an optional `check` that refuses bad data before anything
+// changes). A save is one envelope of every section, written to a slot in a storage the game hands in; a load reads
+// the envelope, brings each section's data up to its version through its migrations, checks every section, and only
+// then restores them all, so a bad save changes nothing. A new game resets every section. It names no game and
+// holds no game state of its own; it does not advance itself, so nothing here is stepped.
+
+const FORMAT = 'engine.save';
+const NAME = /^[a-z][a-z0-9_.-]*$/;
+const RESERVED = new Set(['__proto__', 'constructor', 'prototype']);
+const plain = v => !!v && typeof v === 'object' && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
+const fail = (where, message) => { throw new TypeError(`${where}: ${message}`); };
+const copy = (value, where) => {
+    let text;
+    try { text = JSON.stringify(value); } catch (error) { fail(where, `is not JSON data (${error.message})`); }
+    return text === undefined ? null : JSON.parse(text);
+};
+const slotName = slot => { if (typeof slot !== 'string' || !NAME.test(slot) || RESERVED.has(slot)) fail('slot', `"${slot}" is a lowercase name (a-z, 0-9, _ . -)`); return slot; };
+
+/** A storage that keeps its text in memory: for tests, and for a game that keeps saves elsewhere. */
+function memoryStorage(initial = {}) {
+    const store = new Map(Object.entries(initial));
+    return {
+        read: key => store.has(key) ? store.get(key) : null,
+        write: (key, text) => { store.set(key, String(text)); },
+        remove: key => { store.delete(key); },
+        keys: () => [...store.keys()]
+    };
+}
+
+/** A storage over a page's Web Storage (`localStorage`), handed in by the game: the Basement reads no page globals. */
+function webStorage(storage) {
+    if (!storage || typeof storage.getItem !== 'function') fail('webStorage', 'takes a Web Storage object (localStorage)');
+    return {
+        read: key => storage.getItem(key),
+        write: (key, text) => storage.setItem(key, String(text)),
+        remove: key => storage.removeItem(key),
+        keys: () => Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter(key => key !== null)
+    };
+}
+
+/**
+ * The save service. `storage` is `{read, write, remove, keys}` (see `memoryStorage` and `webStorage`); `prefix` keeps
+ * this game's slots apart from anything else in that storage; `version` is the envelope's own version, for the game's
+ * whole-save migrations (`migrations: {from: envelope => envelope}`), each taking a save of version `from` to `from + 1`.
+ */
+class saveSystem {
+    #storage; #prefix; #version; #migrations; #now; #sections = new Map(); #listeners = new Map();
+
+    constructor({ storage = memoryStorage(), prefix = 'saves', version = 1, migrations = {}, now = () => Date.now() } = {}) {
+        for (const call of ['read', 'write', 'remove', 'keys']) if (typeof storage?.[call] !== 'function') fail('saveSystem', `storage needs ${call}()`);
+        if (typeof prefix !== 'string' || !prefix) fail('saveSystem', 'prefix is text');
+        if (!Number.isInteger(version) || version < 1) fail('saveSystem', 'version is a whole number from 1');
+        this.#storage = storage; this.#prefix = prefix; this.#version = version; this.#now = now;
+        this.#migrations = readMigrations(migrations, 'saveSystem.migrations');
+    }
+
+    get version() { return this.#version; }
+    /** The registered sections' names, in the order they restore. */
+    get sections() { return [...this.#sections.keys()]; }
+
+    /**
+     * Keeps a part of the game in every save, under `name`. `capture()` returns its JSON data; `restore(data, save)`
+     * puts it back; `reset()` sets it for a new game, and for a save made before the section existed; `check(data)`
+     * throws to refuse bad data before any section changes. `version` and `migrations: {from: data => data}` bring an
+     * older section's data up to date. `order` (default 0) sorts restoring: lower first. Returns the call that removes it.
+     */
+    section(name, { capture, restore, reset, check = null, version = 1, migrations = {}, order = 0 } = {}) {
+        if (typeof name !== 'string' || !NAME.test(name) || RESERVED.has(name)) fail('section', `"${name}" is a lowercase name (a-z, 0-9, _ . -)`);
+        if (this.#sections.has(name)) fail(`section ${name}`, 'is already kept');
+        for (const [key, fn] of Object.entries({ capture, restore, reset })) if (typeof fn !== 'function') fail(`section ${name}`, `needs ${key}()`);
+        if (check !== null && typeof check !== 'function') fail(`section ${name}`, 'check is a function or null');
+        if (!Number.isInteger(version) || version < 1) fail(`section ${name}`, 'version is a whole number from 1');
+        if (!Number.isFinite(order)) fail(`section ${name}`, 'order is a number');
+        const entry = Object.freeze({ name, capture, restore, reset, check, version, order, migrations: readMigrations(migrations, `section ${name}.migrations`) });
+        this.#sections.set(name, entry);
+        this.#sections = new Map([...this.#sections].sort(([, a], [, b]) => a.order - b.order));
+        return () => { if (this.#sections.get(name) === entry) this.#sections.delete(name); };
+    }
+
+    /** The whole game as one envelope, without writing it: `{format, version, saved_at, label, meta, sections}`. */
+    capture({ label = '', meta = {} } = {}) {
+        if (typeof label !== 'string') fail('save', 'label is text');
+        if (!plain(meta)) fail('save', 'meta is a plain object');
+        const sections = {};
+        for (const { name, capture, version } of this.#sections.values()) sections[name] = { version, data: copy(capture(), `section ${name}`) };
+        return { format: FORMAT, version: this.#version, saved_at: this.#now(), label, meta: copy(meta, 'meta'), sections };
+    }
+
+    /** Captures the game and writes it to `slot`. Returns the envelope. */
+    save(slot, options = {}) {
+        const key = this.#key(slotName(slot)), envelope = { ...this.capture(options), slot };
+        this.#storage.write(key, JSON.stringify(envelope));
+        this.#emit('saved', { slot, save: envelope });
+        return envelope;
+    }
+
+    /** The save in `slot`, read, brought up to date and checked, without restoring it; null for an empty slot. */
+    read(slot) {
+        const text = this.#storage.read(this.#key(slotName(slot)));
+        if (text === null || text === undefined) return null;
+        let raw;
+        try { raw = JSON.parse(text); } catch { fail(`save ${slot}`, 'is not JSON'); }
+        return this.upgrade({ ...raw, slot });
+    }
+
+    /**
+     * Brings an envelope up to date: its whole-save migrations, then each section's own. Throws on a save from a
+     * newer version, a section newer than its system, or a missing migration step. Sections no system keeps are dropped.
+     */
+    upgrade(raw) {
+        if (!plain(raw) || raw.format !== FORMAT || !plain(raw.sections)) fail('save', `is not an ${FORMAT} envelope`);
+        let save = copy(raw, 'save'), version = Number.isInteger(save.version) ? save.version : 1;
+        if (version > this.#version) fail('save', `is version ${version}, newer than this game's ${this.#version}`);
+        for (; version < this.#version; version++) {
+            const step = this.#migrations.get(version);
+            if (!step) fail('save', `has no migration from version ${version}`);
+            save = step(save) ?? save;
+            if (!plain(save?.sections)) fail('save', `migration from version ${version} lost the sections`);
+        }
+        const sections = {};
+        for (const [name, entry] of Object.entries(save.sections)) {
+            const kept = this.#sections.get(name); if (!kept) continue;
+            if (!plain(entry)) fail(`section ${name}`, 'is {version, data}');
+            let at = Number.isInteger(entry.version) ? entry.version : 1, data = entry.data;
+            if (at > kept.version) fail(`section ${name}`, `is version ${at}, newer than its system's ${kept.version}`);
+            for (; at < kept.version; at++) {
+                const step = kept.migrations.get(at);
+                if (!step) fail(`section ${name}`, `has no migration from version ${at}`);
+                const next = step(data); data = next === undefined ? data : next;
+            }
+            sections[name] = { version: kept.version, data };
+        }
+        return { ...save, version: this.#version, sections };
+    }
+
+    /**
+     * Restores an envelope (from `read` or `capture`): every section's `check` runs first, and only if all pass is each
+     * section restored, in order. A section the save lacks is reset. Returns the envelope.
+     */
+    restore(raw) {
+        const save = this.upgrade(raw);
+        for (const { name, check } of this.#sections.values()) if (check && name in save.sections) check(save.sections[name].data);
+        for (const { name, restore, reset } of this.#sections.values()) {
+            if (name in save.sections) restore(copy(save.sections[name].data, `section ${name}`), save);
+            else reset();
+        }
+        this.#emit('loaded', { slot: save.slot ?? null, save });
+        return save;
+    }
+
+    /** Reads `slot` and restores it. Returns the envelope, or null (changing nothing) when the slot is empty. */
+    load(slot) {
+        const save = this.read(slot);
+        return save ? this.restore(save) : null;
+    }
+
+    /** Resets every section for a new game, in order. */
+    newGame() {
+        for (const { reset } of this.#sections.values()) reset();
+        this.#emit('new_game', {});
+    }
+
+    /** Every slot written, newest first: `{slot, label, saved_at, meta}`. A slot that cannot be read is listed with `error`. */
+    list() {
+        const head = `${this.#prefix}:`, out = [];
+        for (const key of this.#storage.keys()) {
+            if (!key.startsWith(head)) continue;
+            const slot = key.slice(head.length);
+            try { const raw = JSON.parse(this.#storage.read(key)); out.push({ slot, label: String(raw?.label ?? ''), saved_at: Number(raw?.saved_at) || 0, meta: plain(raw?.meta) ? raw.meta : {} }); }
+            catch (error) { out.push({ slot, label: '', saved_at: 0, meta: {}, error: error.message }); }
+        }
+        return out.sort((a, b) => b.saved_at - a.saved_at || a.slot.localeCompare(b.slot));
+    }
+
+    /** Whether `slot` holds a save. */
+    has(slot) { const text = this.#storage.read(this.#key(slotName(slot))); return text !== null && text !== undefined; }
+
+    /** Empties `slot`. */
+    remove(slot) { this.#storage.remove(this.#key(slotName(slot))); this.#emit('removed', { slot }); }
+
+    /** Hears `saved`, `loaded`, `new_game` and `removed`. Returns the call that stops listening. */
+    on(event, fn) {
+        if (typeof fn !== 'function') fail('on', 'takes a function');
+        if (!this.#listeners.has(event)) this.#listeners.set(event, new Set());
+        this.#listeners.get(event).add(fn);
+        return () => this.#listeners.get(event)?.delete(fn);
+    }
+
+    #key(slot) { return `${this.#prefix}:${slot}`; }
+    #emit(event, payload) { for (const fn of [...(this.#listeners.get(event) ?? [])]) fn(payload); }
+}
+
+function readMigrations(migrations, where) {
+    if (!plain(migrations)) fail(where, 'is {from: data => data}');
+    const out = new Map();
+    for (const [from, fn] of Object.entries(migrations)) {
+        const n = Number(from);
+        if (!Number.isInteger(n) || n < 1 || typeof fn !== 'function') fail(where, `${from} is a version number with a function`);
+        out.set(n, fn);
+    }
+    return out;
+}
+
+};
 __defs["src/engine/lobby/level-lobby.mjs"] = function (__exports, __req) {
 Object.defineProperties(__exports, { "levelLobby": { get: () => levelLobby, enumerable: true } });
 // ===== LV1 LOBBY =====
@@ -13334,7 +13542,7 @@ class worldWeather {
         if (!(Number.isFinite(seconds) && seconds >= 0)) throw new RangeError('The weather steps by seconds (>= 0)');
         const k = all || this.#fade === 0 ? Infinity : seconds / this.#fade, step = (v, to, d) => v < to ? Math.min(to, v + d) : Math.max(to, v - d);
         for (const [name, w] of this.#weights) this.#weights.set(name, step(w, name === this.#state ? 1 : 0, k));
-        const want = this.#settings.intensities[this.#intensity]; this.#scale = step(this.#scale, want, k * this.#scale_rate);
+        const want = this.#settings.intensities[this.#intensity]; this.#scale = step(this.#scale, want, k === Infinity ? Infinity : k * this.#scale_rate);   // (at once: Infinity × a rate of 0 would be NaN)
     }
     /** The weather as plain data, for a save. */
     save() { return { state: this.#state, intensity: this.#intensity }; }
@@ -18944,6 +19152,7 @@ const { physicsSystem } = __req("src/engine/basement/physics/index.mjs");
 const { controlSystem } = __req("src/engine/basement/controls/index.mjs");
 const { cameraSystem, renderSystem, canvasRenderer, recordingRenderer, webglRenderer } = __req("src/engine/basement/rendering/index.mjs");
 const { uiSystem } = __req("src/engine/basement/ui/index.mjs");
+const { saveSystem } = __req("src/engine/basement/saves/index.mjs");
 const { gameLoop } = __req("src/engine/lobby/game-loop.mjs");
 const { UNITS_PER_METRE, metres, centimetres, toMetres, isLength, readLength, readLengths } = __req("src/engine/basement/units/index.mjs");
 const { assetLibrary, mergeDefinition, identifier, nonnegative, jsonCopy, STRUCTURES, validatePropCatalog, validateMapLayout, checkLook, validateSkeleton, validateClipSet, validateLocomotion, validateDoorKind, validateDrawing, validateMaterial, validateTexture, validateMap, mapDefinition, validateLibrary, doorKindsOf, screensOf, fontsOf, ENGINE_LIBRARIES, createEngineRegistry, resolvePlacement, resolveLayout, resolvePropLook, isMovable } = __req("src/engine/directory/index.mjs");
@@ -18961,7 +19170,7 @@ const PENTHOUSE = Object.freeze({ humanoid, objectPacket, createObject });
 class gameEngine {
     #authority = Symbol('runtime simulation clock'); #basement; #directory; #penthouse; #game; #loop;
 
-    constructor({ asset_library, physics = {}, controls = {}, camera = {}, clock = {}, time = {}, weather = {}, frame_clock, schedule_frame, cancel_frame, render = {}, render_target, ui = {}, services = {} } = {}) {
+    constructor({ asset_library, physics = {}, controls = {}, camera = {}, clock = {}, time = {}, weather = {}, frame_clock, schedule_frame, cancel_frame, render = {}, render_target, ui = {}, saves = {}, services = {} } = {}) {
         if (!services || typeof services !== 'object' || Array.isArray(services) || Object.keys(services).some(key => ['__proto__','constructor','prototype'].includes(key))) throw new TypeError('Game services are a plain object of named services');
         if (render_target !== undefined) throw new TypeError('Mount a renderer surface through basement.render.setRenderer; render hooks receive a frame');
         if (Object.hasOwn(physics, 'step_authority') || Object.hasOwn(physics, 'asset_library')) throw new TypeError('The runtime owns physics authority and its asset library');
@@ -18981,8 +19190,10 @@ class gameEngine {
         const overlay = ui === false ? null : ui.root ?? (typeof document !== 'undefined' && document.body ? document.body.appendChild(Object.assign(document.createElement('div'), { className: 'engine-ui' })) : null);
         if (overlay && !ui.root) Object.assign(overlay.style, { position: 'fixed', inset: '0', zIndex: '20' });
         const screens = new uiSystem({ controls: input, root: overlay, values: ui.values ?? {}, pause: reason => this.pause(reason) });
+        // The save service: one envelope of every section the game and its systems keep (basement/saves).
+        const kept = new saveSystem(saves);
         this.#basement = Object.freeze({ physics: world, elements: world.elements, rigs: world.rigs, motion: world.motion,
-            traffic: world.traffic, controls: input, camera: view, render: draw, ui: screens, units: UNITS });
+            traffic: world.traffic, controls: input, camera: view, render: draw, ui: screens, saves: kept, units: UNITS });
         this.#directory = Object.freeze({ ...DIRECTORY, assets: world.elements.asset_library });
         this.#penthouse = Object.freeze({ ...PENTHOUSE });
         this.#game = Object.freeze({ ...services });
@@ -18990,8 +19201,12 @@ class gameEngine {
         this.#loop = new gameLoop({ engine: this, jacks: { basement: this.#basement, directory: this.#directory, penthouse: this.#penthouse, game: this.#game },
             step_world: seconds => world.updateState(seconds, authority), clock, time, weather, frame_clock,
             ...(schedule_frame !== undefined ? { schedule_frame } : {}), ...(cancel_frame !== undefined ? { cancel_frame } : {}) });
+        // The world's clock and weather are the engine's own, so every save keeps them; a new game puts back how they began.
+        const { time: clock_now, weather: sky } = this.#loop, clock_start = clock_now.state(), sky_start = sky.save();
+        kept.section('world.clock', { capture: () => clock_now.state(), restore: state => clock_now.restore(state), reset: () => clock_now.restore(clock_start), order: -100 });
+        kept.section('world.weather', { capture: () => sky.save(), restore: state => sky.restore(state), reset: () => sky.restore(sky_start), order: -100 });
     }
-    /** LV0: the running systems (physics, elements, rigs, motion, traffic, controls, camera, render, ui) and the units. */
+    /** LV0: the running systems (physics, elements, rigs, motion, traffic, controls, camera, render, ui, saves) and the units. */
     get basement() { return this.#basement; }
     /** LV0: the UI overlay (`basement.ui`): screens as data, opened along a stack. */
     get ui() { return this.#basement.ui; }
@@ -19001,6 +19216,8 @@ class gameEngine {
     get time() { return this.#loop.time; }
     /** The world's weather (`lobby.weather`): its state and intensity, and how much of each state there is. */
     get weather() { return this.#loop.weather; }
+    /** The save service (`basement.saves`): sections, slots, `save(slot)`, `load(slot)`, `newGame()`. */
+    get saves() { return this.#basement.saves; }
     /** LV2: the data layer's functions, plus `assets`, this runtime's registry. */
     get directory() { return this.#directory; }
     /** LV3: the prefabs. */
@@ -19770,12 +19987,11 @@ function previewWeapons(engine, registry, person) {
 
 };
 __defs["tools/preview/lost-property.mjs"] = function (__exports, __req) {
-Object.defineProperties(__exports, { "lostProperty": { get: () => lostProperty, enumerable: true }, "readPreviewSave": { get: () => readPreviewSave, enumerable: true }, "writePreviewSave": { get: () => writePreviewSave, enumerable: true } });
+Object.defineProperties(__exports, { "lostProperty": { get: () => lostProperty, enumerable: true }, "checkLostProperty": { get: () => checkLostProperty, enumerable: true } });
 // The preview's lost-property interaction uses native entities, the world clock and HUD bindings.
 const SEARCH_RANGE = 60;
 const STARTING_PERSONICS = 100;
 const EMPTY = 'EMPTY. SOMEONE BEAT YOU TO IT.';
-const SAVE_KEY = 'dfab.preview.lost_property.v1';
 
 function lostProperty({ engine, walker, canInteract }) {
     const { ui, time } = engine;
@@ -19855,24 +20071,12 @@ function lostProperty({ engine, walker, canInteract }) {
     };
 }
 
-function readPreviewSave() {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return null;
-    const save = JSON.parse(raw), clock = save.clock;
-    if (save.version !== 1 || typeof save.level !== 'string' || !Array.isArray(save.position) ||
-        save.position.length !== 2 || !save.position.every(Number.isFinite) || !Number.isFinite(save.rotation) ||
-        !clock || ![clock.year, clock.month, clock.day].every(Number.isInteger) ||
-        !Number.isFinite(clock.time_of_day) || clock.time_of_day < 0 || clock.time_of_day >= 86400 ||
-        !Number.isFinite(clock.speed) || clock.speed < 0 ||
-        !Number.isSafeInteger(save.loot?.balance) || save.loot.balance < 0 || !Array.isArray(save.loot.claims) ||
-        !save.loot.claims.every(entry => Array.isArray(entry) && entry.length === 2 && entry.every(value => typeof value === 'string'))) {
-        throw new TypeError('Invalid preview save');
+/** Refuses a lost-property section that is not `{balance, claims: [[id, day]]}` (the save service runs it before any section restores). */
+function checkLostProperty(state) {
+    if (!state || !Number.isSafeInteger(state.balance) || state.balance < 0 || !Array.isArray(state.claims) ||
+        !state.claims.every(entry => Array.isArray(entry) && entry.length === 2 && entry.every(value => typeof value === 'string'))) {
+        throw new TypeError('lost_property: is {balance, claims: [[id, day]]}');
     }
-    return save;
-}
-
-function writePreviewSave(save) {
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ ...save, version: 1 }));
 }
 
 };
@@ -19987,7 +20191,8 @@ const { travelSystem } = __req("src/engine/lobby/runtime/travel-system.mjs");
 const { createEngineRegistry, mapDefinition, doorKindsOf, screensOf, fontsOf, filmGrainOf } = __req("src/engine/directory/index.mjs");
 const { mountPreviewSticks } = __req("tools/preview/sticks.mjs");
 const { previewWeapons, weaponChoices } = __req("tools/preview/weapons.mjs");
-const { lostProperty, readPreviewSave, writePreviewSave } = __req("tools/preview/lost-property.mjs");
+const { lostProperty, checkLostProperty } = __req("tools/preview/lost-property.mjs");
+const { webStorage, memoryStorage } = __req("src/engine/basement/saves/index.mjs");
 const { humanoid, objectPacket } = __req("src/engine/penthouse/index.mjs");
 const { previewWardrobe } = __req("tools/preview/wardrobe.mjs");
 
@@ -20007,6 +20212,8 @@ async function bootPreview({ libraries, hud }) {
         asset_library: registry, time: registry.getResource('time:city_clock'), weather: registry.getResource('weather:city_weather'),
         controls: { keymap: KEYMAP, vectors: { move: { gamepad: 'left', touch: 'move', dead_zone: .15 }, aim: { gamepad: 'right', touch: 'aim', dead_zone: .08 } } },
         camera: { zoom: 1 },
+        // Saves go to the page's own storage, under a prefix of their own (a page that cannot keep any keeps them in memory).
+        saves: { storage: pageStorage(), prefix: 'dfab.preview.saves' },
         // Each backend draws on a fresh canvas (a canvas keeps the first kind of context it gives): it takes the old one's place.
         render: { create_surface: () => { const old = document.getElementById('view'), next = old.cloneNode(false); old.replaceWith(next); return next; } }
     });
@@ -20065,9 +20272,8 @@ async function bootPreview({ libraries, hud }) {
     for (const category of ['outfit', 'wig', 'skin']) panel.find(item => item.id === 'wardrobe_' + category).choices = wardrobe.choices(category);
     ui.define(screens); ui.addFonts(fontsOf(registry)).catch(error => console.warn('A font did not load', error));
     const titled = word => word ? word[0].toUpperCase() + word.slice(1) : '';
-    let saved = null;
-    try { saved = readPreviewSave(); } catch (error) { console.warn('Could not read the preview save', error); }
-    const saveSlots = () => saved ? [{ slot: 'preview', label: (maps.find(map => map.id === saved.level)?.label ?? saved.level) + ' · ' + saved.loot.balance + ' PP' }] : [];
+    const saves = engine.saves, SLOT = 'slot_1';
+    const saveSlots = () => saves.list().filter(entry => !entry.error).map(entry => ({ slot: entry.slot, label: entry.label }));
     const travel = new travelSystem({ get_travellers: () => [person.entity] });
     const loot = lostProperty({ engine, walker: person.entity, canInteract: () => !travel.exit?.available });
     ui.provide('place', () => place).provide('clock', () => engine.time.text()).provide('weather', () => titled(engine.weather.state))
@@ -20089,24 +20295,39 @@ async function bootPreview({ libraries, hud }) {
         if (path === 'options.resolution') fit();
         if (path === 'options.dev_bar') document.body.classList.toggle('no-bar', !value);
     });
-    ui.on('new_game', () => { loot.restore(null); ui.close('main'); });
+    // What a save keeps besides the engine's clock and weather: where she is, and the lost property searched.
+    saves.section('player.place', {
+        capture: () => ({ level: engine.active_level?.level_id ?? null, position: [...person.entity.position], rotation: person.entity.rotation }),
+        check: place => {
+            if (!place || !maps.some(map => map.id === place.level) || !Array.isArray(place.position) || place.position.length !== 2 ||
+                !place.position.every(Number.isFinite) || !Number.isFinite(place.rotation)) throw new TypeError('player.place: is {level, position: [x, y], rotation}');
+        },
+        restore: place => physics.updateBody(person.entity, { position: place.position, rotation: place.rotation, linear_velocity: [0, 0] }),
+        reset: () => {}
+    });
+    saves.section('lost_property', { capture: () => loot.state(), check: checkLostProperty, restore: state => loot.restore(state), reset: () => loot.restore(null) });
+    // A load or a new game moves the clock and the weather: the settings show what they are now.
+    const showWorld = () => { ui.setValue('options.time_speed', engine.time.state().speed); ui.setValue('options.weather', engine.weather.state); };
+    saves.on('loaded', showWorld); saves.on('new_game', showWorld);
+    ui.on('new_game', () => { saves.newGame(); ui.close('main'); });
     ui.on('exit', () => ui.close('main'));
     ui.on('search_lost_property', () => { if (!engine.paused && !busy) loot.search(); });
     ui.on('save', () => {
         if (!engine.active_level || busy) return;
-        const next = { level: engine.active_level.level_id, position: person.entity.position, rotation: person.entity.rotation, clock: engine.time.state(), loot: loot.state() };
         try {
-            writePreviewSave(next);
-            saved = next;
+            saves.save(SLOT, { label: (place || engine.active_level.level_id) + ' · ' + loot.balance + ' PP', meta: { level: engine.active_level.level_id } });
             ui.setValue('saves.slots', saveSlots());
             loot.notify('GAME SAVED');
         }
         catch (error) { hud.error(error); }
     });
     ui.on('load', async ({ data }) => {
-        if (data?.slot !== 'preview' || !saved || busy || !maps.some(map => map.id === saved.level)) return;
-        const snapshot = saved;
-        if (!await go(snapshot.level, snapshot)) return;
+        if (busy || !data?.slot) return;
+        let snapshot;
+        try { snapshot = saves.read(data.slot); } catch (error) { hud.error(error); return; }
+        const level = snapshot?.sections['player.place']?.data?.level;
+        if (!snapshot || !maps.some(map => map.id === level)) return;
+        if (!await go(level, snapshot)) return;
         ui.close('pause.saves');
         ui.close('pause');
         ui.close('main');
@@ -20191,12 +20412,7 @@ async function bootPreview({ libraries, hud }) {
             try {
                 if (target) await engine.loadLevel(target, { travellers: [person.entity.entity_id] });
                 else await travel.travel();
-                if (snapshot) {
-                    engine.time.restore(snapshot.clock);
-                    ui.setValue('options.time_speed', snapshot.clock.speed);
-                    physics.updateBody(person.entity, { position: snapshot.position, rotation: snapshot.rotation, linear_velocity: [0, 0] });
-                    loot.restore(snapshot.loot);
-                }
+                if (snapshot) saves.restore(snapshot);
                 camera.setView({ position: person.entity.position, zoom: ZOOMS[zoom] });
                 return true;
             } catch (error) { hud.error(error); return false; }
@@ -20226,6 +20442,12 @@ async function bootPreview({ libraries, hud }) {
     if (!new URLSearchParams(location.search).has('nomenu')) ui.open('main');   // (?nomenu goes straight to walking)
     engine.start();
     return engine;
+}
+
+/** The page's localStorage, or memory where the page may not keep any (a private window, a file page that refuses it). */
+function pageStorage() {
+    try { const probe = '__dfab_probe__'; localStorage.setItem(probe, '1'); localStorage.removeItem(probe); return webStorage(localStorage); }
+    catch { return memoryStorage(); }
 }
 
 };

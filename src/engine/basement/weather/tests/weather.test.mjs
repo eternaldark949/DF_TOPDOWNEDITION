@@ -28,3 +28,9 @@ test('changing the weather fades the old state out and the new one in, and the i
     assert.throws(() => w.set('hail'), /Unknown weather: hail/); assert.throws(() => w.set('rain', 'biblical'), /intensity/);
     const saved = w.save(); w.set('rain', 'heavy', { fade: 0 }); w.restore(saved); assert.deepEqual(w.save(), { state: 'clear', intensity: 'light' }); assert.equal(w.changing, false);
 });
+
+test('setting the weather it already is, at once, keeps its amounts', () => {
+    const w = new worldWeather({ states: { clear: {}, rain: {} } });
+    w.set('rain', undefined, { fade: 0 }); w.restore(w.save());
+    assert.ok(Number.isFinite(w.amount('rain')) && w.amount('rain') > 0);
+});

@@ -394,3 +394,14 @@ test('the UI runs in the input phase while paused: a pausing screen opens from a
     assert.deepEqual([e.ui.stack, e.paused, controls.input_context], [[], false, 'gameplay']);
     e.dispose();
 });
+
+test('the engine keeps its world clock and weather in every save, and a new game puts back how they began', () => {
+    const e = runtime({ time: { start: { time: '08:00' } }, weather: { states: { clear: {}, rain: {} } } });
+    assert.equal(e.saves, e.basement.saves);
+    assert.deepEqual(e.saves.sections, ['world.clock', 'world.weather']);
+    e.time.setTime({ time: '22:30' }); e.weather.set('rain', undefined, { fade: 0 });
+    e.saves.save('one');
+    e.saves.newGame(); assert.equal(e.time.text(), '08:00'); assert.equal(e.weather.state, 'clear');
+    e.saves.load('one'); assert.equal(e.time.text(), '22:30'); assert.equal(e.weather.state, 'rain');
+    e.dispose();
+});
