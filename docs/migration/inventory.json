@@ -535,15 +535,15 @@
   "file": "classic/entities/enemies.js",
   "area": "entities",
   "status": "partly",
-  "target": "src/game/mechanics/enemies.mjs (enemies:* records; the ganger as the gunnerBrain), damage through basement/combat",
-  "note": "The ganger is ported (states, suspicion, telegraph, lead, suppression, search). Its room sweep, the Gatling Gunner, Velvet Cat, RestrictedZone, HordeGauntlet and LastKnownMarker still classic."
+  "target": "src/game/mechanics/enemies.mjs (enemies:* records; the ganger and the Gatling Gunner as the gunnerBrain), wardens.mjs (the Triumvirate), damage through basement/combat",
+  "note": "The ganger, the Gatling Gunner, elites and the Sanctum's wardens are ported. The ganger's room sweep, the wardens' own art and intro, Velvet Cat, RestrictedZone, HordeGauntlet and LastKnownMarker still classic."
  },
  {
   "file": "classic/entities/hunters.js",
   "area": "entities",
-  "status": "replaced",
-  "target": "game/entities/hunter.mjs, demoness.mjs",
-  "note": ""
+  "status": "partly",
+  "target": "src/game/mechanics/hunters.mjs (enemies:hunter, hunter_alpha, demoness, lilitu, lilitu_mirror; the hunterBrain played by enemyForces)",
+  "note": "The hunters, the Demoness and Lilitu's duel are ported. Their art (classic's appearances were not kept), the palace's dimming, the boss intro and the drops still classic."
  },
  {
   "file": "classic/entities/drones.js",
@@ -1185,9 +1185,9 @@
  {
   "file": "classic/engine/quick-draw.js",
   "area": "gameplay",
-  "status": "game_logic",
-  "target": "a runtime system",
-  "note": "Classic GameEngine mixin; review"
+  "status": "partly",
+  "target": "src/game/mechanics/quick-draw.mjs (combat:quick_draw); the preview's weapons draw and fire",
+  "note": "Arming, the release, the draw and shot, the dropped release while recovering and the holster are ported. The holster button's labels and Resonance's quick-draw bonus are still classic."
  },
  {
   "file": "classic/engine/player-fire.js",
@@ -1215,7 +1215,7 @@
   "area": "gameplay",
   "status": "partly",
   "target": "src/game/mechanics/hazards.mjs (combat:* hazard records); burn through basement/combat",
-  "note": "Sigil, fire, smoke, censer, hymn and rite ported; the hook, the duel's dimming and the boss loot are still classic."
+  "note": "Sigil, fire, smoke, censer, hymn, rite and Compline's hook ported; the duel's dimming and the boss loot are still classic."
  },
  {
   "file": "classic/engine/noise.js",
@@ -1234,9 +1234,9 @@
  {
   "file": "classic/engine/finisher.js",
   "area": "gameplay",
-  "status": "game_logic",
-  "target": "a runtime system",
-  "note": "Classic GameEngine mixin; review"
+  "status": "partly",
+  "target": "src/game/mechanics/finisher.mjs (combat:finisher) over engine.slowTime; the camera and glitter in tools/preview/finisher.mjs",
+  "note": "When a finisher is earned, its slow beats, the cut and the setting are ported. Her gun's twirl, the capture prompt, the wave reason (the gauntlet) and the lying corpses are still classic."
  },
  {
   "file": "classic/engine/reflections.js",
@@ -1283,16 +1283,16 @@
  {
   "file": "classic/engine/executions.js",
   "area": "gameplay",
-  "status": "game_logic",
-  "target": "a runtime system",
-  "note": "Classic GameEngine mixin; review"
+  "status": "partly",
+  "target": "src/game/mechanics/executions.mjs (combat:execution); the cue in tools/preview/takedowns.mjs",
+  "note": "Who can be taken, the step in, the one blow, the heal and the noise are ported. The Resonance it earns and the health bar's pulse are still classic."
  },
  {
   "file": "classic/engine/sneak.js",
   "area": "gameplay",
-  "status": "game_logic",
-  "target": "a runtime system",
-  "note": "Classic GameEngine mixin; review"
+  "status": "partly",
+  "target": "src/game/mechanics/moves.mjs (player:moves; playerMoves.sneak)",
+  "note": "Her sneak is ported: slower, quieter steps, harder to see. The crew's half (crouching with her, holding fire on the unaware) and what ends a sneak (driving, scenes, furniture) are still classic."
  },
  {
   "file": "classic/engine/npc-posts.js",
@@ -1318,9 +1318,9 @@
  {
   "file": "classic/engine/knuckles.js",
   "area": "gameplay",
-  "status": "game_logic",
-  "target": "a runtime system",
-  "note": "Classic GameEngine mixin; review"
+  "status": "partly",
+  "target": "src/game/mechanics/knuckles.mjs (the knuckles block in weapons:golden_retribution); the look in tools/preview/takedowns.mjs",
+  "note": "Haymakers (every third punch, the stagger, a boss's resist), the wall slam and the step in are ported. Flit-Strike's haymaker and Vampiric Fists wait for the Resonance and the attachments; the gold afterimages are the preview's melee trails."
  },
  {
   "file": "classic/engine/pools.js",
@@ -1346,9 +1346,9 @@
  {
   "file": "classic/engine/scope.js",
   "area": "ui",
-  "status": "game_logic",
-  "target": "UI layer",
-  "note": ""
+  "status": "partly",
+  "target": "src/game/mechanics/sights.mjs (combat:scope) over engine.slowTime; the veil and lane in tools/preview/sights.mjs",
+  "note": "The scope's ease, lane, sway, lean and focus slow-mo are ported. The settings' Scope View and Scope Slow-mo switches are not in the settings yet (scope's setting() takes them)."
  },
  {
   "file": "classic/engine/tuning-ui.js",
@@ -1367,9 +1367,9 @@
  {
   "file": "classic/engine/daytime-flit.js",
   "area": "gameplay",
-  "status": "game_logic",
-  "target": "a runtime system",
-  "note": "Classic GameEngine mixin; review"
+  "status": "partly",
+  "target": "src/game/mechanics/moves.mjs (playerMoves.flit); the look in tools/preview/moves.mjs",
+  "note": "The flit's look (a ghost where she stood, crackling arcs, a bloom where she lands) is redrawn in the preview. Daytime exposure and the graveyard ghosts are still classic."
  },
  {
   "file": "classic/engine/screens-ui.js",
