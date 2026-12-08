@@ -22,10 +22,10 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | Status | Files | Lines | Meaning |
 |---|---:|---:|---|
 | `replaced` | 27 | 11,392 | A Basement/Directory replacement exists. Switch the remaining callers, then delete. |
-| `partly` | 65 | 28,564 | Part of it has a new home; the rest still needs porting. |
+| `partly` | 68 | 28,995 | Part of it has a new home; the rest still needs porting. |
 | `to_build` | 7 | 6,661 | No new home yet. The Basement or Directory service must be built first. |
 | `art` | 53 | 21,131 | Drawing code. Convert to appearance producers that submit render packets. |
-| `game_logic` | 60 | 20,501 | Game rules or UI that stay, but must run on the new runtime and native entities. |
+| `game_logic` | 57 | 20,070 | Game rules or UI that stay, but must run on the new runtime and native entities. |
 | `glue` | 6 | 3,420 | Classic engine wiring. Goes away when the new runtime boots the game. |
 | `data` | 15 | 408 | Data. Stays; native code reads the same files. |
 | `native` | 0 | 0 | Already the new engine. |
@@ -232,14 +232,14 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/engine/events.js` | 252 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
 | `classic/engine/combat-effects.js` | 609 | effects | `partly` | combat presentation + particles |  |
 | `classic/engine/breach-fx.js` | 80 | art | `art` | map/effect appearance producers |  |
-| `classic/engine/quick-draw.js` | 89 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
+| `classic/engine/quick-draw.js` | 89 | gameplay | `partly` | src/game/mechanics/quick-draw.mjs (combat:quick_draw); the preview's weapons draw and fire | Arming, the release, the draw and shot, the dropped release while recovering and the holster are ported. The holster button's labels and Resonance's quick-draw bonus are still classic. |
 | `classic/engine/player-fire.js` | 85 | gameplay | `partly` | weaponSystem / attackSystem |  |
 | `classic/engine/combat-fx.js` | 160 | art | `partly` | src/game/mechanics/marks.mjs (blood decals by kind); damage numbers, health bars and sprays still to port | BLOOD_KINDS moved to src/game/data/libraries/combat.json. |
 | `classic/engine/boss-intro.js` | 139 | art | `art` | map/effect appearance producers |  |
 | `classic/engine/boss-hazards.js` | 244 | gameplay | `partly` | src/game/mechanics/hazards.mjs (combat:* hazard records); burn through basement/combat | Sigil, fire, smoke, censer, hymn, rite and Compline's hook ported; the duel's dimming and the boss loot are still classic. |
 | `classic/engine/noise.js` | 194 | ai | `partly` | awareness / hearing (room exposure can drive it) |  |
 | `classic/world/map-edge.js` | 189 | maps | `partly` | map boundary + render |  |
-| `classic/engine/finisher.js` | 207 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
+| `classic/engine/finisher.js` | 207 | gameplay | `partly` | src/game/mechanics/finisher.mjs (combat:finisher) over engine.slowTime; the camera and glitter in tools/preview/finisher.mjs | When a finisher is earned, its slow beats, the cut and the setting are ported. Her gun's twirl, the capture prompt, the wave reason (the gauntlet) and the lying corpses are still classic. |
 | `classic/engine/reflections.js` | 1258 | rendering | `to_build` | Basement lighting/reflection pass |  |
 | `classic/engine/street-mist.js` | 135 | art | `art` | map/effect appearance producers |  |
 | `classic/engine/shopfront-light.js` | 135 | art | `art` | map/effect appearance producers |  |
@@ -255,7 +255,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/engine/pools.js` | 161 | art | `art` | map/effect appearance producers |  |
 | `classic/ui/dev-overlay.js` | 396 | tools | `game_logic` | dev overlay |  |
 | `classic/ui/render-layers.js` | 166 | rendering | `partly` | renderSystem layers |  |
-| `classic/engine/scope.js` | 135 | ui | `game_logic` | UI layer |  |
+| `classic/engine/scope.js` | 135 | ui | `partly` | src/game/mechanics/sights.mjs (combat:scope) over engine.slowTime; the veil and lane in tools/preview/sights.mjs | The scope's ease, lane, sway, lean and focus slow-mo are ported. The settings' Scope View and Scope Slow-mo switches are not in the settings yet (scope's setting() takes them). |
 | `classic/engine/tuning-ui.js` | 141 | ui | `game_logic` | UI layer |  |
 | `classic/engine/shops-menus.js` | 496 | ui | `game_logic` | UI layer |  |
 | `classic/engine/daytime-flit.js` | 599 | gameplay | `partly` | src/game/mechanics/moves.mjs (playerMoves.flit); the look in tools/preview/moves.mjs | The flit's look (a ghost where she stood, crackling arcs, a bloom where she lands) is redrawn in the preview. Daytime exposure and the graveyard ghosts are still classic. |

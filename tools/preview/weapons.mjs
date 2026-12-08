@@ -56,7 +56,7 @@ export function previewWeapons(engine, registry, person) {
     let queuedPunch = false;
     let guarding = false;
     let landing = null;   // a strike on its way: {left, weapon, haymaker}
-    let fists = null, takes = null;   // the game's knuckles and executions, once the preview has its enemies (fight)
+    let fists = null, takes = null, onFired = null, quick = null;   // (quick: the game's quick draw, once armed it holds the gun)   // the game's knuckles and executions, once the preview has its enemies (fight)
 
     const aimDirection = () => released ?? controls.direction('aim');
     const melee = () => held?.get('effect') === 'slash' || held?.get('effect') === 'strike';
@@ -142,10 +142,14 @@ export function previewWeapons(engine, registry, person) {
         meleeTraces.add(activeTrace);
     }
 
-    function fire() {
+    // (a quick draw fires along its release before the gun is up: from just ahead of her, that way)
+    function fire(angle = null) {
         const { effect, effect_scale, muzzle, projectile, color, trail, core, trail_color, streak_length } = held.data;
         hands.fired();   // (its kick rocks the body back, as far as the weapon's `kick`)
-        const position = held.toWorld(muzzle), rotation = held.rotation, elevation = held.world_elevation;
+        onFired?.();
+        const quickShot = angle !== null;
+        const position = quickShot ? [walker.position[0] + Math.cos(angle) * 20, walker.position[1] + Math.sin(angle) * 20] : held.toWorld(muzzle);
+        const rotation = quickShot ? angle : held.rotation, elevation = held.world_elevation;
         engine.audio.playSound(held.get('shot_sound', 'sounds:shoot'), { at: position });
         const look = { values: { color, core } };
         const flash = engine.createEntity({ template: 'weapons:' + effect, position, rotation, elevation, look: { ...look, scale: effect_scale } });
@@ -204,6 +208,23 @@ export function previewWeapons(engine, registry, person) {
         releaseShot(direction) { released = direction; },
         /** The game's knuckles and executions to fight with (knuckles.mjs, executions.mjs). */
         fight(with_fists, with_takes) { fists = with_fists; takes = with_takes; },
+        /** The game's quick draw (quick-draw.mjs) on this weapon: its draw, shot and holster are these hands'. */
+        quickDrawWith(make) {
+            quick = make({ draw: angle => { physics.updateBody(walker, { rotation: angle }); hands.draw(); },
+                fire: angle => { if (held && !melee()) { fire(angle); cooldown = held.get('fire_interval', .25); } },
+                holster: () => hands.stow(), wait: () => cooldown });
+            return quick;
+        },
+        /** A gun that fires rounds in hand (not a blade, not the knuckles): what a quick draw needs. */
+        get gun() { return !!held && !melee(); },
+        /** A sniper in hand, drawn: what the scope needs. */
+        get sniper() { return !!held && /^sniper/.test(selection) && hands.inHand; },
+        /** Where her next round leaves from and which way (the scope's lane). */
+        shot() { if (!held) return null; const aim = aimDirection(); return { from: held.toWorld(held.data.muzzle), angle: aim.some(Boolean) ? Math.atan2(aim[1], aim[0]) : walker.rotation }; },
+        /** `fn()` on every shot she fires (a finisher is cut short by one). */
+        whenFired(fn) { onFired = fn; },
+        /** The colour of what she holds (a finisher's glitter), or null. */
+        get color() { return held?.get('color') ?? null; },
         /** A blade in hand (an execution's reach and its draw-cut). */
         get blade() { return !!bladeClip(); },
         attach(context) {
@@ -223,6 +244,12 @@ export function previewWeapons(engine, registry, person) {
             const aiming = aimDirection().some(Boolean);
             const attackHeld = controls.active('preview_fire') || (aiming && controls.active('aim_fire'));
             // aiming or attacking with the weapon put away draws it
+            // armed for a quick draw, a press is its release (quick-draw.mjs): the gun stays put until then
+            if (quick?.armed) {
+                if (requested && quick.phase === 'ready') quick.request(facingNow());
+                requested = false; hands.aim(false);
+                return;
+            }
             if (held && wanted === selection && (aiming || attackHeld || requested) && (stage === 'holstered' || stage === 'releasing' || stage === 'stowing')) hands.draw();
             hands.aim(aiming);
             if (!held) {

@@ -295,6 +295,23 @@ are the source; edit them, not the classic data.
   under `quiet_visibility` 0.75); she steps to `step` 24 (`blade_step` 30) behind it over `step_seconds` 0.14, strikes
   at `strike` 0.16 (it falls forward, `fall_push` 210, classic's 5 a frame) and is done at `done` 0.45; a kill gives
   her `heal` 0.15 of her health back, and it is heard within `noise` 70 (`blade_noise` 55).
+  `finisher` (`kind: finisher`, read by `src/game/mechanics/finisher.mjs`, classic's finisher.js FINISHER): time slows to
+  `slow` 0.25 (`subtle_slow` 0.5), eased in over `ramp_in` 0.15 s and out over `ramp_out` 0.6 s (real seconds), for a beat
+  of `body` 1.1 s on the body (`subtle_body` 0.5) closing in to `zoom_body` 1.6 and one of `stella` 1.1 s on her
+  (`subtle_stella` 0.8) to `zoom_stella` 1.8; not again for `cooldown` 20 s; cut short (back in `cut_out` 0.25 s) when she
+  fires or, after `cut_after` 0.2 s, flits. A stylish kill needs no one hunting her within `alert_near` 900; a flit's
+  kill is within `flit_window` 1 s of it, and an untouched one `untouched` 30 s since she was last hurt.
+  `night_vision` (`kind: night_vision`, read by `src/game/mechanics/sights.mjs`, classic's night vision): it eases in and
+  out at `ease` 5 a second (classic's 0.08 a frame), lifts the map's dark entirely at full, and greys the picture with a
+  grade of `exposure` 0.485 stops (classic's brightness 1.4), `contrast` 1.2 and `saturation` 0 (classic's grayscale).
+  `scope` (`kind: scope`, the same file, classic's scope.js SCOPE): eased in at `ease_in` 7 and out at `ease_out` 9 a
+  second; a `veil` of 0.55 in `veil_color` 10, 6, 20 but for a lane `width` 30 px out to `range` 950 or the first wall
+  or prop; the camera leans `lean` 0.3 of the half view down the line; the lane sways `sway` 0.014 rad until it has
+  been held `steady` 0.6 s; time slows to `slow` 0.35 for `focus` 3 real seconds, refilling at `recharge` 0.6 a second
+  with the scope down, easing back over the last `fade` 0.6 of it. `quick_draw` (`kind: quick_draw`, read by
+  `src/game/mechanics/quick-draw.mjs`, classic's quick-draw.js): the shot `draw` 0.117 s after the release (7 frames),
+  holstered again `shot` 0.167 s after it (10 frames), and no release taken for `recover` 0.6 s (36 frames) or the gun's
+  own wait and `recover_add` 0.3 s (18 frames).
 - `libraries/cosmetics.json`: every classic cosmetic, all 98, and the ones made since (`outfit_glam_goddess_ivory`, Glam Goddess (Ivory): the ruffle top, the ruffle gown and ivory heels), in `catalog` (`kind: cosmetic_catalog`, `items` by the classic
   ids), converted by `cosmetics_kit.py` (kept with the project's tools) from `reference/classic/game-db/cast.json`. Each keeps
   its `category`, `name`, `description` and `price` (and `default`, `crafted`, `pairs_with`, `options`), and does one thing:
@@ -317,7 +334,7 @@ are the source; edit them, not the classic data.
   as items) and its NEU.ME wardrobe (`phone.neume`: tabs and cards filled from `{wardrobe.tabs}` and `{wardrobe.cards}`, each card's
   swatch read into its style and the worn ones `active`); and the classic's three fonts (Anthropology,
   Feminine, Brooklyn, from `assets/fonts/`), and its `film_grain` (a fifth strong, grains 1.5 CSS pixels, moving 14 times a
-  second, classic's 192-pixel tile jumped twelve times in 0.84 s), switched by the settings' Film Grain toggle (`options.film_grain`). Pause items whose systems are not built yet (inventory, map, team, DLC, manual)
+  second, classic's 192-pixel tile jumped twelve times in 0.84 s), switched by the settings' Film Grain toggle (`options.film_grain`). The settings' Finisher slider (`options.finisher`: Full, Subtle, Off) is read by `src/game/mechanics/finisher.mjs`. Pause items whose systems are not built yet (inventory, map, team, DLC, manual)
   are there but inactive, and Save Game is live only when `{saves.can_save}` is. The game hands the screens `place`, `clock`,
   `weather`, `player`, `saves` and `wardrobe`, and hears `new_game`, `exit`, `save`, `load`, `wardrobe_wear` and the `options.*` and `wardrobe.*` they set.
 - `libraries/traffic.json`: the city's cars, `sedan` (72 by 40), `suv` (78 by 44) and `sports` (63 by 36), the classic's
