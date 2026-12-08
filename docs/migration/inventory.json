@@ -1614,7 +1614,7 @@
   "area": "ui",
   "status": "partly",
   "target": "src/game/mechanics/game-flow.mjs and the screens pause.save / pause.saves (engine/basement/ui)",
-  "note": "Saves without a limit (classic had three cards) and the autosave: save, load and delete (asked twice), through engine.saves. Still to port: the card art (the keepsake picture, objective, date), export and import."
+  "note": "Saves without a limit (classic had three cards) and the autosave: save, load and delete, with overwrite and delete each asked twice, through engine.saves. Still to port: the card art (the keepsake picture, objective, date), export and import."
  },
  {
   "file": "classic/app/boot.js",
