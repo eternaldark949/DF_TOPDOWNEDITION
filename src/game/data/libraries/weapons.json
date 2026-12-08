@@ -429,6 +429,20 @@
     "core": "#fff5dc"
    }
   },
+  "ember_bolt": {
+   "extends": "engine:decoration",
+   "data": {
+    "damage": 12,
+    "label": "Ember Bolt",
+    "muzzle": [0,0],
+    "color": "#ff5a1a",
+    "trail_color": "#ff5a1a",
+    "streak_length": 12.0,
+    "projectile": "weapons:round",
+    "trail": "weapons:trail_tracer",
+    "core": "#ffe2c4"
+   }
+  },
   "drone_bolt": {
    "extends": "engine:decoration",
    "data": {

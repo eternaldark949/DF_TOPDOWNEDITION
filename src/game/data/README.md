@@ -239,6 +239,33 @@ are the source; edit them, not the classic data.
   `move` and the `hazard` it lays, `every` s between moves, a `wind` s wind-up and the `range` it will use it in: Vesper's
   `censer` every 7 s (0.5 s, within 640, at her or where she hid in the last 4 s), Matins' `hymn` every 6 s (0.6 s),
   Compline's `hook` every 8 s (0.7 s, within 420, its gun quiet while it winds).
+  The hunters (brain `hunter`, read by `src/game/mechanics/hunters.mjs`; classic's `kinds.hunter`, `kinds.demoness` and
+  `duel`): each has the ganger's fields with `vision.night` 0.55 (night vision: shadow does not hide her, and her
+  visibility counts as at least that) and a `hunter` block: `dashes` in a row (`chain_gap` 0.37 s apart), then
+  `dash_every` s (0.8–1.2 of it; the first after `dash_first` 1.5 s, up to 2.33 times that), at her from `dash_near` 150 to
+  `dash_far` 420 away, landing `dash_short` 70 short of her, trying again after `retry` 0.5 s when the way is blocked;
+  hit, a `sidestep` of 90 at `sidestep_chance` 0.5 once its dash is `sidestep_ready` (0.67 s cooled), resting
+  `sidestep_rest` 2 s; a dash is a `noise` heard 220 round; a `claw` within `claw_reach` (plus its radius) every
+  `claw_every` 0.75 s. `hunter`: health 70, `vision.range` 520, speeds 1.12 of the ganger's (classic's 2.8 and its 2.4
+  hunt speed), one dash every 3.83 s, a claw of 14 within 44, in black and crimson (the looks made up: classic's hunter
+  art is not in the reference). `hunter_alpha`: health 133 (1.9 times), chase 126, two dashes every 3 s, a claw of 18.
+  `demoness` (the gauntlet's Demoness, health 1000 as classic's base): 640 sight, chase 126, search 121.8, two dashes
+  every 2.5 s, a claw of 22 within 50, a 0.5 s telegraph, `no_execute`, and a `whip` (`damage` 18 at `near` 55 to
+  `far` 120 with a clear line, every 1.25 s, the first after 1 s; lost, she dashes to what she heard `search_near` 160 to
+  `search_far` 460 away). `lilitu` (her duel; health 3000, classic's SOLO_HP before the waves add to it): the
+  Demoness and a `duel`: phases at `p2` 0.66 and `p3` 0.33 of her health; `sigil` (`combat:sigil`) `sigils` 1, 2, 3
+  each `sigil_every` 4.5, 3.8, 3.2 s by phase, round where she saw her or heard her in the last `heard` 6 s, within
+  `sigil_reach` 700, spread `sigil_spread` 95; `bolt_weapon` `weapons:ember_bolt` (12 a bolt, #ff5a1a) in a fan of
+  `bolt_fan` 3 `bolt_spread` 0.17 rad apart every `bolt_every` 2.8 s after a `bolt_tell` 0.35 s, from `bolt_near` 140
+  to `bolt_far` 560; the Shadow Step every `step_every` 7 s after a `step_tell` 0.4 s, to `step_behind` 46 behind her,
+  from `step_near` 90 to `step_far` 520, with a claw of `step_claw` 1.2 times; the Wing Gale every `gale_every` 8 s
+  after a `gale_tell` 0.5 s, `gale_reach` 170 and `gale_spread` 0.75 rad either side, `gale_hit` 12, throwing her at
+  `gale_push` 420 px/s for a quarter second (made up for classic's shove of 140) and breaking her guard for
+  `guard_break` 1.2 s; the Blood Mirror every `mirror_every` 16 s, decoys `mirror_spread` 80 to either side
+  (`mirror`, `enemies:lilitu_mirror`); the `rite` (`combat:rite`) every `rite_every` 20 s in phase III, with dashes every
+  `dash_every_3` 1.58 s, the whip twice (`whip_twice` 0.16 s apart) and bolts and steps `quicker_3` 0.75 as far
+  apart; `first` says when each is first due. `lilitu_mirror`: one hit (health 1), her claw 6 and whip 5, gone after
+  `expires` 9 s. The Demoness's and Lilitu's look is a crimson gown (made up).
 - `libraries/combat.json`: `marks` (`kind: combat_marks`, read by `src/game/mechanics/marks.mjs`), how fighting marks the
   world, after classic's combat-fx and DecalSystem: marks last `seconds` 30 and fade from `fade_start` 0.7 of that;
   `blood` kinds as classic's BLOOD_KINDS, each `{drop, decal, sheen?}` in "r, g, b" (`red`, `ink`, `oil`, and `wine`,

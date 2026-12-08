@@ -21,8 +21,8 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 
 | Status | Files | Lines | Meaning |
 |---|---:|---:|---|
-| `replaced` | 28 | 11,732 | A Basement/Directory replacement exists. Switch the remaining callers, then delete. |
-| `partly` | 60 | 27,331 | Part of it has a new home; the rest still needs porting. |
+| `replaced` | 27 | 11,392 | A Basement/Directory replacement exists. Switch the remaining callers, then delete. |
+| `partly` | 61 | 27,671 | Part of it has a new home; the rest still needs porting. |
 | `to_build` | 7 | 6,661 | No new home yet. The Basement or Directory service must be built first. |
 | `art` | 53 | 21,131 | Drawing code. Convert to appearance producers that submit render packets. |
 | `game_logic` | 64 | 21,394 | Game rules or UI that stay, but must run on the new runtime and native entities. |
@@ -140,7 +140,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/presentation/gatling-gunner.js` | 190 | art | `art` | actor appearance packets |  |
 | `classic/presentation/classic-actor-packets.js` | 9 | art | `art` | actor appearance packets |  |
 | `classic/entities/enemies.js` | 1878 | entities | `partly` | src/game/mechanics/enemies.mjs (enemies:* records; the ganger and the Gatling Gunner as the gunnerBrain), wardens.mjs (the Triumvirate), damage through basement/combat | The ganger, the Gatling Gunner, elites and the Sanctum's wardens are ported. The ganger's room sweep, the wardens' own art and intro, Velvet Cat, RestrictedZone, HordeGauntlet and LastKnownMarker still classic. |
-| `classic/entities/hunters.js` | 340 | entities | `replaced` | game/entities/hunter.mjs, demoness.mjs |  |
+| `classic/entities/hunters.js` | 340 | entities | `partly` | src/game/mechanics/hunters.mjs (enemies:hunter, hunter_alpha, demoness, lilitu, lilitu_mirror; the hunterBrain played by enemyForces) | The hunters, the Demoness and Lilitu's duel are ported. Their art (classic's appearances were not kept), the palace's dimming, the boss intro and the drops still classic. |
 | `classic/entities/drones.js` | 258 | entities | `partly` | src/game/mechanics/drones.mjs (enemies:drone; the droneBrain played by enemyForces) | The three drones' flight, shell, bolts and moves (lance, grapple, beam) are ported. Its drawing is the preview's (classic's packets were not kept); the Resonance credit for the killer and the Double Nights ambush still classic. |
 | `classic/presentation/marionette.js` | 107 | art | `art` | actor appearance packets |  |
 | `classic/entities/marionettes.js` | 126 | entities | `replaced` | game/entities/marionette.mjs |  |

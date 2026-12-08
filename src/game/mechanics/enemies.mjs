@@ -1,8 +1,9 @@
 // ENEMIES: the people who fight back. An `enemy` record in the game's data (`enemies:*`) says what one is (its
 // health, team, gun and senses) and which brain plays it; `enemyForces` spawns them on the engine and runs their
-// brains every step. The one brain so far is classic's ganger (reference/classic/entities/enemies.js, `Ganger`), the
-// `gunner`: it wanders, grows suspicious of what it half sees, turns on what it sees plainly and shoots with a lead
-// after a short telegraph, keeps firing at where it lost sight of its target, then goes to look and gives up.
+// brains every step. The brains: classic's ganger, the `gunner` (gunner.mjs): it wanders, grows suspicious of what it
+// half sees, turns on what it sees plainly and shoots with a lead after a short telegraph, keeps firing at where it lost
+// sight of its target, then goes to look and gives up; the `hunter` (hunters.mjs), a gunner made for the dark, with
+// the Demoness and Lilitu's duel; the `drone` (drones.mjs); and the Sanctum's `warden` (wardens.mjs).
 //
 //          sees something                       suspicion full
 //   idle ────────────────────► suspicious ─────────────────────► alert ──► fires, leads, closes in
@@ -17,12 +18,14 @@
 import { readComponents } from '../../engine/basement/physics/index.mjs';
 import { droneBrain, readDrone } from './drones.mjs';
 import { readWarden, wardenBrain } from './wardens.mjs';
+import { ENEMY_STATES, FALLBACK_SPEED, gunnerBrain } from './gunner.mjs';
+import { hunterBrain, readHunter } from './hunters.mjs';
 
-/** The brains an enemy record can name: classic's ganger (`gunner`), its drones (`drone`, drones.mjs) and the Sanctum's wardens (`warden`, wardens.mjs). */
-export const BRAINS = ['gunner', 'drone', 'warden'];
-export const ENEMY_STATES = ['idle', 'suspicious', 'alert', 'suppressing', 'searching', 'dead'];
+export { ENEMY_STATES, gunnerBrain };
+
+/** The brains an enemy record can name: classic's ganger (`gunner`), its hunters (`hunter`, hunters.mjs), its drones (`drone`, drones.mjs) and the Sanctum's wardens (`warden`, wardens.mjs). */
+export const BRAINS = ['gunner', 'hunter', 'drone', 'warden'];
 const TAU = Math.PI * 2;
-const FALLBACK_SPEED = 780;   // (a round's speed when its template gives none)
 
 const positive = (value, where) => { if (!(Number.isFinite(value) && value > 0)) throw new TypeError(`${where} is a number above 0`); return value; };
 const atLeast0 = (value, where) => { if (!(Number.isFinite(value) && value >= 0)) throw new TypeError(`${where} is a number >= 0`); return value; };
@@ -44,6 +47,7 @@ export function readEnemy(record, where = 'enemy') {
         for (const name of names) atLeast0(record[group][name], `${where}.${group}.${name}`);
     }
     if (record.gun?.burst !== undefined) { positive(record.gun.burst.count, `${where}.gun.burst.count`); positive(record.gun.burst.gap, `${where}.gun.burst.gap`); }
+    if (record.brain === 'hunter') readHunter(record, where);
     if (record.looks !== undefined && !(Array.isArray(record.looks) && record.looks.every(l => l && typeof l === 'object'))) throw new TypeError(`${where}.looks is a list of look values`);
     return record;
 }
@@ -70,184 +74,16 @@ function plainBody(engine, kind, at, rotation) {
     return { entity, remove: () => entity.destroy() };
 }
 
-/**
- * Classic's ganger brain for one enemy. `think(seconds)` each step reads its target, moves its state and its
- * suspicion on, steers the body's motor and fires through `shoot(angle, {spread, at})`. Its fields are what a page
- * draws: `state`, `suspicion` (0..100), `telegraph` (`{angle, share}` while it lines up a shot, else null),
- * `investigate` (the last place it saw its target).
- */
-export class gunnerBrain {
-    state = 'idle'; suspicion = 0; telegraph = null; investigate = null;
-    #k; #physics; #entity; #target; #shoot; #random; #turn;
-    #hold = 0; #cooldown = 0; #suppress = 0; #look = 0; #bumped = false; #interrupt = 0; #resist = 0;
-    #home; #wander = null; #wander_wait = 0; #flank = null; #progress = null; #aim = null; #burst = 0; #gap = 0; #blocks;
-
-    constructor({ physics, entity, kind, target, shoot, random = Math.random, turn_speed = 8, blocks_sight = null }) {
-        this.#blocks = blocks_sight; this.#k = kind; this.#physics = physics; this.#entity = entity; this.#target = target; this.#shoot = shoot; this.#random = random; this.#turn = turn_speed;
-        this.#home = [...entity.position];
-    }
-    get entity() { return this.#entity; }
-    get motor() { return this.#entity.motor; }
-
-    /** A melee hit breaks its aim for a moment (not again within .65 s), as classic's `interruptMelee`. */
-    interrupt() {
-        if (this.#k.steady || this.#resist > 0 || this.state === 'dead') return false;
-        this.#interrupt = .2; this.#resist = .65;
-        this.#cooldown = Math.max(this.#cooldown, this.#k.gun.telegraph + .02); this.telegraph = null; this.#aim = null; this.#burst = 0;
-        return true;
-    }
-    /** Hurt: it knows where the hurt came from, and fights. */
-    struck(from) {
-        if (this.state === 'dead') return;
-        this.suspicion = 100; this.#hold = this.#k.suspicion.hold;
-        if (from && !from.destroyed) this.investigate = [...from.position];
-        this.state = 'alert';
-    }
-    /** A noise at `at` (0..1 `strength`): unless already fighting, it goes to look, as classic's `hearNoise`. */
-    hear(at, strength = 1) {
-        if (this.state === 'dead' || this.state === 'alert' || this.state === 'suppressing') return false;
-        this.suspicion = Math.min(99, Math.max(this.suspicion, 45) + 35 * strength);
-        this.#hold = this.#k.suspicion.bump_hold; this.investigate = [...at]; this.state = 'searching'; this.#progress = null; this.#look = 0;
-        return true;
-    }
-    die() { this.state = 'dead'; this.telegraph = null; this.#burst = 0; this.motor?.stopMovement(); }
-
-    think(seconds) {
-        if (this.state === 'dead') return;
-        const k = this.#k, me = this.#entity, target = this.#target();
-        this.#interrupt = Math.max(0, this.#interrupt - seconds); this.#resist = Math.max(0, this.#resist - seconds);
-        const interrupted = this.#interrupt > 0;
-        let canSee = false, seen = null;
-        if (target && !target.destroyed && !target.get('dead')) {
-            const v = k.vision, range = v.range * (target.get('detection_range') ?? 1);
-            seen = this.#physics.observeTarget(me, target, { near_range: range, fov: v.fov, personal_space: v.personal_space, touch_distance: v.touch });
-            const visible = target.get('visible') !== false && !target.get('hidden'), visibility = target.get('visibility') ?? 1;
-            const speed = Math.hypot(...(target.linear_velocity ?? [0, 0]));
-            const sneaking = seen.behind && (target.get('sneaking') || target.get('hidden') || (speed < 50 && visibility < .75));
-            // bumped into from any side, in any light: he startles round to face it
-            if (seen.touching && visible && !this.#bumped) {
-                this.#bumped = true; this.investigate = seen.position; this.suspicion = Math.max(this.suspicion, 70); this.#hold = k.suspicion.bump_hold;
-                this.motor?.lookAtTarget(seen.position, { turn_speed: this.#turn * 2 });
-            } else if (!seen.touching) this.#bumped = false;
-            // smoke between (the game's `blocks_sight(from, to)`) hides her like a wall; revealed (a hymn), it sees her anywhere in range
-            const clear = seen.line_clear && !this.#blocks?.(me.position, seen.position);
-            if (seen.close && visible && !sneaking) { canSee = true; this.suspicion += k.suspicion.close * seconds; }
-            else if (target.get('revealed') && seen.in_range) { canSee = true; this.suspicion = 100; this.#hold = k.suspicion.hold; }
-            else if (visible && seen.in_range && seen.in_cone && clear) {
-                canSee = true;
-                const detect = Math.max(.1, (1 - seen.distance / range) * visibility * 2);
-                this.suspicion += k.suspicion.sight * detect * seconds; this.#hold = k.suspicion.hold;
-            }
-            if (canSee) { this.investigate = seen.position; this.#flank = null; }
-        }
-        if (!canSee && this.state !== 'suppressing') {
-            if (this.#hold > 0) this.#hold -= seconds;
-            else this.suspicion -= (this.state === 'searching' ? k.suspicion.search_drain : k.suspicion.drain) * seconds;
-        }
-        this.suspicion = Math.min(100, Math.max(0, this.suspicion));
-
-        const old = this.state;
-        if (this.suspicion >= 100) { if ((this.state !== 'suppressing' && this.state !== 'searching') || canSee) this.state = 'alert'; }
-        else if (this.suspicion > 0 && this.state !== 'searching' && this.state !== 'suppressing') this.state = 'suspicious';
-        else if (this.state !== 'searching' && this.state !== 'suppressing') this.state = 'idle';
-        if (old === 'alert' && !canSee && this.#hold > 0 && this.investigate) { this.state = 'suppressing'; this.#suppress = k.suspicion.suppress; this.#flank = null; }
-        if (this.state === 'alert' && old !== 'alert') this.#cooldown = Math.max(this.#cooldown, k.gun.telegraph + .1);   // (classic fired the instant it turned: a first shot is telegraphed too)
-        if (this.state !== old) { this.telegraph = null; this.#wander = null; this.#progress = null; this.#look = 0; }
-
-        if (this.state === 'alert') this.#alert(seconds, seen, canSee, interrupted);
-        else if (this.state === 'suppressing') this.#suppressing(seconds, interrupted);
-        else if (this.state === 'searching') this.#searching(seconds);
-        else if (this.state === 'suspicious') { this.motor?.stopMovement(); if (canSee) this.motor?.lookAtTarget(seen.position, { turn_speed: this.#turn * .25 }); }
-        else this.#idle(seconds);
-    }
-
-    #alert(seconds, seen, canSee, interrupted) {
-        const k = this.#k, me = this.#entity, motor = this.motor, target = this.#target();
-        const at = seen?.position ?? this.investigate, d = distance(me.position, at);
-        if (d > k.ranges.close_in) motor?.moveTo(at, { speed: k.speeds.chase, arrival_distance: k.ranges.close_in * .8 });
-        else if (d < k.ranges.back_off) { const a = angleTo(at, me.position); motor?.setMovement([Math.cos(a), Math.sin(a)], { speed: k.speeds.back_off }); }
-        else motor?.stopMovement();
-        if (!interrupted) this.#cooldown -= seconds;
-        // a burst (the Gatling Gunner's) runs its shots `burst.gap` apart on what it sees now, then reloads
-        if (this.#burst > 0) {
-            motor?.lookAtTarget(at, { turn_speed: this.#turn * 2 });
-            if (!interrupted && (this.#gap -= seconds) <= 0) {
-                this.#burst--; this.#gap += k.gun.burst.gap;
-                this.#shoot(me.rotation, { spread: k.gun.spread, at });
-            }
-            return;
-        }
-        if (!interrupted && canSee && this.#cooldown > 0 && this.#cooldown <= k.gun.telegraph) {
-            // the telegraph: it leads where she is going, and the body and gun swing to it before the shot
-            const speed = this.projectile_speed;
-            const lead = target && !target.destroyed ? this.#physics.predictTargetPosition(me, target, { projectile_speed: speed, max_seconds: 1 }).position : at;
-            this.#aim = lead; this.telegraph = { angle: angleTo(me.position, lead), share: 1 - this.#cooldown / k.gun.telegraph };
-        } else this.telegraph = null;
-        motor?.lookAtTarget(this.telegraph ? this.#aim : at, { turn_speed: this.telegraph ? this.#turn * 4 : this.#turn });
-        if (!interrupted && this.#cooldown <= 0 && canSee) {
-            this.#cooldown = k.gun.interval + this.#random() * k.gun.jitter;
-            const aim = this.#aim ?? at; this.telegraph = null; this.#aim = null;
-            this.#shoot(angleTo(me.position, aim), { spread: k.gun.spread, at: aim });
-            if (k.gun.burst) { this.#burst = k.gun.burst.count - 1; this.#gap = k.gun.burst.gap; }
-        }
-    }
-    #suppressing(seconds, interrupted) {
-        const k = this.#k, me = this.#entity, motor = this.motor, T = this.investigate;
-        const clear = this.#physics.observeTarget(me, T, { near_range: k.vision.range }).line_clear;
-        motor?.lookAtTarget(T, { turn_speed: this.#turn });
-        if (clear) { this.#flank = null; motor?.stopMovement(); }
-        else if (!this.#flank) {
-            // no line to the spot: it looks for one, as classic's flank did
-            const spot = this.#physics.findFiringPlacement?.(me, T, { near_range: Math.min(k.vision.range, 380), inner_range: 60, max_candidates: 12 });
-            this.#flank = spot ? spot.position : 'none';
-            if (spot) motor?.moveTo(spot.position, { speed: k.speeds.search });
-        }
-        if (!interrupted) this.#cooldown -= seconds;
-        if (!interrupted && clear && this.#cooldown <= 0) { this.#cooldown = k.gun.suppress_interval; this.#shoot(angleTo(me.position, T), { spread: k.gun.spread * 2, at: T }); }
-        this.#suppress -= seconds;
-        if (this.#suppress <= 0) { this.state = 'searching'; this.#flank = null; this.#progress = null; }
-    }
-    #searching(seconds) {
-        const k = this.#k, me = this.#entity, motor = this.motor, T = this.investigate;
-        if (!T) { this.state = 'idle'; return; }
-        const d = distance(me.position, T);
-        // no headway for 5 s (a jam in a doorway): it gives up on the spot
-        if (!this.#progress || d < this.#progress.best - 4) this.#progress = { best: d, since: 0 };
-        else if ((this.#progress.since += seconds) > 5 && d > k.ranges.arrive) { this.state = 'idle'; this.investigate = null; motor?.stopMovement(); return; }
-        if (d > k.ranges.arrive) { motor?.moveTo(T, { speed: k.speeds.search, face_movement: true, turn_speed: this.#turn }); return; }
-        motor?.stopMovement();
-        // nothing here: it looks round, and its suspicion runs out
-        this.#look += seconds;
-        motor?.setRotation(me.rotation + (this.#look < k.suspicion.look ? 3.6 : 3) * seconds);
-        if (this.#look >= k.suspicion.look) {
-            this.suspicion -= k.suspicion.give_up * seconds;
-            if (this.suspicion <= 0) { this.suspicion = 0; this.state = 'idle'; this.investigate = null; }
-        }
-    }
-    #idle(seconds) {
-        const k = this.#k, me = this.#entity, motor = this.motor;
-        this.#wander_wait -= seconds;
-        if (this.#wander_wait <= 0) {
-            this.#wander_wait = 2 + this.#random() * 3.33;
-            const spot = this.#physics.findWanderPlacement(me, { origin: this.#home, near_range: k.ranges.wander, angle_sample: this.#random(), radius_sample: this.#random() });
-            this.#wander = spot ? spot.position : null;
-            if (this.#wander) motor?.moveTo(this.#wander, { speed: k.speeds.wander, face_movement: true, turn_speed: this.#turn * .5 });
-        }
-    }
-    /** The speed of the rounds it fires (for the lead); the forces set it from its weapon. */
-    projectile_speed = FALLBACK_SPEED;
-    /** Seconds before its next shot. */
-    get cooldown() { return this.#cooldown; }
-}
 
 /**
  * The game's enemies on `engine`, fighting `target()` (the player's entity). Registers the system `enemies`, which
  * runs every brain before physics and each body after it, and clears them when the level is left. `makeBody(kind,
  * at, rotation, look, weapon, variant)` makes a body (`{entity, remove, updateState?(seconds, enemy), muzzle?(), fired?(round)}`);
- * by default a character circle. Returns its calls: `spawn(id, at, {rotation, weapon, elite, variant, slot, dormant})`, `list()`, `hear(at,
- * {radius, strength})`, `clear()`, `on('spawned' | 'shot' | 'state' | 'death' | 'drone' | 'warden', fn)` (`drone`: `{enemy, event, ...}`,
+ * by default a character circle. Returns its calls: `spawn(id, at, {rotation, weapon, elite, variant, slot, dormant, health})`, `list()`, `hear(at,
+ * {radius, strength})`, `clear()`, `on('spawned' | 'shot' | 'state' | 'death' | 'vanished' | 'hunter' | 'drone' | 'warden', fn)` (`drone`: `{enemy, event, ...}`,
  * a drone's `landed`, `lance`, `impaled`, `grapple`, `grappled`, `broke_free`, `beam` or `rose`; `warden`: a warden's
- * `woke`, `move` or `enraged`). `hazards` (a hazardField) is where the wardens lay their moves.
+ * `woke`, `move` or `enraged`; `hunter`: a hunter's `dash`, `claw`, `whip`, and Lilitu's `phase`, `sigils`, `bolts`, `step`,
+ * `gale`, `mirror`, `rite`; `vanished`: a mirror decoy's time ran out). `hazards` (a hazardField) is where the wardens lay their moves.
  */
 export function enemyForces({ engine, target, makeBody = null, random = Math.random, corpse_seconds = 1.5, blocks_sight = null, elites = 'enemies:elites', hazards = null }) {
     const physics = engine.basement.physics, registry = engine.directory.assets, damage = engine.damage;
@@ -276,7 +112,7 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
     const squadShared = { flanker: null };
     const squad = () => [...enemies].filter(e => e.kind.brain === 'warden' && e.brain.state !== 'dead').sort((a, b) => a.brain.slot - b.brain.slot).map(e => e.brain);
 
-    function spawn(id, at, { rotation = random() * TAU, weapon = null, elite = null, variant = null, slot = null, dormant = false } = {}) {
+    function spawn(id, at, { rotation = random() * TAU, weapon = null, elite = null, variant = null, slot = null, dormant = false, health = null } = {}) {
         let kind = kindOf(id);
         const mark = elite ? eliteKinds?.marks[elite] : null;
         if (elite && !mark) throw new TypeError(`No elite ${elite}`);
@@ -293,7 +129,7 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
         }
         const body = (makeBody ?? ((k, a, r) => plainBody(engine, k, a, r)))(kind, at, rotation, look, weapon_id, chosen);
         const entity = body.entity;
-        for (const [name, value] of Object.entries({ team: kind.team, max_health: kind.health, health: kind.health, hit_grace: kind.hit_grace ?? 0, blood: kind.blood ?? 'red', enemy: id })) entity.set(name, value);
+        for (const [name, value] of Object.entries({ team: kind.team, max_health: health ?? kind.health, health: health ?? kind.health, hit_grace: kind.hit_grace ?? 0, blood: kind.blood ?? 'red', enemy: id })) entity.set(name, value);
         if (mark) {
             entity.set('elite', elite);
             if (mark.resist) entity.set('resist', { ...(entity.get('resist') ?? {}), ...mark.resist });   // armored: burns and bleeds do half
@@ -312,6 +148,10 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
                 told: (event, packet) => emit('warden', { enemy, event, ...packet }) });
         } else if (kind.brain === 'drone') {
             enemy.brain = new droneBrain({ physics, damage, entity, kind, variant: enemy.variant, random, target: focus, shoot: fire, told: (event, packet) => emit('drone', { enemy, event, ...packet }) });
+        } else if (kind.brain === 'hunter') {
+            enemy.brain = new hunterBrain({ physics, damage, entity, kind, random, blocks_sight, hazards, target: focus, turn_speed: body.turn_speed ?? 8, shoot: fire,
+                spawn: (decoy, spot, options) => spawn(decoy, spot, options), noise: (spot, radius) => hear(spot, { radius, except: enemy }),
+                told: (event, packet) => emit('hunter', { enemy, event, ...packet }) });
         } else enemy.brain = new gunnerBrain({ physics, entity, kind, random, blocks_sight, target: focus, turn_speed: body.turn_speed ?? 8, shoot: fire });
         byEntity.set(entity, enemy);
         enemy.brain.projectile_speed = round?.speed ?? FALLBACK_SPEED;
@@ -329,8 +169,9 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
         return enemy;
     }
 
-    function shoot(enemy, angle, { spread = 0, at = null } = {}) {
-        const { body, entity, gun } = enemy;
+    // (`weapon` fires another weapon's rounds than its own: Lilitu's ember bolts)
+    function shoot(enemy, angle, { spread = 0, at = null, weapon = null } = {}) {
+        const { body, entity } = enemy, gun = weapon ? registry.getTemplate(weapon).data : enemy.gun;
         const fired = angle + (random() - .5) * spread, direction = [Math.cos(fired), Math.sin(fired)];
         const position = body.muzzle?.() ?? [entity.position[0] + direction[0] * (enemy.kind.radius + 6), entity.position[1] + direction[1] * (enemy.kind.radius + 6)];
         engine.audio?.playSound(gun.shot_sound ?? 'sounds:shoot', { at: position });
@@ -363,6 +204,8 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
         afterPhysics(context, seconds) {
             for (const enemy of [...enemies]) {
                 if (enemy.entity.destroyed) { remove(enemy); continue; }
+                // (a Blood Mirror decoy whose time is up: gone, as classic's puff of crimson)
+                if (enemy.brain.expired) { emit('vanished', { enemy }); remove(enemy); continue; }
                 enemy.body.updateState?.(seconds, enemy);
                 if (enemy.brain.state === 'dead' && (enemy.dead_for += seconds) >= corpse_seconds) remove(enemy);
             }
@@ -371,6 +214,10 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
     });
 
     function clear() { for (const enemy of [...enemies]) remove(enemy); }
+    /** A noise at `at` heard by every enemy within `radius` (but `except`), louder nearer. */
+    function hear(at, { radius = 200, strength = 1, except = null } = {}) {
+        for (const enemy of enemies) { if (enemy === except) continue; const d = distance(enemy.entity.position, at); if (d <= radius) enemy.brain.hear(at, strength * (1 - d / radius)); }
+    }
 
     return {
         spawn, clear,
@@ -381,9 +228,7 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
         /** Wakes every dormant warden (the Sanctum's intro): they move at once and open fire `hold` s later, staggered. */
         wake(hold) { for (const e of enemies) if (e.brain.state === 'dormant') e.brain.wake(hold); },
         /** A noise at `at` heard by every enemy within `radius`, louder nearer. */
-        hear(at, { radius = 200, strength = 1 } = {}) {
-            for (const enemy of enemies) { const d = distance(enemy.entity.position, at); if (d <= radius) enemy.brain.hear(at, strength * (1 - d / radius)); }
-        },
+        hear,
         on(event, fn) { let set = listeners.get(event); if (!set) listeners.set(event, set = new Set()); set.add(fn); return () => set.delete(fn); }
     };
 }

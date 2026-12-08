@@ -541,9 +541,9 @@
  {
   "file": "classic/entities/hunters.js",
   "area": "entities",
-  "status": "replaced",
-  "target": "game/entities/hunter.mjs, demoness.mjs",
-  "note": ""
+  "status": "partly",
+  "target": "src/game/mechanics/hunters.mjs (enemies:hunter, hunter_alpha, demoness, lilitu, lilitu_mirror; the hunterBrain played by enemyForces)",
+  "note": "The hunters, the Demoness and Lilitu's duel are ported. Their art (classic's appearances were not kept), the palace's dimming, the boss intro and the drops still classic."
  },
  {
   "file": "classic/entities/drones.js",
