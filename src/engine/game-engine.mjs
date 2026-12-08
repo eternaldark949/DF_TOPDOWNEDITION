@@ -107,6 +107,10 @@ export class gameEngine {
     loadLevel(...args) { const result = this.#loop.loadLevel(...args); return result === this.#loop ? this : result; }
     unloadLevel(...args) { const result = this.#loop.unloadLevel(...args); return result === this.#loop ? this : result; }
     pause(...args) { const result = this.#loop.pause(...args); return result === this.#loop ? this : result; }
+    /** Slow motion (the loop's `slowTime`): returns its `end(ramp_out)`. */
+    slowTime(...args) { return this.#loop.slowTime(...args); }
+    /** How fast the game runs now: 1, or less in a slow motion. */
+    get time_scale() { return this.#loop.time_scale; }
     updateState(...args) { const result = this.#loop.updateState(...args); return result === this.#loop ? this : result; }
     render(...args) { const result = this.#loop.render(...args); return result === this.#loop ? this : result; }
     start(...args) { const result = this.#loop.start(...args); return result === this.#loop ? this : result; }

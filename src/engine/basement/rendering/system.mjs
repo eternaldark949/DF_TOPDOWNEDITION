@@ -36,7 +36,7 @@ const methods=['initialize','resize','render','registerResource','releaseResourc
  */
 export class renderSystem {
     #createSurface=null;#lean=null;#still=true;#texturesPainted=0;#textures=new Map();#texturesWanted=[];#textureChain=Promise.resolve();#world;#camera;#frame=new renderFrame();#renderers=new Map();#resources=new Map();#backend=null;#backendId=null;#surface=null;
-    #background='transparent';#effects=Object.freeze([]);#layerEffects=new Map();#collecting=false;#busy=false;#disposed=false;#generation=0;#last=null;#surfaceListeners=new Set();#frameListeners=new Set();#requirements=[];#visible=[];#over=[];#halos=new Map();#haloMemo=null;#lightsMemo=null;#groupsOff=new Set();#shadows=null;#shadowCache=new WeakMap();
+    #background='transparent';#effects=Object.freeze([]);#slots=new Map();#layerEffects=new Map();#collecting=false;#busy=false;#disposed=false;#generation=0;#last=null;#surfaceListeners=new Set();#frameListeners=new Set();#requirements=[];#visible=[];#over=[];#halos=new Map();#haloMemo=null;#lightsMemo=null;#groupsOff=new Set();#shadows=null;#shadowCache=new WeakMap();
     constructor({physics_system,camera,create_surface=null}={}){if(create_surface!==null&&typeof create_surface!=='function')throw new TypeError('create_surface makes a surface for a renderer id');this.#createSurface=create_surface;if(!physics_system?.queryEntitiesInBounds||!camera?.getView)throw new TypeError('renderSystem requires native world and camera');this.#world=physics_system;this.#camera=camera;}
     get renderer_id(){return this.#backendId;}
     get disposed(){return this.#disposed;}
@@ -380,7 +380,15 @@ export class renderSystem {
      * Effects on everything drawn from now on (a list of effects, or {preset, ...changes} naming an `effects`
      * resource in the world's data), or null for none. See effects.mjs.
      */
-    setEffects(effects,{amount=1}={}){this.#live();this.#effects=effectsAt(this.#stack(effects),amount);return this;}
+    /**
+     * Post effects on the whole picture. Each `slot` holds its own stack (a map's night in 'main', a game's night vision in
+     * one of its own), and the frame takes them all, in the order the slots were first set; null empties a slot.
+     */
+    setEffects(effects,{amount=1,slot='main'}={}){
+        this.#live();if(typeof slot!=='string'||!slot)throw new TypeError('An effects slot is a name');
+        const stack=effectsAt(this.#stack(effects),amount);if(stack.length)this.#slots.set(slot,stack);else this.#slots.delete(slot);
+        this.#effects=Object.freeze([...this.#slots.values()].flat());return this;
+    }
     /** Effects on one packet layer number alone, drawn as a pass of its own (null removes them). */
     setLayerEffects(layer,effects){this.#live();if(!Number.isFinite(layer))throw new TypeError('A layer is a number');const stack=this.#stack(effects);if(stack.length)this.#layerEffects.set(layer,stack);else this.#layerEffects.delete(layer);return this;}
     /** A stack read from a list or a preset in the world's data. */

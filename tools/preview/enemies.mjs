@@ -56,6 +56,20 @@ export function previewEnemies(engine, registry, { target, look, blocks_sight = 
                     steps.push({ shape: 'ellipse', x: o[0], y: o[1], radius_x: kind.radius * (2.6 - 1.4 * wind.share), radius_y: kind.radius * (2.6 - 1.4 * wind.share), stroke: glow, line_width: 1.5 + 2 * wind.share, blend: 'add' });
                     if (wind.kind === 'hook') steps.push({ shape: 'line', points: [o, [o[0] + Math.cos(wind.angle) * 420 * wind.share, o[1] + Math.sin(wind.angle) * 420 * wind.share]], stroke: glow, line_width: 1, blend: 'add' });
                 }
+                // a hunter's crimson dash trail, and Lilitu's tells: the bolts gathering, the Shadow Step's two flares, the gale's cone
+                const b = enemy.brain, o = [person.entity.position[0] - from[0], person.entity.position[1] - from[1]];
+                if (b.dash && b.dash.age < .35) {
+                    const k = 1 - b.dash.age / .35;
+                    steps.push({ shape: 'line', points: [[b.dash.from[0] - from[0], b.dash.from[1] - from[1]], [b.dash.to[0] - from[0], b.dash.to[1] - from[1]]], stroke: `rgba(200, 20, 50, ${(.7 * k).toFixed(2)})`, line_width: 10 * k, blend: 'add' });
+                }
+                const tell = b.tell;
+                if (tell?.kind === 'bolts') steps.push({ shape: 'ellipse', x: o[0], y: o[1], radius_x: 30 - 18 * tell.share, radius_y: 30 - 18 * tell.share, stroke: `rgba(255, 90, 26, ${(.4 + .5 * tell.share).toFixed(2)})`, line_width: 2, blend: 'add' });
+                if (tell?.kind === 'step') for (const p of [person.entity.position, tell.to]) steps.push({ shape: 'ellipse', x: p[0] - from[0], y: p[1] - from[1], radius_x: 22, radius_y: 22, fill: `rgba(200, 10, 40, ${(.2 + .5 * tell.share).toFixed(2)})`, blend: 'add' });
+                if (tell?.kind === 'gale') {
+                    const D = kind.duel, pts = [o];
+                    for (let i = 0; i <= 8; i++) { const a = tell.angle - D.gale_spread + 2 * D.gale_spread * i / 8; pts.push([o[0] + Math.cos(a) * D.gale_reach, o[1] + Math.sin(a) * D.gale_reach]); }
+                    steps.push({ shape: 'polygon', points: pts, fill: `rgba(255, 220, 230, ${(.08 + .22 * tell.share).toFixed(2)})`, stroke: `rgba(255, 220, 230, ${(.3 + .5 * tell.share).toFixed(2)})`, line_width: 1 });
+                }
                 if (steps.length || drawn) {
                     physics.updateBody(line, { position: from, rotation: 0 });
                     line.set('components', readComponents(steps.length ? [{ name: 'telegraph', layers: [{ layer: 4, solid: false, steps }] }] : []));

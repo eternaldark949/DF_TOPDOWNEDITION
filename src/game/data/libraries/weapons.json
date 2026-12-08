@@ -429,6 +429,20 @@
     "core": "#fff5dc"
    }
   },
+  "ember_bolt": {
+   "extends": "engine:decoration",
+   "data": {
+    "damage": 12,
+    "label": "Ember Bolt",
+    "muzzle": [0,0],
+    "color": "#ff5a1a",
+    "trail_color": "#ff5a1a",
+    "streak_length": 12.0,
+    "projectile": "weapons:round",
+    "trail": "weapons:trail_tracer",
+    "core": "#ffe2c4"
+   }
+  },
   "drone_bolt": {
    "extends": "engine:decoration",
    "data": {
@@ -665,6 +679,7 @@
     "arc": 1.2,
     "haymaker_every": 3,
     "haymaker": 2.5,
+    "knuckles": {"haymaker_push": 3, "stagger": 0.5, "boss_stagger": 0.3, "boss_resist": 1.5, "slam": 0.5, "slam_seconds": 0.45, "step_reach": 46, "step_max": 16},
     "label": "Golden Retribution",
     "holster": "belt",
     "stance": "stance_boxing",
