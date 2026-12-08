@@ -139,7 +139,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/engine/furniture.js` | 56 | gameplay | `partly` | native furniture grip (apartment) | Generalise for every map. |
 | `classic/presentation/gatling-gunner.js` | 190 | art | `art` | actor appearance packets |  |
 | `classic/presentation/classic-actor-packets.js` | 9 | art | `art` | actor appearance packets |  |
-| `classic/entities/enemies.js` | 1878 | entities | `partly` | native enemy classes (ganger.mjs, gatling-gunner.mjs, velvet-cat.mjs ...) | RestrictedZone, HordeGauntlet, LastKnownMarker still classic. |
+| `classic/entities/enemies.js` | 1878 | entities | `partly` | src/game/mechanics/enemies.mjs (enemies:* records; the ganger as the gunnerBrain), damage through basement/combat | The ganger is ported (states, suspicion, telegraph, lead, suppression, search). Its room sweep, the Gatling Gunner, Velvet Cat, RestrictedZone, HordeGauntlet and LastKnownMarker still classic. |
 | `classic/entities/hunters.js` | 340 | entities | `replaced` | game/entities/hunter.mjs, demoness.mjs |  |
 | `classic/entities/drones.js` | 258 | entities | `replaced` | game/entities/drone.mjs |  |
 | `classic/presentation/marionette.js` | 107 | art | `art` | actor appearance packets |  |

@@ -1,0 +1,28 @@
+{
+ "library_id": "enemies",
+ "description": "The game's enemies (classic's game-db/enemies.json kinds, reference/classic/entities/enemies.js): what each one is, what it carries and how its brain plays. Times are seconds and rates are per second (classic's frames at 60 a second); speeds are scaled to the walker's pace. Read by src/game/mechanics/enemies.mjs.",
+ "resources": {
+  "ganger": {
+   "kind": "enemy",
+   "label": "Ganger",
+   "brain": "gunner",
+   "team": "hostile",
+   "health": 40,
+   "hit_grace": 0.333333,
+   "radius": 15,
+   "weapon": "weapons:pistol_ganger",
+   "vision": {"range": 320, "fov": 1.256637, "personal_space": 50, "touch": 32},
+   "speeds": {"wander": 21, "search": 63, "chase": 105, "back_off": 63},
+   "ranges": {"close_in": 150, "back_off": 80, "arrive": 40, "wander": 200},
+   "gun": {"interval": 0.75, "jitter": 0.333333, "spread": 0.15, "telegraph": 0.15, "suppress_interval": 0.25},
+   "suspicion": {"close": 300, "sight": 150, "hold": 2, "bump_hold": 3, "drain": 30, "search_drain": 6, "suppress": 1.5, "look": 0.75, "give_up": 60},
+   "looks": [
+    {"shirt": "#ff0055", "trousers": "#550022", "shoes": "#111111", "hair": "#0a0a0a"},
+    {"shirt": "#ff0055", "trousers": "#550022", "shoes": "#111111", "hair": "#ff0055"},
+    {"shirt": "#ff0055", "trousers": "#550022", "shoes": "#111111", "hair": "#3a0a1a", "skin": "#8d5a3b"},
+    {"shirt": "#ff0055", "trousers": "#550022", "shoes": "#111111", "hair": "#1a1a1a", "skin": "#f0c8a0"}
+   ]
+  }
+ },
+ "templates": {}
+}

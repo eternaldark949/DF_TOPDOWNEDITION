@@ -7,6 +7,7 @@ import { travelSystem } from '../../src/engine/lobby/runtime/travel-system.mjs';
 import { createEngineRegistry, mapDefinition, doorKindsOf, screensOf, fontsOf, filmGrainOf } from '../../src/engine/directory/index.mjs';
 import { mountPreviewSticks } from './sticks.mjs';
 import { previewWeapons, weaponChoices } from './weapons.mjs';
+import { previewEnemies } from './enemies.mjs';
 import { lostProperty, checkLostProperty } from './lost-property.mjs';
 import { webStorage, memoryStorage } from '../../src/engine/basement/saves/index.mjs';
 import { humanoid, objectPacket } from '../../src/engine/penthouse/index.mjs';
@@ -16,7 +17,7 @@ import { playerState } from '../../src/game/mechanics/player-state.mjs';
 
 const KEYMAP = {
     move_left: ['a', 'ArrowLeft'], move_right: ['d', 'ArrowRight'], move_up: ['w', 'ArrowUp'], move_down: ['s', 'ArrowDown'],
-    preview_fire: ['f'], holster: ['h', 'gamepadX'], aim_fire: ['touchAimFire', 'gamepadRTrigger'],
+    preview_fire: ['f'], preview_spawn: ['g'], holster: ['h', 'gamepadX'], aim_fire: ['touchAimFire', 'gamepadRTrigger'],
     interact: ['e', 'Enter', 'space', 'gamepadA', 'gamepadY', 'touchInteract'],
     run: ['Shift', 'gamepadRBumper'], pause: ['Escape', 'gamepadStart'], phone: ['p', 'gamepadBack'], zoom_in: ['=', '+', 'gamepadDUp'], zoom_out: ['-', '_', 'gamepadDDown']
 };
@@ -116,6 +117,14 @@ export async function bootPreview({ libraries, hud }) {
     ui.setValue('preview_weapon', 'none');
     const weapons = previewWeapons(engine, registry, person);
     engine.registerSystem('preview_weapons', weapons);
+    // Who fights back (enemies.mjs): G brings a ganger in, `?enemies=N` brings N on every map. She is on her own team;
+    // down, she gets up again at full health a moment later and the fight is cleared.
+    person.entity.set('team', 'player');
+    const foes = previewEnemies(engine, registry, { target: () => person.entity, look });
+    globalThis.previewEnemies = foes;   // (for the preview's tests and the console)
+    const crowd = Math.min(12, Number(new URLSearchParams(location.search).get('enemies')) || 0);
+    let bringOnEntry = 0, downFor = null;
+    engine.damage.on('death', ({ target }) => { if (target === person.entity) { downFor = 0; loot.notify('DOWN'); } });
     ui.on('set', ({ path, value }) => {
         if (path === 'options.time_speed') engine.time.setSpeed(value);
         if (path === 'options.sound') engine.audio.setLevel('master', value ? 1 : 0);
@@ -192,6 +201,7 @@ export async function bootPreview({ libraries, hud }) {
             camera.follow(person.entity, { smoothing: .12 });
             place = this.definition.label ?? this.level_id;
             hud.arrived(this.level_id, place);
+            bringOnEntry = crowd;
         }
     }
     for (const { id } of maps) engine.registerLevel(id, mapPlace);
@@ -202,7 +212,9 @@ export async function bootPreview({ libraries, hud }) {
     // Each step: walk where the stick or keys say, turn round toward the way you walk (at the body's own turn speed), animate, take an exit when asked.
     engine.registerSystem('walker', {
         beforePhysics(context) {
-            const [x, y] = controls.direction('move'), fast = controls.active('run') ? 1.8 : 1;
+            if (controls.justActivated('preview_spawn')) foes.bring(person.entity);
+            for (; bringOnEntry > 0; bringOnEntry--) foes.bring(person.entity, 220 + 60 * bringOnEntry);
+            const [x, y] = downFor === null ? controls.direction('move') : [0, 0], fast = controls.active('run') ? 1.8 : 1;
             const aim = weapons.aimDirection(), aiming = aim.some(Boolean);
             const motor = person.entity.motor;
             motor.setMovement([x, y], { speed: player.value('speed', WALK) * fast * (weapons.attacking ? ATTACK_WALK : 1), face_movement: !aiming, turn_speed: person.turn_speed });
@@ -217,7 +229,8 @@ export async function bootPreview({ libraries, hud }) {
             if (controls.justActivated('zoom_out')) setZoom(zoom - 1);
         },
         // An exit's doorway may open onto the map's edge: the walker stays on the map.
-        afterPhysics(context) {
+        afterPhysics(context, seconds) {
+            if (downFor !== null && (downFor += seconds) > 1.5) { downFor = null; foes.forces.clear(); engine.damage.revive(person.entity); }
             const level = context.engine.active_level, size = level?.definition?.size; if (!size) return;
             const [x, y] = person.entity.position, r = 12, cx = Math.min(Math.max(x, r), size[0] - r), cy = Math.min(Math.max(y, r), size[1] - r);
             if (cx !== x || cy !== y) physics.updateBody(person.entity, { position: [cx, cy] });
