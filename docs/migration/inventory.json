@@ -1549,9 +1549,9 @@
  {
   "file": "classic/app/menu-wiring.js",
   "area": "runtime",
-  "status": "glue",
-  "target": "runtime boot",
-  "note": ""
+  "status": "partly",
+  "target": "src/game/mechanics/game-flow.mjs and the screens main / main.story",
+  "note": "The title's story list and New Game into her apartment run on the engine. Still to port: tap to begin (fullscreen, sound), the loading screen and the prologue (with story and audio), the freelancer navs."
  },
  {
   "file": "classic/ui/phone.js",
@@ -1612,9 +1612,9 @@
  {
   "file": "classic/ui/save-slots-pause-menu.js",
   "area": "ui",
-  "status": "game_logic",
-  "target": "UI layer (needs a Basement UI/HUD service)",
-  "note": ""
+  "status": "partly",
+  "target": "src/game/mechanics/game-flow.mjs and the screens pause.save / pause.saves (engine/basement/ui)",
+  "note": "Three cards and the autosave, save and load, through engine.saves. Still to port: the card art (the keepsake picture, objective, date), overwrite and delete confirmations, export and import."
  },
  {
   "file": "classic/app/boot.js",

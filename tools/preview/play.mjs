@@ -12,6 +12,7 @@ import { webStorage, memoryStorage } from '../../src/engine/basement/saves/index
 import { humanoid, objectPacket } from '../../src/engine/penthouse/index.mjs';
 import { previewWardrobe } from './wardrobe.mjs';
 import { playerState } from '../../src/game/mechanics/player-state.mjs';
+import { gameFlow } from '../../src/game/mechanics/game-flow.mjs';
 
 const KEYMAP = {
     move_left: ['a', 'ArrowLeft'], move_right: ['d', 'ArrowRight'], move_up: ['w', 'ArrowUp'], move_down: ['s', 'ArrowDown'],
@@ -89,15 +90,13 @@ export async function bootPreview({ libraries, hud }) {
     for (const category of ['outfit', 'wig', 'skin']) panel.find(item => item.id === 'wardrobe_' + category).choices = wardrobe.choices(category);
     ui.define(screens); ui.addFonts(fontsOf(registry)).catch(error => console.warn('A font did not load', error));
     const titled = word => word ? word[0].toUpperCase() + word.slice(1) : '';
-    const saves = engine.saves, SLOT = 'slot_1';
-    const saveSlots = () => saves.list().filter(entry => !entry.error).map(entry => ({ slot: entry.slot, label: entry.label }));
+    const saves = engine.saves;
     const travel = new travelSystem({ get_travellers: () => [person.entity] });
     // Her health, money, what she carries and the effects on her (the game's player state, kept in every save).
     const player = playerState({ engine, entity: person.entity });
     const loot = lostProperty({ engine, walker: person.entity, wallet: player, canInteract: () => !travel.exit?.available });
     globalThis.previewPlayer = player;   // (for the preview's tests and the console)
     ui.provide('place', () => place).provide('clock', () => engine.time.text()).provide('weather', () => titled(engine.weather.state));
-    ui.setValue('saves', { can_save: true, slots: saveSlots() });
     ui.setValue('loot', { prompt: '', notice: '' });
     const grain = filmGrainOf(registry);   // the game's film grain, on by default as classic's was; the settings switch it
     ui.setValue('options', { time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 2, dev_bar: true, film_grain: !!grain });
@@ -114,47 +113,19 @@ export async function bootPreview({ libraries, hud }) {
         if (path === 'options.resolution') fit();
         if (path === 'options.dev_bar') document.body.classList.toggle('no-bar', !value);
     });
-    // What a save keeps besides the engine's clock and weather: where she is, and the lost property searched.
-    saves.section('player.place', {
-        capture: () => ({ level: engine.active_level?.level_id ?? null, position: [...person.entity.position], rotation: person.entity.rotation }),
-        check: place => {
-            if (!place || !maps.some(map => map.id === place.level) || !Array.isArray(place.position) || place.position.length !== 2 ||
-                !place.position.every(Number.isFinite) || !Number.isFinite(place.rotation)) throw new TypeError('player.place: is {level, position: [x, y], rotation}');
-        },
-        restore: place => physics.updateBody(person.entity, { position: place.position, rotation: place.rotation, linear_velocity: [0, 0] }),
-        reset: () => {}
-    });
+    // What a save keeps besides the engine's clock and weather, her state and where she is (game-flow.mjs): the lost property searched.
     saves.section('lost_property', { capture: () => loot.state(), check: checkLostProperty, restore: state => loot.restore(state), reset: () => loot.restore(null) });
     // A load or a new game moves the clock and the weather: the settings show what they are now.
     const showWorld = () => { ui.setValue('options.time_speed', engine.time.state().speed); ui.setValue('options.weather', engine.weather.state); };
     saves.on('loaded', showWorld); saves.on('new_game', showWorld);
-    ui.on('new_game', () => { saves.newGame(); ui.close('main'); });
-    ui.on('exit', () => ui.close('main'));
     ui.on('search_lost_property', () => { if (!engine.paused && !busy) loot.search(); });
     // The inventory page: a drink is drunk (its effect starts, and shows on the HUD); it ends with a word, as classic's did.
     ui.on('use_item', ({ data }) => { if (data?.id && player.use(data.id)) loot.notify(player.inventory.item(data.id).name.toUpperCase()); });
     player.on('status_ended', ({ effect }) => { if (effect.ends) loot.notify(effect.ends); });
-    ui.on('save', () => {
-        if (!engine.active_level || busy) return;
-        try {
-            saves.save(SLOT, { label: (place || engine.active_level.level_id) + ' · ' + player.money + ' PP', meta: { level: engine.active_level.level_id } });
-            ui.setValue('saves.slots', saveSlots());
-            loot.notify('GAME SAVED');
-        }
-        catch (error) { hud.error(error); }
-    });
-    ui.on('load', async ({ data }) => {
-        if (busy || !data?.slot) return;
-        let snapshot;
-        try { snapshot = saves.read(data.slot); } catch (error) { hud.error(error); return; }
-        const level = snapshot?.sections['player.place']?.data?.level;
-        if (!snapshot || !maps.some(map => map.id === level)) return;
-        if (!await go(level, snapshot)) return;
-        ui.close('pause.saves');
-        ui.close('pause');
-        ui.close('main');
-        loot.notify('GAME LOADED');
-    });
+    // The title screen, New Game, the save cards and the autosave (the game's flow); maps load through the page's fade.
+    const flow = gameFlow({ engine, entity: person.entity, maps: maps.map(map => map.id), travel: (level, snapshot) => go(level, snapshot),
+        notify: words => loot.notify(words), label: () => `${place || engine.active_level?.level_id} · ${player.money} PP` });
+    globalThis.previewFlow = flow;
 
     class mapPlace extends mapLevel {
         mapDefinition({ assets }) {
