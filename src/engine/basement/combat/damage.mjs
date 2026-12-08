@@ -16,7 +16,7 @@ const clamp01 = v => Math.min(1, Math.max(0, v));
 export const WOUND_TICK = .5;
 
 export class damageSystem {
-    #physics; #grace = new Map(); #wounds = new Map(); #listeners = new Map(); #stats = { hits: 0, deaths: 0, refused: 0 };
+    #physics; #grace = new Map(); #wounds = new Map(); #listeners = new Map(); #guards = new Set(); #stats = { hits: 0, deaths: 0, refused: 0, blocked: 0 };
     /** Whether one team's hits land on its own side (default false). */
     friendly_fire = false;
 
@@ -28,7 +28,7 @@ export class damageSystem {
     }
     /** Listens for `hit` or `death` packets as they happen (an entity's own `on` hears them with the next step's events). Returns the call that stops. */
     on(event, fn) {
-        if (event !== 'hit' && event !== 'death') throw new TypeError("damage's events are 'hit' and 'death'");
+        if (event !== 'hit' && event !== 'death' && event !== 'blocked') throw new TypeError("damage's events are 'hit', 'death' and 'blocked'");
         if (typeof fn !== 'function') throw new TypeError('A listener is a function');
         let set = this.#listeners.get(event); if (!set) this.#listeners.set(event, set = new Set());
         set.add(fn); return () => set.delete(fn);
@@ -37,6 +37,13 @@ export class damageSystem {
         for (const fn of [...(this.#listeners.get(event) ?? [])]) fn(packet);
         this.#physics._emit(event, { body: packet.target.body, source_body: packet.from?.body ?? null, ...packet });
     }
+
+    /**
+     * Adds a guard: `fn({target, amount, kind, from, at, direction})` sees every hit about to land (after grace and
+     * teams, before armor) and returns true to stop it (a shield, a ward, a dodge). A stopped hit is a `blocked`
+     * event. Returns the call that takes the guard away.
+     */
+    guard(fn) { if (typeof fn !== 'function') throw new TypeError('A guard is a function'); this.#guards.add(fn); return () => this.#guards.delete(fn); }
 
     /** Whether `target` can still be hurt: it has health, is not dead and is still in the world. */
     alive(target) { return !!target && !target.destroyed && Number.isFinite(target.get('health')) && !target.get('dead'); }
@@ -57,6 +64,10 @@ export class damageSystem {
         const team = target.get('team'), theirs = from && !from.destroyed ? from.get('team') : undefined;
         if (!this.friendly_fire && team !== undefined && team === theirs && from !== target) { this.#stats.refused++; return null; }
         if (grace && this.graceOf(target) > 0) { this.#stats.refused++; return null; }
+        if (this.#guards.size) {
+            const asked = { target, amount: amount * crit, kind, from: from ?? null, at: at ? [at[0], at[1]] : [...target.position], direction: direction ? [direction[0], direction[1]] : null };
+            for (const fn of [...this.#guards]) if (fn(asked) === true) { this.#stats.blocked++; this.#emit('blocked', asked); return null; }
+        }
         const resist = target.get('resist')?.[kind] ?? 0;
         const dealt = amount * crit * (1 - clamp01(target.get('armor') ?? 0)) * (1 - clamp01(resist));
         const health = Math.max(0, target.get('health') - dealt);

@@ -74,3 +74,31 @@ test('a noise sends a calm ganger to look', async () => {
     assert.ok(ganger.entity.position[0] > 5);
     engine.dispose();
 });
+
+test('the Gatling Gunner telegraphs, then fires a burst of ten and reloads; a blade does not break its aim', async () => {
+    const { engine, registry, her, forces, run } = await arena([260, 0]), shots = [];
+    const gunner = forces.spawn('enemies:gatling_gunner', [0, 0], { rotation: 0 });
+    her.set('max_health', 1000); her.set('health', 1000); forces.on('shot', s => shots.push(s));
+    run(3);
+    assert.equal(shots.length, 10, 'one burst');
+    assert.ok(shots.every(s => s.round.get('damage') === 8));
+    run(3.6); assert.equal(shots.length, 20, 'reloaded, a second burst');
+    assert.equal(gunner.brain.interrupt(), false, 'steady');
+    engine.dispose();
+});
+
+test('elites: armored halves bleeds, swift is quicker, a warded one turns shots from the front only', async () => {
+    const { engine, her, forces } = await arena([5000, 0]);
+    const armored = forces.spawn('enemies:ganger', [0, 0], { elite: 'armored' }), swift = forces.spawn('enemies:ganger', [0, 200], { elite: 'swift' });
+    assert.deepEqual(armored.entity.get('resist'), { bleed: .5, burn: .5 });
+    assert.ok(Math.abs(swift.brain.entity && swift.kind.speeds.chase - 105 * 1.3) < 1e-9);
+    assert.ok(armored.ring && !armored.ring.destroyed, 'it wears its mark');
+    const warded = forces.spawn('enemies:ganger', [0, 400], { elite: 'warded', rotation: 0 });
+    assert.equal(warded.entity.get('ward'), 24);
+    assert.equal(engine.damage.damage(warded.entity, { amount: 10, kind: 'shot', direction: [-1, 0], from: her, grace: false }), null, 'from the front: turned');
+    assert.equal(warded.entity.get('ward'), 14);
+    assert.ok(engine.damage.damage(warded.entity, { amount: 10, kind: 'shot', direction: [1, 0], from: her, grace: false }), 'from behind: lands');
+    assert.ok(engine.damage.damage(warded.entity, { amount: 5, kind: 'cut', direction: [-1, 0], from: her, grace: false }), 'a blade goes through');
+    assert.throws(() => forces.spawn('enemies:ganger', [0, 0], { elite: 'golden' }), /elite/);
+    engine.dispose();
+});

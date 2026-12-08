@@ -24,6 +24,36 @@
     {"shirt": "#ff0055", "trousers": "#550022", "shoes": "#111111", "hair": "#1a1a1a", "skin": "#f0c8a0"}
    ]
   }
+,
+  "gatling_gunner": {
+   "kind": "enemy",
+   "label": "Gatling Gunner",
+   "brain": "gunner",
+   "team": "hostile",
+   "health": 200,
+   "hit_grace": 0.166667,
+   "blood": "red",
+   "radius": 20,
+   "steady": true,
+   "weapon": "weapons:gatling_gunner",
+   "vision": {"range": 420, "fov": 1.570796, "personal_space": 60, "touch": 40},
+   "speeds": {"wander": 17, "search": 50, "chase": 84, "back_off": 50},
+   "ranges": {"close_in": 260, "back_off": 120, "arrive": 50, "wander": 160},
+   "gun": {"interval": 3.5, "jitter": 0, "spread": 0.15, "telegraph": 0.2, "suppress_interval": 0.1, "burst": {"count": 10, "gap": 0.1}},
+   "suspicion": {"close": 300, "sight": 150, "hold": 3, "bump_hold": 3, "drain": 20, "search_drain": 6, "suppress": 1.5, "look": 1, "give_up": 40},
+   "looks": [
+    {"shirt": "#3a3a44", "trousers": "#22222a", "shoes": "#111111", "hair": "#0a0a0a"}
+   ]
+  },
+  "elites": {
+   "kind": "enemy_elites",
+   "ward_arc": 1.05,
+   "marks": {
+    "armored": {"label": "ARMORED", "color": "rgb(180, 196, 214)", "resist": {"bleed": 0.5, "burn": 0.5}},
+    "swift": {"label": "SWIFT", "color": "rgb(110, 230, 255)", "speed": 1.3},
+    "warded": {"label": "WARDED", "color": "rgb(255, 214, 110)", "ward": 0.6}
+   }
+  }
  },
  "templates": {}
 }

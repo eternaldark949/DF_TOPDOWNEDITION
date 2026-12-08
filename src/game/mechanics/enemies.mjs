@@ -14,6 +14,8 @@
 // `health`. The body is the caller's (`makeBody`): by default a plain character circle, in the preview a humanoid with
 // the gun in its hand.
 
+import { readComponents } from '../../engine/basement/physics/index.mjs';
+
 export const ENEMY_STATES = ['idle', 'suspicious', 'alert', 'suppressing', 'searching', 'dead'];
 const TAU = Math.PI * 2;
 const FALLBACK_SPEED = 780;   // (a round's speed when its template gives none)
@@ -35,7 +37,20 @@ export function readEnemy(record, where = 'enemy') {
         if (!record[group] || typeof record[group] !== 'object') throw new TypeError(`${where}.${group} is missing`);
         for (const name of names) atLeast0(record[group][name], `${where}.${group}.${name}`);
     }
+    if (record.gun?.burst !== undefined) { positive(record.gun.burst.count, `${where}.gun.burst.count`); positive(record.gun.burst.gap, `${where}.gun.burst.gap`); }
     if (record.looks !== undefined && !(Array.isArray(record.looks) && record.looks.every(l => l && typeof l === 'object'))) throw new TypeError(`${where}.looks is a list of look values`);
+    return record;
+}
+
+/** Checks an `enemy_elites` record: `{marks: {<name>: {label, color, speed?, resist?, ward?}}, ward_arc}`. */
+export function readElites(record, where = 'enemy_elites') {
+    if (!record || record.kind !== 'enemy_elites' || !record.marks) throw new TypeError(`${where} is not an enemy_elites record`);
+    positive(record.ward_arc, `${where}.ward_arc`);
+    for (const [name, mark] of Object.entries(record.marks)) {
+        if (typeof mark.label !== 'string' || typeof mark.color !== 'string') throw new TypeError(`${where}.marks.${name} has a label and a color`);
+        if (mark.speed !== undefined) positive(mark.speed, `${where}.marks.${name}.speed`);
+        if (mark.ward !== undefined) positive(mark.ward, `${where}.marks.${name}.ward`);
+    }
     return record;
 }
 
@@ -59,10 +74,10 @@ export class gunnerBrain {
     state = 'idle'; suspicion = 0; telegraph = null; investigate = null;
     #k; #physics; #entity; #target; #shoot; #random; #turn;
     #hold = 0; #cooldown = 0; #suppress = 0; #look = 0; #bumped = false; #interrupt = 0; #resist = 0;
-    #home; #wander = null; #wander_wait = 0; #flank = null; #progress = null; #aim = null;
+    #home; #wander = null; #wander_wait = 0; #flank = null; #progress = null; #aim = null; #burst = 0; #gap = 0; #blocks;
 
-    constructor({ physics, entity, kind, target, shoot, random = Math.random, turn_speed = 8 }) {
-        this.#k = kind; this.#physics = physics; this.#entity = entity; this.#target = target; this.#shoot = shoot; this.#random = random; this.#turn = turn_speed;
+    constructor({ physics, entity, kind, target, shoot, random = Math.random, turn_speed = 8, blocks_sight = null }) {
+        this.#blocks = blocks_sight; this.#k = kind; this.#physics = physics; this.#entity = entity; this.#target = target; this.#shoot = shoot; this.#random = random; this.#turn = turn_speed;
         this.#home = [...entity.position];
     }
     get entity() { return this.#entity; }
@@ -70,9 +85,9 @@ export class gunnerBrain {
 
     /** A melee hit breaks its aim for a moment (not again within .65 s), as classic's `interruptMelee`. */
     interrupt() {
-        if (this.#resist > 0 || this.state === 'dead') return false;
+        if (this.#k.steady || this.#resist > 0 || this.state === 'dead') return false;
         this.#interrupt = .2; this.#resist = .65;
-        this.#cooldown = Math.max(this.#cooldown, this.#k.gun.telegraph + .02); this.telegraph = null; this.#aim = null;
+        this.#cooldown = Math.max(this.#cooldown, this.#k.gun.telegraph + .02); this.telegraph = null; this.#aim = null; this.#burst = 0;
         return true;
     }
     /** Hurt: it knows where the hurt came from, and fights. */
@@ -89,7 +104,7 @@ export class gunnerBrain {
         this.#hold = this.#k.suspicion.bump_hold; this.investigate = [...at]; this.state = 'searching'; this.#progress = null; this.#look = 0;
         return true;
     }
-    die() { this.state = 'dead'; this.telegraph = null; this.motor?.stopMovement(); }
+    die() { this.state = 'dead'; this.telegraph = null; this.#burst = 0; this.motor?.stopMovement(); }
 
     think(seconds) {
         if (this.state === 'dead') return;
@@ -108,8 +123,11 @@ export class gunnerBrain {
                 this.#bumped = true; this.investigate = seen.position; this.suspicion = Math.max(this.suspicion, 70); this.#hold = k.suspicion.bump_hold;
                 this.motor?.lookAtTarget(seen.position, { turn_speed: this.#turn * 2 });
             } else if (!seen.touching) this.#bumped = false;
+            // smoke between (the game's `blocks_sight(from, to)`) hides her like a wall; revealed (a hymn), it sees her anywhere in range
+            const clear = seen.line_clear && !this.#blocks?.(me.position, seen.position);
             if (seen.close && visible && !sneaking) { canSee = true; this.suspicion += k.suspicion.close * seconds; }
-            else if (visible && seen.in_range && seen.in_cone && seen.line_clear) {
+            else if (target.get('revealed') && seen.in_range) { canSee = true; this.suspicion = 100; this.#hold = k.suspicion.hold; }
+            else if (visible && seen.in_range && seen.in_cone && clear) {
                 canSee = true;
                 const detect = Math.max(.1, (1 - seen.distance / range) * visibility * 2);
                 this.suspicion += k.suspicion.sight * detect * seconds; this.#hold = k.suspicion.hold;
@@ -144,6 +162,15 @@ export class gunnerBrain {
         else if (d < k.ranges.back_off) { const a = angleTo(at, me.position); motor?.setMovement([Math.cos(a), Math.sin(a)], { speed: k.speeds.back_off }); }
         else motor?.stopMovement();
         if (!interrupted) this.#cooldown -= seconds;
+        // a burst (the Gatling Gunner's) runs its shots `burst.gap` apart on what it sees now, then reloads
+        if (this.#burst > 0) {
+            motor?.lookAtTarget(at, { turn_speed: this.#turn * 2 });
+            if (!interrupted && (this.#gap -= seconds) <= 0) {
+                this.#burst--; this.#gap += k.gun.burst.gap;
+                this.#shoot(me.rotation, { spread: k.gun.spread, at });
+            }
+            return;
+        }
         if (!interrupted && canSee && this.#cooldown > 0 && this.#cooldown <= k.gun.telegraph) {
             // the telegraph: it leads where she is going, and the body and gun swing to it before the shot
             const speed = this.projectile_speed;
@@ -155,6 +182,7 @@ export class gunnerBrain {
             this.#cooldown = k.gun.interval + this.#random() * k.gun.jitter;
             const aim = this.#aim ?? at; this.telegraph = null; this.#aim = null;
             this.#shoot(angleTo(me.position, aim), { spread: k.gun.spread, at: aim });
+            if (k.gun.burst) { this.#burst = k.gun.burst.count - 1; this.#gap = k.gun.burst.gap; }
         }
     }
     #suppressing(seconds, interrupted) {
@@ -213,7 +241,7 @@ export class gunnerBrain {
  * by default a character circle. Returns its calls: `spawn(id, at, {rotation, weapon})`, `list()`, `hear(at,
  * {radius, strength})`, `clear()`, `on('spawned' | 'shot' | 'state' | 'death', fn)`.
  */
-export function enemyForces({ engine, target, makeBody = null, random = Math.random, corpse_seconds = 1.5 }) {
+export function enemyForces({ engine, target, makeBody = null, random = Math.random, corpse_seconds = 1.5, blocks_sight = null, elites = 'enemies:elites' }) {
     const physics = engine.basement.physics, registry = engine.directory.assets, damage = engine.damage;
     const enemies = new Set(), listeners = new Map();
     const emit = (event, packet) => { for (const fn of [...(listeners.get(event) ?? [])]) fn(packet); };
@@ -221,15 +249,38 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
 
     function kindOf(id) { return readEnemy(registry.getResource(id), id); }
 
-    function spawn(id, at, { rotation = random() * TAU, weapon = null } = {}) {
-        const kind = kindOf(id), weapon_id = weapon ?? kind.weapon, gun = registry.getTemplate(weapon_id).data;
+    const eliteKinds = registry.listResources({ kind: 'enemy_elites' }).includes(elites) ? readElites(registry.getResource(elites), elites) : null;
+    // a warded elite's ward turns shots from in front of it until it has taken its share of the elite's health
+    const stopWard = damage.guard(({ target: hurt, amount, kind, direction }) => {
+        const ward = hurt.get('ward'); if (!(ward > 0) || kind !== 'shot' || !direction) return false;
+        const from = Math.atan2(-direction[1], -direction[0]); let off = Math.abs(from - hurt.rotation) % TAU; if (off > Math.PI) off = TAU - off;
+        if (off > hurt.get('ward_arc')) return false;
+        hurt.set('ward', Math.max(0, ward - amount)); return true;
+    });
+
+    function spawn(id, at, { rotation = random() * TAU, weapon = null, elite = null } = {}) {
+        let kind = kindOf(id);
+        const mark = elite ? eliteKinds?.marks[elite] : null;
+        if (elite && !mark) throw new TypeError(`No elite ${elite}`);
+        // swift: quicker on its feet
+        if (mark?.speed) kind = { ...kind, speeds: Object.fromEntries(Object.entries(kind.speeds).map(([name, v]) => [name, v * mark.speed])) };
+        const weapon_id = weapon ?? kind.weapon, gun = registry.getTemplate(weapon_id).data;
         const look = kind.looks?.length ? kind.looks[Math.floor(random() * kind.looks.length)] : null;
         const body = (makeBody ?? ((k, a, r) => plainBody(engine, k, a, r)))(kind, at, rotation, look, weapon_id);
         const entity = body.entity;
         for (const [name, value] of Object.entries({ team: kind.team, max_health: kind.health, health: kind.health, hit_grace: kind.hit_grace ?? 0, blood: kind.blood ?? 'red', enemy: id })) entity.set(name, value);
+        if (mark) {
+            entity.set('elite', elite);
+            if (mark.resist) entity.set('resist', { ...(entity.get('resist') ?? {}), ...mark.resist });   // armored: burns and bleeds do half
+            if (mark.ward) { entity.set('ward', Math.round(kind.health * mark.ward)); entity.set('ward_max', Math.round(kind.health * mark.ward)); entity.set('ward_arc', eliteKinds.ward_arc); }
+        }
+        // its mark: a ring at its feet in the elite's colour, as classic drew it
+        const ring = mark ? physics.createEntity({ kind: 'decoration', physics_type: 'static', collision_group: 0, collision_mask: 0, query_mask: 0, position: at, look: { layer: -30 },
+            components: readComponents([{ name: 'elite', layers: [{ layer: 0, height: 0, thickness: 1, solid: false, steps: [{ shape: 'ellipse', x: 0, y: 0, radius_x: kind.radius + 6, radius_y: kind.radius + 6, stroke: mark.color, line_width: 1.6, alpha: .8 }] }] }]) }) : null;
+        if (ring) entity.attach(ring);
         const round = gun.projectile ? registry.getTemplate(gun.projectile) : null;
-        const enemy = { id, kind, body, entity, weapon: weapon_id, gun, dead_for: 0, brain: null, stops: [] };
-        enemy.brain = new gunnerBrain({ physics, entity, kind, random, target: focus, turn_speed: body.turn_speed ?? 8, shoot: (angle, options) => shoot(enemy, angle, options) });
+        const enemy = { id, kind, body, entity, weapon: weapon_id, gun, elite, ring, dead_for: 0, brain: null, stops: [] };
+        enemy.brain = new gunnerBrain({ physics, entity, kind, random, blocks_sight, target: focus, turn_speed: body.turn_speed ?? 8, shoot: (angle, options) => shoot(enemy, angle, options) });
         enemy.brain.projectile_speed = round?.speed ?? FALLBACK_SPEED;
         enemy.stops.push(damage.on('hit', ({ target: hurt, from, kind: hurt_kind }) => {
             if (hurt !== entity) return;
@@ -262,6 +313,7 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
 
     function remove(enemy) {
         for (const stop of enemy.stops) stop();
+        if (enemy.ring && !enemy.ring.destroyed) enemy.ring.destroy();
         if (!enemy.entity.destroyed) enemy.body.remove();
         enemies.delete(enemy);
     }
@@ -288,6 +340,9 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
 
     return {
         spawn, clear,
+        /** The elites' marks (`enemies:elites`): `{label, color, ...}` by name. */
+        elites: () => eliteKinds?.marks ?? {},
+        dispose() { clear(); stopWard(); },
         list: () => [...enemies],
         /** A noise at `at` heard by every enemy within `radius`, louder nearer. */
         hear(at, { radius = 200, strength = 1 } = {}) {

@@ -65,3 +65,13 @@ test('a projectile that carries damage deals it to what it hits, as its owner\'s
     fire({ damage: 25, team: 'player' }); step(physics, damage, 20);
     assert.ok(target.get('dead')); assert.equal(deaths[0], shooter, 'killed by the shooter');
 });
+
+test('a guard stops a hit before it lands, and says so', () => {
+    const { physics, damage } = world(), target = body(physics, [0, 0]), heard = [];
+    damage.on('blocked', p => heard.push(p.amount));
+    const stop = damage.guard(({ kind }) => kind === 'shot');
+    assert.equal(damage.damage(target, { amount: 9, kind: 'shot', grace: false }), null);
+    assert.ok(damage.damage(target, { amount: 9, kind: 'cut', grace: false }));
+    stop(); assert.ok(damage.damage(target, { amount: 9, kind: 'shot', grace: false }));
+    assert.deepEqual(heard, [9]); assert.equal(target.get('health'), 22);
+});
