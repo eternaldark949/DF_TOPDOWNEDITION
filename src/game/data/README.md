@@ -182,6 +182,33 @@ are the source; edit them, not the classic data.
   gives `hands` (which hand takes each piece, `r` or `l`), `spots` (one per hand: `attach` options on the person, a rig
   anchor, `at`, `rotation` and `elevation`), `reach` (the clip the hands reach it in) and `reach_time` and `draw_time` in
   seconds (reaching it; bringing it up into its hold, and letting the arms go back to the walk when it is put away).
+  How each one hurts, from classic's gear stats (`reference/classic/game-db/items.json`): `damage` (what a round or a strike
+  takes off, through the engine's damage system: the FP-X 35, the Anavia 8, the rifle 12, the Sara 100, the SR-86 65, Golden
+  Child 18, the ganger's pistol 10 (classic's `kinds.ganger.gun`), the kukri 28, Blood Pact 45, the knuckles 16; the Gatling
+  Gunner 8 and the EMP Blaster 8 are made up, classic gave them none), and for the melee weapons `damage_kind` (`cut` for the
+  blades, `blunt` for the knuckles), `reach` (px from her edge) and `arc` (radians ahead: the kukri 38 and 1.5, Blood Pact 76
+  and 2.1, the knuckles 30 and 1.2), `wound` (`{kind, dps, seconds}` a hit leaves: the kukri bleeds 6 a second for 3 s,
+  Blood Pact 8), `crit_chance` (Blood Pact 0.2, a crit doubles the hit), and `haymaker_every` and `haymaker` (the
+  knuckles: every third punch lands 2.5 times as hard). Rounds carry the damage of the gun that fired them.
+- `libraries/enemies.json`: the enemies (`kind: enemy`, read by `src/game/mechanics/enemies.mjs`), after classic's
+  `game-db/enemies.json` kinds and its ganger code. `ganger`: brain `gunner`, team `hostile`, `health` 40, `hit_grace`
+  1/3 s (classic's 20 invincible frames), `radius` 15, `weapon` `weapons:pistol_ganger`; `vision` (`range` 320, `fov` π/2.5,
+  `personal_space` 50 where it senses her unless she comes from behind, `touch` 32 where a bump gives her away); `speeds`
+  (px/s: `wander` 21, `search` 63, `chase` 105, `back_off` 63, classic's 0.5, 1.5, 2.5 and 1.5 px a frame scaled to the
+  walker's pace); `ranges` (`close_in` 150 it closes to, `back_off` 80 it backs away inside, `arrive` 40, `wander` 200
+  round its post); `gun` (`interval` 0.75 s between shots plus up to `jitter` 0.33 s, `spread` 0.15 rad, `telegraph` 0.15 s
+  of aim line before each shot, `suppress_interval` 0.25 s firing at the last place seen); `suspicion` (per second:
+  `close` 300 up close, `sight` 150 at most in plain sight, `drain` 30, `search_drain` 6 while searching, `give_up` 60 once
+  it has looked; seconds: `hold` 2 before it drains, `bump_hold` 3 after a bump or a noise, `suppress` 1.5 of suppressing,
+  `look` 0.75 looking round); `looks` (humanoid look values, one picked at random: the gang's hot pink over maroon); `blood` (a kind in `combat:marks`, `red`).
+- `libraries/combat.json`: `marks` (`kind: combat_marks`, read by `src/game/mechanics/marks.mjs`), how fighting marks the
+  world, after classic's combat-fx and DecalSystem: marks last `seconds` 30 and fade from `fade_start` 0.7 of that;
+  `blood` kinds as classic's BLOOD_KINDS, each `{drop, decal, sheen?}` in "r, g, b" (`red`, `ink`, `oil`, and `wine`,
+  Stella's); `splash` (a hit's pool lands `distance` 6 to 12 along the hit, `size` 2.5 plus `per_damage` 0.1 of the damage
+  up to 4 more, `droplets` 2 to 4 trailing within `spread` 0.6 rad, a second splatter at `splatter_chance` 0.4); `drip`
+  (a bleed's drop, within `spread` 8, `size` 1.6 to 3); `hole` (a round's pock at a wall's foot, made up as classic had
+  none: `radius` 1.8 in `color` with a chipped `rim`, `debris` 4 chips within `debris_spread` 8 in `debris_color`,
+  lasting `seconds` 20). Characters say their kind by their `blood` property.
 - `libraries/cosmetics.json`: every classic cosmetic, all 98, and the ones made since (`outfit_glam_goddess_ivory`, Glam Goddess (Ivory): the ruffle top, the ruffle gown and ivory heels), in `catalog` (`kind: cosmetic_catalog`, `items` by the classic
   ids), converted by `cosmetics_kit.py` (kept with the project's tools) from `reference/classic/game-db/cast.json`. Each keeps
   its `category`, `name`, `description` and `price` (and `default`, `crafted`, `pairs_with`, `options`), and does one thing:

@@ -294,6 +294,7 @@
    },
    "data": {
     "fire_interval": 0.2,
+    "damage": 8,
     "label": "Gatling Gunner",
     "holster": "back",
     "hold_clip": "gatling_hold",
@@ -322,6 +323,7 @@
    },
    "data": {
     "fire_interval": 0.366667,
+    "damage": 35,
     "label": "FP-X",
     "holster": "hip_r",
     "hold_clip": "pistol_hold",
@@ -349,6 +351,7 @@
    },
    "data": {
     "fire_interval": 0.066667,
+    "damage": 8,
     "label": "Anavia",
     "holster": "hip_r",
     "hold_clip": "pistol_hold",
@@ -376,6 +379,7 @@
    },
    "data": {
     "fire_interval": 0.2,
+    "damage": 10,
     "label": "Ganger Pistol",
     "holster": "hip_r",
     "hold_clip": "pistol_hold",
@@ -403,6 +407,7 @@
    },
    "data": {
     "fire_interval": 0.1,
+    "damage": 12,
     "label": "RB-98",
     "holster": "back",
     "hold_clip": "rifle_hold",
@@ -432,6 +437,7 @@
    },
    "data": {
     "fire_interval": 1.166667,
+    "damage": 100,
     "fire_on_release": true,
     "label": "YourGirlSara",
     "holster": "back",
@@ -464,6 +470,7 @@
    },
    "data": {
     "fire_interval": 0.833333,
+    "damage": 65,
     "fire_on_release": true,
     "label": "SR-86",
     "holster": "back",
@@ -496,6 +503,7 @@
    },
    "data": {
     "fire_interval": 0.633333,
+    "damage": 18,
     "label": "Golden Child",
     "holster": "hip_r",
     "hold_clip": "pistol_hold",
@@ -523,6 +531,11 @@
    },
    "data": {
     "fire_interval": 0.266667,
+    "damage": 28,
+    "damage_kind": "cut",
+    "reach": 38,
+    "arc": 1.5,
+    "wound": {"kind": "bleed", "dps": 6, "seconds": 3},
     "label": "Maiden's Kukri",
     "holster": "hip_l",
     "hold_clip": "slash_guard",
@@ -544,6 +557,12 @@
    },
    "data": {
     "fire_interval": 0.533333,
+    "damage": 45,
+    "damage_kind": "cut",
+    "reach": 76,
+    "arc": 2.1,
+    "crit_chance": 0.2,
+    "wound": {"kind": "bleed", "dps": 8, "seconds": 3},
     "label": "Blood Pact",
     "holster": "back",
     "hold_clip": "heavy_slash_guard",
@@ -566,6 +585,7 @@
    },
    "data": {
     "fire_interval": 0.2,
+    "damage": 8,
     "label": "EMP Blaster",
     "holster": "hip_r",
     "hold_clip": "pistol_hold",
@@ -593,6 +613,12 @@
    },
    "data": {
     "fire_interval": 0.25,
+    "damage": 16,
+    "damage_kind": "blunt",
+    "reach": 30,
+    "arc": 1.2,
+    "haymaker_every": 3,
+    "haymaker": 2.5,
     "label": "Golden Retribution",
     "holster": "belt",
     "stance": "stance_boxing",

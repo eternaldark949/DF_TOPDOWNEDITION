@@ -69,7 +69,7 @@ Each level plugs in through one jack. Every jack is frozen.
 
 | Jack | What it holds |
 |---|---|
-| `engine.basement` | The running systems: `physics`, `elements`, `rigs`, `motion`, `traffic`, `controls`, `camera`, `render`, `ui`, `audio`, `saves`, and `units` (`engine.ui` is `basement.ui`, `engine.audio` is `basement.audio`) |
+| `engine.basement` | The running systems: `physics`, `elements`, `rigs`, `motion`, `traffic`, `controls`, `camera`, `render`, `ui`, `audio`, `damage`, `decals`, `saves`, and `units` (`engine.ui` is `basement.ui`, `engine.audio` is `basement.audio`, `engine.damage` is `basement.damage`, `engine.decals` is `basement.decals`) |
 | `engine.lobby` | The game loop: levels, systems, pausing and the clock (`lobby.clock`) |
 | `engine.directory` | The data functions (`assetLibrary`, `validateMapLayout`, `resolvePlacement`, …) plus `assets`, this engine's registry |
 | `engine.penthouse` | The prefabs: `createObject`, `objectPacket`, `humanoid`, `bodyValues`, `carrier` |
@@ -90,6 +90,8 @@ Levels and systems get a **context** with the same jacks (`context.basement`, `c
 | `engine.time` | The world's clock: date, time of day, the day's phase and how dark it is |
 | `engine.weather` | The world's weather: its state and intensity, fading from one to the next |
 | `engine.audio` | The sound: channels, sounds as data, the room's reverb, the music (see [Audio](#audio)); `new gameEngine({audio: {levels, duck, backend}})` sets it up |
+| `engine.damage` | Health and hits on any object: `damage`, wounds, grace, `hit` and `death` events (see [Damage](#damage)) |
+| `engine.decals` | Marks on the world that fade: `add({position, steps, layer, seconds})` (see [Damage](#damage)) |
 | `engine.saves` | The save service: sections, slots, `save`, `load` and `newGame` (see [Saves](#saves)); `new gameEngine({saves: {storage, prefix, version, migrations}})` sets it up |
 | `engine.registerLevel(id, LevelClass)` | Adds a level (a `gameLevel` subclass) |
 | `await engine.loadLevel(id, options)` | Leaves the current level and enters this one |
@@ -502,12 +504,27 @@ engine.audio.setLevel('music', .7);
 
 A map level plays its map's `audio` section for you (see [Map levels](#map-levels)). Reference: [Audio README](basement/audio/README.md).
 
----
+### Damage
 
-## Lobby (LV1)
+`engine.damage` is the one way health is lost. Any object with a `health` property can be hit; its `armor`,
+`resist`, `team` and `hit_grace` properties say how it takes it. A projectile with a `damage` property deals it on
+contact. Hits and deaths are `hit` and `death` events on the object (`entity.on('hit')`) and on the system
+(`engine.damage.on('death')`). Wounds (`afflict`) tick on the game's clock; the Lobby steps it after physics.
 
-The game loop. It owns time and runs every system in order each tick: input, UI, before physics, physics, after physics, camera, then render.
+```js
+engine.damage.damage(enemy, { amount: 28, kind: 'cut', from: player, at: point, direction, push: 60 });
+engine.damage.afflict(enemy, { kind: 'bleed', dps: 6, seconds: 3, from: player });
+physics.createEntity({ kind: 'projectile', position, direction, speed: 1400, lifetime: 1, owner_id, data: { damage: 10, team: 'hostile' } });
+```
 
+`engine.decals` leaves the marks a fight (or a skid) leaves: still decorations drawn from steps that fade out on
+the game's clock, the oldest going past 200.
+
+```js
+engine.decals.add({ position: at, steps: [{ shape: 'ellipse', x: 0, y: 0, radius_x: 4, radius_y: 3, fill: 'rgba(110, 6, 8, .7)' }], seconds: 30 });
+```
+
+Reference: [Combat README](basement/combat/README.md), [Decals README](basement/decals/README.md).
 
 ### Saves
 

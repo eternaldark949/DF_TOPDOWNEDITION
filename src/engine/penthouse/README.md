@@ -90,7 +90,7 @@ hands.update(seconds, { turn: i => bearing - handRotation });
 | Call | What it does |
 | --- | --- |
 | `equip(items, handling)` | Carries `items` (entities, one per hand of the `holster` place) on the body at that place; what it carried before is put down first. `handling`: `{holster, hold_clip, aim_clip?, hold_fade?, aim_fade?, stance?, kick?, sway?}` (fades 0.12 s when left out). |
-| `draw()` / `stow()` | The hands reach the place in its `reach` clip over `reach_time`, take the items (keeping the turn they had on the body, so nothing jumps) and come up into the hold over `draw_time`; stowing runs the other way and lets the arms go back to the walk. Either turns back the other halfway. |
+| `draw()` / `stow()` | The hands reach the place in its `reach` clip over `reach_time`, take the items (keeping the turn they had on the body, so nothing jumps; in a world with requests already queued an item leaves the body when they run and reaches the hand a step later) and come up into the hold over `draw_time`; stowing runs the other way and lets the arms go back to the walk. Either turns back the other halfway. |
 | `stage`, `ready`, `inHand`, `items`, `handling`, `place` | `empty`, `holstered`, `reaching`, `drawing`, `drawn`, `stowing` or `releasing`; drawn; in the hand. |
 | `aim(on)` | Drawn, it is held in its `aim_clip` (or its `hold_clip` when it has none) while on. |
 | `strike(clip, {fade, ease})` | Plays a strike over the joints it moves (`carry_strike`), and adds its lower body: the clip named with the kit's `strike_body` suffix, if there is one (`carry_body`). It ends with its clip, easing out over `ease` s when given. `striking` is true until then. |

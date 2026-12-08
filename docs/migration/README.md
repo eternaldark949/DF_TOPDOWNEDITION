@@ -22,9 +22,9 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | Status | Files | Lines | Meaning |
 |---|---:|---:|---|
 | `replaced` | 29 | 11,990 | A Basement/Directory replacement exists. Switch the remaining callers, then delete. |
-| `partly` | 57 | 26,669 | Part of it has a new home; the rest still needs porting. |
+| `partly` | 58 | 26,829 | Part of it has a new home; the rest still needs porting. |
 | `to_build` | 7 | 6,661 | No new home yet. The Basement or Directory service must be built first. |
-| `art` | 54 | 21,291 | Drawing code. Convert to appearance producers that submit render packets. |
+| `art` | 53 | 21,131 | Drawing code. Convert to appearance producers that submit render packets. |
 | `game_logic` | 65 | 21,638 | Game rules or UI that stay, but must run on the new runtime and native entities. |
 | `glue` | 6 | 3,420 | Classic engine wiring. Goes away when the new runtime boots the game. |
 | `data` | 15 | 408 | Data. Stays; native code reads the same files. |
@@ -115,7 +115,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/directory/game-controls.js` | 141 | controls | `partly` | basement/controls profiles |  |
 | `classic/world/weather.js` | 1331 | effects | `to_build` | Basement weather/effects on particles + rendering |  |
 | `classic/world/weather-response.js` | 104 | effects | `game_logic` | Directory weather policy |  |
-| `classic/world/particles-decals.js` | 516 | effects | `partly` | basement/physics particles + render packets | Decals need a render-side home. |
+| `classic/world/particles-decals.js` | 516 | effects | `partly` | basement/physics particles + render packets; basement/decals (DecalSystem) | Blood marks live in basement/decals, laid by src/game/mechanics/marks.mjs; skids and debris not yet. |
 | `classic/presentation/indoor-door.js` | 69 | art | `art` | door appearance producer |  |
 | `classic/world/rooms.js` | 1052 | maps | `partly` | basement/maps roomGraph | Rooms, links and occupancy are ported; windows, linens, lighting veil and drawing are not. |
 | `classic/world/maps.js` | 23 | maps | `partly` | Directory places.json + game-maps.mjs |  |
@@ -139,7 +139,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/engine/furniture.js` | 56 | gameplay | `partly` | native furniture grip (apartment) | Generalise for every map. |
 | `classic/presentation/gatling-gunner.js` | 190 | art | `art` | actor appearance packets |  |
 | `classic/presentation/classic-actor-packets.js` | 9 | art | `art` | actor appearance packets |  |
-| `classic/entities/enemies.js` | 1878 | entities | `partly` | native enemy classes (ganger.mjs, gatling-gunner.mjs, velvet-cat.mjs ...) | RestrictedZone, HordeGauntlet, LastKnownMarker still classic. |
+| `classic/entities/enemies.js` | 1878 | entities | `partly` | src/game/mechanics/enemies.mjs (enemies:* records; the ganger as the gunnerBrain), damage through basement/combat | The ganger is ported (states, suspicion, telegraph, lead, suppression, search). Its room sweep, the Gatling Gunner, Velvet Cat, RestrictedZone, HordeGauntlet and LastKnownMarker still classic. |
 | `classic/entities/hunters.js` | 340 | entities | `replaced` | game/entities/hunter.mjs, demoness.mjs |  |
 | `classic/entities/drones.js` | 258 | entities | `replaced` | game/entities/drone.mjs |  |
 | `classic/presentation/marionette.js` | 107 | art | `art` | actor appearance packets |  |
@@ -234,7 +234,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/engine/breach-fx.js` | 80 | art | `art` | map/effect appearance producers |  |
 | `classic/engine/quick-draw.js` | 89 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
 | `classic/engine/player-fire.js` | 85 | gameplay | `partly` | weaponSystem / attackSystem |  |
-| `classic/engine/combat-fx.js` | 160 | art | `art` | map/effect appearance producers |  |
+| `classic/engine/combat-fx.js` | 160 | art | `partly` | src/game/mechanics/marks.mjs (blood decals by kind); damage numbers, health bars and sprays still to port | BLOOD_KINDS moved to src/game/data/libraries/combat.json. |
 | `classic/engine/boss-intro.js` | 139 | art | `art` | map/effect appearance producers |  |
 | `classic/engine/boss-hazards.js` | 244 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
 | `classic/engine/noise.js` | 194 | ai | `partly` | awareness / hearing (room exposure can drive it) |  |

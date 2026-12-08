@@ -5,6 +5,7 @@ import { readComponents } from '../../src/engine/basement/physics/index.mjs';
 import { carrier } from '../../src/engine/penthouse/index.mjs';
 import { shotSteps } from './shot-effects.mjs';
 import { meleeTrace, updateMeleeTrace } from './melee-effects.mjs';
+import { meleeStrike } from '../../src/game/mechanics/melee.mjs';
 
 const CATALOG = 'weapons:catalog';
 const KIT = 'weapons:carry';
@@ -16,6 +17,8 @@ const UNARMED_COMBO = ['unarmed_jab', 'unarmed_jab', 'unarmed_cross', 'unarmed_h
 const COMBO_WINDOW = .85;
 const JAB_TRAIL = { cut: [.015, .084], span: .069, life: .22, copies: 3 };
 const HOOK_TRAIL = { cut: [.036, .14], span: .104, life: .32, copies: 4 };
+const FISTS = { damage: 15, damage_kind: 'blunt', reach: 26, arc: 1.2 };   // bare fists: classic's punch damage (resonance punchDamage, 15)
+const LANDS = .1;   // s into a strike that it lands
 
 export function weaponChoices(registry) {
     return [{ value: 'none', text: 'Unarmed' }, ...registry.getResource(CATALOG).entries.map(id => ({
@@ -52,6 +55,8 @@ export function previewWeapons(engine, registry, person) {
     let comboStep = 0;
     let queuedPunch = false;
     let guarding = false;
+    let landing = null;   // a strike on its way: {left, weapon, multiplier}
+    let punches = 0;
 
     const aimDirection = () => released ?? controls.direction('aim');
     const melee = () => held?.get('effect') === 'slash' || held?.get('effect') === 'strike';
@@ -88,6 +93,7 @@ export function previewWeapons(engine, registry, person) {
             queuedPunch = false;
             sincePunch = 0;
             hands.strike(attack, { fade: .025 });
+            landing = { left: LANDS, weapon: FISTS, multiplier: 1 };
             return;
         }
         // a weapon with a combo throws its punches in turn (starting over after a pause of `combo_reset` s); a blade swings left and right
@@ -109,6 +115,10 @@ export function previewWeapons(engine, registry, person) {
         // from a guard like the knuckles' the punch eases in from it and back out (`strike_ease` s)
         const ease = held.get('strike_ease', 0);
         hands.strike(attack, { fade: ease, ease });
+        // the hit lands a moment in; every `haymaker_every`-th punch of a fist weapon is a haymaker
+        punches++;
+        const data = held.data, haymaker = data.haymaker_every && punches % data.haymaker_every === 0;
+        landing = { left: LANDS + ease, weapon: data, multiplier: haymaker ? data.haymaker : 1 };
         if (blade) engine.audio.playSound('sounds:slash', { at: walker.position });   // a blade through the air
         cooldown = held?.get('fire_interval', .25) ?? .25;
         activeTrace = meleeTrace(engine, walker, physics.rigs.getAnchor(walker, hand), profile);
@@ -130,7 +140,8 @@ export function previewWeapons(engine, registry, person) {
         if (!projectile) return;
         const round = engine.createEntity({
             template: projectile, position, rotation, elevation, look,
-            owner_id: walker.entity_id, direction: [Math.cos(rotation), Math.sin(rotation)]
+            owner_id: walker.entity_id, direction: [Math.cos(rotation), Math.sin(rotation)],
+            data: { damage: held.get('damage', 0), team: walker.get('team') ?? 'player' }
         });
         const trace = engine.createEntity({ template: 'engine:decoration', position, elevation, look: { layer: 4 } });
         const style = registry.getResource(trail);
@@ -210,6 +221,11 @@ export function previewWeapons(engine, registry, person) {
         },
         afterPhysics(context, seconds) {
             sincePunch += seconds;
+            if (landing && (landing.left -= seconds) <= 0) {
+                const aim = aimDirection();
+                meleeStrike(engine, walker, landing.weapon, { facing: aim.some(Boolean) ? Math.atan2(aim[1], aim[0]) : walker.rotation, multiplier: landing.multiplier });
+                landing = null;
+            }
             for (const [effect, shot] of effects) {
                 shot.remaining -= seconds;
                 if (shot.remaining <= 1e-8) {
@@ -254,6 +270,7 @@ export function previewWeapons(engine, registry, person) {
             person.stand(null);
             attack = null;
             activeTrace = null;
+            landing = null;
             held = null;
             wanted = 'none';
             selection = 'none';
