@@ -285,6 +285,8 @@ basement.camera.setView({position:[320,180],zoom:1,rotation:0});
 basement.camera.setBounds({left:0,top:0,right:1400,bottom:900}); // or null
 basement.camera.follow(player,{offset:[0,-20],smoothing:0.15,snap:true});
 basement.camera.stopFollowing();
+basement.camera.shake({amplitude:6,duration:.16,frequency:18});
+basement.camera.clearShake();
 basement.camera.worldToScreen([x,y],blend);
 basement.camera.screenToWorld([x,y],blend);
 basement.camera.clientToWorld(basement.controls.pointer().position,basement.render.getSurfaceBounds(),blend);
@@ -306,6 +308,12 @@ basement.camera.setHeightView({eye:700,lean:1});               // or null; rende
 Screen coordinates are logical viewport units; client conversions account for the surface's CSS bounds and scaling. DPR changes backing pixels, not gameplay coordinates. Camera rotation and zoom are included in both directions. Native mouse events may quantize client positions to whole CSS pixels.
 
 `getView` returns a detached frozen packet with position, rotation, zoom, logical viewport dimensions, DPR, forward/inverse affine matrices and the conservative world AABB. Bounds clamp the rotated view; a map smaller than the view centers. Following uses world-space offsets and optional exponential smoothing. `updateState(seconds)` belongs to the runtime's fixed step; consumers read interpolated views. These are camera poses, not writable mirrors of an entity's physical state.
+
+`shake({amplitude, duration = .18, frequency = 18})` replaces the current pulse. Its amplitude is in logical pixels
+at every zoom and decays to zero over the duration. The offset is applied after following and bounds, so it also
+works near map edges. The same shaken view drives rendering, culling and coordinate conversions. The Lobby supplies
+real elapsed seconds to `updateState(seconds, real_seconds = seconds)` so the pulse keeps its duration during slow motion.
+`clearShake()` ends the pulse immediately.
 
 ## Public renderSystem API
 

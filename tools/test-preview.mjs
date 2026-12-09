@@ -11,6 +11,18 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import { shotSteps } from './preview/shot-effects.mjs';
+import { impactHaptics } from './preview/haptics.mjs';
+
+test('impact haptics use the phone without a rumble-capable controller and cancel on the previous output', () => {
+    const calls = [], gamepad = { pad: {}, rumble: (ms, strength) => calls.push(['controller', ms, strength]) };
+    const pulse = impactHaptics(gamepad, { vibrate: ms => calls.push(['phone', ms]) });
+    pulse(89.6, .2);
+    gamepad.pad.vibrationActuator = { playEffect() {} };
+    pulse(240, 1);
+    pulse(0, 0);
+    assert.deepEqual(calls, [['phone', 90], ['phone', 0], ['controller', 240, 1], ['controller', 0, 0]]);
+    assert.doesNotThrow(() => impactHaptics({ pad: null }, {})(90, .2));
+});
 
 const root = join(fileURLToPath(import.meta.url), '../..');
 let chromium = null; try { ({ chromium } = createRequire(import.meta.url)('playwright')); } catch {}
