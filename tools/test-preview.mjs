@@ -155,6 +155,8 @@ test('the preview boots, loads every map and travels between the apartment and t
         await page.keyboard.press('e'); await until(() => preview.active_level?.level_id === 'sdc');
         await until(() => previewGuidance.guide?.points.length > 1 && !previewGuidance.guide.exit);
         assert.equal(await page.evaluate(() => previewGuidance.pin.label), 'City waypoint');
+        assert.equal(await page.locator('[data-ui-item="mini_map"]').textContent(), '');
+        assert.equal(await page.locator('[data-ui-item="mini_waypoint"]').count(), 0, 'the minimap stays text-free with an active waypoint');
         await page.evaluate(() => previewGuidance.clearPin());
         const outside = await state();
         assert.ok(Math.abs(outside.at[0] - 327.5) < 2 && outside.at[1] > 980 && outside.at[1] < 1100, `out of the Silver Queen's door onto the street (${outside.at})`);

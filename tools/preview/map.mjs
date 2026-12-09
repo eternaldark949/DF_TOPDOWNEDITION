@@ -1,85 +1,43 @@
 // The preview presents the game's map guidance in a Directory screen and a small HUD canvas.
 // Both views draw a schematic from the authored map and the same saved pin.
-import { rowPlacements } from '../../src/engine/basement/maps/index.mjs';
+import { PALETTE, line, paintChart } from './map-art.mjs';
 
-const PALETTE = {
-    base: '#0a0414', block: '#1e0b37', room: '#22133a', wall: '#674875',
-    road: '#744321', gold: '#ffbf3a', cream: '#fff3cf', lilac: '#d9ccff',
-    route: '#b383ff', violet: '#602acc', crimson: '#9f1740'
-};
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const inside = ([x, y], w, h, pad = 0) => x >= pad && y >= pad && x <= w - pad && y <= h - pad;
-const cityPlans = new WeakMap();
 
 function trace(ctx, points, close = false) {
     ctx.beginPath();
-    ctx.moveTo(...points[0]);
-    for (const point of points.slice(1)) ctx.lineTo(...point);
-    if (close) ctx.closePath();
+    line(ctx, points, close);
 }
 
-function rect(ctx, { x, y, w, h, width, height }) { ctx.rect(x, y, w ?? width, h ?? height); }
-
-function cityPlan(map) {
-    if (cityPlans.has(map)) return cityPlans.get(map);
-    const blocks = new Path2D(), parks = new Path2D(), roofs = new Path2D(), roads = new Path2D(), lanes = new Path2D();
-    for (const block of map.blocks ?? []) rect(block.type === 'PARK' ? parks : blocks, block);
-    for (const placement of rowPlacements(map)) {
-        const row = map.rows[placement.data.row];
-        const size = (row.objects ?? row.pick).find(item => item.object === placement.object);
-        const [w, h] = Math.abs(Math.cos(placement.rotation)) > .5 ? [size.width, size.depth] : [size.depth, size.width];
-        roofs.rect(placement.at[0] - w / 2 + 5, placement.at[1] - h / 2 + 5, w - 10, h - 10);
+function streetNames(ctx, streets, screen, w, h) {
+    const drawn = [];
+    ctx.font = '600 10px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.strokeStyle = PALETTE.ground;
+    ctx.lineWidth = 3;
+    ctx.lineJoin = 'round';
+    ctx.fillStyle = '#ffe0a5';
+    for (const { name, at, angle } of streets) {
+        if (!name) continue;
+        const center = screen(at), half = ctx.measureText(name).width / 2 + 5;
+        const upright = Math.cos(angle) < 0 ? angle + Math.PI : angle;
+        const dx = Math.abs(Math.cos(upright)) * half + 6, dy = Math.abs(Math.sin(upright)) * half + 6;
+        const [x, y] = center;
+        if (x < dx || x > w - dx || y < dy || y > h - dy) continue;
+        if (drawn.some(label => Math.abs(x - label.x) < dx + label.dx && Math.abs(y - label.y) < dy + label.dy)) continue;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(upright);
+        ctx.strokeText(name, 0, 0);
+        ctx.fillText(name, 0, 0);
+        ctx.restore();
+        drawn.push({ x, y, dx, dy });
     }
-    for (const road of map.streets.roads) {
-        if (road.outline?.length) {
-            roads.moveTo(...road.outline[0]);
-            for (const at of road.outline.slice(1)) roads.lineTo(...at);
-            roads.closePath();
-        } else rect(roads, road);
-        if (road.stops?.length) {
-            lanes.moveTo(...road.stops[0].slice(0, 2));
-            for (const at of road.stops.slice(1)) lanes.lineTo(...at.slice(0, 2));
-        }
-    }
-    const plan = { blocks, parks, roofs, roads, lanes };
-    cityPlans.set(map, plan);
-    return plan;
-}
-
-function chart(ctx, map, rooms) {
-    const walls = map.walls ?? [];
-    ctx.fillStyle = PALETTE.base;
-    ctx.fillRect(0, 0, ...map.size);
-    if (map.streets) {
-        const plan = cityPlan(map);
-        ctx.fillStyle = PALETTE.block; ctx.fill(plan.blocks);
-        ctx.fillStyle = '#17162c'; ctx.fill(plan.parks);
-        ctx.fillStyle = '#34204c'; ctx.fill(plan.roofs);
-        ctx.strokeStyle = '#5e405c'; ctx.stroke(plan.roofs);
-        ctx.fillStyle = PALETTE.road; ctx.fill(plan.roads);
-        ctx.strokeStyle = '#ad692c'; ctx.stroke(plan.roads);
-        ctx.strokeStyle = PALETTE.gold; ctx.stroke(plan.lanes);
-    }
-    ctx.save();
-    if (Object.keys(map.rooms ?? {}).length) {
-        ctx.beginPath();
-        for (const id of rooms) {
-            const room = map.rooms[id];
-            for (const box of room.rects ?? [room]) rect(ctx, box);
-        }
-        ctx.fillStyle = PALETTE.room;
-        ctx.fill();
-        ctx.clip();
-    }
-    ctx.fillStyle = PALETTE.wall;
-    for (const wall of walls) {
-        // Walls meeting the edge of a charted room stay visible on its side of the boundary.
-        ctx.fillRect(wall.x - 3, wall.y - 3, (wall.w ?? wall.width) + 6, (wall.h ?? wall.height) + 6);
-    }
-    ctx.fillStyle = PALETTE.gold;
-    for (const door of map.doors ?? []) { ctx.beginPath(); rect(ctx, door); ctx.fill(); }
-    ctx.restore();
+    ctx.textAlign = 'start';
+    ctx.textBaseline = 'alphabetic';
 }
 
 function symbol(ctx, kind, [x, y], angle = 0, scale = 1) {
@@ -163,9 +121,10 @@ export function mountMap({ engine, guidance, player }) {
         const ctx = el.getContext('2d');
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.fillStyle = PALETTE.base; ctx.fillRect(0, 0, w, h);
-        ctx.save(); ctx.translate(...origin); ctx.scale(k, k); ctx.lineWidth = 1 / k;
-        chart(ctx, map, guidance.rooms(id));
+        ctx.save(); ctx.translate(...origin); ctx.scale(k, k);
+        const streets = paintChart(ctx, map, guidance.rooms(id), { assets: engine.directory.assets, unit: 1 / k, compact });
         ctx.restore();
+        if (streets.length) streetNames(ctx, streets, screen, w, h);
 
         const here = id === guidance.current, guide = here ? guidance.guide : null, pin = guidance.pin;
         if (guide?.points.length > 1) {
@@ -266,9 +225,10 @@ export function mountMap({ engine, guidance, player }) {
 
     ui.provide('map_chart', () => ({
         title: guidance.map(viewed)?.label ?? '',
-        detail: guidance.pin ? `Pinned · ${guidance.pin.label}` : 'Tap to pin · drag to pan',
-        can_clear: !!guidance.pin, can_browse: guidance.known().length > 1,
-        hint: guideLabel
+        detail: guidance.pin
+            ? ['Pinned', guidance.pin.label, guideLabel !== guidance.pin.label && guideLabel].filter(Boolean).join(' · ')
+            : 'Tap to pin · drag to pan',
+        can_clear: !!guidance.pin, can_browse: guidance.known().length > 1
     }));
     ui.on('open', ({ screen }) => {
         if (screen === 'hud') mini = canvas(node('hud', 'mini_map'), 'Nearby map');
