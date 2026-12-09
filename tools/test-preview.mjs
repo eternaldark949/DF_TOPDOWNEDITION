@@ -249,12 +249,21 @@ test('the touch HUD moves and aims independently, and only an armed sniper relea
         await touch('touchMove', [armed]);
         await touch('touchEnd', []);
         await page.waitForFunction(() => window.previewFlashes === 1);
+        await page.evaluate(() => {
+            const physics = preview.basement.physics;
+            physics.isPlacementClear = () => false;
+        });
         await button('touch_quick_draw').tap();
         await page.waitForFunction(() => previewSights.quick.armed);
         await touch('touchStart', [right]);
         await touch('touchMove', [armed]);
         await touch('touchEnd', []);
         await page.waitForFunction(() => window.previewFlashes === 2);
+        await page.waitForFunction(() => {
+            const { elements, physics } = preview.basement;
+            const rifle = elements.getEntities().find(entity => entity.template_id === 'weapons:sniper_sara');
+            return rifle && previewSights.quick.phase === 'ready' && physics.getAttachmentState(rifle)?.rig_anchor === 'back';
+        });
         await page.evaluate(() => preview.ui.open('pause'));
         await aim.waitFor({ state: 'hidden' });
         assert.deepEqual(errors, []);

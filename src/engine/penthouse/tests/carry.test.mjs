@@ -63,6 +63,28 @@ test('a strike adds its lower body and ends with its clip; a shot kicks and coun
     step(30); assert.ok(!hands.attacking); assert.equal(person.rig.getClock('carry_kick'), null);
 });
 
+test('draw and stow keep the same attachment even when there is no clear drop position', () => {
+    const { physics, item, hands, step } = setup();
+    hands.equip([item], HANDLING).draw();
+    const id = physics.getAttachmentState(item).attachment_id;
+    step(40);
+    assert.equal(hands.stage, 'drawn');
+    assert.equal(physics.getAttachmentState(item).rig_anchor, 'hand_r');
+    // A drop can be blocked by scenery; a handoff stays attached and needs no drop.
+    physics.isPlacementClear = () => false;
+    hands.stow();
+    step(40);
+    assert.equal(hands.stage, 'holstered');
+    const mount = physics.getAttachmentState(item);
+    assert.equal(mount.rig_anchor, 'seat');
+    assert.equal(mount.attachment_id, id);
+    assert.ok(Math.abs(item.world_elevation - physics.rigs.getAnchor(item.parent, 'seat').height + 1.7) < 1e-6);
+    hands.draw();
+    step(40);
+    assert.equal(hands.stage, 'drawn');
+    assert.equal(physics.getAttachmentState(item).rig_anchor, 'hand_r');
+});
+
 test('carried at the ready it swings in step with the walk, and holds steady aiming or standing', () => {
     const { person, item, hands, step } = setup();
     hands.equip([item], HANDLING).draw(); step(40);
