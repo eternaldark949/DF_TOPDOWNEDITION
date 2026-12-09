@@ -68,8 +68,15 @@ test('the preview boots, loads every map and travels between the apartment and t
         await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForFunction(() => !preview.ui.isOpen('pause'));
         assert.deepEqual(await screens(), { stack: ['hud'], paused: false, input: 'gameplay' });
         assert.equal(await page.evaluate(() => document.querySelector('[data-ui-item="location"]').textContent), 'Silver Queen Apartments', 'the HUD reads the place it is in');
-        const grain = () => page.evaluate(() => { const el = document.querySelector('.ui-grain'); return el && { blend: getComputedStyle(el).mixBlendMode, opacity: getComputedStyle(el).opacity, moving: getComputedStyle(el).animationName }; });
-        assert.deepEqual(await grain(), { blend: 'overlay', opacity: '0.2', moving: 'ui-grain' }, 'the game\'s film grain lies over the game from its data, moving');
+        const grain = () => page.evaluate(() => {
+            const el = document.querySelector('.ui-grain');
+            if (!el) return null;
+            const css = getComputedStyle(el);
+            return { blend: css.mixBlendMode, opacity: css.opacity, moving: css.animationName, size: css.backgroundSize,
+                duration: css.animationDuration, embedded: css.backgroundImage.startsWith('url("data:image/png;base64,') };
+        });
+        assert.deepEqual(await grain(), { blend: 'overlay', opacity: '0.2', moving: 'ui-grain', size: '192px 192px',
+            duration: '0.84s', embedded: true }, 'the offline preview uses the same gameplay grain as Classic');
         await page.evaluate(() => preview.ui.setValue('options.film_grain', false)); assert.equal(await grain(), null, 'and the setting takes it away');
         await page.evaluate(() => preview.ui.setValue('options.film_grain', true));
         const wardrobe = () => page.evaluate(() => {

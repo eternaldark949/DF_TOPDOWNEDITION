@@ -148,8 +148,20 @@ export function readScreen(screen, where = 'screen') {
 export const GRAIN = Object.freeze({ amount: .2, size: 1.5, fps: 14 });
 export function readGrain(grain, where = 'grain') {
     if (!grain || typeof grain !== 'object' || Array.isArray(grain)) throw new TypeError(`${where} is { ${Object.keys(GRAIN).join(', ')} }`);
-    for (const k of Object.keys(grain)) if (!Object.hasOwn(GRAIN, k)) throw new TypeError(`Unknown ${where} field: ${k} (one of ${Object.keys(GRAIN).join(', ')})`);
-    const out = { ...GRAIN, ...grain }, range = (k, lo, hi) => { if (!(Number.isFinite(out[k]) && out[k] >= lo && out[k] <= hi)) throw new RangeError(`${where}.${k} is a number from ${lo} to ${hi}`); };
+    for (const k of Object.keys(grain)) if (!Object.hasOwn(GRAIN, k) && k !== 'tile' && k !== 'offsets') throw new TypeError(`Unknown ${where} field: ${k}`);
+    const { tile, offsets, ...settings } = grain;
+    const out = { ...GRAIN, ...settings }, range = (k, lo, hi) => { if (!(Number.isFinite(out[k]) && out[k] >= lo && out[k] <= hi)) throw new RangeError(`${where}.${k} is a number from ${lo} to ${hi}`); };
     range('amount', 0, 1); range('size', .5, 16); range('fps', 0, 60);
+    if (tile !== undefined) {
+        if (typeof tile?.src !== 'string' || !tile.src || !Number.isInteger(tile.pixels) || tile.pixels <= 0 || tile.pixels > 1024) throw new TypeError(`${where}.tile needs an image src and a square size in pixels (1 to 1024)`);
+        out.tile = Object.freeze({ src: tile.src, pixels: tile.pixels });
+    }
+    if (offsets !== undefined) {
+        if (!out.tile || !Array.isArray(offsets) || offsets.length < 1 || offsets.length > 60 ||
+            !offsets.every(p => Array.isArray(p) && p.length === 2 && p.every(v => Number.isFinite(v) && Math.abs(v) <= out.tile.pixels))) {
+            throw new TypeError(`${where}.offsets needs a tile and 1 to 60 [x, y] offsets within one tile`);
+        }
+        out.offsets = Object.freeze(offsets.map(p => Object.freeze([...p])));
+    }
     return Object.freeze(out);
 }
