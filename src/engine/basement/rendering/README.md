@@ -227,6 +227,9 @@ An entity made of components (see the physics API's Components) is drawn by `dra
 
 ## Height (`height.mjs`)
 
+An attached entity inherits the nearest `look.lean` in its parent chain unless its own look supplies one.
+Its drawing, occlusion bounds and pointer hits use that lean at the resolved attachment height.
+
 Art that stands up from the ground under a camera above it. A point at height `z` draws at `camera + (point - camera) * k(z)`; `heightScale(z, eye)` is that `k` for a camera `eye` above the ground (`eye / (eye - z)`, with heights past 86% of the eye held there). At one height that is a uniform scale about the camera, so flat things up there are drawn in world units under one matrix.
 
 | Member | Contract |

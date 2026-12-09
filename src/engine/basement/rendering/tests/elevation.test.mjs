@@ -55,6 +55,31 @@ test('a pick leans like the drawing: a tall thing is hit where it is drawn, from
  assert.equal(up?.entity,ledge,'a thing up on a ledge is hit where it is drawn');near(up.height,104,'its height is its top in the world');
 });
 
+test('a carried drawing and its rig joint share the same lean away from the camera center',async()=>{
+ const drawing={kind:'drawing',steps:[{shape:'circle',radius:2,fill:'#a22'}]};
+ const world=new physicsSystem({asset_library:{resolveTemplate(_id,packet){return structuredClone(packet);},getResource(){return drawing;}}});
+ const camera=new cameraSystem({position:[50,50],viewport:{width:400,height:400}});
+ const render=new renderSystem({physics_system:world,camera});
+ render.registerRenderer('recording',recordingRenderer);
+ await render.setRenderer('recording',{surface:null});
+ render.setHeightView({eye:400});
+ render.setStillPictures(false);
+ const carrier=world.elements.createEntity({kind:'character',position:[150,80],look:{lean:.35},components:[
+  {name:'grip',joint:'hand',layers:[{layer:0,height:-1,thickness:1,solid:false,steps:[{shape:'circle',radius:2,fill:'#26a'}]}]}
+ ]});
+ world.rigs.createRig(carrier,{definition:{joints:[{name:'hand',height:80}],anchors:{grip:{joint:'hand'}}}});
+ const item=world.elements.createEntity({kind:'prop',assets:{drawing:'test:item'},collision_shape:{shape_type:'circle',radius:2}});
+ carrier.attach(item,{rig_anchor:'grip'});
+ render.beginFrame();render.drawLooks();render.endFrame();
+ const packets=render.getFrameSnapshot().passes.flatMap(pass=>pass.packets);
+ const hand=packets.find(packet=>packet.material?.fill==='#26a'),carried=packets.find(packet=>packet.material?.fill==='#a22');
+ near(carried.transform[4],hand.transform[4],'the grip has the same projected x');
+ near(carried.transform[5],hand.transform[5],'the grip has the same projected y');
+ near((carried.solid.box[0]+carried.solid.box[2])/2,hand.transform[4],'the occlusion bounds follow the drawing');
+ assert.equal(render.pickAt(hand.transform.slice(4),{ignore:[carrier]})?.entity,item);
+ render.dispose();
+});
+
 test('leaning, every wall face draws under every wall top at that height, nearest face last, so walls that meet stand equally tall',async()=>{
  const {world,render}=fixture();render.registerRenderer('recording',recordingRenderer);await render.setRenderer('recording',{surface:null});render.setStillPictures(false);render.setHeightView({eye:900});
  const wall=(x,y,w,h,sides)=>world.elements.createEntity({kind:'static',position:[x,y],components:[{name:'wall',layers:[{layer:0,height:0,thickness:120,solid:false,sides,steps:[{shape:'rectangle',x:-w/2,y:-h/2,width:w,height:h,fill:'#222'}]}]}]});

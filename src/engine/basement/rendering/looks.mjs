@@ -148,6 +148,7 @@ export function drawLook(scene,entity,source,blend=1,{view=null}={}){
     const look=entity.get('look',{});if(look.visible===false)return false;
     const drawing=resource(source,drawing_id,'drawing'),pose=entity.getRenderState(blend);
     const [wx,wy]=entity.world_scale??[1,1],k=look.scale??1;
+    view=entityLeaningView(view,entity,look);
     // Leaning toward the camera, a look stands in the plane of its base's elevation.
     if(view)scene.enter({matrix:view.plane(view.k(pose.elevation??0))});
     scene.draw(drawing.steps,{at:pose.position,rotation:pose.rotation,scale:[wx*k,wy*k],values:look.values??{},materials:name=>materialOf(source,qualifyResource(name,drawing_id))});
@@ -158,6 +159,7 @@ export function drawLook(scene,entity,source,blend=1,{view=null}={}){
 /** A carried drawing occupies the plane of its interpolated attachment. */
 export function carriedLookSolid(entity,source,blend,view){
     const look=entity.get('look',{}),pose=entity.getRenderState(blend);
+    view=entityLeaningView(view,entity,look);
     const [wx,wy]=entity.world_scale??[1,1],scale=look.scale??1,z=pose.elevation??0;
     const drawing=resource(source,entity.assets.drawing,'drawing');
     return partSolid(drawing.steps,look.values??EMPTY,{at:pose.position,rotation:pose.rotation,scale:[wx*scale,wy*scale]},view,z,z,view.camera,look.depth??0);
@@ -192,7 +194,7 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
     const below=mirror!==null?view:null;if(mirror!==null)view=null;
     const components=entity.get('components')??[];if(!components.length)return [];
     const look=entity.get('look',{});if(look.visible===false)return [];
-    view=leaningView(view,look);   // (a thing that leans harder than the street: its fronts read from across the road)
+    view=entityLeaningView(view,entity,look);
     const pose=entity.getRenderState(blend),scale=look.scale??1,[wx,wy,wz]=entity.world_scale??[1,1,1],values=look.values??{},elevation=pose.elevation??0,parts=[];
     for(const {component:c,layer,order} of listLayers(components)){
         if(layer.shown_when&&!shownNow(entity,layer.shown_when))continue;
@@ -279,6 +281,16 @@ export function leaningView(view,look){
     const lean=look?.lean;if(lean===undefined||lean===1||!view)return view;
     if(!(Number.isFinite(lean)&&lean>0))throw new TypeError('A look\'s lean is how many times as hard as the view its walls lean, above 0');
     return view.leaning(view.lean*lean);
+}
+/** A carried look inherits the nearest authored lean along its attachment chain. */
+export function entityLeaningView(view,entity,look=entity.get('look',{})){
+    if(!view)return view;
+    if(look.lean!==undefined)return leaningView(view,look);
+    for(let owner=entity.parent;owner;owner=owner.parent){
+        const parentLook=owner.get('look',{});
+        if(parentLook.lean!==undefined)return leaningView(view,parentLook);
+    }
+    return view;
 }
 /** Whether a layer's `shown_when` ("occupied", "!occupied") holds for an entity now: its property set (truthy), or not. */
 export function shownNow(entity,when){const not=when[0]==='!',value=typeof entity.get==='function'?entity.get(not?when.slice(1):when):entity.data?.[not?when.slice(1):when];return not?!value:!!value;}
