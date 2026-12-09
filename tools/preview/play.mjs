@@ -13,6 +13,7 @@ import { previewTakedowns } from './takedowns.mjs';
 import { previewFinisher } from './finisher.mjs';
 import { previewSights } from './sights.mjs';
 import { combatMarks } from '../../src/game/mechanics/marks.mjs';
+import { impactFeedback } from '../../src/game/mechanics/impact-feedback.mjs';
 import { hazardField } from '../../src/game/mechanics/hazards.mjs';
 import { lostProperty, checkLostProperty } from './lost-property.mjs';
 import { webStorage, memoryStorage } from '../../src/engine/basement/saves/index.mjs';
@@ -120,7 +121,12 @@ export async function bootPreview({ libraries, hud }) {
     ui.setGrain(grain);
     engine.audio.setLevel('music', .7);
     ui.setValue('preview_weapon', 'none');
-    const weapons = previewWeapons(engine, registry, person);
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    const feedback = impactFeedback({
+        listener: person.entity, camera, profile: registry.getResource('combat:impact_feedback'),
+        rumble: (ms, strength) => controls.gamepad.rumble(ms, strength), reducedMotion: () => motion.matches
+    });
+    const weapons = previewWeapons(engine, registry, person, { onShot: feedback.recoil });
     engine.registerSystem('preview_weapons', weapons);
     // Who fights back (enemies.mjs): G brings a ganger in, N a drone (lancer, grappler, seer in turn), M the Sanctum's three wardens, K a hunter (then an alpha, the Demoness and Lilitu's duel), `?enemies=N` brings N on every map. She is on her own team;
     // down, she gets up again at full health a moment later and the fight is cleared.
@@ -128,6 +134,19 @@ export async function bootPreview({ libraries, hud }) {
     combatMarks({ engine });
     // Boss hazards (hazards.mjs): J lays the next one round her, to try them; their smoke hides her from the enemies.
     const hazards = hazardField({ engine });
+    engine.registerSystem('impact_feedback', {
+        attach(context) {
+            context.defer(engine.damage.on('hit', feedback.hit));
+            context.defer(hazards.on('burst', ({ hazard }) => feedback.burst(hazard.at)));
+            context.defer(physics.on('projectileHit', ({ projectile, target_body, world_point, sensor_only }) => {
+                const target = physics.elements.getEntityForBody(target_body);
+                if (!sensor_only && projectile?.get?.('damage') > 0 && !Number.isFinite(target?.get('health'))) feedback.surface(world_point);
+            }));
+        },
+        afterPhysics(_context, seconds) { feedback.updateState(seconds / engine.time_scale); },
+        gameplayPaused: feedback.clear,
+        levelLeaving: feedback.clear
+    });
     const foes = previewEnemies(engine, registry, { target: () => person.entity, look, hazards, blocks_sight: (a, b) => hazards.blocksSight(a, b) });
     const HAZARD_TRIES = ['sigil', 'censer', 'hymn', 'rite'], ELITES = [null, null, 'armored', null, null, 'swift', null, null, 'warded'];
     let hazardTry = 0, brought = 0, drones = 0;

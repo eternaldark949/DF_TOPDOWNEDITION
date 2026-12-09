@@ -32,7 +32,7 @@ export function handlingOf(data) {
     return Object.fromEntries(Object.entries({ holster, hold_clip, aim_clip, hold_fade, aim_fade, stance, kick, sway }).filter(([, value]) => value !== undefined));
 }
 
-export function previewWeapons(engine, registry, person) {
+export function previewWeapons(engine, registry, person, { onShot } = {}) {
     const { physics, controls } = engine.basement;
     const { ui } = engine;
     const walker = person.entity, rig = physics.rigs.getRig(walker);
@@ -150,6 +150,7 @@ export function previewWeapons(engine, registry, person) {
         const quickShot = angle !== null;
         const position = quickShot ? [walker.position[0] + Math.cos(angle) * 20, walker.position[1] + Math.sin(angle) * 20] : held.toWorld(muzzle);
         const rotation = quickShot ? angle : held.rotation, elevation = held.world_elevation;
+        if (projectile) onShot?.(held.get('kick', 0));
         engine.audio.playSound(held.get('shot_sound', 'sounds:shoot'), { at: position });
         const look = { values: { color, core } };
         const flash = engine.createEntity({ template: 'weapons:' + effect, position, rotation, elevation, look: { ...look, scale: effect_scale } });
