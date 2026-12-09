@@ -29,7 +29,12 @@ test('a new game starts as classic did: full health, 100 PP and the loadout', ()
     assert.deepEqual(player.inventory.entries({ category: 'weapon' }).map(e => e.id), ['items:pistol_fpx', 'items:sniper_sara', 'items:rifle_rb98', 'items:pistol_anavia', 'items:sniper_sr86', 'items:maiden_kukri', 'items:blood_pact']);
     const shown = engine.ui.getValue('player');
     assert.deepEqual({ ...shown, items: shown.items.length }, { health: 100, max_health: 100, health_share: 1, money: 100, pp: 100, effects: [], items: 7 });
-    assert.deepEqual(shown.items[0], { id: 'items:pistol_fpx', icon: '🔫', name: 'FP-X', count_text: '', note: '', usable: false });
+    assert.deepEqual(shown.items[0], { id: 'items:pistol_fpx', icon: '🔫', name: 'FP-X', count_text: '', note: ' · equip', equipped: false, usable: true });
+    assert.equal(player.toggleEquipment('items:pistol_fpx'), true);
+    assert.equal(engine.ui.getValue('player').items[0].equipped, true);
+    assert.equal(player.toggleEquipment('items:pistol_fpx'), false);
+    assert.equal(engine.ui.getValue('player').items[0].equipped, false);
+    assert.equal(player.inventory.count('items:pistol_fpx'), 1);
     engine.dispose();
 });
 
@@ -52,7 +57,7 @@ test('money buys a drink, and the drink is a status effect that runs on the worl
 
 test('a save keeps health, money, items and effects; New Game puts the start back', () => {
     const { engine, player } = boot();
-    player.setHealth(35); player.earn(240); player.buy('items:stellar_lemonade'); player.use('items:stellar_lemonade'); player.inventory.equip('items:maiden_kukri');
+    player.setHealth(35); player.earn(240); player.buy('items:stellar_lemonade'); player.use('items:stellar_lemonade'); player.toggleEquipment('items:maiden_kukri');
     engine.saves.save('slot_1');
     engine.saves.newGame();
     assert.deepEqual([player.health, player.money, player.inventory.equipped('weapon'), player.status.active('player').length], [100, 100, null, 0]);

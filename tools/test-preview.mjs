@@ -184,8 +184,28 @@ test('the touch HUD moves and aims independently, and only an armed sniper relea
         const right = { id: 2, x: Math.round(a.x + a.width / 2), y: Math.round(a.y + a.height / 2) };
         const left = { id: 1, x: Math.round(m.x + m.width / 2), y: Math.round(m.y + m.height / 2) };
         const walked = { ...left, x: left.x + 38 }, aimed = { ...right, y: right.y - 33 }, armed = { ...right, y: right.y - 73 };
+        const button = id => page.locator(`[data-ui="hud"] [data-ui-item="${id}"]`);
+        await button('pause_button').tap();
+        await page.locator('[data-ui="pause"] [data-ui-item="inventory"]').tap();
+        const rifle = page.locator('[data-ui="pause.inventory"] [data-ui-item="inventory_items.1"]');
+        await rifle.tap();
+        await page.waitForFunction(() => previewPlayer.inventory.equipped('weapon') === 'items:sniper_sara');
+        assert.equal(await rifle.getAttribute('aria-pressed'), 'true');
+        await rifle.tap();
+        await page.waitForFunction(() => previewPlayer.inventory.equipped('weapon') === null);
+        await rifle.tap();
+        await page.waitForFunction(() => previewPlayer.inventory.equipped('weapon') === 'items:sniper_sara');
+        await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+        await page.waitForFunction(() => !preview.paused && preview.basement.elements.getEntities().some(e => e.template_id === 'weapons:sniper_sara'));
+        await button('touch_sneak').tap();
+        await page.waitForFunction(() => previewMoves.sneaking);
+        await button('touch_sneak').tap();
+        await page.waitForFunction(() => !previewMoves.sneaking);
+        await button('touch_night_vision').tap();
+        await page.waitForFunction(() => preview.ui.getValue('night_vision'));
+        await button('touch_night_vision').tap();
+        await page.waitForFunction(() => !preview.ui.getValue('night_vision'));
         await page.evaluate(() => {
-            preview.ui.setValue('preview_weapon', 'sniper_sara');
             window.previewFlashes = 0;
             preview.basement.physics.on('entityRegistered', ({ entity }) => {
                 if (entity.template_id === 'weapons:flash') window.previewFlashes++;
@@ -198,6 +218,7 @@ test('the touch HUD moves and aims independently, and only an armed sniper relea
             const controls = preview.basement.controls;
             return controls.direction('move')[0] > .3 && controls.direction('aim')[1] < -.2;
         });
+        await page.waitForFunction(() => previewPlayer.entity.motor.intent?.speed === 175);
         assert.equal(await aim.getAttribute('data-stick-state'), 'aiming');
         await touch('touchMove', [walked, armed]);
         assert.equal(await aim.getAttribute('data-stick-state'), 'armed');
@@ -209,6 +230,12 @@ test('the touch HUD moves and aims independently, and only an armed sniper relea
         await touch('touchMove', [armed]);
         await touch('touchEnd', []);
         await page.waitForFunction(() => window.previewFlashes === 1);
+        await button('touch_quick_draw').tap();
+        await page.waitForFunction(() => previewSights.quick.armed);
+        await touch('touchStart', [right]);
+        await touch('touchMove', [armed]);
+        await touch('touchEnd', []);
+        await page.waitForFunction(() => window.previewFlashes === 2);
         await page.evaluate(() => preview.ui.open('pause'));
         await aim.waitFor({ state: 'hidden' });
         assert.deepEqual(errors, []);

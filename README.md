@@ -13,6 +13,11 @@ Unzip it with your Files app, then open `DFAB V8.html` in Chrome.
 ### The new engine: `DFAB Preview.html`
 `DFAB Preview.html` runs the new engine (`src/engine/`) on the game's data (`src/game/data/`). It is not the game yet: no story or combat. It has classic's title menu (Story of 949 starts a new game in her apartment), saves (three cards in the pause menu and a quiet autosave when the page goes to the background), her health, money and an inventory, and the vending drinks' effects on the HUD; the rest is the maps to walk. Pick any of the 21 maps from the bar along the top, walk with **WASD** or the arrows at 1.4 m/s (**Shift** walks fast, 1.8 times as fast; with a weapon picked, **H** puts it away and draws it again, and aiming draws it), and press **E** on an exit's mat to travel through it: the Silver Queen apartment and the city lead to each other. The city's streets are alive: cars keep to their lanes and stop at the lights, and people walk the pavements and cross in the walk. The bar also sets the time of day (☀ ◐ ☾, ⏩ runs the clock fast), the weather, the zoom (**+** and **−**) and the renderer (Canvas or WebGL), and shows the frame rate. A gamepad works (left stick, **A** to use an exit, **RB** to run, **X** to holster or draw), and on a phone the left half of the screen is a stick and **USE** takes an exit. It is one file that works offline, like V8. It is built from `tools/preview/` with `node tools/build-preview.mjs`; rebuild it after changing the engine or the data.
 
+In the engine preview, open **Pause → Inventory** and select a weapon to equip it. Select it again to unequip it.
+On touch, the movement wheel reaches 3.5 m/s at full deflection. The HUD offers **Flit**, **Sneak**, **Booster**,
+**Holster / Draw**, **Night Vision**, **Scope**, **Quick Draw**, **Attack** and **Use**. To quick-draw on touch,
+tap **Quick Draw**, then aim past the right wheel’s ring and release.
+
 ## Quick draw
 Hold **Holster/Draw** for about half a second with a firearm equipped. Drag the fire stick past its ring and release to draw, fire once, and reholster. Drag back inside the ring to cancel. The button shows recovery time; tap it to return to regular drawn fire. Menus and pause preserve the mode but cancel the armed shot, requiring a fresh aim and release. On desktop, aim with the left mouse button held and release to shoot.
 

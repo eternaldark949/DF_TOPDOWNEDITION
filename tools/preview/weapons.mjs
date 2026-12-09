@@ -61,7 +61,7 @@ export function previewWeapons(engine, registry, person) {
     const aimDirection = () => released ?? controls.direction('aim');
     const melee = () => held?.get('effect') === 'slash' || held?.get('effect') === 'strike';
     const bladeClip = () => held?.get('swing_trail') ? held.get('attack_clip', 'slash') : null;
-    const firesOnRelease = () => Boolean(held?.get('fire_on_release'));
+    const firesOnRelease = () => Boolean(quick?.armed || held?.get('fire_on_release'));
 
     function equip(id) {
         attack = null;
@@ -238,7 +238,11 @@ export function previewWeapons(engine, registry, person) {
             wanted = ui.getValue('preview_weapon');
             // a different weapon: the one in hand goes away first
             const stage = hands.stage;
-            if (wanted !== selection) { if (stage !== 'holstered' && stage !== 'empty') hands.stow(); else equip(wanted); }
+            if (wanted !== selection) {
+                quick?.cancel();
+                if (stage !== 'holstered' && stage !== 'empty') hands.stow();
+                else equip(wanted);
+            }
             if (held && wanted === selection && controls.justActivated('holster')) stage === 'drawn' || stage === 'drawing' || stage === 'reaching' ? hands.stow() : hands.draw();
             requested ||= controls.justActivated('preview_fire');
             const aiming = aimDirection().some(Boolean);
@@ -246,8 +250,8 @@ export function previewWeapons(engine, registry, person) {
             // aiming or attacking with the weapon put away draws it
             // armed for a quick draw, a press is its release (quick-draw.mjs): the gun stays put until then
             if (quick?.armed) {
-                if (requested && quick.phase === 'ready') quick.request(facingNow());
-                requested = false; hands.aim(false);
+                if ((requested || released) && quick.phase === 'ready') quick.request(facingNow());
+                requested = false; released = null; hands.aim(false);
                 return;
             }
             if (held && wanted === selection && (aiming || attackHeld || requested) && (stage === 'holstered' || stage === 'releasing' || stage === 'stowing')) hands.draw();

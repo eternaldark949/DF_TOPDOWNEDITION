@@ -14,7 +14,8 @@ export function previewSights(engine, { entity, weapons, notify }) {
     const nv = nightVision({ engine });
     nv.on('night_vision', ({ on }) => notify?.(on ? 'NIGHT VISION: ON' : 'NIGHT VISION: OFF'));
     const aiming = () => weapons.aimDirection().some(Boolean);
-    const sight = scope({ engine, entity, scoping: () => weapons.sniper && (controls.active('scope') || aiming()), shot: () => weapons.shot() });
+    let scopeOn = false;
+    const sight = scope({ engine, entity, scoping: () => weapons.sniper && (scopeOn || controls.active('scope') || aiming()), shot: () => weapons.shot() });
     const quick = weapons.quickDrawWith(hands => quickDraw({ engine, ...hands }));
     quick.on('armed', () => notify?.('QUICK DRAW: PRESS F TO DRAW AND FIRE'));
     quick.on('recovering', () => notify?.('QUICK DRAW: RECOVERING'));
@@ -43,6 +44,8 @@ export function previewSights(engine, { entity, weapons, notify }) {
     engine.registerSystem('preview_sights', {
         beforePhysics() {
             if (controls.justActivated('night_vision')) nv.toggle();
+            if (!weapons.sniper) scopeOn = false;
+            else if (controls.justActivated('toggle_scope')) scopeOn = !scopeOn;
             if (controls.justActivated('quick_draw')) quick.armed ? quick.cancel() : weapons.gun ? quick.arm() : notify?.('QUICK DRAW NEEDS A GUN');
         },
         afterPhysics() {
@@ -60,7 +63,7 @@ export function previewSights(engine, { entity, weapons, notify }) {
                 camera.follow(entity, { offset: lean, smoothing: .12, snap: false });
             }
         },
-        levelLeaving() { if (veil && !veil.destroyed) veil.destroy(); veil = null; drawn = false; lean = [0, 0]; }
+        levelLeaving() { if (veil && !veil.destroyed) veil.destroy(); veil = null; drawn = false; lean = [0, 0]; scopeOn = false; }
     });
-    return { nv, sight, quick };
+    return { nv, sight, quick, get scopeOn() { return scopeOn; } };
 }

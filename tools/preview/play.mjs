@@ -24,7 +24,10 @@ import { gameFlow } from '../../src/game/mechanics/game-flow.mjs';
 
 const KEYMAP = {
     move_left: ['a', 'ArrowLeft'], move_right: ['d', 'ArrowRight'], move_up: ['w', 'ArrowUp'], move_down: ['s', 'ArrowDown'],
-    preview_fire: ['f'], preview_spawn: ['g'], preview_heavy: ['b'], preview_hazard: ['j'], preview_drone: ['n'], preview_wardens: ['m'], preview_hunters: ['k'], sneak: ['c', 'gamepadLStickButton'], flit: ['q', 'gamepadLBumper'], booster: ['r', 'gamepadDLeft'], holster: ['h', 'gamepadX'], night_vision: ['v', 'gamepadDRight'], scope: ['x'], quick_draw: ['z', 'gamepadRStickButton'], aim_fire: ['touchAimFire', 'gamepadRTrigger'],
+    preview_fire: ['f', 'touchAttack'], preview_spawn: ['g'], preview_heavy: ['b'], preview_hazard: ['j'], preview_drone: ['n'], preview_wardens: ['m'], preview_hunters: ['k'],
+    sneak: ['c', 'gamepadLStickButton', 'touchSneak'], flit: ['q', 'gamepadLBumper', 'touchFlit'], booster: ['r', 'gamepadDLeft', 'touchBooster'],
+    holster: ['h', 'gamepadX', 'touchHolster'], night_vision: ['v', 'gamepadDRight', 'touchNightVision'], scope: ['x'], toggle_scope: ['touchScope'],
+    quick_draw: ['z', 'gamepadRStickButton', 'touchQuickDraw'], aim_fire: ['touchAimFire', 'gamepadRTrigger'],
     interact: ['e', 'Enter', 'space', 'gamepadA', 'gamepadY', 'touchInteract'],
     run: ['Shift', 'gamepadRBumper'], pause: ['Escape', 'gamepadStart'], phone: ['p', 'gamepadBack'], zoom_in: ['=', '+', 'gamepadDUp'], zoom_out: ['-', '_', 'gamepadDDown']
 };
@@ -36,7 +39,11 @@ export async function bootPreview({ libraries, hud }) {
     const maps = libraries.filter(l => l.resources?.map?.kind === 'map').map(l => ({ id: l.library_id, label: l.resources.map.label ?? l.library_id }));
     const engine = new gameEngine({
         asset_library: registry, time: registry.getResource('time:city_clock'), weather: registry.getResource('weather:city_weather'),
-        controls: { keymap: KEYMAP, vectors: { move: { gamepad: 'left', touch: 'move', dead_zone: .15 }, aim: { gamepad: 'right', touch: 'aim', dead_zone: .08 } } },
+        controls: { keymap: KEYMAP, vectors: {
+            move: { gamepad: 'left', touch: 'move', dead_zone: .15 },
+            touch_move: { touch: 'move', dead_zone: .15 },
+            aim: { gamepad: 'right', touch: 'aim', dead_zone: .08 }
+        } },
         camera: { zoom: 1 },
         // Saves go to the page's own storage, under a prefix of their own (a page that cannot keep any keeps them in memory).
         saves: { storage: pageStorage(), prefix: 'dfab.preview.saves' },
@@ -93,6 +100,7 @@ export async function bootPreview({ libraries, hud }) {
     let zoom = 3, place = '';
     const ATTACK_WALK = .6;   // striking or shooting, it walks this much slower: a shorter, steadier step
     const WALK = 70;   // px/s: a 1.4 m/s walk; holding run walks 1.8 times as fast (2.5 m/s, a brisk walk)
+    const TOUCH_PACE = 2.5;
 
     // The screens: the game's main menu, pause menu and its pages and HUD, all data (src/game/data/libraries/screens.json).
     // The preview hands them live values by name and hears what they set and ask for.
@@ -119,7 +127,12 @@ export async function bootPreview({ libraries, hud }) {
     ui.setValue('options', { sound: true, music_volume: .7, footsteps: true, time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 2, dev_bar: true, film_grain: !!grain, finisher: 'full' });
     ui.setGrain(grain);
     engine.audio.setLevel('music', .7);
-    ui.setValue('preview_weapon', 'none');
+    const equippedWeapon = () => player.inventory.equipped('weapon');
+    const syncWeapon = () => ui.setValue('preview_weapon', equippedWeapon()?.slice('items:'.length) ?? 'none');
+    syncWeapon();
+    player.inventory.on('change', change => {
+        if (change.restored || change.slot === 'weapon' || (change.count === 0 && change.id === `items:${ui.getValue('preview_weapon')}`)) syncWeapon();
+    });
     const weapons = previewWeapons(engine, registry, person);
     engine.registerSystem('preview_weapons', weapons);
     // Who fights back (enemies.mjs): G brings a ganger in, N a drone (lancer, grappler, seer in turn), M the Sanctum's three wardens, K a hunter (then an alpha, the Demoness and Lilitu's duel), `?enemies=N` brings N on every map. She is on her own team;
@@ -148,7 +161,12 @@ export async function bootPreview({ libraries, hud }) {
     // The finisher (finisher.mjs): a boss's death or a stylish kill of hers slows time while the camera goes to the body, then to her.
     globalThis.previewFinisher = previewFinisher(engine, { entity: person.entity, forces: foes.forces, moves, weapons });
     // Her sights (sights.mjs, quick-draw.mjs): V night vision, X a sniper's scope, Z a quick draw (F its release).
-    globalThis.previewSights = previewSights(engine, { entity: person.entity, weapons, notify: words => loot.notify(words) });
+    const sights = previewSights(engine, { entity: person.entity, weapons, notify: words => loot.notify(words) });
+    globalThis.previewSights = sights;
+    ui.provide('weapon_controls', () => ({
+        holster: weapons.hands.items.length > 0, stowed: weapons.hands.stage === 'holstered',
+        gun: weapons.gun, sniper: weapons.sniper, scope: sights.scopeOn, quick_draw: sights.quick.armed
+    }));
     globalThis.previewEnemies = { ...foes, hazards, tryHazard, bringHere: (distance, id, options) => foes.bring(person.entity, distance, id, options) };   // (for the preview's tests and the console)
     const crowd = Math.min(12, Number(new URLSearchParams(location.search).get('enemies')) || 0);
     let bringOnEntry = 0, downFor = null;
@@ -170,8 +188,13 @@ export async function bootPreview({ libraries, hud }) {
     const showWorld = () => { ui.setValue('options.time_speed', engine.time.state().speed); ui.setValue('options.weather', engine.weather.state); };
     saves.on('loaded', showWorld); saves.on('new_game', showWorld);
     ui.on('search_lost_property', () => { if (!engine.paused && !busy) loot.search(); });
-    // The inventory page: a drink is drunk (its effect starts, and shows on the HUD); it ends with a word, as classic's did.
-    ui.on('use_item', ({ data }) => { if (data?.id && player.use(data.id)) loot.notify(player.inventory.item(data.id).name.toUpperCase()); });
+    ui.on('use_item', ({ data }) => {
+        const id = data?.id;
+        if (!id || !player.inventory.has(id)) return;
+        const item = player.inventory.item(id);
+        if (item.slot) player.toggleEquipment(id);
+        else if (player.use(id)) loot.notify(item.name.toUpperCase());
+    });
     player.on('status_ended', ({ effect }) => { if (effect.ends) loot.notify(effect.ends); });
     // The title screen, New Game, the save cards and the autosave (the game's flow); maps load through the page's fade.
     const flow = gameFlow({ engine, entity: person.entity, maps: maps.map(map => map.id), travel: (level, snapshot) => go(level, snapshot),
@@ -219,7 +242,9 @@ export async function bootPreview({ libraries, hud }) {
             if (controls.justActivated('preview_hunters')) foes.bring(person.entity, 300, HUNTERS[hunters++ % HUNTERS.length]);
             if (controls.justActivated('preview_drone')) foes.bring(person.entity, 240, 'enemies:drone', { variant: DRONES[drones++ % DRONES.length] });
             for (; bringOnEntry > 0; bringOnEntry--) foes.bring(person.entity, 220 + 60 * bringOnEntry);
-            const [x, y] = downFor === null ? controls.direction('move') : [0, 0], fast = controls.active('run') && !moves.sneaking ? 1.8 : 1;
+            const [x, y] = downFor === null ? controls.direction('move') : [0, 0];
+            const [touchX, touchY] = controls.direction('touch_move');
+            const onWheel = (x !== 0 || y !== 0) && x === touchX && y === touchY;
             if (downFor === null) {
                 if (controls.justActivated('sneak')) moves.sneak();
                 if (controls.justActivated('flit')) moves.flit(x || y ? Math.atan2(y, x) : person.entity.rotation);
@@ -227,6 +252,7 @@ export async function bootPreview({ libraries, hud }) {
             }
             const aim = weapons.aimDirection(), aiming = aim.some(Boolean);
             const motor = person.entity.motor;
+            const fast = onWheel ? TOUCH_PACE : controls.active('run') && !moves.sneaking ? 1.8 : 1;
             motor.setMovement([x, y], { speed: player.value('speed', WALK) * fast * moves.pace() * (weapons.attacking ? ATTACK_WALK : 1), face_movement: !aiming, turn_speed: person.turn_speed });
             if (aiming) motor.lookInDirection(aim, { turn_speed: 60 });
             else if (motor.facing) motor.clearFacing();
@@ -289,7 +315,6 @@ export async function bootPreview({ libraries, hud }) {
         setSpeed: k => { engine.time.setSpeed(k); ui.setValue('options.time_speed', k); },
         setWeather: (state, intensity) => { engine.weather.set(state, intensity); ui.setValue('options.weather', state); },
         zoom: d => setZoom(zoom + d),
-        button: element => controls.touch.button(element, 'touchInteract'),
         clock: () => engine.time.text(),
         weather: () => ({ state: engine.weather.state, intensity: engine.weather.intensity }),
         where: () => person.entity.position,
