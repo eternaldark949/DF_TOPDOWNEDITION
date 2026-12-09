@@ -631,4 +631,6 @@ The world emits `animationMarker` after simulation with `{body,entity,layer,clip
 
 Existing `attachBody(child,{parent_body,rig_anchor:'hand_r',local_position:[0,0],local_rotation:0,combine_mass:false})` can bind a real body to a named rig anchor. `local_position`/`local_rotation` are offsets from that anchor. `setAttachmentPose` changes those offsets. `getAttachmentState` includes `rig_anchor`, `anchor_offset_position`, `anchor_offset_rotation` and the currently resolved body-relative local transform. The native attachment manager places, interpolates and carries the existing child body, including anchor translation/angular velocity. Optional combined mass uses existing compound mass/inertia calculations; changing the anchor invalidates the parent mass cache. This is a prescribed mount; for a simulated joint chain use `createPhysicalChain`.
 
+Scaling the parent also scales the resolved anchor and its offset. The authored offset in `anchor_offset_position` stays in anchor space.
+
 `savePhysicsState` includes rigs; `loadPhysicsState` validates rigs before replacing the live world and restores them before named-anchor mounts. Older snapshots without rigs continue to load. Removing bodies and clearing the world remove their rigs. Render reads do not advance playback; the application runtime rejects animation mutations from render hooks.

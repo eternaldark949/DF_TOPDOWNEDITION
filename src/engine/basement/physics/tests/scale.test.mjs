@@ -62,3 +62,24 @@ test('scale is saved and loaded with its entity', () => {
     assert.deepEqual(back.scale, [2, 1, 3]); assert.equal(back.height, 120); assert.equal(back.mass, 20);
     back.scaleTo(1); assert.deepEqual(back.collision_shape.dimensions, [20, 10], 'it still knows its rest size'); assert.equal(back.mass, 10);
 });
+
+test('a rig mount scales once with its anchor and preserves the authored offset', () => {
+    const p = new physicsSystem(), parent = p.elements.createEntity(crate({ position: [100, 80], rotation: .5 }));
+    p.rigs.createRig(parent, { definition: { joints: [{ name: 'root' }], anchors: { grip: { joint: 'root', position: [3, 4], rotation: .6 } } } });
+    const item = p.elements.createEntity(crate({ position: [150, 120] }));
+    const offset = [2, 1], turn = .3;
+    parent.attach(item, { rig_anchor: 'grip', at: offset, rotation: turn });
+    for (const scale of [[2, 3, 4], [1, 1, 1]]) {
+        parent.scaleTo(scale);
+        const { matrix, rotation } = p.rigs.getAnchor(parent, 'grip');
+        const expected = [matrix[4] + matrix[0] * offset[0] + matrix[2] * offset[1], matrix[5] + matrix[1] * offset[0] + matrix[3] * offset[1]];
+        const render = item.getRenderState(1);
+        assert.deepEqual(p.getAttachmentState(item).anchor_offset_position, offset);
+        assert.deepEqual(item.world_scale, scale);
+        for (const [i, value] of expected.entries()) {
+            near(item.position[i], value);
+            near(render.position[i], value);
+        }
+        near(render.rotation, rotation + turn);
+    }
+});

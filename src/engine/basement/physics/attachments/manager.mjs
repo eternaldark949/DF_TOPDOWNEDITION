@@ -133,7 +133,12 @@ export class attachmentManager {
     }
     #anchorPose(e,blend=1){
         const anchor=this.world.rigs.getAnchor(e.parent.handle,e.rig_anchor,{world_space:false,blend}),m=anchor.matrix,p=e.anchor_offset_position;
-        return {local_position:[m[0]*p[0]+m[2]*p[1]+m[4],m[1]*p[0]+m[3]*p[1]+m[5]],local_rotation:anchor.rotation+e.anchor_offset_rotation,anchor_height:anchor.height*(this.world.elements.fetchEntity(e.parent.id)?.world_scale?.[2]??1)};
+        const [sx,sy,sz]=this.world.elements.fetchEntity(e.parent.id)?.world_scale??[1,1,1];
+        return {
+            local_position:[(m[0]*p[0]+m[2]*p[1]+m[4])*sx,(m[1]*p[0]+m[3]*p[1]+m[5])*sy],
+            local_rotation:Math.atan2(m[1]*sy,m[0]*sx)+e.anchor_offset_rotation,
+            anchor_height:anchor.height*sz
+        };
     }
     #refreshAnchor(e){
         if(e.rig_anchor===null)return;

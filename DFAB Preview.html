@@ -3174,13 +3174,16 @@ class gameElements {
         const span = r.auto_span ? this.#posedSpan(r) : r.rest.height_span;
         r.world_scale = next;
         this.world.updateBody(r.body, sizedBody({ ...r.rest, height_span: span }, next, r.mass_scales));
-        if (previous.some((v, i) => v !== next[i])) { this.world.rigs._rescale(r.body); this.world._rescaleCloths(r.body, previous, next); }   // physical chains are rebuilt and cloths resized at the new size
+        if (previous.every((v, i) => v === next[i])) return;
+        this.world.rigs._rescale(r.body);
+        this.world._rescaleCloths(r.body, previous, next);
         for (const child of entity.children) {
             const mount = this.world.getAttachmentState(child.body);
-            if (mount) this.world.setAttachmentPose(child.body, { local_position: [mount.local_position[0] * next[0] / previous[0], mount.local_position[1] * next[1] / previous[1]] });
+            // Rig mounts already apply scale when resolving the anchor. Their authored offsets stay in anchor space.
+            if (mount?.rig_anchor === null) this.world.setAttachmentPose(child.body, { local_position: [mount.local_position[0] * next[0] / previous[0], mount.local_position[1] * next[1] / previous[1]] });
             this._refit(child, next);
         }
-        if (previous.some((v, i) => v !== next[i])) this.world._emit('entityScaled', { body: r.body, entity, scale: [...next], previous: [...previous] });
+        this.world._emit('entityScaled', { body: r.body, entity, scale: [...next], previous: [...previous] });
     }
     _requireLive(entity) {
         const r = entityRecord(entity);
@@ -4162,7 +4165,12 @@ class attachmentManager {
     }
     #anchorPose(e,blend=1){
         const anchor=this.world.rigs.getAnchor(e.parent.handle,e.rig_anchor,{world_space:false,blend}),m=anchor.matrix,p=e.anchor_offset_position;
-        return {local_position:[m[0]*p[0]+m[2]*p[1]+m[4],m[1]*p[0]+m[3]*p[1]+m[5]],local_rotation:anchor.rotation+e.anchor_offset_rotation,anchor_height:anchor.height*(this.world.elements.fetchEntity(e.parent.id)?.world_scale?.[2]??1)};
+        const [sx,sy,sz]=this.world.elements.fetchEntity(e.parent.id)?.world_scale??[1,1,1];
+        return {
+            local_position:[(m[0]*p[0]+m[2]*p[1]+m[4])*sx,(m[1]*p[0]+m[3]*p[1]+m[5])*sy],
+            local_rotation:Math.atan2(m[1]*sy,m[0]*sx)+e.anchor_offset_rotation,
+            anchor_height:anchor.height*sz
+        };
     }
     #refreshAnchor(e){
         if(e.rig_anchor===null)return;
