@@ -18,6 +18,11 @@ On touch, the movement wheel reaches 3.5 m/s at full deflection. The HUD offers 
 **Holster / Draw**, **Night Vision**, **Scope**, **Quick Draw**, **Attack** and **Use**. To quick-draw on touch,
 tap **Quick Draw**, then aim past the right wheel’s ring and release.
 
+Open **Pause → Map** or **UMaps** on the in-game phone. Tap a charted spot to pin it, drag to pan, and use pinch,
+the mouse wheel, or the zoom buttons to zoom. On a controller, pan with the right stick and select **Pin center**
+with the usual menu controls. The HUD minimap shows your active pin and route. If the pin is on another map,
+guidance points to the next exit. Discovered maps, rooms, and your pin are included in saves.
+
 ## Quick draw
 Hold **Holster/Draw** for about half a second with a firearm equipped. Drag the fire stick past its ring and release to draw, fire once, and reholster. Drag back inside the ring to cancel. The button shows recovery time; tap it to return to regular drawn fire. Menus and pause preserve the mode but cancel the armed shot, requiring a fresh aim and release. On desktop, aim with the left mouse button held and release to shoot.
 

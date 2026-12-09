@@ -48,10 +48,10 @@ test('the preview boots, loads every map and travels between the apartment and t
         await page.click('[data-ui-item="story_747_text"]'); await page.waitForFunction(() => preview.ui.getValue('title.notice') === 'TIMELINE 747 LOCKED.');
         await page.click('[data-ui-item="story_949_text"]'); await page.waitForFunction(() => !preview.ui.isOpen('main') && !previewFlow.busy);
         assert.deepEqual(await screens(), { stack: ['hud'], paused: false, input: 'gameplay' });
-        // Escape pauses into the pause menu; down four times reaches Settings past Save, Load and Inventory (inactive items are skipped), Enter opens it, and Escape twice returns to play.
+        // Escape pauses into the pause menu. Settings comes after Save, Load, Inventory and Map.
         await page.keyboard.press('Escape'); await page.waitForFunction(() => preview.ui.isOpen('pause'));
         assert.deepEqual(await screens(), { stack: ['hud', 'pause'], paused: true, input: 'menu' });
-        for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+        for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
         await page.waitForFunction(() => preview.ui.isOpen('pause.settings'));
         const sky = await page.evaluate(() => preview.weather.state);
         await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');   // Weather: one choice on
@@ -133,10 +133,29 @@ test('the preview boots, loads every map and travels between the apartment and t
         const go = id => page.evaluate(async id => { const s = document.getElementById('maps'); s.value = id; s.dispatchEvent(new Event('change')); while (preview.active_level?.level_id !== id) await new Promise(r => setTimeout(r, 50)); }, id);
         const put = at => page.evaluate(at => { const e = preview.basement.elements.getEntities({ kind: 'character' })[0]; preview.basement.physics.updateBody(e, { position: at }); }, at);
         const until = (test, ms = 30000) => page.waitForFunction(test, null, { timeout: ms });
-        await go('apt_949'); await put([700, 880]);
+        await go('apt_949');
+        await page.keyboard.press('Escape');
+        await page.locator('[data-ui="pause"] [data-ui-item="map"]').click();
+        const chart = page.locator('[data-ui="pause.map"] canvas');
+        await chart.waitFor();
+        const chartBounds = await chart.boundingBox();
+        const scale = Math.min((chartBounds.width - 24) / 1400, (chartBounds.height - 24) / 900);
+        // The starting bedroom is charted. The living room remains hidden until entered.
+        await chart.click({ position: { x: chartBounds.width / 2 + 360 * scale, y: chartBounds.height / 2 - 70 * scale } });
+        await until(() => previewGuidance.pin?.map === 'apt_949');
+        await page.click('[data-ui-item="map_clear"]');
+        await until(() => !previewGuidance.pin);
+        await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+        await page.locator('[data-ui-item="mini_map"] canvas').waitFor();
+        await page.evaluate(() => previewGuidance.setPin('sdc', [430, 1080], 'City waypoint'));
+        await until(() => previewGuidance.guide?.exit?.target === 'sdc');
+        await put([700, 880]);
         await until(() => document.getElementById('prompt').classList.contains('show'));
         assert.equal((await state()).prompt, 'Exit to City');
         await page.keyboard.press('e'); await until(() => preview.active_level?.level_id === 'sdc');
+        await until(() => previewGuidance.guide?.points.length > 1 && !previewGuidance.guide.exit);
+        assert.equal(await page.evaluate(() => previewGuidance.pin.label), 'City waypoint');
+        await page.evaluate(() => previewGuidance.clearPin());
         const outside = await state();
         assert.ok(Math.abs(outside.at[0] - 327.5) < 2 && outside.at[1] > 980 && outside.at[1] < 1100, `out of the Silver Queen's door onto the street (${outside.at})`);
         assert.equal(outside.prompt, null, 'the apartment\'s exit prompt went with the apartment');

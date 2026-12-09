@@ -20,6 +20,8 @@ import { lostProperty, checkLostProperty } from './lost-property.mjs';
 import { webStorage, memoryStorage } from '../../src/engine/basement/saves/index.mjs';
 import { humanoid, objectPacket } from '../../src/engine/penthouse/index.mjs';
 import { previewWardrobe } from './wardrobe.mjs';
+import { mountMap } from './map.mjs';
+import { mapGuidance } from '../../src/game/mechanics/map-guidance.mjs';
 import { webAudioBackend } from '../../src/engine/basement/audio/index.mjs';
 import { playerState } from '../../src/game/mechanics/player-state.mjs';
 import { gameFlow } from '../../src/game/mechanics/game-flow.mjs';
@@ -121,6 +123,9 @@ export async function bootPreview({ libraries, hud }) {
     const travel = new travelSystem({ get_travellers: () => [person.entity] });
     // Her health, money, what she carries and the effects on her (the game's player state, kept in every save).
     const player = playerState({ engine, entity: person.entity });
+    const guidance = mapGuidance({ engine, maps, traveller: () => ({ body: person.entity }) });
+    mountMap({ engine, guidance, player: person.entity });
+    globalThis.previewGuidance = guidance;
     const loot = lostProperty({ engine, walker: person.entity, wallet: player, canInteract: () => !travel.exit?.available });
     globalThis.previewPlayer = player;   // (for the preview's tests and the console)
     ui.provide('place', () => place).provide('clock', () => engine.time.text()).provide('weather', () => titled(engine.weather.state));
