@@ -23896,6 +23896,29 @@ function impactFeedback({ listener, camera, rumble, profile, reducedMotion = () 
 }
 
 };
+__defs["tools/preview/haptics.mjs"] = function (__exports, __req) {
+Object.defineProperties(__exports, { "impactHaptics": { get: () => impactHaptics, enumerable: true } });
+// Prefer the controller when it has a rumble actuator. A phone's browser can vary pulse length,
+// so use the duration the impact already assigns to its strength.
+function impactHaptics(gamepad, device = globalThis.navigator) {
+    const controller = (ms, strength) => gamepad.rumble(ms, strength);
+    const phone = ms => device?.vibrate?.(Math.round(ms));
+    let lastOutput;
+
+    return (ms, strength) => {
+        if (!ms) {
+            lastOutput?.(0, 0);
+            lastOutput = undefined;
+            return;
+        }
+        const output = typeof gamepad.pad?.vibrationActuator?.playEffect === 'function' ? controller : phone;
+        if (lastOutput && lastOutput !== output) lastOutput(0, 0);
+        output(ms, strength);
+        lastOutput = output;
+    };
+}
+
+};
 __defs["src/game/mechanics/hazards.mjs"] = function (__exports, __req) {
 Object.defineProperties(__exports, { "readHazard": { get: () => readHazard, enumerable: true }, "hazardField": { get: () => hazardField, enumerable: true } });
 // HAZARDS: what bosses leave on the floor and throw, after classic's boss-hazards.js. Each one is a `hazard` record
@@ -24605,6 +24628,7 @@ const { previewFinisher } = __req("tools/preview/finisher.mjs");
 const { previewSights } = __req("tools/preview/sights.mjs");
 const { combatMarks } = __req("src/game/mechanics/marks.mjs");
 const { impactFeedback } = __req("src/game/mechanics/impact-feedback.mjs");
+const { impactHaptics } = __req("tools/preview/haptics.mjs");
 const { hazardField } = __req("src/game/mechanics/hazards.mjs");
 const { lostProperty, checkLostProperty } = __req("tools/preview/lost-property.mjs");
 const { webStorage, memoryStorage } = __req("src/engine/basement/saves/index.mjs");
@@ -24715,7 +24739,7 @@ async function bootPreview({ libraries, hud }) {
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
     const feedback = impactFeedback({
         listener: person.entity, camera, profile: registry.getResource('combat:impact_feedback'),
-        rumble: (ms, strength) => controls.gamepad.rumble(ms, strength), reducedMotion: () => motion.matches
+        rumble: impactHaptics(controls.gamepad), reducedMotion: () => motion.matches
     });
     const weapons = previewWeapons(engine, registry, person, { onShot: feedback.recoil });
     engine.registerSystem('preview_weapons', weapons);

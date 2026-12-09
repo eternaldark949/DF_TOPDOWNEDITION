@@ -14,6 +14,7 @@ import { previewFinisher } from './finisher.mjs';
 import { previewSights } from './sights.mjs';
 import { combatMarks } from '../../src/game/mechanics/marks.mjs';
 import { impactFeedback } from '../../src/game/mechanics/impact-feedback.mjs';
+import { impactHaptics } from './haptics.mjs';
 import { hazardField } from '../../src/game/mechanics/hazards.mjs';
 import { lostProperty, checkLostProperty } from './lost-property.mjs';
 import { webStorage, memoryStorage } from '../../src/engine/basement/saves/index.mjs';
@@ -124,7 +125,7 @@ export async function bootPreview({ libraries, hud }) {
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
     const feedback = impactFeedback({
         listener: person.entity, camera, profile: registry.getResource('combat:impact_feedback'),
-        rumble: (ms, strength) => controls.gamepad.rumble(ms, strength), reducedMotion: () => motion.matches
+        rumble: impactHaptics(controls.gamepad), reducedMotion: () => motion.matches
     });
     const weapons = previewWeapons(engine, registry, person, { onShot: feedback.recoil });
     engine.registerSystem('preview_weapons', weapons);
