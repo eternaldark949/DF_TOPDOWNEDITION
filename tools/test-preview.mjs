@@ -107,7 +107,8 @@ test('the preview boots, loads every map and travels between the apartment and t
         assert.deepEqual(await wardrobe(), { ...dressed, tail: false, segments: 0 });
         // The phone (P): its NEU.ME app puts a piece on at once, the game still paused, and Escape twice puts the phone away.
         await page.keyboard.press('p'); await page.waitForFunction(() => preview.ui.isOpen('phone'));
-        await page.keyboard.press('Enter'); await page.waitForFunction(() => preview.ui.isOpen('phone.neume'));
+        // UMaps comes first, as classic listed it; NEU.ME is beside it.
+        await page.keyboard.press('ArrowRight'); await page.keyboard.press('Enter'); await page.waitForFunction(() => preview.ui.isOpen('phone.neume'));
         assert.deepEqual(await page.evaluate(() => preview.ui.getValue('wardrobe.tabs').map(t => t.category)), ['outfit', 'wig', 'skin', 'legwear', 'hat', 'jewelry'], 'the tabs with something ready to wear, in the data\'s order');
         const gold = await page.evaluate(() => preview.ui.getValue('wardrobe.cards').findIndex(c => c.id === 'outfit_gold'));
         await page.click(`[data-ui="phone.neume"] [data-ui-item="cards.${gold}"]`);
