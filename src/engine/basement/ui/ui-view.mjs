@@ -43,23 +43,22 @@ export class uiView {
     #style(key, css) { const el = this.#document.createElement('style'); el.dataset.ui = key; el.textContent = css; this.root.prepend(el); return el; }
     /**
      * The film grain (readGrain's record, or null): a layer just under the UI's own, beside it in its parent, so it
-     * lays over whatever the page draws there (the game canvas) by overlay, as classic's did. It is the engine's
-     * grain texture (grainPixels), each pixel `size` CSS pixels, jumped by a CSS animation `fps` times a second
-     * through the offsets the grain effect uses, so the browser's compositor moves it and the game draws nothing.
+     * lays over whatever the page draws there by overlay. It uses the supplied tile and offsets when present.
+     * Each pixel is `size` CSS pixels, and the compositor jumps through the offsets `fps` times a second.
      */
     setGrain(grain) {
         this.#grain?.remove(); this.#grain = null; this.#grainStyle?.remove(); this.#grainStyle = null;
         const parent = this.root.parentNode, doc = this.#document; if (!grain || !parent) return;
-        if (!this.#grainTile) { const c = doc.createElement('canvas'); c.width = c.height = GRAIN_SIZE; const g = c.getContext('2d'); if (!g) return; const data = g.createImageData(GRAIN_SIZE, GRAIN_SIZE); data.data.set(grainPixels()); g.putImageData(data, 0, 0); this.#grainTile = c.toDataURL(); }
-        const side = GRAIN_SIZE * grain.size, cs = doc.defaultView?.getComputedStyle(this.root), z = Number.parseInt(cs?.zIndex, 10), el = doc.createElement('div');
+        if (!grain.tile && !this.#grainTile) { const c = doc.createElement('canvas'); c.width = c.height = GRAIN_SIZE; const g = c.getContext('2d'); if (!g) return; const data = g.createImageData(GRAIN_SIZE, GRAIN_SIZE); data.data.set(grainPixels()); g.putImageData(data, 0, 0); this.#grainTile = c.toDataURL(); }
+        const side = (grain.tile?.pixels ?? GRAIN_SIZE) * grain.size, cs = doc.defaultView?.getComputedStyle(this.root), z = Number.parseInt(cs?.zIndex, 10), el = doc.createElement('div');
         el.className = 'ui-grain'; el.setAttribute('aria-hidden', 'true');
-        Object.assign(el.style, { position: cs?.position === 'fixed' ? 'fixed' : 'absolute', inset: `-${side}px`, pointerEvents: 'none', backgroundImage: `url(${this.#grainTile})`, backgroundSize: `${side}px ${side}px`,
-            backgroundRepeat: 'repeat', imageRendering: 'pixelated', mixBlendMode: 'overlay', opacity: String(grain.amount), willChange: 'transform', ...(Number.isFinite(z) ? { zIndex: String(z - 1) } : {}) });
+        Object.assign(el.style, { position: cs?.position === 'fixed' ? 'fixed' : 'absolute', inset: `-${side}px`, pointerEvents: 'none', backgroundImage: `url(${JSON.stringify(grain.tile?.src ?? this.#grainTile)})`, backgroundSize: `${side}px ${side}px`,
+            backgroundRepeat: 'repeat', imageRendering: grain.tile ? 'auto' : 'pixelated', mixBlendMode: 'overlay', opacity: String(grain.amount), willChange: 'transform', ...(Number.isFinite(z) ? { zIndex: String(z - 1) } : {}) });
         if (grain.fps > 0) {
-            const STEPS = 12, at = k => grainOffset(k, true).map(v => -v * grain.size);
-            const frames = Array.from({ length: STEPS }, (_, k) => `${(k * 100 / STEPS).toFixed(3)}% { transform: translate(${at(k)[0]}px, ${at(k)[1]}px); }`).join(' ');
+            const offsets = grain.offsets ?? Array.from({ length: 12 }, (_, k) => grainOffset(k, true).map(v => -v));
+            const frames = offsets.map(([x, y], k) => `${(k * 100 / offsets.length).toFixed(3)}% { transform: translate(${x * grain.size}px, ${y * grain.size}px); }`).join(' ');
             this.#grainStyle = doc.createElement('style'); this.#grainStyle.dataset.ui = 'grain';
-            this.#grainStyle.textContent = `@keyframes ui-grain { ${frames} } .ui-grain { animation: ui-grain ${(STEPS / grain.fps).toFixed(3)}s steps(1, end) infinite; } @media (prefers-reduced-motion: reduce) { .ui-grain { animation: none; } }`;
+            this.#grainStyle.textContent = `@keyframes ui-grain { ${frames} } .ui-grain { animation: ui-grain ${(offsets.length / grain.fps).toFixed(3)}s steps(1, end) infinite; } @media (prefers-reduced-motion: reduce) { .ui-grain { animation: none; } }`;
             parent.insertBefore(this.#grainStyle, this.root);
         }
         parent.insertBefore(el, this.root); this.#grain = el;

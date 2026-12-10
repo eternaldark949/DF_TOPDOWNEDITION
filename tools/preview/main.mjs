@@ -1,4 +1,4 @@
-// The preview page's own controls: the bar along the top, the exit prompt, the touch use button. It reads the
+// The preview page's own controls: the bar along the top and the exit prompt. It reads the
 // game's libraries from the page (the build put them there) and boots the preview with them.
 import { bootPreview } from './play.mjs';
 
@@ -54,7 +54,6 @@ const hud = {
             } catch (error) { this.error(error); }
         };
         $('prompt').onclick = () => a.take();
-        if (touch) a.button($('use'));
         this.zoomed(a.zoom_now);
         const backend = $('renderer');
         backend.onchange = async () => { backend.blur(); try { backend.value = await a.renderer(backend.value); } catch (e) { this.error(e); backend.value = 'canvas'; } };

@@ -2,6 +2,7 @@
  "library_id": "combat",
  "description": "How fighting marks the world (classic's combat-fx.js and DecalSystem, reference/classic/engine/combat-fx.js and world/particles-decals.js): blood by kind, and the holes rounds leave. Colours are \"r, g, b\". Read by src/game/mechanics/marks.mjs; the hazards (classic's boss-hazards.js and GAME_DB.enemies.hazards) by src/game/mechanics/hazards.mjs.",
  "resources": {
+  "impact_feedback": {"kind": "impact_feedback", "amplitude": 11, "min_seconds": 0.07, "max_seconds": 0.24, "recoil": 0.28, "surface": 0.34, "nearby_hit": 0.52, "burst": 0.78, "damage_for_full_hit": 35, "reach": 320, "burst_reach": 600},
   "marks": {
    "kind": "combat_marks",
    "seconds": 30,

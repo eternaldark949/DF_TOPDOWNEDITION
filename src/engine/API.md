@@ -359,6 +359,7 @@ Reference: [rendering README](basement/rendering/README.md).
 |---|---|
 | `camera.follow(entity, { offset, smoothing })` / `camera.stopFollowing()` | Tracks an entity |
 | `camera.setView({ position, zoom, rotation })` / `camera.getView()` | Places the camera |
+| `camera.shake({ amplitude, duration, frequency })` / `camera.clearShake()` | Applies or clears a decaying view offset. Amplitude is in logical pixels, duration in real seconds, frequency in Hz |
 | `camera.setBounds(bounds)` | Keeps it inside the map |
 | `camera.screenToWorld(point)` / `camera.worldToScreen(point)` | Converts between screen and world |
 | `camera.inView(entity, { margin })` / `camera.pointInView([x, y], { height })` / `camera.boundsInView(box, { height })` | Is it on screen: an entity's render bounds from its base to its top, a point at a height, a box; they lean with the height view as the drawing does |

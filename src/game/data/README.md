@@ -293,6 +293,12 @@ are the source; edit them, not the classic data.
   (a bleed's drop, within `spread` 8, `size` 1.6 to 3); `hole` (a round's pock at a wall's foot, made up as classic had
   none: `radius` 1.8 in `color` with a chipped `rim`, `debris` 4 chips within `debris_spread` 8 in `debris_color`,
   lasting `seconds` 20). Characters say their kind by their `blood` property.
+  `impact_feedback` (`kind: impact_feedback`, read by `src/game/mechanics/impact-feedback.mjs`, made up as classic had
+  none): one strength from 0 to 1 drives the camera's shake and the controller's rumble. Full strength shakes `amplitude`
+  11 logical pixels, for `min_seconds` 0.07 to `max_seconds` 0.24 as the strength grows. A hit on her is full strength.
+  Firing is `recoil` 0.28, scaled by the weapon's kick. A round striking a surface is `surface` 0.34, another's hit is
+  `nearby_hit` 0.52 at `damage_for_full_hit` 35 damage, and a hazard's burst is `burst` 0.78. All but her own hits and
+  recoil fade with the square of the distance, to nothing at `reach` 320 px (`burst_reach` 600 for bursts).
   The boss hazards, from classic's `GAME_DB.enemies.hazards` (`kind: hazard`, read by `src/game/mechanics/hazards.mjs`,
   each with a `color`): `sigil` (Lilitu's Ember Sigil: radius 58, arms in 1 s, hits 16 and burns 6 a second for 2 s,
   then `fire` at 46), `fire` (46 for 1.6 s, burning 8 a second), `censer` (Vesper's thurible, `thrown`, lands in 0.9 s
@@ -344,13 +350,43 @@ are the source; edit them, not the classic data.
   A wig but the ponytail also gets the shades classic's hair finish moved its colour by, each channel alike: `hair_dark`
   -127, `hair_shade` -76, `hair_deep` -45 (the engine's, for the crown's shadow), `hair_mid` +45 (+28 on hair of luma 0.25 or more), `hair_lift` +80 (+50), `hair_shine` +95 (+60).
 - `libraries/screens.json`: the game's screens for the engine UI, after the classic's look: the main menu (`main`), the pause
-  menu (`pause`) with its pages `pause.settings` and `pause.saves`, the `hud`, the phone (`phone`, opened by the `phone` action or the HUD's M, its apps
+  menu (`pause`) with its pages `pause.settings` and `pause.saves` (a page's Back held at its panel's foot while the list scrolls under it), the `hud`, the phone (`phone`, opened by the `phone` action or the HUD's M, its apps
   as items) and its NEU.ME wardrobe (`phone.neume`: tabs and cards filled from `{wardrobe.tabs}` and `{wardrobe.cards}`, each card's
   swatch read into its style and the worn ones `active`); and the classic's three fonts (Anthropology,
-  Feminine, Brooklyn, from `assets/fonts/`), and its `film_grain` (a fifth strong, grains 1.5 CSS pixels, moving 14 times a
-  second, classic's 192-pixel tile jumped twelve times in 0.84 s), switched by the settings' Film Grain toggle (`options.film_grain`). The settings' Finisher slider (`options.finisher`: Full, Subtle, Off) is read by `src/game/mechanics/finisher.mjs`. Pause items whose systems are not built yet (inventory, map, team, DLC, manual)
-  are there but inactive, and Save Game is live only when `{saves.can_save}` is. The game hands the screens `place`, `clock`,
+  Feminine, Brooklyn, from `assets/fonts/`), and its `film_grain` (a fifth strong: classic's own 192-pixel tile,
+  `assets/images/film-grain.png`, one CSS pixel a grain pixel, jumped through classic's twelve `offsets` in 0.84 s), switched by the settings' Film Grain toggle (`options.film_grain`). The settings' Finisher slider (`options.finisher`: Full, Subtle, Off) is read by `src/game/mechanics/finisher.mjs`. The pause menu's Inventory equips and unequips a weapon (the
+  item's `active` is `{item.equipped}`), its Map opens `pause.map` and the phone's UMaps (classic's 🗺️ on a gold-edged tile, before NEU.ME, as classic ordered them) `phone.maps` (both `map-ui.json`). The HUD has the
+  `mini_map` panel and, on touch, `touch_abilities`: classic's cat's paw, round buttons arced about the fire stick at
+  classic's offsets from its centre (the booster's ✚ and count above it, night vision's 👁️ up and in, flit's ⚡ beside it,
+  HOLSTER out to the right, SNEAK the outer toe) and its action dock's USE above them; the paw dims while she aims, as
+  classic's did. Holster reads `{weapon_controls.holster_label}` (HOLSTER, DRAW, or QUICK while a quick draw is armed). Pause items whose systems are not built yet (team, DLC, manual)
+  are there but inactive, and Save Game is live only when `{saves.can_save}` is. `app_launch` (`kind: app_launch`, read by `tools/preview/app-launch.mjs`) is classic's
+  app-launch.js: a phone app opened within 0.7 s of its icon's tap grows its launch screen out of the icon (its glyph on a
+  tile, its name, a line of light sweeping under it, on a ground lit in its `accents` colour by the app's item id:
+  classic's `#ffc45c` for UMaps, `#ff4fe0` for NEU.ME) over `grow_seconds` 0.34, holds to `splash_seconds` 0.52 and fades
+  over `fade_seconds` 0.34; the icon (and the HUD's M) squishes in with classic's gold tap flash. The phone rises out of
+  the HUD's M button over `rise_seconds` 0.42 (its screen's own transition only fades the shade in, 0.26 s, classic's), and
+  its home screen settles back from a touch larger over `settle_seconds` 0.26 when an app closes. Reduced motion skips them all. The game hands the screens `place`, `clock`,
   `weather`, `player`, `saves` and `wardrobe`, and hears `new_game`, `exit`, `save`, `load`, `wardrobe_wear` and the `options.*` and `wardrobe.*` they set.
+- `libraries/map-ui.json` (library `map_ui`): `phone_maps`, the screen `phone.maps`, classic's phone app UMaps, opened
+  from its icon and shown as a phone panel beside the phone as NEU.ME is: a gold-accented frame with the map's name, the
+  chart opened on her (classic's "You are here"), the pin's detail line, zoom, recentre, pin the centre and clear the pin.
+  `map`, the screen `pause.map`, classic's golden map as one of the menu's screens: the chart full-bleed (`map_canvas`)
+  under classic's shared sidebars, framed in the room they leave. The left sidebar is the menu's nav (classic's
+  FREELANCER_NAV_ITEMS: Story/Missions, Augments, Character, Team, Contacts, Inventory, Map, Equipped, Skills, Collection;
+  Map lit as the page here, Inventory swaps the map for `pause.inventory` (back, then open, so Back leaves the menu
+  rather than bouncing between its pages), the rest inactive until built) over the lilac Back pill (`map_back`, its own
+  item so it never leaves the screen: a short pill in the corner while the sidebar is away);
+  the right is classic's Filter sidebar (its ON/OFF pills, and Missions, Restaurants, Workshops, Home Bases, Pawn
+  Shops/Vendors, Clients, Attractions, Special Events, Danger Zones, Missions alone on at first; the UI value
+  `map_filter`, its events `map_filter` (`data.id`) and `map_filter_all`; no map has those places yet, so it marks
+  nothing for now). On a small screen (700 px wide or 450 tall) both slide away behind classic's diamond handles
+  (`map_nav_toggle`, `map_filters_toggle`, and `map_chart.nav_open` / `filters_open`); an open sidebar's handle rides
+  its edge to close it again, and a tap on the chart closes it before it pins anything. Over the chart, the heading
+  ("Map", ◀ the map's name ▶, the pin's line) and Zoom, Current map, Pin center and Clear pin. It reads `map_chart`
+  (`title`, `detail`, `can_browse`, `can_clear`) and raises `map_prev`, `map_next`, `map_here`, `map_zoom_in`,
+  `map_zoom_out`, `map_pin` and `map_clear`.
+  `src/game/mechanics/map-guidance.mjs` keeps what she has charted and her pin.
 - `libraries/traffic.json`: the city's cars, `sedan` (72 by 40), `suv` (78 by 44) and `sports` (63 by 36), the classic's
   brand sizes, stood at real size by their template `scale` [3.2, 2.25, 3.7] (a sedan 4.6 m long and 1.8 m wide), each extending the engine's `vehicle`: tyres, a body in `$paint` with a `$paint_hi` swage and `$paint_lo` sides,
   the glass cabin set back as the classic's cabin fractions, the roof, mirrors, and headlights and tail lights that glow;

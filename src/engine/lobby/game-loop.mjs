@@ -249,7 +249,7 @@ export class gameLoop {
             this.#phase = 'physics'; this.#step(seconds);
             this.#phase = 'afterPhysics'; this.#played += seconds; this.#time.updateState(seconds); this.#weather.updateState(seconds); this.#damage?.updateState(seconds); this.#decals?.updateState(seconds);
             synchronous(level.afterPhysics, level, [context, seconds]); this.#callSystems('afterPhysics', seconds);this.#world.commitCommands();
-            this.#camera.updateState(seconds);
+            this.#camera.updateState(seconds, seconds / this.#scale);
             return true;
         } catch (error) { this.stop(); throw error; }
         finally { this.#controls.generateGhostImage();this.#phase = 'idle'; }

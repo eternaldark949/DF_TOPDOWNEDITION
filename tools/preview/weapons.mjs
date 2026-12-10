@@ -32,7 +32,7 @@ export function handlingOf(data) {
     return Object.fromEntries(Object.entries({ holster, hold_clip, aim_clip, hold_fade, aim_fade, stance, kick, sway }).filter(([, value]) => value !== undefined));
 }
 
-export function previewWeapons(engine, registry, person) {
+export function previewWeapons(engine, registry, person, { onShot } = {}) {
     const { physics, controls } = engine.basement;
     const { ui } = engine;
     const walker = person.entity, rig = physics.rigs.getRig(walker);
@@ -58,10 +58,11 @@ export function previewWeapons(engine, registry, person) {
     let landing = null;   // a strike on its way: {left, weapon, haymaker}
     let fists = null, takes = null, onFired = null, quick = null;   // (quick: the game's quick draw, once armed it holds the gun)   // the game's knuckles and executions, once the preview has its enemies (fight)
 
+    let toggle = false;
     const aimDirection = () => released ?? controls.direction('aim');
     const melee = () => held?.get('effect') === 'slash' || held?.get('effect') === 'strike';
     const bladeClip = () => held?.get('swing_trail') ? held.get('attack_clip', 'slash') : null;
-    const firesOnRelease = () => Boolean(held?.get('fire_on_release'));
+    const firesOnRelease = () => Boolean(quick?.armed || held?.get('fire_on_release'));
 
     function equip(id) {
         attack = null;
@@ -150,6 +151,7 @@ export function previewWeapons(engine, registry, person) {
         const quickShot = angle !== null;
         const position = quickShot ? [walker.position[0] + Math.cos(angle) * 20, walker.position[1] + Math.sin(angle) * 20] : held.toWorld(muzzle);
         const rotation = quickShot ? angle : held.rotation, elevation = held.world_elevation;
+        if (projectile) onShot?.(held.get('kick', 0));
         engine.audio.playSound(held.get('shot_sound', 'sounds:shoot'), { at: position });
         const look = { values: { color, core } };
         const flash = engine.createEntity({ template: 'weapons:' + effect, position, rotation, elevation, look: { ...look, scale: effect_scale } });
@@ -223,6 +225,8 @@ export function previewWeapons(engine, registry, person) {
         shot() { if (!held) return null; const aim = aimDirection(); return { from: held.toWorld(held.data.muzzle), angle: aim.some(Boolean) ? Math.atan2(aim[1], aim[0]) : walker.rotation }; },
         /** `fn()` on every shot she fires (a finisher is cut short by one). */
         whenFired(fn) { onFired = fn; },
+        /** Puts the weapon away, or draws it, at the next step (the holster key's press, for touch's tap). */
+        toggleHolster() { toggle = true; },
         /** The colour of what she holds (a finisher's glitter), or null. */
         get color() { return held?.get('color') ?? null; },
         /** A blade in hand (an execution's reach and its draw-cut). */
@@ -238,16 +242,21 @@ export function previewWeapons(engine, registry, person) {
             wanted = ui.getValue('preview_weapon');
             // a different weapon: the one in hand goes away first
             const stage = hands.stage;
-            if (wanted !== selection) { if (stage !== 'holstered' && stage !== 'empty') hands.stow(); else equip(wanted); }
-            if (held && wanted === selection && controls.justActivated('holster')) stage === 'drawn' || stage === 'drawing' || stage === 'reaching' ? hands.stow() : hands.draw();
+            if (wanted !== selection) {
+                quick?.cancel();
+                if (stage !== 'holstered' && stage !== 'empty') hands.stow();
+                else equip(wanted);
+            }
+            if (held && wanted === selection && (controls.justActivated('holster') || toggle)) stage === 'drawn' || stage === 'drawing' || stage === 'reaching' ? hands.stow() : hands.draw();
+            toggle = false;
             requested ||= controls.justActivated('preview_fire');
             const aiming = aimDirection().some(Boolean);
             const attackHeld = controls.active('preview_fire') || (aiming && controls.active('aim_fire'));
             // aiming or attacking with the weapon put away draws it
             // armed for a quick draw, a press is its release (quick-draw.mjs): the gun stays put until then
             if (quick?.armed) {
-                if (requested && quick.phase === 'ready') quick.request(facingNow());
-                requested = false; hands.aim(false);
+                if ((requested || released) && quick.phase === 'ready') quick.request(facingNow());
+                requested = false; released = null; hands.aim(false);
                 return;
             }
             if (held && wanted === selection && (aiming || attackHeld || requested) && (stage === 'holstered' || stage === 'releasing' || stage === 'stowing')) hands.draw();

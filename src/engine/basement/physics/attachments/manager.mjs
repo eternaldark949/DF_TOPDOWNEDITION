@@ -81,11 +81,35 @@ export class attachmentManager {
         const e = this.#entry(body); if (!e) throw new Error('Body is not attached');
         const position = changes.local_position === undefined ? undefined : vector(changes.local_position);
         const rotation = changes.local_rotation === undefined ? undefined : number(changes.local_rotation, 'local_rotation');
+        const elevation = changes.local_elevation === undefined ? undefined : number(changes.local_elevation, 'local_elevation', -Infinity);
+        const anchor = changes.rig_anchor;
+        if (anchor !== undefined && anchor !== null) this.world.rigs.getAnchor(e.parent.handle, anchor, { world_space: false });
         pathGeometry.transformPose({ position: e.parent.position, rotation: e.parent.rotation }, { local_position: position ?? e.local_position, local_rotation: rotation ?? e.local_rotation });
         this.world._mutate(() => {
             if (this.#entries.get(e.child.id) !== e) return;
             e.revision++;
-            if(e.rig_anchor!==null){if(position)e.anchor_offset_position=position;if(rotation!==undefined)e.anchor_offset_rotation=rotation;}else{if (position) e.local_position = position; if (rotation !== undefined) e.local_rotation = rotation;}
+            if (anchor !== undefined && anchor !== e.rig_anchor) {
+                if (e.rig_anchor === null) {
+                    e.anchor_offset_position = e.local_position;
+                    e.anchor_offset_rotation = e.local_rotation;
+                } else if (anchor === null) {
+                    e.local_position = e.anchor_offset_position;
+                    e.local_rotation = e.anchor_offset_rotation;
+                }
+                e.rig_anchor = anchor;
+                e.anchor_height = 0;
+                e.previous_anchor_pose = null;
+                e.anchor_velocity = null;
+                e.anchor_spin = 0;
+            }
+            if (elevation !== undefined) e.local_elevation = elevation;
+            if (e.rig_anchor !== null) {
+                if (position) e.anchor_offset_position = position;
+                if (rotation !== undefined) e.anchor_offset_rotation = rotation;
+            } else {
+                if (position) e.local_position = position;
+                if (rotation !== undefined) e.local_rotation = rotation;
+            }
             invalidateMass(e.parent);
             if (!e.pending) { this.#place(e, true); this._syncDescendants(e.child, true); }
         }); return e.child.handle;
@@ -133,7 +157,12 @@ export class attachmentManager {
     }
     #anchorPose(e,blend=1){
         const anchor=this.world.rigs.getAnchor(e.parent.handle,e.rig_anchor,{world_space:false,blend}),m=anchor.matrix,p=e.anchor_offset_position;
-        return {local_position:[m[0]*p[0]+m[2]*p[1]+m[4],m[1]*p[0]+m[3]*p[1]+m[5]],local_rotation:anchor.rotation+e.anchor_offset_rotation,anchor_height:anchor.height*(this.world.elements.fetchEntity(e.parent.id)?.world_scale?.[2]??1)};
+        const [sx,sy,sz]=this.world.elements.fetchEntity(e.parent.id)?.world_scale??[1,1,1];
+        return {
+            local_position:[(m[0]*p[0]+m[2]*p[1]+m[4])*sx,(m[1]*p[0]+m[3]*p[1]+m[5])*sy],
+            local_rotation:Math.atan2(m[1]*sy,m[0]*sx)+e.anchor_offset_rotation,
+            anchor_height:anchor.height*sz
+        };
     }
     #refreshAnchor(e){
         if(e.rig_anchor===null)return;
