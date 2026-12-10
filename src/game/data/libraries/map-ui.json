@@ -1,5 +1,6 @@
 {
  "library_id": "map_ui",
+ "description": "The golden map screen (pause.map), opened from the pause menu's Map and the phone's UMaps. The chart and pin come from src/game/mechanics/map-guidance.mjs; the preview draws them (tools/preview/map.mjs).",
  "resources": {
   "map": {
    "kind": "screen",

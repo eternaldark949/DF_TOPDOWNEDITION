@@ -43,3 +43,28 @@ test('guidance keeps a pin across levels and hands it to the planner for the cur
     step();
     assert.equal(guidance.guide.status, 'arrived');
 });
+
+test('on a street map a far pin the roads cannot reach is a bearing, without a field search', () => {
+    const maps = [{ id: 'city', label: 'City', size: [9000, 9000], streets: {} }];
+    const trace = [];
+    const engine = {
+        directory: { assets: { getResource: qualified => maps.find(map => qualified === map.id + ':map') } },
+        basement: { physics: { navigation: {
+            findPath: ({ to }) => { trace.push('field'); return { points: [[20, 20], to], length: 1 }; },
+            roads: { findRoute: () => { trace.push('roads'); return null; } }
+        } } },
+        saves: { section() {}, on() {} },
+        registerSystem(_name, system) { this.guidance = system; }
+    };
+    const body = { position: [20, 20] };
+    const guidance = mapGuidance({ engine, maps, traveller: () => ({ mode: 'foot', body }) });
+    engine.guidance.levelEntered(null, { level_id: 'city' });
+    guidance.setPin('city', [8000, 8000]);
+    engine.guidance.afterPhysics(null, 1);
+    assert.deepEqual(trace, ['roads']);
+    assert.equal(guidance.guide.status, 'bearing');
+    assert.ok(guidance.guide.approximate);
+    guidance.setPin('city', [400, 300]);
+    engine.guidance.afterPhysics(null, 1);
+    assert.deepEqual(trace, ['roads', 'field'], 'a near pin still gets the field\'s route');
+});

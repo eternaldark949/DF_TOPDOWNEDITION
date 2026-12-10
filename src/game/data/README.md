@@ -279,6 +279,12 @@ are the source; edit them, not the classic data.
   (a bleed's drop, within `spread` 8, `size` 1.6 to 3); `hole` (a round's pock at a wall's foot, made up as classic had
   none: `radius` 1.8 in `color` with a chipped `rim`, `debris` 4 chips within `debris_spread` 8 in `debris_color`,
   lasting `seconds` 20). Characters say their kind by their `blood` property.
+  `impact_feedback` (`kind: impact_feedback`, read by `src/game/mechanics/impact-feedback.mjs`, made up as classic had
+  none): one strength from 0 to 1 drives the camera's shake and the controller's rumble. Full strength shakes `amplitude`
+  11 logical pixels, for `min_seconds` 0.07 to `max_seconds` 0.24 as the strength grows. A hit on her is full strength.
+  Firing is `recoil` 0.28, scaled by the weapon's kick. A round striking a surface is `surface` 0.34, another's hit is
+  `nearby_hit` 0.52 at `damage_for_full_hit` 35 damage, and a hazard's burst is `burst` 0.78. All but her own hits and
+  recoil fade with the square of the distance, to nothing at `reach` 320 px (`burst_reach` 600 for bursts).
   The boss hazards, from classic's `GAME_DB.enemies.hazards` (`kind: hazard`, read by `src/game/mechanics/hazards.mjs`,
   each with a `color`): `sigil` (Lilitu's Ember Sigil: radius 58, arms in 1 s, hits 16 and burns 6 a second for 2 s,
   then `fire` at 46), `fire` (46 for 1.6 s, burning 8 a second), `censer` (Vesper's thurible, `thrown`, lands in 0.9 s
@@ -333,10 +339,18 @@ are the source; edit them, not the classic data.
   menu (`pause`) with its pages `pause.settings` and `pause.saves`, the `hud`, the phone (`phone`, opened by the `phone` action or the HUD's M, its apps
   as items) and its NEU.ME wardrobe (`phone.neume`: tabs and cards filled from `{wardrobe.tabs}` and `{wardrobe.cards}`, each card's
   swatch read into its style and the worn ones `active`); and the classic's three fonts (Anthropology,
-  Feminine, Brooklyn, from `assets/fonts/`), and its `film_grain` (a fifth strong, grains 1.5 CSS pixels, moving 14 times a
-  second, classic's 192-pixel tile jumped twelve times in 0.84 s), switched by the settings' Film Grain toggle (`options.film_grain`). The settings' Finisher slider (`options.finisher`: Full, Subtle, Off) is read by `src/game/mechanics/finisher.mjs`. Pause items whose systems are not built yet (inventory, map, team, DLC, manual)
+  Feminine, Brooklyn, from `assets/fonts/`), and its `film_grain` (a fifth strong: classic's own 192-pixel tile,
+  `assets/images/film-grain.png`, one CSS pixel a grain pixel, jumped through classic's twelve `offsets` in 0.84 s), switched by the settings' Film Grain toggle (`options.film_grain`). The settings' Finisher slider (`options.finisher`: Full, Subtle, Off) is read by `src/game/mechanics/finisher.mjs`. The pause menu's Inventory equips and unequips a weapon (the
+  item's `active` is `{item.equipped}`), and its Map and the phone's UMaps open `pause.map` (`map-ui.json`). The HUD has the
+  `mini_map` panel and, on touch, the `touch_abilities` buttons (Flit, Sneak, Booster, Holster / Draw, Night Vision, Scope,
+  Quick Draw, Attack, Use). Pause items whose systems are not built yet (team, DLC, manual)
   are there but inactive, and Save Game is live only when `{saves.can_save}` is. The game hands the screens `place`, `clock`,
   `weather`, `player`, `saves` and `wardrobe`, and hears `new_game`, `exit`, `save`, `load`, `wardrobe_wear` and the `options.*` and `wardrobe.*` they set.
+- `libraries/map-ui.json` (library `map_ui`): `map`, the screen `pause.map`, classic's golden map: the map's name, a
+  canvas the preview draws the chart on (`map_canvas`), the pin's detail line, and buttons to browse the maps she has
+  been to, zoom, pin the centre and clear the pin. It reads the UI value `map_chart` (`title`, `detail`, `can_browse`,
+  `can_clear`) and raises `map_prev`, `map_next`, `map_here`, `map_zoom_in`, `map_zoom_out`, `map_pin` and `map_clear`.
+  `src/game/mechanics/map-guidance.mjs` keeps what she has charted and her pin.
 - `libraries/traffic.json`: the city's cars, `sedan` (72 by 40), `suv` (78 by 44) and `sports` (63 by 36), the classic's
   brand sizes, each extending the engine's `vehicle`: tyres, a body in `$paint` with a `$paint_hi` swage and `$paint_lo` sides,
   the glass cabin set back as the classic's cabin fractions, the roof, mirrors, and headlights and tail lights that glow;
