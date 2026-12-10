@@ -79,7 +79,8 @@ export function mountMap({ engine, guidance, player }) {
     const { ui } = engine, { controls } = engine.basement;
     let full = null, mini = null, viewed = null, camera = null, state = null;
     let drawnRevision = -1, dirty = true, lastStick = 0, guideLabel = '';
-    const mapScreen = 'pause.map';
+    // The golden map (the pause menu's) and the phone's UMaps: one chart, drawn in whichever is open.
+    const mapScreens = new Set(['pause.map', 'phone.maps']);
     const node = (screen, id) => ui.root.querySelector(`[data-ui="${screen}"] [data-ui-item="${id}"]`);
     const canvas = (host, label) => {
         const el = host.ownerDocument.createElement('canvas');
@@ -106,12 +107,23 @@ export function mountMap({ engine, guidance, player }) {
         const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
         const resized = el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr);
         if (resized) { el.width = Math.round(w * dpr); el.height = Math.round(h * dpr); }
-        return { w, h, dpr, resized };
+        return { w, h, dpr, resized, inset: clear(el) };
+    }
+    // The golden map lies full-bleed under its sidebars, heading and buttons (classic's): it is framed in what they leave.
+    function clear(el) {
+        const box = el.getBoundingClientRect(), screen = el.closest('[data-ui]'), cover = [0, 0, 0, 0];
+        if (!screen?.querySelector('.fl-sidebar-left')) return cover;
+        for (const [cls, side] of [['.fl-sidebar-left', 0], ['.fl-sidebar-right', 1], ['.map-heading', 2], ['.map-buttons', 3]]) {
+            const r = screen.querySelector(cls)?.getBoundingClientRect();
+            if (!r?.width || r.right <= box.left || r.left >= box.right) continue;
+            cover[side] = [r.right - box.left, box.right - r.left, r.bottom - box.top, box.bottom - r.top][side];
+        }
+        return cover;
     }
     function projection(size, dims, cam, compact) {
-        const { w, h } = dims;
-        const k = compact ? w / (size[0] > 5000 ? 2200 : 900) : Math.min((w - 24) / size[0], (h - 24) / size[1]) * cam.zoom;
-        const origin = [w / 2 - cam.at[0] * k, h / 2 - cam.at[1] * k];
+        const { w, h } = dims, [l, r, t, b] = dims.inset ?? [0, 0, 0, 0];
+        const k = compact ? w / (size[0] > 5000 ? 2200 : 900) : Math.min((w - l - r - 24) / size[0], (h - t - b - 24) / size[1]) * cam.zoom;
+        const origin = [l + (w - l - r) / 2 - cam.at[0] * k, t + (h - t - b) / 2 - cam.at[1] * k];
         return { k, origin, screen: p => p.map((v, i) => v * k + origin[i]), world: p => p.map((v, i) => (v - origin[i]) / k) };
     }
     function draw(el, dims, id, cam, compact) {
@@ -223,22 +235,35 @@ export function mountMap({ engine, guidance, player }) {
         });
     }
 
+    globalThis.previewMap = { at: point => state?.screen(point) ?? null };   // (where a world point is on the open chart, for the preview's tests)
     ui.provide('map_chart', () => ({
         title: guidance.map(viewed)?.label ?? '',
         detail: guidance.pin
             ? ['Pinned', guidance.pin.label, guideLabel !== guidance.pin.label && guideLabel].filter(Boolean).join(' · ')
             : 'Tap to pin · drag to pan',
-        can_clear: !!guidance.pin, can_browse: guidance.known().length > 1
+        can_clear: !!guidance.pin, can_browse: guidance.known().length > 1,
+        nav_open: panels.nav, filters_open: panels.filters   // (the golden map's sidebars, on a small screen)
     }));
+    // Classic's Filter sidebar: what the chart marks, Missions alone at first. The game has none of those places on its
+    // maps yet, so for now it keeps the choice and marks nothing.
+    const FILTERS = ['missions', 'restaurants', 'workshops', 'homebases', 'pawnshops', 'clients', 'attractions', 'events', 'danger'];
+    const filter = { on: true, ...Object.fromEntries(FILTERS.map(id => [id, id === 'missions'])) }, panels = { nav: false, filters: false };
+    ui.provide('map_filter', () => filter);
+    ui.on('map_filter', ({ data }) => { if (FILTERS.includes(data?.id)) filter[data.id] = !filter[data.id]; });
+    ui.on('map_filter_all', () => { filter.on = !filter.on; });
+    ui.on('map_nav_toggle', () => { panels.nav = !panels.nav; panels.filters = false; });
+    ui.on('map_filters_toggle', () => { panels.filters = !panels.filters; panels.nav = false; });
     ui.on('open', ({ screen }) => {
         if (screen === 'hud') mini = canvas(node('hud', 'mini_map'), 'Nearby map');
-        if (screen === mapScreen) {
+        if (mapScreens.has(screen)) {
             if (!view(guidance.current)) return;
-            full = canvas(node(mapScreen, 'map_canvas'), 'Map. Tap to set a destination.');
+            // The phone's map opens on her, as classic's UMaps did ("You are here"); the golden map on the whole map.
+            if (screen === 'phone.maps') { camera.at = [...player.position]; camera.zoom = clamp(Math.max(...guidance.map(viewed).size) / 3000, 1, 12); }
+            full = canvas(node(screen, 'map_canvas'), 'Map. Tap to set a destination.');
             pointers(full);
         }
     });
-    ui.on('close', ({ screen }) => { if (screen === mapScreen) { full = null; state = null; } });
+    ui.on('close', ({ screen }) => { if (mapScreens.has(screen)) { full = null; state = null; panels.nav = panels.filters = false; } });
     ui.on('map_prev', () => choose(-1));
     ui.on('map_next', () => choose(1));
     ui.on('map_here', () => view(guidance.current));

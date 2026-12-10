@@ -2,6 +2,7 @@
 // player walks, drives manually, or later hands the displayed road route to a vehicle motor.
 import { toMetres } from '../../engine/basement/units/index.mjs';
 
+const LOCAL = 700;   // px: a field search's reach on a street map; past it the roads guide
 const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const area = ({ x, y, w, h }, [px, py]) => px >= x && px <= x + w && py >= y && py <= y + h;
 const centre = t => [t.x + (t.w ?? t.width ?? 0) / 2, t.y + (t.h ?? t.height ?? 0) / 2];
@@ -51,10 +52,13 @@ export function mapGuidance({ engine, maps, traveller }) {
         let path = null;
         // The city's sidewalk and road lanes cover long trips. The field handles interiors and
         // local trips off the network, with a bounded search so a distant pin stays interactive.
-        if (definitions.get(current).streets && (mode === 'car' || distance(from, at) > 700)) {
+        // On a street map a long trip is the road network's or a bearing: a field search toward a far goal costs
+        // tens of milliseconds a refresh, a hitch every 0.65 s.
+        const streets = !!definitions.get(current).streets, far = distance(from, at) > LOCAL;
+        if (streets && (mode === 'car' || far)) {
             path = nav.roads.findRoute({ from, to: at, profile: mode, near_range: mode === 'car' ? 650 : 400 });
         }
-        if (!path && mode === 'foot') {
+        if (!path && mode === 'foot' && !(streets && far)) {
             const goal = distance(from, at) <= 2400 ? at : from.map((v, i) => v + (at[i] - v) * 2400 / distance(from, at));
             path = nav.findPath({ body, to: goal, allow_partial: true, search_margin: 220, max_nodes: 6000 });
         }

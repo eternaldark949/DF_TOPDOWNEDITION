@@ -51,6 +51,7 @@ test('the preview boots, loads every map and travels between the apartment and t
         // Escape pauses into the pause menu. Settings comes after Save, Load, Inventory and Map.
         await page.keyboard.press('Escape'); await page.waitForFunction(() => preview.ui.isOpen('pause'));
         assert.deepEqual(await screens(), { stack: ['hud', 'pause'], paused: true, input: 'menu' });
+        assert.equal(await page.evaluate(() => document.querySelector('[data-ui-item="mini_map"] canvas')?.getBoundingClientRect().width), 0, 'the minimap is the HUD\'s alone: it does not spread over the pause menu');
         for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
         await page.waitForFunction(() => preview.ui.isOpen('pause.settings'));
         const sky = await page.evaluate(() => preview.weather.state);
@@ -106,7 +107,11 @@ test('the preview boots, loads every map and travels between the apartment and t
         assert.deepEqual(await wardrobe(), { ...dressed, tail: false, segments: 0 });
         // The phone (P): its NEU.ME app puts a piece on at once, the game still paused, and Escape twice puts the phone away.
         await page.keyboard.press('p'); await page.waitForFunction(() => preview.ui.isOpen('phone'));
-        await page.keyboard.press('Enter'); await page.waitForFunction(() => preview.ui.isOpen('phone.neume'));
+        // UMaps comes first, as classic listed it; NEU.ME is beside it.
+        await page.keyboard.press('ArrowRight'); await page.keyboard.press('Enter'); await page.waitForFunction(() => preview.ui.isOpen('phone.neume'));
+        // It opens out of its icon behind its launch screen (classic's app-launch), which then gives way to the app.
+        await page.waitForFunction(() => document.querySelector('.app-splash')?.style.getPropertyValue('--acc') === '#ff4fe0');
+        await page.waitForFunction(() => !document.querySelector('.app-splash'));
         assert.deepEqual(await page.evaluate(() => preview.ui.getValue('wardrobe.tabs').map(t => t.category)), ['outfit', 'wig', 'skin', 'legwear', 'hat', 'jewelry'], 'the tabs with something ready to wear, in the data\'s order');
         const gold = await page.evaluate(() => preview.ui.getValue('wardrobe.cards').findIndex(c => c.id === 'outfit_gold'));
         await page.click(`[data-ui="phone.neume"] [data-ui-item="cards.${gold}"]`);
@@ -138,10 +143,10 @@ test('the preview boots, loads every map and travels between the apartment and t
         await page.locator('[data-ui="pause"] [data-ui-item="map"]').click();
         const chart = page.locator('[data-ui="pause.map"] canvas');
         await chart.waitFor();
-        const chartBounds = await chart.boundingBox();
-        const scale = Math.min((chartBounds.width - 24) / 1400, (chartBounds.height - 24) / 900);
         // The starting bedroom is charted. The living room remains hidden until entered.
-        await chart.click({ position: { x: chartBounds.width / 2 + 360 * scale, y: chartBounds.height / 2 - 70 * scale } });
+        await until(() => previewMap.at([1060, 380]));
+        const [bedX, bedY] = await page.evaluate(() => previewMap.at([1060, 380]));
+        await chart.click({ position: { x: bedX, y: bedY } });
         await until(() => previewGuidance.pin?.map === 'apt_949');
         await page.click('[data-ui-item="map_clear"]');
         await until(() => !previewGuidance.pin);
@@ -230,7 +235,8 @@ test('the touch HUD moves and aims independently, and only an armed sniper relea
         const rifle = page.locator('[data-ui="pause.inventory"] [data-ui-item="inventory_items.1"]');
         await rifle.tap();
         await page.waitForFunction(() => previewPlayer.inventory.equipped('weapon') === 'items:sniper_sara');
-        assert.equal(await rifle.getAttribute('aria-pressed'), 'true');
+        // The item shows it as worn at the UI's next poll, not in the same frame.
+        await page.waitForFunction(() => document.querySelector('[data-ui="pause.inventory"] [data-ui-item="inventory_items.1"]')?.getAttribute('aria-pressed') === 'true');
         await rifle.tap();
         await page.waitForFunction(() => previewPlayer.inventory.equipped('weapon') === null);
         await rifle.tap();
@@ -274,7 +280,11 @@ test('the touch HUD moves and aims independently, and only an armed sniper relea
             const physics = preview.basement.physics;
             physics.isPlacementClear = () => false;
         });
-        await button('touch_quick_draw').tap();
+        // Holding the paw's holster button arms a quick draw, as classic's did.
+        const holsterBox = await button('touch_holster').boundingBox();
+        const holsterAt = { id: 3, x: Math.round(holsterBox.x + holsterBox.width / 2), y: Math.round(holsterBox.y + holsterBox.height / 2) };
+        await touch('touchStart', [holsterAt]); await page.waitForTimeout(800); await touch('touchEnd', []);
+        await page.waitForFunction(() => document.querySelector('[data-ui="hud"] [data-ui-item="touch_holster"]')?.textContent === 'QUICK');
         await page.waitForFunction(() => previewSights.quick.armed);
         await touch('touchStart', [right]);
         await touch('touchMove', [armed]);

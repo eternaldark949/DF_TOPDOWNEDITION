@@ -58,6 +58,7 @@ export function previewWeapons(engine, registry, person, { onShot } = {}) {
     let landing = null;   // a strike on its way: {left, weapon, haymaker}
     let fists = null, takes = null, onFired = null, quick = null;   // (quick: the game's quick draw, once armed it holds the gun)   // the game's knuckles and executions, once the preview has its enemies (fight)
 
+    let toggle = false;
     const aimDirection = () => released ?? controls.direction('aim');
     const melee = () => held?.get('effect') === 'slash' || held?.get('effect') === 'strike';
     const bladeClip = () => held?.get('swing_trail') ? held.get('attack_clip', 'slash') : null;
@@ -224,6 +225,8 @@ export function previewWeapons(engine, registry, person, { onShot } = {}) {
         shot() { if (!held) return null; const aim = aimDirection(); return { from: held.toWorld(held.data.muzzle), angle: aim.some(Boolean) ? Math.atan2(aim[1], aim[0]) : walker.rotation }; },
         /** `fn()` on every shot she fires (a finisher is cut short by one). */
         whenFired(fn) { onFired = fn; },
+        /** Puts the weapon away, or draws it, at the next step (the holster key's press, for touch's tap). */
+        toggleHolster() { toggle = true; },
         /** The colour of what she holds (a finisher's glitter), or null. */
         get color() { return held?.get('color') ?? null; },
         /** A blade in hand (an execution's reach and its draw-cut). */
@@ -244,7 +247,8 @@ export function previewWeapons(engine, registry, person, { onShot } = {}) {
                 if (stage !== 'holstered' && stage !== 'empty') hands.stow();
                 else equip(wanted);
             }
-            if (held && wanted === selection && controls.justActivated('holster')) stage === 'drawn' || stage === 'drawing' || stage === 'reaching' ? hands.stow() : hands.draw();
+            if (held && wanted === selection && (controls.justActivated('holster') || toggle)) stage === 'drawn' || stage === 'drawing' || stage === 'reaching' ? hands.stow() : hands.draw();
+            toggle = false;
             requested ||= controls.justActivated('preview_fire');
             const aiming = aimDirection().some(Boolean);
             const attackHeld = controls.active('preview_fire') || (aiming && controls.active('aim_fire'));
