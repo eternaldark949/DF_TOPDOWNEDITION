@@ -280,7 +280,11 @@ test('the touch HUD moves and aims independently, and only an armed sniper relea
             const physics = preview.basement.physics;
             physics.isPlacementClear = () => false;
         });
-        await button('touch_quick_draw').tap();
+        // Holding the paw's holster button arms a quick draw, as classic's did.
+        const holsterBox = await button('touch_holster').boundingBox();
+        const holsterAt = { id: 3, x: Math.round(holsterBox.x + holsterBox.width / 2), y: Math.round(holsterBox.y + holsterBox.height / 2) };
+        await touch('touchStart', [holsterAt]); await page.waitForTimeout(800); await touch('touchEnd', []);
+        await page.waitForFunction(() => document.querySelector('[data-ui="hud"] [data-ui-item="touch_holster"]')?.textContent === 'QUICK');
         await page.waitForFunction(() => previewSights.quick.armed);
         await touch('touchStart', [right]);
         await touch('touchMove', [armed]);

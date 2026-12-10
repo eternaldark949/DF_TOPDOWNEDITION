@@ -29,10 +29,10 @@ import { gameFlow } from '../../src/game/mechanics/game-flow.mjs';
 
 const KEYMAP = {
     move_left: ['a', 'ArrowLeft'], move_right: ['d', 'ArrowRight'], move_up: ['w', 'ArrowUp'], move_down: ['s', 'ArrowDown'],
-    preview_fire: ['f', 'touchAttack'], preview_spawn: ['g'], preview_heavy: ['b'], preview_hazard: ['j'], preview_drone: ['n'], preview_wardens: ['m'], preview_hunters: ['k'],
+    preview_fire: ['f'], preview_spawn: ['g'], preview_heavy: ['b'], preview_hazard: ['j'], preview_drone: ['n'], preview_wardens: ['m'], preview_hunters: ['k'],
     sneak: ['c', 'gamepadLStickButton', 'touchSneak'], flit: ['q', 'gamepadLBumper', 'touchFlit'], booster: ['r', 'gamepadDLeft', 'touchBooster'],
-    holster: ['h', 'gamepadX', 'touchHolster'], night_vision: ['v', 'gamepadDRight', 'touchNightVision'], scope: ['x'], toggle_scope: ['touchScope'],
-    quick_draw: ['z', 'gamepadRStickButton', 'touchQuickDraw'], aim_fire: ['touchAimFire', 'gamepadRTrigger'],
+    holster: ['h', 'gamepadX'], touch_holster: ['touchHolster'], night_vision: ['v', 'gamepadDRight', 'touchNightVision'], scope: ['x'],
+    quick_draw: ['z', 'gamepadRStickButton'], aim_fire: ['touchAimFire', 'gamepadRTrigger'],
     interact: ['e', 'Enter', 'space', 'gamepadA', 'gamepadY', 'touchInteract'],
     run: ['Shift', 'gamepadRBumper'], pause: ['Escape', 'gamepadStart'], phone: ['p', 'gamepadBack'], zoom_in: ['=', '+', 'gamepadDUp'], zoom_out: ['-', '_', 'gamepadDDown']
 };
@@ -192,7 +192,9 @@ export async function bootPreview({ libraries, hud }) {
     globalThis.previewSights = sights;
     ui.provide('weapon_controls', () => ({
         holster: weapons.hands.items.length > 0, stowed: weapons.hands.stage === 'holstered',
-        gun: weapons.gun, sniper: weapons.sniper, scope: sights.scopeOn, quick_draw: sights.quick.armed
+        // classic's holster button: HOLSTER, DRAW while put away, QUICK while a quick draw is armed or recovering
+        holster_label: sights.quick.armed ? 'QUICK' : weapons.hands.stage === 'holstered' ? 'DRAW' : 'HOLSTER',
+        gun: weapons.gun, sniper: weapons.sniper, quick_draw: sights.quick.armed
     }));
     globalThis.previewEnemies = { ...foes, hazards, tryHazard, bringHere: (distance, id, options) => foes.bring(person.entity, distance, id, options) };   // (for the preview's tests and the console)
     const crowd = Math.min(12, Number(new URLSearchParams(location.search).get('enemies')) || 0);

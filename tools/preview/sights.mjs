@@ -8,14 +8,15 @@ import { nightVision, scope } from '../../src/game/mechanics/sights.mjs';
 import { quickDraw } from '../../src/game/mechanics/quick-draw.mjs';
 
 const VIEW_REACH = 2400, WAIST = 20;
+const HOLD_QUICK = .5;   // s: classic's hold on the holster button that arms a quick draw
 
 export function previewSights(engine, { entity, weapons, notify }) {
     const { controls, camera } = engine.basement;
     const nv = nightVision({ engine });
     nv.on('night_vision', ({ on }) => notify?.(on ? 'NIGHT VISION: ON' : 'NIGHT VISION: OFF'));
     const aiming = () => weapons.aimDirection().some(Boolean);
-    let scopeOn = false;
-    const sight = scope({ engine, entity, scoping: () => weapons.sniper && (scopeOn || controls.active('scope') || aiming()), shot: () => weapons.shot() });
+    let held = 0, holdArmed = false;
+    const sight = scope({ engine, entity, scoping: () => weapons.sniper && (controls.active('scope') || aiming()), shot: () => weapons.shot() });
     const quick = weapons.quickDrawWith(hands => quickDraw({ engine, ...hands }));
     quick.on('armed', () => notify?.('QUICK DRAW: PRESS F TO DRAW AND FIRE'));
     quick.on('recovering', () => notify?.('QUICK DRAW: RECOVERING'));
@@ -42,10 +43,17 @@ export function previewSights(engine, { entity, weapons, notify }) {
     }
 
     engine.registerSystem('preview_sights', {
-        beforePhysics() {
+        beforePhysics(_context, seconds) {
             if (controls.justActivated('night_vision')) nv.toggle();
-            if (!weapons.sniper) scopeOn = false;
-            else if (controls.justActivated('toggle_scope')) scopeOn = !scopeOn;
+            // Touch's holster button, as classic's: a tap puts the weapon away or draws it (or, in a quick draw, goes back
+            // to drawn fire); held HOLD_QUICK seconds with a gun it arms a quick draw.
+            if (controls.active('touch_holster')) {
+                held += seconds;
+                if (!holdArmed && held >= HOLD_QUICK && weapons.gun && !quick.armed) { holdArmed = true; quick.arm(); }
+            } else if (held > 0) {
+                if (!holdArmed) quick.armed ? quick.cancel() : weapons.toggleHolster();
+                held = 0; holdArmed = false;
+            }
             if (controls.justActivated('quick_draw')) quick.armed ? quick.cancel() : weapons.gun ? quick.arm() : notify?.('QUICK DRAW NEEDS A GUN');
         },
         afterPhysics() {
@@ -63,7 +71,7 @@ export function previewSights(engine, { entity, weapons, notify }) {
                 camera.follow(entity, { offset: lean, smoothing: .12, snap: false });
             }
         },
-        levelLeaving() { if (veil && !veil.destroyed) veil.destroy(); veil = null; drawn = false; lean = [0, 0]; scopeOn = false; }
+        levelLeaving() { if (veil && !veil.destroyed) veil.destroy(); veil = null; drawn = false; lean = [0, 0]; held = 0; holdArmed = false; }
     });
-    return { nv, sight, quick, get scopeOn() { return scopeOn; } };
+    return { nv, sight, quick };
 }

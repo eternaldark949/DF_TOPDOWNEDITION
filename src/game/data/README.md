@@ -342,8 +342,10 @@ are the source; edit them, not the classic data.
   Feminine, Brooklyn, from `assets/fonts/`), and its `film_grain` (a fifth strong: classic's own 192-pixel tile,
   `assets/images/film-grain.png`, one CSS pixel a grain pixel, jumped through classic's twelve `offsets` in 0.84 s), switched by the settings' Film Grain toggle (`options.film_grain`). The settings' Finisher slider (`options.finisher`: Full, Subtle, Off) is read by `src/game/mechanics/finisher.mjs`. The pause menu's Inventory equips and unequips a weapon (the
   item's `active` is `{item.equipped}`), and its Map and the phone's UMaps (classic's 🗺️ on a gold-edged tile, before NEU.ME, as classic ordered them) open `pause.map` (`map-ui.json`). The HUD has the
-  `mini_map` panel and, on touch, the `touch_abilities` buttons (Flit, Sneak, Booster, Holster / Draw, Night Vision, Scope,
-  Quick Draw, Attack, Use). Pause items whose systems are not built yet (team, DLC, manual)
+  `mini_map` panel and, on touch, `touch_abilities`: classic's cat's paw, round buttons arced about the fire stick at
+  classic's offsets from its centre (the booster's ✚ and count above it, night vision's 👁️ up and in, flit's ⚡ beside it,
+  HOLSTER out to the right, SNEAK the outer toe) and its action dock's USE above them; the paw dims while she aims, as
+  classic's did. Holster reads `{weapon_controls.holster_label}` (HOLSTER, DRAW, or QUICK while a quick draw is armed). Pause items whose systems are not built yet (team, DLC, manual)
   are there but inactive, and Save Game is live only when `{saves.can_save}` is. `app_launch` (`kind: app_launch`, read by `tools/preview/app-launch.mjs`) is classic's
   app-launch.js: a phone app opened within 0.7 s of its icon's tap grows its launch screen out of the icon (its glyph on a
   tile, its name, a line of light sweeping under it, on a ground lit in its `accents` colour by the app's item id:
