@@ -1,6 +1,6 @@
 {
  "library_id": "map_ui",
- "description": "The golden map screen (pause.map), opened from the pause menu's Map and the phone's UMaps. The chart and pin come from src/game/mechanics/map-guidance.mjs; the preview draws them (tools/preview/map.mjs).",
+ "description": "The golden map screen (pause.map), opened from the pause menu's Map, and the phone's UMaps app (phone.maps), a phone panel beside the phone as NEU.ME's is. The chart and pin come from src/game/mechanics/map-guidance.mjs; the preview draws them (tools/preview/map.mjs).",
  "resources": {
   "map": {
    "kind": "screen",
@@ -11,21 +11,103 @@
    "controls": "menu",
    "layer": 3,
    "focus": "map_pin",
-   "layout": {"kind": "list", "align": "stretch", "spacing": 10},
+   "layout": {
+    "kind": "list",
+    "align": "stretch",
+    "spacing": 10
+   },
    "items": [
-    {"id": "map_title", "type": "label", "class": "map-title", "text": "{map_chart.title}"},
-    {"id": "map_canvas", "type": "panel", "class": "map-canvas"},
-    {"id": "map_detail", "type": "label", "class": "map-detail", "text": "{map_chart.detail}"},
-    {"id": "map_buttons", "type": "panel", "class": "map-buttons", "items": [
-     {"id": "map_prev", "type": "button", "text": "Previous map", "enabled": "{map_chart.can_browse}", "on_click": {"event": "map_prev"}},
-     {"id": "map_next", "type": "button", "text": "Next map", "enabled": "{map_chart.can_browse}", "on_click": {"event": "map_next"}},
-     {"id": "map_here", "type": "button", "text": "Current map", "on_click": {"event": "map_here"}},
-     {"id": "map_in", "type": "button", "text": "Zoom +", "on_click": {"event": "map_zoom_in"}},
-     {"id": "map_out", "type": "button", "text": "Zoom −", "on_click": {"event": "map_zoom_out"}},
-     {"id": "map_pin", "type": "button", "text": "Pin center", "on_click": {"event": "map_pin"}},
-     {"id": "map_clear", "type": "button", "text": "Clear pin", "enabled": "{map_chart.can_clear}", "on_click": {"event": "map_clear"}},
-     {"id": "map_back", "type": "button", "text": "Back", "on_click": {"back": true}}
-    ]}
+    {
+     "id": "map_title",
+     "type": "label",
+     "class": "map-title",
+     "text": "{map_chart.title}"
+    },
+    {
+     "id": "map_canvas",
+     "type": "panel",
+     "class": "map-canvas"
+    },
+    {
+     "id": "map_detail",
+     "type": "label",
+     "class": "map-detail",
+     "text": "{map_chart.detail}"
+    },
+    {
+     "id": "map_buttons",
+     "type": "panel",
+     "class": "map-buttons",
+     "items": [
+      {
+       "id": "map_prev",
+       "type": "button",
+       "text": "Previous map",
+       "enabled": "{map_chart.can_browse}",
+       "on_click": {
+        "event": "map_prev"
+       }
+      },
+      {
+       "id": "map_next",
+       "type": "button",
+       "text": "Next map",
+       "enabled": "{map_chart.can_browse}",
+       "on_click": {
+        "event": "map_next"
+       }
+      },
+      {
+       "id": "map_here",
+       "type": "button",
+       "text": "Current map",
+       "on_click": {
+        "event": "map_here"
+       }
+      },
+      {
+       "id": "map_in",
+       "type": "button",
+       "text": "Zoom +",
+       "on_click": {
+        "event": "map_zoom_in"
+       }
+      },
+      {
+       "id": "map_out",
+       "type": "button",
+       "text": "Zoom −",
+       "on_click": {
+        "event": "map_zoom_out"
+       }
+      },
+      {
+       "id": "map_pin",
+       "type": "button",
+       "text": "Pin center",
+       "on_click": {
+        "event": "map_pin"
+       }
+      },
+      {
+       "id": "map_clear",
+       "type": "button",
+       "text": "Clear pin",
+       "enabled": "{map_chart.can_clear}",
+       "on_click": {
+        "event": "map_clear"
+       }
+      },
+      {
+       "id": "map_back",
+       "type": "button",
+       "text": "Back",
+       "on_click": {
+        "back": true
+       }
+      }
+     ]
+    }
    ],
    "css": [
     ".ui-root .golden-map { --frame: #84603e; background: radial-gradient(ellipse at top, #211034, #0c0518 70%); color: #fff1d0; padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }",
@@ -34,6 +116,155 @@
     ".map-canvas::after { content: '+'; pointer-events: none; position: absolute; inset: 50% auto auto 50%; translate: -50% -50%; color: #fff1d0; opacity: .65; }",
     ".ui-root .map-buttons { display: flex; flex-flow: row wrap; justify-content: center; gap: 4px; } .map-buttons .ui-button { border: 1px solid var(--frame); padding: 5px 9px; min-height: 32px; color: #fff1d0; }",
     "@media (max-height: 450px) { .golden-map .map-title { font-size: 18px; } .map-buttons .ui-button { font-size: 11px; min-height: 28px; } }"
+   ]
+  },
+  "phone_maps": {
+   "kind": "screen",
+   "name": "phone.maps",
+   "modal": true,
+   "controls": "menu",
+   "class": "um-page",
+   "layer": 2,
+   "focus": "um_in",
+   "transition": {
+    "in": {
+     "kind": "slide",
+     "from": "right",
+     "seconds": 0.3
+    },
+    "out": {
+     "kind": "fade",
+     "seconds": 0.15
+    }
+   },
+   "items": [
+    {
+     "id": "frame",
+     "type": "panel",
+     "class": "ph-frame um-frame",
+     "layout": {
+      "kind": "list",
+      "align": "stretch"
+     },
+     "items": [
+      {
+       "id": "head",
+       "type": "panel",
+       "class": "um-head",
+       "layout": {
+        "kind": "list",
+        "direction": "row",
+        "align": "centre",
+        "spacing": 8
+       },
+       "items": [
+        {
+         "id": "back",
+         "type": "button",
+         "class": "um-back",
+         "text": "◀",
+         "focusable": false,
+         "on_click": {
+          "back": true
+         }
+        },
+        {
+         "id": "title",
+         "type": "label",
+         "class": "um-title",
+         "text": "UMaps"
+        },
+        {
+         "id": "sub",
+         "type": "label",
+         "class": "um-sub",
+         "text": "{map_chart.title}"
+        }
+       ]
+      },
+      {
+       "id": "map_canvas",
+       "type": "panel",
+       "class": "um-canvas"
+      },
+      {
+       "id": "map_detail",
+       "type": "label",
+       "class": "um-detail",
+       "text": "{map_chart.detail}"
+      },
+      {
+       "id": "um_buttons",
+       "type": "panel",
+       "class": "um-buttons",
+       "layout": {
+        "kind": "list",
+        "direction": "row",
+        "spacing": 4
+       },
+       "items": [
+        {
+         "id": "um_in",
+         "type": "button",
+         "class": "um-btn",
+         "text": "+",
+         "on_click": {
+          "event": "map_zoom_in"
+         }
+        },
+        {
+         "id": "um_out",
+         "type": "button",
+         "class": "um-btn",
+         "text": "−",
+         "on_click": {
+          "event": "map_zoom_out"
+         }
+        },
+        {
+         "id": "um_here",
+         "type": "button",
+         "class": "um-btn",
+         "text": "◎",
+         "on_click": {
+          "event": "map_here"
+         }
+        },
+        {
+         "id": "um_pin",
+         "type": "button",
+         "class": "um-btn um-wide",
+         "text": "Pin centre",
+         "on_click": {
+          "event": "map_pin"
+         }
+        },
+        {
+         "id": "um_clear",
+         "type": "button",
+         "class": "um-btn um-wide",
+         "text": "Clear",
+         "enabled": "{map_chart.can_clear}",
+         "on_click": {
+          "event": "map_clear"
+         }
+        }
+       ]
+      },
+      {
+       "id": "close",
+       "type": "button",
+       "class": "ph-close",
+       "text": "CLOSE  ✕",
+       "on_click": {
+        "close": "phone"
+       }
+      }
+     ]
+    }
+   ],
+   "css": [
+    ".ui-root[data-ui-top=\"phone.maps\"] [data-ui=\"phone\"] { display: none; }\n.ui-root .um-page { align-items: flex-end; padding: 0 max(6vw, 24px); background: linear-gradient(90deg, transparent 45%, rgba(5, 2, 10, 0.55)); }\n@media (max-aspect-ratio: 1/1) { .ui-root .um-page { align-items: center; justify-content: flex-end; padding: 0 12px max(12px, env(safe-area-inset-bottom)); background: linear-gradient(180deg, transparent 40%, rgba(5, 2, 10, 0.6)); }\n  .ui-root .ph-frame.um-frame { width: min(360px, 100%); height: min(54%, 460px); } }\n.ui-root .um-frame { padding: 8px 10px 0; background: radial-gradient(ellipse 70% 45% at 50% 30%, rgba(255, 196, 92, 0.14), transparent 70%), linear-gradient(180deg, rgba(14, 4, 24, 0.94), rgba(6, 2, 10, 0.97)); }\n.ui-root .um-head { flex-shrink: 0; padding: 0 2px 6px; align-items: baseline; }\n.ui-root .um-back { width: 26px; height: 26px; padding: 0; align-self: center; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 0.7rem;\n  background: rgba(10, 4, 16, 0.6); color: var(--champagne); border: 1px solid rgba(216, 198, 162, 0.3); }\n.ui-root .um-back.is-hover { background: rgba(255, 170, 60, 0.3); }\n.ui-root .um-title { font: 400 1.5rem/1 var(--font-script); color: #ffc45c; text-shadow: 0 0 12px rgba(255, 196, 92, 0.4); }\n.ui-root .um-sub { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 500 0.42rem var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: var(--lilac-grey); }\n.ui-root .um-canvas { position: relative; flex: 1 1 0; min-height: 0; border: 1px solid rgba(255, 196, 92, 0.35); border-radius: 10px; overflow: hidden; background: #0a0414; }\n.ui-root .um-canvas canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }\n.ui-root .um-canvas::after { content: '+'; pointer-events: none; position: absolute; inset: 50% auto auto 50%; translate: -50% -50%; color: #fff1d0; opacity: .65; }\n.ui-root .um-detail { flex-shrink: 0; padding: 6px 2px 4px; text-align: center; font: 500 0.55rem var(--font-ui); color: #d9ccff; min-height: 14px; }\n.ui-root .um-buttons { flex-shrink: 0; justify-content: center; }\n.ui-root .um-btn { display: flex; align-items: center; justify-content: center; min-width: 30px; height: 26px; min-height: 0; padding: 0 8px; border-radius: 13px; border: 1px solid rgba(255, 196, 92, 0.4); background: rgba(20, 10, 24, 0.85); color: #fff1d0; font: 600 0.6rem var(--font-ui); }\n.ui-root .um-btn:is(.is-focus, .is-hover) { background: rgba(255, 170, 60, 0.25); border-color: #ffc45c; }\n.ui-root .um-btn.is-inactive { opacity: 0.4; }"
    ]
   }
  }

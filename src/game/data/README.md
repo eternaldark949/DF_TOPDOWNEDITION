@@ -341,7 +341,7 @@ are the source; edit them, not the classic data.
   swatch read into its style and the worn ones `active`); and the classic's three fonts (Anthropology,
   Feminine, Brooklyn, from `assets/fonts/`), and its `film_grain` (a fifth strong: classic's own 192-pixel tile,
   `assets/images/film-grain.png`, one CSS pixel a grain pixel, jumped through classic's twelve `offsets` in 0.84 s), switched by the settings' Film Grain toggle (`options.film_grain`). The settings' Finisher slider (`options.finisher`: Full, Subtle, Off) is read by `src/game/mechanics/finisher.mjs`. The pause menu's Inventory equips and unequips a weapon (the
-  item's `active` is `{item.equipped}`), and its Map and the phone's UMaps (classic's 🗺️ on a gold-edged tile, before NEU.ME, as classic ordered them) open `pause.map` (`map-ui.json`). The HUD has the
+  item's `active` is `{item.equipped}`), its Map opens `pause.map` and the phone's UMaps (classic's 🗺️ on a gold-edged tile, before NEU.ME, as classic ordered them) `phone.maps` (both `map-ui.json`). The HUD has the
   `mini_map` panel and, on touch, `touch_abilities`: classic's cat's paw, round buttons arced about the fire stick at
   classic's offsets from its centre (the booster's ✚ and count above it, night vision's 👁️ up and in, flit's ⚡ beside it,
   HOLSTER out to the right, SNEAK the outer toe) and its action dock's USE above them; the paw dims while she aims, as
@@ -354,7 +354,10 @@ are the source; edit them, not the classic data.
   the HUD's M button over `rise_seconds` 0.42 (its screen's own transition only fades the shade in, 0.26 s, classic's), and
   its home screen settles back from a touch larger over `settle_seconds` 0.26 when an app closes. Reduced motion skips them all. The game hands the screens `place`, `clock`,
   `weather`, `player`, `saves` and `wardrobe`, and hears `new_game`, `exit`, `save`, `load`, `wardrobe_wear` and the `options.*` and `wardrobe.*` they set.
-- `libraries/map-ui.json` (library `map_ui`): `map`, the screen `pause.map`, classic's golden map: the map's name, a
+- `libraries/map-ui.json` (library `map_ui`): `phone_maps`, the screen `phone.maps`, classic's phone app UMaps, opened
+  from its icon and shown as a phone panel beside the phone as NEU.ME is: a gold-accented frame with the map's name, the
+  chart opened on her (classic's "You are here"), the pin's detail line, zoom, recentre, pin the centre and clear the pin.
+  `map`, the screen `pause.map`, classic's golden map: the map's name, a
   canvas the preview draws the chart on (`map_canvas`), the pin's detail line, and buttons to browse the maps she has
   been to, zoom, pin the centre and clear the pin. It reads the UI value `map_chart` (`title`, `detail`, `can_browse`,
   `can_clear`) and raises `map_prev`, `map_next`, `map_here`, `map_zoom_in`, `map_zoom_out`, `map_pin` and `map_clear`.

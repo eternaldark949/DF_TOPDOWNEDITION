@@ -1228,7 +1228,7 @@
          "type": "panel",
          "focusable": true,
          "class": "ph-app",
-         "on_click": {"open": "pause.map"},
+         "on_click": {"open": "phone.maps"},
          "animations": {"enter": {"name": "pop", "seconds": 0.3, "delay": 0.05}},
          "items": [
           {"id": "app_maps_icon", "type": "label", "class": "ph-icon", "text": "\ud83d\uddfa\ufe0f", "style": {"border-color": "rgba(255, 196, 92, 0.2)"}},

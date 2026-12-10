@@ -79,7 +79,8 @@ export function mountMap({ engine, guidance, player }) {
     const { ui } = engine, { controls } = engine.basement;
     let full = null, mini = null, viewed = null, camera = null, state = null;
     let drawnRevision = -1, dirty = true, lastStick = 0, guideLabel = '';
-    const mapScreen = 'pause.map';
+    // The golden map (the pause menu's) and the phone's UMaps: one chart, drawn in whichever is open.
+    const mapScreens = new Set(['pause.map', 'phone.maps']);
     const node = (screen, id) => ui.root.querySelector(`[data-ui="${screen}"] [data-ui-item="${id}"]`);
     const canvas = (host, label) => {
         const el = host.ownerDocument.createElement('canvas');
@@ -232,13 +233,15 @@ export function mountMap({ engine, guidance, player }) {
     }));
     ui.on('open', ({ screen }) => {
         if (screen === 'hud') mini = canvas(node('hud', 'mini_map'), 'Nearby map');
-        if (screen === mapScreen) {
+        if (mapScreens.has(screen)) {
             if (!view(guidance.current)) return;
-            full = canvas(node(mapScreen, 'map_canvas'), 'Map. Tap to set a destination.');
+            // The phone's map opens on her, as classic's UMaps did ("You are here"); the golden map on the whole map.
+            if (screen === 'phone.maps') { camera.at = [...player.position]; camera.zoom = clamp(Math.max(...guidance.map(viewed).size) / 3000, 1, 12); }
+            full = canvas(node(screen, 'map_canvas'), 'Map. Tap to set a destination.');
             pointers(full);
         }
     });
-    ui.on('close', ({ screen }) => { if (screen === mapScreen) { full = null; state = null; } });
+    ui.on('close', ({ screen }) => { if (mapScreens.has(screen)) { full = null; state = null; } });
     ui.on('map_prev', () => choose(-1));
     ui.on('map_next', () => choose(1));
     ui.on('map_here', () => view(guidance.current));
