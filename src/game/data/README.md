@@ -341,7 +341,7 @@ are the source; edit them, not the classic data.
   swatch read into its style and the worn ones `active`); and the classic's three fonts (Anthropology,
   Feminine, Brooklyn, from `assets/fonts/`), and its `film_grain` (a fifth strong: classic's own 192-pixel tile,
   `assets/images/film-grain.png`, one CSS pixel a grain pixel, jumped through classic's twelve `offsets` in 0.84 s), switched by the settings' Film Grain toggle (`options.film_grain`). The settings' Finisher slider (`options.finisher`: Full, Subtle, Off) is read by `src/game/mechanics/finisher.mjs`. The pause menu's Inventory equips and unequips a weapon (the
-  item's `active` is `{item.equipped}`), and its Map and the phone's UMaps open `pause.map` (`map-ui.json`). The HUD has the
+  item's `active` is `{item.equipped}`), and its Map and the phone's UMaps (classic's 🗺️ on a gold-edged tile, before NEU.ME, as classic ordered them) open `pause.map` (`map-ui.json`). The HUD has the
   `mini_map` panel and, on touch, the `touch_abilities` buttons (Flit, Sneak, Booster, Holster / Draw, Night Vision, Scope,
   Quick Draw, Attack, Use). Pause items whose systems are not built yet (team, DLC, manual)
   are there but inactive, and Save Game is live only when `{saves.can_save}` is. The game hands the screens `place`, `clock`,

@@ -1216,6 +1216,18 @@
        },
        "items": [
         {
+         "id": "app_maps",
+         "type": "panel",
+         "focusable": true,
+         "class": "ph-app",
+         "on_click": {"open": "pause.map"},
+         "animations": {"enter": {"name": "pop", "seconds": 0.3, "delay": 0.05}},
+         "items": [
+          {"id": "app_maps_icon", "type": "label", "class": "ph-icon", "text": "\ud83d\uddfa\ufe0f", "style": {"border-color": "rgba(255, 196, 92, 0.2)"}},
+          {"id": "app_maps_name", "type": "label", "class": "ph-app-name", "text": "UMaps"}
+         ]
+        },
+        {
          "id": "app_neume",
          "type": "panel",
          "focusable": true,
@@ -1247,13 +1259,6 @@
            "text": "NEU.ME"
           }
          ]
-        },
-        {
-         "id": "app_maps",
-         "type": "button",
-         "class": "ph-app",
-         "text": "UMaps",
-         "on_click": {"open": "pause.map"}
         }
        ]
       },
