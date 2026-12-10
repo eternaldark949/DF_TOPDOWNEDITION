@@ -1,9 +1,14 @@
 {
  "library_id": "traffic",
- "description": "The city's traffic: car bodies after the classic's brands' sizes (sedan, SUV, sports), each a drawing whose paint is its look's values; their headlights and tail lights glow, and at night their bodies hide the glowing ground under them (`cover: true`). And the junctions' lights as the classic drew them on the ground: a light's head on the kerb (`signal_head`: green, amber and red lamps, lit by its `go`, `amber` and `red`), its stop bar across the way in (`stop_bar`), and a crossing's walk strips along its kerbs (`walk_strip`: lit by `walk`, `wait` and `flash`); a bar and a strip run from `$left` to `$right`. The lit parts glow.",
+ "description": "The city's traffic: car bodies after the classic's brands' sizes (sedan, SUV, sports), each a drawing whose paint is its look's values; their headlights and tail lights glow, and at night their bodies hide the glowing ground under them (`cover: true`). And the junctions' lights as the classic drew them on the ground: a light's head on the kerb (`signal_head`: green, amber and red lamps, lit by its `go`, `amber` and `red`), its stop bar across the way in (`stop_bar`), and a crossing's walk strips along its kerbs (`walk_strip`: lit by `walk`, `wait` and `flash`); a bar and a strip run from `$left` to `$right`. The lit parts glow. The cars stand at real size (a sedan 4.6 by 1.8 m and 1.45 m tall), their classic drawings scaled by the template's `scale`: 3.2 along, 2.25 across, 3.7 up.",
  "templates": {
   "sedan": {
    "extends": "engine:vehicle",
+   "scale": [
+    3.2,
+    2.25,
+    3.7
+   ],
    "data": {
     "label": "Sedan"
    },
@@ -330,6 +335,11 @@
   },
   "suv": {
    "extends": "engine:vehicle",
+   "scale": [
+    3.2,
+    2.25,
+    3.7
+   ],
    "data": {
     "label": "SUV"
    },
@@ -656,6 +666,11 @@
   },
   "sports": {
    "extends": "engine:vehicle",
+   "scale": [
+    3.2,
+    2.25,
+    3.7
+   ],
    "data": {
     "label": "Sports car"
    },

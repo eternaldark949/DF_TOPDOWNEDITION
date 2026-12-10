@@ -25,7 +25,9 @@ test('one file per map: every classic map is here, its library named for it, and
 test('every map builds: its size, walls, rooms, exits and landmarks are the classic ones', () => {
     for (const { library_id } of maps) {
         const p = world(), source = classic.maps[library_id], map = build(p, `${library_id}:map`), definition = mapDefinition(p.elements.asset_library, `${library_id}:map`);
-        assert.deepEqual(definition.size, [source.width, source.height], library_id);
+        // (the city grew 2.5 times to real size: lanes 3 m, people 1.75 m tall; every other map is the classic's size)
+        const grown = library_id === 'sdc' ? 2.5 : 1;
+        assert.deepEqual(definition.size, [source.width * grown, source.height * grown], library_id);
         assert.equal(definition.kind, source.type === 'outdoor' ? 'exterior' : 'interior');
         // (the classic city made its buildings' entrances as it placed them; here they are the map's own triggers)
         const exits = map.packets().filter(packet => packet.data.role === 'transition').length, classic_exits = (source.transitions ?? []).length;

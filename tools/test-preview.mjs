@@ -119,7 +119,7 @@ test('the preview boots, loads every map and travels between the apartment and t
         assert.equal((await state()).prompt, 'Exit to City');
         await page.keyboard.press('e'); await until(() => preview.active_level?.level_id === 'sdc');
         const outside = await state();
-        assert.ok(Math.abs(outside.at[0] - 327.5) < 2 && outside.at[1] > 980 && outside.at[1] < 1100, `out of the Silver Queen's door onto the street (${outside.at})`);
+        assert.ok(Math.abs(outside.at[0] - 818.75) < 2 && outside.at[1] > 2350 && outside.at[1] < 2470, `out of the Silver Queen's door onto the street (${outside.at})`);
         assert.equal(outside.prompt, null, 'the apartment\'s exit prompt went with the apartment');
         // The keys walk (up the steps), and on the door's mat the prompt shows. (The city's traffic and people slow a
         // software-drawn frame enough that a walker can cross the mat between two looks, so it is stood on it.)
