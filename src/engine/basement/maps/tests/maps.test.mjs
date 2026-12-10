@@ -391,6 +391,12 @@ test('a map\'s rows line a street with buildings, each turned to face it, picked
     const corner = rowPlacements({ blocks, rows: [{ block: 'b', side: 'south', objects: [apt], justify: 'start' }, { block: 'b', side: 'west', objects: [apt], justify: 'end' }] });
     assert.equal(corner.length, 1, 'a building that would stand on one already laid is left out');
     assert.equal(rowPlacements({ blocks, keep_clear: [{ x: 1000, y: 0, w: 1150, h: 1000 }], rows: [{ block: 'b', objects: [apt] }] }).length, 0, 'nor on a kept-clear rectangle');
+    // nor on the streets: a curved road cutting through the block takes the buildings it would stand under, and only those
+    const bend = { outline: [[1450, 1000], [1450, 900], [1480, 820], [1560, 760], [1660, 740], [1660, 820], [1580, 840], [1540, 880], [1530, 1000]] };
+    const lined = streets => rowPlacements({ blocks, streets, rows: [{ block: 'b', side: 'south', objects: [shop, apt, shop] }] }).map(p => p.object);
+    assert.deepEqual(lined({ roads: [bend] }), ['street:shop', 'street:shop'], 'the house the bend runs through is left out, the shops either side stand');
+    assert.deepEqual(lined({ roads: [{ outline: [[3000, 0], [3100, 0], [3100, 100]] }] }), ['street:shop', 'street:apt', 'street:shop'], 'a road elsewhere takes none');
+    assert.deepEqual(lined({ intersections: [{ x: 1500, y: 700, w: 200, h: 200 }] }), ['street:shop', 'street:shop'], 'nor on a junction\'s box');
     const built = buildMapPackets({ size: [3000, 1000], blocks, rows: [{ block: 'b', objects: [shop] }] }, { make_object: (record, at, o) => ({ kind: 'static', position: at, ...o }) }).entries.filter(e => e.section === 'placements');
     assert.equal(built.length, 1); assert.equal(built[0].packet.look.values.name.length, 1, 'built as an object placement, with its look');
     assert.throws(() => rowPlacements({ blocks, rows: [{ block: 'nowhere', objects: [apt] }] }), /nowhere/);

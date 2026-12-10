@@ -37,6 +37,32 @@ export function readRow(row, where = 'row') {
     return out;
 }
 const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+// Whether a rectangle and a polygon (any shape: a curved road's outline, a junction's) share any ground: an edge of the
+// polygon crosses the rectangle, a corner of the polygon lies in it, or the rectangle lies in the polygon.
+function inside([px, py], poly) { let a = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > py) !== (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) a = !a; } return a; }
+function crossesBox([x0, y0], [x1, y1], r) {   // a segment against a box: Liang-Barsky clipping, strictly inside
+    let t0 = 0, t1 = 1; const dx = x1 - x0, dy = y1 - y0;
+    for (const [p, q] of [[-dx, x0 - r.x], [dx, r.x + r.w - x0], [-dy, y0 - r.y], [dy, r.y + r.h - y0]]) {
+        if (p === 0) { if (q <= 0) return false; continue; }
+        const t = q / p; if (p < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; }
+    }
+    return t1 - t0 > 1e-9;
+}
+function boxOnPolygon(r, poly) {
+    if (poly.some(([x, y]) => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h)) return true;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) if (crossesBox(poly[j], poly[i], r)) return true;
+    return inside([r.x + r.w / 2, r.y + r.h / 2], poly);
+}
+// The ground a map keeps for its streets: every road's outline (straight, diagonal or curved), every junction (its
+// `poly`, or its box), every pavement and crossing. A row's building never stands on them.
+function streetGround(definition) {
+    const box = o => [[o.x, o.y], [o.x + o.w, o.y], [o.x + o.w, o.y + o.h], [o.x, o.y + o.h]];
+    const s = definition.streets ?? {}, out = [];
+    for (const r of s.roads ?? []) if (Array.isArray(r.outline) && r.outline.length >= 3) out.push(r.outline);
+    for (const j of s.intersections ?? []) out.push(j.poly ?? box(j));
+    for (const p of [...(definition.pavements ?? []), ...(definition.crosswalks ?? [])]) out.push(p.poly ?? box(p));
+    return out.map(poly => { const xs = poly.map(p => p[0]), ys = poly.map(p => p[1]); return { poly, x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }; });
+}
 /**
  * The placements a map's rows make: `[{object, at, rotation, look?, data}]`, in row order. A row lines `side` of its
  * block (by name, from the map's `blocks`) or `rect`: its fronts `setback` in from that edge, along the side west to
@@ -44,12 +70,13 @@ const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h
  * (0: wall to wall), placed by `justify`. `objects` are laid in order while they fit; `pick` chooses by `weight` (1
  * by default) with the row's `seed` until no more fit (or `count` are laid). An item's `width` runs along the street
  * and `depth` back from it, in its own frame its front facing south (+y); each is turned to face the street, and
- * given one of its `looks` by the seed. A building that would stand on one already laid by a row, or on one of the
- * map's `keep_clear` rectangles, is left out.
+ * given one of its `looks` by the seed. A building that would stand on one already laid by a row, on one of the
+ * map's `keep_clear` rectangles, or on its streets (a road's outline, straight or curved, a junction, a pavement or a
+ * crossing: a curve or a diagonal cutting through a block), is left out.
  */
 export function rowPlacements(definition) {
     const rows = definition.rows ?? [];if (!Array.isArray(rows)) throw new TypeError('A map\'s rows are a list');
-    const blocks = new Map((definition.blocks ?? []).map(b => [b.name, b])), taken = [...(definition.keep_clear ?? [])], out = [];
+    const blocks = new Map((definition.blocks ?? []).map(b => [b.name, b])), taken = [...(definition.keep_clear ?? [])], out = [], ground = streetGround(definition);
     rows.forEach((raw, r) => {
         const row = readRow(raw, `rows[${r}]`), rect = row.rect ?? blocks.get(row.block);
         if (!rect) throw new TypeError(`rows[${r}] lines block ${row.block}, which the map's blocks do not have`);
@@ -69,7 +96,7 @@ export function rowPlacements(definition) {
             const at = row.side === 'south' ? [mid, rect.y + rect.h - inward] : row.side === 'north' ? [mid, rect.y + inward] : row.side === 'east' ? [rect.x + rect.w - inward, mid] : [rect.x + inward, mid];
             const foot = along ? { x: mid - item.width / 2, y: at[1] - item.depth / 2, w: item.width, h: item.depth } : { x: at[0] - item.depth / 2, y: mid - item.width / 2, w: item.depth, h: item.width };
             s += item.width + row.gap;
-            if (taken.some(t => overlaps(foot, t))) continue;
+            if (taken.some(t => overlaps(foot, t)) || ground.some(g => overlaps(foot, g) && boxOnPolygon(foot, g.poly))) continue;
             taken.push(foot);
             const look = item.looks ? item.looks[Math.floor(rand() * item.looks.length)] : null;
             out.push({ object: item.object, at, rotation: SIDES[row.side], ...(look ? { look } : {}), data: { row: r, ...(item.data ?? {}) } });
