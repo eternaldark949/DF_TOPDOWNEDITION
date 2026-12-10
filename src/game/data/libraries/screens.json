@@ -30,6 +30,8 @@
    "grow_seconds": 0.34,
    "splash_seconds": 0.52,
    "fade_seconds": 0.34,
+   "rise_seconds": 0.42,
+   "settle_seconds": 0.26,
    "accents": {"app_maps": "#ffc45c", "app_neume": "#ff4fe0"}
   },
   "main": {
@@ -1153,9 +1155,8 @@
    "layer": 2,
    "transition": {
     "in": {
-     "kind": "slide",
-     "from": "bottom",
-     "seconds": 0.3
+     "kind": "fade",
+     "seconds": 0.26
     },
     "out": {
      "kind": "fade",

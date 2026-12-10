@@ -348,7 +348,9 @@ are the source; edit them, not the classic data.
   app-launch.js: a phone app opened within 0.7 s of its icon's tap grows its launch screen out of the icon (its glyph on a
   tile, its name, a line of light sweeping under it, on a ground lit in its `accents` colour by the app's item id:
   classic's `#ffc45c` for UMaps, `#ff4fe0` for NEU.ME) over `grow_seconds` 0.34, holds to `splash_seconds` 0.52 and fades
-  over `fade_seconds` 0.34; the icon squishes in with classic's gold tap flash. Reduced motion skips both. The game hands the screens `place`, `clock`,
+  over `fade_seconds` 0.34; the icon (and the HUD's M) squishes in with classic's gold tap flash. The phone rises out of
+  the HUD's M button over `rise_seconds` 0.42 (its screen's own transition only fades the shade in, 0.26 s, classic's), and
+  its home screen settles back from a touch larger over `settle_seconds` 0.26 when an app closes. Reduced motion skips them all. The game hands the screens `place`, `clock`,
   `weather`, `player`, `saves` and `wardrobe`, and hears `new_game`, `exit`, `save`, `load`, `wardrobe_wear` and the `options.*` and `wardrobe.*` they set.
 - `libraries/map-ui.json` (library `map_ui`): `map`, the screen `pause.map`, classic's golden map: the map's name, a
   canvas the preview draws the chart on (`map_canvas`), the pin's detail line, and buttons to browse the maps she has
