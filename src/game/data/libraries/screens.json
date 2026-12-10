@@ -1,0 +1,1980 @@
+{
+ "library_id": "screens",
+ "description": "The game's screens for the engine UI, after the classic look: the main menu, the pause menu and its pages (settings, saved games), the HUD, the phone and its NEU.ME wardrobe, the classic's three fonts and its film grain.",
+ "resources": {
+  "font_anthropology": {
+   "kind": "font",
+   "family": "Anthropology",
+   "src": "assets/fonts/Anthropology.ttf"
+  },
+  "font_feminine": {
+   "kind": "font",
+   "family": "Feminine",
+   "src": "assets/fonts/Feminine.ttf"
+  },
+  "font_brooklyn": {
+   "kind": "font",
+   "family": "Brooklyn",
+   "src": "assets/fonts/Brooklyn.ttf"
+  },
+  "film_grain": {
+   "kind": "film_grain",
+   "amount": 0.2,
+   "size": 1,
+   "fps": 14.285714285714286,
+   "tile": {"src": "assets/images/film-grain.png", "pixels": 192},
+   "offsets": [[-37,-121],[-150,-12],[-81,-170],[-6,-66],[-166,-98],[-58,-9],[-121,-141],[-21,-183],[-101,-44],[-177,-160],[-69,-88],[-138,-27]]
+  },
+  "app_launch": {
+   "kind": "app_launch",
+   "grow_seconds": 0.34,
+   "splash_seconds": 0.52,
+   "fade_seconds": 0.34,
+   "rise_seconds": 0.42,
+   "settle_seconds": 0.26,
+   "accents": {"app_maps": "#ffc45c", "app_neume": "#ff4fe0"}
+  },
+  "main": {
+   "kind": "screen",
+   "name": "main",
+   "modal": true,
+   "pauses_game": true,
+   "controls": "menu",
+   "closes_on_back": false,
+   "focus": "new_game",
+   "class": "mm",
+   "layer": 1,
+   "layout": {
+    "kind": "free"
+   },
+   "transition": {
+    "in": {
+     "kind": "fade",
+     "seconds": 0.6
+    },
+    "out": {
+     "kind": "fade",
+     "seconds": 0.4
+    }
+   },
+   "items": [
+    {
+     "id": "title",
+     "type": "panel",
+     "class": "mm-title",
+     "position": {
+      "anchor": "centre",
+      "offset": [
+       0,
+       -60
+      ]
+     },
+     "layout": {
+      "kind": "list",
+      "align": "centre"
+     },
+     "animations": {
+      "enter": {
+       "name": "fade",
+       "seconds": 1.2
+      }
+     },
+     "items": [
+      {
+       "id": "title_script",
+       "type": "label",
+       "class": "mm-script",
+       "text": "Dimensions"
+      },
+      {
+       "id": "title_sub",
+       "type": "label",
+       "class": "mm-sub",
+       "text": "Freelancer"
+      }
+     ]
+    },
+    {
+     "id": "menu",
+     "type": "list",
+     "class": "mm-list",
+     "position": {
+      "anchor": "top",
+      "offset": [
+       0,
+       0
+      ]
+     },
+     "layout": {
+      "kind": "list",
+      "spacing": 6,
+      "align": "stretch"
+     },
+     "items": [
+      {
+       "id": "new_game",
+       "type": "panel",
+       "focusable": true,
+       "class": "mm-row",
+       "on_click": {
+        "open": "main.story"
+       },
+       "layout": {
+        "kind": "grid",
+        "columns": 3
+       },
+       "animations": {
+        "enter": {
+         "name": "slide_up",
+         "seconds": 0.5,
+         "stagger": 0.08,
+         "delay": 0.25
+        }
+       },
+       "items": [
+        {
+         "id": "new_game_desc",
+         "type": "label",
+         "class": "mm-desc",
+         "text": "Starts a new journey."
+        },
+        {
+         "id": "new_game_text",
+         "type": "label",
+         "class": "mm-btn",
+         "text": "Start New Game"
+        },
+        {
+         "id": "new_game_key",
+         "type": "label",
+         "class": "mm-key",
+         "text": "enter"
+        }
+       ]
+      },
+      {
+       "id": "load_game",
+       "type": "panel",
+       "focusable": true,
+       "class": "mm-row",
+       "on_click": {
+        "open": "pause.saves"
+       },
+       "layout": {
+        "kind": "grid",
+        "columns": 3
+       },
+       "animations": {
+        "enter": {
+         "name": "slide_up",
+         "seconds": 0.5,
+         "stagger": 0.08,
+         "delay": 0.25
+        }
+       },
+       "items": [
+        {
+         "id": "load_game_desc",
+         "type": "label",
+         "class": "mm-desc",
+         "text": "Choose a save slot to resume."
+        },
+        {
+         "id": "load_game_text",
+         "type": "label",
+         "class": "mm-btn",
+         "text": "Load Saved Game"
+        },
+        {
+         "id": "load_game_key",
+         "type": "label",
+         "class": "mm-key",
+         "text": "L"
+        }
+       ]
+      },
+      {
+       "id": "settings",
+       "type": "panel",
+       "focusable": true,
+       "class": "mm-row",
+       "on_click": {
+        "open": "pause.settings"
+       },
+       "layout": {
+        "kind": "grid",
+        "columns": 3
+       },
+       "animations": {
+        "enter": {
+         "name": "slide_up",
+         "seconds": 0.5,
+         "stagger": 0.08,
+         "delay": 0.25
+        }
+       },
+       "items": [
+        {
+         "id": "settings_desc",
+         "type": "label",
+         "class": "mm-desc",
+         "text": "Graphics & Performance."
+        },
+        {
+         "id": "settings_text",
+         "type": "label",
+         "class": "mm-btn",
+         "text": "Settings"
+        },
+        {
+         "id": "settings_key",
+         "type": "label",
+         "class": "mm-key",
+         "text": "S"
+        }
+       ]
+      },
+      {
+       "id": "exit",
+       "type": "panel",
+       "focusable": true,
+       "class": "mm-row",
+       "on_click": {
+        "event": "exit"
+       },
+       "layout": {
+        "kind": "grid",
+        "columns": 3
+       },
+       "animations": {
+        "enter": {
+         "name": "slide_up",
+         "seconds": 0.5,
+         "stagger": 0.08,
+         "delay": 0.25
+        }
+       },
+       "items": [
+        {
+         "id": "exit_desc",
+         "type": "label",
+         "class": "mm-desc",
+         "text": "Quits game."
+        },
+        {
+         "id": "exit_text",
+         "type": "label",
+         "class": "mm-btn",
+         "text": "Exit"
+        },
+        {
+         "id": "exit_key",
+         "type": "label",
+         "class": "mm-key",
+         "text": "esc"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "css": [
+    "@import url('https://fonts.googleapis.com/css2?family=Great+Vibes&family=Montserrat:wght@400;500;600;700&family=Orbitron:wght@500;700&family=Raleway:wght@400;500&display=swap');",
+    ".ui-root { --font-script: 'Anthropology', 'Great Vibes', cursive; --font-ui: 'Montserrat', sans-serif; --font-menu: 'Feminine', 'Raleway', 'Montserrat', sans-serif;\n  --font-menu-body: 'Brooklyn', 'Raleway', 'Montserrat', sans-serif; --font-tech: 'Orbitron', sans-serif;\n  --lavender: #cab0fa; --lavender-pale: #f1e8fe; --lilac-grey: #b9aec4; --cream: #f3e4c6; --champagne: #d8c6a2; --gold: #ffc248; }",
+    "\n.mm { background: radial-gradient(ellipse at 50% 40%, rgba(40,10,48,.55), rgba(6,1,8,.94) 70%); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }\n.mm-title { --title-size: min(18.5vh, 11.5vw); top: 39% !important; z-index: 0; }\n.mm-title::before { content: ''; position: absolute; left: 50%; top: 50%; width: min(64vh, 40vw); height: 118%; translate: -50% -50%; border-radius: 18px;\n  background: rgba(26,8,28,.35); box-shadow: 0 0 40px 24px rgba(26,8,28,.35); z-index: -1; }\n.mm-script { font: 400 calc(var(--title-size) - 2px)/1 var(--font-script); color: transparent; -webkit-text-stroke: 1.2px #f1eaff;\n  filter: drop-shadow(0 0 1px rgba(240,228,255,.7)) drop-shadow(0 0 5px rgba(170,120,255,.6)) drop-shadow(0 0 16px rgba(120,60,220,.35)); }\n.mm-sub { font: 400 calc(var(--title-size) * .6 - 2px)/1 var(--font-script); letter-spacing: .34em; margin: .02em 0 0 .34em; color: transparent; -webkit-text-stroke: 1px #f1eaff;\n  filter: drop-shadow(0 0 1px rgba(240,228,255,.7)) drop-shadow(0 0 4px rgba(170,120,255,.6)) drop-shadow(0 0 12px rgba(120,60,220,.35)); }\n.mm-list { top: 63% !important; width: 90%; max-width: 1000px; }\n.mm-row { grid-template-columns: 1fr auto 1fr !important; align-items: center; gap: 20px; min-height: 40px; padding: 5px 0; background: none !important; }\n.mm-btn { font: 400 calc(.75rem - 2px) var(--font-menu); letter-spacing: .42em; text-transform: uppercase; white-space: nowrap; text-align: center;\n  color: transparent; background: linear-gradient(90deg, #e2dbec 0%, #cfc7da 52%, #6b6376 100%); -webkit-background-clip: text; background-clip: text; transition: all .3s; }\n.mm-row.is-focus .mm-btn { background: none; color: #fff; text-shadow: 0 0 8px rgba(255,255,255,.85); }\n.mm-desc, .mm-key { opacity: 0; transition: opacity .2s; font: 400 calc(.65rem - 2px) var(--font-menu-body); color: #e8e2f0; white-space: nowrap; }\n.mm-row.is-focus .mm-desc, .mm-row.is-focus .mm-key { opacity: 1; }\n.mm-desc { justify-self: end; min-width: 190px; padding: 2px 26px 2px 24px; text-align: center; position: relative;\n  background: linear-gradient(90deg, rgba(30,6,40,0) 0%, rgba(34,8,46,.92) 18%, rgba(34,8,46,.95) 100%); }\n.mm-desc::after { content: '▶'; position: absolute; right: 8px; color: #f4eeff; font-size: calc(.55rem - 2px); top: 50%; translate: 0 -50%; }\n.mm-key { justify-self: start; min-width: 76px; text-align: center; padding: 3px 12px; color: #ece6f6; background: #170c20; border: 2.5px solid #9a85c8; border-radius: 20px;\n  box-shadow: 0 0 8px rgba(154,133,200,.7), inset 0 0 6px rgba(154,133,200,.35); }\n"
+   ]
+  },
+  "pause": {
+   "kind": "screen",
+   "name": "pause",
+   "modal": true,
+   "pauses_game": true,
+   "controls": "menu",
+   "open_with": "pause",
+   "focus": "resume",
+   "class": "pm",
+   "layout": {
+    "kind": "list",
+    "direction": "row",
+    "align": "centre",
+    "justify": "start"
+   },
+   "transition": {
+    "in": {
+     "kind": "fade",
+     "seconds": 0.5
+    },
+    "out": {
+     "kind": "fade",
+     "seconds": 0.25
+    }
+   },
+   "items": [
+    {
+     "id": "left",
+     "type": "panel",
+     "class": "pm-left",
+     "layout": {
+      "kind": "list",
+      "spacing": 8
+     },
+     "items": [
+      {
+       "id": "where",
+       "type": "panel",
+       "class": "pm-block story",
+       "layout": {
+        "kind": "list",
+        "spacing": 3
+       },
+       "animations": {
+        "enter": {
+         "name": "slide_left",
+         "seconds": 0.5,
+         "delay": 0.18
+        }
+       },
+       "items": [
+        {
+         "id": "where_label",
+         "type": "label",
+         "class": "pm-block-label",
+         "text": "Location"
+        },
+        {
+         "id": "where_text",
+         "type": "label",
+         "class": "pm-block-text",
+         "text": "{place}"
+        }
+       ]
+      },
+      {
+       "id": "time",
+       "type": "panel",
+       "class": "pm-block optional",
+       "layout": {
+        "kind": "list",
+        "spacing": 3
+       },
+       "animations": {
+        "enter": {
+         "name": "slide_left",
+         "seconds": 0.5,
+         "delay": 0.18
+        }
+       },
+       "items": [
+        {
+         "id": "time_label",
+         "type": "label",
+         "class": "pm-block-label",
+         "text": "Time"
+        },
+        {
+         "id": "time_text",
+         "type": "label",
+         "class": "pm-block-text",
+         "text": "{clock}"
+        }
+       ]
+      },
+      {
+       "id": "weather",
+       "type": "panel",
+       "class": "pm-block side",
+       "layout": {
+        "kind": "list",
+        "spacing": 3
+       },
+       "animations": {
+        "enter": {
+         "name": "slide_left",
+         "seconds": 0.5,
+         "delay": 0.18
+        }
+       },
+       "items": [
+        {
+         "id": "weather_label",
+         "type": "label",
+         "class": "pm-block-label",
+         "text": "Weather"
+        },
+        {
+         "id": "weather_text",
+         "type": "label",
+         "class": "pm-block-text",
+         "text": "{weather}"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "right",
+     "type": "panel",
+     "class": "pm-right",
+     "layout": {
+      "kind": "list",
+      "align": "stretch"
+     },
+     "items": [
+      {
+       "id": "title",
+       "type": "label",
+       "class": "pm-title",
+       "text": "Paused",
+       "animations": {
+        "enter": {
+         "name": "slide_right",
+         "seconds": 0.46,
+         "delay": 0.12
+        }
+       }
+      },
+      {
+       "id": "nav",
+       "type": "list",
+       "class": "pm-nav",
+       "layout": {
+        "kind": "list",
+        "spacing": 6,
+        "align": "stretch"
+       },
+       "items": [
+        {
+         "id": "resume",
+         "type": "button",
+         "text": "Resume Game",
+         "class": "pm-item",
+         "on_click": {
+          "close": "pause"
+         },
+         "animations": {
+          "enter": {
+           "name": "slide_right",
+           "seconds": 0.46,
+           "stagger": 0.035,
+           "delay": 0.12
+          }
+         }
+        },
+        {
+         "id": "save",
+         "type": "button",
+         "text": "Save Game",
+         "class": "pm-item",
+         "on_click": {
+          "open": "pause.save"
+         },
+         "animations": {
+          "enter": {
+           "name": "slide_right",
+           "seconds": 0.46,
+           "stagger": 0.035,
+           "delay": 0.12
+          }
+         },
+         "enabled": "{saves.can_save}"
+        },
+        {
+         "id": "load",
+         "type": "button",
+         "text": "Switch to Another Saved Game",
+         "class": "pm-item",
+         "on_click": {
+          "open": "pause.saves"
+         },
+         "animations": {
+          "enter": {
+           "name": "slide_right",
+           "seconds": 0.46,
+           "stagger": 0.035,
+           "delay": 0.12
+          }
+         }
+        },
+        {
+         "id": "inventory",
+         "type": "button",
+         "text": "Inventory",
+         "class": "pm-item",
+         "on_click": {
+          "open": "pause.inventory"
+         },
+         "animations": {
+          "enter": {
+           "name": "slide_right",
+           "seconds": 0.46,
+           "stagger": 0.035,
+           "delay": 0.12
+          }
+         }
+        },
+        {
+         "id": "map",
+         "type": "button",
+         "text": "Map",
+         "class": "pm-item",
+         "on_click": {
+          "open": "pause.map"
+         },
+         "animations": {
+          "enter": {
+           "name": "slide_right",
+           "seconds": 0.46,
+           "stagger": 0.035,
+           "delay": 0.12
+          }
+         }
+        },
+        {
+         "id": "team",
+         "type": "button",
+         "text": "Team Management",
+         "class": "pm-item",
+         "on_click": {
+          "event": "team"
+         },
+         "animations": {
+          "enter": {
+           "name": "slide_right",
+           "seconds": 0.46,
+           "stagger": 0.035,
+           "delay": 0.12
+          }
+         },
+         "enabled": false
+        },
+        {
+         "id": "settings",
+         "type": "button",
+         "text": "Settings",
+         "class": "pm-item",
+         "on_click": {
+          "open": "pause.settings"
+         },
+         "animations": {
+          "enter": {
+           "name": "slide_right",
+           "seconds": 0.46,
+           "stagger": 0.035,
+           "delay": 0.12
+          }
+         }
+        },
+        {
+         "id": "dlc",
+         "type": "button",
+         "text": "Manage DLC",
+         "class": "pm-item",
+         "on_click": {
+          "event": "dlc"
+         },
+         "animations": {
+          "enter": {
+           "name": "slide_right",
+           "seconds": 0.46,
+           "stagger": 0.035,
+           "delay": 0.12
+          }
+         },
+         "enabled": false
+        },
+        {
+         "id": "manual",
+         "type": "button",
+         "text": "Game Manual",
+         "class": "pm-item",
+         "on_click": {
+          "event": "manual"
+         },
+         "animations": {
+          "enter": {
+           "name": "slide_right",
+           "seconds": 0.46,
+           "stagger": 0.035,
+           "delay": 0.12
+          }
+         },
+         "enabled": false
+        },
+        {
+         "id": "quit",
+         "type": "button",
+         "text": "Quit to Main Menu",
+         "class": "pm-item",
+         "on_click": [
+          {
+           "close": "pause"
+          },
+          {
+           "open": "main"
+          }
+         ],
+         "animations": {
+          "enter": {
+           "name": "slide_right",
+           "seconds": 0.46,
+           "stagger": 0.035,
+           "delay": 0.12
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "css": [
+    "@import url('https://fonts.googleapis.com/css2?family=Great+Vibes&family=Montserrat:wght@400;500;600;700&family=Orbitron:wght@500;700&family=Raleway:wght@400;500&display=swap');",
+    ".ui-root { --font-script: 'Anthropology', 'Great Vibes', cursive; --font-ui: 'Montserrat', sans-serif; --font-menu: 'Feminine', 'Raleway', 'Montserrat', sans-serif;\n  --font-menu-body: 'Brooklyn', 'Raleway', 'Montserrat', sans-serif; --font-tech: 'Orbitron', sans-serif;\n  --lavender: #cab0fa; --lavender-pale: #f1e8fe; --lilac-grey: #b9aec4; --cream: #f3e4c6; --champagne: #d8c6a2; --gold: #ffc248; }",
+    "\n.pm { padding: var(--pm-pad) 7% var(--pm-pad) 3%; gap: 4vw; justify-content: space-between !important;\n  background: linear-gradient(90deg, rgba(20,4,10,.25) 0%, rgba(14,3,12,.55) 45%, rgba(10,2,10,.93) 70%, rgba(8,1,8,.96) 100%),\n    radial-gradient(ellipse 60% 70% at 20% 40%, rgba(120,30,10,.18), transparent 70%);\n  backdrop-filter: blur(9px) saturate(1.25); -webkit-backdrop-filter: blur(9px) saturate(1.25); }\n.pm-left { width: min(380px, 40vw); flex-shrink: 0; margin-top: 8vh; }\n.pm-right { width: min(520px, 46vw); align-self: flex-start; margin-top: var(--pm-top); }\n.pm-nav { gap: clamp(2px, .55vh, 6px) !important; }\n.pm-block { padding: 7px 12px; border-left: 2px solid rgba(255,255,255,.1); background: linear-gradient(90deg, rgba(20,6,26,.55), transparent); }\n.pm-block.story { border-left-color: var(--lavender); } .pm-block.optional { border-left-color: rgba(120,220,205,.6); } .pm-block.side { border-left-color: var(--gold); }\n.pm-block-label { font: 600 7px var(--font-ui); color: var(--champagne); letter-spacing: 2.5px; text-transform: uppercase; }\n.pm-block-text { font: 400 10px/1.35 var(--font-ui); color: #e6dff0; }\n.pm-title { font-family: var(--font-script); font-size: var(--pm-title-font); line-height: 1.35; color: var(--lavender-pale); text-align: center; margin-bottom: var(--pm-title-gap); padding-bottom: var(--pm-title-pad);\n  text-shadow: 0 0 18px rgba(202,176,250,.55), 0 0 2px rgba(255,255,255,.6); border-bottom: 1px solid;\n  border-image: linear-gradient(90deg, transparent, rgba(216,198,162,.55), rgba(255,255,255,.6), rgba(216,198,162,.55), transparent) 1; }\n.ui-root .pm-item { background: none !important; font: 400 calc(.74rem - 2px) var(--font-ui); letter-spacing: 4px; text-transform: uppercase; color: var(--lilac-grey);\n  padding: clamp(4px, 1.1vh, 10px) 24px; position: relative; z-index: 0; transition: color .25s ease; border-radius: 0; }\n.pm-item.is-hover { color: #fff; }\n.pm-item.is-focus { color: #120818; font-weight: 700; }\n.pm-item::before { content: ''; position: absolute; left: -2%; right: -2%; top: 50%; translate: 0 -50%; height: calc(100% + 2px); border-radius: 16px; z-index: -1; opacity: 0; transition: opacity .2s;\n  background: linear-gradient(90deg, transparent 0%, rgba(176,150,210,.7) 12%, #f2ecf4 40%, #f2ecf4 60%, rgba(176,150,210,.7) 88%, transparent 100%); box-shadow: 0 0 22px rgba(202,176,250,.35); }\n.pm-item.is-focus::before { opacity: 1; }\n.pm-item.is-inactive { opacity: .32; }\n",
+    "\n.ui-root { --pm-pad: min(24px, 3vh); --pm-title-font: min(calc(3.4rem - 2px), 7.5vh); --pm-title-pad: min(14px, 1.3vh); --pm-title-gap: min(26px, 2.4vh);\n  --pm-top: max(0px, (100vh - 2 * var(--pm-pad) - min(456px, 55vh)) / 2);\n  --pm-head: calc(var(--pm-top) + var(--pm-title-font) * 1.35 + var(--pm-title-pad) + 1px + var(--pm-title-gap)); }\n.pm-page { padding: var(--pm-pad) 7% var(--pm-pad) 3%; align-items: flex-start !important; }\n.pm-page-panel { width: min(520px, 46vw); margin-top: var(--pm-head); max-height: calc(100vh - 2 * var(--pm-pad) - var(--pm-head)); overflow-y: auto; overscroll-behavior: contain;\n  scrollbar-width: thin; scrollbar-color: rgba(200,180,220,.35) transparent; }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page-panel { margin: auto; max-height: calc(100vh - 2 * var(--pm-pad)); }\n.ui-root[data-ui-open~=\"pause.settings\"] .pm-nav, .ui-root[data-ui-open~=\"pause.saves\"] .pm-nav, .ui-root[data-ui-open~=\"pause.inventory\"] .pm-nav, .ui-root[data-ui-open~=\"pause.save\"] .pm-nav { visibility: hidden; }\n.set-section { font: 600 calc(.6rem - 2px) var(--font-ui); letter-spacing: 4px; color: var(--champagne); text-transform: uppercase; text-align: right; margin-top: min(10px, 1vh); }\n.ui-root .set-back { align-self: center; margin-top: min(14px, 1.3vh); background: none !important; font: 500 calc(.8rem - 2px) var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: #888; padding: clamp(4px, 1vh, 10px) 22px; }\n/* Back stays at the panel's foot however long the list, as classic's did: the list scrolls under it */\n.ui-root .pm-page-panel > .set-back:last-child { position: sticky; bottom: 0; z-index: 2; flex-shrink: 0; margin-top: auto; padding-top: 14px; background: linear-gradient(180deg, transparent, rgba(8, 1, 8, 0.92) 45%) !important; align-self: stretch; }\n.set-back.is-focus { color: #fff; text-shadow: 0 0 8px rgba(255,255,255,.7); }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page { background: rgba(8,1,8,.86); backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }\n"
+   ]
+  },
+  "pause_settings": {
+   "kind": "screen",
+   "name": "pause.settings",
+   "modal": true,
+   "controls": "menu",
+   "class": "pm-page",
+   "layout": {
+    "kind": "list",
+    "direction": "row",
+    "justify": "end"
+   },
+   "transition": {
+    "in": {
+     "kind": "slide",
+     "from": "right",
+     "seconds": 0.3
+    },
+    "out": {
+     "kind": "fade",
+     "seconds": 0.15
+    }
+   },
+   "items": [
+    {
+     "id": "panel",
+     "type": "panel",
+     "class": "pm-page-panel",
+     "layout": {
+      "kind": "list",
+      "spacing": 6,
+      "align": "stretch"
+     },
+     "items": [
+      {
+       "id": "world_label",
+       "type": "label",
+       "class": "set-section",
+       "text": "World"
+      },
+      {
+       "id": "time_speed",
+       "type": "slider",
+       "text": "Time Speed",
+       "class": "set-row",
+       "value": "{options.time_speed}",
+       "animations": {
+        "enter": {
+         "name": "slide_up",
+         "seconds": 0.3,
+         "stagger": 0.03
+        }
+       },
+       "choices": [
+        {
+         "value": 12,
+         "text": "Normal"
+        },
+        {
+         "value": 120,
+         "text": "Quick"
+        },
+        {
+         "value": 600,
+         "text": "Fast"
+        }
+       ]
+      },
+      {
+       "id": "weather",
+       "type": "slider",
+       "text": "Weather",
+       "class": "set-row",
+       "value": "{options.weather}",
+       "animations": {
+        "enter": {
+         "name": "slide_up",
+         "seconds": 0.3,
+         "stagger": 0.03
+        }
+       },
+       "choices": [
+        {
+         "value": "clear",
+         "text": "Clear"
+        },
+        {
+         "value": "rain",
+         "text": "Rain"
+        },
+        {
+         "value": "snow",
+         "text": "Snow"
+        }
+       ]
+      },
+      {
+       "id": "display_label",
+       "type": "label",
+       "class": "set-section",
+       "text": "Display"
+      },
+      {
+       "id": "zoom",
+       "type": "slider",
+       "text": "Base Zoom",
+       "class": "set-row",
+       "value": "{options.zoom}",
+       "animations": {
+        "enter": {
+         "name": "slide_up",
+         "seconds": 0.3,
+         "stagger": 0.03
+        }
+       },
+       "choices": [
+        {
+         "value": 0.5,
+         "text": "50%"
+        },
+        {
+         "value": 0.7,
+         "text": "70%"
+        },
+        {
+         "value": 1,
+         "text": "100%"
+        },
+        {
+         "value": 1.4,
+         "text": "140%"
+        },
+        {
+         "value": 2,
+         "text": "200%"
+        },
+        {
+         "value": 2.8,
+         "text": "280%"
+        }
+       ]
+      },
+      {
+       "id": "renderer",
+       "type": "slider",
+       "text": "Renderer",
+       "class": "set-row",
+       "value": "{options.renderer}",
+       "animations": {
+        "enter": {
+         "name": "slide_up",
+         "seconds": 0.3,
+         "stagger": 0.03
+        }
+       },
+       "choices": [
+        {
+         "value": "canvas",
+         "text": "Canvas"
+        },
+        {
+         "value": "webgl",
+         "text": "WebGL"
+        }
+       ]
+      },
+      {
+       "id": "resolution",
+       "type": "slider",
+       "text": "Resolution",
+       "class": "set-row",
+       "value": "{options.resolution}",
+       "animations": {
+        "enter": {
+         "name": "slide_up",
+         "seconds": 0.3,
+         "stagger": 0.03
+        }
+       },
+       "choices": [
+        {
+         "value": "auto",
+         "text": "Auto"
+        },
+        {
+         "value": 2,
+         "text": "Sharp"
+        },
+        {
+         "value": 1.5,
+         "text": "Balanced"
+        },
+        {
+         "value": 1,
+         "text": "Classic"
+        }
+       ]
+      },
+      {
+       "id": "dev_bar",
+       "type": "toggle",
+       "text": "Developer Bar",
+       "class": "set-row",
+       "value": "{options.dev_bar}",
+       "animations": {
+        "enter": {
+         "name": "slide_up",
+         "seconds": 0.3,
+         "stagger": 0.03
+        }
+       }
+      },
+      {
+       "id": "film_grain",
+       "type": "toggle",
+       "text": "Film Grain",
+       "class": "set-row",
+       "value": "{options.film_grain}",
+       "animations": {
+        "enter": {
+         "name": "slide_up",
+         "seconds": 0.3,
+         "stagger": 0.03
+        }
+       }
+      },
+      {
+       "id": "finisher",
+       "type": "slider",
+       "text": "Finisher",
+       "class": "set-row",
+       "value": "{options.finisher}",
+       "choices": [{"value": "full", "text": "Full"}, {"value": "subtle", "text": "Subtle"}, {"value": "off", "text": "Off"}],
+       "animations": {
+        "enter": {
+         "name": "slide_up",
+         "seconds": 0.3,
+         "stagger": 0.03
+        }
+       }
+      },
+      {
+       "id": "audio_label",
+       "type": "label",
+       "class": "set-section",
+       "text": "Audio"
+      },
+      {
+       "id": "sound",
+       "type": "toggle",
+       "text": "Sound",
+       "class": "set-row",
+       "value": "{options.sound}",
+       "animations": {
+        "enter": {
+         "name": "slide_up",
+         "seconds": 0.3,
+         "stagger": 0.03
+        }
+       }
+      },
+      {
+       "id": "music_volume",
+       "type": "slider",
+       "text": "Music",
+       "class": "set-row",
+       "value": "{options.music_volume}",
+       "choices": [{"value": 0, "text": "Off"}, {"value": 0.35, "text": "Low"}, {"value": 0.7, "text": "Normal"}, {"value": 1, "text": "Full"}],
+       "animations": {
+        "enter": {
+         "name": "slide_up",
+         "seconds": 0.3,
+         "stagger": 0.03
+        }
+       }
+      },
+      {
+       "id": "footsteps",
+       "type": "toggle",
+       "text": "Footsteps",
+       "class": "set-row",
+       "value": "{options.footsteps}",
+       "animations": {
+        "enter": {
+         "name": "slide_up",
+         "seconds": 0.3,
+         "stagger": 0.03
+        }
+       }
+      },
+      {
+       "id": "wardrobe_label",
+       "type": "label",
+       "class": "set-section",
+       "text": "Preview Wardrobe",
+       "visible": "{wardrobe.available}"
+      },
+      {
+       "id": "wardrobe_outfit",
+       "type": "slider",
+       "text": "Outfit",
+       "class": "set-row",
+       "visible": "{wardrobe.available}",
+       "value": "{wardrobe.outfit}",
+       "choices": [{"value": "none", "text": "Own Clothes"}]
+      },
+      {
+       "id": "wardrobe_wig",
+       "type": "slider",
+       "text": "Hair",
+       "class": "set-row",
+       "visible": "{wardrobe.available}",
+       "value": "{wardrobe.wig}",
+       "choices": [{"value": "none", "text": "Own Hair"}]
+      },
+      {
+       "id": "wardrobe_skin",
+       "type": "slider",
+       "text": "Skin",
+       "class": "set-row",
+       "visible": "{wardrobe.available}",
+       "value": "{wardrobe.skin}",
+       "choices": [{"value": "none", "text": "Own Skin"}]
+      },
+      {
+       "id": "preview_weapon",
+       "type": "slider",
+       "text": "Preview Weapon",
+       "class": "set-row",
+       "visible": "{wardrobe.available}",
+       "value": "{preview_weapon}",
+       "choices": [{"value": "none", "text": "Unarmed"}]
+      },
+      {
+       "id": "preview_fire",
+       "type": "button",
+       "text": "Test Attack (F while walking)",
+       "class": "set-back",
+       "visible": "{wardrobe.available}",
+       "on_click": [{"event": "preview_fire"}, {"close": "pause"}]
+      },
+      {
+       "id": "back",
+       "type": "button",
+       "class": "set-back",
+       "text": "Back",
+       "on_click": {
+        "back": true
+       },
+       "animations": {
+        "enter": {
+         "name": "fade",
+         "seconds": 0.3,
+         "delay": 0.2
+        }
+       }
+      }
+     ]
+    }
+   ],
+   "css": [
+    ".ui-root { --font-script: 'Anthropology', 'Great Vibes', cursive; --font-ui: 'Montserrat', sans-serif; --font-menu: 'Feminine', 'Raleway', 'Montserrat', sans-serif;\n  --font-menu-body: 'Brooklyn', 'Raleway', 'Montserrat', sans-serif; --font-tech: 'Orbitron', sans-serif;\n  --lavender: #cab0fa; --lavender-pale: #f1e8fe; --lilac-grey: #b9aec4; --cream: #f3e4c6; --champagne: #d8c6a2; --gold: #ffc248; }",
+    "\n.ui-root { --pm-pad: min(24px, 3vh); --pm-title-font: min(calc(3.4rem - 2px), 7.5vh); --pm-title-pad: min(14px, 1.3vh); --pm-title-gap: min(26px, 2.4vh);\n  --pm-top: max(0px, (100vh - 2 * var(--pm-pad) - min(456px, 55vh)) / 2);\n  --pm-head: calc(var(--pm-top) + var(--pm-title-font) * 1.35 + var(--pm-title-pad) + 1px + var(--pm-title-gap)); }\n.pm-page { padding: var(--pm-pad) 7% var(--pm-pad) 3%; align-items: flex-start !important; }\n.pm-page-panel { width: min(520px, 46vw); margin-top: var(--pm-head); max-height: calc(100vh - 2 * var(--pm-pad) - var(--pm-head)); overflow-y: auto; overscroll-behavior: contain;\n  scrollbar-width: thin; scrollbar-color: rgba(200,180,220,.35) transparent; }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page-panel { margin: auto; max-height: calc(100vh - 2 * var(--pm-pad)); }\n.ui-root[data-ui-open~=\"pause.settings\"] .pm-nav, .ui-root[data-ui-open~=\"pause.saves\"] .pm-nav, .ui-root[data-ui-open~=\"pause.inventory\"] .pm-nav, .ui-root[data-ui-open~=\"pause.save\"] .pm-nav { visibility: hidden; }\n.set-section { font: 600 calc(.6rem - 2px) var(--font-ui); letter-spacing: 4px; color: var(--champagne); text-transform: uppercase; text-align: right; margin-top: min(10px, 1vh); }\n.ui-root .set-back { align-self: center; margin-top: min(14px, 1.3vh); background: none !important; font: 500 calc(.8rem - 2px) var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: #888; padding: clamp(4px, 1vh, 10px) 22px; }\n/* Back stays at the panel's foot however long the list, as classic's did: the list scrolls under it */\n.ui-root .pm-page-panel > .set-back:last-child { position: sticky; bottom: 0; z-index: 2; flex-shrink: 0; margin-top: auto; padding-top: 14px; background: linear-gradient(180deg, transparent, rgba(8, 1, 8, 0.92) 45%) !important; align-self: stretch; }\n.set-back.is-focus { color: #fff; text-shadow: 0 0 8px rgba(255,255,255,.7); }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page { background: rgba(8,1,8,.86); backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }\n",
+    "\n[data-ui=\"pause.settings\"] .pm-page-panel { gap: clamp(2px, calc(1.2vh - 7px), 6px) !important; }\n.set-row { padding: clamp(2px, calc(1.6vh - 9px), 8px) 16px !important; border-radius: 4px; background: none !important; align-items: center; transition: background .2s; }\n.set-row.is-focus { background: rgba(255,255,255,.05) !important; }\n.set-row .ui-label { font: 500 calc(.75rem - 2px) var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: var(--lilac-grey); }\n.set-row.is-focus .ui-label { color: var(--lavender-pale); }\n.set-row .ui-value { font: 600 calc(.64rem - 2px) var(--font-ui); letter-spacing: 1.5px; color: var(--lavender-pale); padding: 4px 14px; min-width: 60px; text-align: center;\n  border: 1px dotted rgba(202,176,250,.5); border-radius: 12px; transition: all .2s; }\n.set-row.is-focus .ui-value { border-color: var(--lavender); color: #fff; box-shadow: 0 0 10px rgba(202,176,250,.35); }\n.set-row.ui-toggle .ui-value { color: rgba(185,174,196,.5); border-color: rgba(185,174,196,.18); }\n.set-row.ui-toggle.is-active .ui-value { color: #1b0d2e; border: 1px solid rgba(255,255,255,.7); background: radial-gradient(ellipse 70% 120% at 50% 50%, #f2ecf4 0%, var(--lavender) 90%); }\n"
+   ]
+  },
+  "pause_saves": {
+   "kind": "screen",
+   "name": "pause.saves",
+   "modal": true,
+   "controls": "menu",
+   "class": "pm-page",
+   "layout": {
+    "kind": "list",
+    "direction": "row",
+    "justify": "end"
+   },
+   "transition": {
+    "in": {
+     "kind": "slide",
+     "from": "right",
+     "seconds": 0.3
+    },
+    "out": {
+     "kind": "fade",
+     "seconds": 0.15
+    }
+   },
+   "items": [
+    {
+     "id": "panel",
+     "type": "panel",
+     "class": "pm-page-panel",
+     "layout": {
+      "kind": "list",
+      "spacing": 6,
+      "align": "stretch"
+     },
+     "items": [
+      {
+       "id": "saves_label",
+       "type": "label",
+       "class": "set-section",
+       "text": "Saved Games"
+      },
+      {
+       "id": "slots",
+       "type": "list",
+       "class": "save-slots",
+       "from": "{saves.slots}",
+       "empty": "No saved games yet",
+       "layout": {
+        "kind": "list",
+        "spacing": 6,
+        "align": "stretch"
+       },
+       "template": {
+        "type": "panel",
+        "class": "save-row",
+        "layout": {"kind": "list", "direction": "row", "spacing": 6, "align": "stretch"},
+        "animations": {"enter": {"name": "slide_up", "seconds": 0.3, "stagger": 0.04}},
+        "items": [
+         {"id": "pick", "type": "button", "class": "save-slot", "text": "{item.label}", "active": "{item.overwriting}", "on_click": {"event": "load", "data": {"slot": "{item.slot}"}}},
+         {"id": "delete", "type": "button", "class": "save-delete", "text": "{item.delete_text}", "visible": "{item.can_delete}", "active": "{item.confirming}",
+          "on_click": {"event": "delete_save", "data": {"slot": "{item.slot}"}}}
+        ]
+       }
+      },
+      {
+       "id": "back",
+       "type": "button",
+       "class": "set-back",
+       "text": "Back",
+       "on_click": {
+        "back": true
+       }
+      }
+     ]
+    }
+   ],
+   "css": [
+    ".ui-root { --font-script: 'Anthropology', 'Great Vibes', cursive; --font-ui: 'Montserrat', sans-serif; --font-menu: 'Feminine', 'Raleway', 'Montserrat', sans-serif;\n  --font-menu-body: 'Brooklyn', 'Raleway', 'Montserrat', sans-serif; --font-tech: 'Orbitron', sans-serif;\n  --lavender: #cab0fa; --lavender-pale: #f1e8fe; --lilac-grey: #b9aec4; --cream: #f3e4c6; --champagne: #d8c6a2; --gold: #ffc248; }",
+    "\n.ui-root { --pm-pad: min(24px, 3vh); --pm-title-font: min(calc(3.4rem - 2px), 7.5vh); --pm-title-pad: min(14px, 1.3vh); --pm-title-gap: min(26px, 2.4vh);\n  --pm-top: max(0px, (100vh - 2 * var(--pm-pad) - min(456px, 55vh)) / 2);\n  --pm-head: calc(var(--pm-top) + var(--pm-title-font) * 1.35 + var(--pm-title-pad) + 1px + var(--pm-title-gap)); }\n.pm-page { padding: var(--pm-pad) 7% var(--pm-pad) 3%; align-items: flex-start !important; }\n.pm-page-panel { width: min(520px, 46vw); margin-top: var(--pm-head); max-height: calc(100vh - 2 * var(--pm-pad) - var(--pm-head)); overflow-y: auto; overscroll-behavior: contain;\n  scrollbar-width: thin; scrollbar-color: rgba(200,180,220,.35) transparent; }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page-panel { margin: auto; max-height: calc(100vh - 2 * var(--pm-pad)); }\n.ui-root[data-ui-open~=\"pause.settings\"] .pm-nav, .ui-root[data-ui-open~=\"pause.saves\"] .pm-nav, .ui-root[data-ui-open~=\"pause.inventory\"] .pm-nav, .ui-root[data-ui-open~=\"pause.save\"] .pm-nav { visibility: hidden; }\n.set-section { font: 600 calc(.6rem - 2px) var(--font-ui); letter-spacing: 4px; color: var(--champagne); text-transform: uppercase; text-align: right; margin-top: min(10px, 1vh); }\n.ui-root .set-back { align-self: center; margin-top: min(14px, 1.3vh); background: none !important; font: 500 calc(.8rem - 2px) var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: #888; padding: clamp(4px, 1vh, 10px) 22px; }\n/* Back stays at the panel's foot however long the list, as classic's did: the list scrolls under it */\n.ui-root .pm-page-panel > .set-back:last-child { position: sticky; bottom: 0; z-index: 2; flex-shrink: 0; margin-top: auto; padding-top: 14px; background: linear-gradient(180deg, transparent, rgba(8, 1, 8, 0.92) 45%) !important; align-self: stretch; }\n.set-back.is-focus { color: #fff; text-shadow: 0 0 8px rgba(255,255,255,.7); }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page { background: rgba(8,1,8,.86); backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }\n",
+    "\n.save-slots .ui-empty { font: italic 400 calc(.68rem - 2px) var(--font-ui); color: rgba(185,174,196,.55); text-align: center; padding: 18px 0; }\n.save-slot { background: linear-gradient(90deg, rgba(20,6,26,.55), transparent) !important; border-left: 2px solid var(--lavender); border-radius: 0; text-align: left;\n  font: 500 calc(.72rem - 2px) var(--font-ui); letter-spacing: 2px; color: #e6dff0; }\n.save-slot.is-focus { background: linear-gradient(90deg, rgba(202,176,250,.25), transparent) !important; color: #fff; }\n.save-row > .save-slot { flex: 1; }\n.ui-root .save-delete { flex: none; min-width: 44px; display: flex; align-items: center; justify-content: center; background: none !important; border: 1px solid rgba(185,174,196,.25); border-radius: 0; font: 600 calc(.62rem - 2px) var(--font-ui); letter-spacing: 2px; color: rgba(185,174,196,.7); padding: 0 12px; }\n.ui-root .save-delete.is-focus { color: #fff; border-color: var(--lavender); }\n.ui-root .save-delete.is-active { color: #ff4d6d; border-color: #ff4d6d; }\n.ui-root .save-slot.is-active { color: #ff4d6d; border-left-color: #ff4d6d; }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page { background: rgba(8,1,8,.86); backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page-panel { margin: auto; }\n"
+   ]
+  },
+  "pause_inventory": {
+   "kind": "screen",
+   "name": "pause.inventory",
+   "modal": true,
+   "controls": "menu",
+   "css": [
+    ".ui-root { --font-script: 'Anthropology', 'Great Vibes', cursive; --font-ui: 'Montserrat', sans-serif; --font-menu: 'Feminine', 'Raleway', 'Montserrat', sans-serif;\n  --font-menu-body: 'Brooklyn', 'Raleway', 'Montserrat', sans-serif; --font-tech: 'Orbitron', sans-serif;\n  --lavender: #cab0fa; --lavender-pale: #f1e8fe; --lilac-grey: #b9aec4; --cream: #f3e4c6; --champagne: #d8c6a2; --gold: #ffc248; }",
+    "\n.ui-root { --pm-pad: min(24px, 3vh); --pm-title-font: min(calc(3.4rem - 2px), 7.5vh); --pm-title-pad: min(14px, 1.3vh); --pm-title-gap: min(26px, 2.4vh);\n  --pm-top: max(0px, (100vh - 2 * var(--pm-pad) - min(456px, 55vh)) / 2);\n  --pm-head: calc(var(--pm-top) + var(--pm-title-font) * 1.35 + var(--pm-title-pad) + 1px + var(--pm-title-gap)); }\n.pm-page { padding: var(--pm-pad) 7% var(--pm-pad) 3%; align-items: flex-start !important; }\n.pm-page-panel { width: min(520px, 46vw); margin-top: var(--pm-head); max-height: calc(100vh - 2 * var(--pm-pad) - var(--pm-head)); overflow-y: auto; overscroll-behavior: contain;\n  scrollbar-width: thin; scrollbar-color: rgba(200,180,220,.35) transparent; }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page-panel { margin: auto; max-height: calc(100vh - 2 * var(--pm-pad)); }\n.ui-root[data-ui-open~=\"pause.settings\"] .pm-nav, .ui-root[data-ui-open~=\"pause.saves\"] .pm-nav, .ui-root[data-ui-open~=\"pause.inventory\"] .pm-nav, .ui-root[data-ui-open~=\"pause.save\"] .pm-nav { visibility: hidden; }\n.set-section { font: 600 calc(.6rem - 2px) var(--font-ui); letter-spacing: 4px; color: var(--champagne); text-transform: uppercase; text-align: right; margin-top: min(10px, 1vh); }\n.ui-root .set-back { align-self: center; margin-top: min(14px, 1.3vh); background: none !important; font: 500 calc(.8rem - 2px) var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: #888; padding: clamp(4px, 1vh, 10px) 22px; }\n/* Back stays at the panel's foot however long the list, as classic's did: the list scrolls under it */\n.ui-root .pm-page-panel > .set-back:last-child { position: sticky; bottom: 0; z-index: 2; flex-shrink: 0; margin-top: auto; padding-top: 14px; background: linear-gradient(180deg, transparent, rgba(8, 1, 8, 0.92) 45%) !important; align-self: stretch; }\n.set-back.is-focus { color: #fff; text-shadow: 0 0 8px rgba(255,255,255,.7); }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page { background: rgba(8,1,8,.86); backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }\n",
+    "\n.ui-root .inv-item { text-align: left; font: 400 calc(.8rem - 2px) var(--font-ui); color: var(--cream); background: rgba(20,8,24,.6); padding: 6px 12px; border-left: 2px solid transparent; }\n.ui-root .inv-item.is-focus { border-left-color: var(--gold); color: #fff; }\n.ui-root .inv-item.is-inactive { opacity: 1; color: var(--lilac-grey); }\n.inv-items .ui-empty { font: italic 400 calc(.8rem - 2px) var(--font-ui); color: #888; text-align: center; }\n"
+   ],
+   "class": "pm-page",
+   "layout": {
+    "kind": "list",
+    "direction": "row",
+    "justify": "end"
+   },
+   "items": [
+    {
+     "id": "panel",
+     "type": "panel",
+     "class": "pm-page-panel",
+     "layout": {
+      "kind": "list",
+      "spacing": 10,
+      "align": "stretch"
+     },
+     "items": [
+      {
+       "id": "inventory_title",
+       "type": "label",
+       "class": "set-section",
+       "text": "Inventory"
+      },
+      {
+       "id": "inventory_wallet",
+       "type": "label",
+       "class": "set-section",
+       "text": "Personics · {player.pp} PP"
+      },
+      {
+       "id": "inventory_items",
+       "type": "list",
+       "class": "inv-items",
+       "from": "{player.items}",
+       "empty": "Nothing carried",
+       "layout": {"kind": "list", "spacing": 4, "align": "stretch"},
+       "template": {
+        "type": "button",
+        "class": "inv-item",
+        "text": "{item.icon}  {item.name}{item.count_text}{item.note}",
+        "enabled": "{item.usable}",
+        "active": "{item.equipped}",
+        "on_click": {"event": "use_item", "data": {"id": "{item.id}"}},
+        "animations": {"enter": {"name": "slide_up", "seconds": 0.3, "stagger": 0.03}}
+       }
+      },
+      {
+       "id": "back",
+       "type": "button",
+       "class": "set-back",
+       "text": "Back",
+       "on_click": {
+        "back": true
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "phone": {
+   "kind": "screen",
+   "name": "phone",
+   "modal": true,
+   "pauses_game": true,
+   "controls": "menu",
+   "open_with": "phone",
+   "class": "ph-shade",
+   "layer": 2,
+   "transition": {
+    "in": {
+     "kind": "fade",
+     "seconds": 0.26
+    },
+    "out": {
+     "kind": "fade",
+     "seconds": 0.15
+    }
+   },
+   "items": [
+    {
+     "id": "close_x",
+     "type": "button",
+     "class": "ph-x",
+     "text": "✕",
+     "focusable": false,
+     "position": {
+      "anchor": "top_right",
+      "offset": [
+       -12,
+       12
+      ]
+     },
+     "on_click": {
+      "close": "phone"
+     }
+    },
+    {
+     "id": "frame",
+     "type": "panel",
+     "class": "ph-frame ph-home",
+     "layout": {
+      "kind": "list",
+      "align": "stretch"
+     },
+     "items": [
+      {
+       "id": "notch",
+       "type": "panel",
+       "class": "ph-notch"
+      },
+      {
+       "id": "brand",
+       "type": "label",
+       "class": "ph-m",
+       "text": "M"
+      },
+      {
+       "id": "time",
+       "type": "label",
+       "class": "ph-time",
+       "text": "{clock}"
+      },
+      {
+       "id": "weather",
+       "type": "label",
+       "class": "ph-weather",
+       "text": "{weather}"
+      },
+      {
+       "id": "apps",
+       "type": "list",
+       "class": "ph-apps",
+       "layout": {
+        "kind": "grid",
+        "columns": 4,
+        "spacing": 8
+       },
+       "items": [
+        {
+         "id": "app_maps",
+         "type": "panel",
+         "focusable": true,
+         "class": "ph-app",
+         "on_click": {"open": "phone.maps"},
+         "animations": {"enter": {"name": "pop", "seconds": 0.3, "delay": 0.05}},
+         "items": [
+          {"id": "app_maps_icon", "type": "label", "class": "ph-icon", "text": "\ud83d\uddfa\ufe0f", "style": {"border-color": "rgba(255, 196, 92, 0.2)"}},
+          {"id": "app_maps_name", "type": "label", "class": "ph-app-name", "text": "UMaps"}
+         ]
+        },
+        {
+         "id": "app_neume",
+         "type": "panel",
+         "focusable": true,
+         "class": "ph-app",
+         "on_click": {
+          "open": "phone.neume"
+         },
+         "animations": {
+          "enter": {
+           "name": "pop",
+           "seconds": 0.3,
+           "delay": 0.1
+          }
+         },
+         "items": [
+          {
+           "id": "app_neume_icon",
+           "type": "label",
+           "class": "ph-icon",
+           "text": "🧬",
+           "style": {
+            "border-color": "rgba(255, 0, 255, 0.2)"
+           }
+          },
+          {
+           "id": "app_neume_name",
+           "type": "label",
+           "class": "ph-app-name",
+           "text": "NEU.ME"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "close",
+       "type": "button",
+       "class": "ph-close",
+       "text": "CLOSE  ✕",
+       "on_click": {
+        "close": "phone"
+       }
+      }
+     ]
+    }
+   ],
+   "css": [
+    ".ui-root .ph-shade { background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }\n.ui-root[data-ui-top=\"phone.neume\"] [data-ui=\"phone\"] { display: none; }\n.ui-root .ph-frame { position: relative; flex-shrink: 0; width: 300px; height: min(600px, calc(100% - 40px)); border-radius: 16px; border: 2px solid rgba(140, 20, 30, 0.6); overflow: hidden;\n  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.95), 0 0 30px rgba(140, 20, 30, 0.15); }\n.ui-root .ph-home { background: linear-gradient(180deg, rgba(5,2,10,0.85) 0%, rgba(8,3,15,0.7) 30%, rgba(10,5,20,0.6) 50%, rgba(20,8,5,0.75) 70%, rgba(40,15,5,0.9) 85%, rgba(15,5,2,0.95) 100%),\n  radial-gradient(ellipse at 30% 80%, rgba(255,120,20,0.25) 0%, transparent 50%), radial-gradient(ellipse at 70% 75%, rgba(255,80,0,0.2) 0%, transparent 40%),\n  radial-gradient(ellipse at 50% 90%, rgba(200,100,20,0.3) 0%, transparent 35%), radial-gradient(circle at 25% 85%, rgba(255,200,50,0.15) 0%, transparent 20%),\n  radial-gradient(circle at 75% 85%, rgba(255,150,30,0.15) 0%, transparent 20%), linear-gradient(180deg, #050210 0%, #0a0415 40%, #1a0808 100%); }\n.ui-root .ph-notch { position: absolute; top: 0; left: 50%; translate: -50% 0; width: 96px; height: 18px; border-radius: 0 0 12px 12px; background: #000; }\n.ui-root .ph-m { position: absolute; top: 14px; left: 18px; font: 700 1rem var(--font-tech); color: #daa520; text-shadow: 0 0 8px rgba(218, 165, 32, 0.4); }\n.ui-root .ph-time { margin: 55px 0 6px; text-align: center; font: 400 3.5rem/0.9 var(--font-script); color: #fff; text-shadow: 0 0 15px rgba(255, 255, 255, 0.2); }\n.ui-root .ph-weather { text-align: center; font: 500 0.75rem var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: #ccc; text-shadow: 0 2px 4px rgba(0,0,0,0.8); }\n.ui-root .ph-apps { margin-top: auto; padding: 8px 20px; }\n.ui-root .ph-app { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; background: none; border-radius: 12px; transition: transform 0.2s ease; }\n.ui-root .ph-app.is-focus, .ui-root .ph-app.is-hover { background: none; transform: translateY(-3px); }\n.ui-root .ph-app.is-pressed .ph-icon { transform: scale(0.88); }\n.ui-root .ph-icon { width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; border-radius: 12px; font-size: 1.1rem;\n  background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.08); box-shadow: 0 2px 8px rgba(0,0,0,0.3); transition: all 0.2s; }\n.ui-root .ph-app:is(.is-focus, .is-hover) .ph-icon { background: rgba(255, 170, 60, 0.12); border-color: rgba(255, 196, 92, 0.5) !important; box-shadow: 0 0 12px rgba(255, 184, 72, 0.3); }\n.ui-root .ph-app-name { font: 400 0.55rem var(--font-ui); letter-spacing: 0.3px; color: rgba(255, 255, 255, 0.5); }\n.ui-root .ph-close { align-self: center; flex-shrink: 0; margin: 12px 0 10px; padding: 4px 16px; border-radius: 12px; white-space: nowrap; font: 700 0.55rem var(--font-ui); letter-spacing: 2px;\n  color: #23055d; background: var(--lavender-pale); box-shadow: 0 0 10px rgba(202, 176, 250, 0.4); }\n.ui-root .ph-close:is(.is-focus, .is-hover) { background: #fff; box-shadow: 0 0 20px rgba(202, 176, 250, 0.75); }\n.ui-root .ph-x { width: 40px; height: 40px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 1rem; color: #fff;\n  background: rgba(35, 5, 93, 0.5); border: 1px solid rgba(202, 176, 250, 0.35); }\n.ui-root .ph-x.is-hover { background: rgba(93, 20, 226, 0.5); }\n",
+    ".ui-root .ph-icon { position: relative; } .ui-root .ph-icon::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; opacity: 0; box-shadow: 0 0 0 0 rgba(255, 190, 80, 0.85), inset 0 0 12px rgba(255, 214, 130, 0.9); } .ui-root .ph-icon.tap-flash::after { animation: tapFlash 0.55s ease-out; } @keyframes tapFlash { 0% { opacity: 1; box-shadow: 0 0 0 0 rgba(255, 190, 80, 0.85), inset 0 0 14px rgba(255, 214, 130, 0.95); } 100% { opacity: 0; box-shadow: 0 0 0 14px rgba(255, 170, 60, 0), inset 0 0 4px rgba(255, 214, 130, 0); } }\n.ui-root .app-splash { position: absolute; z-index: 10000; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; pointer-events: auto; border-radius: 14px;\n  background: radial-gradient(ellipse 70% 55% at 50% 44%, color-mix(in srgb, var(--acc) 26%, transparent), transparent 70%), linear-gradient(180deg, #0c0612, #060309); transition: opacity 0.34s ease; }\n.ui-root .app-splash.out { opacity: 0; pointer-events: none; }\n.ui-root .app-splash .as-tile { width: 76px; height: 76px; border-radius: 22px; display: flex; align-items: center; justify-content: center; font-size: 38px; color: var(--acc);\n  background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--acc) 30%, #140a1c), #0a0510 80%); border: 1px solid color-mix(in srgb, var(--acc) 55%, transparent);\n  box-shadow: 0 0 26px color-mix(in srgb, var(--acc) 40%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.12); animation: asTile 0.52s cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }\n.ui-root .app-splash .as-name { font: 800 13px var(--font-ui); letter-spacing: 0.32em; text-transform: uppercase; color: #f6efff; padding-left: 0.32em; text-shadow: 0 0 12px color-mix(in srgb, var(--acc) 70%, transparent); animation: asName 0.5s ease 0.08s both; }\n.ui-root .app-splash .as-line { width: 64px; height: 2px; border-radius: 2px; overflow: hidden; background: rgba(255, 255, 255, 0.08); position: relative; }\n.ui-root .app-splash .as-line::after { content: ''; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, var(--acc), transparent); animation: asLine 0.7s ease-in-out infinite; }\n@keyframes asTile { from { transform: scale(0.7); opacity: 0; } to { transform: none; opacity: 1; } }\n@keyframes asName { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }\n@keyframes asLine { from { transform: translateX(-100%); } to { transform: translateX(250%); } }\n@media (prefers-reduced-motion: reduce) { .ui-root .app-splash, .ui-root .app-splash * { animation: none !important; } }"
+   ]
+  },
+  "phone_neume": {
+   "kind": "screen",
+   "name": "phone.neume",
+   "modal": true,
+   "controls": "menu",
+   "class": "nm-page",
+   "layer": 2,
+   "transition": {
+    "in": {
+     "kind": "slide",
+     "from": "right",
+     "seconds": 0.3
+    },
+    "out": {
+     "kind": "fade",
+     "seconds": 0.15
+    }
+   },
+   "items": [
+    {
+     "id": "frame",
+     "type": "panel",
+     "class": "ph-frame nm-frame",
+     "layout": {
+      "kind": "list",
+      "align": "stretch"
+     },
+     "items": [
+      {
+       "id": "head",
+       "type": "panel",
+       "class": "nm-head",
+       "layout": {
+        "kind": "list",
+        "direction": "row",
+        "align": "centre",
+        "spacing": 8
+       },
+       "items": [
+        {
+         "id": "back",
+         "type": "button",
+         "class": "nm-back",
+         "text": "◀",
+         "focusable": false,
+         "on_click": {
+          "back": true
+         }
+        },
+        {
+         "id": "title",
+         "type": "label",
+         "class": "nm-title",
+         "text": "Neu.me"
+        },
+        {
+         "id": "sub",
+         "type": "label",
+         "class": "nm-sub",
+         "text": "Identity protocols"
+        }
+       ]
+      },
+      {
+       "id": "caption",
+       "type": "panel",
+       "class": "nm-caption",
+       "items": [
+        {
+         "id": "look",
+         "type": "label",
+         "class": "nm-look",
+         "text": "{wardrobe.look}"
+        },
+        {
+         "id": "status",
+         "type": "label",
+         "class": "nm-status",
+         "text": "Re-sequenced",
+         "visible": "{wardrobe.sequenced}"
+        }
+       ]
+      },
+      {
+       "id": "tabs",
+       "type": "list",
+       "class": "nm-tabs",
+       "layout": {
+        "kind": "list",
+        "direction": "row",
+        "spacing": 4
+       },
+       "from": "{wardrobe.tabs}",
+       "template": {
+        "type": "panel",
+        "focusable": true,
+        "class": "nm-tab",
+        "active": "{item.on}",
+        "on_click": {
+         "set": "wardrobe.tab",
+         "value": "{item.category}"
+        },
+        "items": [
+         {
+          "id": "tab_name",
+          "type": "label",
+          "class": "nm-tab-name",
+          "text": "{item.label}"
+         },
+         {
+          "id": "tab_worn",
+          "type": "panel",
+          "class": "nm-worn",
+          "visible": "{item.worn}"
+         }
+        ]
+       }
+      },
+      {
+       "id": "cards",
+       "type": "list",
+       "class": "nm-grid",
+       "layout": {
+        "kind": "grid",
+        "columns": 2,
+        "spacing": 5
+       },
+       "from": "{wardrobe.cards}",
+       "template": {
+        "type": "panel",
+        "focusable": true,
+        "class": "nm-card",
+        "active": "{item.on}",
+        "on_click": {
+         "event": "wardrobe_wear",
+         "data": {
+          "id": "{item.id}",
+          "category": "{item.category}"
+         }
+        },
+        "animations": {
+         "click": {
+          "name": "press",
+          "seconds": 0.15
+         }
+        },
+        "items": [
+         {
+          "id": "card_swatch",
+          "type": "panel",
+          "class": "nm-swatch",
+          "style": {
+           "background": "{item.swatch}"
+          }
+         },
+         {
+          "id": "card_name",
+          "type": "label",
+          "class": "nm-name",
+          "text": "{item.name}"
+         }
+        ]
+       },
+       "empty": "Nothing here is ready to wear yet."
+      },
+      {
+       "id": "note",
+       "type": "label",
+       "class": "nm-note",
+       "text": "{wardrobe.note}",
+       "visible": "{wardrobe.note}"
+      },
+      {
+       "id": "close",
+       "type": "button",
+       "class": "ph-close",
+       "text": "CLOSE  ✕",
+       "on_click": {
+        "close": "phone"
+       }
+      }
+     ]
+    }
+   ],
+   "css": [
+    ".ui-root .nm-page { align-items: flex-end; padding: 0 max(6vw, 24px); background: linear-gradient(90deg, transparent 45%, rgba(5, 2, 10, 0.55)); }\n@media (max-aspect-ratio: 1/1) { .ui-root .nm-page { align-items: center; justify-content: flex-end; padding: 0 12px max(12px, env(safe-area-inset-bottom)); background: linear-gradient(180deg, transparent 40%, rgba(5, 2, 10, 0.6)); }\n  .ui-root .ph-frame.nm-frame { width: min(360px, 100%); height: min(54%, 460px); } }\n.ui-root .nm-frame { padding: 8px 10px 0; background: radial-gradient(ellipse 70% 45% at 50% 30%, rgba(93, 20, 226, 0.22), transparent 70%), linear-gradient(180deg, rgba(14, 4, 24, 0.94), rgba(6, 2, 10, 0.97)); }\n.ui-root .nm-head { flex-shrink: 0; padding: 0 2px 4px; align-items: baseline; }\n.ui-root .nm-back { width: 26px; height: 26px; padding: 0; align-self: center; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 0.7rem;\n  background: rgba(10, 4, 16, 0.6); color: var(--champagne); border: 1px solid rgba(216, 198, 162, 0.3); }\n.ui-root .nm-back.is-hover { background: rgba(93, 20, 226, 0.5); }\n.ui-root .nm-title { font: 400 1.5rem/1 var(--font-script); color: #f6dfa8; text-shadow: 0 0 12px rgba(255, 194, 72, 0.35); }\n.ui-root .nm-sub { font: 500 0.42rem var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: var(--lilac-grey); }\n.ui-root .nm-caption { flex-shrink: 0; align-items: center; gap: 1px; padding: 2px 0 6px; min-height: 30px; }\n.ui-root .nm-look { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: italic 600 0.85rem/1.1 'Cormorant Garamond', Georgia, serif; color: var(--cream); text-shadow: 0 1px 6px #000; }\n.ui-root .nm-status { font: 600 0.42rem var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: var(--gold); opacity: 0.9; animation: nm-sequenced 1.5s ease-out both; }\n@keyframes nm-sequenced { 0% { opacity: 0; } 15%, 70% { opacity: 0.9; } 100% { opacity: 0; } }\n.ui-root .nm-tabs { flex-shrink: 0; overflow-x: auto; scrollbar-width: none; padding: 2px 0 6px; -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }\n.ui-root .nm-tabs::-webkit-scrollbar { display: none; }\n.ui-root .nm-tab { position: relative; flex-shrink: 0; padding: 4px 10px; border-radius: 999px; border: 1px dotted rgba(202, 176, 250, 0.35); background: rgba(35, 5, 93, 0.25); }\n.ui-root .nm-tab-name { font: 600 0.5rem var(--font-ui); letter-spacing: 1px; color: var(--lilac-grey); }\n.ui-root .nm-tab:is(.is-focus, .is-hover) { background: rgba(93, 20, 226, 0.45); border-style: solid; }\n.ui-root .nm-tab.is-active { background: var(--lavender-pale); border: 1px solid #fff; box-shadow: 0 0 10px rgba(202, 176, 250, 0.45); }\n.ui-root .nm-tab.is-active .nm-tab-name { color: #23055d; }\n.ui-root .nm-tab.is-active.is-focus { box-shadow: 0 0 0 2px var(--gold), 0 0 12px rgba(255, 194, 72, 0.5); }\n.ui-root .nm-worn { position: absolute; top: 2px; right: 3px; width: 4px; height: 4px; border-radius: 50%; background: var(--gold); opacity: 0.8; }\n.ui-root .nm-grid { flex: 1 1 auto; min-height: 0; overflow-y: auto; align-content: start; padding: 2px 2px 8px; scrollbar-width: thin; scrollbar-color: rgba(202, 176, 250, 0.35) transparent; }\n.ui-root .nm-grid > .ui-empty, .ui-root .nm-note { grid-column: 1 / -1; margin: 4px 2px 0; font: italic 0.7rem 'Cormorant Garamond', Georgia, serif; color: var(--lilac-grey); }\n.ui-root .nm-note { flex-shrink: 0; margin: 0 2px 2px; }\n.ui-root .nm-card { display: flex; flex-direction: row; align-items: center; gap: 6px; min-height: 30px; padding: 4px 7px 4px 5px; border-radius: 8px; text-align: left;\n  border: 1px solid rgba(202, 176, 250, 0.16); background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015)); transition: border-color 0.2s, background 0.2s, transform 0.12s; }\n.ui-root .nm-card:is(.is-focus, .is-hover) { border-color: rgba(202, 176, 250, 0.6); background: linear-gradient(180deg, rgba(202, 176, 250, 0.16), rgba(202, 176, 250, 0.05)); }\n.ui-root .nm-card.is-active { border-color: var(--champagne); background: linear-gradient(180deg, rgba(93, 20, 226, 0.55), rgba(35, 5, 93, 0.6)); box-shadow: 0 0 12px rgba(93, 20, 226, 0.45), inset 0 0 0 1px rgba(255, 194, 72, 0.25); }\n.ui-root .nm-card.is-active.is-focus { box-shadow: 0 0 0 2px var(--gold), 0 0 12px rgba(93, 20, 226, 0.45); }\n.ui-root .nm-swatch { flex-shrink: 0; width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 -3px 5px rgba(0, 0, 0, 0.4), inset 0 2px 3px rgba(255, 255, 255, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.12); }\n.ui-root .nm-name { font: 500 0.6rem/1.15 var(--font-ui); color: #b6acc4; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }\n.ui-root .nm-card.is-active .nm-name { color: #fff; }\n"
+   ]
+  },
+  "main_story": {
+   "kind": "screen",
+   "name": "main.story",
+   "modal": true,
+   "pauses_game": true,
+   "controls": "menu",
+   "closes_on_back": true,
+   "focus": "story_949",
+   "class": "mm",
+   "layer": 1,
+   "layout": {
+    "kind": "free"
+   },
+   "transition": {
+    "in": {
+     "kind": "fade",
+     "seconds": 0.3
+    },
+    "out": {
+     "kind": "fade",
+     "seconds": 0.2
+    }
+   },
+   "items": [
+    {
+     "id": "title",
+     "type": "panel",
+     "class": "mm-title",
+     "position": {
+      "anchor": "centre",
+      "offset": [
+       0,
+       -60
+      ]
+     },
+     "layout": {
+      "kind": "list",
+      "align": "centre"
+     },
+     "animations": {
+      "enter": {
+       "name": "fade",
+       "seconds": 0
+      }
+     },
+     "items": [
+      {
+       "id": "title_script",
+       "type": "label",
+       "class": "mm-script",
+       "text": "Dimensions"
+      },
+      {
+       "id": "title_sub",
+       "type": "label",
+       "class": "mm-sub",
+       "text": "Freelancer"
+      }
+     ]
+    },
+    {
+     "id": "menu",
+     "type": "list",
+     "class": "mm-list",
+     "position": {
+      "anchor": "top",
+      "offset": [
+       0,
+       0
+      ]
+     },
+     "layout": {
+      "kind": "list",
+      "spacing": 6,
+      "align": "stretch"
+     },
+     "items": [
+      {
+       "id": "story_949",
+       "type": "panel",
+       "focusable": true,
+       "class": "mm-row",
+       "on_click": {
+        "event": "new_game",
+        "data": {
+         "timeline": "949"
+        }
+       },
+       "layout": {
+        "kind": "grid",
+        "columns": 3
+       },
+       "animations": {
+        "enter": {
+         "name": "slide_up",
+         "seconds": 0.5,
+         "stagger": 0.08,
+         "delay": 0.25
+        }
+       },
+       "items": [
+        {
+         "id": "story_949_desc",
+         "type": "label",
+         "class": "mm-desc",
+         "text": "The Sister"
+        },
+        {
+         "id": "story_949_text",
+         "type": "label",
+         "class": "mm-btn",
+         "text": "Story of 949"
+        },
+        {
+         "id": "story_949_key",
+         "type": "label",
+         "class": "mm-key",
+         "text": "enter"
+        }
+       ]
+      },
+      {
+       "id": "story_747",
+       "type": "panel",
+       "focusable": true,
+       "class": "mm-row",
+       "on_click": {
+        "event": "timeline_locked",
+        "data": {
+         "timeline": "747"
+        }
+       },
+       "layout": {
+        "kind": "grid",
+        "columns": 3
+       },
+       "animations": {
+        "enter": {
+         "name": "slide_up",
+         "seconds": 0.5,
+         "stagger": 0.08,
+         "delay": 0.25
+        }
+       },
+       "items": [
+        {
+         "id": "story_747_desc",
+         "type": "label",
+         "class": "mm-desc",
+         "text": "The Brother"
+        },
+        {
+         "id": "story_747_text",
+         "type": "label",
+         "class": "mm-btn",
+         "text": "Story of 747"
+        },
+        {
+         "id": "story_747_key",
+         "type": "label",
+         "class": "mm-key",
+         "text": "enter"
+        }
+       ]
+      },
+      {
+       "id": "story_back",
+       "type": "panel",
+       "focusable": true,
+       "class": "mm-row",
+       "on_click": {
+        "back": true
+       },
+       "layout": {
+        "kind": "grid",
+        "columns": 3
+       },
+       "animations": {
+        "enter": {
+         "name": "slide_up",
+         "seconds": 0.5,
+         "stagger": 0.08,
+         "delay": 0.25
+        }
+       },
+       "items": [
+        {
+         "id": "story_back_desc",
+         "type": "label",
+         "class": "mm-desc",
+         "text": "Return to main menu."
+        },
+        {
+         "id": "story_back_text",
+         "type": "label",
+         "class": "mm-btn",
+         "text": "Back"
+        },
+        {
+         "id": "story_back_key",
+         "type": "label",
+         "class": "mm-key",
+         "text": "esc"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "story_notice",
+     "type": "label",
+     "class": "mm-notice",
+     "text": "{title.notice}",
+     "visible": "{title.notice}",
+     "position": {
+      "anchor": "bottom",
+      "offset": [
+       0,
+       -40
+      ]
+     }
+    }
+   ],
+   "css": [
+    ".ui-root .mm-notice { font: 600 calc(.7rem - 2px) var(--font-tech); letter-spacing: 4px; color: #ff4d6d; text-shadow: 0 0 8px rgba(255,77,109,.6); }"
+   ]
+  },
+  "pause_save": {
+   "kind": "screen",
+   "name": "pause.save",
+   "modal": true,
+   "controls": "menu",
+   "css": [
+    "\n.save-slots .ui-empty { font: italic 400 calc(.68rem - 2px) var(--font-ui); color: rgba(185,174,196,.55); text-align: center; padding: 18px 0; }\n.save-slot { background: linear-gradient(90deg, rgba(20,6,26,.55), transparent) !important; border-left: 2px solid var(--lavender); border-radius: 0; text-align: left;\n  font: 500 calc(.72rem - 2px) var(--font-ui); letter-spacing: 2px; color: #e6dff0; }\n.save-slot.is-focus { background: linear-gradient(90deg, rgba(202,176,250,.25), transparent) !important; color: #fff; }\n.save-row > .save-slot { flex: 1; }\n.ui-root .save-delete { flex: none; min-width: 44px; display: flex; align-items: center; justify-content: center; background: none !important; border: 1px solid rgba(185,174,196,.25); border-radius: 0; font: 600 calc(.62rem - 2px) var(--font-ui); letter-spacing: 2px; color: rgba(185,174,196,.7); padding: 0 12px; }\n.ui-root .save-delete.is-focus { color: #fff; border-color: var(--lavender); }\n.ui-root .save-delete.is-active { color: #ff4d6d; border-color: #ff4d6d; }\n.ui-root .save-slot.is-active { color: #ff4d6d; border-left-color: #ff4d6d; }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page { background: rgba(8,1,8,.86); backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page-panel { margin: auto; }\n"
+   ],
+   "class": "pm-page",
+   "layout": {
+    "kind": "list",
+    "direction": "row",
+    "justify": "end"
+   },
+   "transition": {
+    "in": {
+     "kind": "slide",
+     "from": "right",
+     "seconds": 0.3
+    },
+    "out": {
+     "kind": "fade",
+     "seconds": 0.15
+    }
+   },
+   "items": [
+    {
+     "id": "panel",
+     "type": "panel",
+     "class": "pm-page-panel",
+     "layout": {
+      "kind": "list",
+      "spacing": 6,
+      "align": "stretch"
+     },
+     "items": [
+      {
+       "id": "saves_label",
+       "type": "label",
+       "class": "set-section",
+       "text": "Save Game"
+      },
+      {
+       "id": "slots",
+       "type": "list",
+       "class": "save-slots",
+       "from": "{saves.write_slots}",
+       "layout": {
+        "kind": "list",
+        "spacing": 6,
+        "align": "stretch"
+       },
+       "template": {
+        "type": "panel",
+        "class": "save-row",
+        "layout": {"kind": "list", "direction": "row", "spacing": 6, "align": "stretch"},
+        "animations": {"enter": {"name": "slide_up", "seconds": 0.3, "stagger": 0.04}},
+        "items": [
+         {"id": "pick", "type": "button", "class": "save-slot", "text": "{item.label}", "active": "{item.overwriting}", "on_click": {"event": "save", "data": {"slot": "{item.slot}"}}},
+         {"id": "delete", "type": "button", "class": "save-delete", "text": "{item.delete_text}", "visible": "{item.can_delete}", "active": "{item.confirming}",
+          "on_click": {"event": "delete_save", "data": {"slot": "{item.slot}"}}}
+        ]
+       }
+      },
+      {
+       "id": "back",
+       "type": "button",
+       "class": "set-back",
+       "text": "Back",
+       "on_click": {
+        "back": true
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "hud": {
+   "kind": "screen",
+   "name": "hud",
+   "class": "hud",
+   "layout": {
+    "kind": "free"
+   },
+   "transition": {
+    "in": {
+     "kind": "fade",
+     "seconds": 0.4
+    }
+   },
+   "items": [
+    {"id": "loot_prompt", "type": "button", "class": "loot-prompt", "text": "{loot.prompt}", "visible": "{loot.prompt}", "focusable": false, "on_click": {"event": "search_lost_property"}},
+    {"id": "loot_notice", "type": "label", "class": "loot-notice", "text": "{loot.notice}", "visible": "{loot.notice}"},
+    {"id": "mini_map", "type": "panel", "class": "mini-map", "focusable": false},
+    {
+     "id": "touch_abilities",
+     "type": "panel",
+     "class": "df-paw",
+     "items": [
+      {"id": "touch_booster", "type": "button", "class": "paw paw-heal", "text": "✚ {moves.boosters}", "focusable": false, "enabled": "{moves.boosters}"},
+      {"id": "touch_night_vision", "type": "button", "class": "paw paw-nv", "text": "👁️", "focusable": false, "active": "{night_vision}"},
+      {"id": "touch_flit", "type": "button", "class": "paw paw-flit", "text": "⚡", "focusable": false, "enabled": "{moves.flit_ready}"},
+      {"id": "touch_holster", "type": "button", "class": "paw paw-holster", "text": "{weapon_controls.holster_label}", "focusable": false, "enabled": "{weapon_controls.holster}", "active": "{weapon_controls.stowed}"},
+      {"id": "touch_sneak", "type": "button", "class": "paw paw-sneak", "text": "SNEAK", "focusable": false, "active": "{moves.sneaking}"},
+      {"id": "touch_use", "type": "button", "class": "paw-dock", "text": "USE", "focusable": false}
+     ]
+    },
+    {
+     "id": "touch_move",
+     "type": "panel",
+     "class": "df-move-zone",
+     "items": [
+      {
+       "id": "touch_move_base",
+       "type": "panel",
+       "class": "df-stick df-move-base",
+       "items": [
+        {
+         "id": "touch_move_knob",
+         "type": "panel",
+         "class": "df-stick-knob"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "touch_aim",
+     "type": "panel",
+     "class": "df-aim-zone",
+     "items": [
+      {
+       "id": "touch_aim_base",
+       "type": "panel",
+       "class": "df-stick df-aim-base"
+      },
+      {
+       "id": "touch_aim_ring",
+       "type": "panel",
+       "class": "df-aim-ring"
+      },
+      {
+       "id": "touch_aim_band",
+       "type": "panel",
+       "class": "df-aim-band"
+      },
+      {
+       "id": "touch_aim_knob",
+       "type": "panel",
+       "class": "df-stick-knob"
+      }
+     ]
+    },
+    {
+     "id": "health",
+     "type": "bar",
+     "class": "hud-health",
+     "value": "{player.health_share}",
+     "max": 1,
+     "position": {
+      "anchor": "top_left",
+      "offset": [
+       20,
+       56
+      ]
+     }
+    },
+    {
+     "id": "effects",
+     "type": "list",
+     "class": "hud-effects",
+     "from": "{player.effects}",
+     "focusable": false,
+     "position": {"anchor": "top_left", "offset": [20, 78]},
+     "layout": {"kind": "list", "spacing": 4, "align": "start"},
+     "template": {
+      "type": "label",
+      "class": "hud-effect",
+      "text": "{item.icon} {item.label} · {item.left}",
+      "style": {"color": "{item.color}", "text-shadow": "0 0 6px {item.color}"},
+      "animations": {"enter": {"name": "fade", "seconds": 0.4}}
+     }
+    },
+    {
+     "id": "phone_button",
+     "type": "button",
+     "class": "hud-phone",
+     "text": "M",
+     "position": {
+      "anchor": "top_right",
+      "offset": [
+       -76,
+       56
+      ]
+     },
+     "on_click": {
+      "open": "phone"
+     }
+    },
+    {
+     "id": "pause_button",
+     "type": "button",
+     "class": "hud-pause",
+     "text": "⏸",
+     "position": {
+      "anchor": "top_right",
+      "offset": [
+       -20,
+       56
+      ]
+     },
+     "on_click": {
+      "open": "pause"
+     }
+    },
+    {
+     "id": "stats",
+     "type": "panel",
+     "class": "hud-stats",
+     "position": {
+      "anchor": "top_right",
+      "offset": [
+       -20,
+       112
+      ]
+     },
+     "layout": {
+      "kind": "list",
+      "align": "end",
+      "spacing": 5
+     },
+     "items": [
+      {
+       "id": "time",
+       "type": "label",
+       "class": "hud-time",
+       "text": "{clock}"
+      },
+      {
+       "id": "money",
+       "type": "label",
+       "class": "hud-money",
+       "text": "PP: {player.pp}"
+      }
+     ]
+    },
+    {
+     "id": "location",
+     "type": "label",
+     "class": "hud-location",
+     "text": "{place}",
+     "position": {
+      "anchor": "bottom_right",
+      "offset": [
+       -20,
+       -20
+      ]
+     }
+    }
+   ],
+   "css": [
+    ".ui-root .mini-map { display: none; } .ui-root[data-ui-top=\"hud\"] .mini-map { display: block; position: absolute; top: 112px; left: max(16px, env(safe-area-inset-left)); width: clamp(106px, 16vw, 156px); aspect-ratio: 1; border: 1px solid #84603e; background: #0a0414; overflow: hidden; } .mini-map canvas { display: block; width: 100%; height: 100%; }",
+    ".ui-root .loot-prompt, .ui-root .loot-notice { position: absolute; left: 50%; transform: translateX(-50%); max-width: min(70vw, 570px); padding: 8px 14px; text-align: center; border: 1px solid rgba(232,194,122,.5); border-radius: 8px; color: #fff0d3; background: rgba(20,10,24,.9); } .ui-root .loot-prompt { bottom: max(30px, calc(env(safe-area-inset-bottom) + 22px)); pointer-events: auto; } .ui-root .loot-notice { bottom: max(82px, calc(env(safe-area-inset-bottom) + 74px)); pointer-events: none; } .ui-root:not([data-ui-top=\"hud\"]) :is(.loot-prompt,.loot-notice) { display: none; }",
+    ".ui-root { --paw-r: max(94px, calc(env(safe-area-inset-right) + 82px)); --paw-b: max(94px, calc(env(safe-area-inset-bottom) + 82px)); }\n.ui-root .df-paw { display: none; } body.touch .ui-root[data-ui-top=\"hud\"] .df-paw { display: block; position: absolute; inset: 0; pointer-events: none; z-index: 1; }\n.df-paw .paw { position: absolute; width: 44px; height: 44px; min-height: 0; padding: 0; border: none; border-radius: 50%; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; line-height: 1.1;\n  background: rgba(20, 0, 10, 0.4); box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5); backdrop-filter: blur(2px); pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; transition: opacity 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease; }\n.df-paw .paw:is(.held, .is-pressed) { transform: scale(0.95); }\n.df-paw .paw-heal { right: calc(var(--paw-r) - 22px); bottom: calc(var(--paw-b) + 55px); color: #00ff55; font: 700 0.8rem var(--font-tech); }\n.df-paw .paw-nv { right: calc(var(--paw-r) + 30px); bottom: calc(var(--paw-b) + 35px); color: #00ff64; font-size: 1.3rem; }\n.df-paw .paw-nv.is-active { background: rgba(0, 255, 100, 0.2); box-shadow: 0 0 15px rgba(0, 255, 100, 0.4); text-shadow: 0 0 10px #fff; }\n.df-paw .paw-flit { right: calc(var(--paw-r) + 50px); bottom: calc(var(--paw-b) - 25px); color: #cab0fa; font-size: 1.1rem; }\n.df-paw .paw-flit.is-inactive, .df-paw .paw-heal.is-inactive { opacity: 0.5; color: #555; pointer-events: none; }\n.df-paw .paw-holster { right: calc(var(--paw-r) - 75px); bottom: calc(var(--paw-b) + 30px); color: #ffaa44; font: 700 0.6rem var(--font-ui); }\n.df-paw .paw-holster.is-active { background: rgba(255, 170, 68, 0.2); color: #ffcc77; box-shadow: 0 0 12px rgba(255, 170, 68, 0.4); }\n.df-paw .paw-holster.is-inactive { opacity: 0.35; pointer-events: none; }\n.df-paw .paw-holster.held { background: rgba(255, 170, 68, 0.4); }\n.df-paw .paw-sneak { right: calc(var(--paw-r) + 80px); bottom: calc(var(--paw-b) + 52px); color: #cab0fa; font: 700 0.55rem var(--font-ui); letter-spacing: 0.5px; }\n.df-paw .paw-sneak.is-active { background: rgba(150, 110, 230, 0.55); color: #fff; box-shadow: 0 0 0 1.5px rgba(222, 204, 255, 0.9), 0 0 18px rgba(202, 176, 250, 0.8); }\n.df-paw .paw-dock { position: absolute; right: calc(var(--paw-r) - 36px); bottom: calc(var(--paw-b) + 112px); width: 72px; height: 30px; min-height: 0; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 15px; pointer-events: auto; touch-action: none;\n  border: 1px solid rgba(232, 194, 122, 0.5); background: rgba(20, 10, 24, 0.85); color: #fff0d3; font: 700 0.65rem var(--font-ui); letter-spacing: 0.12em; }\n.ui-root:has(.df-aim-zone[data-stick-state]:not([data-stick-state=\"idle\"])) .df-paw .paw { opacity: 0.15; pointer-events: none; }",
+    "\n.ui-root :is(.df-move-zone, .df-aim-zone) { display: none; }\nbody.touch .ui-root[data-ui-top=\"hud\"] :is(.df-move-zone, .df-aim-zone) { display: block; position: absolute; pointer-events: auto; touch-action: none; }\n.df-move-zone { left: 0; bottom: 0; width: 50%; height: 55%; }\n.df-aim-zone { right: max(44px, calc(env(safe-area-inset-right) + 32px)); bottom: max(44px, calc(env(safe-area-inset-bottom) + 32px)); width: 100px; height: 100px; }\n.df-stick { position: absolute; border-radius: 50%; background: rgba(20, 0, 10, .4); box-shadow: 0 4px 15px rgba(0, 0, 0, .5); backdrop-filter: blur(2px); pointer-events: none; }\n.ui-root .df-move-base { display: none; position: fixed; width: 128px; height: 128px; }\n.df-aim-base { left: 50%; top: 50%; translate: -50% -50%; width: 80px; height: 80px; }\n.df-stick-knob { position: absolute; top: 50%; left: 50%; width: 36px; height: 36px; border-radius: 50%; pointer-events: none;\n  transform: translate(calc(-50% + var(--lx, 0px)), calc(-50% + var(--ly, 0px)));\n  background: radial-gradient(circle at 35% 35%, #fffbf2 0%, #e8dcc0 40%, #c4a980 100%);\n  box-shadow: inset 2px 2px 3px #fff, inset -2px -2px 4px rgba(100, 80, 60, .4), 0 5px 10px rgba(0, 0, 0, .5); }\n.df-aim-ring, .df-aim-band { position: absolute; left: 50%; top: 50%; translate: -50% -50%; border-radius: 50%; pointer-events: none; }\n.df-aim-ring { width: 84px; height: 84px; border: 1.5px solid rgba(232, 194, 122, .35); box-shadow: 0 0 6px rgba(232, 194, 122, .15); }\n.df-aim-band { width: 128px; height: 128px; border: 3px solid currentColor; color: rgba(232, 194, 122, .55); opacity: 0; transition: opacity .15s, color .12s; }\n.df-aim-zone[data-stick-state]:not([data-stick-state=\"idle\"]) .df-aim-band { opacity: 1; }\n.df-aim-zone[data-stick-state=\"firing\"] :is(.df-aim-ring,.df-aim-band) { color: #ffd68c; border-color: #ffd68c; box-shadow: 0 0 14px rgba(255, 190, 90, .75); }\n.df-aim-zone[data-stick-state=\"armed\"] :is(.df-aim-ring,.df-aim-band) { color: #c8aaff; border-color: #c8aaff; box-shadow: 0 0 14px rgba(170, 130, 255, .8); animation: df-aim-armed .8s ease-in-out infinite; }\n@keyframes df-aim-armed { 50% { box-shadow: 0 0 22px #aa82ff; } }\n@media (prefers-reduced-motion: reduce) { .df-aim-zone[data-stick-state=\"armed\"] :is(.df-aim-ring,.df-aim-band) { animation: none; } }\n",
+    "@import url('https://fonts.googleapis.com/css2?family=Great+Vibes&family=Montserrat:wght@400;500;600;700&family=Orbitron:wght@500;700&family=Raleway:wght@400;500&display=swap');",
+    ".ui-root { --font-script: 'Anthropology', 'Great Vibes', cursive; --font-ui: 'Montserrat', sans-serif; --font-menu: 'Feminine', 'Raleway', 'Montserrat', sans-serif;\n  --font-menu-body: 'Brooklyn', 'Raleway', 'Montserrat', sans-serif; --font-tech: 'Orbitron', sans-serif;\n  --lavender: #cab0fa; --lavender-pale: #f1e8fe; --lilac-grey: #b9aec4; --cream: #f3e4c6; --champagne: #d8c6a2; --gold: #ffc248; }",
+    "\n.hud-health { width: 200px; height: 12px; border-radius: 0; background: rgba(30,5,5,.95); color: #8b0000; }\n.hud-health .ui-fill { background: linear-gradient(90deg, #3a0000, #6b0000, #8b0000); box-shadow: inset 0 1px 0 rgba(255,100,100,.15); border-radius: 0; transition: width .2s ease-out; }\n.hud-pause { width: 44px; height: 44px; padding: 0 !important; border-radius: 50% !important; display: flex; align-items: center; justify-content: center;\n  background: rgba(20,0,10,.4) !important; border: 1px solid rgba(255,255,255,.2); color: #fff; font-size: calc(1.2rem - 2px); }\n.hud-pause.is-hover { background: rgba(60,10,40,.6) !important; }\n.hud-phone { width: 44px; height: 44px; padding: 0 !important; border-radius: 4px !important; display: flex; align-items: center; justify-content: center; background: rgba(10,8,5,.7) !important;\n  border: 1px solid rgba(218,165,32,.15); color: #daa520; font: 700 calc(1.3rem - 2px) var(--font-tech); transition: transform .12s ease, border-color .25s ease, box-shadow .25s ease; }\n.hud-phone.is-hover { border-color: rgba(255,196,92,.55); box-shadow: 0 0 14px rgba(255,184,72,.35); }\n.hud-phone.is-pressed { transform: scale(.88); }\n.hud-time { font: 500 calc(1.2rem - 2px) var(--font-tech); color: #fff; text-shadow: 0 0 5px #fff; letter-spacing: 2px; }\n.hud-money { font: 400 calc(.9rem - 2px) var(--font-ui); color: #ffd700; text-shadow: 0 0 5px #ffd700; }\n.hud-location { font: 400 calc(1.3rem - 2px) var(--font-script); color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,.8), 0 0 15px rgba(164,105,255,.3); }\n.hud-effects { pointer-events: none; }\n.ui-root .hud-effect { font: 600 calc(.62rem - 1px) var(--font-tech); letter-spacing: 2px; white-space: nowrap; }\n"
+   ]
+  }
+ }
+}

@@ -1,0 +1,114 @@
+{
+ "library_id": "enemies",
+ "description": "The game's enemies (classic's game-db/enemies.json kinds, reference/classic/entities/enemies.js): what each one is, what it carries and how its brain plays. Times are seconds and rates are per second (classic's frames at 60 a second); speeds are scaled to the walker's pace. Read by src/game/mechanics/enemies.mjs.",
+ "resources": {
+  "ganger": {
+   "kind": "enemy",
+   "label": "Ganger",
+   "brain": "gunner",
+   "team": "hostile",
+   "health": 40,
+   "hit_grace": 0.333333,
+   "blood": "red",
+   "radius": 15,
+   "weapon": "weapons:pistol_ganger",
+   "vision": {"range": 320, "fov": 1.256637, "personal_space": 50, "touch": 32},
+   "speeds": {"wander": 21, "search": 63, "chase": 105, "back_off": 63},
+   "ranges": {"close_in": 150, "back_off": 80, "arrive": 40, "wander": 200},
+   "gun": {"interval": 0.75, "jitter": 0.333333, "spread": 0.15, "telegraph": 0.15, "suppress_interval": 0.25},
+   "suspicion": {"close": 300, "sight": 150, "hold": 2, "bump_hold": 3, "drain": 30, "search_drain": 6, "suppress": 1.5, "look": 0.75, "give_up": 60},
+   "looks": [
+    {"shirt": "#ff0055", "trousers": "#550022", "shoes": "#111111", "hair": "#0a0a0a"},
+    {"shirt": "#ff0055", "trousers": "#550022", "shoes": "#111111", "hair": "#ff0055"},
+    {"shirt": "#ff0055", "trousers": "#550022", "shoes": "#111111", "hair": "#3a0a1a", "skin": "#8d5a3b"},
+    {"shirt": "#ff0055", "trousers": "#550022", "shoes": "#111111", "hair": "#1a1a1a", "skin": "#f0c8a0"}
+   ]
+  }
+,
+  "gatling_gunner": {
+   "kind": "enemy",
+   "label": "Gatling Gunner",
+   "brain": "gunner",
+   "team": "hostile",
+   "health": 200,
+   "hit_grace": 0.166667,
+   "blood": "red",
+   "radius": 20,
+   "steady": true,
+   "weapon": "weapons:gatling_gunner",
+   "vision": {"range": 420, "fov": 1.570796, "personal_space": 60, "touch": 40},
+   "speeds": {"wander": 17, "search": 50, "chase": 84, "back_off": 50},
+   "ranges": {"close_in": 260, "back_off": 120, "arrive": 50, "wander": 160},
+   "gun": {"interval": 3.5, "jitter": 0, "spread": 0.15, "telegraph": 0.2, "suppress_interval": 0.1, "burst": {"count": 10, "gap": 0.1}},
+   "suspicion": {"close": 300, "sight": 150, "hold": 3, "bump_hold": 3, "drain": 20, "search_drain": 6, "suppress": 1.5, "look": 1, "give_up": 40},
+   "looks": [
+    {"shirt": "#3a3a44", "trousers": "#22222a", "shoes": "#111111", "hair": "#0a0a0a"}
+   ]
+  },
+  "drone": {
+   "kind": "enemy",
+   "label": "Drone",
+   "brain": "drone",
+   "team": "hostile",
+   "health": 110,
+   "hit_grace": 0.25,
+   "blood": "oil",
+   "radius": 20,
+   "weapon": "weapons:drone_bolt",
+   "drone": {
+    "shell": {"armor": 0.3, "open": 0.7, "blade": 0.6, "eye": 1.8, "eye_radius": 10, "eye_forward": 15},
+    "flight": {"descent": 0.9, "rise": 0.6, "lost": 5, "land_hit": 10, "land_radius": 48, "land_push": 40, "drop_near": 130, "drop_far": 220, "lift": 7},
+    "speeds": {"keep": 84, "strafe": 170},
+    "bolt": {"every": 2.2, "tell": 0.25, "range": 500},
+    "lance": {"every": 4.5, "range": 330, "tell": 0.65, "lock": 0.15, "speed": 630, "distance": 400, "hit": 18, "burn_dps": 6, "burn_seconds": 2.5, "recover": 1, "push": 40},
+    "grapple": {"every": 6.5, "range": 320, "tell": 0.5, "speed": 630, "hit": 6, "pull": 120, "seconds": 2.4, "tick": 0.5, "tick_damage": 4, "hold": 64, "catch": 18},
+    "beam": {"every": 5.5, "range": 640, "charge": 1.2, "lock": 0.2, "fire": 0.3, "hit": 22, "width": 15, "burn_dps": 4, "burn_seconds": 1.5}
+   },
+   "variants": {
+    "lancer": {"move": "lance", "keep": 230, "bolts": true},
+    "grappler": {"move": "grapple", "keep": 210, "bolts": true},
+    "seer": {"move": "beam", "keep": 330, "bolts": false}
+   }
+  },
+  "warden": {
+   "kind": "enemy",
+   "label": "Warden",
+   "brain": "warden",
+   "boss": true,
+   "team": "hostile",
+   "health": 1500,
+   "hit_grace": 0.166667,
+   "blood": "oil",
+   "radius": 30,
+   "steady": true,
+   "weapon": "weapons:warden_gatling",
+   "warden": {
+    "gun": {"burst": 10, "gap": 0.1, "reload": 2, "telegraph": 0.5, "spread": 0.15, "extend": 4, "extend_times": 2, "cover_fire": 0.5, "stagger": 0.666667, "wake_hold": 1},
+    "enrage": {"gap_less": 0.016667, "gap_min": 0.05, "reload_times": 0.75, "reload_min": 1, "burst_more": 3},
+    "squad": {"range": 280, "spin": 0.5, "separation": 90, "flank_after": 2, "flank_near": 140, "flank_far": 420},
+    "solo": {"near": 180, "far": 300, "flip": 0.6},
+    "speeds": {"formation": 63, "solo": 84, "flank": 101}
+   },
+   "variants": {
+    "vesper": {"name": "Vesper, the Censer", "move": "censer", "hazard": "combat:censer", "every": 7, "wind": 0.5, "range": 640, "accent": "#c42a3c", "trim": "#e8c27a", "mantle": "#5a0c1c", "eye": "255, 60, 40"},
+    "matins": {"name": "Matins, the Choir", "move": "hymn", "hazard": "combat:hymn", "every": 6, "wind": 0.6, "range": 760, "accent": "#e8c27a", "trim": "#fff1c2", "mantle": "#1a1216", "eye": "255, 190, 80"},
+    "compline": {"name": "Compline, the Penitent", "move": "hook", "hazard": "combat:hook", "every": 8, "wind": 0.7, "range": 420, "accent": "#8a5cff", "trim": "#e6ddd0", "mantle": "#24163a", "eye": "200, 120, 255"}
+   }
+  },
+  "hunter": {"kind": "enemy", "label": "Hunter", "brain": "hunter", "team": "hostile", "health": 70, "hit_grace": 0.333333, "blood": "red", "radius": 15, "weapon": "weapons:pistol_ganger", "vision": {"range": 520, "fov": 1.256637, "personal_space": 50, "touch": 32, "night": 0.55}, "speeds": {"wander": 23.5, "search": 100.8, "chase": 117.6, "back_off": 70.6}, "ranges": {"close_in": 150, "back_off": 80, "arrive": 40, "wander": 200}, "gun": {"interval": 0.75, "jitter": 0.333333, "spread": 0.15, "telegraph": 0.15, "suppress_interval": 0.25}, "suspicion": {"close": 300, "sight": 150, "hold": 2, "bump_hold": 3, "drain": 30, "search_drain": 6, "suppress": 1.5, "look": 0.75, "give_up": 60}, "hunter": {"dashes": 1, "dash_every": 3.833333, "dash_first": 1.5, "dash_near": 150, "dash_far": 420, "dash_short": 70, "chain_gap": 0.366667, "retry": 0.5, "sidestep_chance": 0.5, "sidestep": 90, "sidestep_ready": 0.666667, "sidestep_rest": 2, "noise": 220, "claw": 14, "claw_reach": 44, "claw_every": 0.75}, "looks": [{"shirt": "#1a0d12", "trousers": "#2b0a14", "shoes": "#0a0a0a", "hair": "#0a0a0a"}, {"shirt": "#1a0d12", "trousers": "#2b0a14", "shoes": "#0a0a0a", "hair": "#3a0a14", "skin": "#8d5a3b"}]},
+  "hunter_alpha": {"kind": "enemy", "label": "Hunter Alpha", "brain": "hunter", "team": "hostile", "health": 133, "hit_grace": 0.333333, "blood": "red", "radius": 15, "weapon": "weapons:pistol_ganger", "vision": {"range": 520, "fov": 1.256637, "personal_space": 50, "touch": 32, "night": 0.55}, "speeds": {"wander": 25.2, "search": 100.8, "chase": 126, "back_off": 75.6}, "ranges": {"close_in": 150, "back_off": 80, "arrive": 40, "wander": 200}, "gun": {"interval": 0.75, "jitter": 0.333333, "spread": 0.15, "telegraph": 0.15, "suppress_interval": 0.25}, "suspicion": {"close": 300, "sight": 150, "hold": 2, "bump_hold": 3, "drain": 30, "search_drain": 6, "suppress": 1.5, "look": 0.75, "give_up": 60}, "hunter": {"dashes": 2, "dash_every": 3, "dash_first": 1.5, "dash_near": 150, "dash_far": 420, "dash_short": 70, "chain_gap": 0.366667, "retry": 0.5, "sidestep_chance": 0.5, "sidestep": 90, "sidestep_ready": 0.666667, "sidestep_rest": 2, "noise": 220, "claw": 18, "claw_reach": 44, "claw_every": 0.75}, "looks": [{"shirt": "#3a0a14", "trousers": "#1a0d12", "shoes": "#0a0a0a", "hair": "#0a0a0a"}]},
+  "demoness": {"kind": "enemy", "boss": true, "label": "The Demoness", "brain": "hunter", "team": "hostile", "health": 1000, "hit_grace": 0.333333, "blood": "red", "radius": 15, "weapon": "weapons:pistol_ganger", "vision": {"range": 640, "fov": 1.256637, "personal_space": 50, "touch": 32, "night": 0.55}, "speeds": {"wander": 25.2, "search": 121.8, "chase": 126, "back_off": 75.6}, "ranges": {"close_in": 150, "back_off": 80, "arrive": 40, "wander": 200}, "gun": {"interval": 0.75, "jitter": 0.333333, "spread": 0.15, "telegraph": 0.5, "suppress_interval": 0.25}, "suspicion": {"close": 300, "sight": 150, "hold": 2, "bump_hold": 3, "drain": 30, "search_drain": 6, "suppress": 1.5, "look": 0.75, "give_up": 60}, "hunter": {"dashes": 2, "dash_every": 2.5, "dash_first": 1.5, "dash_near": 150, "dash_far": 420, "dash_short": 70, "chain_gap": 0.366667, "retry": 0.5, "sidestep_chance": 0.5, "sidestep": 90, "sidestep_ready": 0.666667, "sidestep_rest": 2, "noise": 220, "claw": 22, "claw_reach": 50, "claw_every": 0.75}, "looks": [{"shirt": "#5a0614", "trousers": "#5a0614", "shoes": "#140205", "hair": "#0a0204", "skin": "#e8c9c0"}], "no_execute": true, "whip": {"damage": 18, "near": 55, "far": 120, "every": 1.25, "first": 1, "search_near": 160, "search_far": 460}},
+  "lilitu": {"kind": "enemy", "boss": true, "label": "Lilitu, the Demoness", "brain": "hunter", "team": "hostile", "health": 3000, "hit_grace": 0.333333, "blood": "red", "radius": 15, "weapon": "weapons:pistol_ganger", "vision": {"range": 640, "fov": 1.256637, "personal_space": 50, "touch": 32, "night": 0.55}, "speeds": {"wander": 25.2, "search": 121.8, "chase": 126, "back_off": 75.6}, "ranges": {"close_in": 150, "back_off": 80, "arrive": 40, "wander": 200}, "gun": {"interval": 0.75, "jitter": 0.333333, "spread": 0.15, "telegraph": 0.5, "suppress_interval": 0.25}, "suspicion": {"close": 300, "sight": 150, "hold": 2, "bump_hold": 3, "drain": 30, "search_drain": 6, "suppress": 1.5, "look": 0.75, "give_up": 60}, "hunter": {"dashes": 2, "dash_every": 2.5, "dash_first": 1.5, "dash_near": 150, "dash_far": 420, "dash_short": 70, "chain_gap": 0.366667, "retry": 0.5, "sidestep_chance": 0.5, "sidestep": 90, "sidestep_ready": 0.666667, "sidestep_rest": 2, "noise": 220, "claw": 22, "claw_reach": 50, "claw_every": 0.75}, "looks": [{"shirt": "#5a0614", "trousers": "#5a0614", "shoes": "#140205", "hair": "#0a0204", "skin": "#e8c9c0"}], "no_execute": true, "whip": {"damage": 18, "near": 55, "far": 120, "every": 1.25, "first": 1, "search_near": 160, "search_far": 460}, "duel": {"p2": 0.66, "p3": 0.33, "sigil": "combat:sigil", "sigil_every": [4.5, 3.8, 3.2], "sigils": [1, 2, 3], "sigil_spread": 95, "sigil_reach": 700, "heard": 6, "bolt_weapon": "weapons:ember_bolt", "bolt_every": 2.8, "bolt_tell": 0.35, "bolt_fan": 3, "bolt_spread": 0.17, "bolt_near": 140, "bolt_far": 560, "step_every": 7, "step_tell": 0.4, "step_behind": 46, "step_near": 90, "step_far": 520, "step_claw": 1.2, "gale_every": 8, "gale_tell": 0.5, "gale_reach": 170, "gale_spread": 0.75, "gale_push": 420, "gale_hit": 12, "guard_break": 1.2, "mirror": "enemies:lilitu_mirror", "mirror_every": 16, "mirror_spread": 80, "rite": "combat:rite", "rite_every": 20, "dash_every_3": 1.583333, "whip_twice": 0.16, "quicker_3": 0.75, "first": {"sigil": 2, "bolt": 1.5, "step": 4, "gale": 3, "mirror": 2, "rite": 1}}},
+  "lilitu_mirror": {"kind": "enemy", "label": "Blood Mirror", "brain": "hunter", "team": "hostile", "health": 1, "hit_grace": 0.333333, "blood": "red", "radius": 15, "weapon": "weapons:pistol_ganger", "vision": {"range": 640, "fov": 1.256637, "personal_space": 50, "touch": 32, "night": 0.55}, "speeds": {"wander": 25.2, "search": 121.8, "chase": 126, "back_off": 75.6}, "ranges": {"close_in": 150, "back_off": 80, "arrive": 40, "wander": 200}, "gun": {"interval": 0.75, "jitter": 0.333333, "spread": 0.15, "telegraph": 0.5, "suppress_interval": 0.25}, "suspicion": {"close": 300, "sight": 150, "hold": 2, "bump_hold": 3, "drain": 30, "search_drain": 6, "suppress": 1.5, "look": 0.75, "give_up": 60}, "hunter": {"dashes": 2, "dash_every": 2.5, "dash_first": 1.5, "dash_near": 150, "dash_far": 420, "dash_short": 70, "chain_gap": 0.366667, "retry": 0.5, "sidestep_chance": 0.5, "sidestep": 90, "sidestep_ready": 0.666667, "sidestep_rest": 2, "noise": 220, "claw": 6, "claw_reach": 50, "claw_every": 0.75}, "looks": [{"shirt": "#5a0614", "trousers": "#5a0614", "shoes": "#140205", "hair": "#2a0508", "skin": "#e8c9c0"}], "no_execute": true, "whip": {"damage": 5, "near": 55, "far": 120, "every": 1.25, "first": 1, "search_near": 160, "search_far": 460}, "expires": 9},
+  "elites": {
+   "kind": "enemy_elites",
+   "ward_arc": 1.05,
+   "marks": {
+    "armored": {"label": "ARMORED", "color": "rgb(180, 196, 214)", "resist": {"bleed": 0.5, "burn": 0.5}},
+    "swift": {"label": "SWIFT", "color": "rgb(110, 230, 255)", "speed": 1.3},
+    "warded": {"label": "WARDED", "color": "rgb(255, 214, 110)", "ward": 0.6}
+   }
+  }
+ },
+ "templates": {}
+}

@@ -1,0 +1,2039 @@
+{
+ "library_id": "engine",
+ "description": "The engine's default library: base entity kinds, a default humanoid and effect presets (film, neon_night, foggy_dawn). Any game may start from it, extend it or replace it.",
+ "resources": {
+  "humanoid_skeleton": {
+   "kind": "skeleton",
+   "rig_id": "engine:humanoid",
+   "joints": [
+    {
+     "name": "root"
+    },
+    {
+     "name": "pelvis",
+     "parent": "root",
+     "position": [
+      -1,
+      0
+     ],
+     "height": "92 cm"
+    },
+    {
+     "name": "torso",
+     "parent": "root",
+     "height": "1.2 m"
+    },
+    {
+     "name": "head",
+     "parent": "torso",
+     "position": [
+      1,
+      0
+     ],
+     "height": "40 cm",
+     "limits": {
+      "min_rotation": -1.3,
+      "max_rotation": 1.3
+     }
+    },
+    {
+     "name": "shoulder_l",
+     "parent": "torso",
+     "position": [
+      0,
+      -11
+     ],
+     "height": "22 cm",
+     "rotation": 0.4,
+     "pitch": -1.6513
+    },
+    {
+     "name": "elbow_l",
+     "parent": "shoulder_l",
+     "position": [
+      14,
+      0
+     ]
+    },
+    {
+     "name": "hand_l",
+     "parent": "elbow_l",
+     "position": [
+      13,
+      0
+     ]
+    },
+    {
+     "name": "hip_l",
+     "parent": "pelvis",
+     "position": [
+      0,
+      -5
+     ],
+     "pitch": -1.5708
+    },
+    {
+     "name": "knee_l",
+     "parent": "hip_l",
+     "position": [
+      "44 cm",
+      0
+     ]
+    },
+    {
+     "name": "foot_l",
+     "parent": "knee_l",
+     "position": [
+      "42 cm",
+      0
+     ],
+     "pitch": 1.5708
+    },
+    {
+     "name": "shoulder_r",
+     "parent": "torso",
+     "position": [
+      0,
+      11
+     ],
+     "height": "22 cm",
+     "rotation": -0.4,
+     "pitch": -1.6513
+    },
+    {
+     "name": "elbow_r",
+     "parent": "shoulder_r",
+     "position": [
+      14,
+      0
+     ]
+    },
+    {
+     "name": "hand_r",
+     "parent": "elbow_r",
+     "position": [
+      13,
+      0
+     ]
+    },
+    {
+     "name": "hip_r",
+     "parent": "pelvis",
+     "position": [
+      0,
+      5
+     ],
+     "pitch": -1.5708
+    },
+    {
+     "name": "knee_r",
+     "parent": "hip_r",
+     "position": [
+      "44 cm",
+      0
+     ]
+    },
+    {
+     "name": "foot_r",
+     "parent": "knee_r",
+     "position": [
+      "42 cm",
+      0
+     ],
+     "pitch": 1.5708
+    }
+   ],
+   "anchors": {
+    "hand_l": {
+     "joint": "hand_l"
+    },
+    "hand_r": {
+     "joint": "hand_r"
+    },
+    "head": {
+     "joint": "head"
+    },
+    "back": {
+     "joint": "torso",
+     "position": [
+      -8,
+      0
+     ]
+    },
+    "seat": {
+     "joint": "pelvis"
+    }
+   }
+  },
+  "humanoid_clips": {
+   "kind": "clip_set",
+   "clips": [
+    {
+     "clip_id": "idle",
+     "duration": 2,
+     "tracks": [
+      {
+       "joint": "head",
+       "channel": "position",
+       "keys": [
+        {
+         "time": 0,
+         "value": [
+          1,
+          0
+         ]
+        },
+        {
+         "time": 1,
+         "value": [
+          1.25,
+          0
+         ]
+        },
+        {
+         "time": 2,
+         "value": [
+          1,
+          0
+         ]
+        }
+       ]
+      },
+      {
+       "joint": "torso",
+       "channel": "scale",
+       "keys": [
+        {
+         "time": 0,
+         "value": [
+          1,
+          1
+         ]
+        },
+        {
+         "time": 1,
+         "value": [
+          1,
+          1.02
+         ]
+        },
+        {
+         "time": 2,
+         "value": [
+          1,
+          1
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "clip_id": "walk",
+     "duration": 1,
+     "tracks": [
+      {
+       "joint": "shoulder_l",
+       "channel": "rotation",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0
+        },
+        {
+         "time": 1,
+         "value": 0
+        }
+       ]
+      },
+      {
+       "joint": "shoulder_r",
+       "channel": "rotation",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0
+        },
+        {
+         "time": 1,
+         "value": 0
+        }
+       ]
+      },
+      {
+       "joint": "hip_l",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": -1.5708
+        },
+        {
+         "time": 0.25,
+         "value": -1.1208
+        },
+        {
+         "time": 0.5,
+         "value": -1.5708
+        },
+        {
+         "time": 0.75,
+         "value": -2.0208
+        },
+        {
+         "time": 1,
+         "value": -1.5708
+        }
+       ]
+      },
+      {
+       "joint": "knee_l",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": -0.45
+        },
+        {
+         "time": 0.25,
+         "value": -0.05
+        },
+        {
+         "time": 0.5,
+         "value": -0.05
+        },
+        {
+         "time": 0.75,
+         "value": -0.05
+        },
+        {
+         "time": 1,
+         "value": -0.45
+        }
+       ]
+      },
+      {
+       "joint": "foot_l",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": 2.0208
+        },
+        {
+         "time": 0.25,
+         "value": 1.1708
+        },
+        {
+         "time": 0.5,
+         "value": 1.6208
+        },
+        {
+         "time": 0.75,
+         "value": 2.0708
+        },
+        {
+         "time": 1,
+         "value": 2.0208
+        }
+       ]
+      },
+      {
+       "joint": "shoulder_l",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": -1.6513
+        },
+        {
+         "time": 0.25,
+         "value": -1.9513
+        },
+        {
+         "time": 0.5,
+         "value": -1.6513
+        },
+        {
+         "time": 0.75,
+         "value": -1.3
+        },
+        {
+         "time": 1,
+         "value": -1.6513
+        }
+       ]
+      },
+      {
+       "joint": "elbow_l",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0.1
+        },
+        {
+         "time": 0.25,
+         "value": 0.03
+        },
+        {
+         "time": 0.5,
+         "value": 0.1
+        },
+        {
+         "time": 0.75,
+         "value": 0.2
+        },
+        {
+         "time": 1,
+         "value": 0.1
+        }
+       ]
+      },
+      {
+       "joint": "elbow_r",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0.1
+        },
+        {
+         "time": 0.25,
+         "value": 0.2
+        },
+        {
+         "time": 0.5,
+         "value": 0.1
+        },
+        {
+         "time": 0.75,
+         "value": 0.03
+        },
+        {
+         "time": 1,
+         "value": 0.1
+        }
+       ]
+      },
+      {
+       "joint": "hip_r",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": -1.5708
+        },
+        {
+         "time": 0.25,
+         "value": -2.0208
+        },
+        {
+         "time": 0.5,
+         "value": -1.5708
+        },
+        {
+         "time": 0.75,
+         "value": -1.1208
+        },
+        {
+         "time": 1,
+         "value": -1.5708
+        }
+       ]
+      },
+      {
+       "joint": "knee_r",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": -0.05
+        },
+        {
+         "time": 0.25,
+         "value": -0.05
+        },
+        {
+         "time": 0.5,
+         "value": -0.45
+        },
+        {
+         "time": 0.75,
+         "value": -0.05
+        },
+        {
+         "time": 1,
+         "value": -0.05
+        }
+       ]
+      },
+      {
+       "joint": "foot_r",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": 1.6208
+        },
+        {
+         "time": 0.25,
+         "value": 2.0708
+        },
+        {
+         "time": 0.5,
+         "value": 2.0208
+        },
+        {
+         "time": 0.75,
+         "value": 1.1708
+        },
+        {
+         "time": 1,
+         "value": 1.6208
+        }
+       ]
+      },
+      {
+       "joint": "shoulder_r",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": -1.6513
+        },
+        {
+         "time": 0.25,
+         "value": -1.3
+        },
+        {
+         "time": 0.5,
+         "value": -1.6513
+        },
+        {
+         "time": 0.75,
+         "value": -1.9513
+        },
+        {
+         "time": 1,
+         "value": -1.6513
+        }
+       ]
+      },
+      {
+       "joint": "hip_l",
+       "channel": "rotation",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0
+        },
+        {
+         "time": 0.25,
+         "value": -0.087
+        },
+        {
+         "time": 0.5,
+         "value": 0
+        },
+        {
+         "time": 0.75,
+         "value": 0.087
+        },
+        {
+         "time": 1,
+         "value": 0
+        }
+       ]
+      },
+      {
+       "joint": "hip_r",
+       "channel": "rotation",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0
+        },
+        {
+         "time": 0.25,
+         "value": -0.087
+        },
+        {
+         "time": 0.5,
+         "value": 0
+        },
+        {
+         "time": 0.75,
+         "value": 0.087
+        },
+        {
+         "time": 1,
+         "value": 0
+        }
+       ]
+      },
+      {
+       "joint": "pelvis",
+       "channel": "rotation",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0
+        },
+        {
+         "time": 0.25,
+         "value": 0.087
+        },
+        {
+         "time": 0.5,
+         "value": 0
+        },
+        {
+         "time": 0.75,
+         "value": -0.087
+        },
+        {
+         "time": 1,
+         "value": 0
+        }
+       ]
+      },
+      {
+       "joint": "pelvis",
+       "channel": "position",
+       "keys": [
+        {
+         "time": 0,
+         "value": [-1, 0.45]
+        },
+        {
+         "time": 0.25,
+         "value": [-1, 0]
+        },
+        {
+         "time": 0.5,
+         "value": [-1, -0.45]
+        },
+        {
+         "time": 0.75,
+         "value": [-1, 0]
+        },
+        {
+         "time": 1,
+         "value": [-1, 0.45]
+        }
+       ]
+      },
+      {
+       "joint": "torso",
+       "channel": "rotation",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0
+        },
+        {
+         "time": 0.25,
+         "value": -0.07
+        },
+        {
+         "time": 0.5,
+         "value": 0
+        },
+        {
+         "time": 0.75,
+         "value": 0.07
+        },
+        {
+         "time": 1,
+         "value": 0
+        }
+       ]
+      },
+      { "joint": "head", "channel": "rotation", "keys": [{ "time": 0, "value": 0 }, { "time": 0.25, "value": 0.07 }, { "time": 0.5, "value": 0 }, { "time": 0.75, "value": -0.07 }, { "time": 1, "value": 0 }] }
+     ],
+     "markers": [
+      {
+       "name": "footstep_l",
+       "time": 0.25
+      },
+      {
+       "name": "footstep_r",
+       "time": 0.75
+      }
+     ]
+    },
+    {
+     "clip_id": "strafe_arms",
+     "duration": 1,
+     "tracks": [
+      {"joint": "pelvis", "channel": "rotation", "keys": [{"time": 0, "value": 0}]},
+      {"joint": "hip_l", "channel": "rotation", "keys": [{"time": 0, "value": 0}]},
+      {"joint": "hip_r", "channel": "rotation", "keys": [{"time": 0, "value": 0}]},
+      {
+       "joint": "shoulder_l",
+       "channel": "rotation",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0.4,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.25,
+         "value": 1.4,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.5,
+         "value": 0.4,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 1,
+         "value": 0.4,
+         "interpolation": "smooth"
+        }
+       ]
+      },
+      {
+       "joint": "shoulder_l",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": -1.6513,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.25,
+         "value": -2.1,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.5,
+         "value": -1.6513,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 1,
+         "value": -1.6513,
+         "interpolation": "smooth"
+        }
+       ]
+      },
+      {
+       "joint": "elbow_l",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0.1,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.25,
+         "value": 0.18,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.5,
+         "value": 0.1,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 1,
+         "value": 0.1,
+         "interpolation": "smooth"
+        }
+       ]
+      },
+      {
+       "joint": "shoulder_r",
+       "channel": "rotation",
+       "keys": [
+        {
+         "time": 0,
+         "value": -0.4,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.5,
+         "value": -0.4,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.75,
+         "value": -1.4,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 1,
+         "value": -0.4,
+         "interpolation": "smooth"
+        }
+       ]
+      },
+      {
+       "joint": "shoulder_r",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": -1.6513,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.5,
+         "value": -1.6513,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.75,
+         "value": -2.1,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 1,
+         "value": -1.6513,
+         "interpolation": "smooth"
+        }
+       ]
+      },
+      {
+       "joint": "elbow_r",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0.1,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.5,
+         "value": 0.1,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 0.75,
+         "value": 0.18,
+         "interpolation": "smooth"
+        },
+        {
+         "time": 1,
+         "value": 0.1,
+         "interpolation": "smooth"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "clip_id": "arm_up_l",
+     "duration": 1,
+     "tracks": [
+      {
+       "joint": "shoulder_l",
+       "channel": "rotation",
+       "keys": [
+        {
+         "time": 0,
+         "value": -0.7854
+        }
+       ]
+      },
+      {
+       "joint": "shoulder_l",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": -1.2629
+        }
+       ]
+      },
+      {
+       "joint": "elbow_l",
+       "channel": "rotation",
+       "keys": [
+        {
+         "time": 0,
+         "value": 1.3045
+        }
+       ]
+      },
+      {
+       "joint": "elbow_l",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0.3611
+        }
+       ]
+      },
+      {
+       "joint": "hand_l",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0.9018
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "clip_id": "arm_up_r",
+     "duration": 1,
+     "tracks": [
+      {
+       "joint": "shoulder_r",
+       "channel": "rotation",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0.7854
+        }
+       ]
+      },
+      {
+       "joint": "shoulder_r",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": -1.2629
+        }
+       ]
+      },
+      {
+       "joint": "elbow_r",
+       "channel": "rotation",
+       "keys": [
+        {
+         "time": 0,
+         "value": -1.3045
+        }
+       ]
+      },
+      {
+       "joint": "elbow_r",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0.3611
+        }
+       ]
+      },
+      {
+       "joint": "hand_r",
+       "channel": "pitch",
+       "keys": [
+        {
+         "time": 0,
+         "value": 0.9018
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "humanoid_locomotion": {
+   "kind": "locomotion",
+   "idle": "idle",
+   "walk": "walk",
+   "feet": ["foot_l", "foot_r"],
+   "moving_speed": 4,
+   "plant": { "legs": [["hip_l", "knee_l", "foot_l"], ["hip_r", "knee_r", "foot_r"]], "step_reach": 4, "step_turn": 0.4, "step_time": 0.22, "lift_time": 0.1 },
+   "steer": { "turn_speed": 7, "lead": { "torso": 0.3, "head": 0.2 }, "side_clip": "strafe_arms", "side_arms": 0.9, "ease": 0.12 },
+   "pace": {
+    "speed": 70,
+    "slow": { "speed": 30, "arms": 0.45, "elbows": 0.6, "hips": 0.5, "shoulders": 1, "stride": 0.7, "sway": 1.15 },
+    "brisk": { "speed": 160, "arms": 1.9, "elbows": 3, "hips": 2.8, "shoulders": 2.6, "stride": 1.3, "sway": 0.5 }
+   }
+  },
+  "body_female": {
+   "kind": "body",
+   "walk": { "pelvis_turn": 0.141, "shoulder_turn": 0.124, "hip_sway": 0.86 },
+   "shoulder": 10.5,
+   "shoulder_back": 1.5,
+   "deltoid": 4.0,
+   "chest_front": 6.0,
+   "chest": 7.8,
+   "upper_back": -7.2,
+   "back": 8.8,
+   "bust": {
+    "x": 5.0,
+    "y": 4.7,
+    "radius": 5.3,
+    "forward": 4.4,
+    "cleavage": 2.6
+   },
+   "hip_front": 3.0,
+   "hip_back": -9.0,
+   "hip_width": 12.0,
+   "cleft": 0.8,
+   "leg": 5.4,
+   "thigh": [
+    4.7,
+    4.5,
+    3.3
+   ],
+   "thigh_belly": 0.28,
+   "calf": [
+    3.3,
+    3.6,
+    2.05
+   ],
+   "calf_belly": 0.3,
+   "upper_arm": [
+    3.5,
+    3.35,
+    2.55
+   ],
+   "upper_arm_belly": 0.35,
+   "forearm": [
+    2.55,
+    2.7,
+    1.8
+   ],
+   "forearm_belly": 0.22,
+   "hand": 1.0,
+   "foot": 1.0
+  },
+  "body_androgynous": {
+   "kind": "body",
+   "walk": { "pelvis_turn": 0.1, "shoulder_turn": 0.13, "hip_sway": 0.52 },
+   "shoulder": 11.0,
+   "shoulder_back": 1.5,
+   "deltoid": 4.3,
+   "chest_front": 6.3,
+   "chest": 8.8,
+   "upper_back": -7.8,
+   "back": 9.4,
+   "bust": null,
+   "hip_front": 2.6,
+   "hip_back": -8.0,
+   "hip_width": 11.2,
+   "cleft": 0.6,
+   "leg": 5.0,
+   "thigh": [
+    4.75,
+    4.55,
+    3.45
+   ],
+   "thigh_belly": 0.28,
+   "calf": [
+    3.45,
+    3.75,
+    2.2
+   ],
+   "calf_belly": 0.3,
+   "upper_arm": [
+    3.8,
+    3.6,
+    2.75
+   ],
+   "upper_arm_belly": 0.35,
+   "forearm": [
+    2.75,
+    2.9,
+    1.95
+   ],
+   "forearm_belly": 0.22,
+   "hand": 1.04,
+   "foot": 1.02
+  },
+  "body_male": {
+   "kind": "body",
+   "walk": { "pelvis_turn": 0.061, "shoulder_turn": 0.192, "hip_sway": 0.17 },
+   "shoulder": 12.5,
+   "shoulder_back": 1.5,
+   "deltoid": 4.8,
+   "chest_front": 6.6,
+   "chest": 10.0,
+   "upper_back": -8.0,
+   "back": 10.8,
+   "bust": null,
+   "hip_front": 2.5,
+   "hip_back": -7.5,
+   "hip_width": 10.8,
+   "cleft": 0.4,
+   "leg": 4.9,
+   "thigh": [
+    4.85,
+    4.65,
+    3.6
+   ],
+   "thigh_belly": 0.28,
+   "calf": [
+    3.6,
+    3.95,
+    2.35
+   ],
+   "calf_belly": 0.3,
+   "upper_arm": [
+    4.2,
+    4.0,
+    3.0
+   ],
+   "upper_arm_belly": 0.35,
+   "forearm": [
+    3.0,
+    3.2,
+    2.1
+   ],
+   "forearm_belly": 0.22,
+   "hand": 1.1,
+   "foot": 1.05
+  },
+  "build_slim": {
+   "kind": "body_build",
+   "width": 0.88,
+   "depth": 0.92,
+   "head": 0.98,
+   "scale": {
+    "chest_front": 0.94,
+    "upper_back": 0.94,
+    "hip_front": 0.94,
+    "hip_back": 0.94
+   }
+  },
+  "build_athletic": {
+   "kind": "body_build",
+   "width": 1.05,
+   "depth": 1.02,
+   "head": 1,
+   "scale": {
+    "shoulder": 1.08,
+    "deltoid": 1.064,
+    "chest": 1.048,
+    "back": 1.056,
+    "chest_front": 1.06,
+    "upper_back": 1.05
+   }
+  },
+  "build_curvy": {
+   "kind": "body_build",
+   "width": 1.04,
+   "depth": 1.04,
+   "head": 1,
+   "scale": {
+    "hip_width": 1.25,
+    "hip_back": 1.25,
+    "leg": 1.125,
+    "cleft": 1.25,
+    "hip_front": 1.15,
+    "chest_front": 1.05
+   }
+  },
+  "build_broad": {
+   "kind": "body_build",
+   "width": 1.15,
+   "depth": 1.08,
+   "head": 1.02,
+   "scale": {
+    "shoulder": 1.1,
+    "deltoid": 1.08,
+    "chest": 1.06,
+    "back": 1.07,
+    "chest_front": 1.06,
+    "upper_back": 1.07
+   }
+  },
+  "build_heavy": {
+   "kind": "body_build",
+   "width": 1.2,
+   "depth": 1.22,
+   "head": 1.05,
+   "scale": {
+    "hip_width": 1.1,
+    "hip_back": 1.1,
+    "leg": 1.05,
+    "cleft": 1.1,
+    "chest_front": 1.1,
+    "hip_front": 1.3
+   }
+  },
+  "door_double": {
+   "kind": "door_kind",
+   "name": "double",
+   "leaves": [
+    {
+     "from": [
+      0,
+      0
+     ],
+     "to": [
+      0.5,
+      -1
+     ],
+     "motion": "hinge",
+     "pivot": 0,
+     "hinge": {
+      "mass": 7
+     }
+    },
+    {
+     "from": [
+      0.5,
+      1
+     ],
+     "to": [
+      1,
+      0
+     ],
+     "motion": "hinge",
+     "pivot": 1,
+     "hinge": {
+      "mass": 7
+     },
+     "suffix": "right"
+    }
+   ]
+  },
+  "door_saloon": {
+   "kind": "door_kind",
+   "name": "saloon",
+   "leaves": [
+    {
+     "from": [
+      0,
+      0
+     ],
+     "to": [
+      0.5,
+      -1
+     ],
+     "motion": "hinge",
+     "pivot": 0,
+     "hinge": {
+      "mass": 3,
+      "damping": 3,
+      "closing_stiffness": 90
+     }
+    },
+    {
+     "from": [
+      0.5,
+      1
+     ],
+     "to": [
+      1,
+      0
+     ],
+     "motion": "hinge",
+     "pivot": 1,
+     "hinge": {
+      "mass": 3,
+      "damping": 3,
+      "closing_stiffness": 90
+     },
+     "suffix": "right"
+    }
+   ]
+  },
+  "film": {
+   "kind": "effects",
+   "effects": [
+    {
+     "type": "grade",
+     "contrast": 1.08,
+     "saturation": 0.85,
+     "tint": "#ffe6c4",
+     "tint_amount": 0.22
+    },
+    {
+     "type": "vignette",
+     "strength": 0.45,
+     "radius": 0.5,
+     "softness": 0.6
+    },
+    {
+     "type": "grain",
+     "amount": 0.07
+    }
+   ]
+  },
+  "neon_night": {
+   "kind": "effects",
+   "effects": [
+    {
+     "type": "bloom",
+     "threshold": 0.55,
+     "strength": 1.6,
+     "radius": 10
+    },
+    {
+     "type": "grade",
+     "exposure": -0.2,
+     "contrast": 1.25,
+     "saturation": 1.4,
+     "tint": "#8a78ff",
+     "tint_amount": 0.3
+    },
+    {
+     "type": "vignette",
+     "strength": 0.6,
+     "radius": 0.45,
+     "softness": 0.55,
+     "color": "#0a0020"
+    }
+   ]
+  },
+  "foggy_dawn": {
+   "kind": "effects",
+   "effects": [
+    {
+     "type": "fog_glow",
+     "threshold": 0.55,
+     "strength": 0.6,
+     "radius": 48
+    },
+    {
+     "type": "grade",
+     "exposure": 0.25,
+     "contrast": 0.8,
+     "saturation": 0.7,
+     "tint": "#ffd8b4",
+     "tint_amount": 0.35
+    },
+    {
+     "type": "vignette",
+     "strength": 0.3,
+     "radius": 0.55,
+     "softness": 0.5,
+     "color": "#fff2e4"
+    }
+   ]
+  }
+ },
+ "templates": {
+  "entity": {
+   "kind": "entity",
+   "tags": [],
+   "assets": {},
+   "data": {}
+  },
+  "character": {
+   "extends": "entity",
+   "kind": "character",
+   "physics_type": "character",
+   "collision_group": 2,
+   "collision_mask": 2147483647,
+   "collision_shape": {
+    "shape_type": "circle",
+    "radius": 12
+   },
+   "mass": 15,
+   "movement": {
+    "max_speed": 180,
+    "acceleration": 900,
+    "braking": 1200,
+    "arrival_distance": 2
+   }
+  },
+  "vehicle": {
+   "extends": "entity",
+   "kind": "vehicle",
+   "physics_type": "rigid",
+   "collision_group": 4,
+   "collision_mask": 2147483647,
+   "collision_shape": {
+    "shape_type": "box",
+    "dimensions": [
+     64,
+     30
+    ]
+   },
+   "mass": 1000,
+   "vehicle_template": {
+    "max_speed": 240,
+    "acceleration": 140,
+    "braking": 320,
+    "wheel_base": 40
+   }
+  },
+  "prop": {
+   "extends": "entity",
+   "kind": "prop",
+   "physics_type": "rigid",
+   "collision_group": 8,
+   "collision_mask": 2147483647,
+   "collision_shape": {
+    "shape_type": "box",
+    "dimensions": [
+     20,
+     20
+    ]
+   },
+   "mass": 5
+  },
+  "static": {
+   "extends": "entity",
+   "kind": "static",
+   "physics_type": "static",
+   "collision_group": 1,
+   "collision_mask": 2147483647,
+   "collision_shape": {
+    "shape_type": "box",
+    "dimensions": [
+     100,
+     10
+    ]
+   }
+  },
+  "trigger": {
+   "extends": "entity",
+   "kind": "trigger",
+   "physics_type": "static",
+   "ghost": true,
+   "collision_group": 32,
+   "collision_mask": 14,
+   "collision_shape": {
+    "shape_type": "box",
+    "dimensions": [
+     40,
+     40
+    ]
+   }
+  },
+  "decoration": {
+   "extends": "entity",
+   "kind": "decoration",
+   "physics_type": "static",
+   "collision_group": 0,
+   "collision_mask": 0,
+   "query_mask": 0,
+   "collision_shape": {
+    "shape_type": "box",
+    "dimensions": [
+     20,
+     20
+    ]
+   }
+  },
+  "humanoid": {
+   "extends": "character",
+   "tags": [
+    "humanoid"
+   ],
+   "assets": {
+    "skeleton": "humanoid_skeleton",
+    "clips": "humanoid_clips",
+    "locomotion": "humanoid_locomotion",
+    "body": "body_androgynous"
+   },
+   "components": [
+    {
+     "name": "foot_l",
+     "joint": "foot_l",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-6 cm",
+       "thickness": "8 cm",
+       "steps": [
+        {
+         "shape": "group",
+         "scale": "$foot",
+         "steps": [
+          {
+           "shape": "ellipse",
+           "x": 2.35,
+           "radius_x": 3.63,
+           "radius_y": 2.3,
+           "fill": "$shoes",
+           "stroke": "$outline",
+           "line_width": "$outline_width"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "shin_l",
+     "joint": "knee_l",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-8 cm",
+       "thickness": "10 cm",
+       "steps": [
+        {
+         "shape": "limb",
+         "from": [
+          0,
+          0
+         ],
+         "to": [
+          21,
+          0
+         ],
+         "radii": "$calf",
+         "belly_at": "$calf_belly",
+         "fill": "$trousers",
+         "stroke": "$outline",
+         "line_width": "$outline_width"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "thigh_l",
+     "joint": "hip_l",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-8 cm",
+       "thickness": "12 cm",
+       "steps": [
+        {
+         "shape": "limb",
+         "from": [
+          0,
+          0
+         ],
+         "to": [
+          22,
+          0
+         ],
+         "radii": "$thigh",
+         "belly_at": "$thigh_belly",
+         "fill": "$trousers",
+         "stroke": "$outline",
+         "line_width": "$outline_width"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "upper_arm_l",
+     "joint": "shoulder_l",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-8 cm",
+       "thickness": "6 cm",
+       "steps": [
+        {
+         "shape": "limb",
+         "from": [
+          0,
+          0
+         ],
+         "to": [
+          14,
+          0
+         ],
+         "radii": "$upper_arm",
+         "belly_at": "$upper_arm_belly",
+         "fill": "$shirt",
+         "stroke": "$outline",
+         "line_width": "$outline_width"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "forearm_l",
+     "joint": "elbow_l",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-4 cm",
+       "thickness": "8 cm",
+       "steps": [
+        {
+         "shape": "limb",
+         "from": [
+          0,
+          0
+         ],
+         "to": [
+          13,
+          0
+         ],
+         "radii": "$forearm",
+         "belly_at": "$forearm_belly",
+         "fill": "$skin",
+         "stroke": "$outline",
+         "line_width": "$outline_width"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "hand_l",
+     "joint": "hand_l",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-3 cm",
+       "thickness": "6 cm",
+       "steps": [
+        {
+         "shape": "group",
+         "scale": "$hand",
+         "steps": [
+          {
+           "shape": "circle",
+           "radius": 2.26,
+           "fill": "$skin",
+           "stroke": "$outline",
+           "line_width": "$outline_width"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "shoulder_l",
+     "joint": "shoulder_l",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-2 cm",
+       "thickness": "6 cm",
+       "steps": [
+        {
+         "shape": "circle",
+         "radius": "$deltoid",
+         "fill": "$shirt",
+         "stroke": "$outline",
+         "line_width": "$outline_width"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "foot_r",
+     "joint": "foot_r",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-6 cm",
+       "thickness": "8 cm",
+       "steps": [
+        {
+         "shape": "group",
+         "scale": "$foot",
+         "steps": [
+          {
+           "shape": "ellipse",
+           "x": 2.35,
+           "radius_x": 3.63,
+           "radius_y": 2.3,
+           "fill": "$shoes",
+           "stroke": "$outline",
+           "line_width": "$outline_width"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "shin_r",
+     "joint": "knee_r",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-8 cm",
+       "thickness": "10 cm",
+       "steps": [
+        {
+         "shape": "limb",
+         "from": [
+          0,
+          0
+         ],
+         "to": [
+          21,
+          0
+         ],
+         "radii": "$calf",
+         "belly_at": "$calf_belly",
+         "fill": "$trousers",
+         "stroke": "$outline",
+         "line_width": "$outline_width"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "thigh_r",
+     "joint": "hip_r",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-8 cm",
+       "thickness": "12 cm",
+       "steps": [
+        {
+         "shape": "limb",
+         "from": [
+          0,
+          0
+         ],
+         "to": [
+          22,
+          0
+         ],
+         "radii": "$thigh",
+         "belly_at": "$thigh_belly",
+         "fill": "$trousers",
+         "stroke": "$outline",
+         "line_width": "$outline_width"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "upper_arm_r",
+     "joint": "shoulder_r",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-8 cm",
+       "thickness": "6 cm",
+       "steps": [
+        {
+         "shape": "limb",
+         "from": [
+          0,
+          0
+         ],
+         "to": [
+          14,
+          0
+         ],
+         "radii": "$upper_arm",
+         "belly_at": "$upper_arm_belly",
+         "fill": "$shirt",
+         "stroke": "$outline",
+         "line_width": "$outline_width"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "forearm_r",
+     "joint": "elbow_r",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-4 cm",
+       "thickness": "8 cm",
+       "steps": [
+        {
+         "shape": "limb",
+         "from": [
+          0,
+          0
+         ],
+         "to": [
+          13,
+          0
+         ],
+         "radii": "$forearm",
+         "belly_at": "$forearm_belly",
+         "fill": "$skin",
+         "stroke": "$outline",
+         "line_width": "$outline_width"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "hand_r",
+     "joint": "hand_r",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-3 cm",
+       "thickness": "6 cm",
+       "steps": [
+        {
+         "shape": "group",
+         "scale": "$hand",
+         "steps": [
+          {
+           "shape": "circle",
+           "radius": 2.26,
+           "fill": "$skin",
+           "stroke": "$outline",
+           "line_width": "$outline_width"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "shoulder_r",
+     "joint": "shoulder_r",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-2 cm",
+       "thickness": "6 cm",
+       "steps": [
+        {
+         "shape": "circle",
+         "radius": "$deltoid",
+         "fill": "$shirt",
+         "stroke": "$outline",
+         "line_width": "$outline_width"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "pelvis",
+     "joint": "pelvis",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-6 cm",
+       "thickness": "14 cm",
+       "steps": [
+        {
+         "shape": "curve",
+         "points": "$pelvis",
+         "fill": "$trousers",
+         "stroke": "$outline",
+         "line_width": "$outline_width"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "torso",
+     "joint": "torso",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-30 cm",
+       "thickness": "52 cm",
+       "steps": [
+        {
+         "shape": "curve",
+         "points": "$torso",
+         "fill": "$shirt",
+         "stroke": "$outline",
+         "line_width": "$outline_width"
+        },
+        {
+         "shape": "line",
+         "points": "$cleavage",
+         "stroke": "rgba(0,0,0,0.3)",
+         "line_width": 0.45
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "head",
+     "joint": "head",
+     "layers": [
+      {
+       "layer": 0,
+       "height": "-5 cm",
+       "thickness": "20 cm",
+       "steps": [
+        {
+         "shape": "ellipse",
+         "x": -0.4,
+         "y": -7.05,
+         "radius_x": 1.7,
+         "radius_y": 1.15,
+         "fill": "$skin",
+         "stroke": "$outline",
+         "line_width": "$outline_width"
+        },
+        {
+         "shape": "ellipse",
+         "x": -0.4,
+         "y": 7.05,
+         "radius_x": 1.7,
+         "radius_y": 1.15,
+         "fill": "$skin",
+         "stroke": "$outline",
+         "line_width": "$outline_width"
+        },
+        {
+         "shape": "curve",
+         "points": [
+          [
+           7.8,
+           0
+          ],
+          [
+           6.5,
+           4.9
+          ],
+          [
+           2.6,
+           7.0
+          ],
+          [
+           -1.0,
+           7.35
+          ],
+          [
+           -5.0,
+           6.4
+          ],
+          [
+           -7.6,
+           3.6
+          ],
+          [
+           -8.4,
+           0
+          ],
+          [
+           -7.6,
+           -3.6
+          ],
+          [
+           -5.0,
+           -6.4
+          ],
+          [
+           -1.0,
+           -7.35
+          ],
+          [
+           2.6,
+           -7.0
+          ],
+          [
+           6.5,
+           -4.9
+          ]
+         ],
+         "fill": "$skin",
+         "stroke": "$outline",
+         "line_width": "$outline_width"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "crown",
+     "joint": "head",
+     "layers": [
+      {
+       "layer": 1,
+       "height": "-2 cm",
+       "thickness": "17 cm",
+       "steps": [
+        {
+         "shape": "curve",
+         "points": [
+          [
+           5.966,
+           0.0
+          ],
+          [
+           4.705,
+           4.998
+          ],
+          [
+           0.922,
+           7.14
+          ],
+          [
+           -2.57,
+           7.497
+          ],
+          [
+           -6.45,
+           6.528
+          ],
+          [
+           -8.972,
+           3.672
+          ],
+          [
+           -9.748,
+           0.0
+          ],
+          [
+           -8.972,
+           -3.672
+          ],
+          [
+           -6.45,
+           -6.528
+          ],
+          [
+           -2.57,
+           -7.497
+          ],
+          [
+           0.922,
+           -7.14
+          ],
+          [
+           4.705,
+           -4.998
+          ]
+         ],
+         "fill": "$hair"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "look": {
+    "values": {
+     "skin": "#d9a57a",
+     "outline": "rgba(0,0,0,0.22)",
+     "outline_width": 0.3,
+     "shirt": "#3d6b8f",
+     "trousers": "#2f3542",
+     "shoes": "#2b2b2b",
+     "hair": "#3b2a1e"
+    }
+   }
+  },
+  "building": {
+   "extends": "entity",
+   "kind": "static",
+   "physics_type": "static",
+   "collision_group": 1,
+   "collision_mask": 2147483647,
+   "tags": [
+    "building"
+   ],
+   "bounds": "parts"
+  }
+ }
+}

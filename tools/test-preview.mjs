@@ -1,0 +1,426 @@
+// The engine preview, built and played in Chromium: it boots on the apartment, every map loads from the picker, and
+// a walker takes the apartment's exit to the city (its streets alive with traffic and people) and the Silver Queen's
+// door back in.
+// Run: node --test tools/test-preview.mjs   (needs Playwright with Chromium; skips without it)
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
+import { shotSteps } from './preview/shot-effects.mjs';
+import { impactHaptics } from './preview/haptics.mjs';
+
+test('impact haptics use the phone without a rumble-capable controller and cancel on the previous output', () => {
+    const calls = [], gamepad = { pad: {}, rumble: (ms, strength) => calls.push(['controller', ms, strength]) };
+    const pulse = impactHaptics(gamepad, { vibrate: ms => calls.push(['phone', ms]) });
+    pulse(89.6, .2);
+    gamepad.pad.vibrationActuator = { playEffect() {} };
+    pulse(240, 1);
+    pulse(0, 0);
+    assert.deepEqual(calls, [['phone', 90], ['phone', 0], ['controller', 240, 1], ['controller', 0, 0]]);
+    assert.doesNotThrow(() => impactHaptics({ pad: null }, {})(90, .2));
+});
+
+const root = join(fileURLToPath(import.meta.url), '../..');
+let chromium = null; try { ({ chromium } = createRequire(import.meta.url)('playwright')); } catch {}
+
+test('the preview boots, loads every map and travels between the apartment and the city', { skip: !chromium && 'Playwright is not installed', timeout: 240000 }, async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'preview-')), out = join(dir, 'preview.html');
+    execFileSync(process.execPath, [join(root, 'tools/build-preview.mjs'), '--check', '--out', out]);
+    const browser = await chromium.launch(), errors = [];
+    try {
+        const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+        page.on('pageerror', e => errors.push(e.message));
+        await page.goto(pathToFileURL(out).href);
+        await page.waitForFunction(() => window.preview?.active_level, null, { timeout: 60000 });
+        const state = () => page.evaluate(() => ({ level: preview.active_level?.level_id, at: [...preview.basement.elements.getEntities({ kind: 'character' })[0].position], prompt: document.getElementById('prompt').classList.contains('show') ? document.getElementById('exit-label').textContent : null }));
+        assert.equal((await state()).level, 'apt_949', 'it opens in the apartment');
+        // The main menu (engine UI, screens from data) is up over a paused game; Start New Game lets the game run.
+        const screens = () => page.evaluate(() => ({ stack: preview.ui.stack, paused: preview.paused, input: preview.basement.controls.input_context }));
+        await page.waitForFunction(() => preview.ui.isOpen('main'), null, { timeout: 10000 });
+        assert.deepEqual(await screens(), { stack: ['hud', 'main'], paused: true, input: 'menu' });
+        // A click on the words of a row works as Enter would (the words are labels inside the pressable row): Start New
+        // Game opens classic's story list, where 747 is still locked and 949 starts the game in her apartment.
+        await page.click('[data-ui-item="new_game_text"]'); await page.waitForFunction(() => preview.ui.isOpen('main.story'));
+        await page.click('[data-ui-item="story_747_text"]'); await page.waitForFunction(() => preview.ui.getValue('title.notice') === 'TIMELINE 747 LOCKED.');
+        await page.click('[data-ui-item="story_949_text"]'); await page.waitForFunction(() => !preview.ui.isOpen('main') && !previewFlow.busy);
+        assert.deepEqual(await screens(), { stack: ['hud'], paused: false, input: 'gameplay' });
+        // Escape pauses into the pause menu. Settings comes after Save, Load, Inventory and Map.
+        await page.keyboard.press('Escape'); await page.waitForFunction(() => preview.ui.isOpen('pause'));
+        assert.deepEqual(await screens(), { stack: ['hud', 'pause'], paused: true, input: 'menu' });
+        assert.equal(await page.evaluate(() => document.querySelector('[data-ui-item="mini_map"] canvas')?.getBoundingClientRect().width), 0, 'the minimap is the HUD\'s alone: it does not spread over the pause menu');
+        for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+        await page.waitForFunction(() => preview.ui.isOpen('pause.settings'));
+        const sky = await page.evaluate(() => preview.weather.state);
+        await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');   // Weather: one choice on
+        await page.waitForFunction(sky => preview.weather.state !== sky, sky);
+        // The wardrobe's pickers list the cosmetics whose garments are built: a click steps to the next one.
+        const outfit = page.locator('[data-ui="pause.settings"] [data-ui-item="wardrobe_outfit"]'), hair = page.locator('[data-ui="pause.settings"] [data-ui-item="wardrobe_wig"]');
+        assert.deepEqual(await page.evaluate(() => ['outfit', 'wig', 'skin'].map(k => preview.ui.getValue('wardrobe.' + k))), ['none', 'none', 'none']);
+        await hair.click();
+        await page.evaluate(() => { preview.ui.setValue('wardrobe.outfit', 'outfit_sorcerer_long'); preview.ui.setValue('wardrobe.skin', 'skin_ebony'); });
+        await page.waitForFunction(() => /Street Sorcerer \(Long Sleeve\)/.test(document.querySelector('[data-ui="pause.settings"] [data-ui-item="wardrobe_outfit"]').textContent));
+        assert.match(await hair.textContent(), /Midnight Afro/, 'the first wig in the catalog');
+        await page.evaluate(() => preview.ui.setValue('wardrobe.wig', 'wig_ponytail_black'));
+        await page.waitForFunction(() => /Sorcerer's Tail/.test(document.querySelector('[data-ui="pause.settings"] [data-ui-item="wardrobe_wig"]').textContent));
+        await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForFunction(() => !preview.ui.isOpen('pause'));
+        assert.deepEqual(await screens(), { stack: ['hud'], paused: false, input: 'gameplay' });
+        assert.equal(await page.evaluate(() => document.querySelector('[data-ui-item="location"]').textContent), 'Silver Queen Apartments', 'the HUD reads the place it is in');
+        const grain = () => page.evaluate(() => {
+            const el = document.querySelector('.ui-grain');
+            if (!el) return null;
+            const css = getComputedStyle(el);
+            return { blend: css.mixBlendMode, opacity: css.opacity, moving: css.animationName, size: css.backgroundSize,
+                duration: css.animationDuration, embedded: css.backgroundImage.startsWith('url("data:image/png;base64,') };
+        });
+        assert.deepEqual(await grain(), { blend: 'overlay', opacity: '0.2', moving: 'ui-grain', size: '192px 192px',
+            duration: '0.84s', embedded: true }, 'the offline preview uses the same gameplay grain as Classic');
+        await page.evaluate(() => preview.ui.setValue('options.film_grain', false)); assert.equal(await grain(), null, 'and the setting takes it away');
+        await page.evaluate(() => preview.ui.setValue('options.film_grain', true));
+        const wardrobe = () => page.evaluate(() => {
+            const { elements, rigs } = preview.basement.physics;
+            const walker = elements.getEntities({ kind: 'character' }).find(entity => entity.name === 'walker');
+            return {
+                id: walker.entity_id,
+                top: walker.get('look').values.top ?? null, skin: walker.get('look').values.skin,
+                tail: walker.hasComponent('ponytail_0'),
+                segments: rigs.getPhysicalChains(walker).find(chain => chain.chain_id === 'ponytail')?.segments.length ?? 0
+            };
+        });
+        await page.waitForFunction(() => preview.ui.getValue('wardrobe.wig') === 'wig_ponytail_black' &&
+            preview.basement.physics.elements.getEntities({ kind: 'character' })[0].hasComponent('ponytail_0'));
+        const dressed = await wardrobe();
+        assert.deepEqual(dressed, { id: dressed.id, top: '#1a0a2a', skin: '#2b1a12', tail: true, segments: 6 });
+
+        // Clear just the wig, leaving the outfit equipped and the player on the same entity.
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(() => preview.ui.isOpen('pause'));
+        await page.locator('[data-ui="pause"] [data-ui-item="settings"]').first().click();
+        await page.waitForFunction(() => preview.ui.isOpen('pause.settings'));
+        await hair.click();   // past the only built wig, back to her own hair
+        await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+        await page.waitForFunction(() => !preview.paused &&
+            !preview.basement.physics.elements.getEntities({ kind: 'character' })[0].hasComponent('ponytail_0'));
+        assert.deepEqual(await wardrobe(), { ...dressed, tail: false, segments: 0 });
+        // The phone (P): its NEU.ME app puts a piece on at once, the game still paused, and Escape twice puts the phone away.
+        await page.keyboard.press('p'); await page.waitForFunction(() => preview.ui.isOpen('phone'));
+        // UMaps comes first, as classic listed it; NEU.ME is beside it.
+        await page.keyboard.press('ArrowRight'); await page.keyboard.press('Enter'); await page.waitForFunction(() => preview.ui.isOpen('phone.neume'));
+        // It opens out of its icon behind its launch screen (classic's app-launch), which then gives way to the app.
+        await page.waitForFunction(() => document.querySelector('.app-splash')?.style.getPropertyValue('--acc') === '#ff4fe0');
+        await page.waitForFunction(() => !document.querySelector('.app-splash'));
+        assert.deepEqual(await page.evaluate(() => preview.ui.getValue('wardrobe.tabs').map(t => t.category)), ['outfit', 'wig', 'skin', 'legwear', 'hat', 'jewelry'], 'the tabs with something ready to wear, in the data\'s order');
+        const gold = await page.evaluate(() => preview.ui.getValue('wardrobe.cards').findIndex(c => c.id === 'outfit_gold'));
+        await page.click(`[data-ui="phone.neume"] [data-ui-item="cards.${gold}"]`);
+        await page.waitForFunction(() => preview.basement.physics.elements.getEntities({ kind: 'character' })[0].get('look').values.top === '#daa520');
+        assert.equal(await page.evaluate(() => preview.paused), true, 'dressed while the game waits');
+        assert.equal(await page.evaluate(() => preview.ui.getValue('wardrobe.outfit')), 'outfit_gold', 'the settings picker follows the phone');
+        await page.click('[data-ui="phone.neume"] [data-ui-item="tabs.3"]');
+        await page.waitForFunction(() => preview.ui.getValue('wardrobe.cards')[0]?.category === 'legwear');
+        await page.click('[data-ui="phone.neume"] [data-ui-item="cards.0"]'); await page.click('[data-ui="phone.neume"] [data-ui-item="cards.7"]');
+        assert.equal(await page.evaluate(() => preview.ui.getValue('wardrobe.cards').filter(c => c.on).length), 2, 'legwear layers: bands and tights at once');
+        await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForFunction(() => !preview.ui.isOpen('phone') && !preview.paused);
+        // Every map from the picker.
+        const maps = await page.evaluate(async () => {
+            const out = {}, select = document.getElementById('maps');
+            for (const id of [...select.options].map(o => o.value)) {
+                select.value = id; select.dispatchEvent(new Event('change'));
+                const t0 = performance.now(); while (preview.active_level?.level_id !== id && performance.now() - t0 < 20000) await new Promise(r => setTimeout(r, 50));
+                out[id] = preview.active_level?.level_id === id;
+            }
+            return out;
+        });
+        assert.equal(Object.keys(maps).length, 21); assert.deepEqual(Object.entries(maps).filter(([, ok]) => !ok), [], 'every map loads');
+        // Into the apartment, onto its exit, and out to the city.
+        const go = id => page.evaluate(async id => { const s = document.getElementById('maps'); s.value = id; s.dispatchEvent(new Event('change')); while (preview.active_level?.level_id !== id) await new Promise(r => setTimeout(r, 50)); }, id);
+        const put = at => page.evaluate(at => { const e = preview.basement.elements.getEntities({ kind: 'character' })[0]; preview.basement.physics.updateBody(e, { position: at }); }, at);
+        const until = (test, ms = 30000) => page.waitForFunction(test, null, { timeout: ms });
+        await go('apt_949');
+        await page.keyboard.press('Escape');
+        await page.locator('[data-ui="pause"] [data-ui-item="map"]').click();
+        const chart = page.locator('[data-ui="pause.map"] canvas');
+        await chart.waitFor();
+        // The starting bedroom is charted. The living room remains hidden until entered.
+        await until(() => previewMap.at([1060, 380]));
+        const [bedX, bedY] = await page.evaluate(() => previewMap.at([1060, 380]));
+        await chart.click({ position: { x: bedX, y: bedY } });
+        await until(() => previewGuidance.pin?.map === 'apt_949');
+        await page.click('[data-ui-item="map_clear"]');
+        await until(() => !previewGuidance.pin);
+        await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+        await page.locator('[data-ui-item="mini_map"] canvas').waitFor();
+        await page.evaluate(() => previewGuidance.setPin('sdc', [1075, 2700], 'City waypoint'));
+        await until(() => previewGuidance.guide?.exit?.target === 'sdc');
+        await put([700, 880]);
+        await until(() => document.getElementById('prompt').classList.contains('show'));
+        assert.equal((await state()).prompt, 'Exit to City');
+        await page.keyboard.press('e'); await until(() => preview.active_level?.level_id === 'sdc');
+        await until(() => previewGuidance.guide?.points.length > 1 && !previewGuidance.guide.exit);
+        assert.equal(await page.evaluate(() => previewGuidance.pin.label), 'City waypoint');
+        assert.equal(await page.locator('[data-ui-item="mini_map"]').textContent(), '');
+        assert.equal(await page.locator('[data-ui-item="mini_waypoint"]').count(), 0, 'the minimap stays text-free with an active waypoint');
+        await page.evaluate(() => previewGuidance.clearPin());
+        const outside = await state();
+        assert.ok(Math.abs(outside.at[0] - 818.75) < 2 && outside.at[1] > 2350 && outside.at[1] < 2470, `out of the Silver Queen's door onto the street (${outside.at})`);
+        assert.equal(outside.prompt, null, 'the apartment\'s exit prompt went with the apartment');
+        // The keys walk (up the steps), and on the door's mat the prompt shows. (The city's traffic and people slow a
+        // software-drawn frame enough that a walker can cross the mat between two looks, so it is stood on it.)
+        await page.keyboard.down('w'); await page.waitForTimeout(400); await page.keyboard.up('w');
+        assert.ok((await state()).at[1] < outside.at[1] - 5, 'w walks up');
+        const mat = await page.evaluate(() => { const b = preview.active_level.getExits().find(x => x.label === 'Enter the Silver Queen').bounds; return [(b.left + b.right) / 2, (b.top + b.bottom) / 2]; });
+        await put(mat); await until(() => document.getElementById('prompt').classList.contains('show'));
+        assert.equal((await state()).prompt, 'Enter the Silver Queen');
+        assert.ok(await page.evaluate(() => preview.active_level.agents.getStatistics().agents > 20), 'the city\'s streets are alive');
+        await page.keyboard.press('e'); await until(() => preview.active_level?.level_id === 'apt_949');
+        const inside = await state();
+        assert.ok(inside.at[1] < 860 && Math.abs(inside.at[0] - 700) < 2, `back inside, above its exit (${inside.at})`);
+        // Save Game keeps where she is and the clock in the engine's save; out in the city at another hour, the
+        // slot's Load brings both back, and the main menu's Load lists it.
+        // Her state: 100 PP and the loadout at the start; a bubble tea bought and drunk from the inventory page shows its
+        // effect on the HUD and quickens her step.
+        assert.deepEqual(await page.evaluate(() => [previewPlayer.health, previewPlayer.money, previewPlayer.inventory.entries({ category: 'weapon' }).length]), [100, 100, 7]);
+        assert.ok(await page.evaluate(() => previewPlayer.buy('items:bubble_tea')));
+        await page.evaluate(() => preview.ui.open('pause')); await until(() => preview.ui.isOpen('pause'));
+        await page.click('[data-ui="pause"] [data-ui-item="inventory"]'); await until(() => preview.ui.isOpen('pause.inventory'));
+        const tea = await page.evaluate(() => preview.ui.getValue('player.items').findIndex(item => item.id === 'items:bubble_tea'));
+        await page.click(`[data-ui="pause.inventory"] [data-ui-item="inventory_items.${tea}"]`);
+        await until(() => preview.ui.getValue('player.effects').length === 1);
+        assert.equal(await page.evaluate(() => previewPlayer.value('speed', 70)), 84);
+        await page.keyboard.press('Escape'); await until(() => !preview.ui.isOpen('pause.inventory'));
+        assert.match(await page.evaluate(() => document.querySelector('[data-ui-item="effects.0"]').textContent), /NEON RUSH ACTIVE · 2h 00m/);
+        await page.click('[data-ui="pause"] [data-ui-item="save"]'); await until(() => preview.ui.isOpen('pause.save'));
+        assert.deepEqual(await page.evaluate(() => preview.ui.getValue('saves.write_slots').map(s => s.label)), ['New Save']);
+        await page.click('[data-ui="pause.save"] [data-ui-item="slots.0.pick"]');
+        await until(() => preview.ui.getValue('saves.slots').length === 1 && !preview.ui.isOpen('pause.save'));
+        const kept = await page.evaluate(() => ({ clock: preview.time.time_of_day, slot: preview.ui.getValue('saves.slots')[0] }));
+        assert.match(kept.slot.label, /^Save 1 · Silver Queen Apartments · 70 PP$/);
+        await page.keyboard.press('Escape'); await until(() => !preview.paused);
+        await page.evaluate(() => { preview.time.setTime({ hour: (preview.time.hour + 5) % 24 }); previewPlayer.spend(70); previewPlayer.status.clear('player'); });
+        await go('sdc');
+        await page.evaluate(() => preview.ui.open('pause.saves')); await until(() => preview.ui.isOpen('pause.saves'));
+        await page.click('[data-ui="pause.saves"] [data-ui-item="slots.0.pick"]');
+        await until(() => preview.active_level?.level_id === 'apt_949' && !preview.ui.isOpen('pause.saves'));
+        const loaded = await state();
+        assert.ok(Math.abs(loaded.at[0] - inside.at[0]) < 2 && Math.abs(loaded.at[1] - inside.at[1]) < 2, `back where she was saved (${loaded.at})`);
+        const gap = await page.evaluate(() => preview.time.time_of_day) - kept.clock;
+        assert.ok(gap >= 0 && gap < 600, `and at the hour she was saved (${gap} s on)`);
+        assert.deepEqual(await page.evaluate(() => [previewPlayer.money, previewPlayer.status.has('player', 'status:neon_rush')]), [70, true], 'with her money and her drink');
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('the touch HUD moves and aims independently, and only an armed sniper release fires', { skip: !chromium && 'Playwright is not installed', timeout: 90000 }, async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'preview-touch-')), out = join(dir, 'preview.html');
+    execFileSync(process.execPath, [join(root, 'tools/build-preview.mjs'), '--out', out]);
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        await page.goto(pathToFileURL(out).href + '?nomenu');
+        const aim = page.locator('[data-ui-item="touch_aim"]'), move = page.locator('[data-ui-item="touch_move"]');
+        await aim.waitFor({ timeout: 30000 });
+        const cdp = await page.context().newCDPSession(page);
+        const touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+        const a = await aim.boundingBox(), m = await move.boundingBox();
+        const right = { id: 2, x: Math.round(a.x + a.width / 2), y: Math.round(a.y + a.height / 2) };
+        const left = { id: 1, x: Math.round(m.x + m.width / 2), y: Math.round(m.y + m.height / 2) };
+        const walked = { ...left, x: left.x + 38 }, aimed = { ...right, y: right.y - 33 }, armed = { ...right, y: right.y - 73 };
+        const button = id => page.locator(`[data-ui="hud"] [data-ui-item="${id}"]`);
+        await button('pause_button').tap();
+        await page.locator('[data-ui="pause"] [data-ui-item="inventory"]').tap();
+        const rifle = page.locator('[data-ui="pause.inventory"] [data-ui-item="inventory_items.1"]');
+        await rifle.tap();
+        await page.waitForFunction(() => previewPlayer.inventory.equipped('weapon') === 'items:sniper_sara');
+        // The item shows it as worn at the UI's next poll, not in the same frame.
+        await page.waitForFunction(() => document.querySelector('[data-ui="pause.inventory"] [data-ui-item="inventory_items.1"]')?.getAttribute('aria-pressed') === 'true');
+        await rifle.tap();
+        await page.waitForFunction(() => previewPlayer.inventory.equipped('weapon') === null);
+        await rifle.tap();
+        await page.waitForFunction(() => previewPlayer.inventory.equipped('weapon') === 'items:sniper_sara');
+        await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+        await page.waitForFunction(() => !preview.paused && preview.basement.elements.getEntities().some(e => e.template_id === 'weapons:sniper_sara'));
+        await button('touch_sneak').tap();
+        await page.waitForFunction(() => previewMoves.sneaking);
+        await button('touch_sneak').tap();
+        await page.waitForFunction(() => !previewMoves.sneaking);
+        await button('touch_night_vision').tap();
+        await page.waitForFunction(() => preview.ui.getValue('night_vision'));
+        await button('touch_night_vision').tap();
+        await page.waitForFunction(() => !preview.ui.getValue('night_vision'));
+        await page.evaluate(() => {
+            window.previewFlashes = 0;
+            preview.basement.physics.on('entityRegistered', ({ entity }) => {
+                if (entity.template_id === 'weapons:flash') window.previewFlashes++;
+            });
+        });
+        await page.waitForFunction(() => preview.basement.elements.getEntities().some(e => e.template_id === 'weapons:sniper_sara'));
+        await touch('touchStart', [left, right]);
+        await touch('touchMove', [walked, aimed]);
+        await page.waitForFunction(() => {
+            const controls = preview.basement.controls;
+            return controls.direction('move')[0] > .3 && controls.direction('aim')[1] < -.2;
+        });
+        await page.waitForFunction(() => previewPlayer.entity.motor.intent?.speed === 175);
+        assert.equal(await aim.getAttribute('data-stick-state'), 'aiming');
+        await touch('touchMove', [walked, armed]);
+        assert.equal(await aim.getAttribute('data-stick-state'), 'armed');
+        await touch('touchCancel', []);
+        assert.equal(await aim.getAttribute('data-stick-state'), 'idle');
+        assert.equal(await page.evaluate(() => window.previewFlashes), 0);
+
+        await touch('touchStart', [right]);
+        await touch('touchMove', [armed]);
+        await touch('touchEnd', []);
+        await page.waitForFunction(() => window.previewFlashes === 1);
+        await page.evaluate(() => {
+            const physics = preview.basement.physics;
+            physics.isPlacementClear = () => false;
+        });
+        // Holding the paw's holster button arms a quick draw, as classic's did.
+        const holsterBox = await button('touch_holster').boundingBox();
+        const holsterAt = { id: 3, x: Math.round(holsterBox.x + holsterBox.width / 2), y: Math.round(holsterBox.y + holsterBox.height / 2) };
+        await touch('touchStart', [holsterAt]); await page.waitForTimeout(800); await touch('touchEnd', []);
+        await page.waitForFunction(() => document.querySelector('[data-ui="hud"] [data-ui-item="touch_holster"]')?.textContent === 'QUICK');
+        await page.waitForFunction(() => previewSights.quick.armed);
+        await touch('touchStart', [right]);
+        await touch('touchMove', [armed]);
+        await touch('touchEnd', []);
+        await page.waitForFunction(() => window.previewFlashes === 2);
+        await page.waitForFunction(() => {
+            const { elements, physics } = preview.basement;
+            const rifle = elements.getEntities().find(entity => entity.template_id === 'weapons:sniper_sara');
+            return rifle && previewSights.quick.phase === 'ready' && physics.getAttachmentState(rifle)?.rig_anchor === 'back';
+        });
+        await page.evaluate(() => preview.ui.open('pause'));
+        await aim.waitFor({ state: 'hidden' });
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
+
+test('Classic shot effects use the traveled path and keep distinct trail signatures', () => {
+    const shot = {
+        points: [[0, 0], [100, 0], [325, 0], [350, 0]],
+        color: '#ffd700', core: '#fffaff', trail_color: '#b48cff',
+        streak_length: 25, remaining: .1, age: .1, lifetime: .7, seed: 4
+    };
+    const sniper = shotSteps({ ...shot, style: { fade: .1, long_tail: 300 } });
+    assert.deepEqual(sniper[0].points[0], [50, 0]);
+    assert.ok(sniper.every(step => step.points.at(-1)[0] === 350));
+
+    const crackle = { fade: .1, flicker: .045, amplitude: 2.4, passes: 1 };
+    const first = shotSteps({ ...shot, style: crackle });
+    const next = shotSteps({ ...shot, style: crackle, age: .145 });
+    assert.notDeepEqual(first, next, 'electrical trail changes at the flicker cadence');
+    assert.ok(shotSteps({ ...shot, style: { ...crackle, passes: 2 } }).length > first.length);
+
+    const wisp = shotSteps({ ...shot, remaining: 0,
+        puffs: [{ at: [325, 0], born: 0, phase: 0 }],
+        style: { fade: .065, sample_interval: .033333, lifetime: .833333, dust: '#ffd76a' }
+    });
+    assert.deepEqual(wisp.map(step => step.shape), ['glow', 'rectangle']);
+    assert.ok(wisp.every(step => step.x < 350 && step.alpha > 0), 'dust lingers behind the ended streak');
+});
+
+test('every weapon rides on the body, is drawn into its hold in the hand, and goes back where it came from', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { physicsSystem } = await import('../src/engine/basement/physics/index.mjs');
+    const { createEngineRegistry } = await import('../src/engine/directory/index.mjs');
+    const { humanoid } = await import('../src/engine/penthouse/index.mjs');
+    const { carrier } = await import('../src/engine/penthouse/index.mjs');
+    const { handlingOf } = await import('./preview/weapons.mjs');
+    const lib = name => JSON.parse(readFileSync(join(root, 'src/game/data/libraries', name + '.json'), 'utf8'));
+    const libraries = [lib('wardrobe'), lib('weapons')], ids = libraries[1].resources.catalog.entries;
+    for (const id of ids) {
+        const registry = createEngineRegistry({ libraries }), physics = new physicsSystem({ asset_library: registry });
+        const person = new humanoid(physics, { template: 'wardrobe:preview_walker', position: [0, 0], rotation: 0 });
+        for (const clip of registry.getResource('wardrobe:preview_combat_clips').clips) person.rig.addClip(clip);
+        const data = registry.getTemplate('weapons:' + id).data, weapons = registry.getResource('weapons:carry').places[data.holster].hands.map(() => physics.elements.createEntity({ template: 'weapons:' + id }));
+        const carried = new carrier(physics, person, { kit: 'weapons:carry' }).equip(weapons, handlingOf(data));
+        const step = () => { person.updateState(); physics.updateState(1 / 60); return carried.update(1 / 60); };
+        const where = () => weapons.map(w => physics.getAttachmentState(w).rig_anchor);
+        assert.deepEqual(where(), carried.place.spots.map(s => s.rig_anchor), `${id} starts on the body (${carried.place.name})`);
+        carried.draw(); const seen = new Set(); let gap = Infinity;
+        for (let i = 0; i < 90; i++) {
+            const before = weapons.map(w => [...w.position]), stage = step(); seen.add(stage);
+            if (stage === 'drawing' && gap === Infinity) gap = Math.max(...weapons.map((w, k) => Math.hypot(w.position[0] - before[k][0], w.position[1] - before[k][1])));
+        }
+        assert.equal(carried.stage, 'drawn', `${id} is drawn within a second and a half`);
+        assert.ok(['reaching', 'drawing'].every(stage => seen.has(stage)), `${id} is reached for, then drawn`);
+        assert.deepEqual(where(), carried.place.hands.map(h => 'hand_' + h), `${id} is in the hand`);
+        assert.ok(gap < 3, `${id} goes from the body to the hand where the hand is (it moved ${gap.toFixed(2)} px as it was taken)`);
+        assert.equal(person.rig.getClock('carry_hold').clip_id, data.hold_clip, `${id} is held in ${data.hold_clip}`);
+        assert.equal(person.stance, data.stance, `${id} stands in ${data.stance}`);
+        carried.stow(); for (let i = 0; i < 90; i++) step();
+        assert.equal(carried.stage, 'holstered', `${id} is put away`);
+        assert.deepEqual(where(), carried.place.spots.map(s => s.rig_anchor), `${id} is back on the body`);
+        assert.equal(person.rig.getClock('carry_hold'), null, `${id} put away leaves the arms to the walk`);
+        assert.equal(person.stance, null, `${id} put away lets the legs stand as they like`);
+    }
+});
+
+test('a drawn weapon stands the legs in its stance, a strike turns the hips with it, a rifle shot kicks and a pistol shot does not', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { physicsSystem } = await import('../src/engine/basement/physics/index.mjs');
+    const { createEngineRegistry } = await import('../src/engine/directory/index.mjs');
+    const { humanoid } = await import('../src/engine/penthouse/index.mjs');
+    const { previewWeapons } = await import('./preview/weapons.mjs');
+    const lib = name => JSON.parse(readFileSync(join(root, 'src/game/data/libraries', name + '.json'), 'utf8'));
+    const { audioSystem } = await import('../src/engine/basement/audio/index.mjs');
+    const libraries = [lib('wardrobe'), lib('weapons'), lib('sounds')];
+    for (const id of ['none', 'golden_retribution', 'blood_pact', 'rifle_rb98', 'pistol_fpx']) {
+        const registry = createEngineRegistry({ libraries }), physics = new physicsSystem({ asset_library: registry });
+        const person = new humanoid(physics, { template: 'wardrobe:preview_walker', position: [0, 0], rotation: 0 });
+        const input = { aim: false, fire: false };
+        const controls = { direction: name => name === 'aim' && input.aim ? [1, 0] : [0, 0], justActivated: name => name === 'preview_fire' && input.fire, active: name => (name === 'preview_fire' || name === 'aim_fire') && input.fire, gamepad: { isActive: () => input.fire } };
+        const audio = new audioSystem({ source: registry });
+        const engine = { audio, basement: { physics, controls, audio }, ui: { on: () => () => {}, getValue: () => id }, createEntity: packet => physics.elements.createEntity(packet) };
+        const weapons = previewWeapons(engine, registry, person), context = { defer() {}, engine };
+        weapons.attach(context);
+        const layers = new Set();
+        const step = () => { weapons.beforePhysics(context, 1 / 60); person.updateState(); physics.updateState(1 / 60); weapons.afterPhysics(context, 1 / 60); for (const layer of ['carry_body', 'carry_kick']) if (person.rig.getClock(layer)) layers.add(layer); };
+        const data = id === 'none' ? {} : registry.getTemplate('weapons:' + id).data, gun = !(id === 'none' || /slash|strike/.test(data.effect));
+        input.aim = gun; for (let i = 0; i < 90; i++) step();   // drawn (a gun by aiming at once, a melee weapon at its first strike)
+        input.fire = true; let attacking = false; for (let i = 0; i < 40; i++) { step(); attacking ||= weapons.attacking; }
+        input.fire = false; for (let i = 0; i < 30; i++) step();
+        assert.equal(person.stance, id === 'none' ? 'stance_boxing' : data.stance, `${id} stands in its stance`);
+        assert.ok(attacking, `${id} counts as attacking (walking slower) while it strikes or shoots`);
+        if (gun) assert.ok(audio.backend.played().some(p => p.sound.steps[0].wave === 'square'), `${id}'s shot is heard`);
+        assert.equal(layers.has('carry_body'), !gun, `${id} ${gun ? 'shoots without' : 'strikes with'} its hips`);
+        assert.equal(layers.has('carry_kick'), Boolean(data.kick), `${id} ${data.kick ? 'kicks' : 'does not kick'}`);
+        for (let i = 0; i < 90; i++) step();
+        assert.equal(person.rig.getClock('carry_body') ?? person.rig.getClock('carry_kick'), null, `${id}: the hips and the kick end with the strike and the shot`);
+    }
+});
+
+test('a gun carried at the ready swings with her steps while she walks, and holds steady standing, aiming or in a blade', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { audioSystem } = await import('../src/engine/basement/audio/index.mjs');
+    const { physicsSystem } = await import('../src/engine/basement/physics/index.mjs');
+    const { createEngineRegistry } = await import('../src/engine/directory/index.mjs');
+    const { humanoid } = await import('../src/engine/penthouse/index.mjs');
+    const { previewWeapons } = await import('./preview/weapons.mjs');
+    const lib = name => JSON.parse(readFileSync(join(root, 'src/game/data/libraries', name + '.json'), 'utf8'));
+    for (const id of ['rifle_rb98', 'maiden_kukri']) {
+        const registry = createEngineRegistry({ libraries: [lib('wardrobe'), lib('weapons'), lib('sounds')] }), physics = new physicsSystem({ asset_library: registry });
+        const person = new humanoid(physics, { template: 'wardrobe:preview_walker', position: [0, 0], rotation: 0 });
+        const input = { aim: false };
+        const controls = { direction: name => name === 'aim' && input.aim ? [1, 0] : [0, 0], justActivated: () => false, active: () => false, gamepad: { isActive: () => false } };
+        const audio = new audioSystem({ source: registry });
+        const engine = { audio, basement: { physics, controls, audio }, ui: { on: () => () => {}, getValue: () => id }, createEntity: packet => physics.elements.createEntity(packet) };
+        const weapons = previewWeapons(engine, registry, person), context = { defer() {}, engine };
+        weapons.attach(context);
+        const swaying = (n, move) => { let most = 0; for (let i = 0; i < n; i++) { weapons.beforePhysics(context, 1 / 60); person.entity.motor.setMovement(move, { speed: 70, face_movement: !input.aim }); person.updateState(); physics.updateState(1 / 60); weapons.afterPhysics(context, 1 / 60); most = Math.max(most, person.rig.getState().layers.carry_sway?.weight ?? 0); } return most; };
+        assert.equal(swaying(90, [0, 0]), 0, `${id} standing holds steady`);
+        const walking = swaying(90, [1, 0]);
+        if (id === 'maiden_kukri') { assert.equal(walking, 0, 'a blade keeps its guard'); continue; }
+        assert.ok(walking > .5, `${id} swings walking (${walking.toFixed(2)})`);
+        assert.deepEqual(person.rig.getState().layer_order.slice(-2), ['carry_hold', 'carry_sway'], 'the swing is added over the hold');
+        input.aim = true; swaying(20, [1, 0]);
+        assert.equal(swaying(30, [1, 0]), 0, `${id} aimed holds steady`);
+    }
+});

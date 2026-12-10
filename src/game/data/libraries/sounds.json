@@ -1,0 +1,730 @@
+{
+ "library_id": "sounds",
+ "resources": {
+  "shoot": {
+   "kind": "sound",
+   "voices": 4,
+   "reach": 900,
+   "steps": [
+    {
+     "shape": "tone",
+     "wave": "square",
+     "from": 800,
+     "to": 100,
+     "glide": 0.15,
+     "amp": 0.1,
+     "attack": 0.003,
+     "decay": 0.15
+    }
+   ]
+  },
+  "explode": {
+   "kind": "sound",
+   "voices": 3,
+   "reach": 1400,
+   "steps": [
+    {
+     "shape": "tone",
+     "wave": "sawtooth",
+     "from": 100,
+     "to": 10,
+     "glide": 0.3,
+     "amp": 0.2,
+     "attack": 0.003,
+     "decay": 0.3
+    }
+   ]
+  },
+  "thunder": {
+   "kind": "sound",
+   "voices": 2,
+   "reach": 1000000.0,
+   "vary": 0.3,
+   "dry": true,
+   "steps": [
+    {
+     "shape": "tone",
+     "wave": "sawtooth",
+     "from": 60,
+     "to": 19,
+     "glide": 2,
+     "amp": 0.16,
+     "attack": 0.08,
+     "decay": 2
+    },
+    {
+     "shape": "tone",
+     "wave": "triangle",
+     "from": 30,
+     "to": 12,
+     "glide": 2,
+     "amp": 0.11,
+     "attack": 0.14,
+     "decay": 2
+    }
+   ]
+  },
+  "knock": {
+   "kind": "sound",
+   "steps": [
+    {
+     "shape": "tone",
+     "wave": "triangle",
+     "from": 150,
+     "to": 70,
+     "glide": 0.09,
+     "amp": 0.22,
+     "attack": 0.006,
+     "decay": 0.13
+    }
+   ]
+  },
+  "ui": {
+   "kind": "sound",
+   "voices": 3,
+   "dry": true,
+   "steps": [
+    {
+     "shape": "tone",
+     "wave": "sine",
+     "from": 1200,
+     "glide": 0.05,
+     "amp": 0.05,
+     "attack": 0.003,
+     "decay": 0.05
+    }
+   ]
+  },
+  "crit": {
+   "kind": "sound",
+   "voices": 3,
+   "steps": [
+    {
+     "shape": "tone",
+     "wave": "sine",
+     "from": 1500,
+     "to": 2600,
+     "glide": 0.05,
+     "amp": 0.09,
+     "attack": 0.003,
+     "decay": 0.13
+    }
+   ]
+  },
+  "flit": {
+   "kind": "sound",
+   "steps": [
+    {
+     "shape": "tone",
+     "wave": "triangle",
+     "from": 200,
+     "to": 600,
+     "glide": 0.2,
+     "amp": 0.1,
+     "attack": 0.003,
+     "decay": 0.2
+    }
+   ]
+  },
+  "crunch": {
+   "kind": "sound",
+   "voices": 3,
+   "vary": 0.2,
+   "steps": [
+    {
+     "shape": "tone",
+     "wave": "sine",
+     "from": 120,
+     "to": 42,
+     "glide": 0.22,
+     "amp": 0.19,
+     "attack": 0.01,
+     "decay": 0.28
+    },
+    {
+     "shape": "noise",
+     "color": "white",
+     "filter": [
+      "bandpass",
+      1800,
+      1.1
+     ],
+     "amp": 0.13,
+     "attack": 0.006,
+     "decay": 0.15
+    }
+   ]
+  },
+  "slash": {
+   "kind": "sound",
+   "vary": 0.1,
+   "steps": [
+    {
+     "shape": "noise",
+     "color": "pink",
+     "filter": [
+      "bandpass",
+      1800,
+      1.4
+     ],
+     "amp": 0.22,
+     "attack": 0.05,
+     "decay": 0.17,
+     "sweep": [
+      5200,
+      0.14
+     ]
+    }
+   ]
+  },
+  "cut": {
+   "kind": "sound",
+   "vary": 0.1,
+   "steps": [
+    {
+     "shape": "noise",
+     "color": "brown",
+     "filter": [
+      "lowpass",
+      700
+     ],
+     "amp": 0.3,
+     "attack": 0.01,
+     "decay": 0.11
+    },
+    {
+     "shape": "tone",
+     "wave": "sine",
+     "from": 3400,
+     "to": 3100,
+     "glide": 0.35,
+     "amp": 0.025,
+     "attack": 0.003,
+     "decay": 0.35
+    }
+   ]
+  },
+  "clink": {
+   "kind": "sound",
+   "steps": [
+    {
+     "shape": "noise",
+     "color": "brown",
+     "filter": [
+      "lowpass",
+      500
+     ],
+     "amp": 0.34,
+     "attack": 0.008,
+     "decay": 0.12
+    },
+    {
+     "shape": "tone",
+     "wave": "triangle",
+     "from": 2350,
+     "to": 2315,
+     "glide": 0.42,
+     "amp": 0.07,
+     "attack": 0.003,
+     "decay": 0.42
+    },
+    {
+     "shape": "tone",
+     "wave": "triangle",
+     "from": 3920,
+     "to": 3861,
+     "glide": 0.3,
+     "amp": 0.04,
+     "attack": 0.003,
+     "decay": 0.3
+    }
+   ]
+  },
+  "door_creak": {
+   "kind": "sound",
+   "reach": 500,
+   "vary": 0.15,
+   "steps": [
+    {
+     "shape": "tone",
+     "wave": "sawtooth",
+     "from": 200,
+     "to": 250,
+     "glide": 0.18,
+     "amp": 0.05,
+     "attack": 0.06,
+     "decay": 0.5,
+     "filter": [
+      "bandpass",
+      900,
+      4
+     ]
+    }
+   ]
+  },
+  "door_latch": {
+   "kind": "sound",
+   "reach": 500,
+   "steps": [
+    {
+     "shape": "noise",
+     "color": "pink",
+     "filter": [
+      "bandpass",
+      3200,
+      3
+     ],
+     "amp": 0.18,
+     "attack": 0.002,
+     "decay": 0.025
+    },
+    {
+     "shape": "tone",
+     "wave": "sine",
+     "from": 140,
+     "to": 70,
+     "glide": 0.07,
+     "amp": 0.09,
+     "attack": 0.003,
+     "decay": 0.08
+    }
+   ]
+  },
+  "door_thud": {
+   "kind": "sound",
+   "reach": 500,
+   "steps": [
+    {
+     "shape": "noise",
+     "color": "pink",
+     "filter": [
+      "lowpass",
+      520
+     ],
+     "amp": 0.22,
+     "attack": 0.002,
+     "decay": 0.06
+    },
+    {
+     "shape": "tone",
+     "wave": "sine",
+     "from": 120,
+     "to": 60,
+     "glide": 0.1,
+     "amp": 0.12,
+     "attack": 0.003,
+     "decay": 0.11
+    }
+   ]
+  },
+  "door_tink": {
+   "kind": "sound",
+   "reach": 500,
+   "vary": 0.1,
+   "steps": [
+    {
+     "shape": "tone",
+     "wave": "sine",
+     "from": 2600,
+     "glide": 0.28,
+     "amp": 0.06,
+     "attack": 0.003,
+     "decay": 0.28
+    },
+    {
+     "shape": "noise",
+     "color": "pink",
+     "filter": [
+      "highpass",
+      4000
+     ],
+     "amp": 0.12,
+     "attack": 0.002,
+     "decay": 0.03
+    }
+   ]
+  },
+  "door_whoosh": {
+   "kind": "sound",
+   "reach": 500,
+   "steps": [
+    {
+     "shape": "noise",
+     "color": "pink",
+     "filter": [
+      "lowpass",
+      700,
+      0.8
+     ],
+     "amp": 0.07,
+     "attack": 0.1,
+     "decay": 0.35,
+     "sweep": [
+      2600,
+      0.3
+     ]
+    }
+   ]
+  },
+  "floor_hard": {
+   "kind": "sound",
+   "reach": 520,
+   "voices": 6,
+   "vary": 0.1,
+   "steps": [
+    {
+     "shape": "noise",
+     "color": "pink",
+     "filter": [
+      "bandpass",
+      2400,
+      1
+     ],
+     "amp": 0.02,
+     "attack": 0.004,
+     "decay": 0.02
+    }
+   ]
+  },
+  "floor_marble": {
+   "kind": "sound",
+   "reach": 520,
+   "voices": 6,
+   "vary": 0.1,
+   "steps": [
+    {
+     "shape": "tone",
+     "wave": "sine",
+     "from": 2400,
+     "to": 2200,
+     "glide": 0.09,
+     "amp": 0.03,
+     "attack": 0.003,
+     "decay": 0.09
+    }
+   ]
+  },
+  "floor_wood": {
+   "kind": "sound",
+   "reach": 520,
+   "voices": 6,
+   "vary": 0.1,
+   "steps": [
+    {
+     "shape": "tone",
+     "wave": "sine",
+     "from": 210,
+     "to": 150,
+     "glide": 0.07,
+     "amp": 0.05,
+     "attack": 0.003,
+     "decay": 0.07
+    }
+   ]
+  },
+  "floor_metal": {
+   "kind": "sound",
+   "reach": 520,
+   "voices": 6,
+   "vary": 0.1,
+   "steps": [
+    {
+     "shape": "tone",
+     "wave": "triangle",
+     "from": 820,
+     "to": 780,
+     "glide": 0.16,
+     "amp": 0.05,
+     "attack": 0.003,
+     "decay": 0.16
+    }
+   ]
+  },
+  "floor_carpet": {
+   "kind": "sound",
+   "reach": 520,
+   "voices": 6,
+   "vary": 0.1,
+   "steps": [
+    {
+     "shape": "noise",
+     "color": "pink",
+     "filter": [
+      "lowpass",
+      420,
+      0.7
+     ],
+     "amp": 0.14,
+     "attack": 0.004,
+     "decay": 0.06,
+     "rate": 0.8
+    }
+   ]
+  },
+  "floor_grass": {
+   "kind": "sound",
+   "reach": 520,
+   "voices": 6,
+   "vary": 0.1,
+   "steps": [
+    {
+     "shape": "noise",
+     "color": "pink",
+     "filter": [
+      "highpass",
+      2400,
+      0.6
+     ],
+     "amp": 0.09,
+     "attack": 0.004,
+     "decay": 0.09
+    }
+   ]
+  },
+  "floor_water": {
+   "kind": "sound",
+   "reach": 520,
+   "voices": 6,
+   "vary": 0.1,
+   "steps": [
+    {
+     "shape": "noise",
+     "color": "pink",
+     "filter": [
+      "lowpass",
+      900,
+      0.7
+     ],
+     "amp": 0.32,
+     "attack": 0.004,
+     "decay": 0.14,
+     "rate": 0.9
+    },
+    {
+     "shape": "noise",
+     "color": "pink",
+     "filter": [
+      "bandpass",
+      2600,
+      0.8
+     ],
+     "amp": 0.18,
+     "attack": 0.004,
+     "decay": 0.2
+    }
+   ]
+  },
+  "shoe_heels": {
+   "kind": "sound",
+   "reach": 520,
+   "voices": 6,
+   "vary": 0.1,
+   "steps": [
+    {
+     "shape": "noise",
+     "color": "pink",
+     "filter": [
+      "bandpass",
+      4200,
+      2.2
+     ],
+     "amp": 0.26,
+     "attack": 0.004,
+     "decay": 0.03
+    }
+   ]
+  },
+  "shoe_boots": {
+   "kind": "sound",
+   "reach": 520,
+   "voices": 6,
+   "vary": 0.1,
+   "steps": [
+    {
+     "shape": "noise",
+     "color": "brown",
+     "filter": [
+      "lowpass",
+      650,
+      0.8
+     ],
+     "amp": 0.28,
+     "attack": 0.004,
+     "decay": 0.07,
+     "rate": 0.9
+    },
+    {
+     "shape": "tone",
+     "wave": "sine",
+     "from": 95,
+     "to": 55,
+     "glide": 0.09,
+     "amp": 0.12,
+     "attack": 0.003,
+     "decay": 0.09
+    },
+    {
+     "shape": "noise",
+     "color": "pink",
+     "filter": [
+      "bandpass",
+      2400,
+      1
+     ],
+     "amp": 0.07,
+     "attack": 0.004,
+     "decay": 0.025
+    }
+   ]
+  },
+  "shoe_sneakers": {
+   "kind": "sound",
+   "reach": 520,
+   "voices": 6,
+   "vary": 0.1,
+   "steps": [
+    {
+     "shape": "noise",
+     "color": "pink",
+     "filter": [
+      "bandpass",
+      900,
+      1
+     ],
+     "amp": 0.12,
+     "attack": 0.004,
+     "decay": 0.05
+    }
+   ]
+  },
+  "shoe_loafers": {
+   "kind": "sound",
+   "reach": 520,
+   "voices": 6,
+   "vary": 0.1,
+   "steps": [
+    {
+     "shape": "noise",
+     "color": "pink",
+     "filter": [
+      "bandpass",
+      1700,
+      1.5
+     ],
+     "amp": 0.16,
+     "attack": 0.004,
+     "decay": 0.04
+    }
+   ]
+  },
+  "footsteps": {
+   "kind": "footsteps",
+   "volume": 0.8,
+   "shoe": "loafers",
+   "floors": {
+    "marble": {
+     "sound": "sounds:floor_marble"
+    },
+    "wood": {
+     "sound": "sounds:floor_wood"
+    },
+    "carpet": {
+     "sound": "sounds:floor_carpet",
+     "soft": 0.35
+    },
+    "stone": {
+     "sound": "sounds:floor_hard"
+    },
+    "concrete": {
+     "sound": "sounds:floor_hard"
+    },
+    "asphalt": {
+     "sound": "sounds:floor_hard"
+    },
+    "grass": {
+     "sound": "sounds:floor_grass",
+     "soft": 0.5
+    },
+    "metal": {
+     "sound": "sounds:floor_metal"
+    },
+    "water": {
+     "sound": "sounds:floor_water",
+     "soft": 0
+    }
+   },
+   "shoes": {
+    "heels": "sounds:shoe_heels",
+    "boots": "sounds:shoe_boots",
+    "sneakers": "sounds:shoe_sneakers",
+    "loafers": "sounds:shoe_loafers"
+   }
+  },
+  "reverb_street": {
+   "kind": "reverb",
+   "decay": 1,
+   "predelay": 24,
+   "damp": 4200,
+   "wet": 0.1
+  },
+  "reverb_open": {
+   "kind": "reverb",
+   "decay": 0.6,
+   "predelay": 12,
+   "damp": 3500,
+   "wet": 0.05
+  },
+  "reverb_room": {
+   "kind": "reverb",
+   "decay": 0.5,
+   "predelay": 6,
+   "damp": 6000,
+   "wet": 0.14
+  },
+  "reverb_bathroom": {
+   "kind": "reverb",
+   "decay": 1.1,
+   "predelay": 4,
+   "damp": 9000,
+   "wet": 0.26
+  },
+  "reverb_hall": {
+   "kind": "reverb",
+   "decay": 2,
+   "predelay": 22,
+   "damp": 5200,
+   "wet": 0.22
+  },
+  "reverb_stone": {
+   "kind": "reverb",
+   "decay": 3.2,
+   "predelay": 32,
+   "damp": 4000,
+   "wet": 0.3
+  },
+  "reverb_cabin": {
+   "kind": "reverb",
+   "decay": 0.25,
+   "predelay": 2,
+   "damp": 2800,
+   "wet": 0.1
+  },
+  "reverb_void": {
+   "kind": "reverb",
+   "decay": 5.5,
+   "predelay": 60,
+   "damp": 2600,
+   "wet": 0.38
+  },
+  "reverb_valley": {
+   "kind": "reverb",
+   "decay": 1.2,
+   "predelay": 40,
+   "damp": 3500,
+   "wet": 0.1,
+   "echo": 0.45,
+   "feedback": 0.4,
+   "echo_level": 0.32
+  }
+ }
+}
