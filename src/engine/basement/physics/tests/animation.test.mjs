@@ -292,3 +292,16 @@ test('a layer that follows another keeps its phase, whatever drives that one, an
     const copy=new animationController({definition,clips:[cycle(2),cycle(.5)]});copy.load(c.getSnapshot());assert.equal(copy.getState().layers.sway.follow,'base');
     assert.throws(()=>c.play('c0.5',{layer:'own',follow:'own'}));assert.throws(()=>c.play('c0.5',{layer:'x',follow:'base',distance_per_cycle:5}));
 });
+test('a rig out of the view rests: no clip time passes until its body is back in sight, and root motion never rests',()=>{
+    const w=new physicsSystem(),body=w.createEntity({ kind: 'character' }),c=w.rigs.createRig(body,{definition,clips:[{...clip,markers:[]}]});c.play('reach');
+    w.rigs.setView({left:100,top:100,right:200,bottom:200},{margin:10});assert.deepEqual(w.rigs.getView(),{left:90,top:90,right:210,bottom:210});
+    assert.equal(w.rigs.isResting(body),true);
+    for(let i=0;i<6;i++)w.updateState();near(c.getJoint('hand').position[0],10);   // resting: still where the clip began
+    w.updateBody(body,{position:[150,150]});assert.equal(w.rigs.isResting(body),false);
+    for(let i=0;i<6;i++)w.updateState();near(c.getJoint('hand').position[0],11);   // in sight: it carries on from there
+    w.rigs.setView(null);w.updateBody(body,{position:[0,0]});assert.equal(w.rigs.isResting(body),false);
+    assert.throws(()=>w.rigs.setView({left:0,top:0,right:1}),/view bottom/);
+    const walker=w.createEntity({ kind: 'character' }),r=w.rigs.createRig(walker,{definition,clips:[{clip_id:'stride',duration:1,tracks:[],root_motion:[{time:0,value:[0,0]},{time:1,value:[10,0]}]}]});
+    r.play('stride',{root_motion:true});w.rigs.setView({left:100,top:100,right:200,bottom:200});
+    assert.equal(r.root_motion,true);assert.equal(w.rigs.isResting(walker),false,'its clip moves its body, so it animates anywhere');
+});

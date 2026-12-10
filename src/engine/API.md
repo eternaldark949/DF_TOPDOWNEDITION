@@ -86,7 +86,7 @@ Levels and systems get a **context** with the same jacks (`context.basement`, `c
 
 | Call | What it does |
 |---|---|
-| `new gameEngine({ physics, controls, camera, clock, time, services })` | Makes the engine (also `weather`, the world weather's record). `time` is the world clock's record (see [The world's clock](#the-worlds-clock-time-of-day)); `services` are your game's own systems, found later under `engine.game` |
+| `new gameEngine({ physics, controls, camera, clock, time, services })` | Makes the engine (also `weather`, the world weather's record, and `animation`, whether rigs out of sight rest: see [The clock and pausing](#the-clock-and-pausing)). `time` is the world clock's record (see [The world's clock](#the-worlds-clock-time-of-day)); `services` are your game's own systems, found later under `engine.game` |
 | `engine.time` | The world's clock: date, time of day, the day's phase and how dark it is |
 | `engine.weather` | The world's weather: its state and intensity, fading from one to the next |
 | `engine.audio` | The sound: channels, sounds as data, the room's reverb, the music (see [Audio](#audio)); `new gameEngine({audio: {levels, duck, backend}})` sets it up |
@@ -280,7 +280,7 @@ Reference: [navigation](basement/physics/docs/navigation.md). The API spec merge
 
 ### Animation rigs
 
-`basement.rigs` runs skeletal animation: rig definitions, poses, clips, an animation controller per body, inverse kinematics (`solveIk`), and `measureGait`, which measures a walk clip from its feet so a distance-driven walk never slides them. The `plant` IK solver holds a foot on a world point. Clip layers blend in their `order` (`play(clip, {layer, order})`, 0 by default, lowest first), so a walk's own layers stay under a weapon's hold however often they stop and start. A layer can `follow` another's clock (`play(clip, {layer, follow: 'base'})`): it keeps that layer's phase, so it stays in step with a walk. It shares the physics world's step.
+`basement.rigs` runs skeletal animation: rig definitions, poses, clips, an animation controller per body, inverse kinematics (`solveIk`), and `measureGait`, which measures a walk clip from its feet so a distance-driven walk never slides them. The `plant` IK solver holds a foot on a world point. Clip layers blend in their `order` (`play(clip, {layer, order})`, 0 by default, lowest first), so a walk's own layers stay under a weapon's hold however often they stop and start. A layer can `follow` another's clock (`play(clip, {layer, follow: 'base'})`): it keeps that layer's phase, so it stays in step with a walk. It shares the physics world's step. `rigs.setView(view, {margin})` rests every rig out of `view` (the Lobby hands it the camera's each step); `rigs.isResting(body)` says whether one is resting.
 
 Reference: [physics README](basement/physics/README.md), animation section.
 
@@ -595,6 +595,10 @@ The game loop. It owns time and runs every system in order each tick: input, UI,
 ### The clock and pausing
 
 `engine.lobby` is the game loop, and `engine.lobby.clock` its clock: a fixed step, with frames drawn between steps. The engine's own loop calls (`loadLevel`, `start`, `pause`, …) are the loop's.
+
+A slow frame owes the world several steps, and paying them all makes the next frame slower still. The clock stops a frame's steps once they have taken `STEP_BUDGET_MS` of real time (24 ms by default; `new gameEngine({clock: {STEP_BUDGET_MS}})`, 0 for none) or `MAX_STEPS` of them (6), and drops the rest of the backlog: a machine too slow for the world runs the game a little slower for a moment instead of falling ever further behind.
+
+Rigs out of sight rest. Each step the loop hands the rigs the camera's view, grown by 160 world units (`basement.rigs.setView`), and a rig whose body stands outside it is not animated that step: its clips, fades and IK wait while its body walks or drives on as before, and back in sight it carries on. A humanoid resting out of sight lets its planted feet go and plants them again once it is back. A rig with root motion or a physical chain always animates. `new gameEngine({animation: {rest_unseen: false}})` animates every rig wherever it is; `{margin}` sets how far past the view rigs keep moving.
 
 `engine.pause(reason)` pauses for a named reason and returns that reason's own `resume`. The game runs again only when every reason is released, so a menu and a lost window focus can both pause without fighting.
 

@@ -28,14 +28,14 @@ export class gameLoop {
     #engine; #jacks; #world; #step; #controls; #ui; #audio; #damage; #decals; #camera; #render; #clock; #time; #weather; #played = 0;
     #levels = new Map(); #systems = new Map(); #active = null; #persistent = new Set();
     #running = false; #destroyed = false; #phase = 'idle'; #loading = false; #pauses = new Map();
-    #schedule; #cancel; #frame = null; #generation = 0; #slows = new Map(); #scale = 1;
+    #schedule; #cancel; #rest = null; #frame = null; #generation = 0; #slows = new Map(); #scale = 1;
 
     /**
      * `engine` is what contexts call `engine`; `jacks` are `{basement, directory, penthouse, game}`;
      * `step_world(seconds)` advances the physics world one fixed step (only the loop may); `time` is the world
      * clock's record (WORLD_CLOCK's fields) and `weather` the world weather's (WORLD_WEATHER's), both stepped with the game.
      */
-    constructor({ engine, jacks, step_world, clock = {}, time = {}, weather = {}, frame_clock,
+    constructor({ engine, jacks, step_world, clock = {}, time = {}, weather = {}, animation = {}, frame_clock,
         schedule_frame = typeof requestAnimationFrame === 'function' ? callback => requestAnimationFrame(callback) : null,
         cancel_frame = typeof cancelAnimationFrame === 'function' ? handle => cancelAnimationFrame(handle) : null }) {
         if (schedule_frame !== null && typeof schedule_frame !== 'function' || cancel_frame !== null && typeof cancel_frame !== 'function') throw new TypeError('Frame scheduling requires functions');
@@ -44,10 +44,15 @@ export class gameLoop {
         const { physics, controls, camera, render } = jacks.basement;
         this.#world = physics; this.#controls = controls; this.#ui = jacks.basement.ui ?? null; this.#audio = jacks.basement.audio ?? null; this.#damage = jacks.basement.damage ?? null; this.#decals = jacks.basement.decals ?? null; this.#camera = camera; this.#render = render;
         this.#world.rigs._setGuard(()=>{if(this.#phase==='render')throw new Error('Render hooks cannot change animation');});
-        const config = { STEP_MS: this.#world.config.fixed_step * 1000, MAX_FRAME_MS: 100, MAX_STEPS: 6, GAME_SPEED: 1, ...clock };
+        const config = { STEP_MS: this.#world.config.fixed_step * 1000, MAX_FRAME_MS: 100, MAX_STEPS: 6, STEP_BUDGET_MS: 24, GAME_SPEED: 1, ...clock };
         if (config.STEP_MS !== this.#world.config.fixed_step * 1000) throw new TypeError('Lobby and physics fixed steps must match');
-        if (![config.MAX_FRAME_MS, config.MAX_STEPS, config.GAME_SPEED].every(v => Number.isFinite(v) && v > 0) || !Number.isInteger(config.MAX_STEPS)) throw new TypeError('Invalid Lobby clock configuration');
+        if (![config.MAX_FRAME_MS, config.MAX_STEPS, config.GAME_SPEED].every(v => Number.isFinite(v) && v > 0) || !Number.isInteger(config.MAX_STEPS) || !(Number.isFinite(config.STEP_BUDGET_MS) && config.STEP_BUDGET_MS >= 0)) throw new TypeError('Invalid Lobby clock configuration');
         this.#schedule = schedule_frame; this.#cancel = cancel_frame;
+        // Rigs out of sight rest (basement rigs.setView): each step the view, grown by `margin` world units, is handed
+        // to the rigs before anything moves. `rest_unseen: false` animates every rig wherever it is.
+        const { rest_unseen = true, margin = 160, ...unknown } = animation ?? {};
+        if (Object.keys(unknown).length || typeof rest_unseen !== 'boolean' || !(Number.isFinite(margin) && margin >= 0)) throw new TypeError('animation is {rest_unseen: true or false, margin: world units >= 0}');
+        this.#rest = rest_unseen ? margin : null;
         this.#clock = new levelLobby(Object.freeze(config), frame_clock);
         this.#time = time instanceof worldClock ? time : new worldClock(time);
         this.#weather = weather instanceof worldWeather ? weather : new worldWeather(weather);
@@ -238,6 +243,7 @@ export class gameLoop {
         if (this.paused || !this.#active) return false;
         const { level, context } = this.#active, seconds = this.#world.config.fixed_step;
         try {
+            if (this.#rest !== null && this.#camera.viewport) this.#world.rigs.setView(this.#camera.getVisibleBounds({ margin: this.#rest }));
             this.#phase = 'beforePhysics';
             this.#callSystems('beforePhysics', seconds); synchronous(level.beforePhysics, level, [context, seconds]);
             this.#phase = 'physics'; this.#step(seconds);
