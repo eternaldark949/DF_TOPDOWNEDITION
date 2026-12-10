@@ -84,6 +84,11 @@ export function plant(s, at) {
     });
 }
 
+/** Every planted foot lets go at once (its rig is resting out of sight): back in sight, each plants again where it is. */
+export function letGo(s) {
+    for (const foot of s.planted ?? []) if (foot && foot.mode !== 'free') { s.rig.removeIkGoal(foot.goal); foot.mode = 'free'; foot.weight = 0; }
+}
+
 /** A world point in this rig's own space. */
 function toRig(s, [x, y]) {
     const [px, py] = s.entity.position, r = s.entity.rotation, k = s.entity.world_scale ?? [1, 1], dx = x - px, dy = y - py;

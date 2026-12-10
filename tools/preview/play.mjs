@@ -70,10 +70,13 @@ export async function bootPreview({ libraries, hud }) {
     // opaque frame spares the night's grade two copies of the whole screen each frame.
     render.setBackground('#07060b');
     const stage = document.getElementById('stage'), visible = window.visualViewport;
+    let auto_ratio = 2;
     const fit = () => {
         // The screen's pixels a CSS pixel, up to the Resolution setting's cap: classic drew one a CSS pixel; a high-DPI
         // screen at 2 draws four times the pixels, and every layer and screen effect costs that much more.
-        const { width, height } = stage.getBoundingClientRect(), pixel_ratio = Math.min(devicePixelRatio || 1, engine.ui.getValue('options.resolution') ?? 2);
+        // Auto (the default) starts at Sharp and steps down while the frames run slow (autoResolution, below).
+        const wanted = engine.ui.getValue('options.resolution') ?? 'auto';
+        const { width, height } = stage.getBoundingClientRect(), pixel_ratio = Math.min(devicePixelRatio || 1, wanted === 'auto' ? auto_ratio : wanted);
         const old = camera.viewport;
         if (width >= 1 && height >= 1 && (width !== old.width || height !== old.height || pixel_ratio !== old.pixel_ratio)) {
             render.resize({ width, height, pixel_ratio });
@@ -94,6 +97,26 @@ export async function bootPreview({ libraries, hud }) {
     visible?.addEventListener('scroll', fitVisible);
     document.addEventListener('fullscreenchange', fitVisible);
     fitVisible();
+    // Auto resolution: once a second it reads how fast frames came (the Lobby's clock), and while they run under
+    // 27 a second it steps down a rung (Sharp 2, Balanced 1.5, Classic 1, then 0.75); while they run over 50 it steps
+    // back up, but not to a rung that ran slow in the last half minute. A page timer: it reads the clock, moves nothing.
+    const RUNGS = [2, 1.5, 1, .75], slow_at = new Map();
+    let frames = 0, since = performance.now(), slow = 0, fast = 0, last_frame = engine.lobby.clock.last_frame_time;
+    const autoResolution = () => {
+        const clock = engine.lobby.clock, now = performance.now();
+        if (clock.last_frame_time !== last_frame) frames++;
+        last_frame = clock.last_frame_time;
+        if (now - since >= 1000) {
+            const fps = frames * 1000 / (now - since); frames = 0; since = now;
+            const top = Math.min(devicePixelRatio || 1, 2), rungs = RUNGS.filter(r => r <= top || r === RUNGS.at(-1)), at = Math.max(0, rungs.findIndex(r => r <= auto_ratio));
+            const watching = engine.ui.getValue('options.resolution') === 'auto' && engine.running && !engine.paused && !document.hidden;
+            slow = watching && fps < 27 ? slow + 1 : 0; fast = watching && fps > 50 ? fast + 1 : 0;
+            if (slow >= 2 && at < rungs.length - 1) { slow_at.set(rungs[at], now); auto_ratio = rungs[at + 1]; slow = 0; fit(); }
+            else if (fast >= 4 && at > 0 && now - (slow_at.get(rungs[at - 1]) ?? -Infinity) > 30000) { auto_ratio = rungs[at - 1]; fast = 0; fit(); }
+        }
+        requestAnimationFrame(autoResolution);
+    };
+    requestAnimationFrame(autoResolution);
 
     // The person who walks: the engine's humanoid, kept across every map.
     const look = registry.resolveTemplate('engine:humanoid').look;
@@ -133,7 +156,7 @@ export async function bootPreview({ libraries, hud }) {
     ui.provide('place', () => place).provide('clock', () => engine.time.text()).provide('weather', () => titled(engine.weather.state));
     ui.setValue('loot', { prompt: '', notice: '' });
     const grain = filmGrainOf(registry);   // the game's film grain, on by default as classic's was; the settings switch it
-    ui.setValue('options', { sound: true, music_volume: .7, footsteps: true, time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 2, dev_bar: true, film_grain: !!grain, finisher: 'full' });
+    ui.setValue('options', { sound: true, music_volume: .7, footsteps: true, time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 'auto', dev_bar: true, film_grain: !!grain, finisher: 'full' });
     ui.setGrain(grain);
     engine.audio.setLevel('music', .7);
     const equippedWeapon = () => player.inventory.equipped('weapon');
