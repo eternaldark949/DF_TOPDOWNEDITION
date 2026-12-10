@@ -804,6 +804,10 @@
        },
        "choices": [
         {
+         "value": "auto",
+         "text": "Auto"
+        },
+        {
          "value": 2,
          "text": "Sharp"
         },
