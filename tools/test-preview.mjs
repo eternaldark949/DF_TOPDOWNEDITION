@@ -143,10 +143,10 @@ test('the preview boots, loads every map and travels between the apartment and t
         await page.locator('[data-ui="pause"] [data-ui-item="map"]').click();
         const chart = page.locator('[data-ui="pause.map"] canvas');
         await chart.waitFor();
-        const chartBounds = await chart.boundingBox();
-        const scale = Math.min((chartBounds.width - 24) / 1400, (chartBounds.height - 24) / 900);
         // The starting bedroom is charted. The living room remains hidden until entered.
-        await chart.click({ position: { x: chartBounds.width / 2 + 360 * scale, y: chartBounds.height / 2 - 70 * scale } });
+        await until(() => previewMap.at([1060, 380]));
+        const [bedX, bedY] = await page.evaluate(() => previewMap.at([1060, 380]));
+        await chart.click({ position: { x: bedX, y: bedY } });
         await until(() => previewGuidance.pin?.map === 'apt_949');
         await page.click('[data-ui-item="map_clear"]');
         await until(() => !previewGuidance.pin);

@@ -357,10 +357,18 @@ are the source; edit them, not the classic data.
 - `libraries/map-ui.json` (library `map_ui`): `phone_maps`, the screen `phone.maps`, classic's phone app UMaps, opened
   from its icon and shown as a phone panel beside the phone as NEU.ME is: a gold-accented frame with the map's name, the
   chart opened on her (classic's "You are here"), the pin's detail line, zoom, recentre, pin the centre and clear the pin.
-  `map`, the screen `pause.map`, classic's golden map: the map's name, a
-  canvas the preview draws the chart on (`map_canvas`), the pin's detail line, and buttons to browse the maps she has
-  been to, zoom, pin the centre and clear the pin. It reads the UI value `map_chart` (`title`, `detail`, `can_browse`,
-  `can_clear`) and raises `map_prev`, `map_next`, `map_here`, `map_zoom_in`, `map_zoom_out`, `map_pin` and `map_clear`.
+  `map`, the screen `pause.map`, classic's golden map as one of the menu's screens: the chart full-bleed (`map_canvas`)
+  under classic's shared sidebars, framed in the room they leave. The left sidebar is the menu's nav (classic's
+  FREELANCER_NAV_ITEMS: Story/Missions, Augments, Character, Team, Contacts, Inventory, Map, Equipped, Skills, Collection;
+  Map lit as the page here, Inventory opens `pause.inventory`, the rest inactive until built) over the lilac Back pill;
+  the right is classic's Filter sidebar (its ON/OFF pills, and Missions, Restaurants, Workshops, Home Bases, Pawn
+  Shops/Vendors, Clients, Attractions, Special Events, Danger Zones, Missions alone on at first; the UI value
+  `map_filter`, its events `map_filter` (`data.id`) and `map_filter_all`; no map has those places yet, so it marks
+  nothing for now). On a small screen (700 px wide or 450 tall) both slide away behind classic's diamond handles
+  (`map_nav_toggle`, `map_filters_toggle`, and `map_chart.nav_open` / `filters_open`). Over the chart, the heading
+  ("Map", ◀ the map's name ▶, the pin's line) and Zoom, Current map, Pin center and Clear pin. It reads `map_chart`
+  (`title`, `detail`, `can_browse`, `can_clear`) and raises `map_prev`, `map_next`, `map_here`, `map_zoom_in`,
+  `map_zoom_out`, `map_pin` and `map_clear`.
   `src/game/mechanics/map-guidance.mjs` keeps what she has charted and her pin.
 - `libraries/traffic.json`: the city's cars, `sedan` (72 by 40), `suv` (78 by 44) and `sports` (63 by 36), the classic's
   brand sizes, each extending the engine's `vehicle`: tyres, a body in `$paint` with a `$paint_hi` swage and `$paint_lo` sides,
