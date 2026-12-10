@@ -105,7 +105,7 @@ export class uiSystem {
     press(id, screen = null) { const [s, node] = this.#find(id, screen); return this.#activate(s, node); }
 
     /**
-     * Film grain over the game picture, under the screens (`readGrain`: { amount, size, fps }), or null for none. On a
+     * Film grain over the game picture, under the screens (`readGrain`: { amount, size, fps, tile, offsets }), or null for none. On a
      * page it is a layer the browser lays over the game and moves itself, so it costs the game's frame nothing.
      */
     setGrain(grain) { this.#grain = grain === null || grain === false ? null : readGrain(grain); this.#view?.setGrain(this.#grain); return this; }

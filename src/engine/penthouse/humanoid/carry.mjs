@@ -16,7 +16,7 @@ const ease = k => k * k * (3 - 2 * k);
 
 export class carrier {
     #physics; #person; #rig; #kit; #clips = new Map(); #missing = new Set();
-    #items = []; #handling = null; #place = null; #stage = 'empty'; #clock = 0; #from = []; #pose = null; #handed = null;
+    #items = []; #handling = null; #place = null; #stage = 'empty'; #clock = 0; #from = []; #pose = null;
     #aiming = false; #strike = null; #sinceShot = Infinity; #sway = 0;
 
     /**
@@ -126,7 +126,7 @@ export class carrier {
         if (!this.#items.length) return this.#stage;
         const place = this.#place;
         this.#clock += seconds;
-        if (this.#stage === 'reaching' && this.#clock >= place.reach_time && this.#toHands()) { this.#pose = this.#holdClip(); this.#play(LAYER.hold, this.#pose, { fade: place.draw_time, order: ORDER.hold }); this.#stage = 'drawing'; this.#clock = 0; }
+        if (this.#stage === 'reaching' && this.#clock >= place.reach_time) { this.#toHands(); this.#pose = this.#holdClip(); this.#play(LAYER.hold, this.#pose, { fade: place.draw_time, order: ORDER.hold }); this.#stage = 'drawing'; this.#clock = 0; }
         else if (this.#stage === 'drawing' && this.#clock >= place.draw_time) this.#stage = 'drawn';
         else if (this.#stage === 'stowing' && this.#clock >= place.reach_time) { this.#toBody(); this.#stage = 'releasing'; this.#clock = 0; }
         else if (this.#stage === 'releasing') {
@@ -175,24 +175,24 @@ export class carrier {
     #forget() {
         for (const layer of [LAYER.hold, LAYER.sway]) if (this.#rig.getClock(layer)) this.#rig.stop(layer);
         if (this.#items.length) this.#person.stand(null);
-        this.#items = []; this.#handling = null; this.#place = null; this.#stage = 'empty'; this.#pose = null; this.#sway = 0; this.#handed = null;
+        this.#items = []; this.#handling = null; this.#place = null; this.#stage = 'empty'; this.#pose = null; this.#sway = 0;
     }
     #hand(i) { return this.#physics.rigs.getAnchor(this.#person.entity, 'hand_' + this.#place.hands[i]); }
-    #toBody() { const body = this.#person.entity; this.#items.forEach((item, i) => { if (item.parent) item.detach(); body.attach(item, this.#place.spots[i]); }); }
-    // taken in hand as it lay on the body, so it does not jump
-    // Takes each item off the body into its hand. True once all are in hand: a world with requests already queued
-    // lets go of an item only when they run, and the item then goes to the hand at the next step.
+    // Hand and holster live on the same rig. Change the mount in place, without dropping the item into collisions.
+    #mount(item, { rig_anchor, at = [0, 0], rotation = 0, elevation = 0 }) {
+        const body = this.#person.entity;
+        if (item.parent === body) this.#physics.setAttachmentPose(item, { rig_anchor, local_position: at, local_rotation: rotation, local_elevation: elevation });
+        else {
+            if (item.parent) item.detach();
+            body.attach(item, { rig_anchor, at, rotation, elevation });
+        }
+    }
+    #toBody() { this.#items.forEach((item, i) => this.#mount(item, this.#place.spots[i])); }
     #toHands() {
-        const body = this.#person.entity, handed = this.#handed ??= new Set();
         this.#items.forEach((item, i) => {
-            if (handed.has(i)) return;
-            const mount = this.#physics.getAttachmentState(item);
-            if (mount && !mount.detaching) { this.#from[i] = item.rotation - this.#hand(i).rotation; item.detach(); }
-            if (this.#physics.getAttachmentState(item)) return;
-            body.attach(item, { rotation: this.#from[i], rig_anchor: 'hand_' + this.#place.hands[i] }); handed.add(i);
+            this.#from[i] = item.rotation - this.#hand(i).rotation;
+            this.#mount(item, { rotation: this.#from[i], rig_anchor: 'hand_' + this.#place.hands[i] });
         });
-        if (handed.size < this.#items.length) return false;
-        this.#handed = null; return true;
     }
     #turns() { return this.#items.map(item => this.#physics.getAttachmentState(item).anchor_offset_rotation); }
     // how it lies on the body, in the hand's frame

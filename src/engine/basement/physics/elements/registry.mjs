@@ -131,13 +131,16 @@ export class gameElements {
         const span = r.auto_span ? this.#posedSpan(r) : r.rest.height_span;
         r.world_scale = next;
         this.world.updateBody(r.body, sizedBody({ ...r.rest, height_span: span }, next, r.mass_scales));
-        if (previous.some((v, i) => v !== next[i])) { this.world.rigs._rescale(r.body); this.world._rescaleCloths(r.body, previous, next); }   // physical chains are rebuilt and cloths resized at the new size
+        if (previous.every((v, i) => v === next[i])) return;
+        this.world.rigs._rescale(r.body);
+        this.world._rescaleCloths(r.body, previous, next);
         for (const child of entity.children) {
             const mount = this.world.getAttachmentState(child.body);
-            if (mount) this.world.setAttachmentPose(child.body, { local_position: [mount.local_position[0] * next[0] / previous[0], mount.local_position[1] * next[1] / previous[1]] });
+            // Rig mounts already apply scale when resolving the anchor. Their authored offsets stay in anchor space.
+            if (mount?.rig_anchor === null) this.world.setAttachmentPose(child.body, { local_position: [mount.local_position[0] * next[0] / previous[0], mount.local_position[1] * next[1] / previous[1]] });
             this._refit(child, next);
         }
-        if (previous.some((v, i) => v !== next[i])) this.world._emit('entityScaled', { body: r.body, entity, scale: [...next], previous: [...previous] });
+        this.world._emit('entityScaled', { body: r.body, entity, scale: [...next], previous: [...previous] });
     }
     _requireLive(entity) {
         const r = entityRecord(entity);

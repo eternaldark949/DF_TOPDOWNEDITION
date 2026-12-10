@@ -78,7 +78,8 @@ export function playerState({ engine, entity, start = 'player:start', money = 'i
     const carried = () => bag.entries().filter(e => e.id !== money).map(({ id, count, item }) => {
         const worn = item.slot && bag.equipped(item.slot) === id;
         return { id, icon: item.icon, name: item.name, count_text: item.stack === 1 ? '' : ` ×${count}`,
-            note: worn ? ' · equipped' : item.status ? ' · use' : '', usable: !!item.status };
+            note: worn ? ' · equipped' : item.slot ? ' · equip' : item.status ? ' · use' : '',
+            equipped: !!worn, usable: Boolean(item.slot || item.status) };
     });
     const effects_list = steadyList(), items_list = steadyList();
     ui.provide('player', () => {
@@ -103,6 +104,15 @@ export function playerState({ engine, entity, start = 'player:start', money = 'i
             if (bag.room(item) < 1 || !bag.has(money, price)) return false;
             if (price) bag.spend(money, price);
             bag.add(item);
+            return true;
+        },
+        /** Toggles an owned item's equipment slot. Returns whether it is now equipped. */
+        toggleEquipment(id) {
+            if (!bag.has(id)) return false;
+            const { slot } = bag.item(id);
+            if (!slot) return false;
+            if (bag.equipped(slot) === id) { bag.unequip(slot); return false; }
+            bag.equip(id);
             return true;
         },
         /** Uses one of `item`: it is taken and its status effect given. Returns the effect's entry, or null if she has none. */

@@ -5,6 +5,7 @@ import {heightScale} from './height.mjs';
 /** View state only. Following reads native poses; this class never moves a body. */
 export class cameraSystem {
     #current;#previous;#viewport;#follow=null;#offset=[0,0];#smoothing=0;#bounds=null;#height=null;
+    #shake=null;
     constructor({position=[0,0],zoom=1,rotation=0,viewport:dimensions={width:640,height:360},bounds=null}={}){
         this.#current={position:vector(position),zoom:finite(zoom,'zoom',.0001),rotation:finite(rotation,'rotation')};
         this.#previous=structuredClone(this.#current);this.#viewport=viewport(dimensions);this.setBounds(bounds);
@@ -25,16 +26,38 @@ export class cameraSystem {
         if(snap)this.setView({position:entity.position.map((v,i)=>v+nextOffset[i])});return this;
     }
     stopFollowing(){this.#follow=null;return this;}
-    updateState(seconds){
+    /** Replaces the view's shake with a decaying offset, in logical pixels, seconds and Hz. */
+    shake({amplitude,duration=.18,frequency=18}={}){
+        finite(amplitude,'shake amplitude',0);finite(duration,'shake duration',0);finite(frequency,'shake frequency',0);
+        this.#shake=amplitude&&duration?{amplitude,duration,frequency,previous:0,elapsed:0}:null;
+        return this;
+    }
+    /** Ends the current shake immediately. */
+    clearShake(){this.#shake=null;return this;}
+    updateState(seconds,real_seconds=seconds){
+        finite(real_seconds,'camera real seconds',0);
         finite(seconds,'camera seconds',0);this.#previous=structuredClone(this.#current);
         if(this.#follow?.destroyed)this.#follow=null;
         if(this.#follow){const p=this.#follow.position,k=this.#smoothing===0?1:1-Math.exp(-seconds/this.#smoothing);this.#current.position=this.#current.position.map((value,i)=>value+(p[i]+this.#offset[i]-value)*k);}
+        const shake=this.#shake;
+        if(shake){
+            shake.previous=shake.elapsed;
+            shake.elapsed+=real_seconds;
+            if(shake.previous>=shake.duration)this.clearShake();
+        }
     }
     getView(blend=1){
         finite(blend,'blend',0);if(blend>1)throw new TypeError('Blend must be in [0,1]');
         const a=this.#previous,b=this.#current,p=a.position.map((v,i)=>v+(b.position[i]-v)*blend),zoom=a.zoom+(b.zoom-a.zoom)*blend,rotation=a.rotation+(b.rotation-a.rotation)*blend;
         const {width,height,pixel_ratio}=this.#viewport,c=Math.cos(rotation),s=Math.sin(rotation),hx=(Math.abs(c)*width+Math.abs(s)*height)/zoom/2,hy=(Math.abs(s)*width+Math.abs(c)*height)/zoom/2;
         if(this.#bounds){const box=this.#bounds;for(const [i,lo,hi,h]of [[0,box.left,box.right,hx],[1,box.top,box.bottom,hy]])p[i]=hi-lo<2*h?(lo+hi)/2:Math.max(lo+h,Math.min(hi-h,p[i]));}
+        const shake=this.#shake;
+        if(shake){
+            const elapsed=shake.previous+(shake.elapsed-shake.previous)*blend;
+            const radius=shake.amplitude*Math.max(0,1-elapsed/shake.duration)**2/zoom;
+            const angle=elapsed*shake.frequency*2*Math.PI+rotation;
+            p[0]+=radius*Math.cos(angle);p[1]+=radius*Math.sin(angle);
+        }
         const m=[c*zoom,-s*zoom,s*zoom,c*zoom,width/2-(c*p[0]+s*p[1])*zoom,height/2-(-s*p[0]+c*p[1])*zoom];
         return freezeData({position:p,zoom,rotation,width,height,pixel_ratio,world_to_screen:m,screen_to_world:inverse(m),bounds:{left:p[0]-hx,top:p[1]-hy,right:p[0]+hx,bottom:p[1]+hy}});
     }

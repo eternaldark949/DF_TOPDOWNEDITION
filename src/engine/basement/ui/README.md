@@ -100,7 +100,7 @@ Strings in `data` and `value` read `"{…}"` too, so a save slot's button can se
 | `ui.provide(name, fn \| object)` | Live game data under a name: `ui.provide('clock', () => engine.time.text())` makes `{clock}` read it each poll. `null` removes it |
 | `ui.on(event, fn)` | The game's own events, and `open`, `close`, `focus`, `click`, `change`, `set`. Returns a call that stops |
 | `ui.addFonts(...fonts)` | Loads `{ family, src, weight, style }` fonts for the screens' CSS |
-| `ui.setGrain({ amount, size, fps } \| null)`, `ui.grain` | Film grain over the game, as classic laid it (`GRAIN`, `readGrain`: amount .2, size 1.5, fps 14). On a page it is a layer just under the UI's, beside it in its parent, laid over the game canvas by overlay: the grain effect's texture (`grainPixels`), each pixel `size` CSS pixels, jumped by a CSS animation through the grain effect's offsets `fps` times a second (still under reduced motion). The browser moves it, so the game's frame does no work for it; the canvas's own pictures (screenshots, recordings) do not hold it. The frame's `grain` effect is the drawn alternative |
+| `ui.setGrain({ amount, size, fps, tile?, offsets? } \| null)`, `ui.grain` | Film grain over the game, beneath the UI. `amount` is opacity and `size` is CSS pixels per grain pixel. The browser moves the tile `fps` times per second and holds it still under reduced motion. Supply `tile: { src, pixels }` and optional `[x, y]` offsets in tile pixels to use an authored texture. The frame's `grain` effect is the drawn alternative for screenshots and recordings. |
 | `ui.updateState()` | The Lobby's call |
 
 ## Menu actions and input contexts

@@ -48,6 +48,25 @@ const walk = (p, person, n, speed, turn = 0) => { for (let i = 0; i < n; i++) { 
 const behind = (p, person, i) => { const id = p.findCloth(person.entity, 'train'), [x, y] = p.getClothState(id)[i].position, [ex, ey] = person.entity.position, r = person.entity.rotation;
     return [(x - ex) * Math.cos(r) + (y - ey) * Math.sin(r), -(x - ex) * Math.sin(r) + (y - ey) * Math.cos(r)]; };
 
+test('changing clothes keeps held and stowed objects on their rig anchors', () => {
+    const p = world(), person = new humanoid(p, { position: [100, 80], rotation: .4 });
+    const { entity } = person;
+    const anchors = ['hand_r', 'back'];
+    const carried = anchors.map(rig_anchor => {
+        const item = p.elements.createEntity({ kind: 'prop' });
+        entity.attach(item, { rig_anchor, at: [2, 1], rotation: .3 });
+        return item;
+    });
+    const state = () => carried.map(item => ({
+        mount: p.getAttachmentState(item), pose: item.getRenderState(1)
+    }));
+    const before = state();
+    for (const change of [() => person.wear('closet:sleeves'), () => person.wear('closet:vest'), () => person.takeOff('top')]) {
+        change();
+        assert.deepEqual(state(), before);
+    }
+});
+
 test('a garment stands in for the body parts it names, coloured by its values over its defaults', () => {
     const p = world(), person = new humanoid(p, { position: [0, 0] }), own = parts(person);
     assert.deepEqual(person.wearing, {});

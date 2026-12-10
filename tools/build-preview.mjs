@@ -75,9 +75,12 @@ if (process.argv.includes('--check')) {
 const data = dir => readdirSync(join(ROOT, dir)).filter(f => f.endsWith('.json')).sort().map(f => JSON.parse(readFileSync(join(ROOT, dir, f), 'utf8')));
 // The game's libraries and maps, and the engine's example bar cart, which the apartment stands in its kitchen.
 const libraries = [JSON.parse(readFileSync(join(ROOT, 'src/engine/penthouse/examples/bar-cart.json'), 'utf8')), ...data('src/game/data/libraries'), ...data('src/game/data/maps')];
-// Fonts the screens name are files under the repository: each goes in the page as a data URL, so the page stays one file.
-for (const library of libraries) for (const resource of Object.values(library.resources ?? {}))
+// Embed the screens' fonts and grain tile so the preview can open offline.
+for (const library of libraries) for (const resource of Object.values(library.resources ?? {})) {
     if (resource?.kind === 'font' && !/^(data:|https?:)/.test(resource.src)) resource.src = `data:font/${resource.src.split('.').pop()};base64,${readFileSync(join(ROOT, resource.src)).toString('base64')}`;
+    const tile = resource?.kind === 'film_grain' && resource.tile;
+    if (tile && !/^(data:|https?:)/.test(tile.src)) tile.src = `data:image/${tile.src.split('.').pop()};base64,${readFileSync(join(ROOT, tile.src)).toString('base64')}`;
+}
 // The sound files the game's data names (each map's tracks, the sounds made of files), from assets/audio: each goes
 // in the page as base64, so the page stays one file and plays offline (the music is most of the page's weight).
 const audioFiles = new Set();

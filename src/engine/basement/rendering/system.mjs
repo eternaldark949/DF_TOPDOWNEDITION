@@ -4,7 +4,7 @@ import {geometry,material,requirements} from './packets.mjs';
 import {effect,effectStack,effectsAt,effectNeeds,effectTargets} from './effects.mjs';
 import {color,finite,identifier,freezeData,CAPABILITIES} from './values.mjs';
 import {artScene} from './art.mjs';
-import {drawLook,drawComponents,componentCovers,carriedLookSolid,fallen} from './looks.mjs';
+import {drawLook,drawComponents,componentCovers,carriedLookSolid,entityLeaningView,fallen} from './looks.mjs';
 import {heightView} from './height.mjs';
 import {occlusionOrder} from './depth.mjs';
 import {createLightLayerParts,entityLights,lightGroupOf} from './lighting.mjs';
@@ -366,7 +366,8 @@ export class renderSystem {
         for(const {entity,body} of this.#world.queryEntitiesInBounds({bounds:area,bounds_type:bounds},[])){
             if(!entity||skip.has(entity.entity_id))continue;
             const base=entity.world_elevation??0,top=base+(entity.height??0);
-            const at=(view?PICK_STEPS.map(t=>base+(top-base)*t):[base]).map(z=>[z,view?view.scaled(x,y,1/view.k(z)):[x,y]]).find(([,p])=>this.#world.containsPoint(body,p,{bounds_type:bounds}));
+            const entityView=entityLeaningView(view,entity);
+            const at=(entityView?PICK_STEPS.map(t=>base+(top-base)*t):[base]).map(z=>[z,entityView?entityView.scaled(x,y,1/entityView.k(z)):[x,y]]).find(([,p])=>this.#world.containsPoint(body,p,{bounds_type:bounds}));
             if(at)hits.push({entity,body,position:at[1],height:top,layer:entity.get('look',{}).layer??0});
         }
         hits.sort((a,b)=>b.layer-a.layer||b.height-a.height||b.entity.entity_id-a.entity.entity_id);
