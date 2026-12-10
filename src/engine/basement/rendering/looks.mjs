@@ -222,7 +222,7 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
         // what the screen cannot show at all is not drawn: a still part whose box, leaning from its base to its top, misses it
         if(screen?.bounds&&view&&!c.joint&&offScreen(layerSteps(layer,source),values,place,view,z0,z1,screen.bounds))return null;
         const own=layerSteps(layer,source),live=meshes&&own.some(step=>step?.mesh),authored=live?meshSteps(own,place,fore,meshes):own;
-        const scene=new artScene(),steps=fore===1&&!lean?authored:foreshorten(authored,fore,lean??[0,0]);
+        const scene=new artScene(),steps=fore===1&&!lean?authored:live?foreshorten(authored,fore,lean??[0,0]):shortened(authored,fore,lean??[0,0]);
         // Leaning toward the camera: the walls from the layer's base to its top, then its shapes in the plane of its top.
         const materials=name=>materialOf(source,qualifyResource(name,layer.drawing??entity.template_id??name));
         // A layer with walls draws them at its base's depth and its top at its top's height, so wherever two
@@ -688,6 +688,17 @@ function jointSolid(authored,drawn,values,place,view,z,fore,rise,bias,body){
     return {...projected,hulls:footprint?.hulls??projected.hulls,z0:Math.min(a,b),z1:Math.max(a,b)};
 }
 function nearest([px,py],a,b){const ex=b[0]-a[0],ey=b[1]-a[1],L=ex*ex+ey*ey,t=L?Math.max(0,Math.min(1,((px-a[0])*ex+(py-a[1])*ey)/L)):0;return Math.hypot(a[0]+ex*t-px,a[1]+ey*t-py);}
+// A tipped bone's steps, kept between frames: the pitch's cosine and the lean are rounded to 1/256 (under a tenth of
+// a unit along a 20-unit limb), so a bone holding still or swinging slowly draws the same steps object frame after
+// frame, and what is worked out once per drawing (its paths, its footprints for the occlusion order) is found again.
+const SHORTENED=new WeakMap(),Q=256,KEPT=48;
+function shortened(steps,k,[lx,ly]){
+    const qk=Math.round(k*Q),qx=Math.round(lx*Q),qy=Math.round(ly*Q),key=`${qk},${qx},${qy}`;
+    let kept=SHORTENED.get(steps);if(!kept)SHORTENED.set(steps,kept=new Map());
+    let out=kept.get(key);if(out)return out;
+    if(kept.size>=KEPT)kept.delete(kept.keys().next().value);   // the oldest goes: a limb sweeps through many, then comes back to few
+    kept.set(key,out=foreshorten(steps,qk/Q,[qx/Q,qy/Q]));return out;
+}
 /**
  * Steps seen along a tilted bone: every place along x (a step's x, from, to and points) is shortened by `k`,
  * the cosine of the bone's pitch, and slanted by `lean` ([x, y] per unit of x, for a leaning view), and every size is kept, because body parts are round: a leg pointing

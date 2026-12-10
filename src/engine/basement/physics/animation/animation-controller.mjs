@@ -16,6 +16,8 @@ export class animationController {
     // A goal change poses the rig when it is next read (or stepped), so several changes in one step pose it once.
     #fresh(){if(this.#stale)this.#evaluate();}
     get definition(){return this.#pose.definition;}
+    /** Does its base layer move its body (root motion)? */
+    get root_motion(){return !!this.#layers.get('base')?.root_motion;}
     addClip(packet){
         this.#guard();const clip=packet instanceof animationClip?packet:new animationClip(packet);
         if(this.#clips.has(clip.clip_id))throw new TypeError('Duplicate animation clip');

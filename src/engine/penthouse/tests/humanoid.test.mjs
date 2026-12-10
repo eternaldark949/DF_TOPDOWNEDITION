@@ -334,3 +334,19 @@ test('a stance: standing still the feet step into it one at a time, walking it f
     person.stand(null); steps(p, person, 90);
     assert.ok(gap(feet().l, rest.l) < .5 && gap(feet().r, rest.r) < .5 && person.rig.getClock('stance') === null, 'given null, the feet step back to rest');
 });
+
+test('out of sight its rig rests: its feet let go, its clips wait, and back in sight it plants again', () => {
+    const p = world(), person = new humanoid(p, { position: [100, 100], name: 'test' });
+    steps(p, person, 30);
+    const planted = () => Object.keys(person.rig.getIkGoals()).filter(goal => goal.startsWith('plant_'));
+    assert.equal(planted().length, 2, 'standing, both feet hold');
+    p.rigs.setView({ left: 1000, top: 1000, right: 1200, bottom: 1200 });
+    const clock = person.rig.getClock().time;
+    steps(p, person, 30);
+    assert.deepEqual(planted(), [], 'resting, its feet let go');
+    assert.equal(person.rig.getClock().time, clock, 'and its clip waits');
+    p.rigs.setView({ left: 0, top: 0, right: 200, bottom: 200 });
+    steps(p, person, 30);
+    assert.equal(planted().length, 2, 'back in sight, it stands on both feet again');
+    assert.ok(person.rig.getClock().time > clock, 'and its clip runs on');
+});

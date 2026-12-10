@@ -83,10 +83,14 @@ export class humanoid {
 
     /**
      * Steers the distance-driven walk toward actual movement, independently of where the torso faces, and
-     * holds each planted foot where it came down (the locomotion's `plant`).
+     * holds each planted foot where it came down (the locomotion's `plant`). While its rig rests out of sight
+     * (`physics.rigs.setView`) it does none of this: its feet let go, and plant again where they are once it is back.
      */
     updateState() {
-        const s = this.#s, free = feet.freeFeet(s);
+        const s = this.#s;
+        // Out of sight its rig rests (the physics rigs' view): nothing here would be seen, so its feet let go and it waits.
+        if (s.physics.rigs.isResting(s.entity)) { feet.letGo(s); return this; }
+        const free = feet.freeFeet(s);
         steering.stride(s, walking.walk(s)); feet.standing(s); steering.steer(s); feet.plant(s, free);
         return this;
     }

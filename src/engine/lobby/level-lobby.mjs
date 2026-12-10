@@ -8,7 +8,8 @@
 // screen is drawn whenever the display allows. Leftover time carries over in the accumulator, so
 // steps land at a true rate on average on any monitor. A stall (alt-tab, GC, debugger) is clamped
 // to MAX_FRAME_MS, and a frame never runs more than MAX_STEPS steps: past that the backlog is
-// dropped rather than letting the world fast-forward or spiral.
+// dropped rather than letting the world fast-forward or spiral. With STEP_BUDGET_MS a frame also stops stepping
+// once its steps have taken that long, and the backlog past one step is dropped the same way.
 //
 // JACKS (each optional; an empty jack does nothing):
 //   isRunning()                 -> bool    the loop stops re-arming itself when false
@@ -25,7 +26,7 @@
 //   scheduleNextFrame(run)                 arm the next frame (default: requestAnimationFrame)
 export class levelLobby {
     constructor (loop_config, frame_clock) {
-        this.loop_config = loop_config;          // read live every frame: { STEP_MS, MAX_FRAME_MS, MAX_STEPS, GAME_SPEED }
+        this.loop_config = loop_config;          // read live every frame: { STEP_MS, MAX_FRAME_MS, MAX_STEPS, STEP_BUDGET_MS, GAME_SPEED }
         this.frame_clock = frame_clock;          // the Basement's frame clock (legacy/basement/frame-clock.js)
         this.jacks = {};
 
@@ -97,8 +98,12 @@ export class levelLobby {
         // --- SIMULATION ---
         // While paused (or stopped mid-frame) the step slots still pass, so time doesn't bank up
         // and burst out on unpause; the tick and the world simply don't move.
+        // A frame's steps stop once they have taken STEP_BUDGET_MS of real time (when set): a machine too slow for its
+        // steps runs the game slower for a moment instead of spending each slow frame catching up, which only makes
+        // the next frame slower still.
         let steps = 0;
-        while (this.accumulator >= step_ms && steps < L.MAX_STEPS) {
+        const step_deadline = L.STEP_BUDGET_MS > 0 ? performance.now() + L.STEP_BUDGET_MS : Infinity;
+        while (this.accumulator >= step_ms && steps < L.MAX_STEPS && (steps === 0 || performance.now() < step_deadline)) {
             if (J.beforeStep) J.beforeStep();
             if (this.isStepping()) {
                 if (this.frame_clock) this.frame_clock.advanceTick();
@@ -108,8 +113,9 @@ export class levelLobby {
             steps++;
         }
         // Machine can't keep up: drop the backlog rather than spiral.
-        const dropped_ms = clamped_ms + (steps >= L.MAX_STEPS ? this.accumulator : 0);
-        if (steps >= L.MAX_STEPS) this.accumulator = 0;
+        const behind = this.accumulator >= step_ms && (steps >= L.MAX_STEPS || performance.now() >= step_deadline);
+        const dropped_ms = clamped_ms + (behind ? this.accumulator : 0);
+        if (behind) this.accumulator = steps >= L.MAX_STEPS ? 0 : this.accumulator % step_ms;
         this.steps_taken = steps;
         if (J.afterSimulation) J.afterSimulation(steps);
 

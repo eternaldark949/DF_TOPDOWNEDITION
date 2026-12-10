@@ -8,13 +8,15 @@ const CRAWL = 0.15;
 /** How far ahead along its path a car steers for, in seconds at its speed (never under two wheel bases). */
 const AIM_SECONDS = 0.6;
 
+const SENSE_CLEAR = 2;   // steps a clear sweep of the road ahead stands for
 export class pathMotor {
+    #seen = null;
     constructor(body) { this.body = body; this.path = null; this.index = 1; this.options = {}; }
     followPath(path, options = {}) {
         const points = path.points ?? path;
         if (!Array.isArray(points) || points.length < 2) throw new TypeError('Path requires at least two points');
         const packet = clone(points); for (const p of packet) { number(p[0], 'path x'); number(p[1], 'path y'); }
-        const r = bodyRecord(this.body); r.world._mutate(() => { r.sleeping = false; r.world.traffic.removeVehicle(this.body); this.path = packet; this.index = 1; this.options = clone(options); }); return this;
+        const r = bodyRecord(this.body); r.world._mutate(() => { r.sleeping = false; r.world.traffic.removeVehicle(this.body); this.#seen = null; this.path = packet; this.index = 1; this.options = clone(options); }); return this;
     }
     driveTo(position, options = {}) {
         const r = bodyRecord(this.body), path = r.world.findPath({ ...options, body: this.body, to: position });
@@ -69,7 +71,10 @@ export class pathMotor {
         const braking = cfg.braking * r.config.mass / massProperties(r).mass;
         const stop = speed * speed / (2 * braking) + cfg.wheel_base;
         const look = scale(facing, Math.max(stop, cfg.wheel_base * 2)), to = [r.position[0] + look[0], r.position[1] + look[1]];
-        const clearance = r.world.getPathClearance({ body: this.body, from: r.position, to, from_rotation: r.rotation, include_ghosts: false });
+        // The road ahead is swept every step while anything is on it; while it is clear, every other step (30 times a
+        // second), the clear sweep before standing in between: a car reacts within one step, as a driver would.
+        const seen = this.#seen, clearance = seen?.clear && seen.wait-- > 0 ? seen
+            : (this.#seen = { ...r.world.getPathClearance({ body: this.body, from: r.position, to, from_rotation: r.rotation, include_ghosts: false }), wait: SENSE_CLEAR - 1 });
         const safe = clearance.clear ? max : Math.sqrt(2 * braking * Math.max(0, clearance.distance - (this.options.following_distance ?? 4)));
         const end = this.index === this.path.length - 1 ? Math.sqrt(2 * braking * Math.max(0, length(target) - 2)) : max;
         const desired = Math.min(r.world.traffic.getSpeedCap(this.body), max * Math.max(0.15, 1 - Math.abs(error) / Math.PI), safe, end, this.#cornering(r.position, max, braking, stop + cfg.wheel_base * 2));

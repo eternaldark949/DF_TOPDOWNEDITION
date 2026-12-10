@@ -8,8 +8,26 @@ import {rigPose} from './rig-pose.mjs';
 import {fields,name,inverse,multiply,describe} from './values.mjs';
 /** Body-owned animation service. Joints create no bodies unless a physical chain is asked for; no extra clock or spatial index. */
 export class rigSystem {
-    #world;#rigs=new Map();#authority=Symbol('world rig clock');#guard=()=>{};
+    #world;#rigs=new Map();#authority=Symbol('world rig clock');#guard=()=>{};#view=null;
     constructor(world){this.#world=world;}
+    /**
+     * Rests every rig whose body stands outside `view` ({left, top, right, bottom} world units, grown by `margin`): its
+     * clips and IK goals are not advanced or evaluated until it comes back in, while its body moves on as before. A rig
+     * with root motion or a physical chain never rests (its animation moves bodies). `null` animates every rig (the default).
+     */
+    setView(view,{margin=0}={}){
+        if(view===null){this.#view=null;return this;}
+        number(margin,'rest margin',0);for(const k of ['left','top','right','bottom'])number(view?.[k],`view ${k}`);
+        this.#view={left:view.left-margin,top:view.top-margin,right:view.right+margin,bottom:view.bottom+margin};return this;
+    }
+    /** The view rigs rest outside of (margin included), or null when every rig animates. */
+    getView(){return this.#view?{...this.#view}:null;}
+    /** Is this body's rig resting (out of the view, so not animated this step)? False with no rig. */
+    isResting(body){const entry=this.#rigs.get(this.#record(body).id);return !!entry&&this.#resting(entry);}
+    #resting(entry){
+        const v=this.#view;if(!v||entry.chains.size||entry.controller.root_motion)return false;
+        const [x,y]=entry.record.position;return x<v.left||x>v.right||y<v.top||y>v.bottom;
+    }
     _setGuard(guard){this.#guard=guard;}
     #record(body){return this.#world._record(referenceBody(body));}
     createRig(body,{definition,clips=[]}={}){
@@ -91,7 +109,7 @@ export class rigSystem {
     _capturePrevious(){for(const entry of this.#rigs.values()){entry.previous=entry.controller._posedPose();entry.cached_pose=null;}}
     _update(seconds){
         for(const entry of this.#rigs.values()){
-            if(!entry.record.config.active)continue;
+            if(!entry.record.config.active||this.#resting(entry))continue;
             this.#place(entry,true);const distance=this.#world.getBodyMotion(entry.record.handle).distance;
             for(const marker of entry.controller.advance(seconds,{distance},this.#authority))this.#world._emit('animationMarker',{body:entry.record.handle,...marker});
             if(entry.chains.size)this.#measure(entry);
