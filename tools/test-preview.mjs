@@ -152,7 +152,7 @@ test('the preview boots, loads every map and travels between the apartment and t
         await until(() => !previewGuidance.pin);
         await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
         await page.locator('[data-ui-item="mini_map"] canvas').waitFor();
-        await page.evaluate(() => previewGuidance.setPin('sdc', [430, 1080], 'City waypoint'));
+        await page.evaluate(() => previewGuidance.setPin('sdc', [1075, 2700], 'City waypoint'));
         await until(() => previewGuidance.guide?.exit?.target === 'sdc');
         await put([700, 880]);
         await until(() => document.getElementById('prompt').classList.contains('show'));

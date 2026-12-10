@@ -122,7 +122,7 @@ export function mountMap({ engine, guidance, player }) {
     }
     function projection(size, dims, cam, compact) {
         const { w, h } = dims, [l, r, t, b] = dims.inset ?? [0, 0, 0, 0];
-        const k = compact ? w / (size[0] > 5000 ? 2200 : 900) : Math.min((w - l - r - 24) / size[0], (h - t - b - 24) / size[1]) * cam.zoom;
+        const k = compact ? w / (size[0] > 5000 ? 5500 : 900) : Math.min((w - l - r - 24) / size[0], (h - t - b - 24) / size[1]) * cam.zoom;
         const origin = [l + (w - l - r) / 2 - cam.at[0] * k, t + (h - t - b) / 2 - cam.at[1] * k];
         return { k, origin, screen: p => p.map((v, i) => v * k + origin[i]), world: p => p.map((v, i) => (v - origin[i]) / k) };
     }
