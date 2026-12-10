@@ -215,7 +215,11 @@ export function mountMap({ engine, guidance, player }) {
             active.set(event.pointerId, point);
         });
         const finish = event => {
-            if (active.delete(event.pointerId) && event.type === 'pointerup' && drag && !drag.moved && state) pinAt(state.world(at(event)));
+            if (active.delete(event.pointerId) && event.type === 'pointerup' && drag && !drag.moved && state) {
+                // A tap beside an open sidebar puts it away, as a drawer does, before it pins anything.
+                if (panels.nav || panels.filters) panels.nav = panels.filters = false;
+                else pinAt(state.world(at(event)));
+            }
             drag = null;
         };
         for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(type, finish);

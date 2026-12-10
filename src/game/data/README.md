@@ -336,7 +336,7 @@ are the source; edit them, not the classic data.
   A wig but the ponytail also gets the shades classic's hair finish moved its colour by, each channel alike: `hair_dark`
   -127, `hair_shade` -76, `hair_deep` -45 (the engine's, for the crown's shadow), `hair_mid` +45 (+28 on hair of luma 0.25 or more), `hair_lift` +80 (+50), `hair_shine` +95 (+60).
 - `libraries/screens.json`: the game's screens for the engine UI, after the classic's look: the main menu (`main`), the pause
-  menu (`pause`) with its pages `pause.settings` and `pause.saves`, the `hud`, the phone (`phone`, opened by the `phone` action or the HUD's M, its apps
+  menu (`pause`) with its pages `pause.settings` and `pause.saves` (a page's Back held at its panel's foot while the list scrolls under it), the `hud`, the phone (`phone`, opened by the `phone` action or the HUD's M, its apps
   as items) and its NEU.ME wardrobe (`phone.neume`: tabs and cards filled from `{wardrobe.tabs}` and `{wardrobe.cards}`, each card's
   swatch read into its style and the worn ones `active`); and the classic's three fonts (Anthropology,
   Feminine, Brooklyn, from `assets/fonts/`), and its `film_grain` (a fifth strong: classic's own 192-pixel tile,
@@ -360,12 +360,15 @@ are the source; edit them, not the classic data.
   `map`, the screen `pause.map`, classic's golden map as one of the menu's screens: the chart full-bleed (`map_canvas`)
   under classic's shared sidebars, framed in the room they leave. The left sidebar is the menu's nav (classic's
   FREELANCER_NAV_ITEMS: Story/Missions, Augments, Character, Team, Contacts, Inventory, Map, Equipped, Skills, Collection;
-  Map lit as the page here, Inventory opens `pause.inventory`, the rest inactive until built) over the lilac Back pill;
+  Map lit as the page here, Inventory swaps the map for `pause.inventory` (back, then open, so Back leaves the menu
+  rather than bouncing between its pages), the rest inactive until built) over the lilac Back pill (`map_back`, its own
+  item so it never leaves the screen: a short pill in the corner while the sidebar is away);
   the right is classic's Filter sidebar (its ON/OFF pills, and Missions, Restaurants, Workshops, Home Bases, Pawn
   Shops/Vendors, Clients, Attractions, Special Events, Danger Zones, Missions alone on at first; the UI value
   `map_filter`, its events `map_filter` (`data.id`) and `map_filter_all`; no map has those places yet, so it marks
   nothing for now). On a small screen (700 px wide or 450 tall) both slide away behind classic's diamond handles
-  (`map_nav_toggle`, `map_filters_toggle`, and `map_chart.nav_open` / `filters_open`). Over the chart, the heading
+  (`map_nav_toggle`, `map_filters_toggle`, and `map_chart.nav_open` / `filters_open`); an open sidebar's handle rides
+  its edge to close it again, and a tap on the chart closes it before it pins anything. Over the chart, the heading
   ("Map", ◀ the map's name ▶, the pin's line) and Zoom, Current map, Pin center and Clear pin. It reads `map_chart`
   (`title`, `detail`, `can_browse`, `can_clear`) and raises `map_prev`, `map_next`, `map_here`, `map_zoom_in`,
   `map_zoom_out`, `map_pin` and `map_clear`.
