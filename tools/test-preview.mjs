@@ -51,6 +51,7 @@ test('the preview boots, loads every map and travels between the apartment and t
         // Escape pauses into the pause menu. Settings comes after Save, Load, Inventory and Map.
         await page.keyboard.press('Escape'); await page.waitForFunction(() => preview.ui.isOpen('pause'));
         assert.deepEqual(await screens(), { stack: ['hud', 'pause'], paused: true, input: 'menu' });
+        assert.equal(await page.evaluate(() => document.querySelector('[data-ui-item="mini_map"] canvas')?.getBoundingClientRect().width), 0, 'the minimap is the HUD\'s alone: it does not spread over the pause menu');
         for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
         await page.waitForFunction(() => preview.ui.isOpen('pause.settings'));
         const sky = await page.evaluate(() => preview.weather.state);
