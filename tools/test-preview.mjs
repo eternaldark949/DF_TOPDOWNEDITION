@@ -232,7 +232,8 @@ test('the touch HUD moves and aims independently, and only an armed sniper relea
         const rifle = page.locator('[data-ui="pause.inventory"] [data-ui-item="inventory_items.1"]');
         await rifle.tap();
         await page.waitForFunction(() => previewPlayer.inventory.equipped('weapon') === 'items:sniper_sara');
-        assert.equal(await rifle.getAttribute('aria-pressed'), 'true');
+        // The item shows it as worn at the UI's next poll, not in the same frame.
+        await page.waitForFunction(() => document.querySelector('[data-ui="pause.inventory"] [data-ui-item="inventory_items.1"]')?.getAttribute('aria-pressed') === 'true');
         await rifle.tap();
         await page.waitForFunction(() => previewPlayer.inventory.equipped('weapon') === null);
         await rifle.tap();
