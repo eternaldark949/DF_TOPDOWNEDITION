@@ -344,7 +344,11 @@ are the source; edit them, not the classic data.
   item's `active` is `{item.equipped}`), and its Map and the phone's UMaps (classic's 🗺️ on a gold-edged tile, before NEU.ME, as classic ordered them) open `pause.map` (`map-ui.json`). The HUD has the
   `mini_map` panel and, on touch, the `touch_abilities` buttons (Flit, Sneak, Booster, Holster / Draw, Night Vision, Scope,
   Quick Draw, Attack, Use). Pause items whose systems are not built yet (team, DLC, manual)
-  are there but inactive, and Save Game is live only when `{saves.can_save}` is. The game hands the screens `place`, `clock`,
+  are there but inactive, and Save Game is live only when `{saves.can_save}` is. `app_launch` (`kind: app_launch`, read by `tools/preview/app-launch.mjs`) is classic's
+  app-launch.js: a phone app opened within 0.7 s of its icon's tap grows its launch screen out of the icon (its glyph on a
+  tile, its name, a line of light sweeping under it, on a ground lit in its `accents` colour by the app's item id:
+  classic's `#ffc45c` for UMaps, `#ff4fe0` for NEU.ME) over `grow_seconds` 0.34, holds to `splash_seconds` 0.52 and fades
+  over `fade_seconds` 0.34; the icon squishes in with classic's gold tap flash. Reduced motion skips both. The game hands the screens `place`, `clock`,
   `weather`, `player`, `saves` and `wardrobe`, and hears `new_game`, `exit`, `save`, `load`, `wardrobe_wear` and the `options.*` and `wardrobe.*` they set.
 - `libraries/map-ui.json` (library `map_ui`): `map`, the screen `pause.map`, classic's golden map: the map's name, a
   canvas the preview draws the chart on (`map_canvas`), the pin's detail line, and buttons to browse the maps she has

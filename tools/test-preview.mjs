@@ -109,6 +109,9 @@ test('the preview boots, loads every map and travels between the apartment and t
         await page.keyboard.press('p'); await page.waitForFunction(() => preview.ui.isOpen('phone'));
         // UMaps comes first, as classic listed it; NEU.ME is beside it.
         await page.keyboard.press('ArrowRight'); await page.keyboard.press('Enter'); await page.waitForFunction(() => preview.ui.isOpen('phone.neume'));
+        // It opens out of its icon behind its launch screen (classic's app-launch), which then gives way to the app.
+        await page.waitForFunction(() => document.querySelector('.app-splash')?.style.getPropertyValue('--acc') === '#ff4fe0');
+        await page.waitForFunction(() => !document.querySelector('.app-splash'));
         assert.deepEqual(await page.evaluate(() => preview.ui.getValue('wardrobe.tabs').map(t => t.category)), ['outfit', 'wig', 'skin', 'legwear', 'hat', 'jewelry'], 'the tabs with something ready to wear, in the data\'s order');
         const gold = await page.evaluate(() => preview.ui.getValue('wardrobe.cards').findIndex(c => c.id === 'outfit_gold'));
         await page.click(`[data-ui="phone.neume"] [data-ui-item="cards.${gold}"]`);

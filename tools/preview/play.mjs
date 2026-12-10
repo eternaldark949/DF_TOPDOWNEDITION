@@ -21,6 +21,7 @@ import { webStorage, memoryStorage } from '../../src/engine/basement/saves/index
 import { humanoid, objectPacket } from '../../src/engine/penthouse/index.mjs';
 import { previewWardrobe } from './wardrobe.mjs';
 import { mountMap } from './map.mjs';
+import { mountAppLaunch } from './app-launch.mjs';
 import { mapGuidance } from '../../src/game/mechanics/map-guidance.mjs';
 import { webAudioBackend } from '../../src/engine/basement/audio/index.mjs';
 import { playerState } from '../../src/game/mechanics/player-state.mjs';
@@ -125,6 +126,7 @@ export async function bootPreview({ libraries, hud }) {
     const player = playerState({ engine, entity: person.entity });
     const guidance = mapGuidance({ engine, maps, traveller: () => ({ body: person.entity }) });
     mountMap({ engine, guidance, player: person.entity });
+    mountAppLaunch(ui, registry.getResource('screens:app_launch'));   // phone apps open out of their icons, as classic's did
     globalThis.previewGuidance = guidance;
     const loot = lostProperty({ engine, walker: person.entity, wallet: player, canInteract: () => !travel.exit?.available });
     globalThis.previewPlayer = player;   // (for the preview's tests and the console)
