@@ -10916,7 +10916,7 @@
        "layer": 0,
        "height": 58.0,
        "thickness": 3.0,
-       "sides": "#6a6a74",
+       "sides": "$gold_lo",
        "cover": false,
        "steps": [
         {
@@ -10931,7 +10931,7 @@
            50.0
           ]
          ],
-         "stroke": "#6a6a74",
+         "stroke": "$gold_lo",
          "line_width": 2.6,
          "line_cap": "round"
         },
@@ -10947,7 +10947,7 @@
            50.0
           ]
          ],
-         "stroke": "#d6d7de",
+         "stroke": "$gold",
          "line_width": 1.6,
          "line_cap": "round"
         },
@@ -10963,7 +10963,7 @@
            57.0
           ]
          ],
-         "stroke": "#6a6a74",
+         "stroke": "$gold_lo",
          "line_width": 4.6,
          "line_cap": "round"
         },
@@ -10979,7 +10979,7 @@
            57.0
           ]
          ],
-         "stroke": "#d6d7de",
+         "stroke": "$gold",
          "line_width": 3.4,
          "line_cap": "round"
         },
@@ -10995,7 +10995,7 @@
            55.5
           ]
          ],
-         "stroke": "#ffffff",
+         "stroke": "$gold_hi",
          "line_width": 0.7,
          "line_cap": "round"
         },
@@ -11011,7 +11011,7 @@
            50.0
           ]
          ],
-         "stroke": "#6a6a74",
+         "stroke": "$gold_lo",
          "line_width": 0.5
         },
         {
@@ -11026,7 +11026,7 @@
            -50.0
           ]
          ],
-         "stroke": "#6a6a74",
+         "stroke": "$gold_lo",
          "line_width": 2.6,
          "line_cap": "round"
         },
@@ -11042,7 +11042,7 @@
            -50.0
           ]
          ],
-         "stroke": "#d6d7de",
+         "stroke": "$gold",
          "line_width": 1.6,
          "line_cap": "round"
         },
@@ -11058,7 +11058,7 @@
            -57.0
           ]
          ],
-         "stroke": "#6a6a74",
+         "stroke": "$gold_lo",
          "line_width": 4.6,
          "line_cap": "round"
         },
@@ -11074,7 +11074,7 @@
            -57.0
           ]
          ],
-         "stroke": "#d6d7de",
+         "stroke": "$gold",
          "line_width": 3.4,
          "line_cap": "round"
         },
@@ -11090,7 +11090,7 @@
            -55.5
           ]
          ],
-         "stroke": "#ffffff",
+         "stroke": "$gold_hi",
          "line_width": 0.7,
          "line_cap": "round"
         },
@@ -11106,7 +11106,7 @@
            -50.0
           ]
          ],
-         "stroke": "#6a6a74",
+         "stroke": "$gold_lo",
          "line_width": 0.5
         }
        ],
