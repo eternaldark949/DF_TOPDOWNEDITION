@@ -314,6 +314,14 @@ export class uiSystem {
             if (next && c.input_context !== next) c.useContext(next);
             if (!wants) this.#base_input = null;
         }
-        if (this.#view) { const target = this.#target(); this.#view.syncRoot(this.stack); this.#stack.forEach((screen, i) => this.#view.syncScreen(screen, i, screen === target)); }
+        if (this.#view) {
+            // A modal page opened from a modal screen draws over it, whatever their layers: Load from the title (layer 1)
+            // opens the pause menu's saves page (layer 0) on top of the title, where input already goes, not under it.
+            const target = this.#target(); this.#view.syncRoot(this.stack); let below = null;
+            this.#stack.forEach((screen, i) => {
+                const own = screen.record.layer ?? 0, layer = screen.record.modal && below?.screen.record.modal ? Math.max(own, below.layer) : own;
+                this.#view.syncScreen(screen, i, screen === target, layer); below = { screen, layer };
+            });
+        }
     }
 }

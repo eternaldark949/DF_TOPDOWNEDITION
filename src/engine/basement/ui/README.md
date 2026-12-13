@@ -50,7 +50,7 @@ ui.setGrain(filmGrainOf(registry));   // the game's film grain, if its data has 
 | `closes_on_back` | `false` keeps a modal screen open on Back (a main menu) |
 | `open_with` | A gameplay action that opens it (`pause`) |
 | `style`, `class`, `css` | Its look: CSS properties, class names, and CSS rules (text or a list) added to the page once |
-| `layer` | Higher layers draw over lower ones, whatever order they opened in |
+| `layer` | Higher layers draw over lower ones, whatever order they opened in; a modal screen opened from a modal screen draws at least at its opener's layer, so a page opened from the title (Load, Settings) is never hidden under it |
 
 ## An item
 

@@ -44,6 +44,11 @@ test('the preview boots, loads every map and travels between the apartment and t
         assert.deepEqual(await screens(), { stack: ['hud', 'main'], paused: true, input: 'menu' });
         // A click on the words of a row works as Enter would (the words are labels inside the pressable row): Start New
         // Game opens classic's story list, where 747 is still locked and 949 starts the game in her apartment.
+        // Load Saved Game on the title opens the saves page over the title, where it can be seen and tapped (not under it).
+        await page.click('[data-ui-item="load_game_text"]'); await page.waitForFunction(() => preview.ui.isOpen('pause.saves'));
+        assert.ok(await page.evaluate(() => { const back = document.querySelector('[data-ui="pause.saves"] [data-ui-item="back"]').getBoundingClientRect();
+            return !!document.elementFromPoint(back.x + back.width / 2, back.y + back.height / 2)?.closest('[data-ui="pause.saves"]'); }), 'the saves page is on top of the title');
+        await page.click('[data-ui="pause.saves"] [data-ui-item="back"]'); await page.waitForFunction(() => !preview.ui.isOpen('pause.saves'));
         await page.click('[data-ui-item="new_game_text"]'); await page.waitForFunction(() => preview.ui.isOpen('main.story'));
         await page.click('[data-ui-item="story_747_text"]'); await page.waitForFunction(() => preview.ui.getValue('title.notice') === 'TIMELINE 747 LOCKED.');
         await page.click('[data-ui-item="story_949_text"]'); await page.waitForFunction(() => !preview.ui.isOpen('main') && !previewFlow.busy);
