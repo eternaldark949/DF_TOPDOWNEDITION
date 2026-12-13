@@ -388,12 +388,12 @@ are the source; edit them, not the classic data.
   `map_zoom_out`, `map_pin` and `map_clear`.
   `src/game/mechanics/map-guidance.mjs` keeps what she has charted and her pin.
 - `libraries/traffic.json`: the city's cars, drawn at real size (no `scale`): `sports` (4.30 by 1.88 m, 1.27 m high), `sedan`
-  (4.84 by 1.84 m, 1.46 m) and `suv` (4.90 by 1.96 m, 1.74 m), each extending the engine's `vehicle`: tyres, a body in `$paint` with a `$paint_hi` swage and `$paint_lo` sides,
-  the glass cabin, the roof, mirrors, and headlights and tail lights that glow; and ETERNAL's `lady_blackmark` (the Lady
+  (4.84 by 1.84 m, 1.46 m) and `suv` (4.90 by 1.96 m, 1.74 m), each extending the engine's `vehicle`: tyres, a body in `$paint` with a raised bonnet and (sports, sedan) boot lid on it,
+  the glass cabin, the roof (body, panels and roof each drawn raised with the engine's `shoulder`: a shoulder shaded from the world's light and an inner outline in `$paint_lo` round its top), mirrors, and headlights and tail lights that glow; and ETERNAL's `lady_blackmark` (the Lady
   Blackmark V1, 5.31 by 2.02 m over its rear flares, 1.63 m high, `data.brand: 'Lady'`) in fifteen parts measured off its blueprint: tub, rear
   wings, cream cap (`$cap`, `$cap_hi`, `$cap_lo`) outlined in a champagne gold trim (`$gold`, `$gold_hi`), cab glass, roof, hood, the Lady, pontoon front wings with headlamp lips,
-  nose, bumpers, champagne gold mirrors (each raised part drawn as the sketch draws depth: its outline the foot of a shoulder shaded from
-  the front left, and an inner outline set in from it as its top), and `signals`, whose layers switch on the car's `turning_left` / `turning_right` (set by the
+  nose, bumpers, champagne gold mirrors (each raised part drawn as the sketch draws depth with the engine's `shoulder`: its outline the foot of a shoulder shaded from
+  the world's top left however the car turns, and an inner outline set in from it as its top), and `signals`, whose layers switch on the car's `turning_left` / `turning_right` (set by the
   traffic agents): its three red tail lamps a side while not turning that way, else amber sweeping outward (a `pulse`
   with `on` windows) with the front wing's marker blinking in time;
   their bodies are `cover: true`, so at night a car hides the lit road markings under it. And the junctions' lights as the
