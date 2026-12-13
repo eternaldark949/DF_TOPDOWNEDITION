@@ -10923,23 +10923,94 @@
          "shape": "line",
          "points": [
           [
-           52.25,
-           46.5
+           42.75,
+           45.0
           ],
           [
-           50.25,
-           56.0
+           42.5,
+           50.0
+          ]
+         ],
+         "stroke": "#6a6a74",
+         "line_width": 2.6,
+         "line_cap": "round"
+        },
+        {
+         "shape": "line",
+         "points": [
+          [
+           42.75,
+           45.0
+          ],
+          [
+           42.5,
+           50.0
           ]
          ],
          "stroke": "#d6d7de",
-         "line_width": 1.0
+         "line_width": 1.6,
+         "line_cap": "round"
         },
         {
-         "shape": "circle",
-         "x": 49.75,
-         "y": 58,
-         "radius": 2.5,
-         "fill": "#d6d7de",
+         "shape": "line",
+         "points": [
+          [
+           42.35,
+           50.0
+          ],
+          [
+           41.5,
+           57.0
+          ]
+         ],
+         "stroke": "#6a6a74",
+         "line_width": 4.6,
+         "line_cap": "round"
+        },
+        {
+         "shape": "line",
+         "points": [
+          [
+           42.35,
+           50.0
+          ],
+          [
+           41.5,
+           57.0
+          ]
+         ],
+         "stroke": "#d6d7de",
+         "line_width": 3.4,
+         "line_cap": "round"
+        },
+        {
+         "shape": "line",
+         "points": [
+          [
+           41.85,
+           51.5
+          ],
+          [
+           41.4,
+           55.5
+          ]
+         ],
+         "stroke": "#ffffff",
+         "line_width": 0.7,
+         "line_cap": "round"
+        },
+        {
+         "shape": "line",
+         "points": [
+          [
+           41.25,
+           50.0
+          ],
+          [
+           43.75,
+           50.0
+          ]
+         ],
          "stroke": "#6a6a74",
          "line_width": 0.5
         },
@@ -10947,23 +11018,94 @@
          "shape": "line",
          "points": [
           [
-           52.25,
-           -46.5
+           42.75,
+           -45.0
           ],
           [
-           50.25,
-           -56.0
+           42.5,
+           -50.0
+          ]
+         ],
+         "stroke": "#6a6a74",
+         "line_width": 2.6,
+         "line_cap": "round"
+        },
+        {
+         "shape": "line",
+         "points": [
+          [
+           42.75,
+           -45.0
+          ],
+          [
+           42.5,
+           -50.0
           ]
          ],
          "stroke": "#d6d7de",
-         "line_width": 1.0
+         "line_width": 1.6,
+         "line_cap": "round"
         },
         {
-         "shape": "circle",
-         "x": 49.75,
-         "y": -58,
-         "radius": 2.5,
-         "fill": "#d6d7de",
+         "shape": "line",
+         "points": [
+          [
+           42.35,
+           -50.0
+          ],
+          [
+           41.5,
+           -57.0
+          ]
+         ],
+         "stroke": "#6a6a74",
+         "line_width": 4.6,
+         "line_cap": "round"
+        },
+        {
+         "shape": "line",
+         "points": [
+          [
+           42.35,
+           -50.0
+          ],
+          [
+           41.5,
+           -57.0
+          ]
+         ],
+         "stroke": "#d6d7de",
+         "line_width": 3.4,
+         "line_cap": "round"
+        },
+        {
+         "shape": "line",
+         "points": [
+          [
+           41.85,
+           -51.5
+          ],
+          [
+           41.4,
+           -55.5
+          ]
+         ],
+         "stroke": "#ffffff",
+         "line_width": 0.7,
+         "line_cap": "round"
+        },
+        {
+         "shape": "line",
+         "points": [
+          [
+           41.25,
+           -50.0
+          ],
+          [
+           43.75,
+           -50.0
+          ]
+         ],
          "stroke": "#6a6a74",
          "line_width": 0.5
         }
