@@ -4,7 +4,8 @@ export function mountPreviewSticks(ui, controls, weapons) {
     // classic's cat's paw round the fire stick, and its action dock's Use above it
     controls.touch.buttons([
         [item('touch_use'), 'touchInteract'], [item('touch_flit'), 'touchFlit'], [item('touch_sneak'), 'touchSneak'],
-        [item('touch_booster'), 'touchBooster'], [item('touch_holster'), 'touchHolster'], [item('touch_night_vision'), 'touchNightVision']
+        [item('touch_booster'), 'touchBooster'], [item('touch_holster'), 'touchHolster'], [item('touch_night_vision'), 'touchNightVision'],
+        [item('touch_handbrake'), 'touchHandbrake']
     ]);
     const aim = item('touch_aim');
     const face = state => { aim.dataset.stickState = state; };

@@ -358,8 +358,10 @@ are the source; edit them, not the classic data.
   item's `active` is `{item.equipped}`), its Map opens `pause.map` and the phone's UMaps (classic's 🗺️ on a gold-edged tile, before NEU.ME, as classic ordered them) `phone.maps` (both `map-ui.json`). The HUD has the
   `mini_map` panel and, on touch, `touch_abilities`: classic's cat's paw, round buttons arced about the fire stick at
   classic's offsets from its centre (the booster's ✚ and count above it, night vision's 👁️ up and in, flit's ⚡ beside it,
-  HOLSTER out to the right, SNEAK the outer toe) and its action dock's USE above them; the paw dims while she aims, as
-  classic's did. Holster reads `{weapon_controls.holster_label}` (HOLSTER, DRAW, or QUICK while a quick draw is armed). Pause items whose systems are not built yet (team, DLC, manual)
+  HOLSTER out to the right, SNEAK the outer toe) and its action dock's USE above them (EXIT at the wheel, `{driving.use_label}`); the paw dims while she aims, as
+  classic's did. At the wheel (`{driving.at_wheel}`) flit, sneak, holster and the aim stick go and classic's HAND BRAKE
+  takes flit's place (`touch_handbrake`, the `touchHandbrake` input); `drive_prompt` ("Drive · Your car") shows beside a
+  car she could get into and raises `drive`. Holster reads `{weapon_controls.holster_label}` (HOLSTER, DRAW, or QUICK while a quick draw is armed). Pause items whose systems are not built yet (team, DLC, manual)
   are there but inactive, and Save Game is live only when `{saves.can_save}` is. `app_launch` (`kind: app_launch`, read by `tools/preview/app-launch.mjs`) is classic's
   app-launch.js: a phone app opened within 0.7 s of its icon's tap grows its launch screen out of the icon (its glyph on a
   tile, its name, a line of light sweeping under it, on a ground lit in its `accents` colour by the app's item id:
@@ -396,3 +398,17 @@ are the source; edit them, not the classic data.
   `walk`, `wait`, and `flash` blinking), on the ground under cars and people, their lit parts glowing at night. The city's
   `agents.settings.looks` names them.
   The city's `agents` profiles pick their paints.
+- `libraries/driving.json`: `drive` (`kind: driving`), her driving, read by `src/game/mechanics/driving.mjs` (classic's
+  engine/cars.js and GAME_DB `vehicles.drive`). `reach` (70): how far her centre may be from a car's body to get in;
+  `exit_gap` (24, classic's `seating.exit_clearance`): how far out from the side she steps. `handling`, how every car
+  handles with her at the wheel (the vehicle motor's `max_speed` 1200 and `reverse_speed` 400 a second, about 86 and
+  29 km/h; `acceleration` 520, `braking` 1300, `max_steering` 0.6 rad, `steering_rate` 3, `lateral_grip` 9, `drag`
+  0.25, and `wheel_base_share` 0.66 of the car's length, classic's axles a third of it either side of the centre).
+  `stick`, classic's touch stick: `light_lock` 0.35 and `full_lock_push` 0.6 (a light push turns gently, 0.6 of the
+  stick's travel is full lock), `yaw_damp` 0.08 (the wheel unwinds by this times the car's turn in rad/s, classic's 5
+  a tick), `haul_back` 1.9 rad (pulled back further than this off the nose while rolling, the stick is the brake),
+  `reverse_below` 30 (under this speed down is reverse, not brake). `camera`: `wheel_zoom` 0.5 of the zoom at the
+  wheel, `lead` 0.4 s of the car's velocity ahead, eased over `lead_ease` 0.7 s (classic's 700 ms), and at speed down
+  by `zoom_span` 0.25 to no less than `zoom_floor` 0.75 (classic's CAM_ZOOM). `own_car`: her car, a `template` with
+  `look` values (classic's BlackMark black), waiting on `map` (`sdc`) at `at` facing `rotation` (on the Silver Queen's
+  forecourt, nose to the street), its `label` shown in the prompt.
