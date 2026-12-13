@@ -376,9 +376,15 @@ are the source; edit them, not the classic data.
   (`title`, `detail`, `can_browse`, `can_clear`) and raises `map_prev`, `map_next`, `map_here`, `map_zoom_in`,
   `map_zoom_out`, `map_pin` and `map_clear`.
   `src/game/mechanics/map-guidance.mjs` keeps what she has charted and her pin.
-- `libraries/traffic.json`: the city's cars, `sedan` (72 by 40), `suv` (78 by 44) and `sports` (63 by 36), the classic's
-  brand sizes, stood at real size by their template `scale` [3.2, 2.25, 3.7] (a sedan 4.6 m long and 1.8 m wide), each extending the engine's `vehicle`: tyres, a body in `$paint` with a `$paint_hi` swage and `$paint_lo` sides,
-  the glass cabin set back as the classic's cabin fractions, the roof, mirrors, and headlights and tail lights that glow;
+- `libraries/traffic.json`: the city's cars, drawn at real size (no `scale`): `sports` (4.30 by 1.88 m, 1.27 m high), `sedan`
+  (4.84 by 1.84 m, 1.46 m) and `suv` (4.90 by 1.96 m, 1.74 m), each extending the engine's `vehicle`: tyres, a body in `$paint` with a raised bonnet and (sports, sedan) boot lid on it,
+  the glass cabin, the roof (body, panels and roof each drawn raised with the engine's `shoulder`: a shoulder shaded from the world's light and an inner outline in `$paint_lo` round its top), mirrors, and headlights and tail lights that glow; and ETERNAL's `lady_blackmark` (the Lady
+  Blackmark V1, 5.31 by 2.02 m over its rear flares, 1.63 m high, `data.brand: 'Lady'`) in fifteen parts measured off its blueprint: tub, rear
+  wings, cream cap (`$cap`, `$cap_hi`, `$cap_lo`) outlined in a champagne gold trim (`$gold`, `$gold_hi`), cab glass, roof, hood, the Lady, pontoon front wings with headlamp lips,
+  nose, bumpers, champagne gold mirrors (each raised part drawn as the sketch draws depth with the engine's `shoulder`: its outline the foot of a shoulder shaded from
+  the world's top left however the car turns, and an inner outline set in from it as its top), and `signals`, whose layers switch on the car's `turning_left` / `turning_right` (set by the
+  traffic agents): its three red tail lamps a side while not turning that way, else amber sweeping outward (a `pulse`
+  with `on` windows) with the front wing's marker blinking in time;
   their bodies are `cover: true`, so at night a car hides the lit road markings under it. And the junctions' lights as the
   classic drew them, in its colours: `signal_head` (a housing on the kerb, its green, amber and red lamps lit by the
   properties `go`, `amber` and `red`), `stop_bar` (across the way in) and `walk_strip` (along each kerb of a crossing:
@@ -396,6 +402,6 @@ are the source; edit them, not the classic data.
   a tick), `haul_back` 1.9 rad (pulled back further than this off the nose while rolling, the stick is the brake),
   `reverse_below` 30 (under this speed down is reverse, not brake). `camera`: `wheel_zoom` 0.5 of the zoom at the
   wheel, `lead` 0.4 s of the car's velocity ahead, eased over `lead_ease` 0.7 s (classic's 700 ms), and at speed down
-  by `zoom_span` 0.25 to no less than `zoom_floor` 0.75 (classic's CAM_ZOOM). `own_car`: her car, a `template` with
-  `look` values (classic's BlackMark black), waiting on `map` (`sdc`) at `at` facing `rotation` (on the Silver Queen's
+  by `zoom_span` 0.25 to no less than `zoom_floor` 0.75 (classic's CAM_ZOOM). `own_car`: her car, a `template` (`traffic:lady_blackmark`, the Lady Blackmark V1) with optional
+  `look` values over its own, waiting on `map` (`sdc`) at `at` facing `rotation` (on the Silver Queen's
   forecourt, nose to the street), its `label` shown in the prompt.

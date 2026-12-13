@@ -110,3 +110,23 @@ test('a line drawn with an offset runs that far beside its path, eased from star
     assert.deepEqual(new artScene().drawLine({ points: path, offset: 0 }).finish()[0].geometry, new artScene().drawLine({ points: path }).finish()[0].geometry);
     assert.throws(() => new artScene().drawLine({ points: path, offset: 'wide' }), /offset/);
 });
+
+test('a shoulder draws the foot, the world-lit shade and the inset top, the light fixed however the thing turns', async () => {
+    const {SHOULDER_LIGHT,readShoulder,insetShape}=await import('../index.mjs');
+    assert.deepEqual(readShoulder({inset:3}),{inset:3,shade:.5,top:undefined,edge:undefined,edge_width:.5});
+    assert.throws(()=>readShoulder({inset:-1}));assert.throws(()=>readShoulder({inset:2,shade:2}));assert.throws(()=>readShoulder({inset:2,glow:1}));
+    assert.deepEqual(insetShape('rectangle',{x:0,y:0,width:20,height:10,radius:4},2),{x:2,y:2,width:16,height:6,radius:2});
+    const ring=insetShape('polygon',{points:[[-10,-10],[10,-10],[10,10],[-10,10]]},2).points;
+    assert.deepEqual(ring.map(p=>p.map(v=>Math.round(v*1e6)/1e6+0)),[[-8,-8],[8,-8],[8,8],[-8,8]]);
+    const step={shape:'curve',points:[[-20,-10],[20,-10],[20,10],[-20,10]],fill:'$paint',shoulder:{inset:3,top:'$top',edge:'#000'}};
+    const lit=rotation=>{const s=new artScene();s.draw([step],{rotation,values:{paint:'#222',top:'#333'}});const p=accepted(s.finish());
+        assert.equal(p.length,3);assert.equal(p[2].material.fill,'#333');assert.equal(p[2].material.stroke,'#000');
+        const {from,to}=p[1].material.fill,turn=v=>[Math.cos(rotation)*v[0]-Math.sin(rotation)*v[1],Math.sin(rotation)*v[0]+Math.cos(rotation)*v[1]];
+        const d=turn([to[0]-from[0],to[1]-from[1]]),n=Math.hypot(...d);return [d[0]/n,d[1]/n];};
+    for(const r of [0,1,Math.PI/2,Math.PI,-2.5]){const [x,y]=lit(r);assert.ok(Math.abs(x-SHOULDER_LIGHT[0])<1e-9&&Math.abs(y-SHOULDER_LIGHT[1])<1e-9,`turned ${r}: [${x},${y}]`);}
+});
+
+test('a scene told the light in its own frame shades a shoulder from it (a picture drawn for one heading)', () => {
+    const s=new artScene();s.light=[1,0];s.draw([{shape:'rectangle',x:-10,y:-5,width:20,height:10,fill:'#222',shoulder:{inset:2}}]);
+    const {from,to}=accepted(s.finish())[1].material.fill;assert.ok(to[0]>from[0]&&Math.abs(to[1]-from[1])<1e-9,'lit from -x, shaded toward +x');
+});

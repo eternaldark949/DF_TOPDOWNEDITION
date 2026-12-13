@@ -33,11 +33,10 @@
    },
    "own_car": {
     "map": "sdc",
-    "template": "traffic:suv",
+    "template": "traffic:lady_blackmark",
     "at": [1060, 2540],
     "rotation": 1.5708,
-    "label": "Your car",
-    "look": {"paint": "#1a1a1a", "paint_hi": "#34343c", "paint_lo": "#0e0e12"}
+    "label": "Your car"
    }
   }
  }

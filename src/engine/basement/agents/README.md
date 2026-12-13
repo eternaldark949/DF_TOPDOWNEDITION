@@ -8,6 +8,9 @@ loop each step: sense (its lane ahead, the light it meets, the crosswalk), decid
   stops are the lights it meets (only the light for the way it turns) and the crosswalks it crosses. The controller makes it
   follow the car ahead on its own lanes. At a light it reserves its turn through the junction, and it goes in only when the
   road past has room and the crosswalk just past is clear, so nobody blocks the box.
+- **Turn signals.** A car's way is read for its turns (`routeTurns`: where it bends more than `indicate.angle` degrees
+  within `indicate.within` units), and from `indicate.ahead` units before each turn to its end the car has `turning_left`
+  or `turning_right` set, which its look's layers' `shown_when` read (with a blinking `pulse`, a sweeping signal).
 - **Someone on foot** walks the pavements and crossings of a foot route. Each keeps to the right of the way it walks by
   its own amount, so two ways pass and a crowd spreads. At a junction's crosswalk they wait on the kerb for the walk, each
   on a spot of their own set back from the road, and while a car's body is over the crossing (asked of the world's
@@ -37,14 +40,14 @@ looks (`place`).
 ## API
 
 ```js
-import { agentSystem, readAgents, AGENTS, AGENT_PROFILE } from './index.mjs';
+import { agentSystem, readAgents, routeTurns, AGENTS, AGENT_PROFILE } from './index.mjs';
 const agents = new agentSystem(physics, {
     network: streetNetwork(map),                       // lanes into physics.navigation.roads
     profiles: { cars: { network: 'car', count: 12, speed: 170 }, people: { network: 'foot', count: 24, speed: 60 } },
     spawn: (name, profile, { position, rotation }) => entity,   // or {entity, updateState?, remove?}
     remove: handle => {},                              // optional; else handle.remove() or entity.destroy()
     place: (template, { position, rotation, values }) => entity,   // optional: the lights' looks
-    signals: { green: 5, clear: 1.5, walk: 8, hold: 6, flash: 2 }, near: 750, far: 1500, gone: 1900, seed: 1,
+    signals: { green: 5, clear: 1.5, walk: 8, hold: 6, flash: 2 }, indicate: { ahead: 1200, within: 900, angle: 40 }, near: 750, far: 1500, gone: 1900, seed: 1,
     looks: { head: 'traffic:signal_head', bar: 'traffic:stop_bar', strip: 'traffic:walk_strip' }
 });
 agents.populate({ focus, view });                      // fill up at once (a level arriving)
@@ -57,6 +60,7 @@ agents.getStatistics();                                // {made, gone, released,
 agents.release(entity);                                // hands one over (a car taken off the street): out of traffic, never removed; its handle, or null
 agents.dispose();                                      // every agent away, the lanes and lights cleared
 readAgents(record);                                    // a map's agents record checked (the Directory does, on load)
+routeTurns(points, { ahead, within, angle });          // [{from, to, side: 'left' | 'right'}] along a way: where a car signals
 ```
 
 | Profile field (`AGENT_PROFILE`) | Default | Meaning |
@@ -78,6 +82,7 @@ readAgents(record);                                    // a map's agents record 
 | `trip` | [700, 2400] | How far a trip is, as the crow flies |
 | `per_step` | 2 | At most this many appear each step |
 | `signals` | `{green: 7, clear: 2, walk: 8, hold: 6, flash: 2}` | Seconds each way in is green, the all-red between, the walk once round, how much longer the all-red may wait for people still crossing (a car in the box it always waits for), and the walk's end when nobody starts across |
+| `indicate` | `{ahead: 1200, within: 900, angle: 40}` | A car's turn signals: a turn is where its way bends more than `angle` degrees within `within` units, and it signals from `ahead` units before it |
 | `looks` | `{head: null, bar: null, strip: null}` | Templates for a light's head, its stop bar and a crossing's walk strip, made by `place` (none drawn when null) |
 | `seed` | 1 | The random choices (where, which trip) |
 

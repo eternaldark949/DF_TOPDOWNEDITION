@@ -145,7 +145,7 @@ export class artScene{
         return this;
     }
     #step(step,values,materials){
-        const {shape,material,solid,emits,reflect,mesh,...fields}=step??{};
+        const {shape,material,solid,emits,reflect,mesh,shoulder,...fields}=step??{};
         if(shape==='group'){const {steps,x=0,y=0,rotation=0,scale=1,clip}=fields;if(clip===undefined)return this.draw(steps,{at:[x,y],rotation,scale,values,materials});
             // clipped: the group's steps paint only inside the clip shape's outline (in the group's own frame)
             this.enter({position:[x,y],rotation,scale:typeof scale==='number'?[scale,scale]:scale});
@@ -157,7 +157,8 @@ export class artScene{
         if(reflect!==undefined)readReflect(reflect);
         if(mesh!==undefined)readMesh(mesh);
         // with `mark_shines` on, what a glowing step paints is marked `shine` (it shows through the night: renderSystem.nightOver)
-        const n=this.packets.length,out=this[call](material===undefined?fields:{...materialPaint(material,materials),...fields});
+        const n=this.packets.length,own=material===undefined?fields:{...materialPaint(material,materials),...fields};
+        const out=shoulder!==undefined?this.#shoulder(shape,own,readShoulder(shoulder)):this[call](own);
         if(this.mark_shines&&this.packets.length>n){
             const record=material===undefined?null:typeof materials==='function'?materials(material):materials?.[material];
             const glow=emits!==undefined?readEmits(emits):record?.emits!==undefined?readEmits(record.emits):null;
@@ -165,10 +166,81 @@ export class artScene{
         }
         return out;
     }
+    /**
+     * A raised part drawn the way a sketch shows depth from above: the shape is the foot of a rounded shoulder, shaded
+     * from the world's light (SHOULDER_LIGHT, fixed however the thing turns), and the same shape set in by `inset` is
+     * its top, in the step's paint (or `top`) with an `edge` line round it. `scene.light`, when set, is the world's light
+     * in the scene's own frame (a picture drawn for a thing turned some way), else the scene's frame is the world's.
+     */
+    #shoulder(shape,paint,{inset,shade,top,edge,edge_width}){
+        const call=DRAWING[shape],{stroke,line_width,...fill}=paint;
+        this[call]({...fill,stroke:stroke??null,...(line_width!==undefined?{line_width}:{})});
+        const box=shapeBounds(shape,paint);
+        if(box&&shade>0){
+            // the light's way in this part's own frame: the world's light turned back through the group's matrix
+            const [a,b,c,d]=this.matrix,det=a*d-b*c||1,[lx,ly]=this.light??SHOULDER_LIGHT,dx=(d*lx-c*ly)/det,dy=(-b*lx+a*ly)/det,len=Math.hypot(dx,dy)||1;
+            const [ux,uy]=[dx/len,dy/len],cx=(box[0]+box[2])/2,cy=(box[1]+box[3])/2,r=Math.hypot(box[2]-box[0],box[3]-box[1])/2;
+            this[call]({...shapeOnly(shape,paint),fill:{type:'linear',from:[cx-ux*r,cy-uy*r],to:[cx+ux*r,cy+uy*r],stops:[[0,`rgba(255,255,255,${(shade*.35).toFixed(3)})`],[.45,'rgba(0,0,0,0)'],[1,`rgba(0,0,0,${shade.toFixed(3)})`]]},stroke:null});
+        }
+        const inner=insetShape(shape,paint,inset);
+        if(inner)this[call]({...inner,fill:top??paint.fill??null,stroke:edge??null,...(edge?{line_width:edge_width}:{})});
+        return this;
+    }
     #draw(commands,paint){const {material,opacity,blend}=drawPaint(paint);return this.#styled(opacity,blend,()=>this.paint(commands,material));}
     #styled(opacity,blend,fn){if(opacity===1&&blend===undefined)return fn();this.enter({},{opacity:this.style.opacity*opacity,...(blend?{blend}:{})});try{fn();}finally{this.leave();}return this;}
 }
 
+/**
+ * Where the world's light comes from, as the way it falls: from the top left of the map (north-west), so a raised
+ * part's shoulder is lit on that side and falls into shade on the other, the same for everything however it turns.
+ */
+export const SHOULDER_LIGHT=Object.freeze([Math.SQRT1_2,Math.SQRT1_2]);
+/**
+ * `shoulder` on a closed step (rectangle, circle, ellipse, capsule, polygon, curve): {inset, shade = .5, top, edge,
+ * edge_width = .5}. The shape becomes the foot of a rounded shoulder, shaded from SHOULDER_LIGHT up to `shade` dark,
+ * and the shape set `inset` units in is its top: painted the step's fill (or `top`), with an `edge` line round it.
+ */
+export function readShoulder(shoulder,where='shoulder'){
+    const plain=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+    if(!plain(shoulder)||!Object.keys(shoulder).every(k=>['inset','shade','top','edge','edge_width'].includes(k)))throw new TypeError(`${where} is {inset, shade?, top?, edge?, edge_width?}`);
+    const {inset,shade=.5,top,edge,edge_width=.5}=shoulder;
+    if(!(Number.isFinite(inset)&&inset>=0))throw new TypeError(`${where}.inset is how far in its top is set, 0 or more`);
+    if(!(Number.isFinite(shade)&&shade>=0&&shade<=1))throw new TypeError(`${where}.shade is 0 to 1`);
+    if(!(Number.isFinite(edge_width)&&edge_width>=0))throw new TypeError(`${where}.edge_width is 0 or more`);
+    return {inset,shade,top,edge,edge_width};
+}
+const SHAPE_FIELDS={rectangle:['x','y','width','height','radius'],circle:['x','y','radius'],ellipse:['x','y','radius_x','radius_y','rotation'],capsule:['from','to','radius'],polygon:['points'],curve:['points']};
+const shapeOnly=(shape,step)=>{const out={};for(const k of SHAPE_FIELDS[shape]??[])if(step[k]!==undefined)out[k]=step[k];return out;};
+/** A closed shape's [left, top, right, bottom] in its own frame, or null for any other. */
+function shapeBounds(shape,s){
+    switch(shape){
+        case 'rectangle':return [s.x??0,s.y??0,(s.x??0)+s.width,(s.y??0)+s.height];
+        case 'circle':return [(s.x??0)-s.radius,(s.y??0)-s.radius,(s.x??0)+s.radius,(s.y??0)+s.radius];
+        case 'ellipse':{const r=Math.max(s.radius_x,s.radius_y);return [(s.x??0)-r,(s.y??0)-r,(s.x??0)+r,(s.y??0)+r];}
+        case 'capsule':return [Math.min(s.from[0],s.to[0])-s.radius,Math.min(s.from[1],s.to[1])-s.radius,Math.max(s.from[0],s.to[0])+s.radius,Math.max(s.from[1],s.to[1])+s.radius];
+        case 'polygon':case 'curve':{const xs=s.points.map(p=>p[0]),ys=s.points.map(p=>p[1]);return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];}
+        default:return null;
+    }
+}
+/** The same closed shape set `d` units in (a point list moved along its inward bisectors), or null when nothing is left. */
+export function insetShape(shape,s,d){
+    switch(shape){
+        case 'rectangle':return s.width>2*d&&s.height>2*d?{x:(s.x??0)+d,y:(s.y??0)+d,width:s.width-2*d,height:s.height-2*d,radius:Math.max(0,(s.radius??0)-d)}:null;
+        case 'circle':return s.radius>d?{x:s.x,y:s.y,radius:s.radius-d}:null;
+        case 'ellipse':return s.radius_x>d&&s.radius_y>d?{x:s.x,y:s.y,radius_x:s.radius_x-d,radius_y:s.radius_y-d,rotation:s.rotation}:null;
+        case 'capsule':return s.radius>d?{from:s.from,to:s.to,radius:s.radius-d}:null;
+        case 'polygon':case 'curve':{
+            const pts=s.points.filter((p,i,a)=>i===0||Math.abs(p[0]-a[i-1][0])+Math.abs(p[1]-a[i-1][1])>1e-6);
+            if(pts.length>2&&Math.abs(pts[0][0]-pts.at(-1)[0])+Math.abs(pts[0][1]-pts.at(-1)[1])<1e-6)pts.pop();
+            const n=pts.length;if(n<3)return null;
+            let area=0;for(let i=0;i<n;i++){const p=pts[i],q=pts[(i+1)%n];area+=p[0]*q[1]-q[0]*p[1];}
+            const sg=area>0?1:-1,normal=(p,q)=>{const dx=q[0]-p[0],dy=q[1]-p[1],l=Math.hypot(dx,dy)||1;return [-dy/l*sg,dx/l*sg];};
+            return {points:pts.map((p,i)=>{const a=normal(pts[(i-1+n)%n],p),b=normal(p,pts[(i+1)%n]);let mx=a[0]+b[0],my=a[1]+b[1];const l=Math.hypot(mx,my)||1;mx/=l;my/=l;
+                const k=Math.min(2.2,1/Math.max(.3,mx*a[0]+my*a[1]));return [p[0]+mx*d*k,p[1]+my*d*k];})};
+        }
+        default:return null;
+    }
+}
 /** The shapes a drawing step may name, and the readable call each one is. */
 export const DRAWING=Object.freeze({rectangle:'drawRectangle',circle:'drawCircle',ellipse:'drawEllipse',capsule:'drawCapsule',limb:'drawLimb',line:'drawLine',polygon:'drawPolygon',curve:'drawCurve',text:'drawText',glow:'drawGlow',ground_shadow:'drawGroundShadow'});
 const PAINT_KEYS=new Set(['fill','stroke','line_width','line_cap','line_join','dash','alpha','blend','shadow','blur']);
@@ -257,7 +329,7 @@ export function readValues(step,values){
     };
     // a paint object (a gradient, a pattern) reads its values too: its stops' colours, a texture's values
     const deep=value=>value&&typeof value==='object'?(Array.isArray(value)?value.map(deep):Object.fromEntries(Object.entries(value).map(([k,v])=>[k,deep(v)]))):read(value);
-    return Object.fromEntries(Object.entries(step??{}).map(([k,v])=>[k,k==='steps'||k==='clip'?v:(k==='fill'||k==='stroke')&&v&&typeof v==='object'?deep(v):read(v)]));
+    return Object.fromEntries(Object.entries(step??{}).map(([k,v])=>[k,k==='steps'||k==='clip'?v:(k==='fill'||k==='stroke'||k==='shoulder')&&v&&typeof v==='object'?deep(v):read(v)]));
 }
 const rgbString=colour=>typeof colour==='string'&&colour.startsWith('#')?hexToRgb(colour).join(','):colour;
 
