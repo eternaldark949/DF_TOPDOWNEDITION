@@ -188,6 +188,12 @@ test('a layer pulses over its period down to its low, and shows only while its e
  e.set('occupied',false);assert.equal(drawComponents(e,null,1,{time:0,pictures:true}).find(p=>p.layer===1).picture,undefined,'a pulsing layer is drawn each frame, never a picture');
  assert.throws(()=>world.elements.createEntity({kind:'static',position:[0,0],components:[{name:'x',layers:[{layer:0,pulse:{period:0},steps:[box]}]}]}),/pulse/);
  assert.throws(()=>world.elements.createEntity({kind:'static',position:[0,0],components:[{name:'x',layers:[{layer:0,shown_when:'is occupied',steps:[box]}]}]}),/shown_when/);
+ // A blink: full for its share of each period, its low the rest; lamps with later starts light one after another.
+ const sweep=[0,.2,.4].map(s=>({period:1,low:0,on:[s,.7]}));
+ assert.deepEqual([.1,.3,.5,.8,1.1].map(t=>sweep.map(p=>pulseAt(p,t))),[[1,0,0],[1,1,0],[1,1,1],[0,0,0],[1,0,0]],'one, two, three, all out, and round again');
+ const blink=world.elements.createEntity({kind:'static',position:[0,0],components:[{name:'x',layers:[{layer:0,solid:false,pulse:{period:1,on:[.2,.7]},steps:[box]}]}]});
+ assert.deepEqual(blink.get('components')[0].layers[0].pulse,{period:1,low:0,on:[.2,.7]},'the window is kept');
+ assert.throws(()=>world.elements.createEntity({kind:'static',position:[0,0],components:[{name:'x',layers:[{layer:0,pulse:{period:1,on:[.7,.2]},steps:[box]}]}]}),/pulse/);
 });
 
 test('a facade part can be laid on chosen walls (faces, in the thing\'s own frame) and in chosen bays (from 0; -1 the last)',()=>{

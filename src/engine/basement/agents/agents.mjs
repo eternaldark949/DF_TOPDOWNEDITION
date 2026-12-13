@@ -31,10 +31,31 @@ export const AGENTS = Object.freeze({
     trip: [700, 2400],       // how far a trip is, as the crow flies
     per_step: 2,             // at most this many appear each step
     signals: Object.freeze({ green: 7, clear: 2, walk: 8, hold: 6, flash: 2 }),   // seconds each way in is green, the all-red between, the walk (every way red) once round, how much longer the all-red may hold while the junction or its crossings are still in use, and the end of the walk when nobody starts across
+    indicate: Object.freeze({ ahead: 1200, within: 900, angle: 40 }),   // a car's turn signals: on from `ahead` units before a turn to its end, a turn being where its way bends more than `angle` degrees within `within` units; it sets `turning_left` or `turning_right` on the car, which its look's layers' `shown_when` read
     looks: Object.freeze({ head: null, bar: null, strip: null }),   // what the lights look like: templates for a light's head, its stop bar and a crossing's walk strips (none drawn when null)
     seed: 1
 });
 
+/**
+ * Where a way through `points` turns: each stretch over which it bends more than `angle` degrees within `within` units,
+ * as `{from, to, side}` in units along it, `from` brought `ahead` units earlier (where a driver starts signalling, never
+ * before 0) and `side` 'left' or 'right' (y grows to the right of the way, as on screen). Stretches on one side that
+ * touch are one.
+ */
+export function routeTurns(points, { ahead = AGENTS.indicate.ahead, within = AGENTS.indicate.within, angle = AGENTS.indicate.angle } = {}) {
+    const seg = [];
+    for (let i = 1, d = 0; i < points.length; i++) { const [a, b] = [points[i - 1], points[i]], len = dist(a, b); if (len < 1e-6) continue; seg.push({ start: d, end: d + len, heading: Math.atan2(b[1] - a[1], b[0] - a[0]) }); d += len; }
+    const out = [], limit = angle * Math.PI / 180;
+    for (let i = 0, j = 0; i < seg.length; i++) {
+        if (j < i) j = i;
+        while (j + 1 < seg.length && seg[j + 1].start - seg[i].start <= within) j++;
+        let bend = 0; for (let k = i; k < j; k++) { let t = seg[k + 1].heading - seg[k].heading; t -= Math.round(t / (2 * Math.PI)) * 2 * Math.PI; bend += t; }
+        if (Math.abs(bend) <= limit) continue;
+        const side = bend > 0 ? 'right' : 'left', from = Math.max(0, seg[i].start - ahead), to = seg[j].start, last = out.at(-1);   // (to where its last bend is: the way runs straight on after it)
+        if (last && last.side === side && from <= last.to) last.to = Math.max(last.to, to); else out.push({ from, to, side });
+    }
+    return out;
+}
 /** An `agents` record (`{settings?, profiles: {name: profile}}`) checked against AGENTS and AGENT_PROFILE. Returns it. */
 export function readAgents(record, where = 'agents') {
     const plain = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -42,6 +63,7 @@ export function readAgents(record, where = 'agents') {
     for (const key of Object.keys(record.settings ?? {})) if (!Object.hasOwn(AGENTS, key)) throw new TypeError(`${where}.settings: unknown setting ${key} (one of ${Object.keys(AGENTS).join(', ')})`);
     for (const key of Object.keys(record.settings?.signals ?? {})) if (!Object.hasOwn(AGENTS.signals, key)) throw new TypeError(`${where}.settings.signals: unknown ${key} (one of ${Object.keys(AGENTS.signals).join(', ')})`);
     for (const [key, v] of Object.entries(record.settings?.signals ?? {})) if (!(Number.isFinite(v) && v >= 0)) throw new TypeError(`${where}.settings.signals.${key} is seconds (>= 0)`);
+    for (const [key, v] of Object.entries(record.settings?.indicate ?? {})) { if (!Object.hasOwn(AGENTS.indicate, key)) throw new TypeError(`${where}.settings.indicate: unknown ${key} (one of ${Object.keys(AGENTS.indicate).join(', ')})`); if (!(Number.isFinite(v) && v >= 0)) throw new TypeError(`${where}.settings.indicate.${key} is a number (>= 0)`); }
     for (const [key, v] of Object.entries(record.settings?.looks ?? {})) { if (!Object.hasOwn(AGENTS.looks, key)) throw new TypeError(`${where}.settings.looks: unknown ${key} (one of ${Object.keys(AGENTS.looks).join(', ')})`); if (v !== null && typeof v !== 'string') throw new TypeError(`${where}.settings.looks.${key} is a template id or null`); }
     for (const [name, p] of Object.entries(record.profiles)) {
         if (!plain(p)) throw new TypeError(`${where}.profiles.${name} is a profile`);
@@ -83,7 +105,7 @@ export class agentSystem {
         if (!network?.lanes) throw new TypeError('agentSystem needs a street network (streetNetwork)');
         if (typeof spawn !== 'function') throw new TypeError('agentSystem needs a spawn(name, profile, pose) hook');
         for (const key of Object.keys(settings)) if (!Object.hasOwn(AGENTS, key)) throw new TypeError(`agents: unknown setting ${key}`);
-        this.settings = Object.freeze({ ...AGENTS, ...settings, signals: Object.freeze({ ...AGENTS.signals, ...settings.signals }), looks: Object.freeze({ ...AGENTS.looks, ...settings.looks }) });
+        this.settings = Object.freeze({ ...AGENTS, ...settings, signals: Object.freeze({ ...AGENTS.signals, ...settings.signals }), indicate: Object.freeze({ ...AGENTS.indicate, ...settings.indicate }), looks: Object.freeze({ ...AGENTS.looks, ...settings.looks }) });
         this.profiles = Object.freeze(Object.fromEntries(Object.entries(profiles).map(([name, p]) => {
             for (const key of Object.keys(p)) if (!Object.hasOwn(AGENT_PROFILE, key)) throw new TypeError(`agents.${name}: unknown field ${key}`);
             return [name, Object.freeze({ ...AGENT_PROFILE, ...p })];
@@ -290,11 +312,15 @@ export class agentSystem {
         });
         if (a.route_id) traffic.releaseRoute(a.route_id);
         a.route_id = traffic.registerRoute(`agents:${a.id}:${this.#stats.trips}`, { points, stops, speed_limit: a.profile.speed, lanes: route.spans });
+        a.turns = routeTurns(points, this.settings.indicate);
         traffic.addVehicle(a.entity, { route_id: a.route_id, following_distance: a.profile.gap });
         a.state = 'driving'; return true;
     }
     #drive(a) {
         const state = this.#physics.traffic.getState(a.entity);
+        // Its turn signals: on from a little before each turn on its way to the turn's end.
+        const turn = state && !state.finished ? a.turns?.find(t => state.progress >= t.from && state.progress <= t.to) : null;
+        for (const side of ['left', 'right']) { const on = turn?.side === side, key = `turning_${side}`; if (!!a.entity.get?.(key) !== on) a.entity.set?.(key, on); }
         if (state && !state.finished) return;
         // At the trip's end: on to another, or away.
         if (!this.#trip(a, a.focus)) this.#take(a);

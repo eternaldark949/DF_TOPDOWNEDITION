@@ -294,8 +294,15 @@ export function entityLeaningView(view,entity,look=entity.get('look',{})){
 }
 /** Whether a layer's `shown_when` ("occupied", "!occupied") holds for an entity now: its property set (truthy), or not. */
 export function shownNow(entity,when){const not=when[0]==='!',value=typeof entity.get==='function'?entity.get(not?when.slice(1):when):entity.data?.[not?when.slice(1):when];return not?!value:!!value;}
-/** A pulse's strength at `time` seconds: from `low` to 1 and back over `period` (the classic's exit mats, (sin+1)/2). */
-export function pulseAt({period,low=0},time){return low+(1-low)*(.5+.5*Math.sin(2*Math.PI*time/period));}
+/**
+ * A pulse's strength at `time` seconds: from `low` to 1 and back over `period` (the classic's exit mats, (sin+1)/2);
+ * with `on: [start, end]` (shares of the period) it is full from start to end and `low` the rest, a blink: lamps given
+ * later starts in one period light one after another and go out together (a sweeping turn signal).
+ */
+export function pulseAt({period,low=0,on},time){
+    if(on){const t=((time/period)%1+1)%1;return t>=on[0]&&t<on[1]?1:low;}
+    return low+(1-low)*(.5+.5*Math.sin(2*Math.PI*time/period));
+}
 // A drawing's box in its own frame [left, top, right, bottom], once per steps and look values (null when it paints nothing).
 const BOXES=new WeakMap();
 function localBox(steps,values){

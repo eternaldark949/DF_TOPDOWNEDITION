@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { physicsSystem } from '../../physics/index.mjs';
 import { streetNetwork } from '../../maps/index.mjs';
-import { agentSystem, readAgents } from '../index.mjs';
+import { agentSystem, readAgents, routeTurns } from '../index.mjs';
 
 // A town of three by three blocks: four roads each way, lights at every crossing, crosswalks on every arm.
 function town() {
@@ -156,4 +156,17 @@ test('the lights look as they are: a head and a stop bar for each way in and wal
     looks.updateState(1 / 30, { focus: [3200 * 4, 3200 * 4] }); for (let i = 0; i < 40; i++) looks.updateState(1 / 30, { focus: [3200 * 4, 3200 * 4] });
     assert.equal(placed.filter(p => !p.e.destroyed).length, 0, 'taken away far behind the focus');
     looks.dispose();
+});
+
+test('a car signals each turn on its way, from a little before it to its end, on the side it turns', () => {
+    // East along y = 0, a quarter round to the right (y grows to the right of the way, as on screen), then south.
+    const arc = Array.from({ length: 9 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 16; return [1000 + 200 * Math.cos(a), 200 + 200 * Math.sin(a)]; });
+    const way = [[0, 0], ...arc, [1200, 1400]];
+    const turns = routeTurns(way, { ahead: 300, within: 200, angle: 40 });
+    assert.equal(turns.length, 1); assert.equal(turns[0].side, 'right');
+    assert.ok(turns[0].from < 1000 - 300 + 1 && turns[0].from > 400, `signals from ahead of the bend (${turns[0].from})`);
+    assert.ok(turns[0].to > 1000 + 200 * Math.PI / 2 - 50 && turns[0].to < 1500, `and stops once round (${turns[0].to})`);
+    assert.equal(routeTurns(way.map(([x, y]) => [x, -y]))[0].side, 'left', 'the mirror image turns left');
+    assert.deepEqual(routeTurns([[0, 0], [500, 10], [1000, 0], [1500, 15]]), [], 'a straight road with a little wander: none');
+    assert.throws(() => readAgents({ settings: { indicate: { soon: 3 } }, profiles: {} }), /indicate/);
 });
