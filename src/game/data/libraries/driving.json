@@ -1,0 +1,44 @@
+{
+ "library_id": "driving",
+ "description": "Her driving (classic's engine/cars.js and the VEHICLE_DRIVE chapter of its GAME_DB): how near a car she must be to get in, where she steps out, how a car handles with her at the wheel, how the stick and keys become wheel and pedals, how the camera leads a moving car, and her own car and where it waits. Read by src/game/mechanics/driving.mjs.",
+ "resources": {
+  "drive": {
+   "kind": "driving",
+   "reach": 70,
+   "exit_gap": 24,
+   "handling": {
+    "max_speed": 1200,
+    "reverse_speed": 400,
+    "acceleration": 520,
+    "braking": 1300,
+    "max_steering": 0.6,
+    "steering_rate": 3,
+    "lateral_grip": 9,
+    "drag": 0.25,
+    "wheel_base_share": 0.66
+   },
+   "stick": {
+    "light_lock": 0.35,
+    "full_lock_push": 0.6,
+    "yaw_damp": 0.08,
+    "haul_back": 1.9,
+    "reverse_below": 30
+   },
+   "camera": {
+    "lead": 0.4,
+    "lead_ease": 0.7,
+    "wheel_zoom": 0.5,
+    "zoom_span": 0.25,
+    "zoom_floor": 0.75
+   },
+   "own_car": {
+    "map": "sdc",
+    "template": "traffic:suv",
+    "at": [1060, 2540],
+    "rotation": 1.5708,
+    "label": "Your car",
+    "look": {"paint": "#1a1a1a", "paint_hi": "#34343c", "paint_lo": "#0e0e12"}
+   }
+  }
+ }
+}

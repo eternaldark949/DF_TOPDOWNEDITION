@@ -32,7 +32,7 @@ export function handlingOf(data) {
     return Object.fromEntries(Object.entries({ holster, hold_clip, aim_clip, hold_fade, aim_fade, stance, kick, sway }).filter(([, value]) => value !== undefined));
 }
 
-export function previewWeapons(engine, registry, person, { onShot } = {}) {
+export function previewWeapons(engine, registry, person, { onShot, blocked = () => false } = {}) {
     const { physics, controls } = engine.basement;
     const { ui } = engine;
     const walker = person.entity, rig = physics.rigs.getRig(walker);
@@ -239,6 +239,8 @@ export function previewWeapons(engine, registry, person, { onShot } = {}) {
             }));
         },
         beforePhysics() {
+            // at the wheel (driving.mjs) her hands are on it: the weapon stays put away and nothing is fired
+            if (blocked()) { quick?.cancel(); if (hands.stage !== 'holstered' && hands.stage !== 'empty') hands.stow(); requested = false; released = null; toggle = false; hands.aim(false); return; }
             wanted = ui.getValue('preview_weapon');
             // a different weapon: the one in hand goes away first
             const stage = hands.stage;

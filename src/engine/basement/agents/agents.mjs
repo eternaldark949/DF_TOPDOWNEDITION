@@ -77,7 +77,7 @@ const base = id => id.endsWith(':reverse') ? id.slice(0, -8) : id;
 export class agentSystem {
     #physics; #net; #lanes = new Map(); #crossing = new Map(); #signals = new Map(); #light = new Map(); #junctions; #junction = new Map(); #spawn; #remove; #placeLook;
     #carOn = new Map(); #looks_in = 0; #looking = new Set();
-    #boxes = []; #near = []; #pool = new Map(); #agents = []; #time = 0; #serial = 0; #rand; #stats = { made: 0, gone: 0, trips: 0, no_route: 0, ms: 0 };
+    #boxes = []; #near = []; #pool = new Map(); #agents = []; #time = 0; #serial = 0; #rand; #stats = { made: 0, gone: 0, released: 0, trips: 0, no_route: 0, ms: 0 };
     constructor(physics, { network, profiles = {}, spawn, remove = null, place = null, ...settings } = {}) {
         if (!physics?.navigation?.roads || !physics.traffic) throw new TypeError('agentSystem needs a physicsSystem with navigation and traffic');
         if (!network?.lanes) throw new TypeError('agentSystem needs a street network (streetNetwork)');
@@ -248,6 +248,20 @@ export class agentSystem {
         this.#agents.push(a); this.#stats.made++;
         if (!this.#trip(a, focus)) { this.#take(a); return false; }
         return true;
+    }
+    /**
+     * Hands an agent's entity over to whoever asks (a player taking a car off the street): it leaves the traffic, its
+     * route and its crosswalk, and the system stops making trips for it and never removes it. Returns its spawn handle,
+     * or null when the entity is no agent of this system.
+     */
+    release(entity) {
+        const a = this.#agents.find(o => o.entity === entity || o.handle === entity); if (!a) return null;
+        const traffic = this.#physics.traffic;
+        if (a.on) traffic.leaveWalkway(a.on, a.entity.body_id ?? a.entity);
+        if (a.car && !a.entity.destroyed) traffic.removeVehicle(a.entity);
+        if (a.route_id) traffic.releaseRoute(a.route_id);
+        this.#agents.splice(this.#agents.indexOf(a), 1); this.#stats.released++;
+        return a.handle;
     }
     #take(a) {
         const traffic = this.#physics.traffic;

@@ -809,7 +809,7 @@
   "area": "vehicles",
   "status": "partly",
   "target": "mounted bodies",
-  "note": ""
+  "note": "Mounting a body on a car is native (driving.mjs seats her). Left: windows, seat arcs, leaning out to aim and shooting from a seat."
  },
  {
   "file": "classic/traffic/traffic-people.js",
@@ -1403,8 +1403,8 @@
   "file": "classic/engine/cars.js",
   "area": "vehicles",
   "status": "partly",
-  "target": "gameVehicle + driving",
-  "note": ""
+  "target": "src/game/mechanics/driving.mjs (driving) + game/data/libraries/driving.json",
+  "note": "Getting in and out (her car, or one off the street, released from its traffic), the wheel and pedals from the stick or keys, the handbrake and the camera's lead are native. Left: the delivery van and its home, the garage car's models, Zib cabs, crew in the seats, the cat, and a hijacked car's driver put out (a ganger hostile)."
  },
  {
   "file": "classic/engine/markers.js",
