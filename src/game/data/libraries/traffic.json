@@ -7286,7 +7286,10 @@
      "glass": "#141a24",
      "cap": "#e6e0d8",
      "cap_hi": "#f6f2ec",
-     "cap_lo": "#aaa298"
+     "cap_lo": "#aaa298",
+     "gold": "#d6bf8e",
+     "gold_hi": "#f3e4bd",
+     "gold_lo": "#8f7548"
     }
    },
    "components": [
@@ -8759,15 +8762,15 @@
           "stops": [
            [
             0,
-            "$cap_hi"
+            "$gold_hi"
            ],
            [
             0.45,
-            "$cap"
+            "$gold"
            ],
            [
             1,
-            "$cap_lo"
+            "$gold_lo"
            ]
           ]
          }
@@ -8840,16 +8843,12 @@
             "$cap_hi"
            ],
            [
-            0.35,
-            "$cap_hi"
-           ],
-           [
             1,
-            "$cap_hi"
+            "$cap"
            ]
           ]
          },
-         "stroke": "$cap_lo",
+         "stroke": "$gold_lo",
          "line_width": 0.5
         },
         {

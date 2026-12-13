@@ -391,7 +391,7 @@ are the source; edit them, not the classic data.
   (4.84 by 1.84 m, 1.46 m) and `suv` (4.90 by 1.96 m, 1.74 m), each extending the engine's `vehicle`: tyres, a body in `$paint` with a `$paint_hi` swage and `$paint_lo` sides,
   the glass cabin, the roof, mirrors, and headlights and tail lights that glow; and ETERNAL's `lady_blackmark` (the Lady
   Blackmark V1, 5.31 by 1.98 m, 1.63 m high, `data.brand: 'Lady'`) in fifteen parts measured off its blueprint: tub, rear
-  wings, cream cap (`$cap`, `$cap_hi`, `$cap_lo`), cab glass, roof, hood, the Lady, pontoon front wings with headlamp lips,
+  wings, cream cap (`$cap`, `$cap_hi`, `$cap_lo`) with a champagne gold rim (`$gold`, `$gold_hi`, `$gold_lo`), cab glass, roof, hood, the Lady, pontoon front wings with headlamp lips,
   nose, bumpers, mirrors (each raised part drawn as the sketch draws depth: its outline the foot of a shoulder shaded from
   the front left, and an inner outline set in from it as its top), and `signals`, whose layers switch on the car's `turning_left` / `turning_right` (set by the
   traffic agents): its three red tail lamps a side while not turning that way, else amber sweeping outward (a `pulse`
