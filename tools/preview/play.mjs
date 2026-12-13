@@ -80,6 +80,10 @@ export async function bootPreview({ libraries, hud }) {
         // Auto (the default) starts at Sharp and steps down while the frames run slow (autoResolution, below).
         const wanted = engine.ui.getValue('options.resolution') ?? 'auto';
         const { width, height } = stage.getBoundingClientRect(), pixel_ratio = Math.min(devicePixelRatio || 1, wanted === 'auto' ? auto_ratio : wanted);
+        // The menus sit over the same box as the game: outside fullscreen a phone's browser bars cover the foot of the
+        // screen, and a menu sized to the whole screen would put its Back under them.
+        const overlay = engine.ui.root, box = stage.getBoundingClientRect();
+        if (overlay && !stage.contains(overlay)) Object.assign(overlay.style, { top: `${box.top}px`, left: `${box.left}px`, width: `${box.width}px`, height: `${box.height}px`, right: 'auto', bottom: 'auto' });
         const old = camera.viewport;
         if (width >= 1 && height >= 1 && (width !== old.width || height !== old.height || pixel_ratio !== old.pixel_ratio)) {
             render.resize({ width, height, pixel_ratio });

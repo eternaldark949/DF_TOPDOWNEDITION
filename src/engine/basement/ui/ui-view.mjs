@@ -5,8 +5,10 @@
 import { ANIMATIONS } from './values.mjs';
 import { GRAIN_SIZE, grainPixels, grainOffset } from '../rendering/effects.mjs';   // the one grain texture, as the grain effect draws it
 
+// The root is a size container: screens' CSS sizes to it with cqw / cqh, the part of the page the UI really has, never
+// vw / vh, which on a phone's browser measure the screen with its bars hidden and put a menu's foot under them.
 const BASE_CSS = `
-.ui-root { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 10; font-family: system-ui, sans-serif; color: #f3eef7; user-select: none; -webkit-user-select: none; }
+.ui-root { position: absolute; inset: 0; container-type: size; pointer-events: none; overflow: hidden; z-index: 10; font-family: system-ui, sans-serif; color: #f3eef7; user-select: none; -webkit-user-select: none; }
 .ui-root *, .ui-root *::before, .ui-root *::after { box-sizing: border-box; }
 .ui-root [hidden] { display: none !important; }
 .ui-screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
