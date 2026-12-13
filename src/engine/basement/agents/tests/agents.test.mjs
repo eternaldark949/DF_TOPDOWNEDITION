@@ -157,3 +157,17 @@ test('the lights look as they are: a head and a stop bar for each way in and wal
     assert.equal(placed.filter(p => !p.e.destroyed).length, 0, 'taken away far behind the focus');
     looks.dispose();
 });
+
+test('a car released is out of the traffic and kept: the system makes another in its place and never removes it', () => {
+    const { physics, agents, run } = world({ cars: { network: 'car', count: 3, speed: 160 } });
+    agents.populate({ focus: [1600, 1600] }); run(1);
+    const car = agents.agents[0].entity;
+    assert.ok(physics.traffic.getState(car), 'driving in traffic');
+    assert.equal(agents.release(car), car, 'its handle back');
+    assert.equal(physics.traffic.getState(car), null, 'out of the traffic');
+    assert.equal(agents.release(car), null, 'not an agent any more');
+    run(2, [9000, 9000]);   // (the focus far away: every agent goes, but not the one released)
+    assert.ok(!car.destroyed && !agents.agents.some(a => a.entity === car));
+    assert.equal(agents.getStatistics().released, 1);
+    agents.dispose(); assert.ok(!car.destroyed);
+});
