@@ -120,3 +120,16 @@ test('a posed hand shares world occlusion with a higher-layer table and wall',as
  const far=await order([0,-300],true);
  assert.ok(far.hand<Math.max(...far.fixture),'the opposite view can hide the hand behind the wall');
 });
+
+test('a piece that waits on a ring does not jump ahead of it when the ring is broken (a crossarm over people round its post)',()=>{
+ const sq=(x,y,w,h)=>[[[x,y],[x+w,y],[x+w,y+h],[x,y+h]]];
+ // two bodies whose parts contradict each other round a ring (a1 before a2 by its body; b1 can cover a2; b1 before b2
+ // by its body; a1 can cover b2), and a high arm over both, of two footprints so its waits are not firm
+ const a1={...solid(sq(0,0,4,4),5,10,[0,0,4,4]),body:1},a2={...solid(sq(0,0,4,4),10,20,[0,0,4,4]),body:1};
+ const b1={...solid(sq(1,1,4,4),20,30,[1,1,5,5]),body:2},b2={...solid(sq(1,1,4,4),0,5,[1,1,5,5]),body:2};
+ const arm=solid([...sq(-2,-2,3,3),...sq(3,3,3,3)],280,280,[-2,-2,6,6]);
+ const items=[{n:'a1',solid:a1},{n:'b1',solid:b1},{n:'a2',solid:a2},{n:'b2',solid:b2},{n:'arm',solid:arm}];
+ const order=occlusionOrder(items).map(i=>i.n);
+ assert.equal(order.length,5);
+ assert.equal(order.at(-1),'arm',`the arm stays over every body (${order.join(' ')})`);
+});
