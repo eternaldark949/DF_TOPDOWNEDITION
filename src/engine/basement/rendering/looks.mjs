@@ -4,7 +4,7 @@
 // property ({values, scale, layer, depth, visible}). A step's `material` names a material resource
 // ({kind: 'material', fill, stroke, ..., surface}). `fitBounds` turns a drawing into the collision
 // shape that matches it, the way Blender's collision bounds are worked out from a mesh.
-import {artScene,DRAWING,readValues,readEmits,readMesh,beside} from './art.mjs';
+import {artScene,DRAWING,SHOULDER_LIGHT,readValues,readEmits,readMesh,beside} from './art.mjs';
 import {heightView} from './height.mjs';
 
 /** The collision bounds a drawing can be fitted to. */
@@ -250,7 +250,7 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
         // a sloped layer's top (an awning) is drawn in its own tilted plane, fitted through three corners of its box
         const tilt=view&&layer.slope?slopePlane(steps,values,place,view,z1,layer.slope,layer.thickness>0?(z1-z0)/layer.thickness:1):null;
         if(pictures&&!live&&!layer.pulse&&mirror===null&&fore===1&&!lean&&!(shines&&glowing(steps,materials,values))){
-            const art=stillArt(steps,values,materials);
+            const art=stillArt(steps,values,materials,place.rotation);
             if(art){const m=placeMatrix(place),matrix=view?compose(tilt??view.plane(view.k(z1)),m):m;
                 return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),cover_solid:whole_solid,solid,packets:[],picture:{key:art.key,bounds:art.bounds,matrix,build:art.build}};}
         }
@@ -294,8 +294,15 @@ export function entityLeaningView(view,entity,look=entity.get('look',{})){
 }
 /** Whether a layer's `shown_when` ("occupied", "!occupied") holds for an entity now: its property set (truthy), or not. */
 export function shownNow(entity,when){const not=when[0]==='!',value=typeof entity.get==='function'?entity.get(not?when.slice(1):when):entity.data?.[not?when.slice(1):when];return not?!value:!!value;}
-/** A pulse's strength at `time` seconds: from `low` to 1 and back over `period` (the classic's exit mats, (sin+1)/2). */
-export function pulseAt({period,low=0},time){return low+(1-low)*(.5+.5*Math.sin(2*Math.PI*time/period));}
+/**
+ * A pulse's strength at `time` seconds: from `low` to 1 and back over `period` (the classic's exit mats, (sin+1)/2);
+ * with `on: [start, end]` (shares of the period) it is full from start to end and `low` the rest, a blink: lamps given
+ * later starts in one period light one after another and go out together (a sweeping turn signal).
+ */
+export function pulseAt({period,low=0,on},time){
+    if(on){const t=((time/period)%1+1)%1;return t>=on[0]&&t<on[1]?1:low;}
+    return low+(1-low)*(.5+.5*Math.sin(2*Math.PI*time/period));
+}
 // A drawing's box in its own frame [left, top, right, bottom], once per steps and look values (null when it paints nothing).
 const BOXES=new WeakMap();
 function localBox(steps,values){
@@ -758,8 +765,19 @@ const STILL_AREA=800*800;   // the most a still picture covers, in square world 
 const STILL=new WeakMap(),STEPS_ID=new WeakMap(),VALUES_KEY=new WeakMap();
 // Two 32-bit hashes of the drawing's text and its length: a name for its content, made once per steps list.
 function contentKey(steps){const t=JSON.stringify(steps);let a=2166136261,b=5381;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c;}return `${(a>>>0).toString(36)}${(b>>>0).toString(36)}.${t.length}`;}
-function stillArt(steps,values,materials){
+function stillArt(steps,values,materials,rotation){
     if(!Array.isArray(steps)||!steps.length||hasText(steps))return null;   // text's width is the font's: no sure bounds
+    // a step with a shoulder is shaded from the world's light, so its picture is drawn for the way the thing faces,
+    // one for each of SHOULDER_TURNS headings (the shade off by under 6 degrees at most)
+    const turn=(SHOULDERED.get(steps)??(SHOULDERED.set(steps,shouldered(steps)),SHOULDERED.get(steps)))?((Math.round((rotation||0)/(2*Math.PI)*SHOULDER_TURNS)%SHOULDER_TURNS)+SHOULDER_TURNS)%SHOULDER_TURNS:-1;
+    const art=stillAt(steps,values,materials);
+    if(!art||turn<0)return art;
+    const turns=art.turns??=[];if(turns[turn])return turns[turn];
+    const a=-turn/SHOULDER_TURNS*2*Math.PI,[lx,ly]=SHOULDER_LIGHT,light=[Math.cos(a)*lx-Math.sin(a)*ly,Math.sin(a)*lx+Math.cos(a)*ly];
+    return turns[turn]={key:`${art.key}:${turn}`,bounds:art.bounds,build:()=>{const scene=new artScene();scene.light=light;return scene.draw(steps,{values,materials}).finish();}};
+}
+const SHOULDER_TURNS=32;
+function stillAt(steps,values,materials){
     let byValues=STILL.get(steps);if(!byValues)STILL.set(steps,byValues=new Map());
     const vk=values&&typeof values==='object'?(VALUES_KEY.get(values)??(VALUES_KEY.set(values,JSON.stringify(values)),VALUES_KEY.get(values))):'';
     if(byValues.has(vk))return byValues.get(vk);
@@ -828,3 +846,7 @@ function convexHull(points){
     const cross=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]),half=list=>{const out=[];for(const q of list){while(out.length>=2&&cross(out[out.length-2],out[out.length-1],q)<=1e-9)out.pop();out.push(q);}out.pop();return out;};
     return [...half(p),...half([...p].reverse())];
 }
+
+const SHOULDERED=new WeakMap();
+/** Whether any step (in a group too) carries a `shoulder`. */
+function shouldered(steps){return steps.some(step=>step&&(step.shoulder!==undefined||(step.shape==='group'&&Array.isArray(step.steps)&&shouldered(step.steps))));}

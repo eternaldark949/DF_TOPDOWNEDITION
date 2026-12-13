@@ -11,7 +11,8 @@
 // also hides, however low it stands, any glowing ground it stands over. A layer with sides may carry a `facade`: windows, spandrels and doors
 // (`panels`) in every bay of every storey, `piers` between the bays and `bands` along the walls (see readFacade). Components are plain data, kept in the entity's
 // `components` property, so they save, load and change like any property. A layer may `pulse` ({period, low}: its strength
-// swells and fades over `period` seconds of play, down to `low` of full) and be `shown_when` a property of its entity is
+// swells and fades over `period` seconds of play, down to `low` of full; with `on: [start, end]` it blinks instead, full for
+// that share of each period) and be `shown_when` a property of its entity is
 // set ("occupied") or not ("!occupied"): one switch in data swaps a look. Switched layers do not light the light grid. Lengths are world units:
 // data written in metres is turned into units by the Directory when it loads.
 
@@ -44,7 +45,8 @@ export function readLayer(packet, where = 'A layer') {
     if (packet.facade !== undefined) readFacade(packet.facade, where);
     if (packet.facade !== undefined && packet.sides === undefined) throw new TypeError(`${where}'s facade is laid on its walls: give it sides too`);
     const pulse = packet.pulse;
-    if (pulse !== undefined && !(plain(pulse) && Object.keys(pulse).every(k => k === 'period' || k === 'low') && Number.isFinite(pulse.period) && pulse.period > 0 && (pulse.low === undefined || (Number.isFinite(pulse.low) && pulse.low >= 0 && pulse.low <= 1)))) throw new TypeError(`${where}'s pulse is {period: seconds above 0, low: 0..1 (its faintest, of its full strength)}`);
+    if (pulse !== undefined && !(plain(pulse) && Object.keys(pulse).every(k => k === 'period' || k === 'low' || k === 'on') && Number.isFinite(pulse.period) && pulse.period > 0 && (pulse.low === undefined || (Number.isFinite(pulse.low) && pulse.low >= 0 && pulse.low <= 1))
+        && (pulse.on === undefined || (Array.isArray(pulse.on) && pulse.on.length === 2 && pulse.on.every(v => Number.isFinite(v) && v >= 0 && v <= 1) && pulse.on[0] < pulse.on[1])))) throw new TypeError(`${where}'s pulse is {period: seconds above 0, low: 0..1 (its faintest, of its full strength), on?: [start, end] (shares of the period it is full; a blink)}`);
     if (packet.shown_when !== undefined && !(typeof packet.shown_when === 'string' && SWITCH.test(packet.shown_when) && !['__proto__', 'prototype', 'constructor'].includes(packet.shown_when.replace('!', '')))) throw new TypeError(`${where}'s shown_when names an entity property ("occupied"), or "!" and one ("!occupied")`);
     if (packet.slope !== undefined && !(Array.isArray(packet.slope) && packet.slope.length === 2 && packet.slope.every(v => Number.isFinite(v) && Math.abs(v) <= 10))) throw new TypeError(`${where}'s slope is [across, down]: how far its top rises per unit along its own x and y (an awning falling toward the street: [0, -0.5])`);
     for (const flag of ['solid', 'visible', 'cover']) if (packet[flag] !== undefined && typeof packet[flag] !== 'boolean') throw new TypeError(`${where}'s ${flag} is true or false`);
@@ -52,7 +54,7 @@ export function readLayer(packet, where = 'A layer') {
         ...(packet.steps !== undefined ? { steps: structuredClone(packet.steps) } : { drawing: packet.drawing }),
         solid: packet.solid ?? true, visible: packet.visible ?? true, ...(packet.sides !== undefined ? { sides: structuredClone(packet.sides) } : {}),
         ...(packet.facade !== undefined ? { facade: structuredClone(packet.facade) } : {}), ...(typeof packet.cover === 'boolean' ? { cover: packet.cover } : {}),
-        ...(pulse !== undefined ? { pulse: { period: pulse.period, low: pulse.low ?? 0 } } : {}), ...(packet.shown_when !== undefined ? { shown_when: packet.shown_when } : {}), ...(packet.slope !== undefined ? { slope: [...packet.slope] } : {}) };
+        ...(pulse !== undefined ? { pulse: { period: pulse.period, low: pulse.low ?? 0, ...(pulse.on ? { on: [...pulse.on] } : {}) } } : {}), ...(packet.shown_when !== undefined ? { shown_when: packet.shown_when } : {}), ...(packet.slope !== undefined ? { slope: [...packet.slope] } : {}) };
 }
 // A number, or a "$look" value the drawing reads when it is drawn.
 const lookOr = (value, test) => (typeof value === 'string' && value.startsWith('$')) || test(value);
