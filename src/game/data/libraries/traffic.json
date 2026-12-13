@@ -9631,22 +9631,6 @@
          },
          "stroke": "$paint_lo",
          "line_width": 0.5
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           59.25,
-           0
-          ],
-          [
-           114.25,
-           0
-          ]
-         ],
-         "stroke": "#d6d7de",
-         "line_width": 0.9,
-         "line_cap": "round"
         }
        ]
       }
