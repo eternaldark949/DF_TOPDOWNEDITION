@@ -8561,51 +8561,6 @@
          }
         },
         {
-         "shape": "line",
-         "points": [
-          [
-           -83.25,
-           -39.5
-          ],
-          [
-           -83.25,
-           39.5
-          ]
-         ],
-         "stroke": "$cap_lo",
-         "line_width": 0.6
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -55.75,
-           -39.5
-          ],
-          [
-           -55.75,
-           39.5
-          ]
-         ],
-         "stroke": "$cap_lo",
-         "line_width": 0.6
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -28.25,
-           -39.5
-          ],
-          [
-           -28.25,
-           39.5
-          ]
-         ],
-         "stroke": "$cap_lo",
-         "line_width": 0.6
-        },
-        {
          "shape": "curve",
          "points": [
           [
