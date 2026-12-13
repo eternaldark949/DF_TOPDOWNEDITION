@@ -159,9 +159,10 @@ export class uiView {
         const face = new FontFaceType(family, `url(${JSON.stringify(src)})`, { weight: String(weight), style });
         this.#document.fonts.add(face); await face.load(); return true;
     }
-    syncScreen(screen, index, target) {
+    /** `layer` is the layer it draws at (its own, or the modal screen's it was opened from when that is higher). */
+    syncScreen(screen, index, target, layer = screen.record.layer ?? 0) {
         const el = screen.element; if (!el) return;
-        const z = String((screen.record.layer ?? 0) * 100 + index); if (el.style.zIndex !== z) el.style.zIndex = z;
+        const z = String(layer * 100 + index); if (el.style.zIndex !== z) el.style.zIndex = z;
         el.classList.toggle('ui-target', target);
         for (const node of screen.nodes.values()) this.#syncNode(screen, node);
     }

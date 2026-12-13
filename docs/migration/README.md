@@ -178,7 +178,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/traffic/car-art.js` | 679 | art | `art` | vehicle appearance packets |  |
 | `classic/traffic/traffic-vehicle.js` | 2503 | traffic | `replaced` | game/entities/traffic-vehicle.mjs |  |
 | `classic/directory/game-vehicles.js` | 30 | data | `data` | Directory |  |
-| `classic/traffic/vehicle-occupants.js` | 107 | vehicles | `partly` | mounted bodies |  |
+| `classic/traffic/vehicle-occupants.js` | 107 | vehicles | `partly` | mounted bodies | Mounting a body on a car is native (driving.mjs seats her). Left: windows, seat arcs, leaning out to aim and shooting from a seat. |
 | `classic/traffic/traffic-people.js` | 250 | traffic | `partly` | pedestrians.mjs + traffic controller crossings |  |
 | `classic/traffic/traffic-signals.js` | 437 | traffic | `partly` | trafficController signals |  |
 | `classic/traffic/lane-runner.js` | 384 | traffic | `partly` | navigation roads + followPath |  |
@@ -263,7 +263,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/engine/save-load.js` | 862 | saves | `partly` | engine/basement/saves (saveSystem: sections, slots, migrations, checks, new game) | The envelope is built; sections today: the world's clock and weather, the player's vitals, inventory and status effects (src/game/mechanics/player-state.mjs), and the preview's place and lost property. Story, phone, crew and settings sections come as those systems are written. |
 | `classic/engine/map-loading.js` | 1758 | maps | `partly` | basement/maps + Directory layouts | The classic loader; shrinks as maps go native. |
 | `classic/engine/world-state.js` | 880 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
-| `classic/engine/cars.js` | 300 | vehicles | `partly` | gameVehicle + driving |  |
+| `classic/engine/cars.js` | 300 | vehicles | `partly` | src/game/mechanics/driving.mjs (driving) + game/data/libraries/driving.json | Getting in and out (her car, or one off the street, released from its traffic), the wheel and pedals from the stick or keys, the handbrake and the camera's lead are native. Left: the delivery van and its home, the garage car's models, Zib cabs, crew in the seats, the cat, and a hijacked car's driver put out (a ganger hostile). |
 | `classic/engine/markers.js` | 293 | ui | `game_logic` | UI layer |  |
 | `classic/engine/update.js` | 1129 | runtime | `glue` | runtime systems |  |
 | `classic/engine/overhead.js` | 122 | rendering | `art` | render pass ordering |  |

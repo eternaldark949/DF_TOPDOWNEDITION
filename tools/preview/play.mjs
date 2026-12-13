@@ -26,6 +26,7 @@ import { mapGuidance } from '../../src/game/mechanics/map-guidance.mjs';
 import { webAudioBackend } from '../../src/engine/basement/audio/index.mjs';
 import { playerState } from '../../src/game/mechanics/player-state.mjs';
 import { gameFlow } from '../../src/game/mechanics/game-flow.mjs';
+import { driving } from '../../src/game/mechanics/driving.mjs';
 
 const KEYMAP = {
     move_left: ['a', 'ArrowLeft'], move_right: ['d', 'ArrowRight'], move_up: ['w', 'ArrowUp'], move_down: ['s', 'ArrowDown'],
@@ -34,6 +35,8 @@ const KEYMAP = {
     holster: ['h', 'gamepadX'], touch_holster: ['touchHolster'], night_vision: ['v', 'gamepadDRight', 'touchNightVision'], scope: ['x'],
     quick_draw: ['z', 'gamepadRStickButton'], aim_fire: ['touchAimFire', 'gamepadRTrigger'],
     interact: ['e', 'Enter', 'space', 'gamepadA', 'gamepadY', 'touchInteract'],
+    // at the wheel (driving.mjs): Space is the handbrake, as classic's was, and E, Enter or USE gets her out
+    handbrake: ['space', 'gamepadLTrigger', 'touchHandbrake'], exit_car: ['e', 'Enter', 'gamepadA', 'gamepadY', 'touchInteract'],
     run: ['Shift', 'gamepadRBumper'], pause: ['Escape', 'gamepadStart'], phone: ['p', 'gamepadBack'], zoom_in: ['=', '+', 'gamepadDUp'], zoom_out: ['-', '_', 'gamepadDDown']
 };
 const ZOOMS = [.5, .7, 1, 1.4, 2, 2.8];
@@ -151,7 +154,7 @@ export async function bootPreview({ libraries, hud }) {
     mountMap({ engine, guidance, player: person.entity });
     mountAppLaunch(ui, registry.getResource('screens:app_launch'));   // phone apps open out of their icons, as classic's did
     globalThis.previewGuidance = guidance;
-    const loot = lostProperty({ engine, walker: person.entity, wallet: player, canInteract: () => !travel.exit?.available });
+    const loot = lostProperty({ engine, walker: person.entity, wallet: player, canInteract: () => !travel.exit?.available && !drive?.driving && !drive?.near() });
     globalThis.previewPlayer = player;   // (for the preview's tests and the console)
     ui.provide('place', () => place).provide('clock', () => engine.time.text()).provide('weather', () => titled(engine.weather.state));
     ui.setValue('loot', { prompt: '', notice: '' });
@@ -170,7 +173,11 @@ export async function bootPreview({ libraries, hud }) {
         listener: person.entity, camera, profile: registry.getResource('combat:impact_feedback'),
         rumble: impactHaptics(controls.gamepad), reducedMotion: () => motion.matches
     });
-    const weapons = previewWeapons(engine, registry, person, { onShot: feedback.recoil });
+    const weapons = previewWeapons(engine, registry, person, { onShot: feedback.recoil, blocked: () => !!drive?.driving });
+    // Her driving (driving.mjs): E or USE beside a car gets her in, the stick or keys drive, Space or HAND BRAKE locks the rear.
+    const drive = driving({ engine, entity: person.entity, agents: () => engine.active_level?.agents ?? null });
+    globalThis.previewDriving = drive;
+    ui.on('drive', () => { if (!engine.paused && !busy) drive.driving ? drive.exit() : drive.enter(); });
     engine.registerSystem('preview_weapons', weapons);
     // Who fights back (enemies.mjs): G brings a ganger in, N a drone (lancer, grappler, seer in turn), M the Sanctum's three wardens, K a hunter (then an alpha, the Demoness and Lilitu's duel), `?enemies=N` brings N on every map. She is on her own team;
     // down, she gets up again at full health a moment later and the fight is cleared.
@@ -261,7 +268,7 @@ export async function bootPreview({ libraries, hud }) {
         footstepVolume(context, entity) { return ui.getValue('options.footsteps') === false ? 0 : super.footstepVolume(context, entity); }
         // Only the walker streams the map and stands on its exits.
         mapFocuses() { return [{ position: person.entity.position, velocity: person.entity.linear_velocity }]; }
-        exitFocuses() { return [person.entity]; }
+        exitFocuses() { return drive.driving ? [] : [person.entity]; }   // (no door is taken at the wheel)
         // The city's people are humanoids (a rig to animate each step); its cars are plain entities of their templates.
         makeAgent(context, name, profile, pose) {
             if (profile.template !== 'engine:humanoid') return super.makeAgent(context, name, profile, pose);
@@ -294,6 +301,15 @@ export async function bootPreview({ libraries, hud }) {
             if (controls.justActivated('preview_hunters')) foes.bring(person.entity, 300, HUNTERS[hunters++ % HUNTERS.length]);
             if (controls.justActivated('preview_drone')) foes.bring(person.entity, 240, 'enemies:drone', { variant: DRONES[drones++ % DRONES.length] });
             for (; bringOnEntry > 0; bringOnEntry--) foes.bring(person.entity, 220 + 60 * bringOnEntry);
+            if (drive.driving) {
+                // At the wheel: a stick points where the car should go; keys are pedals and wheel (driving.mjs).
+                const move = controls.direction('move'), keys = [controls.axis('move_left', 'move_right'), controls.axis('move_up', 'move_down')];
+                drive.drive({ move, analog: !keys[0] && !keys[1], handbrake: controls.active('handbrake') });
+                if (controls.justActivated('exit_car') && !busy) drive.exit();
+                if (controls.justActivated('zoom_in')) setZoom(zoom + 1);
+                if (controls.justActivated('zoom_out')) setZoom(zoom - 1);
+                return;
+            }
             const [x, y] = downFor === null ? controls.direction('move') : [0, 0];
             const [touchX, touchY] = controls.direction('touch_move');
             const onWheel = (x !== 0 || y !== 0) && x === touchX && y === touchY;
@@ -311,7 +327,7 @@ export async function bootPreview({ libraries, hud }) {
             person.updateState();
             if (controls.justActivated('interact') && !busy) {
                 if (travel.exit?.available) go();
-                else loot.search();
+                else if (!drive.enter()) loot.search();
             }
             if (controls.justActivated('zoom_in')) setZoom(zoom + 1);
             if (controls.justActivated('zoom_out')) setZoom(zoom - 1);
@@ -319,9 +335,15 @@ export async function bootPreview({ libraries, hud }) {
         // An exit's doorway may open onto the map's edge: the walker stays on the map.
         afterPhysics(context, seconds) {
             if (downFor !== null && (downFor += seconds) > 1.5) { downFor = null; foes.forces.clear(); engine.damage.revive(person.entity); }
+            // The camera leads a moving car and draws back a little at speed; on foot it is hers again.
+            const car = drive.car, view = drive.view();
+            if (car) camera.follow(car, { offset: view.lead, smoothing: .12, snap: false });
+            else if (following !== person.entity) camera.follow(person.entity, { smoothing: .12, snap: false });
+            following = car ?? person.entity;
+            if ((car || view.zoom < .9999) && Math.abs(camera.getView().zoom - ZOOMS[zoom] * view.zoom) > 1e-4 && !ui.isOpen('phone.neume')) camera.setView({ zoom: ZOOMS[zoom] * view.zoom });
             const level = context.engine.active_level, size = level?.definition?.size; if (!size) return;
-            const [x, y] = person.entity.position, r = 12, cx = Math.min(Math.max(x, r), size[0] - r), cy = Math.min(Math.max(y, r), size[1] - r);
-            if (cx !== x || cy !== y) physics.updateBody(person.entity, { position: [cx, cy] });
+            const body = car ?? person.entity, [x, y] = body.position, r = car ? 120 : 12, cx = Math.min(Math.max(x, r), size[0] - r), cy = Math.min(Math.max(y, r), size[1] - r);
+            if (cx !== x || cy !== y) physics.updateBody(body, { position: [cx, cy] });
         }
     });
     // The dressing room's stage is the world: while NEU.ME is open (the game paused) the camera comes in on the walker and
@@ -342,7 +364,7 @@ export async function bootPreview({ libraries, hud }) {
     // A backend that cannot start (no WebGL 2) leaves the old one drawing: its canvas goes back on the page.
     async function switchRenderer(id) { const old = document.getElementById('view'); try { await render.setRenderer(id); } catch (error) { document.getElementById('view').replaceWith(old); throw error; } fit(); return render.renderer_id; }
 
-    let busy = null;
+    let busy = null, following = null;
     const go = async (target, snapshot = null) => {
         if (busy) return busy;
         busy = (async () => {

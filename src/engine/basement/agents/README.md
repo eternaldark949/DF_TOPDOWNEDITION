@@ -56,7 +56,8 @@ agents.getSignal('X/0');                               // 'go' | 'stop' (what th
 agents.getLight('X/0');                                // 'go' | 'amber' | 'stop' (what it shows)
 agents.getWalk('cross4');                              // 'walk' | 'flash' | 'wait'
 agents.agents;                                         // [{name, entity, state: 'driving' | 'walking' | 'waiting'}]
-agents.getStatistics();                                // {made, gone, trips, no_route, ms, agents, by_profile}
+agents.getStatistics();                                // {made, gone, released, trips, no_route, ms, agents, by_profile}
+agents.release(entity);                                // hands one over (a car taken off the street): out of traffic, never removed; its handle, or null
 agents.dispose();                                      // every agent away, the lanes and lights cleared
 readAgents(record);                                    // a map's agents record checked (the Directory does, on load)
 routeTurns(points, { ahead, within, angle });          // [{from, to, side: 'left' | 'right'}] along a way: where a car signals

@@ -82,6 +82,28 @@ export function canHide(a,b){
     return false;
 }
 const boxesMeet=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
+// The pieces not yet painted that stand in a ring of waits (a strongly connected set of two or more, by Tarjan's
+// walk, without recursion): when every piece left waits on another, only these can go on without breaking a wait
+// that is not part of the contradiction.
+function ringPieces(pieces,done){
+    const index=new Map(),low=new Map(),stack=[],on=new Set(),ring=new Set();let next=0;
+    for(const root of pieces){
+        if(done.has(root)||index.has(root))continue;
+        const walk=[[root,0]];index.set(root,next);low.set(root,next++);stack.push(root);on.add(root);
+        while(walk.length){
+            const top=walk[walk.length-1],[v,i]=top;
+            if(i<v.after.length){
+                top[1]++;const w=v.after[i].then;if(done.has(w))continue;
+                if(!index.has(w)){index.set(w,next);low.set(w,next++);stack.push(w);on.add(w);walk.push([w,0]);}
+                else if(on.has(w))low.set(v,Math.min(low.get(v),index.get(w)));
+                continue;
+            }
+            walk.pop();if(walk.length){const u=walk[walk.length-1][0];low.set(u,Math.min(low.get(u),low.get(v)));}
+            if(low.get(v)===index.get(v)){const set=[];let w;do{w=stack.pop();on.delete(w);set.push(w);}while(w!==v);if(set.length>1)for(const q of set)ring.add(q);}
+        }
+    }
+    return ring;
+}
 /**
  * `items` in paint order, kept where they are unless what they fill says otherwise. `solid(item)` is null or
  * `{hulls: [[[x, y], ...], ...], z0, z1, box: [left, top, right, bottom], eye: [x, y]}`: its convex
@@ -117,9 +139,11 @@ export function occlusionOrder(items,{solid=item=>item.solid??null,group=()=>0}=
     const out=[],done=new Set();
     while(out.length<items.length){
         let p=heap.length?pop():null;
-        // Solids that contradict each other (a ring, which only pieces of several footprints can make): the earliest
-        // left that waits on no firm piece goes on, so what a firm piece says still holds; failing that, the earliest.
-        if(!p){let loose=null,any=null;for(const q of pieces)if(!done.has(q)){any??=q;if(!q.firm){loose=q;break;}}p=loose??any;}
+        // Solids that contradict each other (a ring: pieces of several footprints, or people's limbs held in their
+        // body's order): one piece of the ring goes on, the earliest that waits on no firm piece, so what a firm piece
+        // says still holds; failing that, the earliest. Only a piece of the ring itself: a piece merely waiting on the
+        // ring (a lamp's crossarm over the people round its post) keeps waiting, or it would jump under them.
+        if(!p){const ring=ringPieces(pieces,done);let loose=null,any=null;for(const q of pieces)if(ring.has(q)){any??=q;if(!q.firm){loose=q;break;}}p=loose??any??pieces.find(q=>!done.has(q));}
         if(done.has(p))continue;done.add(p);out.push(...p.items);
         for(const {then,firm} of p.after){if(firm)then.firm--;if(--then.need===0&&!done.has(then))push(then);}
     }
