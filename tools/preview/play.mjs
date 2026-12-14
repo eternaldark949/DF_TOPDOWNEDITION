@@ -28,6 +28,7 @@ import { webAudioBackend } from '../../src/engine/basement/audio/index.mjs';
 import { playerState } from '../../src/game/mechanics/player-state.mjs';
 import { gameFlow } from '../../src/game/mechanics/game-flow.mjs';
 import { driving } from '../../src/game/mechanics/driving.mjs';
+import { cars } from '../../src/game/mechanics/cars.mjs';
 import { previewCrew } from './crew.mjs';
 import { dancing, danceFloor } from '../../src/game/mechanics/dancing.mjs';
 import { people } from '../../src/game/mechanics/people.mjs';
@@ -197,7 +198,9 @@ export async function bootPreview({ libraries, hud }) {
         steer: direction => drive?.driving ? drive.aimFrom(direction) : direction,
         holdFire: () => !!drive?.driving && !drive.ready });
     // Her driving (driving.mjs): E or USE beside a car gets her in, the stick or keys drive, Space or HAND BRAKE locks the rear.
-    const drive = driving({ engine, entity: person.entity, agents: () => engine.active_level?.agents ?? null });
+    // Every car under one id (cars.mjs): her own is the car with her `own_car` id, on its map like the rest.
+    const fleet = cars({ engine }); globalThis.previewCars = fleet;
+    const drive = driving({ engine, entity: person.entity, agents: () => engine.active_level?.agents ?? null, cars: fleet });
     globalThis.previewDriving = drive;
     // A crash shakes the view (unless motion is reduced) and buzzes the pad or the phone, as classic's crunch did.
     const crashBuzz = impactHaptics(controls.gamepad);

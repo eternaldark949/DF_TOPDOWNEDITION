@@ -13,7 +13,8 @@
 //         the car rolls on to a stop where it is.
 //   view  at the wheel the camera draws back (`wheel_zoom`), leads the car the way it moves and draws back a little
 //         more at speed (`view()`).
-//   her car  her own car waits on `own_car.map` at its place, and stays where she leaves it while she is away.
+//   her car  her own car is the car whose id is `own_car` (cars.mjs): a car on its map like any other, which
+//            stands where she leaves it.
 //   skids the rear tyres mark the road while they slide, lock under hard braking or drag on the handbrake (`skids`).
 //   crashes her car meeting anything hard enough crunches and shakes (`crash`); someone with health it hits fast is hurt
 //         and thrown, someone on foot without (a passer-by) is knocked aside; a car that hits her on foot hurts her.
@@ -45,28 +46,23 @@ export function readDriving(record, where = 'driving') {
     }
     if (typeof record.skids.color !== 'string') throw new TypeError(`${where}.skids.color is a colour`);
     if (typeof record.crashes.sound !== 'string') throw new TypeError(`${where}.crashes.sound names a sound`);
-    const own = record.own_car;
-    if (own) {
-        if (typeof own.map !== 'string' || typeof own.template !== 'string') throw new TypeError(`${where}.own_car needs a map and a template`);
-        if (!Array.isArray(own.at) || own.at.length !== 2 || !own.at.every(Number.isFinite)) throw new TypeError(`${where}.own_car.at is [x, y]`);
-        if (!Number.isFinite(own.rotation ?? 0)) throw new TypeError(`${where}.own_car.rotation is a number`);
-    }
+    if (record.own_car !== undefined && typeof record.own_car !== 'string') throw new TypeError(`${where}.own_car is her car's id`);
     return record;
 }
 
 /**
  * Her driving on `engine`, for the player `entity`. `agents()` is the street life of the map she is on, or null (a car
- * taken off its street is released from it). Registers the system `driving` (the camera's lead, her own car on its map,
- * the drive ended when a map is left) and the UI value `driving` (`{at_wheel, on_foot, use_label, prompt}`).
+ * taken off its street is released from it); `cars` (cars.mjs) finds her own car by its id. Registers the system
+ * `driving` (the camera's lead, the drive ended when a map is left) and the UI value `driving` (`{at_wheel, on_foot, use_label, prompt}`).
  * Returns `{near(), enter(car), exit(), drive(input), view(), car, own_car, driving, on}`; `on` hears `entered`
  * (`{car, taken}`), `exited` (`{car}`), `exit_blocked` (`{car}`), `crash` (`{car, with, strength, at, shake}`: a knock hard
  * enough to crunch, `shake` the camera's in logical pixels), `hit` and `knocked` (`{car, target, strength}`).
  */
-export function driving({ engine, entity, record = 'driving:drive', agents = () => null }) {
+export function driving({ engine, entity, record = 'driving:drive', agents = () => null, cars = null }) {
     const D = readDriving(engine.directory.assets.getResource(record), record), physics = engine.basement.physics;
     const listeners = new Map();
     const emit = (event, packet) => { for (const fn of [...(listeners.get(event) ?? [])]) fn(packet); };
-    const state = { car: null, lead: [0, 0], zoom: 1, own: null, own_pose: null, near: null, skid: null, crunch: 0, hits: new Map(), clock: 0 };
+    const state = { car: null, lead: [0, 0], zoom: 1, near: null, skid: null, crunch: 0, hits: new Map(), clock: 0 };
     const S = D.seating, riders = new Map();   // (who sits in her car: {seat, lean, target, angle, previous, limited}; she is seat 0)
 
     /** A car's half length and half width, as it stands (its collision box, already at its scale). */
@@ -227,15 +223,6 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
     /** Where the camera should look: `{lead: [x, y]}` ahead of the car, and `zoom`, the share of the zoom to keep at its speed. */
     const view = () => ({ lead: [...state.lead], zoom: state.zoom });
 
-    function placeOwnCar(level_id) {
-        const own = D.own_car; state.own = null;
-        if (!own || level_id !== own.map) return;
-        const pose = state.own_pose ?? { position: own.at, rotation: own.rotation ?? 0 };
-        const look = engine.directory.assets.resolveTemplate(own.template)?.look;
-        state.own = engine.createEntity({ template: own.template, position: pose.position, rotation: pose.rotation, ...(look && own.look ? { look: { ...look, values: { ...look.values, ...own.look } } } : {}) });
-        state.own.set('own_car', true); if (own.label) state.own.set('label', own.label);
-    }
-
     /** The rear tyres' marks: a streak from where each rear wheel was to where it is, every `every` s while they skid. */
     function skids(seconds) {
         const car = state.car, K = D.skids; if (!car) return;
@@ -294,11 +281,9 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
 
     engine.registerSystem('driving', {
         attach(context) { context.defer(physics.on('contactBegin', contact)); },
-        levelEntered(context, level) { placeOwnCar(level?.level_id); },
         levelLeaving() {
             if (state.car && !exit({ force: true })) { for (const person of riders.keys()) show(person, true); riders.clear(); state.car = null; }
-            if (state.own && !state.own.destroyed) state.own_pose = { position: [...state.own.position], rotation: state.own.rotation };
-            state.own = null; state.lead = [0, 0]; state.zoom = 1;
+            state.lead = [0, 0]; state.zoom = 1;
         },
         afterPhysics(context, seconds) {
             state.clock += seconds; skids(seconds); poseRiders(seconds);
@@ -340,8 +325,8 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
         get aim_limited() { return !!her()?.limited; },
         get car() { return state.car; },
         get driving() { return !!state.car; },
-        /** Her own car on this map, or null. */
-        get own_car() { return state.own && !state.own.destroyed ? state.own : null; },
+        /** Her own car (the car with the record's `own_car` id), when it stands near her on this map; else null. */
+        get own_car() { return D.own_car && cars ? cars.find(D.own_car) : null; },
         on(event, fn) { if (!listeners.has(event)) listeners.set(event, new Set()); listeners.get(event).add(fn); return () => listeners.get(event).delete(fn); }
     };
 }
