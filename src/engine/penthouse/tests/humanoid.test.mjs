@@ -350,3 +350,37 @@ test('out of sight its rig rests: its feet let go, its clips wait, and back in s
     assert.equal(planted().length, 2, 'back in sight, it stands on both feet again');
     assert.ok(person.rig.getClock().time > clock, 'and its clip runs on');
 });
+
+test('it performs a whole-body clip over its own layers, its feet free, on a clock the caller keeps, and fades it out', () => {
+    const p = world(), person = new humanoid(p, { position: [0, 0] });
+    // a spin on the spot through the root joint, with a kick of the right leg: a dance any game could hand it
+    person.rig.addClip({ clip_id: 'spin', duration: 2, tracks: [
+        { joint: 'root', channel: 'rotation', keys: [{ time: 0, value: 0 }, { time: .5, value: 1.5708 }, { time: 1, value: 3.1416 }, { time: 1.5, value: 4.7124 }, { time: 2, value: 6.2832 }] },
+        { joint: 'hip_r', channel: 'pitch', keys: [{ time: 0, value: -1.5708 }, { time: 1, value: -.6 }, { time: 2, value: -1.5708 }] }
+    ] });
+    steps(p, person, 40);
+    assert.ok(person.rig.getIkGoals().plant_foot_r, 'standing, its feet are planted');
+    person.perform('spin', { time: .5, fade: 0 });
+    steps(p, person, 1);
+    assert.equal(person.performance, 'spin');
+    assert.equal(person.rig.getIkGoals().plant_foot_r, undefined, 'performing, its feet are free');
+    assert.deepEqual(person.rig.getState().layers.perform.mask.sort(), ['hip_r', 'root']);
+    // the caller's clock: handed a time each step, it plays there
+    person.perform('spin', { time: 1 }); steps(p, person, 1);
+    assert.ok(Math.abs(person.rig.getClock('perform').time - (1 + 1 / 60)) < 1e-9);
+    const torso = person.rig.getJoint('torso').rotation;
+    assert.ok(Math.abs(Math.abs(torso) - Math.PI) < .15, `half way round, the whole body faces back (${torso})`);
+    const foot = person.rig.getJoint('foot_r').position, rest = person.rig.getJoint('foot_l').position;
+    assert.ok(gap(foot, [0, 0]) > gap(rest, [0, 0]) + 10, 'the kick carries the foot out, unheld');
+    assert.equal(person.rig.getState().layers.perform.order, -5, 'over its own layers, under a game layer at 0');
+    assert.throws(() => person.perform('nothing'), /Unknown performance clip/);
+    person.stopPerforming({ fade: .2 });
+    steps(p, person, 6);
+    assert.equal(person.performance, 'spin', 'fading out');
+    assert.ok(person.rig.getState().layers.perform.weight < 1);
+    steps(p, person, 20);
+    assert.equal(person.performance, null);
+    assert.equal(person.rig.getState().layers.perform, undefined);
+    steps(p, person, 30);
+    assert.ok(person.rig.getIkGoals().plant_foot_r, 'its feet plant again where they are');
+});

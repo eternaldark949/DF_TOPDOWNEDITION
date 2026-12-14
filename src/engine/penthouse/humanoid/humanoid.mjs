@@ -15,14 +15,15 @@ import * as reach from './reach.mjs';
 import * as walking from './walk.mjs';
 import * as steering from './steer.mjs';
 import * as feet from './feet.mjs';
+import * as acts from './perform.mjs';
 
 export { bodyValues } from './body.mjs';
 
 const strip = ({ kind, ...data }) => data;
 // Its own layers blend in this order, all before any layer a game plays over it (order 0: a weapon's hold, a strike)
 // however often one stops and starts again: the walk, its pace, the stance, the side step (arms out, hips square), the stride's
-// turn, the shoulders' lead.
-const ORDER = Object.freeze({ base: -60, pace: -50, stance: -40, side: -35, step: -30, lead: -10 });
+// turn, the shoulders' lead, and a performance over them all (a dance: still under a game's own layers).
+const ORDER = Object.freeze({ base: -60, pace: -50, stance: -40, side: -35, step: -30, lead: -10, perform: -5 });
 
 export class humanoid {
     // What its parts share, handed to each (the parts never call each other): the world, its entity and rig, the layer
@@ -35,7 +36,8 @@ export class humanoid {
         arms: new Set(), raised: { reach: new Set(), physical: new Set() }, lifts: new Set(),
         kit: null, tempo: null, clock: null,
         directional: false, stepAxis: null, stepWeight: 0, steer: null,
-        stance: { clip: null, fade: .2, weight: 0, restep: [], wait: 0 }, planted: []
+        stance: { clip: null, fade: .2, weight: 0, restep: [], wait: 0 }, planted: [],
+        perform: { clip: null, speed: 1, weight: 0, out: 0 }
     };
 
     /**
@@ -90,7 +92,10 @@ export class humanoid {
         const s = this.#s;
         // Out of sight its rig rests (the physics rigs' view): nothing here would be seen, so its feet let go and it waits.
         if (s.physics.rigs.isResting(s.entity)) { feet.letGo(s); return this; }
-        const free = feet.freeFeet(s);
+        // A performance frees the feet (its clip moves the legs); they plant again where they are once it has faded out.
+        const dancing = acts.performing(s);
+        if (dancing) feet.letGo(s);
+        const free = dancing ? null : feet.freeFeet(s);
         steering.stride(s, walking.walk(s)); feet.standing(s); steering.steer(s); feet.plant(s, free);
         return this;
     }
@@ -103,6 +108,18 @@ export class humanoid {
     stand(clip, { fade = .2 } = {}) { feet.stand(this.#s, clip, fade); return this; }
     /** The stance clip it stands in when still, or null. */
     get stance() { return this.#s.stance.clip; }
+
+    /**
+     * Plays `clip` (one of its rig's clips) over its own layers on a `perform` layer: a dance, an emote, a gesture.
+     * It fades in from the pose it is in over `fade` s, and its feet let go while it plays, so the clip moves the legs
+     * (and the `root` joint turns or bobs it all, a spin on the spot). Called again with the clip it plays, it carries on;
+     * `time` (seconds into the clip, counting every loop) puts its clock there, so a caller can keep it on a beat.
+     */
+    perform(clip, { fade = .25, speed = 1, time = null } = {}) { acts.perform(this.#s, clip, { fade, speed, time }); return this; }
+    /** Fades the performance out over `fade` s; its feet plant again where they are once it has gone. */
+    stopPerforming({ fade = .3 } = {}) { acts.stopPerforming(this.#s, fade); return this; }
+    /** The clip it performs (also while it fades out), or null. */
+    get performance() { return this.#s.perform.clip; }
 
     /** The clip it walks in (its locomotion's `walk`): while the base layer plays it, it walks, and the layer's clock is its steps. */
     get walk_clip() { return this.#s.kit.locomotion.walk; }
