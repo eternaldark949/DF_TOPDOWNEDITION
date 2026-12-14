@@ -11,7 +11,7 @@ import { driving, readDriving } from '../driving.mjs';
 
 const read = name => JSON.parse(readFileSync(new URL(`../../data/libraries/${name}.json`, import.meta.url), 'utf8'));
 async function lot({ released = null } = {}) {
-    const registry = createEngineRegistry({ libraries: ['traffic', 'driving'].map(read) });
+    const registry = createEngineRegistry({ libraries: ['traffic', 'driving', 'sounds'].map(read) });
     const engine = new gameEngine({ asset_library: registry, schedule_frame: null, ui: false });
     engine.registerLevel('lot', class extends gameLevel {}); engine.registerLevel('sdc', class extends gameLevel {});
     await engine.loadLevel('lot'); engine.start();
@@ -76,5 +76,31 @@ test('her own car waits on its map, where she left it', async () => {
     assert.ok(!drive.driving, 'a map left ends the drive');
     await engine.loadLevel('sdc');
     assert.ok(Math.hypot(drive.own_car.position[0] - there[0], drive.own_car.position[1] - there[1]) < 60, 'back where she left it');
+    engine.dispose();
+});
+
+test('a handbrake turn at speed slides the tail out and marks the road', async () => {
+    const { engine, car, drive, run } = await lot();
+    drive.enter(car);
+    run(2, { move: [0, -1] });
+    assert.equal(engine.decals.count, 0, 'a clean line leaves no marks');
+    run(1, { move: [1, 0], handbrake: true });
+    assert.ok(Math.abs(car.angular_velocity) > 1.5 || Math.abs(car.rotation) > 1, `the tail came round (${car.rotation})`);
+    assert.ok(engine.decals.count >= 4, `tyre marks (${engine.decals.count})`);
+    engine.dispose();
+});
+
+test('crashes: a wall crunches and shakes, someone with health is hurt, a passer-by is knocked aside', async () => {
+    const { engine, car, drive, run } = await lot();
+    const crashes = [], hits = [], knocks = [];
+    drive.on('crash', c => crashes.push(c)); drive.on('hit', h => hits.push(h)); drive.on('knocked', k => knocks.push(k));
+    const ganger = engine.createEntity({ kind: 'character', position: [700, 0], collision_shape: { shape_type: 'circle', radius: 14 }, data: { health: 100, max_health: 100 } });
+    const walker = engine.createEntity({ kind: 'character', position: [1500, 20], collision_shape: { shape_type: 'circle', radius: 14 } });
+    engine.createEntity({ kind: 'static', position: [2600, 0], collision_shape: { shape_type: 'box', dimensions: [60, 800] } });
+    drive.enter(car);
+    run(4.5, { move: [0, -1] });
+    assert.ok(hits.length >= 1 && ganger.get('health') < 100, `the ganger was hurt (${ganger.get('health')})`);
+    assert.ok(knocks.length >= 1 || Math.hypot(walker.position[0] - 1500, walker.position[1] - 20) > 40, 'the passer-by was knocked aside');
+    assert.ok(crashes.some(c => c.shake >= 2 && c.strength > 150), `a crunch with a shake (${crashes.map(c => Math.round(c.strength))})`);
     engine.dispose();
 });

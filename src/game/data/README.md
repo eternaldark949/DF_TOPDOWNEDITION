@@ -405,3 +405,15 @@ are the source; edit them, not the classic data.
   by `zoom_span` 0.25 to no less than `zoom_floor` 0.75 (classic's CAM_ZOOM). `own_car`: her car, a `template` (`traffic:lady_blackmark`, the Lady Blackmark V1) with optional
   `look` values over its own, waiting on `map` (`sdc`) at `at` facing `rotation` (on the Silver Queen's
   forecourt, nose to the street), its `label` shown in the prompt.
+  `handling` also carries the two-axle tyres: `tyre_model` `two_axle`, `front_grip` and `rear_grip` 1,
+  `cornering_stiffness` 12, `max_lateral_acceleration` 800, `load_transfer` 0.3 at `load_rate` 5, and classic's
+  handbrake (`handbrake_braking` 0.2 of the brakes, `handbrake_grip` 0.3 of the rear grip) and `power_oversteer`
+  0.3 (throttle at full lock takes this share of the rear grip, classic's 0.2). `skids`, tyre marks at the rear
+  wheels: laid while the rear slides faster than `slide` 160 a second, under the handbrake above `handbrake_speed`
+  150, or braking hard above `brake_speed` 450; a mark every `every` 0.08 s, `width` 12, `inset` 14 in from the
+  car's sides, in `color`, kept `seconds` 25. `crashes`: a contact faster than `crunch_speed` 150 plays `sound`
+  (`sounds:crunch`) loud by `crunch_full` 900, at most every `crunch_gap` 0.15 s, and shakes the camera
+  `shake_per_speed` 0.012 a unit a second between `shake_min` 2 and `shake_max` 12; a person with health hit above
+  `hit_speed` 360 takes `damage_per_speed` 0.055 a unit a second (kind `vehicle`, pushed by `push_share` 0.5 of
+  the car's speed, once per `grace` 0.33 s); a walker without health hit above `knock_speed` 250 is shoved and
+  stopped for `knock_seconds` 1.2; on foot, a car hitting her above `run_over_speed` 240 does `run_over_damage` 10.
