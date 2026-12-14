@@ -353,3 +353,37 @@ test('walking round a round pillar made of straight pieces slides all the way ro
         assert.ok(turned > Math.PI * 2, `pieces of ${piece}: went round ${turned} rad`);
     }
 });
+test('a still cloth rests, carried whole on its owner, and wakes when its owner moves, it is struck or wind reaches it', () => {
+    const p = new physicsSystem(), actor = p.createEntity({ kind: 'character', position: [0, 0] });
+    const cloth = p.createCloth({ owner: actor, points: [[0, 0], [-10, 0], [-20, 0]], anchors: [0], edges: [[0, 1], [1, 2]], settle: 4 });
+    const fixed = p.createCloth({ owner: actor, name: 'flag', points: [[0, 0], [-10, 0]], anchors: [0], edges: [[0, 1]], settle: 4, rest: false });
+    assert.throws(() => p.createCloth({ points: [[0, 0]], rest: { speed: 1 } }), /rest needs an owner/);
+    assert.throws(() => p.createCloth({ owner: actor, name: 'x', points: [[0, 0]], rest: { slow: 1 } }), /rest is false or/);
+    step(p, 10); assert.equal(p.isClothResting(cloth), false, 'it does not rest at once');
+    step(p, 60); assert.equal(p.isClothResting(cloth), true, 'still for half a second, it rests');
+    assert.equal(p.isClothResting(fixed), false, 'rest: false keeps it simulated');
+    const joints = p.getStatistics().active_movers; step(p);
+    assert.ok(p.getStatistics().active_movers <= joints, 'its points are out of the step');
+    actor.setRotation(Math.PI / 2); step(p);   // turned in place: carried whole, it turns with its owner
+    assert.equal(p.isClothResting(cloth), true); close(p.getClothState(cloth)[2].position[1], -20, 1e-6);
+    actor.setPosition([30, 0]); step(p);   // its anchor goes faster than its rest speed: it wakes, from where it was carried
+    assert.equal(p.isClothResting(cloth), false); close(p.getClothState(cloth)[2].position[0], 30, 0.5);
+    step(p, 120); assert.equal(p.isClothResting(cloth), true); close(p.getClothState(cloth)[2].position[1], -20, 0.3);
+    p.fetchBody(p.getClothState(cloth)[2].body_id).applyImpulse([0.5, 0]); step(p, 2);
+    assert.equal(p.isClothResting(cloth), false, 'struck, it wakes');
+    step(p, 120); assert.equal(p.isClothResting(cloth), true);
+    const copy = new physicsSystem(); copy.loadPhysicsState(p.savePhysicsState());
+    assert.equal(copy.isClothResting(cloth), true, 'it saves resting');
+    p.setClothWind(cloth, [5, 0]); step(p); assert.equal(p.isClothResting(cloth), false, 'wind wakes it');
+});
+test('a cloth on someone out of view rests at once, wiggle and all, and wakes back in view', () => {
+    const p = new physicsSystem(), actor = p.createEntity({ kind: 'character', position: [0, 0] });
+    p.rigs.createRig(actor, { definition: { rig_id: 'one', joints: [{ name: 'root' }] } });
+    const cloth = p.createCloth({ owner: actor, points: [[0, 0], [-10, 0]], anchors: [0], edges: [[0, 1]], wiggle: { force: 50 } });
+    step(p, 120); assert.equal(p.isClothResting(cloth), false, 'a wiggling cloth never rests in view');
+    p.rigs.setView({ left: 100, top: 100, right: 200, bottom: 200 }); step(p);
+    assert.equal(p.isClothResting(cloth), true, 'out of view it rests');
+    const before = p.getClothState(cloth)[1].position; actor.setPosition([40, 0]); step(p); const after = p.getClothState(cloth)[1].position;
+    close(after[0] - before[0], 40, 1e-6); close(after[1], before[1], 1e-6); assert.equal(p.isClothResting(cloth), true, 'and is carried whole as its owner goes');
+    p.rigs.setView(null); step(p); assert.equal(p.isClothResting(cloth), false, 'back in view it wakes');
+});

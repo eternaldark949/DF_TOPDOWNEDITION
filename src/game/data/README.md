@@ -432,6 +432,30 @@ are the source; edit them, not the classic data.
   the DJ booth (800, 150), in outfits and wigs without trains or long hair (a dancer in the Crimson's train costs 0.8 ms
   a step, the ponytail 0.75; the ones listed cost 0.05 to 0.3), changing move every 8 to 16 beats. Its music has
   `bpm` 140, so the floor dances at 140.
+- `libraries/people.json`: the game's named people, read by `src/game/mechanics/people.mjs`. `cast` (`kind: cast`): each person by id
+  (snake_case of their classic name; ids are kept in saves and scenes, never rename one): `name`, `colour` (classic's speaker colour),
+  `temperament` (the mood a line falls back on, classic's CHARACTER_TEMPERAMENT, else `neutral`), `talk` (true for classic's talkers:
+  Anavia, Mirabel, Barista Ren, the Bartender, Dr. Yin), then either `crew` (a crew member, dressed from `crew:crew`) or a body: `body`
+  (`engine:body_female`, `_male` or `_androgynous`), `build`, `skin` and `wear` (wardrobe garments with values, converted from classic's
+  cast.json appearances; an android's `skin` is its finish's colour and it carries `android: true`). `expressions` (`kind: expressions`):
+  `moods`, classic's 13 faces plus `neutral` (`brow {lift, tilt, arch, raise}`, `lids {top, bottom}`, `gaze {x, y}`,
+  `mouth {curve, open, width, smirk}`, `blush`). `moods` (`kind: mood_rules`): classic's inferMood as `rules`, the first whose tests all
+  hold picks its `mood` (`words`: one of these words; `ends`, `starts`, `has`: text or a list of it; `max_words`). `settings`
+  (`kind: people_settings`): the body `template`, posts (`drift` 7, `settle` 0.7 s, `retry` 2.5 s: classic's), `walk` 60 and `run` 140 a
+  second, `arrive` 4, `turn_speed` 8, `stuck` 3 s (a walk that gains less than `arrive` in that long is blocked) and `talk_reach` 60.
+- `libraries/emotes.json`: the people's emotes besides the dances, written by `tools/emote-clips.mjs` (edit the poses there and run it).
+  `emotes` (`kind: emote_set`): `fade`, and `emotes`, each `{id, label, icon, kind, clip}`; `kind` is `once` (wave, nod, shrug, laugh,
+  point, clap: played through, then they stand again) or `hold` (classic's `arms_crossed`, `hands_on_hips`, `lean` (lean_rail) and
+  `polish`, and `sit`: lasting until stopped or until they walk). `clips` (`kind: clip_set`): their clips, `emote_<id>`, in seconds. The
+  wave, nod, shrug, laugh, point, clap, lean and sit are new; classic had only the held poses, as still pictures.
+- A map's `people` resource (`kind: people`, `<map>:people`): `placements`, each `{cast, at, face, emote, hours}`, classic's layout NPCs; `emote` is a dance or an emote they keep
+  up at their post (classic's appearance `pose`: the Bartender, Ren, Chef Koda and Chef Amara polish, Dr. Yin crosses her arms, the guards stand
+  hands on hips).
+  `hours: [from, to]` ("HH:MM", round midnight when `to` is earlier) is a shift on the world's clock: the person is there only then, and one
+  person may have several placements as long as their hours do not overlap. `arrive` and `leave` name the spots a shift starts and ends at
+  (the door). Shifts so far: Ren 07:00 to 23:00 and Chef Koda 07:00 to 22:00 at the café, the Bartender 20:00 to 05:00 at the club (made up:
+  classic kept them there all day).
+  A map's `spots` resource (`kind: spots`, `<map>:spots`): `spots`, named places `{at, face}` the people and the scenes walk to.
 - `libraries/crew.json`: `crew` (`kind: crew`), her crew, classic's permanent teammates (GameEngine.teammates, entities/npc.js,
   CONFIG.COMPANION), read by `src/game/mechanics/crew.mjs`. `team` (`player`, hers: their rounds never hurt her or each
   other), `home` (`apt_949`: the downed are back there). `members`: `victoria`, `yenna`, `sabrina`, `max`, `josh`, each

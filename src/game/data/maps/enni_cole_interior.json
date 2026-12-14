@@ -2,6 +2,11 @@
   "library_id": "enni_cole_interior",
   "description": "Enni Cole: the map, its floor textures and materials. Its furniture is still to be built as data.",
   "resources": {
+    "people": {"kind": "people", "placements": [
+      {"cast": "valentina", "at": [755, 1238], "face": -1.570796},
+      {"cast": "model_kira", "at": [330, 1180], "face": -1.570796},
+      {"cast": "concierge_lux", "at": [1665, 975], "face": 3.141593}
+    ]},
     "map": {
       "kind": "map",
       "audio": {"reverb": "sounds:reverb_hall", "footsteps": "sounds:footsteps", "floor": "wood"},
