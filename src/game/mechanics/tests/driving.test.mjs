@@ -63,6 +63,24 @@ test('the stick points where the car should go: it turns that way, and hauled ba
     engine.dispose();
 });
 
+test('a stick behind a standing car backs it up, its tail toward the stick, without fishtailing', async () => {
+    const { engine, car, drive, run } = await lot();
+    drive.enter(car);
+    const toward = Math.PI - .4;   // (behind the car and a little to one side, as off a kerb or a wall)
+    let side = 0, flips = 0, last = 0;
+    for (let i = 0; i < 4 * 60; i++) {
+        drive.drive({ move: [Math.cos(toward), Math.sin(toward)], analog: true }); engine.updateState();
+        const a = car.rotation, [vx, vy] = car.linear_velocity, w = car.angular_velocity ?? 0;
+        side = Math.max(side, Math.abs(-vx * Math.sin(a) + vy * Math.cos(a)));
+        if (Math.abs(w) > .3 && Math.sign(w) !== last) { if (last) flips++; last = Math.sign(w); }
+    }
+    assert.ok(side < 60 && flips === 0, `no fishtail (slid ${side} u/s sideways, ${flips} swings)`);
+    assert.ok(car.motor.getSpeed() < -200, `backing up (${car.motor.getSpeed()})`);
+    const tail = Math.atan2(Math.sin(car.rotation + Math.PI - toward), Math.cos(car.rotation + Math.PI - toward));
+    assert.ok(Math.abs(tail) < .25, `its tail on the stick (${tail})`);
+    engine.dispose();
+});
+
 test('her own car waits on its map, where she left it', async () => {
     const { engine, drive } = await lot();
     await engine.loadLevel('sdc');

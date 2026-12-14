@@ -32,7 +32,8 @@
     "full_lock_push": 0.6,
     "yaw_damp": 0.08,
     "haul_back": 1.9,
-    "reverse_below": 30
+    "reverse_below": 30,
+    "reverse_lock": 0.6
    },
    "camera": {
     "lead": 0.4,
