@@ -14,6 +14,9 @@
 //   view  at the wheel the camera draws back (`wheel_zoom`), leads the car the way it moves and draws back a little
 //         more at speed (`view()`).
 //   her car  her own car waits on `own_car.map` at its place, and stays where she leaves it while she is away.
+//   skids the rear tyres mark the road while they slide, lock under hard braking or drag on the handbrake (`skids`).
+//   crashes her car meeting anything hard enough crunches and shakes (`crash`); someone with health it hits fast is hurt
+//         and thrown, someone on foot without (a passer-by) is knocked aside; a car that hits her on foot hurts her.
 
 const number = (value, where, min = 0) => { if (!(Number.isFinite(value) && value >= min)) throw new TypeError(`${where} is a number >= ${min}`); return value; };
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -26,12 +29,16 @@ export function readDriving(record, where = 'driving') {
     const fields = {
         handling: ['max_speed', 'reverse_speed', 'acceleration', 'braking', 'max_steering', 'steering_rate', 'lateral_grip', 'drag', 'wheel_base_share'],
         stick: ['light_lock', 'full_lock_push', 'yaw_damp', 'haul_back', 'reverse_below'],
-        camera: ['lead', 'lead_ease', 'wheel_zoom', 'zoom_span', 'zoom_floor']
+        camera: ['lead', 'lead_ease', 'wheel_zoom', 'zoom_span', 'zoom_floor'],
+        skids: ['slide', 'brake_speed', 'handbrake_speed', 'every', 'width', 'inset', 'seconds'],
+        crashes: ['crunch_speed', 'crunch_full', 'crunch_gap', 'shake_min', 'shake_max', 'shake_per_speed', 'hit_speed', 'damage_per_speed', 'push_share', 'grace', 'knock_speed', 'knock_seconds', 'run_over_speed', 'run_over_damage']
     };
     for (const [group, names] of Object.entries(fields)) {
         if (!record[group]) throw new TypeError(`${where}.${group} is missing`);
         for (const name of names) number(record[group][name], `${where}.${group}.${name}`);
     }
+    if (typeof record.skids.color !== 'string') throw new TypeError(`${where}.skids.color is a colour`);
+    if (typeof record.crashes.sound !== 'string') throw new TypeError(`${where}.crashes.sound names a sound`);
     const own = record.own_car;
     if (own) {
         if (typeof own.map !== 'string' || typeof own.template !== 'string') throw new TypeError(`${where}.own_car needs a map and a template`);
@@ -46,13 +53,14 @@ export function readDriving(record, where = 'driving') {
  * taken off its street is released from it). Registers the system `driving` (the camera's lead, her own car on its map,
  * the drive ended when a map is left) and the UI value `driving` (`{at_wheel, on_foot, use_label, prompt}`).
  * Returns `{near(), enter(car), exit(), drive(input), view(), car, own_car, driving, on}`; `on` hears `entered`
- * (`{car, taken}`), `exited` (`{car}`) and `exit_blocked` (`{car}`).
+ * (`{car, taken}`), `exited` (`{car}`), `exit_blocked` (`{car}`), `crash` (`{car, with, strength, at, shake}`: a knock hard
+ * enough to crunch, `shake` the camera's in logical pixels), `hit` and `knocked` (`{car, target, strength}`).
  */
 export function driving({ engine, entity, record = 'driving:drive', agents = () => null }) {
     const D = readDriving(engine.directory.assets.getResource(record), record), physics = engine.basement.physics;
     const listeners = new Map();
     const emit = (event, packet) => { for (const fn of [...(listeners.get(event) ?? [])]) fn(packet); };
-    const state = { car: null, lead: [0, 0], zoom: 1, own: null, own_pose: null, near: null };
+    const state = { car: null, lead: [0, 0], zoom: 1, own: null, own_pose: null, near: null, skid: null, crunch: 0, hits: new Map(), clock: 0 };
 
     /** A car's half length and half width, as it stands (its collision box, already at its scale). */
     function size(car) {
@@ -86,15 +94,15 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
         if (state.car || !car || car.destroyed || !car.motor) return false;
         const taken = !!agents()?.release(car);
         const [hl, hw] = size(car), H = D.handling;
-        car.motor.assembleVehicle({ max_speed: H.max_speed, reverse_speed: H.reverse_speed, acceleration: H.acceleration, braking: H.braking,
-            max_steering: H.max_steering, steering_rate: H.steering_rate, lateral_grip: H.lateral_grip, drag: H.drag, wheel_base: 2 * hl * H.wheel_base_share });
+        const { wheel_base_share, ...motor } = H;
+        car.motor.assembleVehicle({ ...motor, wheel_base: 2 * hl * wheel_base_share });
         car.motor.realignSteering(); car.motor.setHandbrake(0); car.motor.brakeVehicle(0); car.motor.accelerateVehicle(0);
         entity.motor?.setMovement?.([0, 0]);
         // (the driver's seat: classic's seating, a sixth of the length forward and most of the way to the left side)
         car.attach(entity, { at: [hl * 2 * .175, -hw * .72] });
         show(entity, false);
         car.set('driver', 'player');
-        state.car = car; state.near = null;
+        state.car = car; state.near = null; state.skid = null;
         emit('entered', { car, taken });
         return true;
     }
@@ -109,7 +117,7 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
         // nobody at the wheel: it rolls on and comes to a stop where it is
         car.motor.realignSteering(); car.motor.accelerateVehicle(0); car.motor.setHandbrake(0); car.motor.brakeVehicle(.25);
         car.set('driver', null);
-        state.car = null;
+        state.car = null; state.skid = null;
         emit('exited', { car });
         return true;
     }
@@ -158,7 +166,64 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
         state.own.set('own_car', true); if (own.label) state.own.set('label', own.label);
     }
 
+    /** The rear tyres' marks: a streak from where each rear wheel was to where it is, every `every` s while they skid. */
+    function skids(seconds) {
+        const car = state.car, K = D.skids; if (!car) return;
+        const v = car.linear_velocity, f = [Math.cos(car.rotation), Math.sin(car.rotation)], speed = Math.abs(v[0] * f[0] + v[1] * f[1]);
+        const slide = Math.abs(car.motor.axles?.rear_slip ?? (-v[0] * f[1] + v[1] * f[0])), inputs = car.motor.inputs;
+        const level = Math.max(slide > K.slide ? Math.min(1, (slide - K.slide) / K.slide + .4) : 0,
+            inputs.handbrake > 0 && speed > K.handbrake_speed ? .8 : 0, inputs.brake > .8 && speed > K.brake_speed ? .7 : 0);
+        if (!level) { state.skid = null; return; }
+        const [hl, hw] = size(car), x = -hl * D.handling.wheel_base_share, y = hw - K.inset;
+        const wheels = [car.toWorld([x, -y]), car.toWorld([x, y])];
+        if (!state.skid) { state.skid = { wheels, t: 0 }; return; }
+        if ((state.skid.t += seconds) < K.every) return;
+        const from = state.skid.wheels, mid = [(from[0][0] + wheels[1][0]) / 2, (from[0][1] + wheels[1][1]) / 2];
+        const line = (a, b) => ({ shape: 'line', points: [[a[0] - mid[0], a[1] - mid[1]], [b[0] - mid[0], b[1] - mid[1]]], stroke: K.color, line_width: K.width, alpha: level });
+        engine.decals?.add({ position: mid, steps: [line(from[0], wheels[0]), line(from[1], wheels[1])], seconds: K.seconds });
+        state.skid = { wheels, t: 0 };
+    }
+    /** A contact that began this step: her car meeting something, or a car meeting her on foot. */
+    function contact({ body_a, body_b, world_point, normal, relative_velocity, sensor_only }) {
+        if (sensor_only) return;
+        const C = D.crashes, a = physics.elements.getEntityForBody(body_a), b = physics.elements.getEntityForBody(body_b);
+        const strength = Math.abs((relative_velocity?.[0] ?? 0) * normal[0] + (relative_velocity?.[1] ?? 0) * normal[1]);
+        const car = state.car, at = world_point ?? null;
+        if (car && (a === car || b === car)) {
+            const other = a === car ? b : a;
+            if (strength >= C.crunch_speed && state.clock - state.crunch >= C.crunch_gap) {
+                state.crunch = state.clock;
+                engine.audio?.playSound(C.sound, { at: at ?? car.position, volume: Math.min(1, strength / C.crunch_full) });
+                emit('crash', { car, with: other, strength, at, shake: Math.min(C.shake_max, C.shake_min + strength * C.shake_per_speed) });
+            }
+            if (!other || other === entity || other.destroyed || other.kind !== 'character') return;
+            const last = state.hits.get(other); if (last !== undefined && state.clock - last < C.grace) return;
+            const away = [other.position[0] - car.position[0], other.position[1] - car.position[1]], d = Math.hypot(...away) || 1, direction = [away[0] / d, away[1] / d];
+            if (Number.isFinite(other.get('health')) && strength >= C.hit_speed) {
+                state.hits.set(other, state.clock);
+                engine.damage?.damage(other, { amount: strength * C.damage_per_speed, kind: 'vehicle', from: entity, at, direction, push: strength * C.push_share, grace: false });
+                emit('hit', { car, target: other, strength });
+            } else if (!Number.isFinite(other.get('health')) && strength >= C.knock_speed) {
+                state.hits.set(other, state.clock);
+                other.motor?.suspendMovement?.(C.knock_seconds);
+                try { physics.updateBody(other, { linear_velocity: [direction[0] * strength * C.push_share, direction[1] * strength * C.push_share] }); } catch { /* (held by something: no shove) */ }
+                emit('knocked', { car, target: other, strength });
+            }
+            return;
+        }
+        // on foot, a car into her
+        if (!state.car && (a === entity || b === entity)) {
+            const other = a === entity ? b : a;
+            if (other?.kind !== 'vehicle' || strength < C.run_over_speed) return;
+            const last = state.hits.get(entity); if (last !== undefined && state.clock - last < C.grace * 3) return;
+            state.hits.set(entity, state.clock);
+            engine.damage?.damage(entity, { amount: C.run_over_damage, kind: 'vehicle', from: other, at, direction: [normal[0] * (a === entity ? 1 : -1), normal[1] * (a === entity ? 1 : -1)], grace: false });
+            emit('crash', { car: other, with: entity, strength, at, shake: C.shake_max * .8 });
+        }
+    }
+
     engine.registerSystem('driving', {
+        attach(context) { context.defer(physics.on('contactBegin', contact)); },
         levelEntered(context, level) { placeOwnCar(level?.level_id); },
         levelLeaving() {
             if (state.car) exit({ force: true }) || (show(entity, true), state.car = null);
@@ -166,6 +231,8 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
             state.own = null; state.lead = [0, 0]; state.zoom = 1;
         },
         afterPhysics(context, seconds) {
+            state.clock += seconds; skids(seconds);
+            for (const [who, t] of state.hits) if (state.clock - t > 2 || who.destroyed) state.hits.delete(who);
             const car = state.car, C = D.camera, k = 1 - Math.exp(-seconds / Math.max(1e-3, C.lead_ease));
             const v = car ? car.linear_velocity : [0, 0], speed = car ? Math.abs(car.motor.getSpeed()) : 0;
             state.lead = state.lead.map((value, i) => value + (v[i] * C.lead - value) * k);

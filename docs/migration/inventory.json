@@ -1404,7 +1404,7 @@
   "area": "vehicles",
   "status": "partly",
   "target": "src/game/mechanics/driving.mjs (driving) + game/data/libraries/driving.json",
-  "note": "Getting in and out (her car, or one off the street, released from its traffic), the wheel and pedals from the stick or keys, the handbrake and the camera's lead are native. Left: the delivery van and its home, the garage car's models, Zib cabs, crew in the seats, the cat, and a hijacked car's driver put out (a ganger hostile)."
+  "note": "Getting in and out (her car, or one off the street, released from its traffic), the wheel and pedals from the stick or keys, the handbrake (and its slide), power oversteer, skid marks, crash crunch and shake, people hurt or shoved by a car, and the camera's lead are native. Left: the delivery van and its home, the garage car's models, Zib cabs, crew in the seats, the cat, and a hijacked car's driver put out (a ganger hostile)."
  },
  {
   "file": "classic/engine/markers.js",

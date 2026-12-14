@@ -172,7 +172,7 @@ Reference: [physics README](basement/physics/README.md) and [physics API referen
 | `trigger` | An invisible sensor | none |
 | `decoration`, `entity` | Something that touches nothing | none |
 
-A record may override any of it: `{kind: 'prop', physics_type: 'static'}`, or `{kind: 'prop', motor: 'character'}` for a walking crate. Motor calls go through the part: `entity.motor.setMovement([1, 0])`, `entity.motor.steerVehicle(0.2)`.
+A record may override any of it: `{kind: 'prop', physics_type: 'static'}`, or `{kind: 'prop', motor: 'character'}` for a walking crate. Motor calls go through the part: `entity.motor.setMovement([1, 0])`, `entity.motor.steerVehicle(0.2)`. A vehicle's `vehicle_template` (or `motor.assembleVehicle(template)`) sets how it drives, including its tyre model and its handbrake and power oversteer (`handbrake_braking`, `handbrake_grip`, `power_oversteer`); see the physics API reference.
 
 | Call | What it does |
 |---|---|
