@@ -173,7 +173,10 @@ test('the preview boots, loads every map and travels between the apartment and t
         assert.equal(outside.prompt, null, 'the apartment\'s exit prompt went with the apartment');
         // The keys walk (up the steps), and on the door's mat the prompt shows. (The city's traffic and people slow a
         // software-drawn frame enough that a walker can cross the mat between two looks, so it is stood on it.)
-        await page.keyboard.down('w'); await page.waitForTimeout(400); await page.keyboard.up('w');
+        // Held until it has walked: on a slow software-drawn runner 400 ms can be only a few frames.
+        await page.keyboard.down('w');
+        await page.waitForFunction(y => preview.basement.elements.getEntities({ kind: 'character' })[0].position[1] < y - 5, outside.at[1], { timeout: 5000 }).catch(() => {});
+        await page.keyboard.up('w');
         assert.ok((await state()).at[1] < outside.at[1] - 5, 'w walks up');
         const mat = await page.evaluate(() => { const b = preview.active_level.getExits().find(x => x.label === 'Enter the Silver Queen').bounds; return [(b.left + b.right) / 2, (b.top + b.bottom) / 2]; });
         await put(mat); await until(() => document.getElementById('prompt').classList.contains('show'));
