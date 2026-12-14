@@ -160,7 +160,7 @@ export class mapLevel extends gameLevel {
         const render = context.basement.render; if (!render) return;
         if (this.night_on) {
             const view = context.basement.camera?.getVisibleBounds({ blend, margin: 64 }) ?? null;
-            render.drawNight({ tint: this.night.tint, scale: this.night.scale, glare: this.night.glare, amount: (this.day_night ? this.night_amount : 1) * Math.max(0, Math.min(1, this.night_scale ?? 1)), grids: this.light_grid?.grids(view) ?? [], lights: this.light_grid?.liveLights() ?? [], areas: this.nightAreas(context), blend });
+            render.drawNight({ tint: this.night.tint, scale: this.night.scale, glare: this.night.glare, grade: this.night.grade, amount: (this.day_night ? this.night_amount : 1) * Math.max(0, Math.min(1, this.night_scale ?? 1)), grids: this.light_grid?.grids(view) ?? [], lights: this.light_grid?.liveLights() ?? [], areas: this.nightAreas(context), blend });
         }
         if (this.particles?.length) render.drawParticles({ blend });
     }

@@ -10,10 +10,15 @@ import {readColor} from './colors.mjs';
  * - tint: the dark's colour (any CSS colour; its alpha is how dark), drawNight's `tint`.
  * - scale: the share of the frame the light layer is drawn at (0 to 1), drawNight's `scale`.
  * - effects: the frame's effects at night (a list of effects or {preset, ...changes}; see effects.mjs), or null.
+ *   They are done to the whole picture, lights and all: a colour grade here turns a lamp's pool and a lit shop
+ *   window toward its colour too. For the night's colour, use `grade`.
+ * - grade: a grade effect's fields (effects.mjs; `type` may be left out), drawNight's `grade`: done only where the
+ *   night lies, as deeply as it lies (the light layer's own cover), so the dark turns toward the night's colour
+ *   while what the lights cut out of it keeps its own colours. null for none.
  * - glare: the lens's glare over lights that ask for it (true, or GLARE's fields), or null for none.
  * - covers: the height (world units) a part stands over to keep the night on it (drawLooks' `covers`).
  */
-export const NIGHT=Object.freeze({tint:'rgba(10,8,30,.86)',scale:.5,effects:null,glare:null,covers:24});
+export const NIGHT=Object.freeze({tint:'rgba(10,8,30,.86)',scale:.5,effects:null,grade:null,glare:null,covers:24});
 /** A night record checked and filled in from the defaults. Unknown fields are refused. */
 export function readNight(night,where='night'){
     if(!night||typeof night!=='object'||Array.isArray(night))throw new TypeError(`${where} is {${Object.keys(NIGHT).join(', ')}}`);
@@ -24,6 +29,8 @@ export function readNight(night,where='night'){
     const fx=out.effects;
     if(Array.isArray(fx))fx.forEach((e,i)=>{try{effect(e);}catch(error){throw new TypeError(`${where}.effects[${i}]: ${error.message}`);}});
     else if(fx!==null&&!(fx&&typeof fx==='object'&&typeof fx.preset==='string'))throw new TypeError(`${where}.effects is a list of effects, {preset, ...changes} or null`);
+    if(out.grade!==null){const g=out.grade;if(!g||typeof g!=='object'||Array.isArray(g)||(g.type!==undefined&&g.type!=='grade'))throw new TypeError(`${where}.grade is a grade's fields or null`);
+        try{out.grade=effect({...g,type:'grade'});}catch(error){throw new TypeError(`${where}.grade: ${error.message}`);}}
     if(!(Number.isFinite(out.covers)&&out.covers>=0))throw new RangeError(`${where}.covers is a height, 0 or more`);
     if(out.glare!==null&&out.glare!==false)out.glare=readGlare(out.glare,undefined,`${where}.glare`);else out.glare=null;
     return Object.freeze(out);

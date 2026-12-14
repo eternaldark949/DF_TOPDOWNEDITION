@@ -279,16 +279,18 @@ export class renderSystem {
      * layer is drawn at `scale` of the frame (the light is soft; half the pixels is a quarter of the cost), in
      * tiles of `tile_size` world units cached as pictures. With `glare` (true or the night's glare settings,
      * readGlare) each of those lights that asks for it (`glare` on the light) gets the lens's star and fog over
-     * the finished layer, at full size (drawGlare). `amount` (0 to 1) is how much of the night there is: the layer
+     * the finished layer, at full size (drawGlare). With `grade` (a grade effect's fields, effects.mjs) the picture is
+     * graded where the night lies and as deeply as it lies there (the layer's grade, beginPass): the dark turns toward
+     * the night's colour while what the lights cut out of it keeps its own. `amount` (0 to 1) is how much of the night there is: the layer
      * and the glare are laid at that strength, so a dusk can deepen into the night (0 draws nothing). Returns how
      * many lights it drew.
      */
-    drawNight({tint,lights=[],grids=[],areas=[],cuts=[],carried=true,scale=.5,tile_size=256,margin=64,key='night',blend=1,glare=null,amount=1}={}){
+    drawNight({tint,lights=[],grids=[],areas=[],cuts=[],carried=true,scale=.5,tile_size=256,margin=64,key='night',blend=1,glare=null,grade=null,amount=1}={}){
         this.#live();if(!this.#collecting)throw new Error('Draw the night inside an open render frame');
         if(!(amount>=0&&amount<=1))throw new RangeError('Night amount is 0 to 1');if(amount<.001)return 0;
         const extent=this.#camera.getVisibleBounds({blend,margin}),all=[...(carried?this.visibleLights(blend):[]),...lights];
         const parts=createLightLayerParts({extent,tint,areas,lights:all,grids,cuts,over:this.nightOver(),key,tile_size,view:extent});
-        this.#frame.beginPass({layer:{scale,opacity:amount},clear_color:'transparent'});
+        this.#frame.beginPass({layer:{scale,opacity:amount,grade},clear_color:'transparent'});
         try{for(const part of parts)this.#frame.submit(part.picture&&!part.type?{type:'picture',...part}:part);}finally{this.#frame.endPass();}
         if(glare){const g=readGlare(glare===true?undefined:glare);this.drawGlare({lights:all,settings:amount<1?{...g,strength:g.strength*amount}:g,carried:false,blend});}
         return all.length;

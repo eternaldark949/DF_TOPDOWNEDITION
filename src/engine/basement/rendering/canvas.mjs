@@ -254,13 +254,43 @@ export class canvasRenderer {
                 const out=into.context;out.save();
                 try{out.setTransform(1,0,0,1,0,0);out.globalAlpha=layer.opacity;out.globalCompositeOperation=COMPOSITE[layer.blend];out.shadowColor='transparent';out.shadowBlur=0;out.filter='none';out.imageSmoothingEnabled=true;out.drawImage(target.surface,0,0,into.surface.width,into.surface.height);}
                 finally{out.restore();}
+                if(layer.grade)this.#gradeUnder(into,target.surface,layer.grade,layer.opacity,sx,into===main&&opaqueFrame(frame));
             }
         }
         if(frame.effects?.length)this.#applyEffects(main,frame.effects,main.surface.width/frame.view.width,opaqueFrame(frame));
         this.#frames++;
     }
-    #frames=0;#copy=null;#grain=null;#glows=new Map();
-    // Kept surfaces for the light effects, by name; each is resized as needed.
+    #frames=0;#copy=null;#grain=null;#glows=new Map();#graded=null;
+    /**
+     * A layer pass's grade, done to `into` where the layer covers and as deeply (its alpha × `opacity`, the mask): the
+     * filter part (exposure, contrast, saturation) on a copy kept to the mask and laid back over; the hue and the
+     * tint each as the mask filled with their colour, laid over by the `color` and `multiply` blends at their amounts.
+     */
+    #gradeUnder(into,layer,grade,opacity,sx,opaque){
+        const W=into.surface.width,H=into.surface.height,out=into.context,filter=[grade.exposure?`brightness(${2**grade.exposure})`:'',grade.contrast!==1?`contrast(${grade.contrast})`:'',grade.saturation!==1?`saturate(${grade.saturation})`:''].filter(Boolean).join(' ');
+        // the hue's and the tint's masks are made at the layer's own size (a quarter of the pixels at half scale) and laid stretched
+        const [w,h]=filter?[W,H]:[layer.width,layer.height];
+        if(!this.#graded){const s=this.#createSurface(w,h),c=s.getContext('2d');if(!c)throw new Error('Grade surface unavailable');this.#graded={surface:s,context:c};}
+        const g=this.#graded,ctx=g.context;if(g.surface.width!==w)g.surface.width=w;if(g.surface.height!==h)g.surface.height=h;
+        const shape=opaque?null:this.#copyOf(into.surface);
+        ctx.save();out.save();
+        try{
+            out.setTransform(1,0,0,1,0,0);out.filter='none';out.shadowColor='transparent';out.shadowBlur=0;out.imageSmoothingEnabled=true;
+            ctx.setTransform(1,0,0,1,0,0);ctx.filter='none';ctx.imageSmoothingEnabled=true;
+            if(filter){
+                ctx.globalAlpha=1;ctx.globalCompositeOperation='copy';ctx.filter=filter;ctx.drawImage(into.surface,0,0);ctx.filter='none';
+                ctx.globalCompositeOperation='destination-in';ctx.globalAlpha=opacity;ctx.drawImage(layer,0,0,w,h);ctx.globalAlpha=1;
+                out.globalAlpha=1;out.globalCompositeOperation='source-over';out.drawImage(g.surface,0,0);
+            }
+            for(const [amount,colour,blend] of [[grade.hue_amount,grade.hue,'color'],[grade.tint_amount,grade.tint,'multiply']]){
+                if(!(amount>0))continue;
+                ctx.globalCompositeOperation='copy';ctx.globalAlpha=opacity;ctx.drawImage(layer,0,0,w,h);ctx.globalAlpha=1;
+                ctx.globalCompositeOperation='source-in';ctx.fillStyle=colour;ctx.fillRect(0,0,w,h);
+                out.globalAlpha=amount;out.globalCompositeOperation=blend;out.drawImage(g.surface,0,0,W,H);
+            }
+            if(shape){out.globalAlpha=1;out.globalCompositeOperation='destination-in';out.drawImage(shape,0,0);}
+        }finally{ctx.restore();out.restore();}
+    }
     #glowSurface(key,w,h){
         let s=this.#glows.get(key);if(!s){const surface=this.#createSurface(w,h);s={surface,context:surface.getContext('2d')};this.#glows.set(key,s);}
         if(s.surface.width!==w)s.surface.width=w;if(s.surface.height!==h)s.surface.height=h;
@@ -386,7 +416,7 @@ export class canvasRenderer {
         if(!this.#layer){const surface=this.#createSurface(w,h),context=surface.getContext('2d');if(!context)throw new Error('Layer surface unavailable');this.#layer={surface,context};}
         if(this.#layer.surface.width!==w)this.#layer.surface.width=w;if(this.#layer.surface.height!==h)this.#layer.surface.height=h;return this.#layer;
     }
-    dispose(){if(this.#disposed)return;this.#disposed=true;this.#generation++;for(const entry of this.#resources.values())this.#release(entry);this.#resources.clear();this.#pictures.clear();if(this.#layer)this.#release(this.#layer);this.#layer=null;this.#scratch=null;this.#glows.clear();this.#copy=null;this.#context=null;this.#surface=null;}
+    dispose(){if(this.#disposed)return;this.#disposed=true;this.#generation++;for(const entry of this.#resources.values())this.#release(entry);this.#resources.clear();this.#pictures.clear();if(this.#layer)this.#release(this.#layer);this.#layer=null;this.#scratch=null;this.#glows.clear();this.#copy=null;if(this.#graded)this.#release(this.#graded);this.#graded=null;this.#context=null;this.#surface=null;}
 }
 
 // The 2D matrix a then b (b's coordinates into a's).
