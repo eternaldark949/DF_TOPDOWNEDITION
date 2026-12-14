@@ -33,7 +33,7 @@ export function readDriving(record, where = 'driving') {
     number(record.reach, `${where}.reach`); number(record.exit_gap, `${where}.exit_gap`);
     const fields = {
         handling: ['max_speed', 'reverse_speed', 'acceleration', 'braking', 'max_steering', 'steering_rate', 'lateral_grip', 'drag', 'wheel_base_share'],
-        stick: ['light_lock', 'full_lock_push', 'yaw_damp', 'haul_back', 'reverse_below'],
+        stick: ['light_lock', 'full_lock_push', 'yaw_damp', 'haul_back', 'reverse_below', 'reverse_lock'],
         camera: ['lead', 'lead_ease', 'wheel_zoom', 'zoom_span', 'zoom_floor'],
         skids: ['slide', 'brake_speed', 'handbrake_speed', 'every', 'width', 'inset', 'seconds'],
         seating: ['seats', 'front_share', 'rear_share', 'side_share', 'arc_degrees', 'knee_degrees', 'lean_rate', 'ready_lean', 'lean_out_share'],
@@ -201,10 +201,13 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
             const a = car.rotation, push = Math.hypot(ix, iy);
             gas = ix * Math.cos(a) + iy * Math.sin(a);
             if (push > .1) {
-                const off = wrap(Math.atan2(iy, ix) - a);
+                // Backing up, the stick points where the tail should go and the wheel works the other way round. (Classic
+                // steered the nose at it: a stick behind the car sat by the ±180° seam, and the wheel flicked lock to
+                // lock as it crossed, a reversing car fishtailing across the street.)
+                const back = gas < 0 && !rolling, off = wrap(Math.atan2(iy, ix) - a - (back ? Math.PI : 0));
                 if (!(rolling && Math.abs(off) > S.haul_back)) {   // (hauled back while rolling: the brake, not a spin)
                     const lock = S.light_lock + (1 - S.light_lock) * Math.min(1, push / S.full_lock_push);
-                    turn = clamp(clamp(off * 2, -1, 1) * lock - (car.angular_velocity ?? 0) * S.yaw_damp, -1, 1);
+                    turn = clamp((back ? -1 : 1) * (clamp(off * 2, -1, 1) * lock - (car.angular_velocity ?? 0) * S.yaw_damp), -1, 1);
                     if (Math.abs(turn) < .1 && Math.abs(off) < .05) turn = 0;
                 }
             }
@@ -217,7 +220,7 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
         else if (gas < 0 && rolling) { motor.accelerateVehicle(0); motor.brakeVehicle(Math.min(1, -gas)); }
         else if (gas < 0) { motor.brakeVehicle(0); motor.reverseVehicle(Math.min(1, -gas)); }
         else { motor.accelerateVehicle(0); motor.brakeVehicle(0); }
-        motor.steerVehicle(turn);
+        motor.steerVehicle(speed < 0 ? turn * S.reverse_lock : turn);   // (backing up, classic's wheel turned 0.6 as far)
         motor.setHandbrake(handbrake ? 1 : 0);
     }
 

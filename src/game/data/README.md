@@ -480,7 +480,8 @@ are the source; edit them, not the classic data.
   `stick`, classic's touch stick: `light_lock` 0.35 and `full_lock_push` 0.6 (a light push turns gently, 0.6 of the
   stick's travel is full lock), `yaw_damp` 0.08 (the wheel unwinds by this times the car's turn in rad/s, classic's 5
   a tick), `haul_back` 1.9 rad (pulled back further than this off the nose while rolling, the stick is the brake),
-  `reverse_below` 30 (under this speed down is reverse, not brake). `camera`: `wheel_zoom` 0.5 of the zoom at the
+  `reverse_below` 30 (under this speed down is reverse, not brake), `reverse_lock` 0.6 (backing up the wheel turns this
+  share as far, classic's REVERSE_STEER_FACTOR); backing up, the stick points where the tail should go. `camera`: `wheel_zoom` 0.5 of the zoom at the
   wheel, `lead` 0.4 s of the car's velocity ahead, eased over `lead_ease` 0.7 s (classic's 700 ms), and at speed down
   by `zoom_span` 0.25 to no less than `zoom_floor` 0.75 (classic's CAM_ZOOM). `own_car`: her car, a `template` (`traffic:lady_blackmark`, the Lady Blackmark V1) with optional
   `look` values over its own, waiting on `map` (`sdc`) at `at` facing `rotation` (on the Silver Queen's
