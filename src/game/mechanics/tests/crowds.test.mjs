@@ -14,6 +14,8 @@ import { crowds, readCrowd, crowdTarget, crowdShare } from '../crowds.mjs';
 
 const read = path => JSON.parse(readFileSync(new URL(`../../data/${path}.json`, import.meta.url), 'utf8'));
 const LIBRARIES = ['libraries/people', 'libraries/emotes', 'libraries/crew', 'libraries/dances', 'libraries/wardrobe', 'libraries/cosmetics', 'libraries/time'].map(read);
+// a map's resources as the game reads them: registered, so the parts its records `use` are filled in
+const resolved = map => { const registry = createEngineRegistry({ libraries: [...LIBRARIES, read(`maps/${map}`)] }); return new Proxy({}, { get: (_, key) => registry.getResource(`${map}:${String(key)}`) }); };
 const WEAR = { wardrobe: [['outfit_casual'], ['wig_short_black'], ['skin_caramel']] };
 const ROOM = {
     kind: 'crowd', size: { low: 2, medium: 4, high: 6 }, hours: [{ from: '20:00', to: '04:00', share: 1 }], quiet: 0.5, prefill: 1,
@@ -44,11 +46,11 @@ async function world({ crowd = ROOM, hour = 22, setting = 'medium' } = {}) {
 
 test('the club, the café and the lobby crowds read, and a crowd record refuses what it does not know', () => {
     for (const map of ['moon_city_nightclub', 'cozy_cafe_interior', 'hotel_lobby']) {
-        const r = read(`maps/${map}`).resources, C = readCrowd(r.crowd, `${map}:crowd`);
+        const r = resolved(map), C = readCrowd(r.crowd, `${map}:crowd`);
         for (const g of C.gates) if (typeof g === 'string') assert.ok(r.spots.spots[g], `${map}'s gate ${g} is one of its spots`);
         for (const a of Object.values(C.acts)) for (const p of a.at ?? []) if (typeof p === 'string') assert.ok(r.spots.spots[p], `${map}'s spot ${p}`);
     }
-    assert.ok(readCrowd(read('maps/moon_city_nightclub').resources.crowd).pools.floor.length > 50, 'the dance floor is cells of the floor, clear of the poles');
+    assert.ok(readCrowd(resolved('moon_city_nightclub').crowd).pools.floor.length > 50, 'the dance floor is cells of the floor, clear of the poles');
     assert.throws(() => readCrowd({ ...ROOM, crowd_size: 3 }), /Unknown crowd field: crowd_size/);
     assert.throws(() => readCrowd({ ...ROOM, acts: { a: { pool: 'nowhere' } } }), /names no pool/);
     assert.throws(() => readCrowd({ ...ROOM, visits: [{ share: 1, steps: ['dance'] }] }), /names no act/);

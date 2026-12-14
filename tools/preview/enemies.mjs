@@ -15,13 +15,12 @@ export function previewEnemies(engine, registry, { target, look, blocks_sight = 
     const physics = engine.basement.physics;
     const clips = registry.getResource('wardrobe:preview_combat_clips').clips;
     function makeBody(kind, at, rotation, values, weapon, variant) {
-        if (kind.brain === 'drone') return droneBody(kind, at, rotation);
-        // a warden: the humanoid twice her size in its own mantle and trim, steel where skin would be (made up: classic's
-        // automaton art is not in the reference)
-        const guise = kind.brain === 'warden' ? kind.variants[variant] : null;
-        if (guise) values = { shirt: guise.mantle, trousers: guise.mantle, shoes: '#111111', hair: guise.accent, skin: '#3a3842' };
+        // the record says which body: `body: 'drone'` a hovering shell, else a humanoid, `body_scale` times her size (a
+        // warden: twice hers, in its variant's mantle and trim, steel where skin would be: its record's looks)
+        if (kind.body === 'drone') return droneBody(kind, at, rotation);
+        const guise = variant ? kind.variants?.[variant] ?? null : null;
         const person = new humanoid(physics, { position: at, rotation, name: 'enemy', look: { ...look, lean: .35, values: { ...look.values, ...(values ?? {}) } } });
-        if (guise) person.entity.scaleTo(kind.radius / 15);
+        if (kind.body_scale) person.entity.scaleTo(kind.body_scale);
         const rig = physics.rigs.getRig(person.entity);
         for (const clip of clips) rig.addClip(clip);
         const hands = new carrier(physics, person, { kit: KIT }), data = registry.getTemplate(weapon).data;

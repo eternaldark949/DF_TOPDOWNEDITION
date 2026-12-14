@@ -57,15 +57,18 @@ function cityPlan(map, assets) {
         const [w, h] = Math.abs(Math.cos(placement.rotation)) > .5 ? [size.width, size.depth] : [size.depth, size.width];
         roofs.rect(placement.at[0] - w / 2 + 5, placement.at[1] - h / 2 + 5, w - 10, h - 10);
     }
+    // (what a placement is comes from its record, never its name: a building is tagged `building`, a lamp is in a light group)
+    const records = new Map(), recordOf = id => { if (!records.has(id)) records.set(id, typeof id === 'string' ? assets.resolveTemplate(id) : null); return records.get(id); };
     for (const p of map.placements ?? []) {
-        if (p.object?.startsWith('landmarks:') && !/_(grounds|forecourt)$/.test(p.object)) {
+        const record = recordOf(p.object);
+        if (record?.tags?.includes('building')) {
             const shape = objectPacket(assets, p.object, p.at, p).collision_shape;
             if (shape) for (const piece of pieces(shape, p.at, p.rotation ?? 0)) {
                 if (piece.points) line(crowns, piece.points, true);
                 else disk(crowns, piece.center, piece.radius);
             }
         }
-        if (p.object?.startsWith('city:street_lamp')) {
+        if (record?.light_group) {
             disk(lampsHalo, p.at, 39);
             disk(lamps, p.at, 13);
         }

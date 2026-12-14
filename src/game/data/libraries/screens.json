@@ -2,6 +2,7 @@
  "library_id": "screens",
  "description": "The game's screens for the engine UI, after the classic look: the main menu, the pause menu and its pages (settings, saved games), the HUD, the phone and its NEU.ME wardrobe, the classic's three fonts and its film grain.",
  "resources": {
+  "save_card_label": {"kind": "part", "id": "delete", "type": "button", "class": "save-delete", "text": "{item.delete_text}", "visible": "{item.can_delete}", "active": "{item.confirming}", "on_click": {"event": "delete_save", "data": {"slot": "{item.slot}"}}},
   "font_anthropology": {
    "kind": "font",
    "family": "Anthropology",
@@ -1211,20 +1212,7 @@
              }
             }
            },
-           {
-            "id": "delete",
-            "type": "button",
-            "class": "save-delete",
-            "text": "{item.delete_text}",
-            "visible": "{item.can_delete}",
-            "active": "{item.confirming}",
-            "on_click": {
-             "event": "delete_save",
-             "data": {
-              "slot": "{item.slot}"
-             }
-            }
-           }
+           {"use": "save_card_label"}
           ]
          }
         }
@@ -2134,20 +2122,7 @@
              }
             }
            },
-           {
-            "id": "delete",
-            "type": "button",
-            "class": "save-delete",
-            "text": "{item.delete_text}",
-            "visible": "{item.can_delete}",
-            "active": "{item.confirming}",
-            "on_click": {
-             "event": "delete_save",
-             "data": {
-              "slot": "{item.slot}"
-             }
-            }
-           }
+           {"use": "save_card_label"}
           ]
          }
         }

@@ -7,7 +7,7 @@ import { physicsSystem } from '../../../engine/basement/physics/index.mjs';
 import { agentSystem } from '../../../engine/basement/agents/index.mjs';
 import { mapInstance, streetNetwork } from '../../../engine/basement/maps/index.mjs';
 import { renderSystem, cameraSystem, recordingRenderer } from '../../../engine/basement/rendering/index.mjs';
-import { createEngineRegistry, validateLibrary, mapDefinition, doorKindsOf } from '../../../engine/directory/index.mjs';
+import { createEngineRegistry, mapDefinition, doorKindsOf } from '../../../engine/directory/index.mjs';
 import { objectPacket } from '../../../engine/penthouse/index.mjs';
 
 const read = url => JSON.parse(readFileSync(url, 'utf8'));
@@ -19,7 +19,7 @@ const build = (p, id) => new mapInstance(p, mapDefinition(p.elements.asset_libra
 
 test('one file per map: every classic map is here, its library named for it, and every file validates', () => {
     assert.deepEqual(maps.map(m => m.library_id).sort(), Object.keys(classic.maps).sort());
-    for (const library of libraries) validateLibrary(library);
+    createEngineRegistry({ libraries });   // (validates every library as resolved)
     for (const m of maps) assert.equal(m.resources.map.kind, 'map', `${m.library_id} holds its map`);
 });
 

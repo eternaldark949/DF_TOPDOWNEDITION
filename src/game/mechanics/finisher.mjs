@@ -47,9 +47,9 @@ export function finisher({ engine, entity, forces, weapon = () => null, moves = 
         const mode = setting();
         if (mode === 'off' || run || clock - last < F.cooldown) return null;
         const others = forces.list().filter(o => o !== enemy && o.brain.state !== 'dead' && damage.alive(o.entity));
-        // a boss: a warden, Lilitu, or the last Gatling Gunner standing
-        if (enemy.kind.brain === 'warden' || enemy.kind.boss) return 'boss';
-        if (enemy.id === 'enemies:gatling_gunner' && !others.some(o => o.id === enemy.id)) return 'boss';
+        // a boss (a warden, the Demoness, Lilitu: `boss`), or the last of its kind standing (`boss_when_last`: the Gatling Gunner)
+        if (enemy.kind.boss) return 'boss';
+        if (enemy.kind.boss_when_last && !others.some(o => o.id === enemy.id)) return 'boss';
         // a stylish one: hers, and the last of those hunting her nearby
         if (from !== entity) return null;
         const [x, y] = entity.position;

@@ -715,6 +715,7 @@ The data layer, through `engine.directory`. It defines what each kind of data lo
 | `directory.assets` | This engine's registry |
 | `assets.registerLibrary(library)` | Adds a library of templates and resources |
 | `assets.getTemplate(id)` / `assets.getResource(id)` / `assets.listTemplates()` | Finds data by id |
+| `extends` on a resource, `{use: <part id>, ...}` anywhere in a record | What records share, written once: a resource extends another like a template; a `part` resource stands in for any object that `use`s it, under that object's own fields (see the [Directory README](directory/README.md#registry-assetlibrary)) |
 | `directory.validateMapLayout(layout)`, `validatePropCatalog`, `validateSkeleton`, `validateGarment`, `validateDrawing`, `validateMaterial`, … | Checks data against its structure (a library is checked when it is registered) |
 | `directory.resolvePlacement`, `resolveLayout`, `resolvePropLook` | Turns layout data into what the map builder reads |
 | a `body` / `body_build` resource | A humanoid's proportions (`{ shoulder, shoulder_back, chest, hip_width, leg, thigh, … }`, checked by `validateBody`) and a build that changes them (`{ width, depth, head, scale }`, `validateBodyBuild`); made with `new humanoid(physics, {body, build})` |
