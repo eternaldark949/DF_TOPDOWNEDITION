@@ -228,11 +228,13 @@ are the source; edit them, not the classic data.
   `look` 0.75 looking round); `looks` (humanoid look values, one picked at random: the gang's hot pink over maroon); `blood` (a kind in `combat:marks`, `red`).
   `gatling_gunner` (classic's `kinds.gatling_gunner`): health 200, radius 20, `hit_grace` 1/6 s, `steady` (melee does not
   break its aim), `weapon` `weapons:gatling_gunner`, `gun.burst` 10 shots 0.1 s apart (classic's 6 frames) after a 0.2 s
-  telegraph, then `interval` 3.5 s to reload (210 frames); speeds 0.8 of the ganger's (classic's 2 against 2.5), and a
+  telegraph, then `interval` 3.5 s to reload (210 frames); `boss_when_last` (the last one standing is a boss to the
+  finisher, classic's GatlingGunner boss mode); speeds 0.8 of the ganger's (classic's 2 against 2.5), and a
   420 sight, closing to 260, both made up as classic's gunner always knew where she was. `elites` (`kind:
   enemy_elites`, classic's `elites`): `marks` `armored` (`resist` bleed and burn 0.5), `swift` (`speed` 1.3) and
   `warded` (`ward` 0.6 of its health), each with its `label` and `color`, and `ward_arc` 1.05 rad either side of its front.
   `drone` (brain `drone`, read by `src/game/mechanics/drones.mjs`; classic's `drone` and `drone_kinds`): health 110, radius 20,
+  `no_execute` (classic never let her take one), `body` `drone` (the game draws a hovering shell, not a humanoid),
   `hit_grace` 0.25 s (15 frames), `blood` `oil`, `weapon` `weapons:drone_bolt` (a violet bolt of 10, outside the catalog: no
   one carries it). `drone.shell`: the share of a hit it takes, `armor` 0.3 on the shell, `open` 0.7 in the second after a
   dive, `blade` 0.6 for a cut, blunt or pierce, `eye` 1.8 within `eye_radius` 10 (+5) of its eye `eye_forward` 15 ahead.
@@ -250,7 +252,7 @@ are the source; edit them, not the classic data.
   `move` (`lance`, `grapple` or `beam`), the distance it `keep`s (lancer 230, grappler 210, seer 330) and whether it fires
   `bolts` (not the seer); a spawn names one or gets one at random.
   `warden` (brain `warden`, read by `src/game/mechanics/wardens.mjs`; classic's `warden`, `wardens` and the boss mode of
-  its GatlingGunner): health 1500, radius 30 (twice hers), `hit_grace` 1/6 s, `steady`, `boss`, `blood` `oil`, `weapon`
+  its GatlingGunner): health 1500, radius 30 (twice hers), `body_scale` 2 (drawn twice her size), `hit_grace` 1/6 s, `steady`, `boss`, `blood` `oil`, `weapon`
   `weapons:warden_gatling` (the Gatling Gunner's gun in classic's #ffaa00, 10 a round). `warden.gun`: `burst` 10 rounds `gap`
   0.1 s apart, `reload` 2 s, `telegraph` 0.5 s, `spread` 0.15 rad, `extend` 4 rounds more (at most `extend_times` 2) when
   its burst ends while the others reload, `cover_fire` 0.5 s at her cover after she slips behind it, `stagger` 2/3 s
@@ -260,7 +262,7 @@ are the source; edit them, not the classic data.
   with none of them seeing her one goes to a spot `flank_near` 140 to `flank_far` 420 from where she was. `warden.solo`:
   the last one backs off inside `near` 180, closes beyond `far` 300 and strafes between, turning about `flip` 0.6 times a
   second. `warden.speeds` (px/s, classic's px a frame scaled like the walkers): `formation` 63, `solo` 84, `flank` 101.
-  `variants`: `vesper`, `matins`, `compline`, each with its `name`, colours (`accent`, `trim`, `mantle`, `eye`), its
+  `variants`: `vesper`, `matins`, `compline`, each with its `name`, colours (`accent`, `trim`, `mantle`, `eye`), its `look` (humanoid look values over the record's `looks`, which give steel skin and black shoes: made up, classic's automaton art is not in the reference), its
   `move` and the `hazard` it lays, `every` s between moves, a `wind` s wind-up and the `range` it will use it in: Vesper's
   `censer` every 7 s (0.5 s, within 640, at her or where she hid in the last 4 s), Matins' `hymn` every 6 s (0.6 s),
   Compline's `hook` every 8 s (0.7 s, within 420, its gun quiet while it winds).

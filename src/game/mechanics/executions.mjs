@@ -1,12 +1,12 @@
 // EXECUTIONS: after classic's executions.js. Come up behind someone who has not noticed her, quietly (sneaking, or
 // slow and out of the light), and she can take them: she steps in to its back, it freezes, and it is over, a strike
 // to the neck bare-handed or a draw-cut with a blade. The body falls forward. She gets a share of her health back.
-// It is quiet, not silent: whoever is close enough hears it and comes to look. Bosses, drones, wardens and whatever
-// is marked `no_execute` cannot be taken. The numbers are an `execution` record (`combat:execution`).
+// It is quiet, not silent: whoever is close enough hears it and comes to look. A record marked `boss` or `no_execute`
+// cannot be taken (the wardens are bosses; the drones, the Demoness and Lilitu are marked). The numbers are an
+// `execution` record (`combat:execution`).
 
 const number = (value, where) => { if (!(Number.isFinite(value) && value >= 0)) throw new TypeError(`${where} is a number >= 0`); return value; };
 const FIELDS = ['reach', 'blade_reach', 'behind', 'step', 'blade_step', 'step_seconds', 'strike', 'done', 'heal', 'noise', 'blade_noise', 'quiet_speed', 'quiet_visibility', 'fall_push'];
-const TAKEN = ['gunner', 'hunter'];   // (classic's: a Ganger, which its hunters are)
 
 /** Checks an `execution` record and returns it. */
 export function readExecution(record, where = 'execution') {
@@ -40,7 +40,7 @@ export function executions({ engine, entity, forces, noise = null, execution = '
     }
     function takeable(enemy) {
         const kind = enemy.kind, brain = enemy.brain;
-        return TAKEN.includes(kind.brain) && !kind.boss && !kind.no_execute && brain.state !== 'dead' && damage.alive(enemy.entity);
+        return !kind.boss && !kind.no_execute && brain.state !== 'dead' && damage.alive(enemy.entity);
     }
 
     function target({ blade = false } = {}) {

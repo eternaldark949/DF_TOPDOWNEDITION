@@ -12,7 +12,8 @@ const hud = {
     setup(a) {
         api = a;
         const select = $('maps');
-        for (const m of [...a.maps].sort((x, y) => (x.id === 'sdc' ? -1 : y.id === 'sdc' ? 1 : x.label.localeCompare(y.label)))) select.add(new Option(m.label, m.id));
+        // (a map with streets, the city, heads the list; then the rest by name)
+        for (const m of [...a.maps].sort((x, y) => (y.streets - x.streets) || x.label.localeCompare(y.label))) select.add(new Option(m.label, m.id));
         select.onchange = () => { select.blur(); a.pick(select.value); };
         for (const b of document.querySelectorAll('[data-time]')) b.onclick = () => a.setTime(b.dataset.time);
         let fast = false; $('fast').onclick = () => { fast = !fast; $('fast').classList.toggle('on', fast); a.setSpeed(fast ? 600 : 12); };

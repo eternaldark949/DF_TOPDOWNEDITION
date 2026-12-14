@@ -38,7 +38,9 @@ export function readEnemy(record, where = 'enemy') {
     positive(record.health, `${where}.health`); positive(record.radius, `${where}.radius`); atLeast0(record.hit_grace ?? 0, `${where}.hit_grace`);
     if (record.blood !== undefined && typeof record.blood !== 'string') throw new TypeError(`${where}.blood names a blood kind`);
     if (typeof record.weapon !== 'string') throw new TypeError(`${where}.weapon is a weapon template id`);
-    for (const flag of ['boss', 'no_execute']) if (record[flag] !== undefined && typeof record[flag] !== 'boolean') throw new TypeError(`${where}.${flag} is true or false`);
+    for (const flag of ['boss', 'boss_when_last', 'no_execute']) if (record[flag] !== undefined && typeof record[flag] !== 'boolean') throw new TypeError(`${where}.${flag} is true or false`);
+    if (record.body !== undefined && (typeof record.body !== 'string' || !record.body)) throw new TypeError(`${where}.body names the body drawn for it`);
+    if (record.body_scale !== undefined) positive(record.body_scale, `${where}.body_scale`);
     if (record.brain === 'drone') return readDrone(record, where);
     if (record.brain === 'warden') return readWarden(record, where);
     const fields = { vision: ['range', 'fov', 'personal_space', 'touch'], speeds: ['wander', 'search', 'chase', 'back_off'], ranges: ['close_in', 'back_off', 'arrive', 'wander'],
@@ -128,7 +130,9 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
             if (variant !== null && !kinds.includes(variant)) throw new TypeError(`${id} has no variant ${variant}`);
             chosen = variant ?? kinds[Math.floor(random() * kinds.length)];
         }
-        const body = (makeBody ?? ((k, a, r) => plainBody(engine, k, a, r)))(kind, at, rotation, look, weapon_id, chosen);
+        // (a variant's own `look` over the record's: a warden's mantle and trim)
+        const values = chosen && kind.variants[chosen].look ? { ...(look ?? {}), ...kind.variants[chosen].look } : look;
+        const body = (makeBody ?? ((k, a, r) => plainBody(engine, k, a, r)))(kind, at, rotation, values, weapon_id, chosen);
         const entity = body.entity;
         for (const [name, value] of Object.entries({ team: kind.team, max_health: health ?? kind.health, health: health ?? kind.health, hit_grace: kind.hit_grace ?? 0, blood: kind.blood ?? 'red', enemy: id })) entity.set(name, value);
         if (mark) {

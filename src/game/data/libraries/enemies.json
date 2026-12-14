@@ -35,6 +35,7 @@
    "blood": "red",
    "radius": 20,
    "steady": true,
+   "boss_when_last": true,
    "weapon": "weapons:gatling_gunner",
    "vision": {"range": 420, "fov": 1.570796, "personal_space": 60, "touch": 40},
    "speeds": {"wander": 17, "search": 50, "chase": 84, "back_off": 50},
@@ -54,6 +55,8 @@
    "hit_grace": 0.25,
    "blood": "oil",
    "radius": 20,
+   "no_execute": true,
+   "body": "drone",
    "weapon": "weapons:drone_bolt",
    "drone": {
     "shell": {"armor": 0.3, "open": 0.7, "blade": 0.6, "eye": 1.8, "eye_radius": 10, "eye_forward": 15},
@@ -80,8 +83,12 @@
    "hit_grace": 0.166667,
    "blood": "oil",
    "radius": 30,
+   "body_scale": 2,
    "steady": true,
    "weapon": "weapons:warden_gatling",
+   "looks": [
+    {"shoes": "#111111", "skin": "#3a3842"}
+   ],
    "warden": {
     "gun": {"burst": 10, "gap": 0.1, "reload": 2, "telegraph": 0.5, "spread": 0.15, "extend": 4, "extend_times": 2, "cover_fire": 0.5, "stagger": 0.666667, "wake_hold": 1},
     "enrage": {"gap_less": 0.016667, "gap_min": 0.05, "reload_times": 0.75, "reload_min": 1, "burst_more": 3},
@@ -90,9 +97,9 @@
     "speeds": {"formation": 63, "solo": 84, "flank": 101}
    },
    "variants": {
-    "vesper": {"name": "Vesper, the Censer", "move": "censer", "hazard": "combat:censer", "every": 7, "wind": 0.5, "range": 640, "accent": "#c42a3c", "trim": "#e8c27a", "mantle": "#5a0c1c", "eye": "255, 60, 40"},
-    "matins": {"name": "Matins, the Choir", "move": "hymn", "hazard": "combat:hymn", "every": 6, "wind": 0.6, "range": 760, "accent": "#e8c27a", "trim": "#fff1c2", "mantle": "#1a1216", "eye": "255, 190, 80"},
-    "compline": {"name": "Compline, the Penitent", "move": "hook", "hazard": "combat:hook", "every": 8, "wind": 0.7, "range": 420, "accent": "#8a5cff", "trim": "#e6ddd0", "mantle": "#24163a", "eye": "200, 120, 255"}
+    "vesper": {"name": "Vesper, the Censer", "move": "censer", "hazard": "combat:censer", "every": 7, "wind": 0.5, "range": 640, "accent": "#c42a3c", "trim": "#e8c27a", "mantle": "#5a0c1c", "eye": "255, 60, 40", "look": {"shirt": "#5a0c1c", "trousers": "#5a0c1c", "hair": "#c42a3c"}},
+    "matins": {"name": "Matins, the Choir", "move": "hymn", "hazard": "combat:hymn", "every": 6, "wind": 0.6, "range": 760, "accent": "#e8c27a", "trim": "#fff1c2", "mantle": "#1a1216", "eye": "255, 190, 80", "look": {"shirt": "#1a1216", "trousers": "#1a1216", "hair": "#e8c27a"}},
+    "compline": {"name": "Compline, the Penitent", "move": "hook", "hazard": "combat:hook", "every": 8, "wind": 0.7, "range": 420, "accent": "#8a5cff", "trim": "#e6ddd0", "mantle": "#24163a", "eye": "200, 120, 255", "look": {"shirt": "#24163a", "trousers": "#24163a", "hair": "#8a5cff"}}
    }
   },
   "hunter": {"kind": "enemy", "label": "Hunter", "brain": "hunter", "team": "hostile", "health": 70, "hit_grace": 0.333333, "blood": "red", "radius": 15, "weapon": "weapons:pistol_ganger", "vision": {"range": 520, "fov": 1.256637, "personal_space": 50, "touch": 32, "night": 0.55}, "speeds": {"wander": 23.5, "search": 100.8, "chase": 117.6, "back_off": 70.6}, "ranges": {"close_in": 150, "back_off": 80, "arrive": 40, "wander": 200}, "gun": {"interval": 0.75, "jitter": 0.333333, "spread": 0.15, "telegraph": 0.15, "suppress_interval": 0.25}, "suspicion": {"close": 300, "sight": 150, "hold": 2, "bump_hold": 3, "drain": 30, "search_drain": 6, "suppress": 1.5, "look": 0.75, "give_up": 60}, "hunter": {"dashes": 1, "dash_every": 3.833333, "dash_first": 1.5, "dash_near": 150, "dash_far": 420, "dash_short": 70, "chain_gap": 0.366667, "retry": 0.5, "sidestep_chance": 0.5, "sidestep": 90, "sidestep_ready": 0.666667, "sidestep_rest": 2, "noise": 220, "claw": 14, "claw_reach": 44, "claw_every": 0.75}, "looks": [{"shirt": "#1a0d12", "trousers": "#2b0a14", "shoes": "#0a0a0a", "hair": "#0a0a0a"}, {"shirt": "#1a0d12", "trousers": "#2b0a14", "shoes": "#0a0a0a", "hair": "#3a0a14", "skin": "#8d5a3b"}]},

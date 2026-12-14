@@ -50,7 +50,7 @@ const ZOOMS = [.5, .7, 1, 1.4, 2, 2.8];
 /** Boots the preview on the page's `#view` canvas with the game's `libraries`; `hud` is the page's controls (see main.mjs). */
 export async function bootPreview({ libraries, hud }) {
     const registry = createEngineRegistry({ libraries });
-    const maps = libraries.filter(l => l.resources?.map?.kind === 'map').map(l => ({ id: l.library_id, label: l.resources.map.label ?? l.library_id }));
+    const maps = libraries.filter(l => l.resources?.map?.kind === 'map').map(l => ({ id: l.library_id, label: l.resources.map.label ?? l.library_id, streets: !!l.resources.map.streets }));
     const engine = new gameEngine({
         asset_library: registry, time: registry.getResource('time:city_clock'), weather: registry.getResource('weather:city_weather'),
         controls: { keymap: KEYMAP, vectors: {
@@ -456,7 +456,7 @@ export async function bootPreview({ libraries, hud }) {
         where: () => person.entity.position,
         renderer: async id => { const now = await switchRenderer(id); ui.setValue('options.renderer', now); return now; }
     });
-    const start = decodeURIComponent(location.hash.slice(1)) || new URLSearchParams(location.search).get('map') || 'apt_949';   // (#sdc or ?map=sdc opens on that map)
+    const start = decodeURIComponent(location.hash.slice(1)) || new URLSearchParams(location.search).get('map') || registry.getResource('player:start').map;   // (#sdc or ?map=sdc opens on that map; else where a new game wakes)
     await go(maps.some(m => m.id === start) ? start : maps[0].id);
     ui.open('hud');
     mountPreviewSticks(ui, controls, weapons);
