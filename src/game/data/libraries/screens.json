@@ -1849,7 +1849,6 @@
      "id": "touch_aim",
      "type": "panel",
      "class": "df-aim-zone",
-     "visible": "{driving.on_foot}",
      "items": [
       {
        "id": "touch_aim_base",

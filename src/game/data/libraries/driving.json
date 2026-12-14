@@ -68,6 +68,17 @@
     "run_over_damage": 10,
     "sound": "sounds:crunch"
    },
+   "seating": {
+    "seats": 4,
+    "front_share": 0.35,
+    "rear_share": 0.4,
+    "side_share": 0.72,
+    "arc_degrees": 85,
+    "knee_degrees": 65,
+    "lean_rate": 11.9,
+    "ready_lean": 0.7,
+    "lean_out_share": 1
+   },
    "own_car": {
     "map": "sdc",
     "template": "traffic:lady_blackmark",

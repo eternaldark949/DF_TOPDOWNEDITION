@@ -17,6 +17,11 @@
 //   skids the rear tyres mark the road while they slide, lock under hard braking or drag on the handbrake (`skids`).
 //   crashes her car meeting anything hard enough crunches and shakes (`crash`); someone with health it hits fast is hurt
 //         and thrown, someone on foot without (a passer-by) is knocked aside; a car that hits her on foot hurts her.
+//   seats  she sits in the driver's seat, out of sight under the roof; aiming, she leans out of her window (`seating`,
+//         seats.mjs), turned the way she aims inside her side's arc, and shoots once she is far enough out. The crew
+//         take the other seats (`board`) and lean out the same way (`aimCrew`); they get out with her.
+
+import { seatLayout, seatAim, seatPose, inArc } from './seats.mjs';
 
 const number = (value, where, min = 0) => { if (!(Number.isFinite(value) && value >= min)) throw new TypeError(`${where} is a number >= ${min}`); return value; };
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -31,6 +36,7 @@ export function readDriving(record, where = 'driving') {
         stick: ['light_lock', 'full_lock_push', 'yaw_damp', 'haul_back', 'reverse_below'],
         camera: ['lead', 'lead_ease', 'wheel_zoom', 'zoom_span', 'zoom_floor'],
         skids: ['slide', 'brake_speed', 'handbrake_speed', 'every', 'width', 'inset', 'seconds'],
+        seating: ['seats', 'front_share', 'rear_share', 'side_share', 'arc_degrees', 'knee_degrees', 'lean_rate', 'ready_lean', 'lean_out_share'],
         crashes: ['crunch_speed', 'crunch_full', 'crunch_gap', 'shake_min', 'shake_max', 'shake_per_speed', 'hit_speed', 'damage_per_speed', 'push_share', 'grace', 'knock_speed', 'knock_seconds', 'run_over_speed', 'run_over_damage']
     };
     for (const [group, names] of Object.entries(fields)) {
@@ -61,6 +67,7 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
     const listeners = new Map();
     const emit = (event, packet) => { for (const fn of [...(listeners.get(event) ?? [])]) fn(packet); };
     const state = { car: null, lead: [0, 0], zoom: 1, own: null, own_pose: null, near: null, skid: null, crunch: 0, hits: new Map(), clock: 0 };
+    const S = D.seating, riders = new Map();   // (who sits in her car: {seat, lean, target, angle, previous, limited}; she is seat 0)
 
     /** A car's half length and half width, as it stands (its collision box, already at its scale). */
     function size(car) {
@@ -89,18 +96,79 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
         for (const child of thing.children) show(child, on);
     }
 
+    /** The seats of `car`: its own `seats` count (a property or its template's data), else the record's. */
+    const layouts = new WeakMap();   // (a car's seats, worked out once)
+    const seatsOf = car => layouts.get(car) ?? layouts.set(car, seatLayout(size(car), Math.max(1, Math.round(car.get('seats', S.seats))), S)).get(car);
+    /** Sits `person` in `car`'s seat `index`, out of sight. */
+    function sit(car, person, index) {
+        const seat = seatsOf(car)[index];
+        car.attach(person, { at: seatPose(seat, size(car), car.rotation, null, 0, S).at });
+        person.motor?.setMovement?.([0, 0]);
+        show(person, false);
+        riders.set(person, { index, lean: 0, target: 0, angle: null, previous: null, limited: false });
+    }
+    /** Lays each rider where their lean puts them: sat out of sight, or out of the window, turned the way they aim. */
+    function poseRiders(seconds) {
+        const car = state.car; if (!car || !riders.size) return;
+        const seats = seatsOf(car), half = size(car), k = 1 - Math.exp(-S.lean_rate * seconds);
+        for (const [person, r] of riders) {
+            if (person.destroyed) { riders.delete(person); continue; }
+            r.lean += (r.target - r.lean) * k; if (Math.abs(r.lean - r.target) < 1e-3) r.lean = r.target;
+            const seat = seats[r.index], pose = seatPose(seat, half, car.rotation, r.angle ?? car.rotation + seat.side * Math.PI / 2, r.lean, S);
+            const was = r.pose;   // (moved only when it changes: a rider sat still costs nothing)
+            if (!was || Math.abs(was.at[1] - pose.at[1]) > 1e-3 || Math.abs(wrap(was.rotation - pose.rotation)) > 1e-3) {
+                physics.setAttachmentPose(person.body, { local_position: pose.at, local_rotation: pose.rotation }); r.pose = pose;
+            }
+            const out = r.lean > .1; if (out !== r.shown) { show(person, out); r.shown = out; }
+        }
+    }
+    /** Points `person` (in a seat of her car) along world `angle`, or null to sit back: `{ready, angle, limited}`. */
+    function lean(person, angle, { soft = false } = {}) {
+        const r = riders.get(person), car = state.car;
+        if (!r || !car) return { ready: false, angle, limited: false };
+        if (angle === null || !Number.isFinite(angle)) { r.target = 0; r.previous = null; r.limited = false; return { ready: false, angle: r.angle, limited: false }; }
+        const seat = seatsOf(car)[r.index];
+        r.angle = seatAim(seat, car.rotation, angle, S, { previous: r.previous, soft }); r.previous = r.angle;
+        r.limited = !inArc(seat, car.rotation, angle, S); r.target = 1;
+        return { ready: r.lean >= S.ready_lean, angle: r.angle, limited: r.limited };
+    }
+    /** Into a free seat of her car (or seat `index`): the seat, or -1 when there is none. */
+    function board(person, index = null) {
+        const car = state.car; if (!car || !person || person === entity || riders.has(person)) return -1;
+        const taken = new Set([...riders.values()].map(r => r.index)), count = seatsOf(car).length;
+        const seat = index ?? [...Array(count).keys()].find(i => i > 0 && !taken.has(i));
+        if (seat === undefined || seat <= 0 || seat >= count || taken.has(seat)) return -1;
+        sit(car, person, seat);
+        emit('boarded', { car, person, seat });
+        return seat;
+    }
+    /** Out of her car, beside its seat's door: true when they got out. */
+    function alight(person, { force = false } = {}) {
+        const car = state.car, r = riders.get(person); if (!car || !r || person === entity) return false;
+        if (!car.detach(person, { exit_points: doors(car, seatsOf(car)[r.index], force), inherit_velocity: false })) return false;
+        riders.delete(person); show(person, true);
+        emit('alighted', { car, person });
+        return true;
+    }
+    /** Where someone steps out of `seat`: their own side, the other, the ends, and further out when `force`. */
+    function doors(car, seat, force) {
+        const [hl, hw] = size(car), out = D.exit_gap + 12, x = seat.at[0], s = seat.side;
+        const points = [[x, s * (hw + out)], [x, -s * (hw + out)], [-(hl + out), 0], [hl + out, 0], [-x, s * (hw + out)], [-x, -s * (hw + out)]];
+        if (force) for (let k = 2; k <= 6; k++) points.push([x, s * (hw + out * k)], [x, -s * (hw + out * k)]);
+        return points;
+    }
+
     /** Into `car` (the nearest by default): true when she got in. */
     function enter(car = near()) {
         if (state.car || !car || car.destroyed || !car.motor) return false;
         const taken = !!agents()?.release(car);
-        const [hl, hw] = size(car), H = D.handling;
+        const [hl] = size(car), H = D.handling;
         const { wheel_base_share, ...motor } = H;
         car.motor.assembleVehicle({ ...motor, wheel_base: 2 * hl * wheel_base_share });
         car.motor.realignSteering(); car.motor.setHandbrake(0); car.motor.brakeVehicle(0); car.motor.accelerateVehicle(0);
         entity.motor?.setMovement?.([0, 0]);
-        // (the driver's seat: classic's seating, a sixth of the length forward and most of the way to the left side)
-        car.attach(entity, { at: [hl * 2 * .175, -hw * .72] });
-        show(entity, false);
+        // (the driver's seat, seat 0: seats.mjs)
+        sit(car, entity, 0);
         car.set('driver', 'player');
         state.car = car; state.near = null; state.skid = null;
         emit('entered', { car, taken });
@@ -109,11 +177,10 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
     /** Out of the car beside it: true when she got out (false while every side is blocked). */
     function exit({ force = false } = {}) {
         const car = state.car; if (!car) return false;
-        const [hl, hw] = size(car), out = D.exit_gap + 12, x = hl * 2 * .175;
-        const points = [[x, -(hw + out)], [x, hw + out], [-(hl + out), 0], [hl + out, 0], [-x, -(hw + out)], [-x, hw + out]];
-        if (force) for (let k = 2; k <= 6; k++) points.push([x, -(hw + out * k)], [x, hw + out * k]);
-        if (!car.detach(entity, { exit_points: points, inherit_velocity: false })) { emit('exit_blocked', { car }); return false; }
-        show(entity, true);
+        if (!car.detach(entity, { exit_points: doors(car, seatsOf(car)[0], force), inherit_velocity: false })) { emit('exit_blocked', { car }); return false; }
+        riders.delete(entity); show(entity, true);
+        // her crew get out with her (a crew member boxed in stays put until the next try)
+        for (const person of [...riders.keys()]) alight(person, { force });
         // nobody at the wheel: it rolls on and comes to a stop where it is
         car.motor.realignSteering(); car.motor.accelerateVehicle(0); car.motor.setHandbrake(0); car.motor.brakeVehicle(.25);
         car.set('driver', null);
@@ -226,12 +293,12 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
         attach(context) { context.defer(physics.on('contactBegin', contact)); },
         levelEntered(context, level) { placeOwnCar(level?.level_id); },
         levelLeaving() {
-            if (state.car) exit({ force: true }) || (show(entity, true), state.car = null);
+            if (state.car && !exit({ force: true })) { for (const person of riders.keys()) show(person, true); riders.clear(); state.car = null; }
             if (state.own && !state.own.destroyed) state.own_pose = { position: [...state.own.position], rotation: state.own.rotation };
             state.own = null; state.lead = [0, 0]; state.zoom = 1;
         },
         afterPhysics(context, seconds) {
-            state.clock += seconds; skids(seconds);
+            state.clock += seconds; skids(seconds); poseRiders(seconds);
             for (const [who, t] of state.hits) if (state.clock - t > 2 || who.destroyed) state.hits.delete(who);
             const car = state.car, C = D.camera, k = 1 - Math.exp(-seconds / Math.max(1e-3, C.lead_ease));
             const v = car ? car.linear_velocity : [0, 0], speed = car ? Math.abs(car.motor.getSpeed()) : 0;
@@ -243,8 +310,31 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
     engine.ui?.provide('driving', () => ({ at_wheel: !!state.car, on_foot: !state.car, use_label: state.car ? 'EXIT' : 'USE',
         prompt: state.car ? '' : state.near ? 'Drive · ' + (state.near.get('label') ?? 'Car') : '' }));
 
+    const her = () => riders.get(entity);
     return {
-        near, enter, exit, drive, view,
+        near, enter, exit, drive, view, board, alight,
+        /**
+         * Her aim at the wheel: a stick or keys' `direction` [x, y] (zero to sit back). She leans out of her window to
+         * shoot; the answer is the direction she can shoot along, held inside her side's arc ([0, 0] while she sits).
+         */
+        aimFrom(direction) {
+            if (!state.car) return direction;
+            const aiming = Math.hypot(direction[0], direction[1]) > 1e-6;
+            const { angle } = lean(entity, aiming ? Math.atan2(direction[1], direction[0]) : null, { soft: true });
+            return aiming ? [Math.cos(angle), Math.sin(angle)] : [0, 0];
+        },
+        /** A crew member's aim from their seat: world `angle` or null to sit back; `{ready, angle, limited}`. */
+        aimCrew(person, angle) { return person === entity ? { ready: false, angle, limited: false } : lean(person, angle); },
+        /** Whether world `angle` is inside the arc of `person`'s seat. */
+        canShoot(person, angle) { const r = riders.get(person); return !!(r && state.car && inArc(seatsOf(state.car)[r.index], state.car.rotation, angle, S)); },
+        /** Who sits in her car besides her. */
+        get crew() { return [...riders.keys()].filter(person => person !== entity); },
+        /** At the wheel, leaning out (or on the way out or back in). */
+        get leaning() { const r = her(); return !!r && (r.target > 0 || r.lean > .05); },
+        /** Far enough out of her window to shoot. */
+        get ready() { const r = her(); return !!r && r.lean >= S.ready_lean; },
+        /** Her aim is past the end of her arc (held at its end). */
+        get aim_limited() { return !!her()?.limited; },
         get car() { return state.car; },
         get driving() { return !!state.car; },
         /** Her own car on this map, or null. */
