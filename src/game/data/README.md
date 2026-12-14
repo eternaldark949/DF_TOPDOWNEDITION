@@ -33,16 +33,28 @@ are the source; edit them, not the classic data.
   one: pearl and blush, mist, a bloom of translucent petals, drifting petals and sparkle, pearl walls. The apartment's bar cart is placed
   (`examples:bar_cart`, the engine's example library, until the game's furniture catalog exists). What moves (the
   hill's clouds and flowers, the road under the van, glows) is not floor art and is still to be built.
+- Moon City's light show (`moon_city_nightclub`'s lights `club_*`, written by `club_show.py`, kept with the project's tools):
+  classic's club lights as animated map lights on the music's beat. The dance floor's 110 tiles (`club_tile_<i>_<j>`) are
+  `show` lights round the floor's middle, a new pattern every 8 beats (ripple, wave, checker, pinwheel) in classic's
+  violet, lavender, rose and gold, coloured light only; `club_floor_kick` lets the floor through the dark on each kick and
+  `club_floor_wash` washes it in the bar's colour; three `sweep` beams from the rig (`club_beam_<b>`, `length` 620), 36
+  mirror-ball specks orbiting the ball (`club_speck_<i>`, dark outside the hall), twelve stage LEDs stepping a colour each
+  beat, and an uplight on the kick round each pole. The floor's painted tiles are dark glass now (the show lights them),
+  and the club's night has classic's bloom. A map light's `animation` fields are in the map builder's `declaredLight`.
+- Street lamps (`city:street_lamp*`): each lamp's pool is classic's: its cut a hot middle falling off fast
+  (`LAMP_POOL_HOLE`), its colour the lamp's hot white at the middle, its glass colour out to a quarter of the reach and gone
+  by two thirds, at .42, so the dark comes back between lamps. A glow stop may name a look value (`"$lamp_glass"`) and
+  give its alpha third (`[0.1, "$lamp_glass", 0.85]`). The city's night (`sdc`) has classic's bloom after its grade.
 - Lamp-lit interiors: every interior the classic lit with lamps or soft lights (all but `ethereal_plane`) has `switches.lighting`,
   its classic dark as its `night` (the classic's tint at its ambient darkness: `22, 10, 48` at .95 unless the map set its own,
   so `demoness_palace` is a deep wine at .88 and `neural_sys_interior` a navy at .5) and the classic's lamps and soft lights as
   its `lights`: each lamp (`lamp_<i>`) a pool from 10 out to its reach stopped by the walls (`shadows: 'static'`), its colour
   added at .08 through white, colour, colour, nothing; each soft light (`soft_<i>`) a shadowless point or rounded strip that
   lifts the dark by its intensity and adds its colour at .22 of it; candles and flickering lights say `animation: flicker`,
-  which the engine does not animate yet. Rooms with a `fill` (the apartment's) keep no darker than it, and outdoor rooms
+  which the engine animates (a few percent at its rate, each light in its own phase). Rooms with a `fill` (the apartment's) keep no darker than it, and outdoor rooms
   (the veranda, the suite's balcony) follow the clock's dark. Written by `port_classic_lights.py` (kept with the project's
   tools) from the classic layouts as they stood before the cut. Still to port: the classic's per-map glow passes
-  (chandeliers, candle flames, the club's beams, the palace's sconces' glass), which come with each map's furniture and
+  (chandeliers, candle flames, the palace's sconces' glass), which come with each map's furniture and
   glowing art; until then the darker maps (`demoness_palace`, `house_of_death`) read darker than the classic did.
 - Glowing art (`emits`, lit by the light grid): `moon_city_nightclub` has its dance floor's lit tiles in violet and pink,
   its five spotlight rings and a string of warm and pink bulbs along the bar's front, with `switches.light_grid` on at
