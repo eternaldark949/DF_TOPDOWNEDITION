@@ -1,3 +1,4 @@
+// ===== LV0 BASEMENT =====
 // Animated lights: a light's `animation` read by the map builder and shown at a moment of the clock and the beat.
 import test from 'node:test';
 import assert from 'node:assert/strict';
