@@ -4,7 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { physicsSystem } from '../../../engine/basement/physics/index.mjs';
-import { mapInstance } from '../../../engine/basement/maps/index.mjs';
+import { agentSystem } from '../../../engine/basement/agents/index.mjs';
+import { mapInstance, streetNetwork } from '../../../engine/basement/maps/index.mjs';
 import { renderSystem, cameraSystem, recordingRenderer } from '../../../engine/basement/rendering/index.mjs';
 import { createEngineRegistry, mapDefinition, doorKindsOf } from '../../../engine/directory/index.mjs';
 import { objectPacket } from '../../../engine/penthouse/index.mjs';
@@ -54,4 +55,52 @@ test('the apartment draws from its files: floors textured and anchored to the ma
     assert.equal(tiles.length, 7, 'six floor textures and the bed rug\'s lattice, each painted once');
     assert.ok(fills.find(fill => fill?.type === 'pattern' && fill.matrix[4] === 8 && fill.matrix[5] === 8), 'the teak starts at the veranda\'s corner: its offset is in map space');
     render.dispose();
+});
+
+test('city pedestrians queue, enter only on walk and clear busy crossings without repeated reversals', () => {
+    // Isolate the foot traffic around the city junction for a minute at 30 Hz.
+    const map = maps.find(m => m.library_id === 'sdc').resources.map, network = streetNetwork(map);
+    const physics = new physicsSystem(), focus = [3000, 3150];
+    const agents = new agentSystem(physics, {
+        network, ...map.agents.settings, seed: 7, profiles: { people: { ...map.agents.profiles.people, count: 50 } },
+        spawn: (name, profile, pose) => physics.createEntity({ kind: 'character', ...pose, collision_shape: { shape_type: 'circle', radius: 12 } })
+    });
+    agents.populate({ focus });
+    const crossings = network.crossings.filter(({ area: a }) =>
+        Math.hypot((a.left + a.right) / 2 - focus[0], (a.top + a.bottom) / 2 - focus[1]) < 2800);
+    const near = ([x, y]) => crossings.some(({ area: a }) =>
+        x > a.left - 95 && x < a.right + 95 && y > a.top - 95 && y < a.bottom + 95);
+    const previous = new Map();
+    let occupied = new Set(), finished = 0, bumps = 0, reversals = 0;
+    physics.on('contactBegin', ({ body_a }) => { if (near(body_a.position)) bumps++; });
+    for (let tick = 0; tick < 1800; tick++) {
+        agents.updateState(1 / 30, { focus });
+        physics.updateState(1 / 30);
+        const now = new Set();
+        for (const { walkway_id } of crossings) for (const id of physics.traffic.getWalkway(walkway_id)) {
+            const key = [walkway_id, id].join('/');
+            if (!occupied.has(key)) assert.equal(agents.getWalk(walkway_id), 'walk', key);
+            now.add(key);
+        }
+        for (const key of occupied) if (!now.has(key)) finished++;
+        occupied = now;
+        for (const { entity } of agents.agents) {
+            const dir = entity.motor.intent?.direction ?? [0, 0], last = previous.get(entity);
+            if (last && near(entity.position)) {
+                if (dir[0] * last[0] + dir[1] * last[1] < -.2) reversals++;
+                // Check actual positions too. An avoidance turn must not cut through another crossing.
+                const [x, y] = entity.position;
+                for (const { area: a, walkway_id } of crossings) {
+                    if (x > a.left && x < a.right && y > a.top && y < a.bottom)
+                        assert.ok(now.has([walkway_id, entity.body_id].join('/')), `unregistered pedestrian on ${walkway_id} at tick ${tick}`);
+                }
+            }
+            previous.set(entity, dir);
+        }
+    }
+    // Allow occasional turns and brushes. Stopping the whole crowd must not pass.
+    assert.ok(finished >= 20, `${finished} completed crossings`);
+    assert.ok(bumps < 15, `${bumps} contacts near crossings`);
+    assert.ok(reversals < 100, `${reversals} abrupt reversals near crossings`);
+    agents.dispose();
 });

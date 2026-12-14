@@ -205,3 +205,19 @@ test('a body is filed under its collision group and moves bucket when the group 
  assert.deepEqual(p.peruseNearbyEntities([0,0],{near_range:5,include_groups:BODY_GROUP.PROP}),[]);
  assert.equal(p.peruseNearbyEntities([0,0],{near_range:5,include_groups:BODY_GROUP.CHARACTER}).length,2);
 });
+
+test('a translating narrow box sweeps its whole path without testing bodies beside it', () => {
+    const run = beside => {
+        const p = new physicsSystem();
+        p.createBody({ physics_type: 'kinematic', position: [0, 0], linear_velocity: [7200, 0],
+            collision_shape: { shape_type: 'box', dimensions: [60, 4] }, continuous_collision: true });
+        ball(p, [60, 0], { physics_type: 'static', ghost: true });
+        if (beside) ball(p, [60, 16], { physics_type: 'static' });
+        let hits = 0;
+        p.on('contactBegin', () => hits++);
+        steps(p);
+        assert.equal(hits, 1, 'crossed the sensor between the two end poses');
+        return p.getStatistics().narrow_checks;
+    };
+    assert.equal(run(true), run(false));
+});

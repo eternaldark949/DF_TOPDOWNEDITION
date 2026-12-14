@@ -1,5 +1,5 @@
 // ===== LV0 BASEMENT =====
-import { PHYSICS_TYPES, BODY_GROUP, vector, number, mask, clone, freeze } from './values.mjs';
+import { PHYSICS_TYPES, BODY_GROUP, EPS, vector, number, mask, clone, freeze } from './values.mjs';
 import { collisionShape, shapeBounds, shapeReach } from '../collision/shape.mjs';
 import { massProperties, massCenter, impulseCenter, supportedInertia, centerVelocity, setCenterVelocity } from './mass.mjs';
 
@@ -29,7 +29,7 @@ export function bodyConfig(packet = {}) {
         collision_group: mask(p.collision_group ?? BODY_GROUP.PROP, 'collision_group'),
         collision_mask: mask(p.collision_mask ?? BODY_GROUP.ALL, 'collision_mask'), query_mask: mask(p.query_mask ?? BODY_GROUP.ALL, 'query_mask'),
         ghost: !!p.ghost, blocks_light: p.blocks_light == null ? null : !!p.blocks_light, continuous_collision: p.continuous_collision !== false, sleep_enabled: p.sleep_enabled !== false,
-        active: p.active !== false,
+        active: p.active !== false, passable: !!p.passable,
         axis_lock: { x: !!lock.x, y: !!lock.y, rotation: !!lock.rotation },
         height_span: heightSpan(p.height_span), elevation: number(p.elevation ?? 0, 'elevation', -Infinity),
         vertical_velocity: number(p.vertical_velocity ?? 0, 'vertical_velocity'), gravity_scale: number(p.gravity_scale ?? 1, 'gravity_scale'),
@@ -83,10 +83,21 @@ export function sweptBounds(r) {
     if(x===px&&y===py&&r.rotation===r.previous_rotation)return bounds;
     const prior=r.sweep_cache;
     if(prior&&prior.bounds===bounds&&prior.px===px&&prior.py===py&&prior.previous_rotation===r.previous_rotation)return prior.value;
-    const reach=shapeReach(r.shape);
-    const value=prior?.value??{};
-    value.left=Math.min(bounds.left,Math.min(x,px)-reach);value.right=Math.max(bounds.right,Math.max(x,px)+reach);
-    value.top=Math.min(bounds.top,Math.min(y,py)-reach);value.bottom=Math.max(bounds.bottom,Math.max(y,py)+reach);
+    const value = prior?.value ?? {}, shape = r.shape.packet;
+    // With translation alone, the union of the two end boxes covers every intermediate pose.
+    // A centred disc has the same bounds at every angle. Other turns can sweep outside both ends.
+    if (r.rotation === r.previous_rotation || (shape.shape_type === 'circle' && !shape.local_position[0] && !shape.local_position[1])) {
+        value.left = bounds.left + Math.min(0, px - x) - EPS;
+        value.right = bounds.right + Math.max(0, px - x) + EPS;
+        value.top = bounds.top + Math.min(0, py - y) - EPS;
+        value.bottom = bounds.bottom + Math.max(0, py - y) + EPS;
+    } else {
+        const reach = shapeReach(r.shape);
+        value.left = Math.min(bounds.left, Math.min(x, px) - reach);
+        value.right = Math.max(bounds.right, Math.max(x, px) + reach);
+        value.top = Math.min(bounds.top, Math.min(y, py) - reach);
+        value.bottom = Math.max(bounds.bottom, Math.max(y, py) + reach);
+    }
     if(prior){prior.bounds=bounds;prior.px=px;prior.py=py;prior.previous_rotation=r.previous_rotation;}
     else r.sweep_cache={bounds,px,py,previous_rotation:r.previous_rotation,value};
     r.metrics.swept_bounds_calculations++;return value;

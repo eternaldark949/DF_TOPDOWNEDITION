@@ -967,6 +967,38 @@
          }
         },
         {
+         "id": "crowds",
+         "type": "slider",
+         "text": "Crowds",
+         "class": "set-row",
+         "value": "{options.crowds}",
+         "choices": [
+          {
+           "value": "off",
+           "text": "Off"
+          },
+          {
+           "value": "low",
+           "text": "Low"
+          },
+          {
+           "value": "medium",
+           "text": "Medium"
+          },
+          {
+           "value": "high",
+           "text": "High"
+          }
+         ],
+         "animations": {
+          "enter": {
+           "name": "slide_up",
+           "seconds": 0.3,
+           "stagger": 0.03
+          }
+         }
+        },
+        {
          "id": "footsteps",
          "type": "toggle",
          "text": "Footsteps",

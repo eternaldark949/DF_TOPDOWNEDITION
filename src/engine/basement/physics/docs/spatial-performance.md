@@ -22,6 +22,14 @@ These derived caches live inside Basement on canonical body records or the broad
 
 The simulation still visits bodies to advance controllers and physical policies. Real movement, rotation, shape changes, lifecycle changes and physical contacts require work. Dense real overlaps can still produce a quadratic number of necessary pairs. This optimization does not promise zero work for a populated moving scene or migrate the remaining legacy city indexes.
 
+## Cloth and solver passes
+
+A zero collision mask excludes a body from every contact pair. Moving it still updates the shared grid for queries. If the pair cache matched the grid immediately before that write, it can follow the new revision. Changing a mask, mounting a body or moving a collider still invalidates the cached pairs.
+
+Each solver pass synchronizes distinct joint endpoints. Free, non-queryable cosmetic points get their final synchronization in the normal moving-body pass. Contacts can converge before the joints do. A contact involving a joint, a collision correction or a changed collision pose keeps contact checks running or resumes them on the next pass.
+
+Run `node tools/bench-physics.mjs baseline.html "DFAB Preview.html"` with Playwright and Chromium. The benchmark uses the same random seed, warms up to simulation tick 60 in the city, then times 180 fixed ticks without drawing. Compare the final body counts and non-cloth pose hashes alongside the timings. These numbers measure simulation cost per tick, not FPS on a device.
+
 ## Diagnostics
 
 `physics.getStatistics()` returns cumulative counters. Compare snapshots over a measured interval.

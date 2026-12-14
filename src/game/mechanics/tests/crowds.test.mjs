@@ -1,0 +1,106 @@
+// A venue's crowd on the engine with the game's own data: the three venues' crowds read; a crowd's size follows the
+// setting and the hour; entering fills it part way, each guest at a stop of its own; guests come in at a gate, take
+// their places one each, sit where a seat says (passing into what stands there), and leave by a gate; turning the
+// setting down sends the extra home; staff keep going round; and it all goes when the map is left.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { gameEngine } from '../../../engine/game-engine.mjs';
+import { createEngineRegistry } from '../../../engine/directory/index.mjs';
+import { gameLevel } from '../../../engine/lobby/runtime/game-level.mjs';
+import { dancing } from '../dancing.mjs';
+import { people } from '../people.mjs';
+import { crowds, readCrowd, crowdTarget, crowdShare } from '../crowds.mjs';
+
+const read = path => JSON.parse(readFileSync(new URL(`../../data/${path}.json`, import.meta.url), 'utf8'));
+const LIBRARIES = ['libraries/people', 'libraries/emotes', 'libraries/crew', 'libraries/dances', 'libraries/wardrobe', 'libraries/cosmetics', 'libraries/time'].map(read);
+// a map's resources as the game reads them: registered, so the parts its records `use` are filled in
+const resolved = map => { const registry = createEngineRegistry({ libraries: [...LIBRARIES, read(`maps/${map}`)] }); return new Proxy({}, { get: (_, key) => registry.getResource(`${map}:${String(key)}`) }); };
+const WEAR = { wardrobe: [['outfit_casual'], ['wig_short_black'], ['skin_caramel']] };
+const ROOM = {
+    kind: 'crowd', size: { low: 2, medium: 4, high: 6 }, hours: [{ from: '20:00', to: '04:00', share: 1 }], quiet: 0.5, prefill: 1,
+    pace: { gap: [0.2, 0.2], thin_gap: [0.2, 0.2], thin: 0.5 }, gates: ['door'], wardrobe: WEAR,
+    pools: { stool: [{ at: [300, 200], from: [300, 240], face: -1.5708, sit: true }, { at: [360, 200], from: [360, 240], face: -1.5708, sit: true }],
+        spot: [{ at: [150, 300] }, { at: [200, 300] }, { at: [250, 300] }, { at: [450, 300] }] },
+    acts: { stool: { pool: 'stool', wait: [4, 4], else: 'stand' }, stand: { pool: 'spot', wait: [3, 3], emote: 'arms_crossed' }, sweep: { at: [[100, 100], [500, 100]], wait: [1, 1], emote: 'polish' } },
+    visits: [{ share: 1, steps: [{ pick: { stool: 1, stand: 1 }, count: [2, 2] }] }],
+    staff: [{ name: 'Barback', at: [100, 100], rounds: ['sweep'] }]
+};
+
+async function world({ crowd = ROOM, hour = 22, setting = 'medium' } = {}) {
+    // a bare room of its own id with a door (its walls and props are not what this is about)
+    const placements = [];
+    const room = { library_id: 'room', resources: { crowd, spots: { kind: 'spots', spots: { door: { at: [300, 560], face: -1.5708 } } }, people: { kind: 'people', placements } } };
+    const registry = createEngineRegistry({ libraries: [...LIBRARIES, room] });
+    const engine = new gameEngine({ asset_library: registry, time: registry.getResource('time:city_clock'), schedule_frame: null, ui: false });
+    for (const id of ['room', 'street']) engine.registerLevel(id, class extends gameLevel {});
+    const folk = people({ engine, dances: dancing({ engine }) });
+    const state = { setting };
+    const crowd_ = crowds({ engine, folk, setting: () => state.setting, random: (() => { let s = 11; return () => (s = (s * 16807) % 2147483647) / 2147483647; })() });
+    engine.time.setTime({ hour, minute: 0 });
+    await engine.loadLevel('room'); engine.start();
+    const run = seconds => { for (let i = 0; i < Math.round(seconds * 60); i++) engine.updateState(); };
+    run(1 / 60);
+    return { engine, folk, crowd: crowd_, state, run };
+}
+
+test('the club, the café and the lobby crowds read, and a crowd record refuses what it does not know', () => {
+    for (const map of ['moon_city_nightclub', 'cozy_cafe_interior', 'hotel_lobby']) {
+        const r = resolved(map), C = readCrowd(r.crowd, `${map}:crowd`);
+        for (const g of C.gates) if (typeof g === 'string') assert.ok(r.spots.spots[g], `${map}'s gate ${g} is one of its spots`);
+        for (const a of Object.values(C.acts)) for (const p of a.at ?? []) if (typeof p === 'string') assert.ok(r.spots.spots[p], `${map}'s spot ${p}`);
+    }
+    assert.ok(readCrowd(resolved('moon_city_nightclub').crowd).pools.floor.length > 50, 'the dance floor is cells of the floor, clear of the poles');
+    assert.throws(() => readCrowd({ ...ROOM, crowd_size: 3 }), /Unknown crowd field: crowd_size/);
+    assert.throws(() => readCrowd({ ...ROOM, acts: { a: { pool: 'nowhere' } } }), /names no pool/);
+    assert.throws(() => readCrowd({ ...ROOM, visits: [{ share: 1, steps: ['dance'] }] }), /names no act/);
+    assert.throws(() => readCrowd({ ...ROOM, acts: { a: { pool: 'spot', else: 'b' } } }), /else names no act/);
+});
+
+test('how many: the size at the setting, by the hour, never fewer than its least', () => {
+    const C = readCrowd(ROOM);
+    assert.equal(crowdShare(C, 22 * 3600), 1); assert.equal(crowdShare(C, 2 * 3600), 1, 'round midnight');
+    assert.equal(crowdShare(C, 12 * 3600), 0.5, 'quiet outside its hours');
+    assert.equal(crowdTarget(C, 'high', 22 * 3600), 6); assert.equal(crowdTarget(C, 'low', 12 * 3600), 1);
+    assert.equal(crowdTarget({ ...C, least: 3 }, 'low', 12 * 3600), 3);
+});
+
+test('entering fills it, each guest at a place of its own; guests come and go by the door; staff go round', async () => {
+    const { folk, crowd, run } = await world();
+    run(0.2);
+    assert.equal(crowd.guests().length, 4, 'all of the wanted already in (prefill 1)');
+    assert.equal(crowd.staff().length, 1);
+    assert.ok(folk.extras().length >= 5 && folk.actors().length === 0, 'extras, not the cast');
+    const taken = new Set();
+    for (const m of crowd.members().filter(m => m.guest && m.act)) {
+        const key = m.act === 'stool' ? `${m.actor._state.post.at}` : `${m.actor.position.map(Math.round)}`;
+        assert.ok(!taken.has(key), 'one guest a place'); taken.add(key);
+    }
+    run(25);
+    const s = crowd.stats();
+    assert.ok(s.came > 0 && s.left > 0, `guests came (${s.came}) and went (${s.left})`);
+    assert.ok(s.arrived > 4, `and reached their stops (${s.arrived})`);
+    assert.ok(crowd.guests().length <= 4 + 1, 'about as many as wanted');
+    assert.ok(crowd.staff().length === 1, 'staff stay');
+});
+
+test('a seat: the guest walks up to it, sits on it, and stands back off it when done', async () => {
+    const C = { ...ROOM, prefill: 0, visits: [{ share: 1, steps: ['stool'] }], size: { low: 1, medium: 1, high: 1 }, staff: [] };
+    const { crowd, run } = await world({ crowd: C });
+    let sat = null;
+    for (let t = 0; t < 30 && !sat; t += 0.25) { run(0.25); sat = crowd.guests().find(a => a.emoting === 'sit') ?? null; }
+    assert.ok(sat, 'someone sat');
+    const seat = ROOM.pools.stool.find(p => Math.hypot(p.at[0] - sat.position[0], p.at[1] - sat.position[1]) < 3);
+    assert.ok(seat, `on the seat itself, not beside it (${sat.position.map(Math.round)})`);
+    run(4.5);
+    assert.notEqual(sat.emoting, 'sit', 'and up again after its wait');
+});
+
+test('turning the setting down sends the extra guests home; leaving the map takes everyone', async () => {
+    const { engine, folk, crowd, state, run } = await world({ setting: 'high' });
+    run(0.2); assert.equal(crowd.guests().length, 6);
+    state.setting = 'low'; run(30);
+    assert.ok(crowd.guests().length <= 3, `down to about the low size (${crowd.guests().length})`);
+    await engine.loadLevel('street'); run(0.1);
+    assert.equal(folk.extras().length, 0); assert.equal(crowd.guests().length, 0);
+});

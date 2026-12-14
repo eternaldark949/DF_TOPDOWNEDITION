@@ -478,30 +478,30 @@
  {
   "file": "classic/directory/venue-crowd.js",
   "area": "gameplay",
-  "status": "game_logic",
-  "target": "venue life on native NPCs",
-  "note": ""
+  "status": "partly",
+  "target": "src/game/mechanics/crowds.mjs (<map>:crowd)",
+  "note": "The walker loop is crowds.mjs on people's extras (real humanoids). Left: the glide onto seats, held cups, restroom stalls, cheap impostors by quality."
  },
  {
   "file": "classic/directory/lobby-life.js",
   "area": "gameplay",
-  "status": "game_logic",
-  "target": "venue life on native NPCs",
-  "note": ""
+  "status": "partly",
+  "target": "src/game/mechanics/crowds.mjs (<map>:crowd)",
+  "note": "The lobby's crowd is its `crowd` data. Left: portal blooms, luggage and carts, concierges attending the waiting; the lobby's furniture is not built yet."
  },
  {
   "file": "classic/directory/club-life.js",
   "area": "gameplay",
-  "status": "game_logic",
-  "target": "venue life on native NPCs",
-  "note": ""
+  "status": "partly",
+  "target": "src/game/mechanics/crowds.mjs (<map>:crowd)",
+  "note": "Moon City's crowd is the club's `crowd` data. Left: the bouncer turning to each arrival, stalls with doors shut, gendered restrooms."
  },
  {
   "file": "classic/directory/cafe-life.js",
   "area": "gameplay",
-  "status": "game_logic",
-  "target": "venue life on native NPCs",
-  "note": ""
+  "status": "partly",
+  "target": "src/game/mechanics/crowds.mjs (<map>:crowd)",
+  "note": "The café's crowd is its `crowd` data. Left: friends sharing a table, cups carried out by a second barista; the café's furniture is not built yet."
  },
  {
   "file": "classic/directory/world-query.js",
