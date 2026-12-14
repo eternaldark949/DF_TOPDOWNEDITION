@@ -274,3 +274,15 @@ test('a step whose material is a "$name" look value is read through the look whe
  assert.equal(shines.length,1,'the neon one shines, the chrome one does not, from one drawing');
  render.dispose();
 });
+
+test('a beam reaches in from outside the view and its shadow follows walls',()=>{
+ const {world,render}=fixture();
+ world.elements.createEntity({kind:'static',position:[150,50],collision_shape:{shape_type:'box',dimensions:[10,2500]}});
+ world.elements.createEntity({kind:'vehicle',position:[-750,50],data:{lights:[{shape:'beam',length:1100,width:360,shadows:'static'}]}});
+ render.setLightShadows(true);
+ const read=()=>{render.beginFrame();const [light]=render.visibleLights();render.abortFrame();return light;};
+ const beam=read();
+ assert.ok(beam.polygon.length>=3);
+ assert.ok(Math.max(...beam.polygon.map(p=>p[0]))<=145.001);
+ assert.equal(read().polygon,beam.polygon);
+});

@@ -194,7 +194,9 @@ export class lightGridSystem{
             // (the probe carries the entity's look, whose values its drawings read)
             const look=e.get?.('look')??e.data?.look,glows=(drawing!==null&&this.#glows(drawing,()=>entityEmitters({assets:{drawing},position:[0,0],data:{look}},this.#source).length>0))||(components?.length>0&&this.#glows(components,()=>entityEmitters({components,position:[0,0],data:{look}},this.#source).length>0));
             if(!glows)continue;
-            const emitters=this.#placed(e,drawing,components,look),group=lightGroupOf(e);if(group)for(const em of emitters)em.group=group;const v=e.linear_velocity,speed=v?Math.hypot(v[0],v[1]):0,was=this.#movers.get(e.entity_id??e.id)?.live;if(emitters.length)out.push({id:e.entity_id??e.id,emitters,live:speed>bake_below||(!!was&&speed>bake_below/4)});   // (one creeping in a queue stays live: no re-bake each time it inches)
+            // A steady live emission keeps the same contribution even at rest.
+            const liveOnly=(e.get?.('live_emission')??e.data?.live_emission)===true;
+            const emitters=this.#placed(e,drawing,components,look),group=lightGroupOf(e);if(group)for(const em of emitters)em.group=group;const v=e.linear_velocity,speed=v?Math.hypot(v[0],v[1]):0,was=this.#movers.get(e.entity_id??e.id)?.live;if(emitters.length)out.push({id:e.entity_id??e.id,emitters,live:liveOnly||speed>bake_below||(!!was&&speed>bake_below/4)});   // (one creeping in a queue stays live: no re-bake each time it inches)
         }
         return out;
     }

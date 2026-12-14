@@ -184,3 +184,29 @@ test('a car released is out of the traffic and kept: the system makes another in
     assert.equal(agents.getStatistics().released, 1);
     agents.dispose(); assert.ok(!car.destroyed);
 });
+
+test('a car on an unlit crossing holds a walker at the kerb until it clears', () => {
+    const network = streetNetwork({
+        pavements: [{ x: 0, y: 0, w: 200, h: 100 }, { x: 400, y: 0, w: 200, h: 100 }],
+        crosswalks: [{ x: 200, y: 0, w: 200, h: 100, orientation: 'H' }]
+    });
+    const { physics, agents, run } = world({ people: { network: 'foot', count: 1, speed: 70, spread: 50 } },
+        { network, trip: [390, 650], far: 800, seed: 7 });
+    const focus = [300, 50];
+    const car = physics.createEntity({ kind: 'vehicle', position: focus, collision_shape: { shape_type: 'box', dimensions: [56, 28] } });
+    agents.populate({ focus });
+    const walker = agents.agents[0].entity;
+    run(5, focus);
+    assert.equal(agents.agents[0].state, 'waiting');
+    const kerb = [...walker.position];
+    assert.ok(kerb[0] < 200 || kerb[0] > 400);
+    run(1, focus);
+    assert.deepEqual(walker.position, kerb);
+    assert.deepEqual(physics.traffic.getWalkway('cross0'), []);
+    car.destroy();
+    run(1, focus);
+    assert.deepEqual(physics.traffic.getWalkway('cross0'), [walker.body_id]);
+    run(3, focus);
+    assert.deepEqual(physics.traffic.getWalkway('cross0'), []);
+    assert.ok(kerb[0] < 200 ? walker.position[0] > 400 : walker.position[0] < 200);
+});

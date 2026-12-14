@@ -251,7 +251,7 @@ function areaReach(a){
     const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
 }
 /** A light's reach as [left, top, right, bottom]. */
-function reach(l,shape){
+export function reach(l,shape){
     const [x,y]=l.position;
     if(shape==='point'){const r=l.radius;return [x-r,y-r,x+r,y+r];}
     const c=Math.cos(l.rotation??0),s=Math.sin(l.rotation??0),n=l.near_width??15;

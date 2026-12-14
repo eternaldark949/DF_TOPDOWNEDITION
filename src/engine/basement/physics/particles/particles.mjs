@@ -209,15 +209,23 @@ export class particlePhysics {
             if (owner && c.resting) {
                 // A resting cloth is carried whole: each point keeps its place on its joint, once a step.
                 if (c.placed_tick === tick) continue; c.placed_tick = tick;
-                const r = this.world._record(owner), frame = [...(c.frame ?? this._jointFrame(c)), ...r.position];
-                c.bodies.forEach((b, i) => { const v = this.world._record(b); v.previous_position = v.position; v.position = place(frame, c.resting[i], r.rotation); });
+                // Its last pose is where its owner's last pose held it, so it blends with its owner and a teleport draws no stretch.
+                const r = this.world._record(owner), joint = c.frame ?? this._jointFrame(c), frame = [...joint, ...r.position], before = [...joint, ...r.previous_position];
+                // How far its anchors were carried (a teleport too) still counts as their motion when it decides to wake.
+                c.carried = 0;
+                c.bodies.forEach((b, i) => { const v = this.world._record(b), next = place(frame, c.resting[i], r.rotation);
+                    if (c.anchors.includes(i)) c.carried = Math.max(c.carried, Math.hypot(next[0] - v.position[0], next[1] - v.position[1]));
+                    v.previous_position = place(before, c.resting[i], r.previous_rotation); v.position = next; });
             } else if (owner) {
                 const r = this.world._record(owner), frame = [...(c.frame ?? this._jointFrame(c)), ...r.position];
                 // Anchor updates are internal to the engine step, before constraint solving.
                 for (const i of c.anchors) {
                     const anchor = this.world._record(c.bodies[i]);
                     if (anchor.anchor_tick !== this.world.simulation_tick) { anchor.previous_position = [...anchor.position]; anchor.previous_rotation = anchor.rotation; anchor.anchor_tick = this.world.simulation_tick; }
-                    anchor.position = place(frame, c.local_points[i], r.rotation); this.world._syncBody(anchor.handle);
+                    const next = place(frame, c.local_points[i], r.rotation);
+                    if (anchor.position[0] === next[0] && anchor.position[1] === next[1]) continue;
+                    anchor.position = next;
+                    this.world._syncBody(anchor.handle);
                 }
             }
         }
@@ -240,7 +248,7 @@ export class particlePhysics {
         const o = this.world._record(owner), { speed, delay } = c.rest, fast = v => v[0] * v[0] + v[1] * v[1] > speed * speed;
         const away = this.world.rigs.isResting(owner), calm = !length(c.wind) && !c.wiggle;
         const moved = i => { const a = this.world._record(c.bodies[i]); return fast([(a.position[0] - a.previous_position[0]) / dt, (a.position[1] - a.previous_position[1]) / dt]); };
-        const stirring = fast(o.velocity) || Math.abs(o.angular_velocity) * c.rest.reach > speed || c.anchors.some(moved);
+        const stirring = fast(o.velocity) || Math.abs(o.angular_velocity) * c.rest.reach > speed || (c.resting ? (c.carried ?? 0) / dt > speed : c.anchors.some(moved));
         // Something struck a resting point (its velocity changed while it rested), or its owner moves.
         if (c.resting) { if (c.bodies.some(b => { const v = this.world._record(b).velocity; return v[0] || v[1]; }) || (!away && (!calm || stirring))) this.#wake(c); return; }
         if (!calm && !away) { c.still = 0; return; }
@@ -251,7 +259,7 @@ export class particlePhysics {
         if (Math.abs(det) < 1e-12) return;
         c.resting = c.bodies.map(b => { const [x, y] = rotate(sub(this.world._record(b).position, [m[6], m[7]]), -o.rotation), u = x - m[4], w = y - m[5];
             return [(m[3] * u - m[2] * w) / det, (m[0] * w - m[1] * u) / det]; });
-        c.placed_tick = this.world.simulation_tick;
+        c.placed_tick = this.world.simulation_tick; c.carried = 0;
         for (const b of c.bodies) this.world.updateBody(b, { active: false, ...(this.world._record(b).config.physics_type === 'static' ? {} : { linear_velocity: [0, 0] }) });
     }
     #wake(c) {
