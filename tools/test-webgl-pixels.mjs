@@ -135,7 +135,7 @@ test('WebGL blurs and casts shadows as Canvas does: a soft shadow, a blurred fil
 });
 
 // Effects: a colour grade and grain on one packet layer alone, a layer pass with a vignette, and a grade, vignette and still grain on the whole frame.
-const effects = async ({ pixel_ratio = 1, frame_effects = true } = {}) => {
+const effects = async ({ pixel_ratio = 1, frame_effects = true, night = false } = {}) => {
     const R = await import('/src/engine/basement/rendering/index.mjs'), { physicsSystem } = await import('/src/engine/basement/physics/index.mjs');
     const W = 160 * pixel_ratio, H = 120 * pixel_ratio, surfaces = [];
     const camera = new R.cameraSystem({ position: [80, 60], viewport: { width: 160, height: 120, pixel_ratio } });
@@ -152,6 +152,12 @@ const effects = async ({ pixel_ratio = 1, frame_effects = true } = {}) => {
         frame.beginPass({ layer: { scale: 1, blend: 'normal', opacity: .9, effects: [{ type: 'vignette', strength: 1, radius: .2, softness: .4, color: '#ff0000' }] }, clear_color: 'transparent' });
         frame.submit({ type: 'shape', geometry: { type: 'ellipse', radii: [30, 20] }, position: [120, 45], material: { fill: '#e0e0ff' } });
         frame.endPass();
+        // a night: a half-size dark layer with a lamp's pool cut out of it, graded where it lies (its grade)
+        if (night) {
+            frame.beginPass({ layer: { scale: .5, opacity: .9, grade: { saturation: .8, hue: '#a040ff', hue_amount: .4, tint: '#e0b0ff', tint_amount: .3 } }, clear_color: 'rgba(18,10,44,0.7)' });
+            frame.submit({ type: 'shape', geometry: { type: 'ellipse', radii: [34, 34] }, position: [60, 60], blend: 'destination-out', material: { fill: { type: 'radial', from: [0, 0], inner_radius: 0, to: [0, 0], outer_radius: 34, stops: [[0, '#000'], [.5, '#000'], [1, 'rgba(0,0,0,0)']] } } });
+            frame.endPass();
+        }
         render.endFrame();
     };
     const grab = () => { const c = surfaces.at(-1), out = Object.assign(document.createElement('canvas'), { width: W, height: H }), ctx = out.getContext('2d'); ctx.drawImage(c, 0, 0); return [...ctx.getImageData(0, 0, W, H).data]; };
@@ -160,10 +166,12 @@ const effects = async ({ pixel_ratio = 1, frame_effects = true } = {}) => {
 };
 
 test('WebGL draws effects as Canvas does: a grade and grain on one layer, a vignette on a layer pass, and grade, vignette and grain on the frame', { skip: !chromium && 'Playwright is not installed' }, async () => {
-    for (const options of [{ frame_effects: false }, {}, { pixel_ratio: 2 }]) {
+    for (const options of [{ frame_effects: false }, {}, { pixel_ratio: 2 }, { night: true, frame_effects: false }, { night: true, frame_effects: false, pixel_ratio: 2 }, { night: true }]) {
         const result = await inBrowser(effects, options), { mean, share, worst } = compare(result);
         assert.ok(['effect:grade', 'effect:vignette', 'effect:grain'].every(need => result.capabilities.includes(need)));
-        assert.ok(mean < 2.5, `mean channel difference ${mean.toFixed(2)} (${JSON.stringify(options)})`); assert.ok(share < .02, `${(share * 100).toFixed(2)}% of pixels differ by more than 24, worst ${worst} (${JSON.stringify(options)})`);
+        // (a night's grade is laid in three more 8-bit steps on Canvas, its mask, hue and tint, over a see-through dark: about 1 more on
+        // average, which the frame's exposure and contrast after it stretch to about 2)
+        assert.ok(mean < (!options.night ? 2.5 : options.frame_effects === false ? 3.5 : 4.5), `mean channel difference ${mean.toFixed(2)} (${JSON.stringify(options)})`); assert.ok(share < .02, `${(share * 100).toFixed(2)}% of pixels differ by more than 24, worst ${worst} (${JSON.stringify(options)})`);
     }
 });
 
