@@ -46,6 +46,8 @@ try {
                 physics_mean_ms: times.reduce((a, b) => a + b, 0) / ticks,
                 physics_median_ms: (times[ticks / 2 - 1] + times[ticks / 2]) / 2,
                 physics_p95_ms: times[Math.ceil(.95 * ticks) - 1],
+                collision_mean_ms: frames.reduce((sum, f) => sum + f.operations['physics.collisions'].total_ms, 0) / ticks,
+                candidate_pairs_per_tick: perTick('candidate_pairs'), narrow_checks_per_tick: perTick('narrow_checks'),
                 collision_passes_per_tick: passes / ticks, syncs_per_tick: perTick('spatial_sync_requests'),
                 bounds_per_tick: perTick('bounds_calculations'), pair_builds_per_tick: perTick('broadphase_builds')
             };

@@ -500,8 +500,12 @@ export class physicsSystem {
             const sources=moving.filter(r=>physical(r)&&r.config.collision_mask&&!(r.motor instanceof projectileMotor));
             // Only the buckets some source's mask can meet are walked.
             let wanted=0;for(const r of sources)wanted|=r.config.collision_mask;
-            candidates=this.spatial_grid.collectCandidatePairs(sources.map(r=>({id:r.id,bounds:this.#collisionBounds(r)})),[],
-                (a,b)=>boundsMeet(this.#collisionBounds(this._record(a)),this.#collisionBounds(this._record(b)))&&this.#meets(this._record(a),this._record(b))&&!(this._record(b).motor instanceof projectileMotor),{groups:wanted});
+            candidates = this.spatial_grid.collectCandidatePairs(sources.map(r => ({ id: r.id, bounds: this.#collisionBounds(r) })), [], (ha, hb) => {
+                const b = this._record(hb);
+                if (!b.config.collision_mask || b.motor instanceof projectileMotor) return false;
+                const a = this._record(ha);
+                return boundsMeet(this.#collisionBounds(a), this.#collisionBounds(b)) && this.#meets(a, b);
+            }, { groups: wanted });
             this.#candidateCache={revision,epoch:this.#broadphaseEpoch,pairs:candidates};this.#stats.broadphase_builds++;
         }
         this.#stats.candidate_pairs += candidates.length;
@@ -521,9 +525,9 @@ export class physicsSystem {
             const sensor = a.config.ghost || b.config.ghost;
             // An earlier impact can shorten either body's sweep. Recheck the later hit against the
             // clipped motion so an obstacle or sensor behind it can't act on a path that was never taken.
-            if (c.fraction !== undefined && (corrected.has(a) || corrected.has(b))) {
+            if (corrected.has(a) || corrected.has(b)) {
                 this.#stats.narrow_checks++;
-                c = this.#findContact(a, b, true);
+                c = this.#findContact(a, b, c.fraction !== undefined);
                 if (!c) continue;
             }
             if (c.fraction !== undefined && !sensor) {
@@ -534,8 +538,7 @@ export class physicsSystem {
                     this.#slideRest(r, sub(end, r.position), i ? scale(c.normal, -1) : c.normal);
                     corrected.add(r);
                 }
-            } else if (c.fraction === undefined) c = collisionDetector.contact(a.shape, pose(a), b.shape, pose(b));
-            if (!c) continue;
+            }
             const response = sensor ? {} : contactSolver.resolve(a, b, c);
             if (!sensor && c.penetration_depth > EPS) {
                 corrected.add(a);

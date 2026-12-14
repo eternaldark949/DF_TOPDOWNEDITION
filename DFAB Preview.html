@@ -416,7 +416,7 @@ function integrateAtCenter(r, dt) {
 __defs["src/engine/basement/physics/core/state.mjs"] = function (__exports, __req) {
 Object.defineProperties(__exports, { "bodyConfig": { get: () => bodyConfig, enumerable: true }, "heightSpan": { get: () => heightSpan, enumerable: true }, "bodyActive": { get: () => bodyActive, enumerable: true }, "snapshot": { get: () => snapshot, enumerable: true }, "bodyBounds": { get: () => bodyBounds, enumerable: true }, "sweptBounds": { get: () => sweptBounds, enumerable: true }, "inverseMass": { get: () => inverseMass, enumerable: true }, "inverseInertia": { get: () => inverseInertia, enumerable: true }, "enforceLocks": { get: () => enforceLocks, enumerable: true }, "changeVelocity": { get: () => changeVelocity, enumerable: true }, "readonlyState": { get: () => readonlyState, enumerable: true }, "immutableState": { get: () => immutableState, enumerable: true }, "bodyRecord": { get: () => bodyRecord, enumerable: true }, "bindBody": { get: () => bindBody, enumerable: true }, "worldElevation": { get: () => worldElevation, enumerable: true }, "worldSpan": { get: () => worldSpan, enumerable: true }, "spansMeet": { get: () => spansMeet, enumerable: true }, "pose": { get: () => pose, enumerable: true }, "previousPose": { get: () => previousPose, enumerable: true }, "liveBounds": { get: () => liveBounds, enumerable: true }, "physical": { get: () => physical, enumerable: true }, "movable": { get: () => movable, enumerable: true } });
 // ===== LV0 BASEMENT =====
-const { PHYSICS_TYPES, BODY_GROUP, vector, number, mask, clone, freeze } = __req("src/engine/basement/physics/core/values.mjs");
+const { PHYSICS_TYPES, BODY_GROUP, EPS, vector, number, mask, clone, freeze } = __req("src/engine/basement/physics/core/values.mjs");
 const { collisionShape, shapeBounds, shapeReach } = __req("src/engine/basement/physics/collision/shape.mjs");
 const { massProperties, massCenter, impulseCenter, supportedInertia, centerVelocity, setCenterVelocity } = __req("src/engine/basement/physics/core/mass.mjs");
 
@@ -500,10 +500,21 @@ function sweptBounds(r) {
     if(x===px&&y===py&&r.rotation===r.previous_rotation)return bounds;
     const prior=r.sweep_cache;
     if(prior&&prior.bounds===bounds&&prior.px===px&&prior.py===py&&prior.previous_rotation===r.previous_rotation)return prior.value;
-    const reach=shapeReach(r.shape);
-    const value=prior?.value??{};
-    value.left=Math.min(bounds.left,Math.min(x,px)-reach);value.right=Math.max(bounds.right,Math.max(x,px)+reach);
-    value.top=Math.min(bounds.top,Math.min(y,py)-reach);value.bottom=Math.max(bounds.bottom,Math.max(y,py)+reach);
+    const value = prior?.value ?? {}, shape = r.shape.packet;
+    // With translation alone, the union of the two end boxes covers every intermediate pose.
+    // A centred disc has the same bounds at every angle. Other turns can sweep outside both ends.
+    if (r.rotation === r.previous_rotation || (shape.shape_type === 'circle' && !shape.local_position[0] && !shape.local_position[1])) {
+        value.left = bounds.left + Math.min(0, px - x) - EPS;
+        value.right = bounds.right + Math.max(0, px - x) + EPS;
+        value.top = bounds.top + Math.min(0, py - y) - EPS;
+        value.bottom = bounds.bottom + Math.max(0, py - y) + EPS;
+    } else {
+        const reach = shapeReach(r.shape);
+        value.left = Math.min(bounds.left, Math.min(x, px) - reach);
+        value.right = Math.max(bounds.right, Math.max(x, px) + reach);
+        value.top = Math.min(bounds.top, Math.min(y, py) - reach);
+        value.bottom = Math.max(bounds.bottom, Math.max(y, py) + reach);
+    }
     if(prior){prior.bounds=bounds;prior.px=px;prior.py=py;prior.previous_rotation=r.previous_rotation;}
     else r.sweep_cache={bounds,px,py,previous_rotation:r.previous_rotation,value};
     r.metrics.swept_bounds_calculations++;return value;
@@ -6276,8 +6287,12 @@ class physicsSystem {
             const sources=moving.filter(r=>physical(r)&&r.config.collision_mask&&!(r.motor instanceof projectileMotor));
             // Only the buckets some source's mask can meet are walked.
             let wanted=0;for(const r of sources)wanted|=r.config.collision_mask;
-            candidates=this.spatial_grid.collectCandidatePairs(sources.map(r=>({id:r.id,bounds:this.#collisionBounds(r)})),[],
-                (a,b)=>boundsMeet(this.#collisionBounds(this._record(a)),this.#collisionBounds(this._record(b)))&&this.#meets(this._record(a),this._record(b))&&!(this._record(b).motor instanceof projectileMotor),{groups:wanted});
+            candidates = this.spatial_grid.collectCandidatePairs(sources.map(r => ({ id: r.id, bounds: this.#collisionBounds(r) })), [], (ha, hb) => {
+                const b = this._record(hb);
+                if (!b.config.collision_mask || b.motor instanceof projectileMotor) return false;
+                const a = this._record(ha);
+                return boundsMeet(this.#collisionBounds(a), this.#collisionBounds(b)) && this.#meets(a, b);
+            }, { groups: wanted });
             this.#candidateCache={revision,epoch:this.#broadphaseEpoch,pairs:candidates};this.#stats.broadphase_builds++;
         }
         this.#stats.candidate_pairs += candidates.length;
@@ -6297,9 +6312,9 @@ class physicsSystem {
             const sensor = a.config.ghost || b.config.ghost;
             // An earlier impact can shorten either body's sweep. Recheck the later hit against the
             // clipped motion so an obstacle or sensor behind it can't act on a path that was never taken.
-            if (c.fraction !== undefined && (corrected.has(a) || corrected.has(b))) {
+            if (corrected.has(a) || corrected.has(b)) {
                 this.#stats.narrow_checks++;
-                c = this.#findContact(a, b, true);
+                c = this.#findContact(a, b, c.fraction !== undefined);
                 if (!c) continue;
             }
             if (c.fraction !== undefined && !sensor) {
@@ -6310,8 +6325,7 @@ class physicsSystem {
                     this.#slideRest(r, sub(end, r.position), i ? scale(c.normal, -1) : c.normal);
                     corrected.add(r);
                 }
-            } else if (c.fraction === undefined) c = collisionDetector.contact(a.shape, pose(a), b.shape, pose(b));
-            if (!c) continue;
+            }
             const response = sensor ? {} : contactSolver.resolve(a, b, c);
             if (!sensor && c.penetration_depth > EPS) {
                 corrected.add(a);
