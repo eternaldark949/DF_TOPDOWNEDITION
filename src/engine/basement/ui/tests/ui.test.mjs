@@ -175,3 +175,21 @@ test('film grain is one setting, filled in from its defaults, cleared by null, a
     assert.equal(ui.setGrain(null).grain, null);
     assert.throws(() => ui.setGrain({ amount: 1.5 }), /amount/); assert.throws(() => ui.setGrain({ colour: 'red' }), /Unknown grain field/); assert.throws(() => ui.setGrain(true), /grain is/);
 });
+
+test('a floating chart reads bound values without taking menu focus', () => {
+    const ui = new uiSystem();
+    const panel = { id: 'inspector', type: 'panel', drag_handle: 'grip', value: '{position}', items: [
+        { id: 'grip', type: 'sparkline', value: '{samples}', max: 20 },
+        { id: 'rows', type: 'bar_chart', value: '{rows}' }
+    ] };
+    const screen = { name: 'floating', items: [panel] };
+    ui.define(screen);
+    ui.setValue('position', [6, 12]).setValue('samples', [15, 8]).setValue('rows', [{ label: 'task', value: .3 }]);
+    ui.open('floating');
+    assert.deepEqual(ui.get('inspector').value, [6, 12]);
+    assert.equal(ui.get('grip').focused, false);
+    assert.equal(ui.get('rows').value[0].value, .3);
+    assert.throws(() => readScreen({ ...screen, items: [{ ...panel, drag_handle: 'missing' }] }), /drag_handle/);
+    assert.throws(() => readScreen({ ...screen, items: [{ id: 'curve', type: 'sparkline' }] }), /max/);
+    ui.dispose();
+});

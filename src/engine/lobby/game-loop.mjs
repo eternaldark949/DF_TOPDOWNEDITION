@@ -53,12 +53,14 @@ export class gameLoop {
         const { rest_unseen = true, margin = 160, ...unknown } = animation ?? {};
         if (Object.keys(unknown).length || typeof rest_unseen !== 'boolean' || !(Number.isFinite(margin) && margin >= 0)) throw new TypeError('animation is {rest_unseen: true or false, margin: world units >= 0}');
         this.#rest = rest_unseen ? margin : null;
-        this.#clock = new levelLobby(Object.freeze(config), frame_clock);
+        this.#clock = new levelLobby(Object.freeze(config), frame_clock, jacks.basement.profiler);
         this.#time = time instanceof worldClock ? time : new worldClock(time);
         this.#weather = weather instanceof worldWeather ? weather : new worldWeather(weather);
         this.#clock.plugIn({ isRunning: () => this.running, isPaused: () => this.paused || !this.active_level,
             beginFrame: () => { if(this.paused || !this.active_level)this.#pollControls(); },
-            simulateStep: () => this.updateState(), renderFrame: blend => this.render(blend), timeScale: ms => this.#timeScale(ms),
+            simulateStep: () => this.updateState(),
+            renderFrame: blend => this.render(blend),
+            timeScale: ms => this.#timeScale(ms),
             scheduleNextFrame: () => this.#queueFrame() });
     }
     /**
@@ -130,7 +132,13 @@ export class gameLoop {
     }
     #clean(cleanups, errors) { for (const cleanup of cleanups.splice(0).reverse()) attempt(errors, cleanup); }
     #callSystems(hook, ...args) {
-        for (const entry of this.#systems.values()) synchronous(entry.system[hook], entry.system, [entry.context, ...args]);
+        const profiler = this.#jacks.basement.profiler;
+        for (const entry of this.#systems.values()) {
+            const fn = entry.system[hook];
+            if (!fn) continue;
+            if (profiler?.recording) profiler.measure(`systems.${entry.system_id}.${hook}`, () => synchronous(fn, entry.system, [entry.context, ...args]));
+            else synchronous(fn, entry.system, [entry.context, ...args]);
+        }
     }
     registerLevel(level_id, Level) {
         this.#idle();
@@ -143,7 +151,7 @@ export class gameLoop {
         if (typeof system_id !== 'string' || !system_id.trim() || !system || typeof system !== 'object') throw new TypeError('Register a system_id and system instance');
         if (this.#systems.has(system_id)) throw new Error(`System already registered: ${system_id}`);
         for (const name of hooks) if (system[name] !== undefined && typeof system[name] !== 'function') throw new TypeError(`Invalid system hook: ${name}`);
-        const cleanups = [], entry = { system, cleanups, context: this.#context(cleanups) };
+        const cleanups = [], entry = { system_id, system, cleanups, context: this.#context(cleanups) };
         this.#phase = 'registration';
         try {
             synchronous(system.attach, system, [entry.context]);
@@ -238,6 +246,10 @@ export class gameLoop {
         return () => { const released=this.#pauses.delete(token);if(released&&!this.paused)this.#controls.clear();return released; };
     }
     updateState() {
+        const profiler = this.#jacks.basement.profiler;
+        return profiler?.recording ? profiler.measure('lobby.simulation', () => this.#updateState()) : this.#updateState();
+    }
+    #updateState() {
         this.#idle(); if (!this.running) return false;
         this.#pollControls();
         if (this.paused || !this.#active) return false;
@@ -246,7 +258,10 @@ export class gameLoop {
             if (this.#rest !== null && this.#camera.viewport) this.#world.rigs.setView(this.#camera.getVisibleBounds({ margin: this.#rest }));
             this.#phase = 'beforePhysics';
             this.#callSystems('beforePhysics', seconds); synchronous(level.beforePhysics, level, [context, seconds]);
-            this.#phase = 'physics'; this.#step(seconds);
+            this.#phase = 'physics';
+            const profiler = this.#jacks.basement.profiler;
+            if (profiler?.recording) profiler.measure('physics.step', () => this.#step(seconds));
+            else this.#step(seconds);
             this.#phase = 'afterPhysics'; this.#played += seconds; this.#time.updateState(seconds); this.#weather.updateState(seconds); this.#damage?.updateState(seconds); this.#decals?.updateState(seconds);
             synchronous(level.afterPhysics, level, [context, seconds]); this.#callSystems('afterPhysics', seconds);this.#world.commitCommands();
             this.#camera.updateState(seconds, seconds / this.#scale);
@@ -256,20 +271,44 @@ export class gameLoop {
     }
     #pollControls() {
         this.#phase='input';
-        try { this.#controls.updateState(); this.#ui?.updateState(); this.#audio?.updateState({ paused: this.paused }); }   // UI runs paused or not: it is how a pause ends; the sound plays on under a pause
+        const profiler = this.#jacks.basement.profiler;
+        try {
+            if (profiler?.recording) {
+                profiler.measure('controls.poll', () => this.#controls.updateState());
+                if (this.#ui) profiler.measure('ui.update', () => this.#ui.updateState());
+                if (this.#audio) profiler.measure('audio.update', () => this.#audio.updateState({ paused: this.paused }));
+            } else {
+                this.#controls.updateState(); this.#ui?.updateState(); this.#audio?.updateState({ paused: this.paused });
+            }
+        }   // UI runs paused or not: it is how a pause ends; the sound plays on under a pause
         catch(error){this.stop();throw error;}
         finally{this.#phase='idle';}
     }
     render(blend = 1) {
+        const profiler = this.#jacks.basement.profiler;
+        return profiler?.recording ? profiler.measure('lobby.render', () => this.#drawFrame(blend)) : this.#drawFrame(blend);
+    }
+    #drawFrame(blend) {
         this.#idle(); if (!Number.isFinite(blend) || blend < 0 || blend > 1) throw new TypeError('Render blend must be between 0 and 1');
         if (!this.#active) return false;
         const { level, context } = this.#active;
         try {
             this.#phase = 'render'; const alpha = this.paused ? 1 : blend;
-            const frame=this.#render.beginFrame(alpha);
-            this.#render.drawLooks(alpha, { time: this.#played, beat: this.#audio?.musicBeat?.() ?? null, ...(synchronous(level.lookOptions, level, [context, alpha]) ?? {}) });
-            synchronous(level.render, level, [context, alpha, frame]); this.#render.drawHalos(); this.#callSystems('render', alpha, frame);   // halos after the night: they are light
-            this.#render.endFrame();
+            const profiler = this.#jacks.basement.profiler;
+            const frame = this.#render.beginFrame(alpha);
+            const options = { time: this.#played, beat: this.#audio?.musicBeat?.() ?? null, ...(synchronous(level.lookOptions, level, [context, alpha]) ?? {}) };
+            if (profiler?.recording) {
+                profiler.measure('rendering.looks', () => this.#render.drawLooks(alpha, options));
+                profiler.measure('rendering.level', () => synchronous(level.render, level, [context, alpha, frame]));
+                profiler.measure('rendering.halos', () => this.#render.drawHalos());
+            } else {
+                this.#render.drawLooks(alpha, options);
+                synchronous(level.render, level, [context, alpha, frame]);
+                this.#render.drawHalos();
+            }
+            this.#callSystems('render', alpha, frame);
+            if (profiler?.recording) profiler.measure('rendering.end', () => this.#render.endFrame());
+            else this.#render.endFrame();
             return true;
         } catch (error) { this.#render.abortFrame();this.stop(); throw error; }
         finally { this.#phase = 'idle'; }

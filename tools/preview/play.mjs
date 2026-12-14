@@ -5,6 +5,7 @@ import { readComponents } from '../../src/engine/basement/physics/index.mjs';
 import { mapLevel } from '../../src/engine/lobby/runtime/map-level.mjs';
 import { travelSystem } from '../../src/engine/lobby/runtime/travel-system.mjs';
 import { createEngineRegistry, mapDefinition, doorKindsOf, screensOf, fontsOf, filmGrainOf } from '../../src/engine/directory/index.mjs';
+import { previewProfiler } from './profiler.mjs';
 import { mountPreviewSticks } from './sticks.mjs';
 import { previewWeapons, weaponChoices } from './weapons.mjs';
 import { previewEnemies } from './enemies.mjs';
@@ -27,8 +28,10 @@ import { webAudioBackend } from '../../src/engine/basement/audio/index.mjs';
 import { playerState } from '../../src/game/mechanics/player-state.mjs';
 import { gameFlow } from '../../src/game/mechanics/game-flow.mjs';
 import { driving } from '../../src/game/mechanics/driving.mjs';
+import { cars } from '../../src/game/mechanics/cars.mjs';
 import { previewCrew } from './crew.mjs';
 import { dancing, danceFloor } from '../../src/game/mechanics/dancing.mjs';
+import { people } from '../../src/game/mechanics/people.mjs';
 import { readStreetWardrobe, streetLook, dressPerson } from '../../src/game/mechanics/street-wear.mjs';
 
 const KEYMAP = {
@@ -82,7 +85,7 @@ export async function bootPreview({ libraries, hud }) {
     const fit = () => {
         // The screen's pixels a CSS pixel, up to the Resolution setting's cap: classic drew one a CSS pixel; a high-DPI
         // screen at 2 draws four times the pixels, and every layer and screen effect costs that much more.
-        // Auto (the default) starts at Sharp and steps down while the frames run slow (autoResolution, below).
+        // Auto (the default) starts at Sharp and steps down while the frames run slow (monitorFrames, below).
         const wanted = engine.ui.getValue('options.resolution') ?? 'auto';
         const { width, height } = stage.getBoundingClientRect(), pixel_ratio = Math.min(devicePixelRatio || 1, wanted === 'auto' ? auto_ratio : wanted);
         // The menus sit over the same box as the game: outside fullscreen a phone's browser bars cover the foot of the
@@ -114,9 +117,12 @@ export async function bootPreview({ libraries, hud }) {
     // back up, but not to a rung that ran slow in the last half minute. A page timer: it reads the clock, moves nothing.
     const RUNGS = [2, 1.5, 1, .75], slow_at = new Map();
     let frames = 0, since = performance.now(), slow = 0, fast = 0, last_frame = engine.lobby.clock.last_frame_time;
-    const autoResolution = () => {
+    const monitorFrames = () => {
         const clock = engine.lobby.clock, now = performance.now();
-        if (clock.last_frame_time !== last_frame) frames++;
+        if (clock.last_frame_time !== last_frame) {
+            frames++;
+            updateProfiler(clock.frame_ms, now);
+        }
         last_frame = clock.last_frame_time;
         if (now - since >= 1000) {
             const fps = frames * 1000 / (now - since); frames = 0; since = now;
@@ -126,9 +132,8 @@ export async function bootPreview({ libraries, hud }) {
             if (slow >= 2 && at < rungs.length - 1) { slow_at.set(rungs[at], now); auto_ratio = rungs[at + 1]; slow = 0; fit(); }
             else if (fast >= 4 && at > 0 && now - (slow_at.get(rungs[at - 1]) ?? -Infinity) > 30000) { auto_ratio = rungs[at - 1]; fast = 0; fit(); }
         }
-        requestAnimationFrame(autoResolution);
+        requestAnimationFrame(monitorFrames);
     };
-    requestAnimationFrame(autoResolution);
 
     // The person who walks: the engine's humanoid, kept across every map.
     const look = registry.resolveTemplate('engine:humanoid').look;
@@ -171,6 +176,8 @@ export async function bootPreview({ libraries, hud }) {
     ui.setValue('loot', { prompt: '', notice: '' });
     const grain = filmGrainOf(registry);   // the game's film grain, on by default as classic's was; the settings switch it
     ui.setValue('options', { sound: true, music_volume: .7, footsteps: true, time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 'auto', dev_bar: true, film_grain: !!grain, finisher: 'full' });
+    const updateProfiler = previewProfiler(engine);
+    requestAnimationFrame(monitorFrames);
     ui.setGrain(grain);
     engine.audio.setLevel('music', .7);
     const equippedWeapon = () => player.inventory.equipped('weapon');
@@ -190,12 +197,14 @@ export async function bootPreview({ libraries, hud }) {
         steer: direction => drive?.driving ? drive.aimFrom(direction) : direction,
         holdFire: () => !!drive?.driving && !drive.ready });
     // Her driving (driving.mjs): E or USE beside a car gets her in, the stick or keys drive, Space or HAND BRAKE locks the rear.
-    const drive = driving({ engine, entity: person.entity, agents: () => engine.active_level?.agents ?? null });
+    // Every car under one id (cars.mjs): her own is the car with her `own_car` id, on its map like the rest.
+    const fleet = cars({ engine }); globalThis.previewCars = fleet;
+    const drive = driving({ engine, entity: person.entity, agents: () => engine.active_level?.agents ?? null, cars: fleet });
     globalThis.previewDriving = drive;
     // A crash shakes the view (unless motion is reduced) and buzzes the pad or the phone, as classic's crunch did.
     const crashBuzz = impactHaptics(controls.gamepad);
     drive.on('crash', ({ shake }) => { if (!motion.matches) camera.shake({ amplitude: shake, duration: .25 }); crashBuzz(60 + shake * 10, Math.min(1, shake / 12)); });
-    ui.on('drive', () => { if (!engine.paused && !busy) drive.driving ? drive.exit() : drive.enter(); });
+    ui.on('drive', () => { if (!engine.paused && !busy) drive.driving ? drive.exit() : talkTo() || drive.enter(); });
     engine.registerSystem('preview_weapons', weapons);
     // Her dances and the club's dancers (dancing.mjs): DANCE (Y) opens the picker, a move starts on the beat, the same
     // move again or walking stops it; a map's dance floor fills with dancers on the same beat.
@@ -203,6 +212,12 @@ export async function bootPreview({ libraries, hud }) {
     dances.player(person);
     danceFloor({ engine, dances });
     globalThis.previewDances = dances;
+    // The people (people.mjs): each map's named people stand at their posts and walk back when shoved off them. USE beside
+    // someone who talks turns them to her (the scenes will start the conversation; until then their name is shown).
+    const folk = people({ engine, dances });
+    globalThis.previewPeople = folk;
+    folk.on('talk', ({ actor }) => { actor.face(person.entity).lookAt(person.entity); loot.notify(actor.record.name.toUpperCase()); });
+    const talkTo = () => { const who = folk.talkable(person.entity); if (who) folk.talk(who); return !!who; };
     drive.on('entered', () => { dances.stop(person, { fade: 0 }); dances.open(false); });
     ui.on('dance', ({ data }) => { if (data?.id && !engine.paused && !drive.driving) { dances.toggle(person, data.id); } });
     // Who fights back (enemies.mjs): G brings a ganger in, N a drone (lancer, grappler, seer in turn), M the Sanctum's three wardens, K a hunter (then an alpha, the Demoness and Lilitu's duel), `?enemies=N` brings N on every map. She is on her own team;
@@ -384,6 +399,7 @@ export async function bootPreview({ libraries, hud }) {
             person.updateState();
             if (controls.justActivated('interact') && !busy) {
                 if (travel.exit?.available) go();
+                else if (!drive.driving && talkTo()) { /* (a conversation) */ }
                 else if (!drive.enter()) loot.search();
             }
             if (controls.justActivated('zoom_in')) setZoom(zoom + 1);

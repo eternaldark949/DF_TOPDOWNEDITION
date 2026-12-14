@@ -250,20 +250,31 @@ export class renderSystem {
      */
     groundLights(blend=1,{margin=LIGHT_MARGIN}={}){this.visibleLights(blend,{margin});return this.#lightsMemo?.lights.filter(l=>l.ground!==undefined)??[];}
     visibleLights(blend=1,{margin=LIGHT_MARGIN}={}){
+        const profiler = this.#world.profiler;
+        if (profiler?.recording) return profiler.measure('rendering.lighting', () => this.#collectLights(blend, margin));
+        return this.#collectLights(blend, margin);
+    }
+    #collectLights(blend, margin){
         this.#live();const memo=this.#lightsMemo;
         if(this.#collecting&&memo&&memo.blend===blend&&memo.margin===margin)return memo.lights.filter(l=>l.ground===undefined);
         const view=this.heightViewAt(blend),out=[],bounds=this.getVisibleBounds(blend,64);
         for(const {entity} of this.getVisibleEntities({blend,margin},[]))if(entity&&(!this.#groupsOff.size||this.lightGroupOn(lightGroupOf(entity)))){
             const lights=entityLights(entity,{pose:entity.getRenderState?.(blend)??null,view,clock:this.#clock});
+            const kept=[];
             lights.forEach((l,i)=>{
                 // Reject beams pointing away before casting any rays. Keep the original cache index.
                 if(l.shape==='beam'){
                     const [left,top,right,bottom]=reach(l,l.shape);
                     if(right<bounds.left||bottom<bounds.top||left>bounds.right||top>bounds.bottom)return;
                 }
-                if(this.#shadows)this.#shade(entity,i,l);
-                out.push(l);
+                kept.push([l,i]);
             });
+            if (this.#shadows) {
+                const profiler = this.#world.profiler;
+                if (profiler?.recording) profiler.measure('rendering.shadows', () => kept.forEach(([l,i])=>this.#shade(entity,i,l)));
+                else kept.forEach(([l,i])=>this.#shade(entity,i,l));
+            }
+            for(const [l] of kept)out.push(l);
         }
         this.#lightsMemo=this.#collecting?{blend,margin,lights:out}:null;
         return out.filter(l=>l.ground===undefined);
@@ -456,7 +467,9 @@ export class renderSystem {
                     for(const need of requirements(draw,(id,types)=>this.#resource(id,types),this.#requirements))if(caps&&!caps.has(need))throw new Error(`Renderer capability unavailable: ${need}`);
                 }
             }
-            const result=this.#backend?.render(frame);if(result&&typeof result.then==='function'){Promise.resolve(result).catch(()=>{});throw new TypeError('Renderer.render must be synchronous');}
+            const profiler = this.#world.profiler;
+            const result = profiler?.recording ? profiler.measure('rendering.backend', () => this.#backend?.render(frame)) : this.#backend?.render(frame);
+            if(result&&typeof result.then==='function'){Promise.resolve(result).catch(()=>{});throw new TypeError('Renderer.render must be synchronous');}
             this.#last=frame;
             if(this.#backend&&this.#frameListeners.size){const event=Object.freeze({targets:Object.freeze([...new Set(frame.passes.map(pass=>pass.target_id).filter(id=>id!==null))])});for(const handler of this.#frameListeners)handler(event);}
             return frame.packet_count;

@@ -66,6 +66,7 @@ export class particlePhysics {
         const stiffness = number(packet.stiffness ?? 30, 'stiffness', 0), damping = number(packet.damping ?? 3, 'damping', 0), wind = vector(packet.wind ?? [0, 0]);
         const settle = number(packet.settle ?? 0, 'settle', 0), slack = packet.slack ?? false, name = packet.name ?? null, joint = packet.joint ?? null, wiggle = readWiggle(packet.wiggle), fall = packet.fall === undefined || packet.fall === null ? null : vector(packet.fall);
         if (typeof slack !== 'boolean') throw new TypeError('Cloth slack must be a boolean');
+        const rest = readRest(packet.rest, !!packet.owner);
         if (name !== null && (typeof name !== 'string' || !name)) throw new TypeError('A cloth name is a string');
         const owner = packet.owner ? this.world._record(packet.owner.body ?? packet.owner) : null;
         if (settle && !owner) throw new TypeError('A cloth settles toward its owner: settle needs an owner');
@@ -83,7 +84,9 @@ export class particlePhysics {
                 axis_lock: { rotation: true }, linear_damping: damping,
             }));
             for (const [a, b] of edges) constraints.push(this.world.createConstraint({ constraint_type: 'distance', body_a: bodies[a], body_b: bodies[b], rest_length: length(sub(at(points[a]), at(points[b]))), stiffness, slack }));
-            const cloth = { bodies, constraints, anchors, local_points, owner_id: owner?.id ?? null, wind, settle, name, ...(joint !== null ? { joint } : {}), ...(wiggle ? { wiggle } : {}), ...(fall && length(fall) ? { fall } : {}) };
+            if (rest && !owner) throw new TypeError('A cloth rests on its owner: rest needs an owner');
+            const cloth = { bodies, constraints, anchors, local_points, owner_id: owner?.id ?? null, wind, settle, name, ...(joint !== null ? { joint } : {}), ...(wiggle ? { wiggle } : {}), ...(fall && length(fall) ? { fall } : {}),
+                ...(rest ? { rest, still: 0, resting: null } : {}) };
             this.cloths.set(id, cloth); this._indexCloth(id, cloth); return id;
         } catch (error) { for (const c of constraints) this.world.removeConstraint(c); for (const b of bodies) this.world.removeBody(b); throw error; }
     }
@@ -94,12 +97,12 @@ export class particlePhysics {
         this.world._mutate(() => {
             const owner = c.owner_id === null ? null : this.world._record(c.owner_id);
             const frame = owner ? [...this._jointFrame(c), ...owner.position] : null;
-            validated.forEach((p, i) => { c.local_points[c.anchors[i]] = p; c.bodies[c.anchors[i]].setPosition(owner ? place(frame, p, owner.rotation) : p); });
+            this.#wake(c); validated.forEach((p, i) => { c.local_points[c.anchors[i]] = p; c.bodies[c.anchors[i]].setPosition(owner ? place(frame, p, owner.rotation) : p); });
         });
     }
     setClothWind(cloth_id, wind) {
         const c = this.cloths.get(cloth_id); if (!c) throw new Error('Unknown cloth');
-        const value = vector(wind); this.world._mutate(() => { c.wind = value; });
+        const value = vector(wind); this.world._mutate(() => { c.wind = value; if (length(value)) this.#wake(c); });
     }
     /** The id of the cloth named `name` that `owner` carries, or null. */
     findCloth(owner, name) {
@@ -130,7 +133,7 @@ export class particlePhysics {
         const local = p => rotate(sub(p, owner.position), -owner.rotation), world = p => add(owner.position, rotate(p, owner.rotation));
         this.world._mutate(() => {
             for (const id of ids) {
-                const c = this.cloths.get(id), index = new Map(c.bodies.map((b, i) => [b.body_id, i]));
+                const c = this.cloths.get(id); this.#wake(c); const index = new Map(c.bodies.map((b, i) => [b.body_id, i]));
                 if (c.joint === undefined) c.local_points = c.local_points.map(([x, y]) => [x * kx, y * ky]);
                 const frame = c.joint === undefined ? null : [...this._jointFrame(c, next), 0, 0], rest = p => frame ? place(frame, p, 0) : p;
                 for (const b of c.bodies) {
@@ -156,11 +159,14 @@ export class particlePhysics {
         const own = this.cloth_vertices.get(body_id); if (own !== undefined) this.removeCloth(own);
         for (const id of [...(this.owner_cloths.get(body_id) ?? [])]) this.removeCloth(id);
     }
+    /** Is this cloth resting (carried whole on its owner, its points and threads out of the step)? */
+    isClothResting(cloth_id) { const c = this.cloths.get(cloth_id); if (!c) throw new Error('Unknown cloth'); return !!c.resting; }
     _beforeStep(seconds = 0) {
         const time = this.world.simulation_tick * seconds;
         for (const [id, c] of this.cloths) {
             const owner = c.owner_id === null ? null : this.world.fetchBody(c.owner_id);
             if (c.owner_id !== null && !owner) { this.removeCloth(id); continue; }
+            if (c.resting) { c.frame = this._jointFrame(c); continue; }
             // Its joint's pose is read once a step, as the rig stands after the last one; its owner moves it within the step.
             c.frame = owner ? this._jointFrame(c) : null;
             // Its rest shape lies where its owner will stand after this step (moving on at its speed), not where it stood
@@ -197,25 +203,68 @@ export class particlePhysics {
         return [m[0] * sx, m[1] * sy, m[2] * sx, m[3] * sy, m[4] * sx, m[5] * sy];
     }
     _syncAnchors() {
+        const tick = this.world.simulation_tick;
         for (const c of this.cloths.values()) {
             const owner = c.owner_id === null ? null : this.world.fetchBody(c.owner_id);
-            if (owner) {
+            if (owner && c.resting) {
+                // A resting cloth is carried whole: each point keeps its place on its joint, once a step.
+                if (c.placed_tick === tick) continue; c.placed_tick = tick;
+                // Its last pose is where its owner's last pose held it, so it blends with its owner and a teleport draws no stretch.
+                const r = this.world._record(owner), joint = c.frame ?? this._jointFrame(c), frame = [...joint, ...r.position], before = [...joint, ...r.previous_position];
+                // How far its anchors were carried (a teleport too) still counts as their motion when it decides to wake.
+                c.carried = 0;
+                c.bodies.forEach((b, i) => { const v = this.world._record(b), next = place(frame, c.resting[i], r.rotation);
+                    if (c.anchors.includes(i)) c.carried = Math.max(c.carried, Math.hypot(next[0] - v.position[0], next[1] - v.position[1]));
+                    v.previous_position = place(before, c.resting[i], r.previous_rotation); v.position = next; });
+            } else if (owner) {
                 const r = this.world._record(owner), frame = [...(c.frame ?? this._jointFrame(c)), ...r.position];
                 // Anchor updates are internal to the engine step, before constraint solving.
                 for (const i of c.anchors) {
                     const anchor = this.world._record(c.bodies[i]);
                     if (anchor.anchor_tick !== this.world.simulation_tick) { anchor.previous_position = [...anchor.position]; anchor.previous_rotation = anchor.rotation; anchor.anchor_tick = this.world.simulation_tick; }
-                    anchor.position = place(frame, c.local_points[i], r.rotation); this.world._syncBody(anchor.handle);
+                    const next = place(frame, c.local_points[i], r.rotation);
+                    if (anchor.position[0] === next[0] && anchor.position[1] === next[1]) continue;
+                    anchor.position = next;
+                    this.world._syncBody(anchor.handle);
                 }
             }
         }
     }
     _update(dt) {
         this.systems._update(dt);
+        for (const c of this.cloths.values()) if (c.rest) this.#restOrWake(c, dt);
         for (const p of this.pools.values()) for (const [id, v] of p.particles) {
             v.remaining -= dt;
             if (v.remaining <= 0) { this.world.removeBody(v.body); p.particles.delete(id); }
         }
+    }
+    /**
+     * After a step: a cloth whose owner, anchors and points have all been slower than its rest `speed` for `delay`
+     * seconds, or whose owner's rig rests out of view, rests; a resting one wakes when its owner or anchors move
+     * faster than that again (in view), or when wind, a new anchor or a new size reaches it.
+     */
+    #restOrWake(c, dt) {
+        const owner = this.world.fetchBody(c.owner_id); if (!owner) return;
+        const o = this.world._record(owner), { speed, delay } = c.rest, fast = v => v[0] * v[0] + v[1] * v[1] > speed * speed;
+        const away = this.world.rigs.isResting(owner), calm = !length(c.wind) && !c.wiggle;
+        const moved = i => { const a = this.world._record(c.bodies[i]); return fast([(a.position[0] - a.previous_position[0]) / dt, (a.position[1] - a.previous_position[1]) / dt]); };
+        const stirring = fast(o.velocity) || Math.abs(o.angular_velocity) * c.rest.reach > speed || (c.resting ? (c.carried ?? 0) / dt > speed : c.anchors.some(moved));
+        // Something struck a resting point (its velocity changed while it rested), or its owner moves.
+        if (c.resting) { if (c.bodies.some(b => { const v = this.world._record(b).velocity; return v[0] || v[1]; }) || (!away && (!calm || stirring))) this.#wake(c); return; }
+        if (!calm && !away) { c.still = 0; return; }
+        c.still = stirring || c.bodies.some(b => { const v = this.world._record(b); return v.config.physics_type !== 'static' && fast(v.velocity); }) ? 0 : c.still + dt;
+        if (!away && c.still < delay) return;
+        // Each point's place in its joint's frame, as it hangs now.
+        const m = [...(c.frame ?? this._jointFrame(c)), ...o.position], det = m[0] * m[3] - m[1] * m[2];
+        if (Math.abs(det) < 1e-12) return;
+        c.resting = c.bodies.map(b => { const [x, y] = rotate(sub(this.world._record(b).position, [m[6], m[7]]), -o.rotation), u = x - m[4], w = y - m[5];
+            return [(m[3] * u - m[2] * w) / det, (m[0] * w - m[1] * u) / det]; });
+        c.placed_tick = this.world.simulation_tick; c.carried = 0;
+        for (const b of c.bodies) this.world.updateBody(b, { active: false, ...(this.world._record(b).config.physics_type === 'static' ? {} : { linear_velocity: [0, 0] }) });
+    }
+    #wake(c) {
+        if (!c?.resting) return; c.resting = null; c.still = 0;
+        for (const b of c.bodies) if (this.world.fetchBody(b.body_id)) this.world.updateBody(b, { active: true });
     }
     _clear() { this.systems._clear(); this.pools.clear(); this.chains.clear(); this.cloths.clear(); this.cloth_vertices.clear(); this.owner_cloths.clear(); this.next_id = 1; }
     _saveState() {
@@ -247,6 +296,17 @@ export class particlePhysics {
 function place(m, [x, y], turn) {
     const [px, py] = rotate([m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]], turn);
     return [px + m[6], py + m[7]];
+}
+/**
+ * A cloth's `rest`: false, or `{speed, delay, reach}` (units a second; seconds; units). An owned cloth rests by default. A resting
+ * cloth is out of the step: nothing pushes it until its owner wakes it.
+ * `reach` is how far from its owner's middle a turn is felt: a turn of `speed / reach` radians a second stirs it.
+ */
+function readRest(v, fallback) {
+    if (v === undefined || v === null) v = fallback;
+    if (v === false) return null; if (v === true) v = {};
+    if (typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some(k => !['speed', 'delay', 'reach'].includes(k))) throw new TypeError('A cloth rest is false or {speed, delay, reach}');
+    return { speed: number(v.speed ?? 1, 'rest speed', 1e-6), delay: number(v.delay ?? 0.5, 'rest delay', 0), reach: number(v.reach ?? 10, 'rest reach', 0) };
 }
 function norm([x, y]) { const l = Math.hypot(x, y) || 1; return [x / l, y / l]; }
 /** A cloth's `wiggle`: `{force, rate?, phase?}` (force per unit mass, radians a second, radians a vertex), or none. */

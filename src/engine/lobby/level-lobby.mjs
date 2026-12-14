@@ -25,7 +25,8 @@
 //   endFrame(steps, dropped_ms)            after drawing
 //   scheduleNextFrame(run)                 arm the next frame (default: requestAnimationFrame)
 export class levelLobby {
-    constructor (loop_config, frame_clock) {
+    constructor (loop_config, frame_clock, profiler) {
+        this.profiler = profiler;
         this.loop_config = loop_config;          // read live every frame: { STEP_MS, MAX_FRAME_MS, MAX_STEPS, STEP_BUDGET_MS, GAME_SPEED }
         this.frame_clock = frame_clock;          // the Basement's frame clock (legacy/basement/frame-clock.js)
         this.jacks = {};
@@ -74,6 +75,12 @@ export class levelLobby {
         } else {
             this.next_draw_due = undefined;
         }
+        if (this.profiler?.enabled) this.profiler.frame(() => this.#acceptedFrame(J, L));
+        else this.#acceptedFrame(J, L);
+        this.scheduleNextFrame();
+    }
+
+    #acceptedFrame(J, L) {
         if (J.acceptFrame) J.acceptFrame();
         if (this.frame_clock) this.frame_clock.stampFrame();   // real time of the frame being drawn
 
@@ -122,7 +129,6 @@ export class levelLobby {
         // --- RENDER ---
         if (J.renderFrame) J.renderFrame(this.accumulator / step_ms);
         if (J.endFrame) J.endFrame(steps, dropped_ms);
-        this.scheduleNextFrame();
     }
 
     /** Does a step slot move the world right now? */

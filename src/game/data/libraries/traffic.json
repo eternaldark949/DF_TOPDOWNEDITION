@@ -1,12 +1,22 @@
 {
  "library_id": "traffic",
- "description": "The city's traffic: car bodies after the classic's brands' sizes (sedan, SUV, sports), each a drawing whose paint is its look's values; their headlights and tail lights glow, and at night their bodies hide the glowing ground under them (`cover: true`). And the junctions' lights as the classic drew them on the ground: a light's head on the kerb (`signal_head`: green, amber and red lamps, lit by its `go`, `amber` and `red`), its stop bar across the way in (`stop_bar`), and a crossing's walk strips along its kerbs (`walk_strip`: lit by `walk`, `wait` and `flash`); a bar and a strip run from `$left` to `$right`. The lit parts glow. The cars stand at real size (a sedan 4.6 by 1.8 m and 1.45 m tall), their classic drawings scaled by the template's `scale`: 3.2 along, 2.25 across, 3.7 up.",
+ "description": "The city's cars, every one a `car` (what all cars share: one place to change them all): car bodies after the classic's brands' sizes (sedan, SUV, sports, and her Lady Blackmark V1), each a drawing whose paint is its look's values; their headlights and tail lights glow, and at night their bodies hide the glowing ground under them (`cover: true`). And the junctions' lights as the classic drew them on the ground: a light's head on the kerb (`signal_head`: green, amber and red lamps, lit by its `go`, `amber` and `red`), its stop bar across the way in (`stop_bar`), and a crossing's walk strips along its kerbs (`walk_strip`: lit by `walk`, `wait` and `flash`); a bar and a strip run from `$left` to `$right`. The lit parts glow. The cars stand at real size (a sedan 4.6 by 1.8 m and 1.45 m tall), their classic drawings scaled by the template's `scale`: 3.2 along, 2.25 across, 3.7 up.",
  "templates": {
-  "sedan": {
+  "car": {
    "extends": "engine:vehicle",
    "data": {
-    "label": "Sedan",
+    "label": "Car",
     "live_emission": true
+   },
+   "look": {
+    "layer": 1,
+    "lean": 0.6
+   }
+  },
+  "sedan": {
+   "extends": "traffic:car",
+   "data": {
+    "label": "Sedan"
    },
    "lights": [
     {"shape": "beam", "position": [113.46, 19.47], "length": 1040, "width": 365, "near_width": 13, "color": "#ffeac7", "shadows": "static", "intensity": 0.88, "glow": 0.095, "cut": [[0, 0.72], [0.14, 1], [0.48, 0.76], [0.8, 0.25], [1, 0]]},
@@ -25,8 +35,6 @@
     "wheel_base": 144
    },
    "look": {
-    "layer": 1,
-    "lean": 0.6,
     "values": {
      "paint": "#c0c0c8",
      "paint_hi": "#dadae2",
@@ -2486,10 +2494,9 @@
    ]
   },
   "suv": {
-   "extends": "engine:vehicle",
+   "extends": "traffic:car",
    "data": {
-    "label": "SUV",
-    "live_emission": true
+    "label": "SUV"
    },
    "lights": [
     {"shape": "beam", "position": [110.03, 21.03], "length": 990, "width": 390, "near_width": 13, "color": "#ffe3b0", "shadows": "static", "intensity": 0.88, "glow": 0.095, "cut": [[0, 0.72], [0.14, 1], [0.48, 0.76], [0.8, 0.25], [1, 0]]},
@@ -2508,8 +2515,6 @@
     "wheel_base": 146
    },
    "look": {
-    "layer": 1,
-    "lean": 0.6,
     "values": {
      "paint": "#c0c0c8",
      "paint_hi": "#dadae2",
@@ -4897,10 +4902,9 @@
    ]
   },
   "sports": {
-   "extends": "engine:vehicle",
+   "extends": "traffic:car",
    "data": {
-    "label": "Sports car",
-    "live_emission": true
+    "label": "Sports car"
    },
    "lights": [
     {"shape": "beam", "position": [94.16, 27.24], "length": 1160, "width": 340, "near_width": 13, "color": "#e4f3ff", "shadows": "static", "intensity": 0.88, "glow": 0.095, "cut": [[0, 0.72], [0.14, 1], [0.48, 0.76], [0.8, 0.25], [1, 0]]},
@@ -4919,8 +4923,6 @@
     "wheel_base": 130
    },
    "look": {
-    "layer": 1,
-    "lean": 0.6,
     "values": {
      "paint": "#c0c0c8",
      "paint_hi": "#dadae2",
@@ -7674,11 +7676,17 @@
    ]
   },
   "lady_blackmark": {
-   "extends": "engine:vehicle",
+   "extends": "traffic:car",
    "data": {
     "label": "Lady Blackmark V1",
     "brand": "Lady"
    },
+   "lights": [
+    {"shape": "beam", "position": [125.75, 32.5], "length": 1100, "width": 370, "near_width": 13, "color": "#ffeac7", "shadows": "static", "intensity": 0.88, "glow": 0.095, "cut": [[0, 0.72], [0.14, 1], [0.48, 0.76], [0.8, 0.25], [1, 0]]},
+    {"shape": "point", "position": [125.75, 32.5], "height": 8, "radius": 100, "color": "#ffeac7", "intensity": 0.55, "glow": 0.28},
+    {"shape": "beam", "position": [125.75, -32.5], "length": 1100, "width": 370, "near_width": 13, "color": "#ffeac7", "shadows": "static", "intensity": 0.88, "glow": 0.095, "cut": [[0, 0.72], [0.14, 1], [0.48, 0.76], [0.8, 0.25], [1, 0]]},
+    {"shape": "point", "position": [125.75, -32.5], "height": 8, "radius": 100, "color": "#ffeac7", "intensity": 0.55, "glow": 0.28}
+   ],
    "collision_shape": {
     "shape_type": "box",
     "dimensions": [
@@ -7690,8 +7698,6 @@
     "wheel_base": 160.5
    },
    "look": {
-    "layer": 1,
-    "lean": 0.6,
     "values": {
      "paint": "#17151b",
      "paint_hi": "#34303a",

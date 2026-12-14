@@ -13,6 +13,10 @@ import { readMapAudio, readFootsteps, musicMix, floorAt } from '../../basement/a
  * on contact). Arriving travellers are placed just inside the exit that leads back where they came
  * from, stepping in from the map edge the exit sits on, or at the map's spawn.
  */
+// What each map remembers between visits, per world: the poses of what was moved (a car left on another street).
+const remembered = new WeakMap();
+const memoryOf = context => { const world = context.basement.physics; let maps = remembered.get(world); if (!maps) remembered.set(world, maps = new Map()); return maps; };
+
 export class mapLevel extends gameLevel {
     map = null;
     /** Returns `{definition, map_options}` for this level; `assets` is the Directory data source. */
@@ -23,7 +27,9 @@ export class mapLevel extends gameLevel {
         return { definition, map_options, arrival: options.arrival ?? null, travellers: [...(options.travellers ?? [])] };
     }
     enter(context, prepared) {
-        this.map = new mapInstance(context.basement.physics, prepared.definition, prepared.map_options);
+        // (what was moved last visit stands where it was left)
+        const memory = memoryOf(context).get(this.level_id);
+        this.map = new mapInstance(context.basement.physics, prepared.definition, memory ? { ...prepared.map_options, memory } : prepared.map_options);
         this.definition = prepared.definition;
         const travellers = prepared.travellers.map(id => context.basement.elements.fetchEntity(id)).filter(e => e && !e.destroyed);
         if (travellers.length) {
@@ -251,7 +257,7 @@ export class mapLevel extends gameLevel {
     }
     /** How loud a walker's steps are (0 silent): its `step_volume` property (1 by default). A game's level may turn them all down (a footsteps setting). */
     footstepVolume(context, entity) { return entity.get('step_volume') ?? 1; }
-    leave(context) { const audio = context.basement.audio; if (audio) { audio.setHearing(null); audio.music(null); audio.setRoom(null); } this.sound = null; this.footsteps = null; this.agents?.dispose(); this.agents = null; for (const name of this.light_groups ?? []) context.basement.render?.setLightGroup(name, true); this.light_groups = null; for (const p of this.particles ?? []) context.basement.physics.removeParticleSystem(p.id); this.particles = []; this.weathered = false; if (this.night_on) this.setNight(context, false); if (this.lighting) context.basement.render?.setLightShadows(null); this.lighting = false; this.night = null; this.map?.destroy(); this.map = null; this.light_grid = null; if (this.height_view) context.basement.render?.setHeightView(null); this.height_view = null; }
+    leave(context) { const audio = context.basement.audio; if (audio) { audio.setHearing(null); audio.music(null); audio.setRoom(null); } this.sound = null; this.footsteps = null; this.agents?.dispose(); this.agents = null; for (const name of this.light_groups ?? []) context.basement.render?.setLightGroup(name, true); this.light_groups = null; for (const p of this.particles ?? []) context.basement.physics.removeParticleSystem(p.id); this.particles = []; this.weathered = false; if (this.night_on) this.setNight(context, false); if (this.lighting) context.basement.render?.setLightShadows(null); this.lighting = false; this.night = null; if (this.map) { this.map.destroy(); memoryOf(context).set(this.level_id, this.map.saveState().memory); } this.map = null; this.light_grid = null; if (this.height_view) context.basement.render?.setHeightView(null); this.height_view = null; }
     /**
      * Who counts as standing on an exit (its `occupied` property, which a marker's look switches on): by default
      * every active character. A level overrides it for the player alone.

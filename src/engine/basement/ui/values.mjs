@@ -3,7 +3,7 @@
 // menu bindings every game starts from, and the named animations items and screens can play.
 
 /** The item types. Focusable ones take focus and the menu actions; the rest show things. */
-export const ITEM_TYPES = Object.freeze(['button', 'label', 'list', 'slider', 'toggle', 'image', 'bar', 'panel', 'input']);
+export const ITEM_TYPES = Object.freeze(['button', 'label', 'list', 'slider', 'toggle', 'image', 'bar', 'panel', 'input', 'sparkline', 'bar_chart']);
 export const FOCUSABLE = Object.freeze(['button', 'slider', 'toggle', 'input']);
 /** The states an item's style can change in, in the order they are laid over its own style. */
 export const ITEM_STATES = Object.freeze(['inactive', 'active', 'focus', 'hover', 'pressed']);
@@ -86,7 +86,7 @@ function readPosition(position, where) {
     if (position.offset !== undefined && !(Array.isArray(position.offset) && position.offset.length === 2 && position.offset.every(Number.isFinite))) fail(where, 'offset is [x, y] in pixels');
     for (const k of Object.keys(position)) if (!['anchor', 'offset'].includes(k)) fail(where, `unknown position field ${k}`);
 }
-const ITEM_FIELDS = ['id', 'type', 'text', 'value', 'value_text', 'position', 'style', 'class', 'states', 'animations', 'enabled', 'visible', 'focusable', 'active', 'items', 'layout', 'from', 'template', 'empty', 'min', 'max', 'step', 'choices', 'src', 'placeholder', 'on_text', 'off_text', ...EVENTS];
+const ITEM_FIELDS = ['id', 'type', 'text', 'value', 'value_text', 'position', 'style', 'class', 'states', 'animations', 'enabled', 'visible', 'focusable', 'active', 'items', 'layout', 'from', 'template', 'empty', 'min', 'max', 'step', 'choices', 'src', 'placeholder', 'on_text', 'off_text', 'drag_handle', ...EVENTS];
 const TEMPLATE_FIELDS = ITEM_FIELDS.filter(k => !['id', 'from', 'template', 'empty'].includes(k));
 function readItem(item, where, ids, template = false) {
     if (!plain(item)) fail(where, 'an item is an object');
@@ -106,6 +106,12 @@ function readItem(item, where, ids, template = false) {
         if (!Array.isArray(item.items)) fail(where, 'items is a list');
         item.items.forEach((child, i) => readItem(child, `${where}.items[${i}]`, ids));
     }
+    if (item.drag_handle !== undefined) {
+        if (item.type !== 'panel' || !text(item.drag_handle) || !item.items?.some(child => child.id === item.drag_handle))
+            fail(where, 'drag_handle names a child of a panel');
+        if (item.position && item.position.anchor !== 'top_left') fail(where, 'a draggable panel uses the top_left anchor');
+    }
+    if (item.type === 'sparkline' && !(item.max > (item.min ?? 0))) fail(where, 'a sparkline needs max above min');
     if (item.from !== undefined || item.template !== undefined) {
         if (item.type !== 'list') fail(where, 'only a list is filled from a value');
         if (!text(item.from) || !plain(item.template)) fail(where, 'a filled list has from ("{value}" naming a list) and a template item');

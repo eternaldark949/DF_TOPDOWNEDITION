@@ -2,6 +2,9 @@
   "library_id": "biggs_arena",
   "description": "Biggs Amusement Park — Crash Royale: the map, its floor textures and materials. Its furniture is still to be built as data.",
   "resources": {
+    "people": {"kind": "people", "placements": [
+      {"cast": "biggs", "at": [450, 780], "face": 1.570796}
+    ]},
     "map": {
       "kind": "map",
       "audio": {"reverb": "sounds:reverb_hall", "footsteps": "sounds:footsteps", "floor": "wood"},

@@ -42,7 +42,10 @@ export class physicsSystem {
     #stepAuthority; #broadphaseEpoch=0; #candidateCache=null;
     #queries; #particles; #attachments; #projectilePolicies=new Set(); #lightChanges;
     #stats = { steps: 0, narrow_checks: 0, candidate_pairs: 0, active_movers: 0, spatial_sync_requests: 0, spatial_sync_skips: 0, bounds_calculations: 0, swept_bounds_calculations: 0, attachment_placements: 0, broadphase_builds: 0, broadphase_reuses: 0 };
-    constructor({ cell_size = 128, fixed_step = 1 / 60, gravity = [0, 0], floor = 0, solver_iterations = 6, sleep_speed = 0.05, sleep_delay = 0.5, asset_library, step_authority, navigation } = {}) {
+    #profiler;
+    get profiler() { return this.#profiler; }
+    constructor({ cell_size = 128, fixed_step = 1 / 60, gravity = [0, 0], floor = 0, solver_iterations = 6, sleep_speed = 0.05, sleep_delay = 0.5, asset_library, step_authority, navigation, profiler } = {}) {
+        this.#profiler = profiler;
         if (step_authority !== undefined && typeof step_authority !== 'symbol') throw new TypeError('step_authority must be a private Symbol');
         this.#stepAuthority = step_authority;
         Object.defineProperty(this, 'config', { value: freeze({ cell_size: number(cell_size, 'cell_size', 1), fixed_step: number(fixed_step, 'fixed_step', EPS, 0.1), gravity: gravityVector(gravity),
@@ -56,7 +59,7 @@ export class physicsSystem {
         Object.defineProperty(this, 'tweens', { value: new tweenSystem(this), enumerable: true });
         Object.defineProperty(this, 'rigs', { value: new rigSystem(this), enumerable: true });
         Object.defineProperty(this, 'traffic', { value: new trafficController(this), enumerable: true });
-        Object.defineProperty(this, 'navigation', { value: new navigationSystem(this, navigation), enumerable: true });
+        Object.defineProperty(this, 'navigation', { value: new navigationSystem(this, navigation, profiler), enumerable: true });
         this.#attachments = new attachmentManager(this); this.#queries = new physicsQueries(this); this.#particles = new particlePhysics(this);
     }
     get simulation_tick() { return this.#tick; }
@@ -131,8 +134,9 @@ export class physicsSystem {
         // A broad render/light extent can keep the grid AABB constant while the
         // collision shape moves inside it. Physical candidate validity must track
         // the collision pose/sweep as well as the shared grid's revision.
-        if(!cache||cache.x!==x||cache.y!==y||cache.rotation!==rotation||cache.shape!==r.shape||cache.swept!==swept
-            ||swept&&(cache.px!==px||cache.py!==py||cache.previous_rotation!==r.previous_rotation))this.#broadphaseEpoch++;
+        const has_mask = r.config.collision_mask !== 0;
+        if(has_mask && (!cache||cache.x!==x||cache.y!==y||cache.rotation!==rotation||cache.shape!==r.shape||cache.swept!==swept
+            ||swept&&(cache.px!==px||cache.py!==py||cache.previous_rotation!==r.previous_rotation)))this.#broadphaseEpoch++;
         const group=r.config.collision_group;
         if(r.indexed&&r.grid_group===group&&cache&&cache.x===x&&cache.y===y&&cache.rotation===rotation&&cache.shape===r.shape&&cache.render===render&&cache.light===light
             &&cache.swept===swept&&(!swept||cache.px===px&&cache.py===py&&cache.previous_rotation===r.previous_rotation)){
@@ -144,8 +148,14 @@ export class physicsSystem {
         if(render)bounds=unionBounds(bounds,bodyBounds(r,'render'));
         if(light)bounds=unionBounds(bounds,bodyBounds(r,'light'));
         // Sorted into its group's bucket once, here; later syncs only move it, or re-sort it when its group changes.
+        // A zero mask cannot form a contact pair. Carry a current pair cache
+        // over just this grid write. Earlier grid changes still invalidate it,
+        // and changes to the mask itself advance the epoch above.
+        const pairs = this.#candidateCache;
+        const keep = !has_mask && pairs && pairs.revision === this.spatial_grid.revision;
         if(r.indexed)this.spatial_grid.updateInstance(r.id,bounds,group);
         else{this.spatial_grid.registerInstance(r.id,bounds,r.handle,group);r.indexed=true;}
+        if (keep) pairs.revision = this.spatial_grid.revision;
         r.grid_group=group;
         if(cache){cache.x=x;cache.y=y;cache.rotation=rotation;cache.shape=r.shape;cache.render=render;cache.light=light;cache.swept=swept;cache.px=px;cache.py=py;cache.previous_rotation=r.previous_rotation;}
         else r.spatial_cache={x,y,rotation,shape:r.shape,render,light,swept,px,py,previous_rotation:r.previous_rotation};
@@ -263,7 +273,7 @@ export class physicsSystem {
             r.position = [...next.position]; r.rotation = next.rotation; r.velocity = [...next.linear_velocity]; r.angular_velocity = next.angular_velocity;
             if(r.elevation!==next.elevation){r.elevation=r.previous_elevation=next.elevation;r.grounded=false;}
             r.vertical_velocity=next.vertical_velocity;if(r.vertical_velocity)r.grounded=false;
-            if(r.previous_position[0]!==r.position[0]||r.previous_position[1]!==r.position[1]||r.previous_rotation!==r.rotation)this.#broadphaseEpoch++;
+            if (r.config.collision_mask && (r.previous_position[0] !== r.position[0] || r.previous_position[1] !== r.position[1] || r.previous_rotation !== r.rotation)) this.#broadphaseEpoch++;
             r.previous_position=[...r.position];r.previous_rotation=r.rotation;r.sleeping=false;enforceLocks(r);
             try{this.#sync(r);}catch(error){Object.assign(r,previous);invalidateMass(r);this.#sync(r);throw error;}
             this.elements._bodyUpdated(r.id, next); this.#attachments._syncDescendants(r, true); this.#wakeRiders(r);
@@ -308,7 +318,7 @@ export class physicsSystem {
                     if (p.placement_mode === 'clear' && !this.isPlacementClear(b, position, { rotation, include_ghosts: false, placement_bounds:p.placement_bounds })) { this._emit('movementBlocked', { body: b, reason: 'occupied_placement' }); break; }
                     r.position = [...position]; r.rotation = rotation;
                     if (!p.preserve_velocity) { r.velocity = [0, 0]; r.angular_velocity = 0; }
-                    if(r.previous_position[0]!==r.position[0]||r.previous_position[1]!==r.position[1]||r.previous_rotation!==r.rotation)this.#broadphaseEpoch++;
+                    if (r.config.collision_mask && (r.previous_position[0] !== r.position[0] || r.previous_position[1] !== r.position[1] || r.previous_rotation !== r.rotation)) this.#broadphaseEpoch++;
                     r.previous_position=[...r.position];r.previous_rotation=r.rotation;
                     try{this.#sync(r);}catch(error){Object.assign(r,previous);this.#sync(r);throw error;}
                     break;
@@ -478,7 +488,11 @@ export class physicsSystem {
         if (size > cap) slide = scale(slide, cap / size);
         r.position = add(r.position, slide);
     }
-    #collide(moving, iteration) {
+    #collide(moving, iteration, endpoints = null) {
+        if (this.#profiler?.recording) return this.#profiler.measure('physics.collisions', () => this.#resolveContacts(moving, iteration, endpoints));
+        return this.#resolveContacts(moving, iteration, endpoints);
+    }
+    #resolveContacts(moving, iteration, endpoints) {
         let candidates;
         const revision=this.spatial_grid.revision,cache=this.#candidateCache;
         if(cache&&cache.revision===revision&&cache.epoch===this.#broadphaseEpoch){candidates=cache.pairs;this.#stats.broadphase_reuses++;}
@@ -486,8 +500,12 @@ export class physicsSystem {
             const sources=moving.filter(r=>physical(r)&&r.config.collision_mask&&!(r.motor instanceof projectileMotor));
             // Only the buckets some source's mask can meet are walked.
             let wanted=0;for(const r of sources)wanted|=r.config.collision_mask;
-            candidates=this.spatial_grid.collectCandidatePairs(sources.map(r=>({id:r.id,bounds:this.#collisionBounds(r)})),[],
-                (a,b)=>boundsMeet(this.#collisionBounds(this._record(a)),this.#collisionBounds(this._record(b)))&&this.#meets(this._record(a),this._record(b))&&!(this._record(b).motor instanceof projectileMotor),{groups:wanted});
+            candidates = this.spatial_grid.collectCandidatePairs(sources.map(r => ({ id: r.id, bounds: this.#collisionBounds(r) })), [], (ha, hb) => {
+                const b = this._record(hb);
+                if (!b.config.collision_mask || b.motor instanceof projectileMotor) return false;
+                const a = this._record(ha);
+                return boundsMeet(this.#collisionBounds(a), this.#collisionBounds(b)) && this.#meets(a, b);
+            }, { groups: wanted });
             this.#candidateCache={revision,epoch:this.#broadphaseEpoch,pairs:candidates};this.#stats.broadphase_builds++;
         }
         this.#stats.candidate_pairs += candidates.length;
@@ -507,9 +525,9 @@ export class physicsSystem {
             const sensor = a.config.ghost || b.config.ghost;
             // An earlier impact can shorten either body's sweep. Recheck the later hit against the
             // clipped motion so an obstacle or sensor behind it can't act on a path that was never taken.
-            if (c.fraction !== undefined && (corrected.has(a) || corrected.has(b))) {
+            if (corrected.has(a) || corrected.has(b)) {
                 this.#stats.narrow_checks++;
-                c = this.#findContact(a, b, true);
+                c = this.#findContact(a, b, c.fraction !== undefined);
                 if (!c) continue;
             }
             if (c.fraction !== undefined && !sensor) {
@@ -520,14 +538,16 @@ export class physicsSystem {
                     this.#slideRest(r, sub(end, r.position), i ? scale(c.normal, -1) : c.normal);
                     corrected.add(r);
                 }
-            } else if (c.fraction === undefined) c = collisionDetector.contact(a.shape, pose(a), b.shape, pose(b));
-            if (!c) continue;
+            }
             const response = sensor ? {} : contactSolver.resolve(a, b, c);
             if (!sensor && c.penetration_depth > EPS) {
                 corrected.add(a);
                 corrected.add(b);
             }
-            if (!sensor && (c.penetration_depth > 1e-5 || c.fraction !== undefined || response.normal_impulse > EPS)) changed = true;
+            // A joint can change velocity at a contact without changing its pose.
+            // Keep solving that contact even when this pass made no correction.
+            if (!sensor && (c.penetration_depth > 1e-5 || c.fraction !== undefined || response.normal_impulse > EPS
+                || endpoints?.has(a) || endpoints?.has(b))) changed = true;
             this.#report(a, b, c, response);
             if (!sensor) {
                 this.#sync(a); this.#sync(b);
@@ -535,6 +555,46 @@ export class physicsSystem {
             }
         }
         return changed;
+    }
+    #solve(moving, seconds, profiler) {
+        const joints = [], endpoints = new Set();
+        for (const joint of this.#constraints.values()) {
+            const record = constraintRecord(joint);
+            record.applied_impulse = 0;
+            // A joint with a body out of the step (a resting cloth's threads) moves nothing: the solver skips it.
+            if (!bodyActive(record.a) || (record.b && !bodyActive(record.b))) continue;
+            joints.push(joint);
+            endpoints.add(record.a);
+            if (record.b) endpoints.add(record.b);
+        }
+        // Repeated edges share endpoints. A free cosmetic point cannot take
+        // part in contacts and already gets its final sync in the moving loop.
+        const indexed = [...endpoints].filter(r => r.config.physics_type !== 'no_collision' || r.config.query_mask);
+        const dt = seconds / this.config.solver_iterations;
+        const solve = () => {
+            for (const joint of joints) constraintSolver.solve(joint, dt);
+        };
+        const sync = () => {
+            for (const r of indexed) this.#sync(r);
+        };
+        let contacts = true;
+        for (let i = 0; i < this.config.solver_iterations; i++) {
+            const epoch = this.#broadphaseEpoch;
+            const changed = contacts && this.#collide(moving, i, endpoints);
+            this.#attachments._syncAll();
+            this.#particles._syncAnchors();
+            if (!joints.length) {
+                if (!changed) break;
+                continue;
+            }
+            if (profiler) {
+                profiler.measure('physics.constraints', solve);
+                profiler.measure('physics.constraint_sync', sync);
+            } else { solve(); sync(); }
+            // A later joint correction can restart contact checks. Isolated cloth
+            // keeps all its iterations without forcing a collision pass for each.
+            contacts = changed || epoch !== this.#broadphaseEpoch;
+        }
     }
     commitCommands() {
         if(this.#stepping || this.#dispatching || this.#committing)throw new Error('Command commits are not reentrant');
@@ -550,19 +610,23 @@ export class physicsSystem {
         this.rigs._beforeStep(step_seconds);
         this.#stepping = true; this.#tick++; this.#stepContacts.clear(); this.#stats.steps++;
         try {
+            const profiler = this.#profiler?.recording ? this.#profiler : null;
             const moving = [...this.#moving].filter(r => bodyActive(r));
             this.#stats.active_movers = moving.length;
             for(const r of moving){
                 // Previous poses affect swept candidate bounds even when the current
                 // index is already tight, so dropping an old sweep invalidates pairs.
                 if(r.previous_position[0]!==r.position[0]||r.previous_position[1]!==r.position[1]||r.previous_rotation!==r.rotation){
-                    this.#broadphaseEpoch++;r.previous_position=[...r.position];r.previous_rotation=r.rotation;
+                    if (r.config.collision_mask) this.#broadphaseEpoch++;
+                    r.previous_position=[...r.position];r.previous_rotation=r.rotation;
                 }
                 r.previous_elevation=r.elevation;
             }
             this.#attachments._capturePrevious(step_seconds); this.rigs._capturePrevious();
-            this.traffic._update();
-            this.#particles._beforeStep(step_seconds);
+            if (this.#profiler?.recording) this.#profiler.measure('physics.traffic', () => this.traffic._update());
+            else this.traffic._update();
+            if (profiler) profiler.measure('physics.cloth_forces', () => this.#particles._beforeStep(step_seconds));
+            else this.#particles._beforeStep(step_seconds);
             for (const r of moving) {
                 r.motion_step = r.motor instanceof projectileMotor ? Math.min(step_seconds, Math.max(0, r.motor.remaining)) : step_seconds;
                 if (r.parent_mount) { r.force[0]=r.force[1]=0;r.torque=0;continue; }
@@ -586,7 +650,7 @@ export class physicsSystem {
             // Resolve existing contacts after motors/forces but before travel. Otherwise
             // a requested inward component can repeatedly clip the whole CCD step at
             // t=0, freezing valid tangential walking despite a nonzero slide velocity.
-            this.#collide(moving.filter(r => r.config.active), -1);
+            this.#collide(moving, -1);
             for (const r of moving) {
                 if (r.sleeping || r.parent_mount) continue;
                 enforceLocks(r);
@@ -600,15 +664,8 @@ export class physicsSystem {
             this.#attachments._syncAll();
             this.#particles._syncAnchors();
             this.#projectiles(moving);
-            for (const c of this.#constraints.values()) constraintRecord(c).applied_impulse = 0;
-            for (let i = 0; i < this.config.solver_iterations; i++) {
-                const changed = this.#collide(moving.filter(r => r.config.active), i);
-                this.#attachments._syncAll();
-                this.#particles._syncAnchors();
-                for (const c of this.#constraints.values()) constraintSolver.solve(c, step_seconds / this.config.solver_iterations);
-                for (const c of this.#constraints.values()) { const cr = constraintRecord(c); this.#sync(cr.a); if (cr.b) this.#sync(cr.b); }
-                if (!changed && !this.#constraints.size) break;
-            }
+            if (profiler) profiler.measure('physics.solver', () => this.#solve(moving, step_seconds, profiler));
+            else this.#solve(moving, step_seconds, null);
             for (const r of moving) {
                 if (!r.config.active || r.removed) continue;
                 enforceLocks(r);
@@ -618,9 +675,11 @@ export class physicsSystem {
                 } else r.sleep_time = 0;
                 this.#sync(r);
             }
-            this.rigs._update(step_seconds);
+            if (this.#profiler?.recording) this.#profiler.measure('physics.rigs', () => this.rigs._update(step_seconds));
+            else this.rigs._update(step_seconds);
             this.#attachments._syncAll();
-            this.#particles._update(step_seconds);
+            if (this.#profiler?.recording) this.#profiler.measure('physics.particles', () => this.#particles._update(step_seconds));
+            else this.#particles._update(step_seconds);
             for (const [key, packet] of this.#stepContacts) this._emit(this.#contacts.has(key) ? 'contactStay' : 'contactBegin', packet);
             for (const [key, packet] of this.#contacts) if (!this.#stepContacts.has(key)) this._emit('contactEnd', packet);
             this.#contacts = new Map(this.#stepContacts);
@@ -785,6 +844,7 @@ export class physicsSystem {
     setClothWind(cloth, wind) { return this.#particles.setClothWind(cloth, wind); }
     getClothState(cloth, result, blend) { return this.#particles.getClothState(cloth, result, blend ?? null); }
     findCloth(owner, name) { return this.#particles.findCloth(owner, name); }
+    isClothResting(cloth) { return this.#particles.isClothResting(cloth); }
     _rescaleCloths(body, previous, next) { return this.#particles._rescale(this._record(body).id, previous, next); }
     removeCloth(cloth) { return this.#particles.removeCloth(cloth); }
     createChain(packet) { return this.#particles.createChain(packet); }
