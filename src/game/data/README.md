@@ -433,7 +433,11 @@ are the source; edit them, not the classic data.
   hold picks its `mood` (`words`: one of these words; `ends`, `starts`, `has`: text or a list of it; `max_words`). `settings`
   (`kind: people_settings`): the body `template`, posts (`drift` 7, `settle` 0.7 s, `retry` 2.5 s: classic's), `walk` 60 and `run` 140 a
   second, `arrive` 4, `turn_speed` 8, `stuck` 3 s (a walk that gains less than `arrive` in that long is blocked) and `talk_reach` 60.
-- A map's `people` resource (`kind: people`, `<map>:people`): `placements`, each `{cast, at, face, emote}`, classic's layout NPCs.
+- A map's `people` resource (`kind: people`, `<map>:people`): `placements`, each `{cast, at, face, emote, hours}`, classic's layout NPCs.
+  `hours: [from, to]` ("HH:MM", round midnight when `to` is earlier) is a shift on the world's clock: the person is there only then, and one
+  person may have several placements as long as their hours do not overlap. `arrive` and `leave` name the spots a shift starts and ends at
+  (the door). Shifts so far: Ren 07:00 to 23:00 and Chef Koda 07:00 to 22:00 at the café, the Bartender 20:00 to 05:00 at the club (made up:
+  classic kept them there all day).
   A map's `spots` resource (`kind: spots`, `<map>:spots`): `spots`, named places `{at, face}` the people and the scenes walk to.
 - `libraries/crew.json`: `crew` (`kind: crew`), her crew, classic's permanent teammates (GameEngine.teammates, entities/npc.js,
   CONFIG.COMPANION), read by `src/game/mechanics/crew.mjs`. `team` (`player`, hers: their rounds never hurt her or each

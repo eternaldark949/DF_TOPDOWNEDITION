@@ -9,20 +9,21 @@ import { gameEngine } from '../../../engine/game-engine.mjs';
 import { createEngineRegistry } from '../../../engine/directory/index.mjs';
 import { gameLevel } from '../../../engine/lobby/runtime/game-level.mjs';
 import { dancing } from '../dancing.mjs';
-import { people, readCast, readPlacements, readExpressions, readMoodRules, moodFor, blendExpression } from '../people.mjs';
+import { people, onShift, readCast, readPlacements, readExpressions, readMoodRules, moodFor, blendExpression } from '../people.mjs';
 
 const read = path => JSON.parse(readFileSync(new URL(`../../data/${path}.json`, import.meta.url), 'utf8'));
 const LIBRARIES = ['libraries/people', 'libraries/crew', 'libraries/dances', 'libraries/wardrobe', 'libraries/time'].map(read);
 const MAPS = ['auto_shop', 'biggs_arena', 'cozy_cafe_interior', 'enni_cole_interior', 'enni_cole_upper', 'hotel_lobby', 'medbay_sw', 'moon_city_nightclub', 'neural_sys_interior'];
 
-async function world({ placements = [], spots = {} } = {}) {
+async function world({ placements = [], spots = {}, arrive, leave, hour = null } = {}) {
     // a bare room of its own id: the map's walls and props are not what this is about
-    const room = { library_id: 'room', resources: { people: { kind: 'people', placements }, spots: { kind: 'spots', spots } } };
+    const room = { library_id: 'room', resources: { people: { kind: 'people', placements, ...(arrive ? { arrive } : {}), ...(leave ? { leave } : {}) }, spots: { kind: 'spots', spots } } };
     const registry = createEngineRegistry({ libraries: [...LIBRARIES, room] });
     const engine = new gameEngine({ asset_library: registry, time: registry.getResource('time:city_clock'), schedule_frame: null, ui: false });
     for (const id of ['room', 'street']) engine.registerLevel(id, class extends gameLevel {});
     const dances = dancing({ engine });
     const folk = people({ engine, dances });
+    if (hour !== null) engine.time.setTime({ hour, minute: 0 });
     await engine.loadLevel('room'); engine.start();
     const run = seconds => { for (let i = 0; i < Math.round(seconds * 60); i++) engine.updateState(); };
     run(1 / 60);
@@ -135,4 +136,33 @@ test('the nearest person who will talk is found through the grid', async () => {
     folk.talk(folk.talkable(her)); assert.equal(heard, 'bartender');
     folk.borrow(folk.find('bartender'), 'scene');
     assert.equal(folk.talkable(her), null, 'not while a scene has him');
+});
+
+test('shifts: someone is there only in their hours, walks in from the door when one starts and out when it ends', async () => {
+    assert.ok(onShift(['22:00', '06:00'], 23 * 3600) && onShift(['22:00', '06:00'], 3600) && !onShift(['22:00', '06:00'], 12 * 3600), 'a shift may run round midnight');
+    assert.throws(() => readPlacements({ kind: 'people', placements: [{ cast: 'bartender', at: [0, 0], face: 0, hours: ['18:00', '02:00'] }, { cast: 'bartender', at: [9, 9], face: 0, hours: ['01:00', '04:00'] }] },
+        readCast(read('libraries/people').resources.cast)), /same hour/);
+    const spots = { door: { at: [40, 200], face: 0 } };
+    const { engine, folk, run } = await world({ hour: 12, arrive: 'door', leave: 'door', spots, placements: [
+        { cast: 'barista_ren', at: [200, 100], face: Math.PI / 2, hours: ['08:00', '20:00'] },
+        { cast: 'barista_ren', at: [300, 160], face: 0, hours: ['20:00', '22:00'] },
+        { cast: 'bartender', at: [100, 100], face: 0, hours: ['18:00', '04:00'] }] });
+    assert.ok(folk.find('barista_ren') && near(folk.find('barista_ren').position, [200, 100], 1), 'at noon she is at the counter already');
+    assert.equal(folk.find('bartender'), null, 'and he is not in yet');
+    engine.time.setTime({ hour: 18, minute: 0 }); run(1.2);
+    const him = folk.find('bartender');
+    assert.ok(him && near(him.position, [40, 200], 12), 'his shift starts: he comes in at the door');
+    run(6);
+    assert.ok(near(him.position, [100, 100], 8), `and walks to his post: ${him.position}`);
+    engine.time.setTime({ hour: 20, minute: 0 }); run(6);
+    assert.ok(near(folk.find('barista_ren').position, [300, 160], 8), 'her next shift moves her to its post');
+    folk.borrow(folk.find('barista_ren'), 'scene');
+    engine.time.setTime({ hour: 22, minute: 30 }); run(2);
+    assert.ok(folk.find('barista_ren'), 'a borrowed person stays past their shift');
+    folk.release(folk.find('barista_ren')); run(8);
+    assert.equal(folk.find('barista_ren'), null, 'and leaves by the door once given back');
+    engine.time.setTime({ hour: 4, minute: 30 }); run(1.2);
+    assert.ok(folk.find('bartender'), 'his shift over, he heads for the door');
+    run(4);
+    assert.equal(folk.find('bartender'), null, 'his shift over, he is gone');
 });

@@ -12,9 +12,15 @@
 //   posts     a person keeps a post: where they were placed and the way they faced. Shoved off it (bumped, pushed
 //             through, a stray round) they wait until no one pushes them for `settle` s, walk back round the furniture
 //             and turn the way they faced (classic's npc-posts.js); a way back that is blocked is tried again `retry` s later.
+//   hours     a placement with `hours: [from, to]` ("HH:MM", round midnight when `to` is earlier) is a shift: the person is
+//             there only then, on the world's clock. One person may have several placements on a map, each its own shift
+//             (the barista at the counter by day, at a table after closing). A shift that starts while the map is open
+//             brings them in at the map's `arrive` spot (or their post) and walks them to it; one that ends walks them to
+//             the `leave` spot and takes them away there (or at once, with none). A borrowed person keeps their shift.
 //   borrow    `borrow(actor, owner)` hands an actor to its owner (a scene): its post stops pulling it back until
 //             `release(actor, {post})`, which keeps where the owner left it as the new post (`keep`, classic's rule) or
-//             walks it back to the old one (`restore`).
+//             walks it back to the old one (`restore`); someone on a shift goes back to where their shift puts them now
+//             either way, and someone whose shift ended while borrowed leaves.
 //   faces     `expression(mood)` is a mood's full set of numbers (`people:expressions`, classic's 13), `blendExpression(a, b, t)`
 //             mixes two; `moodOf(text, id)` picks a mood for a line that names none, from its wording (`people:moods`)
 //             and then the speaker's temperament. `portrait(id, {mood, talk, size})` is a placeholder card for the
@@ -23,6 +29,7 @@
 //             grid; `talk(actor)` says `talk` (`{actor}`), which the scenes hear to start a conversation.
 
 import { humanoid } from '../../engine/penthouse/index.mjs';
+import { readTimeOfDay } from '../../engine/basement/timers/index.mjs';
 
 const isPoint = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
 const number = (value, where, low = 0) => { if (!(Number.isFinite(value) && value >= low)) throw new TypeError(`${where} is a number >= ${low}`); return value; };
@@ -51,19 +58,34 @@ export function readCast(record, { moods = null, where = 'cast' } = {}) {
 export function readPlacements(record, cast, where = 'people') {
     if (!record || record.kind !== 'people') throw new TypeError(`${where} is not a people record`);
     if (!Array.isArray(record.placements)) throw new TypeError(`${where}.placements is a list`);
-    const seen = new Set();
+    const seen = new Map();
     for (const [i, p] of record.placements.entries()) {
         const at = `${where}.placements[${i}]`;
         if (!cast.people[p.cast]) throw new TypeError(`${at}.cast names no one in the cast: ${p.cast}`);
         if (cast.people[p.cast].crew) throw new TypeError(`${at}.cast is crew: ${p.cast} comes with her, not with a map`);
-        if (seen.has(p.cast)) throw new TypeError(`${where} places ${p.cast} twice`);
-        seen.add(p.cast);
+        if (p.hours !== undefined) {
+            if (!Array.isArray(p.hours) || p.hours.length !== 2) throw new TypeError(`${at}.hours is [from, to]`);
+            p.hours.forEach((h, k) => readTimeOfDay(h, `${at}.hours[${k}]`));
+        }
+        const shifts = seen.get(p.cast) ?? []; seen.set(p.cast, [...shifts, p]);
+        if (shifts.some(q => overlap(q.hours, p.hours))) throw new TypeError(`${where} places ${p.cast} twice at the same hour`);
         if (!isPoint(p.at)) throw new TypeError(`${at}.at is a point`);
         if (!Number.isFinite(p.face)) throw new TypeError(`${at}.face is an angle`);
         if (p.emote !== undefined) text(p.emote, `${at}.emote`);
     }
+    for (const key of ['arrive', 'leave']) if (record[key] !== undefined) text(record[key], `${where}.${key}`);
     return record;
 }
+
+/** The seconds of a day a shift covers, as one or two spans; `null` is all day. */
+const spans = hours => {
+    if (!hours) return [[0, 86400]];
+    const [a, b] = hours.map(h => readTimeOfDay(h));
+    return a <= b ? [[a, b]] : [[a, 86400], [0, b]];
+};
+const overlap = (x, y) => spans(x).some(([a, b]) => spans(y).some(([c, d]) => a < d && c < b));
+/** Whether `seconds` into the day falls in a shift. */
+export const onShift = (hours, seconds) => spans(hours).some(([a, b]) => seconds >= a && seconds < b);
 
 /** Checks a map's `spots` record (its named places: `{at, face}`) and returns it. */
 export function readSpots(record, where = 'spots') {
@@ -157,7 +179,7 @@ export function people({ engine, dances = null, record = 'people:cast', expressi
     const on = (map, event, fn) => { if (!map.has(event)) map.set(event, new Set()); map.get(event).add(fn); return () => map.get(event).delete(fn); };
     const cast = new Map();      // id → actor, on this map
     const byEntity = new Map();  // entity → actor
-    let level = null, pending = null, spotsOf = null, clock = 0;
+    let level = null, pending = null, placements = null, spotsOf = null, clock = 0, rosterIn = 0;
 
     /** Who `id` is and how they look: their cast record, with a crew member's body from the crew's record. */
     function lookOf(id) {
@@ -179,7 +201,7 @@ export function people({ engine, dances = null, record = 'people:cast', expressi
         if (free?.position) { entity.moveTo(free.position); at = free.position; }
         const own = new Map(), say = (event, packet) => { for (const fn of [...(own.get(event) ?? [])]) fn({ actor, ...packet }); };
         const state = { post: { at: [...at], face }, owner: null, task: null, emote: null, expression: R.temperament,
-            last: [...at], still: 0, retry: 0, returning: false, moved: 0 };
+            last: [...at], still: 0, retry: 0, returning: false, moved: 0, shift: null, leaving: false };
 
         /** The point a place names: a point, a spot of this map, or another actor. */
         const pointOf = place => isPoint(place) ? place : typeof place === 'string' ? spot(place).at : place?.entity ? place.entity.position : null;
@@ -273,10 +295,36 @@ export function people({ engine, dances = null, record = 'people:cast', expressi
         task.done().then(outcome => { if (outcome === 'blocked') s.retry = clock + S.retry; });
     }
 
-    function placeAll(P) {
-        for (const p of P.placements) {
-            const actor = makeActor(p.cast, p.at, p.face);
-            if (p.emote) actor.emote(p.emote);
+    const dayNow = () => engine.time?.state?.().time_of_day ?? 0;
+    /** Puts a person on a shift: its post, its emote. */
+    function take(actor, p) { const s = actor._state; s.shift = p; s.post = { at: [...p.at], face: p.face }; if (p.emote && !s.owner) actor.emote(p.emote); }
+    /** Their shift is over: to the map's `leave` spot and away (at once with none, or once a scene gives them back). */
+    function leave(actor) {
+        const s = actor._state; if (s.leaving) return;
+        s.leaving = true; s.shift = null; actor.stopEmote();
+        if (s.owner) return;
+        if (!placements?.leave) { remove(actor); return; }
+        const task = actor.goTo(placements.leave, { _back: true });
+        const gone = ({ task: t }) => { if (t === task && cast.get(actor.id) === actor) remove(actor); };   // (at once, in the step it ends)
+        actor.on('arrived', gone); actor.on('blocked', gone);
+    }
+    /** Who should be here now: shifts that start bring people in, shifts that end take them away, a change of shift moves them. */
+    function roster({ arriving }) {
+        const now = dayNow();
+        for (const p of placements.placements) {
+            const due = onShift(p.hours, now), here = cast.get(p.cast);
+            // (a shift ending as their next on this map begins is a move to its post, below, not a leaving)
+            if (here && here._state.shift === p) { if (!due && !placements.placements.some(q => q.cast === p.cast && q !== p && onShift(q.hours, now))) leave(here); continue; }
+            if (!due) continue;
+            if (!here) {
+                const enter = arriving && placements.arrive ? spot(placements.arrive) : null;
+                const actor = makeActor(p.cast, enter ? enter.at : p.at, enter ? enter.face ?? p.face : p.face);
+                take(actor, p);
+                if (enter) actor.goTo(p.at, { face: p.face, _back: true });
+            } else if (!here._state.owner && !here._state.leaving) {
+                here.stopEmote(); take(here, p);
+                if (!p.emote) here.goTo(p.at, { face: p.face, _back: true });
+            }
         }
     }
 
@@ -288,7 +336,7 @@ export function people({ engine, dances = null, record = 'people:cast', expressi
             context.defer(physics.on('movementBlocked', blocked));
         },
         levelEntered(_context, entered) {
-            clear(); level = entered?.level_id ?? null; spotsOf = null;
+            clear(); level = entered?.level_id ?? null; spotsOf = null; placements = null;
             if (!level) return;
             const has = kind => assets.listResources({ kind }).includes(`${level}:${kind === 'people' ? 'people' : 'spots'}`);
             if (has('spots')) spotsOf = readSpots(assets.getResource(`${level}:spots`), `${level}:spots`);
@@ -296,14 +344,15 @@ export function people({ engine, dances = null, record = 'people:cast', expressi
         },
         beforePhysics(_context, seconds) {
             clock += seconds;
-            if (pending) { const P = pending; pending = null; placeAll(P); }
+            if (pending) { placements = pending; pending = null; roster({ arriving: false }); rosterIn = 1; }
+            else if (placements && (rosterIn -= seconds) <= 0) { roster({ arriving: true }); rosterIn = 1; }   // (once a second: a shift is minutes long)
             for (const actor of cast.values()) {
                 if (actor.entity.destroyed) { cast.delete(actor.id); byEntity.delete(actor.entity); continue; }
                 keep(actor, seconds);
                 actor.body.updateState();
             }
         },
-        levelLeaving() { clear(); level = null; spotsOf = null; }
+        levelLeaving() { clear(); level = null; spotsOf = null; placements = null; }
     });
 
     return {
@@ -330,6 +379,9 @@ export function people({ engine, dances = null, record = 'people:cast', expressi
         /** Gives `actor` back: `post: 'keep'` makes where it stands its post, `'restore'` walks it back to the old one. */
         release(actor, { post = 'keep' } = {}) {
             const s = actor._state; s.owner = null;
+            if (!['keep', 'restore'].includes(post)) throw new TypeError(`release's post is keep or restore, not ${post}`);
+            if (s.leaving) { s.leaving = false; leave(actor); return actor; }
+            if (s.shift?.hours) { s.post = { at: [...s.shift.at], face: s.shift.face }; s.still = S.settle; if (s.shift.emote) actor.emote(s.shift.emote); return actor; }
             if (post === 'keep') s.post = { at: [...actor.entity.position], face: actor.entity.rotation };
             else if (post === 'restore') { s.still = S.settle; }
             else throw new TypeError(`release's post is keep or restore, not ${post}`);
