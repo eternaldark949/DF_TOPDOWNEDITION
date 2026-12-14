@@ -606,7 +606,8 @@ export class physicsSystem {
                 this.#attachments._syncAll();
                 this.#particles._syncAnchors();
                 for (const c of this.#constraints.values()) constraintSolver.solve(c, step_seconds / this.config.solver_iterations);
-                for (const c of this.#constraints.values()) { const cr = constraintRecord(c); this.#sync(cr.a); if (cr.b) this.#sync(cr.b); }
+                // A joint with a body out of the step (a resting cloth's threads) moved nothing: nothing to index again.
+                for (const c of this.#constraints.values()) { const cr = constraintRecord(c); if (!bodyActive(cr.a) || (cr.b && !bodyActive(cr.b))) continue; this.#sync(cr.a); if (cr.b) this.#sync(cr.b); }
                 if (!changed && !this.#constraints.size) break;
             }
             for (const r of moving) {
@@ -785,6 +786,7 @@ export class physicsSystem {
     setClothWind(cloth, wind) { return this.#particles.setClothWind(cloth, wind); }
     getClothState(cloth, result, blend) { return this.#particles.getClothState(cloth, result, blend ?? null); }
     findCloth(owner, name) { return this.#particles.findCloth(owner, name); }
+    isClothResting(cloth) { return this.#particles.isClothResting(cloth); }
     _rescaleCloths(body, previous, next) { return this.#particles._rescale(this._record(body).id, previous, next); }
     removeCloth(cloth) { return this.#particles.removeCloth(cloth); }
     createChain(packet) { return this.#particles.createChain(packet); }

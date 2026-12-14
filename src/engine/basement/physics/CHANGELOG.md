@@ -1,5 +1,11 @@
 # Changelog
 
+## Resting cloth and chains — 2026-12-14
+
+- An owned cloth rests by default (`rest: {speed, delay, reach}`, or `false`): still for `delay` seconds, or its owner's rig out of view, its vertices leave the step and are carried whole on their joint until the owner or its anchors move, wind or new anchors reach it, or a vertex is struck. `isClothResting(cloth)`.
+- A physical chain rests the same way (`rest: {speed, delay, reach, turn}`), waking also when its clip turns a hinge more than `turn` from where it rests; it saves resting. A rig with chains now rests out of view once its chains rest.
+- The solver no longer indexes again the bodies of a joint that has a body out of the step.
+
 ## Layers in step — 2026-12-05
 
 - `play` takes `follow` (a layer name): the layer keeps the phase of that layer's clip instead of a clock of its own, so a gun's swing stays in step with a distance-driven walk at any pace. It saves with the controller.
