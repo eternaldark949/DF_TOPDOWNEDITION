@@ -6,6 +6,8 @@
 // shape that matches it, the way Blender's collision bounds are worked out from a mesh.
 import {artScene,DRAWING,SHOULDER_LIGHT,readValues,readEmits,readMesh,beside} from './art.mjs';
 import {heightView} from './height.mjs';
+import {readWeatherCover,coverAmounts,coverKey,shownStages} from './covers.mjs';
+import {MATERIAL} from './art.mjs';
 
 /** The collision bounds a drawing can be fitted to. */
 export const BOUNDS=Object.freeze(['circle','box','capsule','hull','parts']);
@@ -185,7 +187,7 @@ export function componentSteps(components,source,{solid_only=false}={}){
  * camera, parts at one height draw farthest from the camera first, and a component set on the entity above
  * its base (a bottle on a tray) draws whole from that base, so a near bottle covers the foot of a far one.
  */
-export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=null,view=null,mirror=null,pictures=false,screen=null,shines=false,covers=null,time=0}={}){
+export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=null,view=null,mirror=null,pictures=false,screen=null,shines=false,covers=null,time=0,weather=null}={}){
     if(!Number.isFinite(time))throw new TypeError('time is the seconds of play a pulsing layer follows');
     if(view!==null&&!(view instanceof heightView))throw new TypeError('A height view is a heightView or null');
     if(mirror!==null&&!(Number.isFinite(mirror)&&mirror>=0))throw new TypeError('A mirror is how far a reflection falls per unit of height, 0 or more');
@@ -196,6 +198,8 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
     const look=entity.get('look',{});if(look.visible===false)return [];
     view=entityLeaningView(view,entity,look);
     const pose=entity.getRenderState(blend),scale=look.scale??1,[wx,wy,wz]=entity.world_scale??[1,1,1],values=look.values??{},elevation=pose.elevation??0,parts=[];
+    // the weather's covers (snow, puddles) in their drawing steps: over covered materials, and over walled parts' tops
+    const amounts=weather?coverAmounts(weather.cover):null,laid=amounts&&mirror===null?{amounts,cover:coverResolver(source)}:null,tops=laid?weatherTops(weather.tops,amounts):null;
     for(const {component:c,layer,order} of listLayers(components)){
         if(layer.shown_when&&!shownNow(entity,layer.shown_when))continue;
         // A joint's world pose carries the rig's scale (a taller rig, a scaled entity) and its height; off a joint the entity's scale and the look's apply.
@@ -249,17 +253,19 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
         if(layer.pulse){const k=pulseAt(layer.pulse,time);for(const packet of sides)packet.opacity=(packet.opacity??1)*k;scene.enter({},{opacity:k});}
         // a sloped layer's top (an awning) is drawn in its own tilted plane, fitted through three corners of its box
         const tilt=view&&layer.slope?slopePlane(steps,values,place,view,z1,layer.slope,layer.thickness>0?(z1-z0)/layer.thickness:1):null;
+        // snow on a walled part's top (a roof, a ledge, a kerb): its outline in the plane of its top, under each stage
+        const on_top=tops&&layer.sides&&z1>z0&&!c.joint&&!lean?topCover(steps,values,layer.sides.follow??'shapes',place,tilt??(view?view.plane(view.k(z1)):null),tops,laid,z1):[];
         if(pictures&&!live&&!layer.pulse&&mirror===null&&fore===1&&!lean&&!(shines&&glowing(steps,materials,values))){
-            const art=stillArt(steps,values,materials,place.rotation);
+            const art=stillArt(steps,values,materials,place.rotation,laid&&covered(steps,materials,values)?laid:null);
             if(art){const m=placeMatrix(place),matrix=view?compose(tilt??view.plane(view.k(z1)),m):m;
-                return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),cover_solid:whole_solid,solid,packets:[],picture:{key:art.key,bounds:art.bounds,matrix,build:art.build}};}
+                return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),cover_solid:whole_solid,solid,packets:[],tops:on_top,picture:{key:art.key,bounds:art.bounds,matrix,build:art.build}};}
         }
         if(view)scene.enter({matrix:tilt??view.plane(view.k(z1))});
         else if(mirror!==null)scene.enter({matrix:fallen(below,mirror,z1)});
-        scene.mark_shines=shines;scene.draw(steps,{...place,values,materials});
+        scene.mark_shines=shines;scene.weather=laid;scene.draw(steps,{...place,values,materials});
         if(view||mirror!==null)scene.leave();
         if(layer.pulse)scene.leave();
-        return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),cover_solid:whole_solid,solid,packets:scene.finish()};
+        return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),cover_solid:whole_solid,solid,packets:scene.finish(),tops:on_top};
     }).filter(Boolean);
 }
 /**
@@ -753,10 +759,47 @@ const QUALIFIED=new WeakMap();
 function materialOf(source,id){
     const m=resource(source,id,'material');let out=QUALIFIED.get(m);if(out)return out;
     const paint=p=>p&&typeof p==='object'&&p.type==='pattern'&&typeof p.texture==='string'?{...p,texture:qualifyResource(p.texture,id)}:p;
-    out={...m,fill:paint(m.fill),stroke:paint(m.stroke)};if(m.fill===undefined)delete out.fill;if(m.stroke===undefined)delete out.stroke;QUALIFIED.set(m,out);return out;
+    out={...m,fill:paint(m.fill),stroke:paint(m.stroke)};if(m.fill===undefined)delete out.fill;if(m.stroke===undefined)delete out.stroke;
+    if(Array.isArray(m.covers))out.covers=m.covers.map(c=>qualifyResource(c,id));QUALIFIED.set(m,out);return out;
 }
 function resource(source,id,kind){const value=source.getResource(id);if(value.kind!==kind)throw new TypeError(`${id} is a ${value.kind}, not a ${kind}`);return value;}
 
+
+// ----- Weather covers -------------------------------------------------------------------------------
+// A registry's weather covers, read once each: {state, stages: [{paint, from, to}]}, each stage's paint its material's.
+const RESOLVERS=new WeakMap();
+function coverResolver(source){
+    let fn=RESOLVERS.get(source);if(fn)return fn;const seen=new Map();
+    fn=id=>{if(seen.has(id))return seen.get(id);
+        const record=readWeatherCover(resource(source,id,'weather_cover'),id);
+        const out={state:record.state,stages:record.stages.map(st=>{const m=materialOf(source,qualifyResource(st.material,id)),paint={};for(const k of MATERIAL.paint)if(m[k]!==undefined)paint[k]=m[k];return {paint,from:st.from,to:st.to,replaces:st.replaces,whole:st.whole};})};
+        seen.set(id,out);return out;};
+    RESOLVERS.set(source,fn);return fn;
+}
+// The tops covers of the states that have cover now: [state, cover id, above] (or null).
+function weatherTops(tops,amounts){
+    if(!tops)return null;if(typeof tops!=='object'||Array.isArray(tops))throw new TypeError('Weather tops is {state: {cover: weather_cover id, above}}');
+    const out=[];for(const [state,t] of Object.entries(tops)){
+        if(!t||typeof t.cover!=='string'||!t.cover||!(Number.isFinite(t.above??0)&&(t.above??0)>=0))throw new TypeError(`Weather tops ${state} is {cover: a weather_cover id, above: world units}`);
+        if(amounts[state]>0)out.push([state,t.cover,t.above??0]);}
+    return out.length?out:null;
+}
+// A walled layer's top under the weather's tops covers (those it stands over `above`): its outline in its top's plane (`plane`, or flat), once per stage shown.
+function topCover(steps,values,follow,place,plane,tops,laid,z1){
+    const loops=sideLoops(steps,values,follow);if(!loops.length)return [];
+    const scene=new artScene();if(plane)scene.enter({matrix:plane});
+    for(const [state,id,above] of tops){if(!(z1>above))continue;const c=laid.cover(id),a=laid.amounts[state];
+        for(const [stage,k] of shownStages(c.stages,a).stages)scene.draw(loops.map(points=>({shape:'polygon',points,...stage.paint,alpha:(stage.paint.alpha??1)*k})),{...place});}
+    if(plane)scene.leave();return scene.finish();
+}
+// Whether a drawing has a step whose material takes a weather cover, once per steps list (as glowing).
+const COVERED=new WeakMap();
+function covered(steps,materials,values={}){
+    let v=COVERED.get(steps);if(v!==undefined)return v;let looked=false;
+    const material=name=>{if(name.startsWith('$')){looked=true;name=values[name.slice(1)];if(typeof name!=='string'||!name||name.startsWith('$'))return null;}return materials(name);};
+    const walk=list=>list.some(st=>st?.shape==='group'?Array.isArray(st.steps)&&walk(st.steps):typeof st?.material==='string'&&!!material(st.material)?.covers?.length);
+    v=Array.isArray(steps)&&walk(steps);if(!looked)COVERED.set(steps,v);return v;
+}
 
 // ----- Still art ------------------------------------------------------------------------------------
 // A layer's art, painted once: its key names its steps (by identity) and its look values, its bounds hold every
@@ -765,21 +808,21 @@ const STILL_AREA=800*800;   // the most a still picture covers, in square world 
 const STILL=new WeakMap(),STEPS_ID=new WeakMap(),VALUES_KEY=new WeakMap();
 // Two 32-bit hashes of the drawing's text and its length: a name for its content, made once per steps list.
 function contentKey(steps){const t=JSON.stringify(steps);let a=2166136261,b=5381;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c;}return `${(a>>>0).toString(36)}${(b>>>0).toString(36)}.${t.length}`;}
-function stillArt(steps,values,materials,rotation){
+function stillArt(steps,values,materials,rotation,laid=null){
     if(!Array.isArray(steps)||!steps.length||hasText(steps))return null;   // text's width is the font's: no sure bounds
     // a step with a shoulder is shaded from the world's light, so its picture is drawn for the way the thing faces,
     // one for each of SHOULDER_TURNS headings (the shade off by under 6 degrees at most)
     const turn=(SHOULDERED.get(steps)??(SHOULDERED.set(steps,shouldered(steps)),SHOULDERED.get(steps)))?((Math.round((rotation||0)/(2*Math.PI)*SHOULDER_TURNS)%SHOULDER_TURNS)+SHOULDER_TURNS)%SHOULDER_TURNS:-1;
-    const art=stillAt(steps,values,materials);
+    const art=stillAt(steps,values,materials,laid);
     if(!art||turn<0)return art;
     const turns=art.turns??=[];if(turns[turn])return turns[turn];
     const a=-turn/SHOULDER_TURNS*2*Math.PI,[lx,ly]=SHOULDER_LIGHT,light=[Math.cos(a)*lx-Math.sin(a)*ly,Math.sin(a)*lx+Math.cos(a)*ly];
-    return turns[turn]={key:`${art.key}:${turn}`,bounds:art.bounds,build:()=>{const scene=new artScene();scene.light=light;return scene.draw(steps,{values,materials}).finish();}};
+    return turns[turn]={key:`${art.key}:${turn}`,bounds:art.bounds,build:()=>{const scene=new artScene();scene.light=light;scene.weather=laid;return scene.draw(steps,{values,materials}).finish();}};
 }
 const SHOULDER_TURNS=32;
-function stillAt(steps,values,materials){
+function stillAt(steps,values,materials,laid=null){
     let byValues=STILL.get(steps);if(!byValues)STILL.set(steps,byValues=new Map());
-    const vk=values&&typeof values==='object'?(VALUES_KEY.get(values)??(VALUES_KEY.set(values,JSON.stringify(values)),VALUES_KEY.get(values))):'';
+    const vk=(values&&typeof values==='object'?(VALUES_KEY.get(values)??(VALUES_KEY.set(values,JSON.stringify(values)),VALUES_KEY.get(values))):'')+(laid?`~${coverKey(laid.amounts)}`:'');
     if(byValues.has(vk))return byValues.get(vk);
     let id=STEPS_ID.get(steps);if(id===undefined)STEPS_ID.set(steps,id=contentKey(steps));   // by content: copies of one drawing share it
     const points=drawingOutline(steps,{values}).flatMap(p=>p.points);let art=null;
@@ -787,7 +830,7 @@ function stillAt(steps,values,materials){
         let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;for(const [x,y] of points){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);}
         const pad=reach(steps)+1;
         // a big flat layer (a roof, a lawn) draws cheaply as shapes, and as a picture would crowd small, busy art out of the cache
-        if((x1-x0+2*pad)*(y1-y0+2*pad)<=STILL_AREA)art={key:`still:${id}:${vk}`,bounds:[x0-pad,y0-pad,x1-x0+2*pad,y1-y0+2*pad],build:()=>new artScene().draw(steps,{values,materials}).finish()};
+        if((x1-x0+2*pad)*(y1-y0+2*pad)<=STILL_AREA)art={key:`still:${id}:${vk}`,bounds:[x0-pad,y0-pad,x1-x0+2*pad,y1-y0+2*pad],build:()=>{const scene=new artScene();scene.weather=laid;return scene.draw(steps,{values,materials}).finish();}};
     }
     byValues.set(vk,art);return art;
 }

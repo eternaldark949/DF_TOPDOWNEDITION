@@ -455,6 +455,30 @@ render.endFrame();
 - **Lights aloft.** A light marked `over: true` (a searchlight on a crown, a rooftop sign) is drawn after `over`, so no roof covers it, and is never cached.
 - **Cost.** `drawNight` draws the layer at `scale` .5 of the frame by default (the light is soft; a quarter of the pixels). Shines are cut at that size too, so a lit window's edge is soft. Stretched alone, that half-size layer shows its pixels as steps along every light's edge, the more so at a low resolution; `soft` (the night's, 1 by default) blurs it in its own pixels first, edges repeated, as classic box-blurred its half-size layer (two passes of three taps). The dark itself is one plain fill over the extent; the tiles of `tile_size` world units hold only what is cut out of it (painted once as pictures while nothing in them changes, stamped with `destination-out`), so no seam shows where tiles meet, and a tile with nothing cut is no picture at all.
 
+## Weather covers (`covers.mjs`)
+
+What a weather leaves on the world as it lasts (snow settling, puddles gathering) is data, drawn by `drawLooks` with
+`weather: {cover: {state: 0..1}, tops: {state: {cover, above}}}` (the world weather's `covers()`; a map level with the
+`weather` switch hands it over in `lookOptions`).
+
+- A `weather_cover` resource is `{state, stages: [{material, from = 0, to = 1, replaces = false, whole = false}]}`
+  (`readWeatherCover`): the materials laid over a surface in turn as the state's cover grows, each fading in from
+  `from` to `to` of cover (`stageShown`). Once fully shown, a stage that `replaces` hides the stages before it (its own
+  art holds them: drifts drawn with their dusting), and a `whole` one hides the surface too (deep snow), so what it
+  hides is not drawn and costs no fill (`shownStages`).
+- A material takes covers with `covers: [weather_cover ids]` (MATERIAL.other). Wherever a step in that material is
+  drawn (a floor, a lawn, a component's layer), `artScene` draws the shape again in each stage's paint at its strength
+  when the scene's `weather` is set (`drawComponents` sets it). Lines, text, glows and ground shadows take none.
+- `tops`: every walled layer (not on a joint) whose top stands over `above` world units gets the state's tops cover over
+  its outline (its walls' footprint, as the night's covers use) in the plane of its top, drawn after its top
+  (`part.tops`): snow on roofs, ledges, trees and car roofs, not on kerbs.
+- Cover is drawn in `COVER_STEPS` (16) steps (`coverStep`): a still picture whose steps take a cover is keyed by the
+  steps of cover it was painted at (`coverKey`), so it is painted again only when the cover reaches a new step.
+
+Cost, in the phone bench (software Canvas, 2× resolution, no throttle): about 10 ms a frame more in the city with the
+snow settled or the puddles gathered (65 to 75 ms drawing before, 75 to 85 after), each covered surface taking at
+most one extra fill once its cover is whole, and two while one stage fades into the next.
+
 ## Glare, particles and night settings (`glare.mjs`, `particles.mjs`, `night.mjs`)
 
 How a place looks at night is data: a `night` record (`NIGHT`, checked by `readNight`) holds the dark's `tint`, the light layer's `scale` and `soft` (its blur before it is stretched, 1 by default), the frame's `effects` at night (on the whole picture, lights and all), its `grade` (a grade effect's fields done only where the dark lies, as deeply as it lies, so a lamp's pool, a lit window or a block's own colour in the light is not turned toward the night's colour; use it for the night's colour and keep `effects` for what belongs to the lens, as a vignette), the lens's `glare` and `covers` (the height, 24 by default, a part stands over to keep the night on it). `readGlare(glare, base)` checks a glare and fills it in from `base`. A map holds it (`night` in its map resource) with its `particles` (rain, snow, embers: particle systems, which physics moves); `mapLevel` keeps the night as `level.night`, makes the particle systems on entry, keeps `area: 'view'` ones over the camera's view after each step and removes them on leaving, and `level.setNight(context, on)` turns the night on and off (with the map's `day_night` switch the world's clock does, laying the night at its darkness: `drawNight({amount})`; with its `lighting` switch and no `day_night` the night is always on, a lamp-lit interior, with the engine's `NIGHT` when the map gives no `night`, and its lights cast shadows). `nightAreas(rooms, night, {sky})` gives where rooms thin the night, as `drawNight`'s `areas`: an outdoor room down to the sky's darkness (`sky`, the clock's), an indoor room with a `fill` (how dark it stands with its lights on) to that fill while its `lights_off` flag is unset; each cut in steps of 1/64, so a slowly darkening sky seldom repaints the tiles. `mapLevel.render` passes them from the map's rooms. The game loop then draws it with no code of yours: its `drawLooks` takes the level's `lookOptions` (`{covers}` at night), and `mapLevel.render` draws the night (with the light grid's grids and live lights) and the particles. Drawn by hand, the frame is:

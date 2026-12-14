@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { heightScale } from '../../../engine/basement/rendering/index.mjs';
+import { heightScale, readWeatherCover } from '../../../engine/basement/rendering/index.mjs';
 
 const read = url => JSON.parse(readFileSync(url, 'utf8'));
 const weather = read(new URL('../libraries/weather.json', import.meta.url)).resources;
@@ -33,4 +33,22 @@ test('rain and snow lean out from the camera on every map with weather, as class
         assert.ok(lift(snow.height[1]) >= .06, `snow's top at eye ${eye} leans ${lift(snow.height[1]).toFixed(3)}`);
         assert.ok(snow.life[0] >= snow.height[1] / -snow.velocity[2][1], 'a flake lives long enough to land');
     }
+});
+
+test('what the weather leaves: every cover a material or a state names is a weather_cover whose stages are materials', () => {
+    const libraries = Object.fromEntries(readdirSync(new URL('../libraries/', import.meta.url)).filter(f => f.endsWith('.json')).map(f => [f.slice(0, -5), read(new URL(`../libraries/${f}`, import.meta.url)).resources ?? {}]));
+    const find = (id, from) => { const [lib, name] = id.includes(':') ? id.split(':') : [from, id]; return libraries[lib]?.[name]; };
+    const states = weather.city_weather.states, named = new Set();
+    for (const [lib, resources] of Object.entries(libraries)) for (const [name, r] of Object.entries(resources)) if (r.kind === 'material' && r.covers) for (const id of r.covers) named.add(`${id}@${lib}:${name}`);
+    for (const s of Object.values(states)) if (s.cover?.tops) named.add(`${s.cover.tops}@weather:city_weather`);
+    assert.ok(named.size > 10, 'the city\'s lawns, paving, roads and roofs take cover');
+    for (const entry of named) {
+        const [id, owner] = entry.split('@'), cover = find(id, owner.split(':')[0]);
+        assert.equal(cover?.kind, 'weather_cover', `${owner} names ${id}`);
+        const read_ = readWeatherCover(cover, id);
+        assert.ok(states[read_.state]?.cover, `${id} belongs to ${read_.state}, a state that leaves cover`);
+        for (const s of read_.stages) assert.equal(find(s.material, id.split(':')[0])?.kind, 'material', `${id}'s stage ${s.material}`);
+    }
+    // roads keep no snow (traffic keeps them dark and wet), and only puddles gather on them
+    assert.deepEqual(libraries.city.asphalt.covers, ['weather:puddles']);
 });

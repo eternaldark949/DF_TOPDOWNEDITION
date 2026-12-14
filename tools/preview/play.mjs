@@ -165,6 +165,7 @@ export async function bootPreview({ libraries, hud }) {
     globalThis.previewGuidance = guidance;
     const loot = lostProperty({ engine, walker: person.entity, wallet: player, canInteract: () => !travel.exit?.available && !drive?.driving && !drive?.near() });
     globalThis.previewPlayer = player;   // (for the preview's tests and the console)
+    globalThis.previewWeather = engine.weather;   // (for the preview's tests and the console: its cover, setCover)
     ui.provide('place', () => place).provide('clock', () => engine.time.text()).provide('weather', () => titled(engine.weather.state));
     ui.setValue('loot', { prompt: '', notice: '' });
     const grain = filmGrainOf(registry);   // the game's film grain, on by default as classic's was; the settings switch it
