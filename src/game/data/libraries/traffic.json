@@ -1,9 +1,19 @@
 {
  "library_id": "traffic",
- "description": "The city's traffic: car bodies after the classic's brands' sizes (sedan, SUV, sports), each a drawing whose paint is its look's values; their headlights and tail lights glow, and at night their bodies hide the glowing ground under them (`cover: true`). And the junctions' lights as the classic drew them on the ground: a light's head on the kerb (`signal_head`: green, amber and red lamps, lit by its `go`, `amber` and `red`), its stop bar across the way in (`stop_bar`), and a crossing's walk strips along its kerbs (`walk_strip`: lit by `walk`, `wait` and `flash`); a bar and a strip run from `$left` to `$right`. The lit parts glow. The cars stand at real size (a sedan 4.6 by 1.8 m and 1.45 m tall), their classic drawings scaled by the template's `scale`: 3.2 along, 2.25 across, 3.7 up.",
+ "description": "The city's cars, every one a `car` (what all cars share: one place to change them all): car bodies after the classic's brands' sizes (sedan, SUV, sports, and her Lady Blackmark V1), each a drawing whose paint is its look's values; their headlights and tail lights glow, and at night their bodies hide the glowing ground under them (`cover: true`). And the junctions' lights as the classic drew them on the ground: a light's head on the kerb (`signal_head`: green, amber and red lamps, lit by its `go`, `amber` and `red`), its stop bar across the way in (`stop_bar`), and a crossing's walk strips along its kerbs (`walk_strip`: lit by `walk`, `wait` and `flash`); a bar and a strip run from `$left` to `$right`. The lit parts glow. The cars stand at real size (a sedan 4.6 by 1.8 m and 1.45 m tall), their classic drawings scaled by the template's `scale`: 3.2 along, 2.25 across, 3.7 up.",
  "templates": {
-  "sedan": {
+  "car": {
    "extends": "engine:vehicle",
+   "data": {
+    "label": "Car"
+   },
+   "look": {
+    "layer": 1,
+    "lean": 0.6
+   }
+  },
+  "sedan": {
+   "extends": "traffic:car",
    "data": {
     "label": "Sedan"
    },
@@ -18,8 +28,6 @@
     "wheel_base": 144
    },
    "look": {
-    "layer": 1,
-    "lean": 0.6,
     "values": {
      "paint": "#c0c0c8",
      "paint_hi": "#dadae2",
@@ -2479,7 +2487,7 @@
    ]
   },
   "suv": {
-   "extends": "engine:vehicle",
+   "extends": "traffic:car",
    "data": {
     "label": "SUV"
    },
@@ -2494,8 +2502,6 @@
     "wheel_base": 146
    },
    "look": {
-    "layer": 1,
-    "lean": 0.6,
     "values": {
      "paint": "#c0c0c8",
      "paint_hi": "#dadae2",
@@ -4883,7 +4889,7 @@
    ]
   },
   "sports": {
-   "extends": "engine:vehicle",
+   "extends": "traffic:car",
    "data": {
     "label": "Sports car"
    },
@@ -4898,8 +4904,6 @@
     "wheel_base": 130
    },
    "look": {
-    "layer": 1,
-    "lean": 0.6,
     "values": {
      "paint": "#c0c0c8",
      "paint_hi": "#dadae2",
@@ -7653,7 +7657,7 @@
    ]
   },
   "lady_blackmark": {
-   "extends": "engine:vehicle",
+   "extends": "traffic:car",
    "data": {
     "label": "Lady Blackmark V1",
     "brand": "Lady"
@@ -7669,8 +7673,6 @@
     "wheel_base": 160.5
    },
    "look": {
-    "layer": 1,
-    "lean": 0.6,
     "values": {
      "paint": "#17151b",
      "paint_hi": "#34303a",

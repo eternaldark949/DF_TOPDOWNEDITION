@@ -80,16 +80,7 @@
     "ready_lean": 0.7,
     "lean_out_share": 1
    },
-   "own_car": {
-    "map": "sdc",
-    "template": "traffic:lady_blackmark",
-    "at": [
-     1060,
-     2540
-    ],
-    "rotation": 1.5708,
-    "label": "Your car"
-   }
+   "own_car": "blackmark"
   }
  }
 }
