@@ -68,6 +68,9 @@ export class particlePhysics {
         if (typeof slack !== 'boolean') throw new TypeError('Cloth slack must be a boolean');
         if (name !== null && (typeof name !== 'string' || !name)) throw new TypeError('A cloth name is a string');
         const owner = packet.owner ? this.world._record(packet.owner.body ?? packet.owner) : null;
+        const rest_with_rig = packet.rest_with_rig ?? false;
+        if (typeof rest_with_rig !== 'boolean' || (rest_with_rig && (!owner || packet.collide)))
+            throw new TypeError('rest_with_rig requires an owned, non-colliding cloth');
         if (settle && !owner) throw new TypeError('A cloth settles toward its owner: settle needs an owner');
         if (name !== null && owner && this.findCloth(owner.handle, name) !== null) throw new TypeError(`Its owner already has a cloth named ${name}`);
         if (joint !== null && (typeof joint !== 'string' || !owner)) throw new TypeError('A cloth on a joint names a joint of its owner\'s rig');
@@ -83,7 +86,7 @@ export class particlePhysics {
                 axis_lock: { rotation: true }, linear_damping: damping,
             }));
             for (const [a, b] of edges) constraints.push(this.world.createConstraint({ constraint_type: 'distance', body_a: bodies[a], body_b: bodies[b], rest_length: length(sub(at(points[a]), at(points[b]))), stiffness, slack }));
-            const cloth = { bodies, constraints, anchors, local_points, owner_id: owner?.id ?? null, wind, settle, name, ...(joint !== null ? { joint } : {}), ...(wiggle ? { wiggle } : {}), ...(fall && length(fall) ? { fall } : {}) };
+            const cloth = { bodies, constraints, anchors, local_points, ...(rest_with_rig ? { rest_with_rig } : {}), owner_id: owner?.id ?? null, wind, settle, name, ...(joint !== null ? { joint } : {}), ...(wiggle ? { wiggle } : {}), ...(fall && length(fall) ? { fall } : {}) };
             this.cloths.set(id, cloth); this._indexCloth(id, cloth); return id;
         } catch (error) { for (const c of constraints) this.world.removeConstraint(c); for (const b of bodies) this.world.removeBody(b); throw error; }
     }
@@ -156,9 +159,52 @@ export class particlePhysics {
         const own = this.cloth_vertices.get(body_id); if (own !== undefined) this.removeCloth(own);
         for (const id of [...(this.owner_cloths.get(body_id) ?? [])]) this.removeCloth(id);
     }
+    // Only independent decorative meshes can follow their rig into rest. An
+    // external joint or mount makes the mesh part of the live simulation again.
+    _restCloth(constraints, attachments) {
+        const resting = new Set();
+        if (!this.cloths.size) return resting;
+        const candidates = new Set(), edges = new Set();
+        for (const [id, c] of this.cloths) {
+            if (!c.rest_with_rig || !this.world.rigs.isResting(c.owner_id)) continue;
+            if (c.bodies.some(b => {
+                const r = this.world._record(b);
+                return r.config.collision_mask || r.config.query_mask || r.motor || r.parent_mount || attachments._hasChildren(r.id);
+            })) continue;
+            candidates.add(id);
+            for (const joint of c.constraints) edges.add(joint.constraint_id);
+        }
+        if (candidates.size) for (const [id, joint] of constraints) {
+            if (edges.has(id)) continue;
+            const { a, b } = constraintRecord(joint);
+            candidates.delete(this.cloth_vertices.get(a.id));
+            if (b) candidates.delete(this.cloth_vertices.get(b.id));
+        }
+        for (const [id, c] of this.cloths) {
+            if (candidates.has(id)) {
+                c.resting = true;
+                for (const b of c.bodies) resting.add(b.body_id);
+            } else if (c.resting) {
+                // The owner may have travelled across the map. Reset both poses
+                // together so interpolation and the springs never span that gap.
+                const owner = this.world._record(c.owner_id), frame = [...this._jointFrame(c), ...owner.position];
+                for (const [i, b] of c.bodies.entries()) {
+                    const r = this.world._record(b);
+                    r.position = place(frame, c.local_points[i], owner.rotation);
+                    r.previous_position = [...r.position];
+                    r.velocity = r.config.physics_type === 'static' ? [0, 0] : [...owner.velocity];
+                    r.force = [0, 0]; r.sleeping = false; r.sleep_time = 0;
+                    this.world._syncBody(b);
+                }
+                delete c.resting;
+            }
+        }
+        return resting;
+    }
     _beforeStep(seconds = 0) {
         const time = this.world.simulation_tick * seconds;
         for (const [id, c] of this.cloths) {
+            if (c.resting) continue;
             const owner = c.owner_id === null ? null : this.world.fetchBody(c.owner_id);
             if (c.owner_id !== null && !owner) { this.removeCloth(id); continue; }
             // Its joint's pose is read once a step, as the rig stands after the last one; its owner moves it within the step.
@@ -198,6 +244,7 @@ export class particlePhysics {
     }
     _syncAnchors() {
         for (const c of this.cloths.values()) {
+            if (c.resting) continue;
             const owner = c.owner_id === null ? null : this.world.fetchBody(c.owner_id);
             if (owner) {
                 const r = this.world._record(owner), frame = [...(c.frame ?? this._jointFrame(c)), ...r.position];
@@ -205,7 +252,10 @@ export class particlePhysics {
                 for (const i of c.anchors) {
                     const anchor = this.world._record(c.bodies[i]);
                     if (anchor.anchor_tick !== this.world.simulation_tick) { anchor.previous_position = [...anchor.position]; anchor.previous_rotation = anchor.rotation; anchor.anchor_tick = this.world.simulation_tick; }
-                    anchor.position = place(frame, c.local_points[i], r.rotation); this.world._syncBody(anchor.handle);
+                    const next = place(frame, c.local_points[i], r.rotation);
+                    if (anchor.position[0] === next[0] && anchor.position[1] === next[1]) continue;
+                    anchor.position = next;
+                    this.world._syncBody(anchor.handle);
                 }
             }
         }

@@ -154,6 +154,6 @@ function hang(s, { chain, cloth }) {
     // On a joint (hair on the head) they are in that joint's frame, which already has the rig's sizes.
     if (cloth && s.physics.findCloth(s.entity, cloth.name) === null) {
         const [sx, sy] = cloth.joint ? [1, 1] : s.rig.definition.toJSON().joints.find(joint => joint.parent == null).scale ?? [1, 1];
-        s.physics.createCloth({ ...structuredClone(cloth), points: cloth.points.map(([x, y]) => [x * sx, y * sy]), owner: s.entity });
+        s.physics.createCloth({ rest_with_rig: !cloth.collide, ...structuredClone(cloth), points: cloth.points.map(([x, y]) => [x * sx, y * sy]), owner: s.entity });
     }
 }

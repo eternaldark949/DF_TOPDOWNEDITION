@@ -46,11 +46,16 @@ Each new operations object replaces the previous switches.
 | --- | --- |
 | lobby | simulation, render |
 | controls, ui, audio | controls.poll, ui.update, audio.update |
-| physics | step, collisions, traffic, rigs, particles |
+| physics | step, collisions, solver, constraints, constraint_sync, cloth_rest, cloth_forces, traffic, rigs, particles |
 | navigation | findPath, astar (planner calls on cache misses) |
 | rendering | looks, level, halos, end, backend, lighting, shadows |
 | agents | drive, walk |
 | systems | systems.&lt;registered ID&gt;.&lt;hook name&gt; |
+
+For the full cost of a physics tick, read `physics.step.total_ms` divided by
+its count from the frame's operations table. The HUD shows self time, so
+constraint solving, endpoint synchronization, cloth preparation and collisions
+now appear separately. The solver row includes its remaining bookkeeping.
 
 To time additional synchronous code, wrap it in
 `profiler.measure('maps.stream', () => stream(bounds))`. It returns the callback's result

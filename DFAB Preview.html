@@ -4387,6 +4387,7 @@ class attachmentManager {
             if(r.previous_position[0]!==r.position[0]||r.previous_position[1]!==r.position[1]||r.previous_rotation!==r.rotation){r.previous_position=[...r.position];r.previous_rotation=r.rotation;}
         }
     }
+    _hasChildren(id) { return this.#children.has(id); }
     _syncAll(snap = false) {
         const done = new Set();
         const sync = e => {
@@ -4720,6 +4721,9 @@ class particlePhysics {
         if (typeof slack !== 'boolean') throw new TypeError('Cloth slack must be a boolean');
         if (name !== null && (typeof name !== 'string' || !name)) throw new TypeError('A cloth name is a string');
         const owner = packet.owner ? this.world._record(packet.owner.body ?? packet.owner) : null;
+        const rest_with_rig = packet.rest_with_rig ?? false;
+        if (typeof rest_with_rig !== 'boolean' || (rest_with_rig && (!owner || packet.collide)))
+            throw new TypeError('rest_with_rig requires an owned, non-colliding cloth');
         if (settle && !owner) throw new TypeError('A cloth settles toward its owner: settle needs an owner');
         if (name !== null && owner && this.findCloth(owner.handle, name) !== null) throw new TypeError(`Its owner already has a cloth named ${name}`);
         if (joint !== null && (typeof joint !== 'string' || !owner)) throw new TypeError('A cloth on a joint names a joint of its owner\'s rig');
@@ -4735,7 +4739,7 @@ class particlePhysics {
                 axis_lock: { rotation: true }, linear_damping: damping,
             }));
             for (const [a, b] of edges) constraints.push(this.world.createConstraint({ constraint_type: 'distance', body_a: bodies[a], body_b: bodies[b], rest_length: length(sub(at(points[a]), at(points[b]))), stiffness, slack }));
-            const cloth = { bodies, constraints, anchors, local_points, owner_id: owner?.id ?? null, wind, settle, name, ...(joint !== null ? { joint } : {}), ...(wiggle ? { wiggle } : {}), ...(fall && length(fall) ? { fall } : {}) };
+            const cloth = { bodies, constraints, anchors, local_points, ...(rest_with_rig ? { rest_with_rig } : {}), owner_id: owner?.id ?? null, wind, settle, name, ...(joint !== null ? { joint } : {}), ...(wiggle ? { wiggle } : {}), ...(fall && length(fall) ? { fall } : {}) };
             this.cloths.set(id, cloth); this._indexCloth(id, cloth); return id;
         } catch (error) { for (const c of constraints) this.world.removeConstraint(c); for (const b of bodies) this.world.removeBody(b); throw error; }
     }
@@ -4808,9 +4812,52 @@ class particlePhysics {
         const own = this.cloth_vertices.get(body_id); if (own !== undefined) this.removeCloth(own);
         for (const id of [...(this.owner_cloths.get(body_id) ?? [])]) this.removeCloth(id);
     }
+    // Only independent decorative meshes can follow their rig into rest. An
+    // external joint or mount makes the mesh part of the live simulation again.
+    _restCloth(constraints, attachments) {
+        const resting = new Set();
+        if (!this.cloths.size) return resting;
+        const candidates = new Set(), edges = new Set();
+        for (const [id, c] of this.cloths) {
+            if (!c.rest_with_rig || !this.world.rigs.isResting(c.owner_id)) continue;
+            if (c.bodies.some(b => {
+                const r = this.world._record(b);
+                return r.config.collision_mask || r.config.query_mask || r.motor || r.parent_mount || attachments._hasChildren(r.id);
+            })) continue;
+            candidates.add(id);
+            for (const joint of c.constraints) edges.add(joint.constraint_id);
+        }
+        if (candidates.size) for (const [id, joint] of constraints) {
+            if (edges.has(id)) continue;
+            const { a, b } = constraintRecord(joint);
+            candidates.delete(this.cloth_vertices.get(a.id));
+            if (b) candidates.delete(this.cloth_vertices.get(b.id));
+        }
+        for (const [id, c] of this.cloths) {
+            if (candidates.has(id)) {
+                c.resting = true;
+                for (const b of c.bodies) resting.add(b.body_id);
+            } else if (c.resting) {
+                // The owner may have travelled across the map. Reset both poses
+                // together so interpolation and the springs never span that gap.
+                const owner = this.world._record(c.owner_id), frame = [...this._jointFrame(c), ...owner.position];
+                for (const [i, b] of c.bodies.entries()) {
+                    const r = this.world._record(b);
+                    r.position = place(frame, c.local_points[i], owner.rotation);
+                    r.previous_position = [...r.position];
+                    r.velocity = r.config.physics_type === 'static' ? [0, 0] : [...owner.velocity];
+                    r.force = [0, 0]; r.sleeping = false; r.sleep_time = 0;
+                    this.world._syncBody(b);
+                }
+                delete c.resting;
+            }
+        }
+        return resting;
+    }
     _beforeStep(seconds = 0) {
         const time = this.world.simulation_tick * seconds;
         for (const [id, c] of this.cloths) {
+            if (c.resting) continue;
             const owner = c.owner_id === null ? null : this.world.fetchBody(c.owner_id);
             if (c.owner_id !== null && !owner) { this.removeCloth(id); continue; }
             // Its joint's pose is read once a step, as the rig stands after the last one; its owner moves it within the step.
@@ -4850,6 +4897,7 @@ class particlePhysics {
     }
     _syncAnchors() {
         for (const c of this.cloths.values()) {
+            if (c.resting) continue;
             const owner = c.owner_id === null ? null : this.world.fetchBody(c.owner_id);
             if (owner) {
                 const r = this.world._record(owner), frame = [...(c.frame ?? this._jointFrame(c)), ...r.position];
@@ -4857,7 +4905,10 @@ class particlePhysics {
                 for (const i of c.anchors) {
                     const anchor = this.world._record(c.bodies[i]);
                     if (anchor.anchor_tick !== this.world.simulation_tick) { anchor.previous_position = [...anchor.position]; anchor.previous_rotation = anchor.rotation; anchor.anchor_tick = this.world.simulation_tick; }
-                    anchor.position = place(frame, c.local_points[i], r.rotation); this.world._syncBody(anchor.handle);
+                    const next = place(frame, c.local_points[i], r.rotation);
+                    if (anchor.position[0] === next[0] && anchor.position[1] === next[1]) continue;
+                    anchor.position = next;
+                    this.world._syncBody(anchor.handle);
                 }
             }
         }
@@ -5859,8 +5910,9 @@ class physicsSystem {
         // A broad render/light extent can keep the grid AABB constant while the
         // collision shape moves inside it. Physical candidate validity must track
         // the collision pose/sweep as well as the shared grid's revision.
-        if(!cache||cache.x!==x||cache.y!==y||cache.rotation!==rotation||cache.shape!==r.shape||cache.swept!==swept
-            ||swept&&(cache.px!==px||cache.py!==py||cache.previous_rotation!==r.previous_rotation))this.#broadphaseEpoch++;
+        const has_mask = r.config.collision_mask !== 0;
+        if(has_mask && (!cache||cache.x!==x||cache.y!==y||cache.rotation!==rotation||cache.shape!==r.shape||cache.swept!==swept
+            ||swept&&(cache.px!==px||cache.py!==py||cache.previous_rotation!==r.previous_rotation)))this.#broadphaseEpoch++;
         const group=r.config.collision_group;
         if(r.indexed&&r.grid_group===group&&cache&&cache.x===x&&cache.y===y&&cache.rotation===rotation&&cache.shape===r.shape&&cache.render===render&&cache.light===light
             &&cache.swept===swept&&(!swept||cache.px===px&&cache.py===py&&cache.previous_rotation===r.previous_rotation)){
@@ -5872,8 +5924,14 @@ class physicsSystem {
         if(render)bounds=unionBounds(bounds,bodyBounds(r,'render'));
         if(light)bounds=unionBounds(bounds,bodyBounds(r,'light'));
         // Sorted into its group's bucket once, here; later syncs only move it, or re-sort it when its group changes.
+        // A zero mask cannot form a contact pair. Carry a current pair cache
+        // over just this grid write. Earlier grid changes still invalidate it,
+        // and changes to the mask itself advance the epoch above.
+        const pairs = this.#candidateCache;
+        const keep = !has_mask && pairs && pairs.revision === this.spatial_grid.revision;
         if(r.indexed)this.spatial_grid.updateInstance(r.id,bounds,group);
         else{this.spatial_grid.registerInstance(r.id,bounds,r.handle,group);r.indexed=true;}
+        if (keep) pairs.revision = this.spatial_grid.revision;
         r.grid_group=group;
         if(cache){cache.x=x;cache.y=y;cache.rotation=rotation;cache.shape=r.shape;cache.render=render;cache.light=light;cache.swept=swept;cache.px=px;cache.py=py;cache.previous_rotation=r.previous_rotation;}
         else r.spatial_cache={x,y,rotation,shape:r.shape,render,light,swept,px,py,previous_rotation:r.previous_rotation};
@@ -5991,7 +6049,7 @@ class physicsSystem {
             r.position = [...next.position]; r.rotation = next.rotation; r.velocity = [...next.linear_velocity]; r.angular_velocity = next.angular_velocity;
             if(r.elevation!==next.elevation){r.elevation=r.previous_elevation=next.elevation;r.grounded=false;}
             r.vertical_velocity=next.vertical_velocity;if(r.vertical_velocity)r.grounded=false;
-            if(r.previous_position[0]!==r.position[0]||r.previous_position[1]!==r.position[1]||r.previous_rotation!==r.rotation)this.#broadphaseEpoch++;
+            if (r.config.collision_mask && (r.previous_position[0] !== r.position[0] || r.previous_position[1] !== r.position[1] || r.previous_rotation !== r.rotation)) this.#broadphaseEpoch++;
             r.previous_position=[...r.position];r.previous_rotation=r.rotation;r.sleeping=false;enforceLocks(r);
             try{this.#sync(r);}catch(error){Object.assign(r,previous);invalidateMass(r);this.#sync(r);throw error;}
             this.elements._bodyUpdated(r.id, next); this.#attachments._syncDescendants(r, true); this.#wakeRiders(r);
@@ -6036,7 +6094,7 @@ class physicsSystem {
                     if (p.placement_mode === 'clear' && !this.isPlacementClear(b, position, { rotation, include_ghosts: false, placement_bounds:p.placement_bounds })) { this._emit('movementBlocked', { body: b, reason: 'occupied_placement' }); break; }
                     r.position = [...position]; r.rotation = rotation;
                     if (!p.preserve_velocity) { r.velocity = [0, 0]; r.angular_velocity = 0; }
-                    if(r.previous_position[0]!==r.position[0]||r.previous_position[1]!==r.position[1]||r.previous_rotation!==r.rotation)this.#broadphaseEpoch++;
+                    if (r.config.collision_mask && (r.previous_position[0] !== r.position[0] || r.previous_position[1] !== r.position[1] || r.previous_rotation !== r.rotation)) this.#broadphaseEpoch++;
                     r.previous_position=[...r.position];r.previous_rotation=r.rotation;
                     try{this.#sync(r);}catch(error){Object.assign(r,previous);this.#sync(r);throw error;}
                     break;
@@ -6206,11 +6264,11 @@ class physicsSystem {
         if (size > cap) slide = scale(slide, cap / size);
         r.position = add(r.position, slide);
     }
-    #collide(moving, iteration) {
-        if (this.#profiler?.recording) return this.#profiler.measure('physics.collisions', () => this.#resolveContacts(moving, iteration));
-        return this.#resolveContacts(moving, iteration);
+    #collide(moving, iteration, endpoints = null) {
+        if (this.#profiler?.recording) return this.#profiler.measure('physics.collisions', () => this.#resolveContacts(moving, iteration, endpoints));
+        return this.#resolveContacts(moving, iteration, endpoints);
     }
-    #resolveContacts(moving, iteration) {
+    #resolveContacts(moving, iteration, endpoints) {
         let candidates;
         const revision=this.spatial_grid.revision,cache=this.#candidateCache;
         if(cache&&cache.revision===revision&&cache.epoch===this.#broadphaseEpoch){candidates=cache.pairs;this.#stats.broadphase_reuses++;}
@@ -6259,7 +6317,10 @@ class physicsSystem {
                 corrected.add(a);
                 corrected.add(b);
             }
-            if (!sensor && (c.penetration_depth > 1e-5 || c.fraction !== undefined || response.normal_impulse > EPS)) changed = true;
+            // A joint can change velocity at a contact without changing its pose.
+            // Keep solving that contact even when this pass made no correction.
+            if (!sensor && (c.penetration_depth > 1e-5 || c.fraction !== undefined || response.normal_impulse > EPS
+                || endpoints?.has(a) || endpoints?.has(b))) changed = true;
             this.#report(a, b, c, response);
             if (!sensor) {
                 this.#sync(a); this.#sync(b);
@@ -6267,6 +6328,45 @@ class physicsSystem {
             }
         }
         return changed;
+    }
+    #solve(moving, resting, seconds, profiler) {
+        const joints = [], endpoints = new Set();
+        for (const joint of this.#constraints.values()) {
+            const record = constraintRecord(joint);
+            record.applied_impulse = 0;
+            if (resting.has(record.a.id) || (record.b && resting.has(record.b.id))) continue;
+            joints.push(joint);
+            endpoints.add(record.a);
+            if (record.b) endpoints.add(record.b);
+        }
+        // Repeated edges share endpoints. A free cosmetic point cannot take
+        // part in contacts and already gets its final sync in the moving loop.
+        const indexed = [...endpoints].filter(r => r.config.physics_type !== 'no_collision' || r.config.query_mask);
+        const dt = seconds / this.config.solver_iterations;
+        const solve = () => {
+            for (const joint of joints) constraintSolver.solve(joint, dt);
+        };
+        const sync = () => {
+            for (const r of indexed) this.#sync(r);
+        };
+        let contacts = true;
+        for (let i = 0; i < this.config.solver_iterations; i++) {
+            const epoch = this.#broadphaseEpoch;
+            const changed = contacts && this.#collide(moving, i, endpoints);
+            this.#attachments._syncAll();
+            this.#particles._syncAnchors();
+            if (!joints.length) {
+                if (!changed) break;
+                continue;
+            }
+            if (profiler) {
+                profiler.measure('physics.constraints', solve);
+                profiler.measure('physics.constraint_sync', sync);
+            } else { solve(); sync(); }
+            // A later joint correction can restart contact checks. Isolated cloth
+            // keeps all its iterations without forcing a collision pass for each.
+            contacts = changed || epoch !== this.#broadphaseEpoch;
+        }
     }
     commitCommands() {
         if(this.#stepping || this.#dispatching || this.#committing)throw new Error('Command commits are not reentrant');
@@ -6282,20 +6382,26 @@ class physicsSystem {
         this.rigs._beforeStep(step_seconds);
         this.#stepping = true; this.#tick++; this.#stepContacts.clear(); this.#stats.steps++;
         try {
-            const moving = [...this.#moving].filter(r => bodyActive(r));
+            const profiler = this.#profiler?.recording ? this.#profiler : null;
+            const resting = profiler
+                ? profiler.measure('physics.cloth_rest', () => this.#particles._restCloth(this.#constraints, this.#attachments))
+                : this.#particles._restCloth(this.#constraints, this.#attachments);
+            const moving = [...this.#moving].filter(r => !resting.has(r.id) && bodyActive(r));
             this.#stats.active_movers = moving.length;
             for(const r of moving){
                 // Previous poses affect swept candidate bounds even when the current
                 // index is already tight, so dropping an old sweep invalidates pairs.
                 if(r.previous_position[0]!==r.position[0]||r.previous_position[1]!==r.position[1]||r.previous_rotation!==r.rotation){
-                    this.#broadphaseEpoch++;r.previous_position=[...r.position];r.previous_rotation=r.rotation;
+                    if (r.config.collision_mask) this.#broadphaseEpoch++;
+                    r.previous_position=[...r.position];r.previous_rotation=r.rotation;
                 }
                 r.previous_elevation=r.elevation;
             }
             this.#attachments._capturePrevious(step_seconds); this.rigs._capturePrevious();
             if (this.#profiler?.recording) this.#profiler.measure('physics.traffic', () => this.traffic._update());
             else this.traffic._update();
-            this.#particles._beforeStep(step_seconds);
+            if (profiler) profiler.measure('physics.cloth_forces', () => this.#particles._beforeStep(step_seconds));
+            else this.#particles._beforeStep(step_seconds);
             for (const r of moving) {
                 r.motion_step = r.motor instanceof projectileMotor ? Math.min(step_seconds, Math.max(0, r.motor.remaining)) : step_seconds;
                 if (r.parent_mount) { r.force[0]=r.force[1]=0;r.torque=0;continue; }
@@ -6319,7 +6425,7 @@ class physicsSystem {
             // Resolve existing contacts after motors/forces but before travel. Otherwise
             // a requested inward component can repeatedly clip the whole CCD step at
             // t=0, freezing valid tangential walking despite a nonzero slide velocity.
-            this.#collide(moving.filter(r => r.config.active), -1);
+            this.#collide(moving, -1);
             for (const r of moving) {
                 if (r.sleeping || r.parent_mount) continue;
                 enforceLocks(r);
@@ -6333,15 +6439,8 @@ class physicsSystem {
             this.#attachments._syncAll();
             this.#particles._syncAnchors();
             this.#projectiles(moving);
-            for (const c of this.#constraints.values()) constraintRecord(c).applied_impulse = 0;
-            for (let i = 0; i < this.config.solver_iterations; i++) {
-                const changed = this.#collide(moving.filter(r => r.config.active), i);
-                this.#attachments._syncAll();
-                this.#particles._syncAnchors();
-                for (const c of this.#constraints.values()) constraintSolver.solve(c, step_seconds / this.config.solver_iterations);
-                for (const c of this.#constraints.values()) { const cr = constraintRecord(c); this.#sync(cr.a); if (cr.b) this.#sync(cr.b); }
-                if (!changed && !this.#constraints.size) break;
-            }
+            if (profiler) profiler.measure('physics.solver', () => this.#solve(moving, resting, step_seconds, profiler));
+            else this.#solve(moving, resting, step_seconds, null);
             for (const r of moving) {
                 if (!r.config.active || r.removed) continue;
                 enforceLocks(r);
@@ -20686,7 +20785,7 @@ function hang(s, { chain, cloth }) {
     // On a joint (hair on the head) they are in that joint's frame, which already has the rig's sizes.
     if (cloth && s.physics.findCloth(s.entity, cloth.name) === null) {
         const [sx, sy] = cloth.joint ? [1, 1] : s.rig.definition.toJSON().joints.find(joint => joint.parent == null).scale ?? [1, 1];
-        s.physics.createCloth({ ...structuredClone(cloth), points: cloth.points.map(([x, y]) => [x * sx, y * sy]), owner: s.entity });
+        s.physics.createCloth({ rest_with_rig: !cloth.collide, ...structuredClone(cloth), points: cloth.points.map(([x, y]) => [x * sx, y * sy]), owner: s.entity });
     }
 }
 

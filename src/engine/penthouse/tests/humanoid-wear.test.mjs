@@ -203,3 +203,17 @@ test('hair rides the head: its cloth turns with the head, a curl sits on its ver
     const near = (u, v) => { if (typeof u === 'number') return assert.ok(Math.abs(u - v) < 1e-9, `${u} != ${v}`); if (u && typeof u === 'object') for (const k of Object.keys(u)) near(u[k], v[k]); else assert.equal(u, v); };
     near(placed, expected);
 });
+
+test('a resting humanoid pauses cosmetic cloth and keeps colliding garments live', () => {
+    for (const [garment, expected] of [['train', true], ['walled_train', false]]) {
+        const p = world(), person = new humanoid(p, { position: [0, 0] }).wear('closet:' + garment);
+        p.rigs.setView({ left: 200, top: 200, right: 400, bottom: 400 });
+        steps(p, person, 2);
+        assert.equal(p.rigs.isResting(person.entity), true);
+        const cloth = () => p.savePhysicsState().particles.cloths.find(c => c.name === 'train');
+        assert.equal(!!cloth().resting, expected);
+        p.rigs.setView(null);
+        steps(p, person, 1);
+        assert.ok(!cloth().resting);
+    }
+});
