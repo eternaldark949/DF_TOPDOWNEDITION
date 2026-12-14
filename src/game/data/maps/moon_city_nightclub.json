@@ -41,6 +41,7 @@
       "values": {"pile": "#2a0e24", "weave": "rgba(255,120,170,0.07)"},
       "steps": [{"shape": "rectangle", "x": 0, "y": 0, "width": 22, "height": 22, "fill": "$pile"}, {"shape": "line", "points": [[0, 0], [22, 22]], "stroke": "$weave", "line_width": 1}, {"shape": "line", "points": [[22, 0], [0, 22]], "stroke": "$weave", "line_width": 1}]
     },
+  "dance_floor": {"kind": "dance_floor", "area": {"x": 620, "y": 330, "w": 360, "h": 330}, "count": 8, "spacing": 56, "face": [800, 150], "template": "wardrobe:preview_walker", "wardrobe": [["outfit_gold", "outfit_neon", "outfit_velvet_rose", "outfit_neon_siren", "outfit_moonlit_satin", "outfit_amber", "outfit_casual", "outfit_runner"], ["wig_afro_black", "wig_afro_violet", "wig_afro_pink", "wig_curls_black", "wig_curls_crimson", "wig_curls_gold", "wig_short_black", "wig_short_silver"], ["skin_caramel", "skin_deep", "skin_bronze", "skin_porcelain", "skin_espresso", "skin_olive", "skin_peach", "skin_almond", "skin_chestnut"]], "change": [8, 16]},
     "map": {
       "kind": "map",
       "audio": {"reverb": "sounds:reverb_hall", "footsteps": "sounds:footsteps", "rooms": {"powder": {"reverb": "sounds:reverb_bathroom"}, "gents": {"reverb": "sounds:reverb_bathroom"}}, "floor": "wood", "floors": [{"x": 590, "y": 310, "w": 420, "h": 380, "floor": "marble"}], "music": [{"track": "moon city nightclub - swig", "volume": 0.55, "room": "hall", "bpm": 140, "beat0": 0}]},
