@@ -1,8 +1,10 @@
 // ===== LV2 DIRECTORY =====
 // THE REGISTRY: the one place engine levels find data. Libraries are plain JSON packets
 // {library_id, templates, resources}; every id is qualified as `library:local`. Templates `extend`
-// one another and name resources by slot. Registering a library resolves it completely or not at
-// all, and everything handed out is frozen. The Basement never imports this file: it receives a
+// one another and name resources by slot. A resource may `extends` another the same way, and anywhere
+// in a template or resource an object `{use: <part id>, ...}` stands for that `part` resource with its
+// own fields over it: what several records share is written once. Registering a library resolves it
+// completely or not at all, and everything handed out is frozen. The Basement never imports this file: it receives a
 // registry as an object (`new physicsSystem({ asset_library })`) and calls only resolveTemplate()
 // and getResource() on it.
 import { clone, freeze, plain } from './values.mjs';
@@ -44,13 +46,37 @@ export class assetLibrary {
         const id = identifier(library.library_id, 'library_id');
         if (this.#libraries.has(id)) throw new Error(`Library already registered: ${id}`);
         const templates = new Map(this.#templates), resources = new Map(this.#resources);
-        for (const [key, resource] of Object.entries(library.resources ?? {})) {
-            identifier(key, 'resource_id');
-            if (!plain(resource) || typeof resource.kind !== 'string') throw new TypeError(`Resource ${key} requires a kind`);
-            resources.set(`${id}:${key}`, freeze(clone(resource)));
-        }
+        const sources = new Map(Object.entries(library.resources ?? {})), resolving = new Set();
+        // A resource: its parent's fields under its own (`extends`), every `use` inside it filled in.
+        const resolveResource = (key, from) => {
+            const full = qualified(id, key);
+            if (resources.has(full)) return resources.get(full);
+            const [owner, local] = full.split(':'), entry = owner === id ? sources.get(local) : undefined;
+            if (entry === undefined) throw new Error(`Unknown resource ${full}${from ? ` in ${from}` : ''}`);
+            identifier(local, 'resource_id');
+            if (!plain(entry)) throw new TypeError(`Resource ${local} requires a kind`);
+            if (resolving.has(full)) throw new Error(`Resource inheritance cycle: ${full}`);
+            resolving.add(full);
+            const { extends: parent, ...fields } = entry;
+            if (parent !== undefined && typeof parent !== 'string') throw new TypeError(`Resource ${full}: extends names a resource`);
+            const value = usingParts(parent ? mergeDefinition(resolveResource(parent, full), fields) : clone(fields), full);
+            if (typeof value.kind !== 'string') throw new TypeError(`Resource ${local} requires a kind`);
+            resolving.delete(full); resources.set(full, freeze(value)); return value;
+        };
+        // `{use: 'part_id', ...own}`: the part's fields (a `part` resource, its kind left out) with the object's own over them.
+        const usingParts = (value, where) => {
+            if (Array.isArray(value)) { for (let i = 0; i < value.length; i++) value[i] = usingParts(value[i], where); return value; }
+            if (!plain(value)) return value;
+            for (const [key, entry] of Object.entries(value)) if (entry && typeof entry === 'object') value[key] = usingParts(entry, where);
+            if (value.use === undefined) return value;
+            if (typeof value.use !== 'string') throw new TypeError(`${where}: use names a part`);
+            const part = resolveResource(value.use, where);
+            if (part.kind !== 'part') throw new TypeError(`${where}: ${qualified(id, value.use)} is not a part`);
+            const { use, ...own } = value, { kind, ...shared } = part;
+            return mergeDefinition(shared, own);
+        };
+        for (const key of sources.keys()) resolveResource(key);
         const definitions = new Map(Object.entries(library.templates ?? {}));
-        const resolving = new Set();
         const resolveTemplate = key => {
             const full = qualified(id, key);
             if (templates.has(full)) return templates.get(full);
@@ -60,7 +86,7 @@ export class assetLibrary {
             if (resolving.has(full)) throw new Error(`Template inheritance cycle: ${full}`);
             identifier(local, 'template_id'); resolving.add(full);
             const { extends: parent, ...fields } = entry;
-            const value = parent ? mergeDefinition(resolveTemplate(parent), fields) : clone(fields);
+            const value = parent ? mergeDefinition(resolveTemplate(parent), usingParts(clone(fields), full)) : usingParts(clone(fields), full);
             if (typeof value.kind !== 'string') throw new TypeError(`Template ${full} requires a kind`);
             if (!plain(value.assets ?? {})) throw new TypeError(`Template ${full} assets must be an object`);
             for (const [slot, resource] of Object.entries(value.assets ?? {})) {

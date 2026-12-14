@@ -80,3 +80,28 @@ test('a library\'s film grain is read for ui.setGrain, checked as a library is, 
     assert.throws(() => validateLibrary({ library_id: 'bad', resources: { grain: { kind: 'film_grain', amount: 2 } } }), /amount/);
     assert.throws(() => validateLibrary({ library_id: 'bad', resources: { grain: { kind: 'film_grain', speed: 2 } } }), /Unknown/);
 });
+
+test('a resource extends another, and a part written once is used anywhere with its own fields over it', () => {
+    const assets = new assetLibrary({ libraries: [{ library_id: 'kin', resources: {
+        pool: { kind: 'part', shape: 'point', radius: 500, cut: [[0, 1], [1, 0]], height: 200 },
+        bulb: { kind: 'part', use: 'pool', radius: 3 },
+        foe: { kind: 'enemy', health: 40, team: 'hostile', senses: { range: 300, fov: 1 }, looks: [{ shirt: 'red' }] },
+        alpha: { extends: 'foe', health: 130, senses: { range: 520 } },
+        boss: { extends: 'alpha', boss: true, lights: [{ use: 'pool', height: 255 }, { use: 'bulb', position: [0, 30] }] }
+    }, templates: { lamp: { kind: 'static', lights: [{ use: 'pool' }], data: { glow: { use: 'bulb', radius: 4 } } }, tall: { extends: 'lamp', lights: [{ use: 'pool', height: 300 }] } } }] });
+    assert.deepEqual(assets.getResource('kin:alpha'), { kind: 'enemy', health: 130, team: 'hostile', senses: { range: 520, fov: 1 }, looks: [{ shirt: 'red' }] });
+    const boss = assets.getResource('kin:boss');
+    assert.equal(boss.kind, 'enemy'); assert.equal(boss.boss, true); assert.equal(boss.senses.range, 520);
+    assert.deepEqual(boss.lights, [{ shape: 'point', radius: 500, cut: [[0, 1], [1, 0]], height: 255 }, { shape: 'point', radius: 3, cut: [[0, 1], [1, 0]], height: 200, position: [0, 30] }]);
+    assert.deepEqual(assets.getTemplate('kin:lamp').lights, [{ shape: 'point', radius: 500, cut: [[0, 1], [1, 0]], height: 200 }]);
+    assert.equal(assets.getTemplate('kin:lamp').data.glow.radius, 4);
+    assert.equal(assets.getTemplate('kin:tall').lights[0].height, 300);
+    assert.ok(Object.isFrozen(boss.lights[0]));
+    // a part is a `part`; a missing parent, a missing part and a cycle refuse the whole library
+    const refused = resources => assert.throws(() => new assetLibrary({ libraries: [{ library_id: 'bad', resources }] }));
+    refused({ a: { kind: 'enemy' }, b: { kind: 'enemy', x: { use: 'a' } } });
+    refused({ b: { extends: 'missing' } });
+    refused({ b: { kind: 'enemy', x: { use: 'missing' } } });
+    refused({ a: { extends: 'b' }, b: { extends: 'a' } });
+    refused({ a: { kind: 'part', use: 'a' } });
+});

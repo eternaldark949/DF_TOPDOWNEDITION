@@ -61,6 +61,13 @@ A game registers its own libraries beside it (`createEngineRegistry({libraries: 
 
 A template needs a `kind` (see the Basement's kinds); its `assets` map slots to resource ids, qualified against its own library when written bare.
 
+**One base per kind.** What several records share is written once, never copied:
+
+- A resource may `extends` another resource, as a template extends a template: the parent's fields under its own, by the same merge, its `kind` too unless it gives one (`"hunter_alpha": {"extends": "hunter", "health": 133}`).
+- A piece that several records hold inside an array or a nested field (a light, a shopfront, a hair's cap) is a `part` resource, and anywhere in a template or resource an object `{"use": "<part id>", ...}` stands for that part with the object's own fields over it (`"lights": [{"use": "street_light", "height": 235}]`). A part may use another part. Both are resolved when the library is registered, so nothing past loading sees `extends` or `use`; a missing parent or part, a used resource that is not a `part`, or a cycle refuses the whole library.
+
+Parts and parents resolve within their own library or an earlier one.
+
 ## Structures
 
 | Kind | Shape |
