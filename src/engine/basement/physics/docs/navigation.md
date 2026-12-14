@@ -34,7 +34,7 @@ flowchart LR
 
 The field divides space into square cells (`cell_size`, default 8 units), grouped into chunks (`chunk_cells`, default 32×32 cells). For every cell centre, a chunk stores the **exact distance to the nearest obstacle**, capped at `max_clearance` (default 64). Every agent radius uses this one field. An agent of radius *r* simply needs enough clearance, so the field never needs a separate inflated copy per agent size.
 
-- **Obstacles** are active, physical, non-ghost bodies in `obstacle_groups` (default `STATIC | PROP`). Characters are never obstacles. The default groups also leave out vehicles and projectiles. Moving bodies are handled by the motors' local avoidance (`personal_space`).
+- **Obstacles** are active, physical, non-ghost bodies in `obstacle_groups` (default `STATIC | PROP`). Characters are never obstacles, nor is a `passable` body (a hinged door's leaf: paths go through it and the walker pushes it open). The default groups also leave out vehicles and projectiles. Moving bodies are handled by the motors' local avoidance (`personal_space`).
 - **Lazy, incremental rebuilds.** A chunk is only built the first time a search touches it. When an obstacle appears, moves, turns, changes group or is removed, the world's own synchronisation marks only the chunks within `max_clearance` of its old and new bounds as dirty. Those chunks rebuild on the next search that needs them, so many edits between two searches cost one rebuild. Doors opening and furniture being pushed are handled this way.
 - **One spatial service.** A rebuild reads obstacles from the world's one `spatialGrid`. The field stores no body references or memberships; it is a cache of distances, not a second index of bodies.
 

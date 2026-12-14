@@ -13,10 +13,12 @@ import { dancing, danceFloor, readDances, readDanceFloor } from '../dancing.mjs'
 const read = path => JSON.parse(readFileSync(new URL(`../../data/${path}.json`, import.meta.url), 'utf8'));
 const LIBRARIES = ['libraries/dances', 'libraries/wardrobe', 'libraries/cosmetics', 'libraries/time'].map(read);
 
+const CLUB_FLOOR = {"kind": "dance_floor", "area": {"x": 620, "y": 330, "w": 360, "h": 330}, "count": 8, "spacing": 56, "face": [800, 150], "template": "wardrobe:preview_walker", "wardrobe": [["outfit_gold", "outfit_neon", "outfit_velvet_rose", "outfit_neon_siren", "outfit_moonlit_satin", "outfit_amber", "outfit_casual", "outfit_runner"], ["wig_afro_black", "wig_afro_violet", "wig_afro_pink", "wig_curls_black", "wig_curls_crimson", "wig_curls_gold", "wig_short_black", "wig_short_silver"], ["skin_caramel", "skin_deep", "skin_bronze", "skin_porcelain", "skin_espresso", "skin_olive", "skin_peach", "skin_almond", "skin_chestnut"]], "change": [8, 16]};
+
 async function floor({ club = false } = {}) {
     const libraries = [...LIBRARIES];
-    // the club's dance floor, on a bare map of the same id (its walls and props are not what this is about)
-    if (club) libraries.push({ library_id: 'club', resources: { dance_floor: read('maps/moon_city_nightclub').resources.dance_floor } });
+    // a club's dance floor (the one Moon City had before its crowd danced there instead), on a bare map
+    if (club) libraries.push({ library_id: 'club', resources: { dance_floor: CLUB_FLOOR } });
     const registry = createEngineRegistry({ libraries });
     const engine = new gameEngine({ asset_library: registry, time: registry.getResource('time:city_clock'), schedule_frame: null, ui: false });
     for (const id of ['club', 'street']) engine.registerLevel(id, class extends gameLevel {});

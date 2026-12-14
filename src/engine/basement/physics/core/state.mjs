@@ -29,7 +29,7 @@ export function bodyConfig(packet = {}) {
         collision_group: mask(p.collision_group ?? BODY_GROUP.PROP, 'collision_group'),
         collision_mask: mask(p.collision_mask ?? BODY_GROUP.ALL, 'collision_mask'), query_mask: mask(p.query_mask ?? BODY_GROUP.ALL, 'query_mask'),
         ghost: !!p.ghost, blocks_light: p.blocks_light == null ? null : !!p.blocks_light, continuous_collision: p.continuous_collision !== false, sleep_enabled: p.sleep_enabled !== false,
-        active: p.active !== false,
+        active: p.active !== false, passable: !!p.passable,
         axis_lock: { x: !!lock.x, y: !!lock.y, rotation: !!lock.rotation },
         height_span: heightSpan(p.height_span), elevation: number(p.elevation ?? 0, 'elevation', -Infinity),
         vertical_velocity: number(p.vertical_velocity ?? 0, 'vertical_velocity'), gravity_scale: number(p.gravity_scale ?? 1, 'gravity_scale'),

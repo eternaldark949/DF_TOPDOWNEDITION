@@ -27,6 +27,9 @@
 //             mixes two; `moodOf(text, id)` picks a mood for a line that names none, from its wording (`people:moods`)
 //             and then the speaker's temperament. `portrait(id, {mood, talk, size})` is a placeholder card for the
 //             dialogue box (the painted portraits are to be redone): `{name, initial, colour, mood, expression, talk, size}`.
+//   extras    `extra(at, {face, name, dress})` brings on someone of no cast (a venue's crowd, crowds.mjs): an actor like
+//             any other (posts, tasks, emotes), dressed by `dress(body)`, found by no cast id, never talkable; `dismiss`
+//             takes one away, and they go with the map.
 //   talk      `talkable(entity)` is the nearest person with `talk: true` within `talk_reach` of `entity`, asked of the world's
 //             grid; `talk(actor)` says `talk` (`{actor}`), which the scenes hear to start a conversation.
 
@@ -201,7 +204,9 @@ export function people({ engine, dances = null, emotes = 'emotes:emotes', emote_
     const listeners = new Map(), emit = (event, packet) => { for (const fn of [...(listeners.get(event) ?? [])]) fn(packet); };
     const on = (map, event, fn) => { if (!map.has(event)) map.set(event, new Set()); map.get(event).add(fn); return () => map.get(event).delete(fn); };
     const cast = new Map();      // id → actor, on this map
+    const extras = new Map();    // id → actor, for extras (a venue's crowd): no cast record, no talk
     const byEntity = new Map();  // entity → actor
+    let next_extra = 1;
     let level = null, pending = null, placements = null, spotsOf = null, clock = 0, rosterIn = 0;
 
     /** Who `id` is and how they look: their cast record, with a crew member's body from the crew's record. */
@@ -212,19 +217,21 @@ export function people({ engine, dances = null, emotes = 'emotes:emotes', emote_
         return { ...R, build: M.build ? 'engine:' + M.build : undefined, skin: M.skin, wear: M.wear ?? [] };
     }
 
-    function makeActor(id, at, face) {
-        const R = lookOf(id);
+    /** An actor: one of the cast (`id`), or an extra (no cast record: `extra` gives its name and `dress(body)`). */
+    function makeActor(id, at, face, extra = null) {
+        const R = extra ? { name: extra.name ?? 'Someone', temperament: 'neutral', extra: true } : lookOf(id);
         const body = new humanoid(physics, { template: S.template, position: at, rotation: face, name: R.name, body: R.body ?? null, build: R.build ?? null,
             look: { ...base, lean: .35, values: { ...base.values, ...(R.skin ? { skin: R.skin } : {}) } } });
         for (const { garment, values = {} } of R.wear ?? []) body.wear(garment, { values });
+        extra?.dress?.(body);
         const entity = body.entity;
-        entity.set('cast_id', id);
+        if (!extra) entity.set('cast_id', id);
         // off a wall, a prop or someone already there: the grid's nearest clear spot near where it was put
         const free = physics.findNearbyPlacement(entity, { near_range: 40, spacing: 4 });
         if (free?.position) { entity.moveTo(free.position); at = free.position; }
         const own = new Map(), say = (event, packet) => { for (const fn of [...(own.get(event) ?? [])]) fn({ actor, ...packet }); };
         const state = { post: { at: [...at], face }, owner: null, task: null, emote: null, expression: R.temperament,
-            last: [...at], still: 0, retry: 0, returning: false, moved: 0, shift: null, leaving: false, emote_left: null, dance: false };
+            last: [...at], still: 0, retry: 0, returning: false, moved: 0, shift: null, leaving: false, emote_left: null, dance: false, seat: null };
 
         /** The point a place names: a point, a spot of this map, or another actor. */
         const pointOf = place => isPoint(place) ? place : typeof place === 'string' ? spot(place).at : place?.entity ? place.entity.position : null;
@@ -236,9 +243,27 @@ export function people({ engine, dances = null, emotes = 'emotes:emotes', emote_
             if (outcome === 'arrived' && task.then) task.then();
             // back at a shift's post, they take up its emote again (the bartender's polishing)
             if (outcome === 'arrived' && task.back && state.shift?.emote && !state.owner && !state.leaving) actor.emote(state.shift.emote);
-            if (outcome === 'arrived' && !task.back && !state.owner) state.post = { at: [...entity.position], face: task.face ?? entity.rotation };
+            if (outcome === 'arrived' && !task.back && !state.owner && !state.seat) state.post = { at: [...entity.position], face: task.face ?? entity.rotation };
             task.resolve(outcome);
             say(outcome, { task });
+        }
+        /** Onto a seat: what stands there no longer keeps them off it. */
+        function seat(at, from, face) {
+            // everything its body would overlap there (the seat, the table it pulls up to)
+            const reach = physics.getBodyBounds(entity.body, { bounds_type: 'collision' }), r = Math.max(reach.right - reach.left, reach.bottom - reach.top) / 2 + 2;
+            const hits = physics.queryEntitiesInBounds({ bounds: { left: at[0] - r, top: at[1] - r, right: at[0] + r, bottom: at[1] + r }, bounds_type: 'collision' });
+            const ids = hits.map(h => h.body_id).filter(id => id !== entity.body.body_id);
+            const own = physics.fetchBody(entity.body.body_id).getState().collision_exclusions ?? [];
+            state.seat = { from: [...from], exclusions: own };
+            if (ids.length) entity.updateBody({ collision_exclusions: [...new Set([...own, ...ids])] });
+            entity.moveTo(at); if (face !== null) entity.rotateTo(face);
+            state.post = { at: [...at], face: face ?? entity.rotation };
+        }
+        /** Off it again, back where they stepped up to it from. */
+        function unseat() {
+            const s = state.seat; if (!s) return; state.seat = null;
+            entity.moveTo(s.from); entity.updateBody({ collision_exclusions: s.exclusions });
+            state.post = { at: [...s.from], face: entity.rotation };
         }
         function turn(angle) { entity.motor?.lookInDirection?.([Math.cos(angle), Math.sin(angle)], { turn_speed: S.turn_speed }); }
 
@@ -253,6 +278,7 @@ export function people({ engine, dances = null, emotes = 'emotes:emotes', emote_
                 const facing = face ?? (typeof place === 'string' ? spot(place).face ?? null : null);
                 if (state.task) settle(state.task, 'blocked');
                 if (state.emote) actor.stopEmote();
+                unseat();
                 let resolve; const promise = new Promise(r => { resolve = r; });
                 const task = { state: 'moving', back: _back, to: [...to], face: Number.isFinite(facing) ? facing : null, resolve, done: () => promise, since: 0 };
                 state.task = task; state.moved = 0;
@@ -292,14 +318,18 @@ export function people({ engine, dances = null, emotes = 'emotes:emotes', emote_
                 say('emote_done', { emote: was });
                 return actor;
             },
-            /** Walks to a place (a seat's spot) and sits there, facing `face` or the spot's way. Returns the walk's task. */
-            sit(place, { face = null } = {}) {
-                const task = actor.goTo(place, { face });
-                const down = () => actor.emote('sit');
+            /**
+             * Walks to a place (a seat's spot) and sits there, facing `face` or the spot's way. With `from` (a point beside
+             * the seat) it walks there and then sits down onto the place itself, passing into what stands there (a stool, a
+             * booth's bench), and stands back up to `from` again. Returns the walk's task.
+             */
+            sit(place, { face = null, from = null } = {}) {
+                const task = actor.goTo(from ?? place, { face });
+                const down = () => { if (from) seat(pointOf(place), from, task.face); actor.emote('sit'); };
                 if (task.state === 'arrived') down(); else task.then = down;
                 return task;
             },
-            stand() { if (state.emote === 'sit') actor.stopEmote(); return actor; },
+            stand() { if (state.emote === 'sit') actor.stopEmote(); unseat(); return actor; },
             /** The face the portrait shows now: a mood of `people:expressions`. */
             setExpression(mood) { if (!(mood in E)) throw new TypeError(`No mood ${mood}`); state.expression = mood; say('expression', { mood }); return actor; },
             on(event, fn) { return on(own, event, fn); },
@@ -307,13 +337,13 @@ export function people({ engine, dances = null, emotes = 'emotes:emotes', emote_
             _state: state, _settle: settle,
             _remove() { if (state.task) settle(state.task, 'blocked'); if (state.emote && state.dance) dances?.stop(body, { fade: 0 }); body.remove(); }
         };
-        cast.set(id, actor); byEntity.set(entity, actor);
+        (extra ? extras : cast).set(id, actor); byEntity.set(entity, actor);
         emit('spawned', { actor });
         return actor;
     }
 
-    function remove(actor) { cast.delete(actor.id); byEntity.delete(actor.entity); actor._remove(); emit('removed', { actor }); }
-    function clear() { for (const actor of [...cast.values()]) remove(actor); pending = null; }
+    function remove(actor) { (actor.record.extra ? extras : cast).delete(actor.id); byEntity.delete(actor.entity); actor._remove(); emit('removed', { actor }); }
+    function clear() { for (const actor of [...cast.values(), ...extras.values()]) remove(actor); pending = null; }
 
     function spot(id) {
         const s = spotsOf?.spots?.[id]; if (!s) throw new TypeError(`${level ?? 'This map'} has no spot ${id}`);
@@ -395,8 +425,8 @@ export function people({ engine, dances = null, emotes = 'emotes:emotes', emote_
             clock += seconds;
             if (pending) { placements = pending; pending = null; roster({ arriving: false }); rosterIn = 1; }
             else if (placements && (rosterIn -= seconds) <= 0) { roster({ arriving: true }); rosterIn = 1; }   // (once a second: a shift is minutes long)
-            for (const actor of cast.values()) {
-                if (actor.entity.destroyed) { cast.delete(actor.id); byEntity.delete(actor.entity); continue; }
+            for (const actor of [...cast.values(), ...extras.values()]) {
+                if (actor.entity.destroyed) { (actor.record.extra ? extras : cast).delete(actor.id); byEntity.delete(actor.entity); continue; }
                 keep(actor, seconds);
                 actor.body.updateState();
             }
@@ -416,6 +446,17 @@ export function people({ engine, dances = null, emotes = 'emotes:emotes', emote_
             return makeActor(id, point, angle);
         },
         actors: () => [...cast.values()],
+        /**
+         * Brings an extra onto this map: someone of no cast (a venue's crowd), an actor like any other but found by no
+         * cast id and never talkable. `dress(body)` dresses its humanoid; `name` names it. Gone with the map, or `dismiss`.
+         */
+        extra(at, { face = 0, name = null, dress = null } = {}) {
+            const point = isPoint(at) ? at : spot(at).at;
+            return makeActor(`extra_${next_extra++}`, point, face, { name, dress });
+        },
+        extras: () => [...extras.values()],
+        /** Takes an extra (or anyone) off this map at once. */
+        dismiss(actor) { if (byEntity.get(actor.entity) === actor) remove(actor); },
         of: entity => byEntity.get(entity) ?? null,
         /** Hands `actor` to `owner` (a scene): its post no longer pulls it back. Refused while another owner has it. */
         borrow(actor, owner) {

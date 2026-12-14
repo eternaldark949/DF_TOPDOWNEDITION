@@ -428,10 +428,26 @@ are the source; edit them, not the classic data.
   (up to 40) of them `spacing` apart (each moved to the grid's nearest clear spot), facing `face` give or take 0.6 rad,
   made from `template` and dressed with one item of each `wardrobe` list (`cosmetics:catalog` ids: an outfit, a wig, a
   skin), dancing `moves` (ids of `dances:moves`, all of them when left out), each changing to another every `change`
-  [fewest, most] beats. `moon_city_nightclub` has one: 8 dancers on the marble floor (620, 330, 360 by 330), facing
-  the DJ booth (800, 150), in outfits and wigs without trains or long hair (a dancer in the Crimson's train costs 0.8 ms
-  a step, the ponytail 0.75; the ones listed cost 0.05 to 0.3), changing move every 8 to 16 beats. Its music has
-  `bpm` 140, so the floor dances at 140.
+  [fewest, most] beats. No map has one now: Moon City's floor is danced on by its crowd (a `crowd`'s `dance` act, below),
+  with its wardrobe lists.
+- A map's `crowd` resource (`kind: crowd`, `<map>:crowd`, read by `src/game/mechanics/crowds.mjs`): a venue's ambient
+  crowd, classic's venue-crowd.js and club-life.js, cafe-life.js and lobby-life.js. `size` `{low, medium, high}` guests
+  at the busiest hour by the settings' Crowds slider (`options.crowds`), `hours` `[{from, to, share}]` (else `quiet`),
+  `least`, `prefill` (the share already in on entering, part way through a visit), `pace` `{gap, thin_gap, thin}`
+  (seconds between arrivals), `gates` (spots or points they come in and leave by), `wardrobe` (a street wardrobe:
+  `{wardrobe, extras}` of `cosmetics:catalog` ids), `pools` (claimable places, one guest each: lists of `{at, face, sit,
+  from}`, `from` the point a seat is stepped up to from; or `{grid: {x, y, w, h, step}, avoid, clear, face}`), `acts`
+  (`{pool | at, face, wait: [min, max] s, emote, sit, inside, else}`; `inside: false` is done only on the way in, `else`
+  is the act when its pool is full), `visits` (`[{share, steps}]`, a step an act, `{pick: [..] | {act: weight}, count}`
+  or `{chance, step}`) and `staff` (`[{name, at, face, wardrobe, rounds}]`). Converted from classic: the club (8, 16,
+  26 guests; busiest 22:00 to 03:00; bar stools, the rail, booths, high-tops, the dance floor's cells clear of the poles
+  and the three dancers, the powder room's mirrors and settee, urinals, the gents' sinks; bouncer, barback, attendant),
+  the café (6, 10, 14; busy 07:00 to 10:00; the queue, the pick-up end, chairs, armchairs by the hearth, booths, the
+  window bench, books, the pastry case, the record player) and the lobby (8, 14, 20 at all hours; the desk queue,
+  lounges, the floor; arriving and leaving by the doors, the portals and the lifts; bellhops, concierges, a valet).
+  Made up: the club's sizes (classic's 14, 24, 34 cut for the phone: each guest is a whole humanoid, classic's were
+  cheap impostors; the preview starts at Low), classic's poses as the emotes there are
+  (dancing a dance of `dances:moves`, leaning at the rail, laughing and nodding in a booth, polishing), the staff's suits.
 - `libraries/people.json`: the game's named people, read by `src/game/mechanics/people.mjs`. `cast` (`kind: cast`): each person by id
   (snake_case of their classic name; ids are kept in saves and scenes, never rename one): `name`, `colour` (classic's speaker colour),
   `temperament` (the mood a line falls back on, classic's CHARACTER_TEMPERAMENT, else `neutral`), `talk` (true for classic's talkers:

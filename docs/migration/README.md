@@ -22,10 +22,10 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | Status | Files | Lines | Meaning |
 |---|---:|---:|---|
 | `replaced` | 27 | 11,392 | A Basement/Directory replacement exists. Switch the remaining callers, then delete. |
-| `partly` | 69 | 29,080 | Part of it has a new home; the rest still needs porting. |
+| `partly` | 73 | 29,747 | Part of it has a new home; the rest still needs porting. |
 | `to_build` | 7 | 6,661 | No new home yet. The Basement or Directory service must be built first. |
 | `art` | 53 | 21,131 | Drawing code. Convert to appearance producers that submit render packets. |
-| `game_logic` | 55 | 19,935 | Game rules or UI that stay, but must run on the new runtime and native entities. |
+| `game_logic` | 51 | 19,268 | Game rules or UI that stay, but must run on the new runtime and native entities. |
 | `glue` | 6 | 3,420 | Classic engine wiring. Goes away when the new runtime boots the game. |
 | `data` | 15 | 408 | Data. Stays; native code reads the same files. |
 | `native` | 0 | 0 | Already the new engine. |
@@ -131,10 +131,10 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/entities/street-objects.js` | 584 | entities | `partly` | Directory templates (signs, loot, pavement, foliage) |  |
 | `classic/entities/npc.js` | 910 | entities | `replaced` | game/entities/npc.mjs | The teammates' part (updateCombat, updateVehicleCombat, die as downed) is src/game/mechanics/crew.mjs: following in classic's formation, bursts at the nearest hostile they can see, regen, stims, the aura near her, downed until home, and firing from the car's windows. Left: eyeline tactics (walking to a spot with a clear shot), quips and bonding, hired companions, crouching with her when she sneaks. |
 | `classic/entities/pedestrians.js` | 1218 | entities | `replaced` | game/entities/pedestrians.mjs + pedestrian-manager.mjs | Production callers pending. |
-| `classic/directory/venue-crowd.js` | 199 | gameplay | `game_logic` | venue life on native NPCs |  |
-| `classic/directory/lobby-life.js` | 167 | gameplay | `game_logic` | venue life on native NPCs |  |
-| `classic/directory/club-life.js` | 165 | gameplay | `game_logic` | venue life on native NPCs |  |
-| `classic/directory/cafe-life.js` | 136 | gameplay | `game_logic` | venue life on native NPCs |  |
+| `classic/directory/venue-crowd.js` | 199 | gameplay | `partly` | src/game/mechanics/crowds.mjs (<map>:crowd) | The walker loop is crowds.mjs on people's extras (real humanoids). Left: the glide onto seats, held cups, restroom stalls, cheap impostors by quality. |
+| `classic/directory/lobby-life.js` | 167 | gameplay | `partly` | src/game/mechanics/crowds.mjs (<map>:crowd) | The lobby's crowd is its `crowd` data. Left: portal blooms, luggage and carts, concierges attending the waiting; the lobby's furniture is not built yet. |
+| `classic/directory/club-life.js` | 165 | gameplay | `partly` | src/game/mechanics/crowds.mjs (<map>:crowd) | Moon City's crowd is the club's `crowd` data. Left: the bouncer turning to each arrival, stalls with doors shut, gendered restrooms. |
+| `classic/directory/cafe-life.js` | 136 | gameplay | `partly` | src/game/mechanics/crowds.mjs (<map>:crowd) | The café's crowd is its `crowd` data. Left: friends sharing a table, cups carried out by a second barista; the café's furniture is not built yet. |
 | `classic/directory/world-query.js` | 128 | maps | `partly` | physics world queries + roomGraph |  |
 | `classic/engine/furniture.js` | 56 | gameplay | `partly` | native furniture grip (apartment) | Generalise for every map. |
 | `classic/presentation/gatling-gunner.js` | 190 | art | `art` | actor appearance packets |  |
