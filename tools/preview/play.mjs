@@ -83,6 +83,10 @@ export async function bootPreview({ libraries, hud }) {
         // Auto (the default) starts at Sharp and steps down while the frames run slow (autoResolution, below).
         const wanted = engine.ui.getValue('options.resolution') ?? 'auto';
         const { width, height } = stage.getBoundingClientRect(), pixel_ratio = Math.min(devicePixelRatio || 1, wanted === 'auto' ? auto_ratio : wanted);
+        // The menus sit over the same box as the game: outside fullscreen a phone's browser bars cover the foot of the
+        // screen, and a menu sized to the whole screen would put its Back under them.
+        const overlay = engine.ui.root, box = stage.getBoundingClientRect();
+        if (overlay && !stage.contains(overlay)) Object.assign(overlay.style, { top: `${box.top}px`, left: `${box.left}px`, width: `${box.width}px`, height: `${box.height}px`, right: 'auto', bottom: 'auto' });
         const old = camera.viewport;
         if (width >= 1 && height >= 1 && (width !== old.width || height !== old.height || pixel_ratio !== old.pixel_ratio)) {
             render.resize({ width, height, pixel_ratio });
@@ -142,7 +146,8 @@ export async function bootPreview({ libraries, hud }) {
     const choices = weaponChoices(registry);
     const screens = screensOf(registry);
     const settings = screens.find(screen => screen.name === 'pause.settings');
-    const panel = settings.items.find(item => item.id === 'panel').items;
+    // The settings' rows, wherever in the page they sit (its body list scrolls between the title and Back).
+    const rowsOf = items => items.flatMap(item => [item, ...rowsOf(item.items ?? [])]), panel = rowsOf(settings.items);
     panel.find(item => item.id === 'preview_weapon').choices = choices;
     // The wardrobe (wardrobe.mjs): the phone's NEU.ME app and the settings' pickers, both from the cosmetics data.
     const wardrobe = previewWardrobe({ registry, ui, person, own_look: { skin: walker_look.values.skin } });
