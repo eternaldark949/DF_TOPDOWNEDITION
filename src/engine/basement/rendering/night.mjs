@@ -9,6 +9,9 @@ import {readColor} from './colors.mjs';
  * A night's fields and their defaults:
  * - tint: the dark's colour (any CSS colour; its alpha is how dark), drawNight's `tint`.
  * - scale: the share of the frame the light layer is drawn at (0 to 1), drawNight's `scale`.
+ * - soft: how far the light layer is blurred before it is stretched over the frame (pixels of the layer, 0 to 8),
+ *   drawNight's `soft`: a half-size layer stretched alone shows its pixels as steps along each light's edge; 1
+ *   blurs them away as classic's soft shadows did (its half-size layer box-blurred twice), 0 keeps them hard.
  * - effects: the frame's effects at night (a list of effects or {preset, ...changes}; see effects.mjs), or null.
  *   They are done to the whole picture, lights and all: a colour grade here turns a lamp's pool and a lit shop
  *   window toward its colour too. For the night's colour, use `grade`.
@@ -18,7 +21,7 @@ import {readColor} from './colors.mjs';
  * - glare: the lens's glare over lights that ask for it (true, or GLARE's fields), or null for none.
  * - covers: the height (world units) a part stands over to keep the night on it (drawLooks' `covers`).
  */
-export const NIGHT=Object.freeze({tint:'rgba(10,8,30,.86)',scale:.5,effects:null,grade:null,glare:null,covers:24});
+export const NIGHT=Object.freeze({tint:'rgba(10,8,30,.86)',scale:.5,soft:1,effects:null,grade:null,glare:null,covers:24});
 /** A night record checked and filled in from the defaults. Unknown fields are refused. */
 export function readNight(night,where='night'){
     if(!night||typeof night!=='object'||Array.isArray(night))throw new TypeError(`${where} is {${Object.keys(NIGHT).join(', ')}}`);
@@ -26,6 +29,7 @@ export function readNight(night,where='night'){
     const out={...NIGHT,...night};
     try{readColor(out.tint);}catch{throw new TypeError(`${where}.tint is a CSS colour`);}
     if(!(Number.isFinite(out.scale)&&out.scale>0&&out.scale<=1))throw new RangeError(`${where}.scale is a number over 0, up to 1`);
+    if(!(Number.isFinite(out.soft)&&out.soft>=0&&out.soft<=8))throw new RangeError(`${where}.soft is a blur in the light layer's pixels, 0 to 8`);
     const fx=out.effects;
     if(Array.isArray(fx))fx.forEach((e,i)=>{try{effect(e);}catch(error){throw new TypeError(`${where}.effects[${i}]: ${error.message}`);}});
     else if(fx!==null&&!(fx&&typeof fx==='object'&&typeof fx.preset==='string'))throw new TypeError(`${where}.effects is a list of effects, {preset, ...changes} or null`);

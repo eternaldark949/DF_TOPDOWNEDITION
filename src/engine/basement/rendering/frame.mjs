@@ -5,6 +5,12 @@ import {effect,effectStack} from './effects.mjs';
 import {occlusionOrder} from './depth.mjs';
 
 /** Reused command buffers. Producers submit data; a backend borrows a completed frame. */
+/**
+ * How many half-pixel smoothed steps blur a soft layer pass by about `sigma` of its pixels: each adds a variance of
+ * 1/4 on each axis, and they come in pairs (down-right, then back), so the layer stays where it was. Both backends
+ * blur by the same sigma: Canvas in these steps, WebGL in its blur pass by sqrt(steps) / 2.
+ */
+export const softSteps=sigma=>sigma>0?2*Math.max(1,Math.round(2*sigma*sigma)):0;
 export class renderFrame {
     #pool=[];#passPool=[];#passes=[];#stack=[];#current=null;#count=0;#open=false;#view;#effects=[];#layerEffects=new Map();
     begin(view,{clear_color='transparent'}={}){
@@ -27,8 +33,8 @@ export class renderFrame {
         let spec=null;
         if(layer!==null){
             if(target_id!==null||viewport)throw new TypeError('A layer pass draws over its enclosing pass: give it no target or viewport');
-            const {scale=1,blend='normal',opacity=1,effects=null,grade=null}=layer;if(!(scale>0&&scale<=1))throw new TypeError('Layer scale is in (0, 1]');if(!BLENDS.includes(blend))throw new TypeError('Unsupported blend');if(!(opacity>=0&&opacity<=1))throw new TypeError('Opacity must be in [0,1]');
-            spec={scale,blend,opacity,into:previous.target_id,effects:effectStack(effects),grade:grade===null?null:effect({...grade,type:'grade'})};
+            const {scale=1,blend='normal',opacity=1,effects=null,grade=null,soft=0}=layer;if(!(scale>0&&scale<=1))throw new TypeError('Layer scale is in (0, 1]');if(!(Number.isFinite(soft)&&soft>=0&&soft<=8))throw new RangeError('Layer soft is a blur in its own pixels, 0 to 8');if(!BLENDS.includes(blend))throw new TypeError('Unsupported blend');if(!(opacity>=0&&opacity<=1))throw new TypeError('Opacity must be in [0,1]');
+            spec={scale,blend,opacity,into:previous.target_id,effects:effectStack(effects),grade:grade===null?null:effect({...grade,type:'grade'}),soft};
         }
         this.#stack.push(previous);
         try{this.#current=this.#pass(target_id,clear_color,viewport??previous.viewport);this.#current.layer=spec;}catch(error){this.#stack.pop();throw error;}return this;
@@ -67,7 +73,7 @@ export class renderFrame {
                 const effects=this.#layerEffects.get(packet.layer)??null,key=effects?packet.layer:null;
                 if(!current||current.key!==key){
                     current={key,target_id:null,viewport:pass.viewport,packets:[],clear_color:effects?color('transparent'):first?pass.clear_color:false,
-                        layer:effects?{scale:1,blend:'normal',opacity:1,into:null,effects,grade:null}:null};
+                        layer:effects?{scale:1,blend:'normal',opacity:1,into:null,effects,grade:null,soft:0}:null};
                     if(effects&&first)out.push({target_id:null,viewport:pass.viewport,packets:[],clear_color:pass.clear_color,layer:null});
                     out.push(current);first=false;
                 }

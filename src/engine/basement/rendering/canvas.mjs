@@ -1,5 +1,5 @@
 // ===== LV0 BASEMENT =====
-import {renderFrame} from './frame.mjs';
+import {renderFrame,softSteps} from './frame.mjs';
 import {BLENDS,CAPABILITIES} from './values.mjs';
 
 /** Canvas's own composite operation for each engine blend name. */
@@ -252,7 +252,7 @@ export class canvasRenderer {
             if(layer){
                 if(layer.effects.length)this.#applyEffects(target,layer.effects,sx,false,layer.effects.every(e=>e.type==='halo')?this.#region(pass.packets,frame.view,sx,sy):null);
                 const out=into.context;out.save();
-                try{out.setTransform(1,0,0,1,0,0);out.globalAlpha=layer.opacity;out.globalCompositeOperation=COMPOSITE[layer.blend];out.shadowColor='transparent';out.shadowBlur=0;out.filter='none';out.imageSmoothingEnabled=true;out.drawImage(target.surface,0,0,into.surface.width,into.surface.height);}
+                try{out.setTransform(1,0,0,1,0,0);out.globalAlpha=layer.opacity;out.globalCompositeOperation=COMPOSITE[layer.blend];out.shadowColor='transparent';out.shadowBlur=0;out.filter='none';out.imageSmoothingEnabled=true;const soft=layer.soft>0?this.#soften(target.surface,layer.soft):null;if(soft)out.drawImage(soft.surface,soft.pad,soft.pad,soft.width,soft.height,0,0,into.surface.width,into.surface.height);else out.drawImage(target.surface,0,0,into.surface.width,into.surface.height);}
                 finally{out.restore();}
                 if(layer.grade)this.#gradeUnder(into,target.surface,layer.grade,layer.opacity,sx,into===main&&opaqueFrame(frame));
             }
@@ -318,6 +318,20 @@ export class canvasRenderer {
         const sum=this.#glowSurface('bokeh_sum',w,h),c=sum.context;c.drawImage(base.surface,0,0,w,h);c.globalCompositeOperation='lighter';
         for(let k=plan.highlights;k>1e-4;k-=1){c.globalAlpha=Math.min(1,k);c.drawImage(disc,...plan.centre);}
         ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='copy';ctx.imageSmoothingEnabled=true;ctx.drawImage(sum.surface,0,0,W,H);ctx.globalCompositeOperation='source-over';
+    }
+    // A layer blurred by `sigma` of its own pixels before it is stretched over its pass, its edge pixels repeated
+    // outward first (as #bokeh pads its rest), so the layer neither thins nor darkens at the frame's borders: a half
+    // size light layer stretched alone shows its pixels as steps, blurred it shows soft edges, as classic's did.
+    // Each step copies the layer over itself moved half a pixel, smoothed: every pixel the mean of the four it falls
+    // between (a variance of 1/4 on each axis), alternately down-right and back, so `softSteps(sigma)` steps (an even
+    // number) blur by about sigma and leave the layer where it was. A filter's blur cost six times as much in software.
+    // Returns the padded blurred surface, its padding and the layer's size.
+    #soften(from,sigma){
+        const w=from.width,h=from.height,n=softSteps(sigma),p=2,W=w+2*p,H=h+2*p,surfaces=[this.#glowSurface('soft_pad',W,H),this.#glowSurface('soft',W,H)],pc=surfaces[0].context;
+        pc.imageSmoothingEnabled=false;pc.drawImage(from,p,p);
+        for(const [sx0,sy0,sw,sh,dx,dy,dw,dh] of [[0,0,1,h,0,p,p,h],[w-1,0,1,h,w+p,p,p,h],[0,0,w,1,p,0,w,p],[0,h-1,w,1,p,h+p,w,p],[0,0,1,1,0,0,p,p],[w-1,0,1,1,w+p,0,p,p],[0,h-1,1,1,0,h+p,p,p],[w-1,h-1,1,1,w+p,h+p,p,p]])pc.drawImage(from,sx0,sy0,sw,sh,dx,dy,dw,dh);
+        for(let k=0;k<n;k++){const src=surfaces[k%2],c=surfaces[(k+1)%2].context,d=k%2?-.5:.5;c.globalCompositeOperation='copy';c.imageSmoothingEnabled=true;c.drawImage(src.surface,d,d);c.globalCompositeOperation='source-over';}
+        return {surface:surfaces[n%2].surface,pad:p,width:w,height:h};
     }
     // The bright part of `surface` spread as glowPlan says, added to it (see effects.mjs).
     #glow(surface,ctx,e,sx,opaque){
