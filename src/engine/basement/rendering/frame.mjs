@@ -1,7 +1,7 @@
 // ===== LV0 BASEMENT =====
 import {packet} from './packets.mjs';
 import {color,finite,freezeData,BLENDS} from './values.mjs';
-import {effectStack} from './effects.mjs';
+import {effect,effectStack} from './effects.mjs';
 import {occlusionOrder} from './depth.mjs';
 
 /** Reused command buffers. Producers submit data; a backend borrows a completed frame. */
@@ -27,8 +27,8 @@ export class renderFrame {
         let spec=null;
         if(layer!==null){
             if(target_id!==null||viewport)throw new TypeError('A layer pass draws over its enclosing pass: give it no target or viewport');
-            const {scale=1,blend='normal',opacity=1,effects=null}=layer;if(!(scale>0&&scale<=1))throw new TypeError('Layer scale is in (0, 1]');if(!BLENDS.includes(blend))throw new TypeError('Unsupported blend');if(!(opacity>=0&&opacity<=1))throw new TypeError('Opacity must be in [0,1]');
-            spec={scale,blend,opacity,into:previous.target_id,effects:effectStack(effects)};
+            const {scale=1,blend='normal',opacity=1,effects=null,grade=null}=layer;if(!(scale>0&&scale<=1))throw new TypeError('Layer scale is in (0, 1]');if(!BLENDS.includes(blend))throw new TypeError('Unsupported blend');if(!(opacity>=0&&opacity<=1))throw new TypeError('Opacity must be in [0,1]');
+            spec={scale,blend,opacity,into:previous.target_id,effects:effectStack(effects),grade:grade===null?null:effect({...grade,type:'grade'})};
         }
         this.#stack.push(previous);
         try{this.#current=this.#pass(target_id,clear_color,viewport??previous.viewport);this.#current.layer=spec;}catch(error){this.#stack.pop();throw error;}return this;
@@ -67,7 +67,7 @@ export class renderFrame {
                 const effects=this.#layerEffects.get(packet.layer)??null,key=effects?packet.layer:null;
                 if(!current||current.key!==key){
                     current={key,target_id:null,viewport:pass.viewport,packets:[],clear_color:effects?color('transparent'):first?pass.clear_color:false,
-                        layer:effects?{scale:1,blend:'normal',opacity:1,into:null,effects}:null};
+                        layer:effects?{scale:1,blend:'normal',opacity:1,into:null,effects,grade:null}:null};
                     if(effects&&first)out.push({target_id:null,viewport:pass.viewport,packets:[],clear_color:pass.clear_color,layer:null});
                     out.push(current);first=false;
                 }
