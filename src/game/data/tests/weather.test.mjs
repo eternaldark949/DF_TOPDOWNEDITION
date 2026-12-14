@@ -1,0 +1,36 @@
+// ===== GAME DATA =====
+// The weather reads as falling on every map that takes it: rain and snow are born high enough under the map's
+// camera (its height_view eye) to lean out from the middle of the screen as they come down, the way classic's
+// rain spread from the centre (RAIN_PARALLAX 0.15 at the top of a drop's fall). When a map's eye rises (the city's
+// went from 700 to 3000 with its real heights) the same heights stop leaning and the rain turns to pinpricks.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { heightScale } from '../../../engine/basement/rendering/index.mjs';
+
+const read = url => JSON.parse(readFileSync(url, 'utf8'));
+const weather = read(new URL('../libraries/weather.json', import.meta.url)).resources;
+const maps = readdirSync(new URL('../maps/', import.meta.url)).filter(f => f.endsWith('.json')).map(f => read(new URL(`../maps/${f}`, import.meta.url)).resources.map);
+const weathered = maps.filter(m => m.switches?.weather);
+
+test('rain and snow lean out from the camera on every map with weather, as classic\'s rain did', () => {
+    assert.ok(weathered.length > 0, 'the city takes the weather');
+    for (const map of weathered) {
+        const eye = map.height_view?.eye ?? 700, lift = z => heightScale(z, eye) - 1;
+        const rain = weather.rain, snow = weather.snow;
+        // classic's drops started 6% to 15% further out than where they landed
+        assert.ok(lift(rain.height[1]) >= .12 && lift(rain.height[1]) <= .2, `rain's top at eye ${eye} leans ${lift(rain.height[1]).toFixed(3)}`);
+        assert.ok(lift(rain.height[0]) >= .05, `rain's lowest births lean too (${lift(rain.height[0]).toFixed(3)})`);
+        // and fell in 0.17 to 0.35 s
+        const fall = rain.height[1] / -rain.velocity[2][0];
+        assert.ok(fall >= .15 && fall <= .4, `rain falls in ${fall.toFixed(2)} s`);
+        assert.ok(rain.life[0] > rain.height[1] / -rain.velocity[2][1], 'a drop lives long enough to land and splash');
+        // a drop's streak at the top of its fall spans at least 6 world units 400 from the middle (wind included)
+        const trail = rain.look.trail_top, vz = -rain.velocity[2][1], spread = 400 * (lift(rain.height[1]) - lift(rain.height[1] - vz * trail));
+        assert.ok(Math.hypot(spread + (rain.wind?.[0] ?? 0) * trail, (rain.wind?.[1] ?? 0) * trail) >= 6, 'streaks, not pinpricks');
+        assert.ok(Math.hypot(...(rain.wind ?? [0, 0])) * rain.look.trail >= 2, 'even in the middle of the screen a drop is a streak, slanting with the wind');
+        // snow drifts out from the middle as it settles
+        assert.ok(lift(snow.height[1]) >= .06, `snow's top at eye ${eye} leans ${lift(snow.height[1]).toFixed(3)}`);
+        assert.ok(snow.life[0] >= snow.height[1] / -snow.velocity[2][1], 'a flake lives long enough to land');
+    }
+});
