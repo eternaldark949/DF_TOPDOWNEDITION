@@ -209,7 +209,6 @@ export class attachmentManager {
             if(r.previous_position[0]!==r.position[0]||r.previous_position[1]!==r.position[1]||r.previous_rotation!==r.rotation){r.previous_position=[...r.position];r.previous_rotation=r.rotation;}
         }
     }
-    _hasChildren(id) { return this.#children.has(id); }
     _syncAll(snap = false) {
         const done = new Set();
         const sync = e => {

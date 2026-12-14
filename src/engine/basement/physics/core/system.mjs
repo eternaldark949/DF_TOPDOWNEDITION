@@ -556,12 +556,13 @@ export class physicsSystem {
         }
         return changed;
     }
-    #solve(moving, resting, seconds, profiler) {
+    #solve(moving, seconds, profiler) {
         const joints = [], endpoints = new Set();
         for (const joint of this.#constraints.values()) {
             const record = constraintRecord(joint);
             record.applied_impulse = 0;
-            if (resting.has(record.a.id) || (record.b && resting.has(record.b.id))) continue;
+            // A joint with a body out of the step (a resting cloth's threads) moves nothing: the solver skips it.
+            if (!bodyActive(record.a) || (record.b && !bodyActive(record.b))) continue;
             joints.push(joint);
             endpoints.add(record.a);
             if (record.b) endpoints.add(record.b);
@@ -610,10 +611,7 @@ export class physicsSystem {
         this.#stepping = true; this.#tick++; this.#stepContacts.clear(); this.#stats.steps++;
         try {
             const profiler = this.#profiler?.recording ? this.#profiler : null;
-            const resting = profiler
-                ? profiler.measure('physics.cloth_rest', () => this.#particles._restCloth(this.#constraints, this.#attachments))
-                : this.#particles._restCloth(this.#constraints, this.#attachments);
-            const moving = [...this.#moving].filter(r => !resting.has(r.id) && bodyActive(r));
+            const moving = [...this.#moving].filter(r => bodyActive(r));
             this.#stats.active_movers = moving.length;
             for(const r of moving){
                 // Previous poses affect swept candidate bounds even when the current
@@ -666,8 +664,8 @@ export class physicsSystem {
             this.#attachments._syncAll();
             this.#particles._syncAnchors();
             this.#projectiles(moving);
-            if (profiler) profiler.measure('physics.solver', () => this.#solve(moving, resting, step_seconds, profiler));
-            else this.#solve(moving, resting, step_seconds, null);
+            if (profiler) profiler.measure('physics.solver', () => this.#solve(moving, step_seconds, profiler));
+            else this.#solve(moving, step_seconds, null);
             for (const r of moving) {
                 if (!r.config.active || r.removed) continue;
                 enforceLocks(r);
@@ -846,6 +844,7 @@ export class physicsSystem {
     setClothWind(cloth, wind) { return this.#particles.setClothWind(cloth, wind); }
     getClothState(cloth, result, blend) { return this.#particles.getClothState(cloth, result, blend ?? null); }
     findCloth(owner, name) { return this.#particles.findCloth(owner, name); }
+    isClothResting(cloth) { return this.#particles.isClothResting(cloth); }
     _rescaleCloths(body, previous, next) { return this.#particles._rescale(this._record(body).id, previous, next); }
     removeCloth(cloth) { return this.#particles.removeCloth(cloth); }
     createChain(packet) { return this.#particles.createChain(packet); }

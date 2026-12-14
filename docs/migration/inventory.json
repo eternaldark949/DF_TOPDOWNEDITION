@@ -905,9 +905,9 @@
  {
   "file": "classic/ui/expressions.js",
   "area": "ui",
-  "status": "game_logic",
-  "target": "UI layer (needs a Basement UI/HUD service)",
-  "note": ""
+  "status": "partly",
+  "target": "src/game/mechanics/people.mjs (people:expressions, people:moods)",
+  "note": "The moods, blending and inferMood are ported as data (expressions, mood rules, temperaments on the cast). blinkAmount and drawing the face wait for the new portraits."
  },
  {
   "file": "classic/ui/bodies.js",
@@ -1293,13 +1293,6 @@
   "status": "partly",
   "target": "src/game/mechanics/moves.mjs (player:moves; playerMoves.sneak)",
   "note": "Her sneak is ported: slower, quieter steps, harder to see. The crew's half (crouching with her, holding fire on the unaware) and what ends a sneak (driving, scenes, furniture) are still classic."
- },
- {
-  "file": "classic/engine/npc-posts.js",
-  "area": "gameplay",
-  "status": "game_logic",
-  "target": "a runtime system",
-  "note": "Classic GameEngine mixin; review"
  },
  {
   "file": "classic/engine/spills.js",

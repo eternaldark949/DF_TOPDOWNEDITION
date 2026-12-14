@@ -10,55 +10,57 @@ function scene(options = {}) {
     const p = new physicsSystem();
     const owner = p.createEntity({ kind: 'character', position: [0, 0] });
     p.rigs.createRig(owner, { definition: { rig_id: 'actor', joints: [{ name: 'root' }, { name: 'head', parent: 'root', position: [2, 0] }] } });
-    const id = p.createCloth({ owner, joint: 'head', rest_with_rig: true, ...mesh, ...options });
+    const id = p.createCloth({ owner, joint: 'head', ...mesh, ...options });
     return { p, owner, id };
 }
 
-test('rest skips motion and forces, survives a save, then resets both poses at the new joint', () => {
+test('off-screen cloth rests, survives a save, then follows a teleport with no stretch in the blend', () => {
     const { p, id } = scene();
     p.rigs.setView(away);
-    const before = p.getClothState(id);
     for (let i = 0; i < 10; i++) p.updateState();
+    assert.equal(p.isClothResting(id), true);
     assert.equal(p.getStatistics().active_movers, 1);
-    assert.deepEqual(p.getClothState(id), before);
     const saved = p.savePhysicsState();
     assert.ok(saved.particles.cloths[0].resting);
     p.loadPhysicsState(saved);
     p.rigs.setView(away);
-    p.updateBody(saved.particles.cloths[0].owner_id, { position: [150, 140], rotation: Math.PI / 2 });
+    const owner = saved.particles.cloths[0].owner_id;
+    // Carried whole while away: every blend draws it at the owner's new place.
+    p.updateBody(owner, { position: [1000, 1000] });
     p.updateState();
-    assert.equal(p.getStatistics().active_movers, 3);
+    assert.equal(p.isClothResting(id), true);
+    for (const blend of [0, .5, 1]) assert.ok(Math.hypot(p.getClothState(id, [], blend)[0].position[0] - 1002, p.getClothState(id, [], blend)[0].position[1] - 1000) < .01);
+    // Into view, turned: it wakes there, and no blend spans the jump.
+    p.updateBody(owner, { position: [150, 140], rotation: Math.PI / 2 });
+    p.updateState();
+    assert.equal(p.isClothResting(id), false);
     for (const blend of [0, .5, 1]) {
         const [base, , tip] = p.getClothState(id, [], blend);
         assert.ok(Math.hypot(base.position[0] - 150, base.position[1] - 142) < .01);
         assert.ok(Math.hypot(tip.position[0] - 150, tip.position[1] - 150) < .1);
     }
-    assert.ok(!p.savePhysicsState().particles.cloths[0].resting);
+    p.updateState();
+    assert.equal(p.getStatistics().active_movers, 3);
 });
 
-test('only independent cosmetic cloth rests and extra joints wake the entire mesh', () => {
-    const { p, owner, id } = scene();
+test('a resting cloth blends with its walking owner and goes when its owner does', () => {
+    const { p, owner, id } = scene({ wind: [0, 0] });
     p.rigs.setView(away);
-    assert.throws(() => p.createCloth({ owner, ...mesh, rest_with_rig: true, collide: true }), /rest_with_rig/);
-    assert.throws(() => p.createCloth({ ...mesh, rest_with_rig: true }), /rest_with_rig/);
-    const live = p.createCloth({ owner, ...mesh, collide: true });
+    for (let i = 0; i < 10; i++) p.updateState();
+    assert.equal(p.isClothResting(id), true);
+    p.updateBody(owner, { linear_velocity: [30, 0] });
     p.updateState();
-    assert.equal(p.getStatistics().active_movers, 3);
-    const tip = p.getClothState(id)[2];
-    const joint = p.createConstraint({ body_a: tip.body_id, world_target: [10, 1] });
-    p.updateState();
-    assert.equal(p.getStatistics().active_movers, 5);
-    p.removeConstraint(joint);
-    p.updateState();
-    assert.equal(p.getStatistics().active_movers, 3);
-    p.removeCloth(live);
+    const [before] = p.getClothState(id, [], 0), [after] = p.getClothState(id, [], 1), [mid] = p.getClothState(id, [], .5);
+    assert.ok(after.position[0] > before.position[0]);
+    assert.ok(Math.abs(mid.position[0] - (before.position[0] + after.position[0]) / 2) < 1e-9);
+    assert.equal(p.isClothResting(id), true);
     p.removeBody(owner);
     p.updateState();
     assert.equal(p.getStatistics().constraints, 0);
 });
 
 test('visible cloth matches always-active cloth and maskless motion preserves collision pairs', () => {
-    const a = scene(), b = scene({ rest_with_rig: false });
+    const a = scene(), b = scene({ rest: false });
     a.p.rigs.setView({ left: -20, top: -20, right: 20, bottom: 20 });
     a.p.updateState(); b.p.updateState();
     const start = a.p.getStatistics();

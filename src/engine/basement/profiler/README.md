@@ -46,7 +46,7 @@ Each new operations object replaces the previous switches.
 | --- | --- |
 | lobby | simulation, render |
 | controls, ui, audio | controls.poll, ui.update, audio.update |
-| physics | step, collisions, solver, constraints, constraint_sync, cloth_rest, cloth_forces, traffic, rigs, particles |
+| physics | step, collisions, solver, constraints, constraint_sync, cloth_forces, traffic, rigs, particles |
 | navigation | findPath, astar (planner calls on cache misses) |
 | rendering | looks, level, halos, end, backend, lighting, shadows |
 | agents | drive, walk |

@@ -13,7 +13,8 @@ export class rigSystem {
     /**
      * Rests every rig whose body stands outside `view` ({left, top, right, bottom} world units, grown by `margin`): its
      * clips and IK goals are not advanced or evaluated until it comes back in, while its body moves on as before. A rig
-     * with root motion or a physical chain never rests (its animation moves bodies). `null` animates every rig (the default).
+     * with root motion never rests (its animation moves its body); its physical chains rest with it, carried whole, unless
+     * one was made with `rest: false`. `null` animates every rig (the default).
      */
     setView(view,{margin=0}={}){
         if(view===null){this.#view=null;return this;}
@@ -25,7 +26,12 @@ export class rigSystem {
     /** Is this body's rig resting (out of the view, so not animated this step)? False with no rig. */
     isResting(body){const entry=this.#rigs.get(this.#record(body).id);return !!entry&&this.#resting(entry);}
     #resting(entry){
-        const v=this.#view;if(!v||entry.chains.size||entry.controller.root_motion)return false;
+        if(!this.#outside(entry))return false;
+        for(const chain of entry.chains.values())if(!chain.resting)return false;
+        return true;
+    }
+    #outside(entry){
+        const v=this.#view;if(!v||entry.controller.root_motion)return false;
         const [x,y]=entry.record.position;return x<v.left||x>v.right||y<v.top||y>v.bottom;
     }
     _setGuard(guard){this.#guard=guard;}
@@ -104,10 +110,14 @@ export class rigSystem {
             requests.push(()=>motor.setMovement(direction,{space:'local',speed,rig_motion_owner:record.id}));
         }
         for(const request of requests)request();
-        for(const entry of this.#rigs.values())if(entry.record.config.active)for(const chain of entry.chains.values())chain._drive();
+        for(const entry of this.#rigs.values())if(entry.record.config.active&&entry.chains.size){
+            const away=this.#outside(entry);
+            for(const chain of entry.chains.values()){chain._restOrWake(seconds,away);chain._drive();}
+        }
     }
     _capturePrevious(){for(const entry of this.#rigs.values()){entry.previous=entry.controller._posedPose();entry.cached_pose=null;}}
     _update(seconds){
+        for(const entry of this.#rigs.values())for(const chain of entry.chains.values())chain._carry();
         for(const entry of this.#rigs.values()){
             if(!entry.record.config.active||this.#resting(entry))continue;
             this.#place(entry,true);const distance=this.#world.getBodyMotion(entry.record.handle).distance;
@@ -128,7 +138,7 @@ export class rigSystem {
         for(const saved of entries){
             fields(saved,['body_id','animation','previous','chains']);const controller=this.createRig(saved.body_id,{definition:saved.animation?.definition,clips:saved.animation?.clips});controller.load(saved.animation);
             const pose=new rigPose(controller.definition);pose.load({format_version:1,rig_id:controller.definition.rig_id,locals:saved.previous});const entry=this.#entry(saved.body_id);entry.previous=pose.getLocalPose();
-            for(const chain of saved.chains??[]){fields(chain,['packet','segments','hinges','lengths','offsets']);const restored=new physicalChain(this.#world,entry.record,controller,this.#authority,chain.packet,chain);entry.chains.set(restored.chain_id,restored);}
+            for(const chain of saved.chains??[]){fields(chain,['packet','segments','hinges','lengths','offsets','resting','still']);const restored=new physicalChain(this.#world,entry.record,controller,this.#authority,chain.packet,chain);entry.chains.set(restored.chain_id,restored);}
             if(entry.chains.size)this.#measure(entry);
             this.#posed(entry);
         }
