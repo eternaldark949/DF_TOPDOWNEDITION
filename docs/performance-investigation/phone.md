@@ -75,8 +75,25 @@ takes most of each frame here (a whole 1688×780 canvas and the film grain over 
 The phone budget is not met on this bench: drawing is now the largest cost the engine itself controls. Next:
 
 - **Drawing.** The ground and light layers are stamped as many cached pictures each frame; baking what stands still
-  under the camera into fewer, larger tiles, and the draw-order work (`occlusionOrder`), are the next targets.
+  under the camera into fewer, larger tiles, is the next target. The draw-order work (`occlusionOrder`) is now
+  remembered between frames (below).
 - **A real phone.** Software painting hides what a phone's GPU spends compositing; the film grain (a full-screen
   `mix-blend-mode: overlay` layer) and the night's layers should be checked on a device.
 - **The step rate.** The world steps 60 times a second; classic ran its world at 30 ticks a second. Halving the
   step rate halves the simulation, but changes how everything was tuned, so it is ETERNAL's call.
+
+## Draw order remembered between frames (December 14)
+
+`occlusionOrder` weighed every pair of touching footprints from scratch each frame, and in the height view that was
+about 37 % of building a frame in the apartment and 42 % in the city, almost all of it the edge test `heldOff`. Most
+footprints stand still, so the same pairs were tested frame after frame with only the eye moving. The test now
+splits in two: which edges hold one footprint off the other (fixed while the footprints are, kept per pair) and
+which side of each the eye is on (worked out each frame). Footprints are known by their numbers, since a look places
+them in new arrays every frame; one that is new this frame (a figure walking) takes the plain test, and pairs not
+used for 64 frames are dropped. The order is the same to the bit: old and new gave the same order on every frame of
+all 21 maps with the camera circling and stopping, and on 6,000 random scenes with moving pieces.
+
+Headless timing (Node, desktop, the null backend at 1280×720 with each map's height view, 600 frames, three runs
+each; runs differ by about 15 %): building a frame in the apartment 4.4 → 2.9 ms, the city at its spawn
+7.3 → 4.0 ms, the palace 5.3 → 5.7 ms (its draw order was 0.13 ms, so unchanged within noise). The draw order
+alone, on a still frame: apartment 0.83 → 0.32 ms, city 1.90 → 0.16 ms. Not a phone measurement.
