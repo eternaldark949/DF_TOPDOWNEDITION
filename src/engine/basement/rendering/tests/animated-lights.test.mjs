@@ -42,3 +42,12 @@ test('an entity\'s animated light is stamped at its strength and colour; glow st
     const lamp = { position: [0, 0], rotation: 0, kind: 'prop', data: { lights: [{ position: [0, 0], radius: 100, color: '$lamp', glow: .4, glow_stops: [[0, '$hot'], [.5, '$lamp', .5], [1, '$lamp', 0]] }], look: { values: { lamp: '#ff8800', hot: '#ffffff' } } } };
     assert.deepEqual(entityLights(lamp)[0].glow_stops, [[0, '#ffffff'], [.5, 'rgba(255,136,0,0.5)'], [1, 'rgba(255,136,0,0)']]);
 });
+
+test('a ground light keeps its layer and its colour is added as packets, for the floor under whoever stands on it', async () => {
+    const { groundLightPackets } = await import('../index.mjs');
+    const emission = declaredLight({ size: [36, 36], color: '#ff0000', intensity: 0, glow: .9, ground: -100 });
+    const [l] = entityLights({ position: [0, 0], rotation: 0, kind: 'light', data: { emission } });
+    assert.equal(l.ground, -100);
+    const packets = groundLightPackets([l]);
+    assert.ok(packets.length > 0 && packets.every(p => p.blend === 'add'));
+});

@@ -282,6 +282,15 @@ function glow(scene,l,shape,blend='add'){
     if(shape==='beam'){beam(scene,l,stops,k,blend);return;}
     const [x,y]=l.position;scene.enter({},{blend,opacity:k});scene.fill([circle(x,y,l.radius)],radial([x,y],0,[x,y],l.radius,stops));scene.leave();
 }
+/**
+ * Ground lights' colour as packets (a light whose `ground` is a look layer: coloured light lying on the floor, a lit
+ * dance floor's tiles), each added at its `glow` through its `glow_stops`, as the light layer adds a light's colour.
+ * renderSystem.drawLooks draws them at their layer, so whoever stands on them is drawn over the light.
+ */
+export function groundLightPackets(lights){
+    const scene=new artScene();for(const l of lights){const shape=validLight(l);glow(scene,l,shape);}
+    return scene.finish();
+}
 /** Packets that lift the dark more (a reflection's light target, a sprite): drawn as cuts, after the lights' (cuts commute). */
 const extraCuts=list=>list.map(p=>({...p,blend:'destination-out'}));
 // What stands over the light, in the order it is drawn: a cover lays the plain dark back (the layer cleared
