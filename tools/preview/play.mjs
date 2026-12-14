@@ -30,6 +30,7 @@ import { driving } from '../../src/game/mechanics/driving.mjs';
 import { previewCrew } from './crew.mjs';
 import { dancing, danceFloor } from '../../src/game/mechanics/dancing.mjs';
 import { people } from '../../src/game/mechanics/people.mjs';
+import { readStreetWardrobe, streetLook, dressPerson } from '../../src/game/mechanics/street-wear.mjs';
 
 const KEYMAP = {
     move_left: ['a', 'ArrowLeft'], move_right: ['d', 'ArrowRight'], move_up: ['w', 'ArrowUp'], move_down: ['s', 'ArrowDown'],
@@ -324,7 +325,10 @@ export async function bootPreview({ libraries, hud }) {
         makeAgent(context, name, profile, pose) {
             if (profile.template !== 'engine:humanoid') return super.makeAgent(context, name, profile, pose);
             const pick = profile.looks?.[Math.floor(Math.random() * profile.looks.length)] ?? {};
-            const someone = new humanoid(physics, { position: pose.position, rotation: pose.rotation, name, look: { ...look, lean: .35, values: { ...look.values, ...pick } } });
+            // dressed from the map's street wardrobe, when it has one, on the walker's body (its skeleton carries hair and hats)
+            const id = `${this.level_id}:street_wardrobe`, street = registry.listResources({ kind: 'street_wardrobe' }).includes(id) ? readStreetWardrobe(registry.getResource(id)) : null;
+            const someone = new humanoid(physics, { ...(street ? { template: 'wardrobe:preview_walker' } : {}), position: pose.position, rotation: pose.rotation, name, look: { ...look, lean: .35, values: { ...look.values, ...pick } } });
+            if (street) dressPerson(someone, streetLook(street), registry.getResource('cosmetics:catalog').items);
             return { entity: someone.entity, updateState: () => someone.updateState(), remove: () => someone.remove() };
         }
         enter(context, prepared) {
