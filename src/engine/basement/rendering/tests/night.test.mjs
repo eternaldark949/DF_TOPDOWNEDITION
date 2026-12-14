@@ -176,6 +176,18 @@ test('drawNight takes cuts that thin the dark (a reflection pass\'s darknessCut)
  render.dispose();
 });
 
+test('drawNight\'s grade rides on the night\'s layer pass: done where the dark lies, nowhere when not given',async()=>{
+ class Rec extends recordingRenderer{constructor(...a){super(...a);Rec.last=this;}}
+ const {render}=fixture();render.registerRenderer('recording',Rec);await render.setRenderer('recording',{surface:null});
+ render.beginFrame();render.drawLooks();render.drawNight({tint:'rgba(0,0,20,.8)',grade:{hue:'#a040ff',hue_amount:.2},amount:.5});render.endFrame();
+ const layer=Rec.last.frames.at(-1).passes.find(p=>p.layer).layer;
+ assert.equal(layer.grade.type,'grade');assert.equal(layer.grade.hue_amount,.2);assert.equal(layer.grade.tint_amount,0,'filled in from the defaults');assert.equal(layer.opacity,.5,'at the night\'s amount');
+ render.beginFrame();render.drawLooks();render.drawNight({tint:'rgba(0,0,20,.8)'});render.endFrame();
+ assert.equal(Rec.last.frames.at(-1).passes.find(p=>p.layer).layer.grade,null);
+ render.beginFrame();assert.throws(()=>render.drawNight({tint:'#000',grade:{hue_amount:2}}),/hue_amount/);render.abortFrame?.();
+ render.dispose();
+});
+
 test('a layer pulses over its period down to its low, and shows only while its entity\'s switch says so; a switched layer lights no grid',()=>{
  const world=new physicsSystem(),glowing={shape:'rectangle',x:-5,y:-5,width:10,height:10,fill:'#a6f',emits:{strength:1,reach:20}};
  const e=world.elements.createEntity({kind:'static',position:[0,0],components:[{name:'mat',layers:[{layer:0,height:0,thickness:0,solid:false,steps:[box]},
