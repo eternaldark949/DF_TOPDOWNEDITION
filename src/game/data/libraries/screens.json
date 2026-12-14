@@ -2047,7 +2047,6 @@
      "type": "panel",
      "class": "df-paw",
      "items": [
-<<<<<<< HEAD
       {
        "id": "touch_booster",
        "type": "button",
@@ -2101,22 +2100,21 @@
        "visible": "{driving.at_wheel}"
       },
       {
+       "id": "touch_dance",
+       "type": "button",
+       "class": "paw paw-dance",
+       "text": "💃",
+       "focusable": false,
+       "visible": "{driving.on_foot}",
+       "active": "{dancing.on}"
+      },
+      {
        "id": "touch_use",
        "type": "button",
        "class": "paw-dock",
        "text": "{driving.use_label}",
        "focusable": false
       }
-=======
-      {"id": "touch_booster", "type": "button", "class": "paw paw-heal", "text": "✚ {moves.boosters}", "focusable": false, "enabled": "{moves.boosters}"},
-      {"id": "touch_night_vision", "type": "button", "class": "paw paw-nv", "text": "👁️", "focusable": false, "active": "{night_vision}"},
-      {"id": "touch_flit", "type": "button", "class": "paw paw-flit", "text": "⚡", "focusable": false, "visible": "{driving.on_foot}", "enabled": "{moves.flit_ready}"},
-      {"id": "touch_holster", "type": "button", "class": "paw paw-holster", "text": "{weapon_controls.holster_label}", "focusable": false, "visible": "{driving.on_foot}", "enabled": "{weapon_controls.holster}", "active": "{weapon_controls.stowed}"},
-      {"id": "touch_sneak", "type": "button", "class": "paw paw-sneak", "text": "SNEAK", "focusable": false, "visible": "{driving.on_foot}", "active": "{moves.sneaking}"},
-      {"id": "touch_handbrake", "type": "button", "class": "paw paw-handbrake", "text": "HAND BRAKE", "focusable": false, "visible": "{driving.at_wheel}"},
-      {"id": "touch_dance", "type": "button", "class": "paw paw-dance", "text": "💃", "focusable": false, "visible": "{driving.on_foot}", "active": "{dancing.on}"},
-      {"id": "touch_use", "type": "button", "class": "paw-dock", "text": "{driving.use_label}", "focusable": false}
->>>>>>> 648fb33780be92e5b2672973856de01d8fd13696
      ]
     },
     {
@@ -2126,8 +2124,24 @@
      "from": "{dancing.moves}",
      "visible": "{dancing.open}",
      "focusable": false,
-     "layout": {"kind": "grid", "columns": 2, "spacing": 6},
-     "template": {"type": "button", "class": "dance-move", "text": "{item.icon} {item.label}", "active": "{item.on}", "focusable": false, "on_click": {"event": "dance", "data": {"id": "{item.id}"}}}
+     "layout": {
+      "kind": "grid",
+      "columns": 2,
+      "spacing": 6
+     },
+     "template": {
+      "type": "button",
+      "class": "dance-move",
+      "text": "{item.icon} {item.label}",
+      "active": "{item.on}",
+      "focusable": false,
+      "on_click": {
+       "event": "dance",
+       "data": {
+        "id": "{item.id}"
+       }
+      }
+     }
     },
     {
      "id": "touch_move",
