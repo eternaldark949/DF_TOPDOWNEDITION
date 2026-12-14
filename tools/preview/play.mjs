@@ -176,7 +176,11 @@ export async function bootPreview({ libraries, hud }) {
         listener: person.entity, camera, profile: registry.getResource('combat:impact_feedback'),
         rumble: impactHaptics(controls.gamepad), reducedMotion: () => motion.matches
     });
-    const weapons = previewWeapons(engine, registry, person, { onShot: feedback.recoil, blocked: () => !!drive?.driving });
+    // at the wheel she shoots out of her window (driving.mjs): aiming leans her out, held inside her side's arc, and a shot waits until she is out
+    const weapons = previewWeapons(engine, registry, person, { onShot: feedback.recoil,
+        blocked: aiming => !!drive?.driving && !aiming && !drive.leaning,
+        steer: direction => drive?.driving ? drive.aimFrom(direction) : direction,
+        holdFire: () => !!drive?.driving && !drive.ready });
     // Her driving (driving.mjs): E or USE beside a car gets her in, the stick or keys drive, Space or HAND BRAKE locks the rear.
     const drive = driving({ engine, entity: person.entity, agents: () => engine.active_level?.agents ?? null });
     globalThis.previewDriving = drive;

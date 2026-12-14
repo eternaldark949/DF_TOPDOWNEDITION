@@ -32,7 +32,9 @@ export function handlingOf(data) {
     return Object.fromEntries(Object.entries({ holster, hold_clip, aim_clip, hold_fade, aim_fade, stance, kick, sway }).filter(([, value]) => value !== undefined));
 }
 
-export function previewWeapons(engine, registry, person, { onShot, blocked = () => false } = {}) {
+// `blocked(aiming)`: true while her hands are elsewhere (at the wheel); `steer(direction)` turns the aim into the one she
+// can shoot along (out of her car's window); `holdFire()`: true while a shot must wait (not yet out of the window).
+export function previewWeapons(engine, registry, person, { onShot, blocked = () => false, steer = direction => direction, holdFire = () => false } = {}) {
     const { physics, controls } = engine.basement;
     const { ui } = engine;
     const walker = person.entity, rig = physics.rigs.getRig(walker);
@@ -59,7 +61,7 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
     let fists = null, takes = null, onFired = null, quick = null;   // (quick: the game's quick draw, once armed it holds the gun)   // the game's knuckles and executions, once the preview has its enemies (fight)
 
     let toggle = false;
-    const aimDirection = () => released ?? controls.direction('aim');
+    const aimDirection = () => steer(released ?? controls.direction('aim'));
     const melee = () => held?.get('effect') === 'slash' || held?.get('effect') === 'strike';
     const bladeClip = () => held?.get('swing_trail') ? held.get('attack_clip', 'slash') : null;
     const firesOnRelease = () => Boolean(quick?.armed || held?.get('fire_on_release'));
@@ -239,8 +241,8 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
             }));
         },
         beforePhysics() {
-            // at the wheel (driving.mjs) her hands are on it: the weapon stays put away and nothing is fired
-            if (blocked()) { quick?.cancel(); if (hands.stage !== 'holstered' && hands.stage !== 'empty') hands.stow(); requested = false; released = null; toggle = false; hands.aim(false); return; }
+            // at the wheel (driving.mjs) her hands are on it: the weapon stays put away and nothing is fired, until she aims
+            if (blocked(controls.direction('aim').some(Boolean) || released !== null)) { quick?.cancel(); if (hands.stage !== 'holstered' && hands.stage !== 'empty') hands.stow(); requested = false; released = null; toggle = false; hands.aim(false); return; }
             wanted = ui.getValue('preview_weapon');
             // a different weapon: the one in hand goes away first
             const stage = hands.stage;
@@ -304,7 +306,7 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
             if (held && hands.inHand) {
                 const firing = aiming && controls.active('aim_fire') &&
                     (!firesOnRelease() || controls.gamepad.isActive('gamepadRTrigger'));
-                if (!melee() && hands.ready && (requested || ((released || firing) && cooldown === 0))) {
+                if (!melee() && hands.ready && !holdFire() && (requested || ((released || firing) && cooldown === 0))) {
                     fire();
                     cooldown = held.get('fire_interval', .25);
                 }

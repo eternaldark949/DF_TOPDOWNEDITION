@@ -178,7 +178,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/traffic/car-art.js` | 679 | art | `art` | vehicle appearance packets |  |
 | `classic/traffic/traffic-vehicle.js` | 2503 | traffic | `replaced` | game/entities/traffic-vehicle.mjs |  |
 | `classic/directory/game-vehicles.js` | 30 | data | `data` | Directory |  |
-| `classic/traffic/vehicle-occupants.js` | 107 | vehicles | `partly` | mounted bodies | Mounting a body on a car is native (driving.mjs seats her). Left: windows, seat arcs, leaning out to aim and shooting from a seat. |
+| `classic/traffic/vehicle-occupants.js` | 107 | vehicles | `partly` | src/game/mechanics/seats.mjs + driving.mjs (mounted bodies) | Native: seats (seats.mjs), her in the driver's seat, seat arcs with classic's soft knee, leaning out of the window to aim and shooting once out, crew seated and leaning out (driving.mjs board, aimCrew). Left: the window cut out of the roof (she is drawn over the car's side as she leans out), the aim guide arc, a shot from inside when the muzzle is past a wall, and crew choosing their own targets (no crew system yet). |
 | `classic/traffic/traffic-people.js` | 250 | traffic | `partly` | pedestrians.mjs + traffic controller crossings |  |
 | `classic/traffic/traffic-signals.js` | 437 | traffic | `partly` | trafficController signals |  |
 | `classic/traffic/lane-runner.js` | 384 | traffic | `partly` | navigation roads + followPath |  |
