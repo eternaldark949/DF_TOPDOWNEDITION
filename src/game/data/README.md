@@ -4,6 +4,23 @@ Dimensions Freelancer's content, as data the engine reads. Nothing here runs: ev
 library, registered at boot, and found by its qualified id (`library:local`). See
 [READ-FIRST/ENGINE-ARCHITECTURE.md](../../../READ-FIRST/ENGINE-ARCHITECTURE.md), section 2, *The game*.
 
+## One base per kind
+
+What several records share is written once, never copied (her Lady Blackmark missed the headlights every other car
+got because it was a copy). A record of the same kind as another `extends` it: a car type extends `traffic:car`, a
+street lamp type `city:street_lamp_post`, the Hunter Alpha, the Demoness and Lilitu the `hunter` (her mirror the
+Demoness) and the Gatling Gunner the `ganger`. A piece several records hold inside a list or a nested field is a
+`part` resource that each `use`s, with its own fields over it (see the Directory README): the lamps' `street_light`,
+`street_bulb` and colours (`lamp_amber`, `lamp_rose`, `lamp_violet`); the four shops' `shop_upper_floor`,
+`shop_window`, `shop_door`, `shop_sign` and `shop_bands`; the garments' shared parts (the hairs' `hair_scalp`, the
+tops' shoulders, upper arms, forearms and torso layer, the skirts', gowns' and trousers' pelvis, thighs and shins, the
+skirts' cloth and hem, the shoes' feet); two landmarks' colours shared with their grounds; the tables' service and
+couches' sheen; the save screens' card label. Code never asks a record's name what it is: it reads a field
+(`boss_when_last`, `no_execute`, `body`, `body_scale`, `tags`, `light_group`, `player:start`'s `map`).
+`tests/one-base.test.mjs` holds it: no block of 240 bytes or more in two records, no id twice in a library, one
+record written whole per enemy brain, every lamp's light a part, and no record id, map id or id prefix compared in
+`src/game/mechanics` or `tools/preview`.
+
 | Folder | What it holds |
 |---|---|
 | `maps/` | One library per map, named for it (`apt_949.json` is library `apt_949`). Its `map` resource is the whole map: size, setting, spawn, floors (drawing steps in map space), `wall_look`, walls, rooms, doors, exits (`triggers` with `role: 'transition'` and `data.target`), placements, `height_view` (how high the camera's eye stands and how far walls lean: every interior `{eye: 600, lean: 1}`, the city `{eye: 3000, lean: 1}`, high enough that real heights still read from above, fixed so a building keeps its proportions at every zoom; a hero landmark leans harder by its `look.lean`), `audio` (its sound, see `readMapAudio` in the Basement's audio: `reverb`, per-room `rooms: {<room>: {reverb, floor}}`, the `floor` underfoot and `floors` areas, the `footsteps` table, and `music`: classic's tracks by map, by area in the city, and by the room their speakers are in), plus the game's own fields (`label`, `landmarks`, `windows`, `camera_bounds`, ...). Anything only that map uses (its textures, materials, rugs) sits in the same file. |

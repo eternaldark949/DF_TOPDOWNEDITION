@@ -36,7 +36,7 @@ const PORTED = [...TOPS, ...BOTTOMS, ...SHOES, ...LEGWEAR, ...HAIR, ...HATS, ...
 const DRAWS = piece => HATS.includes(piece) ? 'hat' : JEWELRY[piece] ?? (piece === 'crimson_train' ? 'crimson_train' : HAIR.includes(piece) ? 'head' : TOPS.includes(piece) ? 'torso' : BOTTOMS.includes(piece) ? 'pelvis' : SHOES.includes(piece) ? 'foot_l' : piece === 'thigh_bands' ? 'band_l' : 'hose_thigh_l');
 
 test('the catalog holds every classic cosmetic, with its name, category and price, and the ones made since', () => {
-    validateLibrary(wardrobe); validateLibrary(cosmetics);
+    createEngineRegistry({ libraries: [wardrobe, cosmetics] });   // (validates both as resolved)
     assert.deepEqual(Object.keys(items).sort(), [...Object.keys(classic), ...NEW].sort());
     for (const [id, item] of Object.entries(classic)) {
         assert.equal(items[id].name, item.name, id); assert.equal(items[id].category, item.category, id); assert.equal(items[id].price, item.price, id);

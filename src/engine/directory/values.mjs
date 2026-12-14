@@ -4,6 +4,12 @@
 /** A plain JSON object: an object literal or a null-prototype object, from any realm. */
 export const plain = value => value !== null && typeof value === 'object' && (Object.getPrototypeOf(value) === null || Object.getPrototypeOf(Object.getPrototypeOf(value)) === null);
 export const clone = value => structuredClone(value);
+/** Whether a record is written over a shared base: it `extends` another, or uses a part somewhere inside (`{use: ...}`). */
+export function sharesBase(value) {
+    if (plain(value) && value.extends !== undefined) return true;
+    const uses = v => Array.isArray(v) ? v.some(uses) : plain(v) && (v.use !== undefined || Object.values(v).some(x => x && typeof x === 'object' && uses(x)));
+    return uses(value);
+}
 /** Deep-freeze in place and return the value. */
 export function freeze(value) {
     if (value && typeof value === 'object') { for (const child of Object.values(value)) freeze(child); Object.freeze(value); }

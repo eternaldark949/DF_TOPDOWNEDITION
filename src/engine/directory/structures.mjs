@@ -463,9 +463,14 @@ export function validateBodyBuild(build, where = 'body_build') {
 }
 const VALIDATORS = { item: validateItem, status_effect: validateStatusEffect, sound: (r, w) => (readSound(r, w), r), reverb: (r, w) => (readReverb(r, w), r), footsteps: (r, w) => (readFootsteps(r, w), r), body: validateBody, body_build: validateBodyBuild, garment: validateGarment, font: validateFont, film_grain: validateFilmGrain, screen: validateScreen, world_clock: validateWorldClock, world_weather: validateWorldWeather, weather_cover: (r, w) => { try { readWeatherCover(r, w); } catch (error) { fail(w, error.message); } return r; }, drawing: validateDrawing, material: validateMaterial, texture: validateTexture, prop_catalog: validatePropCatalog, skeleton: validateSkeleton, clip_set: validateClipSet, carry: validateCarry, locomotion: validateLocomotion, door_kind: validateDoorKind, effects: validateEffectsPreset, particle_system: validateParticleSystem, map: validateMap };
 /** Validates every resource of a library whose kind has a structure here; other kinds pass through. Returns the library. */
-export function validateLibrary(library) {
-    for (const [id, resource] of Object.entries(library?.resources ?? {})) VALIDATORS[resource?.kind]?.(resource, `${library.library_id}:${id}`);
+export function validateLibrary(library, { skip = null } = {}) {
+    for (const [id, resource] of Object.entries(library?.resources ?? {})) if (!skip?.(resource)) VALIDATORS[resource?.kind]?.(resource, `${library.library_id}:${id}`);
     return library;
+}
+/** Validates a registered library's resources as the registry resolved them (their `extends` and `use` filled in); `only(local_id)` picks which. Returns the registry. */
+export function validateRegistered(registry, library_id, { only = null } = {}) {
+    for (const id of registry.listResources()) if (id.startsWith(`${library_id}:`) && (!only || only(id.slice(library_id.length + 1)))) { const resource = registry.getResource(id); VALIDATORS[resource.kind]?.(resource, id); }
+    return registry;
 }
 
 /** A registry's UI screens, ready for ui.define (each without its kind), in library order. */

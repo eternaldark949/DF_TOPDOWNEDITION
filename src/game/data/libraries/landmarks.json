@@ -1,6 +1,8 @@
 {
  "library_id": "landmarks",
  "resources": {
+  "cozy_cafe_colours": {"kind": "part", "values": {"brick": "#6a3426", "brick_hi": "#7d4130", "brick_lo": "#43201a", "mortar": "rgba(232, 190, 140, 0.16)", "cream": "#efdcb6", "wood": "#3a2116", "glass": "#2a1b14", "stripe_a": "#e2902c", "stripe_b": "#f1e0bd", "roof_s": "#6c3e2d", "roof_n": "#3d241b", "roof_e": "#55301f", "roof_w": "#4b2b1e", "ridge": "#2a1711", "deck": "#6f4a31", "deck_lo": "#563723", "leaf": "#4f7d43", "leaf_hi": "#77a25d", "lit": 0.65, "shop_lit": 0.9}},
+  "silver_queen_colours": {"kind": "part", "values": {"stone": "#a4a0ae", "stone_mid": "#96919f", "stone_lo": "#7a7489", "stone_lt": "#aeabb8", "stone_hi": "#cac7d4", "trim": "#b6b3c0", "groove": "rgba(70, 60, 100, 0.3)", "char": "#2c2a36", "char_hi": "#45424f", "silver": "#a3a0b2", "silver_hi": "#d2cfdd", "silver_lo": "#6c6982", "iron": "#1b1922", "glass": "#2a3a42", "frame": "#17151e", "warm": "#ffcf8a", "violet": "#c8b4ff", "ledge": "#b49cff", "glass_lo": "#1b262c", "lit_hi": "#c98361", "lit_mid": "#e9a775", "lit_lo": "#f6c483", "lit": 0.35, "lobby_lit": 0.75}},
   "sq_stone": {
    "kind": "material",
    "fill": "#a4a0ae"
@@ -65,32 +67,7 @@
    "look": {
     "layer": 1,
     "lean": 1.5,
-    "values": {
-     "stone": "#a4a0ae",
-     "stone_mid": "#96919f",
-     "stone_lo": "#7a7489",
-     "stone_lt": "#aeabb8",
-     "stone_hi": "#cac7d4",
-     "trim": "#b6b3c0",
-     "groove": "rgba(70, 60, 100, 0.3)",
-     "char": "#2c2a36",
-     "char_hi": "#45424f",
-     "silver": "#a3a0b2",
-     "silver_hi": "#d2cfdd",
-     "silver_lo": "#6c6982",
-     "iron": "#1b1922",
-     "glass": "#2a3a42",
-     "frame": "#17151e",
-     "warm": "#ffcf8a",
-     "violet": "#c8b4ff",
-     "ledge": "#b49cff",
-     "glass_lo": "#1b262c",
-     "lit_hi": "#c98361",
-     "lit_mid": "#e9a775",
-     "lit_lo": "#f6c483",
-     "lit": 0.35,
-     "lobby_lit": 0.75
-    }
+    "use": "silver_queen_colours"
    },
    "data": {
     "label": "Silver Queen Apts"
@@ -25918,32 +25895,7 @@
    ],
    "look": {
     "layer": -60,
-    "values": {
-     "stone": "#a4a0ae",
-     "stone_mid": "#96919f",
-     "stone_lo": "#7a7489",
-     "stone_lt": "#aeabb8",
-     "stone_hi": "#cac7d4",
-     "trim": "#b6b3c0",
-     "groove": "rgba(70, 60, 100, 0.3)",
-     "char": "#2c2a36",
-     "char_hi": "#45424f",
-     "silver": "#a3a0b2",
-     "silver_hi": "#d2cfdd",
-     "silver_lo": "#6c6982",
-     "iron": "#1b1922",
-     "glass": "#2a3a42",
-     "frame": "#17151e",
-     "warm": "#ffcf8a",
-     "violet": "#c8b4ff",
-     "ledge": "#b49cff",
-     "glass_lo": "#1b262c",
-     "lit_hi": "#c98361",
-     "lit_mid": "#e9a775",
-     "lit_lo": "#f6c483",
-     "lit": 0.35,
-     "lobby_lit": 0.75
-    }
+    "use": "silver_queen_colours"
    },
    "components": [
     {
@@ -64328,28 +64280,7 @@
    "look": {
     "layer": 1,
     "lean": 1.5,
-    "values": {
-     "brick": "#6a3426",
-     "brick_hi": "#7d4130",
-     "brick_lo": "#43201a",
-     "mortar": "rgba(232, 190, 140, 0.16)",
-     "cream": "#efdcb6",
-     "wood": "#3a2116",
-     "glass": "#2a1b14",
-     "stripe_a": "#e2902c",
-     "stripe_b": "#f1e0bd",
-     "roof_s": "#6c3e2d",
-     "roof_n": "#3d241b",
-     "roof_e": "#55301f",
-     "roof_w": "#4b2b1e",
-     "ridge": "#2a1711",
-     "deck": "#6f4a31",
-     "deck_lo": "#563723",
-     "leaf": "#4f7d43",
-     "leaf_hi": "#77a25d",
-     "lit": 0.65,
-     "shop_lit": 0.9
-    }
+    "use": "cozy_cafe_colours"
    },
    "scale": [
     2.5,
@@ -64361,28 +64292,7 @@
    "kind": "decoration",
    "look": {
     "layer": -60,
-    "values": {
-     "brick": "#6a3426",
-     "brick_hi": "#7d4130",
-     "brick_lo": "#43201a",
-     "mortar": "rgba(232, 190, 140, 0.16)",
-     "cream": "#efdcb6",
-     "wood": "#3a2116",
-     "glass": "#2a1b14",
-     "stripe_a": "#e2902c",
-     "stripe_b": "#f1e0bd",
-     "roof_s": "#6c3e2d",
-     "roof_n": "#3d241b",
-     "roof_e": "#55301f",
-     "roof_w": "#4b2b1e",
-     "ridge": "#2a1711",
-     "deck": "#6f4a31",
-     "deck_lo": "#563723",
-     "leaf": "#4f7d43",
-     "leaf_hi": "#77a25d",
-     "lit": 0.65,
-     "shop_lit": 0.9
-    }
+    "use": "cozy_cafe_colours"
    },
    "components": [
     {
