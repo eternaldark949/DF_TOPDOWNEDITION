@@ -91,6 +91,26 @@ export class frameProfiler {
         }
     }
 
+    // The display reads a small aggregate without copying the entire history or
+    // adding nested work twice. An absent operation costs zero for that sample.
+    summary(limit = 30, after = 0) {
+        if (!Number.isSafeInteger(limit) || limit < 1) throw new RangeError('Expected a positive sample limit');
+        const totals = new Map();
+        let count = 0, duration = 0;
+        for (let i = this.#frames.length - 1; i >= 0 && count < limit; i--) {
+            const sample = this.#frames[i];
+            if (sample.frame <= after) break;
+            count++;
+            duration += sample.duration_ms;
+            for (const [name, row] of Object.entries(sample.operations)) {
+                totals.set(name, (totals.get(name) ?? 0) + row.self_ms);
+            }
+        }
+        const rows = Array.from(totals, ([name, ms]) => ({ name, self_ms: ms / count }));
+        rows.sort((a, b) => b.self_ms - a.self_ms);
+        return { count, duration_ms: count ? duration / count : 0, rows, frame: this.#number };
+    }
+
     history() { return structuredClone(this.#frames); }
     clear() { this.#frames.length = 0; }
 }

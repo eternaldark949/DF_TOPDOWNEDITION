@@ -51,3 +51,18 @@ test('failed frames propagate errors without leaking scopes', () => {
     assert.equal(p.history().length, 1);
     assert.equal(p.history()[0].operations.ok.count, 1);
 });
+
+test('HUD summary ranks self time across frames, including absent operations', () => {
+    let t = 0;
+    const p = new frameProfiler({ enabled: true }, () => t);
+    p.frame(() => p.measure('outer', () => {
+        t++;
+        p.measure('inner', () => t += 6);
+    }));
+    p.frame(() => p.measure('outer', () => t += 3));
+    assert.deepEqual(p.summary(), { count: 2, frame: 2, duration_ms: 5,
+        rows: [{ name: 'inner', self_ms: 3 }, { name: 'outer', self_ms: 2 }] });
+    assert.deepEqual(p.summary(1), p.summary(30, 1));
+    assert.equal(p.summary(30, 2).count, 0);
+    assert.throws(() => p.summary(0), RangeError);
+});

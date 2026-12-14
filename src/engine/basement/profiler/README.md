@@ -1,5 +1,16 @@
 # Frame profiler
 
+In the preview, open **Settings → Profiler** and choose **Compact** or **Full**.
+Drag the numbers or graph with a mouse or finger. The arrow shows or hides
+the scrollable breakdown. Choose **Off** in Settings to close the panel.
+The preview keeps its mode and position in local storage when available.
+
+FPS and milliseconds use the last 30 frame intervals from the Lobby, including
+display waits. The graph shows 48 intervals with a 60 FPS guide. Full mode
+refreshes the ranked rows every 300 ms. `summary(30)` averages frame work
+and operation self times over the last 30 recorded frames, counting a missing
+operation as zero. The three most expensive rows are gold.
+
 Each engine exposes a profiler at `engine.basement.profiler`. It starts disabled.
 For example, in the built preview's developer console, run
 
