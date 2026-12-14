@@ -511,7 +511,15 @@ test('the HUD profiler folds, drags and stays reachable after a reload and a res
         await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 38, y: 80 }] });
         await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
         await page.waitForFunction(() => document.querySelector('.dev-prof').getBoundingClientRect().left < 25);
-        await fold.tap();
+        // Dropped where the finger let go: the position is kept, and the panel has stopped moving before the next tap.
+        await page.waitForFunction(() => (preview.ui.getValue('profiler_position')?.[0] ?? 99) < 25);
+        await page.waitForFunction(() => new Promise(done => { const a = document.querySelector('.dev-prof').getBoundingClientRect();
+            requestAnimationFrame(() => requestAnimationFrame(() => { const b = document.querySelector('.dev-prof').getBoundingClientRect(); done(a.left === b.left && a.top === b.top); })); }));
+        // A finger's tap on the fold (as the drag was made), opening the panel in full.
+        const tip = await fold.boundingBox(), [tx, ty] = [tip.x + tip.width / 2, tip.y + tip.height / 2];
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: tx, y: ty }] });
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await page.waitForFunction(() => preview.ui.getValue('options.profiler') === 'full');
         await panel.locator('.ui-chart-row').first().waitFor();
         await page.evaluate(() => { preview.ui.setValue('options.profiler', 'off'); });
         await panel.waitFor({ state: 'hidden' });

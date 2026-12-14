@@ -1,6 +1,6 @@
 // Her driving on the engine with the game's own data: she gets into a car beside her and out of it, the keys and
-// the stick drive it as classic's did, a car taken off the street leaves its traffic, and her own car waits on its
-// map where she left it.
+// the stick drive it as classic's did, and a car taken off the street leaves its traffic. (Her own car, a car on its
+// map like the rest: cars.test.mjs.)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -13,7 +13,7 @@ const read = name => JSON.parse(readFileSync(new URL(`../../data/libraries/${nam
 async function lot({ released = null } = {}) {
     const registry = createEngineRegistry({ libraries: ['traffic', 'driving', 'sounds'].map(read) });
     const engine = new gameEngine({ asset_library: registry, schedule_frame: null, ui: false });
-    engine.registerLevel('lot', class extends gameLevel {}); engine.registerLevel('sdc', class extends gameLevel {});
+    engine.registerLevel('lot', class extends gameLevel {});
     await engine.loadLevel('lot'); engine.start();
     const her = engine.createEntity({ kind: 'character', position: [0, -100], collision_shape: { shape_type: 'circle', radius: 12 } }, { lifetime: 'session' });
     const drive = driving({ engine, entity: her, agents: () => ({ release: car => (released?.push(car), car) }) });
@@ -78,22 +78,6 @@ test('a stick behind a standing car backs it up, its tail toward the stick, with
     assert.ok(car.motor.getSpeed() < -200, `backing up (${car.motor.getSpeed()})`);
     const tail = Math.atan2(Math.sin(car.rotation + Math.PI - toward), Math.cos(car.rotation + Math.PI - toward));
     assert.ok(Math.abs(tail) < .25, `its tail on the stick (${tail})`);
-    engine.dispose();
-});
-
-test('her own car waits on its map, where she left it', async () => {
-    const { engine, drive } = await lot();
-    await engine.loadLevel('sdc');
-    const own = drive.own_car;
-    assert.ok(own && own.get('own_car'));
-    assert.deepEqual(own.position, read('driving').resources.drive.own_car.at);
-    drive.enter(own); drive.drive({ move: [0, -1] });
-    for (let i = 0; i < 60; i++) { drive.drive({ move: [0, -1] }); engine.updateState(); }
-    const there = [...own.position];
-    await engine.loadLevel('lot');
-    assert.ok(!drive.driving, 'a map left ends the drive');
-    await engine.loadLevel('sdc');
-    assert.ok(Math.hypot(drive.own_car.position[0] - there[0], drive.own_car.position[1] - there[1]) < 60, 'back where she left it');
     engine.dispose();
 });
 
