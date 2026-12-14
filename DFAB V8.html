@@ -5796,7 +5796,7 @@
         </defs>
     </svg>
     <script type="text/dfab" data-src="@build" data-cost="1">
-        const DFAB_BUILD = 'b5c58dc0ca01';
+        const DFAB_BUILD = 'f46e2ce42046';
     </script>
     <script type="text/dfab" data-src="basement/frame-clock.js" data-cost="33">
         // ===== LV0 BASEMENT =====
@@ -52726,9 +52726,9 @@ function createNeuralSystemsTiered(x, y, config = {}) {
             if (g.zen) { [tX, tY] = ZenArt.glowAt(g.zen, 'tail', L, W); [hX, hY] = ZenArt.glowAt(g.zen, 'head', L, W); }
             for (const s of [-1, 1]) drawGlow(ctx, tX, s * tY, brake ? 15 : 10, rev ? '#fff4f8' : '#ff2848');
             if (g.hearse && g.C.slab) drawGlow(ctx, -L / 2 - 2.5, 0, brake ? 13 : 8, rev ? '#fff4f8' : '#ff2848');    // the hooded slab
-            if (v._lod === 1) { ctx.restore(); return; }                   // far away: just the tail lights
             ctx.globalAlpha = a * 0.5;
             for (const s of [-1, 1]) drawGlow(ctx, hX, s * hY, 10, v.headlightColor || '#ffffaa');
+            if (v._lod === 1) { ctx.restore(); return; } // Keep lamp glow at every distance, skip distant glare.
             const sig = g.hearse && _coachSignal(v);
             if (sig) {
                 ctx.globalAlpha = a * 0.7;
@@ -93425,7 +93425,7 @@ engineMixin({
             },
         });
     </script>
-    <script type="text/dfab" data-src="engine/lighting.js" data-cost="593">
+    <script type="text/dfab" data-src="engine/lighting.js" data-cost="595">
         // Shared immutable falloff tables; softArea only reads these stops.
         const HOLE_AREA = [[0, 'rgba(255,255,255,1)'], [0.5, 'rgba(255,255,255,0.9)'], [1, 'rgba(255,255,255,0)']];
         const HOLE_AREA_SOFT = [[0, 'rgba(255,255,255,1)'], [0.3, 'rgba(255,255,255,0.85)'], [0.7, 'rgba(255,255,255,0.35)'], [1, 'rgba(255,255,255,0)']];   // long, gentle edge
@@ -93974,7 +93974,7 @@ engineMixin({
                     lc.fillStyle = 'rgba(255, 50, 0, 0.4)'; lc.fill();
                 }
             
-                // Headlights: the player's car, hers standing with the lights left on, up to six in traffic, bumper cars
+                // Headlights: the player's car, hers standing with the lights left on, traffic, bumper cars
                 const beams = scratch.beams;
                 const beamOf = (owner, stat, color, haze) => {
                     const off = owner.length / 2;
@@ -93984,16 +93984,17 @@ engineMixin({
                     b.L = stat * 6; b.W = stat * 1.5; b.color = color; b.haze = haze;
                 };
                 if (this.isDriving || (this.car && this.car.forceLights)) beamOf(this.car, this.car.lightRange || 60, this.car.headlightColor || '#ffffdd', this.isDriving ? 1 : 0);
+                // Radius from the bumper to the far corner of a 240 by 120 traffic beam.
+                const trafficReach = Math.hypot(240, 60);
                 for (const v of this.parkedCars(scratch.parked)) {
-                    if ((v === this.car && v.forceLights) || !carLampsOn(v) || !inView(v.x, v.y, 260)) continue;
+                    if ((v === this.car && v.forceLights) || !carLampsOn(v) || !inView(v.x, v.y, v.length / 2 + trafficReach)) continue;
                     beamOf(v, 40, v.headlightColor || '#ffffee', 0.7);
                 }
                 if (this.traffic && this.traffic.vehicles) {
-                    let n = 0;
-                    for (let i = 0; i < this.traffic.vehicles.length && n < 6; i++) {
+                    for (let i = 0; i < this.traffic.vehicles.length; i++) {
                         const v = this.traffic.vehicles[i];
-                        if (!v.visible || v.dead || v === this.car || !inView(v.x, v.y, 260)) continue;
-                        n++; beamOf(v, 40, v.headlightColor || '#ffffee', 0.7);
+                        if (!v.visible || v.dead || v === this.car || !inView(v.x, v.y, v.length / 2 + trafficReach)) continue;
+                        beamOf(v, 40, v.headlightColor || '#ffffee', 0.7);
                     }
                 }
                 if (this.bumperMinigame && this.bumperMinigame.active) {

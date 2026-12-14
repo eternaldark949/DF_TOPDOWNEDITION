@@ -649,9 +649,9 @@
             if (g.zen) { [tX, tY] = ZenArt.glowAt(g.zen, 'tail', L, W); [hX, hY] = ZenArt.glowAt(g.zen, 'head', L, W); }
             for (const s of [-1, 1]) drawGlow(ctx, tX, s * tY, brake ? 15 : 10, rev ? '#fff4f8' : '#ff2848');
             if (g.hearse && g.C.slab) drawGlow(ctx, -L / 2 - 2.5, 0, brake ? 13 : 8, rev ? '#fff4f8' : '#ff2848');    // the hooded slab
-            if (v._lod === 1) { ctx.restore(); return; }                   // far away: just the tail lights
             ctx.globalAlpha = a * 0.5;
             for (const s of [-1, 1]) drawGlow(ctx, hX, s * hY, 10, v.headlightColor || '#ffffaa');
+            if (v._lod === 1) { ctx.restore(); return; } // Keep lamp glow at every distance, skip distant glare.
             const sig = g.hearse && _coachSignal(v);
             if (sig) {
                 ctx.globalAlpha = a * 0.7;

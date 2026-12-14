@@ -546,7 +546,7 @@
                     lc.fillStyle = 'rgba(255, 50, 0, 0.4)'; lc.fill();
                 }
             
-                // Headlights: the player's car, hers standing with the lights left on, up to six in traffic, bumper cars
+                // Headlights: the player's car, hers standing with the lights left on, traffic, bumper cars
                 const beams = scratch.beams;
                 const beamOf = (owner, stat, color, haze) => {
                     const off = owner.length / 2;
@@ -556,16 +556,17 @@
                     b.L = stat * 6; b.W = stat * 1.5; b.color = color; b.haze = haze;
                 };
                 if (this.isDriving || (this.car && this.car.forceLights)) beamOf(this.car, this.car.lightRange || 60, this.car.headlightColor || '#ffffdd', this.isDriving ? 1 : 0);
+                // Radius from the bumper to the far corner of a 240 by 120 traffic beam.
+                const trafficReach = Math.hypot(240, 60);
                 for (const v of this.parkedCars(scratch.parked)) {
-                    if ((v === this.car && v.forceLights) || !carLampsOn(v) || !inView(v.x, v.y, 260)) continue;
+                    if ((v === this.car && v.forceLights) || !carLampsOn(v) || !inView(v.x, v.y, v.length / 2 + trafficReach)) continue;
                     beamOf(v, 40, v.headlightColor || '#ffffee', 0.7);
                 }
                 if (this.traffic && this.traffic.vehicles) {
-                    let n = 0;
-                    for (let i = 0; i < this.traffic.vehicles.length && n < 6; i++) {
+                    for (let i = 0; i < this.traffic.vehicles.length; i++) {
                         const v = this.traffic.vehicles[i];
-                        if (!v.visible || v.dead || v === this.car || !inView(v.x, v.y, 260)) continue;
-                        n++; beamOf(v, 40, v.headlightColor || '#ffffee', 0.7);
+                        if (!v.visible || v.dead || v === this.car || !inView(v.x, v.y, v.length / 2 + trafficReach)) continue;
+                        beamOf(v, 40, v.headlightColor || '#ffffee', 0.7);
                     }
                 }
                 if (this.bumperMinigame && this.bumperMinigame.active) {
