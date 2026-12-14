@@ -2,6 +2,9 @@
   "library_id": "neural_sys_interior",
   "description": "Neural Systems — Identity Atelier: the map, its floor textures and materials. Its furniture is still to be built as data.",
   "resources": {
+    "people": {"kind": "people", "placements": [
+      {"cast": "prisma", "at": [500, 170], "face": 1.570796}
+    ]},
     "map": {
       "kind": "map",
       "audio": {"reverb": "sounds:reverb_room", "footsteps": "sounds:footsteps", "floor": "wood"},
