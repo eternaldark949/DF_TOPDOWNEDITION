@@ -64,7 +64,13 @@ are the source; edit them, not the classic data.
   2.5 times about its origin by `sdc_scale.py` (kept with the project's tools) so it is at real size against people: 33000
   across (660 m), lanes 3 m, a block about 58 m, pavements 2 m on an ordinary street (three people abreast) and 3.75 m downtown: along the three-lane boulevards (Crimson Blvd, Gridlock Ln, Southern Pkwy, Velvet and Meridian Ave), round the central blocks between Velvet and Meridian, and round a landmark's block (the blocks grow to meet a narrow pavement, the crossings at its ends 2.5 m wide, laid by `narrow_pavements.py` kept with the project's tools); small things laid on the ground (manholes, drains,
   puddles) move with it but keep their size, and its walkers' and cars' distances (`agents`: `near`, `far`, `gone`, `trip`,
-  the counts, a car's `gap` and `spacing` and speed, a walker's `spread`) grew with it: `streets`
+  the counts, a car's `gap` and `spacing` and speed, a walker's `spread`) grew with it, then were drawn in so street life
+  stays round the player (`near` 900, `far` 1900, `gone` 3200, a trip 700 to 4500 long, 50 people and 24 moving cars).
+  Its ordinary two-lane-a-side streets park at the kerb (a road's `parking: true`, its `lanes` then 1 a side, laid once by
+  `parking.mjs` kept with the project's tools): the kerb lane's dashes become a solid `road_edge` line with a tick between
+  each 6 m bay, bays stop 5 m short of a junction and skip the landmarks' frontages, and about six bays in ten hold a
+  parked sedan, SUV or sports car (placements of the traffic templates in the `agents` profiles' paints, facing the
+  traffic beside them); the boulevards keep every lane moving. `streets`
   (each road's outline, lanes, lane width and `stops`, its centre line with the normal at each point; the junctions), `blocks`
   (blocks, parks, the graveyard), `pavements`, `crosswalks` and the park `pools`. Its floor is drawn from `city.json` the classic
   way: each block's grounds (moss over loam, scattered blooms and flower meadows where the block's noise runs high, running-bond
