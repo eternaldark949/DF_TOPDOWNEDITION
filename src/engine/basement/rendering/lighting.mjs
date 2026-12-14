@@ -3,7 +3,7 @@
 // the dark (a tint over the bounds), areas where the dark is thinner (a lit room, an open sky), each
 // light's cut (its reach, shadowed by an optional visibility polygon), then each light's colour, added.
 // Draw it over the finished scene at the dark's strength (a layer pass in the frame, which every backend draws).
-import {artScene,rect,polygon,circle,radial,linear} from './art.mjs';
+import {artScene,rect,polygon,circle,radial,linear,rgba} from './art.mjs';
 import {viewAhead} from './camera.mjs';
 import {inverse} from './values.mjs';
 import {flattenGeometry,pathBounds} from './paths.mjs';
@@ -129,6 +129,8 @@ export function entityLights(body,{pose=null,view=null,clock=null}={}){
         // (what casts its shadow, for renderSystem.setLightShadows: its `shadows` and where it stands on the ground, before any lean)
         if(shadows!==undefined&&shadows!==null){out.shadows=shadows;out.origin=ground;out.at_height=height;}
         for(const k of ['color'])if(out[k]!==undefined)out[k]=read(out[k]);
+        // (a glow stop's colour may be a "$name" look value too, and a third number its alpha: [offset, colour, alpha])
+        if(out.glow_stops?.some(([,col,al])=>al!==undefined||(typeof col==='string'&&col.startsWith('$'))))out.glow_stops=out.glow_stops.map(([o,col,al])=>{const v=read(col)??'#ffffff';return [o,al===undefined?v:rgba(v,al)];});
         if(out.color===null)delete out.color;if(out.intensity===null)delete out.intensity;if(out.glow===null)delete out.glow;
         validLight(out,i);return out;
     });
