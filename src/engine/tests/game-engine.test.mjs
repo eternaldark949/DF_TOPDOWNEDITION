@@ -454,3 +454,28 @@ test('slow motion eases in, holds, eases back out on real time, stands still whi
  assert.throws(()=>e.slowTime(0));assert.throws(()=>e.slowTime(.5,{seconds:-1}));
  void end;e.dispose();
 });
+
+test('Lobby samples accepted frames with individual system hooks and nested Basement work', async () => {
+    const e = await ready({ clock: { STEP_BUDGET_MS: 0 }, profiler: { enabled: true } });
+    const { profiler, physics } = e.basement;
+    e.registerSystem('probe', { beforePhysics() {
+        physics.navigation.findPath({ from: [0, 0], to: [10, 0], radius: 2 });
+    } });
+    e.start();
+    const clock = e.lobby.clock;
+    clock.accumulator = clock.loop_config.STEP_MS * 2;
+    clock.runEngine();
+    const [frame] = profiler.history();
+    assert.equal(frame.operations['lobby.simulation'].count, 2);
+    assert.equal(frame.operations['physics.step'].count, 2);
+    assert.ok(frame.operations['physics.collisions'].count >= 2);
+    assert.equal(frame.operations['systems.probe.beforePhysics'].count, 2);
+    assert.equal(frame.operations['navigation.findPath'].count, 2);
+    assert.equal(frame.operations['lobby.render'].count, 1);
+    assert.equal(frame.operations['rendering.looks'].count, 1);
+    clock.plugIn({ frameRateLimit: () => 30 });
+    clock.next_draw_due = Infinity;
+    clock.runEngine();
+    assert.equal(profiler.history().length, 1);
+    e.dispose();
+});

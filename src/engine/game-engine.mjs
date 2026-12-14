@@ -2,6 +2,7 @@
 // The game engine: every level plugged in through one jack each. `engine.basement` (systems and operations),
 // `engine.lobby` (the game loop), `engine.directory` (the data), `engine.penthouse` (prefabs) and
 // `engine.game` (the services a game plugs in). Lifecycle contexts carry the same jacks.
+import { frameProfiler } from './basement/profiler/index.mjs';
 import { physicsSystem } from './basement/physics/index.mjs';
 import { controlSystem } from './basement/controls/index.mjs';
 import { cameraSystem, renderSystem, canvasRenderer, recordingRenderer, webglRenderer } from './basement/rendering/index.mjs';
@@ -27,12 +28,13 @@ const PENTHOUSE = Object.freeze({ humanoid, objectPacket, createObject });
 export class gameEngine {
     #authority = Symbol('runtime simulation clock'); #basement; #directory; #penthouse; #game; #loop;
 
-    constructor({ asset_library, physics = {}, controls = {}, camera = {}, clock = {}, time = {}, weather = {}, animation = {}, frame_clock, schedule_frame, cancel_frame, render = {}, render_target, ui = {}, audio = {}, saves = {}, services = {} } = {}) {
+    constructor({ asset_library, profiler = {}, physics = {}, controls = {}, camera = {}, clock = {}, time = {}, weather = {}, animation = {}, frame_clock, schedule_frame, cancel_frame, render = {}, render_target, ui = {}, audio = {}, saves = {}, services = {} } = {}) {
         if (!services || typeof services !== 'object' || Array.isArray(services) || Object.keys(services).some(key => ['__proto__','constructor','prototype'].includes(key))) throw new TypeError('Game services are a plain object of named services');
         if (render_target !== undefined) throw new TypeError('Mount a renderer surface through basement.render.setRenderer; render hooks receive a frame');
         if (Object.hasOwn(physics, 'step_authority') || Object.hasOwn(physics, 'asset_library')) throw new TypeError('The runtime owns physics authority and its asset library');
         if (controls.auto_update) throw new TypeError('The runtime owns control polling');
-        const world = new physicsSystem({ ...physics, asset_library, step_authority: this.#authority });
+        const timings = new frameProfiler(profiler);
+        const world = new physicsSystem({ ...physics, profiler: timings, asset_library, step_authority: this.#authority });
         const view = new cameraSystem(camera), input = new controlSystem({ ...controls, auto_update: false });
         const draw = new renderSystem({ physics_system: world, camera: view, create_surface: render.create_surface ?? null })
             .registerRenderer('canvas', canvasRenderer).registerRenderer('webgl', webglRenderer).registerRenderer('recording', recordingRenderer);
@@ -53,7 +55,7 @@ export class gameEngine {
         const sound = new audioSystem({ source: asset_library ?? null, levels: audio.levels ?? {}, duck: audio.duck ?? [.3, 2], backend: audio.backend ?? null });
         // The save service: one envelope of every section the game and its systems keep (basement/saves).
         const kept = new saveSystem(saves);
-        this.#basement = Object.freeze({ physics: world, elements: world.elements, rigs: world.rigs, motion: world.motion,
+        this.#basement = Object.freeze({ profiler: timings, physics: world, elements: world.elements, rigs: world.rigs, motion: world.motion,
             traffic: world.traffic, controls: input, camera: view, render: draw, ui: screens, audio: sound, saves: kept, damage: new damageSystem({ physics: world }), decals: new decalSystem({ physics: world }), units: UNITS });
         this.#directory = Object.freeze({ ...DIRECTORY, assets: world.elements.asset_library });
         this.#penthouse = Object.freeze({ ...PENTHOUSE });

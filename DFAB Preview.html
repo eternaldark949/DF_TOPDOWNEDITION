@@ -80,6 +80,106 @@ body.no-bar .bar, body.no-bar #help { display: none; }
 const __defs = {}, __cache = {};
 const __req = id => { if (__cache[id]) return __cache[id]; const exports = __cache[id] = {}; __defs[id](exports, __req); return exports; };
 const __from = (exports, source, names) => { for (const [local, name] of names) Object.defineProperty(exports, name, { get: () => source[local], enumerable: true }); };
+__defs["src/engine/basement/profiler/index.mjs"] = function (__exports, __req) {
+Object.defineProperties(__exports, { "frameProfiler": { get: () => frameProfiler, enumerable: true } });
+// ===== LV0 BASEMENT =====
+// Synchronous CPU timings. Each engine owns its samples and its stack of nested operations.
+class frameProfiler {
+    #now;
+    #options = { enabled: false, sample_every: 1, history_frames: 120, operations: {} };
+    #frames = [];
+    #number = 0;
+    #default_on = true;
+    #until_sample = 0;
+    #current = null;
+    #parent = null;
+
+    constructor(options = {}, now = () => performance.now()) {
+        this.#now = now;
+        this.configure(options);
+    }
+
+    get enabled() { return this.#options.enabled; }
+    get recording() { return this.#current !== null; }
+
+    configure(options) {
+        if (this.recording) throw new Error('Configure profiling between frames');
+        const next = { ...this.#options, ...options };
+        for (const key of Object.keys(options)) {
+            if (!Object.hasOwn(this.#options, key)) throw new TypeError('Unknown profiler option: ' + key);
+        }
+        if (typeof next.enabled !== 'boolean') throw new TypeError('enabled must be boolean');
+        for (const key of ['sample_every', 'history_frames']) {
+            if (!Number.isSafeInteger(next[key]) || next[key] < 1) throw new RangeError(key + ' must be a positive integer');
+        }
+        const rules = next.operations;
+        if (!rules || typeof rules !== 'object' || Array.isArray(rules)) throw new TypeError('Expected operation switches');
+        for (const [key, value] of Object.entries(rules)) {
+            if (!/^(?:[^.*]+\.)*(?:[^.*]+|\*)$/.test(key) || typeof value !== 'boolean') throw new TypeError('Invalid operation switch: ' + key);
+        }
+        this.#options = { ...next, operations: { ...rules } };
+        this.#frames = this.#frames.slice(-next.history_frames);
+        this.#until_sample = 0;
+        this.#default_on = rules["*"] ?? Object.keys(rules).length === 0;
+    }
+
+    #selected(name) {
+        const rules = this.#options.operations;
+        if (Object.hasOwn(rules, name)) return rules[name];
+        for (let i = name.lastIndexOf('.'); i > 0; i = name.lastIndexOf('.', i - 1)) {
+            const group = name.slice(0, i) + '.*';
+            if (Object.hasOwn(rules, group)) return rules[group];
+        }
+        return this.#default_on;
+    }
+
+    // A failed frame is discarded. The next frame always starts with an empty stack.
+    frame(run) {
+        if (this.recording) throw new Error('Profiler frames cannot nest');
+        if (!this.enabled) return run();
+        this.#number++;
+        if (this.#until_sample > 0) { this.#until_sample--; return run(); }
+        this.#until_sample = this.#options.sample_every - 1;
+        const start = this.#now(), operations = Object.create(null);
+        this.#current = operations;
+        try {
+            const result = run();
+            const duration_ms = this.#now() - start;
+            for (const row of Object.values(operations)) {
+                row.average_ms = row.total_ms / row.count;
+                row.frame_percent = duration_ms ? 100 * row.self_ms / duration_ms : 0;
+            }
+            this.#frames.push({ frame: this.#number, duration_ms, operations });
+            if (this.#frames.length > this.#options.history_frames) this.#frames.shift();
+            return result;
+        } finally {
+            this.#current = null;
+        }
+    }
+
+    measure(name, run) {
+        if (!this.recording || !this.#selected(name)) return run();
+        const parent = this.#parent, span = { children_ms: 0 };
+        this.#parent = span;
+        const start = this.#now();
+        try { return run(); }
+        finally {
+            const elapsed = this.#now() - start;
+            this.#parent = parent;
+            if (parent) parent.children_ms += elapsed;
+            const row = this.#current[name] ??= { count: 0, total_ms: 0, self_ms: 0, peak_ms: 0 };
+            row.count++;
+            row.total_ms += elapsed;
+            row.self_ms += elapsed - span.children_ms;
+            row.peak_ms = Math.max(row.peak_ms, elapsed);
+        }
+    }
+
+    history() { return structuredClone(this.#frames); }
+    clear() { this.#frames.length = 0; }
+}
+
+};
 __defs["src/engine/basement/physics/core/values.mjs"] = function (__exports, __req) {
 Object.defineProperties(__exports, { "number": { get: () => number, enumerable: true }, "vector": { get: () => vector, enumerable: true }, "mask": { get: () => mask, enumerable: true }, "freeze": { get: () => freeze, enumerable: true }, "validBounds": { get: () => validBounds, enumerable: true }, "BODY_GROUP": { get: () => BODY_GROUP, enumerable: true }, "QUERY_GROUP": { get: () => QUERY_GROUP, enumerable: true }, "PHYSICS_TYPES": { get: () => PHYSICS_TYPES, enumerable: true }, "EPS": { get: () => EPS, enumerable: true }, "clamp": { get: () => clamp, enumerable: true }, "dot": { get: () => dot, enumerable: true }, "cross": { get: () => cross, enumerable: true }, "length": { get: () => length, enumerable: true }, "sub": { get: () => sub, enumerable: true }, "add": { get: () => add, enumerable: true }, "scale": { get: () => scale, enumerable: true }, "unit": { get: () => unit, enumerable: true }, "rotate": { get: () => rotate, enumerable: true }, "angleDelta": { get: () => angleDelta, enumerable: true }, "clone": { get: () => clone, enumerable: true }, "boundsMeet": { get: () => boundsMeet, enumerable: true }, "unionBounds": { get: () => unionBounds, enumerable: true } });
 // ===== LV0 BASEMENT =====
@@ -5465,7 +5565,9 @@ const DEFAULT_PROFILES = { walker: { layer: 'field' }, car: { layer: 'road', nea
 class navigationSystem {
     #world; #field; #planner; #profiles = new Map(); #memo = new Map();
     #stats = { path_requests: 0, path_reuses: 0, path_memo_hits: 0, goal_repairs: 0, navigate_requests: 0 };
-    constructor(world, { field, memo_size = 256 } = {}) {
+    #profiler;
+    constructor(world, { field, memo_size = 256 } = {}, profiler) {
+        this.#profiler = profiler;
         if (!world || typeof world._mutate !== 'function') throw new TypeError('Navigation requires its physicsSystem owner');
         if (world.navigation) throw new Error('The world already owns its navigation system');
         this.#world = world;
@@ -5502,6 +5604,10 @@ class navigationSystem {
      * still hold, or with only its last leg repaired when the goal moved slightly.
      */
     findPath(packet = {}) {
+        if (this.#profiler?.recording) return this.#profiler.measure('navigation.findPath', () => this.#findPath(packet));
+        return this.#findPath(packet);
+    }
+    #findPath(packet) {
         this.#stats.path_requests++;
         const world = this.#world, from = referencePosition(world, packet.from ?? packet.body), to = vector(packet.to, 'to');
         const cell = this.#field.cell_size;
@@ -5529,7 +5635,10 @@ class navigationSystem {
                 return this.#copy(memo, from);
             }
         }
-        const result = this.#planner.plan({ from, to, radius, max_nodes: packet.max_nodes, search_margin: packet.search_margin, allow_partial, smooth: packet.smooth !== false, heuristic_weight: packet.heuristic_weight });
+        const request = { from, to, radius, max_nodes: packet.max_nodes, search_margin: packet.search_margin, allow_partial, smooth: packet.smooth !== false, heuristic_weight: packet.heuristic_weight };
+        const result = this.#profiler?.recording
+            ? this.#profiler.measure('navigation.astar', () => this.#planner.plan(request))
+            : this.#planner.plan(request);
         if (!result) return null;
         Object.assign(result, { goal: [...to], radius, allow_partial, reused: false });
         if (key) { this.#memo.set(key, result); if (this.#memo.size > this.memo_size) this.#memo.delete(this.#memo.keys().next().value); }
@@ -5638,7 +5747,10 @@ class physicsSystem {
     #stepAuthority; #broadphaseEpoch=0; #candidateCache=null;
     #queries; #particles; #attachments; #projectilePolicies=new Set(); #lightChanges;
     #stats = { steps: 0, narrow_checks: 0, candidate_pairs: 0, active_movers: 0, spatial_sync_requests: 0, spatial_sync_skips: 0, bounds_calculations: 0, swept_bounds_calculations: 0, attachment_placements: 0, broadphase_builds: 0, broadphase_reuses: 0 };
-    constructor({ cell_size = 128, fixed_step = 1 / 60, gravity = [0, 0], floor = 0, solver_iterations = 6, sleep_speed = 0.05, sleep_delay = 0.5, asset_library, step_authority, navigation } = {}) {
+    #profiler;
+    get profiler() { return this.#profiler; }
+    constructor({ cell_size = 128, fixed_step = 1 / 60, gravity = [0, 0], floor = 0, solver_iterations = 6, sleep_speed = 0.05, sleep_delay = 0.5, asset_library, step_authority, navigation, profiler } = {}) {
+        this.#profiler = profiler;
         if (step_authority !== undefined && typeof step_authority !== 'symbol') throw new TypeError('step_authority must be a private Symbol');
         this.#stepAuthority = step_authority;
         Object.defineProperty(this, 'config', { value: freeze({ cell_size: number(cell_size, 'cell_size', 1), fixed_step: number(fixed_step, 'fixed_step', EPS, 0.1), gravity: gravityVector(gravity),
@@ -5652,7 +5764,7 @@ class physicsSystem {
         Object.defineProperty(this, 'tweens', { value: new tweenSystem(this), enumerable: true });
         Object.defineProperty(this, 'rigs', { value: new rigSystem(this), enumerable: true });
         Object.defineProperty(this, 'traffic', { value: new trafficController(this), enumerable: true });
-        Object.defineProperty(this, 'navigation', { value: new navigationSystem(this, navigation), enumerable: true });
+        Object.defineProperty(this, 'navigation', { value: new navigationSystem(this, navigation, profiler), enumerable: true });
         this.#attachments = new attachmentManager(this); this.#queries = new physicsQueries(this); this.#particles = new particlePhysics(this);
     }
     get simulation_tick() { return this.#tick; }
@@ -6075,6 +6187,10 @@ class physicsSystem {
         r.position = add(r.position, slide);
     }
     #collide(moving, iteration) {
+        if (this.#profiler?.recording) return this.#profiler.measure('physics.collisions', () => this.#resolveContacts(moving, iteration));
+        return this.#resolveContacts(moving, iteration);
+    }
+    #resolveContacts(moving, iteration) {
         let candidates;
         const revision=this.spatial_grid.revision,cache=this.#candidateCache;
         if(cache&&cache.revision===revision&&cache.epoch===this.#broadphaseEpoch){candidates=cache.pairs;this.#stats.broadphase_reuses++;}
@@ -6157,7 +6273,8 @@ class physicsSystem {
                 r.previous_elevation=r.elevation;
             }
             this.#attachments._capturePrevious(step_seconds); this.rigs._capturePrevious();
-            this.traffic._update();
+            if (this.#profiler?.recording) this.#profiler.measure('physics.traffic', () => this.traffic._update());
+            else this.traffic._update();
             this.#particles._beforeStep(step_seconds);
             for (const r of moving) {
                 r.motion_step = r.motor instanceof projectileMotor ? Math.min(step_seconds, Math.max(0, r.motor.remaining)) : step_seconds;
@@ -6214,9 +6331,11 @@ class physicsSystem {
                 } else r.sleep_time = 0;
                 this.#sync(r);
             }
-            this.rigs._update(step_seconds);
+            if (this.#profiler?.recording) this.#profiler.measure('physics.rigs', () => this.rigs._update(step_seconds));
+            else this.rigs._update(step_seconds);
             this.#attachments._syncAll();
-            this.#particles._update(step_seconds);
+            if (this.#profiler?.recording) this.#profiler.measure('physics.particles', () => this.#particles._update(step_seconds));
+            else this.#particles._update(step_seconds);
             for (const [key, packet] of this.#stepContacts) this._emit(this.#contacts.has(key) ? 'contactStay' : 'contactBegin', packet);
             for (const [key, packet] of this.#contacts) if (!this.#stepContacts.has(key)) this._emit('contactEnd', packet);
             this.#contacts = new Map(this.#stepContacts);
@@ -10595,12 +10714,21 @@ class renderSystem {
      */
     groundLights(blend=1,{margin=512}={}){this.visibleLights(blend,{margin});return this.#lightsMemo?.lights.filter(l=>l.ground!==undefined)??[];}
     visibleLights(blend=1,{margin=512}={}){
+        const profiler = this.#world.profiler;
+        if (profiler?.recording) return profiler.measure('rendering.lighting', () => this.#collectLights(blend, margin));
+        return this.#collectLights(blend, margin);
+    }
+    #collectLights(blend, margin){
         this.#live();const memo=this.#lightsMemo;
         if(this.#collecting&&memo&&memo.blend===blend&&memo.margin===margin)return memo.lights.filter(l=>l.ground===undefined);
         const view=this.heightViewAt(blend),out=[];
         for(const {entity} of this.getVisibleEntities({blend,margin},[]))if(entity&&(!this.#groupsOff.size||this.lightGroupOn(lightGroupOf(entity)))){
             const lights=entityLights(entity,{pose:entity.getRenderState?.(blend)??null,view,clock:this.#clock});
-            if(this.#shadows)lights.forEach((l,i)=>this.#shade(entity,i,l));
+            if (this.#shadows) {
+                const profiler = this.#world.profiler;
+                if (profiler?.recording) profiler.measure('rendering.shadows', () => lights.forEach((l,i)=>this.#shade(entity,i,l)));
+                else lights.forEach((l,i)=>this.#shade(entity,i,l));
+            }
             out.push(...lights);
         }
         this.#lightsMemo=this.#collecting?{blend,margin,lights:out}:null;
@@ -10792,7 +10920,9 @@ class renderSystem {
                     for(const need of requirements(draw,(id,types)=>this.#resource(id,types),this.#requirements))if(caps&&!caps.has(need))throw new Error(`Renderer capability unavailable: ${need}`);
                 }
             }
-            const result=this.#backend?.render(frame);if(result&&typeof result.then==='function'){Promise.resolve(result).catch(()=>{});throw new TypeError('Renderer.render must be synchronous');}
+            const profiler = this.#world.profiler;
+            const result = profiler?.recording ? profiler.measure('rendering.backend', () => this.#backend?.render(frame)) : this.#backend?.render(frame);
+            if(result&&typeof result.then==='function'){Promise.resolve(result).catch(()=>{});throw new TypeError('Renderer.render must be synchronous');}
             this.#last=frame;
             if(this.#backend&&this.#frameListeners.size){const event=Object.freeze({targets:Object.freeze([...new Set(frame.passes.map(pass=>pass.target_id).filter(id=>id!==null))])});for(const handler of this.#frameListeners)handler(event);}
             return frame.packet_count;
@@ -14616,7 +14746,8 @@ Object.defineProperties(__exports, { "levelLobby": { get: () => levelLobby, enum
 //   endFrame(steps, dropped_ms)            after drawing
 //   scheduleNextFrame(run)                 arm the next frame (default: requestAnimationFrame)
 class levelLobby {
-    constructor (loop_config, frame_clock) {
+    constructor (loop_config, frame_clock, profiler) {
+        this.profiler = profiler;
         this.loop_config = loop_config;          // read live every frame: { STEP_MS, MAX_FRAME_MS, MAX_STEPS, STEP_BUDGET_MS, GAME_SPEED }
         this.frame_clock = frame_clock;          // the Basement's frame clock (legacy/basement/frame-clock.js)
         this.jacks = {};
@@ -14665,6 +14796,12 @@ class levelLobby {
         } else {
             this.next_draw_due = undefined;
         }
+        if (this.profiler?.enabled) this.profiler.frame(() => this.#acceptedFrame(J, L));
+        else this.#acceptedFrame(J, L);
+        this.scheduleNextFrame();
+    }
+
+    #acceptedFrame(J, L) {
         if (J.acceptFrame) J.acceptFrame();
         if (this.frame_clock) this.frame_clock.stampFrame();   // real time of the frame being drawn
 
@@ -14713,7 +14850,6 @@ class levelLobby {
         // --- RENDER ---
         if (J.renderFrame) J.renderFrame(this.accumulator / step_ms);
         if (J.endFrame) J.endFrame(steps, dropped_ms);
-        this.scheduleNextFrame();
     }
 
     /** Does a step slot move the world right now? */
@@ -15147,12 +15283,14 @@ class gameLoop {
         const { rest_unseen = true, margin = 160, ...unknown } = animation ?? {};
         if (Object.keys(unknown).length || typeof rest_unseen !== 'boolean' || !(Number.isFinite(margin) && margin >= 0)) throw new TypeError('animation is {rest_unseen: true or false, margin: world units >= 0}');
         this.#rest = rest_unseen ? margin : null;
-        this.#clock = new levelLobby(Object.freeze(config), frame_clock);
+        this.#clock = new levelLobby(Object.freeze(config), frame_clock, jacks.basement.profiler);
         this.#time = time instanceof worldClock ? time : new worldClock(time);
         this.#weather = weather instanceof worldWeather ? weather : new worldWeather(weather);
         this.#clock.plugIn({ isRunning: () => this.running, isPaused: () => this.paused || !this.active_level,
             beginFrame: () => { if(this.paused || !this.active_level)this.#pollControls(); },
-            simulateStep: () => this.updateState(), renderFrame: blend => this.render(blend), timeScale: ms => this.#timeScale(ms),
+            simulateStep: () => this.updateState(),
+            renderFrame: blend => this.render(blend),
+            timeScale: ms => this.#timeScale(ms),
             scheduleNextFrame: () => this.#queueFrame() });
     }
     /**
@@ -15224,7 +15362,13 @@ class gameLoop {
     }
     #clean(cleanups, errors) { for (const cleanup of cleanups.splice(0).reverse()) attempt(errors, cleanup); }
     #callSystems(hook, ...args) {
-        for (const entry of this.#systems.values()) synchronous(entry.system[hook], entry.system, [entry.context, ...args]);
+        const profiler = this.#jacks.basement.profiler;
+        for (const entry of this.#systems.values()) {
+            const fn = entry.system[hook];
+            if (!fn) continue;
+            if (profiler?.recording) profiler.measure(`systems.${entry.system_id}.${hook}`, () => synchronous(fn, entry.system, [entry.context, ...args]));
+            else synchronous(fn, entry.system, [entry.context, ...args]);
+        }
     }
     registerLevel(level_id, Level) {
         this.#idle();
@@ -15237,7 +15381,7 @@ class gameLoop {
         if (typeof system_id !== 'string' || !system_id.trim() || !system || typeof system !== 'object') throw new TypeError('Register a system_id and system instance');
         if (this.#systems.has(system_id)) throw new Error(`System already registered: ${system_id}`);
         for (const name of hooks) if (system[name] !== undefined && typeof system[name] !== 'function') throw new TypeError(`Invalid system hook: ${name}`);
-        const cleanups = [], entry = { system, cleanups, context: this.#context(cleanups) };
+        const cleanups = [], entry = { system_id, system, cleanups, context: this.#context(cleanups) };
         this.#phase = 'registration';
         try {
             synchronous(system.attach, system, [entry.context]);
@@ -15332,6 +15476,10 @@ class gameLoop {
         return () => { const released=this.#pauses.delete(token);if(released&&!this.paused)this.#controls.clear();return released; };
     }
     updateState() {
+        const profiler = this.#jacks.basement.profiler;
+        return profiler?.recording ? profiler.measure('lobby.simulation', () => this.#updateState()) : this.#updateState();
+    }
+    #updateState() {
         this.#idle(); if (!this.running) return false;
         this.#pollControls();
         if (this.paused || !this.#active) return false;
@@ -15340,7 +15488,10 @@ class gameLoop {
             if (this.#rest !== null && this.#camera.viewport) this.#world.rigs.setView(this.#camera.getVisibleBounds({ margin: this.#rest }));
             this.#phase = 'beforePhysics';
             this.#callSystems('beforePhysics', seconds); synchronous(level.beforePhysics, level, [context, seconds]);
-            this.#phase = 'physics'; this.#step(seconds);
+            this.#phase = 'physics';
+            const profiler = this.#jacks.basement.profiler;
+            if (profiler?.recording) profiler.measure('physics.step', () => this.#step(seconds));
+            else this.#step(seconds);
             this.#phase = 'afterPhysics'; this.#played += seconds; this.#time.updateState(seconds); this.#weather.updateState(seconds); this.#damage?.updateState(seconds); this.#decals?.updateState(seconds);
             synchronous(level.afterPhysics, level, [context, seconds]); this.#callSystems('afterPhysics', seconds);this.#world.commitCommands();
             this.#camera.updateState(seconds, seconds / this.#scale);
@@ -15350,20 +15501,44 @@ class gameLoop {
     }
     #pollControls() {
         this.#phase='input';
-        try { this.#controls.updateState(); this.#ui?.updateState(); this.#audio?.updateState({ paused: this.paused }); }   // UI runs paused or not: it is how a pause ends; the sound plays on under a pause
+        const profiler = this.#jacks.basement.profiler;
+        try {
+            if (profiler?.recording) {
+                profiler.measure('controls.poll', () => this.#controls.updateState());
+                if (this.#ui) profiler.measure('ui.update', () => this.#ui.updateState());
+                if (this.#audio) profiler.measure('audio.update', () => this.#audio.updateState({ paused: this.paused }));
+            } else {
+                this.#controls.updateState(); this.#ui?.updateState(); this.#audio?.updateState({ paused: this.paused });
+            }
+        }   // UI runs paused or not: it is how a pause ends; the sound plays on under a pause
         catch(error){this.stop();throw error;}
         finally{this.#phase='idle';}
     }
     render(blend = 1) {
+        const profiler = this.#jacks.basement.profiler;
+        return profiler?.recording ? profiler.measure('lobby.render', () => this.#drawFrame(blend)) : this.#drawFrame(blend);
+    }
+    #drawFrame(blend) {
         this.#idle(); if (!Number.isFinite(blend) || blend < 0 || blend > 1) throw new TypeError('Render blend must be between 0 and 1');
         if (!this.#active) return false;
         const { level, context } = this.#active;
         try {
             this.#phase = 'render'; const alpha = this.paused ? 1 : blend;
-            const frame=this.#render.beginFrame(alpha);
-            this.#render.drawLooks(alpha, { time: this.#played, beat: this.#audio?.musicBeat?.() ?? null, ...(synchronous(level.lookOptions, level, [context, alpha]) ?? {}) });
-            synchronous(level.render, level, [context, alpha, frame]); this.#render.drawHalos(); this.#callSystems('render', alpha, frame);   // halos after the night: they are light
-            this.#render.endFrame();
+            const profiler = this.#jacks.basement.profiler;
+            const frame = this.#render.beginFrame(alpha);
+            const options = { time: this.#played, beat: this.#audio?.musicBeat?.() ?? null, ...(synchronous(level.lookOptions, level, [context, alpha]) ?? {}) };
+            if (profiler?.recording) {
+                profiler.measure('rendering.looks', () => this.#render.drawLooks(alpha, options));
+                profiler.measure('rendering.level', () => synchronous(level.render, level, [context, alpha, frame]));
+                profiler.measure('rendering.halos', () => this.#render.drawHalos());
+            } else {
+                this.#render.drawLooks(alpha, options);
+                synchronous(level.render, level, [context, alpha, frame]);
+                this.#render.drawHalos();
+            }
+            this.#callSystems('render', alpha, frame);
+            if (profiler?.recording) profiler.measure('rendering.end', () => this.#render.endFrame());
+            else this.#render.endFrame();
             return true;
         } catch (error) { this.#render.abortFrame();this.stop(); throw error; }
         finally { this.#phase = 'idle'; }
@@ -17020,7 +17195,15 @@ class agentSystem {
         if (focus) {
             // Those far behind go; the rest sense, decide and move.
             for (const a of [...this.#agents]) if (a.entity.destroyed || dist(a.entity.position, focus) > this.settings.gone) this.#take(a);
-            for (const a of this.#agents) a.car ? this.#drive(a) : this.#walk(a, seconds);
+            const profiler = this.#physics.profiler;
+            if (profiler?.recording) {
+                for (const a of this.#agents) {
+                    if (a.car) profiler.measure('agents.drive', () => this.#drive(a));
+                    else profiler.measure('agents.walk', () => this.#walk(a, seconds));
+                }
+            } else {
+                for (const a of this.#agents) a.car ? this.#drive(a) : this.#walk(a, seconds);
+            }
             // New ones out of sight, a few a step.
             let made = 0;
             for (const [name, profile] of Object.entries(this.profiles)) {
@@ -21270,6 +21453,7 @@ Object.defineProperties(__exports, { "gameEngine": { get: () => gameEngine, enum
 // The game engine: every level plugged in through one jack each. `engine.basement` (systems and operations),
 // `engine.lobby` (the game loop), `engine.directory` (the data), `engine.penthouse` (prefabs) and
 // `engine.game` (the services a game plugs in). Lifecycle contexts carry the same jacks.
+const { frameProfiler } = __req("src/engine/basement/profiler/index.mjs");
 const { physicsSystem } = __req("src/engine/basement/physics/index.mjs");
 const { controlSystem } = __req("src/engine/basement/controls/index.mjs");
 const { cameraSystem, renderSystem, canvasRenderer, recordingRenderer, webglRenderer } = __req("src/engine/basement/rendering/index.mjs");
@@ -21295,12 +21479,13 @@ const PENTHOUSE = Object.freeze({ humanoid, objectPacket, createObject });
 class gameEngine {
     #authority = Symbol('runtime simulation clock'); #basement; #directory; #penthouse; #game; #loop;
 
-    constructor({ asset_library, physics = {}, controls = {}, camera = {}, clock = {}, time = {}, weather = {}, animation = {}, frame_clock, schedule_frame, cancel_frame, render = {}, render_target, ui = {}, audio = {}, saves = {}, services = {} } = {}) {
+    constructor({ asset_library, profiler = {}, physics = {}, controls = {}, camera = {}, clock = {}, time = {}, weather = {}, animation = {}, frame_clock, schedule_frame, cancel_frame, render = {}, render_target, ui = {}, audio = {}, saves = {}, services = {} } = {}) {
         if (!services || typeof services !== 'object' || Array.isArray(services) || Object.keys(services).some(key => ['__proto__','constructor','prototype'].includes(key))) throw new TypeError('Game services are a plain object of named services');
         if (render_target !== undefined) throw new TypeError('Mount a renderer surface through basement.render.setRenderer; render hooks receive a frame');
         if (Object.hasOwn(physics, 'step_authority') || Object.hasOwn(physics, 'asset_library')) throw new TypeError('The runtime owns physics authority and its asset library');
         if (controls.auto_update) throw new TypeError('The runtime owns control polling');
-        const world = new physicsSystem({ ...physics, asset_library, step_authority: this.#authority });
+        const timings = new frameProfiler(profiler);
+        const world = new physicsSystem({ ...physics, profiler: timings, asset_library, step_authority: this.#authority });
         const view = new cameraSystem(camera), input = new controlSystem({ ...controls, auto_update: false });
         const draw = new renderSystem({ physics_system: world, camera: view, create_surface: render.create_surface ?? null })
             .registerRenderer('canvas', canvasRenderer).registerRenderer('webgl', webglRenderer).registerRenderer('recording', recordingRenderer);
@@ -21321,7 +21506,7 @@ class gameEngine {
         const sound = new audioSystem({ source: asset_library ?? null, levels: audio.levels ?? {}, duck: audio.duck ?? [.3, 2], backend: audio.backend ?? null });
         // The save service: one envelope of every section the game and its systems keep (basement/saves).
         const kept = new saveSystem(saves);
-        this.#basement = Object.freeze({ physics: world, elements: world.elements, rigs: world.rigs, motion: world.motion,
+        this.#basement = Object.freeze({ profiler: timings, physics: world, elements: world.elements, rigs: world.rigs, motion: world.motion,
             traffic: world.traffic, controls: input, camera: view, render: draw, ui: screens, audio: sound, saves: kept, damage: new damageSystem({ physics: world }), decals: new decalSystem({ physics: world }), units: UNITS });
         this.#directory = Object.freeze({ ...DIRECTORY, assets: world.elements.asset_library });
         this.#penthouse = Object.freeze({ ...PENTHOUSE });

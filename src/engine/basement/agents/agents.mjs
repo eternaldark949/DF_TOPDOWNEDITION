@@ -229,7 +229,15 @@ export class agentSystem {
         if (focus) {
             // Those far behind go; the rest sense, decide and move.
             for (const a of [...this.#agents]) if (a.entity.destroyed || dist(a.entity.position, focus) > this.settings.gone) this.#take(a);
-            for (const a of this.#agents) a.car ? this.#drive(a) : this.#walk(a, seconds);
+            const profiler = this.#physics.profiler;
+            if (profiler?.recording) {
+                for (const a of this.#agents) {
+                    if (a.car) profiler.measure('agents.drive', () => this.#drive(a));
+                    else profiler.measure('agents.walk', () => this.#walk(a, seconds));
+                }
+            } else {
+                for (const a of this.#agents) a.car ? this.#drive(a) : this.#walk(a, seconds);
+            }
             // New ones out of sight, a few a step.
             let made = 0;
             for (const [name, profile] of Object.entries(this.profiles)) {

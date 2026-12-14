@@ -23,7 +23,9 @@ const DEFAULT_PROFILES = { walker: { layer: 'field' }, car: { layer: 'road', nea
 export class navigationSystem {
     #world; #field; #planner; #profiles = new Map(); #memo = new Map();
     #stats = { path_requests: 0, path_reuses: 0, path_memo_hits: 0, goal_repairs: 0, navigate_requests: 0 };
-    constructor(world, { field, memo_size = 256 } = {}) {
+    #profiler;
+    constructor(world, { field, memo_size = 256 } = {}, profiler) {
+        this.#profiler = profiler;
         if (!world || typeof world._mutate !== 'function') throw new TypeError('Navigation requires its physicsSystem owner');
         if (world.navigation) throw new Error('The world already owns its navigation system');
         this.#world = world;
@@ -60,6 +62,10 @@ export class navigationSystem {
      * still hold, or with only its last leg repaired when the goal moved slightly.
      */
     findPath(packet = {}) {
+        if (this.#profiler?.recording) return this.#profiler.measure('navigation.findPath', () => this.#findPath(packet));
+        return this.#findPath(packet);
+    }
+    #findPath(packet) {
         this.#stats.path_requests++;
         const world = this.#world, from = referencePosition(world, packet.from ?? packet.body), to = vector(packet.to, 'to');
         const cell = this.#field.cell_size;
@@ -87,7 +93,10 @@ export class navigationSystem {
                 return this.#copy(memo, from);
             }
         }
-        const result = this.#planner.plan({ from, to, radius, max_nodes: packet.max_nodes, search_margin: packet.search_margin, allow_partial, smooth: packet.smooth !== false, heuristic_weight: packet.heuristic_weight });
+        const request = { from, to, radius, max_nodes: packet.max_nodes, search_margin: packet.search_margin, allow_partial, smooth: packet.smooth !== false, heuristic_weight: packet.heuristic_weight };
+        const result = this.#profiler?.recording
+            ? this.#profiler.measure('navigation.astar', () => this.#planner.plan(request))
+            : this.#planner.plan(request);
         if (!result) return null;
         Object.assign(result, { goal: [...to], radius, allow_partial, reused: false });
         if (key) { this.#memo.set(key, result); if (this.#memo.size > this.memo_size) this.#memo.delete(this.#memo.keys().next().value); }
