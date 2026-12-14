@@ -13,6 +13,7 @@ export {heightScale,heightView,boxFaces} from './height.mjs';
 export {GLARE,readGlare,glarePackets} from './glare.mjs';
 export {PARTICLE_LOOK,readParticleLook,particlePackets} from './particles.mjs';
 export {NIGHT,readNight,nightAreas} from './night.mjs';
+export {WEATHER_COVER,COVER_STEPS,readWeatherCover,coverStep,coverAmounts,stageShown,shownStages} from './covers.mjs';
 export {depthBatches,occlusionOrder,canHide} from './depth.mjs';
 export {BOUNDS,fitBounds,drawingReach,drawingOutline,drawingEmitters,facadeEmitters,drawLook,drawComponents,componentCovers,pulseAt,shownNow,leaningView,componentSteps,foreshorten,qualifyResource} from './looks.mjs';
 export {lightGridSystem,entityEmitters,entityBlockers} from './light-grid.mjs';
