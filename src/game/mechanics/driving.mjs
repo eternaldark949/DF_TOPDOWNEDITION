@@ -33,7 +33,7 @@ export function readDriving(record, where = 'driving') {
     if (!record || record.kind !== 'driving') throw new TypeError(`${where} is not a driving record`);
     number(record.reach, `${where}.reach`); number(record.exit_gap, `${where}.exit_gap`);
     const fields = {
-        handling: ['max_speed', 'reverse_speed', 'acceleration', 'braking', 'max_steering', 'steering_rate', 'lateral_grip', 'drag', 'wheel_base_share'],
+        handling: ['max_speed', 'reverse_speed', 'acceleration', 'braking', 'max_steering', 'steering_rate', 'lateral_grip', 'drag', 'wheel_base_share', 'grip_lock'],
         stick: ['light_lock', 'full_lock_push', 'yaw_damp', 'haul_back', 'reverse_below', 'reverse_lock'],
         camera: ['lead', 'lead_ease', 'wheel_zoom', 'zoom_span', 'zoom_floor'],
         skids: ['slide', 'brake_speed', 'handbrake_speed', 'every', 'width', 'inset', 'seconds'],

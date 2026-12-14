@@ -110,6 +110,15 @@ test('two-axle tyre impulses turn a car and respect rotation locks and zero surf
     car.motor.setSurface({ grip: 0, wetness: 1 }); car.body.setAngularVelocity(0); const angle = car.rotation; step(p, 10); close(car.rotation, angle);
     car.updateBody({ axis_lock: { rotation: true } }); car.motor.setSurface({ grip: 1 }); step(p, 10); close(car.rotation, angle);
 });
+test('grip_lock keeps full lock at a crawl, narrows the wheel at speed, and 0 changes nothing', () => {
+    const steerAt = (grip_lock, speed) => {
+        const p = new physicsSystem(), car = p.createEntity({ kind: 'vehicle', mass: 1200, collision_shape: { shape_type: 'box', dimensions: [60, 30] }, linear_velocity: [speed, 0],
+            vehicle_template: { tyre_model: 'two_axle', max_steering: 0.6, steering_rate: 100, wheel_base: 40, max_lateral_acceleration: 800, grip_lock } });
+        car.motor.steerVehicle(1); step(p, 1); return car.motor.getVehicleState().steering;
+    };
+    close(steerAt(0, 1000), 0.6, 1e-9); close(steerAt(1.5, 1), 0.6, 1e-9);
+    const fast = steerAt(1.5, 1000); close(fast, 1.5 * Math.atan(800 * 40 / (1000 * 1000)), 0.01); assert.ok(fast < 0.1);
+});
 test('traffic stops at a red signal and continues on a green without a traffic spatial index', () => {
     const p = new physicsSystem(), v = p.createEntity({ kind: 'vehicle',  vehicle_template: { max_speed: 40, wheel_base: 4, braking: 40 } });
     p.traffic.registerRoute('a', { points: [[0, 0], [100, 0]], speed_limit: 40, stops: [{ distance: 50, signal_id: 'light', clearance_distance: 5 }] });

@@ -86,11 +86,11 @@ export class vehicleMotor {
     constructor(body, template = {}) {
         this.body = body; this.path_controller = new pathMotor(body);
         this.surface = { grip: 1, wetness: 0 }; this.axles = { load: 0, front_slip: 0, rear_slip: 0 };
-        this.inputs = { throttle: 0, brake: 0, steer: 0, handbrake: 0 }; this.steering = 0;
+        this.inputs = { throttle: 0, brake: 0, steer: 0, handbrake: 0 }; this.steering = 0; this.lock = 0;
         this._configure(template);
     }
     _configure(template) {
-        const cfg = { max_speed: 300, reverse_speed: 90, acceleration: 100, braking: 240, wheel_base: 40, max_steering: 0.6, steering_rate: 2, lateral_grip: 12, drag: 0.1, tyre_model: 'bicycle', front_grip: 1, rear_grip: 1, cornering_stiffness: 12, max_lateral_acceleration: 500, load_transfer: 0.15, load_rate: 5, handbrake_braking: 1, handbrake_grip: 0.2, power_oversteer: 0, ...clone(template) };
+        const cfg = { max_speed: 300, reverse_speed: 90, acceleration: 100, braking: 240, wheel_base: 40, max_steering: 0.6, steering_rate: 2, lateral_grip: 12, drag: 0.1, tyre_model: 'bicycle', front_grip: 1, rear_grip: 1, cornering_stiffness: 12, max_lateral_acceleration: 500, load_transfer: 0.15, load_rate: 5, handbrake_braking: 1, handbrake_grip: 0.2, power_oversteer: 0, grip_lock: 0, ...clone(template) };
         if (!['bicycle', 'two_axle'].includes(cfg.tyre_model)) throw new TypeError('Invalid tyre_model');
         for (const k of Object.keys(cfg)) if (k !== 'tyre_model') number(cfg[k], k, ['wheel_base', 'braking'].includes(k) ? 1e-7 : 0);
         this.config = cfg;
@@ -124,7 +124,11 @@ export class vehicleMotor {
         speed -= Math.sign(speed) * Math.min(Math.abs(speed), braking);
         speed *= Math.exp(-c.drag * dt);
         if (c.tyre_model === 'bicycle') lateral *= Math.exp(-c.lateral_grip * this.surface.grip * (1 - this.surface.wetness * 0.35) * (input.handbrake ? c.handbrake_grip : 1) * dt);
-        this.steering += clamp(input.steer * c.max_steering - this.steering, -c.steering_rate * dt, c.steering_rate * dt);
+        // With `grip_lock`, the wheel turns no further than that many times the angle the tyres' grip can carry at this
+        // speed (the angle that turns the car at `max_lateral_acceleration`): at speed, lock past it only scrubs the front
+        // tyres, and the wheel would spend its time unwinding through it when let go or turned the other way.
+        this.lock = c.grip_lock > 0 ? Math.min(c.max_steering, c.grip_lock * Math.atan(c.max_lateral_acceleration * c.wheel_base / Math.max(1e-9, speed * speed))) : c.max_steering;
+        this.steering += clamp(input.steer * this.lock - this.steering, -c.steering_rate * dt, c.steering_rate * dt);
         const desired = [f[0] * speed + side[0] * lateral, f[1] * speed + side[1] * lateral];
         changeVelocity(r, scale(sub(desired, r.velocity), r.config.mass), r.position);
         // Steering drives the canonical angular velocity. Contact response and mounted
