@@ -2,6 +2,9 @@
   "library_id": "auto_shop",
   "description": "Torque Auto — Service Bay: the map, its floor textures and materials. Its furniture is still to be built as data.",
   "resources": {
+    "people": {"kind": "people", "placements": [
+      {"cast": "torque", "at": [1050, 200], "face": 1.570796}
+    ]},
     "epoxy_fleck": {
       "kind": "texture",
       "size": [128, 128],

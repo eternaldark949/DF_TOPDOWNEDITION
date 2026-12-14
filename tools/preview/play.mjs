@@ -31,6 +31,7 @@ import { driving } from '../../src/game/mechanics/driving.mjs';
 import { cars } from '../../src/game/mechanics/cars.mjs';
 import { previewCrew } from './crew.mjs';
 import { dancing, danceFloor } from '../../src/game/mechanics/dancing.mjs';
+import { people } from '../../src/game/mechanics/people.mjs';
 import { readStreetWardrobe, streetLook, dressPerson } from '../../src/game/mechanics/street-wear.mjs';
 
 const KEYMAP = {
@@ -203,7 +204,7 @@ export async function bootPreview({ libraries, hud }) {
     // A crash shakes the view (unless motion is reduced) and buzzes the pad or the phone, as classic's crunch did.
     const crashBuzz = impactHaptics(controls.gamepad);
     drive.on('crash', ({ shake }) => { if (!motion.matches) camera.shake({ amplitude: shake, duration: .25 }); crashBuzz(60 + shake * 10, Math.min(1, shake / 12)); });
-    ui.on('drive', () => { if (!engine.paused && !busy) drive.driving ? drive.exit() : drive.enter(); });
+    ui.on('drive', () => { if (!engine.paused && !busy) drive.driving ? drive.exit() : talkTo() || drive.enter(); });
     engine.registerSystem('preview_weapons', weapons);
     // Her dances and the club's dancers (dancing.mjs): DANCE (Y) opens the picker, a move starts on the beat, the same
     // move again or walking stops it; a map's dance floor fills with dancers on the same beat.
@@ -211,6 +212,12 @@ export async function bootPreview({ libraries, hud }) {
     dances.player(person);
     danceFloor({ engine, dances });
     globalThis.previewDances = dances;
+    // The people (people.mjs): each map's named people stand at their posts and walk back when shoved off them. USE beside
+    // someone who talks turns them to her (the scenes will start the conversation; until then their name is shown).
+    const folk = people({ engine, dances });
+    globalThis.previewPeople = folk;
+    folk.on('talk', ({ actor }) => { actor.face(person.entity).lookAt(person.entity); loot.notify(actor.record.name.toUpperCase()); });
+    const talkTo = () => { const who = folk.talkable(person.entity); if (who) folk.talk(who); return !!who; };
     drive.on('entered', () => { dances.stop(person, { fade: 0 }); dances.open(false); });
     ui.on('dance', ({ data }) => { if (data?.id && !engine.paused && !drive.driving) { dances.toggle(person, data.id); } });
     // Who fights back (enemies.mjs): G brings a ganger in, N a drone (lancer, grappler, seer in turn), M the Sanctum's three wardens, K a hunter (then an alpha, the Demoness and Lilitu's duel), `?enemies=N` brings N on every map. She is on her own team;
@@ -392,6 +399,7 @@ export async function bootPreview({ libraries, hud }) {
             person.updateState();
             if (controls.justActivated('interact') && !busy) {
                 if (travel.exit?.available) go();
+                else if (!drive.driving && talkTo()) { /* (a conversation) */ }
                 else if (!drive.enter()) loot.search();
             }
             if (controls.justActivated('zoom_in')) setZoom(zoom + 1);
