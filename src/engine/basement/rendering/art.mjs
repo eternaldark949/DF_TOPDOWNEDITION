@@ -4,6 +4,7 @@
 // canvas save/restore) and hands `finish()` to the frame. Nothing here touches a canvas: every
 // result is plain data that any backend can draw.
 import {transform,inverse} from './values.mjs';
+import {shownStages} from './covers.mjs';
 
 const identity=()=>[1,0,0,1,0,0];
 const multiply=(a,b)=>[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];
@@ -71,7 +72,8 @@ export const radial=(from,inner_radius,to,outer_radius,stops)=>({type:'radial',f
  * it; `paint(shape, material)` emits one shape packet with the group's transform, style and clips.
  */
 export class artScene{
-    packets=[];mark_shines=false;matrix=identity();style={stroke_width:1,line_cap:'butt',line_join:'miter',dash:[],opacity:1,blend:'normal'};clips=[];#stack=[];
+    // weather: null, or the weather's covers to lay over covered materials, {amounts: {state: 0..1}, cover: id => {state, stages: [{paint, from, to}]} or null}
+    packets=[];mark_shines=false;weather=null;matrix=identity();style={stroke_width:1,line_cap:'butt',line_join:'miter',dash:[],opacity:1,blend:'normal'};clips=[];#stack=[];
     enter(pose={},style={}){this.#stack.push({matrix:this.matrix,style:this.style,clips:this.clips});this.matrix=multiply(this.matrix,transform(pose));this.style={...this.style,...style};this.clips=[...this.clips];return this;}
     leave(){const state=this.#stack.pop();if(!state)throw new Error('Unbalanced art group');Object.assign(this,state);return this;}
     place(pose){this.matrix=multiply(this.matrix,transform(pose));return this;}
@@ -158,7 +160,19 @@ export class artScene{
         if(mesh!==undefined)readMesh(mesh);
         // with `mark_shines` on, what a glowing step paints is marked `shine` (it shows through the night: renderSystem.nightOver)
         const n=this.packets.length,own=material===undefined?fields:{...materialPaint(material,materials),...fields};
-        const out=shoulder!==undefined?this.#shoulder(shape,own,readShoulder(shoulder)):this[call](own);
+        // the weather's covers on its material (snow on a lawn, puddles on a road), each stage over the same shape; a
+        // whole stage fully shown (deep snow) hides the shape and the stages before it, so they are not drawn
+        let laid=null;
+        if(this.weather&&material!==undefined&&!COVERLESS.has(shape)){
+            const record=typeof materials==='function'?materials(material):materials?.[material];
+            if(record?.covers)for(const id of record.covers){
+                const cover=this.weather.cover(id),amount=cover?this.weather.amounts[cover.state]??0:0;if(!(amount>0))continue;
+                const shown=shownStages(cover.stages,amount);if(shown.hides)laid=[];(laid??=[]).push(...shown.stages.map(([stage,k])=>({stage,k,hides:false})));
+                if(shown.hides)laid.hidden=true;
+            }
+        }
+        const out=laid?.hidden?this:shoulder!==undefined?this.#shoulder(shape,own,readShoulder(shoulder)):this[call](own);
+        if(laid)for(const {stage,k} of laid)this[call]({...shapeOnly(shape,own),...stage.paint,alpha:(stage.paint.alpha??1)*k});
         if(this.mark_shines&&this.packets.length>n){
             const record=material===undefined?null:typeof materials==='function'?materials(material):materials?.[material];
             const glow=emits!==undefined?readEmits(emits):record?.emits!==undefined?readEmits(record.emits):null;
@@ -246,7 +260,9 @@ export const DRAWING=Object.freeze({rectangle:'drawRectangle',circle:'drawCircle
 const PAINT_KEYS=new Set(['fill','stroke','line_width','line_cap','line_join','dash','alpha','blend','shadow','blur']);
 const NO_MATERIALS=Object.freeze({});
 /** The fields a material record may hold: its paint, plus `kind` and the physical `surface` that drawing ignores. */
-export const MATERIAL=Object.freeze({paint:Object.freeze([...PAINT_KEYS]),other:Object.freeze(['kind','surface','emits','reflect'])});
+export const MATERIAL=Object.freeze({paint:Object.freeze([...PAINT_KEYS]),other:Object.freeze(['kind','surface','emits','reflect','covers'])});
+// shapes no weather covers: a line has no face, text and glows are not surfaces
+const COVERLESS=new Set(['line','text','glow','ground_shadow']);
 /**
  * The fields of `emits`, on a drawing step or a material: the shape glows and lights what is round it
  * (the light grid, reflections). `true` takes every default; `false` or null (on a step) turns off its material's.

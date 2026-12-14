@@ -60,7 +60,7 @@
 //                size (1 = the body's), and `scale` multiplies single numbers of the body (a curvy build's
 //                hip_width).
 import { plain } from './values.mjs';
-import { DRAWING, MATERIAL, readEmits, readReflect, readLightGrid, readNight, readParticleLook, validateEffectsPreset } from '../basement/rendering/index.mjs';
+import { DRAWING, MATERIAL, readWeatherCover, readEmits, readReflect, readLightGrid, readNight, readParticleLook, validateEffectsPreset } from '../basement/rendering/index.mjs';
 import { readParticleSystem } from '../basement/physics/index.mjs';
 import { readWorldClock } from '../basement/timers/index.mjs';
 import { readWorldWeather } from '../basement/weather/index.mjs';
@@ -83,7 +83,7 @@ export const STRUCTURES = Object.freeze({
     carry: 'How a person carries what it holds: { places: { <place>: { hands: ["r" | "l"], spots: [{ rig_anchor, at, rotation, elevation }], reach, reach_time, draw_time } }, strike_body? (suffix of a strike\'s lower-body clip), kick?: { clip, full (px) }, sway?: { clip, full_speed (px/s), fade (s), settle (s) } }.',
     door_kind: 'The leaves that fill a door\'s opening: { name, leaves: [{ from, to, motion, travel?, pivot?, hinge?, suffix? }] }.',
     drawing: 'An object\'s art in its own space, back to front: { steps: [{ shape, material?, solid?, ...fields }] }; shape is a drawing shape or group ({ shape: "group", x?, y?, rotation?, scale?, steps, clip? }, clip one shape its steps paint inside). "$name" values are read from the object\'s look.',
-    material: 'How a substance looks and behaves: { fill?, stroke?, line_width?, line_cap?, line_join?, dash?, alpha?, blend?, shadow?, surface?: { friction?, restitution?, hit_sound?, hit_effect?, footstep? }, emits?, reflect?: true | { strength? (0..1), wet?, plane? } }; fill may be a colour, a gradient or a pattern { type: "pattern", image, repeat? }.',
+    material: 'How a substance looks and behaves: { fill?, stroke?, line_width?, line_cap?, line_join?, dash?, alpha?, blend?, shadow?, surface?: { friction?, restitution?, hit_sound?, hit_effect?, footstep? }, emits?, reflect?: true | { strength? (0..1), wet?, plane? }, covers?: [weather_cover id] }; fill may be a colour, a gradient or a pattern { type: "pattern", image, repeat? }.',
     film_grain: 'Film grain over the game, under the UI: { amount (opacity, 0 to 1), size (CSS pixels a grain), fps (jumps a second, 0 still) }. Laid with ui.setGrain(filmGrainOf(registry)).',
     font: 'A font the UI\'s screens may name in their CSS: { family, src (a path or URL), weight?, style? }. Loaded with ui.addFonts(fontsOf(registry)).',
     screen: 'A UI screen (context) for the Basement UI: { name, items: [{ id, type, text?, value?, position?, style?, states?, animations?, on_click?, ... }], layout?, focus?, transition?, pauses_game?, controls?, modal?, closes_on_back?, open_with?, style?, css?, layer? }. Defined with ui.define(...screensOf(registry)).',
@@ -95,6 +95,7 @@ export const STRUCTURES = Object.freeze({
     footsteps: 'Which sound each floor makes underfoot, and each shoe on it: { floors: { <floor>: { sound, soft? (0..1) } }, shoes?: { <shoe>: sound }, shoe?, volume? }. A map\'s audio names one.',
     item: 'Something an inventory holds (the Basement inventory\'s ITEM): { name, description?, icon?, category?, stack? (the most one holds; null for no limit, as money), slot? (the equipment slot it goes in), price?, status? (a status effect it gives when used), tags?, ...fields other systems read }.',
     status_effect: 'A timed change to someone\'s properties (the Basement status system\'s STATUS_EFFECT): { name, label?, color?, icon?, seconds? (null until cleared), stacking?: refresh | extend | stack | ignore, max_stacks?, modifiers: [{ property, multiply?, add? }], ...fields other systems read }.',
+    weather_cover: 'What a weather leaves on a surface as it lasts: { state (the weather state), stages: [{ material, from? (0), to? (1) }] }, each stage laid over the surface, fading in as the cover goes from `from` to `to`. A material takes it with covers: [id]; a weather state lays one over walled parts\' tops with cover.tops.',
     texture: 'A surface that repeats, drawn once per set of values and tiled: { size: [w, h] (world units), steps (drawing steps, "$name" read from values), values (the default colours), base (the colour shown until the tile is ready), pixels_per_unit? (default 4) }. A material repeats it with fill: { type: "pattern", texture, values?, scale?, rotation?, offset? }.',
 });
 
@@ -290,6 +291,7 @@ export function validateMaterial(material, where = 'material') {
     for (const key of Object.keys(material)) if (!MATERIAL.paint.includes(key) && !MATERIAL.other.includes(key)) fail(where, `unknown field ${key} (a material holds ${[...MATERIAL.paint, ...MATERIAL.other].join(', ')})`);
     if (material.reflect !== undefined) reflectOf(material.reflect, where);
     if (material.emits !== undefined) { if (material.emits === false || material.emits === null) fail(where, 'emits on a material is true or {strength, reach, color, height}'); emitsOf(material.emits, where); }
+    if (material.covers !== undefined && !(Array.isArray(material.covers) && material.covers.every(c => typeof c === 'string' && c))) fail(where, 'covers is a list of weather_cover ids');
     if (material.surface !== undefined) {
         if (!plain(material.surface)) fail(where, 'surface is an object');
         for (const [key, value] of Object.entries(material.surface)) {
@@ -459,7 +461,7 @@ export function validateBodyBuild(build, where = 'body_build') {
     }
     return build;
 }
-const VALIDATORS = { item: validateItem, status_effect: validateStatusEffect, sound: (r, w) => (readSound(r, w), r), reverb: (r, w) => (readReverb(r, w), r), footsteps: (r, w) => (readFootsteps(r, w), r), body: validateBody, body_build: validateBodyBuild, garment: validateGarment, font: validateFont, film_grain: validateFilmGrain, screen: validateScreen, world_clock: validateWorldClock, world_weather: validateWorldWeather, drawing: validateDrawing, material: validateMaterial, texture: validateTexture, prop_catalog: validatePropCatalog, skeleton: validateSkeleton, clip_set: validateClipSet, carry: validateCarry, locomotion: validateLocomotion, door_kind: validateDoorKind, effects: validateEffectsPreset, particle_system: validateParticleSystem, map: validateMap };
+const VALIDATORS = { item: validateItem, status_effect: validateStatusEffect, sound: (r, w) => (readSound(r, w), r), reverb: (r, w) => (readReverb(r, w), r), footsteps: (r, w) => (readFootsteps(r, w), r), body: validateBody, body_build: validateBodyBuild, garment: validateGarment, font: validateFont, film_grain: validateFilmGrain, screen: validateScreen, world_clock: validateWorldClock, world_weather: validateWorldWeather, weather_cover: (r, w) => { try { readWeatherCover(r, w); } catch (error) { fail(w, error.message); } return r; }, drawing: validateDrawing, material: validateMaterial, texture: validateTexture, prop_catalog: validatePropCatalog, skeleton: validateSkeleton, clip_set: validateClipSet, carry: validateCarry, locomotion: validateLocomotion, door_kind: validateDoorKind, effects: validateEffectsPreset, particle_system: validateParticleSystem, map: validateMap };
 /** Validates every resource of a library whose kind has a structure here; other kinds pass through. Returns the library. */
 export function validateLibrary(library) {
     for (const [id, resource] of Object.entries(library?.resources ?? {})) VALIDATORS[resource?.kind]?.(resource, `${library.library_id}:${id}`);

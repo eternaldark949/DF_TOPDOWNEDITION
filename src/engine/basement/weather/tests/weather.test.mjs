@@ -34,3 +34,22 @@ test('setting the weather it already is, at once, keeps its amounts', () => {
     w.set('rain', undefined, { fade: 0 }); w.restore(w.save());
     assert.ok(Number.isFinite(w.amount('rain')) && w.amount('rain') > 0);
 });
+
+test('a cover builds while its weather lasts, faster as it falls harder, goes once it stops, and is saved', () => {
+    const w = new worldWeather({ states: { clear: {}, snow: { cover: { build: 100, fade: 50, tops: 'weather:snow_tops' } } }, start: { state: 'snow' } });
+    assert.equal(w.cover('snow'), 0); assert.equal(w.cover('clear'), 0, 'a state without a cover has none');
+    w.updateState(25); assert.ok(Math.abs(w.cover('snow') - .25) < 1e-9, 'a quarter of the way in a quarter of its build');
+    assert.deepEqual(w.covers(), { cover: { snow: w.cover('snow') }, tops: { snow: { cover: 'weather:snow_tops', above: 50 } } });
+    w.set('snow', 'heavy', { fade: 0 }); const before = w.cover('snow'); w.updateState(10);
+    assert.ok(Math.abs(w.cover('snow') - before - .1 * w.amount('snow')) < 1e-9, 'heavier snow settles faster');
+    w.updateState(1000); assert.equal(w.cover('snow'), 1, 'never more than whole');
+    const saved = w.save(); assert.deepEqual(saved.cover, { snow: 1 });
+    w.set('clear', undefined, { fade: 0 }); w.updateState(25); assert.ok(Math.abs(w.cover('snow') - .5) < 1e-9, 'it goes over its fade once it stops');
+    w.updateState(100); assert.deepEqual(w.covers(), { cover: {}, tops: {} });
+    w.restore(saved); assert.equal(w.cover('snow'), 1, 'a save puts its cover back');
+    w.restore({ state: 'clear' }); assert.equal(w.cover('snow'), 0, 'a save without cover leaves none');
+    w.setCover('snow', .4); assert.equal(w.cover('snow'), .4);
+    assert.throws(() => w.setCover('clear', .5), /leaves no cover/); assert.throws(() => w.setCover('snow', 2), /0 to 1/);
+    assert.throws(() => readWorldWeather({ states: { snow: { cover: { build: 0, fade: 5 } } }, start: { state: 'snow' } }), /build/);
+    assert.equal(new worldWeather(RECORD).save().cover, undefined, 'a weather without covers saves as it did');
+});
