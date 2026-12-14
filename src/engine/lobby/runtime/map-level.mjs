@@ -55,7 +55,7 @@ export class mapLevel extends gameLevel {
         this.particles = (prepared.definition.particles ?? []).map(p => ({ id: context.basement.physics.createParticleSystem(p.system, { ...(Array.isArray(p.area) ? { area: p.area } : {}), ...(p.at ? { at: p.at } : {}) }), view: p.area === 'view', margin: p.margin ?? 96 }));
         // With the map's `weather` switch, every state of the world's weather brings its particle systems here, each born
         // at its systems' own rates times how much of that state there is (none while the weather is another).
-        if (prepared.definition.switches?.weather) this.makeWeather(context);
+        this.weathered = !!prepared.definition.switches?.weather; if (this.weathered) this.makeWeather(context);
         this.followWeather(context);
         this.followView(context);
         this.light_grid = prepared.definition.switches?.light_grid ? new lightGridSystem({ settings: prepared.definition.light_grid ?? {}, source: context.assets ?? context.basement.physics.elements?.asset_library ?? null }).attach(this.map, this.lightGridOptions(context)) : null;
@@ -151,7 +151,12 @@ export class mapLevel extends gameLevel {
         for (const name of Object.keys(time.settings.windows)) { const on = time.within(name); render?.setLightGroup(name, on); this.light_grid?.setLightGroup(name, on); (this.light_groups ??= new Set()).add(name); }
     }
     /** At night the looks keep what stands over the night's `covers` height (roofs keep the dark; lit windows shine). */
-    lookOptions(context, blend) { return this.night_on ? { covers: this.night.covers } : {}; }
+    /** What drawLooks is given: the night's covers while it shows, and on a map with the `weather` switch what the weather has left (snow, puddles). */
+    lookOptions(context, blend) {
+        const out = this.night_on ? { covers: this.night.covers } : {};
+        if (this.weathered && context.lobby?.weather) out.weather = context.lobby.weather.covers();
+        return out;
+    }
     /**
      * Draws what the map's data says over the looks: at night the night (its tint, scale and glare, the light
      * grid's baked grids, its moving emitters' lights and where its rooms thin it), then the particle systems (rain, snow), day or night.
@@ -246,7 +251,7 @@ export class mapLevel extends gameLevel {
     }
     /** How loud a walker's steps are (0 silent): its `step_volume` property (1 by default). A game's level may turn them all down (a footsteps setting). */
     footstepVolume(context, entity) { return entity.get('step_volume') ?? 1; }
-    leave(context) { const audio = context.basement.audio; if (audio) { audio.setHearing(null); audio.music(null); audio.setRoom(null); } this.sound = null; this.footsteps = null; this.agents?.dispose(); this.agents = null; for (const name of this.light_groups ?? []) context.basement.render?.setLightGroup(name, true); this.light_groups = null; for (const p of this.particles ?? []) context.basement.physics.removeParticleSystem(p.id); this.particles = []; if (this.night_on) this.setNight(context, false); if (this.lighting) context.basement.render?.setLightShadows(null); this.lighting = false; this.night = null; this.map?.destroy(); this.map = null; this.light_grid = null; if (this.height_view) context.basement.render?.setHeightView(null); this.height_view = null; }
+    leave(context) { const audio = context.basement.audio; if (audio) { audio.setHearing(null); audio.music(null); audio.setRoom(null); } this.sound = null; this.footsteps = null; this.agents?.dispose(); this.agents = null; for (const name of this.light_groups ?? []) context.basement.render?.setLightGroup(name, true); this.light_groups = null; for (const p of this.particles ?? []) context.basement.physics.removeParticleSystem(p.id); this.particles = []; this.weathered = false; if (this.night_on) this.setNight(context, false); if (this.lighting) context.basement.render?.setLightShadows(null); this.lighting = false; this.night = null; this.map?.destroy(); this.map = null; this.light_grid = null; if (this.height_view) context.basement.render?.setHeightView(null); this.height_view = null; }
     /**
      * Who counts as standing on an exit (its `occupied` property, which a marker's look switches on): by default
      * every active character. A level overrides it for the player alone.

@@ -25,6 +25,8 @@ const BUDGET = { frame_ms: 1000 / 30, step_ms: 1000 / 30 / 3 };
 const SCENES = {
     'city-night': { map: 'sdc', time: '22:00', note: 'the city at night, standing at the spawn among its traffic and people' },
     'city-walk': { map: 'sdc', time: '22:00', walk: 'd', note: 'the city at night, walking east along Hotel Dr.' },
+    'city-snow': { map: 'sdc', time: '22:00', at: [8000, 2820], weather: ['snow', 1], note: 'the city at night in snow that has settled, on a street of shops with lawns and roofs (block_0_4)' },
+    'city-rain': { map: 'sdc', time: '22:00', at: [8000, 2820], weather: ['rain', 1], note: 'the city at night in rain that has gathered in puddles, on the same street' },
     'club': { map: 'moon_city_nightclub', time: '23:00', at: [800, 500], note: 'the Moon City nightclub, standing by the dance floor with its light show and dancers' },
     'boss': { map: 'demoness_palace', time: '22:00', boss: true, note: 'the Demoness and three gangers in her palace, a hazard laid, her pistol drawn, the fight on' }
 };
@@ -61,6 +63,8 @@ async function runScene(browser, url, id, scene, { throttle, seconds, warmup, re
         preview.ui.setValue('preview_weapon', 'pistol_fpx');
     });
     if (scene.at) await page.evaluate(at => { const me = preview.basement.elements.getEntities({ kind: 'character' })[0]; preview.basement.physics.updateBody(me, { position: at }); }, scene.at);
+    // weather that has lasted: its state, and its cover (snow settled, puddles) where the preview keeps one
+    if (scene.weather) await page.evaluate(([state, cover]) => { preview.weather.set(state, 'normal', { fade: 0 }); if (preview.weather.setCover) preview.weather.setCover(state, cover); }, scene.weather);
     if (scene.walk) await page.keyboard.down(scene.walk);
     const cdp = await context.newCDPSession(page);
     if (throttle > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: throttle });
