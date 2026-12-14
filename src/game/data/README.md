@@ -33,16 +33,28 @@ are the source; edit them, not the classic data.
   one: pearl and blush, mist, a bloom of translucent petals, drifting petals and sparkle, pearl walls. The apartment's bar cart is placed
   (`examples:bar_cart`, the engine's example library, until the game's furniture catalog exists). What moves (the
   hill's clouds and flowers, the road under the van, glows) is not floor art and is still to be built.
+- Moon City's light show (`moon_city_nightclub`'s lights `club_*`, written by `club_show.py`, kept with the project's tools):
+  classic's club lights as animated map lights on the music's beat. The dance floor's 110 tiles (`club_tile_<i>_<j>`) are
+  `show` lights round the floor's middle, a new pattern every 8 beats (ripple, wave, checker, pinwheel) in classic's
+  violet, lavender, rose and gold, coloured light only; `club_floor_kick` lets the floor through the dark on each kick and
+  `club_floor_wash` washes it in the bar's colour; three `sweep` beams from the rig (`club_beam_<b>`, `length` 620), 36
+  mirror-ball specks orbiting the ball (`club_speck_<i>`, dark outside the hall), twelve stage LEDs stepping a colour each
+  beat, and an uplight on the kick round each pole. The floor's painted tiles are dark glass now (the show lights them),
+  and the club's night has classic's bloom. A map light's `animation` fields are in the map builder's `declaredLight`.
+- Street lamps (`city:street_lamp*`): each lamp's pool is classic's: its cut a hot middle falling off fast
+  (`LAMP_POOL_HOLE`), its colour the lamp's hot white at the middle, its glass colour out to a quarter of the reach and gone
+  by two thirds, at .42, so the dark comes back between lamps. A glow stop may name a look value (`"$lamp_glass"`) and
+  give its alpha third (`[0.1, "$lamp_glass", 0.85]`). The city's night (`sdc`) has classic's bloom after its grade.
 - Lamp-lit interiors: every interior the classic lit with lamps or soft lights (all but `ethereal_plane`) has `switches.lighting`,
   its classic dark as its `night` (the classic's tint at its ambient darkness: `22, 10, 48` at .95 unless the map set its own,
   so `demoness_palace` is a deep wine at .88 and `neural_sys_interior` a navy at .5) and the classic's lamps and soft lights as
   its `lights`: each lamp (`lamp_<i>`) a pool from 10 out to its reach stopped by the walls (`shadows: 'static'`), its colour
   added at .08 through white, colour, colour, nothing; each soft light (`soft_<i>`) a shadowless point or rounded strip that
   lifts the dark by its intensity and adds its colour at .22 of it; candles and flickering lights say `animation: flicker`,
-  which the engine does not animate yet. Rooms with a `fill` (the apartment's) keep no darker than it, and outdoor rooms
+  which the engine animates (a few percent at its rate, each light in its own phase). Rooms with a `fill` (the apartment's) keep no darker than it, and outdoor rooms
   (the veranda, the suite's balcony) follow the clock's dark. Written by `port_classic_lights.py` (kept with the project's
   tools) from the classic layouts as they stood before the cut. Still to port: the classic's per-map glow passes
-  (chandeliers, candle flames, the club's beams, the palace's sconces' glass), which come with each map's furniture and
+  (chandeliers, candle flames, the palace's sconces' glass), which come with each map's furniture and
   glowing art; until then the darker maps (`demoness_palace`, `house_of_death`) read darker than the classic did.
 - Glowing art (`emits`, lit by the light grid): `moon_city_nightclub` has its dance floor's lit tiles in violet and pink,
   its five spotlight rings and a string of warm and pink bulbs along the bar's front, with `switches.light_grid` on at
@@ -347,7 +359,7 @@ are the source; edit them, not the classic data.
   `mini_map` panel and, on touch, `touch_abilities`: classic's cat's paw, round buttons arced about the fire stick at
   classic's offsets from its centre (the booster's ✚ and count above it, night vision's 👁️ up and in, flit's ⚡ beside it,
   HOLSTER out to the right, SNEAK the outer toe) and its action dock's USE above them (EXIT at the wheel, `{driving.use_label}`); the paw dims while she aims, as
-  classic's did. At the wheel (`{driving.at_wheel}`) flit, sneak, holster and the aim stick go and classic's HAND BRAKE
+  classic's did. At the wheel (`{driving.at_wheel}`) flit, sneak and holster go (the aim stick stays: she aims out of her window) and classic's HAND BRAKE
   takes flit's place (`touch_handbrake`, the `touchHandbrake` input); `drive_prompt` ("Drive · Your car") shows beside a
   car she could get into and raises `drive`. Holster reads `{weapon_controls.holster_label}` (HOLSTER, DRAW, or QUICK while a quick draw is armed). Pause items whose systems are not built yet (team, DLC, manual)
   are there but inactive, and Save Game is live only when `{saves.can_save}` is. `app_launch` (`kind: app_launch`, read by `tools/preview/app-launch.mjs`) is classic's
@@ -392,6 +404,24 @@ are the source; edit them, not the classic data.
   `walk`, `wait`, and `flash` blinking), on the ground under cars and people, their lit parts glowing at night. The city's
   `agents.settings.looks` names them.
   The city's `agents` profiles pick their paints.
+- `libraries/dances.json` (library `dances`): the dances, made big to read from above. `moves` (`kind: dance_moves`, read by
+  `src/game/mechanics/dancing.mjs`): `tempo` (120 bpm, classic's relaxed no-music tempo: the dancers' own beat when no
+  track with a `bpm` plays), `fade` (0.25 s into a move) and `stop_fade` (0.3 s out of one), and `moves`, each
+  `{id, label, icon, clip}`: `hip_wiggle`, `twirl`, `fist_pump`, `fist_shake`, `raise_roof`, `disco_point`, `shimmy` and
+  `side_kick`, in the order the DANCE picker lists them. `clips` (`kind: clip_set`): their clips, `dance_<id>`, each a
+  loop whose second is one beat (2 beats a loop, the twirl 4), written by `tools/dance-clips.mjs` from the poses in it
+  (edit the poses there and run it; it keeps `moves` as it is). They move the arms out wide and only half way up (an
+  arm straight up is lost from above), throw the hips a hand's width (`pelvis` 9 units), bob the whole body by scaling
+  the `root` (nearer the camera), and the twirl turns the `root` a full turn in two beats.
+- A map's `dance_floor` resource (`kind: dance_floor`, `<map>:dance_floor`, read by `danceFloor` in
+  `src/game/mechanics/dancing.mjs`): dancers made when the map is entered. `area` `{x, y, w, h}` they stand in, `count`
+  (up to 40) of them `spacing` apart (each moved to the grid's nearest clear spot), facing `face` give or take 0.6 rad,
+  made from `template` and dressed with one item of each `wardrobe` list (`cosmetics:catalog` ids: an outfit, a wig, a
+  skin), dancing `moves` (ids of `dances:moves`, all of them when left out), each changing to another every `change`
+  [fewest, most] beats. `moon_city_nightclub` has one: 8 dancers on the marble floor (620, 330, 360 by 330), facing
+  the DJ booth (800, 150), in outfits and wigs without trains or long hair (a dancer in the Crimson's train costs 0.8 ms
+  a step, the ponytail 0.75; the ones listed cost 0.05 to 0.3), changing move every 8 to 16 beats. Its music has
+  `bpm` 140, so the floor dances at 140.
 - `libraries/driving.json`: `drive` (`kind: driving`), her driving, read by `src/game/mechanics/driving.mjs` (classic's
   engine/cars.js and GAME_DB `vehicles.drive`). `reach` (70): how far her centre may be from a car's body to get in;
   `exit_gap` (24, classic's `seating.exit_clearance`): how far out from the side she steps. `handling`, how every car
@@ -406,3 +436,21 @@ are the source; edit them, not the classic data.
   by `zoom_span` 0.25 to no less than `zoom_floor` 0.75 (classic's CAM_ZOOM). `own_car`: her car, a `template` (`traffic:lady_blackmark`, the Lady Blackmark V1) with optional
   `look` values over its own, waiting on `map` (`sdc`) at `at` facing `rotation` (on the Silver Queen's
   forecourt, nose to the street), its `label` shown in the prompt.
+  `handling` also carries the two-axle tyres: `tyre_model` `two_axle`, `front_grip` and `rear_grip` 1,
+  `cornering_stiffness` 12, `max_lateral_acceleration` 800, `load_transfer` 0.3 at `load_rate` 5, and classic's
+  handbrake (`handbrake_braking` 0.2 of the brakes, `handbrake_grip` 0.3 of the rear grip) and `power_oversteer`
+  0.3 (throttle at full lock takes this share of the rear grip, classic's 0.2). `skids`, tyre marks at the rear
+  wheels: laid while the rear slides faster than `slide` 160 a second, under the handbrake above `handbrake_speed`
+  150, or braking hard above `brake_speed` 450; a mark every `every` 0.08 s, `width` 12, `inset` 14 in from the
+  car's sides, in `color`, kept `seconds` 25. `crashes`: a contact faster than `crunch_speed` 150 plays `sound`
+  (`sounds:crunch`) loud by `crunch_full` 900, at most every `crunch_gap` 0.15 s, and shakes the camera
+  `shake_per_speed` 0.012 a unit a second between `shake_min` 2 and `shake_max` 12; a person with health hit above
+  `hit_speed` 360 takes `damage_per_speed` 0.055 a unit a second (kind `vehicle`, pushed by `push_share` 0.5 of
+  the car's speed, once per `grace` 0.33 s); a walker without health hit above `knock_speed` 250 is shoved and
+  stopped for `knock_seconds` 1.2; on foot, a car hitting her above `run_over_speed` 240 does `run_over_damage` 10.
+  `seating` (classic's seat layout and vehicle-occupants.js, read by `src/game/mechanics/seats.mjs`): a car has
+  `seats` 4 (a car's own `seats` property or template data wins), two to a row, the driver's side (left) first, the
+  front row `front_share` 0.35 of the half length ahead of the centre and the back `rear_share` 0.4 behind, at
+  `side_share` 0.72 of the half width; each seat shoots out of its own side up to `arc_degrees` 85 either way of square,
+  a stick past `knee_degrees` 65 easing into the arc's end; aiming leans one out at `lean_rate` 11.9 a second (classic's
+  0.18 a tick) to `lean_out_share` 1 of the half width (the car's side), and a shot waits until `ready_lean` 0.7.

@@ -15,7 +15,17 @@
     "steering_rate": 3,
     "lateral_grip": 9,
     "drag": 0.25,
-    "wheel_base_share": 0.66
+    "wheel_base_share": 0.66,
+    "tyre_model": "two_axle",
+    "front_grip": 1,
+    "rear_grip": 1,
+    "cornering_stiffness": 12,
+    "max_lateral_acceleration": 800,
+    "load_transfer": 0.3,
+    "load_rate": 5,
+    "handbrake_braking": 0.2,
+    "handbrake_grip": 0.3,
+    "power_oversteer": 0.3
    },
    "stick": {
     "light_lock": 0.35,
@@ -31,10 +41,51 @@
     "zoom_span": 0.25,
     "zoom_floor": 0.75
    },
+   "skids": {
+    "slide": 160,
+    "brake_speed": 450,
+    "handbrake_speed": 150,
+    "every": 0.08,
+    "width": 12,
+    "inset": 14,
+    "color": "rgba(14, 11, 16, 0.55)",
+    "seconds": 25
+   },
+   "crashes": {
+    "crunch_speed": 150,
+    "crunch_full": 900,
+    "crunch_gap": 0.15,
+    "shake_min": 2,
+    "shake_max": 12,
+    "shake_per_speed": 0.012,
+    "hit_speed": 360,
+    "damage_per_speed": 0.055,
+    "push_share": 0.5,
+    "grace": 0.33,
+    "knock_speed": 250,
+    "knock_seconds": 1.2,
+    "run_over_speed": 240,
+    "run_over_damage": 10,
+    "sound": "sounds:crunch"
+   },
+   "seating": {
+    "seats": 4,
+    "front_share": 0.35,
+    "rear_share": 0.4,
+    "side_share": 0.72,
+    "arc_degrees": 85,
+    "knee_degrees": 65,
+    "lean_rate": 11.9,
+    "ready_lean": 0.7,
+    "lean_out_share": 1
+   },
    "own_car": {
     "map": "sdc",
     "template": "traffic:lady_blackmark",
-    "at": [1060, 2540],
+    "at": [
+     1060,
+     2540
+    ],
     "rotation": 1.5708,
     "label": "Your car"
    }
