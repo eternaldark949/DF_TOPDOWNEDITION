@@ -5,6 +5,7 @@ import { readComponents } from '../../src/engine/basement/physics/index.mjs';
 import { mapLevel } from '../../src/engine/lobby/runtime/map-level.mjs';
 import { travelSystem } from '../../src/engine/lobby/runtime/travel-system.mjs';
 import { createEngineRegistry, mapDefinition, doorKindsOf, screensOf, fontsOf, filmGrainOf } from '../../src/engine/directory/index.mjs';
+import { previewProfiler } from './profiler.mjs';
 import { mountPreviewSticks } from './sticks.mjs';
 import { previewWeapons, weaponChoices } from './weapons.mjs';
 import { previewEnemies } from './enemies.mjs';
@@ -83,7 +84,7 @@ export async function bootPreview({ libraries, hud }) {
     const fit = () => {
         // The screen's pixels a CSS pixel, up to the Resolution setting's cap: classic drew one a CSS pixel; a high-DPI
         // screen at 2 draws four times the pixels, and every layer and screen effect costs that much more.
-        // Auto (the default) starts at Sharp and steps down while the frames run slow (autoResolution, below).
+        // Auto (the default) starts at Sharp and steps down while the frames run slow (monitorFrames, below).
         const wanted = engine.ui.getValue('options.resolution') ?? 'auto';
         const { width, height } = stage.getBoundingClientRect(), pixel_ratio = Math.min(devicePixelRatio || 1, wanted === 'auto' ? auto_ratio : wanted);
         // The menus sit over the same box as the game: outside fullscreen a phone's browser bars cover the foot of the
@@ -115,9 +116,12 @@ export async function bootPreview({ libraries, hud }) {
     // back up, but not to a rung that ran slow in the last half minute. A page timer: it reads the clock, moves nothing.
     const RUNGS = [2, 1.5, 1, .75], slow_at = new Map();
     let frames = 0, since = performance.now(), slow = 0, fast = 0, last_frame = engine.lobby.clock.last_frame_time;
-    const autoResolution = () => {
+    const monitorFrames = () => {
         const clock = engine.lobby.clock, now = performance.now();
-        if (clock.last_frame_time !== last_frame) frames++;
+        if (clock.last_frame_time !== last_frame) {
+            frames++;
+            updateProfiler(clock.frame_ms, now);
+        }
         last_frame = clock.last_frame_time;
         if (now - since >= 1000) {
             const fps = frames * 1000 / (now - since); frames = 0; since = now;
@@ -127,9 +131,8 @@ export async function bootPreview({ libraries, hud }) {
             if (slow >= 2 && at < rungs.length - 1) { slow_at.set(rungs[at], now); auto_ratio = rungs[at + 1]; slow = 0; fit(); }
             else if (fast >= 4 && at > 0 && now - (slow_at.get(rungs[at - 1]) ?? -Infinity) > 30000) { auto_ratio = rungs[at - 1]; fast = 0; fit(); }
         }
-        requestAnimationFrame(autoResolution);
+        requestAnimationFrame(monitorFrames);
     };
-    requestAnimationFrame(autoResolution);
 
     // The person who walks: the engine's humanoid, kept across every map.
     const look = registry.resolveTemplate('engine:humanoid').look;
@@ -172,6 +175,8 @@ export async function bootPreview({ libraries, hud }) {
     ui.setValue('loot', { prompt: '', notice: '' });
     const grain = filmGrainOf(registry);   // the game's film grain, on by default as classic's was; the settings switch it
     ui.setValue('options', { sound: true, music_volume: .7, footsteps: true, time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 'auto', dev_bar: true, film_grain: !!grain, finisher: 'full' });
+    const updateProfiler = previewProfiler(engine);
+    requestAnimationFrame(monitorFrames);
     ui.setGrain(grain);
     engine.audio.setLevel('music', .7);
     const equippedWeapon = () => player.inventory.equipped('weapon');

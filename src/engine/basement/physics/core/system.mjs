@@ -42,7 +42,10 @@ export class physicsSystem {
     #stepAuthority; #broadphaseEpoch=0; #candidateCache=null;
     #queries; #particles; #attachments; #projectilePolicies=new Set(); #lightChanges;
     #stats = { steps: 0, narrow_checks: 0, candidate_pairs: 0, active_movers: 0, spatial_sync_requests: 0, spatial_sync_skips: 0, bounds_calculations: 0, swept_bounds_calculations: 0, attachment_placements: 0, broadphase_builds: 0, broadphase_reuses: 0 };
-    constructor({ cell_size = 128, fixed_step = 1 / 60, gravity = [0, 0], floor = 0, solver_iterations = 6, sleep_speed = 0.05, sleep_delay = 0.5, asset_library, step_authority, navigation } = {}) {
+    #profiler;
+    get profiler() { return this.#profiler; }
+    constructor({ cell_size = 128, fixed_step = 1 / 60, gravity = [0, 0], floor = 0, solver_iterations = 6, sleep_speed = 0.05, sleep_delay = 0.5, asset_library, step_authority, navigation, profiler } = {}) {
+        this.#profiler = profiler;
         if (step_authority !== undefined && typeof step_authority !== 'symbol') throw new TypeError('step_authority must be a private Symbol');
         this.#stepAuthority = step_authority;
         Object.defineProperty(this, 'config', { value: freeze({ cell_size: number(cell_size, 'cell_size', 1), fixed_step: number(fixed_step, 'fixed_step', EPS, 0.1), gravity: gravityVector(gravity),
@@ -56,7 +59,7 @@ export class physicsSystem {
         Object.defineProperty(this, 'tweens', { value: new tweenSystem(this), enumerable: true });
         Object.defineProperty(this, 'rigs', { value: new rigSystem(this), enumerable: true });
         Object.defineProperty(this, 'traffic', { value: new trafficController(this), enumerable: true });
-        Object.defineProperty(this, 'navigation', { value: new navigationSystem(this, navigation), enumerable: true });
+        Object.defineProperty(this, 'navigation', { value: new navigationSystem(this, navigation, profiler), enumerable: true });
         this.#attachments = new attachmentManager(this); this.#queries = new physicsQueries(this); this.#particles = new particlePhysics(this);
     }
     get simulation_tick() { return this.#tick; }
@@ -479,6 +482,10 @@ export class physicsSystem {
         r.position = add(r.position, slide);
     }
     #collide(moving, iteration) {
+        if (this.#profiler?.recording) return this.#profiler.measure('physics.collisions', () => this.#resolveContacts(moving, iteration));
+        return this.#resolveContacts(moving, iteration);
+    }
+    #resolveContacts(moving, iteration) {
         let candidates;
         const revision=this.spatial_grid.revision,cache=this.#candidateCache;
         if(cache&&cache.revision===revision&&cache.epoch===this.#broadphaseEpoch){candidates=cache.pairs;this.#stats.broadphase_reuses++;}
@@ -561,7 +568,8 @@ export class physicsSystem {
                 r.previous_elevation=r.elevation;
             }
             this.#attachments._capturePrevious(step_seconds); this.rigs._capturePrevious();
-            this.traffic._update();
+            if (this.#profiler?.recording) this.#profiler.measure('physics.traffic', () => this.traffic._update());
+            else this.traffic._update();
             this.#particles._beforeStep(step_seconds);
             for (const r of moving) {
                 r.motion_step = r.motor instanceof projectileMotor ? Math.min(step_seconds, Math.max(0, r.motor.remaining)) : step_seconds;
@@ -619,9 +627,11 @@ export class physicsSystem {
                 } else r.sleep_time = 0;
                 this.#sync(r);
             }
-            this.rigs._update(step_seconds);
+            if (this.#profiler?.recording) this.#profiler.measure('physics.rigs', () => this.rigs._update(step_seconds));
+            else this.rigs._update(step_seconds);
             this.#attachments._syncAll();
-            this.#particles._update(step_seconds);
+            if (this.#profiler?.recording) this.#profiler.measure('physics.particles', () => this.#particles._update(step_seconds));
+            else this.#particles._update(step_seconds);
             for (const [key, packet] of this.#stepContacts) this._emit(this.#contacts.has(key) ? 'contactStay' : 'contactBegin', packet);
             for (const [key, packet] of this.#contacts) if (!this.#stepContacts.has(key)) this._emit('contactEnd', packet);
             this.#contacts = new Map(this.#stepContacts);

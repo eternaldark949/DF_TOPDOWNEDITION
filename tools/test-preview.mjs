@@ -466,3 +466,56 @@ test('every menu fits the visible box on a phone with its browser bars showing',
         }
     } finally { await browser.close(); rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('the HUD profiler folds, drags and stays reachable after a reload and a resize', { skip: !chromium, timeout: 120000 }, async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'profiler-')), out = join(dir, 'preview.html');
+    execFileSync(process.execPath, [join(root, 'tools/build-preview.mjs'), '--check', '--out', out]);
+    const browser = await chromium.launch(), errors = [];
+    try {
+        const page = await browser.newPage({ viewport: { width: 920, height: 620 }, hasTouch: true });
+        page.on('pageerror', e => errors.push(e.message));
+        // A stable origin for local storage, with the built page served entirely in memory.
+        await page.route('http://localhost/preview.html*', route => route.fulfill({ path: out, contentType: 'text/html' }));
+        await page.goto('http://localhost/preview.html?nomenu');
+        await page.waitForFunction(() => window.preview?.running);
+        const panel = page.locator('[data-ui-item="profile_panel"]'), fold = panel.locator('[data-ui-item="profile_fold"]');
+        assert.equal(await panel.isVisible(), false);
+        await page.keyboard.press('Escape');
+        await page.locator('[data-ui="pause"] [data-ui-item="settings"]').first().click();
+        await page.locator('[data-ui="pause.settings"] [data-ui-item="profiler"]').click();
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(() => !preview.ui.isOpen('pause.settings'));
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(() => !preview.paused);
+        await fold.click();
+        await panel.locator('.ui-chart-row').first().waitFor();
+        assert.equal(await page.evaluate(() => preview.ui.stack.at(-1)), 'hud');
+        const grip = panel.locator('[data-ui-item="profile_grip"]'), from = await grip.boundingBox();
+        await page.mouse.move(from.x + 22, from.y + 12);
+        await page.mouse.down();
+        await page.mouse.move(from.x + 422, from.y + 12, { steps: 4 });
+        await page.mouse.up();
+        const moved = await panel.boundingBox();
+        assert.ok(moved.x > 350);
+        await fold.tap();
+        await panel.locator('.dp-details').waitFor({ state: 'hidden' });
+        await page.reload();
+        await panel.waitFor();
+        const compact = await panel.boundingBox();
+        assert.equal(compact.x, moved.x);
+        assert.ok(compact.height < moved.height);
+        await page.setViewportSize({ width: 380, height: 650 });
+        await page.waitForFunction(() => document.querySelector('.dev-prof').getBoundingClientRect().right <= 380);
+        const touch = await page.context().newCDPSession(page), at = await grip.boundingBox();
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at.x + 24, y: at.y + 12 }] });
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 38, y: 80 }] });
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await page.waitForFunction(() => document.querySelector('.dev-prof').getBoundingClientRect().left < 25);
+        await fold.tap();
+        await panel.locator('.ui-chart-row').first().waitFor();
+        await page.evaluate(() => { preview.ui.setValue('options.profiler', 'off'); });
+        await panel.waitFor({ state: 'hidden' });
+        assert.equal(await page.evaluate(() => preview.basement.profiler.enabled), false);
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); rmSync(dir, { recursive: true, force: true }); }
+});

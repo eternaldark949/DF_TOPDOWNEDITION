@@ -2,6 +2,8 @@
 // The UI's drawing: every open screen as page elements over the game, styled by its data's CSS. uiSystem keeps the
 // state; this turns it into elements, writes only what changed each poll, plays the transitions and animations
 // (Web Animations), and hands mouse and touch back to the system as hover, press, click and input.
+import { drawBars, drawSparkline } from './charts.mjs';
+import { dragPanel } from './drag.mjs';
 import { ANIMATIONS } from './values.mjs';
 import { GRAIN_SIZE, grainPixels, grainOffset } from '../rendering/effects.mjs';   // the one grain texture, as the grain effect draws it
 
@@ -23,6 +25,7 @@ const BASE_CSS = `
 .ui-bar { position: relative; min-width: 60px; height: 8px; background: rgba(255,255,255,.15); border-radius: 4px; overflow: hidden; }
 .ui-fill { position: absolute; left: 0; top: 0; bottom: 0; background: currentColor; border-radius: inherit; }
 .ui-input input { font: inherit; color: inherit; background: rgba(0,0,0,.3); border: 1px solid rgba(255,255,255,.3); border-radius: 4px; padding: 6px 8px; pointer-events: auto; }
+.ui-chart-row { display:grid; grid-template-columns:minmax(0,1fr) auto 25%; align-items:center; gap:6px; }
 .ui-panel, .ui-list { display: flex; flex-direction: column; }
 `;
 const ALIGN = { start: 'flex-start', centre: 'center', end: 'flex-end', stretch: 'stretch' };
@@ -34,6 +37,7 @@ const ANCHOR = {
 const kebab = k => k.startsWith('--') ? k : k.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
 
 export class uiView {
+    #panels = new Map();
     #document; #handlers; #css = new Map(); #base; #grain = null; #grainStyle = null; #grainTile = null;
     /** `root` is the element to draw in; `handlers` are the system's {hover, press, click, input}. */
     constructor(root, handlers) {
@@ -73,12 +77,26 @@ export class uiView {
         screen.element = el;
         for (const node of screen.roots) el.append(this.#build(screen, node));
         this.root.append(el);
+        for (const node of screen.nodes.values()) this.#mountPanel(screen, node);
         const t = r.transition?.in;
         if (t && t.kind !== 'none') this.#animate(el, this.#frames(t), t.seconds ?? .25, 0, 'cubic-bezier(.2,.8,.25,1)');
         let i = 0; for (const node of screen.nodes.values()) this.#enter(node, i++);
     }
+    #mountPanel(screen, node) {
+        if (!node.def.drag_handle) return;
+        const handle = node.children.find(child => child.def.id === node.def.drag_handle);
+        node.element.style.position = 'absolute';
+        this.#panels.set(node, dragPanel(node.element, handle.element, node, value => this.#handlers.input(screen, node, value)));
+    }
+    #releasePanels(root) {
+        for (const [node, panel] of this.#panels) if (root.contains(node.element)) {
+            panel.dispose();
+            this.#panels.delete(node);
+        }
+    }
     closeScreen(screen) {
         const el = screen.element; if (!el) return;
+        this.#releasePanels(el);
         screen.element = null; el.classList.add('ui-leaving');
         const t = screen.record.transition?.out;
         const done = () => el.remove();
@@ -123,6 +141,7 @@ export class uiView {
             el.innerHTML = '<span class="ui-label"></span><span class="ui-value"></span>';
             if (d.type === 'slider' && !d.choices) el.insertAdjacentHTML('beforeend', '<span class="ui-track"><span class="ui-fill"></span></span>');
         }
+        if (d.type === 'sparkline') el.innerHTML = '<canvas width="96" height="22" style="display:block;width:100%;height:100%"></canvas>';
         if (d.type === 'bar') el.innerHTML = '<span class="ui-fill"></span>';
         if (d.type === 'input') {
             el.innerHTML = '<span class="ui-label"></span><input type="text">';
@@ -189,6 +208,9 @@ export class uiView {
         if (d.type === 'toggle') el.setAttribute('aria-checked', String(!!node.value));
         else if (d.type === 'button' && d.active !== undefined) el.setAttribute('aria-pressed', String(on));
         if (d.type === 'slider' && !d.choices) el.querySelector('.ui-fill').style.width = `${Math.max(0, Math.min(1, ((node.value ?? d.min) - d.min) / ((d.max - d.min) || 1))) * 100}%`;
+        if (d.drag_handle && (!before || JSON.stringify(before[2]) !== JSON.stringify(node.value))) this.#panels.get(node)?.fit();
+        if (d.type === 'bar_chart') drawBars(el, node.value);
+        if (d.type === 'sparkline') drawSparkline(el.firstElementChild, d, node.value);
         if (d.type === 'bar') { const max = d.max ?? 1, min = d.min ?? 0; el.querySelector('.ui-fill').style.width = `${Math.max(0, Math.min(1, ((Number(node.value) || 0) - min) / ((max - min) || 1))) * 100}%`; }
         if (d.type === 'input') { const input = el.querySelector('input'); if (input.value !== String(node.value ?? '')) input.value = String(node.value ?? ''); if (d.placeholder) input.placeholder = d.placeholder; }
         if (d.type === 'image' && d.src && el.getAttribute('src') !== d.src) el.setAttribute('src', d.src);
@@ -214,10 +236,11 @@ export class uiView {
     }
     #rebuild(screen, node) {
         const el = node.element; if (!el) return;
+        this.#releasePanels(el);
         for (const child of [...el.children]) if (child.dataset.uiItem) child.remove();
         const empty = el.querySelector(':scope > .ui-empty');
         for (const child of node.children) { const built = this.#build(screen, child); empty ? el.insertBefore(built, empty) : el.append(built); }
-        const visit = n => { this.#enter(n, n.index); n.children.forEach(visit); }; node.children.forEach(visit);
+        const visit = n => { this.#mountPanel(screen, n); this.#enter(n, n.index); n.children.forEach(visit); }; node.children.forEach(visit);
     }
-    dispose() { this.setGrain(null); for (const el of [...this.root.children]) if (el.classList?.contains('ui-screen')) el.remove(); this.#base?.remove(); for (const s of this.#css.values()) s.remove(); this.#css.clear(); this.root.classList.remove('ui-root'); }
+    dispose() { this.#releasePanels(this.root); this.setGrain(null); for (const el of [...this.root.children]) if (el.classList?.contains('ui-screen')) el.remove(); this.#base?.remove(); for (const s of this.#css.values()) s.remove(); this.#css.clear(); this.root.classList.remove('ui-root'); }
 }

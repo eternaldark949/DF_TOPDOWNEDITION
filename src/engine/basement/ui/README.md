@@ -56,7 +56,7 @@ ui.setGrain(filmGrainOf(registry));   // the game's film grain, if its data has 
 
 | Field | What it does |
 | --- | --- |
-| `id`, `type` | `type` is `button`, `label`, `list`, `slider`, `toggle`, `image`, `bar`, `panel` or `input` |
+| `id`, `type` | `type` is `button`, `label`, `list`, `slider`, `toggle`, `image`, `bar`, `sparkline`, `bar_chart`, `panel` or `input` |
 | `text` | What it says; `"{path}"` reads a value live: `"PP: {player.pp}"` |
 | `value` | A toggle's, slider's, bar's or input's value. A lone `"{options.volume}"` binds it both ways: changing the item writes the value |
 | `position` | `{ anchor: top_left \| top \| top_right \| left \| centre \| right \| bottom_left \| bottom \| bottom_right, offset: [x, y] }`, or leave it to the layout |
@@ -117,3 +117,18 @@ Given a root element, each open screen is a `div.ui-screen[data-ui="<name>"]` an
 - `ui-view.mjs`: the page elements, transitions and pointer.
 - `values.mjs`: `readScreen`, the item types, anchors, animations and `UI_BINDINGS`.
 - `tests/ui.test.mjs`: `node --test src/engine/basement/ui/tests/*.test.mjs`. `tools/test-preview.mjs` plays the game's screens in a browser.
+
+## Floating panels and charts
+
+Give a panel a `drag_handle` naming one of its immediate children. The panel
+uses its parent's top left as the origin. Bind its `value` to a writable
+path such as `"{windows.inspector}"` to receive `[x, y]` in pixels on release.
+Until a value is supplied it starts at its CSS position or `top_left` anchor.
+Mouse, pen and touch use pointer capture. Resizing either box clamps the panel
+without overwriting its stored position. Keep buttons separate from the handle.
+
+A `sparkline` takes a `value` array of numbers or `{ value, color }` samples,
+oldest first. It draws the newest 48 samples from `min` (default 0) to `max`.
+A `bar_chart` takes an array of `{ group, label, text, value }` rows. Each
+bar shows a fraction from 0 to 1. The optional `text` formats the displayed
+amount independently. Both items are read-only and take no menu focus.
