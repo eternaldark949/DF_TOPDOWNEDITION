@@ -305,3 +305,20 @@ test('a rig out of the view rests: no clip time passes until its body is back in
     r.play('stride',{root_motion:true});w.rigs.setView({left:100,top:100,right:200,bottom:200});
     assert.equal(r.root_motion,true);assert.equal(w.rigs.isResting(walker),false,'its clip moves its body, so it animates anywhere');
 });
+test('a still chain rests carried whole, wakes when its clip or body moves, saves resting, and rests with its rig out of view',()=>{
+    const {p,body,rig,chain}=tailWorld(),resting=()=>p.fetchBody(chain.segments[0]).getState().active===false;
+    for(let i=0;i<60;i++)p.updateState();assert.ok(resting(),'still for half a second, it rests');
+    const tip=tipOf(p,body);body.motor.teleportTo([100,130]);p.updateState();
+    const moved=tipOf(p,body);assert.ok(Math.abs(moved[1]-tip[1]-30)<1e-6&&Math.abs(moved[0]-tip[0])<1e-6,'a teleport carries it whole');
+    const copy=new physicsSystem();copy.loadPhysicsState(p.savePhysicsState());
+    assert.equal(copy.fetchBody(chain.segments[0]).getState().active,false,'it saves resting');
+    rig.play('sway');for(let i=0;i<20;i++)p.updateState();assert.ok(!resting(),'its clip turns a joint away: it wakes');
+    let swung=0;for(let i=0;i<40;i++){p.updateState();swung=Math.max(swung,Math.abs(tipOf(p,body)[1]-130));}assert.ok(swung>8,`and swings again (${swung.toFixed(1)})`);
+    p.rigs.setView({left:500,top:500,right:600,bottom:600});p.updateState();
+    assert.ok(resting()&&p.rigs.isResting(body),'out of view, the chain rests and so does its rig');
+    p.rigs.setView(null);p.updateState();assert.ok(!p.rigs.isResting(body));
+    const stiff=tailWorld();stiff.p.rigs.removePhysicalChain(stiff.body,'tail');
+    assert.throws(()=>stiff.p.rigs.createPhysicalChain(stiff.body,{chain_id:'tail',joints:['a','b','c','tip'],rest:{slow:1}}),/chain rest/);
+    stiff.p.rigs.createPhysicalChain(stiff.body,{chain_id:'tail',joints:['a','b','c','tip'],rest:false});
+    for(let i=0;i<60;i++)stiff.p.updateState();assert.equal(stiff.p.fetchBody(stiff.p.rigs.getPhysicalChains(stiff.body)[0].segments[0]).getState().active,true,'rest: false never rests');
+});
