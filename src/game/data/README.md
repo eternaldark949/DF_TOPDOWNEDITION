@@ -404,6 +404,24 @@ are the source; edit them, not the classic data.
   `walk`, `wait`, and `flash` blinking), on the ground under cars and people, their lit parts glowing at night. The city's
   `agents.settings.looks` names them.
   The city's `agents` profiles pick their paints.
+- `libraries/dances.json` (library `dances`): the dances, made big to read from above. `moves` (`kind: dance_moves`, read by
+  `src/game/mechanics/dancing.mjs`): `tempo` (120 bpm, classic's relaxed no-music tempo: the dancers' own beat when no
+  track with a `bpm` plays), `fade` (0.25 s into a move) and `stop_fade` (0.3 s out of one), and `moves`, each
+  `{id, label, icon, clip}`: `hip_wiggle`, `twirl`, `fist_pump`, `fist_shake`, `raise_roof`, `disco_point`, `shimmy` and
+  `side_kick`, in the order the DANCE picker lists them. `clips` (`kind: clip_set`): their clips, `dance_<id>`, each a
+  loop whose second is one beat (2 beats a loop, the twirl 4), written by `tools/dance-clips.mjs` from the poses in it
+  (edit the poses there and run it; it keeps `moves` as it is). They move the arms out wide and only half way up (an
+  arm straight up is lost from above), throw the hips a hand's width (`pelvis` 9 units), bob the whole body by scaling
+  the `root` (nearer the camera), and the twirl turns the `root` a full turn in two beats.
+- A map's `dance_floor` resource (`kind: dance_floor`, `<map>:dance_floor`, read by `danceFloor` in
+  `src/game/mechanics/dancing.mjs`): dancers made when the map is entered. `area` `{x, y, w, h}` they stand in, `count`
+  (up to 40) of them `spacing` apart (each moved to the grid's nearest clear spot), facing `face` give or take 0.6 rad,
+  made from `template` and dressed with one item of each `wardrobe` list (`cosmetics:catalog` ids: an outfit, a wig, a
+  skin), dancing `moves` (ids of `dances:moves`, all of them when left out), each changing to another every `change`
+  [fewest, most] beats. `moon_city_nightclub` has one: 8 dancers on the marble floor (620, 330, 360 by 330), facing
+  the DJ booth (800, 150), in outfits and wigs without trains or long hair (a dancer in the Crimson's train costs 0.8 ms
+  a step, the ponytail 0.75; the ones listed cost 0.05 to 0.3), changing move every 8 to 16 beats. Its music has
+  `bpm` 140, so the floor dances at 140.
 - `libraries/driving.json`: `drive` (`kind: driving`), her driving, read by `src/game/mechanics/driving.mjs` (classic's
   engine/cars.js and GAME_DB `vehicles.drive`). `reach` (70): how far her centre may be from a car's body to get in;
   `exit_gap` (24, classic's `seating.exit_clearance`): how far out from the side she steps. `handling`, how every car

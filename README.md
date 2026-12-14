@@ -18,6 +18,11 @@ On touch, the movement wheel reaches 3.5 m/s at full deflection. Classic's cat's
 **✚** (a booster), **👁️** (night vision), **⚡** (flit), **HOLSTER** and **SNEAK**, with **USE** above it. The fire stick
 attacks with whatever she holds (a punch with nothing), and a sniper scopes while you aim it.
 
+**Dancing.** Tap **💃** (above the cat's paw; **Y** on a keyboard) to open the dance picker and tap a move: hip wiggle, twirl,
+fist pump, fist shake, raise the roof, disco point, shimmy or side kick. She dances on the beat of the music playing (the
+club's 140 bpm) or at 120 bpm with none; tap the move again, or walk, to stop. **U** dances the next move. Moon City's
+dance floor fills with dancers on the same beat.
+
 Open **Pause → Map** or **UMaps** on the in-game phone. Tap a charted spot to pin it, drag to pan, and use pinch,
 the mouse wheel, or the zoom buttons to zoom. On a controller, pan with the right stick and select **Pin center**
 with the usual menu controls. The HUD minimap shows your active pin and route. If the pin is on another map,

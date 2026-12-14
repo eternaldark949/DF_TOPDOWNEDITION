@@ -27,6 +27,7 @@ import { webAudioBackend } from '../../src/engine/basement/audio/index.mjs';
 import { playerState } from '../../src/game/mechanics/player-state.mjs';
 import { gameFlow } from '../../src/game/mechanics/game-flow.mjs';
 import { driving } from '../../src/game/mechanics/driving.mjs';
+import { dancing, danceFloor } from '../../src/game/mechanics/dancing.mjs';
 
 const KEYMAP = {
     move_left: ['a', 'ArrowLeft'], move_right: ['d', 'ArrowRight'], move_up: ['w', 'ArrowUp'], move_down: ['s', 'ArrowDown'],
@@ -37,6 +38,8 @@ const KEYMAP = {
     interact: ['e', 'Enter', 'space', 'gamepadA', 'gamepadY', 'touchInteract'],
     // at the wheel (driving.mjs): Space is the handbrake, as classic's was, and E, Enter or USE gets her out
     handbrake: ['space', 'gamepadLTrigger', 'touchHandbrake'], exit_car: ['e', 'Enter', 'gamepadA', 'gamepadY', 'touchInteract'],
+    // Y (or DANCE on touch) opens the dance picker; U dances the next move
+    dance: ['y', 'touchDance'], dance_next: ['u'],
     run: ['Shift', 'gamepadRBumper'], pause: ['Escape', 'gamepadStart'], phone: ['p', 'gamepadBack'], zoom_in: ['=', '+', 'gamepadDUp'], zoom_out: ['-', '_', 'gamepadDDown']
 };
 const ZOOMS = [.5, .7, 1, 1.4, 2, 2.8];
@@ -182,6 +185,14 @@ export async function bootPreview({ libraries, hud }) {
     drive.on('crash', ({ shake }) => { if (!motion.matches) camera.shake({ amplitude: shake, duration: .25 }); crashBuzz(60 + shake * 10, Math.min(1, shake / 12)); });
     ui.on('drive', () => { if (!engine.paused && !busy) drive.driving ? drive.exit() : drive.enter(); });
     engine.registerSystem('preview_weapons', weapons);
+    // Her dances and the club's dancers (dancing.mjs): DANCE (Y) opens the picker, a move starts on the beat, the same
+    // move again or walking stops it; a map's dance floor fills with dancers on the same beat.
+    const dances = dancing({ engine });
+    dances.player(person);
+    danceFloor({ engine, dances });
+    globalThis.previewDances = dances;
+    drive.on('entered', () => { dances.stop(person, { fade: 0 }); dances.open(false); });
+    ui.on('dance', ({ data }) => { if (data?.id && !engine.paused && !drive.driving) { dances.toggle(person, data.id); } });
     // Who fights back (enemies.mjs): G brings a ganger in, N a drone (lancer, grappler, seer in turn), M the Sanctum's three wardens, K a hunter (then an alpha, the Demoness and Lilitu's duel), `?enemies=N` brings N on every map. She is on her own team;
     // down, she gets up again at full health a moment later and the fight is cleared.
     person.entity.set('team', 'player'); person.entity.set('blood', 'wine');   // (Stella's own: deep wine)
@@ -322,6 +333,14 @@ export async function bootPreview({ libraries, hud }) {
                 if (controls.justActivated('booster')) moves.booster();
             }
             const aim = weapons.aimDirection(), aiming = aim.some(Boolean);
+            // Dancing: DANCE (Y) opens and shuts the picker, U dances the next move. Walking, aiming or a strike ends a
+            // dance: she dances where she stands.
+            if (controls.justActivated('dance')) dances.open();
+            if (controls.justActivated('dance_next')) {
+                const list = dances.moves, at = list.findIndex(move => move.id === dances.of(person));
+                dances.start(person, list[(at + 1) % list.length].id);
+            }
+            if (dances.of(person) && (x || y || aiming || weapons.attacking || downFor !== null)) dances.stop(person);
             const motor = person.entity.motor;
             const fast = onWheel ? TOUCH_PACE : controls.active('run') && !moves.sneaking ? 1.8 : 1;
             motor.setMovement([x, y], { speed: player.value('speed', WALK) * fast * moves.pace() * (weapons.attacking ? ATTACK_WALK : 1), face_movement: !aiming, turn_speed: person.turn_speed });
