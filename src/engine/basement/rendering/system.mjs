@@ -36,7 +36,7 @@ const methods=['initialize','resize','render','registerResource','releaseResourc
  */
 export class renderSystem {
     #createSurface=null;#lean=null;#still=true;#texturesPainted=0;#textures=new Map();#texturesWanted=[];#textureChain=Promise.resolve();#world;#camera;#frame=new renderFrame();#renderers=new Map();#resources=new Map();#backend=null;#backendId=null;#surface=null;
-    #background='transparent';#effects=Object.freeze([]);#slots=new Map();#layerEffects=new Map();#collecting=false;#busy=false;#disposed=false;#generation=0;#last=null;#surfaceListeners=new Set();#frameListeners=new Set();#requirements=[];#visible=[];#over=[];#halos=new Map();#haloMemo=null;#lightsMemo=null;#groupsOff=new Set();#shadows=null;#shadowCache=new WeakMap();
+    #background='transparent';#effects=Object.freeze([]);#slots=new Map();#layerEffects=new Map();#collecting=false;#busy=false;#disposed=false;#generation=0;#last=null;#surfaceListeners=new Set();#frameListeners=new Set();#requirements=[];#visible=[];#over=[];#halos=new Map();#haloMemo=null;#lightsMemo=null;#clock={time:0,beat:null};#groupsOff=new Set();#shadows=null;#shadowCache=new WeakMap();
     constructor({physics_system,camera,create_surface=null}={}){if(create_surface!==null&&typeof create_surface!=='function')throw new TypeError('create_surface makes a surface for a renderer id');this.#createSurface=create_surface;if(!physics_system?.queryEntitiesInBounds||!camera?.getView)throw new TypeError('renderSystem requires native world and camera');this.#world=physics_system;this.#camera=camera;}
     get renderer_id(){return this.#backendId;}
     get disposed(){return this.#disposed;}
@@ -147,9 +147,9 @@ export class renderSystem {
         const seen=new Map();
         return name=>{if(seen.has(name))return seen.get(name);const id=world.findCloth(entity,name),points=id===null?null:world.getClothState(id,[],blend).map(state=>state.position);seen.set(name,points);return points;};
     }
-    /** Draws every visible entity's look (a `drawing` asset) and its components into the open frame, at its `look.layer` and `look.depth`; a component layer's depth adds its height, so higher parts draw over lower ones. `time` (seconds of play) sets where pulsing layers are in their pulse. Returns how many entities it drew. */
-    drawLooks(blend=1,{covers=null,time=0}={}){
-        this.#live();if(!this.#collecting)throw new Error('Draw looks inside an open render frame');
+    /** Draws every visible entity's look (a `drawing` asset) and its components into the open frame, at its `look.layer` and `look.depth`; a component layer's depth adds its height, so higher parts draw over lower ones. `time` (seconds of play) sets where pulsing layers are in their pulse, and with `beat` (the music's beats, audio.musicBeat(), or null) where animated lights are (setLightClock). Returns how many entities it drew. */
+    drawLooks(blend=1,{covers=null,time=0,beat=null}={}){
+        this.#live();if(!this.#collecting)throw new Error('Draw looks inside an open render frame');this.setLightClock({time,beat});
         const source=this.#world.elements.asset_library,view=this.#height?new heightView({camera:this.#camera.getView(blend).position,...this.#height}):null;let drawn=0,shown=null;this.#over=[];this.#halos=new Map();if(covers!==null&&!(Number.isFinite(covers)))throw new TypeError('covers is the height (world units) a part stands over to cover the light under it');
         for(const {entity} of this.getVisibleEntities({blend},this.#visible)){
             if(!entity)continue;
@@ -227,12 +227,23 @@ export class renderSystem {
     }
     /** Whether the light group `name` is on (every group is, until turned off; a thing in no group always is). */
     lightGroupOn(name){return name===null||name===undefined||!this.#groupsOff.has(name);}
+    /**
+     * The moment animated lights show (a light's `animation`, see animateLight): `time` seconds of play and `beat` the
+     * music's beats played (audio.musicBeat()), or null when no music with a bpm plays (each light then counts its own
+     * bpm on `time`). drawLooks sets it from its own `time` and `beat`.
+     */
+    setLightClock({time=0,beat=null}={}){
+        this.#live();if(!Number.isFinite(time))throw new TypeError('Light clock time is seconds');if(beat!==null&&!Number.isFinite(beat))throw new TypeError('Light clock beat is a number of beats or null');
+        if(time!==this.#clock.time||beat!==this.#clock.beat){this.#clock={time,beat};this.#lightsMemo=null;}return this;
+    }
+    /** The light clock (setLightClock): {time, beat}. */
+    get light_clock(){return this.#clock;}
     visibleLights(blend=1,{margin=512}={}){
         this.#live();const memo=this.#lightsMemo;
         if(this.#collecting&&memo&&memo.blend===blend&&memo.margin===margin)return memo.lights.slice();
         const view=this.heightViewAt(blend),out=[];
         for(const {entity} of this.getVisibleEntities({blend,margin},[]))if(entity&&(!this.#groupsOff.size||this.lightGroupOn(lightGroupOf(entity)))){
-            const lights=entityLights(entity,{pose:entity.getRenderState?.(blend)??null,view});
+            const lights=entityLights(entity,{pose:entity.getRenderState?.(blend)??null,view,clock:this.#clock});
             if(this.#shadows)lights.forEach((l,i)=>this.#shade(entity,i,l));
             out.push(...lights);
         }

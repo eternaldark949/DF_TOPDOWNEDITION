@@ -53,9 +53,61 @@ function validLight(light,i){
  * searchlight on its crown. A light that says `shadows` ('static', 'dynamic' or 'none') keeps it, with its `origin` on
  * the ground (before any lean) and the height it shines from (`at_height`), for renderSystem.setLightShadows.
  */
+/** Beats played at this moment: the music's (`clock.beat`, what audio.musicBeat() gives) or, with none playing, the game's
+ *  seconds (`clock.time`) at `bpm`. */
+export function beatsAt(clock,bpm=120){return Number.isFinite(clock?.beat)?clock.beat:(clock?.time??0)*bpm/60;}
+const frac=v=>v-Math.floor(v);
+// (a light's own phase, from where it stands, so a row of flickering signs does not flicker as one)
+const phaseOf=([x,y],seed=0)=>frac(Math.sin(x*12.9898+y*78.233+seed*37.719)*43758.5453)*Math.PI*2;
+/**
+ * An animated light at one moment: `animation` is a declared light's (the map builder's declaredLight: steady,
+ * flicker, pulse, stutter, beat, show, sweep or orbit), `position` where it stands on the ground, `clock`
+ * {time: seconds of play, beat: the music's beats or null}. Returns {k (its strength, 0 up), color (or null),
+ * turn (radians added to its rotation), offset ([dx, dy] added to where it stands, or null), moves (true when its
+ * shape moves, so it cannot be cached)}.
+ *  - flicker: a neon's buzz, a few percent at `rate`; pulse: 1 ± `depth` at `rate`; stutter: steady but for `burst`
+ *    s every `period` s, when it drops by `depth` on and off.
+ *  - beat: `base`, and `amount` more on each beat, fading (cubed) till the next.
+ *  - show: one cell of a light show round `centre` (cells of `cell` units: the light's cell is where it stands), the
+ *    pattern changing every `bar` beats through `patterns`: a ripple out from the centre, a diagonal wave, a
+ *    checker on the beat, a turning pinwheel. It stands at `base` and the pattern lifts it to 1.
+ *  - sweep: turns sin(time × `rate`) × `swing` either way (each light of a row a different phase), its strength
+ *    `base` plus `amount` on the beat.
+ *  - orbit: `radius` units out round where it stands, `rate` radians a second, twinkling by `twinkle`; dark (k 0)
+ *    outside `within`.
+ * With `colors` the colour walks them a step every `every` beats from `step` (a show's every fourth cell two ahead).
+ */
+export function animateLight(animation,{position=[0,0],clock={time:0,beat:null},seed=0}={}){
+    const a=animation,t=(clock.time??0)+(Number.isFinite(a.offset)&&!['beat','show','sweep','orbit'].includes(a.kind)?a.offset:0),ph=phaseOf(position,seed+(a.offset??0));
+    const out={k:1,color:null,turn:0,offset:null,moves:false};
+    if(a.kind==='flicker'){const r=a.rate??1;out.k=.94+.04*Math.sin(t*r+ph)+.02*Math.sin(t*r*2.7+ph*1.3);return out;}
+    if(a.kind==='pulse'){out.k=Math.max(0,1+Math.sin(t*(a.rate??1)+ph)*(a.depth??.1));return out;}
+    if(a.kind==='stutter'){const at=frac(t/(a.period??8))*(a.period??8);if(at<(a.burst??.9))out.k=Math.floor(at/.06)%2?1-(a.depth??.7):1;return out;}
+    const beats=beatsAt(clock,a.bpm)+(a.offset??0),kick=(1-frac(beats))**3,bar=Math.floor(beats/(a.bar??a.every??8));
+    const colour=(extra=0)=>a.colors?a.colors[((Math.floor(beats/(a.every??8))+(a.step??0)+extra)%a.colors.length+a.colors.length)%a.colors.length]:null;
+    if(a.kind==='beat'){out.k=a.base+a.amount*kick;out.color=colour();return out;}
+    if(a.kind==='sweep'){out.turn=Math.sin(t*a.rate+(a.step??0)*2)*a.swing;out.k=a.base+a.amount*kick;out.color=colour();out.moves=true;return out;}
+    if(a.kind==='orbit'){
+        const ang=t*a.rate+seed*2.39996+(a.offset??0),dx=Math.cos(ang)*a.radius,dy=Math.sin(ang)*a.radius,[x,y]=position;out.offset=[dx,dy];out.moves=true;
+        out.k=1-a.twinkle+a.twinkle*(.5+.5*Math.sin(t*5+ph));out.color=colour();
+        if(a.within){const [wx,wy,ww,wh]=a.within;if(x+dx<wx||x+dx>wx+ww||y+dy<wy||y+dy>wy+wh)out.k=0;}
+        return out;
+    }
+    if(a.kind==='show'){
+        const dx=(position[0]-a.centre[0])/a.cell,dy=(position[1]-a.centre[1])/a.cell,i=Math.round(dx),j=Math.round(dy),mode=a.patterns[((bar%a.patterns.length)+a.patterns.length)%a.patterns.length];
+        const v=mode==='ripple'?Math.max(0,Math.cos((Math.hypot(dx,dy)-beats*1.5)*1.3))
+            :mode==='wave'?Math.max(0,Math.sin((dx+dy)*.8-beats*Math.PI*.5))
+            :mode==='checker'?(((i+j+Math.floor(beats))%2+2)%2?kick:.12)
+            :Math.max(0,Math.cos(Math.atan2(dy,dx)*2-beats*1.6))*(.4+.6*kick);
+        out.k=a.base+(1-a.base)*v;
+        if(a.colors){const n=a.colors.length,accent=((i+j+bar)%4+4)%4===0;out.color=a.colors[(((bar+(a.step??0)+(accent?2:0))%n)+n)%n];}
+        return out;
+    }
+    return out;
+}
 /** The light group a thing is in (its `light_group`: a street lamp's 'street_lights'), or null. */
 export function lightGroupOf(body){const g=(typeof body?.get==='function'?body.get('light_group'):undefined)??body?.light_group??body?.data?.light_group??null;return typeof g==='string'&&g?g:null;}
-export function entityLights(body,{pose=null,view=null}={}){
+export function entityLights(body,{pose=null,view=null,clock=null}={}){
     const data=typeof body.get==='function'?{lights:body.get('lights'),emission:body.get('emission'),look:body.get('look')}:body.data??{};
     const list=[...(data.lights??[]),...(data.emission?[{...data.emission,shape:data.emission.shape==='strip'?'area':data.emission.shape}]:[])];
     if(!list.length)return [];
@@ -66,9 +118,14 @@ export function entityLights(body,{pose=null,view=null}={}){
     const read=v=>typeof v==='string'&&v.startsWith('$')?values[v.slice(1)]??null:v;
     return list.map((l,i)=>{
         const {position=[0,0],rotation=0,polygon,animation,shadows,look,soft,...rest}=l,[x,y]=position;
-        const height=(rest.height??0)+elevation,ground=[at[0]+x*c-y*s,at[1]+x*s+y*c];
+        const height=(rest.height??0)+elevation;let ground=[at[0]+x*c-y*s,at[1]+x*s+y*c];
+        // (an animated light: its strength, colour, turn or place at this moment of the clock, before it leans)
+        const live=animation&&animation.kind!=='steady'?animateLight(animation,{position:ground,clock:clock??{time:0,beat:null},seed:i}):null;
+        if(live?.offset)ground=[ground[0]+live.offset[0],ground[1]+live.offset[1]];
         const where=view&&height>0?view.scaled(ground[0],ground[1],view.k(height)):ground;
-        const out={...rest,height,shape:rest.shape??'point',position:where,rotation:a+rotation,still:l.still??!moving};
+        const out={...rest,height,shape:rest.shape??'point',position:where,rotation:a+rotation+(live?.turn??0),still:l.still??!moving};
+        if(live){if(out.still===true)out.still='stamp';out.intensity=(out.intensity??1)*live.k;out.glow=(out.glow??0)*live.k;
+            if(live.color){const was=out.color;out.color=live.color;if(out.glow_stops)out.glow_stops=out.glow_stops.map(([o,col])=>[o,col===was?live.color:col]);}}
         // (what casts its shadow, for renderSystem.setLightShadows: its `shadows` and where it stands on the ground, before any lean)
         if(shadows!==undefined&&shadows!==null){out.shadows=shadows;out.origin=ground;out.at_height=height;}
         for(const k of ['color'])if(out[k]!==undefined)out[k]=read(out[k]);
