@@ -462,7 +462,7 @@ What a weather leaves on the world as it lasts (snow settling, puddles gathering
 `weather` switch hands it over in `lookOptions`).
 
 - A `weather_cover` resource is `{state, stages: [{material, from = 0, to = 1, replaces = false, whole = false}]}`
-  (`readWeatherCover`): the materials laid over a surface in turn as the state's cover grows, each fading in from
+  (`WEATHER_COVER`'s fields, checked by `readWeatherCover`): the materials laid over a surface in turn as the state's cover grows, each fading in from
   `from` to `to` of cover (`stageShown`). Once fully shown, a stage that `replaces` hides the stages before it (its own
   art holds them: drifts drawn with their dusting), and a `whole` one hides the surface too (deep snow), so what it
   hides is not drawn and costs no fill (`shownStages`).
@@ -472,7 +472,7 @@ What a weather leaves on the world as it lasts (snow settling, puddles gathering
 - `tops`: every walled layer (not on a joint) whose top stands over `above` world units gets the state's tops cover over
   its outline (its walls' footprint, as the night's covers use) in the plane of its top, drawn after its top
   (`part.tops`): snow on roofs, ledges, trees and car roofs, not on kerbs.
-- Cover is drawn in `COVER_STEPS` (16) steps (`coverStep`): a still picture whose steps take a cover is keyed by the
+- Cover is drawn in `COVER_STEPS` (16) steps (`coverStep`; `coverAmounts` turns `{state: amount}` into its steps, null when none shows): a still picture whose steps take a cover is keyed by the
   steps of cover it was painted at (`coverKey`), so it is painted again only when the cover reaches a new step.
 
 Cost, in the phone bench (software Canvas, 2× resolution, no throttle): about 10 ms a frame more in the city with the
