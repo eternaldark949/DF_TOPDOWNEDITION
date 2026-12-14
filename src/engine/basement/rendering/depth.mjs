@@ -81,6 +81,62 @@ export function canHide(a,b){
     for(const p of a.hulls)for(const q of b.hulls)if(!heldOff(p,q,a.eye))return true;
     return false;
 }
+
+// The same test, remembered. Most of a scene stands still, so the same two footprints are weighed frame after
+// frame, and only the eye moves. What `heldOff` asks of a pair splits in two: which edges have one footprint
+// wholly on one side (fixed while the footprints are) and which side of each the eye is on (cheap). Footprints
+// are known by what they hold, not by which array holds them (a look places its footprints in new arrays every
+// frame), and a pair's edges are kept once both footprints were seen in an earlier frame; a footprint that is
+// new this frame (a figure walking) takes the plain test, so moving things cost what they did. The numbers are
+// worked out the same way as in `heldOff`, so the answer, and the order, is the same to the bit.
+const SEEN=new Map(),F64=new Float64Array(1),U32=new Uint32Array(F64.buffer),KEEP_CALLS=64;
+let call=0;
+function hullHash(h){
+    let x=Math.imul(h.length,16777619);
+    for(const v of h){F64[0]=v[0];x=Math.imul(x^U32[0],16777619);x=Math.imul(x^U32[1],16777619);F64[0]=v[1];x=Math.imul(x^U32[0],16777619);x=Math.imul(x^U32[1],16777619);}
+    return x;
+}
+function sameHull(a,b){if(a.length!==b.length)return false;for(let i=0;i<a.length;i++)if(a[i][0]!==b[i][0]||a[i][1]!==b[i][1])return false;return true;}
+function seen(h){
+    const key=hullHash(h);let list=SEEN.get(key);if(!list)SEEN.set(key,list=[]);
+    for(const e of list)if(sameHull(e.hull,h)){e.last=call;return e;}
+    const e={hull:h.map(v=>[v[0],v[1]]),first:call,last:call,lines:new WeakMap()};list.push(e);return e;
+}
+function forget(){
+    for(const [key,list] of SEEN){const kept=list.filter(e=>call-e.last<KEEP_CALLS);if(kept.length)SEEN.set(key,kept);else SEEN.delete(key);}
+}
+// The edges of `heldOff(a, b, eye)` that hold whatever the eye: [nx, ny, len, side, sign] five numbers each.
+function edgeLines(a,b){
+    const lines=[];
+    for(const p of [a,b])for(let i=0;i<p.length;i++){
+        const u=p[i],v=p[(i+1)%p.length];let nx=u[1]-v[1],ny=v[0]-u[0];
+        for(let turn=0;turn<(p.length===2?2:1);turn++){
+            if(turn){const t=nx;nx=-ny;ny=t;}
+            const len=Math.hypot(nx,ny);if(!len)continue;
+            let a0=Infinity,a1=-Infinity,b0=Infinity,b1=-Infinity;
+            for(const q of a){const d=(q[0]*nx+q[1]*ny)/len;if(d<a0)a0=d;if(d>a1)a1=d;}
+            for(const q of b){const d=(q[0]*nx+q[1]*ny)/len;if(d<b0)b0=d;if(d>b1)b1=d;}
+            if(a1<=b0+EPS_XY)lines.push(nx,ny,len,a1,1);
+            if(b1<=a0+EPS_XY)lines.push(nx,ny,len,a0,-1);
+        }
+    }
+    return lines;
+}
+function heldOffSeen(p,q,eye){
+    if(p.first===call||q.first===call)return heldOff(p.hull,q.hull,eye);
+    let lines=p.lines.get(q);if(!lines)p.lines.set(q,lines=edgeLines(p.hull,q.hull));
+    for(let i=0;i<lines.length;i+=5){
+        const e=(eye[0]*lines[i]+eye[1]*lines[i+1])/lines[i+2];
+        if(lines[i+4]>0?e>=lines[i+3]-EPS_XY:e<=lines[i+3]+EPS_XY)return true;
+    }
+    return false;
+}
+function canHideSeen(a,b,ha,hb){
+    if(a.z1<=b.z0+EPS_Z)return false;
+    if(!ha.length||!hb.length)return true;
+    for(const p of ha)for(const q of hb)if(!heldOffSeen(p,q,a.eye))return true;
+    return false;
+}
 const boxesMeet=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
 // The pieces not yet painted that stand in a ring of waits (a strongly connected set of two or more, by Tarjan's
 // walk, without recursion): when every piece left waits on another, only these can go on without breaking a wait
@@ -119,12 +175,14 @@ export function occlusionOrder(items,{solid=item=>item.solid??null,group=()=>0}=
     const solids=pieces.filter(p=>p.solid);if(solids.length<2)return items;
     // pairs whose boxes meet, by a sweep across x
     const byLeft=solids.slice().sort((a,b)=>a.solid.box[0]-b.solid.box[0]);let edges=0;
+    call++;if(call%KEEP_CALLS===0)forget();
+    const footprints=new Map(),known=s=>{let h=footprints.get(s);if(!h)footprints.set(s,h=s.hulls.map(seen));return h;};
     pieces.forEach((p,i)=>p.index=i);
     for(let i=0;i<byLeft.length;i++){const p=byLeft[i],pb=p.solid.box;
         for(let j=i+1;j<byLeft.length&&byLeft[j].solid.box[0]<pb[2];j++){
             const q=byLeft[j];if(q.group!==p.group||q.solid.bias!==p.solid.bias||!boxesMeet(pb,q.solid.box))continue;
             if(p.solid.body!==undefined&&p.solid.body===q.solid.body)continue;   // (one body's own posed parts keep the order their heights gave them)
-            const pq=canHide(p.solid,q.solid),qp=canHide(q.solid,p.solid);if(pq===qp)continue;
+            const hp=known(p.solid),hq=known(q.solid),pq=canHideSeen(p.solid,q.solid,hp,hq),qp=canHideSeen(q.solid,p.solid,hq,hp);if(pq===qp)continue;
             // (a solid of one convex footprint is firm; one of several, spread apart, can stand on both sides of another)
             const [first,then]=pq?[q,p]:[p,q],firm=p.solid.hulls.length===1&&q.solid.hulls.length===1;first.after.push({then,firm});then.need++;if(firm)then.firm++;edges++;
         }

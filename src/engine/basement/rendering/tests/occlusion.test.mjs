@@ -133,3 +133,22 @@ test('a piece that waits on a ring does not jump ahead of it when the ring is br
  assert.equal(order.length,5);
  assert.equal(order.at(-1),'arm',`the arm stays over every body (${order.join(' ')})`);
 });
+
+test('footprints seen in an earlier frame give the same order as new ones, as the eye moves and some pieces move',()=>{
+ // occlusionOrder remembers, for footprints it has seen before, which of their edges hold each other off; the
+ // same scene shifted far away is all new footprints, so it takes the plain test: both orders must agree
+ let seed=11;const rnd=()=>(seed=(seed*1103515245+12345)%2147483648)/2147483648,int=n=>Math.floor(rnd()*n);
+ const foot=(x,y)=>{const n=2+int(5),r=8+int(40),h=[];for(let i=0;i<n;i++){const a=i/n*Math.PI*2;h.push([x+Math.round(Math.cos(a)*r),y+Math.round(Math.sin(a)*r)]);}return h;};
+ const pieces=Array.from({length:30},()=>{const x=int(400),y=int(400);return{hulls:rnd()<.2?[foot(x,y),foot(x+30,y+10)]:[foot(x,y)],z0:int(30),z1:30+int(90),moves:rnd()<.25};});
+ const scene=(shift,eye)=>pieces.flatMap((p,n)=>{
+  const hulls=p.hulls.map(h=>h.map(([x,y])=>[x+shift,y+shift])),xs=hulls.flat().map(v=>v[0]),ys=hulls.flat().map(v=>v[1]);
+  const s={hulls,z0:p.z0,z1:p.z1,box:[Math.min(...xs),Math.min(...ys)-p.z1,Math.max(...xs),Math.max(...ys)],eye:[eye[0]+shift,eye[1]+shift],bias:0};
+  return [{n,solid:s},{n:n+.5,solid:s}];
+ });
+ for(let frame=0;frame<12;frame++){
+  const eye=[200+Math.round(Math.cos(frame)*300),200+Math.round(Math.sin(frame*1.3)*300)];
+  for(const p of pieces)if(p.moves)p.hulls=p.hulls.map(h=>h.map(([x,y])=>[x+int(3),y+int(3)]));
+  const seen=occlusionOrder(scene(0,eye)).map(i=>i.n),fresh=occlusionOrder(scene(4096*(frame+1),eye)).map(i=>i.n);
+  if(frame)assert.deepEqual(seen,fresh,`frame ${frame}`);
+ }
+});
