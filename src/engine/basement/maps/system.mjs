@@ -16,11 +16,14 @@ const moved = (entity, packet) => Math.hypot(entity.position[0] - packet.positio
  * than a region (boundaries, long walls, big buildings) stay loaded, and regions are built within
  * `regions.radius` of the map's focuses and released past `radius + keep`. A map smaller than its radius
  * therefore loads whole at construction, round its spawn. A streamed entity that was moved keeps its
- * pose in the map's region memory while its region is unloaded. Other per-region work (ground tiles,
+ * pose in the map's region memory while its region is unloaded, and belongs to the region it is in now:
+ * driven or pushed out of its own region, it stays while the region it reached is loaded, and is built
+ * again where it was left (`options.memory`, a `saveState().memory`, carries that to a later instance of
+ * the same map). Other per-region work (ground tiles,
  * baked light, navigation) joins through `addTier`, each tier with its own radius.
  */
 export class mapInstance {
-    #physics; #entries; #openings; #byId = new Map(); #byRole = new Map(); #bySection = new Map(); #regions = new Map(); #memory = new Map(); #region_size; #tiers = new Map(); #queue = []; #area = [0, 0]; #areaKeys = null;
+    #physics; #entries; #openings; #byId = new Map(); #byRole = new Map(); #bySection = new Map(); #regions = new Map(); #memory = new Map(); #region_size; #tiers = new Map(); #inRange = null; #queue = []; #area = [0, 0]; #areaKeys = null;
     #stats = { region_loads: 0, region_unloads: 0, created: 0, destroyed: 0 };
     constructor(physics, definition, options = {}) {
         this.#physics = physics; this.map_id = definition.map_id ?? null;
@@ -33,7 +36,9 @@ export class mapInstance {
             const id = entry.packet.data?.authored_id;
             if (id !== undefined) { if (this.#byId.has(id)) throw new Error(`Duplicate map id: ${id}`); }
             entry.id = id ?? null; entry.entity = null; entry.order = order;
-            entry.region = extentOf(entry.packet) <= size ? this.#regionKey(entry.packet.position) : null;
+            const pose = id !== undefined ? options.memory?.[id] : null;
+            if (pose) this.#memory.set(id, { position: [...pose.position], rotation: pose.rotation ?? 0 });
+            entry.region = extentOf(entry.packet) <= size ? this.#regionKey(pose?.position ?? entry.packet.position) : null;
             if (entry.region !== null) { if (!this.#regions.has(entry.region)) this.#regions.set(entry.region, []); this.#regions.get(entry.region).push(entry); }
             if (id !== undefined) this.#byId.set(id, entry);
             // Sorted once by role and section, so a lookup walks only its own entries.
@@ -44,7 +49,7 @@ export class mapInstance {
         for (const entry of this.#entries) if (entry.region === null) this.#create(entry);
         // The entities tier: the bodies themselves, the one tier every map has.
         this.#tiers.set('entities', { radius: regions.radius ?? 4096, keep: regions.keep ?? size, loaded: new Set(),
-            load: key => this.#build(this.#regions.get(key)), release: key => { for (const entry of this.#regions.get(key)) this.#release(entry); } });
+            load: key => this.#build(this.#regions.get(key)), release: key => { for (const entry of [...this.#regions.get(key) ?? []]) this.#release(entry, { from: key }); } });
         const [w, h] = definition.size ?? [0, 0];
         this.#area = [w, h];
         this.setFocus(options.focus ?? this.spawn ?? [w / 2, h / 2], { budget_ms: Infinity });
@@ -66,8 +71,19 @@ export class mapInstance {
         if (!entry.joints || !entry.entity || this.#physics.getBodyConstraints(entry.entity).length) return;
         for (const joint of entry.joints) this.#physics.createConstraint({ ...structuredClone(joint), body_a: entry.entity });
     }
-    #release(entry) {
+    /** Moves a streamed entry to the region its body is in now. */
+    #rehome(entry, position) {
+        const key = this.#regionKey(position); if (entry.region === null || key === entry.region) return;
+        const old = this.#regions.get(entry.region); old.splice(old.indexOf(entry), 1); if (!old.length) this.#regions.delete(entry.region);
+        if (!this.#regions.has(key)) this.#regions.set(key, []); this.#regions.get(key).push(entry); entry.region = key;
+    }
+    #release(entry, { from = null } = {}) {
         const e = entry.entity; if (!e) return;
+        // (moved on into a region still in reach, it stays, that region now its own: a car driven off the street it was parked on)
+        if (from !== null && !e.destroyed && entry.region !== null) {
+            this.#rehome(entry, e.position);
+            if (entry.region !== from && this.#inRange?.(entry.region)) { this.#tiers.get('entities').loaded.add(entry.region); return; }
+        }
         if (entry.id !== null && !e.destroyed) { if (moved(e, entry.packet)) this.#memory.set(entry.id, { position: [...e.position], rotation: e.rotation ?? 0 }); else this.#memory.delete(entry.id); }
         if (!e.destroyed) e.destroy();
         entry.entity = null; this.#stats.destroyed++;
@@ -111,10 +127,11 @@ export class mapInstance {
         const distance = key => { const b = this.#regionBounds(key); let d = Infinity;
             for (const [px, py] of points) d = Math.min(d, Math.hypot(Math.max(b.left - px, 0, px - b.right), Math.max(b.top - py, 0, py - b.bottom))); return d; };
         let loaded = 0, unloaded = 0;
-        const t0 = now(), work = [];
+        const t0 = now(), work = [], bodies = this.#tiers.get('entities');
+        this.#inRange = key => distance(key) <= (radius ?? bodies.radius) + (keep ?? bodies.keep);
         for (const [name, tier] of this.#tiers) {
             const r = name === 'entities' && radius !== undefined ? radius : tier.radius, k = name === 'entities' && keep !== undefined ? keep : tier.keep;
-            for (const key of [...tier.loaded]) if (distance(key) > r + k) { tier.release(key, this.#regionBounds(key)); tier.loaded.delete(key); unloaded++; if (name === 'entities') this.#stats.region_unloads++; }
+            for (const key of [...tier.loaded]) if (distance(key) > r + k) { tier.loaded.delete(key); tier.release(key, this.#regionBounds(key)); unloaded++; if (name === 'entities') this.#stats.region_unloads++; }
             for (const key of tier.every ? this.#everyKey() : this.#regions.keys()) if (!tier.loaded.has(key) && distance(key) <= r) work.push({ name, tier, key, d: distance(key) });
         }
         work.sort((x, y) => x.d - y.d || (x.name === 'entities' ? -1 : 0) - (y.name === 'entities' ? -1 : 0));
@@ -186,13 +203,13 @@ export class mapInstance {
     loadState(state) {
         this.rooms.loadState(state?.rooms);
         this.#memory = new Map(Object.entries(state?.memory ?? {}).filter(([id]) => this.#byId.has(id)).map(([id, pose]) => [id, structuredClone(pose)]));
-        for (const [id, pose] of this.#memory) { const e = this.entity(id); if (e) e.updateBody({ position: [...pose.position], rotation: pose.rotation }); }   // (already built round the spawn: put it where it was left)
+        for (const [id, pose] of this.#memory) { const entry = this.#byId.get(id), e = this.entity(id); if (e) e.updateBody({ position: [...pose.position], rotation: pose.rotation }); else if (entry.region !== null) this.#rehome(entry, pose.position); }   // (already built round the spawn: put it where it was left)
         return this;
     }
     getStatistics() { return { ...this.#stats, entries: this.#entries.length, regions: this.#regions.size, loaded_regions: this.#tiers.get('entities').loaded.size, remembered: this.#memory.size }; }
 
     /** Releases every entity this map built and every tier's regions (region memory is kept for a later instance via saveState). */
-    destroy() { for (const tier of this.#tiers.values()) { for (const key of tier.loaded) tier.release(key, this.#regionBounds(key)); tier.loaded.clear(); } for (const entry of this.#entries) if (entry.entity) this.#release(entry); }
+    destroy() { this.#inRange = null; for (const tier of this.#tiers.values()) { const keys = [...tier.loaded]; tier.loaded.clear(); for (const key of keys) tier.release(key, this.#regionBounds(key)); } for (const entry of this.#entries) if (entry.entity) this.#release(entry); }
 }
 
 /** One active map per physics world. */

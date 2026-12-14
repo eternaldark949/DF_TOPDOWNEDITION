@@ -126,6 +126,24 @@ test('a moved movable entity keeps its pose across unloads and saves', () => {
     assert.equal(next.loadState({ memory: { nowhere: { position: [0, 0], rotation: 0 } } }).getStatistics().remembered, 0, 'unknown ids are dropped');
 });
 
+test('a streamed entity belongs to the region it is in now: taken away, it stays while near, and comes back where it was left', () => {
+    const lot = () => ({ map_id: 'lot', kind: 'exterior', size: [6000, 6000], regions: { size: 1000, radius: 400, keep: 400 }, spawn: [100, 100], placements: [{ type: 'car', x: 90, y: 90, width: 20, height: 20, movable: true }] });
+    const physics = new physicsSystem(), map = new mapInstance(physics, lot()), car = map.entity('prop_0');
+    for (let x = 100; x <= 2500; x += 300) { car.updateBody({ position: [x, 100] }); map.setFocus([x, 100], { budget_ms: Infinity }); }
+    assert.equal(map.entity('prop_0'), car, 'driven off its own region (into one with nothing of its own), it is not taken away');
+    map.setFocus([5500, 5500], { budget_ms: Infinity });
+    assert.equal(map.entity('prop_0'), null, 'far from it, it goes');
+    map.setFocus([100, 100], { budget_ms: Infinity });
+    assert.equal(map.entity('prop_0'), null, 'and is not rebuilt at home');
+    map.setFocus([2500, 100], { budget_ms: Infinity });
+    assert.deepEqual([...map.entity('prop_0').position], [2500, 100], 'but where it was left');
+    const memory = map.saveState().memory; map.destroy();
+    const next = new mapInstance(new physicsSystem(), lot(), { memory });
+    assert.equal(next.entity('prop_0'), null, 'a later instance does not build it at home');
+    next.setFocus([2500, 100], { budget_ms: Infinity });
+    assert.deepEqual([...next.entity('prop_0').position], [2500, 100], 'it builds it where it was left');
+});
+
 test('a mapSystem holds one map per world and releases the previous one', () => {
     const physics = new physicsSystem(), maps = new mapSystem(physics);
     const a = maps.load(room);
