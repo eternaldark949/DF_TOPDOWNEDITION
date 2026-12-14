@@ -361,7 +361,7 @@ are the source; edit them, not the classic data.
   HOLSTER out to the right, SNEAK the outer toe) and its action dock's USE above them (EXIT at the wheel, `{driving.use_label}`); the paw dims while she aims, as
   classic's did. At the wheel (`{driving.at_wheel}`) flit, sneak and holster go (the aim stick stays: she aims out of her window) and classic's HAND BRAKE
   takes flit's place (`touch_handbrake`, the `touchHandbrake` input); `drive_prompt` ("Drive · Your car") shows beside a
-  car she could get into and raises `drive`. Holster reads `{weapon_controls.holster_label}` (HOLSTER, DRAW, or QUICK while a quick draw is armed). Pause items whose systems are not built yet (team, DLC, manual)
+  car she could get into and raises `drive`. Holster reads `{weapon_controls.holster_label}` (HOLSTER, DRAW, or QUICK while a quick draw is armed). Pause's Team Management opens `pause.team`, her crew from the UI value `crew.members` (`{id, label, status, action, recruited}`), each row the member and a RECRUIT or DISMISS button raising `crew_toggle` (`{id}`). Pause items whose systems are not built yet (DLC, manual)
   are there but inactive, and Save Game is live only when `{saves.can_save}` is. `app_launch` (`kind: app_launch`, read by `tools/preview/app-launch.mjs`) is classic's
   app-launch.js: a phone app opened within 0.7 s of its icon's tap grows its launch screen out of the icon (its glyph on a
   tile, its name, a line of light sweeping under it, on a ground lit in its `accents` colour by the app's item id:
@@ -422,6 +422,21 @@ are the source; edit them, not the classic data.
   the DJ booth (800, 150), in outfits and wigs without trains or long hair (a dancer in the Crimson's train costs 0.8 ms
   a step, the ponytail 0.75; the ones listed cost 0.05 to 0.3), changing move every 8 to 16 beats. Its music has
   `bpm` 140, so the floor dances at 140.
+- `libraries/crew.json`: `crew` (`kind: crew`), her crew, classic's permanent teammates (GameEngine.teammates, entities/npc.js,
+  CONFIG.COMPANION), read by `src/game/mechanics/crew.mjs`. `team` (`player`, hers: their rounds never hurt her or each
+  other), `home` (`apt_949`: the downed are back there). `members`: `victoria`, `yenna`, `sabrina`, `max`, `josh`, each
+  with classic's `name`, `label`, `bio`, `accent`, `weapon` (a weapon template), `burst` and `burst_gap` (classic's burst
+  size and delay, ticks / 60) and `spread_share` (classic's `accuracyMod`, the weapon's spread times this), and their
+  look from classic's cast.json as the wardrobe has it: `skin`, `build` (an engine body build) and `wear` (garments and
+  their values; Victoria's pink afro and Sabrina's whole look are the catalog's own, the rest converted, their seams and
+  hair shades worked out from the colour). `follow` (CONFIG.COMPANION): a ring `radius` 65 behind her spread over
+  `arc_degrees` 240, at `cruise` 1, `match` 1.8 and `catch_up` 2.4 times her `walk` 70 past `match_distance` 30 and
+  `catch_up_distance` 100 from their slot, stopping within `arrive` 6, re-planning every `replan` 0.5 s, put back
+  beside her past `teleport` 300. `fight`: `range` 400, a rest of the weapon's interval times the burst (at least
+  `rest_min_shots` 2), `spread` 0.12 for a weapon with none (classic's), facing a target `hold_facing` 0.33 s after a
+  shot, in a fight while a hostile is within `enemy_near` 400. `health`: `health` 100, a body of `radius` 14; out of a
+  fight `regen_after` 3 s they heal `regen` 1 every `regen_every` 0.5 s; under `stim_below` 0.3 they take one of their
+  `stims` 3 (`stim_heal` 50, `stim_gap` 2 s apart); within `aura_reach` 120 of her, `aura` 1 every `aura_every` 1 s.
 - `libraries/driving.json`: `drive` (`kind: driving`), her driving, read by `src/game/mechanics/driving.mjs` (classic's
   engine/cars.js and GAME_DB `vehicles.drive`). `reach` (70): how far her centre may be from a car's body to get in;
   `exit_gap` (24, classic's `seating.exit_clearance`): how far out from the side she steps. `handling`, how every car
