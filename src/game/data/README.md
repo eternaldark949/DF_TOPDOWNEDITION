@@ -422,6 +422,19 @@ are the source; edit them, not the classic data.
   the DJ booth (800, 150), in outfits and wigs without trains or long hair (a dancer in the Crimson's train costs 0.8 ms
   a step, the ponytail 0.75; the ones listed cost 0.05 to 0.3), changing move every 8 to 16 beats. Its music has
   `bpm` 140, so the floor dances at 140.
+- `libraries/people.json`: the game's named people, read by `src/game/mechanics/people.mjs`. `cast` (`kind: cast`): each person by id
+  (snake_case of their classic name; ids are kept in saves and scenes, never rename one): `name`, `colour` (classic's speaker colour),
+  `temperament` (the mood a line falls back on, classic's CHARACTER_TEMPERAMENT, else `neutral`), `talk` (true for classic's talkers:
+  Anavia, Mirabel, Barista Ren, the Bartender, Dr. Yin), then either `crew` (a crew member, dressed from `crew:crew`) or a body: `body`
+  (`engine:body_female`, `_male` or `_androgynous`), `build`, `skin` and `wear` (wardrobe garments with values, converted from classic's
+  cast.json appearances; an android's `skin` is its finish's colour and it carries `android: true`). `expressions` (`kind: expressions`):
+  `moods`, classic's 13 faces plus `neutral` (`brow {lift, tilt, arch, raise}`, `lids {top, bottom}`, `gaze {x, y}`,
+  `mouth {curve, open, width, smirk}`, `blush`). `moods` (`kind: mood_rules`): classic's inferMood as `rules`, the first whose tests all
+  hold picks its `mood` (`words`: one of these words; `ends`, `starts`, `has`: text or a list of it; `max_words`). `settings`
+  (`kind: people_settings`): the body `template`, posts (`drift` 7, `settle` 0.7 s, `retry` 2.5 s: classic's), `walk` 60 and `run` 140 a
+  second, `arrive` 4, `turn_speed` 8, `stuck` 3 s (a walk that gains less than `arrive` in that long is blocked) and `talk_reach` 60.
+- A map's `people` resource (`kind: people`, `<map>:people`): `placements`, each `{cast, at, face, emote}`, classic's layout NPCs.
+  A map's `spots` resource (`kind: spots`, `<map>:spots`): `spots`, named places `{at, face}` the people and the scenes walk to.
 - `libraries/crew.json`: `crew` (`kind: crew`), her crew, classic's permanent teammates (GameEngine.teammates, entities/npc.js,
   CONFIG.COMPANION), read by `src/game/mechanics/crew.mjs`. `team` (`player`, hers: their rounds never hurt her or each
   other), `home` (`apt_949`: the downed are back there). `members`: `victoria`, `yenna`, `sabrina`, `max`, `josh`, each

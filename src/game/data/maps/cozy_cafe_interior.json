@@ -2,6 +2,10 @@
   "library_id": "cozy_cafe_interior",
   "description": "Cozy Cafe: the map, its floor textures and materials. Its furniture is still to be built as data.",
   "resources": {
+    "people": {"kind": "people", "placements": [
+      {"cast": "barista_ren", "at": [250, 170], "face": 1.570796},
+      {"cast": "chef_koda", "at": [785, 128], "face": -1.570796}
+    ]},
     "honey_chevron": {
       "kind": "texture",
       "size": [208, 88],

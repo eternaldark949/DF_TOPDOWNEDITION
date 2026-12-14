@@ -2,6 +2,9 @@
   "library_id": "medbay_sw",
   "description": "Dr. Yin's Clinic: the map, its floor textures and materials. Its furniture is still to be built as data.",
   "resources": {
+    "people": {"kind": "people", "placements": [
+      {"cast": "dr_yin", "at": [400, 200], "face": 1.570796}
+    ]},
     "clinic_tiles": {
       "kind": "texture",
       "size": [100, 100],
