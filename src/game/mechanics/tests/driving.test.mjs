@@ -152,3 +152,26 @@ test('aiming at the wheel leans her out of her window, turned inside her arc; sh
     assert.ok(car.toLocal(mate.position)[1] > 0, 'on their own side');
     engine.dispose();
 });
+
+test('traffic keeps both beams and the same live glow through a stop', async () => {
+    const { engine, car } = await lot();
+    const { entityLights, lightGridSystem } = await import('../../../engine/basement/rendering/index.mjs');
+    const grid = new lightGridSystem();
+    for (const vehicle of [car, ...['suv', 'sports', 'lady_blackmark'].map(model => engine.createEntity({ template: 'traffic:' + model, position: [0, 0] }))]) {
+        const beams = entityLights(vehicle).filter(light => light.shape === 'beam');
+        assert.equal(beams.length, 2);
+        assert.ok(beams.every(b => b.length >= 900 && !b.still && b.shadows === 'static'));
+        assert.ok(beams[0].position[1] * beams[1].position[1] < 0);
+        let glow;
+        for (const speed of [100, 0, 100]) {
+            vehicle.body.setLinearVelocity([speed, 0]);
+            const movers = grid.moversOf([vehicle]);
+            assert.equal(movers[0].live, true);
+            grid.setMovers(movers);
+            glow ??= grid.liveLights();
+            assert.ok(glow.length);
+            assert.deepEqual(grid.liveLights(), glow);
+        }
+    }
+    engine.dispose();
+});
