@@ -5,8 +5,15 @@
   "sedan": {
    "extends": "engine:vehicle",
    "data": {
-    "label": "Sedan"
+    "label": "Sedan",
+    "live_emission": true
    },
+   "lights": [
+    {"shape": "beam", "position": [113.46, 19.47], "length": 1040, "width": 365, "near_width": 13, "color": "#ffeac7", "shadows": "static", "intensity": 0.88, "glow": 0.095, "cut": [[0, 0.72], [0.14, 1], [0.48, 0.76], [0.8, 0.25], [1, 0]]},
+    {"shape": "point", "position": [113.46, 19.47], "height": 8, "radius": 100, "color": "#ffeac7", "intensity": 0.55, "glow": 0.28},
+    {"shape": "beam", "position": [113.46, -19.47], "length": 1040, "width": 365, "near_width": 13, "color": "#ffeac7", "shadows": "static", "intensity": 0.88, "glow": 0.095, "cut": [[0, 0.72], [0.14, 1], [0.48, 0.76], [0.8, 0.25], [1, 0]]},
+    {"shape": "point", "position": [113.46, -19.47], "height": 8, "radius": 100, "color": "#ffeac7", "intensity": 0.55, "glow": 0.28}
+   ],
    "collision_shape": {
     "shape_type": "box",
     "dimensions": [
@@ -2481,8 +2488,15 @@
   "suv": {
    "extends": "engine:vehicle",
    "data": {
-    "label": "SUV"
+    "label": "SUV",
+    "live_emission": true
    },
+   "lights": [
+    {"shape": "beam", "position": [110.03, 21.03], "length": 990, "width": 390, "near_width": 13, "color": "#ffe3b0", "shadows": "static", "intensity": 0.88, "glow": 0.095, "cut": [[0, 0.72], [0.14, 1], [0.48, 0.76], [0.8, 0.25], [1, 0]]},
+    {"shape": "point", "position": [110.03, 21.03], "height": 8, "radius": 100, "color": "#ffe3b0", "intensity": 0.55, "glow": 0.28},
+    {"shape": "beam", "position": [110.03, -25.45], "length": 990, "width": 390, "near_width": 13, "color": "#ffe3b0", "shadows": "static", "intensity": 0.88, "glow": 0.095, "cut": [[0, 0.72], [0.14, 1], [0.48, 0.76], [0.8, 0.25], [1, 0]]},
+    {"shape": "point", "position": [110.03, -25.45], "height": 8, "radius": 100, "color": "#ffe3b0", "intensity": 0.55, "glow": 0.28}
+   ],
    "collision_shape": {
     "shape_type": "box",
     "dimensions": [
@@ -4885,8 +4899,15 @@
   "sports": {
    "extends": "engine:vehicle",
    "data": {
-    "label": "Sports car"
+    "label": "Sports car",
+    "live_emission": true
    },
+   "lights": [
+    {"shape": "beam", "position": [94.16, 27.24], "length": 1160, "width": 340, "near_width": 13, "color": "#e4f3ff", "shadows": "static", "intensity": 0.88, "glow": 0.095, "cut": [[0, 0.72], [0.14, 1], [0.48, 0.76], [0.8, 0.25], [1, 0]]},
+    {"shape": "point", "position": [94.16, 27.24], "height": 8, "radius": 100, "color": "#e4f3ff", "intensity": 0.55, "glow": 0.28},
+    {"shape": "beam", "position": [94.16, -27.24], "length": 1160, "width": 340, "near_width": 13, "color": "#e4f3ff", "shadows": "static", "intensity": 0.88, "glow": 0.095, "cut": [[0, 0.72], [0.14, 1], [0.48, 0.76], [0.8, 0.25], [1, 0]]},
+    {"shape": "point", "position": [94.16, -27.24], "height": 8, "radius": 100, "color": "#e4f3ff", "intensity": 0.55, "glow": 0.28}
+   ],
    "collision_shape": {
     "shape_type": "box",
     "dimensions": [

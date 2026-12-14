@@ -7,9 +7,11 @@ import {artScene} from './art.mjs';
 import {drawLook,drawComponents,componentCovers,carriedLookSolid,entityLeaningView,fallen} from './looks.mjs';
 import {heightView} from './height.mjs';
 import {occlusionOrder} from './depth.mjs';
-import {createLightLayerParts,entityLights,lightGroupOf,groundLightPackets} from './lighting.mjs';
+import {createLightLayerParts,entityLights,reach,lightGroupOf,groundLightPackets} from './lighting.mjs';
 import {GLARE,glarePackets,readGlare} from './glare.mjs';
 import {particlePackets} from './particles.mjs';
+// Include off-screen sources up to the longest beam plus its offset on its owner.
+const LIGHT_MARGIN=1400;
 const OVER_ALL=1e9;   // the layer of what is drawn over everything in its pass (glare, particles)
 const PICK_STEPS=Object.freeze([1,.75,.5,.25,0]);   // top first: what the camera sees of a tall thing is its top
 
@@ -246,21 +248,28 @@ export class renderSystem {
      * The ground lights the visible things carry (a light whose `ground` is a look layer), at the light clock's moment:
      * coloured light lying on the floor. drawLooks draws them at their layer; visibleLights (the night's) leaves them out.
      */
-    groundLights(blend=1,{margin=512}={}){this.visibleLights(blend,{margin});return this.#lightsMemo?.lights.filter(l=>l.ground!==undefined)??[];}
-    visibleLights(blend=1,{margin=512}={}){
+    groundLights(blend=1,{margin=LIGHT_MARGIN}={}){this.visibleLights(blend,{margin});return this.#lightsMemo?.lights.filter(l=>l.ground!==undefined)??[];}
+    visibleLights(blend=1,{margin=LIGHT_MARGIN}={}){
         this.#live();const memo=this.#lightsMemo;
         if(this.#collecting&&memo&&memo.blend===blend&&memo.margin===margin)return memo.lights.filter(l=>l.ground===undefined);
-        const view=this.heightViewAt(blend),out=[];
+        const view=this.heightViewAt(blend),out=[],bounds=this.getVisibleBounds(blend,64);
         for(const {entity} of this.getVisibleEntities({blend,margin},[]))if(entity&&(!this.#groupsOff.size||this.lightGroupOn(lightGroupOf(entity)))){
             const lights=entityLights(entity,{pose:entity.getRenderState?.(blend)??null,view,clock:this.#clock});
-            if(this.#shadows)lights.forEach((l,i)=>this.#shade(entity,i,l));
-            out.push(...lights);
+            lights.forEach((l,i)=>{
+                // Reject beams pointing away before casting any rays. Keep the original cache index.
+                if(l.shape==='beam'){
+                    const [left,top,right,bottom]=reach(l,l.shape);
+                    if(right<bounds.left||bottom<bounds.top||left>bounds.right||top>bounds.bottom)return;
+                }
+                if(this.#shadows)this.#shade(entity,i,l);
+                out.push(l);
+            });
         }
         this.#lightsMemo=this.#collecting?{blend,margin,lights:out}:null;
         return out.filter(l=>l.ground===undefined);
     }
     /**
-     * Turns lights' shadows on or off (a map's `lighting` switch turns them on). On, every point light a thing carries
+     * Turns lights' shadows on or off (a map's `lighting` switch turns them on). On, every point light or beam a thing carries
      * that says `shadows` 'static' (walls and other still bodies that block light) or 'dynamic' (moving ones too) is
      * limited to what it can reach: the world's getVisibilityPolygon from where it stands on the ground, at the height
      * it shines from, shifted with it when it leans. Each polygon is kept, the same array, until the light moves,
@@ -278,9 +287,11 @@ export class renderSystem {
     get light_shadows(){return !!this.#shadows;}
     // A light's polygon from its kept one, or cast again when it moved, its reach changed or a blocker near it changed.
     #shade(entity,i,l){
-        if(l.shape!=='point'||(l.shadows!=='static'&&l.shadows!=='dynamic')||!l.origin||!(l.radius>0))return;
+        // Include both far corners of the beam in the visibility sweep.
+        const r=l.shape==='beam'?Math.max(l.near_width??15,Math.hypot(l.length,l.width)):l.shape==='point'?l.radius:0;
+        if((l.shadows!=='static'&&l.shadows!=='dynamic')||!l.origin||!(r>0))return;
         let kept=this.#shadowCache.get(entity);if(!kept)this.#shadowCache.set(entity,kept=[]);
-        const [ox,oy]=l.origin,r=l.radius,h=l.at_height??0,dx=l.position[0]-ox,dy=l.position[1]-oy,rev=this.#world.getLightRevision({origin:l.origin,radius:r});
+        const [ox,oy]=l.origin,h=l.at_height??0,dx=l.position[0]-ox,dy=l.position[1]-oy,rev=this.#world.getLightRevision({origin:l.origin,radius:r});
         let k=kept[i];
         if(!k||k.x!==ox||k.y!==oy||k.r!==r||k.h!==h||k.kind!==l.shadows||k.rev!==rev){
             const cast=this.#world.getVisibilityPolygon({origin:l.origin,radius:r,resolution:this.#shadows.resolution,...(h>0?{at_height:h}:{}),...(l.shadows==='static'?{include_moving:false}:{})});
