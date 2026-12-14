@@ -80,7 +80,7 @@ function meet(p, d, q, e) { const den = cross(d, e); if (Math.abs(den) < 1e-6) r
  * intersections: [{id, x, y, w, h, poly?}]}`), `pavements` ([{x, y, w, h}]) and `crosswalks` ([{x, y, w, h,
  * orientation: 'H' | 'V' | 'D', poly?, axis?}]): `{nodes: [{node_id, position}], lanes: [{lane_id, from, to, points,
  * speed_limit, profiles, kind, ...}], junctions: [{junction_id, position, phases: [[signal_id]]}] (a phase for each way in, round the junction), crossings:
- * [{walkway_id, lane_id, waits_for: [signal_id]}]}`. A car lane's `stops` are `[{distance, signal_id | walkway_id}]`
+ * [{walkway_id, lane_id, width, waits_for: [signal_id]}]}`. A car lane's `stops` are `[{distance, signal_id | walkway_id}]`
  * along it, ready for a traffic route. `kind` is `road` (an arm's lane), `turn` (through a junction), `pavement` or
  * `crossing`.
  */
@@ -239,7 +239,7 @@ export function streetNetwork({ streets = null, pavements = [], crosswalks = [],
         // a little in from its ends and its sides (where a walk light is drawn).
         const [p, q] = f.ends, d = unit(sub(q, p)), n = right(d), half = Math.max(0, f.width / 2 - S.strip_inset[1]);
         const strip = e => [round(add(e, mul(n, -half))), round(add(e, mul(n, half)))];
-        crossings.push({ walkway_id: f.walkway_id, lane_id: f.lane_id, waits_for: [...waits], junctions: [...at_junctions], area: { left: f.box[0], top: f.box[1], right: f.box[2], bottom: f.box[3] }, strips: [strip(add(p, mul(d, S.strip_inset[0]))), strip(add(q, mul(d, -S.strip_inset[0])))] });
+        crossings.push({ walkway_id: f.walkway_id, lane_id: f.lane_id, width: f.width, waits_for: [...waits], junctions: [...at_junctions], area: { left: f.box[0], top: f.box[1], right: f.box[2], bottom: f.box[3] }, strips: [strip(add(p, mul(d, S.strip_inset[0]))), strip(add(q, mul(d, -S.strip_inset[0])))] });
     }
     // A signal's stop line: before the turn, or before a crosswalk the arm reaches just before it.
     const ways = new Map();   // signal_id: the lanes in under it, each with where its line is
