@@ -36,7 +36,7 @@ const methods=['initialize','resize','render','registerResource','releaseResourc
  */
 export class renderSystem {
     #createSurface=null;#lean=null;#still=true;#texturesPainted=0;#textures=new Map();#texturesWanted=[];#textureChain=Promise.resolve();#world;#camera;#frame=new renderFrame();#renderers=new Map();#resources=new Map();#backend=null;#backendId=null;#surface=null;
-    #background='transparent';#effects=Object.freeze([]);#slots=new Map();#layerEffects=new Map();#collecting=false;#busy=false;#disposed=false;#generation=0;#last=null;#surfaceListeners=new Set();#frameListeners=new Set();#requirements=[];#visible=[];#over=[];#halos=new Map();#haloMemo=null;#lightsMemo=null;#groupsOff=new Set();#shadows=null;#shadowCache=new WeakMap();
+    #background='transparent';#effects=Object.freeze([]);#slots=new Map();#layerEffects=new Map();#collecting=false;#busy=false;#disposed=false;#generation=0;#last=null;#surfaceListeners=new Set();#frameListeners=new Set();#requirements=[];#visible=[];#over=[];#halos=new Map();#haloMemo=null;#lightsMemo=null;#clock={time:0,beat:null};#groupsOff=new Set();#shadows=null;#shadowCache=new WeakMap();
     constructor({physics_system,camera,create_surface=null}={}){if(create_surface!==null&&typeof create_surface!=='function')throw new TypeError('create_surface makes a surface for a renderer id');this.#createSurface=create_surface;if(!physics_system?.queryEntitiesInBounds||!camera?.getView)throw new TypeError('renderSystem requires native world and camera');this.#world=physics_system;this.#camera=camera;}
     get renderer_id(){return this.#backendId;}
     get disposed(){return this.#disposed;}
@@ -147,9 +147,9 @@ export class renderSystem {
         const seen=new Map();
         return name=>{if(seen.has(name))return seen.get(name);const id=world.findCloth(entity,name),points=id===null?null:world.getClothState(id,[],blend).map(state=>state.position);seen.set(name,points);return points;};
     }
-    /** Draws every visible entity's look (a `drawing` asset) and its components into the open frame, at its `look.layer` and `look.depth`; a component layer's depth adds its height, so higher parts draw over lower ones. `time` (seconds of play) sets where pulsing layers are in their pulse. Returns how many entities it drew. */
-    drawLooks(blend=1,{covers=null,time=0}={}){
-        this.#live();if(!this.#collecting)throw new Error('Draw looks inside an open render frame');
+    /** Draws every visible entity's look (a `drawing` asset) and its components into the open frame, at its `look.layer` and `look.depth`; a component layer's depth adds its height, so higher parts draw over lower ones. `time` (seconds of play) sets where pulsing layers are in their pulse, and with `beat` (the music's beats, audio.musicBeat(), or null) where animated lights are (setLightClock). Returns how many entities it drew. */
+    drawLooks(blend=1,{covers=null,time=0,beat=null}={}){
+        this.#live();if(!this.#collecting)throw new Error('Draw looks inside an open render frame');this.setLightClock({time,beat});
         const source=this.#world.elements.asset_library,view=this.#height?new heightView({camera:this.#camera.getView(blend).position,...this.#height}):null;let drawn=0,shown=null;this.#over=[];this.#halos=new Map();if(covers!==null&&!(Number.isFinite(covers)))throw new TypeError('covers is the height (world units) a part stands over to cover the light under it');
         for(const {entity} of this.getVisibleEntities({blend},this.#visible)){
             if(!entity)continue;
@@ -227,12 +227,23 @@ export class renderSystem {
     }
     /** Whether the light group `name` is on (every group is, until turned off; a thing in no group always is). */
     lightGroupOn(name){return name===null||name===undefined||!this.#groupsOff.has(name);}
+    /**
+     * The moment animated lights show (a light's `animation`, see animateLight): `time` seconds of play and `beat` the
+     * music's beats played (audio.musicBeat()), or null when no music with a bpm plays (each light then counts its own
+     * bpm on `time`). drawLooks sets it from its own `time` and `beat`.
+     */
+    setLightClock({time=0,beat=null}={}){
+        this.#live();if(!Number.isFinite(time))throw new TypeError('Light clock time is seconds');if(beat!==null&&!Number.isFinite(beat))throw new TypeError('Light clock beat is a number of beats or null');
+        if(time!==this.#clock.time||beat!==this.#clock.beat){this.#clock={time,beat};this.#lightsMemo=null;}return this;
+    }
+    /** The light clock (setLightClock): {time, beat}. */
+    get light_clock(){return this.#clock;}
     visibleLights(blend=1,{margin=512}={}){
         this.#live();const memo=this.#lightsMemo;
         if(this.#collecting&&memo&&memo.blend===blend&&memo.margin===margin)return memo.lights.slice();
         const view=this.heightViewAt(blend),out=[];
         for(const {entity} of this.getVisibleEntities({blend,margin},[]))if(entity&&(!this.#groupsOff.size||this.lightGroupOn(lightGroupOf(entity)))){
-            const lights=entityLights(entity,{pose:entity.getRenderState?.(blend)??null,view});
+            const lights=entityLights(entity,{pose:entity.getRenderState?.(blend)??null,view,clock:this.#clock});
             if(this.#shadows)lights.forEach((l,i)=>this.#shade(entity,i,l));
             out.push(...lights);
         }
@@ -279,16 +290,18 @@ export class renderSystem {
      * layer is drawn at `scale` of the frame (the light is soft; half the pixels is a quarter of the cost), in
      * tiles of `tile_size` world units cached as pictures. With `glare` (true or the night's glare settings,
      * readGlare) each of those lights that asks for it (`glare` on the light) gets the lens's star and fog over
-     * the finished layer, at full size (drawGlare). `amount` (0 to 1) is how much of the night there is: the layer
+     * the finished layer, at full size (drawGlare). With `grade` (a grade effect's fields, effects.mjs) the picture is
+     * graded where the night lies and as deeply as it lies there (the layer's grade, beginPass): the dark turns toward
+     * the night's colour while what the lights cut out of it keeps its own. `amount` (0 to 1) is how much of the night there is: the layer
      * and the glare are laid at that strength, so a dusk can deepen into the night (0 draws nothing). Returns how
      * many lights it drew.
      */
-    drawNight({tint,lights=[],grids=[],areas=[],cuts=[],carried=true,scale=.5,tile_size=256,margin=64,key='night',blend=1,glare=null,amount=1}={}){
+    drawNight({tint,lights=[],grids=[],areas=[],cuts=[],carried=true,scale=.5,tile_size=256,margin=64,key='night',blend=1,glare=null,grade=null,amount=1}={}){
         this.#live();if(!this.#collecting)throw new Error('Draw the night inside an open render frame');
         if(!(amount>=0&&amount<=1))throw new RangeError('Night amount is 0 to 1');if(amount<.001)return 0;
         const extent=this.#camera.getVisibleBounds({blend,margin}),all=[...(carried?this.visibleLights(blend):[]),...lights];
         const parts=createLightLayerParts({extent,tint,areas,lights:all,grids,cuts,over:this.nightOver(),key,tile_size,view:extent});
-        this.#frame.beginPass({layer:{scale,opacity:amount},clear_color:'transparent'});
+        this.#frame.beginPass({layer:{scale,opacity:amount,grade},clear_color:'transparent'});
         try{for(const part of parts)this.#frame.submit(part.picture&&!part.type?{type:'picture',...part}:part);}finally{this.#frame.endPass();}
         if(glare){const g=readGlare(glare===true?undefined:glare);this.drawGlare({lights:all,settings:amount<1?{...g,strength:g.strength*amount}:g,carried:false,blend});}
         return all.length;

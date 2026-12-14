@@ -10,7 +10,9 @@
 import {CAPABILITIES} from './values.mjs';
 import {packet as normalizePacket,requirements} from './packets.mjs';
 import {premultiplied,gradientRamp,readColor} from './colors.mjs';
-import {GRAIN_SIZE,grainPixels,grainOffset,GLOWS,glowPlan,glowSizes,bokehPlan} from './effects.mjs';
+import {GRAIN_SIZE,grainPixels,grainOffset,GLOWS,glowPlan,glowSizes,bokehPlan,effect} from './effects.mjs';
+// the frame copied to the screen unchanged, when it was drawn off screen for a layer's grade alone
+const PASS_THROUGH=Object.freeze([effect({type:'grade'})]);
 import {flattenGeometry,fillTriangles,strokeTriangles,dashPaths} from './paths.mjs';
 import {rasterizeCanvasText,measureCanvasText} from './canvas.mjs';
 
@@ -117,11 +119,14 @@ void main(){
  if(u_type==1){float d=distance(at,u_size*.5),t=clamp((d-u_a.x)/max(u_a.y-u_a.x,1e-6),0.,1.),k=u_a.z*t*u_b.a;color=vec4(u_b.rgb*k,k)+src*(1.-k);return;}
  if(src.a<=0.){color=src;return;}
  vec3 c=src.rgb/src.a;
- if(u_type==0){
+ if(u_type==0||u_type==11){
+  // a layer's grade (11) is done as deeply as the layer covers (u_glow0's alpha × u_b.w, its opacity), as canvas.mjs does it
+  float m=u_type==11?texture(u_glow0,uv).a*u_b.w:1.;vec3 c0=c;
   c=clamp(c*u_a.x,0.,1.);c=clamp((c-.5)*u_a.y+.5,0.,1.);float s=u_a.z;
   c=clamp(mat3(.213+.787*s,.213-.213*s,.213-.213*s,.715-.715*s,.715+.285*s,.715-.715*s,.072-.072*s,.072-.072*s,.072+.928*s)*c,0.,1.);
-  if(u_c.w>0.){vec4 h=over(c,src.a,u_c.rgb,u_c.w,setLum(u_c.rgb,lum(c)));c=h.a>0.?h.rgb/h.a:c;}
-  color=u_a.w>0.?over(c,src.a,u_b.rgb,u_a.w,c*u_b.rgb):vec4(c*src.a,src.a);return;
+  c=mix(c0,c,m);
+  if(u_c.w>0.){vec4 h=over(c,src.a,u_c.rgb,u_c.w*m,setLum(u_c.rgb,lum(c)));c=h.a>0.?h.rgb/h.a:c;}
+  color=u_a.w>0.?over(c,src.a,u_b.rgb,u_a.w*m,c*u_b.rgb):vec4(c*src.a,src.a);return;
  }
  ivec2 g=ivec2(floor(at/u_a.y+u_a.zw))&${GRAIN_SIZE-1};vec3 n=texelFetch(u_grain,g,0).rgb;
  color=over(c,src.a,n,u_a.x,overlay(c,n));
@@ -175,7 +180,7 @@ function touch(map,key){const value=map.get(key);if(value!==undefined){map.delet
 export class webglRenderer {
     #surface=null;#gl=null;#viewport=null;#main=null;#program=null;#uniforms={};#buffer=null;#vao=null;#samplers=null;#samples=0;#maxTexture=4096;
     #resources=new Map();#ramps=new Map();#texts=new Map();#pictures=new Map();#pictureBytes=0;#vectorPictures=new Set();#layer=null;#bound=null;
-    #decodeImage;#createSurface;#maxPictureBytes;#densities;#disposed=false;#generation=0;#blurProgram=null;#blurUniforms={};#scratch=null;#postProgram=null;#postUniforms={};#reflectProgram=null;#reflectUniforms={};#view=null;#post=null;#spare=null;#grain=null;#frames=0;#glows=new Map();
+    #decodeImage;#createSurface;#maxPictureBytes;#densities;#disposed=false;#generation=0;#blurProgram=null;#blurUniforms={};#scratch=null;#postProgram=null;#postUniforms={};#reflectProgram=null;#reflectUniforms={};#view=null;#post=null;#spare=null;#graded=null;#grain=null;#frames=0;#glows=new Map();
     /**
      * `decode_image(url)` gives an image WebGL can upload (default: the browser's Image); `create_surface(w, h)`
      * makes the 2D surfaces text is rasterized on (default: canvas.mjs's). Pictures are painted at the first of
@@ -523,7 +528,7 @@ export class webglRenderer {
                 this.#postOver(into===this.#main?null:into.resolve,W,H);
                 gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.#grain);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,(bokeh??current).texture);
                 if(bokeh){gl.bindSampler(0,this.#samplers.clamp);gl.uniform1i(u.u_type,4);gl.uniform4f(u.u_a,1,0,0,0);}
-                else if(e.type==='grade'){const t=readColor(e.tint);gl.uniform1i(u.u_type,0);gl.uniform4f(u.u_a,2**e.exposure,e.contrast,e.saturation,e.tint_amount*t[3]);gl.uniform4f(u.u_b,t[0],t[1],t[2],1);const h=readColor(e.hue);gl.uniform4f(u.u_c,h[0],h[1],h[2],e.hue_amount*h[3]);}
+                else if(e.type==='grade')this.#gradeUniforms(e,0,1);
                 else if(e.type==='vignette'){const reach=Math.hypot(W,H)/2,c=readColor(e.color);gl.uniform1i(u.u_type,1);gl.uniform4f(u.u_a,e.radius*reach,(e.radius+e.softness)*reach,e.strength,0);gl.uniform4f(u.u_b,...c);}
                 else if(e.type==='grain'){const [ox,oy]=grainOffset(this.#frames,e.animated);gl.uniform1i(u.u_type,2);gl.uniform4f(u.u_a,e.amount,e.size*sx,ox,oy);}
                 else{
@@ -537,6 +542,24 @@ export class webglRenderer {
             });
         }finally{for(let k=2;k<6;k++)gl.bindSampler(k,null);gl.activeTexture(gl.TEXTURE0);gl.enable(gl.STENCIL_TEST);gl.useProgram(this.#program);this.#bound=null;}
         return current;
+    }
+    #gradeUniforms(e,type,mask){const gl=this.#gl,u=this.#postUniforms,t=readColor(e.tint),h=readColor(e.hue);gl.uniform1i(u.u_type,type);gl.uniform4f(u.u_a,2**e.exposure,e.contrast,e.saturation,e.tint_amount*t[3]);gl.uniform4f(u.u_b,t[0],t[1],t[2],mask);gl.uniform4f(u.u_c,h[0],h[1],h[2],e.hue_amount*h[3]);}
+    /**
+     * A layer pass's grade: `into` (resolved) graded onto a spare surface as deeply as `layer` covers (its alpha ×
+     * `opacity`), and copied back into `into`, as canvas.mjs does it.
+     */
+    #gradeUnder(into,layer,grade,opacity){
+        const gl=this.#gl,W=into.width,H=into.height,graded=this.#graded=this.#sized(this.#graded,W,H,false);
+        try{
+            this.#postOver(graded.resolve,W,H);
+            gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,layer.texture);gl.bindSampler(2,this.#samplers.clamp);
+            gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,into.texture);gl.bindSampler(0,this.#samplers.clamp);
+            this.#gradeUniforms(grade,11,opacity);this.#draw(quad(0,0,W,H));
+            gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,null);gl.bindSampler(2,null);gl.activeTexture(gl.TEXTURE0);
+        }finally{gl.enable(gl.STENCIL_TEST);gl.useProgram(this.#program);this.#bound=null;}
+        // laid back in place of what was there (the grade already holds it where the layer does not cover)
+        this.#bind(into);this.#direct(false);gl.blendEquation(gl.FUNC_ADD);gl.blendFuncSeparate(gl.ONE,gl.ZERO,gl.ONE,gl.ZERO);this.#rows(IDENTITY);
+        this.#texturePaint(graded.texture,[1/W,-1/H,0,1],1);this.#draw(quad(0,0,W,H));this.#resolve(into);
     }
     // A reflection (REFLECT_FRAGMENT) of `source` into `into`, its targets read by id.
     #reflect(source,into,e,sx){
@@ -609,7 +632,9 @@ export class webglRenderer {
         }
         const gl=this.#gl;gl.useProgram(this.#program);gl.bindVertexArray(this.#vao);gl.bindBuffer(gl.ARRAY_BUFFER,this.#buffer);this.#bound=null;
         this.#view=frame.view;
-        const post=frame.effects?.length?(this.#post=this.#sized(this.#post,this.#main.width,this.#main.height,true)):null;
+        // a layer's grade reads what is under it, so the frame is drawn off screen then (the screen cannot be read)
+        const graded=frame.passes.some(p=>p.layer?.grade&&p.layer.into===null);
+        const post=frame.effects?.length||graded?(this.#post=this.#sized(this.#post,this.#main.width,this.#main.height,true)):null;
         const find=id=>id===null?(post??this.#main):this.#resources.get(id).target;
         for(const pass of frame.passes){
             const layer=pass.layer,into=layer?find(layer.into):null;let target;
@@ -627,9 +652,10 @@ export class webglRenderer {
                 this.#bind(into);this.#blend(layer.blend);this.#direct(false);this.#rows(IDENTITY);
                 this.#texturePaint(done.texture,[1/into.width,-1/into.height,0,1],layer.opacity);this.#draw(quad(0,0,into.width,into.height));
                 if(into!==this.#main)this.#resolve(into);
+                if(layer.grade)this.#gradeUnder(into,done,layer.grade,layer.opacity);
             }
         }
-        if(post)this.#effects(post,frame.effects,this.#main.width/frame.view.width,this.#main);
+        if(post)this.#effects(post,frame.effects?.length?frame.effects:PASS_THROUGH,this.#main.width/frame.view.width,this.#main);
         this.#frames++;
         gl.bindSampler(0,null);
     }
@@ -639,10 +665,10 @@ export class webglRenderer {
         if(this.#disposed)return;this.#disposed=true;this.#generation++;const gl=this.#gl;
         if(gl){
             for(const entry of this.#resources.values())this.#release(entry);for(const texture of this.#ramps.values())gl.deleteTexture(texture);
-            for(const line of this.#texts.values())if(line)gl.deleteTexture(line.texture);for(const entry of this.#inlined.values())gl.deleteTexture(entry.texture);this.#inlined.clear();for(const entry of this.#pictures.values())this.#freeTarget(entry.target);if(this.#layer)this.#freeTarget(this.#layer);for(const t of [...this.#scratch??[],this.#post,this.#spare,...this.#glows.values()])if(t)this.#freeTarget(t);if(this.#grain)gl.deleteTexture(this.#grain);gl.deleteProgram(this.#blurProgram);gl.deleteProgram(this.#postProgram);gl.deleteProgram(this.#reflectProgram);
+            for(const line of this.#texts.values())if(line)gl.deleteTexture(line.texture);for(const entry of this.#inlined.values())gl.deleteTexture(entry.texture);this.#inlined.clear();for(const entry of this.#pictures.values())this.#freeTarget(entry.target);if(this.#layer)this.#freeTarget(this.#layer);for(const t of [...this.#scratch??[],this.#post,this.#spare,this.#graded,...this.#glows.values()])if(t)this.#freeTarget(t);if(this.#grain)gl.deleteTexture(this.#grain);gl.deleteProgram(this.#blurProgram);gl.deleteProgram(this.#postProgram);gl.deleteProgram(this.#reflectProgram);
             gl.deleteBuffer(this.#buffer);gl.deleteVertexArray(this.#vao);gl.deleteProgram(this.#program);for(const sampler of Object.values(this.#samplers??{}))gl.deleteSampler(sampler);
             gl.getExtension('WEBGL_lose_context')?.loseContext();
         }
-        this.#resources.clear();this.#ramps.clear();this.#texts.clear();this.#pictures.clear();this.#vectorPictures.clear();this.#layer=null;this.#scratch=null;this.#post=null;this.#spare=null;this.#grain=null;this.#glows.clear();this.#gl=null;this.#surface=null;this.#bound=null;
+        this.#resources.clear();this.#ramps.clear();this.#texts.clear();this.#pictures.clear();this.#vectorPictures.clear();this.#layer=null;this.#scratch=null;this.#post=null;this.#spare=null;this.#graded=null;this.#grain=null;this.#glows.clear();this.#gl=null;this.#surface=null;this.#bound=null;
     }
 }

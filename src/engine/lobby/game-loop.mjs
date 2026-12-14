@@ -267,7 +267,7 @@ export class gameLoop {
         try {
             this.#phase = 'render'; const alpha = this.paused ? 1 : blend;
             const frame=this.#render.beginFrame(alpha);
-            this.#render.drawLooks(alpha, { time: this.#played, ...(synchronous(level.lookOptions, level, [context, alpha]) ?? {}) });
+            this.#render.drawLooks(alpha, { time: this.#played, beat: this.#audio?.musicBeat?.() ?? null, ...(synchronous(level.lookOptions, level, [context, alpha]) ?? {}) });
             synchronous(level.render, level, [context, alpha, frame]); this.#render.drawHalos(); this.#callSystems('render', alpha, frame);   // halos after the night: they are light
             this.#render.endFrame();
             return true;

@@ -16,7 +16,8 @@ const finite = (value, name) => { if (!Number.isFinite(value)) throw new TypeErr
 const box = (x, y, w, h) => ({ position: [finite(x, 'x') + finite(w, 'width') / 2, finite(y, 'y') + finite(h, 'height') / 2], collision_shape: { shape_type: 'box', dimensions: [w, h] } });
 
 export const LIGHT_SHADOWS = Object.freeze(['static', 'dynamic', 'none']);
-export const LIGHT_ANIMATIONS = Object.freeze(['steady', 'flicker', 'pulse', 'stutter']);
+export const LIGHT_ANIMATIONS = Object.freeze(['steady', 'flicker', 'pulse', 'stutter', 'beat', 'show', 'sweep', 'orbit']);
+export const LIGHT_SHOW_PATTERNS = Object.freeze(['ripple', 'wave', 'checker', 'pinwheel']);
 /**
  * A declared light, as a lamp, a placement or a catalog type gives it, in its one runtime form:
  * `{shape: 'point' | 'strip', radius | size + round + soft + rotation, position, color, intensity, glow, height, look, shadows, animation}`.
@@ -25,9 +26,17 @@ export const LIGHT_ANIMATIONS = Object.freeze(['steady', 'flicker', 'pulse', 'st
  *             street without lifting the dark much)
  *  shadows    'dynamic' (default): walls and every body that blocks light, kept until one in reach moves;
  *             'static': walls only; 'none': a pool with no shadow
- *  animation  {kind: 'steady' | 'flicker' | 'pulse' | 'stutter', ...}: flicker and pulse at `rate` (rad/s),
- *             a pulse swinging by `depth` (0..1); a stutter (a faulty lamp) holds steady but for `burst` s
- *             every `period` s, when it drops by `depth` on and off. The older `flicker: rate` is a flicker.
+ *  animation  {kind: 'steady' | 'flicker' | 'pulse' | 'stutter' | 'beat' | 'show' | 'sweep' | 'orbit', ...}: flicker and
+ *             pulse at `rate` (rad/s), a pulse swinging by `depth` (0..1); a stutter (a faulty lamp) holds steady but for
+ *             `burst` s every `period` s, when it drops by `depth` on and off. The older `flicker: rate` is a flicker.
+ *             The music's kinds keep time with the beat (the track playing, else `bpm` on the game's clock): a beat
+ *             light stands at `base` and jumps by `amount` on each beat, fading till the next; a show light is one
+ *             cell of a light show round `centre` in cells of `cell` units, each `bar` beats a new pattern of
+ *             `patterns` (ripple, wave, checker, pinwheel). A sweep light turns `swing` radians either way at `rate`
+ *             (a beam over a dance floor); an orbit light circles its place `radius` units out at `rate`, twinkling
+ *             by `twinkle`, dark outside `within` ([x, y, w, h] in the map). Any of these with `colors` walks them,
+ *             a step every `every` beats from `step`; `offset` shifts it in time (seconds, or beats for the music's).
+ *             See animateLight in the Basement's rendering.
  *  height     how high it hangs, world units (default 0): its reflection falls that far times the reflection pass's `fall`
  *  look       the name of a profile the game's look gives it (a street lamp's pool), or null
  *  inner_radius, cut, glow_stops  how its light falls off, kept only when given (the light layer's fields: a point
@@ -41,8 +50,10 @@ export function declaredLight(light, { shadows = 'dynamic' } = {}) {
     if (!LIGHT_SHADOWS.includes(shade)) throw new TypeError(`Unknown light shadows: ${shade}`);
     const animation = a.kind === 'steady' ? { kind: 'steady' }
         : a.kind === 'stutter' ? { kind: 'stutter', period: finite(a.period ?? 8, 'light period'), burst: finite(a.burst ?? .9, 'light burst'), depth: finite(a.depth ?? .7, 'light depth'), offset: finite(a.offset ?? 0, 'light offset') }
+        : ['beat', 'show', 'sweep', 'orbit'].includes(a.kind) ? musicAnimation(a)
         : { kind: a.kind, rate: finite(a.rate ?? 1, 'light rate'), ...(a.kind === 'pulse' ? { depth: finite(a.depth ?? .1, 'light depth') } : {}) };
-    const shape = light.size ? { shape: 'strip', size: [finite(light.size[0], 'light width'), finite(light.size[1], 'light height')], round: light.round ?? null, soft: !!light.soft, rotation: finite(light.rotation ?? 0, 'light rotation') }
+    const shape = light.length !== undefined ? { shape: 'beam', length: finite(light.length, 'light length'), width: finite(light.width ?? light.length * .07, 'light width'), near_width: finite(light.near_width ?? 4, 'light near_width'), rotation: finite(light.rotation ?? 0, 'light rotation') }
+        : light.size ? { shape: 'strip', size: [finite(light.size[0], 'light width'), finite(light.size[1], 'light height')], round: light.round ?? null, soft: !!light.soft, rotation: finite(light.rotation ?? 0, 'light rotation') }
         : { shape: 'point', radius: finite(light.radius, 'light radius') };
     const out = { ...shape, position: light.position ? [...light.position] : [light.dx ?? 0, light.dy ?? 0], color: light.color ?? null, intensity: light.intensity ?? null, glow: light.glow ?? null, height: finite(light.height ?? 0, 'light height'), look: light.look ?? null, shadows: shade, animation };
     // How its light falls off, when it says (the light layer's own fields): a point light's `inner_radius`, and the
@@ -55,7 +66,29 @@ export function declaredLight(light, { shadows = 'dynamic' } = {}) {
     }
     return out;
 }
-const lightShape = l => l.shape === 'strip' ? { shape_type: 'box', dimensions: l.size, local_position: l.position } : { shape_type: 'circle', radius: l.radius, local_position: l.position };
+// (what a light reaches, for the grid: a sweeping beam anywhere round its source, an orbiting light round its whole circle)
+const lightShape = l => l.shape === 'strip' ? { shape_type: 'box', dimensions: l.size, local_position: l.position }
+    : { shape_type: 'circle', radius: (l.shape === 'beam' ? l.length : l.radius) + (l.animation.kind === 'orbit' ? l.animation.radius : 0), local_position: l.position };
+/** A light animation that keeps time with the music or moves the light (beat, show, sweep, orbit), checked and filled in. */
+function musicAnimation(a) {
+    const known = { beat: ['base', 'amount'], show: ['centre', 'cell', 'patterns', 'bar', 'base'], sweep: ['rate', 'swing', 'base', 'amount'], orbit: ['radius', 'rate', 'twinkle', 'within'] }[a.kind];
+    for (const key of Object.keys(a)) if (!['kind', 'bpm', 'offset', 'colors', 'every', 'step', ...known].includes(key)) throw new TypeError(`Unknown ${a.kind} light animation field: ${key}`);
+    const unit = (v, d, name) => { const x = finite(v ?? d, name); if (x < 0 || x > 1) throw new RangeError(`A light's ${name} is 0 to 1`); return x; };
+    const out = { kind: a.kind, bpm: finite(a.bpm ?? 120, 'light bpm'), offset: finite(a.offset ?? 0, 'light offset') };
+    if (a.colors !== undefined) { if (!Array.isArray(a.colors) || !a.colors.length || !a.colors.every(c => typeof c === 'string' && c)) throw new TypeError('A light animation\'s colors are a list of colours'); out.colors = [...a.colors]; out.every = finite(a.every ?? 8, 'light every'); out.step = finite(a.step ?? 0, 'light step'); }
+    if (a.kind === 'beat' || a.kind === 'sweep') { out.base = unit(a.base, a.kind === 'beat' ? .6 : .7, 'base'); out.amount = unit(a.amount, a.kind === 'beat' ? .4 : .3, 'amount'); }
+    if (a.kind === 'sweep') { out.rate = finite(a.rate ?? .5, 'light rate'); out.swing = finite(a.swing ?? .55, 'light swing'); }
+    if (a.kind === 'show') {
+        if (!Array.isArray(a.centre) || a.centre.length !== 2) throw new TypeError('A show light\'s centre is [x, y]');
+        out.centre = [finite(a.centre[0], 'light centre'), finite(a.centre[1], 'light centre')]; out.cell = finite(a.cell ?? 40, 'light cell'); out.bar = finite(a.bar ?? 8, 'light bar'); out.base = unit(a.base, .15, 'base');
+        out.patterns = [...(a.patterns ?? LIGHT_SHOW_PATTERNS)]; if (!out.patterns.length || !out.patterns.every(p => LIGHT_SHOW_PATTERNS.includes(p))) throw new TypeError(`A show light's patterns are some of ${LIGHT_SHOW_PATTERNS.join(', ')}`);
+    }
+    if (a.kind === 'orbit') {
+        out.radius = finite(a.radius ?? 100, 'light orbit radius'); out.rate = finite(a.rate ?? .25, 'light rate'); out.twinkle = unit(a.twinkle, .5, 'twinkle');
+        if (a.within !== undefined) { if (!Array.isArray(a.within) || a.within.length !== 4) throw new TypeError('An orbit light\'s within is [x, y, w, h]'); out.within = a.within.map(v => finite(v, 'light within')); }
+    }
+    return out;
+}
 
 // The corners of the box round one floor step, in map space.
 function floorPoints(step, i) {
