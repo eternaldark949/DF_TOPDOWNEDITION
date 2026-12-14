@@ -7,7 +7,7 @@ import {artScene} from './art.mjs';
 import {drawLook,drawComponents,componentCovers,carriedLookSolid,entityLeaningView,fallen} from './looks.mjs';
 import {heightView} from './height.mjs';
 import {occlusionOrder} from './depth.mjs';
-import {createLightLayerParts,entityLights,lightGroupOf} from './lighting.mjs';
+import {createLightLayerParts,entityLights,lightGroupOf,groundLightPackets} from './lighting.mjs';
 import {GLARE,glarePackets,readGlare} from './glare.mjs';
 import {particlePackets} from './particles.mjs';
 const OVER_ALL=1e9;   // the layer of what is drawn over everything in its pass (glare, particles)
@@ -150,9 +150,10 @@ export class renderSystem {
     /** Draws every visible entity's look (a `drawing` asset) and its components into the open frame, at its `look.layer` and `look.depth`; a component layer's depth adds its height, so higher parts draw over lower ones. `time` (seconds of play) sets where pulsing layers are in their pulse, and with `beat` (the music's beats, audio.musicBeat(), or null) where animated lights are (setLightClock). Returns how many entities it drew. */
     drawLooks(blend=1,{covers=null,time=0,beat=null}={}){
         this.#live();if(!this.#collecting)throw new Error('Draw looks inside an open render frame');this.setLightClock({time,beat});
-        const source=this.#world.elements.asset_library,view=this.#height?new heightView({camera:this.#camera.getView(blend).position,...this.#height}):null;let drawn=0,shown=null;this.#over=[];this.#halos=new Map();if(covers!==null&&!(Number.isFinite(covers)))throw new TypeError('covers is the height (world units) a part stands over to cover the light under it');
+        const source=this.#world.elements.asset_library,view=this.#height?new heightView({camera:this.#camera.getView(blend).position,...this.#height}):null;let drawn=0,shown=null,grounded=false;this.#over=[];this.#halos=new Map();if(covers!==null&&!(Number.isFinite(covers)))throw new TypeError('covers is the height (world units) a part stands over to cover the light under it');
         for(const {entity} of this.getVisibleEntities({blend},this.#visible)){
             if(!entity)continue;
+            if(!grounded&&entity.get('emission')?.ground!==undefined)grounded=true;
             const look=entity.get('look',{}),layer=look.layer??0,depth=look.depth??0;let drew=false;
             const halo=look.halo?this.#haloOf(look.halo):null,ring=halo?this.#halos.get(halo.key)??this.#halos.set(halo.key,{effect:halo.effect,packets:[]}).get(halo.key):null;
             const put=packet=>{this.#frame.submit(packet);if(ring)ring.packets.push(packet);};
@@ -179,6 +180,8 @@ export class renderSystem {
             }
             if(drew)drawn++;
         }
+        // (a ground light's colour on the floor at its layer, so whoever stands on it draws over it)
+        if(grounded)for(const l of this.groundLights(blend))for(const p of groundLightPackets([l]))this.#frame.submit({...p,layer:l.ground,depth:1e9});
         return drawn;
     }
     // A look's `halo` (true, or the halo effect's changes) read once per setting: the effect and a key for its pass.
@@ -238,9 +241,14 @@ export class renderSystem {
     }
     /** The light clock (setLightClock): {time, beat}. */
     get light_clock(){return this.#clock;}
+    /**
+     * The ground lights the visible things carry (a light whose `ground` is a look layer), at the light clock's moment:
+     * coloured light lying on the floor. drawLooks draws them at their layer; visibleLights (the night's) leaves them out.
+     */
+    groundLights(blend=1,{margin=512}={}){this.visibleLights(blend,{margin});return this.#lightsMemo?.lights.filter(l=>l.ground!==undefined)??[];}
     visibleLights(blend=1,{margin=512}={}){
         this.#live();const memo=this.#lightsMemo;
-        if(this.#collecting&&memo&&memo.blend===blend&&memo.margin===margin)return memo.lights.slice();
+        if(this.#collecting&&memo&&memo.blend===blend&&memo.margin===margin)return memo.lights.filter(l=>l.ground===undefined);
         const view=this.heightViewAt(blend),out=[];
         for(const {entity} of this.getVisibleEntities({blend,margin},[]))if(entity&&(!this.#groupsOff.size||this.lightGroupOn(lightGroupOf(entity)))){
             const lights=entityLights(entity,{pose:entity.getRenderState?.(blend)??null,view,clock:this.#clock});
@@ -248,7 +256,7 @@ export class renderSystem {
             out.push(...lights);
         }
         this.#lightsMemo=this.#collecting?{blend,margin,lights:out}:null;
-        return out.slice();
+        return out.filter(l=>l.ground===undefined);
     }
     /**
      * Turns lights' shadows on or off (a map's `lighting` switch turns them on). On, every point light a thing carries

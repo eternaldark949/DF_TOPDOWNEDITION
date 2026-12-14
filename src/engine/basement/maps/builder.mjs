@@ -37,6 +37,8 @@ export const LIGHT_SHOW_PATTERNS = Object.freeze(['ripple', 'wave', 'checker', '
  *             by `twinkle`, dark outside `within` ([x, y, w, h] in the map). Any of these with `colors` walks them,
  *             a step every `every` beats from `step`; `offset` shifts it in time (seconds, or beats for the music's).
  *             See animateLight in the Basement's rendering.
+ *  ground     a look layer (a number): the light's colour lies on the floor at that layer, under whoever stands on it
+ *             (a lit dance floor's tiles), instead of over everything in the night; it lifts no dark
  *  height     how high it hangs, world units (default 0): its reflection falls that far times the reflection pass's `fall`
  *  look       the name of a profile the game's look gives it (a street lamp's pool), or null
  *  inner_radius, cut, glow_stops  how its light falls off, kept only when given (the light layer's fields: a point
@@ -56,6 +58,8 @@ export function declaredLight(light, { shadows = 'dynamic' } = {}) {
         : light.size ? { shape: 'strip', size: [finite(light.size[0], 'light width'), finite(light.size[1], 'light height')], round: light.round ?? null, soft: !!light.soft, rotation: finite(light.rotation ?? 0, 'light rotation') }
         : { shape: 'point', radius: finite(light.radius, 'light radius') };
     const out = { ...shape, position: light.position ? [...light.position] : [light.dx ?? 0, light.dy ?? 0], color: light.color ?? null, intensity: light.intensity ?? null, glow: light.glow ?? null, height: finite(light.height ?? 0, 'light height'), look: light.look ?? null, shadows: shade, animation };
+    // A ground light (`ground`: the look layer it lies at) is coloured light on the floor, under whoever stands on it.
+    if (light.ground !== undefined && light.ground !== null) out.ground = finite(light.ground, 'light ground layer');
     // How its light falls off, when it says (the light layer's own fields): a point light's `inner_radius`, and the
     // `cut` ([[offset, alpha]]: how much of the dark it lifts out from its middle) and `glow_stops` ([[offset, colour]]).
     if (light.inner_radius !== undefined && light.inner_radius !== null) out.inner_radius = finite(light.inner_radius, 'light inner_radius');
