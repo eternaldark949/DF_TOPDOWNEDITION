@@ -808,8 +808,8 @@
   "file": "classic/traffic/vehicle-occupants.js",
   "area": "vehicles",
   "status": "partly",
-  "target": "mounted bodies",
-  "note": "Mounting a body on a car is native (driving.mjs seats her). Left: windows, seat arcs, leaning out to aim and shooting from a seat."
+  "target": "src/game/mechanics/seats.mjs + driving.mjs (mounted bodies)",
+  "note": "Native: seats (seats.mjs), her in the driver's seat, seat arcs with classic's soft knee, leaning out of the window to aim and shooting once out, crew seated and leaning out (driving.mjs board, aimCrew). Left: the window cut out of the roof (she is drawn over the car's side as she leans out), the aim guide arc, a shot from inside when the muzzle is past a wall, and crew choosing their own targets (no crew system yet)."
  },
  {
   "file": "classic/traffic/traffic-people.js",
@@ -1404,7 +1404,7 @@
   "area": "vehicles",
   "status": "partly",
   "target": "src/game/mechanics/driving.mjs (driving) + game/data/libraries/driving.json",
-  "note": "Getting in and out (her car, or one off the street, released from its traffic), the wheel and pedals from the stick or keys, the handbrake and the camera's lead are native. Left: the delivery van and its home, the garage car's models, Zib cabs, crew in the seats, the cat, and a hijacked car's driver put out (a ganger hostile)."
+  "note": "Getting in and out (her car, or one off the street, released from its traffic), the wheel and pedals from the stick or keys, the handbrake (and its slide), power oversteer, skid marks, crash crunch and shake, people hurt or shoved by a car, and the camera's lead are native. Left: the delivery van and its home, the garage car's models, Zib cabs, crew in the seats, the cat, and a hijacked car's driver put out (a ganger hostile)."
  },
  {
   "file": "classic/engine/markers.js",
