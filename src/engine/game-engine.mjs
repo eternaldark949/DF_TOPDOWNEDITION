@@ -45,7 +45,9 @@ export class gameEngine {
         });
         // The UI overlay: drawn into `ui.root`, or on a page into a layer of its own over everything; `ui: false` keeps state only.
         const overlay = ui === false ? null : ui.root ?? (typeof document !== 'undefined' && document.body ? document.body.appendChild(Object.assign(document.createElement('div'), { className: 'engine-ui' })) : null);
-        if (overlay && !ui.root) Object.assign(overlay.style, { position: 'fixed', inset: '0', zIndex: '20' });
+        // Its height is the visible one (100dvh) where the browser knows it: on a phone's browser 100% of the viewport can reach
+        // under the address and tool bars.
+        if (overlay && !ui.root) { Object.assign(overlay.style, { position: 'fixed', inset: '0', zIndex: '20' }); overlay.style.height = '100dvh'; }
         const screens = new uiSystem({ controls: input, root: overlay, values: ui.values ?? {}, pause: reason => this.pause(reason) });
         // The sound: silent (a recording backend) until the game hands it a backend that plays (audio.setBackend).
         const sound = new audioSystem({ source: asset_library ?? null, levels: audio.levels ?? {}, duck: audio.duck ?? [.3, 2], backend: audio.backend ?? null });

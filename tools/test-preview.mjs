@@ -429,3 +429,36 @@ test('a gun carried at the ready swings with her steps while she walks, and hold
         assert.equal(swaying(30, [1, 0]), 0, `${id} aimed holds steady`);
     }
 });
+
+// Outside fullscreen a phone browser's bars cover the screen's foot: the game's box is shorter than the window. Every menu
+// must fit that box, in portrait and on its side, with its way out on screen and taking the tap.
+test('every menu fits the visible box on a phone with its browser bars showing', { skip: !chromium && 'Playwright is not installed', timeout: 240000 }, async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'preview-')), out = join(dir, 'preview.html');
+    execFileSync(process.execPath, [join(root, 'tools/build-preview.mjs'), '--check', '--out', out]);
+    const browser = await chromium.launch();
+    const EXITS = { main: 'exit', 'main.story': 'story_back', pause: 'quit', 'pause.settings': 'back', 'pause.saves': 'back', 'pause.save': 'back', 'pause.inventory': 'back' };
+    try {
+        for (const [width, height, visible] of [[390, 844, 664], [844, 390, 300], [900, 415, 415]]) {
+            const page = await browser.newPage({ viewport: { width, height }, isMobile: true, hasTouch: true });
+            await page.goto(pathToFileURL(out).href);
+            await page.waitForFunction(() => window.preview?.active_level, null, { timeout: 60000 });
+            await page.addStyleTag({ content: `#stage { height: ${visible}px !important; max-height: ${visible}px !important; }` });
+            for (const [screen, exit] of Object.entries(EXITS)) {
+                // Its way out takes the focus, as keys or a pad would bring it there: a list that scrolls must show it.
+                await page.evaluate(([screen, exit]) => {
+                    const ui = preview.ui; for (const id of [...ui.stack].reverse()) if (id !== 'hud') ui.close(id);
+                    if (screen.startsWith('pause.')) ui.open('pause'); if (screen === 'main.story') ui.open('main'); ui.open(screen); ui.focus(exit, screen);
+                }, [screen, exit]);
+                await page.waitForTimeout(900);
+                const where = await page.evaluate(([screen, exit, visible]) => {
+                    const box = el => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
+                    const item = document.querySelector(`[data-ui="${screen}"] [data-ui-item="${exit}"]`), title = document.querySelector(`[data-ui="${screen}"] .pm-title, [data-ui="${screen}"] .mm-title`);
+                    const b = box(item), hit = document.elementFromPoint(b.x, b.y);
+                    return { on: b.top >= 0 && b.bottom <= visible + .5, tapped: !!hit && item.contains(hit), title: title ? title.getBoundingClientRect().top >= -.5 : true };
+                }, [screen, exit, visible]);
+                assert.deepEqual(where, { on: true, tapped: true, title: true }, `${screen} at ${width}x${visible}`);
+            }
+            await page.close();
+        }
+    } finally { await browser.close(); rmSync(dir, { recursive: true, force: true }); }
+});
