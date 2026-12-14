@@ -90,7 +90,7 @@ export class vehicleMotor {
         this._configure(template);
     }
     _configure(template) {
-        const cfg = { max_speed: 300, reverse_speed: 90, acceleration: 100, braking: 240, wheel_base: 40, max_steering: 0.6, steering_rate: 2, lateral_grip: 12, drag: 0.1, tyre_model: 'bicycle', front_grip: 1, rear_grip: 1, cornering_stiffness: 12, max_lateral_acceleration: 500, load_transfer: 0.15, load_rate: 5, ...clone(template) };
+        const cfg = { max_speed: 300, reverse_speed: 90, acceleration: 100, braking: 240, wheel_base: 40, max_steering: 0.6, steering_rate: 2, lateral_grip: 12, drag: 0.1, tyre_model: 'bicycle', front_grip: 1, rear_grip: 1, cornering_stiffness: 12, max_lateral_acceleration: 500, load_transfer: 0.15, load_rate: 5, handbrake_braking: 1, handbrake_grip: 0.2, power_oversteer: 0, ...clone(template) };
         if (!['bicycle', 'two_axle'].includes(cfg.tyre_model)) throw new TypeError('Invalid tyre_model');
         for (const k of Object.keys(cfg)) if (k !== 'tyre_model') number(cfg[k], k, ['wheel_base', 'braking'].includes(k) ? 1e-7 : 0);
         this.config = cfg;
@@ -120,10 +120,10 @@ export class vehicleMotor {
         const top = input.throttle < 0 ? c.reverse_speed : c.max_speed;
         // Propulsion does not clamp away collision impulses above top speed.
         if (Math.abs(speed) < top || speed * input.throttle < 0) speed += input.throttle * c.acceleration * dt;
-        const braking = (input.brake + input.handbrake) * c.braking * dt;
+        const braking = (input.brake + input.handbrake * c.handbrake_braking) * c.braking * dt;
         speed -= Math.sign(speed) * Math.min(Math.abs(speed), braking);
         speed *= Math.exp(-c.drag * dt);
-        if (c.tyre_model === 'bicycle') lateral *= Math.exp(-c.lateral_grip * this.surface.grip * (1 - this.surface.wetness * 0.35) * (input.handbrake ? 0.2 : 1) * dt);
+        if (c.tyre_model === 'bicycle') lateral *= Math.exp(-c.lateral_grip * this.surface.grip * (1 - this.surface.wetness * 0.35) * (input.handbrake ? c.handbrake_grip : 1) * dt);
         this.steering += clamp(input.steer * c.max_steering - this.steering, -c.steering_rate * dt, c.steering_rate * dt);
         const desired = [f[0] * speed + side[0] * lateral, f[1] * speed + side[1] * lateral];
         changeVelocity(r, scale(sub(desired, r.velocity), r.config.mass), r.position);
@@ -153,6 +153,8 @@ export class vehicleMotor {
             changeVelocity(r, scale(normal, impulse), point);
         };
         axle(half, this.steering, c.front_grip * (1 + this.axles.load), 'front_slip');
-        axle(-half, 0, c.rear_grip * (1 - this.axles.load) * (1 - input.handbrake * 0.8), 'rear_slip');
+        // (throttle held through a turn spends the rear's grip, `power_oversteer` of it at full throttle and full lock)
+        const power = c.power_oversteer * Math.max(0, input.throttle) * Math.min(1, Math.abs(this.steering) / Math.max(1e-6, c.max_steering));
+        axle(-half, 0, c.rear_grip * (1 - this.axles.load) * (1 - input.handbrake * (1 - c.handbrake_grip)) * (1 - power), 'rear_slip');
     }
 }
