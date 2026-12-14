@@ -38,7 +38,7 @@ export class navigationField {
     /** Characters, vehicles and projectiles are agents, never baked into walkable space; nor is anything above the headroom or under the step. */
     isObstacle(r) {
         const c = r.config;
-        return !r.removed && physical(r) && !c.ghost && !!(c.collision_group & this.obstacle_groups) && c.physics_type !== 'character' && this.#inBand(worldSpan(r));
+        return !r.removed && physical(r) && !c.ghost && !!(c.collision_group & this.obstacle_groups) && c.physics_type !== 'character' && !c.passable && this.#inBand(worldSpan(r));
     }
     #inBand(span) { return !span || span[1] > this.step_height && (this.headroom === null || span[0] < this.headroom); }
     _bodySynced(r) {

@@ -32,6 +32,7 @@ import { cars } from '../../src/game/mechanics/cars.mjs';
 import { previewCrew } from './crew.mjs';
 import { dancing, danceFloor } from '../../src/game/mechanics/dancing.mjs';
 import { people } from '../../src/game/mechanics/people.mjs';
+import { crowds } from '../../src/game/mechanics/crowds.mjs';
 import { readStreetWardrobe, streetLook, dressPerson } from '../../src/game/mechanics/street-wear.mjs';
 
 const KEYMAP = {
@@ -175,7 +176,7 @@ export async function bootPreview({ libraries, hud }) {
     ui.provide('place', () => place).provide('clock', () => engine.time.text()).provide('weather', () => titled(engine.weather.state));
     ui.setValue('loot', { prompt: '', notice: '' });
     const grain = filmGrainOf(registry);   // the game's film grain, on by default as classic's was; the settings switch it
-    ui.setValue('options', { sound: true, music_volume: .7, footsteps: true, time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 'auto', dev_bar: true, film_grain: !!grain, finisher: 'full' });
+    ui.setValue('options', { sound: true, music_volume: .7, footsteps: true, crowds: 'low', time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 'auto', dev_bar: true, film_grain: !!grain, finisher: 'full' });
     const updateProfiler = previewProfiler(engine);
     requestAnimationFrame(monitorFrames);
     ui.setGrain(grain);
@@ -216,6 +217,8 @@ export async function bootPreview({ libraries, hud }) {
     // someone who talks turns them to her (the scenes will start the conversation; until then their name is shown).
     const folk = people({ engine, dances });
     globalThis.previewPeople = folk;
+    // A venue's crowd (crowds.mjs): the club's, the café's and the lobby's guests and staff, as many as the Crowds setting asks.
+    globalThis.previewCrowds = crowds({ engine, folk, setting: () => engine.ui.getValue('options.crowds') ?? 'low' });
     folk.on('talk', ({ actor }) => { actor.face(person.entity).lookAt(person.entity); loot.notify(actor.record.name.toUpperCase()); });
     const talkTo = () => { const who = folk.talkable(person.entity); if (who) folk.talk(who); return !!who; };
     drive.on('entered', () => { dances.stop(person, { fade: 0 }); dances.open(false); });
