@@ -3,7 +3,7 @@
 // the dark (a tint over the bounds), areas where the dark is thinner (a lit room, an open sky), each
 // light's cut (its reach, shadowed by an optional visibility polygon), then each light's colour, added.
 // Draw it over the finished scene at the dark's strength (a layer pass in the frame, which every backend draws).
-import {artScene,rect,polygon,circle,radial,linear,rgba} from './art.mjs';
+import {artScene,rect,polygon,circle,ellipse,radial,linear,rgba} from './art.mjs';
 import {viewAhead} from './camera.mjs';
 import {inverse} from './values.mjs';
 import {flattenGeometry,pathBounds} from './paths.mjs';
@@ -16,9 +16,15 @@ const polygonPath=points=>[['move',...points[0]],...points.slice(1).map(p=>['lin
 function area(scene,[x,y],[w,h],round,stops,opacity,blend,rotation=0){
     const hw=w/2,hh=h/2,r=Math.max(0,Math.min(hw,round??hh)),x0=-hw+r,x1=hw-r;
     scene.enter({position:[x,y],rotation},{opacity,blend});
+    // rounded all the way across: no band between its ends, which make one ellipse, so it is one radial fill (a
+    // dance floor's hundred tiles, each two clipped half-discs, cost twice as much again)
+    // square-cornered and one colour throughout (a lit floor tile): one plain fill, no gradient to make each frame
+    if(r<=0&&stops.every(([,c])=>c===stops[0][1])){scene.fill(rect(-hw,-hh,w,h),stops[0][1]);scene.leave();return;}
+    if(x1-x0<=1e-9){scene.enter({scale:[hw,hh]});scene.fill([circle(0,0,1)],radial([0,0],0,[0,0],1,stops));scene.leave();scene.leave();return;}
     const band=[];for(const [o,c] of stops){band.push([.5-o/2,c],[.5+o/2,c]);}band.sort((a,b)=>a[0]-b[0]);
     scene.fill(rect(x0,-hh,x1-x0,hh*2),linear([0,-hh],[0,hh],band));
-    if(r>0)for(const side of [-1,1]){scene.enter();scene.clip(rect(side<0?x0-r:x1,-hh,r,hh*2));scene.enter({position:[side<0?x0:x1,0],scale:[r,hh]});scene.fill([circle(0,0,1)],radial([0,0],0,[0,0],1,stops));scene.leave();scene.leave();}
+    // each cap a half-ellipse filled, not a whole one clipped to its half: a clip costs more than the fill
+    if(r>0)for(const side of [-1,1]){scene.enter({position:[side<0?x0:x1,0],scale:[r,hh]});scene.fill([ellipse(0,0,1,1,0,side<0?Math.PI/2:-Math.PI/2,side<0?Math.PI*1.5:Math.PI/2),['close']],radial([0,0],0,[0,0],1,stops));scene.leave();}
     scene.leave();
 }
 /** A beam (a headlight): from `near_width` either side at its source to `width` either side `length` ahead along
@@ -111,8 +117,9 @@ export function entityLights(body,{pose=null,view=null,clock=null}={}){
     const data=typeof body.get==='function'?{lights:body.get('lights'),emission:body.get('emission'),look:body.get('look')}:body.data??{};
     const list=[...(data.lights??[]),...(data.emission?[{...data.emission,shape:data.emission.shape==='strip'?'area':data.emission.shape}]:[])];
     if(!list.length)return [];
-    // (an entity's physics_type and elevation each copy its whole body state: read it once, and only for what carries a light)
-    const state=typeof body.body?.getState==='function'?body.body.getState():body,elevation=state.elevation??0;
+    // (an entity reads its physics_type and elevation in place; its body's whole state is a copy, which a club's
+    // hundred and seventy lights each made every frame for these two fields)
+    const state=typeof body.physics_type==='string'?{physics_type:body.physics_type,elevation:body.elevation}:typeof body.body?.getState==='function'?body.body.getState():body,elevation=state.elevation??0;
     const at=pose?.position??body.position,a=pose?.rotation??body.rotation??0,c=Math.cos(a),s=Math.sin(a),values=data.look?.values??{};
     const moving=state.physics_type==='dynamic'||body.kind==='character'||body.kind==='vehicle';
     const read=v=>typeof v==='string'&&v.startsWith('$')?values[v.slice(1)]??null:v;

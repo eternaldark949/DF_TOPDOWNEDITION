@@ -219,6 +219,25 @@ test('a layer pass draws into a scaled surface laid over its pass at its blend a
  render.beginFrame().beginPass({layer:{}}).endPass();render.endFrame();assert.equal(made.length,1,'one layer surface serves every frame');render.dispose();
 });
 
+test('a soft layer pass is blurred in its own pixels, edges repeated, before it is stretched over its pass',async()=>{
+ const frame=new renderFrame();frame.begin(view().getView());
+ assert.throws(()=>frame.beginPass({layer:{soft:-1}}),/soft/);assert.throws(()=>frame.beginPass({layer:{soft:9}}),/soft/);
+ frame.beginPass({layer:{scale:.5,soft:1}});frame.endPass();assert.equal(frame.finish().passes[1].layer.soft,1);
+ const {render}=fixture(),main=tracked(),made=[];
+ class Canvas extends canvasRenderer{constructor(){super({create_surface:(w,h)=>{const s=tracked();s.width=w;s.height=h;made.push(s);return s;}});}}
+ render.registerRenderer('canvas',Canvas);await render.setRenderer('canvas',{surface:main});
+ const f=render.beginFrame();f.beginPass({layer:{scale:.5,soft:1},clear_color:'#000'});f.submit(rect());f.endPass();render.endFrame();
+ const [layer,pad,other]=made,p=2;
+ assert.deepEqual([pad.width,pad.height],[100+2*p,100+2*p],'padded by two pixels');
+ assert.equal(pad.ctx.calls.filter(c=>c[0]==='drawImage'&&c[1]===layer).length,9,'the layer and its four edges and four corners');
+ const steps=[...other.ctx.calls.filter(c=>c[0]==='drawImage'&&c[1]===pad),...pad.ctx.calls.filter(c=>c[0]==='drawImage'&&c[1]===other)];
+ assert.equal(steps.length,4,'sigma 1: four half-pixel steps (a variance of 1/4 each)');
+ assert.deepEqual(steps.map(c=>[c[2],c[3],c[5]]).sort((a,b)=>a[0]-b[0]),[[-.5,-.5,'copy'],[-.5,-.5,'copy'],[.5,.5,'copy'],[.5,.5,'copy']],'down-right and back, so it stays put');
+ const over=main.ctx.calls.find(c=>c[0]==='drawImage'&&c[1]===pad);assert.deepEqual(over.slice(2,10),[p,p,100,100,0,0,200,200],'the padding cropped off as it is stretched');
+ assert.equal(main.ctx.calls.find(c=>c[0]==='drawImage'&&c[1]===layer),undefined,'the hard layer is not laid');
+ render.dispose();
+});
+
 test('a tile of a picture is painted past the frame budget, since as vector it draws the whole picture',()=>{
  let clock=0;const make=(w,h)=>{const s=surface();s.width=w;s.height=h;s.ctx.canvas=s;s.ctx.globalAlpha=1;s.ctx.getTransform=()=>({a:1,b:0,c:0,d:1,e:0,f:0});return s;};
  const cache=new pictureCache({create_surface:make,budget_ms:2,densities:[1],now:()=>clock}),host=tracked().ctx,slow=()=>{clock+=3;return [rect()];};

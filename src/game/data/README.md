@@ -36,7 +36,7 @@ are the source; edit them, not the classic data.
 - Moon City's light show (`moon_city_nightclub`'s lights `club_*`, written by `club_show.py`, kept with the project's tools):
   classic's club lights as animated map lights on the music's beat. The dance floor's 110 tiles (`club_tile_<i>_<j>`) are
   `show` lights round the floor's middle, a new pattern every 8 beats (ripple, wave, checker, pinwheel) in classic's
-  violet, lavender, rose and gold, coloured light lying on the floor under the dancers (`ground: -100`, the floors' layer); `club_floor_kick` lets the floor through the dark on each kick and
+  violet, lavender, rose and gold, coloured light lying on the floor under the dancers (`ground: -100`, the floors' layer), each a square of one colour (`round` 0, flat `glow_stops`) so it is one plain fill a frame; `club_floor_kick` lets the floor through the dark on each kick and
   `club_floor_wash` washes it in the bar's colour; three `sweep` beams from the rig (`club_beam_<b>`, `length` 620), 36
   mirror-ball specks orbiting the ball (`club_speck_<i>`, dark outside the hall), twelve stage LEDs stepping a colour each
   beat, and an uplight on the kick round each pole. The floor's painted tiles are dark glass now (the show lights them),

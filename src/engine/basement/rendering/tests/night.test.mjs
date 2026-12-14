@@ -75,18 +75,18 @@ test('a walled layer marked cover: false (a post) gives no cover; cover is true 
  render.dispose();
 });
 
-test('lights are read once a frame: a thing without lights is not asked for its state, one with lights once',()=>{
+test('lights are read once a frame: a thing without lights is not asked for its state, one with lights reads it in place',()=>{
  const {world,render}=fixture();
  const lamp=world.elements.createEntity({kind:'static',position:[50,50],lights:[{shape:'point',radius:40,height:10}]}),plain=world.elements.createEntity({kind:'static',position:[60,50]});
- const proto=Object.getPrototypeOf(lamp.body),getState=proto.getState,reads=new Map();
- proto.getState=function(...a){reads.set(this,(reads.get(this)??0)+1);return getState.apply(this,a);};
- const lampReads=()=>reads.get(lamp.body)??0,plainReads=()=>reads.get(plain.body)??0;
+ const proto=Object.getPrototypeOf(lamp.body),getState=proto.getState,copies=new Map();
+ proto.getState=function(...a){copies.set(this,(copies.get(this)??0)+1);return getState.apply(this,a);};
  try{
- assert.equal(entityLights(plain).length,0);assert.equal(plainReads(),0,'no lights: no state read');
- entityLights(lamp,{view:new heightView({camera:[0,0],eye:500})});assert.equal(lampReads(),1,'its state once, for its motion and its elevation');
+ assert.equal(entityLights(plain).length,0);assert.equal(copies.get(plain.body)??0,0,'no lights: no state read');
+ entityLights(lamp,{view:new heightView({camera:[0,0],eye:500})});
+ assert.equal(copies.get(lamp.body)??0,0,'its motion and elevation read in place, its body\'s whole state never copied (a club\'s 170 lights each did, every frame)');
  render.beginFrame();const a=render.visibleLights(),b=render.visibleLights();assert.deepEqual(a,b);assert.notEqual(a,b,'each call its own list');
- assert.equal(lampReads(),2,'inside a frame the night, its glare and the rain share one look at the lights');render.endFrame();
- render.beginFrame();render.visibleLights();assert.equal(lampReads(),3,'a new frame reads them again');render.endFrame();
+ assert.equal(a[0],b[0],'inside a frame the night, its glare and the rain share one look at the lights');render.endFrame();
+ render.beginFrame();assert.notEqual(render.visibleLights()[0],a[0],'a new frame reads them again');render.endFrame();
  }finally{proto.getState=getState;render.dispose();}
 });
 

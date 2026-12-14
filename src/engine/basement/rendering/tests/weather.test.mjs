@@ -83,6 +83,7 @@ test('night settings: defaults filled in, effects and glare checked',()=>{
     assert.throws(()=>readNight({effects:[{type:'sparkle'}]}),/effects\[0\]/);
     assert.throws(()=>readNight({tint:'not a colour'}),/tint/);
     assert.throws(()=>readNight({scale:2}),/scale/);
+    assert.equal(readNight({}).soft,1,'the light layer is blurred a pixel by default, as classic');assert.equal(readNight({soft:0}).soft,0);assert.throws(()=>readNight({soft:-1}),/soft/);
     assert.throws(()=>readNight({dark:1}),/Unknown night field/);
     const g=readNight({grade:{hue:'#a040ff',hue_amount:.2}}).grade;assert.equal(g.type,'grade');assert.equal(g.hue_amount,.2);assert.equal(g.contrast,1);
     assert.equal(readNight({}).grade,null);assert.equal(readNight({grade:{type:'grade'}}).grade.type,'grade');

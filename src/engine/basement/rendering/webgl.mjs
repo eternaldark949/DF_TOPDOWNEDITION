@@ -8,6 +8,7 @@
 // bit. Offscreen targets, layers and pictures are framebuffers. Text is drawn as a picture of the line,
 // rasterized by the platform's text drawing (canvas.mjs), because WebGL has no text of its own.
 import {CAPABILITIES} from './values.mjs';
+import {softSteps} from './frame.mjs';
 import {packet as normalizePacket,requirements} from './packets.mjs';
 import {premultiplied,gradientRamp,readColor} from './colors.mjs';
 import {GRAIN_SIZE,grainPixels,grainOffset,GLOWS,glowPlan,glowSizes,bokehPlan,effect} from './effects.mjs';
@@ -648,7 +649,11 @@ export class webglRenderer {
             for(const d of pass.packets)this.#packet(d,context);
             if(target!==this.#main)this.#resolve(target);
             if(layer){
-                const done=layer.effects?.length?this.#effects(target,layer.effects,context.sx,null):target;
+                const fx=layer.effects?.length?this.#effects(target,layer.effects,context.sx,null):target;
+                // a soft layer blurred in its own pixels, edges repeated, before it is stretched, by the sigma canvas.mjs's
+                // #soften reaches in its half-pixel steps (softSteps)
+                const box=Math.sqrt(softSteps(layer.soft))/2;
+                const done=layer.soft>0?this.#blurred(fx,this.#glowTarget('soft',fx.width,fx.height),fx.width,fx.height,[[[1,0],box],[[0,1],box]],this.#glowTarget('soft_between',fx.width,fx.height),0):fx;
                 this.#bind(into);this.#blend(layer.blend);this.#direct(false);this.#rows(IDENTITY);
                 this.#texturePaint(done.texture,[1/into.width,-1/into.height,0,1],layer.opacity);this.#draw(quad(0,0,into.width,into.height));
                 if(into!==this.#main)this.#resolve(into);
