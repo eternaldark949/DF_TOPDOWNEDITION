@@ -27,6 +27,7 @@ import { webAudioBackend } from '../../src/engine/basement/audio/index.mjs';
 import { playerState } from '../../src/game/mechanics/player-state.mjs';
 import { gameFlow } from '../../src/game/mechanics/game-flow.mjs';
 import { driving } from '../../src/game/mechanics/driving.mjs';
+import { previewCrew } from './crew.mjs';
 import { dancing, danceFloor } from '../../src/game/mechanics/dancing.mjs';
 
 const KEYMAP = {
@@ -233,6 +234,25 @@ export async function bootPreview({ libraries, hud }) {
         else hazards.lay('combat:' + id, [x, y]);
     }
     // Her moves (moves.mjs): C sneaks, Q flits, R takes a booster; a flit is heard by the enemies near it.
+    // Her crew (crew.mjs): Pause → Team Management recruits and dismisses them, `?crew=all` (or `?crew=victoria,yenna`) brings them in.
+    // They follow her, fight beside her, ride in her car's free seats and shoot out of its windows.
+    const team = previewCrew(engine, registry, { leader: () => person.entity, drive, look });
+    globalThis.previewCrew = team;
+    // (one list kept and its rows updated in place: a new list each frame would rebuild the rows under a finger)
+    const crewRows = team.members().map(m => ({ id: m.id, label: m.label }));
+    ui.provide('crew', () => {
+        const now = team.members();
+        for (const row of crewRows) { const m = now.find(x => x.id === row.id);
+            Object.assign(row, { recruited: m.recruited, status: m.downed ? 'Down' : m.recruited ? `${Math.round(m.health)} HP` : 'At home', action: m.recruited ? 'DISMISS' : 'RECRUIT' }); }
+        return { members: crewRows };
+    });
+    ui.on('crew_toggle', ({ data }) => { const m = team.members().find(x => x.id === data?.id); if (m) m.recruited ? team.dismiss(m.id) : team.recruit(m.id); });
+    team.on('left_behind', () => loot.notify('Vehicle full. Some followers left behind.'));
+    team.on('downed', ({ member }) => loot.notify(`${member.M.name.toUpperCase()} IS DOWN! Return to Silver Queen Apartments to recover.`));
+    team.on('recovered', ({ member }) => loot.notify(`${member.M.name.toUpperCase()} HAS RECOVERED.`));
+    team.on('stim', ({ member }) => loot.notify(`${member.M.name}: Still breathing.`));
+    const crewAsked = new URLSearchParams(location.search).get('crew');
+    if (crewAsked) for (const id of crewAsked === 'all' ? team.members().map(m => m.id) : crewAsked.split(',')) if (team.members().some(m => m.id === id)) team.recruit(id);
     const moves = previewMoves(engine, { entity: person.entity, player, noise: (at, radius) => foes.forces.hear(at, { radius }), notify: words => loot.notify(words) });
     globalThis.previewMoves = moves;
     // Golden Retribution's haymakers and slams (knuckles.mjs), and executions from behind (executions.mjs): F does both.
@@ -265,6 +285,7 @@ export async function bootPreview({ libraries, hud }) {
         if (path === 'options.dev_bar') document.body.classList.toggle('no-bar', !value);
     });
     // What a save keeps besides the engine's clock and weather, her state and where she is (game-flow.mjs): the lost property searched.
+    saves.section('crew', { capture: () => team.state(), check: state => team.check(state), restore: state => team.restore(state), reset: () => team.restore(null) });
     saves.section('lost_property', { capture: () => loot.state(), check: checkLostProperty, restore: state => loot.restore(state), reset: () => loot.restore(null) });
     // A load or a new game moves the clock and the weather: the settings show what they are now.
     const showWorld = () => { ui.setValue('options.time_speed', engine.time.state().speed); ui.setValue('options.weather', engine.weather.state); };

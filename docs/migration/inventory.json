@@ -466,7 +466,7 @@
   "area": "entities",
   "status": "replaced",
   "target": "game/entities/npc.mjs",
-  "note": ""
+  "note": "The teammates' part (updateCombat, updateVehicleCombat, die as downed) is src/game/mechanics/crew.mjs: following in classic's formation, bursts at the nearest hostile they can see, regen, stims, the aura near her, downed until home, and firing from the car's windows. Left: eyeline tactics (walking to a spot with a clear shot), quips and bonding, hired companions, crouching with her when she sneaks."
  },
  {
   "file": "classic/entities/pedestrians.js",
@@ -809,7 +809,7 @@
   "area": "vehicles",
   "status": "partly",
   "target": "src/game/mechanics/seats.mjs + driving.mjs (mounted bodies)",
-  "note": "Native: seats (seats.mjs), her in the driver's seat, seat arcs with classic's soft knee, leaning out of the window to aim and shooting once out, crew seated and leaning out (driving.mjs board, aimCrew). Left: the window cut out of the roof (she is drawn over the car's side as she leans out), the aim guide arc, a shot from inside when the muzzle is past a wall, and crew choosing their own targets (no crew system yet)."
+  "note": "Native: seats (seats.mjs), her in the driver's seat, seat arcs with classic's soft knee, leaning out of the window to aim and shooting once out, crew seated and leaning out (driving.mjs board, aimCrew), each picking the nearest hostile in their arc (crew.mjs). Left: the window cut out of the roof (she is drawn over the car's side as she leans out), the aim guide arc, a shot from inside when the muzzle is past a wall,."
  },
  {
   "file": "classic/traffic/traffic-people.js",
@@ -1383,7 +1383,7 @@
   "area": "saves",
   "status": "partly",
   "target": "engine/basement/saves (saveSystem: sections, slots, migrations, checks, new game)",
-  "note": "The envelope is built; sections today: the world's clock and weather, the player's vitals, inventory and status effects (src/game/mechanics/player-state.mjs), and the preview's place and lost property. Story, phone, crew and settings sections come as those systems are written."
+  "note": "The envelope is built; sections today: the world's clock and weather, the player's vitals, inventory and status effects (src/game/mechanics/player-state.mjs), her crew (src/game/mechanics/crew.mjs), and the preview's place and lost property. Story, phone and settings sections come as those systems are written."
  },
  {
   "file": "classic/engine/map-loading.js",
@@ -1404,7 +1404,7 @@
   "area": "vehicles",
   "status": "partly",
   "target": "src/game/mechanics/driving.mjs (driving) + game/data/libraries/driving.json",
-  "note": "Getting in and out (her car, or one off the street, released from its traffic), the wheel and pedals from the stick or keys, the handbrake (and its slide), power oversteer, skid marks, crash crunch and shake, people hurt or shoved by a car, and the camera's lead are native. Left: the delivery van and its home, the garage car's models, Zib cabs, crew in the seats, the cat, and a hijacked car's driver put out (a ganger hostile)."
+  "note": "Getting in and out (her car, or one off the street, released from its traffic), the wheel and pedals from the stick or keys, the handbrake (and its slide), power oversteer, skid marks, crash crunch and shake, people hurt or shoved by a car, and the camera's lead are native. Her crew take the free seats (crew.mjs), the rest left behind and told. Left: the delivery van and its home, the garage car's models, Zib cabs, the cat, and a hijacked car's driver put out (a ganger hostile)."
  },
  {
   "file": "classic/engine/markers.js",
