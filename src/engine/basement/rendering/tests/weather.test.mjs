@@ -84,6 +84,9 @@ test('night settings: defaults filled in, effects and glare checked',()=>{
     assert.throws(()=>readNight({tint:'not a colour'}),/tint/);
     assert.throws(()=>readNight({scale:2}),/scale/);
     assert.throws(()=>readNight({dark:1}),/Unknown night field/);
+    const g=readNight({grade:{hue:'#a040ff',hue_amount:.2}}).grade;assert.equal(g.type,'grade');assert.equal(g.hue_amount,.2);assert.equal(g.contrast,1);
+    assert.equal(readNight({}).grade,null);assert.equal(readNight({grade:{type:'grade'}}).grade.type,'grade');
+    assert.throws(()=>readNight({grade:{type:'vignette'}}),/grade/);assert.throws(()=>readNight({grade:{strength:1}}),/grade: Unknown grade field/);assert.throws(()=>readNight({grade:[]}),/grade/);
 });
 
 test('the render system draws glare after the night and particles over everything, inside a frame',async()=>{
