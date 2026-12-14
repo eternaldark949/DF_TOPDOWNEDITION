@@ -1,0 +1,287 @@
+{
+ "library_id": "crew",
+ "description": "Her crew, classic's permanent teammates (GameEngine.teammates, entities/npc.js, CONFIG.COMPANION): who they are, how they look (converted from classic's cast.json into the wardrobe's garments), what they carry and how they follow, fight and heal, read by src/game/mechanics/crew.mjs.",
+ "resources": {
+  "crew": {
+   "kind": "crew",
+   "team": "player",
+   "home": "apt_949",
+   "members": {
+    "victoria": {
+     "name": "Victoria",
+     "label": "Victoria Nils",
+     "weapon": "weapons:rifle_rb98",
+     "burst": 3,
+     "burst_gap": 0.083333,
+     "spread_share": 0.8,
+     "accent": "#ff69b4",
+     "bio": "Ex-corpo marksman turned freelancer. Loyal, lethal, and always watching your six.",
+     "build": "build_athletic",
+     "skin": "#c68642",
+     "wear": [
+      {
+       "garment": "wardrobe:track_jacket",
+       "values": {
+        "top": "#2a0a3a",
+        "top_seam": "#4a1166",
+        "top_trim": "#791da7"
+       }
+      },
+      {
+       "garment": "wardrobe:pants",
+       "values": {
+        "bottom": "#1a0820",
+        "bottom_seam": "#3b1249"
+       }
+      },
+      {
+       "garment": "wardrobe:boots",
+       "values": {
+        "shoes": "#c0c0c0",
+        "shoes_sheen": "#ffffff"
+       }
+      },
+      {
+       "garment": "wardrobe:hair_afro",
+       "values": {
+        "hair": "#ff69b4",
+        "hair_sheen": "#ff8be7",
+        "hair_tie": "#ff75d0",
+        "hair_dark": "#800035",
+        "hair_shade": "#b31d68",
+        "hair_mid": "#ff85d0",
+        "hair_deep": "#d23c87",
+        "hair_lift": "#ff9be6",
+        "hair_shine": "#ffa5f0"
+       }
+      }
+     ]
+    },
+    "yenna": {
+     "name": "Yenna",
+     "label": "Yenna Stone",
+     "weapon": "weapons:sniper_sr86",
+     "burst": 1,
+     "burst_gap": 0,
+     "spread_share": 0.95,
+     "accent": "#5a8a5a",
+     "bio": "Former military sharpshooter. Quiet, patient, sees everything. SR-86 is an extension of her arm.",
+     "build": "build_slim",
+     "skin": "#8b4513",
+     "wear": [
+      {
+       "garment": "wardrobe:tshirt",
+       "values": {
+        "top": "#2a3a2a",
+        "top_seam": "#3f583f"
+       }
+      },
+      {
+       "garment": "wardrobe:pants",
+       "values": {
+        "bottom": "#1a1a1a",
+        "bottom_seam": "#343434"
+       }
+      },
+      {
+       "garment": "wardrobe:boots",
+       "values": {
+        "shoes": "#333333",
+        "shoes_sheen": "#737373"
+       }
+      },
+      {
+       "garment": "wardrobe:hair_braids",
+       "values": {
+        "hair": "#1a0a00",
+        "hair_sheen": "#572200",
+        "hair_tie": "#431a00",
+        "hair_dark": "#000000",
+        "hair_shade": "#000000",
+        "hair_mid": "#522000",
+        "hair_deep": "#000000",
+        "hair_lift": "#692800",
+        "hair_shine": "#732c00"
+       }
+      }
+     ]
+    },
+    "sabrina": {
+     "name": "Sabrina",
+     "label": "Sabrina Darkmancer",
+     "weapon": "weapons:pistol_fpx",
+     "burst": 2,
+     "burst_gap": 0.133333,
+     "spread_share": 0.85,
+     "accent": "#a855f7",
+     "bio": "Street sorcerer with a mean trigger finger. Sarcasm is her second language, violence is her first.",
+     "build": "build_curvy",
+     "skin": "#e8d0c0",
+     "wear": [
+      {
+       "garment": "wardrobe:sleeved_crop",
+       "values": {
+        "top": "#1a0a2a",
+        "top_seam": "#38234e"
+       }
+      },
+      {
+       "garment": "wardrobe:pencil_skirt",
+       "values": {
+        "bottom": "#0a0a1a",
+        "bottom_seam": "#29253b"
+       }
+      },
+      {
+       "garment": "wardrobe:heels",
+       "values": {
+        "shoes": "#2a1a3a",
+        "shoes_sheen": "#69507d"
+       }
+      },
+      {
+       "garment": "wardrobe:hair_ponytail",
+       "values": {
+        "hair": "#0a0008",
+        "hair_sheen": "#35223b",
+        "hair_tie": "#1e0c24"
+       }
+      }
+     ]
+    },
+    "max": {
+     "name": "Max",
+     "label": "Max Moon",
+     "weapon": "weapons:pistol_fpx",
+     "burst": 2,
+     "burst_gap": 0.1,
+     "spread_share": 0.75,
+     "accent": "#3b82f6",
+     "bio": "Short fuse, big firepower. Snaps blue sparks from his fingertips when he's irritated, which is always.",
+     "build": "build_broad",
+     "skin": "#c9a87c",
+     "wear": [
+      {
+       "garment": "wardrobe:tshirt",
+       "values": {
+        "top": "#1a2a4a",
+        "top_seam": "#273f70"
+       }
+      },
+      {
+       "garment": "wardrobe:pants",
+       "values": {
+        "bottom": "#222222",
+        "bottom_seam": "#3c3c3c"
+       }
+      },
+      {
+       "garment": "wardrobe:sneakers",
+       "values": {
+        "shoes": "#333333",
+        "shoes_sheen": "#737373"
+       }
+      },
+      {
+       "garment": "wardrobe:hair_short",
+       "values": {
+        "hair": "#0088ff",
+        "hair_sheen": "#3da5ff",
+        "hair_tie": "#299bff",
+        "hair_dark": "#002e57",
+        "hair_shade": "#00498a",
+        "hair_mid": "#38a2ff",
+        "hair_deep": "#005aa8",
+        "hair_lift": "#4fadff",
+        "hair_shine": "#59b2ff"
+       }
+      }
+     ]
+    },
+    "josh": {
+     "name": "Josh",
+     "label": "Josh Burke",
+     "weapon": "weapons:sniper_sara",
+     "burst": 1,
+     "burst_gap": 0,
+     "spread_share": 0.9,
+     "accent": "#94a3b8",
+     "bio": "Intel specialist. States facts. Throws shrapnel when angry. Carries YourGirlSara like it owes him money.",
+     "build": "build_broad",
+     "skin": "#e8d5c4",
+     "wear": [
+      {
+       "garment": "wardrobe:tshirt",
+       "values": {
+        "top": "#333333",
+        "top_seam": "#4d4d4d"
+       }
+      },
+      {
+       "garment": "wardrobe:pants",
+       "values": {
+        "bottom": "#2a2a2a",
+        "bottom_seam": "#444444"
+       }
+      },
+      {
+       "garment": "wardrobe:shoes",
+       "values": {
+        "shoes": "#1a1a1a",
+        "shoes_sheen": "#5a5a5a"
+       }
+      },
+      {
+       "garment": "wardrobe:hair_short",
+       "values": {
+        "hair": "#3a2a1a",
+        "hair_sheen": "#64492d",
+        "hair_tie": "#563e27",
+        "hair_dark": "#000000",
+        "hair_shade": "#000000",
+        "hair_mid": "#61462b",
+        "hair_deep": "#000000",
+        "hair_lift": "#715232",
+        "hair_shine": "#785736"
+       }
+      }
+     ]
+    }
+   },
+   "follow": {
+    "radius": 65,
+    "arc_degrees": 240,
+    "cruise": 1,
+    "match": 1.8,
+    "catch_up": 2.4,
+    "walk": 70,
+    "match_distance": 30,
+    "catch_up_distance": 100,
+    "arrive": 6,
+    "replan": 0.5,
+    "teleport": 300
+   },
+   "fight": {
+    "range": 400,
+    "rest_min_shots": 2,
+    "spread": 0.12,
+    "hold_facing": 0.33,
+    "enemy_near": 400
+   },
+   "health": {
+    "health": 100,
+    "radius": 14,
+    "regen_after": 3,
+    "regen_every": 0.5,
+    "regen": 1,
+    "stims": 3,
+    "stim_below": 0.3,
+    "stim_heal": 50,
+    "stim_gap": 2,
+    "aura_reach": 120,
+    "aura_every": 1,
+    "aura": 1
+   }
+  }
+ }
+}
