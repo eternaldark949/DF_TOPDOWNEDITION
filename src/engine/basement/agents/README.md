@@ -12,14 +12,14 @@ loop each step: sense (its lane ahead, the light it meets, the crosswalk), decid
   within `indicate.within` units), and from `indicate.ahead` units before each turn to its end the car has `turning_left`
   or `turning_right` set, which its look's layers' `shown_when` read (with a blinking `pulse`, a sweeping signal).
 - **Someone on foot** walks the pavements and crossings of a foot route. Each keeps to the right of the way it walks by
-  its own amount, so two ways pass and a crowd spreads. At a junction's crosswalk they wait on the kerb for the walk, each
-  on a spot of their own set back from the road, and while a car's body is over the crossing (asked of the world's
-  spatial grid), then hold the crosswalk while they cross; a car stops before a crosswalk that is in use. Nobody starts
-  across in the walk's last `flash` seconds. Every third step (staggered) each looks ahead through the world's grid for people, the player and props
-  (lamps, benches, planters; buildings and walls are left to collision), and steers round what is in its path: it keeps
-  to one side till past, the side it is already on (the right when square behind), within `room` of the way, and tries
-  the other side when that one has no room. Someone ahead going its way is followed rather than overtaken; with no way
-  round it waits, and the longer it is held up the further aside it may step.
+  its own amount. At a crossing they queue on the outgoing half of the kerb. The width of the crossing, the
+  walker's size and the profile's `gap` determine how many places fit side by side. A walker keeps its place until
+  the one ahead opens. Only the front row may start, with a walk light and no car over the crossing. Nobody
+  starts during `flash`. Once across, each holds the walkway until clear of the far kerb. Cars stop before a
+  walkway in use.
+  Every third step each walker checks the spatial grid for people, the player and props. They follow people going
+  their way and steer round others within `room`, keeping to the same side while passing. Where space is tight
+  they wait, with room for a full sidestep to clear a crossing or pass a fixed obstacle.
 - **The lights** cycle each junction through its ways in, one at a time (straight on, right and left together, so no two
   green ways cross). An all-red clear comes between them, and once round there is a walk, when every way in is red and
   people cross. The clear lasts `clear` seconds and then holds while a car is still in the junction's box (the spatial
