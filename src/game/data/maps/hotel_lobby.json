@@ -4,8 +4,8 @@
   "resources": {
     "people": {"kind": "people", "placements": [
       {"cast": "luvsh4d3", "at": [500, 540], "face": 1.570796},
-      {"cast": "guard_unit_alpha", "at": [150, 320], "face": 1.570796},
-      {"cast": "guard_unit_beta", "at": [850, 320], "face": 1.570796}
+      {"cast": "guard_unit_alpha", "at": [150, 320], "face": 1.570796, "emote": "hands_on_hips"},
+      {"cast": "guard_unit_beta", "at": [850, 320], "face": 1.570796, "emote": "hands_on_hips"}
     ]},
     "black_marble": {
       "kind": "texture",

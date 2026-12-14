@@ -3,7 +3,7 @@
   "description": "Dr. Yin's Clinic: the map, its floor textures and materials. Its furniture is still to be built as data.",
   "resources": {
     "people": {"kind": "people", "placements": [
-      {"cast": "dr_yin", "at": [400, 200], "face": 1.570796}
+      {"cast": "dr_yin", "at": [400, 200], "face": 1.570796, "emote": "arms_crossed"}
     ]},
     "clinic_tiles": {
       "kind": "texture",

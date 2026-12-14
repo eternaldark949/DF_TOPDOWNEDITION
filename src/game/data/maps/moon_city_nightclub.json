@@ -3,7 +3,7 @@
   "description": "Moon City Nightclub: the map, its floor textures, lighting, and furniture placements.",
   "resources": {
     "people": {"kind": "people", "arrive": "entrance", "leave": "entrance", "placements": [
-      {"cast": "bartender", "at": [452, 500], "face": 0, "hours": ["20:00", "05:00"]},
+      {"cast": "bartender", "at": [452, 500], "face": 0, "hours": ["20:00", "05:00"], "emote": "polish"},
       {"cast": "mirabel", "at": [1480, 175], "face": 1.570796},
       {"cast": "scarlet", "at": [800, 392], "face": 1.570796, "emote": "hip_wiggle"},
       {"cast": "crimson", "at": [660, 582], "face": 1.570796, "emote": "hip_wiggle"},

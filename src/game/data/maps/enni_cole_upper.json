@@ -4,7 +4,7 @@
   "resources": {
     "people": {"kind": "people", "placements": [
       {"cast": "model_sienne", "at": [1000, 745], "face": 1.570796},
-      {"cast": "chef_amara", "at": [230, 140], "face": -1.570796}
+      {"cast": "chef_amara", "at": [230, 140], "face": -1.570796, "emote": "polish"}
     ]},
     "map": {
       "kind": "map",

@@ -435,7 +435,14 @@ are the source; edit them, not the classic data.
   hold picks its `mood` (`words`: one of these words; `ends`, `starts`, `has`: text or a list of it; `max_words`). `settings`
   (`kind: people_settings`): the body `template`, posts (`drift` 7, `settle` 0.7 s, `retry` 2.5 s: classic's), `walk` 60 and `run` 140 a
   second, `arrive` 4, `turn_speed` 8, `stuck` 3 s (a walk that gains less than `arrive` in that long is blocked) and `talk_reach` 60.
-- A map's `people` resource (`kind: people`, `<map>:people`): `placements`, each `{cast, at, face, emote, hours}`, classic's layout NPCs.
+- `libraries/emotes.json`: the people's emotes besides the dances, written by `tools/emote-clips.mjs` (edit the poses there and run it).
+  `emotes` (`kind: emote_set`): `fade`, and `emotes`, each `{id, label, icon, kind, clip}`; `kind` is `once` (wave, nod, shrug, laugh,
+  point, clap: played through, then they stand again) or `hold` (classic's `arms_crossed`, `hands_on_hips`, `lean` (lean_rail) and
+  `polish`, and `sit`: lasting until stopped or until they walk). `clips` (`kind: clip_set`): their clips, `emote_<id>`, in seconds. The
+  wave, nod, shrug, laugh, point, clap, lean and sit are new; classic had only the held poses, as still pictures.
+- A map's `people` resource (`kind: people`, `<map>:people`): `placements`, each `{cast, at, face, emote, hours}`, classic's layout NPCs; `emote` is a dance or an emote they keep
+  up at their post (classic's appearance `pose`: the Bartender, Ren, Chef Koda and Chef Amara polish, Dr. Yin crosses her arms, the guards stand
+  hands on hips).
   `hours: [from, to]` ("HH:MM", round midnight when `to` is earlier) is a shift on the world's clock: the person is there only then, and one
   person may have several placements as long as their hours do not overlap. `arrive` and `leave` name the spots a shift starts and ends at
   (the door). Shifts so far: Ren 07:00 to 23:00 and Chef Koda 07:00 to 22:00 at the café, the Bartender 20:00 to 05:00 at the club (made up:

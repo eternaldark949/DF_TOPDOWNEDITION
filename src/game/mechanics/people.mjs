@@ -7,8 +7,10 @@
 //             its body comes from the crew's record (`crew:crew`), so a look is kept in one place.
 //   actors    everyone on the current map is an actor a scene (or anything else) can drive: `goTo(place, {run, face})`
 //             returns a task (`state` moving, arrived or blocked; `done()` a promise of the state it ends in), `face`,
-//             `lookAt`, `stopLooking`, `pose(clip)`, `emote(id)` (the dances, through `dancing`), `stopEmote()`,
-//             `setExpression(mood)`. A walk that arrives makes where it ends their post. Each says `arrived`, `blocked`, `emote_done` and `expression` through `on`.
+//             `lookAt`, `stopLooking`, `pose(clip)`, `emote(id)`, `stopEmote()`, `sit(place, {face})`, `stand()`,
+//             `setExpression(mood)`. An emote is a dance (`dancing`'s, kept on the beat) or one of `emotes:emotes`: a
+//             `once` emote plays through and ends, a `hold` (arms crossed, leaning, sitting) lasts until stopped or
+//             until they walk. A walk that arrives makes where it ends their post. Each says `arrived`, `blocked`, `emote_done` and `expression` through `on`.
 //   posts     a person keeps a post: where they were placed and the way they faced. Shoved off it (bumped, pushed
 //             through, a stray round) they wait until no one pushes them for `settle` s, walk back round the furniture
 //             and turn the way they faced (classic's npc-posts.js); a way back that is blocked is tried again `retry` s later.
@@ -122,6 +124,20 @@ export function readMoodRules(record, moods, where = 'moods') {
     return record;
 }
 
+/** Checks an `emote_set` record and returns it. */
+export function readEmotes(record, where = 'emotes') {
+    if (!record || record.kind !== 'emote_set' || !Array.isArray(record.emotes)) throw new TypeError(`${where} is not an emote_set record`);
+    number(record.fade, `${where}.fade`);
+    const ids = new Set();
+    for (const [i, e] of record.emotes.entries()) {
+        for (const key of ['id', 'label', 'icon', 'clip']) text(e[key], `${where}.emotes[${i}].${key}`);
+        if (!['once', 'hold'].includes(e.kind)) throw new TypeError(`${where}.emotes[${i}].kind is once or hold`);
+        if (ids.has(e.id)) throw new TypeError(`${where} has ${e.id} twice`);
+        ids.add(e.id);
+    }
+    return record;
+}
+
 /** Checks a `people_settings` record and returns it. */
 export function readPeopleSettings(record, where = 'settings') {
     if (!record || record.kind !== 'people_settings') throw new TypeError(`${where} is not a people_settings record`);
@@ -167,12 +183,19 @@ export function moodFor(rules, line, temperament = 'neutral') {
  * release(actor, {post}), spots(), spot(id), expression(mood), blendExpression(a, b, t), moodOf(line, id),
  * portrait(id, {mood, talk, size}), talkable(entity), talk(actor), on}`; `on` hears `spawned`, `removed` and `talk`.
  */
-export function people({ engine, dances = null, record = 'people:cast', expressions = 'people:expressions', moods = 'people:moods', settings = 'people:settings', crew = 'crew:crew' }) {
+export function people({ engine, dances = null, emotes = 'emotes:emotes', emote_clips = 'emotes:clips', record = 'people:cast', expressions = 'people:expressions', moods = 'people:moods', settings = 'people:settings', crew = 'crew:crew' }) {
     const assets = engine.directory.assets, physics = engine.basement.physics;
     const E = readExpressions(assets.getResource(expressions), expressions).moods;
     const C = readCast(assets.getResource(record), { moods: E, where: record });
     const rules = readMoodRules(assets.getResource(moods), E, moods).rules;
     const S = readPeopleSettings(assets.getResource(settings), settings);
+    const hasResource = (id, kind) => assets.listResources({ kind }).includes(id);
+    const EM = hasResource(emotes, 'emote_set') ? readEmotes(assets.getResource(emotes), emotes) : { fade: .25, emotes: [] };
+    const emoteClips = EM.emotes.length ? assets.getResource(emote_clips).clips : [];
+    const emoteById = new Map(EM.emotes.map(e => [e.id, { ...e, duration: emoteClips.find(c => c.clip_id === e.clip)?.duration }]));
+    for (const e of emoteById.values()) if (!e.duration) throw new TypeError(`Emote ${e.id} plays ${e.clip}, which ${emote_clips} lacks`);
+    const taught = new WeakSet();
+    const teach = body => { if (taught.has(body)) return; taught.add(body); const known = new Set(body.rig.getSnapshot().clips.map(c => c.clip_id)); for (const c of emoteClips) if (!known.has(c.clip_id)) body.rig.addClip(c); };
     const crewRecord = () => assets.listResources({ kind: 'crew' }).includes(crew) ? assets.getResource(crew) : null;
     const base = assets.resolveTemplate('engine:humanoid').look;
     const listeners = new Map(), emit = (event, packet) => { for (const fn of [...(listeners.get(event) ?? [])]) fn(packet); };
@@ -201,7 +224,7 @@ export function people({ engine, dances = null, record = 'people:cast', expressi
         if (free?.position) { entity.moveTo(free.position); at = free.position; }
         const own = new Map(), say = (event, packet) => { for (const fn of [...(own.get(event) ?? [])]) fn({ actor, ...packet }); };
         const state = { post: { at: [...at], face }, owner: null, task: null, emote: null, expression: R.temperament,
-            last: [...at], still: 0, retry: 0, returning: false, moved: 0, shift: null, leaving: false };
+            last: [...at], still: 0, retry: 0, returning: false, moved: 0, shift: null, leaving: false, emote_left: null, dance: false };
 
         /** The point a place names: a point, a spot of this map, or another actor. */
         const pointOf = place => isPoint(place) ? place : typeof place === 'string' ? spot(place).at : place?.entity ? place.entity.position : null;
@@ -210,6 +233,9 @@ export function people({ engine, dances = null, record = 'people:cast', expressi
             task.state = outcome; state.task = null;
             if (outcome === 'arrived' && task.face !== null) turn(task.face);
             // a deliberate walk (not the way back) leaves them at their new post, as classic's did
+            if (outcome === 'arrived' && task.then) task.then();
+            // back at a shift's post, they take up its emote again (the bartender's polishing)
+            if (outcome === 'arrived' && task.back && state.shift?.emote && !state.owner && !state.leaving) actor.emote(state.shift.emote);
             if (outcome === 'arrived' && !task.back && !state.owner) state.post = { at: [...entity.position], face: task.face ?? entity.rotation };
             task.resolve(outcome);
             say(outcome, { task });
@@ -226,6 +252,7 @@ export function people({ engine, dances = null, record = 'people:cast', expressi
                 const to = pointOf(place); if (!to) throw new TypeError(`${id} cannot go to ${JSON.stringify(place)}`);
                 const facing = face ?? (typeof place === 'string' ? spot(place).face ?? null : null);
                 if (state.task) settle(state.task, 'blocked');
+                if (state.emote) actor.stopEmote();
                 let resolve; const promise = new Promise(r => { resolve = r; });
                 const task = { state: 'moving', back: _back, to: [...to], face: Number.isFinite(facing) ? facing : null, resolve, done: () => promise, since: 0 };
                 state.task = task; state.moved = 0;
@@ -248,18 +275,37 @@ export function people({ engine, dances = null, record = 'people:cast', expressi
                 actor.stopEmote(); body.perform(clip, options); return actor;
             },
             endPose(options) { body.stopPerforming(options); return actor; },
-            /** Plays an emote: a dance of `dances` for now. */
+            /** Plays an emote: a dance (on the beat) or one of the emotes (`once` ends by itself, `hold` lasts). */
             emote(emote) {
-                if (!dances || !dances.moves.some(m => m.id === emote)) throw new TypeError(`No emote ${emote}`);
-                dances.start(body, emote, { beat_offset: Math.floor(clock * 7) % 4 }); state.emote = emote; return actor;
+                const e = emoteById.get(emote), dance = dances?.moves.some(m => m.id === emote);
+                if (!e && !dance) throw new TypeError(`No emote ${emote}`);
+                if (state.emote) actor.stopEmote({ quiet: true });
+                if (dance) dances.start(body, emote, { beat_offset: Math.floor(clock * 7) % 4 });
+                else { teach(body); body.perform(e.clip, { fade: EM.fade, time: 0 }); }
+                state.emote = emote; state.emote_left = e?.kind === 'once' ? e.duration : null; state.dance = !!dance && !e;
+                return actor;
             },
-            stopEmote() { if (state.emote) { const was = state.emote; state.emote = null; dances?.stop(body); say('emote_done', { emote: was }); } return actor; },
+            stopEmote({ quiet = false } = {}) {
+                if (!state.emote) return actor;
+                const was = state.emote; state.emote = null; state.emote_left = null;
+                if (state.dance) dances?.stop(body); else if (!quiet) body.stopPerforming({ fade: EM.fade });
+                say('emote_done', { emote: was });
+                return actor;
+            },
+            /** Walks to a place (a seat's spot) and sits there, facing `face` or the spot's way. Returns the walk's task. */
+            sit(place, { face = null } = {}) {
+                const task = actor.goTo(place, { face });
+                const down = () => actor.emote('sit');
+                if (task.state === 'arrived') down(); else task.then = down;
+                return task;
+            },
+            stand() { if (state.emote === 'sit') actor.stopEmote(); return actor; },
             /** The face the portrait shows now: a mood of `people:expressions`. */
             setExpression(mood) { if (!(mood in E)) throw new TypeError(`No mood ${mood}`); state.expression = mood; say('expression', { mood }); return actor; },
             on(event, fn) { return on(own, event, fn); },
             /** (the people system's) */
             _state: state, _settle: settle,
-            _remove() { if (state.task) settle(state.task, 'blocked'); if (state.emote) dances?.stop(body, { fade: 0 }); body.remove(); }
+            _remove() { if (state.task) settle(state.task, 'blocked'); if (state.emote && state.dance) dances?.stop(body, { fade: 0 }); body.remove(); }
         };
         cast.set(id, actor); byEntity.set(entity, actor);
         emit('spawned', { actor });
@@ -278,6 +324,7 @@ export function people({ engine, dances = null, record = 'people:cast', expressi
     function keep(actor, seconds) {
         const s = actor._state, e = actor.entity, [x, y] = e.position;
         const step = Math.hypot(x - s.last[0], y - s.last[1]); s.last = [x, y];
+        if (s.emote_left !== null && s.emote_left !== undefined && (s.emote_left -= seconds) <= 0) actor.stopEmote();
         if (s.task) {
             s.task.since += seconds; s.moved += step;
             if (s.task.since >= S.stuck) { if (s.moved < S.arrive) { e.motor?.stopMovement?.(); actor._settle(s.task, 'blocked'); } s.task.since = 0; s.moved = 0; }
@@ -297,7 +344,11 @@ export function people({ engine, dances = null, record = 'people:cast', expressi
 
     const dayNow = () => engine.time?.state?.().time_of_day ?? 0;
     /** Puts a person on a shift: its post, its emote. */
-    function take(actor, p) { const s = actor._state; s.shift = p; s.post = { at: [...p.at], face: p.face }; if (p.emote && !s.owner) actor.emote(p.emote); }
+    function take(actor, p, { walk = false } = {}) {
+        const s = actor._state; s.shift = p; s.post = { at: [...p.at], face: p.face };
+        if (walk) actor.goTo(p.at, { face: p.face, _back: true });   // (its emote once there)
+        else if (p.emote && !s.owner) actor.emote(p.emote);
+    }
     /** Their shift is over: to the map's `leave` spot and away (at once with none, or once a scene gives them back). */
     function leave(actor) {
         const s = actor._state; if (s.leaving) return;
@@ -319,11 +370,9 @@ export function people({ engine, dances = null, record = 'people:cast', expressi
             if (!here) {
                 const enter = arriving && placements.arrive ? spot(placements.arrive) : null;
                 const actor = makeActor(p.cast, enter ? enter.at : p.at, enter ? enter.face ?? p.face : p.face);
-                take(actor, p);
-                if (enter) actor.goTo(p.at, { face: p.face, _back: true });
+                take(actor, p, { walk: !!enter });
             } else if (!here._state.owner && !here._state.leaving) {
-                here.stopEmote(); take(here, p);
-                if (!p.emote) here.goTo(p.at, { face: p.face, _back: true });
+                take(here, p, { walk: true });
             }
         }
     }
@@ -381,7 +430,7 @@ export function people({ engine, dances = null, record = 'people:cast', expressi
             const s = actor._state; s.owner = null;
             if (!['keep', 'restore'].includes(post)) throw new TypeError(`release's post is keep or restore, not ${post}`);
             if (s.leaving) { s.leaving = false; leave(actor); return actor; }
-            if (s.shift?.hours) { s.post = { at: [...s.shift.at], face: s.shift.face }; s.still = S.settle; if (s.shift.emote) actor.emote(s.shift.emote); return actor; }
+            if (s.shift?.hours) { s.post = { at: [...s.shift.at], face: s.shift.face }; s.still = S.settle; return actor; }
             if (post === 'keep') s.post = { at: [...actor.entity.position], face: actor.entity.rotation };
             else if (post === 'restore') { s.still = S.settle; }
             else throw new TypeError(`release's post is keep or restore, not ${post}`);

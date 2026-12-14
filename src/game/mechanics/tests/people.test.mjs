@@ -12,7 +12,7 @@ import { dancing } from '../dancing.mjs';
 import { people, onShift, readCast, readPlacements, readExpressions, readMoodRules, moodFor, blendExpression } from '../people.mjs';
 
 const read = path => JSON.parse(readFileSync(new URL(`../../data/${path}.json`, import.meta.url), 'utf8'));
-const LIBRARIES = ['libraries/people', 'libraries/crew', 'libraries/dances', 'libraries/wardrobe', 'libraries/time'].map(read);
+const LIBRARIES = ['libraries/people', 'libraries/emotes', 'libraries/crew', 'libraries/dances', 'libraries/wardrobe', 'libraries/time'].map(read);
 const MAPS = ['auto_shop', 'biggs_arena', 'cozy_cafe_interior', 'enni_cole_interior', 'enni_cole_upper', 'hotel_lobby', 'medbay_sw', 'moon_city_nightclub', 'neural_sys_interior'];
 
 async function world({ placements = [], spots = {}, arrive, leave, hour = null } = {}) {
@@ -165,4 +165,32 @@ test('shifts: someone is there only in their hours, walks in from the door when 
     assert.ok(folk.find('bartender'), 'his shift over, he heads for the door');
     run(4);
     assert.equal(folk.find('bartender'), null, 'his shift over, he is gone');
+});
+
+test('emotes: a once plays through and ends by itself, a hold lasts until they walk, and sitting is a walk then a hold', async () => {
+    const { folk, run } = await world({ placements: [{ cast: 'bartender', at: [100, 100], face: 0, emote: 'polish' }], spots: { stool: { at: [180, 100], face: Math.PI } } });
+    const a = folk.find('bartender'), done = [];
+    a.on('emote_done', ({ emote }) => done.push(emote));
+    assert.equal(a.emoting, 'polish', 'his placement has him polishing');
+    a.emote('wave'); assert.equal(a.emoting, 'wave');
+    run(2.2);
+    assert.equal(a.emoting, null, 'the wave ends by itself');
+    assert.deepEqual(done, ['polish', 'wave']);
+    a.emote('arms_crossed'); run(5);
+    assert.equal(a.emoting, 'arms_crossed', 'a hold lasts');
+    const task = a.sit('stool');
+    assert.equal(a.emoting, null, 'walking ends it');
+    run(4);
+    assert.equal(task.state, 'arrived'); assert.equal(a.emoting, 'sit', 'and once at the stool he sits');
+    a.stand(); assert.equal(a.emoting, null);
+    a.entity.moveTo([100, 160]); run(6);
+    assert.ok(near(a.position, [180, 100], 8), 'the stool is his post now (a walk that arrives)');
+    folk.borrow(a, 'scene'); folk.release(a, { post: 'keep' });
+});
+
+test('back at a shift post after a shove, they take its emote up again', async () => {
+    const { folk, run } = await world({ placements: [{ cast: 'bartender', at: [100, 100], face: 0, emote: 'polish', hours: ['00:00', '23:59'] }] });
+    const a = folk.find('bartender');
+    a.entity.moveTo([150, 140]); run(6);
+    assert.ok(near(a.position, [100, 100], 8)); assert.equal(a.emoting, 'polish');
 });
