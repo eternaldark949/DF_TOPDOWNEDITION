@@ -374,7 +374,9 @@ are the source; edit them, not the classic data.
   from its icon and shown as a phone panel beside the phone as NEU.ME is: a gold-accented frame with the map's name, the
   chart opened on her (classic's "You are here"), the pin's detail line, zoom, recentre, pin the centre and clear the pin.
   `map`, the screen `pause.map`, classic's golden map as one of the menu's screens: the chart full-bleed (`map_canvas`)
-  under classic's shared sidebars, framed in the room they leave. The left sidebar is the menu's nav (classic's
+  under classic's shared sidebars, framed in the room they leave. The left sidebar is classic's portrait slot
+  (`map_portrait`: the maroon rounded square, its plum glow and split dashed peach rim, holding a placeholder bust until
+  portraits are decided; 124 px, 96 on a screen up to 640 tall, 60 up to 450) over the menu's nav (classic's
   FREELANCER_NAV_ITEMS: Story/Missions, Augments, Character, Team, Contacts, Inventory, Map, Equipped, Skills, Collection;
   Map lit as the page here, Inventory swaps the map for `pause.inventory` (back, then open, so Back leaves the menu
   rather than bouncing between its pages), the rest inactive until built) over the lilac Back pill (`map_back`, its own
