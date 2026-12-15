@@ -430,6 +430,9 @@ are the source; edit them, not the classic data.
   the world's top left however the car turns, and an inner outline set in from it as its top), and `signals`, whose layers switch on the car's `turning_left` / `turning_right` (set by the
   traffic agents): its three red tail lamps a side while not turning that way, else amber sweeping outward (a `pulse`
   with `on` windows) with the front wing's marker blinking in time;
+  each car's `collision_shape` is a convex `polygon` traced round its drawn body (the body's footprint, mirrors left out; her
+  Lady Blackmark round her solid parts), 10 to 14 points mirrored across the car that sit within 3 units of the drawing,
+  so a car is hit at its rounded nose and tail, not at a box's corners (`driving` reads a car's half length and width from it);
   their bodies are `cover: true`, so at night a car hides the lit road markings under it. And the junctions' lights as the
   classic drew them, in its colours: `signal_head` (a housing on the kerb, its green, amber and red lamps lit by the
   properties `go`, `amber` and `red`), `stop_bar` (across the way in) and `walk_strip` (along each kerb of a crossing:

@@ -1,5 +1,11 @@
 # Changelog
 
+## Quicker collision tests — 2026-12-15
+
+- The narrow phase keeps each shape's convex pieces and edge normals in body space, worked out once per shape, and only turns and moves them for a pose, into reusable buffers: a test makes no garbage and takes no square root per edge. An edge whose normal runs opposite an earlier one is not tested twice (a box tests 2 axes, not 4).
+- `contact` skips two shapes whose reaches cannot meet before any piece test. Results are the separating-axis test's as before.
+- A pile of 60 touching cars steps about 5 times quicker with boxes and 7 times quicker with 12 to 14 point polygons, which now cost about what boxes cost before.
+
 ## Resting cloth and chains — 2026-12-14
 
 - An owned cloth rests by default (`rest: {speed, delay, reach}`, or `false`): still for `delay` seconds, or its owner's rig out of view, its vertices leave the step and are carried whole on their joint until the owner or its anchors move, wind or new anchors reach it, or a vertex is struck. `isClothResting(cloth)`.
