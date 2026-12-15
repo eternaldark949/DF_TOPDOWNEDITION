@@ -8,6 +8,7 @@ import {artScene,DRAWING,SHOULDER_LIGHT,readValues,readEmits,readMesh,beside} fr
 import {heightView} from './height.mjs';
 import {readWeatherCover,coverAmounts,coverKey,shownStages} from './covers.mjs';
 import {MATERIAL} from './art.mjs';
+import {flattenGeometry,pathBounds} from './paths.mjs';
 
 /** The collision bounds a drawing can be fitted to. */
 export const BOUNDS=Object.freeze(['circle','box','capsule','hull','parts']);
@@ -309,7 +310,11 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
         if(mirror===null&&!tilt&&!live&&!layer.pulse&&fore===1&&!lean){
             const art=()=>keptTop(entity,layer,steps,place,values,materials,library,shines,laid);
             const own=profiler?profiler.measure('rendering.looks.artwork',art):art();
-            const plane=view?view.plane(view.k(z1)):null,packets=plane?own.map(packet=>({...packet,matrix:compose(plane,packet.matrix)})):own;
+            const plane=view?view.plane(view.k(z1)):null;
+            // with pictures, a big busy one (a block's ground, a roof) is stamped as tiles where the screen shows it, as the classic baked its ground
+            const floor=pictures&&plane&&!(shines&&glowing(steps,materials,values))?floorOf(own):null;
+            if(floor)return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),cover_solid:whole_solid,solid,packets:[],tops:on_top,floor:{...floor,matrix:plane,k:view.k(z1)}};
+            const packets=plane?own.map(packet=>({...packet,matrix:compose(plane,packet.matrix)})):own;
             return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),cover_solid:whole_solid,solid,packets,tops:on_top};
         }
         if(view)scene.enter({matrix:tilt??view.plane(view.k(z1))});
@@ -352,6 +357,101 @@ function keptParts(entity,components,source,look,pose,view,screen,pictures,shine
     const last=KEPT_PARTS.get(entity);
     if(last&&last.key===key&&last.components===components&&last.steps.length===steps.length&&last.steps.every((s,i)=>s===steps[i]))return {parts:last.parts};
     return {parts:null,keep:parts=>KEPT_PARTS.set(entity,{key,components,steps,parts})};
+}
+// ----- Stamped bodies --------------------------------------------------------------------------------
+// Whether a rigid body's look can be stamped whole: steady (no bone, pulse or live mesh) and no dressed facade (which follows the screen).
+const STAMPABLE=new WeakMap();
+function stampable(components,source){
+    let v=STAMPABLE.get(components);if(v!==undefined)return v;
+    v=steady(components,source)&&components.every(c=>c.layers.every(layer=>!layer.facade));
+    STAMPABLE.set(components,v);return v;
+}
+/**
+ * A rigid body's (`look.solid_body`: a car) fingerprint for a stamp of its whole look: all that its parts are drawn
+ * from but the camera and the screen (where it stands, its scale, its look, the height view's eye and lean, the
+ * night, the weather, which conditional layers show and `extra`), with `components` and `steps` to check by identity.
+ * Null when it cannot be stamped whole: not a solid body, hidden, on a bone, pulsing, a live mesh or a dressed facade.
+ */
+export function bodyFingerprint(entity,source,blend,{eye,lean,shines=false,covers=null,weather=null,extra=''}={}){
+    const look=entity.get('look',{});if(look.solid_body!==true||look.visible===false)return null;
+    const components=entity.get('components')??[];if(!components.length||!stampable(components,source))return null;
+    const pose=entity.getRenderState(blend),shown=[],steps=[];
+    for(const c of components)for(const layer of c.layers){steps.push(layerSteps(layer,source));if(layer.shown_when)shown.push(shownNow(entity,layer.shown_when)?1:0);}
+    const amounts=weather?coverAmounts(weather.cover):null;
+    const key=[pose.position[0],pose.position[1],pose.rotation,pose.elevation??0,...(entity.world_scale??[1,1,1]),JSON.stringify(look),eye,lean,
+        shines?1:0,covers??'',amounts?coverKey(amounts):'',weather?.tops?JSON.stringify(weather.tops):'',shown.join(''),extra].join('|');
+    return {key,components,steps};
+}
+/**
+ * A rigid body's drawn parts (drawComponents with a view and no pictures) laid out as one stamp: its packets in the
+ * order the frame would give them (a rigid body's pieces go up from their bases, then by depth, then as drawn), the
+ * entries that go over the night (covers, shines) with their depths, one solid round all of it (an eight-sided outline
+ * round every layer's, from the lowest base to the highest top) and the box all of it covers. Null when the parts
+ * are not all one rigid body's (a piece with no rigid solid, a picture, a blend that needs what is under it).
+ */
+export function bodyStamp(parts){
+    const items=[],over=[];let seq=0;
+    for(const part of parts){
+        if(part.picture)return null;
+        if(part.cover)over.push({packet:part.cover,over:part.cover_low?'veil':'cover',height:part.peak,depth:part.depth});
+        for(const packet of part.sides){if(packet.shine){over.push({packet,over:'shine',depth:part.depth+packet.depth});continue;}items.push({packet,depth:part.depth+packet.depth,solid:packet.solid,seq:seq++});}
+        for(const packet of part.packets){items.push({packet,depth:part.top,solid:part.solid,seq:seq++});if(packet.shine)over.push({packet,over:'shine',depth:part.top});}
+        for(const packet of part.tops??[])items.push({packet,depth:part.top,solid:part.solid,seq:seq++});
+    }
+    if(!items.length||items.some(({packet,solid})=>!solid?.rigid||(packet.blend??'normal')!=='normal'||packet.type!=='shape'))return null;
+    items.sort((a,b)=>(a.solid.z0-b.solid.z0)||(a.depth-b.depth)||(a.seq-b.seq));
+    const solids=[...new Set(items.map(i=>i.solid))],box=[Infinity,Infinity,-Infinity,-Infinity];
+    for(const s of solids){box[0]=Math.min(box[0],s.box[0]);box[1]=Math.min(box[1],s.box[1]);box[2]=Math.max(box[2],s.box[2]);box[3]=Math.max(box[3],s.box[3]);}
+    const z0=Math.min(...solids.map(s=>s.z0)),z1=Math.max(...solids.map(s=>s.z1));
+    const solid={hulls:[octagon(solids.flatMap(s=>s.hulls))],z0,z1,box,eye:solids[0].eye,bias:solids[0].bias,world:true,body:solids[0].body,rigid:true};
+    // the box every packet covers, its stroke round it (a packet named by geometry id has no geometry here: the solid's box, grown)
+    const bounds=[Infinity,Infinity,-Infinity,-Infinity];
+    for(const {packet} of items){
+        const g=packet.geometry,local=g?pathBounds(flattenGeometry(g,1),(packet.material?.stroke!=null?(packet.material.stroke_width??1):0)+1):null;
+        if(!local){if(g)continue;bounds[0]=Math.min(bounds[0],box[0]-12);bounds[1]=Math.min(bounds[1],box[1]-12);bounds[2]=Math.max(bounds[2],box[2]+12);bounds[3]=Math.max(bounds[3],box[3]+12);continue;}
+        const m=packet.matrix??[1,0,0,1,0,0];
+        for(const [x,y] of [[local[0],local[1]],[local[2],local[1]],[local[2],local[3]],[local[0],local[3]]]){const X=m[0]*x+m[2]*y+m[4],Y=m[1]*x+m[3]*y+m[5];if(X<bounds[0])bounds[0]=X;if(X>bounds[2])bounds[2]=X;if(Y<bounds[1])bounds[1]=Y;if(Y>bounds[3])bounds[3]=Y;}
+    }
+    if(!(bounds[2]>bounds[0]&&bounds[3]>bounds[1]))return null;
+    return {packets:items.map(i=>i.packet),depth:Math.min(...items.map(i=>i.depth)),over,solid,bounds:[Math.floor(bounds[0]),Math.floor(bounds[1]),Math.ceil(bounds[2])-Math.floor(bounds[0]),Math.ceil(bounds[3])-Math.floor(bounds[1])],z0,z1};
+}
+// ----- Floor tiles -----------------------------------------------------------------------------------
+/** The side of a floor tile, in world units, and the most pixels a world unit a tile is painted at: one, so a tile holds about a megabyte. */
+export const FLOOR_TILE=512,FLOOR_DENSITY=1;
+const FLOOR_BUSY=6;   // a floor of fewer shapes than this (a plain lot) is cheaper drawn than stamped
+const FLOORS=new WeakMap();let floorSerial=0;
+// A big top's kept shapes as a floor to stamp in tiles: a key for these shapes (a new one whenever they are drawn anew) and the box
+// they cover. Null for a few shapes, or any but plain shapes in the normal blend (a picture's blends would have nothing under them).
+function floorOf(packets){
+    if(FLOORS.has(packets))return FLOORS.get(packets);
+    let out=null;
+    if(packets.length>=FLOOR_BUSY&&packets.every(p=>p.type==='shape'&&p.geometry&&(p.blend??'normal')==='normal'&&!p.clips?.length)){
+        const box=[Infinity,Infinity,-Infinity,-Infinity];
+        for(const packet of packets){
+            const local=pathBounds(flattenGeometry(packet.geometry,1),(packet.material?.stroke!=null?(packet.material.stroke_width??1):0)+1);if(!local)continue;
+            const m=packet.matrix??[1,0,0,1,0,0];
+            for(const [x,y] of [[local[0],local[1]],[local[2],local[1]],[local[2],local[3]],[local[0],local[3]]]){const X=m[0]*x+m[2]*y+m[4],Y=m[1]*x+m[3]*y+m[5];if(X<box[0])box[0]=X;if(X>box[2])box[2]=X;if(Y<box[1])box[1]=Y;if(Y>box[3])box[3]=Y;}
+        }
+        if(box[2]>box[0]&&box[3]>box[1])out={key:`floor:${++floorSerial}`,box,packets};
+    }
+    FLOORS.set(packets,out);return out;
+}
+/**
+ * The tiles of a floor (a part's `floor`: its shapes, the box they cover, the plane of its top and that plane's scale `k`)
+ * that the screen's world `bounds` {left, top, right, bottom} show, each grown by `margin` world units: [{key, bounds}],
+ * a tile being the FLOOR_TILE square of the world's grid it stands in and a unit round it, cut to the floor's box.
+ */
+export function floorTiles(floor,bounds,camera,margin=0){
+    // the screen's box, taken back from the plane of the floor's top to the floor's own units: p = c + (q - c) / k
+    const [cx,cy]=camera,k=floor.k,l=cx+(bounds.left-cx)/k-margin,t=cy+(bounds.top-cy)/k-margin,r=cx+(bounds.right-cx)/k+margin,b=cy+(bounds.bottom-cy)/k+margin;
+    const [x0,y0,x1,y1]=floor.box,out=[];
+    const i0=Math.floor(Math.max(l,x0)/FLOOR_TILE),i1=Math.floor(Math.min(r,x1)/FLOOR_TILE),j0=Math.floor(Math.max(t,y0)/FLOOR_TILE),j1=Math.floor(Math.min(b,y1)/FLOOR_TILE);
+    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+        // (a world unit past each side: neighbours overlap, so no hairline shows where two tiles' smoothed edges meet)
+        const a=Math.max(x0,i*FLOOR_TILE-1),c=Math.max(y0,j*FLOOR_TILE-1),w=Math.min(x1,(i+1)*FLOOR_TILE+1)-a,h=Math.min(y1,(j+1)*FLOOR_TILE+1)-c;
+        if(w>0&&h>0)out.push({key:`${floor.key}:${i},${j}`,bounds:[a,c,w,h]});
+    }
+    return out;
 }
 // One layer's top shapes, drawn where the thing stands and kept while it stands there (its place, look values, the night's shines and the weather unchanged).
 const TOPS=new keptThings();

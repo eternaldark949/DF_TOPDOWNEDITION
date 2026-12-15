@@ -16,7 +16,7 @@ import {GRAIN_SIZE,grainPixels,grainOffset,GLOWS,glowPlan,glowSizes,bokehPlan,ef
 // the frame copied to the screen unchanged, when it was drawn off screen for a layer's grade alone
 const PASS_THROUGH=Object.freeze([effect({type:'grade'})]);
 import {flattenGeometry,fillTriangles,strokeTriangles,dashPaths} from './paths.mjs';
-import {rasterizeCanvasText,measureCanvasText} from './canvas.mjs';
+import {rasterizeCanvasText,measureCanvasText,pictureDensity} from './canvas.mjs';
 
 /**
  * WebGL's blend functions for each engine blend it draws exactly, as premultiplied colour
@@ -482,7 +482,7 @@ export class webglRenderer {
         return d.build().map(description=>{const p=normalizePacket(description,{});if(p.type==='picture')throw new Error('A picture cannot hold a picture');for(const need of requirements(p,this.#descriptor))if(!WEBGL_CAPABILITIES.includes(need))throw new Error(`Renderer capability unavailable: ${need}`);return p;});
     }
     #picture(d,m,context,clips,opacity,blend,phase){
-        const p=d.picture,[bx,by,bw,bh]=p.bounds,local=multiply(m,p.matrix),density=this.#densities.find(x=>x>=scaleOf(local)-1e-9),[rx,ry,rw,rh]=p.source??p.bounds;
+        const p=d.picture,[bx,by,bw,bh]=p.bounds,local=multiply(m,p.matrix),wanted=this.#densities.find(x=>x>=scaleOf(local)-1e-9),density=pictureDensity(this.#densities,scaleOf(local),p.max_density??null),capped=density!==wanted,[rx,ry,rw,rh]=p.source??p.bounds;
         const vector=packets=>{   // drawn shape by shape, kept inside the picture's bounds (or its source), the way Canvas draws a picture it does not keep
             if(d.prepare)return;
             this.#pictures.fallbacks++;phase?.('rendering.backend.vector');
@@ -491,7 +491,7 @@ export class webglRenderer {
             const inner={view:local,sx:1,sy:1,clips:[...clips,box],opacity,blend};this.#packets(packets,inner);
         };
         if(density===undefined||this.#vectorPictures.has(p.key))return vector();
-        const id=`${p.key}@${density}`;let entry=this.#pictures.find(id,p.key,this.#densities[this.#densities.indexOf(density)+1],!d.prepare);
+        const id=`${p.key}@${density}`;let entry=this.#pictures.find(id,p.key,capped?undefined:this.#densities[this.#densities.indexOf(density)+1],!d.prepare);
         if(!entry){
             const W=Math.ceil(bw*density),H=Math.ceil(bh*density),bytes=W*H*4;
             if(d.prepare&&!this.#pictures.canPrepare(bytes))return;

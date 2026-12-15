@@ -7979,7 +7979,7 @@ function picture(input,out){
     const p=input.picture;if(!p||typeof p!=='object')throw new TypeError('A picture packet needs a picture');
     if(typeof p.key!=='string'||!p.key)throw new TypeError('A picture needs a key');if(typeof p.build!=='function')throw new TypeError('A picture needs a build function');
     const dst=out.picture??{};dst.key=p.key;dst.bounds=rect4(p.bounds,'picture bounds',dst.bounds??[]);if(!(dst.bounds[2]>0&&dst.bounds[3]>0))throw new TypeError('A picture needs finite bounds');
-    dst.matrix=matrix(p.matrix??[1,0,0,1,0,0],dst.matrix??[]);dst.source=p.source?rect4(p.source,'picture source',dst.source??[]):null;dst.layered=p.layered===true;dst.temporary=p.temporary===true;out.picture=dst;
+    dst.matrix=matrix(p.matrix??[1,0,0,1,0,0],dst.matrix??[]);dst.source=p.source?rect4(p.source,'picture source',dst.source??[]):null;dst.layered=p.layered===true;dst.temporary=p.temporary===true;if(p.max_density!==undefined&&p.max_density!==null&&!(p.max_density>0&&Number.isFinite(p.max_density)))throw new TypeError('A picture\'s max_density is a number of pixels per unit above 0');dst.max_density=p.max_density??null;out.picture=dst;
     out.prepare=input.prepare===true;
     if(!Object.hasOwn(out,'build'))Object.defineProperty(out,'build',{writable:true,enumerable:false,value:null});out.build=p.build;
 }
@@ -9016,8 +9016,183 @@ function seededRandom(seed){let s=(finite(seed,'seed')>>>0)||0x9e3779b9;return (
 function hash2(x,y,seed=0){let h=Math.imul((x|0)^0x27d4eb2d,0x85ebca6b)^Math.imul((y|0)+0x165667b1,0xc2b2ae35)^Math.imul(seed|0,0x9e3779b1);h=Math.imul(h^(h>>>15),0x2c1b3c6d);h=Math.imul(h^(h>>>12),0x297a2d39);return ((h^(h>>>15))>>>0)/4294967296;}
 
 };
+__defs["src/engine/basement/rendering/paths.mjs"] = function (__exports, __req) {
+Object.defineProperties(__exports, { "flattenGeometry": { get: () => flattenGeometry, enumerable: true }, "pathBounds": { get: () => pathBounds, enumerable: true }, "fillTriangles": { get: () => fillTriangles, enumerable: true }, "dashPaths": { get: () => dashPaths, enumerable: true }, "strokeTriangles": { get: () => strokeTriangles, enumerable: true }, "MITER_LIMIT": { get: () => MITER_LIMIT, enumerable: true } });
+// ===== LV0 BASEMENT =====
+// PATHS: packet geometry turned into points and triangles, for backends that draw triangles (WebGL).
+// `flattenGeometry` follows Canvas path rules (a line with no subpath starts one, an arc joins the
+// current point with a line, `rect` is a closed subpath of its own) so a shape outlines the same in
+// every backend. `strokeTriangles` builds a stroke's outline as triangles that may overlap: the backend
+// covers each pixel once (WebGL uses the stencil), so overlaps never double the paint.
+
+const TAU = Math.PI * 2;
+/** Canvas's default miter limit: a corner sharper than this many line widths is bevelled. */
+const MITER_LIMIT = 10;
+const MAX_SEGMENTS = 1024;
+
+function arcSweep(start, end, anticlockwise) {
+    if (!anticlockwise && end - start >= TAU) return TAU;
+    if (anticlockwise && start - end >= TAU) return -TAU;
+    let sweep = (end - start) % TAU;
+    if (!anticlockwise && sweep < 0) sweep += TAU;
+    if (anticlockwise && sweep > 0) sweep -= TAU;
+    return sweep;
+}
+const arcSegments = (radius, sweep, tolerance) => {
+    if (!(radius > tolerance)) return Math.max(1, Math.ceil(Math.abs(sweep) / (Math.PI / 2)));
+    const step = 2 * Math.acos(1 - tolerance / radius);
+    return Math.min(MAX_SEGMENTS, Math.max(1, Math.ceil(Math.abs(sweep) / step)));
+};
+
+/**
+ * Points of every subpath of a geometry (`rect`, `ellipse` or `path`, as packets.mjs normalizes them),
+ * with curves cut into lines no farther than `tolerance` (local units) from the curve.
+ * Returns [{points: [x0, y0, x1, y1, ...], closed}].
+ */
+function flattenGeometry(g, tolerance = .25) {
+    const paths = []; let current = null, cx = 0, cy = 0;
+    const begin = (x, y) => { current = { points: [x, y], closed: false }; paths.push(current); cx = x; cy = y; };
+    const to = (x, y) => { if (!current) begin(x, y); else { current.points.push(x, y); cx = x; cy = y; } };
+    const close = () => { if (!current) return; current.closed = true; const [x, y] = current.points; current = null; begin(x, y); paths.pop(); current = { points: [x, y], closed: false, pending: true }; };
+    // a subpath opened by close() only counts once something is drawn from it
+    const ensure = () => { if (current?.pending) { delete current.pending; paths.push(current); } };
+    const ellipse = (x, y, rx, ry, rotation, start, end, anticlockwise, join) => {
+        const sweep = arcSweep(start, end, anticlockwise), n = arcSegments(Math.max(rx, ry), sweep, tolerance), c = Math.cos(rotation), s = Math.sin(rotation);
+        for (let i = 0; i <= n; i++) {
+            const a = start + sweep * i / n, ex = rx * Math.cos(a), ey = ry * Math.sin(a), px = x + ex * c - ey * s, py = y + ex * s + ey * c;
+            if (i === 0 && !(join && current)) begin(px, py); else to(px, py);
+        }
+    };
+    if (g.type === 'rect') {
+        const [w, h] = g.size, r = Math.min(g.radius ?? 0, w / 2, h / 2), x = -w / 2, y = -h / 2;
+        if (!(r > 0)) { begin(x, y); to(x + w, y); to(x + w, y + h); to(x, y + h); }
+        else {
+            begin(x + r, y);
+            ellipse(x + w - r, y + r, r, r, 0, -Math.PI / 2, 0, false, true); ellipse(x + w - r, y + h - r, r, r, 0, 0, Math.PI / 2, false, true);
+            ellipse(x + r, y + h - r, r, r, 0, Math.PI / 2, Math.PI, false, true); ellipse(x + r, y + r, r, r, 0, Math.PI, Math.PI * 1.5, false, true);
+        }
+        current.closed = true; return paths;
+    }
+    if (g.type === 'ellipse') { ellipse(0, 0, g.radii[0], g.radii[1], 0, 0, TAU, false, false); current.closed = true; return paths; }
+    for (const command of g.commands) {
+        const op = command[0];
+        if (op === 'move') { if (current?.pending) current = null; begin(command[1], command[2]); }
+        else if (op === 'line') { ensure(); to(command[1], command[2]); }
+        else if (op === 'close') { ensure(); close(); }
+        else if (op === 'rect') { const [, x, y, w, h] = command; if (current?.pending) current = null; begin(x, y); to(x + w, y); to(x + w, y + h); to(x, y + h); current.closed = true; current = null; begin(x, y); paths.pop(); current = { points: [x, y], closed: false, pending: true }; }
+        else if (op === 'ellipse') { ensure(); const [, x, y, rx, ry, rotation, start, end, anti] = command; ellipse(x, y, rx, ry, rotation, start, end, !!anti, true); }
+        else {
+            ensure(); if (!current) begin(command[1], command[2]);
+            const x0 = cx, y0 = cy;
+            if (op === 'quadratic') {
+                const [, qx, qy, x, y] = command, d = Math.hypot(x0 - 2 * qx + x, y0 - 2 * qy + y), n = Math.min(MAX_SEGMENTS, Math.max(1, Math.ceil(Math.sqrt(d / (8 * tolerance)))));
+                for (let i = 1; i <= n; i++) { const t = i / n, u = 1 - t; to(u * u * x0 + 2 * u * t * qx + t * t * x, u * u * y0 + 2 * u * t * qy + t * t * y); }
+            } else {
+                const [, ax, ay, bx, by, x, y] = command, d = Math.max(Math.hypot(x0 - 2 * ax + bx, y0 - 2 * ay + by), Math.hypot(ax - 2 * bx + x, ay - 2 * by + y));
+                const n = Math.min(MAX_SEGMENTS, Math.max(1, Math.ceil(Math.sqrt(.75 * d / tolerance))));
+                for (let i = 1; i <= n; i++) { const t = i / n, u = 1 - t; to(u * u * u * x0 + 3 * u * u * t * ax + 3 * u * t * t * bx + t * t * t * x, u * u * u * y0 + 3 * u * u * t * ay + 3 * u * t * t * by + t * t * t * y); }
+            }
+        }
+    }
+    return paths.filter(path => !path.pending);
+}
+
+/** The bounding box [left, top, right, bottom] of flattened subpaths, grown by `pad`. Null when empty. */
+function pathBounds(paths, pad = 0) {
+    let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+    for (const { points } of paths) for (let i = 0; i < points.length; i += 2) { const x = points[i], y = points[i + 1]; if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y; }
+    return l <= r ? [l - pad, t - pad, r + pad, b + pad] : null;
+}
+
+/**
+ * Triangles that fill subpaths by winding: a fan from each subpath's first point. Drawn into a stencil
+ * (counting front faces up and back faces down, or flipping a bit for even-odd) they mark exactly the
+ * filled pixels, holes and self-crossings included. Returns a Float32Array of x, y pairs.
+ */
+function fillTriangles(paths) {
+    let count = 0; for (const { points } of paths) if (points.length >= 6) count += (points.length / 2 - 2) * 6;
+    const out = new Float32Array(count); let k = 0;
+    for (const { points } of paths) {
+        if (points.length < 6) continue;
+        const x0 = points[0], y0 = points[1];
+        for (let i = 2; i + 3 < points.length; i += 2) { out[k++] = x0; out[k++] = y0; out[k++] = points[i]; out[k++] = points[i + 1]; out[k++] = points[i + 2]; out[k++] = points[i + 3]; }
+    }
+    return out;
+}
+
+/** Subpaths cut into dashes along their length (`dash` lengths alternate on and off, an odd list repeats twice), starting `offset` into the pattern. */
+function dashPaths(paths, dash, offset = 0) {
+    const pattern = dash.length % 2 ? [...dash, ...dash] : dash, total = pattern.reduce((a, b) => a + b, 0);
+    if (!(total > 0)) return paths;
+    const out = [];
+    for (const { points, closed } of paths) {
+        const p = closed ? [...points, points[0], points[1]] : points;
+        let phase = ((offset % total) + total) % total, index = 0;
+        while (phase >= pattern[index]) { phase -= pattern[index]; index = (index + 1) % pattern.length; }
+        let left = pattern[index] - phase, on = index % 2 === 0, piece = on ? [p[0], p[1]] : null;
+        for (let i = 0; i + 3 < p.length; i += 2) {
+            let ax = p[i], ay = p[i + 1]; const bx = p[i + 2], by = p[i + 3]; let length = Math.hypot(bx - ax, by - ay);
+            while (length > left) {
+                const k = left / length; ax += (bx - ax) * k; ay += (by - ay) * k; length -= left;
+                if (on) { piece.push(ax, ay); out.push({ points: piece, closed: false }); piece = null; } else piece = [ax, ay];
+                on = !on; index = (index + 1) % pattern.length; left = pattern[index];
+            }
+            left -= length; if (on) piece.push(bx, by);
+        }
+        if (on && piece && piece.length >= 4) out.push({ points: piece, closed: false });
+    }
+    return out;
+}
+
+/**
+ * A stroke `width` wide along each subpath as triangles (x, y pairs), with Canvas's caps
+ * (`butt`, `round`, `square`) and joins (`miter` up to MITER_LIMIT, `bevel`, `round`).
+ * Triangles overlap at joins; draw them so each pixel is covered once.
+ */
+function strokeTriangles(paths, { width = 1, line_cap = 'butt', line_join = 'miter', tolerance = .25 } = {}) {
+    const out = [], hw = width / 2;
+    const tri = (ax, ay, bx, by, cx, cy) => out.push(ax, ay, bx, by, cx, cy);
+    const disc = (x, y) => { const n = Math.max(8, arcSegments(hw, TAU, tolerance)); let px = x + hw, py = y; for (let i = 1; i <= n; i++) { const a = TAU * i / n, qx = x + hw * Math.cos(a), qy = y + hw * Math.sin(a); tri(x, y, px, py, qx, qy); px = qx; py = qy; } };
+    for (const path of paths) {
+        const p = [], src = path.points;
+        for (let i = 0; i < src.length; i += 2) if (!p.length || src[i] !== p[p.length - 2] || src[i + 1] !== p[p.length - 1]) p.push(src[i], src[i + 1]);
+        let closed = path.closed;
+        if (closed && p.length >= 4 && p[0] === p[p.length - 2] && p[1] === p[p.length - 1]) p.length -= 2;
+        const n = p.length / 2; if (n < 2) continue; if (n === 2) closed = false;
+        const segments = closed ? n : n - 1, dirs = [];
+        for (let i = 0; i < segments; i++) { const ax = p[i * 2], ay = p[i * 2 + 1], j = (i + 1) % n, bx = p[j * 2], by = p[j * 2 + 1], l = Math.hypot(bx - ax, by - ay); dirs.push((bx - ax) / l, (by - ay) / l); }
+        for (let i = 0; i < segments; i++) {
+            const ax = p[i * 2], ay = p[i * 2 + 1], j = (i + 1) % n, bx = p[j * 2], by = p[j * 2 + 1], nx = -dirs[i * 2 + 1] * hw, ny = dirs[i * 2] * hw;
+            tri(ax + nx, ay + ny, ax - nx, ay - ny, bx + nx, by + ny); tri(ax - nx, ay - ny, bx - nx, by - ny, bx + nx, by + ny);
+        }
+        const first = closed ? 0 : 1, last = closed ? n : n - 1;
+        for (let v = first; v < last; v++) {
+            const x = p[v * 2], y = p[v * 2 + 1], a = (v - 1 + segments) % segments, b = v % segments;
+            const d0x = dirs[a * 2], d0y = dirs[a * 2 + 1], d1x = dirs[b * 2], d1y = dirs[b * 2 + 1], cross = d0x * d1y - d0y * d1x, dot = d0x * d1x + d0y * d1y;
+            if (Math.abs(cross) < 1e-9 && dot > 0) continue;
+            if (line_join === 'round') { disc(x, y); continue; }
+            const side = cross > 0 ? -1 : 1, n0x = -d0y * hw * side, n0y = d0x * hw * side, n1x = -d1y * hw * side, n1y = d1x * hw * side;
+            tri(x, y, x + n0x, y + n0y, x + n1x, y + n1y);
+            if (line_join === 'miter') {
+                const mx = n0x + n1x, my = n0y + n1y, ml = Math.hypot(mx, my); if (ml < 1e-9) continue;
+                const cosHalf = (mx * n0x + my * n0y) / (ml * hw); if (!(cosHalf > 1 / MITER_LIMIT)) continue;   // the miter is longer than the limit: bevel
+                const k = hw / cosHalf / ml, tx = x + mx * k, ty = y + my * k;
+                tri(x + n0x, y + n0y, tx, ty, x + n1x, y + n1y);
+            }
+        }
+        if (!closed && line_cap !== 'butt') for (const [v, dir] of [[0, -1], [n - 1, 1]]) {
+            const x = p[v * 2], y = p[v * 2 + 1], s = v === 0 ? 0 : segments - 1, dx = dirs[s * 2] * dir, dy = dirs[s * 2 + 1] * dir;
+            if (line_cap === 'round') { disc(x, y); continue; }
+            const nx = -dy * hw, ny = dx * hw, ex = x + dx * hw, ey = y + dy * hw;
+            tri(x + nx, y + ny, x - nx, y - ny, ex + nx, ey + ny); tri(x - nx, y - ny, ex - nx, ey - ny, ex + nx, ey + ny);
+        }
+    }
+    return new Float32Array(out);
+}
+
+};
 __defs["src/engine/basement/rendering/looks.mjs"] = function (__exports, __req) {
-Object.defineProperties(__exports, { "qualifyResource": { get: () => qualifyResource, enumerable: true }, "drawingOutline": { get: () => drawingOutline, enumerable: true }, "drawingEmitters": { get: () => drawingEmitters, enumerable: true }, "facadeEmitters": { get: () => facadeEmitters, enumerable: true }, "fitBounds": { get: () => fitBounds, enumerable: true }, "drawingReach": { get: () => drawingReach, enumerable: true }, "drawLook": { get: () => drawLook, enumerable: true }, "carriedLookSolid": { get: () => carriedLookSolid, enumerable: true }, "componentSteps": { get: () => componentSteps, enumerable: true }, "drawComponents": { get: () => drawComponents, enumerable: true }, "leaningView": { get: () => leaningView, enumerable: true }, "entityLeaningView": { get: () => entityLeaningView, enumerable: true }, "shownNow": { get: () => shownNow, enumerable: true }, "pulseAt": { get: () => pulseAt, enumerable: true }, "componentCovers": { get: () => componentCovers, enumerable: true }, "fallen": { get: () => fallen, enumerable: true }, "foreshorten": { get: () => foreshorten, enumerable: true }, "BOUNDS": { get: () => BOUNDS, enumerable: true } });
+Object.defineProperties(__exports, { "qualifyResource": { get: () => qualifyResource, enumerable: true }, "drawingOutline": { get: () => drawingOutline, enumerable: true }, "drawingEmitters": { get: () => drawingEmitters, enumerable: true }, "facadeEmitters": { get: () => facadeEmitters, enumerable: true }, "fitBounds": { get: () => fitBounds, enumerable: true }, "drawingReach": { get: () => drawingReach, enumerable: true }, "drawLook": { get: () => drawLook, enumerable: true }, "carriedLookSolid": { get: () => carriedLookSolid, enumerable: true }, "componentSteps": { get: () => componentSteps, enumerable: true }, "drawComponents": { get: () => drawComponents, enumerable: true }, "bodyFingerprint": { get: () => bodyFingerprint, enumerable: true }, "bodyStamp": { get: () => bodyStamp, enumerable: true }, "floorTiles": { get: () => floorTiles, enumerable: true }, "leaningView": { get: () => leaningView, enumerable: true }, "entityLeaningView": { get: () => entityLeaningView, enumerable: true }, "shownNow": { get: () => shownNow, enumerable: true }, "pulseAt": { get: () => pulseAt, enumerable: true }, "componentCovers": { get: () => componentCovers, enumerable: true }, "fallen": { get: () => fallen, enumerable: true }, "foreshorten": { get: () => foreshorten, enumerable: true }, "BOUNDS": { get: () => BOUNDS, enumerable: true }, "FLOOR_TILE": { get: () => FLOOR_TILE, enumerable: true }, "FLOOR_DENSITY": { get: () => FLOOR_DENSITY, enumerable: true } });
 // ===== LV0 BASEMENT =====
 // LOOKS: an object's art as data. An entity whose `drawing` asset names a drawing resource
 // ({kind: 'drawing', steps}) is drawn every frame at its own pose, with the values in its `look`
@@ -9028,6 +9203,7 @@ const { artScene, DRAWING, SHOULDER_LIGHT, readValues, readEmits, readMesh, besi
 const { heightView } = __req("src/engine/basement/rendering/height.mjs");
 const { readWeatherCover, coverAmounts, coverKey, shownStages } = __req("src/engine/basement/rendering/covers.mjs");
 const { MATERIAL } = __req("src/engine/basement/rendering/art.mjs");
+const { flattenGeometry, pathBounds } = __req("src/engine/basement/rendering/paths.mjs");
 
 /** The collision bounds a drawing can be fitted to. */
 const BOUNDS=Object.freeze(['circle','box','capsule','hull','parts']);
@@ -9329,7 +9505,11 @@ function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=null,view=
         if(mirror===null&&!tilt&&!live&&!layer.pulse&&fore===1&&!lean){
             const art=()=>keptTop(entity,layer,steps,place,values,materials,library,shines,laid);
             const own=profiler?profiler.measure('rendering.looks.artwork',art):art();
-            const plane=view?view.plane(view.k(z1)):null,packets=plane?own.map(packet=>({...packet,matrix:compose(plane,packet.matrix)})):own;
+            const plane=view?view.plane(view.k(z1)):null;
+            // with pictures, a big busy one (a block's ground, a roof) is stamped as tiles where the screen shows it, as the classic baked its ground
+            const floor=pictures&&plane&&!(shines&&glowing(steps,materials,values))?floorOf(own):null;
+            if(floor)return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),cover_solid:whole_solid,solid,packets:[],tops:on_top,floor:{...floor,matrix:plane,k:view.k(z1)}};
+            const packets=plane?own.map(packet=>({...packet,matrix:compose(plane,packet.matrix)})):own;
             return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),cover_solid:whole_solid,solid,packets,tops:on_top};
         }
         if(view)scene.enter({matrix:tilt??view.plane(view.k(z1))});
@@ -9372,6 +9552,101 @@ function keptParts(entity,components,source,look,pose,view,screen,pictures,shine
     const last=KEPT_PARTS.get(entity);
     if(last&&last.key===key&&last.components===components&&last.steps.length===steps.length&&last.steps.every((s,i)=>s===steps[i]))return {parts:last.parts};
     return {parts:null,keep:parts=>KEPT_PARTS.set(entity,{key,components,steps,parts})};
+}
+// ----- Stamped bodies --------------------------------------------------------------------------------
+// Whether a rigid body's look can be stamped whole: steady (no bone, pulse or live mesh) and no dressed facade (which follows the screen).
+const STAMPABLE=new WeakMap();
+function stampable(components,source){
+    let v=STAMPABLE.get(components);if(v!==undefined)return v;
+    v=steady(components,source)&&components.every(c=>c.layers.every(layer=>!layer.facade));
+    STAMPABLE.set(components,v);return v;
+}
+/**
+ * A rigid body's (`look.solid_body`: a car) fingerprint for a stamp of its whole look: all that its parts are drawn
+ * from but the camera and the screen (where it stands, its scale, its look, the height view's eye and lean, the
+ * night, the weather, which conditional layers show and `extra`), with `components` and `steps` to check by identity.
+ * Null when it cannot be stamped whole: not a solid body, hidden, on a bone, pulsing, a live mesh or a dressed facade.
+ */
+function bodyFingerprint(entity,source,blend,{eye,lean,shines=false,covers=null,weather=null,extra=''}={}){
+    const look=entity.get('look',{});if(look.solid_body!==true||look.visible===false)return null;
+    const components=entity.get('components')??[];if(!components.length||!stampable(components,source))return null;
+    const pose=entity.getRenderState(blend),shown=[],steps=[];
+    for(const c of components)for(const layer of c.layers){steps.push(layerSteps(layer,source));if(layer.shown_when)shown.push(shownNow(entity,layer.shown_when)?1:0);}
+    const amounts=weather?coverAmounts(weather.cover):null;
+    const key=[pose.position[0],pose.position[1],pose.rotation,pose.elevation??0,...(entity.world_scale??[1,1,1]),JSON.stringify(look),eye,lean,
+        shines?1:0,covers??'',amounts?coverKey(amounts):'',weather?.tops?JSON.stringify(weather.tops):'',shown.join(''),extra].join('|');
+    return {key,components,steps};
+}
+/**
+ * A rigid body's drawn parts (drawComponents with a view and no pictures) laid out as one stamp: its packets in the
+ * order the frame would give them (a rigid body's pieces go up from their bases, then by depth, then as drawn), the
+ * entries that go over the night (covers, shines) with their depths, one solid round all of it (an eight-sided outline
+ * round every layer's, from the lowest base to the highest top) and the box all of it covers. Null when the parts
+ * are not all one rigid body's (a piece with no rigid solid, a picture, a blend that needs what is under it).
+ */
+function bodyStamp(parts){
+    const items=[],over=[];let seq=0;
+    for(const part of parts){
+        if(part.picture)return null;
+        if(part.cover)over.push({packet:part.cover,over:part.cover_low?'veil':'cover',height:part.peak,depth:part.depth});
+        for(const packet of part.sides){if(packet.shine){over.push({packet,over:'shine',depth:part.depth+packet.depth});continue;}items.push({packet,depth:part.depth+packet.depth,solid:packet.solid,seq:seq++});}
+        for(const packet of part.packets){items.push({packet,depth:part.top,solid:part.solid,seq:seq++});if(packet.shine)over.push({packet,over:'shine',depth:part.top});}
+        for(const packet of part.tops??[])items.push({packet,depth:part.top,solid:part.solid,seq:seq++});
+    }
+    if(!items.length||items.some(({packet,solid})=>!solid?.rigid||(packet.blend??'normal')!=='normal'||packet.type!=='shape'))return null;
+    items.sort((a,b)=>(a.solid.z0-b.solid.z0)||(a.depth-b.depth)||(a.seq-b.seq));
+    const solids=[...new Set(items.map(i=>i.solid))],box=[Infinity,Infinity,-Infinity,-Infinity];
+    for(const s of solids){box[0]=Math.min(box[0],s.box[0]);box[1]=Math.min(box[1],s.box[1]);box[2]=Math.max(box[2],s.box[2]);box[3]=Math.max(box[3],s.box[3]);}
+    const z0=Math.min(...solids.map(s=>s.z0)),z1=Math.max(...solids.map(s=>s.z1));
+    const solid={hulls:[octagon(solids.flatMap(s=>s.hulls))],z0,z1,box,eye:solids[0].eye,bias:solids[0].bias,world:true,body:solids[0].body,rigid:true};
+    // the box every packet covers, its stroke round it (a packet named by geometry id has no geometry here: the solid's box, grown)
+    const bounds=[Infinity,Infinity,-Infinity,-Infinity];
+    for(const {packet} of items){
+        const g=packet.geometry,local=g?pathBounds(flattenGeometry(g,1),(packet.material?.stroke!=null?(packet.material.stroke_width??1):0)+1):null;
+        if(!local){if(g)continue;bounds[0]=Math.min(bounds[0],box[0]-12);bounds[1]=Math.min(bounds[1],box[1]-12);bounds[2]=Math.max(bounds[2],box[2]+12);bounds[3]=Math.max(bounds[3],box[3]+12);continue;}
+        const m=packet.matrix??[1,0,0,1,0,0];
+        for(const [x,y] of [[local[0],local[1]],[local[2],local[1]],[local[2],local[3]],[local[0],local[3]]]){const X=m[0]*x+m[2]*y+m[4],Y=m[1]*x+m[3]*y+m[5];if(X<bounds[0])bounds[0]=X;if(X>bounds[2])bounds[2]=X;if(Y<bounds[1])bounds[1]=Y;if(Y>bounds[3])bounds[3]=Y;}
+    }
+    if(!(bounds[2]>bounds[0]&&bounds[3]>bounds[1]))return null;
+    return {packets:items.map(i=>i.packet),depth:Math.min(...items.map(i=>i.depth)),over,solid,bounds:[Math.floor(bounds[0]),Math.floor(bounds[1]),Math.ceil(bounds[2])-Math.floor(bounds[0]),Math.ceil(bounds[3])-Math.floor(bounds[1])],z0,z1};
+}
+// ----- Floor tiles -----------------------------------------------------------------------------------
+/** The side of a floor tile, in world units, and the most pixels a world unit a tile is painted at: one, so a tile holds about a megabyte. */
+const FLOOR_TILE=512,FLOOR_DENSITY=1;
+const FLOOR_BUSY=6;   // a floor of fewer shapes than this (a plain lot) is cheaper drawn than stamped
+const FLOORS=new WeakMap();let floorSerial=0;
+// A big top's kept shapes as a floor to stamp in tiles: a key for these shapes (a new one whenever they are drawn anew) and the box
+// they cover. Null for a few shapes, or any but plain shapes in the normal blend (a picture's blends would have nothing under them).
+function floorOf(packets){
+    if(FLOORS.has(packets))return FLOORS.get(packets);
+    let out=null;
+    if(packets.length>=FLOOR_BUSY&&packets.every(p=>p.type==='shape'&&p.geometry&&(p.blend??'normal')==='normal'&&!p.clips?.length)){
+        const box=[Infinity,Infinity,-Infinity,-Infinity];
+        for(const packet of packets){
+            const local=pathBounds(flattenGeometry(packet.geometry,1),(packet.material?.stroke!=null?(packet.material.stroke_width??1):0)+1);if(!local)continue;
+            const m=packet.matrix??[1,0,0,1,0,0];
+            for(const [x,y] of [[local[0],local[1]],[local[2],local[1]],[local[2],local[3]],[local[0],local[3]]]){const X=m[0]*x+m[2]*y+m[4],Y=m[1]*x+m[3]*y+m[5];if(X<box[0])box[0]=X;if(X>box[2])box[2]=X;if(Y<box[1])box[1]=Y;if(Y>box[3])box[3]=Y;}
+        }
+        if(box[2]>box[0]&&box[3]>box[1])out={key:`floor:${++floorSerial}`,box,packets};
+    }
+    FLOORS.set(packets,out);return out;
+}
+/**
+ * The tiles of a floor (a part's `floor`: its shapes, the box they cover, the plane of its top and that plane's scale `k`)
+ * that the screen's world `bounds` {left, top, right, bottom} show, each grown by `margin` world units: [{key, bounds}],
+ * a tile being the FLOOR_TILE square of the world's grid it stands in and a unit round it, cut to the floor's box.
+ */
+function floorTiles(floor,bounds,camera,margin=0){
+    // the screen's box, taken back from the plane of the floor's top to the floor's own units: p = c + (q - c) / k
+    const [cx,cy]=camera,k=floor.k,l=cx+(bounds.left-cx)/k-margin,t=cy+(bounds.top-cy)/k-margin,r=cx+(bounds.right-cx)/k+margin,b=cy+(bounds.bottom-cy)/k+margin;
+    const [x0,y0,x1,y1]=floor.box,out=[];
+    const i0=Math.floor(Math.max(l,x0)/FLOOR_TILE),i1=Math.floor(Math.min(r,x1)/FLOOR_TILE),j0=Math.floor(Math.max(t,y0)/FLOOR_TILE),j1=Math.floor(Math.min(b,y1)/FLOOR_TILE);
+    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+        // (a world unit past each side: neighbours overlap, so no hairline shows where two tiles' smoothed edges meet)
+        const a=Math.max(x0,i*FLOOR_TILE-1),c=Math.max(y0,j*FLOOR_TILE-1),w=Math.min(x1,(i+1)*FLOOR_TILE+1)-a,h=Math.min(y1,(j+1)*FLOOR_TILE+1)-c;
+        if(w>0&&h>0)out.push({key:`${floor.key}:${i},${j}`,bounds:[a,c,w,h]});
+    }
+    return out;
 }
 // One layer's top shapes, drawn where the thing stands and kept while it stands there (its place, look values, the night's shines and the weather unchanged).
 const TOPS=new keptThings();
@@ -10097,181 +10372,6 @@ function convexHull(points){
 const SHOULDERED=new WeakMap();
 /** Whether any step (in a group too) carries a `shoulder`. */
 function shouldered(steps){return steps.some(step=>step&&(step.shoulder!==undefined||(step.shape==='group'&&Array.isArray(step.steps)&&shouldered(step.steps))));}
-
-};
-__defs["src/engine/basement/rendering/paths.mjs"] = function (__exports, __req) {
-Object.defineProperties(__exports, { "flattenGeometry": { get: () => flattenGeometry, enumerable: true }, "pathBounds": { get: () => pathBounds, enumerable: true }, "fillTriangles": { get: () => fillTriangles, enumerable: true }, "dashPaths": { get: () => dashPaths, enumerable: true }, "strokeTriangles": { get: () => strokeTriangles, enumerable: true }, "MITER_LIMIT": { get: () => MITER_LIMIT, enumerable: true } });
-// ===== LV0 BASEMENT =====
-// PATHS: packet geometry turned into points and triangles, for backends that draw triangles (WebGL).
-// `flattenGeometry` follows Canvas path rules (a line with no subpath starts one, an arc joins the
-// current point with a line, `rect` is a closed subpath of its own) so a shape outlines the same in
-// every backend. `strokeTriangles` builds a stroke's outline as triangles that may overlap: the backend
-// covers each pixel once (WebGL uses the stencil), so overlaps never double the paint.
-
-const TAU = Math.PI * 2;
-/** Canvas's default miter limit: a corner sharper than this many line widths is bevelled. */
-const MITER_LIMIT = 10;
-const MAX_SEGMENTS = 1024;
-
-function arcSweep(start, end, anticlockwise) {
-    if (!anticlockwise && end - start >= TAU) return TAU;
-    if (anticlockwise && start - end >= TAU) return -TAU;
-    let sweep = (end - start) % TAU;
-    if (!anticlockwise && sweep < 0) sweep += TAU;
-    if (anticlockwise && sweep > 0) sweep -= TAU;
-    return sweep;
-}
-const arcSegments = (radius, sweep, tolerance) => {
-    if (!(radius > tolerance)) return Math.max(1, Math.ceil(Math.abs(sweep) / (Math.PI / 2)));
-    const step = 2 * Math.acos(1 - tolerance / radius);
-    return Math.min(MAX_SEGMENTS, Math.max(1, Math.ceil(Math.abs(sweep) / step)));
-};
-
-/**
- * Points of every subpath of a geometry (`rect`, `ellipse` or `path`, as packets.mjs normalizes them),
- * with curves cut into lines no farther than `tolerance` (local units) from the curve.
- * Returns [{points: [x0, y0, x1, y1, ...], closed}].
- */
-function flattenGeometry(g, tolerance = .25) {
-    const paths = []; let current = null, cx = 0, cy = 0;
-    const begin = (x, y) => { current = { points: [x, y], closed: false }; paths.push(current); cx = x; cy = y; };
-    const to = (x, y) => { if (!current) begin(x, y); else { current.points.push(x, y); cx = x; cy = y; } };
-    const close = () => { if (!current) return; current.closed = true; const [x, y] = current.points; current = null; begin(x, y); paths.pop(); current = { points: [x, y], closed: false, pending: true }; };
-    // a subpath opened by close() only counts once something is drawn from it
-    const ensure = () => { if (current?.pending) { delete current.pending; paths.push(current); } };
-    const ellipse = (x, y, rx, ry, rotation, start, end, anticlockwise, join) => {
-        const sweep = arcSweep(start, end, anticlockwise), n = arcSegments(Math.max(rx, ry), sweep, tolerance), c = Math.cos(rotation), s = Math.sin(rotation);
-        for (let i = 0; i <= n; i++) {
-            const a = start + sweep * i / n, ex = rx * Math.cos(a), ey = ry * Math.sin(a), px = x + ex * c - ey * s, py = y + ex * s + ey * c;
-            if (i === 0 && !(join && current)) begin(px, py); else to(px, py);
-        }
-    };
-    if (g.type === 'rect') {
-        const [w, h] = g.size, r = Math.min(g.radius ?? 0, w / 2, h / 2), x = -w / 2, y = -h / 2;
-        if (!(r > 0)) { begin(x, y); to(x + w, y); to(x + w, y + h); to(x, y + h); }
-        else {
-            begin(x + r, y);
-            ellipse(x + w - r, y + r, r, r, 0, -Math.PI / 2, 0, false, true); ellipse(x + w - r, y + h - r, r, r, 0, 0, Math.PI / 2, false, true);
-            ellipse(x + r, y + h - r, r, r, 0, Math.PI / 2, Math.PI, false, true); ellipse(x + r, y + r, r, r, 0, Math.PI, Math.PI * 1.5, false, true);
-        }
-        current.closed = true; return paths;
-    }
-    if (g.type === 'ellipse') { ellipse(0, 0, g.radii[0], g.radii[1], 0, 0, TAU, false, false); current.closed = true; return paths; }
-    for (const command of g.commands) {
-        const op = command[0];
-        if (op === 'move') { if (current?.pending) current = null; begin(command[1], command[2]); }
-        else if (op === 'line') { ensure(); to(command[1], command[2]); }
-        else if (op === 'close') { ensure(); close(); }
-        else if (op === 'rect') { const [, x, y, w, h] = command; if (current?.pending) current = null; begin(x, y); to(x + w, y); to(x + w, y + h); to(x, y + h); current.closed = true; current = null; begin(x, y); paths.pop(); current = { points: [x, y], closed: false, pending: true }; }
-        else if (op === 'ellipse') { ensure(); const [, x, y, rx, ry, rotation, start, end, anti] = command; ellipse(x, y, rx, ry, rotation, start, end, !!anti, true); }
-        else {
-            ensure(); if (!current) begin(command[1], command[2]);
-            const x0 = cx, y0 = cy;
-            if (op === 'quadratic') {
-                const [, qx, qy, x, y] = command, d = Math.hypot(x0 - 2 * qx + x, y0 - 2 * qy + y), n = Math.min(MAX_SEGMENTS, Math.max(1, Math.ceil(Math.sqrt(d / (8 * tolerance)))));
-                for (let i = 1; i <= n; i++) { const t = i / n, u = 1 - t; to(u * u * x0 + 2 * u * t * qx + t * t * x, u * u * y0 + 2 * u * t * qy + t * t * y); }
-            } else {
-                const [, ax, ay, bx, by, x, y] = command, d = Math.max(Math.hypot(x0 - 2 * ax + bx, y0 - 2 * ay + by), Math.hypot(ax - 2 * bx + x, ay - 2 * by + y));
-                const n = Math.min(MAX_SEGMENTS, Math.max(1, Math.ceil(Math.sqrt(.75 * d / tolerance))));
-                for (let i = 1; i <= n; i++) { const t = i / n, u = 1 - t; to(u * u * u * x0 + 3 * u * u * t * ax + 3 * u * t * t * bx + t * t * t * x, u * u * u * y0 + 3 * u * u * t * ay + 3 * u * t * t * by + t * t * t * y); }
-            }
-        }
-    }
-    return paths.filter(path => !path.pending);
-}
-
-/** The bounding box [left, top, right, bottom] of flattened subpaths, grown by `pad`. Null when empty. */
-function pathBounds(paths, pad = 0) {
-    let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
-    for (const { points } of paths) for (let i = 0; i < points.length; i += 2) { const x = points[i], y = points[i + 1]; if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y; }
-    return l <= r ? [l - pad, t - pad, r + pad, b + pad] : null;
-}
-
-/**
- * Triangles that fill subpaths by winding: a fan from each subpath's first point. Drawn into a stencil
- * (counting front faces up and back faces down, or flipping a bit for even-odd) they mark exactly the
- * filled pixels, holes and self-crossings included. Returns a Float32Array of x, y pairs.
- */
-function fillTriangles(paths) {
-    let count = 0; for (const { points } of paths) if (points.length >= 6) count += (points.length / 2 - 2) * 6;
-    const out = new Float32Array(count); let k = 0;
-    for (const { points } of paths) {
-        if (points.length < 6) continue;
-        const x0 = points[0], y0 = points[1];
-        for (let i = 2; i + 3 < points.length; i += 2) { out[k++] = x0; out[k++] = y0; out[k++] = points[i]; out[k++] = points[i + 1]; out[k++] = points[i + 2]; out[k++] = points[i + 3]; }
-    }
-    return out;
-}
-
-/** Subpaths cut into dashes along their length (`dash` lengths alternate on and off, an odd list repeats twice), starting `offset` into the pattern. */
-function dashPaths(paths, dash, offset = 0) {
-    const pattern = dash.length % 2 ? [...dash, ...dash] : dash, total = pattern.reduce((a, b) => a + b, 0);
-    if (!(total > 0)) return paths;
-    const out = [];
-    for (const { points, closed } of paths) {
-        const p = closed ? [...points, points[0], points[1]] : points;
-        let phase = ((offset % total) + total) % total, index = 0;
-        while (phase >= pattern[index]) { phase -= pattern[index]; index = (index + 1) % pattern.length; }
-        let left = pattern[index] - phase, on = index % 2 === 0, piece = on ? [p[0], p[1]] : null;
-        for (let i = 0; i + 3 < p.length; i += 2) {
-            let ax = p[i], ay = p[i + 1]; const bx = p[i + 2], by = p[i + 3]; let length = Math.hypot(bx - ax, by - ay);
-            while (length > left) {
-                const k = left / length; ax += (bx - ax) * k; ay += (by - ay) * k; length -= left;
-                if (on) { piece.push(ax, ay); out.push({ points: piece, closed: false }); piece = null; } else piece = [ax, ay];
-                on = !on; index = (index + 1) % pattern.length; left = pattern[index];
-            }
-            left -= length; if (on) piece.push(bx, by);
-        }
-        if (on && piece && piece.length >= 4) out.push({ points: piece, closed: false });
-    }
-    return out;
-}
-
-/**
- * A stroke `width` wide along each subpath as triangles (x, y pairs), with Canvas's caps
- * (`butt`, `round`, `square`) and joins (`miter` up to MITER_LIMIT, `bevel`, `round`).
- * Triangles overlap at joins; draw them so each pixel is covered once.
- */
-function strokeTriangles(paths, { width = 1, line_cap = 'butt', line_join = 'miter', tolerance = .25 } = {}) {
-    const out = [], hw = width / 2;
-    const tri = (ax, ay, bx, by, cx, cy) => out.push(ax, ay, bx, by, cx, cy);
-    const disc = (x, y) => { const n = Math.max(8, arcSegments(hw, TAU, tolerance)); let px = x + hw, py = y; for (let i = 1; i <= n; i++) { const a = TAU * i / n, qx = x + hw * Math.cos(a), qy = y + hw * Math.sin(a); tri(x, y, px, py, qx, qy); px = qx; py = qy; } };
-    for (const path of paths) {
-        const p = [], src = path.points;
-        for (let i = 0; i < src.length; i += 2) if (!p.length || src[i] !== p[p.length - 2] || src[i + 1] !== p[p.length - 1]) p.push(src[i], src[i + 1]);
-        let closed = path.closed;
-        if (closed && p.length >= 4 && p[0] === p[p.length - 2] && p[1] === p[p.length - 1]) p.length -= 2;
-        const n = p.length / 2; if (n < 2) continue; if (n === 2) closed = false;
-        const segments = closed ? n : n - 1, dirs = [];
-        for (let i = 0; i < segments; i++) { const ax = p[i * 2], ay = p[i * 2 + 1], j = (i + 1) % n, bx = p[j * 2], by = p[j * 2 + 1], l = Math.hypot(bx - ax, by - ay); dirs.push((bx - ax) / l, (by - ay) / l); }
-        for (let i = 0; i < segments; i++) {
-            const ax = p[i * 2], ay = p[i * 2 + 1], j = (i + 1) % n, bx = p[j * 2], by = p[j * 2 + 1], nx = -dirs[i * 2 + 1] * hw, ny = dirs[i * 2] * hw;
-            tri(ax + nx, ay + ny, ax - nx, ay - ny, bx + nx, by + ny); tri(ax - nx, ay - ny, bx - nx, by - ny, bx + nx, by + ny);
-        }
-        const first = closed ? 0 : 1, last = closed ? n : n - 1;
-        for (let v = first; v < last; v++) {
-            const x = p[v * 2], y = p[v * 2 + 1], a = (v - 1 + segments) % segments, b = v % segments;
-            const d0x = dirs[a * 2], d0y = dirs[a * 2 + 1], d1x = dirs[b * 2], d1y = dirs[b * 2 + 1], cross = d0x * d1y - d0y * d1x, dot = d0x * d1x + d0y * d1y;
-            if (Math.abs(cross) < 1e-9 && dot > 0) continue;
-            if (line_join === 'round') { disc(x, y); continue; }
-            const side = cross > 0 ? -1 : 1, n0x = -d0y * hw * side, n0y = d0x * hw * side, n1x = -d1y * hw * side, n1y = d1x * hw * side;
-            tri(x, y, x + n0x, y + n0y, x + n1x, y + n1y);
-            if (line_join === 'miter') {
-                const mx = n0x + n1x, my = n0y + n1y, ml = Math.hypot(mx, my); if (ml < 1e-9) continue;
-                const cosHalf = (mx * n0x + my * n0y) / (ml * hw); if (!(cosHalf > 1 / MITER_LIMIT)) continue;   // the miter is longer than the limit: bevel
-                const k = hw / cosHalf / ml, tx = x + mx * k, ty = y + my * k;
-                tri(x + n0x, y + n0y, tx, ty, x + n1x, y + n1y);
-            }
-        }
-        if (!closed && line_cap !== 'butt') for (const [v, dir] of [[0, -1], [n - 1, 1]]) {
-            const x = p[v * 2], y = p[v * 2 + 1], s = v === 0 ? 0 : segments - 1, dx = dirs[s * 2] * dir, dy = dirs[s * 2 + 1] * dir;
-            if (line_cap === 'round') { disc(x, y); continue; }
-            const nx = -dy * hw, ny = dx * hw, ex = x + dx * hw, ey = y + dy * hw;
-            tri(x + nx, y + ny, x - nx, y - ny, ex + nx, ey + ny); tri(x - nx, y - ny, ex - nx, ey - ny, ex + nx, ey + ny);
-        }
-    }
-    return new Float32Array(out);
-}
 
 };
 __defs["src/engine/basement/rendering/lighting.mjs"] = function (__exports, __req) {
@@ -11076,7 +11176,7 @@ const { geometry, material, requirements } = __req("src/engine/basement/renderin
 const { effect, effectStack, effectsAt, effectNeeds, effectTargets } = __req("src/engine/basement/rendering/effects.mjs");
 const { color, finite, identifier, freezeData, CAPABILITIES } = __req("src/engine/basement/rendering/values.mjs");
 const { artScene } = __req("src/engine/basement/rendering/art.mjs");
-const { drawLook, drawComponents, componentCovers, carriedLookSolid, entityLeaningView, fallen } = __req("src/engine/basement/rendering/looks.mjs");
+const { drawLook, drawComponents, componentCovers, carriedLookSolid, entityLeaningView, fallen, bodyFingerprint, bodyStamp, floorTiles, FLOOR_TILE, FLOOR_DENSITY } = __req("src/engine/basement/rendering/looks.mjs");
 const { heightView } = __req("src/engine/basement/rendering/height.mjs");
 const { occlusionOrder } = __req("src/engine/basement/rendering/depth.mjs");
 const { createLightLayerParts, entityLights, reach, lightGroupOf, groundLightPackets } = __req("src/engine/basement/rendering/lighting.mjs");
@@ -11086,6 +11186,8 @@ const { particlePackets, particleLayer } = __req("src/engine/basement/rendering/
 const LIGHT_MARGIN=1400;
 const OVER_ALL=1e9;   // the layer of what is drawn over everything in its pass (glare, particles)
 const PICK_STEPS=Object.freeze([1,.75,.5,.25,0]);   // top first: what the camera sees of a tall thing is its top
+const multiplyMatrix=(a,b)=>[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];
+const BODY_DRIFT=.75,BODY_BUILDS=4,BODY_KEPT=256;   // a stamped body: how far (world units) its top or foot may stand off before it is made again, how many are made a frame, how many are kept
 
 function normalizeResource(description){
     if(!description||typeof description!=='object')throw new TypeError('A data resource descriptor is required');
@@ -11110,7 +11212,7 @@ const methods=['initialize','resize','render','registerResource','releaseResourc
  */
 class renderSystem {
     #poses=new WeakMap();#poseSerial=0;
-    #createSurface=null;#lean=null;#still=true;#texturesPainted=0;#textures=new Map();#texturesWanted=[];#textureChain=Promise.resolve();#world;#camera;#frame=new renderFrame();#renderers=new Map();#resources=new Map();#backend=null;#backendId=null;#surface=null;
+    #createSurface=null;#lean=null;#still=true;#floorBuilds=new WeakMap();#bodies=new Map();#bodySerial=0;#bodyBuilds=0;#texturesPainted=0;#textures=new Map();#texturesWanted=[];#textureChain=Promise.resolve();#world;#camera;#frame=new renderFrame();#renderers=new Map();#resources=new Map();#backend=null;#backendId=null;#surface=null;
     #background='transparent';#effects=Object.freeze([]);#slots=new Map();#layerEffects=new Map();#collecting=false;#busy=false;#disposed=false;#generation=0;#last=null;#surfaceListeners=new Set();#frameListeners=new Set();#requirements=[];#visible=[];#over=[];#halos=new Map();#haloMemo=null;#lightsMemo=null;#clock={time:0,beat:null};#groupsOff=new Set();#shadows=null;#shadowCache=new WeakMap();
     constructor({physics_system,camera,create_surface=null}={}){if(create_surface!==null&&typeof create_surface!=='function')throw new TypeError('create_surface makes a surface for a renderer id');this.#createSurface=create_surface;if(!physics_system?.queryEntitiesInBounds||!camera?.getView)throw new TypeError('renderSystem requires native world and camera');this.#world=physics_system;this.#camera=camera;}
     get renderer_id(){return this.#backendId;}
@@ -11225,7 +11327,7 @@ class renderSystem {
     /** Draws every visible entity's look (a `drawing` asset) and its components into the open frame, at its `look.layer` and `look.depth`; a component layer's depth adds its height, so higher parts draw over lower ones. `time` (seconds of play) sets where pulsing layers are in their pulse, and with `beat` (the music's beats, audio.musicBeat(), or null) where animated lights are (setLightClock). With `weather` ({cover: {state: 0..1}, tops: {state: weather_cover id}}, the world's weather's covers: worldWeather.covers()) the covers are laid: each covered material's (`covers`) stages over its shapes, and `tops` over every walled part's top (covers.mjs). Returns how many entities it drew. */
     drawLooks(blend=1,{covers=null,time=0,beat=null,weather=null}={}){
         this.#live();if(!this.#collecting)throw new Error('Draw looks inside an open render frame');this.setLightClock({time,beat});
-        const source=this.#world.elements.asset_library,view=this.#height?new heightView({camera:this.#camera.getView(blend).position,...this.#height}):null;let drawn=0,shown=null,grounded=false;this.#over=[];this.#halos=new Map();if(covers!==null&&!(Number.isFinite(covers)))throw new TypeError('covers is the height (world units) a part stands over to cover the light under it');
+        const source=this.#world.elements.asset_library,view=this.#height?new heightView({camera:this.#camera.getView(blend).position,...this.#height}):null;let drawn=0,shown=null,grounded=false;this.#over=[];this.#bodyBuilds=0;this.#halos=new Map();if(covers!==null&&!(Number.isFinite(covers)))throw new TypeError('covers is the height (world units) a part stands over to cover the light under it');
         const profiler=this.#world.profiler?.recording?this.#world.profiler:null;
         const visible=profiler?profiler.measure('rendering.looks.visibility',()=>this.getVisibleEntities({blend},this.#visible)):this.getVisibleEntities({blend},this.#visible);
         for(const {entity} of visible){
@@ -11263,6 +11365,11 @@ class renderSystem {
                     drawn++;continue;
                 }
                 const options={joints,meshes,view,pictures:pictures&&!sample,screen,shines:night&&lit,covers:night?covers:null,time,weather,profiler};
+                // a rigid body standing still (a parked car) is one stamp of its whole look, walls and all, while it holds still
+                if(pictures&&screen&&!ring&&!sample&&look.solid_body===true){
+                    const stamped=profiler?profiler.measure('rendering.looks.stamps',()=>this.#stampBody(entity,look,source,view,blend,options,put,layer,depth)):this.#stampBody(entity,look,source,view,blend,options,put,layer,depth);
+                    if(stamped){drawn++;continue;}
+                }
                 const parts=profiler?profiler.measure('rendering.looks.components',()=>drawComponents(entity,source,blend,options)):drawComponents(entity,source,blend,options);
                 if(sample&&this.#savePose(entity,sample,parts,view,put,layer,depth)){
                     drawn++;continue;
@@ -11274,6 +11381,7 @@ class renderSystem {
                         for(const packet of part.packets){put({...packet,layer,depth:depth+part.top,solid:part.solid??null});if(packet.shine)this.#over.push({packet,over:'shine',layer,depth:depth+part.top,solid:part.solid??null});}
                         if(part.picture){const {key,bounds,matrix,build}=part.picture,gen=this.#texturesPainted;   // (a texture painted later is a new picture: the old one held its base colour)
                             put({type:'picture',picture:{key:`${key}@${gen}`,bounds,matrix,layered:true,build:()=>build().map(packet=>this.#textured(packet))},layer,depth:depth+part.top,solid:part.solid??null});}
+                        if(part.floor)this.#stampFloor(part.floor,put,ring,screen,view,layer,depth+part.top,part.solid??null);
                         for(const packet of part.tops??[])put({...packet,layer,depth:depth+part.top,solid:part.solid??null});   // (the weather's cover on its top, after the top)
                         drew=true;}
                 };
@@ -11287,6 +11395,62 @@ class renderSystem {
             if(profiler)profiler.measure('rendering.looks.effects',ground);else ground();
         }
         return drawn;
+    }
+    /**
+     * A still rigid body (`look.solid_body`: a parked car) drawn as one picture of its whole look, its walls, tops and
+     * the weather on them, painted once and stamped every frame. The first frame it is seen, or any frame what it is drawn
+     * from changes (where it stands, its look, the night, the weather), it draws the usual way; once it holds still for a
+     * frame it is stamped. A stamp is made for one camera: as the camera moves, a height z of it would lean (1 - k(z))
+     * times as far, so the stamp moves by the lean of the middle of its heights and is made again once its top or its
+     * foot would stand BODY_DRIFT units off. At most BODY_BUILDS are made a frame; one waiting its turn keeps its old stamp
+     * until it is twice that far off, then draws the usual way. Returns whether it was stamped.
+     */
+    #stampBody(entity,look,source,view,blend,options,put,layer,depth){
+        const own=entityLeaningView(view,entity,look),kept=this.#bodies.get(entity),[x,y]=entity.getRenderState(blend).position;
+        // (a body on the move, a car in traffic, is only checked for where it stands)
+        if(kept&&(kept.x!==x||kept.y!==y)){kept.x=x;kept.y=y;kept.key=null;kept.stamp=null;return false;}
+        const print=bodyFingerprint(entity,source,blend,{eye:own.eye,lean:own.lean,shines:options.shines,covers:options.covers,weather:options.weather,extra:this.#texturesPainted});
+        if(!print){this.#bodies.delete(entity);return false;}
+        if(!kept||kept.key!==print.key||kept.components!==print.components||kept.steps.length!==print.steps.length||kept.steps.some((s,i)=>s!==print.steps[i])){
+            this.#bodies.delete(entity);this.#bodies.set(entity,{x,y,key:print.key,components:print.components,steps:print.steps,stamp:null,failed:false});
+            if(this.#bodies.size>BODY_KEPT)this.#bodies.delete(this.#bodies.keys().next().value);
+            return false;
+        }
+        if(kept.failed)return false;
+        const [cx,cy]=own.camera;let stamp=kept.stamp;
+        if(stamp){const off=Math.hypot(cx-stamp.cx,cy-stamp.cy)*stamp.spread;if(off>BODY_DRIFT){if(this.#bodyBuilds<BODY_BUILDS)stamp=null;else if(off>2*BODY_DRIFT)return false;}}
+        if(!stamp){
+            if(this.#bodyBuilds>=BODY_BUILDS)return false;
+            this.#bodyBuilds++;
+            const parts=drawComponents(entity,source,blend,{...options,pictures:false,screen:{zoom:options.screen.zoom}});
+            const laid=bodyStamp(parts);if(!laid){kept.failed=true;return false;}
+            const k0=own.k(laid.z0),k1=own.k(laid.z1),packets=laid.packets;
+            stamp=kept.stamp={...laid,cx,cy,km:(k0+k1)/2,spread:Math.abs(k1-k0)/2,key:`body:${++this.#bodySerial}`,build:()=>packets.map(packet=>this.#textured(packet))};
+        }
+        const dx=(1-stamp.km)*(cx-stamp.cx),dy=(1-stamp.km)*(cy-stamp.cy),b=stamp.solid.box;
+        const solid={...stamp.solid,box:[b[0]+dx,b[1]+dy,b[2]+dx,b[3]+dy],eye:own.camera};
+        put({type:'picture',picture:{key:stamp.key,bounds:stamp.bounds,matrix:[1,0,0,1,dx,dy],temporary:true,build:stamp.build},layer,depth:depth+stamp.depth,solid});
+        for(const o of stamp.over){
+            const m=o.packet.matrix??[1,0,0,1,0,0],packet={...o.packet,matrix:[m[0],m[1],m[2],m[3],m[4]+dx,m[5]+dy]};
+            this.#over.push(o.over==='shine'?{packet,over:'shine',layer,depth:depth+o.depth,solid}:{packet,over:o.over,height:o.height,layer,depth:depth+o.depth,solid});
+        }
+        return true;
+    }
+    /**
+     * A big busy floor (a part's `floor`: a block's ground, a roof) stamped as tiles of the world's FLOOR_TILE grid, as the classic
+     * baked its ground: each tile the screen shows is painted once, at most FLOOR_DENSITY pixels a world unit, and stamped in the
+     * plane of the floor's top; the tiles half a tile past the screen's edge are painted ahead, as the frame's budget allows.
+     * Inside a halo (which gathers what it draws as shapes) the floor draws as its shapes.
+     */
+    #stampFloor(floor,put,ring,screen,view,layer,depth,solid){
+        if(ring){for(const packet of floor.packets)put({...packet,matrix:multiplyMatrix(floor.matrix,packet.matrix??[1,0,0,1,0,0]),layer,depth,solid});return;}
+        const gen=this.#texturesPainted;let build=this.#floorBuilds.get(floor.packets);
+        if(!build)this.#floorBuilds.set(floor.packets,build=()=>floor.packets.map(packet=>this.#textured(packet)));
+        const shown=new Set();
+        for(const tile of floorTiles(floor,screen.bounds,view.camera)){shown.add(tile.key);
+            put({type:'picture',picture:{key:`${tile.key}@${gen}`,bounds:tile.bounds,source:tile.bounds,matrix:floor.matrix,max_density:FLOOR_DENSITY,build},layer,depth,solid});}
+        for(const tile of floorTiles(floor,screen.bounds,view.camera,FLOOR_TILE/2))if(!shown.has(tile.key))
+            put({type:'picture',prepare:true,picture:{key:`${tile.key}@${gen}`,bounds:tile.bounds,source:tile.bounds,matrix:floor.matrix,max_density:FLOOR_DENSITY,build},layer,depth});
     }
     // Sample only opted-in background art. Stagger samples across bodies and
     // let the backend choose density independently as a following camera zooms.
@@ -11747,7 +11911,7 @@ class pictureStore {
 
 };
 __defs["src/engine/basement/rendering/canvas.mjs"] = function (__exports, __req) {
-Object.defineProperties(__exports, { "canvasRenderer": { get: () => canvasRenderer, enumerable: true }, "pictureCache": { get: () => pictureCache, enumerable: true }, "rasterizeCanvasText": { get: () => rasterizeCanvasText, enumerable: true }, "measureCanvasText": { get: () => measureCanvasText, enumerable: true } });
+Object.defineProperties(__exports, { "canvasRenderer": { get: () => canvasRenderer, enumerable: true }, "pictureDensity": { get: () => pictureDensity, enumerable: true }, "pictureCache": { get: () => pictureCache, enumerable: true }, "rasterizeCanvasText": { get: () => rasterizeCanvasText, enumerable: true }, "measureCanvasText": { get: () => measureCanvasText, enumerable: true } });
 // ===== LV0 BASEMENT =====
 const { pictureStore, pictureLimit } = __req("src/engine/basement/rendering/picture-store.mjs");
 const { renderFrame, softSteps } = __req("src/engine/basement/rendering/frame.mjs");
@@ -11942,7 +12106,7 @@ class canvasRenderer {
         const st=this.#set,alpha=draw.opacity,composite=COMPOSITE[draw.blend];
         if(st.globalAlpha!==alpha){ctx.globalAlpha=alpha;st.globalAlpha=alpha;}if(st.globalCompositeOperation!==composite){ctx.globalCompositeOperation=composite;st.globalCompositeOperation=composite;}
         if(st.filter!=='none'){ctx.filter='none';st.filter='none';}if(st.shadowColor!=='transparent'){ctx.shadowColor='transparent';st.shadowColor='transparent';}   // a stamp is not blurred or shadowed by the packet before it
-        const p=draw.picture,ask=this.#ask;ask.layer=layered;ask.key=p.key;ask.bounds=p.bounds;ask.matrix=p.matrix;ask.source=p.source;ask.layered=layered||p.layered;ask.temporary=p.temporary;ask.stamp=!draw.prepare;ask.blend=draw.blend;
+        const p=draw.picture,ask=this.#ask;ask.layer=layered;ask.key=p.key;ask.bounds=p.bounds;ask.matrix=p.matrix;ask.source=p.source;ask.layered=layered||p.layered;ask.temporary=p.temporary;ask.max_density=p.max_density??null;ask.stamp=!draw.prepare;ask.blend=draw.blend;
         if(this.#pictures.draw(ctx,ask,draw.build,phase)==='vector')this.#set={};   // the vector fallback drew packets of its own
     }
     // Hold the save/clip across adjacent packets with identical masks in identical coordinates.
@@ -12300,6 +12464,15 @@ function measureText(text,font={},{create_surface=createSurface}={}){
     return Object.freeze({width:m.width+(font.letter_spacing??0)*[...String(text)].length,ascent:m.actualBoundingBoxAscent??0,descent:m.actualBoundingBoxDescent??0});
 }
 
+/** The density (device pixels per local unit) a picture is painted at: the first of `densities` at or above `scale`, the
+ *  view's; past the last, none (it draws as vector). With `max_density`, never above it: the last of `densities` at or
+ *  under it (the first, if none is), however far the view zooms in (a floor tile, a pixel a world unit). */
+function pictureDensity(densities,scale,max_density=null){
+    const d=densities.find(x=>x>=scale-1e-9);
+    if(max_density===null||d!==undefined&&d<=max_density)return d;
+    return capDensity(densities,max_density);
+}
+function capDensity(densities,max_density){let out=densities[0];for(const d of densities)if(d<=max_density)out=d;return out;}
 const finiteOpacity=v=>{if(!(v>=0&&v<=1))throw new TypeError('A picture entry\'s opacity is in [0, 1]');return v;};
 const multiply=(a,b)=>[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];
 /**
@@ -12333,16 +12506,16 @@ class pictureCache{
      * `blend` is the blend the picture is stamped with (the context's composite, set by the caller): drawn
      * as vector, its normal packets take it, so the fallback looks the same as the stamp.
      */
-    draw(context,{key,bounds,matrix=[1,0,0,1,0,0],source=null,layered=false,layer=layered,stamp=true,temporary=false,blend=null},build,phase=null){
+    draw(context,{key,bounds,matrix=[1,0,0,1,0,0],source=null,layered=false,layer=layered,stamp=true,temporary=false,blend=null,max_density=null},build,phase=null){
         if(!context?.canvas||typeof context.getTransform!=='function')throw new TypeError('A host Canvas context is required');
         if(typeof key!=='string'||!key)throw new TypeError('A picture needs a key');
         const [bx,by,bw,bh]=bounds;if(![bx,by,bw,bh].every(Number.isFinite)||!(bw>0&&bh>0))throw new TypeError('A picture needs finite bounds');
         const t=context.getTransform(),m=multiply([t.a,t.b,t.c,t.d,t.e,t.f],matrix),scale=Math.max(Math.hypot(m[0],m[1]),Math.hypot(m[2],m[3]));
-        const density=this.#densities.find(d=>d>=scale-1e-9);
+        const wanted=this.#densities.find(d=>d>=scale-1e-9),density=pictureDensity(this.#densities,scale,max_density),capped=density!==wanted;
         const [rx,ry,rw,rh]=source??bounds;if(source&&![rx,ry,rw,rh].every(Number.isFinite))throw new TypeError('A picture source is a finite rect');
         const vector=packets=>{this.#store.fallbacks++;phase?.('rendering.backend.vector');packets??=build();if(blend)packets=packets.map(p=>(p.blend??'normal')==='normal'?{...p,blend}:p);context.save();try{context.transform(...matrix);context.beginPath();context.rect(rx,ry,rw,rh);context.clip();canvasRenderer.drawPackets(context,packets,{lend:this.#lend});}finally{context.restore();}return 'vector';};   // a picture is only its bounds, painted or not
         if(density===undefined||this.#vectors.has(key))return stamp?vector():'later';
-        const id=`${key}@${density}`;let entry=this.#store.find(id,key,this.#densities[this.#densities.indexOf(density)+1],stamp),how='stamp';
+        const id=`${key}@${density}`;let entry=this.#store.find(id,key,capped?undefined:this.#densities[this.#densities.indexOf(density)+1],stamp),how='stamp';
         if(!stamp&&entry)return 'kept';
         if(!entry){
             // A changing pose drawn early in the frame must not starve street and
@@ -12453,7 +12626,7 @@ const { GRAIN_SIZE, grainPixels, grainOffset, GLOWS, glowPlan, glowSizes, bokehP
 // the frame copied to the screen unchanged, when it was drawn off screen for a layer's grade alone
 const PASS_THROUGH=Object.freeze([effect({type:'grade'})]);
 const { flattenGeometry, fillTriangles, strokeTriangles, dashPaths } = __req("src/engine/basement/rendering/paths.mjs");
-const { rasterizeCanvasText, measureCanvasText } = __req("src/engine/basement/rendering/canvas.mjs");
+const { rasterizeCanvasText, measureCanvasText, pictureDensity } = __req("src/engine/basement/rendering/canvas.mjs");
 
 /**
  * WebGL's blend functions for each engine blend it draws exactly, as premultiplied colour
@@ -12919,7 +13092,7 @@ class webglRenderer {
         return d.build().map(description=>{const p=normalizePacket(description,{});if(p.type==='picture')throw new Error('A picture cannot hold a picture');for(const need of requirements(p,this.#descriptor))if(!WEBGL_CAPABILITIES.includes(need))throw new Error(`Renderer capability unavailable: ${need}`);return p;});
     }
     #picture(d,m,context,clips,opacity,blend,phase){
-        const p=d.picture,[bx,by,bw,bh]=p.bounds,local=multiply(m,p.matrix),density=this.#densities.find(x=>x>=scaleOf(local)-1e-9),[rx,ry,rw,rh]=p.source??p.bounds;
+        const p=d.picture,[bx,by,bw,bh]=p.bounds,local=multiply(m,p.matrix),wanted=this.#densities.find(x=>x>=scaleOf(local)-1e-9),density=pictureDensity(this.#densities,scaleOf(local),p.max_density??null),capped=density!==wanted,[rx,ry,rw,rh]=p.source??p.bounds;
         const vector=packets=>{   // drawn shape by shape, kept inside the picture's bounds (or its source), the way Canvas draws a picture it does not keep
             if(d.prepare)return;
             this.#pictures.fallbacks++;phase?.('rendering.backend.vector');
@@ -12928,7 +13101,7 @@ class webglRenderer {
             const inner={view:local,sx:1,sy:1,clips:[...clips,box],opacity,blend};this.#packets(packets,inner);
         };
         if(density===undefined||this.#vectorPictures.has(p.key))return vector();
-        const id=`${p.key}@${density}`;let entry=this.#pictures.find(id,p.key,this.#densities[this.#densities.indexOf(density)+1],!d.prepare);
+        const id=`${p.key}@${density}`;let entry=this.#pictures.find(id,p.key,capped?undefined:this.#densities[this.#densities.indexOf(density)+1],!d.prepare);
         if(!entry){
             const W=Math.ceil(bw*density),H=Math.ceil(bh*density),bytes=W*H*4;
             if(d.prepare&&!this.#pictures.canPrepare(bytes))return;
@@ -13893,7 +14066,7 @@ Object.defineProperties(__exports, {  });
 __from(__exports, __req("src/engine/basement/rendering/camera.mjs"), [["cameraSystem","cameraSystem"],["aheadOf","aheadOf"],["viewAhead","viewAhead"]]);
 __from(__exports, __req("src/engine/basement/rendering/frame.mjs"), [["renderFrame","renderFrame"]]);
 __from(__exports, __req("src/engine/basement/rendering/system.mjs"), [["renderSystem","renderSystem"]]);
-__from(__exports, __req("src/engine/basement/rendering/canvas.mjs"), [["canvasRenderer","canvasRenderer"],["pictureCache","pictureCache"]]);
+__from(__exports, __req("src/engine/basement/rendering/canvas.mjs"), [["canvasRenderer","canvasRenderer"],["pictureCache","pictureCache"],["pictureDensity","pictureDensity"]]);
 __from(__exports, __req("src/engine/basement/rendering/recording.mjs"), [["recordingRenderer","recordingRenderer"]]);
 __from(__exports, __req("src/engine/basement/rendering/webgl.mjs"), [["webglRenderer","webglRenderer"],["WEBGL_CAPABILITIES","WEBGL_CAPABILITIES"]]);
 __from(__exports, __req("src/engine/basement/rendering/values.mjs"), [["BLENDS","BLENDS"],["CAPABILITIES","CAPABILITIES"]]);
@@ -13906,7 +14079,7 @@ __from(__exports, __req("src/engine/basement/rendering/particles.mjs"), [["PARTI
 __from(__exports, __req("src/engine/basement/rendering/night.mjs"), [["NIGHT","NIGHT"],["readNight","readNight"],["nightAreas","nightAreas"]]);
 __from(__exports, __req("src/engine/basement/rendering/covers.mjs"), [["WEATHER_COVER","WEATHER_COVER"],["COVER_STEPS","COVER_STEPS"],["readWeatherCover","readWeatherCover"],["coverStep","coverStep"],["coverAmounts","coverAmounts"],["stageShown","stageShown"],["shownStages","shownStages"]]);
 __from(__exports, __req("src/engine/basement/rendering/depth.mjs"), [["depthBatches","depthBatches"],["occlusionOrder","occlusionOrder"],["canHide","canHide"]]);
-__from(__exports, __req("src/engine/basement/rendering/looks.mjs"), [["BOUNDS","BOUNDS"],["fitBounds","fitBounds"],["drawingReach","drawingReach"],["drawingOutline","drawingOutline"],["drawingEmitters","drawingEmitters"],["facadeEmitters","facadeEmitters"],["drawLook","drawLook"],["drawComponents","drawComponents"],["componentCovers","componentCovers"],["pulseAt","pulseAt"],["shownNow","shownNow"],["leaningView","leaningView"],["componentSteps","componentSteps"],["foreshorten","foreshorten"],["qualifyResource","qualifyResource"]]);
+__from(__exports, __req("src/engine/basement/rendering/looks.mjs"), [["BOUNDS","BOUNDS"],["fitBounds","fitBounds"],["drawingReach","drawingReach"],["drawingOutline","drawingOutline"],["drawingEmitters","drawingEmitters"],["facadeEmitters","facadeEmitters"],["drawLook","drawLook"],["drawComponents","drawComponents"],["componentCovers","componentCovers"],["pulseAt","pulseAt"],["shownNow","shownNow"],["leaningView","leaningView"],["componentSteps","componentSteps"],["foreshorten","foreshorten"],["qualifyResource","qualifyResource"],["FLOOR_TILE","FLOOR_TILE"],["FLOOR_DENSITY","FLOOR_DENSITY"]]);
 __from(__exports, __req("src/engine/basement/rendering/light-grid.mjs"), [["lightGridSystem","lightGridSystem"],["entityEmitters","entityEmitters"],["entityBlockers","entityBlockers"]]);
 __from(__exports, __req("src/engine/basement/rendering/reflections.mjs"), [["reflectionPass","reflectionPass"],["REFLECTION_QUALITY","REFLECTION_QUALITY"],["createReflectionMask","createReflectionMask"],["createReflectionProbes","createReflectionProbes"],["maskSteps","maskSteps"],["heightPackets","heightPackets"],["drawLightReflection","drawLightReflection"],["drawEmitterReflection","drawEmitterReflection"],["reflectionMatrix","reflectionMatrix"],["wetStep","wetStep"]]);
 
@@ -23464,7 +23637,7 @@ const RENDER_DETAILS = {
     looks: {
         visibility: 'Visibility checks', artwork: 'Entity artwork', components: 'Component assembly',
         materials: 'Materials & textures', projection: 'Height & perspective', meshes: 'Cloth & meshes',
-        effects: 'Visual effects', submission: 'Draw submission'
+        effects: 'Visual effects', submission: 'Draw submission', stamps: 'Parked car pictures'
     },
     backend: {
         setup: 'Frame & pass setup', transforms: 'Transforms', clipping: 'Clipping & masks',
