@@ -1,4 +1,5 @@
 // ===== LV0 BASEMENT =====
+import {viewAhead} from './camera.mjs';
 import {renderFrame} from './frame.mjs';
 import {geometry,material,requirements} from './packets.mjs';
 import {effect,effectStack,effectsAt,effectNeeds,effectTargets} from './effects.mjs';
@@ -37,6 +38,7 @@ const methods=['initialize','resize','render','registerResource','releaseResourc
  * host which surface is live.
  */
 export class renderSystem {
+    #poses=new WeakMap();#poseSerial=0;
     #createSurface=null;#lean=null;#still=true;#texturesPainted=0;#textures=new Map();#texturesWanted=[];#textureChain=Promise.resolve();#world;#camera;#frame=new renderFrame();#renderers=new Map();#resources=new Map();#backend=null;#backendId=null;#surface=null;
     #background='transparent';#effects=Object.freeze([]);#slots=new Map();#layerEffects=new Map();#collecting=false;#busy=false;#disposed=false;#generation=0;#last=null;#surfaceListeners=new Set();#frameListeners=new Set();#requirements=[];#visible=[];#over=[];#halos=new Map();#haloMemo=null;#lightsMemo=null;#clock={time:0,beat:null};#groupsOff=new Set();#shadows=null;#shadowCache=new WeakMap();
     constructor({physics_system,camera,create_surface=null}={}){if(create_surface!==null&&typeof create_surface!=='function')throw new TypeError('create_surface makes a surface for a renderer id');this.#createSurface=create_surface;if(!physics_system?.queryEntitiesInBounds||!camera?.getView)throw new TypeError('renderSystem requires native world and camera');this.#world=physics_system;this.#camera=camera;}
@@ -153,17 +155,27 @@ export class renderSystem {
     drawLooks(blend=1,{covers=null,time=0,beat=null,weather=null}={}){
         this.#live();if(!this.#collecting)throw new Error('Draw looks inside an open render frame');this.setLightClock({time,beat});
         const source=this.#world.elements.asset_library,view=this.#height?new heightView({camera:this.#camera.getView(blend).position,...this.#height}):null;let drawn=0,shown=null,grounded=false;this.#over=[];this.#halos=new Map();if(covers!==null&&!(Number.isFinite(covers)))throw new TypeError('covers is the height (world units) a part stands over to cover the light under it');
-        for(const {entity} of this.getVisibleEntities({blend},this.#visible)){
+        const profiler=this.#world.profiler?.recording?this.#world.profiler:null;
+        const visible=profiler?profiler.measure('rendering.looks.visibility',()=>this.getVisibleEntities({blend},this.#visible)):this.getVisibleEntities({blend},this.#visible);
+        for(const {entity} of visible){
             if(!entity)continue;
             if(!grounded&&entity.get('emission')?.ground!==undefined)grounded=true;
             const look=entity.get('look',{}),layer=look.layer??0,depth=look.depth??0;let drew=false;
-            const halo=look.halo?this.#haloOf(look.halo):null,ring=halo?this.#halos.get(halo.key)??this.#halos.set(halo.key,{effect:halo.effect,packets:[]}).get(halo.key):null;
-            const put=packet=>{this.#frame.submit(packet);if(ring)ring.packets.push(packet);};
+            const halo=look.halo?(profiler?profiler.measure('rendering.looks.effects',()=>this.#haloOf(look.halo)):this.#haloOf(look.halo)):null,ring=halo?this.#halos.get(halo.key)??this.#halos.set(halo.key,{effect:halo.effect,packets:[]}).get(halo.key):null;
+            const put=packet=>{
+                const m=packet.material;
+                const ready=profiler&&(m?.fill?.texture!==undefined||m?.stroke?.texture!==undefined)
+                    ?profiler.measure('rendering.looks.materials',()=>this.#textured(packet)):this.#textured(packet);
+                this.#frame.submit(ready);
+                if(ring)ring.packets.push(ready);
+            };
             if(entity.assets?.drawing){
                 const scene=new artScene();
-                if(drawLook(scene,entity,source,blend,{view})){
+                const drawnLook=profiler?profiler.measure('rendering.looks.artwork',()=>drawLook(scene,entity,source,blend,{view,profiler})):drawLook(scene,entity,source,blend,{view});
+                if(drawnLook){
                     const z=entity.world_elevation??0,solid=view&&entity.parent?carriedLookSolid(entity,source,blend,view):null;
-                    for(const packet of scene.finish())put(this.#textured({...packet,layer,depth:depth+z,solid}));
+                    const submit=()=>{for(const packet of scene.finish())put({...packet,layer,depth:depth+z,solid});};
+                    if(profiler)profiler.measure('rendering.looks.submission',submit);else submit();
                     drew=true;
                 }
             }
@@ -172,20 +184,75 @@ export class renderSystem {
                 const pictures=this.#still&&!!this.#backend?.capabilities.includes('picture'),screen=view?(shown??={bounds:this.#camera.getView(blend).bounds,zoom:this.#camera.getView(blend).zoom}):null;
                 const night=covers!==null&&view,lit=!this.#groupsOff.size||this.lightGroupOn(lightGroupOf(entity));
                 const meshes=this.#meshes(entity,blend);
-                for(const part of drawComponents(entity,source,blend,{joints,meshes,view,pictures,screen,shines:night&&lit,covers:night?covers:null,time,weather})){
-                    if(part.cover)this.#over.push({packet:part.cover,over:part.cover_low?'veil':'cover',height:part.peak,layer,depth:depth+part.depth,solid:part.cover_solid??null});   // (at its base, before its own: under its walls' windows and its glowing steps, over what stands lower)
-                    for(const packet of part.sides){if(packet.shine){this.#over.push({packet,over:'shine',layer,depth:depth+part.depth+packet.depth,solid:packet.solid??null});continue;}put(this.#textured({...packet,layer,depth:depth+part.depth+packet.depth}));}
-                    for(const packet of part.packets){put(this.#textured({...packet,layer,depth:depth+part.top,solid:part.solid??null}));if(packet.shine)this.#over.push({packet,over:'shine',layer,depth:depth+part.top,solid:part.solid??null});}
-                    if(part.picture){const {key,bounds,matrix,build}=part.picture,gen=this.#texturesPainted;   // (a texture painted later is a new picture: the old one held its base colour)
-                        put({type:'picture',picture:{key:`${key}@${gen}`,bounds,matrix,layered:true,build:()=>build().map(packet=>this.#textured(packet))},layer,depth:depth+part.top,solid:part.solid??null});}
-                    for(const packet of part.tops??[])put(this.#textured({...packet,layer,depth:depth+part.top,solid:part.solid??null}));   // (the weather's cover on its top, after the top)
-                    drew=true;}
+                const detail=look.pose_picture;
+                const sample=detail&&pictures&&screen&&screen.zoom<=detail.zoom&&!ring&&look.visible!==false
+                    ?this.#samplePose(entity,look,view,blend,time,!!night&&lit):null;
+                if(sample?.cached){
+                    this.#stampPose(sample.cached,sample.x,sample.y,put,layer,depth);
+                    drawn++;continue;
+                }
+                const options={joints,meshes,view,pictures:pictures&&!sample,screen,shines:night&&lit,covers:night?covers:null,time,weather,profiler};
+                const parts=profiler?profiler.measure('rendering.looks.components',()=>drawComponents(entity,source,blend,options)):drawComponents(entity,source,blend,options);
+                if(sample&&this.#savePose(entity,sample,parts,view,put,layer,depth)){
+                    drawn++;continue;
+                }
+                const submit=()=>{
+                    for(const part of parts){
+                        if(part.cover)this.#over.push({packet:part.cover,over:part.cover_low?'veil':'cover',height:part.peak,layer,depth:depth+part.depth,solid:part.cover_solid??null});   // (at its base, before its own: under its walls' windows and its glowing steps, over what stands lower)
+                        for(const packet of part.sides){if(packet.shine){this.#over.push({packet,over:'shine',layer,depth:depth+part.depth+packet.depth,solid:packet.solid??null});continue;}put({...packet,layer,depth:depth+part.depth+packet.depth});}
+                        for(const packet of part.packets){put({...packet,layer,depth:depth+part.top,solid:part.solid??null});if(packet.shine)this.#over.push({packet,over:'shine',layer,depth:depth+part.top,solid:part.solid??null});}
+                        if(part.picture){const {key,bounds,matrix,build}=part.picture,gen=this.#texturesPainted;   // (a texture painted later is a new picture: the old one held its base colour)
+                            put({type:'picture',picture:{key:`${key}@${gen}`,bounds,matrix,layered:true,build:()=>build().map(packet=>this.#textured(packet))},layer,depth:depth+part.top,solid:part.solid??null});}
+                        for(const packet of part.tops??[])put({...packet,layer,depth:depth+part.top,solid:part.solid??null});   // (the weather's cover on its top, after the top)
+                        drew=true;}
+                };
+                if(profiler)profiler.measure('rendering.looks.submission',submit);else submit();
             }
             if(drew)drawn++;
         }
         // (a ground light's colour on the floor at its layer, so whoever stands on it draws over it)
-        if(grounded)for(const l of this.groundLights(blend))for(const p of groundLightPackets([l]))this.#frame.submit({...p,layer:l.ground,depth:1e9});
+        if(grounded){
+            const ground=()=>{for(const l of this.groundLights(blend))for(const p of groundLightPackets([l]))this.#frame.submit({...p,layer:l.ground,depth:1e9});};
+            if(profiler)profiler.measure('rendering.looks.effects',ground);else ground();
+        }
         return drawn;
+    }
+    // Sample only opted-in background art. Stagger samples across bodies and
+    // let the backend choose density independently as a following camera zooms.
+    #samplePose(entity,look,view,blend,time,shines){
+        const pose=entity.getRenderState(blend),[x,y]=pose.position,[cx,cy]=view.camera;
+        if(Math.hypot(x-cx,y-cy)<=look.pose_picture.near)return null;
+        const tick=Math.floor(time*look.pose_picture.rate+(entity.body_id%13)/13);
+        const cached=this.#poses.get(entity),components=entity.get('components');
+        if(cached&&cached.tick===tick&&cached.look===look&&cached.components===components&&
+            cached.z===pose.elevation&&cached.shines===shines&&cached.eye===view.eye&&cached.lean===view.lean&&
+            Math.abs(cached.angle-pose.rotation)<.25&&Math.hypot(cx-cached.cx,cy-cached.cy)<64)return {cached,x,y};
+        return {tick,look,components,x,y,cx,cy,angle:pose.rotation,z:pose.elevation,shines,eye:view.eye,lean:view.lean};
+    }
+    #savePose(entity,sample,parts,view,put,layer,depth){
+        // Only flat, self-contained art. Walls, roof masks and textured layers
+        // must still interleave with the rest of the world.
+        if(!parts.length||parts.some(p=>p.cover||p.sides.length||p.tops?.length))return false;
+        const packets=[],lights=[];
+        for(const part of parts)for(const packet of part.packets){
+            if(packet.type!=='shape'||packet.blend!=='normal'||packet.material.fill?.texture||packet.material.stroke?.texture)return false;
+            packets.push(packet);
+            if(packet.shine)lights.push({packet,top:part.top});
+        }
+        const {x,y,look}=sample,r=look.pose_picture.radius,height=parts.at(-1).top;
+        const [u,v]=entityLeaningView(view,entity,look).at(x,y,height/2);
+        const picture={key:'pose:'+ ++this.#poseSerial,bounds:[u-r,v-r,2*r,2*r],temporary:true,build:()=>packets};
+        const saved={...sample,height,picture,lights};
+        this.#poses.set(entity,saved);this.#stampPose(saved,x,y,put,layer,depth);return true;
+    }
+    #stampPose(saved,x,y,put,layer,depth){
+        const dx=x-saved.x,dy=y-saved.y;
+        put({type:'picture',picture:{...saved.picture,matrix:[1,0,0,1,dx,dy]},layer,depth:depth+saved.height});
+        // Translate the cutouts in the darkness with the picture every frame.
+        for(const {packet,top} of saved.lights){
+            const matrix=[...packet.matrix];matrix[4]+=dx;matrix[5]+=dy;
+            this.#over.push({packet:{...packet,matrix},over:'shine',layer,depth:depth+top,solid:null});
+        }
     }
     // A look's `halo` (true, or the halo effect's changes) read once per setting: the effect and a key for its pass.
     #haloOf(halo){
@@ -328,14 +395,27 @@ export class renderSystem {
      * and the glare are laid at that strength, so a dusk can deepen into the night (0 draws nothing). Returns how
      * many lights it drew.
      */
-    drawNight({tint,lights=[],grids=[],areas=[],cuts=[],carried=true,scale=.5,soft=0,tile_size=256,margin=64,key='night',blend=1,glare=null,grade=null,amount=1}={}){
+    drawNight({tint,lights=[],grids=[],areas=[],cuts=[],carried=true,scale=.5,soft=0,tile_size=256,margin=64,key='night',blend=1,glare=null,grade=null,amount=1,phase=null}={}){
         this.#live();if(!this.#collecting)throw new Error('Draw the night inside an open render frame');
         if(!(amount>=0&&amount<=1))throw new RangeError('Night amount is 0 to 1');if(amount<.001)return 0;
-        const extent=this.#camera.getVisibleBounds({blend,margin}),all=[...(carried?this.visibleLights(blend):[]),...lights];
-        const parts=createLightLayerParts({extent,tint,areas,lights:all,grids,cuts,over:this.nightOver(),key,tile_size,view:extent});
+        const view=this.#camera.getView(blend).bounds,all=[...(carried?this.visibleLights(blend):[]),...lights];
+        phase?.('rendering.level.occlusion');
+        const over=this.nightOver();
+        phase?.('rendering.level.layer');
+        // A pan must only change which tiles we see. Snap both edges, including negative
+        // coordinates, so the final row and column also keep their full size and key.
+        const bounds=viewAhead(view,margin);
+        let extent=bounds;
+        if(tile_size){
+            const size=finite(tile_size,'tile_size',1);
+            extent={left:Math.floor(bounds.left/size)*size,top:Math.floor(bounds.top/size)*size,
+                right:Math.ceil(bounds.right/size)*size,bottom:Math.ceil(bounds.bottom/size)*size};
+        }
+        const parts=createLightLayerParts({extent,tint,areas,lights:all,grids,cuts,over,key,tile_size,view,ahead:margin,phase});
+        phase?.('rendering.level.submission');
         this.#frame.beginPass({layer:{scale,opacity:amount,grade,soft},clear_color:'transparent'});
         try{for(const part of parts)this.#frame.submit(part.picture&&!part.type?{type:'picture',...part}:part);}finally{this.#frame.endPass();}
-        if(glare){const g=readGlare(glare===true?undefined:glare);this.drawGlare({lights:all,settings:amount<1?{...g,strength:g.strength*amount}:g,carried:false,blend});}
+        if(glare){phase?.('rendering.level.glare');const g=readGlare(glare===true?undefined:glare);this.drawGlare({lights:all,settings:amount<1?{...g,strength:g.strength*amount}:g,carried:false,blend});}
         return all.length;
     }
     /**
@@ -357,12 +437,12 @@ export class renderSystem {
      * view when one is set. Particles of a `lit` look near the visible things' lights (and `lights`; `carried: false`
      * leaves the visible ones out) take the light's colour. Drawn over everything, or with the looks of things at a look's `layer`. Returns how many packets it drew.
      */
-    drawParticles({lights=[],carried=true,margin=32,blend=1}={}){
+    drawParticles({lights=[],carried=true,margin=32,blend=1,phase=null}={}){
         this.#live();if(!this.#collecting)throw new Error('Draw the particles inside an open render frame');
         const systems=this.#world.readParticleSystems?.()??[];if(!systems.some(s=>s.look&&s.count))return 0;
         const v=this.#camera.getView(blend),bounds=this.#camera.getVisibleBounds({blend,margin}),all=systems.some(s=>s.look?.lit)?[...(carried?this.visibleLights(blend):[]),...lights]:[];
         const groups=new Map();for(const s of systems){if(!s.look||!s.count)continue;const layer=particleLayer(s.look)??OVER_ALL;let group=groups.get(layer);if(!group)groups.set(layer,group=[]);group.push(s);}
-        let drawn=0;for(const [layer,group] of groups){const packets=particlePackets(group,{bounds,blend,view:this.heightViewAt(blend),camera:v.position,zoom:v.zoom,lights:all});for(const packet of packets)this.#frame.submit({...packet,layer});drawn+=packets.length;}
+        let drawn=0;for(const [layer,group] of groups){const packets=particlePackets(group,{bounds,blend,view:this.heightViewAt(blend),camera:v.position,zoom:v.zoom,lights:all,phase});for(const packet of packets)this.#frame.submit({...packet,layer});drawn+=packets.length;}
         return drawn;
     }
     /**
@@ -468,7 +548,7 @@ export class renderSystem {
                 }
             }
             const profiler = this.#world.profiler;
-            const result = profiler?.recording ? profiler.measure('rendering.backend', () => this.#backend?.render(frame)) : this.#backend?.render(frame);
+            const result = profiler?.recording ? profiler.measure('rendering.backend', () => profiler.phases(phase => this.#backend?.render(frame, phase))) : this.#backend?.render(frame);
             if(result&&typeof result.then==='function'){Promise.resolve(result).catch(()=>{});throw new TypeError('Renderer.render must be synchronous');}
             this.#last=frame;
             if(this.#backend&&this.#frameListeners.size){const event=Object.freeze({targets:Object.freeze([...new Set(frame.passes.map(pass=>pass.target_id).filter(id=>id!==null))])});for(const handler of this.#frameListeners)handler(event);}
@@ -477,6 +557,8 @@ export class renderSystem {
     }
     abortFrame(){this.#frame.abort();this.#collecting=false;}
     getFrameSnapshot(){this.#live();return this.#frame.snapshot();}
+    /** Last rendered frame's picture traffic and resident storage, when the backend reports it. */
+    getPictureStatistics(){this.#live();return this.#backend?.picture_statistics??null;}
     getStatistics(){return {...this.#frame.getStatistics(),resources:this.#resources.size,renderer_id:this.#backendId};}
     dispose(){if(this.#disposed)return;this.#disposed=true;this.#generation++;this.abortFrame();try{this.#backend?.dispose();}finally{this.#backend=null;this.#surface=null;this.#resources.clear();this.#renderers.clear();this.#surfaceListeners.clear();this.#frameListeners.clear();this.#last=null;}}
 }

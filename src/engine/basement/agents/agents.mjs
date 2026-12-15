@@ -88,6 +88,8 @@ const GRID_LANES = Object.freeze({ instances: true });
 const GRID_PEOPLE = Object.freeze({ groups: 2, skip: 0, loose: false, instances: false });
 const GRID_THINGS = Object.freeze({ groups: 1 | 8, skip: 0, loose: false, instances: false });
 const BIG = 160;                       // wider than this both ways: a building or wall, left to collision
+const QUEUE_ROWS = 2;                  // leave the pavement behind the queue open
+const CHECK_EVERY = .75;               // seconds between progress checks
 const KEEP = Object.freeze({ angle: 0, pace: 1 });
 const base = id => id.endsWith(':reverse') ? id.slice(0, -8) : id;
 
@@ -101,7 +103,7 @@ const base = id => id.endsWith(':reverse') ? id.slice(0, -8) : id;
 export class agentSystem {
     #physics; #net; #lanes = new Map(); #crossing = new Map(); #signals = new Map(); #light = new Map(); #junctions; #junction = new Map(); #spawn; #remove; #placeLook;
     #kerbReach = 0; #carOn = new Map(); #looks_in = 0; #looking = new Set();
-    #boxes = []; #near = []; #pool = new Map(); #agents = []; #time = 0; #serial = 0; #rand; #stats = { made: 0, gone: 0, released: 0, trips: 0, no_route: 0, ms: 0 };
+    #boxes = []; #near = []; #pool = new Map(); #agents = []; #time = 0; #serial = 0; #rand; #stats = { made: 0, gone: 0, released: 0, trips: 0, diversions: 0, no_route: 0, ms: 0 };
     constructor(physics, { network, profiles = {}, spawn, remove = null, place = null, ...settings } = {}) {
         if (!physics?.navigation?.roads || !physics.traffic) throw new TypeError('agentSystem needs a physicsSystem with navigation and traffic');
         if (!network?.lanes) throw new TypeError('agentSystem needs a street network (streetNetwork)');
@@ -317,8 +319,16 @@ export class agentSystem {
         const roads = this.#physics.navigation.roads, profile = a.profile, from = [...a.entity.position], [lo, hi] = this.settings.trip;
         const pool = this.#pool.get(profile.network) ?? [];
         for (let tries = 0, searches = 0; tries < 60 && searches < 3; tries++) {
-            const { points } = pool[Math.floor(this.#rand() * pool.length)], q = points[Math.floor(this.#rand() * points.length)];
+            const { points } = pool[Math.floor(this.#rand() * pool.length)];
+            // A walker may finish a trip part way along a block. Keep endpoints as candidates
+            // too, so short pavements can still satisfy the minimum trip distance.
+            let q = points[Math.floor(this.#rand() * points.length)];
+            if (!a.car && tries < 40) {
+                const k = Math.floor(this.#rand() * (points.length - 1)), u = .1 + .8 * this.#rand();
+                q = points[k].map((v, i) => v + (points[k + 1][i] - v) * u);
+            }
             const d = dist(q, from); if (d < lo || d > hi || dist(q, a.focus ?? focus) > this.settings.gone) continue;
+            if (!a.car && tries < 40 && this.#crowded(q, profile)) continue;
             searches++;
             const route = roads.findRoute({ from, to: q, profile: profile.network, near_range: 80 });
             if (!route || route.length < lo / 2) continue;
@@ -380,7 +390,31 @@ export class agentSystem {
             leg.target = [leg.to[0] - leg.uy * side, leg.to[1] + leg.ux * side];
             if (leg.ux || leg.uy) leg.crossing = this.#crossing.get(leg.lane);
         }
+        a.spot = null; a.retry = a.held = a.pass = a.sense_in = 0;
+        a.check = this.#time + CHECK_EVERY * (1 + (a.id % 8) / 8);
+        a.last = null;
         a.way = way; a.step = 0; a.state = 'walking'; return true;
+    }
+    #crowded(at, profile) {
+        return this.#physics.spatial_grid.queryRadius(at, 2 * profile.look_ahead, this.#near, GRID_PEOPLE).length >= 5;
+    }
+    // Leave by a pavement already within reach. Never send someone through a
+    // crossing to avoid a queue, or give up a walkway they have entered.
+    #divert(a) {
+        const roads = this.#physics.navigation.roads, from = a.entity.position;
+        const options = { profile: a.profile.network, near_range: Math.max(a.profile.spread, a.radius * 4) };
+        const nearby = roads.snapToLane(from, options, []);
+        for (const { lane, position } of nearby) {
+            if (this.#lanes.get(base(lane.lane_id))?.kind !== 'pavement') continue;
+            const end = lane.points.at(-1), length = dist(position, end);
+            if (length < 12 * a.radius) continue;
+            const u = .5 + .35 * this.#rand(), to = position.map((v, i) => v + u * (end[i] - v));
+            if (dist(to, a.focus) > this.settings.gone || this.#crowded(to, a.profile)) continue;
+            const route = roads.findRoute({ ...options, from, to });
+            if (!route || route.length < 5 * a.radius || route.lanes.some(id => this.#crossing.has(base(id)))) continue;
+            if (this.#walkPlan(a, route)) { this.#stats.diversions++; return true; }
+        }
+        return false;
     }
     #reserved(a, spot) {
         return this.#agents.some(o => o !== a && o.spot && dist(o.spot, spot) < a.radius + o.radius + a.profile.gap - 1e-6);
@@ -390,31 +424,57 @@ export class agentSystem {
         const { from, to, ux, uy, crossing } = leg, r = a.radius, pitch = 2 * r + a.profile.gap;
         const edge = Math.max(0, (crossing.width ?? 2 * pitch) / 2 - r);
         const columns = Math.max(1, Math.floor((edge + pitch / 2) / pitch));
-        for (let i = 0; ; i++) {
+        for (let i = 0; i < columns * QUEUE_ROWS; i++) {
             const rows = Math.floor(i / columns), back = r + 6 + rows * pitch;
             const side = Math.min(edge, (i % columns + .5) * pitch);
             const spot = [from[0] - ux * back - uy * side, from[1] - uy * back + ux * side];
-            if (this.#reserved(a, spot)) continue;
+            if (this.#reserved(a, spot) || this.#physics.spatial_grid.queryRadius(spot, r, this.#near, GRID_THINGS).length) continue;
             leg.rows = rows;
             a.spot = spot;
             leg.target = [to[0] + ux * (r + 10) - uy * side, to[1] + uy * (r + 10) + ux * side];
-            return;
+            return true;
         }
+        return false;
     }
     #walk(a, seconds) {
         const traffic = this.#physics.traffic, motor = a.entity.motor, here = a.entity.position;
         let leg = a.way[a.step];
+        if (!a.on && this.#time >= a.check) {
+            a.check = this.#time + CHECK_EVERY;
+            const stuck = a.last && dist(a.last, here) < Math.min(a.radius / 2, a.profile.speed * CHECK_EVERY / 4);
+            a.last = [...here];
+            // A walker already waiting for a signal keeps their place. Turn back
+            // earlier on a crowded approach, while there is still room to move.
+            // A corner can have several short links. Leave a moving queue
+            // alone during WALK, even if its approach is still crowded.
+            let approach = false;
+            if (!a.spot && dist(leg.to, here) < 5 * a.profile.look_ahead) {
+                for (let i = a.step; i < a.step + 4 && i < a.way.length; i++) {
+                    const crossing = a.way[i].crossing;
+                    if (!crossing) continue;
+                    approach = this.#walkLight(crossing) !== 'walk' && this.#crowded(leg.to, a.profile);
+                    break;
+                }
+            }
+            if ((approach || (stuck && (!a.spot || dist(a.spot, here) > 4))) && this.#divert(a)) leg = a.way[0];
+        }
         while (leg) {
             const next = a.way[a.step + 1];
             if (leg.crossing && !a.on) {
-                if (!a.spot) this.#queue(a, leg);
+                if (!a.spot && (this.#time < a.retry || !this.#queue(a, leg))) {
+                    if (this.#time >= a.retry) {
+                        a.retry = this.#time + CHECK_EVERY;
+                        if (this.#divert(a)) { leg = a.way[0]; continue; }
+                    }
+                    motor.setMovement([0, 0]); a.state = 'waiting'; return;
+                }
                 if (dist(here, a.spot) > 4) break;
                 // A back row moves up one place at a time. Only the front row can enter,
                 // and it checks the signal and traffic again when it gets there.
                 if (leg.rows) {
                     const pitch = 2 * a.radius + a.profile.gap;
                     const front = [a.spot[0] + leg.ux * pitch, a.spot[1] + leg.uy * pitch];
-                    if (!this.#reserved(a, front)) {
+                    if (!this.#reserved(a, front) && !this.#physics.spatial_grid.queryRadius(front, a.radius, this.#near, GRID_THINGS).length) {
                         a.spot = front; leg.rows--; a.sense_in = 0; a.pass = 0;
                         break;
                     }

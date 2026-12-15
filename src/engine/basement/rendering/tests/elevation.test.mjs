@@ -3,7 +3,7 @@
 // bone is drawn shorter but no thinner, and a pick leans like the drawing.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cameraSystem,renderSystem,recordingRenderer,drawComponents,foreshorten,drawingOutline,limb} from '../index.mjs';
+import {cameraSystem,renderSystem,recordingRenderer,heightView,fitBounds,drawComponents,foreshorten,drawingOutline,limb} from '../index.mjs';
 import {physicsSystem,readLayer} from '../../physics/index.mjs';
 
 const near=(a,b,why='')=>assert.ok(Math.abs(a-b)<1e-6,`${why} ${a} != ${b}`);
@@ -191,4 +191,91 @@ test('a facade leaves out what the screen cannot show: walls off screen, and pie
  assert.ok(near.windows<100*3,`only the windows of the stretch on screen: ${near.windows} of 300`);
  assert.equal(near.slivers,0,'a half-unit sliver is under a pixel tall here: left out');
  const close=await run([0,40],3);assert.ok(close.slivers>0,'zoomed in it is tall enough to draw');
+});
+
+test('rotated, reflected footprints have the same bounds as projecting every vertex at both heights',()=>{
+ const steps=[{shape:'rectangle',width:5,height:7,fill:'#eef'},{shape:'circle',x:16,y:-5,radius:3,fill:'#ffa'}];
+ const layer={layer:0,height:3,thickness:80,sides:'#555',steps};
+ const components=[{name:'slab',at:[2,3],rotation:.24,layers:[layer]}];
+ const entity={world_scale:[-1.5,.8,1],get:(name,fallback)=>name==='components'?components:fallback,getRenderState:()=>({position:[65,-42],rotation:.7})};
+ for(const lean of [0,1,1.6]){
+  const view=new heightView({camera:[-50,15],eye:400,lean});
+  const [part]=drawComponents(entity,null,1,{view,covers:20});
+  for(const solid of [part.solid,part.cover_solid]){
+   assert.equal(solid.hulls.length,2);
+   const points=solid.hulls.flat().flatMap(([x,y])=>[view.at(x,y,solid.z0),view.at(x,y,solid.z1)]);
+   const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+   assert.deepEqual(solid.box,[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]);
+  }
+ }
+});
+
+test('a live pose tracks edits in place, changed joint pitch, two-anchor turns and a missing mesh',()=>{
+ const steps=[
+  {shape:'polygon',points:[[0,0],[1,0],[0,1]],mesh:{name:'cloth',vertices:[0,1,2]},fill:'#456'},
+  {shape:'circle',x:1,y:0,radius:1,mesh:{name:'cloth',vertices:[3]},fill:'#321'},
+  {shape:'ellipse',x:0,y:0,radius_x:3,radius_y:1,mesh:{name:'cloth',vertices:[4,5]},fill:'#fef'}
+ ];
+ const components=[{name:'sleeve',at:[0,0],rotation:0,joint:'arm',layers:[{layer:0,height:0,thickness:2,steps}]}];
+ const entity={entity_id:'model',get:(name,fallback)=>name==='components'?components:fallback,getRenderState:()=>({position:[0,0],rotation:0})};
+ const joint={position:[10,10],rotation:0,height:35,pitch:0};
+ let world=[[10,10],[15,10],[10,15],[20,10],[25,10],[27,10]];
+ const view=new heightView({camera:[4,4],eye:300});
+ const draw=(model=entity)=>drawComponents(model,null,1,{view,joints:()=>joint,meshes:()=>world})[0];
+ const first=draw(),original=structuredClone(first);
+ assert.deepEqual(draw(),first);
+ const changed=before=>{const next=draw();assert.notDeepEqual(next,before);assert.deepEqual(next,draw({...entity}));return next;};
+ world[1][0]+=2;let part=changed(first);
+ world[3][1]+=7;part=changed(part);
+ world[4][1]--;world[5][1]++;part=changed(part);
+ joint.pitch=-.45;part=changed(part);
+ assert.ok(part.solid.z0<part.solid.z1);
+ world=null;changed(part);
+ assert.deepEqual(first,original);
+});
+
+test('near-coincident outline points still keep the last vertex at six decimals',()=>{
+ const points=[[0,0],[5,0],[5,5],[0,5],[.0000002,.0000001]];
+ const hull=fitBounds([{shape:'polygon',points}],'hull');
+ assert.deepEqual(hull.points,[[0,5],points.at(-1),[5,0],[5,5]]);
+});
+
+test('a joint keeps the ordinary height span when the wall outline has finer or rounded edges',()=>{
+ const view=new heightView({camera:[-17,30],eye:500}),values={width:48,radius:23};
+ const joint={position:[10,10],rotation:.3,height:35,pitch:0};
+ for(const shape of [
+  {shape:'rectangle',width:'$width',height:28,radius:12},
+  {shape:'ellipse',radius_x:'$radius',radius_y:13,rotation:.2},
+  {shape:'circle',radius:'$radius'}
+ ]){
+  joint.pitch=0;
+  const steps=[{shape:'group',x:50,rotation:.36,steps:[{...shape,fill:'#a22'}]}];
+  const components=[{name:'upper',at:[0,0],rotation:0,joint:'arm',layers:[{layer:0,height:0,thickness:2,steps}]}];
+  const entity={entity_id:'model',get:(name,fallback)=>({components,look:{values}}[name]??fallback),getRenderState:()=>({position:[0,0],rotation:0})};
+  const draw=()=>drawComponents(entity,null,1,{view,joints:()=>joint})[0].solid;
+  const xs=fine=>drawingOutline(steps,{values,fine})[0].points.map(p=>p[0]);
+  const ordinary=xs(false),wall=xs(true);
+  assert.notEqual(Math.max(...ordinary),Math.max(...wall),'the fixture distinguishes the two outlines');
+  const flat=draw();
+  if(shape.shape!=='rectangle')assert.equal(flat.hulls[0].length,wall.length);
+  joint.pitch=.49;
+  const raised=draw();
+  near(raised.z0,37+Math.min(...ordinary)*Math.sin(joint.pitch));
+  near(raised.z1,37+Math.max(...ordinary)*Math.sin(joint.pitch));
+ }
+});
+
+test('paired and precomputed bounds agree on covered, reversed and separate loops',()=>{
+ const view=new heightView({camera:[0,0],eye:500});
+ const draw=screen=>{
+  const steps=[{shape:'polygon',points:[[0,0],[0,10],[12,10],[12,0]],fill:'#eae'},
+   {shape:'circle',x:6,y:6,radius:2,fill:'#fff'},
+   {shape:'circle',x:13,y:5,radius:3,fill:'#88f'}];
+  const components=[{name:'lapel',at:[0,0],rotation:.1,layers:[{layer:0,height:0,thickness:3,steps}]}];
+  const entity={get:(name,fallback)=>name==='components'?components:fallback,getRenderState:()=>({position:[30,10],rotation:.5})};
+  return drawComponents(entity,null,1,{view,screen})[0].solid;
+ };
+ const paired=draw(null);
+ assert.equal(paired.hulls.length,2,'only the circle wholly within the polygon disappears');
+ assert.deepEqual(paired,draw({bounds:{left:-100,top:-100,right:100,bottom:100}}));
 });

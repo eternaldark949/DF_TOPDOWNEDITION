@@ -6,6 +6,7 @@ export class frameProfiler {
     #frames = [];
     #number = 0;
     #default_on = true;
+    #unfiltered = true;
     #until_sample = 0;
     #current = null;
     #parent = null;
@@ -36,10 +37,13 @@ export class frameProfiler {
         this.#options = { ...next, operations: { ...rules } };
         this.#frames = this.#frames.slice(-next.history_frames);
         this.#until_sample = 0;
-        this.#default_on = rules["*"] ?? Object.keys(rules).length === 0;
+        this.#unfiltered = Object.keys(rules).length === 0;
+        this.#default_on = rules["*"] ?? this.#unfiltered;
     }
 
     #selected(name) {
+        // The HUD samples everything. Skip splitting every per-layer name in that case.
+        if (this.#unfiltered) return true;
         const rules = this.#options.operations;
         if (Object.hasOwn(rules, name)) return rules[name];
         for (let i = name.lastIndexOf('.'); i > 0; i = name.lastIndexOf('.', i - 1)) {
@@ -83,12 +87,40 @@ export class frameProfiler {
             const elapsed = this.#now() - start;
             this.#parent = parent;
             if (parent) parent.children_ms += elapsed;
-            const row = this.#current[name] ??= { count: 0, total_ms: 0, self_ms: 0, peak_ms: 0 };
-            row.count++;
-            row.total_ms += elapsed;
-            row.self_ms += elapsed - span.children_ms;
-            row.peak_ms = Math.max(row.peak_ms, elapsed);
+            this.#record(name, elapsed, span.children_ms);
         }
+    }
+
+    #record(name, elapsed, children) {
+        const row = this.#current[name] ??= { count: 0, total_ms: 0, self_ms: 0, peak_ms: 0 };
+        row.count++;
+        row.total_ms += elapsed;
+        row.self_ms += elapsed - children;
+        row.peak_ms = Math.max(row.peak_ms, elapsed);
+    }
+
+    // Adjacent operations in a hot loop share a clock reading and reuse one span.
+    // A filtered phase leaves the parent's timer running, just like measure().
+    phases(run) {
+        if (!this.recording) return run(null);
+        const parent = this.#parent, span = { children_ms: 0 };
+        let previous = null, start = 0;
+        const phase = name => {
+            const next = name && this.#selected(name) ? name : null;
+            if (!previous && !next) return;
+            const now = this.#now();
+            if (previous) {
+                const elapsed = now - start;
+                if (parent) parent.children_ms += elapsed;
+                this.#record(previous, elapsed, span.children_ms);
+            }
+            previous = next;
+            start = now;
+            span.children_ms = 0;
+            this.#parent = next ? span : parent;
+        };
+        try { return run(phase); }
+        finally { phase(null); }
     }
 
     // The display reads a small aggregate without copying the entire history or

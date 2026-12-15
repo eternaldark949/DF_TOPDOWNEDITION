@@ -1,4 +1,5 @@
 // ===== LV0 BASEMENT =====
+import {pictureStore,pictureLimit} from './picture-store.mjs';
 import {renderFrame,softSteps} from './frame.mjs';
 import {BLENDS,CAPABILITIES} from './values.mjs';
 
@@ -17,6 +18,29 @@ function createSurface(width,height){
 function decodeImage(url){
     if(typeof Image==='undefined')throw new Error('Supply an image decoder on this platform');
     return new Promise((resolve,reject)=>{const image=new Image();image.crossOrigin='anonymous';image.onload=()=>resolve(image);image.onerror=()=>reject(new Error(`Cannot decode image: ${url.slice(0,100)}`));image.src=url;});
+}
+// The frame pools its packet objects, so compare the current values, never prior frame references.
+function sameValues(a,b){
+    if(a.length!==b.length)return false;
+    for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;
+    return true;
+}
+function sameMask(a,b){
+    if(a===b)return true;
+    if(a.type!==b.type)return false;
+    if(a.type==='rect')return a.radius===b.radius&&sameValues(a.size,b.size);
+    if(a.type==='ellipse')return sameValues(a.radii,b.radii);
+    if(a.commands.length!==b.commands.length)return false;
+    for(let i=0;i<a.commands.length;i++)if(!sameValues(a.commands[i],b.commands[i]))return false;
+    return true;
+}
+function sameClipRun(a,b){
+    if(a.space!==b.space||a.clips.length!==b.clips.length||!sameValues(a.transform,b.transform))return false;
+    for(let i=0;i<a.clips.length;i++){
+        const x=a.clips[i],y=b.clips[i];
+        if(x.rule!==y.rule||x.geometry_id!==y.geometry_id||!sameValues(x.transform,y.transform)||!sameMask(x.geometry,y.geometry))return false;
+    }
+    return true;
 }
 function buildPath(target,g){
     target.beginPath?.();
@@ -96,6 +120,7 @@ export class canvasRenderer {
         }finally{close();}
         return count;
     }
+    get picture_statistics(){return this.#pictures.statistics;}
     get capabilities(){return capabilities;}
     /** One line of text's width, ascent and descent, as this backend draws it. */
     measureText(text,font={}){return measureText(text,font,{create_surface:this.#createSurface});}
@@ -152,29 +177,53 @@ export class canvasRenderer {
     #geometry(id,inline){return id?this.#resources.get(id):{descriptor:{geometry:inline},path:null};}
     #shape(ctx,entry,m){
         const g=entry.descriptor.geometry,rule=g.fill_rule??'nonzero';
+        // A strip of texture can carry thousands of single rectangle paths.
+        // Leave strokes and compound paths to the usual winding and path rules.
+        if(!entry.path&&g.type==='path'&&g.commands.length===1&&m.fill!==null&&m.stroke===null){
+            const c=g.commands[0];
+            if(c[0]==='rect'&&c[3]&&c[4]){ctx.fillRect(c[1],c[2],c[3],c[4]);return;}
+        }
         if(!entry.path)buildPath(ctx,g);
         if(m.fill!==null)entry.path?ctx.fill(entry.path,rule):ctx.fill(rule);
         if(m.stroke!==null&&m.stroke_width>0)entry.path?ctx.stroke(entry.path):ctx.stroke();
     }
     // A picture stamped from the cache under the packet's transform; inside a layer its own base comes with it.
-    #picture(ctx,draw,layered){
+    #picture(ctx,draw,layered,phase){
         const st=this.#set,alpha=draw.opacity,composite=COMPOSITE[draw.blend];
         if(st.globalAlpha!==alpha){ctx.globalAlpha=alpha;st.globalAlpha=alpha;}if(st.globalCompositeOperation!==composite){ctx.globalCompositeOperation=composite;st.globalCompositeOperation=composite;}
         if(st.filter!=='none'){ctx.filter='none';st.filter='none';}if(st.shadowColor!=='transparent'){ctx.shadowColor='transparent';st.shadowColor='transparent';}   // a stamp is not blurred or shadowed by the packet before it
-        const p=draw.picture,ask=this.#ask;ask.key=p.key;ask.bounds=p.bounds;ask.matrix=p.matrix;ask.source=p.source;ask.layered=layered||p.layered;ask.stamp=!draw.prepare;ask.blend=draw.blend;
-        if(this.#pictures.draw(ctx,ask,draw.build)==='vector')this.#set={};   // the vector fallback drew packets of its own
+        const p=draw.picture,ask=this.#ask;ask.layer=layered;ask.key=p.key;ask.bounds=p.bounds;ask.matrix=p.matrix;ask.source=p.source;ask.layered=layered||p.layered;ask.temporary=p.temporary;ask.stamp=!draw.prepare;ask.blend=draw.blend;
+        if(this.#pictures.draw(ctx,ask,draw.build,phase)==='vector')this.#set={};   // the vector fallback drew packets of its own
     }
-    #draw(ctx,draw,view,sx,sy,layered=false){
-        const clipped=draw.clips.length>0;   // only a clip needs the context saved: everything else is set for each packet
-        if(clipped){ctx.save();this.#set={};}
-        try{
-            const m=draw.space==='world'?view.world_to_screen:[1,0,0,1,0,0];ctx.setTransform(m[0]*sx,m[1]*sy,m[2]*sx,m[3]*sy,m[4]*sx,m[5]*sy);ctx.transform(...draw.transform);
-            for(const clip of draw.clips){ctx.transform(...clip.transform);const entry=this.#geometry(clip.geometry_id,clip.geometry);if(entry.path)ctx.clip(entry.path,clip.rule);else{buildPath(ctx,entry.descriptor.geometry);ctx.clip(clip.rule);}ctx.transform(...clip.inverse);}
-            if(draw.type==='picture'){this.#picture(ctx,draw,layered);return;}
-            const material=draw.material_id?this.#resources.get(draw.material_id).descriptor.material:draw.material;
-            if(material.blur&&material.blur_spread[0]!==material.blur_spread[1]){this.#streak(ctx,draw,material,sx,sy);return;}
-            this.#style(ctx,material,draw,sx,sy);this.#paint2d(ctx,draw,material);
-        }finally{if(clipped){ctx.restore();this.#set={};}}
+    // Hold the save/clip across adjacent packets with identical masks in identical coordinates.
+    #drawPass(ctx,packets,view,sx,sy,layered,phase){
+        for(let i=0;i<packets.length;){
+            const draw=packets[i++];
+            if(!draw.clips.length){this.#draw(ctx,draw,view,sx,sy,layered,phase,false);continue;}
+            phase?.('rendering.backend.clipping');
+            ctx.save();this.#set={};
+            try{
+                this.#draw(ctx,draw,view,sx,sy,layered,phase,true);
+                while(i<packets.length&&sameClipRun(draw,packets[i]))this.#draw(ctx,packets[i++],view,sx,sy,layered,phase,false);
+            }finally{phase?.('rendering.backend.clipping');ctx.restore();this.#set={};}
+        }
+    }
+    #draw(ctx,draw,view,sx,sy,layered,phase,applyClips){
+        phase?.('rendering.backend.transforms');
+        const m=draw.space==='world'?view.world_to_screen:[1,0,0,1,0,0];ctx.setTransform(m[0]*sx,m[1]*sy,m[2]*sx,m[3]*sy,m[4]*sx,m[5]*sy);ctx.transform(...draw.transform);
+        if(applyClips)phase?.('rendering.backend.clipping');
+        if(applyClips)for(const clip of draw.clips){ctx.transform(...clip.transform);const entry=this.#geometry(clip.geometry_id,clip.geometry);if(entry.path)ctx.clip(entry.path,clip.rule);else{buildPath(ctx,entry.descriptor.geometry);ctx.clip(clip.rule);}ctx.transform(...clip.inverse);}
+        if(draw.type==='picture'){phase?.('rendering.backend.pictures');this.#picture(ctx,draw,layered,phase);return;}
+        const material=draw.material_id?this.#resources.get(draw.material_id).descriptor.material:draw.material;
+        // Canvas applies a shadow or blur during the paint itself. Charge the whole
+        // affected draw to this row so it does not also appear under shapes.
+        if(material.blur||material.shadow)phase?.('rendering.backend.soft');
+        if(material.blur&&material.blur_spread[0]!==material.blur_spread[1]){this.#streak(ctx,draw,material,sx,sy);return;}
+        const plain=phase&&!material.blur&&!material.shadow;
+        if(plain)phase('rendering.backend.styles');
+        this.#style(ctx,material,draw,sx,sy);
+        if(plain)phase(draw.type==='shape'?'rendering.backend.shapes':draw.type==='sprite'?'rendering.backend.sprites':'rendering.backend.text');
+        this.#paint2d(ctx,draw,material);
     }
     // A sprite's own pixels on a surface, painted once per data array.
     #inlined=new WeakMap();
@@ -236,28 +285,39 @@ export class canvasRenderer {
         const W=Math.ceil(Math.max(w,sc?.[0].surface.width??0)/256)*256,H=Math.ceil(Math.max(h,sc?.[0].surface.height??0)/256)*256;
         this.#scratch=[0,1].map(()=>{const surface=this.#createSurface(W,H),context=surface.getContext('2d');if(!context)throw new Error('Scratch surface unavailable');return {surface,context};});return this.#scratch;
     }
-    render(frame){
+    render(frame,phase=null){
+        phase?.('rendering.backend.setup');
         this.#live();
         if(frame.format_version!==1)throw new TypeError('Unsupported render frame version');
         this.#pictures.beginFrame();
         const main={surface:this.#surface,context:this.#context},find=id=>id===null?main:this.#resources.get(id);
         for(const pass of frame.passes){
+            phase?.('rendering.backend.setup');
             const layer=pass.layer,into=layer?find(layer.into):null,target=layer?this.#layerOver(into.surface,layer.scale):find(pass.target_id),ctx=target.context;
             const sx=target.surface.width/pass.viewport.width,sy=target.surface.height/pass.viewport.height;
             ctx.save();this.#set={};
             try{
                 if(pass.clear_color!==false||layer){ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.shadowColor='transparent';ctx.shadowBlur=0;ctx.filter='none';ctx.clearRect(0,0,target.surface.width,target.surface.height);if(pass.clear_color!==false){ctx.fillStyle=pass.clear_color;ctx.fillRect(0,0,target.surface.width,target.surface.height);}}
-                for(const draw of pass.packets)this.#draw(ctx,draw,frame.view,sx,sy,!!layer);
+                this.#drawPass(ctx,pass.packets,frame.view,sx,sy,!!layer,phase);
+                phase?.(null);
             }finally{ctx.restore();this.#set={};}
             if(layer){
-                if(layer.effects.length)this.#applyEffects(target,layer.effects,sx,false,layer.effects.every(e=>e.type==='halo')?this.#region(pass.packets,frame.view,sx,sy):null);
+                if(layer.effects.length)this.#applyEffects(target,layer.effects,sx,false,layer.effects.every(e=>e.type==='halo')?this.#region(pass.packets,frame.view,sx,sy):null,phase);
+                phase?.('rendering.backend.composite');
                 const out=into.context;out.save();
-                try{out.setTransform(1,0,0,1,0,0);out.globalAlpha=layer.opacity;out.globalCompositeOperation=COMPOSITE[layer.blend];out.shadowColor='transparent';out.shadowBlur=0;out.filter='none';out.imageSmoothingEnabled=true;const soft=layer.soft>0?this.#soften(target.surface,layer.soft):null;if(soft)out.drawImage(soft.surface,soft.pad,soft.pad,soft.width,soft.height,0,0,into.surface.width,into.surface.height);else out.drawImage(target.surface,0,0,into.surface.width,into.surface.height);}
+                try{out.setTransform(1,0,0,1,0,0);out.globalAlpha=layer.opacity;out.globalCompositeOperation=COMPOSITE[layer.blend];out.shadowColor='transparent';out.shadowBlur=0;out.filter='none';out.imageSmoothingEnabled=true;
+                    if(layer.soft>0)phase?.('rendering.backend.soften');
+                    const soft=layer.soft>0?this.#soften(target.surface,layer.soft):null;
+                    if(soft)phase?.('rendering.backend.composite');
+                    if(soft)out.drawImage(soft.surface,soft.pad,soft.pad,soft.width,soft.height,0,0,into.surface.width,into.surface.height);else out.drawImage(target.surface,0,0,into.surface.width,into.surface.height);}
                 finally{out.restore();}
-                if(layer.grade)this.#gradeUnder(into,target.surface,layer.grade,layer.opacity,sx,into===main&&opaqueFrame(frame));
+                if(layer.grade){
+                    phase?.('rendering.backend.grade');
+                    this.#gradeUnder(into,target.surface,layer.grade,layer.opacity,sx,into===main&&opaqueFrame(frame));
+                }
             }
         }
-        if(frame.effects?.length)this.#applyEffects(main,frame.effects,main.surface.width/frame.view.width,opaqueFrame(frame));
+        if(frame.effects?.length)this.#applyEffects(main,frame.effects,main.surface.width/frame.view.width,opaqueFrame(frame),null,phase);
         this.#frames++;
     }
     #frames=0;#copy=null;#grain=null;#glows=new Map();#graded=null;
@@ -327,6 +387,15 @@ export class canvasRenderer {
     // number) blur by about sigma and leave the layer where it was. A filter's blur cost six times as much in software.
     // Returns the padded blurred surface, its padding and the layer's size.
     #soften(from,sigma){
+        // For the common one-pixel diffusion on a large layer, average 2x2 blocks
+        // and interpolate back during the existing composite. Keep the grade mask
+        // at full layer resolution. Other radii still use the padded kernel.
+        if(sigma===1&&from.width*from.height>=256*256){
+            const width=Math.ceil(from.width/2),height=Math.ceil(from.height/2);
+            const half=this.#glowSurface('soft_half',width,height);
+            half.context.imageSmoothingEnabled=true;half.context.drawImage(from,0,0,width,height);
+            return {surface:half.surface,pad:0,width,height};
+        }
         const w=from.width,h=from.height,n=softSteps(sigma),p=2,W=w+2*p,H=h+2*p,surfaces=[this.#glowSurface('soft_pad',W,H),this.#glowSurface('soft',W,H)],pc=surfaces[0].context;
         pc.imageSmoothingEnabled=false;pc.drawImage(from,p,p);
         for(const [sx0,sy0,sw,sh,dx,dy,dw,dh] of [[0,0,1,h,0,p,p,h],[w-1,0,1,h,w+p,p,p,h],[0,0,w,1,p,0,w,p],[0,h-1,w,1,p,h+p,w,p],[0,0,1,1,0,0,p,p],[w-1,0,1,1,w+p,0,p,p],[0,h-1,1,1,0,h+p,p,p],[w-1,h-1,1,1,w+p,h+p,p,p]])pc.drawImage(from,sx0,sy0,sw,sh,dx,dy,dw,dh);
@@ -338,11 +407,29 @@ export class canvasRenderer {
         const W=surface.width,H=surface.height,plan=glowPlan(e,sx),sizes=glowSizes(W,H,plan.levels),levels=[null],[r,g,b]=readColor(plan.color),tinted=r<1||g<1||b<1;
         for(let l=1;l<=plan.levels;l++){
             const [w,h]=sizes[l],s=this.#glowSurface(`level${l}`,w,h),c=s.context;
-            if(l===1){c.filter=thresholdFilter(plan.threshold);c.drawImage(surface,0,0,w,h);c.filter='none';
+            if(l===1){
+                // Bound the filter's input as well as its output. The threshold
+                // still reads the first half-size image, before any wider spreads.
+                let input=surface;
+                if(opaque&&e.type==='bloom'&&W*H>=512*512){
+                    const half=this.#glowSurface('bloom_input',w,h);
+                    half.context.drawImage(surface,0,0,w,h);input=half.surface;
+                }
+                c.filter=thresholdFilter(plan.threshold);c.drawImage(input,0,0,w,h);c.filter='none';
                 if(tinted){const shape=opaque?null:this.#glowSurface('shape',w,h);if(shape)shape.context.drawImage(s.surface,0,0);
                     c.globalCompositeOperation='multiply';c.fillStyle=`rgb(${Math.round(r*255)},${Math.round(g*255)},${Math.round(b*255)})`;c.fillRect(0,0,w,h);if(shape){c.globalCompositeOperation='destination-in';c.drawImage(shape.surface,0,0);}c.globalCompositeOperation='source-over';}}
             else c.drawImage(levels[l-1].surface,0,0,w,h);
             levels.push(s);
+        }
+        // Wide bloom can reuse the next smaller bright image. Halving and stretching it back
+        // adds about one pixel of variance per axis. Subtract that before halving the blur radius,
+        // keeping at least 1.25 pixels of blur there so small lights still spread smoothly.
+        if(opaque&&e.type==='bloom'&&plan.sum<plan.levels&&plan.spreads[0].sigma**2>=1+4*1.25**2){
+            for(const sp of plan.spreads)if(sp.level<plan.levels){
+                sp.level++;
+                sp.sigma=Math.sqrt(sp.sigma**2-1)/2;
+            }
+            plan.sum=plan.spreads[0].level;
         }
         const spreads=plan.spreads.map((sp,i)=>{
             const [w,h]=sizes[sp.level],from=levels[sp.level].surface,o=this.#glowSurface(`spread${i}`,w,h),c=o.context;
@@ -398,11 +485,12 @@ export class canvasRenderer {
         c.context.setTransform(1,0,0,1,0,0);c.context.globalAlpha=1;c.context.globalCompositeOperation='copy';c.context.filter='none';c.context.drawImage(surface,0,0);return c.surface;
     }
     /** A surface's image changed in place by each effect in turn (see effects.mjs); `sx` is its pixels per pass unit. */
-    #applyEffects({surface,context:ctx},stack,sx,opaque=false,region=null){
+    #applyEffects({surface,context:ctx},stack,sx,opaque=false,region=null,phase=null){
         const W=surface.width,H=surface.height;
         ctx.save();
         try{
             for(const e of stack){
+                phase?.('rendering.backend.effect_'+e.type);
                 ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.filter='none';ctx.shadowColor='transparent';ctx.shadowBlur=0;ctx.imageSmoothingEnabled=true;
                 if(e.type==='grade'){
                     const filter=[e.exposure?`brightness(${2**e.exposure})`:'',e.contrast!==1?`contrast(${e.contrast})`:'',e.saturation!==1?`saturate(${e.saturation})`:''].filter(Boolean).join(' ');
@@ -473,21 +561,21 @@ const multiply=(a,b)=>[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[
  * spends at most `budget_ms` a frame (`beginFrame()`); a picture waiting its turn draws as vector (a tile, given
  * a `source`, is painted at once instead: as vector it would draw the whole picture), as
  * does one with a blend other than normal (a picture's own blend has nothing under it to work on).
- * The least recently stamped pictures go first when `max_bytes` would be passed. The key must name
+ * When `max_bytes` is reached, evict stale pictures before active art. The key must name
  * everything the picture shows: the cache never looks inside `build`. A `layered` picture paints its own
  * base first, so its blends work on that and it is cached too (a light layer's dark with its cuts).
  */
 export class pictureCache{
-    #entries=new Map();#bytes=0;#spent=0;#max_bytes;#budget_ms;#densities;#create_surface;#now;#lend;
-    constructor({max_bytes=48*1048576,budget_ms=3,densities=[1,1.5,2,3,4],create_surface=createSurface,now=()=>performance.now(),lend=null}={}){
+    #store;#vectors=new Set();#spent=0;#temporarySpent=0;#budget_ms;#densities;#create_surface;#now;#lend;
+    constructor({max_bytes=pictureLimit(),budget_ms=3,densities=[.25,.5,1,1.5,2,3,4],create_surface=createSurface,now=()=>performance.now(),lend=null}={}){
         this.#lend=lend;   // a renderer's images, for patterns inside a picture
         if(!(max_bytes>0)||!(budget_ms>=0))throw new TypeError('A picture cache needs a memory budget and a time budget');
         if(!Array.isArray(densities)||!densities.length||densities.some((d,i)=>!(d>0)||(i&&d<=densities[i-1])))throw new TypeError('Densities must rise');
-        this.#max_bytes=max_bytes;this.#budget_ms=budget_ms;this.#densities=[...densities];this.#create_surface=create_surface;this.#now=now;
+        this.#store=new pictureStore(max_bytes,surface=>{surface.width=0;surface.height=0;});this.#budget_ms=budget_ms;this.#densities=[...densities];this.#create_surface=create_surface;this.#now=now;
     }
     /** A fresh painting budget, once a frame. */
-    beginFrame(){this.#spent=0;}
-    get statistics(){return Object.freeze({pictures:[...this.#entries.values()].filter(e=>e.surface).length,bytes:this.#bytes});}
+    beginFrame(){this.#spent=this.#temporarySpent=0;this.#store.beginFrame();}
+    get statistics(){return this.#store.statistics;}
     /**
      * Draws the picture; returns how: 'stamp' (from the cache), 'paint' (painted now, then stamped) or 'vector'.
      * With `stamp: false` it only paints the picture ahead of need, if the frame's budget allows ('paint'),
@@ -495,41 +583,45 @@ export class pictureCache{
      * `blend` is the blend the picture is stamped with (the context's composite, set by the caller): drawn
      * as vector, its normal packets take it, so the fallback looks the same as the stamp.
      */
-    draw(context,{key,bounds,matrix=[1,0,0,1,0,0],source=null,layered=false,stamp=true,blend=null},build){
+    draw(context,{key,bounds,matrix=[1,0,0,1,0,0],source=null,layered=false,layer=layered,stamp=true,temporary=false,blend=null},build,phase=null){
         if(!context?.canvas||typeof context.getTransform!=='function')throw new TypeError('A host Canvas context is required');
         if(typeof key!=='string'||!key)throw new TypeError('A picture needs a key');
         const [bx,by,bw,bh]=bounds;if(![bx,by,bw,bh].every(Number.isFinite)||!(bw>0&&bh>0))throw new TypeError('A picture needs finite bounds');
         const t=context.getTransform(),m=multiply([t.a,t.b,t.c,t.d,t.e,t.f],matrix),scale=Math.max(Math.hypot(m[0],m[1]),Math.hypot(m[2],m[3]));
         const density=this.#densities.find(d=>d>=scale-1e-9);
         const [rx,ry,rw,rh]=source??bounds;if(source&&![rx,ry,rw,rh].every(Number.isFinite))throw new TypeError('A picture source is a finite rect');
-        const vector=packets=>{packets??=build();if(blend)packets=packets.map(p=>(p.blend??'normal')==='normal'?{...p,blend}:p);context.save();try{context.transform(...matrix);context.beginPath();context.rect(rx,ry,rw,rh);context.clip();canvasRenderer.drawPackets(context,packets,{lend:this.#lend});}finally{context.restore();}return 'vector';};   // a picture is only its bounds, painted or not
-        if(density===undefined||this.#entries.get(key)?.vector)return stamp?vector():'later';
-        const id=`${key}@${density}`;let entry=this.#entries.get(id),how='stamp';
-        if(!stamp&&entry){this.#entries.delete(id);this.#entries.set(id,entry);return 'kept';}
+        const vector=packets=>{this.#store.fallbacks++;phase?.('rendering.backend.vector');packets??=build();if(blend)packets=packets.map(p=>(p.blend??'normal')==='normal'?{...p,blend}:p);context.save();try{context.transform(...matrix);context.beginPath();context.rect(rx,ry,rw,rh);context.clip();canvasRenderer.drawPackets(context,packets,{lend:this.#lend});}finally{context.restore();}return 'vector';};   // a picture is only its bounds, painted or not
+        if(density===undefined||this.#vectors.has(key))return stamp?vector():'later';
+        const id=`${key}@${density}`;let entry=this.#store.find(id,key,this.#densities[this.#densities.indexOf(density)+1],stamp),how='stamp';
+        if(!stamp&&entry)return 'kept';
         if(!entry){
-            if(this.#spent>=this.#budget_ms&&!(stamp&&source))return stamp?vector():'later';   // a tile waits for nothing: as vector it would draw the whole picture, clipped, which costs more than painting it
-            const t0=this.#now(),packets=build();
-            if(!layered&&packets.some(p=>(p.blend??'normal')!=='normal')){this.#entries.set(key,{vector:true,bytes:0});return stamp?vector(packets):'later';}
+            // A changing pose drawn early in the frame must not starve street and
+            // lighting tiles. Give transient paint a separate, smaller time slice.
+            const spent=temporary?this.#temporarySpent*3:this.#spent;
+            if(spent>=this.#budget_ms&&!(stamp&&source))return stamp?vector():'later';   // a tile waits for nothing: as vector it would draw the whole picture, clipped, which costs more than painting it
             const W=Math.ceil(bw*density),H=Math.ceil(bh*density),bytes=W*H*4;
-            if(bytes>this.#max_bytes)return stamp?vector(packets):'later';
-            this.#evict(bytes);
+            if(!stamp&&!this.#store.canPrepare(bytes))return 'later';
+            phase?.('rendering.backend.build');
+            const t0=this.#now(),packets=build();
+            if(!layered&&packets.some(p=>(p.blend??'normal')!=='normal')){this.#vectors.add(key);return stamp?vector(packets):'later';}
+            if(!this.#store.reserve(bytes,layer,stamp))return stamp?vector(packets):'later';
             const surface=this.#create_surface(W,H),ctx=surface.getContext('2d');if(!ctx)throw new Error('Picture surface unavailable');
             ctx.setTransform(W/bw,0,0,H/bh,-bx*W/bw,-by*H/bh);canvasRenderer.drawPackets(ctx,packets,{lend:this.#lend});
-            entry={surface,bytes};this.#bytes+=bytes;this.#spent+=this.#now()-t0;how='paint';
-        }else this.#entries.delete(id);
-        this.#entries.set(id,entry);
+            entry=this.#store.keep(id,surface,bytes,layer,stamp,packets,temporary);
+            if(temporary)this.#temporarySpent+=this.#now()-t0;else this.#spent+=this.#now()-t0;
+            how='paint';
+            phase?.('rendering.backend.pictures');
+        }
         if(!stamp)return how;
         context.setTransform(m[0],m[1],m[2],m[3],m[4],m[5]);   // the stamp changes only the transform, so put it back rather than save the whole state
         try{
-            if(!source)context.drawImage(entry.surface,bx,by,bw,bh);
-            else{const sx=entry.surface.width/bw,sy=entry.surface.height/bh,x0=Math.max(rx,bx),y0=Math.max(ry,by),x1=Math.min(rx+rw,bx+bw),y1=Math.min(ry+rh,by+bh);if(x1>x0&&y1>y0)context.drawImage(entry.surface,(x0-bx)*sx,(y0-by)*sy,(x1-x0)*sx,(y1-y0)*sy,x0,y0,x1-x0,y1-y0);}
+            if(!source)context.drawImage(entry.image,bx,by,bw,bh);
+            else{const sx=entry.image.width/bw,sy=entry.image.height/bh,x0=Math.max(rx,bx),y0=Math.max(ry,by),x1=Math.min(rx+rw,bx+bw),y1=Math.min(ry+rh,by+bh);if(x1>x0&&y1>y0)context.drawImage(entry.image,(x0-bx)*sx,(y0-by)*sy,(x1-x0)*sx,(y1-y0)*sy,x0,y0,x1-x0,y1-y0);}
         }finally{context.setTransform(t);}
         return how;
     }
-    #evict(bytes){for(const [id,entry]of this.#entries){if(this.#bytes+bytes<=this.#max_bytes)break;if(entry.surface){this.#free(entry);this.#entries.delete(id);}}}
-    #free(entry){this.#bytes-=entry.bytes;entry.surface.width=0;entry.surface.height=0;}
     /** Lets go of every picture whose key starts with `prefix` (all of them without one). */
-    release(prefix=''){for(const [id,entry]of [...this.#entries])if(id.startsWith(prefix)){if(entry.surface)this.#free(entry);this.#entries.delete(id);}}
+    release(prefix=''){this.#store.release(prefix);for(const key of this.#vectors)if(key.startsWith(prefix))this.#vectors.delete(key);}
     clear(){this.release();}
 }
 

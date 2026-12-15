@@ -15,6 +15,18 @@ test('settings: cell 16 or 32, a region may override, unknown fields refused', (
     assert.throws(()=>readLightGrid({cell:8}));assert.throws(()=>readLightGrid({blur:2}));assert.throws(()=>readLightGrid({regions:{'0,0':{size:1}}}));
 });
 
+test('live light culling keeps the radius at all four edges and leaves the full mover set intact',()=>{
+    const grid=new lightGridSystem();
+    const points=[[-10,50],[110,50],[50,-10],[50,110],[0,50],[111,50],[50,-11]];
+    grid.setMovers([{id:1,live:true,emitters:points.map(([x,y])=>({bounds:[x-2,y-1,x+2,y+1],reach:20,color:'#ffffff',strength:1}))}]);
+    const view={left:0,top:0,right:100,bottom:100},all=grid.liveLights();
+    assert.deepEqual(grid.liveLights({view}),all.slice(0,5));
+    assert.deepEqual(grid.liveLights({view,radius:0}).map(l=>l.position),[[0,50]],'minimum radius is eight');
+    assert.equal(grid.liveLights({view,radius:1}).length,7);
+    assert.deepEqual(grid.liveLights(),all);
+    assert.deepEqual(grid.liveLights({view:{...view,left:109,right:120}}),[all[1],all[5]],'moving the view brings a light back');
+});
+
 test('a neon bar beside a wall lights its own side only', () => {
     for(const cell of [16,32]){
         const grid=bakeLightGrid({bounds:region,cell,emitters:[neon(200,200)],blockers:[[180,212,300,224]]});

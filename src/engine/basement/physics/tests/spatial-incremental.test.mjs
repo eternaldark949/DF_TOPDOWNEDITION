@@ -169,6 +169,25 @@ test('segments ending at grid corners never step beyond an axis that already rea
  }
 });
 
+test('padded sweeps visit only the incoming strip after each axial step in either direction',()=>{
+ for(const [from,to] of [[[5,5],[105,5]],[[105,5],[5,5]],[[5,-95],[5,5]],[[5,5],[5,-95]]]){
+  const grid=new spatialGrid({cell_size:10}),ends=[from,to].map(([x,y],i)=>{
+   const body={body_id:i+1};grid.registerInstance(i+1,bounds(x,y,x+1,y+1),body);return body;
+  });
+  const before=grid.getStatistics().query_cells;
+  assert.deepEqual(grid.querySweep({from,to,radius:11}),ends);
+  assert.equal(grid.getStatistics().query_cells-before,25+10*5,'one square, then ten strips');
+ }
+});
+
+test('sweeps through corners include both neighbours and the coarse level once each',()=>{
+ const grid=new spatialGrid({cell_size:10});
+ const boxes=[bounds(11,8,12,9),bounds(8,11,9,12),bounds(-30,-30,50,50),bounds(21,18,22,19),bounds(18,21,19,22),bounds(5,28,6,29)];
+ boxes.forEach((box,id)=>grid.registerInstance(id,box,id));
+ for(const [from,to] of [[[0,0],[30,30]],[[30,30],[0,0]]])
+  assert.deepEqual(grid.querySweep({from,to,radius:2}).sort(),[0,1,2,3,4]);
+});
+
 test('entries are sorted into group buckets on insertion and a selection walks only the buckets it names',()=>{
  const g=new spatialGrid({cell_size:10}),wall={body_id:1},car={body_id:2},lamp={body_id:3},lane={navigation_lane:'a'};
  g.registerInstance(1,bounds(0,0,5,5),wall,BODY_GROUP.STATIC);g.registerInstance(2,bounds(1,1,4,4),car,BODY_GROUP.VEHICLE);

@@ -58,18 +58,20 @@ export const particleLayer=look=>lookOf(look).layer;
  * frame's height view (or null: a flat one at `camera` with each look's `eye`); `zoom` the camera's (widths are
  * screen pixels); `lights` light records in the world, for looks that are `lit`. Systems without a look are not drawn.
  */
-export function particlePackets(systems,{bounds,blend=1,view=null,camera=null,zoom=1,lights=[]}){
+export function particlePackets(systems,{bounds,blend=1,view=null,camera=null,zoom=1,lights=[],phase=null}){
     const scene=new artScene(),px=w=>w/Math.max(zoom,.05);scene.enter({},{line_cap:'round'});
     const inside=(x,y,m)=>x>=bounds.left-m&&x<=bounds.right+m&&y>=bounds.top-m&&y<=bounds.bottom+m;
     const centre=camera??[(bounds.left+bounds.right)/2,(bounds.top+bounds.bottom)/2];
     for(const s of systems){
         if(!s.look||!s.count)continue;
         const L=lookOf(s.look),v=view??new heightView({camera:centre,eye:L.eye}),[r,g,b]=hexToRgb(L.color),[wx,wy]=s.wind??[0,0],top=Math.max(s.top||0,1e-6);
+        if(L.lit)phase?.('rendering.level.particle_lights');
         const near=L.lit?lights.filter(l=>(l.shape??'point')==='point'&&l.radius>0&&Array.isArray(l.position)&&inside(l.position[0],l.position[1],l.radius)).map(l=>({x:l.position[0],y:l.position[1],r:l.radius*L.lit_reach,color:/^#[0-9a-f]{6}$/i.test(l.color??'')?l.color:L.lit_color,k:Math.min(1,l.intensity??1)})):[];
         {const colours=new Map();for(const l of near){if(!colours.has(l.color))colours.set(l.color,colours.size);l.i=colours.get(l.color);}}
         // The lights by cell (as wide as the widest reach), so a particle looks only in the nine cells round it.
         const cell=Math.max(1,...near.map(l=>l.r)),cells=new Map();for(const l of near){const key=Math.floor(l.x/cell)*65536+Math.floor(l.y/cell);let list=cells.get(key);if(!list)cells.set(key,list=[]);list.push(l);}
         const lightAt=(x,y)=>{if(!near.length)return null;const gx=Math.floor(x/cell),gy=Math.floor(y/cell);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const list=cells.get((gx+i)*65536+gy+j);if(list)for(const l of list){const dx=x-l.x,dy=y-l.y;if(dx*dx+dy*dy<l.r*l.r)return l;}}return null;};
+        if(L.lit)phase?.('rendering.level.particles');
         // The height view's scale at z, inlined (k(z) = 1 + (eye / (eye - z) - 1) lean, z held under 86% of the eye).
         const BANDS=L.band_count,[cx,cy]=v.camera,eye=v.eye,lean=v.lean,hold=eye*.86,k=z=>z<=0?1:1+(eye/(eye-(z<hold?z:hold))-1)*lean;
         // Batches: [band][alpha step] for plain ones, keyed by light and band for lit ones.
@@ -86,7 +88,9 @@ export function particlePackets(systems,{bounds,blend=1,view=null,camera=null,zo
             if(streak){const trail=trailAt(z),kt=k(Math.max(0,z-s.vz[i]*trail)),tx=cx+(x-(s.vx[i]+wx)*trail-cx)*kt,ty=cy+(y-(s.vy[i]+wy)*trail-cy)*kt;
                 if(!(hx>=l0&&hx<=r0&&hy>=t0&&hy<=b0)&&!(tx>=l0&&tx<=r0&&ty>=t0&&ty<=b0))continue;a=['move',tx,ty];b=['line',hx,hy];}
             else{const rad=L.size*sizeAt(t)*kh;if(!(rad>.05)||!(hx>=l0&&hx<=r0&&hy>=t0&&hy<=b0))continue;a=['move',hx+rad,hy];b=circle(hx,hy,rad);}
+            if(near.length)phase?.('rendering.level.particle_lights');
             const light=lightAt(hx,hy);
+            if(near.length)phase?.('rendering.level.particles');
             const path=light?batch(lit,(light.i*BANDS+band)*steps+step,()=>({light,band,step,path:[]})).path:batch(plain,band*steps+step,()=>({band,step,path:[]})).path;
             path.push(a,b);
         }

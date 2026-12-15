@@ -66,3 +66,35 @@ test('HUD summary ranks self time across frames, including absent operations', (
     assert.equal(p.summary(30, 2).count, 0);
     assert.throws(() => p.summary(0), RangeError);
 });
+
+test('adjacent phases share boundaries, exclude measured children and retain filtered time in the parent', () => {
+    let t = 0;
+    const p = new frameProfiler({ enabled: true, operations: { '*': true, 'draw.hidden': false } }, () => t);
+    p.frame(() => p.measure('draw', () => p.phases(phase => {
+        t++;
+        phase('draw.fill');
+        t += 2;
+        p.measure('child', () => t += 3);
+        phase('draw.hidden');
+        t += 5;
+        phase('draw.fill');
+        t += 7;
+        phase(null);
+        t++;
+        phase('draw.end');
+        t += 4;
+    })));
+    const { operations, duration_ms } = p.history()[0];
+    assert.equal(duration_ms, 23);
+    assert.equal(operations.draw.self_ms, 7);
+    assert.equal(operations['draw.fill'].count, 2);
+    assert.equal(operations['draw.fill'].total_ms, 12);
+    assert.equal(operations['draw.fill'].self_ms, 9);
+    assert.equal(operations['draw.end'].self_ms, 4);
+    assert.equal(operations['draw.hidden'], undefined);
+    assert.equal(operations.child.self_ms, 3);
+    assert.throws(() => p.frame(() => p.phases(phase => { phase('bad'); throw Error('failure'); })), /failure/);
+    p.frame(() => p.measure('ok', () => t++));
+    assert.equal(p.history().at(-1).operations.ok.self_ms, 1);
+    assert.equal(p.phases(phase => phase), null);
+});

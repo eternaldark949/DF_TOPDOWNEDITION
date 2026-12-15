@@ -2,14 +2,16 @@
 // inline script: every engine module it imports and every library in src/game/data, inlined. Each module becomes a
 // function of its exports (read through getters, so they stay live as in a module) and its imports; the engine runs
 // as its source is written, with no bundler.
-//   node tools/build-preview.mjs [--out "DFAB Preview.html"] [--check]
+//   node tools/build-preview.mjs [--out "DFAB Preview.html"] [--check] [--compact]
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { join, dirname, resolve, relative, sep } from 'node:path';
+import { gzipSync, gunzipSync } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 
 const ROOT = resolve(dirname(new URL(import.meta.url).pathname), '..');
 const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
-const OUT = resolve(ROOT, arg('--out') ?? 'DFAB Preview.html');
+const compact = process.argv.includes('--compact');
+const OUT = resolve(ROOT, arg('--out') ?? (compact ? 'DFAB Compact.html' : 'DFAB Preview.html'));
 const ENTRY = join(ROOT, 'tools/preview/main.mjs');
 const key = path => relative(ROOT, path).split(sep).join('/');
 const list = text => text.split(',').map(s => s.trim()).filter(Boolean).map(s => { const [local, name = local] = s.split(/\s+as\s+/); return [local.trim(), name.trim()]; });
@@ -99,7 +101,13 @@ const __from = (exports, source, names) => { for (const [local, name] of names) 
 ${order.map(id => `__defs[${JSON.stringify(id)}] = ${id === entry ? 'async ' : ''}function (__exports, __req) {\n${modules.get(id).source}\n};`).join('\n')}
 __req(${JSON.stringify(entry)});
 })();`;
+// Pack only the game data. The audio is already compressed, and the page still works offline.
+const json = JSON.stringify(libraries);
+const payload = compact ? gzipSync(json, { level: 9 }).toString('base64') : safe(json);
+if (compact && process.argv.includes('--check') && gunzipSync(Buffer.from(payload, 'base64')).toString() !== json) {
+    throw new Error('Packed libraries differ from their source');
+}
 const page = readFileSync(join(ROOT, 'tools/preview/shell.html'), 'utf8').replace('<!--PREVIEW-->', () =>
-    `<script type="application/json" id="preview-data">${safe(JSON.stringify(libraries))}</script>\n<script type="application/json" id="preview-audio">${JSON.stringify(audio)}</script>\n<script>\n${safe(script)}\n</script>`);
+    `<script type="${compact ? 'application/gzip' : 'application/json'}" id="preview-data">${payload}</script>\n<script type="application/json" id="preview-audio">${JSON.stringify(audio)}</script>\n<script>\n${safe(script)}\n</script>`);
 writeFileSync(OUT, page);
-console.log(`${relative(ROOT, OUT)}: ${order.length} modules, ${libraries.length} libraries, ${(page.length / 1e6).toFixed(1)} MB`);
+console.log(`${relative(ROOT, OUT)}: ${order.length} modules, ${libraries.length} libraries, ${(Buffer.byteLength(page) / 1e6).toFixed(1)} MB`);

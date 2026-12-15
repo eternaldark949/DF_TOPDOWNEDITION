@@ -288,6 +288,16 @@ test('a map with the lighting switch is lamp-lit: its night always on, its lamps
     const level = await e.loadLevel('room');
     assert.equal(level.night_on, true, 'no clock needed: the night is on from entry'); assert.equal(render.light_shadows, true, 'and lamps cast shadows');
     e.start(); e.updateState(); e.render(1);
+    const { profiler } = e.basement;
+    profiler.configure({ enabled: true });
+    profiler.frame(() => e.render(1));
+    const { operations } = profiler.history()[0];
+    for (const part of ['night', 'rooms', 'occlusion', 'layer', 'live_lights', 'surface_lights', 'submission']) {
+        assert.ok(operations['rendering.level.' + part], part);
+    }
+    const levelTime = Object.entries(operations).reduce((sum, [id, row]) =>
+        sum + (id === 'rendering.level' || id.startsWith('rendering.level.') ? row.self_ms : 0), 0);
+    assert.ok(Math.abs(levelTime + operations['rendering.lighting'].total_ms - operations['rendering.level'].total_ms) < 1e-6);
     const night = drawn.at(-1); assert.equal(night.amount, 1, 'at full strength'); assert.equal(night.tint, room.night.tint);
     assert.deepEqual(night.areas.map(a => a.cut), [0.5, 1], 'the parlour down to its fill (1 - .4/.8), the porch open to a sky with no clock');
     render.beginFrame(); const [lamp] = render.visibleLights(); render.abortFrame();
