@@ -279,3 +279,37 @@ test('paired and precomputed bounds agree on covered, reversed and separate loop
  assert.equal(paired.hulls.length,2,'only the circle wholly within the polygon disappears');
  assert.deepEqual(paired,draw({bounds:{left:-100,top:-100,right:100,bottom:100}}));
 });
+
+test('a still thing keeps its parts between frames, and draws them again when it, its look or the view changes',()=>{
+ const {world}=fixture(),source=world.elements.asset_library;
+ // a walled box with a lawn on it far too big for a picture, and a lamp whose glass shows when `lit`
+ const spec={kind:'static',position:[40,30],look:{values:{c:'#3a5'}},components:[
+  {name:'block',layers:[{layer:0,height:0,thickness:30,sides:'#555',steps:[{shape:'rectangle',x:-20,y:-10,width:40,height:20,fill:'$c'}]}]},
+  {name:'lawn',layers:[{layer:0,height:0,thickness:0,steps:[{shape:'rectangle',x:-900,y:-900,width:1800,height:1800,fill:'#2a4'},{shape:'circle',x:30,y:5,radius:6,fill:'#fff'}]}]},
+  {name:'lamp',layers:[{layer:0,height:30,thickness:2,shown_when:'lit',steps:[{shape:'circle',radius:3,fill:'#ff0'}]}]}]};
+ const thing=world.elements.createEntity(spec);world.updateState(1/60);
+ const view=camera=>new heightView({camera,eye:400});
+ const first=drawComponents(thing,source,1,{view:view([0,0])});
+ assert.equal(drawComponents(thing,source,1,{view:view([0,0])}),first,'nothing changed: the same parts');
+ // the camera moves: the walls lean anew, and the lawn's shapes are kept, laid in its new plane
+ const moved=drawComponents(thing,source,1,{view:view([60,-20])});assert.notEqual(moved,first);
+ const lawn=parts=>parts.find(p=>p.component==='lawn');
+ assert.equal(lawn(moved).packets[0].geometry,lawn(first).packets[0].geometry,'the lawn\'s shapes are not built again');
+ const fresh=drawComponents(world.elements.createEntity(spec),source,1,{view:view([60,-20])});
+ assert.equal(fresh.length,moved.length);
+ moved.forEach((part,i)=>{
+  assert.equal(part.packets.length,fresh[i].packets.length);
+  part.packets.forEach((p,j)=>{p.matrix.forEach((v,k)=>near(v,fresh[i].packets[j].matrix[k],`${part.component} packet ${j}`));assert.deepEqual(p.geometry,fresh[i].packets[j].geometry);});
+  assert.deepEqual(part.sides.map(s=>s.geometry),fresh[i].sides.map(s=>s.geometry),'its walls as a fresh thing\'s');
+ });
+ // a new look, a new place, a lamp lit: each is drawn again
+ thing.set('look',{values:{c:'#a35'}});
+ const recoloured=drawComponents(thing,source,1,{view:view([60,-20])});assert.notEqual(recoloured,moved);
+ assert.equal(recoloured.find(p=>p.component==='block').packets[0].material.fill,'#a35');
+ thing.setPosition([45,30]);world.updateState(1/60);
+ const shifted=drawComponents(thing,source,1,{view:view([60,-20])});assert.notEqual(shifted,recoloured);
+ assert.notEqual(lawn(shifted).packets[0].geometry,lawn(recoloured).packets[0].geometry,'moved, its lawn is drawn where it stands now');
+ assert.equal(shifted.some(p=>p.component==='lamp'),false);
+ thing.set('lit',true);
+ assert.equal(drawComponents(thing,source,1,{view:view([60,-20])}).some(p=>p.component==='lamp'),true,'a layer shown when its flag is set comes back');
+});
