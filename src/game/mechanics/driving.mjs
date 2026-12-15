@@ -65,11 +65,12 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
     const state = { car: null, lead: [0, 0], zoom: 1, near: null, skid: null, crunch: 0, hits: new Map(), clock: 0 };
     const S = D.seating, riders = new Map();   // (who sits in her car: {seat, lean, target, angle, previous, limited}; she is seat 0)
 
-    /** A car's half length and half width, as it stands (its collision box, already at its scale). */
+    /** A car's half length and half width, as it stands (how far its collision shape reaches along and across it, already at its scale). */
     function size(car) {
         const shape = car.collision_shape;
-        const [l, w] = shape?.shape_type === 'box' ? shape.dimensions : [2 * (shape?.radius ?? 20), 2 * (shape?.radius ?? 20)];
-        return [l / 2, w / 2];
+        if (shape?.shape_type === 'box') return [shape.dimensions[0] / 2, shape.dimensions[1] / 2];
+        if (shape?.points) { let l = 0, w = 0; for (const [x, y] of shape.points) { l = Math.max(l, Math.abs(x)); w = Math.max(w, Math.abs(y)); } return [l, w]; }
+        return [shape?.radius ?? 20, shape?.radius ?? 20];
     }
     /** How far her centre is from the car's body (0 inside it). */
     function gap(car) {

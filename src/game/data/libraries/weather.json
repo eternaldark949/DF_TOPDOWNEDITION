@@ -1,6 +1,6 @@
 {
   "library_id": "weather",
-  "description": "Weather any map may use, as particle systems: rain that falls past the camera and splashes where it lands, and snow that drifts down and settles. `city_weather` is the world's weather (`world_weather`, after the Python 2.0 script's CLEAR, RAINING and SNOWING at LIGHT, NORMAL, HEAVY and HELLISH): the game hands it to engine.weather.configure, and maps with the `weather` switch take its particles. A map may also name a system in its own `particles` (with area 'view' it falls wherever the camera looks). What each state leaves as it lasts is its `cover`: `weather_cover` records (snow on the ground, on paving and on walled tops; puddles) that the city's materials take with `covers`.",
+  "description": "Weather any map may use, as particle systems: rain that falls past the camera and splashes where it lands, and snow that drifts down and settles. `city_weather` is the world's weather (`world_weather`, after the Python 2.0 script's CLEAR, RAINING and SNOWING at LIGHT, NORMAL, HEAVY and HELLISH): the game hands it to engine.weather.configure, and maps with the `weather` switch take its particles. A map may also name a system in its own `particles` (with area 'view' it falls wherever the camera looks). What each state leaves as it lasts is its `cover`: `weather_cover` records (snow on the ground, on paving and on walled tops; puddles) that the city's materials take with `covers`. A moving car's tyres throw `tyre_spray` on a wet road (`wet_tyres`, game mechanic spray.mjs), drawn under the cars.",
   "resources": {
     "rain": {"kind": "particle_system",
       "capacity": 10000, "density": 40, "height": [240, 400], "velocity": [[0, 0], [0, 0], [-1700, -1300]], "wind": [110, 110], "life": [1, 1], "land": "die",
@@ -9,6 +9,15 @@
     "rain_splash": {"kind": "particle_system",
       "capacity": 6000, "life": [0.3, 0.5], "land": "none",
       "look": {"shape": "ring", "color": "#b9c3dc", "alpha": 0.14, "width": 0.7, "size": 3.5, "grow": true, "fade": true}},
+    "tyre_spray": {"kind": "particle_system",
+      "capacity": 3000, "height": [3, 9], "velocity": [[-320, -140], [-110, 110], [80, 210]], "gravity": [0, 0, -1500], "life": [0.6, 0.6], "land": "die", "seed": 11,
+      "on_land": {"system": "weather:tyre_spray_splash", "count": 1},
+      "look": {"shape": "streak", "color": "#c7d0e6", "alpha": 0.4, "width": 1.1, "trail": 0.035, "lit": true, "layer": -10}},
+    "tyre_spray_splash": {"kind": "particle_system",
+      "capacity": 3000, "life": [0.25, 0.4], "land": "none",
+      "look": {"shape": "ring", "color": "#c7d0e6", "alpha": 0.18, "width": 0.8, "size": 4, "grow": true, "fade": true, "layer": -10}},
+    "wet_tyres": {"kind": "tyre_spray", "system": "weather:tyre_spray", "state": "rain", "wet_floor": 0.15, "wet_most": 1.6,
+      "speed": 120, "full_speed": 900, "per_second": 70, "carry": 0.45, "axle_share": 0.66, "inset": 14, "reach": 300},
     "snow": {"kind": "particle_system",
       "capacity": 8000, "density": 2.1, "height": [180, 260], "velocity": [[-6, 6], [-4, 4], [-60, -45]], "wind": [14, 5], "life": [6, 6], "land": "stop", "seed": 7,
       "look": {"shape": "dot", "color": "#eef2ff", "alpha": 0.85, "size": 3, "size_end": 0.35, "fade": false, "bands": true, "band_alpha": 2.2, "band_width": 1.6, "lit": true, "lit_alpha": 1.3}},

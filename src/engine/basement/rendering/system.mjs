@@ -9,7 +9,7 @@ import {heightView} from './height.mjs';
 import {occlusionOrder} from './depth.mjs';
 import {createLightLayerParts,entityLights,reach,lightGroupOf,groundLightPackets} from './lighting.mjs';
 import {GLARE,glarePackets,readGlare} from './glare.mjs';
-import {particlePackets} from './particles.mjs';
+import {particlePackets,particleLayer} from './particles.mjs';
 // Include off-screen sources up to the longest beam plus its offset on its owner.
 const LIGHT_MARGIN=1400;
 const OVER_ALL=1e9;   // the layer of what is drawn over everything in its pass (glare, particles)
@@ -355,15 +355,15 @@ export class renderSystem {
      * The world's particle systems (physics' readParticleSystems) over the open frame, each drawn from its record's
      * `look` (particles.mjs): streaks, dots or rings, between the last two steps at `blend`, leaning with the height
      * view when one is set. Particles of a `lit` look near the visible things' lights (and `lights`; `carried: false`
-     * leaves the visible ones out) take the light's colour. Drawn over everything. Returns how many packets it drew.
+     * leaves the visible ones out) take the light's colour. Drawn over everything, or with the looks of things at a look's `layer`. Returns how many packets it drew.
      */
     drawParticles({lights=[],carried=true,margin=32,blend=1}={}){
         this.#live();if(!this.#collecting)throw new Error('Draw the particles inside an open render frame');
         const systems=this.#world.readParticleSystems?.()??[];if(!systems.some(s=>s.look&&s.count))return 0;
         const v=this.#camera.getView(blend),bounds=this.#camera.getVisibleBounds({blend,margin}),all=systems.some(s=>s.look?.lit)?[...(carried?this.visibleLights(blend):[]),...lights]:[];
-        const packets=particlePackets(systems,{bounds,blend,view:this.heightViewAt(blend),camera:v.position,zoom:v.zoom,lights:all});
-        for(const packet of packets)this.#frame.submit({...packet,layer:OVER_ALL});
-        return packets.length;
+        const groups=new Map();for(const s of systems){if(!s.look||!s.count)continue;const layer=particleLayer(s.look)??OVER_ALL;let group=groups.get(layer);if(!group)groups.set(layer,group=[]);group.push(s);}
+        let drawn=0;for(const [layer,group] of groups){const packets=particlePackets(group,{bounds,blend,view:this.heightViewAt(blend),camera:v.position,zoom:v.zoom,lights:all});for(const packet of packets)this.#frame.submit({...packet,layer});drawn+=packets.length;}
+        return drawn;
     }
     /**
      * Every visible entity's look as parts, for passes that draw the world again (a reflection, a height layer):

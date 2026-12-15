@@ -173,7 +173,7 @@ export class mapLevel extends gameLevel {
             const view = context.basement.camera?.getVisibleBounds({ blend, margin: 64 }) ?? null;
             render.drawNight({ tint: this.night.tint, scale: this.night.scale, soft: this.night.soft, glare: this.night.glare, grade: this.night.grade, amount: (this.day_night ? this.night_amount : 1) * Math.max(0, Math.min(1, this.night_scale ?? 1)), grids: this.light_grid?.grids(view) ?? [], lights: this.light_grid?.liveLights() ?? [], areas: this.nightAreas(context), blend });
         }
-        if (this.particles?.length) render.drawParticles({ blend });
+        render.drawParticles({ blend });
     }
     /**
      * Where the map's rooms thin its night (nightAreas): an outdoor room down to the sky's darkness on the world's clock
