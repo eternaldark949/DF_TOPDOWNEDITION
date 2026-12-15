@@ -10,10 +10,11 @@
 /** The street network's settings and their defaults. */
 export const STREETS = Object.freeze({
     lane_width: 60,            // across one lane, when a road does not say
-    speed_limit: 180,          // along a road, units a second
-    turn_speed: 90,            // through a turn
+    speed_limit: 180,          // along a road that does not give its own `speed_limit`, units a second
+    turn_speed: 90,            // through a turn, when the map's `streets` do not give `turn_speed` (straight on: the slower of the two roads)
     turn_samples: 6,           // points along a turn's curve
     straight_angle: .6,        // a turn within this many radians of straight on is straight on
+    sharpest_turn: 2.2,        // no turn sharper than this many radians (about 126 degrees): a car cannot make it inside the junction without swinging into the oncoming lane
     join: 120,                 // a pavement end this near another foot end is joined to it
     stop_setback: 4,           // a car stops this far before a stop line or a crosswalk
     box_exit: 110,             // past a junction, how far a car must have room (and the crosswalk be clear) before it goes in
@@ -76,20 +77,20 @@ const overlaps = (a, b) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] 
 function meet(p, d, q, e) { const den = cross(d, e); if (Math.abs(den) < 1e-6) return null; const t = cross(sub(q, p), e) / den; return add(p, mul(d, t)); }
 
 /**
- * The street network of a map's `streets` (`{roads: [{id, lanes, lane_width, thickness, stops: [[x, y, ...]]}],
- * intersections: [{id, x, y, w, h, poly?}]}`), `pavements` ([{x, y, w, h}]) and `crosswalks` ([{x, y, w, h,
+ * The street network of a map's `streets` (`{roads: [{id, lanes, lane_width, thickness, speed_limit?, stops: [[x, y, ...]]}],
+ * intersections: [{id, x, y, w, h, poly?}], turn_speed?}`), `pavements` ([{x, y, w, h}]) and `crosswalks` ([{x, y, w, h,
  * orientation: 'H' | 'V' | 'D', poly?, axis?}]): `{nodes: [{node_id, position}], lanes: [{lane_id, from, to, points,
  * speed_limit, profiles, kind, ...}], junctions: [{junction_id, position, phases: [[signal_id]]}] (a phase for each way in, round the junction), crossings:
- * [{walkway_id, lane_id, width, waits_for: [signal_id]}]}`. A car lane's `stops` are `[{distance, signal_id | walkway_id}]`
+ * [{walkway_id, lane_id, width, waits_for: [signal_id], area, outline}]}` (a junction also has its `area` and `outline`). A car lane's `stops` are `[{distance, signal_id | walkway_id}]`
  * along it, ready for a traffic route. `kind` is `road` (an arm's lane), `turn` (through a junction), `pavement` or
  * `crossing`.
  */
 export function streetNetwork({ streets = null, pavements = [], crosswalks = [], size = null } = {}, settings = {}) {
-    const S = { ...STREETS, ...settings }, nodes = new Map(), lanes = [];
+    const S = { ...STREETS, ...settings }, nodes = new Map(), lanes = [], turn_speed = streets?.turn_speed ?? S.turn_speed;
     const node = (id, p) => { if (!nodes.has(id)) nodes.set(id, { node_id: id, position: round(p) }); return id; };
     const roads = (streets?.roads ?? []).filter(r => Array.isArray(r.stops) && r.stops.length >= 2).map(r => {
         const points = r.stops.map(s => [s[0], s[1]]).filter((p, i, a) => !i || len(sub(p, a[i - 1])) > 1e-6), cum = lengths(points);
-        return { id: String(r.id), name: r.name ?? null, per_side: Math.max(1, r.lanes | 0), lane_width: r.lane_width ?? S.lane_width, thickness: r.thickness ?? 2 * Math.max(1, r.lanes | 0) * (r.lane_width ?? S.lane_width), points, cum };
+        return { id: String(r.id), name: r.name ?? null, speed_limit: r.speed_limit ?? S.speed_limit, per_side: Math.max(1, r.lanes | 0), lane_width: r.lane_width ?? S.lane_width, thickness: r.thickness ?? 2 * Math.max(1, r.lanes | 0) * (r.lane_width ?? S.lane_width), points, cum };
     });
     // Junctions: the authored ones, and one where a road ends on another road's carriageway.
     const junctions = (streets?.intersections ?? []).map(j => ({ id: String(j.id), poly: rectPoly(j) }));
@@ -113,7 +114,7 @@ export function streetNetwork({ streets = null, pavements = [], crosswalks = [],
             const centre = slice(r.points, r.cum, a, b), id = `${r.id}.${n++}`, rec = { id, road: r, from: ja, to: jb, lanes: [] };
             for (const [dir, line, start_j, end_j] of [['f', centre, ja, jb], ['b', [...centre].reverse(), jb, ja]]) for (let k = 0; k < r.per_side; k++) {
                 const points = offset(line, (k + .5) * r.lane_width).map(round), lane_id = `${id}${dir}${k}`;
-                const lane = { lane_id, from: node(`${lane_id}:in`, points[0]), to: node(`${lane_id}:out`, points.at(-1)), points: points.slice(1, -1), all: points, speed_limit: S.speed_limit, profiles: [S.car], kind: 'road', road: r.id, name: r.name, arm: id, k, per_side: r.per_side, from_junction: start_j?.id ?? null, to_junction: end_j?.id ?? null, stops: [] };
+                const lane = { lane_id, from: node(`${lane_id}:in`, points[0]), to: node(`${lane_id}:out`, points.at(-1)), points: points.slice(1, -1), all: points, speed_limit: r.speed_limit, profiles: [S.car], kind: 'road', road: r.id, name: r.name, arm: id, k, per_side: r.per_side, from_junction: start_j?.id ?? null, to_junction: end_j?.id ?? null, stops: [] };
                 lanes.push(lane); rec.lanes.push(lane);
             }
             arms.push(rec);
@@ -134,7 +135,7 @@ export function streetNetwork({ streets = null, pavements = [], crosswalks = [],
         for (const a of ins) for (const b of outs) {
             if (a.arm === b.arm) continue;   // (no U-turns)
             const ha = end_heading(a), hb = start_heading(b), turn = angleDelta(heading(ha), heading(hb));
-            const kind = Math.abs(turn) < S.straight_angle ? 'straight' : Math.abs(turn) > Math.PI - .5 ? null : turn > 0 ? 'right' : 'left';
+            const kind = Math.abs(turn) < S.straight_angle ? 'straight' : Math.abs(turn) > S.sharpest_turn ? null : turn > 0 ? 'right' : 'left';
             if (!kind) continue;
             // Straight on in the same lane; from a middle lane (no turns of its own) also into the lanes either side.
             const middle = a.k > 0 && a.k < a.per_side - 1;
@@ -145,11 +146,11 @@ export function streetNetwork({ streets = null, pavements = [], crosswalks = [],
             const points = (c ? bezier(p0, c, p2, S.turn_samples) : []).map(round);
             const signal_id = signalled ? `${j.id}/${phase(a)}` : null;
             if (signal_id) used.add(signal_id);
-            lanes.push({ lane_id: `${a.lane_id}>${b.lane_id}`, from: a.to, to: b.from, points, all: [p0, ...points, p2], speed_limit: kind === 'straight' ? S.speed_limit : S.turn_speed, profiles: [S.car], kind: 'turn', turn: kind, junction: j.id, signal_id, stops: [] });
+            lanes.push({ lane_id: `${a.lane_id}>${b.lane_id}`, from: a.to, to: b.from, points, all: [p0, ...points, p2], speed_limit: kind === 'straight' ? Math.min(a.speed_limit, b.speed_limit) : turn_speed, profiles: [S.car], kind: 'turn', turn: kind, junction: j.id, signal_id, stops: [] });
         }
         const order = [0, 1, 2, 3].map(p => `${j.id}/${p}`).filter(id => used.has(id));
         const [l, t, r, b] = box(j.poly);
-        out_junctions.push({ junction_id: j.id, position: round(j.centre), phases: order.map(id => [id]), area: { left: l, top: t, right: r, bottom: b } });
+        out_junctions.push({ junction_id: j.id, position: round(j.centre), phases: order.map(id => [id]), area: { left: l, top: t, right: r, bottom: b }, outline: j.poly.map(round) });
     }
     // On foot: each pavement along its length, each crosswalk across its road, joined end to end.
     const foot = [];
@@ -239,7 +240,7 @@ export function streetNetwork({ streets = null, pavements = [], crosswalks = [],
         // a little in from its ends and its sides (where a walk light is drawn).
         const [p, q] = f.ends, d = unit(sub(q, p)), n = right(d), half = Math.max(0, f.width / 2 - S.strip_inset[1]);
         const strip = e => [round(add(e, mul(n, -half))), round(add(e, mul(n, half)))];
-        crossings.push({ walkway_id: f.walkway_id, lane_id: f.lane_id, width: f.width, waits_for: [...waits], junctions: [...at_junctions], area: { left: f.box[0], top: f.box[1], right: f.box[2], bottom: f.box[3] }, strips: [strip(add(p, mul(d, S.strip_inset[0]))), strip(add(q, mul(d, -S.strip_inset[0])))] });
+        crossings.push({ walkway_id: f.walkway_id, lane_id: f.lane_id, width: f.width, waits_for: [...waits], junctions: [...at_junctions], area: { left: f.box[0], top: f.box[1], right: f.box[2], bottom: f.box[3] }, outline: f.poly.map(round), strips: [strip(add(p, mul(d, S.strip_inset[0]))), strip(add(q, mul(d, -S.strip_inset[0])))] });
     }
     // A signal's stop line: before the turn, or before a crosswalk the arm reaches just before it.
     const ways = new Map();   // signal_id: the lanes in under it, each with where its line is

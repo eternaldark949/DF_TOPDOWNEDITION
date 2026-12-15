@@ -1,7 +1,7 @@
 // ===== LV0 BASEMENT =====
 import { massProperties } from '../core/mass.mjs';
 import { number, vector, clone, freeze, sub, dot, length, scale, clamp, add, BODY_GROUP } from '../core/values.mjs';
-import { shapeReach } from '../collision/shape.mjs';
+import { shapeReach, shapeBounds } from '../collision/shape.mjs';
 import { referenceBody } from '../spatial/queries.mjs';
 import { vehicleMotor } from '../motors/vehicle.mjs';
 
@@ -11,6 +11,9 @@ const PREDICTION_PACE = 240;
 const QUEUED_SPEED = 30;
 /** Room left for a body turning while it closes (its course is not quite straight). */
 const REACH_SLACK = 20;
+const fronts = new WeakMap();
+/** How far a body's shape reaches ahead of its centre (along its heading): where its nose is. */
+const frontOf = shape => { let f = fronts.get(shape); if (f === undefined) fronts.set(shape, f = Math.max(0, shapeBounds(shape, [0, 0]).right)); return f; };
 
 /**
  * Route topology and reservations are scheduling data. A route laid along the road network's lanes
@@ -57,7 +60,8 @@ export class trafficController {
             for (const span of packet.lanes) {
                 if (typeof span?.lane_id !== 'string' || !span.lane_id) throw new TypeError('Route lane needs a lane_id');
                 const first = number(span.from, 'lane span start', 0), last = number(span.to, 'lane span end', first);
-                lanes.push(freeze({ lane_id: span.lane_id, from: first, to: last, start })); start += last - first;
+                const limit = span.speed_limit === undefined ? undefined : number(span.speed_limit, 'lane span speed_limit', 0);
+                lanes.push(freeze({ lane_id: span.lane_id, from: first, to: last, start, ...(limit === undefined ? {} : { speed_limit: limit }) })); start += last - first;
             }
         }
         const config = freeze({ points, stops, speed_limit: number(packet.speed_limit ?? 180, 'speed_limit', 0), loop: !!packet.loop, ...(lanes.length ? { lanes: freeze(lanes) } : {}) });
@@ -222,6 +226,16 @@ export class trafficController {
             d.progress = s.start + clamp(dot(sub(r.position, s.from), s.direction), 0, s.length);
             d.speed_cap = route.config.speed_limit;
             const motor = r.motor, speed = Math.max(0, motor.getSpeed()), braking = motor.config.braking * r.config.mass / massProperties(r).mass;
+            // A lane span's own limit holds on it, and a slower one ahead is slowed for in time, gently (half the car's
+            // braking), its nose there at that speed.
+            if (route.lanes.length) {
+                const at = this.#span(route, d.progress, d.span ?? 0), gentle = braking / 2, reach = d.speed_cap * d.speed_cap / (2 * gentle) + frontOf(r.shape);
+                for (let i = at; i < route.lanes.length; i++) {
+                    const span = route.lanes[i], ahead = i === at ? 0 : span.start - d.progress - frontOf(r.shape);
+                    if (ahead > reach) break;
+                    if (span.speed_limit !== undefined) d.speed_cap = Math.min(d.speed_cap, Math.sqrt(span.speed_limit * span.speed_limit + 2 * gentle * Math.max(0, ahead)));
+                }
+            }
             const stops = route.config.stops;
             for (; d.stop_index < stops.length && stops[d.stop_index].distance - d.progress < -stops[d.stop_index].clearance_distance; d.stop_index++)
                 if (this.#reservations.get(stops[d.stop_index].conflict_id) === id) this.#reservations.delete(stops[d.stop_index].conflict_id);
@@ -238,7 +252,7 @@ export class trafficController {
                 const signal_ok = !stop.signal_id || this.#signals.get(stop.signal_id) === 'go';
                 const owner = this.#reservations.get(stop.conflict_id);
                 // A car holding the crossing that can no longer stop before the line goes on through a change to red.
-                const committed = owner === id && remaining <= speed * speed / (2 * braking) + motor.config.wheel_base / 2;
+                const committed = owner === id && remaining <= speed * speed / (2 * braking) + frontOf(r.shape);
                 let admitted = (signal_ok || committed) && (!stop.conflict_id || owner === undefined || owner === id) && (!stop.walkway_id || committed || !this.#walkwayInUse(stop.walkway_id));
                 // A crossing is taken only when the walkways inside it and just past it are clear, so no car waits in the box for walkers.
                 if (admitted && stop.conflict_id && owner !== id) for (let j = k + 1; j < stops.length; j++) {
@@ -250,7 +264,7 @@ export class trafficController {
                 if (admitted && stop.conflict_id && remaining <= horizon) this.#reservations.set(stop.conflict_id, id);
                 // One that must wait gives the crossing back, so it never holds a junction it is not in.
                 if (!admitted && owner === id) this.#reservations.delete(stop.conflict_id);
-                if (!admitted) { d.speed_cap = Math.min(d.speed_cap, Math.sqrt(2 * braking * Math.max(0, remaining - motor.config.wheel_base / 2 - d.config.following_distance))); break; }
+                if (!admitted) { d.speed_cap = Math.min(d.speed_cap, Math.sqrt(2 * braking * Math.max(0, remaining - frontOf(r.shape) - d.config.following_distance))); break; }
                 // Let through here: heed the next stop too while it is within stopping reach (a light on the same line
                 // as the crosswalk before it), else it is met in its turn.
                 if (!(k + 1 < stops.length && stops[k + 1].distance - d.progress <= horizon)) break;

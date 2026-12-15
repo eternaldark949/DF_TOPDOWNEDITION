@@ -9,6 +9,7 @@ const CRAWL = 0.15;
 const AIM_SECONDS = 0.6;
 
 const SENSE_CLEAR = 2;   // steps a clear sweep of the road ahead stands for
+const GRAZE = 0.3;     // how far ahead (the cosine off its heading) a body must lie to hold a car up
 export class pathMotor {
     #seen = null;
     constructor(body) { this.body = body; this.path = null; this.index = 1; this.options = {}; }
@@ -75,7 +76,10 @@ export class pathMotor {
         // second), the clear sweep before standing in between: a car reacts within one step, as a driver would.
         const seen = this.#seen, clearance = seen?.clear && seen.wait-- > 0 ? seen
             : (this.#seen = { ...r.world.getPathClearance({ body: this.body, from: r.position, to, from_rotation: r.rotation, include_ghosts: false }), wait: SENSE_CLEAR - 1 });
-        const safe = clearance.clear ? max : Math.sqrt(2 * braking * Math.max(0, clearance.distance - (this.options.following_distance ?? 4)));
+        // Only what lies ahead holds the car up: a body it merely brushes at its side (the hit's normal, from the car to
+        // the obstacle, square to its heading or behind it) is passed, not waited for.
+        const ahead = !clearance.clear && dot(clearance.hit?.normal ?? facing, facing) > GRAZE;
+        const safe = !ahead ? max : Math.sqrt(2 * braking * Math.max(0, clearance.distance - (this.options.following_distance ?? 4)));
         const end = this.index === this.path.length - 1 ? Math.sqrt(2 * braking * Math.max(0, length(target) - 2)) : max;
         const desired = Math.min(r.world.traffic.getSpeedCap(this.body), max * Math.max(0.15, 1 - Math.abs(error) / Math.PI), safe, end, this.#cornering(r.position, max, braking, stop + cfg.wheel_base * 2));
         return { steer, throttle: speed < desired - 0.5 ? 1 : 0, brake: speed > desired + 0.5 ? 1 : 0 };
