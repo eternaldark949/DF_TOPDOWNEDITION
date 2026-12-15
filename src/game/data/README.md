@@ -519,7 +519,7 @@ are the source; edit them, not the classic data.
   engine/cars.js and GAME_DB `vehicles.drive`). `reach` (70): how far her centre may be from a car's body to get in;
   `exit_gap` (24, classic's `seating.exit_clearance`): how far out from the side she steps. `handling`, how every car
   handles with her at the wheel (the vehicle motor's `max_speed` 1200 and `reverse_speed` 400 a second, about 86 and
-  29 km/h; `acceleration` 520, `braking` 1300, `max_steering` 0.6 rad, `steering_rate` 3, `lateral_grip` 9, `drag`
+  29 km/h; `acceleration` 520, `braking` 1300, `max_steering` 0.6 rad, `steering_rate` 5 (0.12 s to full lock), `lateral_grip` 9, `drag`
   0.25, and `wheel_base_share` 0.66 of the car's length, classic's axles a third of it either side of the centre).
   `stick`, classic's touch stick: `light_lock` 0.35 and `full_lock_push` 0.6 (a light push turns gently, 0.6 of the
   stick's travel is full lock), `yaw_damp` 0.08 (the wheel unwinds by this times the car's turn in rad/s, classic's 5
@@ -532,7 +532,9 @@ are the source; edit them, not the classic data.
   (classic's `parking_spot`), nose to the wing's wall, `authored_id`
   and `data.car_id` `blackmark`, `data.permanent` true, its `data.label` shown in the prompt).
   `handling` also carries the two-axle tyres: `tyre_model` `two_axle`, `front_grip` and `rear_grip` 1,
-  `cornering_stiffness` 12, `max_lateral_acceleration` 800, `load_transfer` 0.3 at `load_rate` 5, and classic's
+  `cornering_stiffness` 18, `max_lateral_acceleration` 1600 (classic's driven car held far more; 800 turned in about a
+  quarter as far as classic in the first half second), `grip_lock` 1.5 (at speed the wheel turns no further than 1.5 times the
+  angle that grip can use, so it unwinds and turns back quickly), `load_transfer` 0.3 at `load_rate` 5, and classic's
   handbrake (`handbrake_braking` 0.2 of the brakes, `handbrake_grip` 0.3 of the rear grip) and `power_oversteer`
   0.3 (throttle at full lock takes this share of the rear grip, classic's 0.2). `skids`, tyre marks at the rear
   wheels: laid while the rear slides faster than `slide` 160 a second, under the handbrake above `handbrake_speed`
