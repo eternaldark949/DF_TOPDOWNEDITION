@@ -339,7 +339,7 @@ export async function bootPreview({ libraries, hud }) {
             const pick = profile.looks?.[Math.floor(Math.random() * profile.looks.length)] ?? {};
             // dressed from the map's street wardrobe, when it has one, on the walker's body (its skeleton carries hair and hats)
             const id = `${this.level_id}:street_wardrobe`, street = registry.listResources({ kind: 'street_wardrobe' }).includes(id) ? readStreetWardrobe(registry.getResource(id)) : null;
-            const someone = new humanoid(physics, { ...(street ? { template: 'wardrobe:preview_walker' } : {}), position: pose.position, rotation: pose.rotation, name, look: { ...look, lean: .35, values: { ...look.values, ...pick } } });
+            const someone = new humanoid(physics, { ...(street ? { template: 'wardrobe:preview_walker' } : {}), position: pose.position, rotation: pose.rotation, name, look: { ...look, pose_picture: { radius: 80, near: 220, zoom: .8, rate: 12 }, lean: .35, values: { ...look.values, ...pick } } });
             if (street) dressPerson(someone, streetLook(street), registry.getResource('cosmetics:catalog').items);
             return { entity: someone.entity, updateState: () => someone.updateState(), remove: () => someone.remove() };
         }

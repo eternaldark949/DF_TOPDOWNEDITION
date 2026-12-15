@@ -17,6 +17,13 @@ loop each step: sense (its lane ahead, the light it meets, the crosswalk), decid
   the one ahead opens. Only the front row may start, with a walk light and no car over the crossing. Nobody
   starts during `flash`. Once across, each holds the walkway until clear of the far kerb. Cars stop before a
   walkway in use.
+  Queues have at most two rows and skip places blocked by solid props. To leave room for arrivals,
+  the first 40 of 60 destination attempts sample along blocks and avoid areas with five or more
+  character bodies within two look-ahead distances in the grid. The remaining attempts keep
+  endpoints available on short networks. Every 0.75 seconds, staggered across walkers, an agent
+  approaching a crowded crossing without a walk signal or failing to progress can choose a new destination along a nearby
+  pavement. The route must avoid crossings. Walkers at their signal and those already on a
+  crossing keep their places. `getStatistics().diversions` counts successful changes of route.
   Every third step each walker checks the spatial grid for people, the player and props. They follow people going
   their way and steer round others within `room`, keeping to the same side while passing. Where space is tight
   they wait, with room for a full sidestep to clear a crossing or pass a fixed obstacle.
@@ -56,7 +63,7 @@ agents.getSignal('X/0');                               // 'go' | 'stop' (what th
 agents.getLight('X/0');                                // 'go' | 'amber' | 'stop' (what it shows)
 agents.getWalk('cross4');                              // 'walk' | 'flash' | 'wait'
 agents.agents;                                         // [{name, entity, state: 'driving' | 'walking' | 'waiting'}]
-agents.getStatistics();                                // {made, gone, released, trips, no_route, ms, agents, by_profile}
+agents.getStatistics();                                // {made, gone, released, trips, diversions, no_route, ms, agents, by_profile}
 agents.release(entity);                                // hands one over (a car taken off the street): out of traffic, never removed; its handle, or null
 agents.dispose();                                      // every agent away, the lanes and lights cleared
 readAgents(record);                                    // a map's agents record checked (the Directory does, on load)

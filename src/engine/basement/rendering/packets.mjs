@@ -90,7 +90,7 @@ function picture(input,out){
     const p=input.picture;if(!p||typeof p!=='object')throw new TypeError('A picture packet needs a picture');
     if(typeof p.key!=='string'||!p.key)throw new TypeError('A picture needs a key');if(typeof p.build!=='function')throw new TypeError('A picture needs a build function');
     const dst=out.picture??{};dst.key=p.key;dst.bounds=rect4(p.bounds,'picture bounds',dst.bounds??[]);if(!(dst.bounds[2]>0&&dst.bounds[3]>0))throw new TypeError('A picture needs finite bounds');
-    dst.matrix=matrix(p.matrix??[1,0,0,1,0,0],dst.matrix??[]);dst.source=p.source?rect4(p.source,'picture source',dst.source??[]):null;dst.layered=p.layered===true;out.picture=dst;
+    dst.matrix=matrix(p.matrix??[1,0,0,1,0,0],dst.matrix??[]);dst.source=p.source?rect4(p.source,'picture source',dst.source??[]):null;dst.layered=p.layered===true;dst.temporary=p.temporary===true;out.picture=dst;
     out.prepare=input.prepare===true;
     if(!Object.hasOwn(out,'build'))Object.defineProperty(out,'build',{writable:true,enumerable:false,value:null});out.build=p.build;
 }

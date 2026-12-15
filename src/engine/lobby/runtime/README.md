@@ -73,6 +73,8 @@ Except `prepare`, hooks must be synchronous. Levels can omit hooks via the base 
 
 ### mapLevel
 
+Night drawing reads the camera's travel before shake. The grid and night tile queries include 64 world units on all sides and up to 256 extra units in the direction of travel, using a half-second lead. The cap limits work on sharp turns and rapid camera moves.
+
 `mapLevel` (`map-level.mjs`) is a `gameLevel` that is one Basement map. A subclass gives `mapDefinition({assets}, options)`, returning `{definition, map_options}`. The level then:
 
 - builds the map on `enter` and releases it on `leave`;

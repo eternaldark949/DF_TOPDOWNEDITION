@@ -420,3 +420,66 @@ test('Canvas fills a single rectangle path directly and keeps compound and strok
  assert.equal(ctx.calls.filter(c=>c[0]==='fill').length,2);
  assert.equal(ctx.calls.filter(c=>c[0]==='stroke').length,1);
 });
+
+test('camera travel ignores shake and resets on a cut',()=>{
+ const camera=view(),subject={position:[50,50],getRenderState(){}};
+ camera.follow(subject);camera.shake({amplitude:20});subject.position=[74,43];
+ camera.updateState(.1);assert.deepEqual(camera.velocity,[240,-70]);
+ camera.setView({position:[800,900]});assert.deepEqual(camera.velocity,[0,0]);
+});
+
+test('the preload reserve reclaims only cold pictures and does not churn a stationary view',()=>{
+ const cache=new pictureCache({max_bytes:3200,create_surface:(w,h)=>Object.assign(tracked(),{width:w,height:h}),budget_ms:Infinity});
+ const ctx=tracked().ctx,draw=(key,stamp=true)=>cache.draw(ctx,{key,stamp,bounds:[0,0,10,10]},()=>[rect()]);
+ cache.beginFrame();for(let i=0;i<8;i++)draw('old'+i);
+ for(let i=0;i<8;i++){
+  cache.beginFrame();draw('old0');assert.equal(draw('ahead',false),'later');
+ }
+ cache.beginFrame();assert.equal(draw('ahead',false),'paint');
+ assert.equal(cache.statistics.evictions,1);assert.equal(cache.statistics.bytes,3200);
+ assert.equal(draw('second',false),'later');
+ for(let i=0;i<12;i++){
+  cache.beginFrame();assert.equal(draw('old0'),'stamp');
+  assert.equal(draw('ahead',false),'kept');assert.equal(draw('second',false),'later');
+ }
+ assert.equal(draw('ahead'),'stamp');assert.equal(draw('second',false),'paint');
+ assert.equal(cache.statistics.bytes,3200);
+});
+
+test('zoomed out pictures use a smaller surface and old animation frames expire',()=>{
+ const cache=new pictureCache({create_surface:(w,h)=>Object.assign(tracked(),{width:w,height:h}),budget_ms:Infinity});
+ const draw=key=>cache.draw(tracked().ctx,{key,temporary:true,bounds:[0,0,100,100],matrix:[.25,0,0,.25,0,0]},()=>[rect()]);
+ cache.beginFrame();assert.equal(draw('first'),'paint');assert.equal(cache.statistics.bytes,25*25*4);
+ cache.beginFrame();assert.equal(draw('first'),'stamp');
+ cache.beginFrame();draw('second');cache.beginFrame();
+ assert.equal(cache.statistics.pictures,1);assert.equal(draw('second'),'stamp');
+});
+
+test('a distant pose tracks position through a driving zoom and refreshes on a new sample or outfit',async()=>{
+ const {world,camera,render}=fixture();
+ render.setHeightView({eye:1000});render.registerRenderer('poses',Capture);await render.setRenderer('poses',{surface:{}});
+ const look={pose_picture:{near:20,zoom:.8,rate:12,radius:30}};
+ const entity=world.elements.createEntity({kind:'character',position:[90,50],look,components:[
+  {name:'cap',layers:[{layer:0,height:10,thickness:0,steps:[{shape:'circle',radius:3,fill:'#fff'}]}]}
+ ]});
+ const shot=(time,zoom=.5)=>{
+  camera.setView({zoom});render.beginFrame();render.drawLooks(1,{time,covers:24});render.endFrame();
+  return render.getFrameSnapshot().passes.flatMap(p=>p.packets)[0].picture;
+ };
+ const a=shot(0);assert.equal(a.temporary,true);
+ world.updateBody(entity,{position:[92,51]});
+ const b=shot(0,.49);assert.equal(b.key,a.key);assert.deepEqual(b.matrix.slice(4),[2,1]);
+ const c=shot(.2);assert.notEqual(c.key,b.key);
+ entity.set('look',{...look,values:{shirt:'#ff0'}});assert.notEqual(shot(.2).key,c.key);
+ assert.ok(!shot(.2,1)?.temporary);
+ world.updateBody(entity,{position:[51,50]});assert.ok(!shot(.2)?.temporary);
+ render.dispose();
+});
+
+test('a temporary pose cannot exhaust the time slice for reusable scenery',()=>{
+ let clock=0;
+ const cache=new pictureCache({create_surface:(w,h)=>Object.assign(tracked(),{width:w,height:h}),budget_ms:3,now:()=>clock});
+ const draw=(key,temporary)=>cache.draw(tracked().ctx,{key,temporary,bounds:[0,0,20,20]},()=>{clock+=4;return [rect()];});
+ cache.beginFrame();assert.equal(draw('pose',true),'paint');assert.equal(draw('another',true),'vector');
+ assert.equal(draw('street',false),'paint');assert.equal(draw('building',false),'vector');
+});

@@ -5,6 +5,7 @@ import {heightScale} from './height.mjs';
 /** View state only. Following reads native poses; this class never moves a body. */
 export class cameraSystem {
     #current;#previous;#viewport;#follow=null;#offset=[0,0];#smoothing=0;#bounds=null;#height=null;
+    #velocity=[0,0];
     #shake=null;
     constructor({position=[0,0],zoom=1,rotation=0,viewport:dimensions={width:640,height:360},bounds=null}={}){
         this.#current={position:vector(position),zoom:finite(zoom,'zoom',.0001),rotation:finite(rotation,'rotation')};
@@ -17,7 +18,7 @@ export class cameraSystem {
         this.#bounds=bounds;return this;
     }
     setView({position=this.#current.position,zoom=this.#current.zoom,rotation=this.#current.rotation}={}){
-        const next={position:vector(position),zoom:finite(zoom,'zoom',.0001),rotation:finite(rotation,'rotation')};this.#current=next;this.#previous=structuredClone(next);return this;
+        const next={position:vector(position),zoom:finite(zoom,'zoom',.0001),rotation:finite(rotation,'rotation')};this.#current=next;this.#previous=structuredClone(next);this.#velocity=[0,0];return this;
     }
     follow(entity,{offset=[0,0],smoothing=0,snap=true}={}){
         if(!entity||typeof entity.getRenderState!=='function'||entity.destroyed)throw new TypeError('Follow a live native entity');
@@ -39,6 +40,7 @@ export class cameraSystem {
         finite(seconds,'camera seconds',0);this.#previous=structuredClone(this.#current);
         if(this.#follow?.destroyed)this.#follow=null;
         if(this.#follow){const p=this.#follow.position,k=this.#smoothing===0?1:1-Math.exp(-seconds/this.#smoothing);this.#current.position=this.#current.position.map((value,i)=>value+(p[i]+this.#offset[i]-value)*k);}
+        this.#velocity=this.#current.position.map((v,i)=>seconds?(v-this.#previous.position[i])/seconds:0);
         const shake=this.#shake;
         if(shake){
             shake.previous=shake.elapsed;
@@ -46,6 +48,8 @@ export class cameraSystem {
             if(shake.previous>=shake.duration)this.clearShake();
         }
     }
+    // Camera travel before screen shake, in world units per second.
+    get velocity(){return [...this.#velocity];}
     getView(blend=1){
         finite(blend,'blend',0);if(blend>1)throw new TypeError('Blend must be in [0,1]');
         const a=this.#previous,b=this.#current,p=a.position.map((v,i)=>v+(b.position[i]-v)*blend),zoom=a.zoom+(b.zoom-a.zoom)*blend,rotation=a.rotation+(b.rotation-a.rotation)*blend;

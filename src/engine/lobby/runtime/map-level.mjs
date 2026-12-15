@@ -2,7 +2,7 @@
 import { gameLevel } from './game-level.mjs';
 import { mapInstance, streetNetwork } from '../../basement/maps/index.mjs';
 import { agentSystem } from '../../basement/agents/index.mjs';
-import { lightGridSystem, readNight, nightAreas } from '../../basement/rendering/index.mjs';
+import { aheadOf, viewAhead, lightGridSystem, readNight, nightAreas } from '../../basement/rendering/index.mjs';
 import { readParticleSystem } from '../../basement/physics/index.mjs';
 import { readMapAudio, readFootsteps, musicMix, floorAt } from '../../basement/audio/index.mjs';
 
@@ -176,7 +176,11 @@ export class mapLevel extends gameLevel {
     #environment(context, render, blend, phase) {
         if (this.night_on) {
             phase?.('rendering.level.night');
-            const view = context.basement.camera?.getVisibleBounds({ blend, margin: 64 }) ?? null;
+            // Give the light grid and the tiles the same footprint. Prepare half a
+            // second of travel, capped at one extra tile even on a camera jump.
+            const camera = context.basement.camera, velocity = camera?.velocity ?? [0, 0];
+            const margin = aheadOf({ margin: 64, velocity, lead: Math.min(.5, 256 / Math.max(1, Math.hypot(...velocity))) });
+            const view = camera ? viewAhead(camera.getVisibleBounds({ blend }), margin) : null;
             const amount = (this.day_night ? this.night_amount : 1) * Math.max(0, Math.min(1, this.night_scale ?? 1));
             if (this.light_grid) phase?.('rendering.level.grid');
             const grids = this.light_grid?.grids(view) ?? [], lights = this.light_grid?.liveLights({ view }) ?? [];
@@ -184,7 +188,7 @@ export class mapLevel extends gameLevel {
             const areas = this.nightAreas(context);
             phase?.('rendering.level.night');
             render.drawNight({ tint: this.night.tint, scale: this.night.scale, soft: this.night.soft, glare: this.night.glare,
-                grade: this.night.grade, amount, grids, lights, areas, blend, phase });
+                grade: this.night.grade, amount, grids, lights, areas, margin, blend, phase });
         }
         if (this.particles?.length) {
             phase?.('rendering.level.particles');

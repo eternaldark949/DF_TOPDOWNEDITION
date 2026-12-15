@@ -210,3 +210,22 @@ test('a car on an unlit crossing holds a walker at the kerb until it clears', ()
     assert.deepEqual(physics.traffic.getWalkway('cross0'), []);
     assert.ok(kerb[0] < 200 ? walker.position[0] > 400 : walker.position[0] < 200);
 });
+
+test('crowded approaches divert walkers along the pavement without losing the population', () => {
+    const network = streetNetwork({
+        pavements: [{ x: 0, y: 0, w: 800, h: 100 }, { x: 1000, y: 0, w: 800, h: 100 }],
+        crosswalks: [{ x: 800, y: 0, w: 200, h: 100, orientation: 'H' }]
+    });
+    const { physics, agents, run } = world({ walkers: { network: 'foot', count: 20, speed: 62, gap: 8, spacing: 32 } },
+        { network, trip: [900, 1800], near: 50, far: 900, seed: 7 });
+    const focus = [900, 50];
+    physics.createEntity({ kind: 'vehicle', position: focus, collision_shape: { shape_type: 'box', dimensions: [56, 28] } });
+    agents.populate({ focus });
+    run(22, focus);
+    assert.ok(agents.getStatistics().diversions > 0);
+    assert.equal(agents.agents.length, 20);
+    assert.ok(agents.agents.every(a => Math.abs(a.entity.position[0] - 900) >= 100));
+    assert.deepEqual(physics.traffic.getWalkway('cross0'), []);
+    assert.ok(agents.agents.filter(a => a.state === 'waiting').length < 15);
+    agents.dispose();
+});

@@ -8,13 +8,15 @@ export function pictureLimit(memory=globalThis.navigator?.deviceMemory){
 // When both are busy, leave three quarters for artwork and one quarter for composited layers.
 // Either can borrow idle space. Never displace visible art to prepare an off-screen tile.
 export class pictureStore {
-    #entries=new Map();#bytes=0;#layerBytes=0;#frame=0;#free;
+    #entries=new Map();#bytes=0;#layerBytes=0;#frame=0;#free;#pending=0;#temporary=new Set();
     constructor(limit,free){
         this.limit=limit;this.#free=free;
         this.hits=this.builds=this.evictions=this.fallbacks=this.prepared=0;
     }
     beginFrame(){
         this.#frame++;
+        // Short-lived animation frames are useless once their replacement was displayed.
+        for(const entry of this.#temporary)if(entry.frame<this.#frame-1)this.#remove(entry);
         this.hits=this.builds=this.evictions=this.fallbacks=this.prepared=0;
     }
     get statistics(){
@@ -29,7 +31,9 @@ export class pictureStore {
             const sharper=this.#entries.get(key+'@'+next);
             if(sharper?.scalable)entry=sharper;
         }
+        if(entry&&!stamp&&entry.frame<0)entry.wanted=this.#frame;
         if(entry&&stamp){
+            if(entry.frame<0)this.#pending-=entry.bytes;
             this.#entries.delete(entry.id);this.#entries.set(entry.id,entry);
             entry.frame=this.#frame;this.hits++;
         }
@@ -38,16 +42,43 @@ export class pictureStore {
     #remove(entry){
         this.#entries.delete(entry.id);this.#bytes-=entry.bytes;
         if(entry.layer)this.#layerBytes-=entry.bytes;
+        if(entry.frame<0)this.#pending-=entry.bytes;
+        this.#temporary.delete(entry);
         this.#free(entry.image);
     }
     // Limit speculative work even on backends without a clock budget.
-    canPrepare(bytes){return this.prepared===0&&this.#bytes+bytes<=this.limit;}
+    canPrepare(bytes){
+        if(this.prepared||bytes>this.limit)return false;
+        if(this.#bytes+bytes<=this.limit)return true;
+        // Room still wanted ahead counts towards a soft eighth. First prove
+        // the whole tile fits without evicting anything the last eight frames used.
+        let room=this.limit-this.#bytes,pending=this.#pending;
+        for(const entry of this.#entries.values()){
+            if(entry.frame<0){
+                if(entry.wanted>=this.#frame-8)continue;
+                pending-=entry.bytes;
+            }else if(entry.frame>=this.#frame-8)continue;
+            room+=entry.bytes;
+            if(room>=bytes&&pending+bytes<=this.limit/8)return true;
+        }
+        return false;
+    }
     reserve(bytes,layer,stamp){
-        if(bytes>this.limit||(!stamp&&this.#bytes+bytes>this.limit))return false;
+        if(bytes>this.limit||(!stamp&&!this.canPrepare(bytes)))return false;
+        if(!stamp&&this.#bytes+bytes>this.limit){
+            // Discard abandoned preloads first, including those left behind by a turn.
+            for(const entry of this.#entries.values()){
+                if(entry.frame<0&&entry.wanted<this.#frame-8){
+                    this.#remove(entry);this.evictions++;
+                    if(this.#bytes+bytes<=this.limit&&this.#pending+bytes<=this.limit/8)break;
+                }
+            }
+        }
         while(this.#bytes+bytes>this.limit){
             const preferLayer=this.#layerBytes+(layer?bytes:0)>this.limit/4;
             let victim=null;
             for(const entry of this.#entries.values()){
+                if(!stamp&&(entry.frame<0||entry.frame>=this.#frame-8))continue;
                 // Look past this frame's art for unused preloads and pictures left behind.
                 if(entry.frame<this.#frame-1){victim=entry;break;}
                 // Recency wins over a soft share. Within the same frame prefer the
@@ -59,10 +90,12 @@ export class pictureStore {
         }
         return true;
     }
-    keep(id,image,bytes,layer,stamp,packets){
+    keep(id,image,bytes,layer,stamp,packets,temporary=false){
         // Device-pixel effects would change size when a sharper picture is scaled down.
         const scalable=!packets.some(p=>p.material_id||p.material?.shadow||p.material?.blur);
-        const entry={id,image,bytes,layer,scalable,frame:stamp?this.#frame:-1};
+        const entry={id,image,bytes,layer,scalable,frame:stamp?this.#frame:-1,wanted:this.#frame};
+        if(temporary)this.#temporary.add(entry);
+        if(!stamp)this.#pending+=bytes;
         this.#entries.set(id,entry);this.#bytes+=bytes;
         if(layer)this.#layerBytes+=bytes;
         this.builds++;if(!stamp)this.prepared++;

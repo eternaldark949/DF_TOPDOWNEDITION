@@ -546,3 +546,8 @@ are the source; edit them, not the classic data.
   `side_share` 0.72 of the half width; each seat shoots out of its own side up to `arc_degrees` 85 either way of square,
   a stick past `knee_degrees` 65 easing into the arc's end; aiming leans one out at `lean_rate` 11.9 a second (classic's
   0.18 a tick) to `lean_out_share` 1 of the half width (the car's side), and a shot waits until `ready_lean` 0.7.
+
+
+### Distant street outfits
+
+The preview applies the renderer's optional `look.pose_picture` to all street humanoids made from the same agent profile path. The parameters are `radius` (half the picture width in world units), `near` (full detail up to this camera distance), `zoom` (maximum zoom for sampling) and `rate` (poses per second). The preview uses `{radius: 80, near: 220, zoom: 0.8, rate: 12}` to cover the wardrobe and leave nearby interactions at full detail. The player and indoor crowds keep their usual look.

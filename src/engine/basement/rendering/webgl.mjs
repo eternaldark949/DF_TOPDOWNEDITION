@@ -205,7 +205,7 @@ export class webglRenderer {
      * makes the 2D surfaces text is rasterized on (default: canvas.mjs's). Pictures are painted at the first of
      * `densities` (device pixels per local unit) the view needs, kept up to `max_picture_bytes` under the shared retention policy.
      */
-    constructor({decode_image=decodeImage,create_surface,max_picture_bytes=pictureLimit(),densities=[1,1.5,2,3,4]}={}){
+    constructor({decode_image=decodeImage,create_surface,max_picture_bytes=pictureLimit(),densities=[.25,.5,1,1.5,2,3,4]}={}){
         if(!Array.isArray(densities)||!densities.length||densities.some((d,i)=>!(d>0)||(i&&d<=densities[i-1])))throw new TypeError('Densities must rise');
         if(!(max_picture_bytes>0))throw new TypeError('Pictures need a memory budget');
         this.#decodeImage=decode_image;this.#createSurface=create_surface;this.#pictures=new pictureStore(max_picture_bytes,texture=>this.#gl.deleteTexture(texture));this.#densities=[...densities];
@@ -505,7 +505,7 @@ export class webglRenderer {
             finally{this.#bind(back);}
             // An immutable picture only needs the resolved texture after painting.
             const texture=target.texture;target.texture=null;this.#freeTarget(target);
-            entry=this.#pictures.keep(id,texture,bytes,!!context.layered,!d.prepare,packets);
+            entry=this.#pictures.keep(id,texture,bytes,!!context.layered,!d.prepare,packets,p.temporary);
             phase?.('rendering.backend.pictures');
         }
         if(d.prepare)return;

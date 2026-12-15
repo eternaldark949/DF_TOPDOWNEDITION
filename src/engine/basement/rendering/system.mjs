@@ -38,6 +38,7 @@ const methods=['initialize','resize','render','registerResource','releaseResourc
  * host which surface is live.
  */
 export class renderSystem {
+    #poses=new WeakMap();#poseSerial=0;
     #createSurface=null;#lean=null;#still=true;#texturesPainted=0;#textures=new Map();#texturesWanted=[];#textureChain=Promise.resolve();#world;#camera;#frame=new renderFrame();#renderers=new Map();#resources=new Map();#backend=null;#backendId=null;#surface=null;
     #background='transparent';#effects=Object.freeze([]);#slots=new Map();#layerEffects=new Map();#collecting=false;#busy=false;#disposed=false;#generation=0;#last=null;#surfaceListeners=new Set();#frameListeners=new Set();#requirements=[];#visible=[];#over=[];#halos=new Map();#haloMemo=null;#lightsMemo=null;#clock={time:0,beat:null};#groupsOff=new Set();#shadows=null;#shadowCache=new WeakMap();
     constructor({physics_system,camera,create_surface=null}={}){if(create_surface!==null&&typeof create_surface!=='function')throw new TypeError('create_surface makes a surface for a renderer id');this.#createSurface=create_surface;if(!physics_system?.queryEntitiesInBounds||!camera?.getView)throw new TypeError('renderSystem requires native world and camera');this.#world=physics_system;this.#camera=camera;}
@@ -183,8 +184,18 @@ export class renderSystem {
                 const pictures=this.#still&&!!this.#backend?.capabilities.includes('picture'),screen=view?(shown??={bounds:this.#camera.getView(blend).bounds,zoom:this.#camera.getView(blend).zoom}):null;
                 const night=covers!==null&&view,lit=!this.#groupsOff.size||this.lightGroupOn(lightGroupOf(entity));
                 const meshes=this.#meshes(entity,blend);
-                const options={joints,meshes,view,pictures,screen,shines:night&&lit,covers:night?covers:null,time,weather,profiler};
+                const detail=look.pose_picture;
+                const sample=detail&&pictures&&screen&&screen.zoom<=detail.zoom&&!ring&&look.visible!==false
+                    ?this.#samplePose(entity,look,view,blend,time,!!night&&lit):null;
+                if(sample?.cached){
+                    this.#stampPose(sample.cached,sample.x,sample.y,put,layer,depth);
+                    drawn++;continue;
+                }
+                const options={joints,meshes,view,pictures:pictures&&!sample,screen,shines:night&&lit,covers:night?covers:null,time,weather,profiler};
                 const parts=profiler?profiler.measure('rendering.looks.components',()=>drawComponents(entity,source,blend,options)):drawComponents(entity,source,blend,options);
+                if(sample&&this.#savePose(entity,sample,parts,view,put,layer,depth)){
+                    drawn++;continue;
+                }
                 const submit=()=>{
                     for(const part of parts){
                         if(part.cover)this.#over.push({packet:part.cover,over:part.cover_low?'veil':'cover',height:part.peak,layer,depth:depth+part.depth,solid:part.cover_solid??null});   // (at its base, before its own: under its walls' windows and its glowing steps, over what stands lower)
@@ -205,6 +216,43 @@ export class renderSystem {
             if(profiler)profiler.measure('rendering.looks.effects',ground);else ground();
         }
         return drawn;
+    }
+    // Sample only opted-in background art. Stagger samples across bodies and
+    // let the backend choose density independently as a following camera zooms.
+    #samplePose(entity,look,view,blend,time,shines){
+        const pose=entity.getRenderState(blend),[x,y]=pose.position,[cx,cy]=view.camera;
+        if(Math.hypot(x-cx,y-cy)<=look.pose_picture.near)return null;
+        const tick=Math.floor(time*look.pose_picture.rate+(entity.body_id%13)/13);
+        const cached=this.#poses.get(entity),components=entity.get('components');
+        if(cached&&cached.tick===tick&&cached.look===look&&cached.components===components&&
+            cached.z===pose.elevation&&cached.shines===shines&&cached.eye===view.eye&&cached.lean===view.lean&&
+            Math.abs(cached.angle-pose.rotation)<.25&&Math.hypot(cx-cached.cx,cy-cached.cy)<64)return {cached,x,y};
+        return {tick,look,components,x,y,cx,cy,angle:pose.rotation,z:pose.elevation,shines,eye:view.eye,lean:view.lean};
+    }
+    #savePose(entity,sample,parts,view,put,layer,depth){
+        // Only flat, self-contained art. Walls, roof masks and textured layers
+        // must still interleave with the rest of the world.
+        if(!parts.length||parts.some(p=>p.cover||p.sides.length||p.tops?.length))return false;
+        const packets=[],lights=[];
+        for(const part of parts)for(const packet of part.packets){
+            if(packet.type!=='shape'||packet.blend!=='normal'||packet.material.fill?.texture||packet.material.stroke?.texture)return false;
+            packets.push(packet);
+            if(packet.shine)lights.push({packet,top:part.top});
+        }
+        const {x,y,look}=sample,r=look.pose_picture.radius,height=parts.at(-1).top;
+        const [u,v]=entityLeaningView(view,entity,look).at(x,y,height/2);
+        const picture={key:'pose:'+ ++this.#poseSerial,bounds:[u-r,v-r,2*r,2*r],temporary:true,build:()=>packets};
+        const saved={...sample,height,picture,lights};
+        this.#poses.set(entity,saved);this.#stampPose(saved,x,y,put,layer,depth);return true;
+    }
+    #stampPose(saved,x,y,put,layer,depth){
+        const dx=x-saved.x,dy=y-saved.y;
+        put({type:'picture',picture:{...saved.picture,matrix:[1,0,0,1,dx,dy]},layer,depth:depth+saved.height});
+        // Translate the cutouts in the darkness with the picture every frame.
+        for(const {packet,top} of saved.lights){
+            const matrix=[...packet.matrix];matrix[4]+=dx;matrix[5]+=dy;
+            this.#over.push({packet:{...packet,matrix},over:'shine',layer,depth:depth+top,solid:null});
+        }
     }
     // A look's `halo` (true, or the halo effect's changes) read once per setting: the effect and a key for its pass.
     #haloOf(halo){
