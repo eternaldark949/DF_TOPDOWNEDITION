@@ -8,6 +8,10 @@
     "label": "Car",
     "live_emission": true
    },
+   "vehicle_template": {
+    "max_speed": 700,
+    "acceleration": 200
+   },
    "look": {
     "layer": 1,
     "lean": 0.6,

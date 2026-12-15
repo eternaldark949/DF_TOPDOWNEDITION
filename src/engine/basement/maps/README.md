@@ -92,7 +92,7 @@ junctions, crossings, signals}`, ready for `physics.navigation.roads` and the [a
   meets another road). Each arm has a lane per lane each way, driven on the right (`kind: 'road'`).
 - **Turns.** Through a junction the lanes join by turns (`kind: 'turn'`, `turn: straight | right | left`, a curve through
   the junction). Straight on keeps its lane, and a middle lane may also move into the lanes either side. A right turn goes
-  from the kerb lane, a left from the inner lane, and nobody turns back. Each turn is under its way in's light
+  from the kerb lane, a left from the inner lane, and nobody turns back or takes a turn sharper than `sharpest_turn`. Each turn is under its way in's light
   (`signal_id`), and `junctions[].phases` lists the lights in turn round the junction.
 - **On foot.** Pavements run along their length and crosswalks across their road (`kind: 'pavement' | 'crossing'`, two-way,
   profile `foot`). Where one pavement meets another's side, or two cross, it is cut and joined there, and a loose end is
@@ -101,14 +101,16 @@ junctions, crossings, signals}`, ready for `physics.navigation.roads` and the [a
   before a crosswalk just ahead of the junction) and each crosswalk it crosses (`{distance, walkway_id}`). `crossings`
   lists each crosswalk's walkway and the lights it waits for: every light of its junction (of the two an arm runs
   between, the nearer: its cars come through that one's lights), so people cross in the walk. Each also has its `area`
-  (`{left, top, right, bottom}`), the `junctions` it is at, and `strips`: a line along each kerb it meets, a little in
+  (`{left, top, right, bottom}`) and `outline` (its corners), the `junctions` it is at, and `strips`: a line along each kerb it meets, a little in
   from its ends and sides, where a walk light is drawn.
-- **Junctions and lights.** Each junction has its box (`area`). `signals` lists every light where it stands: `{signal_id,
+- **Junctions and lights.** Each junction has its box (`area`) and its `outline` (its corners: a slanted junction's box takes in the roads up to it, its outline does not). `signals` lists every light where it stands: `{signal_id,
   junction_id, bar: [[x, y], [x, y]], head: [x, y], rotation}`, its stop bar across its way in just behind the line (from
   the centre line to the kerb) and its head on the kerb beside it, turned the way the cars come in.
 
+- **Speeds.** A road's lanes take its `speed_limit` (units a second; `STREETS.speed_limit` when it gives none), a turn the map's `streets.turn_speed` (`STREETS.turn_speed` when it gives none), and straight on through a junction the slower of the two roads. Routes prefer the quicker roads, and the agents' cars keep to each lane's limit.
+
 `STREETS` holds the settings: `lane_width` 60, `speed_limit` 180, `turn_speed` 90, `turn_samples` 6, `straight_angle`
-.6, `join` 120, `stop_setback` 4, `box_exit` 110 (how far past a junction a car needs room, and the crosswalk clear,
+.6, `sharpest_turn` 2.2 (radians: no turn sharper, as a car could not make it inside the junction without swinging into the oncoming lane), `join` 120, `stop_setback` 4, `box_exit` 110 (how far past a junction a car needs room, and the crosswalk clear,
 before it goes in), `bar_back` 8 and `bar_inset` 5 (a stop bar behind its line, and in from the centre line and the
 kerb), `head_at` [6, 22] (a head on from its bar and out past the kerb), `strip_inset` [3, 7] (a walk strip in from a
 crossing's ends and sides), and the lane profiles `car` and `foot`.

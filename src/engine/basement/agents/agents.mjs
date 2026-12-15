@@ -103,7 +103,7 @@ const base = id => id.endsWith(':reverse') ? id.slice(0, -8) : id;
 export class agentSystem {
     #physics; #net; #lanes = new Map(); #crossing = new Map(); #signals = new Map(); #light = new Map(); #junctions; #junction = new Map(); #spawn; #remove; #placeLook;
     #kerbReach = 0; #carOn = new Map(); #looks_in = 0; #looking = new Set();
-    #boxes = []; #near = []; #pool = new Map(); #agents = []; #time = 0; #serial = 0; #rand; #stats = { made: 0, gone: 0, released: 0, trips: 0, diversions: 0, no_route: 0, ms: 0 };
+    #boxes = []; #near = []; #hits = []; #outlines = new WeakMap(); #pool = new Map(); #agents = []; #time = 0; #serial = 0; #rand; #stats = { made: 0, gone: 0, released: 0, trips: 0, diversions: 0, no_route: 0, ms: 0 };
     constructor(physics, { network, profiles = {}, spawn, remove = null, place = null, ...settings } = {}) {
         if (!physics?.navigation?.roads || !physics.traffic) throw new TypeError('agentSystem needs a physicsSystem with navigation and traffic');
         if (!network?.lanes) throw new TypeError('agentSystem needs a street network (streetNetwork)');
@@ -142,7 +142,7 @@ export class agentSystem {
             const spans = [...j.phases.map(ids => ({ ids, seconds: green, walk: false })), ...(walk > 0 ? [{ ids: [], seconds: walk, walk: true }] : [])];
             let t = (hash(j.junction_id) % 1000) / 1000 * spans.reduce((s, p) => s + p.seconds + clear, 0), i = 0, clearing = false;
             for (;;) { if (t < spans[i].seconds) break; t -= spans[i].seconds; if (t < clear) { clearing = true; break; } t -= clear; i = (i + 1) % spans.length; }
-            const rec = { id: j.junction_id, position: j.position, area: j.area ?? null, spans, i, t, clearing, crossings: [], signals: [], looks: null };
+            const rec = { id: j.junction_id, position: j.position, area: j.area ?? null, outline: j.outline ?? null, spans, i, t, clearing, crossings: [], signals: [], looks: null };
             this.#junction.set(rec.id, rec); return rec;
         });
         for (const c of network.crossings) for (const id of c.junctions ?? []) this.#junction.get(id)?.crossings.push(c);
@@ -167,15 +167,16 @@ export class agentSystem {
     #junctionWalk(j) { const s = j.spans[j.i]; return !s.walk || j.clearing ? 'wait' : s.seconds - j.t <= this.settings.signals.flash ? 'flash' : 'walk'; }
     /**
      * Each junction's lights move on: a green or the walk runs its seconds, then every light is red for `clear`
-     * seconds, and longer while a car is still in the junction (the spatial grid) or (up to `hold` more) anyone is
-     * still on its crossings, so the next way in or the walk never starts into them.
+     * seconds, and longer while a car is still in the junction (its outline; up to `2 * hold` more, so a car held
+     * there never stops the lights) or (up to `hold` more) anyone is still on its crossings, so the next way in or the
+     * walk never starts into them.
      */
     #lights(seconds) {
         const { clear, hold } = this.settings.signals;
         for (const j of this.#junctions) {
             j.t += seconds;
             if (!j.clearing && j.t >= j.spans[j.i].seconds) { j.t -= j.spans[j.i].seconds; j.clearing = true; }
-            if (j.clearing && j.t >= clear && !(j.area && this.#carIn(j.area, 0)) && (j.t >= clear + hold || this.#crossingsClear(j))) { j.clearing = false; j.t = 0; j.i = (j.i + 1) % j.spans.length; }
+            if (j.clearing && j.t >= clear && !(j.area && j.t < clear + 2 * hold && this.#carIn(j, 0)) && (j.t >= clear + hold || this.#crossingsClear(j))) { j.clearing = false; j.t = 0; j.i = (j.i + 1) % j.spans.length; }
             this.#show(j);
         }
     }
@@ -185,18 +186,38 @@ export class agentSystem {
         for (const c of j.crossings) if (traffic.getWalkway(c.walkway_id).length) return false;
         return true;
     }
-    /** Is a car's body over `area` (shrunk by `inset`)? Asked of the spatial grid. */
-    #carIn(area, inset) {
-        const physics = this.#physics, a = { left: area.left + inset, top: area.top + inset, right: area.right - inset, bottom: area.bottom - inset };
+    /**
+     * Is a car's body over a junction's or crossing's `area` (shrunk by `inset`), and, where it has an `outline`, over
+     * that? Asked of the spatial grid. A slanted junction's box takes in the roads up to it; its outline does not.
+     */
+    #carIn(place, inset) {
+        const physics = this.#physics, area = place.area, a = { left: area.left + inset, top: area.top + inset, right: area.right - inset, bottom: area.bottom - inset };
         for (const body of physics.spatial_grid.queryBounds(a, this.#near, GRID_CARS)) {
-            const b = physics.getBodyBounds(body); if (b.right > a.left && b.left < a.right && b.bottom > a.top && b.top < a.bottom) return true;
+            const b = physics.getBodyBounds(body); if (!(b.right > a.left && b.left < a.right && b.bottom > a.top && b.top < a.bottom)) continue;
+            const shape = this.#outline(place, inset);
+            if (!shape) return true;
+            return physics.overlapShape({ ...shape, include_groups: GRID_CARS.groups, include_ghosts: false, max_results: 1 }, this.#hits).length > 0;
         }
         return false;
+    }
+    /** A place's outline as a polygon to look over (its corners `inset` in towards its middle), or null to use its box. */
+    #outline(place, inset) {
+        const key = `${inset}`, kept = this.#outlines.get(place) ?? this.#outlines.set(place, new Map()).get(place);
+        if (kept.has(key)) return kept.get(key);
+        let shape = null;
+        const points = place.outline;
+        if (points?.length >= 3) {
+            const centre = [0, 1].map(k => points.reduce((s, p) => s + p[k], 0) / points.length);
+            const local = points.map(p => { const d = [p[0] - centre[0], p[1] - centre[1]], l = Math.hypot(...d) || 1, k = Math.max(0, l - inset) / l; return [d[0] * k, d[1] * k]; });
+            shape = { collision_shape: { shape_type: 'polygon', points: local }, position: centre };
+            try { this.#physics.overlapShape({ ...shape, include_groups: 0, max_results: 0 }, this.#hits); } catch { shape = null; }   // not convex: its box
+        }
+        kept.set(key, shape); return shape;
     }
     /** May someone on foot start across `c` now: its walk light walks and no car is on it (asked once a step). */
     #mayCross(c) {
         if (this.#walkLight(c) !== 'walk') return false;
-        let on = this.#carOn.get(c.walkway_id); if (on === undefined) this.#carOn.set(c.walkway_id, on = this.#carIn(c.area ?? { left: 0, top: 0, right: 0, bottom: 0 }, 2));
+        let on = this.#carOn.get(c.walkway_id); if (on === undefined) this.#carOn.set(c.walkway_id, on = this.#carIn(c.area ? c : { area: { left: 0, top: 0, right: 0, bottom: 0 } }, 2));
         return !on;
     }
     /** Sets each of the junction's lights (for the traffic and for its looks) and its crossings' walk looks. */
@@ -354,7 +375,7 @@ export class agentSystem {
             start += span.to - span.from;
         });
         if (a.route_id) traffic.releaseRoute(a.route_id);
-        a.route_id = traffic.registerRoute(`agents:${a.id}:${this.#stats.trips}`, { points, stops, speed_limit: a.profile.speed, lanes: route.spans });
+        a.route_id = traffic.registerRoute(`agents:${a.id}:${this.#stats.trips}`, { points, stops, speed_limit: a.profile.speed, lanes: route.spans.map(span => { const limit = this.#lanes.get(base(span.lane_id))?.speed_limit; return limit > 0 ? { ...span, speed_limit: limit } : span; }) });
         a.turns = routeTurns(points, this.settings.indicate);
         traffic.addVehicle(a.entity, { route_id: a.route_id, following_distance: a.profile.gap });
         a.state = 'driving'; return true;

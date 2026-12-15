@@ -123,14 +123,43 @@ test('cars go into a junction only on their own green (a crosswalk on the stop l
 test('the all-red holds while a car is still in the junction, and the walk waits for it', () => {
     const { physics, agents } = world({}, { signals: { green: 2, clear: 1, walk: 3, hold: 2, flash: 1 } });
     const j = town().junctions.find(x => x.junction_id === 'X1200_1200'), ids = j.phases.map(p => p[0]);
+    const moved = () => ids.some(id => agents.getSignal(id) === 'go') || agents.getWalk('cross0') !== 'wait';
     // run to a clear, then park a car in the middle of the box
     let t = 0; while (!ids.some(id => agents.getLight(id) === 'amber') && t < 30) { agents.updateState(.1, {}); t += .1; }
     const car = physics.elements.createEntity({ kind: 'vehicle', position: [1200, 1200], mass: 1000, collision_shape: { shape_type: 'box', dimensions: [56, 28] } });
     physics.updateState(1 / 30);
-    for (let s = 0; s < 20; s += .1) { agents.updateState(.1, {}); assert.ok(ids.every(id => agents.getSignal(id) === 'stop'), 'nobody gets a green while a car is in the box'); }
+    for (let s = 0; s < 3.5; s += .1) { agents.updateState(.1, {}); assert.ok(ids.every(id => agents.getSignal(id) === 'stop'), 'nobody gets a green while a car is in the box'); }
     car.destroy(); physics.updateState(1 / 30);
-    let green = false; for (let s = 0; s < 3; s += .1) { agents.updateState(.1, {}); green ||= ids.some(id => agents.getSignal(id) === 'go') || agents.getWalk('cross0') !== 'wait'; }
+    let green = false; for (let s = 0; s < 3; s += .1) { agents.updateState(.1, {}); green ||= moved(); }
     assert.ok(green, 'once it is out the lights move on');
+});
+
+test('a car held in the junction (by a queue past it) holds the all-red no more than twice `hold`: the lights never stop', () => {
+    const { physics, agents } = world({}, { signals: { green: 2, clear: 1, walk: 3, hold: 2, flash: 1 } });
+    const j = town().junctions.find(x => x.junction_id === 'X1200_1200'), ids = j.phases.map(p => p[0]);
+    let t = 0; while (!ids.some(id => agents.getLight(id) === 'amber') && t < 30) { agents.updateState(.1, {}); t += .1; }
+    physics.elements.createEntity({ kind: 'vehicle', position: [1200, 1200], mass: 1000, collision_shape: { shape_type: 'box', dimensions: [56, 28] } });
+    physics.updateState(1 / 30);
+    const seen = new Set();
+    for (let s = 0; s < 60; s += .1) { agents.updateState(.1, {}); for (const id of ids) if (agents.getSignal(id) === 'go') seen.add(id); }
+    assert.equal(seen.size, ids.length, 'every way in still gets its green');
+});
+
+test('a junction or a crossing is its outline: a car beside a slanted corner, inside its box, holds nothing', () => {
+    const { physics, agents } = world({}, { signals: { green: 2, clear: 1, walk: 3, hold: 2, flash: 1 } });
+    agents.dispose();
+    const j = town().junctions.find(x => x.junction_id === 'X1200_1200'), ids = j.phases.map(p => p[0]);
+    assert.ok(j.outline?.length >= 3 && town().crossings.every(c => c.outline?.length >= 3), 'junctions and crossings carry their outlines');
+    // the same junction cut to a diamond: its box's corners are outside it
+    const diamond = { ...j, outline: [[j.area.left, j.position[1]], [j.position[0], j.area.top], [j.area.right, j.position[1]], [j.position[0], j.area.bottom]] };
+    const net = { ...town(), junctions: town().junctions.map(x => x.junction_id === j.junction_id ? diamond : x) };
+    const cut = new agentSystem(physics, { network: net, profiles: {}, spawn: () => null, signals: { green: 2, clear: 1, walk: 3, hold: 2, flash: 1 } });
+    let t = 0; while (!ids.some(id => cut.getLight(id) === 'amber') && t < 30) { cut.updateState(.1, {}); t += .1; }
+    physics.elements.createEntity({ kind: 'vehicle', position: [j.area.left + 8, j.area.top + 8], mass: 1000, collision_shape: { shape_type: 'box', dimensions: [10, 10] } });
+    physics.updateState(1 / 30);
+    let green = false; for (let s = 0; s < 3; s += .1) { cut.updateState(.1, {}); green ||= ids.some(id => cut.getSignal(id) === 'go') || cut.getWalk('cross0') !== 'wait'; }
+    assert.ok(green, 'the lights move on past a car in the box but outside the junction');
+    cut.dispose();
 });
 
 test('the lights look as they are: a head and a stop bar for each way in and walk strips at each crossing, round the focus', () => {

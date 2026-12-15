@@ -159,6 +159,26 @@ test('drivers on the lanes are filed by lane, and follow the one ahead without a
     assert.throws(() => p.traffic.registerRoute('bad', { points: [[0, 0], [1, 0]], lanes: [] }), /lanes/);
     assert.throws(() => p.traffic.registerRoute('bad', { points: [[0, 0], [1, 0]], lanes: [{ from: 0, to: 1 }] }), /lane_id/);
 });
+test('a lane span\'s speed_limit holds on it, and a driver slows for a slower one ahead in time', () => {
+    const p = new physicsSystem(), template = { max_speed: 200, acceleration: 200, wheel_base: 10, braking: 200 };
+    const car = p.createEntity({ kind: 'vehicle', position: [0, 0], vehicle_template: template, collision_shape: { shape_type: 'box', dimensions: [30, 14] } });
+    p.traffic.registerRoute('mixed', { points: [[0, 0], [1600, 0]], speed_limit: 150,
+        lanes: [{ lane_id: 'fast', from: 0, to: 800 }, { lane_id: 'slow', from: 0, to: 400, speed_limit: 40 }, { lane_id: 'open', from: 0, to: 400 }] });
+    p.traffic.addVehicle(car, { route_id: 'mixed' });
+    let fastest = 0, at_slow = null, on_slow = 0, last = 0;
+    for (let i = 0; i < 60 * 30; i++) {
+        p.updateState(1 / 60); const x = car.position[0], v = car.motor.getSpeed();
+        if (x < 700) fastest = Math.max(fastest, v);
+        if (at_slow === null && x + 15 >= 800) at_slow = v;
+        if (x > 830 && x < 1180) on_slow = Math.max(on_slow, v);
+        last = Math.max(last, x > 1250 ? v : 0);
+    }
+    assert.ok(fastest > 120, `the open lane is driven at the route's speed (${fastest})`);
+    assert.ok(at_slow !== null && at_slow < 52, `the nose meets the slow lane near its limit (${at_slow})`);
+    assert.ok(on_slow < 45, `and keeps to it (${on_slow})`);
+    assert.ok(last > 90, `then speeds up again past it (${last})`);
+    assert.throws(() => p.traffic.registerRoute('bad', { points: [[0, 0], [1, 0]], lanes: [{ lane_id: 'x', from: 0, to: 1, speed_limit: -1 }] }), /speed_limit/);
+});
 test('cars stop before a walkway while anyone is on it, and take a crossing only when the walkways in it are clear', () => {
     const p = new physicsSystem(), template = { max_speed: 60, wheel_base: 10, braking: 80 };
     const car = position => p.createEntity({ kind: 'vehicle',  position, vehicle_template: template, collision_shape: { shape_type: 'box', dimensions: [30, 14] } });
