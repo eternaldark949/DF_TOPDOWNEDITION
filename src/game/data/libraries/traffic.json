@@ -10,7 +10,8 @@
    },
    "look": {
     "layer": 1,
-    "lean": 0.6
+    "lean": 0.6,
+    "solid_body": true
    }
   },
   "sedan": {

@@ -52,6 +52,33 @@ test('another solid among one body\'s parts cannot reorder them (a gun at the hi
  assert.ok(order.indexOf('a')<order.indexOf('b'),`the body's own order holds (${order.join(' ')})`);
 });
 
+test('a rigid body\'s parts go up from their bases, whatever order they were given, and are never weighed against each other',()=>{
+ const sq=(x,y,w,h)=>[[[x,y],[x+w,y],[x+w,y+h],[x,y+h]]];
+ // a car: its body (8 to 46) given first, the top of a tyre under it (0 to 33) after, as a body drawn whole from its base puts them
+ const body=solid(sq(0,0,40,20),8,46,[0,-10,40,20]),tyre=solid(sq(2,2,6,4),0,33,[2,-4,8,6]);
+ const order=(rigid)=>occlusionOrder([{n:'body',solid:{...body,body:3,rigid}},{n:'tyre',solid:{...tyre,body:3,rigid}}]).map(i=>i.n);
+ assert.deepEqual(order(true),['tyre','body'],'rigid: lowest base first');
+ assert.deepEqual(order(undefined),['body','tyre'],'a posed figure keeps the order given');
+ // and against a wall behind it, both still sort as before
+ const wall=solid([[[-50,-30],[90,-30]]],0,120,[-60,-120,100,-28]);
+ const all=occlusionOrder([{n:'body',solid:{...body,body:3,rigid:true}},{n:'wall',solid:wall},{n:'tyre',solid:{...tyre,body:3,rigid:true}}]).map(i=>i.n);
+ assert.ok(all.indexOf('wall')<all.indexOf('tyre')&&all.indexOf('tyre')<all.indexOf('body'),all.join(' '));
+});
+
+test('a look with solid_body fills one eight-sided outline per layer, shared by its walls and top, carrying its entity as one rigid body',async()=>{
+ const {world,frame}=await scene();
+ const round={shape:'ellipse',x:0,y:0,radius_x:40,radius_y:18,fill:'#345'};
+ const car=world.elements.createEntity({kind:'static',position:[0,100],look:{solid_body:true},components:[
+  {name:'tyres',layers:[{layer:0,height:0,thickness:12,solid:false,sides:'#111',steps:[rect(-30,-20,12,6,'#222'),rect(18,-20,12,6,'#222'),rect(-30,14,12,6,'#222'),rect(18,14,12,6,'#222')]}]},
+  {name:'car',layers:[{layer:1,height:4,thickness:20,solid:false,sides:'#456',steps:[round]},{layer:2,height:24,thickness:10,solid:false,sides:'#567',steps:[{...round,radius_x:20,radius_y:12}]}]}]});
+ const packets=frame().filter(p=>p.solid),own=packets.filter(p=>p.solid.body===car.entity_id);
+ assert.equal(own.length,packets.length,'every part of it fills its one body');
+ const solids=[...new Set(own.map(p=>p.solid))];
+ assert.equal(solids.length,3,'one solid per layer, its walls and its top together');
+ for(const s of solids){assert.equal(s.rigid,true);assert.equal(s.hulls.length,1);assert.ok(s.hulls[0].length<=8,`${s.hulls[0].length} corners`);}
+ const order=own.map(p=>p.solid.z0);assert.deepEqual(order,[...order].sort((a,b)=>a-b),'its layers go up from their bases');
+});
+
 const scene=async({camera=eye}={})=>{
  class Rec extends recordingRenderer{constructor(...a){super(...a);Rec.last=this;}}
  const world=new physicsSystem(),render=new renderSystem({physics_system:world,camera:new cameraSystem({position:camera,viewport:{width:1200,height:1200}})});

@@ -424,7 +424,7 @@ are the source; edit them, not the classic data.
   `map_zoom_out`, `map_pin` and `map_clear`.
   `src/game/mechanics/map-guidance.mjs` keeps what she has charted and her pin.
 - `libraries/traffic.json`: the city's cars, every type extending `car` (the engine's `vehicle` with what all cars share: their
-  look's `layer` 1 and `lean` 0.6; a change for every car goes there, once), drawn at real size (no `scale`): `sports` (4.30 by 1.88 m, 1.27 m high), `sedan`
+  look's `layer` 1, `lean` 0.6 and `solid_body` true, so the draw order weighs each car as one rigid body of eight-sided outlines; a change for every car goes there, once), drawn at real size (no `scale`): `sports` (4.30 by 1.88 m, 1.27 m high), `sedan`
   (4.84 by 1.84 m, 1.46 m) and `suv` (4.90 by 1.96 m, 1.74 m): tyres, a body in `$paint` with a raised bonnet and (sports, sedan) boot lid on it,
   the glass cabin, the roof (body, panels and roof each drawn raised with the engine's `shoulder`: a shoulder shaded from the world's light and an inner outline in `$paint_lo` round its top), mirrors, and headlights and tail lights that glow; and ETERNAL's `lady_blackmark` (the Lady
   Blackmark V1, 5.31 by 2.02 m over its rear flares, 1.63 m high, `data.brand: 'Lady'`) in fifteen parts measured off its blueprint: tub, rear
