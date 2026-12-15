@@ -74,7 +74,7 @@ const RENDER_DETAILS = {
     looks: {
         visibility: 'Visibility checks', artwork: 'Entity artwork', components: 'Component assembly',
         materials: 'Materials & textures', projection: 'Height & perspective', meshes: 'Cloth & meshes',
-        effects: 'Visual effects', submission: 'Draw submission'
+        effects: 'Visual effects', submission: 'Draw submission', stamps: 'Parked car pictures'
     },
     backend: {
         setup: 'Frame & pass setup', transforms: 'Transforms', clipping: 'Clipping & masks',

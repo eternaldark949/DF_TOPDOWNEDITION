@@ -192,7 +192,7 @@ export class canvasRenderer {
         const st=this.#set,alpha=draw.opacity,composite=COMPOSITE[draw.blend];
         if(st.globalAlpha!==alpha){ctx.globalAlpha=alpha;st.globalAlpha=alpha;}if(st.globalCompositeOperation!==composite){ctx.globalCompositeOperation=composite;st.globalCompositeOperation=composite;}
         if(st.filter!=='none'){ctx.filter='none';st.filter='none';}if(st.shadowColor!=='transparent'){ctx.shadowColor='transparent';st.shadowColor='transparent';}   // a stamp is not blurred or shadowed by the packet before it
-        const p=draw.picture,ask=this.#ask;ask.layer=layered;ask.key=p.key;ask.bounds=p.bounds;ask.matrix=p.matrix;ask.source=p.source;ask.layered=layered||p.layered;ask.temporary=p.temporary;ask.stamp=!draw.prepare;ask.blend=draw.blend;
+        const p=draw.picture,ask=this.#ask;ask.layer=layered;ask.key=p.key;ask.bounds=p.bounds;ask.matrix=p.matrix;ask.source=p.source;ask.layered=layered||p.layered;ask.temporary=p.temporary;ask.max_density=p.max_density??null;ask.stamp=!draw.prepare;ask.blend=draw.blend;
         if(this.#pictures.draw(ctx,ask,draw.build,phase)==='vector')this.#set={};   // the vector fallback drew packets of its own
     }
     // Hold the save/clip across adjacent packets with identical masks in identical coordinates.
@@ -550,6 +550,15 @@ function measureText(text,font={},{create_surface=createSurface}={}){
     return Object.freeze({width:m.width+(font.letter_spacing??0)*[...String(text)].length,ascent:m.actualBoundingBoxAscent??0,descent:m.actualBoundingBoxDescent??0});
 }
 
+/** The density (device pixels per local unit) a picture is painted at: the first of `densities` at or above `scale`, the
+ *  view's; past the last, none (it draws as vector). With `max_density`, never above it: the last of `densities` at or
+ *  under it (the first, if none is), however far the view zooms in (a floor tile, a pixel a world unit). */
+export function pictureDensity(densities,scale,max_density=null){
+    const d=densities.find(x=>x>=scale-1e-9);
+    if(max_density===null||d!==undefined&&d<=max_density)return d;
+    return capDensity(densities,max_density);
+}
+function capDensity(densities,max_density){let out=densities[0];for(const d of densities)if(d<=max_density)out=d;return out;}
 const finiteOpacity=v=>{if(!(v>=0&&v<=1))throw new TypeError('A picture entry\'s opacity is in [0, 1]');return v;};
 const multiply=(a,b)=>[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];
 /**
@@ -583,16 +592,16 @@ export class pictureCache{
      * `blend` is the blend the picture is stamped with (the context's composite, set by the caller): drawn
      * as vector, its normal packets take it, so the fallback looks the same as the stamp.
      */
-    draw(context,{key,bounds,matrix=[1,0,0,1,0,0],source=null,layered=false,layer=layered,stamp=true,temporary=false,blend=null},build,phase=null){
+    draw(context,{key,bounds,matrix=[1,0,0,1,0,0],source=null,layered=false,layer=layered,stamp=true,temporary=false,blend=null,max_density=null},build,phase=null){
         if(!context?.canvas||typeof context.getTransform!=='function')throw new TypeError('A host Canvas context is required');
         if(typeof key!=='string'||!key)throw new TypeError('A picture needs a key');
         const [bx,by,bw,bh]=bounds;if(![bx,by,bw,bh].every(Number.isFinite)||!(bw>0&&bh>0))throw new TypeError('A picture needs finite bounds');
         const t=context.getTransform(),m=multiply([t.a,t.b,t.c,t.d,t.e,t.f],matrix),scale=Math.max(Math.hypot(m[0],m[1]),Math.hypot(m[2],m[3]));
-        const density=this.#densities.find(d=>d>=scale-1e-9);
+        const wanted=this.#densities.find(d=>d>=scale-1e-9),density=pictureDensity(this.#densities,scale,max_density),capped=density!==wanted;
         const [rx,ry,rw,rh]=source??bounds;if(source&&![rx,ry,rw,rh].every(Number.isFinite))throw new TypeError('A picture source is a finite rect');
         const vector=packets=>{this.#store.fallbacks++;phase?.('rendering.backend.vector');packets??=build();if(blend)packets=packets.map(p=>(p.blend??'normal')==='normal'?{...p,blend}:p);context.save();try{context.transform(...matrix);context.beginPath();context.rect(rx,ry,rw,rh);context.clip();canvasRenderer.drawPackets(context,packets,{lend:this.#lend});}finally{context.restore();}return 'vector';};   // a picture is only its bounds, painted or not
         if(density===undefined||this.#vectors.has(key))return stamp?vector():'later';
-        const id=`${key}@${density}`;let entry=this.#store.find(id,key,this.#densities[this.#densities.indexOf(density)+1],stamp),how='stamp';
+        const id=`${key}@${density}`;let entry=this.#store.find(id,key,capped?undefined:this.#densities[this.#densities.indexOf(density)+1],stamp),how='stamp';
         if(!stamp&&entry)return 'kept';
         if(!entry){
             // A changing pose drawn early in the frame must not starve street and

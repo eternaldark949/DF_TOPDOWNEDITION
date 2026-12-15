@@ -5,7 +5,7 @@ import {geometry,material,requirements} from './packets.mjs';
 import {effect,effectStack,effectsAt,effectNeeds,effectTargets} from './effects.mjs';
 import {color,finite,identifier,freezeData,CAPABILITIES} from './values.mjs';
 import {artScene} from './art.mjs';
-import {drawLook,drawComponents,componentCovers,carriedLookSolid,entityLeaningView,fallen} from './looks.mjs';
+import {drawLook,drawComponents,componentCovers,carriedLookSolid,entityLeaningView,fallen,bodyFingerprint,bodyStamp,floorTiles,FLOOR_TILE,FLOOR_DENSITY} from './looks.mjs';
 import {heightView} from './height.mjs';
 import {occlusionOrder} from './depth.mjs';
 import {createLightLayerParts,entityLights,reach,lightGroupOf,groundLightPackets} from './lighting.mjs';
@@ -15,6 +15,8 @@ import {particlePackets,particleLayer} from './particles.mjs';
 const LIGHT_MARGIN=1400;
 const OVER_ALL=1e9;   // the layer of what is drawn over everything in its pass (glare, particles)
 const PICK_STEPS=Object.freeze([1,.75,.5,.25,0]);   // top first: what the camera sees of a tall thing is its top
+const multiplyMatrix=(a,b)=>[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];
+const BODY_DRIFT=.75,BODY_BUILDS=4,BODY_KEPT=256;   // a stamped body: how far (world units) its top or foot may stand off before it is made again, how many are made a frame, how many are kept
 
 function normalizeResource(description){
     if(!description||typeof description!=='object')throw new TypeError('A data resource descriptor is required');
@@ -39,7 +41,7 @@ const methods=['initialize','resize','render','registerResource','releaseResourc
  */
 export class renderSystem {
     #poses=new WeakMap();#poseSerial=0;
-    #createSurface=null;#lean=null;#still=true;#texturesPainted=0;#textures=new Map();#texturesWanted=[];#textureChain=Promise.resolve();#world;#camera;#frame=new renderFrame();#renderers=new Map();#resources=new Map();#backend=null;#backendId=null;#surface=null;
+    #createSurface=null;#lean=null;#still=true;#floorBuilds=new WeakMap();#bodies=new Map();#bodySerial=0;#bodyBuilds=0;#texturesPainted=0;#textures=new Map();#texturesWanted=[];#textureChain=Promise.resolve();#world;#camera;#frame=new renderFrame();#renderers=new Map();#resources=new Map();#backend=null;#backendId=null;#surface=null;
     #background='transparent';#effects=Object.freeze([]);#slots=new Map();#layerEffects=new Map();#collecting=false;#busy=false;#disposed=false;#generation=0;#last=null;#surfaceListeners=new Set();#frameListeners=new Set();#requirements=[];#visible=[];#over=[];#halos=new Map();#haloMemo=null;#lightsMemo=null;#clock={time:0,beat:null};#groupsOff=new Set();#shadows=null;#shadowCache=new WeakMap();
     constructor({physics_system,camera,create_surface=null}={}){if(create_surface!==null&&typeof create_surface!=='function')throw new TypeError('create_surface makes a surface for a renderer id');this.#createSurface=create_surface;if(!physics_system?.queryEntitiesInBounds||!camera?.getView)throw new TypeError('renderSystem requires native world and camera');this.#world=physics_system;this.#camera=camera;}
     get renderer_id(){return this.#backendId;}
@@ -154,7 +156,7 @@ export class renderSystem {
     /** Draws every visible entity's look (a `drawing` asset) and its components into the open frame, at its `look.layer` and `look.depth`; a component layer's depth adds its height, so higher parts draw over lower ones. `time` (seconds of play) sets where pulsing layers are in their pulse, and with `beat` (the music's beats, audio.musicBeat(), or null) where animated lights are (setLightClock). With `weather` ({cover: {state: 0..1}, tops: {state: weather_cover id}}, the world's weather's covers: worldWeather.covers()) the covers are laid: each covered material's (`covers`) stages over its shapes, and `tops` over every walled part's top (covers.mjs). Returns how many entities it drew. */
     drawLooks(blend=1,{covers=null,time=0,beat=null,weather=null}={}){
         this.#live();if(!this.#collecting)throw new Error('Draw looks inside an open render frame');this.setLightClock({time,beat});
-        const source=this.#world.elements.asset_library,view=this.#height?new heightView({camera:this.#camera.getView(blend).position,...this.#height}):null;let drawn=0,shown=null,grounded=false;this.#over=[];this.#halos=new Map();if(covers!==null&&!(Number.isFinite(covers)))throw new TypeError('covers is the height (world units) a part stands over to cover the light under it');
+        const source=this.#world.elements.asset_library,view=this.#height?new heightView({camera:this.#camera.getView(blend).position,...this.#height}):null;let drawn=0,shown=null,grounded=false;this.#over=[];this.#bodyBuilds=0;this.#halos=new Map();if(covers!==null&&!(Number.isFinite(covers)))throw new TypeError('covers is the height (world units) a part stands over to cover the light under it');
         const profiler=this.#world.profiler?.recording?this.#world.profiler:null;
         const visible=profiler?profiler.measure('rendering.looks.visibility',()=>this.getVisibleEntities({blend},this.#visible)):this.getVisibleEntities({blend},this.#visible);
         for(const {entity} of visible){
@@ -192,6 +194,11 @@ export class renderSystem {
                     drawn++;continue;
                 }
                 const options={joints,meshes,view,pictures:pictures&&!sample,screen,shines:night&&lit,covers:night?covers:null,time,weather,profiler};
+                // a rigid body standing still (a parked car) is one stamp of its whole look, walls and all, while it holds still
+                if(pictures&&screen&&!ring&&!sample&&look.solid_body===true){
+                    const stamped=profiler?profiler.measure('rendering.looks.stamps',()=>this.#stampBody(entity,look,source,view,blend,options,put,layer,depth)):this.#stampBody(entity,look,source,view,blend,options,put,layer,depth);
+                    if(stamped){drawn++;continue;}
+                }
                 const parts=profiler?profiler.measure('rendering.looks.components',()=>drawComponents(entity,source,blend,options)):drawComponents(entity,source,blend,options);
                 if(sample&&this.#savePose(entity,sample,parts,view,put,layer,depth)){
                     drawn++;continue;
@@ -203,6 +210,7 @@ export class renderSystem {
                         for(const packet of part.packets){put({...packet,layer,depth:depth+part.top,solid:part.solid??null});if(packet.shine)this.#over.push({packet,over:'shine',layer,depth:depth+part.top,solid:part.solid??null});}
                         if(part.picture){const {key,bounds,matrix,build}=part.picture,gen=this.#texturesPainted;   // (a texture painted later is a new picture: the old one held its base colour)
                             put({type:'picture',picture:{key:`${key}@${gen}`,bounds,matrix,layered:true,build:()=>build().map(packet=>this.#textured(packet))},layer,depth:depth+part.top,solid:part.solid??null});}
+                        if(part.floor)this.#stampFloor(part.floor,put,ring,screen,view,layer,depth+part.top,part.solid??null);
                         for(const packet of part.tops??[])put({...packet,layer,depth:depth+part.top,solid:part.solid??null});   // (the weather's cover on its top, after the top)
                         drew=true;}
                 };
@@ -216,6 +224,62 @@ export class renderSystem {
             if(profiler)profiler.measure('rendering.looks.effects',ground);else ground();
         }
         return drawn;
+    }
+    /**
+     * A still rigid body (`look.solid_body`: a parked car) drawn as one picture of its whole look, its walls, tops and
+     * the weather on them, painted once and stamped every frame. The first frame it is seen, or any frame what it is drawn
+     * from changes (where it stands, its look, the night, the weather), it draws the usual way; once it holds still for a
+     * frame it is stamped. A stamp is made for one camera: as the camera moves, a height z of it would lean (1 - k(z))
+     * times as far, so the stamp moves by the lean of the middle of its heights and is made again once its top or its
+     * foot would stand BODY_DRIFT units off. At most BODY_BUILDS are made a frame; one waiting its turn keeps its old stamp
+     * until it is twice that far off, then draws the usual way. Returns whether it was stamped.
+     */
+    #stampBody(entity,look,source,view,blend,options,put,layer,depth){
+        const own=entityLeaningView(view,entity,look),kept=this.#bodies.get(entity),[x,y]=entity.getRenderState(blend).position;
+        // (a body on the move, a car in traffic, is only checked for where it stands)
+        if(kept&&(kept.x!==x||kept.y!==y)){kept.x=x;kept.y=y;kept.key=null;kept.stamp=null;return false;}
+        const print=bodyFingerprint(entity,source,blend,{eye:own.eye,lean:own.lean,shines:options.shines,covers:options.covers,weather:options.weather,extra:this.#texturesPainted});
+        if(!print){this.#bodies.delete(entity);return false;}
+        if(!kept||kept.key!==print.key||kept.components!==print.components||kept.steps.length!==print.steps.length||kept.steps.some((s,i)=>s!==print.steps[i])){
+            this.#bodies.delete(entity);this.#bodies.set(entity,{x,y,key:print.key,components:print.components,steps:print.steps,stamp:null,failed:false});
+            if(this.#bodies.size>BODY_KEPT)this.#bodies.delete(this.#bodies.keys().next().value);
+            return false;
+        }
+        if(kept.failed)return false;
+        const [cx,cy]=own.camera;let stamp=kept.stamp;
+        if(stamp){const off=Math.hypot(cx-stamp.cx,cy-stamp.cy)*stamp.spread;if(off>BODY_DRIFT){if(this.#bodyBuilds<BODY_BUILDS)stamp=null;else if(off>2*BODY_DRIFT)return false;}}
+        if(!stamp){
+            if(this.#bodyBuilds>=BODY_BUILDS)return false;
+            this.#bodyBuilds++;
+            const parts=drawComponents(entity,source,blend,{...options,pictures:false,screen:{zoom:options.screen.zoom}});
+            const laid=bodyStamp(parts);if(!laid){kept.failed=true;return false;}
+            const k0=own.k(laid.z0),k1=own.k(laid.z1),packets=laid.packets;
+            stamp=kept.stamp={...laid,cx,cy,km:(k0+k1)/2,spread:Math.abs(k1-k0)/2,key:`body:${++this.#bodySerial}`,build:()=>packets.map(packet=>this.#textured(packet))};
+        }
+        const dx=(1-stamp.km)*(cx-stamp.cx),dy=(1-stamp.km)*(cy-stamp.cy),b=stamp.solid.box;
+        const solid={...stamp.solid,box:[b[0]+dx,b[1]+dy,b[2]+dx,b[3]+dy],eye:own.camera};
+        put({type:'picture',picture:{key:stamp.key,bounds:stamp.bounds,matrix:[1,0,0,1,dx,dy],temporary:true,build:stamp.build},layer,depth:depth+stamp.depth,solid});
+        for(const o of stamp.over){
+            const m=o.packet.matrix??[1,0,0,1,0,0],packet={...o.packet,matrix:[m[0],m[1],m[2],m[3],m[4]+dx,m[5]+dy]};
+            this.#over.push(o.over==='shine'?{packet,over:'shine',layer,depth:depth+o.depth,solid}:{packet,over:o.over,height:o.height,layer,depth:depth+o.depth,solid});
+        }
+        return true;
+    }
+    /**
+     * A big busy floor (a part's `floor`: a block's ground, a roof) stamped as tiles of the world's FLOOR_TILE grid, as the classic
+     * baked its ground: each tile the screen shows is painted once, at most FLOOR_DENSITY pixels a world unit, and stamped in the
+     * plane of the floor's top; the tiles half a tile past the screen's edge are painted ahead, as the frame's budget allows.
+     * Inside a halo (which gathers what it draws as shapes) the floor draws as its shapes.
+     */
+    #stampFloor(floor,put,ring,screen,view,layer,depth,solid){
+        if(ring){for(const packet of floor.packets)put({...packet,matrix:multiplyMatrix(floor.matrix,packet.matrix??[1,0,0,1,0,0]),layer,depth,solid});return;}
+        const gen=this.#texturesPainted;let build=this.#floorBuilds.get(floor.packets);
+        if(!build)this.#floorBuilds.set(floor.packets,build=()=>floor.packets.map(packet=>this.#textured(packet)));
+        const shown=new Set();
+        for(const tile of floorTiles(floor,screen.bounds,view.camera)){shown.add(tile.key);
+            put({type:'picture',picture:{key:`${tile.key}@${gen}`,bounds:tile.bounds,source:tile.bounds,matrix:floor.matrix,max_density:FLOOR_DENSITY,build},layer,depth,solid});}
+        for(const tile of floorTiles(floor,screen.bounds,view.camera,FLOOR_TILE/2))if(!shown.has(tile.key))
+            put({type:'picture',prepare:true,picture:{key:`${tile.key}@${gen}`,bounds:tile.bounds,source:tile.bounds,matrix:floor.matrix,max_density:FLOOR_DENSITY,build},layer,depth});
     }
     // Sample only opted-in background art. Stagger samples across bodies and
     // let the backend choose density independently as a following camera zooms.
