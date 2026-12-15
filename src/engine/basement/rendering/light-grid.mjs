@@ -78,7 +78,7 @@ export function entityEmitters(body,source,{pose=null}={}){
  *                          old grid showing until its new one is ready. The Lobby calls it.
  *  grids(view)             the baked grids meeting view {left, top, right, bottom}, for createLightLayerParts
  *  sample(x, y)            the light arriving at a point, [r, g, b] (reflections and tools read it)
- *  liveLights()            a small live point light per moving emitter, for the light layer's live lights
+ *  liveLights({view})      moving emitters whose light reaches the optional world bounds
  */
 export class lightGridSystem{
     #settings;#source;#map=null;#size=0;#still=new Map();#walls=new Map();#grids=new Map();#loaded=new Set();#queue=[];#queued=new Map();#movers=new Map();#groupsOff=new Set();
@@ -177,8 +177,15 @@ export class lightGridSystem{
     }
     grids(view=null){const out=[];for(const g of this.#grids.values())if(!view||(g.left<view.right&&g.right>view.left&&g.top<view.bottom&&g.bottom>view.top))out.push(g);return out;}
     sample(x,y){const g=this.#grids.get(`${Math.floor(x/this.#size)},${Math.floor(y/this.#size)}`);return g?g.sample(x,y):[0,0,0];}
-    liveLights({radius=.5,glow=.35,intensity=.2}={}){
-        const out=[];for(const m of this.#movers.values())for(const e of m.emitters){if(e.group&&this.#groupsOff.has(e.group))continue;const [l,t,r,b]=e.bounds;out.push({position:[(l+r)/2,(t+b)/2],radius:Math.max(8,e.reach*radius),color:e.color,glow:glow*Math.min(1,e.strength),intensity:intensity*Math.min(1,e.strength)});}
+    liveLights({radius=.5,glow=.35,intensity=.2,view=null}={}){
+        const out=[];
+        for(const m of this.#movers.values())for(const e of m.emitters){
+            if(e.group&&this.#groupsOff.has(e.group))continue;
+            const [l,t,r,b]=e.bounds,x=(l+r)/2,y=(t+b)/2,size=Math.max(8,e.reach*radius);
+            // Keep a glow reaching in from outside, even when the mover itself is off screen.
+            if(view&&(x+size<view.left||x-size>view.right||y+size<view.top||y-size>view.bottom))continue;
+            out.push({position:[x,y],radius:size,color:e.color,glow:glow*Math.min(1,e.strength),intensity:intensity*Math.min(1,e.strength)});
+        }
         return out;
     }
     /**

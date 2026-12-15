@@ -376,6 +376,9 @@ are the source; edit them, not the classic data.
   +67; hair sheen +43, +34, +51; hair tie +20, +12, +28), so the Sorcerer converts to exactly its port's colours.
   A wig but the ponytail also gets the shades classic's hair finish moved its colour by, each channel alike: `hair_dark`
   -127, `hair_shade` -76, `hair_deep` -45 (the engine's, for the crown's shadow), `hair_mid` +45 (+28 on hair of luma 0.25 or more), `hair_lift` +80 (+50), `hair_shine` +95 (+60).
+- The HUD profiler in `libraries/screens.json` binds `profile_rows` to `timings.rows`.
+  Each category supplies a stable `id` and a list of `children` for its arrow.
+  In Full mode, expand Rendering and choose Looks, Backend or Level for individual timings.
 - `libraries/screens.json`: the game's screens for the engine UI, after the classic's look: the main menu (`main`), the pause
   menu (`pause`) with its pages `pause.settings` and `pause.saves` (every menu is one column sized from the box the UI has, never from guessed heights: the pause menu is its title over a nav that scrolls when the window is short, and each page is `panel` > its `title`, a `body` list that scrolls, and `back` held at the foot; a page covers the pause column with its own, and opened from the title it stands alone without the title. The title screen and story picker are a centred column of the title over a list that scrolls), the `hud`, the phone (`phone`, opened by the `phone` action or the HUD's M, its apps
   as items) and its NEU.ME wardrobe (`phone.neume`: tabs and cards filled from `{wardrobe.tabs}` and `{wardrobe.cards}`, each card's

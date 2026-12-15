@@ -23,6 +23,11 @@ export function qualifyResource(name,drawing_id){return name.includes(':')||!dra
  * glows, ground shadows, text and lines is.
  */
 export function drawingOutline(steps,{values={},fine=false}={}){
+    return traceOutline(steps,values,fine);
+}
+// When a pose needs both bounds and walls, walk its groups and resolve its values
+// once. Bounds still use the ordinary outline even for a finely faceted wall.
+function traceOutline(steps,values,fine,box=null){
     const out=[];let marked=false,part=0;
     const walk=(list,m,top=false)=>{
         if(!Array.isArray(list))throw new TypeError('A drawing is a list of steps');
@@ -33,7 +38,16 @@ export function drawingOutline(steps,{values={},fine=false}={}){
                 walk(steps,compose(m,[c*sx,s*sx,-s*sy,c*sy,x,y]));continue;}
             if(!DRAWING[shape])throw new TypeError(`Unknown drawing shape: ${shape}`);
             if(step.solid===true)marked=true;
-            out.push({points:outline(step,fine).map(p=>apply(m,p)),solid:step.solid,shape,part});
+            const points=outline(step,fine).map(p=>apply(m,p));
+            if(box){
+                const different=fine&&((shape==='rectangle'&&step.radius)||((shape==='circle'||shape==='ellipse')&&points.length!==SAMPLES));
+                const bounds=different?outline(step).map(p=>apply(m,p)):points;
+                for(const [x,y] of bounds){
+                    box[0]=Math.min(box[0],x);box[1]=Math.min(box[1],y);
+                    box[2]=Math.max(box[2],x);box[3]=Math.max(box[3],y);
+                }
+            }
+            out.push({points,solid:step.solid,shape,part});
         }
     };
     walk(steps,[1,0,0,1,0,0],true);
@@ -145,7 +159,7 @@ export function drawingReach(steps,{values={}}={}){
  * Draws one entity's look into `scene` at its render pose, or does nothing when it has none. The
  * drawing and its materials are read from `source` (the world's data source).
  */
-export function drawLook(scene,entity,source,blend=1,{view=null}={}){
+export function drawLook(scene,entity,source,blend=1,{view=null,profiler=null}={}){
     const drawing_id=entity.assets?.drawing;if(!drawing_id)return false;
     const look=entity.get('look',{});if(look.visible===false)return false;
     const drawing=resource(source,drawing_id,'drawing'),pose=entity.getRenderState(blend);
@@ -153,7 +167,7 @@ export function drawLook(scene,entity,source,blend=1,{view=null}={}){
     view=entityLeaningView(view,entity,look);
     // Leaning toward the camera, a look stands in the plane of its base's elevation.
     if(view)scene.enter({matrix:view.plane(view.k(pose.elevation??0))});
-    scene.draw(drawing.steps,{at:pose.position,rotation:pose.rotation,scale:[wx*k,wy*k],values:look.values??{},materials:name=>materialOf(source,qualifyResource(name,drawing_id))});
+    scene.draw(drawing.steps,{at:pose.position,rotation:pose.rotation,scale:[wx*k,wy*k],values:look.values??{},materials:lookMaterials(source,drawing_id,profiler)});
     if(view)scene.leave();
     return true;
 }
@@ -187,7 +201,7 @@ export function componentSteps(components,source,{solid_only=false}={}){
  * camera, parts at one height draw farthest from the camera first, and a component set on the entity above
  * its base (a bottle on a tray) draws whole from that base, so a near bottle covers the foot of a far one.
  */
-export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=null,view=null,mirror=null,pictures=false,screen=null,shines=false,covers=null,time=0,weather=null}={}){
+export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=null,view=null,mirror=null,pictures=false,screen=null,shines=false,covers=null,time=0,weather=null,profiler=null}={}){
     if(!Number.isFinite(time))throw new TypeError('time is the seconds of play a pulsing layer follows');
     if(view!==null&&!(view instanceof heightView))throw new TypeError('A height view is a heightView or null');
     if(mirror!==null&&!(Number.isFinite(mirror)&&mirror>=0))throw new TypeError('A mirror is how far a reflection falls per unit of height, 0 or more');
@@ -225,10 +239,11 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
         const lean=view&&rise?boneLean(view,place,z1,rise):null;
         // what the screen cannot show at all is not drawn: a still part whose box, leaning from its base to its top, misses it
         if(screen?.bounds&&view&&!c.joint&&offScreen(layerSteps(layer,source),values,place,view,z0,z1,screen.bounds))return null;
-        const own=layerSteps(layer,source),live=meshes&&own.some(step=>step?.mesh),authored=live?meshSteps(own,place,fore,meshes):own;
+        const own=layerSteps(layer,source),live=meshes&&own.some(step=>step?.mesh),authored=!live?own:
+            profiler?profiler.measure('rendering.looks.meshes',()=>meshSteps(entity,own,place,fore,meshes)):meshSteps(entity,own,place,fore,meshes);
         const scene=new artScene(),steps=fore===1&&!lean?authored:live?foreshorten(authored,fore,lean??[0,0]):shortened(authored,fore,lean??[0,0]);
         // Leaning toward the camera: the walls from the layer's base to its top, then its shapes in the plane of its top.
-        const materials=name=>materialOf(source,qualifyResource(name,layer.drawing??entity.template_id??name));
+        const library=layer.drawing??entity.template_id,materials=lookMaterials(source,library,profiler);
         // A layer with walls draws them at its base's depth and its top at its top's height, so wherever two
         // walls meet, every face goes under every top at that height and none stands taller than the other.
         // Among faces, the farthest from the camera goes first, so a near wall's face hides the end of one behind it.
@@ -238,31 +253,53 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
         // wall starts under the wall's foot, yet covers it. (parts on joints keep their rig's order)
         const fills=view&&!c.joint&&!lean&&!layer.slope?{eye:view.camera,bias:look.depth??0}:null;
         let sides=[],top=key;
-        if(view&&layer.sides&&z1>z0){sides=drawSides(steps,place,values,sidesPaint(layer.sides,values,materials),view,z0,z1,{...layer.sides,facade:layer.facade,scale:layer.thickness>0?(z1-z0)/layer.thickness:1,screen,shines,slope:layer.slope??null,solid:fills});if(whole({c}))for(const packet of sides)packet.depth=0;else top=key+z1-z0;}
-        // with `covers` (a height), a walled part whose top stands over it gives its silhouette too: where the night comes back over the light on the ground
-        // (one marked `cover: true` gives it however low it stands, as a veil: only over glowing ground under it, a car on a lit stop bar)
-        const low=layer.cover===true&&!(z1>covers),cover=covers!==null&&view&&layer.sides&&layer.cover!==false&&(z1>covers||low)&&!c.joint&&!lean?coverOf(steps,place,values,layer.sides.follow??'shapes',view,z0,z1):null;
-        const solid=view&&!layer.slope?(c.joint
-            ? jointSolid(authored,steps,values,place,view,z1,fore,rise,look.depth??0,entity.entity_id??entity)
-            : partSolid(steps,values,place,view,z1,z1,fills.eye,fills.bias)):null;
-        const whole_solid=cover&&fills?partSolid(steps,values,place,view,z0,z1,fills.eye,fills.bias):null;
+        const low=layer.cover===true&&!(z1>covers);
+        let cover=null,solid=null,whole_solid=null;
+        const project=()=>{
+            if(view&&layer.sides&&z1>z0){sides=drawSides(steps,place,values,sidesPaint(layer.sides,values,materials),view,z0,z1,{...layer.sides,facade:layer.facade,scale:layer.thickness>0?(z1-z0)/layer.thickness:1,screen,shines,slope:layer.slope??null,solid:fills});if(whole({c}))for(const packet of sides)packet.depth=0;else top=key+z1-z0;}
+            // with `covers` (a height), a walled part whose top stands over it gives its silhouette too: where the night comes back over the light on the ground
+            // (one marked `cover: true` gives it however low it stands, as a veil: only over glowing ground under it, a car on a lit stop bar)
+            if(covers!==null&&view&&layer.sides&&layer.cover!==false&&(z1>covers||low)&&!c.joint&&!lean){
+                const mask=()=>coverOf(steps,place,values,layer.sides.follow??'shapes',view,z0,z1);
+                cover=profiler?profiler.measure('rendering.looks.effects',mask):mask();
+            }
+            solid=view&&!layer.slope?(c.joint
+                ? jointSolid(authored,steps,values,place,view,z1,fore,rise,look.depth??0,entity.entity_id??entity)
+                : partSolid(steps,values,place,view,z1,z1,fills.eye,fills.bias)):null;
+            whole_solid=cover&&fills?partSolid(steps,values,place,view,z0,z1,fills.eye,fills.bias):null;
+        };
+        if(view){
+            if(profiler)profiler.measure('rendering.looks.projection',project);else project();
+        }
         if(mirror!==null&&layer.sides&&z1>z0)sides=mirrorSides(steps,place,values,sidesPaint(layer.sides,values,materials),mirror,z0,z1,below);
         // A still layer (not on a tipped bone) is the same art wherever it stands: with `pictures` it is drawn once
         // into a picture, keyed by its steps and look, and stamped each frame under its place and its plane.
         // (with `shines`, a layer with glowing steps is drawn each frame, so they are found among its packets)
-        if(layer.pulse){const k=pulseAt(layer.pulse,time);for(const packet of sides)packet.opacity=(packet.opacity??1)*k;scene.enter({},{opacity:k});}
+        if(layer.pulse){
+            const pulse=()=>{const k=pulseAt(layer.pulse,time);for(const packet of sides)packet.opacity=(packet.opacity??1)*k;scene.enter({},{opacity:k});};
+            if(profiler)profiler.measure('rendering.looks.effects',pulse);else pulse();
+        }
         // a sloped layer's top (an awning) is drawn in its own tilted plane, fitted through three corners of its box
         const tilt=view&&layer.slope?slopePlane(steps,values,place,view,z1,layer.slope,layer.thickness>0?(z1-z0)/layer.thickness:1):null;
         // snow on a walled part's top (a roof, a ledge, a kerb): its outline in the plane of its top, under each stage
-        const on_top=tops&&layer.sides&&z1>z0&&!c.joint&&!lean?topCover(steps,values,layer.sides.follow??'shapes',place,tilt??(view?view.plane(view.k(z1)):null),tops,laid,z1):[];
+        let on_top=[];
+        if(tops&&layer.sides&&z1>z0&&!c.joint&&!lean){
+            const overlay=()=>topCover(steps,values,layer.sides.follow??'shapes',place,tilt??(view?view.plane(view.k(z1)):null),tops,laid,z1);
+            on_top=profiler?profiler.measure('rendering.looks.effects',overlay):overlay();
+        }
         if(pictures&&!live&&!layer.pulse&&mirror===null&&fore===1&&!lean&&!(shines&&glowing(steps,materials,values))){
-            const art=stillArt(steps,values,materials,place.rotation,laid&&covered(steps,materials,values)?laid:null);
+            // The cached builder can run later in the backend. Never capture a frame's profiler there.
+            const paint=profiler?lookMaterials(source,library,null):materials;
+            const art=profiler?profiler.measure('rendering.looks.artwork',()=>stillArt(steps,values,paint,place.rotation,laid&&covered(steps,materials,values)?laid:null))
+                :stillArt(steps,values,materials,place.rotation,laid&&covered(steps,materials,values)?laid:null);
             if(art){const m=placeMatrix(place),matrix=view?compose(tilt??view.plane(view.k(z1)),m):m;
                 return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),cover_solid:whole_solid,solid,packets:[],tops:on_top,picture:{key:art.key,bounds:art.bounds,matrix,build:art.build}};}
         }
         if(view)scene.enter({matrix:tilt??view.plane(view.k(z1))});
         else if(mirror!==null)scene.enter({matrix:fallen(below,mirror,z1)});
-        scene.mark_shines=shines;scene.weather=laid;scene.draw(steps,{...place,values,materials});
+        scene.mark_shines=shines;scene.weather=laid;
+        if(profiler)profiler.measure('rendering.looks.artwork',()=>scene.draw(steps,{...place,values,materials}));
+        else scene.draw(steps,{...place,values,materials});
         if(view||mirror!==null)scene.leave();
         if(layer.pulse)scene.leave();
         return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),cover_solid:whole_solid,solid,packets:scene.finish(),tops:on_top};
@@ -311,10 +348,15 @@ export function pulseAt({period,low=0,on},time){
 }
 // A drawing's box in its own frame [left, top, right, bottom], once per steps and look values (null when it paints nothing).
 const BOXES=new WeakMap();
-function localBox(steps,values){
+function localBox(steps,values,trace=null){
     let byValues=BOXES.get(steps);if(!byValues)BOXES.set(steps,byValues=new WeakMap());
     const key=values&&typeof values==='object'&&Object.keys(values).length?values:EMPTY;if(byValues.has(key))return byValues.get(key);   // (no values: one key, though each frame may give a fresh {})
-    let box=null;try{const pts=drawingOutline(steps,{values}).flatMap(p=>p.points);if(pts.length){const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);box=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];}}catch{box=null;}
+    let box=[Infinity,Infinity,-Infinity,-Infinity];
+    try{
+        const parts=traceOutline(steps,values,!!trace,box);
+        if(trace)trace.parts=parts;
+        if(box[0]===Infinity)box=null;
+    }catch{box=null;}
     byValues.set(key,box);return box;
 }
 // Whether a part placed at `place`, standing from z0 to z1, is drawn wholly off the screen's bounds (a margin kept for strokes and shading).
@@ -631,20 +673,25 @@ const LIGHT=(()=>{const x=-.55,y=-.83,l=Math.hypot(x,y);return [x/l,y/l];})();  
  * once per drawing and look. 'shapes': each solid shape's fine outline that no larger one covers; 'hull': one hull.
  */
 const LOOPS=new WeakMap();
-function sideLoops(steps,values,follow){
+function sideLoops(steps,values,follow,traced=null){
     let byValues=LOOPS.get(steps);if(!byValues)LOOPS.set(steps,byValues=new WeakMap());
     const key=values&&typeof values==='object'&&Object.keys(values).length?values:EMPTY;let byFollow=byValues.get(key);if(!byFollow)byValues.set(key,byFollow={});
     if(byFollow[follow])return byFollow[follow];
-    const parts=drawingOutline([{shape:'group',steps}],{values,fine:true}).filter(p=>p.solid&&p.points.length>=3);
+    const parts=(traced??drawingOutline(steps,{values,fine:true})).filter(p=>p.solid&&p.points.length>=3);
     let loops;
     if(follow==='hull'){const h=convexHull(parts.flatMap(p=>p.points));loops=h.length>=3?[counterClockwise(h)]:[];}
     else{
-        const sized=parts.map(p=>({points:counterClockwise(p.points),area:Math.abs(signedArea(p.points))})).filter(p=>p.area>1e-6).sort((a,b)=>b.area-a.area);
+        const sized=parts.map(({points})=>{const area=signedArea(points);return {points:area<0?[...points].reverse():points,area:Math.abs(area)};}).filter(p=>p.area>1e-6).sort((a,b)=>b.area-a.area);
         // a shape covered by a larger one (a shine laid over its cushion, a button on it) adds no walls: tested
         // with its points drawn a hair toward its middle, so a copy of the same outline counts as covered
-        loops=[];for(const p of sized){
-            const [mx,my]=p.points.reduce((t,q)=>[t[0]+q[0]/p.points.length,t[1]+q[1]/p.points.length],[0,0]),pulled=p.points.map(([x,y])=>[x+(mx-x)*.02,y+(my-y)*.02]);
-            if(!loops.some(o=>o.area>=p.area*.999&&pulled.every(q=>inside(q,o.points))))loops.push(p);
+        loops=[];
+        for(const p of sized){
+            if(!loops.length){loops.push(p);continue;}
+            const points=p.points,n=points.length;
+            let mx=0,my=0;
+            for(const [x,y] of points){mx+=x/n;my+=y/n;}
+            // Stop at the first outside point. No temporary inset polygon is needed.
+            if(!loops.some(o=>o.area>=p.area*.999&&points.every(([x,y])=>inside(x+(mx-x)*.02,y+(my-y)*.02,o.points))))loops.push(p);
         }
         loops=loops.map(p=>p.points);
     }
@@ -654,7 +701,7 @@ const EMPTY={};
 function signedArea(pts){let a=0;for(let i=0;i<pts.length;i++){const p=pts[i],q=pts[(i+1)%pts.length];a+=p[0]*q[1]-q[0]*p[1];}return a/2;}
 // Counter-clockwise on screen (y down) is a positive signed area here.
 function counterClockwise(pts){return signedArea(pts)<0?[...pts].reverse():pts;}
-function inside([x,y],pts){let c=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const [xi,yi]=pts[i],[xj,yj]=pts[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c;}return c;}
+function inside(x,y,pts){let c=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const [xi,yi]=pts[i],[xj,yj]=pts[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c;}return c;}
 // How far a point is from the segment a–b.
 // What a run of faces fills (see occlusionOrder in depth.mjs): its foot's hull, from z0 to z1, boxed as drawn.
 function runSolid(pts,i,len,z0,z1,view,{eye,bias}){
@@ -673,32 +720,53 @@ function footprints(steps,values,follow){
     let byValues=FEET.get(steps);if(!byValues)FEET.set(steps,byValues=new WeakMap());
     const key=values&&typeof values==='object'&&Object.keys(values).length?values:EMPTY;let byFollow=byValues.get(key);if(!byFollow)byValues.set(key,byFollow={});
     if(byFollow[follow])return byFollow[follow];
-    const box=localBox(steps,values);if(!box)return byFollow[follow]=[];
+    const trace={},box=localBox(steps,values,trace);if(!box)return byFollow[follow]=[];
     const rect=[[box[0],box[1]],[box[2],box[1]],[box[2],box[3]],[box[0],box[3]]];
-    let hulls=sideLoops(steps,values,follow==='hull'?'hull':'shapes').map(convexHull).filter(h=>h.length>=2);
+    let hulls=sideLoops(steps,values,follow==='hull'?'hull':'shapes',trace.parts).map(convexHull).filter(h=>h.length>=2);
     if(hulls.length){let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity;for(const h of hulls)for(const [x,y] of h){if(x<l)l=x;if(x>r)r=x;if(y<t)t=y;if(y>b)b=y;}
         if(box[0]<l-.5||box[1]<t-.5||box[2]>r+.5||box[3]>b+.5)hulls=[];}
     return byFollow[follow]=hulls.length&&hulls.length<=24?hulls:[rect];
 }
-// What a still part fills, placed in the world: its footprints from z0 to z1, boxed as drawn between `ks`.
-function partSolid(steps,values,{at,rotation,scale},view,z0,z1,eye,bias){
+// Place each footprint once. Accumulate its world bounds while placing it, without
+// flattening the hulls or allocating a projected point for each vertex.
+function placedHulls(steps,values,{at,rotation,scale},bounds,fore=1){
     const [sx,sy]=typeof scale==='number'?[scale,scale]:scale,c=Math.cos(rotation),s=Math.sin(rotation);
-    const hulls=footprints(steps,values,'shapes').map(h=>h.map(([x,y])=>{const px=x*sx,py=y*sy;return [at[0]+px*c-py*s,at[1]+px*s+py*c];}));
-    if(!hulls.length)return null;
-    return {hulls,z0,z1,box:drawnBox(hulls.flat(),view,z0===z1?[view.k(z1)]:[view.k(z0),view.k(z1)]),eye,bias,world:true};
+    const local=footprints(steps,values,'shapes'),hulls=[],kx=sx*fore;
+    for(const loop of local){
+        const points=[];
+        for(const [x,y] of loop){
+            const px=x*kx,py=y*sy,X=at[0]+px*c-py*s,Y=at[1]+px*s+py*c;
+            points.push([X,Y]);
+            if(bounds){
+                if(X<bounds[0])bounds[0]=X;if(Y<bounds[1])bounds[1]=Y;
+                if(X>bounds[2])bounds[2]=X;if(Y>bounds[3])bounds[3]=Y;
+            }
+        }
+        hulls.push(points);
+    }
+    return hulls;
 }
-// `body` marks it as one body's own (its entity): the frame leaves a body's parts among themselves in the order their heights gave them.
+// At each height the projection is a uniform scale about the eye. Two opposite
+// corners give all four extrema, including for a reflected or negatively scaled part.
+function partSolid(steps,values,place,view,z0,z1,eye,bias){
+    const bounds=[Infinity,Infinity,-Infinity,-Infinity],hulls=placedHulls(steps,values,place,bounds);
+    if(!hulls.length)return null;
+    const corners=[[bounds[0],bounds[1]],[bounds[2],bounds[3]]];
+    return {hulls,z0,z1,box:drawnBox(corners,view,z0===z1?[view.k(z1)]:[view.k(z0),view.k(z1)]),eye,bias,world:true};
+}
+// The projected drawing supplies the box. A tipped joint uses the original footprint
+// shortened along the bone for occlusion, without computing another projected box.
 function jointSolid(authored,drawn,values,place,view,z,fore,rise,bias,body){
     const projected=partSolid(drawn,values,place,view,z,z,view.camera,bias);if(projected)projected.body=body;
     if(!projected||!rise)return projected;
     const local=localBox(authored,values);
     if(!local)return projected;
-    // Along the bone from the joint: a round end drawn behind the joint (a limb's cap) is the joint itself, so it
-    // stays at the joint's height rather than rising as the bone tips (a thigh swung back would lift its hip cap
-    // over the pelvis, and the frame would draw the whole thigh over it).
+    // A round end behind the joint stays at the joint's height.
     const a=z+Math.max(0,local[0])*rise,b=z+Math.max(0,local[2])*rise;
-    const footprint=partSolid(authored,values,{...place,scale:[place.scale[0]*fore,place.scale[1]]},view,z,z,view.camera,bias);
-    return {...projected,hulls:footprint?.hulls??projected.hulls,z0:Math.min(a,b),z1:Math.max(a,b)};
+    const hulls=placedHulls(authored,values,place,null,fore);
+    if(hulls.length)projected.hulls=hulls;
+    projected.z0=Math.min(a,b);projected.z1=Math.max(a,b);
+    return projected;
 }
 function nearest([px,py],a,b){const ex=b[0]-a[0],ey=b[1]-a[1],L=ex*ex+ey*ey,t=L?Math.max(0,Math.min(1,((px-a[0])*ex+(py-a[1])*ey)/L)):0;return Math.hypot(a[0]+ex*t-px,a[1]+ey*t-py);}
 // A tipped bone's steps, kept between frames: the pitch's cosine and the lean are rounded to 1/256 (under a tenth of
@@ -734,28 +802,44 @@ function boneLean(view,{at,rotation,scale},z,rise){
     const cos=Math.cos(rotation),sin=Math.sin(rotation),[sx,sy]=typeof scale==='number'?[scale,scale]:scale;
     return [(wx*cos+wy*sin)/sx,(-wx*sin+wy*cos)/sy];
 }
+const LAST_MESH=new WeakMap();
 /**
  * A step with `mesh: {name, vertices}` takes its points from a live mesh the entity carries (a garment's cloth):
  * those vertices, in order, brought from the world into the part's own frame (and out of its foreshortening).
  * A shape placed at one spot (`x`, `y`: an ellipse, a group) moves to its one vertex, or midway between its two and
  * turned along them. Without the mesh (off the world: a portrait, a chart) it keeps its own `points` or spot, the rest shape.
  */
-function meshSteps(steps,place,fore,meshes){
+function meshSteps(entity,steps,place,fore,meshes){
+    // Keep one local pose per entity and drawing. A resting mesh can reuse its
+    // cached outlines. Read the current vertices even when the caller reuses an array.
+    let poses=LAST_MESH.get(entity);if(!poses)LAST_MESH.set(entity,poses=new WeakMap());
+    const previous=poses.get(steps);
     const [sx,sy]=typeof place.scale==='number'?[place.scale,place.scale]:place.scale,c=Math.cos(place.rotation),s=Math.sin(place.rotation),[ax,ay]=place.at;
-    return steps.map(step=>{
+    const next=steps.map((step,index)=>{
         if(!step?.mesh)return step;
         const {name,vertices}=readMesh(step.mesh),world=meshes(name);if(!world)return step;
         const points=vertices.map(i=>{const p=world[i];if(!p)throw new TypeError(`Mesh ${name} has no vertex ${i}`);const dx=p[0]-ax,dy=p[1]-ay;return [(dx*c+dy*s)/sx/fore,(-dx*s+dy*c)/sy];});
-        // A shape placed at one spot (an ellipse, a group) rides its vertex (a curl that bounces), or the middle of its two,
-        // turned along them (a plait on a braid: its own `rotation` is how it lies at rest).
-        if(step.points!==undefined||step.x===undefined)return {...step,points};
-        if(points.length===1)return {...step,x:points[0][0],y:points[0][1]};
-        const [[x0,y0],[x1,y1]]=points;return {...step,x:(x0+x1)/2,y:(y0+y1)/2,rotation:Math.atan2(y1-y0,x1-x0)};
+        const last=previous?.[index]===step?null:previous?.[index];
+        if(step.points!==undefined||step.x===undefined){
+            if(last?.points?.length===points.length&&points.every(([x,y],i)=>Object.is(x,last.points[i][0])&&Object.is(y,last.points[i][1])))return last;
+            return {...step,points};
+        }
+        // A single anchor follows one vertex. A pair also turns the shape.
+        const [[x0,y0],end]=points;
+        if(!end)return last&&Object.is(x0,last.x)&&Object.is(y0,last.y)?last:{...step,x:x0,y:y0};
+        const [x1,y1]=end,x=(x0+x1)/2,y=(y0+y1)/2,rotation=Math.atan2(y1-y0,x1-x0);
+        return last&&Object.is(x,last.x)&&Object.is(y,last.y)&&Object.is(rotation,last.rotation)?last:{...step,x,y,rotation};
     });
+    if(previous&&next.every((step,i)=>step===previous[i]))return previous;
+    poses.set(steps,next);return next;
 }
 function layerSteps(layer,source){return layer.steps??resource(source,layer.drawing,'drawing').steps;}
 // A material record, with a texture its paint repeats named in the material's own library when written bare.
 const QUALIFIED=new WeakMap();
+function lookMaterials(source,library,profiler){
+    const read=name=>materialOf(source,qualifyResource(name,library??name));
+    return profiler?name=>profiler.measure('rendering.looks.materials',()=>read(name)):read;
+}
 function materialOf(source,id){
     const m=resource(source,id,'material');let out=QUALIFIED.get(m);if(out)return out;
     const paint=p=>p&&typeof p==='object'&&p.type==='pattern'&&typeof p.texture==='string'?{...p,texture:qualifyResource(p.texture,id)}:p;
@@ -843,7 +927,17 @@ function placeMatrix({at,rotation,scale}){const [sx,sy]=typeof scale==='number'?
 // ----- Geometry -------------------------------------------------------------------------------------
 const compose=(a,b)=>[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];
 const apply=(m,[x,y])=>[m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]];
-const ring=(x,y,rx,ry,turn=0,n=SAMPLES)=>Array.from({length:n},(_,i)=>{const a=i/n*Math.PI*2,c=Math.cos(turn),s=Math.sin(turn),px=Math.cos(a)*rx,py=Math.sin(a)*ry;return [x+px*c-py*s,y+px*s+py*c];});
+// The sample counts are bounded by facets. Only the radii and turn change with the pose.
+const RINGS=new Map();
+function ring(x,y,rx,ry,turn=0,n=SAMPLES){
+    let unit=RINGS.get(n);
+    if(!unit){
+        unit=Array.from({length:n},(_,i)=>{const a=i/n*Math.PI*2;return [Math.cos(a),Math.sin(a)];});
+        RINGS.set(n,unit);
+    }
+    const c=Math.cos(turn),s=Math.sin(turn);
+    return unit.map(([u,v])=>{const px=u*rx,py=v*ry;return [x+px*c-py*s,y+px*s+py*c];});
+}
 // How many points round a curve of radius r when walls stand on it: about one every 3 units, 16 to 96.
 const facets=r=>Math.max(16,Math.min(96,Math.ceil(2*Math.PI*Math.abs(r)/3)));
 /** A rounded rectangle's outline: each corner a quarter circle of `n` steps (clockwise from the top left, y down). */
@@ -882,9 +976,25 @@ function fit(points,bounds){
     }
     const hull=convexHull(points);return hull.length>=3?{shape_type:'polygon',points:hull}:circle();
 }
+// Coalesce points at six decimal places, keeping the last as before. Most loops
+// have no points close enough to share a key. Scan in x order and fall back to
+// the exact keys for close pairs or a dense column (bound the scan to linear work).
+function sortedVertices(points){
+    const order=(a,b)=>a[0]-b[0]||a[1]-b[1],sorted=points.slice().sort(order);
+    let budget=points.length;
+    for(let i=1;i<sorted.length;i++){
+        const [x,y]=sorted[i];
+        for(let j=i-1;j>=0&&x-sorted[j][0]<=1e-6;j--){
+            if(--budget<0||Math.abs(y-sorted[j][1])<=1e-6){
+                return [...new Map(points.map(q=>[`${q[0].toFixed(6)},${q[1].toFixed(6)}`,q])).values()].sort(order);
+            }
+        }
+    }
+    return sorted;
+}
 /** The convex hull, counter-clockwise, with no three points in a line. */
 function convexHull(points){
-    const p=[...new Map(points.map(q=>[`${q[0].toFixed(6)},${q[1].toFixed(6)}`,q])).values()].sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+    const p=sortedVertices(points);
     if(p.length<3)return p;
     const cross=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]),half=list=>{const out=[];for(const q of list){while(out.length>=2&&cross(out[out.length-2],out[out.length-1],q)<=1e-9)out.pop();out.push(q);}out.pop();return out;};
     return [...half(p),...half([...p].reverse())];

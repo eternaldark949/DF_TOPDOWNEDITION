@@ -1,8 +1,9 @@
 // ===== LV0 BASEMENT =====
+import {pictureStore,pictureLimit} from './picture-store.mjs';
 // WEBGL: the packet contract drawn with WebGL 2. It takes the same frames as the Canvas backend and
 // declares the part of the vocabulary it draws exactly (WEBGL_CAPABILITIES); the render system refuses a
 // frame that needs anything else before it is drawn, so a missing feature fails loudly and never draws
-// wrong. Every shape is stencil-then-cover: its outline's triangles mark the covered pixels in the
+// wrong. Complex shapes use stencil-then-cover: its outline's triangles mark the covered pixels in the
 // stencil (by winding, so holes and both fill rules come out as Canvas draws them), then one quad over
 // the shape paints those pixels once with its colour, gradient or pattern. Clips are the stencil's top
 // bit. Offscreen targets, layers and pictures are framebuffers. Text is drawn as a picture of the line,
@@ -177,20 +178,37 @@ function decodeImage(url){
 // Least recently used first: a Map read moves its entry to the back.
 function touch(map,key){const value=map.get(key);if(value!==undefined){map.delete(key);map.set(key,value);}return value;}
 
+// Draw only simple, solid fills with non-overlapping fans directly.
+// A triangle qualifies. For a four-point path both triangles
+// must lie on opposite sides of the shared diagonal. Keep other paths on the stencil.
+function directFill(triangles){
+    if(triangles.length===6)return true;
+    if(triangles.length!==12)return false;
+    const t=triangles;
+    if(t[0]!==t[6]||t[1]!==t[7]||t[4]!==t[8]||t[5]!==t[9])return false;
+    const dx=t[4]-t[0],dy=t[5]-t[1];
+    return (dx*(t[3]-t[1])-dy*(t[2]-t[0]))*(dx*(t[11]-t[1])-dy*(t[10]-t[0]))<0;
+}
+const SCREEN_QUAD=quad(-1,-1,1,1);
+const MESH_BYTES=4*1048576,MESH_COUNT=1024,STREAM_FLOATS=65536;
+function sameClips(a,b){
+    return a.length===b.length&&a.every((clip,i)=>clip.triangles===b[i].triangles&&clip.rule===b[i].rule&&clip.matrix.every((v,j)=>v===b[i].matrix[j]));
+}
+
 /** WebGL 2 implementation of the packet contract. The context and every GPU handle stay private. */
 export class webglRenderer {
     #surface=null;#gl=null;#viewport=null;#main=null;#program=null;#uniforms={};#buffer=null;#vao=null;#samplers=null;#samples=0;#maxTexture=4096;
-    #resources=new Map();#ramps=new Map();#texts=new Map();#pictures=new Map();#pictureBytes=0;#vectorPictures=new Set();#layer=null;#bound=null;
-    #decodeImage;#createSurface;#maxPictureBytes;#densities;#disposed=false;#generation=0;#blurProgram=null;#blurUniforms={};#scratch=null;#postProgram=null;#postUniforms={};#reflectProgram=null;#reflectUniforms={};#view=null;#post=null;#spare=null;#graded=null;#grain=null;#frames=0;#glows=new Map();
+    #resources=new Map();#ramps=new Map();#texts=new Map();#pictures;#vectorPictures=new Set();#layer=null;#bound=null;
+    #decodeImage;#createSurface;#densities;#disposed=false;#generation=0;#blurProgram=null;#blurUniforms={};#scratch=null;#postProgram=null;#postUniforms={};#reflectProgram=null;#reflectUniforms={};#view=null;#post=null;#spare=null;#graded=null;#grain=null;#frames=0;#glows=new Map();
     /**
      * `decode_image(url)` gives an image WebGL can upload (default: the browser's Image); `create_surface(w, h)`
      * makes the 2D surfaces text is rasterized on (default: canvas.mjs's). Pictures are painted at the first of
-     * `densities` (device pixels per local unit) the view needs, kept up to `max_picture_bytes`, least recently stamped going first.
+     * `densities` (device pixels per local unit) the view needs, kept up to `max_picture_bytes` under the shared retention policy.
      */
-    constructor({decode_image=decodeImage,create_surface,max_picture_bytes=64*1048576,densities=[1,1.5,2,3,4]}={}){
+    constructor({decode_image=decodeImage,create_surface,max_picture_bytes=pictureLimit(),densities=[1,1.5,2,3,4]}={}){
         if(!Array.isArray(densities)||!densities.length||densities.some((d,i)=>!(d>0)||(i&&d<=densities[i-1])))throw new TypeError('Densities must rise');
         if(!(max_picture_bytes>0))throw new TypeError('Pictures need a memory budget');
-        this.#decodeImage=decode_image;this.#createSurface=create_surface;this.#maxPictureBytes=max_picture_bytes;this.#densities=[...densities];
+        this.#decodeImage=decode_image;this.#createSurface=create_surface;this.#pictures=new pictureStore(max_picture_bytes,texture=>this.#gl.deleteTexture(texture));this.#densities=[...densities];
     }
     get capabilities(){return WEBGL_CAPABILITIES;}
     /** One line of text's width, ascent and descent: text is rasterized by the platform, so it measures as the Canvas backend does. */
@@ -261,7 +279,7 @@ export class webglRenderer {
         this.#bound=null;this.#bind(target);gl.clearColor(0,0,0,0);gl.clearStencil(0);gl.stencilMask(0xff);gl.clear(gl.COLOR_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);this.#resolve(target);
         return target;
     }
-    #freeTarget(target){const gl=this.#gl;gl.deleteTexture(target.texture);if(target.fbo!==target.resolve)gl.deleteFramebuffer(target.fbo);gl.deleteFramebuffer(target.resolve);if(target.color)gl.deleteRenderbuffer(target.color);gl.deleteRenderbuffer(target.stencil);if(this.#bound===target)this.#bound=null;}
+    #freeTarget(target){const gl=this.#gl;if(target.texture)gl.deleteTexture(target.texture);if(target.fbo!==target.resolve)gl.deleteFramebuffer(target.fbo);gl.deleteFramebuffer(target.resolve);if(target.color)gl.deleteRenderbuffer(target.color);gl.deleteRenderbuffer(target.stencil);if(this.#bound===target)this.#bound=null;}
     #bind(target){const gl=this.#gl;if(this.#bound===target)return;gl.bindFramebuffer(gl.FRAMEBUFFER,target.fbo);gl.viewport(0,0,target.width,target.height);this.#bound=target;}
     #resolve(target){
         if(target.fbo===target.resolve||target.fbo===null)return;const gl=this.#gl;
@@ -293,7 +311,12 @@ export class webglRenderer {
     #descriptor=(id,types)=>{const entry=this.#resources.get(id),kinds=Array.isArray(types)?types:[types];if(!entry||!kinds.includes(entry.descriptor.type))throw new Error(`Missing or incompatible rendering resource: ${id}`);return entry.descriptor;};
 
     // ----- Drawing -----
-    #draw(vertices){const gl=this.#gl;gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STREAM_DRAW);gl.drawArrays(gl.TRIANGLES,0,vertices.length/2);}
+    #meshes=new Map();#meshBytes=0;#stream=null;
+    #draw(vertices,offsets=null){
+        const gl=this.#gl;
+        if(!offsets)gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STREAM_DRAW);
+        gl.drawArrays(gl.TRIANGLES,offsets?offsets.get(vertices):0,vertices.length/2);
+    }
     #rows(m){const gl=this.#gl,t=this.#bound,W=t.width,H=t.height;gl.uniform3f(this.#uniforms.u_row0,2*m[0]/W,2*m[2]/W,2*m[4]/W-1);gl.uniform3f(this.#uniforms.u_row1,-2*m[1]/H,-2*m[3]/H,1-2*m[5]/H);}
     #blend(name){const gl=this.#gl,f=BLEND_FUNCTIONS[name];if(!f)throw new Error(`Renderer capability unavailable: blend:${name}`);gl.blendEquation(gl.FUNC_ADD);gl.blendFuncSeparate(gl[f[0]],gl[f[1]],gl[f[2]],gl[f[3]]);}
     #ramp(stops){
@@ -328,23 +351,99 @@ export class webglRenderer {
         const bucket=2**Math.floor(Math.log2(tolerance));let paths=entry.flat.get(bucket);if(!paths){paths=flattenGeometry(g,bucket);if(entry.flat.size>6)entry.flat.clear();entry.flat.set(bucket,paths);}return paths;
     }
     #geometry(id,inline){return id?{entry:this.#resources.get(id),g:this.#resources.get(id).descriptor.geometry}:{entry:null,g:inline};}
+    // Packets are pooled. Key the triangles by their actual inputs, never by a
+    // packet's identity. Straight edges can share a mesh across scales unless
+    // round caps or joins need a different number of segments.
+    #mesh(entry,g,m,material=null){
+        const stroke=material&&material.stroke!==null&&material.stroke_width>0;
+        const fill=!material||material.fill!==null,tolerance=.25/scaleOf(m);
+        const curved=g.type==='ellipse'||g.radius>0||g.commands?.some(c=>c[0]==='ellipse'||c[0]==='quadratic'||c[0]==='cubic');
+        const flat=curved?(entry?2**Math.floor(Math.log2(tolerance)):tolerance):0;
+        const pen=stroke?[material.stroke_width,material.line_cap,material.line_join,material.dash,material.dash_offset,
+            material.line_cap==='round'||material.line_join==='round'?tolerance:0]:null;
+        // Curves keep stencil coverage at their edges. Gradients and patterns
+        // keep the same interpolation across the original cover quad.
+        const solid=typeof material?.fill==='string'&&!curved&&readColor(material.fill)[3]===1;
+        const key=JSON.stringify([g.type,g.commands??g.size??g.radii,g.radius,flat,fill,solid,pen]);
+        const cached=touch(this.#meshes,key);if(cached)return cached;
+        const paths=this.#flatten(entry,g,m),mesh={};
+        let bytes=key.length*2;
+        if(fill){
+            mesh.fill=fillTriangles(paths);bytes+=mesh.fill.byteLength;
+            if(!solid||!directFill(mesh.fill))mesh.cover=bounds(mesh.fill);
+        }
+        if(stroke){
+            const lines=material.dash.length?dashPaths(paths,material.dash,material.dash_offset):paths;
+            mesh.stroke=strokeTriangles(lines,{width:material.stroke_width,line_cap:material.line_cap,line_join:material.line_join,tolerance});
+            mesh.border=bounds(mesh.stroke);bytes+=mesh.stroke.byteLength;
+        }
+        bytes+=(mesh.cover?.byteLength??0)+(mesh.border?.byteLength??0);
+        if(bytes<=MESH_BYTES){
+            while(this.#meshBytes+bytes>MESH_BYTES||this.#meshes.size>=MESH_COUNT){
+                const [old,item]=this.#meshes.entries().next().value;
+                this.#meshBytes-=item.bytes;this.#meshes.delete(old);
+            }
+            mesh.bytes=bytes;this.#meshBytes+=bytes;this.#meshes.set(key,mesh);
+        }
+        return mesh;
+    }
     // Each clip narrows bit 7 to where it and every clip before it cover.
-    #clip(clips){
+    #clip(clips,offsets=null){
         const gl=this.#gl;
-        clips.forEach(({entry,g,matrix},index)=>{
-            const triangles=fillTriangles(this.#flatten(entry,g,matrix));
-            this.#mark(index>0,false,clips[index].rule);this.#rows(matrix);if(triangles.length)this.#draw(triangles);
-            gl.stencilMask(0xff);gl.stencilFunc(gl.NOTEQUAL,0x80,0x7f);gl.stencilOp(gl.ZERO,gl.ZERO,gl.REPLACE);gl.uniform3f(this.#uniforms.u_row0,1,0,0);gl.uniform3f(this.#uniforms.u_row1,0,1,0);this.#draw(quad(-1,-1,1,1));
+        clips.forEach(({entry,g,matrix,rule,triangles},index)=>{
+            triangles??=this.#mesh(entry,g,matrix).fill;
+            this.#mark(index>0,false,rule);this.#rows(matrix);if(triangles.length)this.#draw(triangles,offsets);
+            gl.stencilMask(0xff);gl.stencilFunc(gl.NOTEQUAL,0x80,0x7f);gl.stencilOp(gl.ZERO,gl.ZERO,gl.REPLACE);gl.uniform3f(this.#uniforms.u_row0,1,0,0);gl.uniform3f(this.#uniforms.u_row1,0,1,0);this.#draw(SCREEN_QUAD,offsets);
         });
     }
     #clearStencil(){const gl=this.#gl;gl.stencilMask(0xff);gl.clearStencil(0);gl.clear(gl.STENCIL_BUFFER_BIT);}
-    #shape(d,m,material,clipped,opacity){
-        const {entry,g}=this.#geometry(d.geometry_id,d.geometry),paths=this.#flatten(entry,g,m);this.#rows(m);
-        if(material.fill!==null){const triangles=fillTriangles(paths),box=bounds(triangles);if(box){this.#mark(clipped,false,g.fill_rule);this.#draw(triangles);this.#cover();this.#paint(material.fill,opacity);this.#draw(box);}}
-        if(material.stroke!==null&&material.stroke_width>0){
-            const lines=material.dash.length?dashPaths(paths,material.dash,material.dash_offset):paths;
-            const triangles=strokeTriangles(lines,{width:material.stroke_width,line_cap:material.line_cap,line_join:material.line_join,tolerance:.25/scaleOf(m)}),box=bounds(triangles);
-            if(box){this.#mark(clipped,true);this.#draw(triangles);this.#cover();this.#paint(material.stroke,opacity);this.#draw(box);}
+    #shape(mesh,rule,m,material,clipped,opacity,phase,offsets=null){
+        this.#rows(m);
+        if(mesh.fill?.length){
+            phase?.('rendering.backend.webgl');
+            if(mesh.cover){this.#mark(clipped,false,rule);this.#draw(mesh.fill,offsets);this.#cover();}
+            else this.#direct(clipped);
+            phase?.('rendering.backend.styles');this.#paint(material.fill,opacity);
+            phase?.('rendering.backend.webgl');this.#draw(mesh.cover??mesh.fill,offsets);
+        }
+        if(mesh.border){
+            phase?.('rendering.backend.webgl');this.#mark(clipped,true);this.#draw(mesh.stroke,offsets);this.#cover();
+            phase?.('rendering.backend.styles');this.#paint(material.stroke,opacity);
+            phase?.('rendering.backend.webgl');this.#draw(mesh.border,offsets);
+        }
+    }
+    // One upload for the distinct vertex arrays in a run. Preserve draw order
+    // and each shape's paint, transform and blend. Only the top stencil bit can
+    // survive between shapes, and only while the whole clip stack matches.
+    #flush(run,phase){
+        if(!run.length)return;
+        phase?.('rendering.backend.webgl');
+        const offsets=new Map();
+        let floats=0;
+        const add=v=>{if(v?.length&&!offsets.has(v)){offsets.set(v,floats/2);floats+=v.length;}};
+        for(const {mesh,clips} of run){
+            if(clips.length){add(SCREEN_QUAD);for(const clip of clips)add(clip.triangles);}
+            add(mesh.fill);add(mesh.cover);add(mesh.stroke);add(mesh.border);
+        }
+        if(!floats){run.length=0;return;}
+        const data=floats>STREAM_FLOATS?new Float32Array(floats):(this.#stream??=new Float32Array(STREAM_FLOATS));
+        for(const [v,first] of offsets)data.set(v,first*2);
+        const gl=this.#gl;
+        gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,floats),gl.STREAM_DRAW);
+        let active=[];
+        try{
+            for(const {mesh,rule,m,material,clips,opacity,blend} of run){
+                if(!sameClips(active,clips)){
+                    phase?.('rendering.backend.clipping');
+                    if(active.length)this.#clearStencil();
+                    active=clips;if(active.length)this.#clip(active,offsets);
+                }
+                phase?.('rendering.backend.styles');this.#blend(blend);
+                this.#shape(mesh,rule,m,material,clips.length>0,opacity,phase,offsets);
+            }
+        }finally{
+            if(active.length){phase?.('rendering.backend.clipping');this.#clearStencil();}
+            run.length=0;
         }
     }
     // A sprite's own pixels as a texture, uploaded once per data array; the least recently drawn of more than INLINE_KEEP go.
@@ -382,51 +481,88 @@ export class webglRenderer {
     #build(d){
         return d.build().map(description=>{const p=normalizePacket(description,{});if(p.type==='picture')throw new Error('A picture cannot hold a picture');for(const need of requirements(p,this.#descriptor))if(!WEBGL_CAPABILITIES.includes(need))throw new Error(`Renderer capability unavailable: ${need}`);return p;});
     }
-    #picture(d,m,context,clips,opacity,blend){
+    #picture(d,m,context,clips,opacity,blend,phase){
         const p=d.picture,[bx,by,bw,bh]=p.bounds,local=multiply(m,p.matrix),density=this.#densities.find(x=>x>=scaleOf(local)-1e-9),[rx,ry,rw,rh]=p.source??p.bounds;
         const vector=packets=>{   // drawn shape by shape, kept inside the picture's bounds (or its source), the way Canvas draws a picture it does not keep
-            if(d.prepare)return;packets??=this.#build(d);
+            if(d.prepare)return;
+            this.#pictures.fallbacks++;phase?.('rendering.backend.vector');
+            packets??=this.#build(d);
             const box={entry:null,g:{type:'path',commands:[['rect',rx,ry,rw,rh]],fill_rule:'nonzero'},matrix:local,rule:'nonzero'};
-            const inner={view:local,sx:1,sy:1,clips:[...clips,box],opacity,blend};for(const packet of packets)this.#packet(packet,inner);
+            const inner={view:local,sx:1,sy:1,clips:[...clips,box],opacity,blend};this.#packets(packets,inner);
         };
         if(density===undefined||this.#vectorPictures.has(p.key))return vector();
-        const id=`${p.key}@${density}`;let entry=touch(this.#pictures,id);
+        const id=`${p.key}@${density}`;let entry=this.#pictures.find(id,p.key,this.#densities[this.#densities.indexOf(density)+1],!d.prepare);
         if(!entry){
+            const W=Math.ceil(bw*density),H=Math.ceil(bh*density),bytes=W*H*4;
+            if(d.prepare&&!this.#pictures.canPrepare(bytes))return;
+            phase?.('rendering.backend.build');
             const packets=this.#build(d);
             if(!(context.layered||p.layered)&&packets.some(packet=>packet.blend!=='normal')){this.#vectorPictures.add(p.key);return vector(packets);}   // its blends need what is under it
-            const W=Math.ceil(bw*density),H=Math.ceil(bh*density),bytes=W*H*4;
-            if(bytes>this.#maxPictureBytes||W>this.#maxTexture||H>this.#maxTexture)return vector(packets);
-            for(const [key,old]of this.#pictures){if(this.#pictureBytes+bytes<=this.#maxPictureBytes)break;this.#freeTarget(old.target);this.#pictureBytes-=old.bytes;this.#pictures.delete(key);}
+            if(W>this.#maxTexture||H>this.#maxTexture||!this.#pictures.reserve(bytes,!!context.layered,!d.prepare))return vector(packets);
             const back=this.#bound,target=this.#target(W,H);
-            try{const inner={view:[W/bw,0,0,H/bh,-bx*W/bw,-by*H/bh],sx:1,sy:1,clips:[],opacity:1,blend:null,layered:true};this.#bind(target);for(const packet of packets)this.#packet(packet,inner);this.#resolve(target);}
+            try{const inner={view:[W/bw,0,0,H/bh,-bx*W/bw,-by*H/bh],sx:1,sy:1,clips:[],opacity:1,blend:null,layered:true};this.#bind(target);this.#packets(packets,inner);this.#resolve(target);}
             catch(error){this.#freeTarget(target);throw error;}
             finally{this.#bind(back);}
-            entry={target,bytes};this.#pictures.set(id,entry);this.#pictureBytes+=bytes;
+            // An immutable picture only needs the resolved texture after painting.
+            const texture=target.texture;target.texture=null;this.#freeTarget(target);
+            entry=this.#pictures.keep(id,texture,bytes,!!context.layered,!d.prepare,packets);
+            phase?.('rendering.backend.pictures');
         }
         if(d.prepare)return;
         const x0=Math.max(rx,bx),y0=Math.max(ry,by),x1=Math.min(rx+rw,bx+bw),y1=Math.min(ry+rh,by+bh);if(!(x1>x0&&y1>y0))return;
         if(clips.length)this.#clip(clips);
-        this.#blend(blend??d.blend);this.#rows(local);this.#direct(clips.length>0);this.#texturePaint(entry.target.texture,[1/bw,-1/bh,-bx/bw,1+by/bh],opacity);this.#draw(quad(x0,y0,x1,y1));
+        this.#blend(blend??d.blend);this.#rows(local);this.#direct(clips.length>0);this.#texturePaint(entry.image,[1/bw,-1/bh,-bx/bw,1+by/bh],opacity);this.#draw(quad(x0,y0,x1,y1));
         if(clips.length)this.#clearStencil();
     }
-    // One packet under `context`: {view, sx, sy, clips, opacity, blend, layered}. `blend` and `clips` come from a picture drawn as vector.
-    #packet(d,context){
-        const base=d.space==='world'?scaled(context.view,context.sx,context.sy):[context.sx,0,0,context.sy,0,0],m=multiply(base,d.transform);
-        const clips=context.clips.length||d.clips.length?[...context.clips,...d.clips.map(clip=>({...this.#geometry(clip.geometry_id,clip.geometry),matrix:multiply(m,clip.transform),rule:clip.rule}))]:context.clips;
-        const opacity=d.opacity*context.opacity,blend=context.blend&&d.blend==='normal'?context.blend:d.blend;
-        if(d.type==='picture')return this.#picture(d,m,context,clips,opacity,blend);
-        const material=d.material_id?this.#resources.get(d.material_id).descriptor.material:d.material;
-        if(material.blur||material.shadow)return this.#soft(d,m,material,clips,opacity,blend,context);
-        this.#plain(d,m,material,clips,opacity,blend);
+    // Pictures can recurse and effects change the target. Finish the current
+    // run before either, and never carry stencil state out of this pass.
+    #packets(packets,context,phase=null){
+        const run=[];
+        let bytes=0;
+        for(const d of packets){
+            phase?.('rendering.backend.transforms');
+            const base=d.space==='world'?scaled(context.view,context.sx,context.sy):[context.sx,0,0,context.sy,0,0],m=multiply(base,d.transform);
+            const clips=context.clips.length||d.clips.length?[...context.clips,...d.clips.map(clip=>({...this.#geometry(clip.geometry_id,clip.geometry),matrix:multiply(m,clip.transform),rule:clip.rule}))]:context.clips;
+            const opacity=d.opacity*context.opacity,blend=context.blend&&d.blend==='normal'?context.blend:d.blend;
+            const material=d.material_id?this.#resources.get(d.material_id).descriptor.material:d.material;
+            if(d.type==='shape'&&!material.blur&&!material.shadow){
+                phase?.('rendering.backend.shapes');
+                const {entry,g}=this.#geometry(d.geometry_id,d.geometry),mesh=this.#mesh(entry,g,m,material);
+                bytes+=mesh.bytes??Infinity;
+                if(clips.length)phase?.('rendering.backend.clipping');
+                for(const clip of clips){
+                    clip.triangles??=this.#mesh(clip.entry,clip.g,clip.matrix).fill;
+                    bytes+=clip.triangles.byteLength;
+                }
+                run.push({mesh,rule:g.fill_rule,m,material,clips,opacity,blend});
+                if(bytes>=STREAM_FLOATS*4){this.#flush(run,phase);bytes=0;}
+                continue;
+            }
+            this.#flush(run,phase);bytes=0;
+            if(d.type==='picture'){
+                phase?.('rendering.backend.pictures');
+                this.#picture(d,m,context,clips,opacity,blend,phase);
+            }else if(material.blur||material.shadow){
+                phase?.('rendering.backend.soft');
+                this.#soft(d,m,material,clips,opacity,blend,context);
+            }else this.#plain(d,m,material,clips,opacity,blend,phase);
+        }
+        this.#flush(run,phase);
     }
-    #plain(d,m,material,clips,opacity,blend){
+    #plain(d,m,material,clips,opacity,blend,phase=null){
+        if(clips.length)phase?.('rendering.backend.clipping');
         const clipped=clips.length>0;if(clipped)this.#clip(clips);
         try{
+            phase?.('rendering.backend.styles');
             this.#blend(blend);
-            if(d.type==='shape')this.#shape(d,m,material,clipped,opacity);
+            phase?.(d.type==='shape'?'rendering.backend.shapes':d.type==='sprite'?'rendering.backend.sprites':'rendering.backend.text');
+            if(d.type==='shape'){
+                const {entry,g}=this.#geometry(d.geometry_id,d.geometry);
+                this.#shape(this.#mesh(entry,g,m,material),g.fill_rule,m,material,clipped,opacity,phase);
+            }
             else if(d.type==='sprite')this.#sprite(d,m,clipped,opacity);
             else this.#text(d,m,material,clipped,opacity);
-        }finally{if(clipped)this.#clearStencil();}
+        }finally{if(clipped){phase?.('rendering.backend.clipping');this.#clearStencil();}}
     }
     // Where a packet draws on the bound surface: [left, top, right, bottom] in its pixels, or null.
     #extent(d,m,material){
@@ -518,11 +654,12 @@ export class webglRenderer {
      * Each effect of `stack` over the whole of `source` (resolved), between it and a spare surface, the last
      * into `final` when given. `sx` is device pixels per pass unit. Returns the surface holding the result.
      */
-    #effects(source,stack,sx,final){
+    #effects(source,stack,sx,final,phase){
         const gl=this.#gl,u=this.#postUniforms,W=source.width,H=source.height;let current=source;
         if(!this.#grain)this.#grain=this.#texture(GRAIN_SIZE,GRAIN_SIZE,{pixels:grainPixels()});
         try{
             stack.forEach((e,i)=>{
+                phase?.(stack===PASS_THROUGH?'rendering.backend.composite':'rendering.backend.effect_'+e.type);
                 const glows=GLOWS.includes(e.type)||e.type==='halo'?this.#glowSpreads(current,e,sx):null,bokeh=e.type==='bokeh'?this.#bokehSum(current,e,sx):null;
                 const into=i===stack.length-1&&final?final:current===source?(this.#spare=this.#sized(this.#spare,W,H,false)):source;
                 if(e.type==='reflection'){this.#reflect(current,into,e,sx);current=into;return;}
@@ -625,7 +762,9 @@ export class webglRenderer {
         return [[sum,1]];
     }
     #clear(color){const gl=this.#gl,[r,g,b,a]=color===false?[0,0,0,0]:premultiplied(color);gl.colorMask(true,true,true,true);gl.stencilMask(0xff);gl.clearColor(r,g,b,a);gl.clearStencil(0);gl.clear(color===false?gl.STENCIL_BUFFER_BIT:gl.COLOR_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);}
-    render(frame){
+    render(frame,phase=null){
+        this.#pictures.beginFrame();
+        phase?.('rendering.backend.setup');
         this.#live();if(frame.format_version!==1)throw new TypeError('Unsupported render frame version');
         for(const pass of frame.passes){   // what the render system does not check per packet, checked before anything is drawn
             if(pass.layer&&!BLEND_FUNCTIONS[pass.layer.blend])throw new Error(`Renderer capability unavailable: blend:${pass.layer.blend}`);
@@ -638,6 +777,7 @@ export class webglRenderer {
         const post=frame.effects?.length||graded?(this.#post=this.#sized(this.#post,this.#main.width,this.#main.height,true)):null;
         const find=id=>id===null?(post??this.#main):this.#resources.get(id).target;
         for(const pass of frame.passes){
+            phase?.('rendering.backend.setup');
             const layer=pass.layer,into=layer?find(layer.into):null;let target;
             if(layer){
                 const w=Math.max(1,Math.round(into.width*layer.scale)),h=Math.max(1,Math.round(into.height*layer.scale));
@@ -646,34 +786,44 @@ export class webglRenderer {
             }else target=find(pass.target_id);
             this.#bind(target);this.#clear(layer&&pass.clear_color===false?'transparent':pass.clear_color);
             const context={view:frame.view.world_to_screen,sx:target.width/pass.viewport.width,sy:target.height/pass.viewport.height,clips:[],opacity:1,blend:null,layered:!!layer};
-            for(const d of pass.packets)this.#packet(d,context);
+            this.#packets(pass.packets,context,phase);
+            phase?.(null);
+            if(layer||target!==this.#main)phase?.('rendering.backend.composite');
             if(target!==this.#main)this.#resolve(target);
             if(layer){
-                const fx=layer.effects?.length?this.#effects(target,layer.effects,context.sx,null):target;
+                const fx=layer.effects?.length?this.#effects(target,layer.effects,context.sx,null,phase):target;
+                if(layer.effects?.length)phase?.('rendering.backend.composite');
                 // a soft layer blurred in its own pixels, edges repeated, before it is stretched, by the sigma canvas.mjs's
                 // #soften reaches in its half-pixel steps (softSteps)
+                if(layer.soft>0)phase?.('rendering.backend.soften');
                 const box=Math.sqrt(softSteps(layer.soft))/2;
                 const done=layer.soft>0?this.#blurred(fx,this.#glowTarget('soft',fx.width,fx.height),fx.width,fx.height,[[[1,0],box],[[0,1],box]],this.#glowTarget('soft_between',fx.width,fx.height),0):fx;
+                if(layer.soft>0)phase?.('rendering.backend.composite');
                 this.#bind(into);this.#blend(layer.blend);this.#direct(false);this.#rows(IDENTITY);
                 this.#texturePaint(done.texture,[1/into.width,-1/into.height,0,1],layer.opacity);this.#draw(quad(0,0,into.width,into.height));
                 if(into!==this.#main)this.#resolve(into);
-                if(layer.grade)this.#gradeUnder(into,done,layer.grade,layer.opacity);
+                if(layer.grade){
+                    phase?.('rendering.backend.grade');
+                    this.#gradeUnder(into,done,layer.grade,layer.opacity);
+                }
             }
         }
-        if(post)this.#effects(post,frame.effects?.length?frame.effects:PASS_THROUGH,this.#main.width/frame.view.width,this.#main);
+        if(post)this.#effects(post,frame.effects?.length?frame.effects:PASS_THROUGH,this.#main.width/frame.view.width,this.#main,phase);
         this.#frames++;
         gl.bindSampler(0,null);
     }
     /** Pictures held and the bytes they use; for tests and tuning. */
-    get statistics(){return Object.freeze({pictures:this.#pictures.size,picture_bytes:this.#pictureBytes,texts:this.#texts.size,ramps:this.#ramps.size,resources:this.#resources.size});}
+    get picture_statistics(){return this.#pictures.statistics;}
+    get statistics(){const {pictures,bytes}=this.picture_statistics;return Object.freeze({pictures,picture_bytes:bytes,texts:this.#texts.size,ramps:this.#ramps.size,resources:this.#resources.size});}
     dispose(){
         if(this.#disposed)return;this.#disposed=true;this.#generation++;const gl=this.#gl;
         if(gl){
             for(const entry of this.#resources.values())this.#release(entry);for(const texture of this.#ramps.values())gl.deleteTexture(texture);
-            for(const line of this.#texts.values())if(line)gl.deleteTexture(line.texture);for(const entry of this.#inlined.values())gl.deleteTexture(entry.texture);this.#inlined.clear();for(const entry of this.#pictures.values())this.#freeTarget(entry.target);if(this.#layer)this.#freeTarget(this.#layer);for(const t of [...this.#scratch??[],this.#post,this.#spare,this.#graded,...this.#glows.values()])if(t)this.#freeTarget(t);if(this.#grain)gl.deleteTexture(this.#grain);gl.deleteProgram(this.#blurProgram);gl.deleteProgram(this.#postProgram);gl.deleteProgram(this.#reflectProgram);
+            for(const line of this.#texts.values())if(line)gl.deleteTexture(line.texture);for(const entry of this.#inlined.values())gl.deleteTexture(entry.texture);this.#inlined.clear();this.#pictures.release();if(this.#layer)this.#freeTarget(this.#layer);for(const t of [...this.#scratch??[],this.#post,this.#spare,this.#graded,...this.#glows.values()])if(t)this.#freeTarget(t);if(this.#grain)gl.deleteTexture(this.#grain);gl.deleteProgram(this.#blurProgram);gl.deleteProgram(this.#postProgram);gl.deleteProgram(this.#reflectProgram);
             gl.deleteBuffer(this.#buffer);gl.deleteVertexArray(this.#vao);gl.deleteProgram(this.#program);for(const sampler of Object.values(this.#samplers??{}))gl.deleteSampler(sampler);
             gl.getExtension('WEBGL_lose_context')?.loseContext();
         }
-        this.#resources.clear();this.#ramps.clear();this.#texts.clear();this.#pictures.clear();this.#vectorPictures.clear();this.#layer=null;this.#scratch=null;this.#post=null;this.#spare=null;this.#graded=null;this.#grain=null;this.#glows.clear();this.#gl=null;this.#surface=null;this.#bound=null;
+        this.#meshes.clear();this.#meshBytes=0;this.#stream=null;
+        this.#resources.clear();this.#ramps.clear();this.#texts.clear();this.#vectorPictures.clear();this.#layer=null;this.#scratch=null;this.#post=null;this.#spare=null;this.#graded=null;this.#grain=null;this.#glows.clear();this.#gl=null;this.#surface=null;this.#bound=null;
     }
 }

@@ -53,6 +53,22 @@ test('frames copy submitted data, sort stably within a pass and reuse their pack
  assert.throws(()=>frame.submit(rect()),/open/);
 });
 
+test('reused path commands copy the current coordinates and trim a longer command in shapes and clips',()=>{
+ const frame=new renderFrame(),camera=view().getView(),path=commands=>({type:'path',commands});
+ for(const cmd of [['cubic',1,2,3,4,5,6],['move',2,3],['line',4,5],['close'],['rect',1,2,3,4]]){
+  const input=path([[...cmd]]);
+  frame.begin(camera);frame.submit({...rect(),geometry:input,clips:[{geometry:input}]});
+  input.commands[0][0]='changed';
+  const p=frame.finish().passes[0].packets[0];
+  assert.deepEqual(p.geometry.commands,[cmd]);assert.deepEqual(p.clips[0].geometry.commands,[cmd]);
+ }
+ frame.begin(camera);
+ for(const bad of [['line',1],['move',1,2,3],['move',Infinity,0],['line',0,NaN]]){
+  assert.throws(()=>frame.submit({...rect(),clips:[{geometry:path([bad])}]}),/path command|path coordinate/);
+ }
+ frame.abort();
+});
+
 test('ordered target passes create continuation barriers and reject unclosed nesting',()=>{
  const frame=new renderFrame();frame.begin(view().getView());frame.submit(rect());frame.beginPass({target_id:'glow',viewport:{width:20,height:20}});frame.submit(rect());frame.endPass();frame.submit(rect());
  assert.deepEqual(frame.finish().passes.map(p=>[p.target_id,p.clear_color]),[[null,'transparent'],['glow','transparent'],[null,false]]);
@@ -219,6 +235,28 @@ test('a layer pass draws into a scaled surface laid over its pass at its blend a
  render.beginFrame().beginPass({layer:{}}).endPass();render.endFrame();assert.equal(made.length,1,'one layer surface serves every frame');render.dispose();
 });
 
+test('wide Canvas bloom keeps the half-size threshold and three spreads, and sums one level smaller only on opaque frames',async()=>{
+ const {render}=fixture(),main=tracked(),made=[];
+ class Canvas extends canvasRenderer{constructor(){super({create_surface:(w,h)=>{const s=Object.assign(tracked(),{width:w,height:h});made.push(s);return s;}});}}
+ render.registerRenderer('canvas',Canvas);await render.setRenderer('canvas',{surface:main});
+ const draw=(radius,clear)=>{
+  render.setEffects([{type:'bloom',radius}]);
+  const f=render.beginFrame();f.clear(clear);f.submit(rect('#fff'));render.endFrame();
+  const sum=main.ctx.calls.findLast(c=>c[0]==='drawImage')[1];
+  const spreads=sum.ctx.calls.filter(c=>c[0]==='drawImage').slice(-3);
+  assert.equal(spreads.length,3);
+  assert.deepEqual(spreads.map(c=>c.at(-1)),['lighter','lighter','lighter']);
+  const threshold=made.find(s=>s.ctx.calls.some(c=>c[0]==='drawImage'&&c[1]===main));
+  assert.equal(threshold.width,100,'threshold taken at half size');
+  return [sum.width,...spreads.map(c=>c[1].width)];
+ };
+ assert.deepEqual(draw(3,'#000'),[50,50,25,25]);
+ assert.deepEqual(draw(3,'transparent'),[100,100,50,25]);
+ assert.deepEqual(draw(2,'#000'),[100,100,50,25]);
+ assert.deepEqual(draw(3,'#000'),[50,50,25,25],'scratch surfaces resize on a switch back');
+ render.dispose();
+});
+
 test('a soft layer pass is blurred in its own pixels, edges repeated, before it is stretched over its pass',async()=>{
  const frame=new renderFrame();frame.begin(view().getView());
  assert.throws(()=>frame.beginPass({layer:{soft:-1}}),/soft/);assert.throws(()=>frame.beginPass({layer:{soft:9}}),/soft/);
@@ -315,4 +353,70 @@ test('a background colour starts every frame; transparent by default, a non-colo
  assert.equal(render.setBackground('#07060b'),render);assert.equal(render.getBackground(),'#07060b');
  render.beginFrame();render.endFrame();assert.equal(backend.frames.at(-1).passes[0].clear_color,'#07060b');
  assert.throws(()=>render.setBackground(''));assert.throws(()=>render.setBackground(7));assert.equal(render.getBackground(),'#07060b');render.dispose();
+});
+
+test('picture storage protects recent artwork, borrows room and never evicts for preloads',()=>{
+ const make=(w,h)=>Object.assign(tracked(),{width:w,height:h});
+ const cache=new pictureCache({create_surface:make,max_bytes:1600,budget_ms:Infinity}),ctx=tracked().ctx;
+ const draw=(key,layered=false,stamp=true)=>cache.draw(ctx,{key,layered,stamp,bounds:[0,0,10,10]},()=>[rect()]);
+ cache.beginFrame();
+ for(const id of ['a','b','c'])assert.equal(draw(id),'paint');
+ assert.equal(draw('glow',true),'paint');
+ assert.equal(draw('later',true,false),'later');
+ assert.equal(cache.statistics.evictions,0);
+ assert.equal(draw('new',true),'paint');
+ for(const id of ['a','b','c'])assert.equal(draw(id),'stamp');
+ assert.deepEqual(cache.statistics,{pictures:4,bytes:1600,max_bytes:1600,layer_bytes:400,hits:3,builds:5,evictions:1,fallbacks:0,prepared:0});
+ cache.beginFrame();cache.release('new');
+ assert.equal(draw('warm',true,false),'paint');
+ assert.equal(draw('warm',true,false),'kept');
+ assert.equal(draw('warm',true),'stamp');
+ assert.equal(cache.statistics.hits,1);assert.equal(cache.statistics.prepared,1);
+ cache.clear();assert.equal(cache.statistics.bytes,0);assert.equal(cache.statistics.layer_bytes,0);
+});
+
+test('the next sharper density can serve plain art, while device-pixel effects and new keys repaint',()=>{
+ const cache=new pictureCache({create_surface:(w,h)=>Object.assign(tracked(),{width:w,height:h}),budget_ms:Infinity}),ctx=tracked().ctx;
+ const at=(key,k,blur=0)=>cache.draw(ctx,{key,bounds:[0,0,10,10],matrix:[k,0,0,k,0,0]},()=>[rect('#fff',{material:{fill:'#fff',blur}})]);
+ assert.equal(at('plain',2),'paint');assert.equal(at('plain',1.5),'stamp');
+ assert.equal(at('plain',3),'paint');assert.equal(at('changed',1.5),'paint');
+ assert.equal(at('soft',2,1),'paint');assert.equal(at('soft',1.5,1),'paint');
+ assert.equal(at('plain',5),'vector');assert.equal(cache.statistics.fallbacks,1);
+ cache.beginFrame();assert.equal(cache.statistics.fallbacks,0);
+});
+
+test('Canvas only shares consecutive masks with the same path, transform, space and rule',async()=>{
+ const {render}=fixture(),main=tracked();
+ assert.equal(render.getPictureStatistics(),null);
+ render.registerRenderer('canvas',canvasRenderer);await render.setRenderer('canvas',{surface:main});
+ const draw=(x=10,rule='nonzero',dx=0,space='world')=>rect('#888',{space,clips:[{rule,transform:[1,0,0,1,dx,0],geometry:{type:'path',commands:[['rect',0,0,x,10]]}}]});
+ const frame=render.beginFrame();
+ for(const p of [draw(),draw(),draw(11),draw(11,'evenodd'),draw(11,'evenodd',1),draw(11,'evenodd',1,'screen'),rect(),draw()])frame.submit(p);
+ render.endFrame();
+ assert.equal(main.ctx.calls.filter(c=>c[0]==='clip').length,6);
+ assert.equal(main.ctx.stack,0);
+ assert.equal(render.getPictureStatistics().pictures,0);
+ render.dispose();
+});
+
+test('a small layer insertion drops an unused preload before recently displayed artwork',()=>{
+ const cache=new pictureCache({max_bytes:2000,create_surface:(w,h)=>Object.assign(tracked(),{width:w,height:h}),budget_ms:Infinity});
+ const ctx=tracked().ctx,build=()=>[rect()];
+ const art={key:'large',bounds:[0,0,20,20]},tile={key:'offscreen',layered:true,bounds:[0,0,10,10]};
+ cache.beginFrame();
+ assert.equal(cache.draw(ctx,art,build),'paint');
+ assert.equal(cache.draw(ctx,{...tile,stamp:false},build),'paint');
+ assert.equal(cache.draw(ctx,{...tile,key:'visible'},build),'paint');
+ assert.equal(cache.draw(ctx,art,build),'stamp');
+ assert.equal(cache.statistics.evictions,1);
+ assert.equal(cache.statistics.bytes,2000);
+});
+
+test('Canvas fills a single rectangle path directly and keeps compound and stroked paths intact',()=>{
+ const ctx=tracked().ctx,box=['rect',2,4,12,13];
+ const shape=(commands,stroke=null)=>({type:'shape',geometry:{type:'path',commands},material:{fill:'#888',stroke,stroke_width:1}});
+ canvasRenderer.drawPackets(ctx,[shape([box]),shape([box,box]),shape([box],'#aaa')]);
+ assert.deepEqual(ctx.calls.filter(c=>c[0]==='fillRect'),[['fillRect',2,4,12,13]]);
+ assert.equal(ctx.calls.filter(c=>c[0]==='fill').length,2);
+ assert.equal(ctx.calls.filter(c=>c[0]==='stroke').length,1);
 });

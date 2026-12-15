@@ -26,6 +26,10 @@ const BASE_CSS = `
 .ui-fill { position: absolute; left: 0; top: 0; bottom: 0; background: currentColor; border-radius: inherit; }
 .ui-input input { font: inherit; color: inherit; background: rgba(0,0,0,.3); border: 1px solid rgba(255,255,255,.3); border-radius: 4px; padding: 6px 8px; pointer-events: auto; }
 .ui-chart-row { display:grid; grid-template-columns:minmax(0,1fr) auto 25%; align-items:center; gap:6px; }
+summary.ui-chart-row { cursor:pointer; pointer-events:auto; list-style:none; }
+summary.ui-chart-row::-webkit-details-marker { display:none; }
+summary.ui-chart-row > :first-child::before { content:''; display:inline-block; width:.55em; height:.55em; border-right:2px solid; border-bottom:2px solid; transform:rotate(-45deg); margin:0 .8em 0 .2em; vertical-align:.12em; }
+details[open] > summary.ui-chart-row > :first-child::before { transform:rotate(45deg); vertical-align:.25em; }
 .ui-panel, .ui-list { display: flex; flex-direction: column; }
 `;
 const ALIGN = { start: 'flex-start', centre: 'center', end: 'flex-end', stretch: 'stretch' };

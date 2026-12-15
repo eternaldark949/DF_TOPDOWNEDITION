@@ -32,9 +32,12 @@ async function inBrowser(run, argument) {
 // each switch, like a host's create_surface) and draws it again. Returns both images as RGBA arrays.
 const scene = async ({ pixel_ratio = 1, zoom = 1, rotation = 0 } = {}) => {
     const R = await import('/src/engine/basement/rendering/index.mjs'), { physicsSystem } = await import('/src/engine/basement/physics/index.mjs');
+    const { frameProfiler } = await import('/src/engine/basement/profiler/index.mjs');
+    let clock = 0;
+    const profiler = new frameProfiler({ enabled: true }, () => ++clock);
     const W = 160 * pixel_ratio, H = 120 * pixel_ratio, surfaces = [];
     const camera = new R.cameraSystem({ position: [80, 60], zoom, rotation, viewport: { width: 160, height: 120, pixel_ratio } });
-    const render = new R.renderSystem({ physics_system: new physicsSystem(), camera, create_surface: () => { const c = Object.assign(document.createElement('canvas'), { width: W, height: H }); surfaces.push(c); return c; } });
+    const render = new R.renderSystem({ physics_system: new physicsSystem({ profiler }), camera, create_surface: () => { const c = Object.assign(document.createElement('canvas'), { width: W, height: H }); surfaces.push(c); return c; } });
     render.registerRenderer('canvas', R.canvasRenderer).registerRenderer('webgl', R.webglRenderer);
     await render.setRenderer('canvas');
     const pixels = []; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) pixels.push(...((x + y) % 2 ? [255, 255, 0, 255] : [0, 120, 255, 255]));
@@ -70,16 +73,25 @@ const scene = async ({ pixel_ratio = 1, zoom = 1, rotation = 0 } = {}) => {
         render.endFrame();
     };
     const grab = () => { const c = surfaces.at(-1), out = Object.assign(document.createElement('canvas'), { width: W, height: H }), ctx = out.getContext('2d'); ctx.drawImage(c, 0, 0); return [...ctx.getImageData(0, 0, W, H).data]; };
-    draw(); const canvas = grab();
+    profiler.frame(draw); const canvas = grab();
     await render.setRenderer('webgl'); const capabilities = render.getCapabilities();
-    draw(); const webgl = grab();
+    profiler.frame(draw); const webgl = grab();
     await render.setRenderer('canvas'); draw(); const again = grab();
     render.dispose();
-    return { W, H, canvas, webgl, again, capabilities, switches: surfaces.length };
+    return { W, H, canvas, webgl, again, capabilities, switches: surfaces.length, frames: profiler.history() };
 };
 
 test('WebGL draws the same frame as Canvas: shapes, gradients, dashes, text, sprites (of a resource or their own pixels), patterns, clips, targets, pictures and layers', { skip: !chromium && 'Playwright is not installed' }, async () => {
-    const { W, H, canvas, webgl, again, capabilities, switches } = await inBrowser(scene);
+    const { W, H, canvas, webgl, again, capabilities, switches, frames } = await inBrowser(scene);
+    for (const [i, { operations }] of frames.entries()) {
+        const backend = operations['rendering.backend'];
+        const children = Object.entries(operations).filter(([key]) => key.startsWith('rendering.backend.'));
+        assert.equal(backend.self_ms + children.reduce((ms, [, row]) => ms + row.self_ms, 0), backend.total_ms);
+        for (const part of ['setup', 'transforms', 'clipping', 'styles', 'shapes', 'build', 'pictures', 'sprites', 'text', 'composite']) {
+            assert.ok(operations['rendering.backend.' + part]?.self_ms > 0, part);
+        }
+        assert.equal(!!operations['rendering.backend.webgl'], i === 1);
+    }
     assert.ok(capabilities.includes('layer') && capabilities.includes('blur') && !capabilities.includes('blend:overlay'), 'the WebGL backend is live with its own capabilities');
     assert.equal(switches, 3, 'each switch drew on a fresh surface');
     assert.deepEqual(again, canvas, 'switching back to Canvas draws exactly what it drew before');
@@ -195,6 +207,7 @@ const lights = async ({ pixel_ratio = 1, frame = [], layer = null } = {}) => {
     return { W, H, canvas, webgl };
 };
 const LIGHT_CASES = [
+    { pixel_ratio: .75, frame: [{ type: 'bloom', radius: 8, threshold: .55, strength: .8 }] },
     { frame: [{ type: 'bloom' }] },
     { frame: [{ type: 'fog_glow', strength: 1.5 }] },
     { frame: [{ type: 'star_glow', rays: 6 }] },
@@ -216,4 +229,131 @@ test('WebGL adds light as Canvas does: bloom, fog glow, star glow, a tinted bloo
         const { mean, share, worst } = compare(await inBrowser(lights, options)), streaks = options.frame.some(e => e.type === 'star_glow'), discs = [...options.frame, ...options.layer ?? []].some(e => e.type === 'bokeh');
         assert.ok(mean < (streaks ? 5 : 3.5), `mean channel difference ${mean.toFixed(2)} (${JSON.stringify(options)})`); assert.ok(share < (discs ? .05 : .02), `${(share * 100).toFixed(2)}% of pixels differ by more than 24, worst ${worst} (${JSON.stringify(options)})`);
     }
+});
+
+test('WebGL shares a vertex upload and matching clips without leaking stencil or cached geometry', { skip: !chromium && 'Playwright is not installed' }, async () => {
+    const result = await inBrowser(async () => {
+        const R = await import('/src/engine/basement/rendering/index.mjs');
+        const { physicsSystem } = await import('/src/engine/basement/physics/index.mjs');
+        const surface = document.createElement('canvas'), viewport = { width: 64, height: 32, pixel_ratio: 1 };
+        const camera = new R.cameraSystem({ position: [32, 16], viewport });
+        const render = new R.renderSystem({ physics_system: new physicsSystem(), camera });
+        render.registerRenderer('webgl', R.webglRenderer);
+        await render.setRenderer('webgl', { surface });
+        const gl = surface.getContext('webgl2'), counts = { draws: 0, uploads: 0, clears: 0 }, offsets = [];
+        const upload = gl.bufferData.bind(gl), draw = gl.drawArrays.bind(gl), clear = gl.clear.bind(gl);
+        gl.bufferData = (...args) => { counts.uploads++; upload(...args); };
+        gl.drawArrays = (...args) => { counts.draws++; offsets.push(args[1]); draw(...args); };
+        gl.clear = bits => { if (bits === gl.STENCIL_BUFFER_BIT) counts.clears++; clear(bits); };
+        const pixel = (x, y = 16) => {
+            const p = new Uint8Array(4);
+            gl.readPixels(x, 31 - y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p);
+            return [...p.slice(0, 3)];
+        };
+        const rect = (w, h) => ({ type: 'rect', size: [w, h] });
+        const clip = x => ({ geometry: rect(20, 28), transform: [1, 0, 0, 1, x, 0] });
+        const shape = (fill, clips = [], geometry = rect(64, 32)) => ({
+            type: 'shape', geometry, position: [32, 16], material: { fill }, clips
+        });
+        const start = () => { const frame = render.beginFrame(); frame.clear('#000'); return frame; };
+        let frame = start();
+        frame.submit(shape('#f00', [clip(-16)]));
+        frame.submit(shape('#0f0', [clip(-16)]));
+        frame.submit(shape('#00f', [clip(16)]));
+        frame.submit(shape('#fff', [clip(16), { geometry: rect(64, 6) }]));
+        frame.submit(shape('#ff0', [], rect(4, 24)));
+        render.endFrame();
+        const run = { ...counts, offsets: offsets.slice(), colors: [pixel(16), pixel(48, 9), pixel(48), pixel(32), pixel(5)] };
+        // Same packet slots, geometry and transform, but a different winding rule.
+        const mask = rule => ({ geometry: { type: 'path', commands: [['rect', -28, -12, 56, 24], ['rect', -6, -6, 12, 12]] }, rule });
+        frame = start();
+        frame.submit(shape('#0f0', [mask('nonzero')]));
+        frame.submit(shape('#00f', [mask('evenodd')]));
+        render.endFrame();
+        const winding = [pixel(32), pixel(15)];
+        const commands = [['rect', -26, -9, 12, 18]];
+        const move = () => {
+            const f = start();
+            f.submit(shape('#f00', [], { type: 'path', commands }));
+            render.endFrame();
+            return [pixel(12), pixel(52)];
+        };
+        const left = move();
+        commands[0][1] = 14;
+        const right = move();
+        // A multi-contour translucent shape must paint the overlap exactly once.
+        frame = start();
+        frame.submit(shape('rgba(255,0,0,0.5)', [], { type: 'path', commands: [['rect', -25, -8, 35, 16], ['rect', -10, -8, 35, 16]] }));
+        render.endFrame();
+        const overlap = [pixel(12), pixel(32)];
+        // The same path can have different stroke widths and dash offsets.
+        const line = { type: 'path', commands: [['move', -28, 0], ['line', 28, 0]] };
+        const stroke = (width, offset) => {
+            const f = start();
+            f.submit({ ...shape(null, [], line), material: { fill: null, stroke: '#fff', stroke_width: width, dash: [10, 10], dash_offset: offset } });
+            render.endFrame();
+            return [pixel(9), pixel(9, 19), pixel(19)];
+        };
+        const thin = stroke(2, 0), thick = stroke(10, 0), shifted = stroke(10, 10);
+        const error = gl.getError();
+        render.dispose();
+        return { run, winding, left, right, overlap, thin, thick, shifted, error };
+    });
+    assert.equal(result.error, 0);
+    assert.equal(result.run.uploads, 1, 'one upload for the run');
+    assert.equal(result.run.clears, 3, 'one stencil clear per distinct consecutive clip stack');
+    assert.equal(result.run.draws, 13, 'five direct fills and four two-draw clip operations');
+    assert.equal(result.run.offsets[2], result.run.offsets[3], 'different paints share the same vertices');
+    const red = [255, 0, 0], green = [0, 255, 0], blue = [0, 0, 255], black = [0, 0, 0];
+    assert.deepEqual(result.run.colors, [green, blue, [255, 255, 255], [255, 255, 0], black]);
+    assert.deepEqual(result.winding, [green, blue]);
+    assert.deepEqual(result.left, [red, black]);
+    assert.deepEqual(result.right, [black, red]);
+    assert.deepEqual(result.overlap[0], result.overlap[1]);
+    assert.ok(Math.abs(result.overlap[0][0] - 128) <= 1);
+    const white = [255, 255, 255];
+    assert.deepEqual(result.thin, [white, black, black]);
+    assert.deepEqual(result.thick, [white, white, black]);
+    assert.deepEqual(result.shifted, [black, black, white]);
+});
+
+test('WebGL keeps only the resolved picture, reuses its texture and frees it on eviction', { skip: !chromium }, async () => {
+    const result = await inBrowser(async () => {
+        const R = await import('/src/engine/basement/rendering/index.mjs');
+        const { physicsSystem } = await import('/src/engine/basement/physics/index.mjs');
+        const surface = document.createElement('canvas'), viewport = { width: 64, height: 64, pixel_ratio: 1 };
+        const camera = new R.cameraSystem({ position: [0, 0], viewport });
+        const render = new R.renderSystem({ physics_system: new physicsSystem(), camera });
+        class Small extends R.webglRenderer { constructor() { super({ max_picture_bytes: 32 * 32 * 4 }); } }
+        render.registerRenderer('webgl', Small);
+        await render.setRenderer('webgl', { surface });
+        const gl = surface.getContext('webgl2');
+        let buffers = 0, textures = 0;
+        const remove = gl.deleteRenderbuffer.bind(gl), release = gl.deleteTexture.bind(gl);
+        gl.deleteRenderbuffer = value => { if (value) buffers++; remove(value); };
+        gl.deleteTexture = value => { if (value) textures++; release(value); };
+        const draw = (key, fill, zoom) => {
+            camera.setView({ zoom });
+            const frame = render.beginFrame();
+            frame.clear('#000');
+            frame.submit({ type: 'picture', picture: { key, bounds: [-8, -8, 16, 16],
+                build: () => [{ type: 'shape', geometry: { type: 'rect', size: [16, 16] }, material: { fill } }] } });
+            render.endFrame();
+            const rgba = new Uint8Array(4);
+            gl.readPixels(32, 32, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+            return { buffers, textures, stats: render.getPictureStatistics(), rgb: [...rgba.slice(0, 3)] };
+        };
+        const frames = [draw('red', '#f00', 2), draw('red', '#f00', 1.5), draw('green', '#0f0', 2)];
+        render.dispose();
+        return frames;
+    });
+    const [first, second, third] = result;
+    assert.ok(first.buffers > 0);
+    assert.equal(first.textures, 0);
+    assert.equal(second.buffers, first.buffers);
+    assert.equal(second.stats.hits, 1);
+    assert.deepEqual(second.rgb, [255, 0, 0]);
+    assert.deepEqual(third.rgb, [0, 255, 0]);
+    assert.equal(third.stats.evictions, 1);
+    assert.equal(third.textures, 1);
 });

@@ -1,6 +1,7 @@
 // ===== LV0 BASEMENT =====
 import {finite,vector,matrix,inverse,transform,color,identifier,BLENDS} from './values.mjs';
 
+const COMMAND_SIZES=Object.freeze({quadratic:5,cubic:7,ellipse:9,rect:5,close:1});
 const geometryBuffers = new WeakMap();
 
 export function geometry(packet,out={}){
@@ -11,8 +12,22 @@ export function geometry(packet,out={}){
     else if(packet.type==='ellipse'){out.radii=vector(packet.radii,'radii',out.radii);out.radii.forEach(v=>finite(v,'radius',0));}
     else if(packet.type==='path'){
         if(!Array.isArray(packet.commands))throw new TypeError('Path commands must be data arrays');out.commands??=[];out.commands.length=packet.commands.length;
-        const sizes={move:2,line:2,quadratic:4,cubic:6,ellipse:8,rect:4,close:0};
-        for(let i=0;i<packet.commands.length;i++){const cmd=packet.commands[i],kind=cmd?.[0];if(!Object.hasOwn(sizes,kind)||cmd.length!==sizes[kind]+1)throw new TypeError('Invalid path command');const dst=out.commands[i]??[];dst.length=cmd.length;dst[0]=kind;for(let j=1;j<cmd.length;j++)dst[j]=finite(cmd[j],'path coordinate');if(kind==='ellipse'&&(dst[3]<0||dst[4]<0))throw new TypeError('Negative ellipse radius');out.commands[i]=dst;}
+        for(let i=0;i<packet.commands.length;i++){
+            const cmd=packet.commands[i],kind=cmd?.[0],dst=out.commands[i]??[];
+            // A visibility polygon is almost entirely straight lines. Keep the three slots
+            // of each pooled command, still checking and copying both coordinates on every use.
+            if(kind==='move'||kind==='line'){
+                if(cmd.length!==3)throw new TypeError('Invalid path command');
+                if(dst.length>3)dst.length=3;
+                dst[0]=kind;dst[1]=finite(cmd[1],'path coordinate');dst[2]=finite(cmd[2],'path coordinate');
+            }else{
+                if(!Object.hasOwn(COMMAND_SIZES,kind)||cmd.length!==COMMAND_SIZES[kind])throw new TypeError('Invalid path command');
+                if(dst.length>cmd.length)dst.length=cmd.length;
+                dst[0]=kind;for(let j=1;j<cmd.length;j++)dst[j]=finite(cmd[j],'path coordinate');
+                if(kind==='ellipse'&&(dst[3]<0||dst[4]<0))throw new TypeError('Negative ellipse radius');
+            }
+            out.commands[i]=dst;
+        }
     }else throw new TypeError(`Unknown geometry: ${packet.type}`);
     out.fill_rule=packet.fill_rule??'nonzero';if(!['nonzero','evenodd'].includes(out.fill_rule))throw new TypeError('Invalid fill rule');
     return out;

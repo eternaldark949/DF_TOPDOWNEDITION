@@ -168,12 +168,28 @@ export class mapLevel extends gameLevel {
      * grid's baked grids, its moving emitters' lights and where its rooms thin it), then the particle systems (rain, snow), day or night.
      */
     render(context, blend, frame) {
-        const render = context.basement.render; if (!render) return;
+        const { render, profiler } = context.basement;
+        if (!render) return;
+        if (profiler?.recording) return profiler.phases(phase => this.#environment(context, render, blend, phase));
+        this.#environment(context, render, blend, null);
+    }
+    #environment(context, render, blend, phase) {
         if (this.night_on) {
+            phase?.('rendering.level.night');
             const view = context.basement.camera?.getVisibleBounds({ blend, margin: 64 }) ?? null;
-            render.drawNight({ tint: this.night.tint, scale: this.night.scale, soft: this.night.soft, glare: this.night.glare, grade: this.night.grade, amount: (this.day_night ? this.night_amount : 1) * Math.max(0, Math.min(1, this.night_scale ?? 1)), grids: this.light_grid?.grids(view) ?? [], lights: this.light_grid?.liveLights() ?? [], areas: this.nightAreas(context), blend });
+            const amount = (this.day_night ? this.night_amount : 1) * Math.max(0, Math.min(1, this.night_scale ?? 1));
+            if (this.light_grid) phase?.('rendering.level.grid');
+            const grids = this.light_grid?.grids(view) ?? [], lights = this.light_grid?.liveLights({ view }) ?? [];
+            phase?.('rendering.level.rooms');
+            const areas = this.nightAreas(context);
+            phase?.('rendering.level.night');
+            render.drawNight({ tint: this.night.tint, scale: this.night.scale, soft: this.night.soft, glare: this.night.glare,
+                grade: this.night.grade, amount, grids, lights, areas, blend, phase });
         }
-        if (this.particles?.length) render.drawParticles({ blend });
+        if (this.particles?.length) {
+            phase?.('rendering.level.particles');
+            render.drawParticles({ blend, phase });
+        }
     }
     /**
      * Where the map's rooms thin its night (nightAreas): an outdoor room down to the sky's darkness on the world's clock

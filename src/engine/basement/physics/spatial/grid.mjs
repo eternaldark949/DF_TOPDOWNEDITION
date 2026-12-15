@@ -217,11 +217,23 @@ export class spatialGrid {
         const from = vector(packet.from), to = vector(packet.to), radius = number(packet.radius ?? 0, 'radius', 0); this.#checkSegment(from, to);
         if (Math.ceil(radius / this.cell_size) > 1000) throw new RangeError('Sweep radius exceeds one thousand cells');
         results.length = 0; const stamp = this.#nextStamp(select), segment = [from[0], from[1], to[0], to[1], radius];
-        // Cells already visited this query carry its stamp, so overlapping neighbourhoods cost one lookup each.
+        // Consecutive neighbourhoods overlap. An axial step exposes only its leading
+        // strip. At a corner the traversal also visits both neighbours, so use the full
+        // square on a diagonal jump and let the query stamps handle remaining overlaps.
         for (let level = 0; level < 2; level++) {
             if (!this.#levels[level].count) continue;
             const size = this.#levels[level].size, cells = Math.ceil(radius / size);
-            this.#segmentCells(size, from, to, (x, y) => this.#collect(level, x - cells, x + cells, y - cells, y + cells, stamp, results, null, segment));
+            let lastX, lastY;
+            this.#segmentCells(size, from, to, (x, y) => {
+                let x0 = x - cells, x1 = x + cells, y0 = y - cells, y1 = y + cells;
+                if (y === lastY) {
+                    if (x > lastX) x0 = x1; else x1 = x0;
+                } else if (x === lastX) {
+                    if (y > lastY) y0 = y1; else y1 = y0;
+                }
+                this.#collect(level, x0, x1, y0, y1, stamp, results, null, segment);
+                lastX = x; lastY = y;
+            });
         }
         return results;
     }

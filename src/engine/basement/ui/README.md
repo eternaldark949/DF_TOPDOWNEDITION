@@ -131,4 +131,8 @@ A `sparkline` takes a `value` array of numbers or `{ value, color }` samples,
 oldest first. It draws the newest 48 samples from `min` (default 0) to `max`.
 A `bar_chart` takes an array of `{ group, label, text, value }` rows. Each
 bar shows a fraction from 0 to 1. The optional `text` formats the displayed
-amount independently. Both items are read-only and take no menu focus.
+amount independently. A row with a nonempty `children` array opens and
+closes with its arrow or a click on the summary. Children follow the same
+row format. Give live rows unique sibling `id` strings so the disclosure
+follows its row through reordering. Without an id it follows the row index.
+The chart displays the supplied amounts and takes no menu focus.

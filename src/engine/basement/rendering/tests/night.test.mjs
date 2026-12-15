@@ -20,6 +20,7 @@ test('a thing\'s lights go where it stands, turned with it, their "$name" colour
  near(b.rotation,Math.PI/2+.5,'a beam turns with it');assert.equal(b.over,true);
  const view=new heightView({camera:[0,0],eye:500});const [,lifted]=entityLights(e,{view});
  const k=view.k(50);near(lifted.position[0],100*k,'leaning, a light with a height is drawn where it leans to');
+ assert.equal(lifted.still,false,'a projected light moves with the camera and stays out of the ground tiles');
  assert.throws(()=>world.elements.createEntity({kind:'static',position:[0,0],lights:{radius:4}}),/list of light records/);
  const prop=world.elements.createEntity({kind:'static',position:[5,5],data:{emission:{shape:'strip',size:[10,2],position:[1,0],radius:null}}});
  const [strip]=entityLights(prop);assert.equal(strip.shape,'area','a map light\'s strip is an area light');near(strip.position[0],6);
@@ -285,4 +286,34 @@ test('a beam reaches in from outside the view and its shadow follows walls',()=>
  assert.ok(beam.polygon.length>=3);
  assert.ok(Math.max(...beam.polygon.map(p=>p[0]))<=145.001);
  assert.equal(read().polygon,beam.polygon);
+});
+
+test('night tiles stay on the world grid during a pan and invalidate only the affected pictures',async()=>{
+ const camera=new cameraSystem({viewport:{width:100,height:100}}),render=new renderSystem({physics_system:new physicsSystem(),camera});
+ render.registerRenderer('record',recordingRenderer);await render.setRenderer('record',{surface:null});
+ const sample=(x,color='#f00')=>{
+  camera.setView({position:[x,50]});
+  render.beginFrame();render.drawNight({tint:'#001',tile_size:100,margin:30,lights:[
+   {position:[-60,50],radius:10,color,glow:.6,still:true},
+   {position:[30,50],radius:10,color:'#ff0',glow:.4,still:true}
+  ]});render.endFrame();
+  return render.getFrameSnapshot().passes.flatMap(p=>p.packets).filter(p=>p.picture);
+ };
+ const a=sample(-10),b=sample(-9.25),c=sample(-9.25,'#00f');
+ assert.equal(a.length,4);
+ assert.deepEqual(a.map(p=>p.picture.key),b.map(p=>p.picture.key));
+ assert.ok(a.every(p=>p.picture.bounds[0]%100===0&&p.picture.bounds[2]===100&&p.picture.bounds[3]===100));
+ assert.equal(b.filter((p,i)=>p.picture.key!==c[i].picture.key).length,1);
+ const ahead=sample(-65);
+ assert.ok(ahead.some(p=>p.prepare&&p.picture.bounds[0]===0));
+ assert.ok(ahead.some(p=>!p.prepare&&p.picture.bounds[0]===-100));
+ render.dispose();
+});
+
+test('live lights beyond the view skip submission, while a light reaching into the view still draws',()=>{
+ const view={left:0,top:0,right:100,bottom:100},extent={...view,right:256},tint='#112';
+ const lamp=x=>({position:[x,40],radius:20,still:'stamp',color:'#fff',glow:1});
+ const parts=lights=>createLightLayerParts({view,extent,tint,lights,tile_size:128,ahead:64}).filter(p=>p.picture);
+ assert.equal(parts([lamp(130)]).length,0);
+ assert.equal(parts([lamp(119)]).length,2);
 });

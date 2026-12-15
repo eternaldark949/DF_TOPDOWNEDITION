@@ -77,7 +77,7 @@ Except `prepare`, hooks must be synchronous. Levels can omit hooks via the base 
 
 - builds the map on `enter` and releases it on `leave`;
 - streams the map after each step round `mapFocuses(context)` (default: every active character body, else the spawn) within `mapStreamBudget(context)` milliseconds (default 3), and builds the arriving regions whole on `enter`;
-- when the map's `switches.light_grid` is true, keeps its light grid (`this.light_grid`, a Basement `lightGridSystem` over the map's `light_grid` settings, tier options from `lightGridOptions(context)`): baked whole on `enter`, and after each step given the glowing movers among `lightGridMovers(context)` (default every character and vehicle; while a map with a night shows it, and only those standing still are baked, a passing one is a live light) and re-baked within `lightGridBudget(context)` milliseconds (default 2);
+- when the map's `switches.light_grid` is true, keeps its light grid (`this.light_grid`, a Basement `lightGridSystem` over the map's `light_grid` settings, tier options from `lightGridOptions(context)`): baked whole on `enter`, and after each step given the glowing movers among `lightGridMovers(context)` (default every character and vehicle; while a map with a night shows it, and only those standing still are baked, a passing one is a live light) and re-baked within `lightGridBudget(context)` milliseconds (default 2). At draw time, the same camera bounds plus 64 world units select baked grids and live lights. The grid still tracks movers outside that view.
 - when the map's `switches.lighting` is true, keeps it lamp-lit: its night (its `night` record, or the engine's `NIGHT` without one) is on from `enter`, at full strength, unless `day_night` hands it to the clock, and its lights cast shadows on the walls (`render.setLightShadows(true)`, off again on `leave`). Whenever its night is drawn, its rooms thin it (`nightAreas(context)`: an outdoor room to the clock's darkness, an indoor room with a `fill` to that fill while its lights are on);
 - runs `map.updateState(mapUpdateOptions(context))` after each step, so doors and rooms stay current;
 - when the map's `switches.traffic` or `switches.walkers` is true and it has an `agents` record (`{settings?, profiles: {name: profile}}`), brings its streets to life (`this.agents`, a Basement `agentSystem` over `streetNetwork(definition)`): the profiles on the car lanes with `traffic`, the rest with `walkers`. Before each step they run round `agentFocus(context)` (the first map focus, and the camera's view so they appear out of sight), and on `enter` the street is filled at once. `makeAgent(context, name, profile, pose)` makes each one (default: an entity of the profile's `template` in one of its `looks`; override it for agents that need more, such as a rig). They go on `leave`;
@@ -169,3 +169,11 @@ Recruited native NPCs are automatically retained by `actorSystem`; released cont
 Directory now installs `game.attacks`: the shared registry and character-facing dispatch for firearm, melee and ability attacks. Native Player/NPC/Ganger and arbitrary gameCharacter subclasses share it. Automatic connections use official registration events; selection persists on the character and normal input has one queue. See [attack API](../../../game/mechanics/attacks/README.md).
 
 `basement.rigs` is the native world rig service: body-owned animation shares the same fixed step and persistence. Render hooks may read resolved poses/anchors, but animation mutations and manual advances are rejected. Directory installs `humanoidSystem` as the first game-specific client; authored rigs/clips remain in Directory.
+
+### Map rendering timings
+
+During sampled frames, `mapLevel.render` uses the Basement profiler to
+separate night setup, the light grid, rooms, light-layer preparation and
+particles. Expand **Rendering → Level** in the profiler to see them.
+The [profiler guide](../../basement/profiler/README.md#rendering--level)
+explains the split between preparing the environment and drawing it.

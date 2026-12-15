@@ -129,8 +129,11 @@ export function entityLights(body,{pose=null,view=null,clock=null}={}){
         // (an animated light: its strength, colour, turn or place at this moment of the clock, before it leans)
         const live=animation&&animation.kind!=='steady'?animateLight(animation,{position:ground,clock:clock??{time:0,beat:null},seed:i}):null;
         if(live?.offset)ground=[ground[0]+live.offset[0],ground[1]+live.offset[1]];
-        const where=view&&height>0?view.scaled(ground[0],ground[1],view.k(height)):ground;
+        const scale=view&&height>0?view.k(height):1,where=scale!==1?view.scaled(ground[0],ground[1],scale):ground;
         const out={...rest,height,shape:rest.shape??'point',position:where,rotation:a+rotation+(live?.turn??0),still:l.still??!moving};
+        // A lamp can stand still while its projected centre moves with the camera.
+        // Keep that cut and glow out of the ground tiles. Animated stamps still move as a unit.
+        if(!live&&scale!==1&&(out.still===true||out.still==='glow'))out.still=false;
         if(live){if(out.still===true)out.still='stamp';out.intensity=(out.intensity??1)*live.k;out.glow=(out.glow??0)*live.k;
             if(live.color){const was=out.color;out.color=live.color;if(out.glow_stops)out.glow_stops=out.glow_stops.map(([o,col])=>[o,col===was?live.color:col]);}}
         // (what casts its shadow, for renderSystem.setLightShadows: its `shadows` and where it stands on the ground, before any lean)
@@ -198,7 +201,7 @@ export function createLightLayer({bounds,tint,areas=[],lights=[],cuts=[],over=[]
  * tile, the areas over it and every still light that reaches it; a light's `polygon` is known by its array, so give a new array when the shadow changes.
  * `key` prefixes the pictures' keys.
  */
-export function createLightLayerParts({extent,tint,areas=[],lights=[],grids=[],cuts:more=[],over=[],key='light',tile_size=null,view=null,ahead=0,waiting=[]}){
+export function createLightLayerParts({extent,tint,areas=[],lights=[],grids=[],cuts:more=[],over=[],key='light',tile_size=null,view=null,ahead=0,waiting=[],phase=null}){
     const {left,top,right,bottom}=extent??{};for(const v of [left,top,right,bottom])finite(v,'extent');
     if(typeof tint!=='string'||!tint)throw new TypeError('The light layer needs a tint colour');
     const all=lights.map(l=>{const shape=validLight(l);return [l,shape,reach(l,shape),l.still?digests(l):null];});
@@ -219,14 +222,22 @@ export function createLightLayerParts({extent,tint,areas=[],lights=[],grids=[],c
         else if(waiting.some(r=>meets(tile)([,,r])))continue;
         else{if(dark)ready.push({...dark,prepare:true});if(colour)ready.push({...colour,prepare:true});}
     }
+    phase?.('rendering.level.live_lights');
     const cuts=new artScene(),colour=new artScene(),cutStamps=[],colourStamps=[],aloft=new artScene();
-    for(const [l,shape] of all){
+    const visible=view??extent;
+    for(const [l,shape,box] of all){
+        // A projected light can be well beyond the frame even when its owner was nearby.
+        // Keep the full list for roofs and surface lighting below.
+        if(box[2]<visible.left||box[0]>visible.right||box[3]<visible.top||box[1]>visible.bottom)continue;
         if(l.over===true){cut(aloft,l,shape);glow(aloft,l,shape);continue;}   // (aloft: drawn over what stands tall, below)
         if(l.still==='stamp'){const [c,g]=stamps(key,l,shape);if(c)cutStamps.push(c);if(g)colourStamps.push(g);continue;}
         if(l.still!==true)cut(cuts,l,shape);if(!l.still)glow(colour,l,shape);
     }
     const plain=new artScene();plain.fill(rect(left,top,right-left,bottom-top),tint);
-    return [...plain.finish(),...darks,...cutStamps,...cuts.finish(),...extraCuts(more),...glows,...colourStamps,...colour.finish(),...nightOver(over,tint,all),...aloft.finish(),...ready];
+    phase?.('rendering.level.surface_lights');
+    const surfaces=nightOver(over,tint,all);
+    phase?.('rendering.level.layer');
+    return [...plain.finish(),...darks,...cutStamps,...cuts.finish(),...extraCuts(more),...glows,...colourStamps,...colour.finish(),...surfaces,...aloft.finish(),...ready];
 }
 /**
  * A light whose shape holds still while its strength changes (a pulsing sign, a stuttering lamp, a shot in

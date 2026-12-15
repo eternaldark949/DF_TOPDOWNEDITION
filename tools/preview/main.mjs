@@ -3,7 +3,17 @@
 import { bootPreview } from './play.mjs';
 
 const $ = id => document.getElementById(id);
-const libraries = JSON.parse(document.getElementById('preview-data').textContent);
+async function readLibraries() {
+    const data = $('preview-data');
+    if (data.type === 'application/json') return JSON.parse(data.textContent);
+    if (typeof DecompressionStream === 'undefined') throw new Error('This browser cannot unpack the data. Open DFAB Preview.html instead.');
+    const raw = atob(data.textContent), bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    const libraries = await new Response(stream).json();
+    data.remove();
+    return libraries;
+}
 const touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (touch) document.body.classList.add('touch');
 let api = null, exit = null;
@@ -81,4 +91,4 @@ const hud = {
 };
 addEventListener('error', e => hud.error(e.error ?? e.message));
 addEventListener('unhandledrejection', e => hud.error(e.reason));
-window.preview = await bootPreview({ libraries, hud }).catch(e => { hud.error(e); $('loading').textContent = 'The preview could not start.'; throw e; });
+window.preview = await readLibraries().then(libraries => bootPreview({ libraries, hud })).catch(e => { hud.error(e); $('loading').textContent = 'The preview could not start.'; throw e; });

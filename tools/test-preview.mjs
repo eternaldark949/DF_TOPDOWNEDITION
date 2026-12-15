@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
+import { profilerRows } from './preview/profiler.mjs';
 import { shotSteps } from './preview/shot-effects.mjs';
 import { impactHaptics } from './preview/haptics.mjs';
 
@@ -26,6 +27,24 @@ test('impact haptics use the phone without a rumble-capable controller and cance
 
 const root = join(fileURLToPath(import.meta.url), '../..');
 let chromium = null; try { ({ chromium } = createRequire(import.meta.url)('playwright')); } catch {}
+
+test('the compact preview unpacks its data and opens the city offline', { skip: !chromium && 'Playwright is not installed', timeout: 90000 }, async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'preview-')), out = join(dir, 'compact.html');
+    let browser;
+    try {
+        execFileSync(process.execPath, [join(root, 'tools/build-preview.mjs'), '--compact', '--check', '--out', out]);
+        browser = await chromium.launch();
+        const page = await browser.newPage({ offline: true }), errors = [];
+        page.on('pageerror', e => errors.push(e.message));
+        await page.goto(pathToFileURL(out).href + '?nomenu&map=sdc');
+        await page.waitForFunction(() => window.preview?.running && preview.active_level?.level_id === 'sdc', null, { timeout: 60000 });
+        assert.equal(await page.locator('#preview-data').count(), 0, 'released the compressed payload');
+        assert.deepEqual(errors, []);
+    } finally {
+        await browser?.close();
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
 
 test('the preview boots, loads every map and travels between the apartment and the city', { skip: !chromium && 'Playwright is not installed', timeout: 240000 }, async () => {
     const dir = mkdtempSync(join(tmpdir(), 'preview-')), out = join(dir, 'preview.html');
@@ -467,6 +486,38 @@ test('every menu fits the visible box on a phone with its browser bars showing',
     } finally { await browser.close(); rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('profiler categories add each operation once, including the remainder of Looks', () => {
+    const rows = profilerRows([
+        { name: 'rendering.looks', self_ms: .25 },
+        { name: 'rendering.looks.components', self_ms: 2 },
+        { name: 'rendering.looks.artwork', self_ms: .75 },
+        { name: 'rendering.backend', self_ms: 1 },
+        { name: 'systems.street.walk.beforePhysics', self_ms: 3.5 },
+        { name: 'physics.step', self_ms: 1 }
+    ]);
+    assert.deepEqual(rows.map(r => [r.label, r.text]), [['Rendering', '4.00'], ['Systems', '3.50'], ['Physics', '1.00']]);
+    const [looks, backend] = rows[0].children;
+    assert.equal(looks.text, '3.00');
+    assert.equal(looks.value, .75);
+    assert.deepEqual(looks.children.filter(r => r.text !== '—').map(r => r.label), ['Component assembly', 'Entity artwork', 'Other looks']);
+    assert.equal(looks.children.find(r => r.label === 'Cloth & meshes').text, '—');
+    assert.equal(backend.text, '1.00');
+    const [rendering] = profilerRows([
+        { name: 'rendering.backend', self_ms: 1 },
+        { name: 'rendering.backend.effect_bloom', self_ms: 3 },
+        { name: 'rendering.level.layer', self_ms: 2 },
+        { name: 'rendering.level', self_ms: .5 },
+        { name: 'rendering.lighting', self_ms: 1 }
+    ]);
+    assert.equal(rendering.text, '7.50');
+    assert.deepEqual(rendering.children.map(r => r.text), ['4.00', '2.50', '1.00']);
+    assert.equal(rendering.children[0].children[0].label, 'FX bloom');
+    assert.equal(rendering.children[1].children[0].label, 'Light layer & tiles');
+    assert.equal(rows[1].children[0].group, 'before physics');
+    assert.equal(rows[1].children[0].label, 'Street.walk');
+    assert.deepEqual(profilerRows([]), []);
+});
+
 test('the HUD profiler folds, drags and stays reachable after a reload and a resize', { skip: !chromium, timeout: 120000 }, async () => {
     const dir = mkdtempSync(join(tmpdir(), 'profiler-')), out = join(dir, 'preview.html');
     execFileSync(process.execPath, [join(root, 'tools/build-preview.mjs'), '--check', '--out', out]);
@@ -490,6 +541,36 @@ test('the HUD profiler folds, drags and stays reachable after a reload and a res
         await fold.click();
         await panel.locator('.ui-chart-row').first().waitFor();
         assert.equal(await page.evaluate(() => preview.ui.stack.at(-1)), 'hud');
+        const toggle = id => panel.locator(`details[data-row="${id}"] > summary`);
+        await toggle('cache').tap();
+        await panel.getByText('Evictions / frame', { exact: true }).waitFor();
+        assert.match(await panel.locator('[data-row="cache.memory"] .ui-chart-value').textContent(), /^\d+\.\d$/);
+        await toggle('cache').tap();
+        const component = panel.getByText('Component assembly', { exact: true });
+        await toggle('rendering').click();
+        for (const [category, operation] of [['backend', 'soften'], ['level', 'layer']]) {
+            const task = panel.locator(`[data-row="rendering.${category}.${operation}"]`);
+            await toggle(category).click();
+            await task.waitFor();
+            assert.notEqual(await task.locator('.ui-chart-value').textContent(), '—');
+            await toggle(category).click();
+            await task.waitFor({ state: 'hidden' });
+        }
+        await toggle('looks').tap();
+        await component.waitFor();
+        await panel.getByText('Draw submission', { exact: true }).waitFor();
+        // A refresh can change every rank. Folding a parent leaves its child's choice alone.
+        const before = await page.evaluate(() => preview.ui.getValue('timings.rows'));
+        await page.waitForFunction(rows => JSON.stringify(preview.ui.getValue('timings.rows')) !== JSON.stringify(rows), before);
+        assert.ok(await component.isVisible());
+        await toggle('rendering').click();
+        await component.waitFor({ state: 'hidden' });
+        await toggle('rendering').click();
+        await component.waitFor();
+        await toggle('looks').click();
+        await component.waitFor({ state: 'hidden' });
+        assert.ok(await toggle('looks').isVisible());
+        await toggle('rendering').click();
         const grip = panel.locator('[data-ui-item="profile_grip"]'), from = await grip.boundingBox();
         await page.mouse.move(from.x + 22, from.y + 12);
         await page.mouse.down();
@@ -506,6 +587,18 @@ test('the HUD profiler folds, drags and stays reachable after a reload and a res
         assert.ok(compact.height < moved.height);
         await page.setViewportSize({ width: 380, height: 650 });
         await page.waitForFunction(() => document.querySelector('.dev-prof').getBoundingClientRect().right <= 380);
+        // Check phone taps before sending the low-level drag events below.
+        await fold.tap();
+        await toggle('rendering').tap();
+        await toggle('looks').tap();
+        await component.waitFor();
+        assert.ok(await panel.locator('.dp-rows').evaluate(el => el.scrollWidth <= el.clientWidth));
+        await toggle('looks').tap();
+        await component.waitFor({ state: 'hidden' });
+        await toggle('rendering').tap();
+        await toggle('looks').waitFor({ state: 'hidden' });
+        await fold.tap();
+        await panel.locator('.dp-details').waitFor({ state: 'hidden' });
         const touch = await page.context().newCDPSession(page), at = await grip.boundingBox();
         await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at.x + 24, y: at.y + 12 }] });
         await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 38, y: 80 }] });
@@ -520,6 +613,8 @@ test('the HUD profiler folds, drags and stays reachable after a reload and a res
         await fold.click();
         await page.waitForFunction(() => preview.ui.getValue('options.profiler') === 'full');
         await panel.locator('.ui-chart-row').first().waitFor();
+        await toggle('rendering').click();
+        await toggle('looks').waitFor();
         await page.evaluate(() => { preview.ui.setValue('options.profiler', 'off'); });
         await panel.waitFor({ state: 'hidden' });
         assert.equal(await page.evaluate(() => preview.basement.profiler.enabled), false);
