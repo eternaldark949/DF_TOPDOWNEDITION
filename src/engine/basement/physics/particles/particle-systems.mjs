@@ -97,8 +97,16 @@ export class particleSystems {
     setArea(id, area) { const s = typeof id === 'object' ? id : this.#get(id); if (area === null) { s.area = null; return; } if (!Array.isArray(area) || area.length !== 4) throw new TypeError('area is [x, y, width, height]'); s.area = area.map((v, i) => number(v, 'area', i > 1 ? 0 : -Infinity)); }
     setRate(id, { rate, density } = {}) { const s = this.#get(id); s.record = Object.freeze({ ...s.record, ...(rate !== undefined ? { rate: number(rate, 'rate', 0) } : {}), ...(density !== undefined ? { density: number(density, 'density', 0) } : {}) }); }
     remove(id) { const s = this.systems.get(id); if (!s) return; if (s.bodies) for (const p of s.bodies) this.world.removeBody(p.body); this.systems.delete(id); for (const o of this.systems.values()) if (o.owner === id) this.remove(o.id); }
-    /** Births `count` particles now, at `at` (else where the system says) with `height`. */
-    burst(id, count, { at = null, height = null } = {}) { const s = this.#get(id); for (let i = 0; i < count; i++) this.#birth(s, at, height); }
+    /**
+     * Births `count` particles now, at `at` (else where the system says) with `height`. `turn` (radians) turns the
+     * record's velocity across the ground, so its ranges can be a mover's own (x ahead, y to its side), and `carry`
+     * ([vx, vy]) is added to it: what a thrower's own speed gives them (a tyre's spray).
+     */
+    burst(id, count, { at = null, height = null, turn = 0, carry = null } = {}) {
+        const s = this.#get(id); if (!Number.isFinite(turn)) throw new TypeError('turn is a number (radians)');
+        const c = carry === null ? null : vector(carry);
+        for (let i = 0; i < count; i++) this.#birth(s, at, height, turn, c);
+    }
     // The system a landing bursts into: one per record, made the first time it is needed and owned by its maker.
     #child(s) {
         const target = s.record.on_land.system, key = typeof target === 'string' ? target : JSON.stringify(target);
@@ -106,9 +114,11 @@ export class particleSystems {
         let id = s.children.get(key); if (id !== undefined && this.systems.has(id)) return this.systems.get(id);
         id = this.create(target); const child = this.systems.get(id); child.owner = s.id; s.children.set(key, id); return child;
     }
-    #birth(s, at = null, height = null) {
+    #birth(s, at = null, height = null, turn = 0, carry = null) {
         const r = s.record; if (s.alive() >= r.capacity) return;
         const [x, y] = at ?? s.birthplace(), z = height ?? lerp(r.height, s.random()), v = r.velocity.map(span => lerp(span, s.random())), life = lerp(r.life, s.random());
+        if (turn) { const c = Math.cos(turn), n = Math.sin(turn), vx = v[0]; v[0] = vx * c - v[1] * n; v[1] = vx * n + v[1] * c; }
+        if (carry) { v[0] += carry[0]; v[1] += carry[1]; }
         if (s.bodies) {
             const body = this.world.createBody({ position: [x, y], elevation: z, vertical_velocity: v[2], linear_velocity: [v[0] + r.wind[0], v[1] + r.wind[1]], mass: 0.01,
                 collision_shape: { shape_type: 'circle', radius: Math.max(0.05, r.radius || 0.5) }, collision_group: BODY_GROUP.PARTICLE, collision_mask: BODY_GROUP.ALL & ~BODY_GROUP.PARTICLE, query_mask: 0,

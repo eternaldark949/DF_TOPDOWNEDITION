@@ -199,7 +199,7 @@ The world's methods:
 | `createParticleSystem(record \| resource_id, {area, at})` | Makes a system and returns its id. An id string is read from the world's `asset_library` (kind `particle_system`). `area` and `at` override the record's. |
 | `setParticleArea(system, area)` | Moves where births land, `[x, y, w, h]`, or null for `at` (a map's rain follows the camera's view this way). |
 | `setParticleRate(system, {rate, density})` | Changes how many are born. |
-| `burstParticles(system, count, {at, height})` | Births `count` at once, at `at` (a hit's sparks, a splash). |
+| `burstParticles(system, count, {at, height, turn, carry})` | Births `count` at once, at `at` (a hit's sparks, a splash). `turn` (radians) turns the record's velocity across the ground, so its ranges can be in a mover's own frame (x ahead, y across), and `carry` ([vx, vy]) is added to it: a tyre's spray thrown back from a moving car. |
 | `removeParticleSystem(system)` | Removes it, its particles, and the systems its `on_land` made. |
 | `readParticleSystems()` | Each system as `{id, source, look, wind, top, count, x, y, z, px, py, pz, vx, vy, vz, age, life}`: arrays of positions now and a step ago, speeds, ages and lives, the first `count` live. This is what rendering's `drawParticles` reads. |
 

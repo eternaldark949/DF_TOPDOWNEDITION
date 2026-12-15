@@ -1,5 +1,16 @@
 # Changelog
 
+## Particle bursts in a mover's frame — 2026-12-15
+
+- `burstParticles` takes `turn` (radians) and `carry` ([vx, vy]): the record's velocity ranges are turned to a mover's heading and its own speed is added, so a car's tyres can throw spray back and out whichever way it drives. Without them a burst is as before.
+- A particle look's `layer` (rendering) draws a system's particles with the looks of things instead of over everything.
+
+## Quicker collision tests — 2026-12-15
+
+- The narrow phase keeps each shape's convex pieces and edge normals in body space, worked out once per shape, and only turns and moves them for a pose, into reusable buffers: a test makes no garbage and takes no square root per edge. An edge whose normal runs opposite an earlier one is not tested twice (a box tests 2 axes, not 4).
+- `contact` skips two shapes whose reaches cannot meet before any piece test. Results are the separating-axis test's as before.
+- A pile of 60 touching cars (about 1,500 shape tests a step) steps about 2.5 times quicker with boxes (28 to 12 ms a step on one desktop core) and 7 to 9 times quicker with 10 to 14 point polygons (84 to 109 down to 11 to 12 ms), so the cars' outlines now cost less than their boxes did before.
+
 ## Resting cloth and chains — 2026-12-14
 
 - An owned cloth rests by default (`rest: {speed, delay, reach}`, or `false`): still for `delay` seconds, or its owner's rig out of view, its vertices leave the step and are carried whole on their joint until the owner or its anchors move, wind or new anchors reach it, or a vertex is struck. `isClothResting(cloth)`.
