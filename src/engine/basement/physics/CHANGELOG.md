@@ -1,5 +1,10 @@
 # Changelog
 
+## Particle bursts in a mover's frame — 2026-12-15
+
+- `burstParticles` takes `turn` (radians) and `carry` ([vx, vy]): the record's velocity ranges are turned to a mover's heading and its own speed is added, so a car's tyres can throw spray back and out whichever way it drives. Without them a burst is as before.
+- A particle look's `layer` (rendering) draws a system's particles with the looks of things instead of over everything.
+
 ## Quicker collision tests — 2026-12-15
 
 - The narrow phase keeps each shape's convex pieces and edge normals in body space, worked out once per shape, and only turns and moves them for a pose, into reusable buffers: a test makes no garbage and takes no square root per edge. An edge whose normal runs opposite an earlier one is not tested twice (a box tests 2 axes, not 4).
