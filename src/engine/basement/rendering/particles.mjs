@@ -25,8 +25,10 @@ import {heightView} from './height.mjs';
  * - lit: near a point light (within `lit_reach` of its radius) a particle takes the light's colour (`lit_color`
  *   for a light that gives none), `lit_alpha` times as bright and `lit_width` times as wide.
  * - eye: the camera's height when the frame has no height view (world units): particles still lean from it.
+ * - layer: the look layer its particles are drawn at, with the looks of things (a car is 1, a person 0, decals
+ *   -40), so spray thrown by tyres can pass under the cars; null (the default) draws them over everything.
  */
-export const PARTICLE_LOOK=Object.freeze({shape:'dot',color:'#ffffff',alpha:1,width:1,trail:.05,trail_top:null,trail_curve:1,size:1,grow:false,size_end:1,size_curve:1,fade:false,bands:false,band_count:4,band_alpha:3,band_width:2,lit:false,lit_reach:.6,lit_color:'#ffeebb',lit_alpha:1.6,lit_width:1.3,eye:700});
+export const PARTICLE_LOOK=Object.freeze({shape:'dot',color:'#ffffff',alpha:1,width:1,trail:.05,trail_top:null,trail_curve:1,size:1,grow:false,size_end:1,size_curve:1,fade:false,bands:false,band_count:4,band_alpha:3,band_width:2,lit:false,lit_reach:.6,lit_color:'#ffeebb',lit_alpha:1.6,lit_width:1.3,eye:700,layer:null});
 const SHAPES=['streak','dot','ring'],RANGE={alpha:[0,1],width:[.05,64],trail:[0,10],trail_top:[0,10],trail_curve:[.1,8],size:[0,4096],size_end:[0,16],size_curve:[.1,8],band_count:[2,16],band_alpha:[.1,16],band_width:[.1,16],lit_reach:[0,4],lit_alpha:[0,8],lit_width:[.1,8],eye:[1,1e6]};
 /** A look checked and filled in from the defaults. Unknown fields are refused. */
 export function readParticleLook(look,where='look'){
@@ -38,6 +40,7 @@ export function readParticleLook(look,where='look'){
         if(key==='shape'){if(!SHAPES.includes(value))throw new TypeError(`${where}.shape is ${SHAPES.join(', ')}`);out[key]=value;continue;}
         if(key==='color'||key==='lit_color'){hexToRgb(value);out[key]=value;continue;}
         if(key==='trail_top'&&value===null){out[key]=null;continue;}
+        if(key==='layer'){if(value!==null&&!Number.isFinite(value))throw new TypeError(`${where}.layer is a number or null`);out[key]=value;continue;}
         if(typeof PARTICLE_LOOK[key]==='boolean'){if(typeof value!=='boolean')throw new TypeError(`${where}.${key} is true or false`);out[key]=value;continue;}
         const [lo,hi]=RANGE[key];if(!(Number.isFinite(value)&&value>=lo&&value<=hi))throw new RangeError(`${where}.${key} is a number from ${lo} to ${hi}`);
         if(key==='band_count'&&!Number.isInteger(value))throw new RangeError(`${where}.band_count is a whole number`);out[key]=value;
@@ -47,6 +50,8 @@ export function readParticleLook(look,where='look'){
 
 const looks=new WeakMap();
 const lookOf=look=>{if(!look||typeof look!=='object')return readParticleLook(look);let out=looks.get(look);if(!out)looks.set(look,out=readParticleLook(look));return out;};
+/** The look layer a look's particles are drawn at, or null for over everything. */
+export const particleLayer=look=>lookOf(look).layer;
 /**
  * The packets for particle systems as physics reads them (`readParticleSystems()`), in world space, between the
  * last step and the one before at `blend`. `bounds` ({left, top, right, bottom}) is what can be seen; `view` the

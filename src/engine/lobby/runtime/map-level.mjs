@@ -190,10 +190,9 @@ export class mapLevel extends gameLevel {
             render.drawNight({ tint: this.night.tint, scale: this.night.scale, soft: this.night.soft, glare: this.night.glare,
                 grade: this.night.grade, amount, grids, lights, areas, margin, blend, phase });
         }
-        if (this.particles?.length) {
-            phase?.('rendering.level.particles');
-            render.drawParticles({ blend, phase });
-        }
+        // Every particle system, the map's weather and anything else's (a car's tyre spray), day or night.
+        phase?.('rendering.level.particles');
+        render.drawParticles({ blend, phase });
     }
     /**
      * Where the map's rooms thin its night (nightAreas): an outdoor room down to the sky's darkness on the world's clock

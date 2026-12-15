@@ -29,6 +29,7 @@ import { playerState } from '../../src/game/mechanics/player-state.mjs';
 import { gameFlow } from '../../src/game/mechanics/game-flow.mjs';
 import { driving } from '../../src/game/mechanics/driving.mjs';
 import { cars } from '../../src/game/mechanics/cars.mjs';
+import { tyreSpray } from '../../src/game/mechanics/spray.mjs';
 import { previewCrew } from './crew.mjs';
 import { dancing, danceFloor } from '../../src/game/mechanics/dancing.mjs';
 import { people } from '../../src/game/mechanics/people.mjs';
@@ -202,6 +203,8 @@ export async function bootPreview({ libraries, hud }) {
     const fleet = cars({ engine }); globalThis.previewCars = fleet;
     const drive = driving({ engine, entity: person.entity, agents: () => engine.active_level?.agents ?? null, cars: fleet });
     globalThis.previewDriving = drive;
+    // On a wet road every moving car's rear tyres throw spray, drawn under the cars (spray.mjs).
+    globalThis.previewSpray = tyreSpray({ engine });
     // A crash shakes the view (unless motion is reduced) and buzzes the pad or the phone, as classic's crunch did.
     const crashBuzz = impactHaptics(controls.gamepad);
     drive.on('crash', ({ shake }) => { if (!motion.matches) camera.shake({ amplitude: shake, duration: .25 }); crashBuzz(60 + shake * 10, Math.min(1, shake / 12)); });
