@@ -187,9 +187,11 @@ export function occlusionOrder(items,{solid=item=>item.solid??null,group=()=>0}=
             const [first,then]=pq?[q,p]:[p,q],firm=p.solid.hulls.length===1&&q.solid.hulls.length===1;first.after.push({then,firm});then.need++;if(firm)then.firm++;edges++;
         }
     }
-    if(!edges)return items;
+    if(!edges&&!pieces.some(p=>p.solid?.rigid))return items;
     // a body's own parts keep their order even when another solid sits among them (a gun at the hip must not lift the head over the hair): each waits, firmly, on the one before it
-    const last=new Map();for(const p of pieces){const b=p.solid?.body;if(b===undefined)continue;const key=p.group+'|'+b,prev=last.get(key);if(prev){prev.after.push({then:p,firm:true});p.need++;p.firm++;}last.set(key,p);}
+    // (a rigid body's parts, `solid.rigid`: a car, go up from their bases instead, lowest first: a tyre's top, drawn at its own height, still goes under the body set over it)
+    const bodies=new Map();for(const p of pieces){const b=p.solid?.body;if(b===undefined)continue;const key=p.group+'|'+b;let list=bodies.get(key);if(!list)bodies.set(key,list=[]);list.push(p);}
+    for(const list of bodies.values()){if(list[0].solid.rigid)list.sort((a,b)=>(a.solid.z0-b.solid.z0)||(a.index-b.index));for(let i=1;i<list.length;i++){const prev=list[i-1],p=list[i];prev.after.push({then:p,firm:true});p.need++;p.firm++;}}
     // the given order, bent only where a piece must wait for the ones it can hide
     const heap=[],push=p=>{heap.push(p);let i=heap.length-1;while(i){const up=(i-1)>>1;if(heap[up].index<=heap[i].index)break;[heap[up],heap[i]]=[heap[i],heap[up]];i=up;}},
         pop=()=>{const top=heap[0],last=heap.pop();if(heap.length){heap[0]=last;let i=0;for(;;){const l=2*i+1,r=l+1;let m=i;if(l<heap.length&&heap[l].index<heap[m].index)m=l;if(r<heap.length&&heap[r].index<heap[m].index)m=r;if(m===i)break;[heap[m],heap[i]]=[heap[i],heap[m]];i=m;}}return top;};

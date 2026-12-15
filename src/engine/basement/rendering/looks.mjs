@@ -252,17 +252,22 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
         // between the eye and it after it, whatever their heights (occlusionOrder): a rail in front of a tall
         // wall starts under the wall's foot, yet covers it. (parts on joints keep their rig's order)
         const fills=view&&!c.joint&&!lean&&!layer.slope?{eye:view.camera,bias:look.depth??0}:null;
+        // A rigid thing in parts (`look.solid_body`: a car) fills, layer by layer, one eight-sided outline round all of
+        // that layer's shapes, its walls and top together, and its layers are one body: weighed only against the rest
+        // of the frame, never against each other, they keep their own height order.
+        const rigid=fills&&look.solid_body===true;
         let sides=[],top=key;
         const low=layer.cover===true&&!(z1>covers);
         let cover=null,solid=null,whole_solid=null;
         const project=()=>{
-            if(view&&layer.sides&&z1>z0){sides=drawSides(steps,place,values,sidesPaint(layer.sides,values,materials),view,z0,z1,{...layer.sides,facade:layer.facade,scale:layer.thickness>0?(z1-z0)/layer.thickness:1,screen,shines,slope:layer.slope??null,solid:fills});if(whole({c}))for(const packet of sides)packet.depth=0;else top=key+z1-z0;}
+            if(view&&layer.sides&&z1>z0){sides=drawSides(steps,place,values,sidesPaint(layer.sides,values,materials),view,z0,z1,{...layer.sides,facade:layer.facade,scale:layer.thickness>0?(z1-z0)/layer.thickness:1,screen,shines,slope:layer.slope??null,solid:rigid?(solid??=bodySolid(steps,values,place,view,z0,z1,fills,entity.entity_id??entity)):fills});if(whole({c}))for(const packet of sides)packet.depth=0;else top=key+z1-z0;}
             // with `covers` (a height), a walled part whose top stands over it gives its silhouette too: where the night comes back over the light on the ground
             // (one marked `cover: true` gives it however low it stands, as a veil: only over glowing ground under it, a car on a lit stop bar)
             if(covers!==null&&view&&layer.sides&&layer.cover!==false&&(z1>covers||low)&&!c.joint&&!lean){
                 const mask=()=>coverOf(steps,place,values,layer.sides.follow??'shapes',view,z0,z1);
                 cover=profiler?profiler.measure('rendering.looks.effects',mask):mask();
             }
+            if(rigid){solid??=bodySolid(steps,values,place,view,z0,z1,fills,entity.entity_id??entity);whole_solid=cover?solid:null;return;}
             solid=view&&!layer.slope?(c.joint
                 ? jointSolid(authored,steps,values,place,view,z1,fore,rise,look.depth??0,entity.entity_id??entity)
                 : partSolid(steps,values,place,view,z1,z1,fills.eye,fills.bias)):null;
@@ -466,7 +471,8 @@ function drawSides(steps,{at,rotation,scale},values,fill,view,z0,z1,{shade=.35,f
             if(lit)lit(scene);
             let d=Infinity;for(let q=0;q<len;q++)d=Math.min(d,face[(i+q)%n].d);const depth=1/(d+1000);
             // with `solid` ({eye, bias}), what the run fills: the hull of its foot and the heights it spans, its box as drawn
-            const fills=solid?runSolid(pts,i,len,z0,z1,view,solid):null;
+            // (a solid already made, with its hulls, is what every run of a rigid body's layer fills: `bodySolid`)
+            const fills=solid?.hulls?solid:solid?runSolid(pts,i,len,z0,z1,view,solid):null;
             for(const packet of scene.finish())out.push({...packet,depth,solid:fills});
             // with `shines`, the lit windows again, marked: what shows through the night (the light layer's shines)
             if(lit&&shines){const glow=new artScene();lit(glow);for(const packet of glow.finish())out.push({...packet,depth,shine:true,solid:fills});}
@@ -753,6 +759,20 @@ function partSolid(steps,values,place,view,z0,z1,eye,bias){
     if(!hulls.length)return null;
     const corners=[[bounds[0],bounds[1]],[bounds[2],bounds[3]]];
     return {hulls,z0,z1,box:drawnBox(corners,view,z0===z1?[view.k(z1)]:[view.k(z0),view.k(z1)]),eye,bias,world:true};
+}
+// What one layer of a rigid body (`look.solid_body`) fills: a single eight-sided outline round every shape of it
+// (its sides square to the world's axes and diagonals), from its base to its top, carrying its entity as its body.
+// It holds all of the layer, so what it says cannot hide is true of every shape; eight points keep each test short.
+function bodySolid(steps,values,place,view,z0,z1,{eye,bias},body){
+    const bounds=[Infinity,Infinity,-Infinity,-Infinity],hulls=placedHulls(steps,values,place,bounds);
+    if(!hulls.length)return null;
+    return {hulls:[octagon(hulls)],z0,z1,box:drawnBox([[bounds[0],bounds[1]],[bounds[2],bounds[3]]],view,z0===z1?[view.k(z1)]:[view.k(z0),view.k(z1)]),eye,bias,world:true,body,rigid:true};
+}
+/** The smallest outline with sides along x, y and both diagonals round every point of `loops`: at most eight corners. */
+function octagon(loops){
+    let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity,s0=Infinity,s1=-Infinity,d0=Infinity,d1=-Infinity;
+    for(const loop of loops)for(const [x,y] of loop){if(x<l)l=x;if(x>r)r=x;if(y<t)t=y;if(y>b)b=y;const s=x+y,d=x-y;if(s<s0)s0=s;if(s>s1)s1=s;if(d<d0)d0=d;if(d>d1)d1=d;}
+    return convexHull([[l,s0-l],[s0-t,t],[d1+t,t],[r,r-d1],[r,s1-r],[s1-b,b],[d0+b,b],[l,l-d0]]);
 }
 // The projected drawing supplies the box. A tipped joint uses the original footprint
 // shortened along the bone for occlusion, without computing another projected box.

@@ -313,6 +313,7 @@ Reference: [maps README](basement/maps/README.md).
 | `render.registerRenderer(id, Class)` | Adds a backend, such as `canvasRenderer` |
 | `camera.velocity` | Camera travel in world units per second before shake. A cut resets it to zero. Map lighting looks half a second ahead, capped at one tile. |
 | `look.pose_picture` | Optional `{radius, near, zoom, rate}` for flat background components. Their temporary picture follows position between pose samples. See [picture storage](basement/rendering/README.md#picture-storage-and-reuse) for bounds and overlap limits. |
+| `look.solid_body` | `true` for a rigid thing drawn in parts (a car). For the occlusion order each layer fills one eight-sided outline round all its shapes (walls and top together), and the layers are one body: never weighed against each other, they go up from their bases. A moving car then costs a few short tests a frame, not one per edge of a detailed outline. |
 | `render.getPictureStatistics()` | Active Canvas or WebGL picture storage (`pictures, bytes, max_bytes, layer_bytes`) and last frame counts (`hits, builds, prepared, evictions, fallbacks`). Returns `null` if unavailable. See [picture storage](basement/rendering/README.md#picture-storage-and-reuse). |
 | `await render.setRenderer(id, { surface })` | Switches to it between frames, resources and all (the surface may be left out with `create_surface`) |
 | `render.getRenderer()`, `render.getCapabilities()` | Which backend is drawing, and what it can draw |
