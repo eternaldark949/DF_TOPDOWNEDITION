@@ -214,6 +214,10 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
     const pose=entity.getRenderState(blend),scale=look.scale??1,[wx,wy,wz]=entity.world_scale??[1,1,1],values=look.values??{},elevation=pose.elevation??0,parts=[];
     // the weather's covers (snow, puddles) in their drawing steps: over covered materials, and over walled parts' tops
     const amounts=weather?coverAmounts(weather.cover):null,laid=amounts&&mirror===null?{amounts,cover:coverResolver(source)}:null,tops=laid?weatherTops(weather.tops,amounts):null;
+    // A thing with no bones, no pulse and no live mesh draws the same parts while nothing they are drawn from has
+    // changed (where it stands, its look, the view and the screen, the night and the weather): those are kept.
+    const kept=mirror===null&&steady(components,source)?keptParts(entity,components,source,look,pose,view,screen,pictures,shines,covers,amounts,weather?.tops):null;
+    if(kept?.parts)return kept.parts;
     for(const {component:c,layer,order} of listLayers(components)){
         if(layer.shown_when&&!shownNow(entity,layer.shown_when))continue;
         // A joint's world pose carries the rig's scale (a taller rig, a scaled entity) and its height; off a joint the entity's scale and the look's apply.
@@ -233,7 +237,7 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
     const whole=p=>view&&!p.c.joint&&base.get(p.c)>elevation;
     for(const p of parts){const w=whole(p);p.key=w?base.get(p.c):p.c.joint&&!p.layer.sides?p.z1:p.z0;p.far=view?-Math.hypot(p.place.at[0]-view.camera[0],p.place.at[1]-view.camera[1]):0;p.then=w?[p.order,p.z0,p.layer.layer]:[p.layer.layer,p.order,0];}
     parts.sort((a,b)=>a.key-b.key||a.far-b.far||a.then[0]-b.then[0]||a.then[1]-b.then[1]||a.then[2]-b.then[2]);
-    return parts.map(({c,layer,z0,z1,fore,rise,place,key})=>{
+    const drawn=parts.map(({c,layer,z0,z1,fore,rise,place,key})=>{
         // A tipped bone is drawn in the plane of its joint, but its far end is lower or higher: leaning toward
         // the camera, it slants on to where that end is drawn, so a hanging leg reaches its knee and its foot.
         const lean=view&&rise?boneLean(view,place,z1,rise):null;
@@ -300,6 +304,14 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
             if(art){const m=placeMatrix(place),matrix=view?compose(tilt??view.plane(view.k(z1)),m):m;
                 return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),cover_solid:whole_solid,solid,packets:[],tops:on_top,picture:{key:art.key,bounds:art.bounds,matrix,build:art.build}};}
         }
+        // A top drawn as shapes (too big for a picture: a floor, a lawn) is the same art wherever the camera stands, only
+        // scaled in the plane of its top: its shapes are kept while it holds still, and only that plane is laid over them.
+        if(mirror===null&&!tilt&&!live&&!layer.pulse&&fore===1&&!lean){
+            const art=()=>keptTop(entity,layer,steps,place,values,materials,library,shines,laid);
+            const own=profiler?profiler.measure('rendering.looks.artwork',art):art();
+            const plane=view?view.plane(view.k(z1)):null,packets=plane?own.map(packet=>({...packet,matrix:compose(plane,packet.matrix)})):own;
+            return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),cover_solid:whole_solid,solid,packets,tops:on_top};
+        }
         if(view)scene.enter({matrix:tilt??view.plane(view.k(z1))});
         else if(mirror!==null)scene.enter({matrix:fallen(below,mirror,z1)});
         scene.mark_shines=shines;scene.weather=laid;
@@ -309,6 +321,48 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
         if(layer.pulse)scene.leave();
         return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),cover_solid:whole_solid,solid,packets:scene.finish(),tops:on_top};
     }).filter(Boolean);
+    if(kept)kept.keep(drawn);
+    return drawn;
+}
+// ----- Kept parts ------------------------------------------------------------------------------------
+// Whether a thing's parts can be kept between frames: none on a bone, none pulsing, none with a live mesh (a cloth).
+const STEADY=new WeakMap();
+function steady(components,source){
+    let v=STEADY.get(components);if(v!==undefined)return v;
+    v=components.every(c=>!c.joint&&c.layers.every(layer=>!layer.pulse&&!layerSteps(layer,source).some(step=>step?.mesh)));
+    STEADY.set(components,v);return v;
+}
+// A thing's parts as last drawn, with what they were drawn from: `parts` while that is unchanged, else `keep(parts)`
+// stores the new ones. A part's drawing named from the library is checked by identity too (an edited drawing redraws).
+// Only the things drawn most lately are kept (KEEP_THINGS of them), so a long walk through a city holds no more than a screenful or two.
+const KEEP_THINGS=256;
+class keptThings{
+    #map=new Map();
+    get(entity){const v=this.#map.get(entity);if(v!==undefined){this.#map.delete(entity);this.#map.set(entity,v);}return v;}
+    set(entity,v){this.#map.delete(entity);this.#map.set(entity,v);if(this.#map.size>KEEP_THINGS)this.#map.delete(this.#map.keys().next().value);return this;}
+}
+const KEPT_PARTS=new keptThings();
+function keptParts(entity,components,source,look,pose,view,screen,pictures,shines,covers,amounts,tops){
+    const b=screen?.bounds,shown=[];
+    for(const c of components)for(const layer of c.layers)if(layer.shown_when)shown.push(shownNow(entity,layer.shown_when)?1:0);
+    const key=[pose.position[0],pose.position[1],pose.rotation,pose.elevation??0,...(entity.world_scale??[1,1,1]),JSON.stringify(look),
+        view?view.camera[0]:'',view?view.camera[1]:'',view?.eye??'',view?.lean??'',b?b.left:'',b?b.top:'',b?b.right:'',b?b.bottom:'',screen?.zoom??'',
+        pictures?1:0,shines?1:0,covers??'',amounts?coverKey(amounts):'',tops?JSON.stringify(tops):'',shown.join('')].join('|');
+    const steps=[];for(const c of components)for(const layer of c.layers)steps.push(layerSteps(layer,source));
+    const last=KEPT_PARTS.get(entity);
+    if(last&&last.key===key&&last.components===components&&last.steps.length===steps.length&&last.steps.every((s,i)=>s===steps[i]))return {parts:last.parts};
+    return {parts:null,keep:parts=>KEPT_PARTS.set(entity,{key,components,steps,parts})};
+}
+// One layer's top shapes, drawn where the thing stands and kept while it stands there (its place, look values, the night's shines and the weather unchanged).
+const TOPS=new keptThings();
+function keptTop(entity,layer,steps,place,values,materials,library,shines,laid){
+    const [sx,sy]=typeof place.scale==='number'?[place.scale,place.scale]:place.scale;
+    const key=`${place.at[0]}|${place.at[1]}|${place.rotation}|${sx}|${sy}|${JSON.stringify(values)}|${shines?1:0}|${laid?coverKey(laid.amounts):''}`;
+    let byLayer=TOPS.get(entity);if(!byLayer)TOPS.set(entity,byLayer=new WeakMap());
+    const last=byLayer.get(layer);if(last&&last.key===key&&last.steps===steps&&last.library===library)return last.packets;
+    const scene=new artScene();scene.mark_shines=shines;scene.weather=laid;
+    const packets=scene.draw(steps,{...place,values,materials}).finish();
+    byLayer.set(layer,{key,steps,library,packets});return packets;
 }
 /**
  * The matrix that draws a sloped layer's top (world to drawn): its height is z1 plus slope[0] per unit across its own
