@@ -44,3 +44,13 @@ test('the network drives and walks: a car turns through the junction, someone on
     const crossing = net.crossings.find(c => walk.lanes.includes(c.lane_id));
     assert.ok(crossing.waits_for.length > 0, 'and it waits for the lights of the road it crosses');
 });
+
+test('a crossing walks with the greens that send no car straight over it: across an arm, the other road\'s greens', () => {
+    const net = streetNetwork(crossroads);
+    const across = (left, top) => net.crossings.find(c => c.area.left === left && c.area.top === top);
+    // The west arm's crossing: cars in from the west and straight on from the east go over it; those from the north
+    // and south go straight past it, and any of theirs turning into the west arm gives way to those walking.
+    assert.deepEqual(across(410, 450).walks_with.sort(), ['X/1', 'X/3']);
+    assert.deepEqual(across(450, 410).walks_with.sort(), ['X/0', 'X/2'], 'and the north arm\'s, with the east and west greens');
+    for (const c of net.crossings) assert.ok(c.walks_with.every(id => c.waits_for.includes(id)), 'only lights it waits for');
+});
