@@ -5,7 +5,7 @@
 //   node tools/bench-phone.mjs                         every scene, printed
 //   node tools/bench-phone.mjs --scene city-night      one scene
 //   node tools/bench-phone.mjs --json out.json         also write the numbers
-//   --throttle 4  --seconds 8  --warmup 4  --resolution 2  --grain off  --hud off  --profile out.cpuprofile  --page "DFAB Preview.html"
+//   --throttle 4  --seconds 8  --warmup 4  --resolution 2  --grain off  --hud off  --zoom .5  --portrait  --profile out.cpuprofile  --page "DFAB Preview.html"
 //
 // Headless Chromium draws in software and its 4× throttle is a rough stand-in for a phone's CPU, so read the numbers
 // against the budget and against each other (a before and an after), not as a real phone's. The budget: 30 frames a
@@ -31,8 +31,8 @@ const SCENES = {
     'boss': { map: 'demoness_palace', time: '22:00', boss: true, note: 'the Demoness and three gangers in her palace, a hazard laid, her pistol drawn, the fight on' }
 };
 
-async function runScene(browser, url, id, scene, { throttle, seconds, warmup, resolution, profile, grain, hud }) {
-    const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+async function runScene(browser, url, id, scene, { throttle, seconds, warmup, resolution, profile, grain, hud, zoom, portrait }) {
+    const context = await browser.newContext({ viewport: portrait ? { width: 390, height: 844 } : { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
     const page = await context.newPage(), errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(`${url}?nomenu#${scene.map}`);
@@ -65,6 +65,7 @@ async function runScene(browser, url, id, scene, { throttle, seconds, warmup, re
     if (scene.at) await page.evaluate(at => { const me = preview.basement.elements.getEntities({ kind: 'character' })[0]; preview.basement.physics.updateBody(me, { position: at }); }, scene.at);
     // weather that has lasted: its state, and its cover (snow settled, puddles) where the preview keeps one
     if (scene.weather) await page.evaluate(([state, cover]) => { preview.weather.set(state, 'normal', { fade: 0 }); if (preview.weather.setCover) preview.weather.setCover(state, cover); }, scene.weather);
+    if (zoom) await page.evaluate(zoom => preview.ui.setValue('options.zoom', zoom), zoom);
     if (scene.walk) await page.keyboard.down(scene.walk);
     const cdp = await context.newCDPSession(page);
     if (throttle > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: throttle });
@@ -102,7 +103,7 @@ function topFunctions(profile, n = 25) {
 }
 
 const page_file = arg('page', null) ?? (execFileSync(process.execPath, [join(root, 'tools/build-preview.mjs')]), join(root, 'DFAB Preview.html'));
-const options = { throttle: Number(arg('throttle', 4)), seconds: Number(arg('seconds', 8)), warmup: Number(arg('warmup', 4)), resolution: arg('resolution', '2') === 'auto' ? 'auto' : Number(arg('resolution', 2)), profile: arg('profile', null), grain: arg('grain', 'on') !== 'off', hud: arg('hud', 'on') !== 'off' };
+const options = { throttle: Number(arg('throttle', 4)), seconds: Number(arg('seconds', 8)), warmup: Number(arg('warmup', 4)), resolution: arg('resolution', '2') === 'auto' ? 'auto' : Number(arg('resolution', 2)), profile: arg('profile', null), grain: arg('grain', 'on') !== 'off', hud: arg('hud', 'on') !== 'off', zoom: arg('zoom', null) === null ? null : Number(arg('zoom')), portrait: process.argv.includes('--portrait') };
 const pick = arg('scene', null), browser = await chromium.launch(), report = { budget: BUDGET, options, scenes: {} };
 try {
     for (const [id, scene] of Object.entries(SCENES)) {

@@ -456,7 +456,9 @@ const bodies = new WeakMap();
 const bodyRecord = body => { const r = bodies.get(body); if (!r) throw new TypeError('Expected a physicsBody'); return r; };
 const bindBody = (body, record) => bodies.set(body, record);
 function bodyConfig(packet = {}) {
-    const p = clone(packet);
+    // Read, never kept or changed: every field below is checked into a fresh value (shapes copy themselves), so the
+    // packet (with its data, components and drawing steps) is not copied whole for every body.
+    const p = packet;
     const type = p.physics_type ?? 'rigid';
     if (!PHYSICS_TYPES.includes(type)) throw new TypeError(`Invalid physics_type: ${type}`);
     const shape = new collisionShape(p.collision_shape ?? { shape_type: 'circle', radius: 1 });
@@ -17089,12 +17091,16 @@ function validateData(value) {
     if (value !== null && !['string', 'number', 'boolean'].includes(typeof value)) throw new TypeError('Asset libraries contain data only');
     if (typeof value === 'number' && !Number.isFinite(value)) throw new TypeError('Asset numbers must be finite');
 }
+// Each value is copied once: a base field the changes replace is never copied (an entity made from a big
+// template paid for its whole template twice, or more where records nest, before this).
 function mergeDefinition(base, changes) {
-    const result = clone(base);
-    for (const [key, value] of Object.entries(changes)) {
-        if (['__proto__', 'prototype', 'constructor'].includes(key)) throw new TypeError(`Unsafe asset key: ${key}`);
-        result[key] = plain(value) && plain(result[key]) ? mergeDefinition(result[key], value) : clone(value);
+    for (const key of Object.keys(changes)) if (['__proto__', 'prototype', 'constructor'].includes(key)) throw new TypeError(`Unsafe asset key: ${key}`);
+    const result = {};
+    for (const [key, value] of Object.entries(base)) {
+        if (!Object.hasOwn(changes, key)) result[key] = clone(value);
+        else { const change = changes[key]; result[key] = plain(change) && plain(value) ? mergeDefinition(value, change) : clone(change); }
     }
+    for (const [key, value] of Object.entries(changes)) if (!Object.hasOwn(base, key)) result[key] = clone(value);
     return result;
 }
 function identifier(value, name) {
@@ -17928,7 +17934,7 @@ const moved = (entity, packet) => Math.hypot(entity.position[0] - packet.positio
  * baked light, navigation) joins through `addTier`, each tier with its own radius.
  */
 class mapInstance {
-    #physics; #entries; #openings; #byId = new Map(); #byRole = new Map(); #bySection = new Map(); #regions = new Map(); #memory = new Map(); #region_size; #tiers = new Map(); #inRange = null; #queue = []; #area = [0, 0]; #areaKeys = null;
+    #physics; #entries; #openings; #byId = new Map(); #byRole = new Map(); #bySection = new Map(); #regions = new Map(); #memory = new Map(); #region_size; #tiers = new Map(); #inRange = null; #queue = []; #area = [0, 0]; #areaKeys = null; #bounds = new Map();
     #stats = { region_loads: 0, region_unloads: 0, created: 0, destroyed: 0 };
     constructor(physics, definition, options = {}) {
         this.#physics = physics; this.map_id = definition.map_id ?? null;
@@ -17962,7 +17968,12 @@ class mapInstance {
         this.rooms = new roomGraph(physics, this, definition, built.door_kinds);
     }
     #regionKey([x, y]) { return `${Math.floor(x / this.#region_size)},${Math.floor(y / this.#region_size)}`; }
-    #regionBounds(key) { const [rx, ry] = key.split(',').map(Number), s = this.#region_size; return { left: rx * s, top: ry * s, right: (rx + 1) * s, bottom: (ry + 1) * s }; }
+    // A region's bounds, worked out once per key: setFocus measures every region every step, and parsing the key each time cost more than the measuring.
+    #regionBounds(key) {
+        let b = this.#bounds.get(key);
+        if (!b) { const [rx, ry] = key.split(',').map(Number), s = this.#region_size; this.#bounds.set(key, b = Object.freeze({ left: rx * s, top: ry * s, right: (rx + 1) * s, bottom: (ry + 1) * s })); }
+        return b;
+    }
     /** Builds entries in their authored order, so a region set built at once matches a whole build. */
     #build(entries) { for (const entry of [...entries].sort((a, b) => a.order - b.order)) if (!entry.entity) this.#create(entry); }
     #create(entry) {
