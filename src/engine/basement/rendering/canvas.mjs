@@ -120,6 +120,8 @@ export class canvasRenderer {
         }finally{close();}
         return count;
     }
+    setPictureLimit(bytes=null){this.#pictures.setLimit(bytes);}
+    getIdlePictureBytes(frames){return this.#pictures.idleBytes(frames);}
     get picture_statistics(){return this.#pictures.statistics;}
     get capabilities(){return capabilities;}
     /** One line of text's width, ascent and descent, as this backend draws it. */
@@ -594,6 +596,8 @@ export class pictureCache{
     }
     /** A fresh painting budget, once a frame. */
     beginFrame(){this.#spent=this.#temporarySpent=this.#layerSpent=this.#replays=0;this.#store.beginFrame();}
+    setLimit(bytes=null){this.#store.setLimit(bytes);}
+    idleBytes(frames){return this.#store.idleBytes(frames);}
     get statistics(){return this.#store.statistics;}
     /**
      * Draws the picture; returns how: 'stamp' (from the cache), 'paint' (painted now, then stamped) or 'vector'.

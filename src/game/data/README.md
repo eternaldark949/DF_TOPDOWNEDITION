@@ -379,6 +379,7 @@ are the source; edit them, not the classic data.
   +67; hair sheen +43, +34, +51; hair tie +20, +12, +28), so the Sorcerer converts to exactly its port's colours.
   A wig but the ponytail also gets the shades classic's hair finish moved its colour by, each channel alike: `hair_dark`
   -127, `hair_shade` -76, `hair_deep` -45 (the engine's, for the crown's shadow), `hair_mid` +45 (+28 on hair of luma 0.25 or more), `hair_lift` +80 (+50), `hair_shine` +95 (+60).
+- In `pause.settings`, Display starts Base Zoom at 100% (1×). Picture Cache (`options.picture_cache`) selects Auto or a 64, 96 or 192 MiB ceiling. Auto uses the renderer default of 96 MiB with a device memory hint of 4 GiB or more and 64 MiB otherwise. The preview remembers this choice in local storage when available. The profiler shows cache hit rate, used MiB against the limit and idle MiB over 60 rendered frames.
 - The HUD profiler in `libraries/screens.json` binds `profile_rows` to `timings.rows`.
   Each category supplies a stable `id` and a list of `children` for its arrow.
   In Full mode, expand Rendering and choose Looks, Backend or Level for individual timings.

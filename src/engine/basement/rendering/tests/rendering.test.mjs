@@ -587,3 +587,40 @@ test('visible layers get a bounded share after ground painting, without extendin
  assert.equal(draw('more',false,true,3),'paint');
  assert.equal(draw('next',true),'paint');assert.equal(draw('extra',true),'vector');
 });
+
+test('a live limit keeps hot pictures on growth, frees excess on reduction and samples idle memory on demand',()=>{
+ const surfaces=[],ctx=tracked().ctx;
+ const cache=new pictureCache({max_bytes:800,budget_ms:Infinity,create_surface:(width,height)=>{
+  const result=Object.assign(tracked(),{width,height});surfaces.push(result);return result;
+ }});
+ const draw=(key,stamp=true)=>cache.draw(ctx,{key,stamp,bounds:[0,0,10,10]},()=>[rect()]);
+ cache.beginFrame();draw('old');draw('hot');
+ cache.setLimit(1600);assert.equal(cache.statistics.bytes,800);
+ assert.equal(draw('hot'),'stamp');assert.equal(draw('ahead',false),'paint');
+ for(let i=0;i<60;i++){cache.beginFrame();draw('hot');}
+ assert.equal(cache.idleBytes(60),800);
+ assert.equal(cache.idleBytes(61),0);
+ assert.equal(draw('ahead',false),'kept');assert.equal(cache.idleBytes(60),400);
+ cache.setLimit(400);
+ assert.equal(cache.statistics.bytes,400);assert.equal(cache.statistics.pictures,1);
+ assert.equal(surfaces[0].width,0);assert.equal(surfaces[2].width,0);
+ assert.equal(draw('hot'),'stamp');assert.equal(cache.idleBytes(1),0);
+ cache.setLimit(null);assert.equal(cache.statistics.max_bytes,800);
+ for(const limit of [0,-1,NaN,Infinity,1.5,'64'])assert.throws(()=>cache.setLimit(limit),/limit/);
+ assert.equal(cache.statistics.max_bytes,800);assert.throws(()=>cache.idleBytes(0),/frames/);
+});
+
+test('the chosen limit follows renderer switches and auto restores each original limit',async()=>{
+ const {render}=fixture();
+ class Other extends canvasRenderer{constructor(){super({pictures:{max_bytes:8192}});}}
+ render.registerRenderer('first',canvasRenderer);render.registerRenderer('other',Other);
+ render.setPictureLimit(4096);
+ await render.setRenderer('first',{surface:surface()});
+ assert.equal(render.getPictureStatistics().max_bytes,4096);
+ render.beginFrame();assert.throws(()=>render.setPictureLimit(1),/between frames/);render.abortFrame();
+ await render.setRenderer('other',{surface:surface()});
+ assert.equal(render.getPictureStatistics().max_bytes,4096);
+ render.setPictureLimit(null);assert.equal(render.getPictureStatistics().max_bytes,8192);
+ assert.equal(render.getIdlePictureBytes(),0);
+ render.dispose();
+});

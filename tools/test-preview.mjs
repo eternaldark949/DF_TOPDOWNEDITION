@@ -533,6 +533,15 @@ test('the HUD profiler folds, drags and stays reachable after a reload and a res
         assert.equal(await panel.isVisible(), false);
         await page.keyboard.press('Escape');
         await page.locator('[data-ui="pause"] [data-ui-item="settings"]').first().click();
+        const cache = page.locator('[data-ui="pause.settings"] [data-ui-item="picture_cache"]');
+        const limit = () => page.evaluate(() => preview.basement.render.getPictureStatistics().max_bytes / 1048576);
+        const automatic = await limit();
+        assert.equal(await page.evaluate(() => preview.ui.getValue('options.picture_cache')), 'auto');
+        assert.deepEqual(await page.evaluate(() => [preview.ui.getValue('options.zoom'), preview.basement.camera.getView().zoom, document.querySelector('#zoom').textContent]), [1, 1, '1×']);
+        for (const size of [64, 96, 192]) {
+            await cache.click();
+            assert.equal(await limit(), size);
+        }
         await page.locator('[data-ui="pause.settings"] [data-ui-item="profiler"]').click();
         await page.keyboard.press('Escape');
         await page.waitForFunction(() => !preview.ui.isOpen('pause.settings'));
@@ -544,6 +553,8 @@ test('the HUD profiler folds, drags and stays reachable after a reload and a res
         const toggle = id => panel.locator(`details[data-row="${id}"] > summary`);
         await toggle('cache').tap();
         await panel.getByText('Evictions / frame', { exact: true }).waitFor();
+        await panel.getByText('MiB of 192', { exact: true }).waitFor();
+        assert.match(await panel.locator('[data-row="cache.idle"] .ui-chart-value').textContent(), /^\d+\.\d$/);
         assert.match(await panel.locator('[data-row="cache.memory"] .ui-chart-value').textContent(), /^\d+\.\d$/);
         await toggle('cache').tap();
         const component = panel.getByText('Component assembly', { exact: true });
@@ -582,6 +593,9 @@ test('the HUD profiler folds, drags and stays reachable after a reload and a res
         await panel.locator('.dp-details').waitFor({ state: 'hidden' });
         await page.reload();
         await panel.waitFor();
+        assert.equal(await limit(), 192);
+        await page.evaluate(() => preview.ui.setValue('options.picture_cache', 'auto'));
+        assert.equal(await limit(), automatic);
         const compact = await panel.boundingBox();
         assert.equal(compact.x, moved.x);
         assert.ok(compact.height < moved.height);

@@ -2,7 +2,7 @@
 import {coverAmounts,coverKey} from './covers.mjs';
 import {viewAhead,aheadOf} from './camera.mjs';
 import {groundCell} from './floor-batch.mjs';
-import {pendingPaints} from './picture-store.mjs';
+import {pendingPaints,checkPictureLimit} from './picture-store.mjs';
 import {renderFrame} from './frame.mjs';
 import {geometry,material,requirements,retainPath} from './packets.mjs';
 import {effect,effectStack,effectsAt,effectNeeds,effectTargets} from './effects.mjs';
@@ -43,6 +43,7 @@ const methods=['initialize','resize','render','registerResource','releaseResourc
  * host which surface is live.
  */
 export class renderSystem {
+    #pictureLimit=null;
     #poses=new WeakMap();#poseSerial=0;#cycles=new Map();#poseBuilds=0;
     #createSurface=null;#lean=null;#still=true;#floorBuilds=new WeakMap();#bodies=new Map();#bodySerial=0;#bodyBuilds=0;#textures=new Map();#texturesWanted=[];#textureChain=Promise.resolve();#world;#camera;#frame=new renderFrame();#renderers=new Map();#resources=new Map();#backend=null;#backendId=null;#surface=null;
     #background='transparent';#effects=Object.freeze([]);#slots=new Map();#layerEffects=new Map();#collecting=false;#busy=false;#disposed=false;#generation=0;#last=null;#surfaceListeners=new Set();#frameListeners=new Set();#requirements=[];#visible=[];#over=[];#halos=new Map();#haloMemo=null;#lightsMemo=null;#clock={time:0,beat:null};#groupsOff=new Set();#shadows=null;#shadowCache=new WeakMap();
@@ -71,6 +72,7 @@ export class renderSystem {
             await next.initialize(surface,{viewport:this.#camera.viewport});
             for(const [id,resource]of this.#resources)await next.registerResource(id,resource);
             if(this.#disposed||generation!==this.#generation)throw new Error('Renderer preparation was cancelled');
+            if(this.#pictureLimit!==null)next.setPictureLimit?.(this.#pictureLimit);
             const old=this.#backend;this.#backend=next;this.#backendId=renderer_id;this.#surface=surface;installed=true;
             for(const entry of this.#textures.values())if(entry.state==='painted')entry.state='ready';
             const errors=[];
@@ -679,6 +681,16 @@ export class renderSystem {
     }
     abortFrame(){this.#frame.abort();this.#collecting=false;}
     getFrameSnapshot(){this.#live();return this.#frame.snapshot();}
+    /** Change the resident pixel ceiling between frames. Null restores each backend's default. */
+    setPictureLimit(bytes=null){
+        this.#live();
+        if(this.#collecting)throw new Error('Set the picture limit between frames');
+        checkPictureLimit(bytes);
+        this.#backend?.setPictureLimit?.(bytes);
+        this.#pictureLimit=bytes;
+    }
+    /** Sample retained pictures unused for this many draws only when requested. */
+    getIdlePictureBytes(frames=60){this.#live();return this.#backend?.getIdlePictureBytes?.(frames)??null;}
     /** Last rendered frame's picture traffic and resident storage, when the backend reports it. */
     getPictureStatistics(){this.#live();return this.#backend?.picture_statistics??null;}
     getStatistics(){return {...this.#frame.getStatistics(),resources:this.#resources.size,renderer_id:this.#backendId};}

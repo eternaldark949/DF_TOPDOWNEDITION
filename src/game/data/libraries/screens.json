@@ -838,6 +838,38 @@
          ]
         },
         {
+         "id": "picture_cache",
+         "type": "slider",
+         "text": "Picture Cache",
+         "class": "set-row",
+         "value": "{options.picture_cache}",
+         "animations": {
+          "enter": {
+           "name": "slide_up",
+           "seconds": 0.3,
+           "stagger": 0.03
+          }
+         },
+         "choices": [
+          {
+           "value": "auto",
+           "text": "Auto"
+          },
+          {
+           "value": 64,
+           "text": "64 MiB"
+          },
+          {
+           "value": 96,
+           "text": "96 MiB"
+          },
+          {
+           "value": 192,
+           "text": "192 MiB"
+          }
+         ]
+        },
+        {
          "id": "dev_bar",
          "type": "toggle",
          "text": "Developer Bar",

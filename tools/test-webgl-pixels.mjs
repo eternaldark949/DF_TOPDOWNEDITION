@@ -344,6 +344,11 @@ test('WebGL keeps only the resolved picture, reuses its texture and frees it on 
             return { buffers, textures, stats: render.getPictureStatistics(), rgb: [...rgba.slice(0, 3)] };
         };
         const frames = [draw('red', '#f00', 2), draw('red', '#f00', 1.5), draw('green', '#0f0', 2)];
+        render.setPictureLimit(8192);
+        frames.push(draw('red', '#f00', 2));
+        frames.push({ idle: render.getIdlePictureBytes(1) });
+        render.setPictureLimit(null);
+        frames.push({ textures, stats: render.getPictureStatistics() });
         render.dispose();
         return frames;
     });
@@ -356,4 +361,8 @@ test('WebGL keeps only the resolved picture, reuses its texture and frees it on 
     assert.deepEqual(third.rgb, [0, 255, 0]);
     assert.equal(third.stats.evictions, 1);
     assert.equal(third.textures, 1);
+    assert.equal(result[3].stats.bytes, 8192);
+    assert.equal(result[4].idle, 4096);
+    assert.equal(result[5].textures, 2);
+    assert.equal(result[5].stats.bytes, 4096);
 });
