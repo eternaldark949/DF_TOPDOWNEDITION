@@ -11850,13 +11850,16 @@ class renderSystem {
      * The world's particle systems (physics' readParticleSystems) over the open frame, each drawn from its record's
      * `look` (particles.mjs): streaks, dots or rings, between the last two steps at `blend`, leaning with the height
      * view when one is set. Particles of a `lit` look near the visible things' lights (and `lights`; `carried: false`
-     * leaves the visible ones out) take the light's colour. Drawn over everything, or with the looks of things at a look's `layer`. Returns how many packets it drew.
+     * leaves the visible ones out) take the light's colour. Drawn over everything, or with the looks of things at a look's `layer`. `layered` true draws
+     * only the systems whose look has a layer, false only those without, null both: draw the layered ones before
+     * anything that opens a pass of its own over the world (the night), so the looks over them still cover them.
+     * Returns how many packets it drew.
      */
-    drawParticles({lights=[],carried=true,margin=32,blend=1,phase=null}={}){
+    drawParticles({lights=[],carried=true,margin=32,blend=1,phase=null,layered=null}={}){
         this.#live();if(!this.#collecting)throw new Error('Draw the particles inside an open render frame');
         const systems=this.#world.readParticleSystems?.()??[];if(!systems.some(s=>s.look&&s.count))return 0;
         const v=this.#camera.getView(blend),bounds=this.#camera.getVisibleBounds({blend,margin}),all=systems.some(s=>s.look?.lit)?[...(carried?this.visibleLights(blend):[]),...lights]:[];
-        const groups=new Map();for(const s of systems){if(!s.look||!s.count)continue;const layer=particleLayer(s.look)??OVER_ALL;let group=groups.get(layer);if(!group)groups.set(layer,group=[]);group.push(s);}
+        const groups=new Map();for(const s of systems){if(!s.look||!s.count)continue;const own=particleLayer(s.look);if(layered!==null&&(own!==null)!==layered)continue;const layer=own??OVER_ALL;let group=groups.get(layer);if(!group)groups.set(layer,group=[]);group.push(s);}
         let drawn=0;for(const [layer,group] of groups){const packets=particlePackets(group,{bounds,blend,view:this.heightViewAt(blend),camera:v.position,zoom:v.zoom,lights:all,phase});for(const packet of packets)this.#frame.submit({...packet,layer});drawn+=packets.length;}
         return drawn;
     }
@@ -23670,8 +23673,9 @@ class mapLevel extends gameLevel {
         return out;
     }
     /**
-     * Draws what the map's data says over the looks: at night the night (its tint, scale and glare, the light
-     * grid's baked grids, its moving emitters' lights and where its rooms thin it), then the particle systems (rain, snow), day or night.
+     * Draws what the map's data says over the looks: the particle systems drawn among the looks (a tyre's spray), at
+     * night the night (its tint, scale and glare, the light grid's baked grids, its moving emitters' lights and where
+     * its rooms thin it), then the particle systems over everything (rain, snow), day or night.
      */
     render(context, blend, frame) {
         const { render, profiler } = context.basement;
@@ -23680,6 +23684,10 @@ class mapLevel extends gameLevel {
         this.#environment(context, render, blend, null);
     }
     #environment(context, render, blend, phase) {
+        // Particles drawn among the looks (a car's tyre spray, under the cars) go before the night: the night is a pass
+        // of its own, and what is submitted after it is drawn over the whole world.
+        phase?.('rendering.level.particles');
+        render.drawParticles({ blend, phase, layered: true });
         if (this.night_on) {
             phase?.('rendering.level.night');
             // Give the light grid and the tiles the same footprint. Prepare half a
@@ -23696,9 +23704,9 @@ class mapLevel extends gameLevel {
             render.drawNight({ tint: this.night.tint, scale: this.night.scale, soft: this.night.soft, glare: this.night.glare,
                 grade: this.night.grade, amount, grids, lights, areas, margin, blend, phase });
         }
-        // Every particle system, the map's weather and anything else's (a car's tyre spray), day or night.
+        // Then the particles over everything, the map's weather and anything else's, day or night.
         phase?.('rendering.level.particles');
-        render.drawParticles({ blend, phase });
+        render.drawParticles({ blend, phase, layered: false });
     }
     /**
      * Where the map's rooms thin its night (nightAreas): an outdoor room down to the sky's darkness on the world's clock

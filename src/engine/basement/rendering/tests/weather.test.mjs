@@ -106,6 +106,27 @@ test('the render system draws glare after the night and particles over everythin
     render.beginFrame();assert.equal(render.drawGlare({settings:{reach:20}}),1);render.endFrame();
 });
 
+test('particles with a look layer are drawn with the looks before the night; the rest after it, over everything',async()=>{
+    // Tyre spray sits at layer -10, under the cars. The night opens a pass of its own, and anything drawn after a pass
+    // lands over everything before it, so the layered particles go first: drawn after the night, spray covered the cars.
+    const {world,render,Recording}=await fixture();
+    world.elements.createEntity({kind:'static',position:[200,200],lights:[lamp(0,0)]});
+    world.createParticleSystem({...RAIN,on_land:null,look:{...RAIN.look,lit:false,layer:-10}});
+    world.createParticleSystem({...RAIN,on_land:null,look:{...RAIN.look,lit:false}});
+    for(let i=0;i<40;i++)world.updateState();
+    render.beginFrame();render.drawLooks(1);
+    const under=render.drawParticles({layered:true});
+    render.drawNight({tint:'rgba(0,0,0,.8)'});
+    const over=render.drawParticles({layered:false});
+    render.endFrame();
+    assert.ok(under>0&&over>0,'each call draws only its own systems');
+    const passes=Recording.last.frames[0].passes,at=layer=>passes.flatMap((p,i)=>p.packets.filter(k=>k.type==='shape'&&k.layer===layer).map(()=>i));
+    const spray=new Set(at(-10)),rain=new Set(at(1e9));
+    assert.ok(passes.length>1,'the night opened a pass of its own');
+    assert.deepEqual([...spray],[0],'the layered particles share the looks\' pass, so the layer sorts them under a car');
+    assert.deepEqual([...rain],[passes.length-1],'the rest come after the night\'s pass, over everything');
+});
+
 test('the glare\'s rays, hot colour and fallback light colour are data',()=>{
     assert.throws(()=>readGlare({rays:2.5}),/whole number/);assert.throws(()=>readGlare({hot:'white'}),/colour/);assert.throws(()=>readGlare({rays:40}),/rays/);
     const star=settings=>glarePackets([{shape:'point',position:[0,0],radius:80,intensity:1,glare:{fog:0,...settings}}]).find(p=>p.type==='sprite').pixels;
