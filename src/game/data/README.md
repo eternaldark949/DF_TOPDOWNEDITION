@@ -389,7 +389,7 @@ are the source; edit them, not the classic data.
   Feminine, Brooklyn, from `assets/fonts/`), and its `film_grain` (a fifth strong: classic's own 192-pixel tile,
   `assets/images/film-grain.png`, one CSS pixel a grain pixel, jumped through classic's twelve `offsets` in 0.84 s), switched by the settings' Film Grain toggle (`options.film_grain`). The settings' Finisher slider (`options.finisher`: Full, Subtle, Off) is read by `src/game/mechanics/finisher.mjs`. The pause menu's Inventory equips and unequips a weapon (the
   item's `active` is `{item.equipped}`), its Map opens `pause.map` and the phone's UMaps (classic's 🗺️ on a gold-edged tile, before NEU.ME, as classic ordered them) `phone.maps` (both `map-ui.json`). The HUD has the
-  `mini_map` panel and, on touch, `touch_abilities`: classic's cat's paw, round buttons arced about the fire stick at
+  `mini_map` panel (a small circle, top left, its edge pointing to an off-map waypoint) and, on touch, `touch_abilities`: classic's cat's paw, round buttons arced about the fire stick at
   classic's offsets from its centre (the booster's ✚ and count above it, night vision's 👁️ up and in, flit's ⚡ beside it,
   HOLSTER out to the right, SNEAK the outer toe) and its action dock's USE above them (EXIT at the wheel, `{driving.use_label}`); the paw dims while she aims, as
   classic's did. At the wheel (`{driving.at_wheel}`) flit, sneak and holster go (the aim stick stays: she aims out of her window) and classic's HAND BRAKE
