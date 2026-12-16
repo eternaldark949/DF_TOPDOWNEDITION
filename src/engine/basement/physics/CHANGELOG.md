@@ -1,5 +1,9 @@
 # Changelog
 
+## Street life moved ahead, not made again — 2026-12-16
+- An agent left past `gone` is kept for `spare` seconds (default 2), stopped, and moved ahead as the next of its profile instead of the game making and dressing a new one. `getStatistics()` adds `reused` and `spares`.
+- Why the city's right edge ran faster on Crimson Blvd: half the screen is off the map, so half as much is drawn. Loaded bodies differ by under 10% (766 against 833) and a point one screen in from the edge costs the same as mid-city.
+
 ## Memory the city kept for nothing — 2026-12-16
 - Map entries with equal parts share one copy of them (`maps/system.mjs`). The city placed 4,143 entries with only 717 distinct part lists, each a deep copy: page memory after load went from about 193 to 130 MiB in the test browser.
 - A painted picture no longer keeps the renderer it was painted with (`drawPackets(..., {keep: false})`), nor the packets that renderer last drew.

@@ -72,7 +72,7 @@ import { agentSystem, readAgents, routeTurns, AGENTS, AGENT_PROFILE } from './in
 const agents = new agentSystem(physics, {
     network: streetNetwork(map),                       // lanes into physics.navigation.roads
     profiles: { cars: { network: 'car', count: 12, speed: 170 }, people: { network: 'foot', count: 24, speed: 60 } },
-    spawn: (name, profile, { position, rotation }) => entity,   // or {entity, updateState?, remove?}
+    spawn: (name, profile, { position, rotation }) => entity,   // or {entity, updateState?, remove?, park?, reuse?(pose)}
     remove: handle => {},                              // optional; else handle.remove() or entity.destroy()
     place: (template, { position, rotation, values }) => entity,   // optional: the lights' looks
     signals: { green: 8, least: 2, clear: 1.5, walk: 8, hold: 6, flash: 2 }, indicate: { ahead: 1200, within: 900, angle: 40 }, near: 750, far: 1500, gone: 1900, seed: 1,
@@ -84,7 +84,7 @@ agents.getSignal('X/0');                               // 'go' | 'stop' (what th
 agents.getLight('X/0');                                // 'go' | 'amber' | 'stop' (what it shows)
 agents.getWalk('cross4');                              // 'walk' | 'flash' | 'wait'
 agents.agents;                                         // [{name, entity, state: 'driving' | 'walking' | 'waiting'}]
-agents.getStatistics();                                // {made, gone, released, trips, diversions, no_route, ms, agents, by_profile}
+agents.getStatistics();                                // {made, reused, gone, released, trips, diversions, no_route, ms, agents, spares, by_profile}
 agents.release(entity);                                // hands one over (a car taken off the street): out of traffic, never removed; its handle, or null
 agents.dispose();                                      // every agent away, the lanes and lights cleared
 readAgents(record);                                    // a map's agents record checked (the Directory does, on load)
@@ -110,6 +110,7 @@ routeTurns(points, { ahead, within, angle });          // [{from, to, side: 'lef
 | `near`, `far`, `gone` | 750, 1500, 1900 | Where agents appear round the focus, and where they go |
 | `trip` | [700, 2400] | How far a trip is, as the crow flies |
 | `per_step` | 2 | At most this many appear each step |
+| `spare` | 2 | Seconds an agent left past `gone` is kept, stopped and out of sight, to be moved ahead as the next of its profile (its handle's `reuse(pose)`, or the body moved and stopped) instead of a new one made and dressed. Driving fast along a street this took making people from about 7% to 2% of the CPU. Spares nobody wants in time are removed as before; 0 turns it off |
 | `signals` | `{green: 7, least: 2, clear: 2, walk: 8, hold: 6, flash: 2}` | Seconds each way in is green at most, and at least before it ends for want of anyone waiting on it, the all-red between, the walk once round (for crossings that cannot walk with the greens), how much longer the all-red may wait for people still crossing (for a car still in the junction, twice that), and the walk's end when nobody starts across |
 | `indicate` | `{ahead: 1200, within: 900, angle: 40}` | A car's turn signals: a turn is where its way bends more than `angle` degrees within `within` units, and it signals from `ahead` units before it |
 | `looks` | `{head: null, bar: null, strip: null}` | Templates for a light's head, its stop bar and a crossing's walk strip, made by `place` (none drawn when null) |

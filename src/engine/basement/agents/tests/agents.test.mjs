@@ -75,7 +75,21 @@ test('far behind the focus they go, and new ones come out of sight round it', ()
     agents.populate({ focus: [600, 600] });
     run(2, [2700, 2700]);
     for (const a of agents.agents) assert.ok(Math.hypot(a.entity.position[0] - 2700, a.entity.position[1] - 2700) <= 2000 + 400);
-    assert.ok(agents.getStatistics().gone >= 1);
+    const st = agents.getStatistics();
+    assert.ok(st.gone + st.reused >= 1);
+});
+
+test('one left far behind is moved ahead as the next of its profile, not made again, and a spare nobody wants goes', () => {
+    const { agents, run, made } = world({ cars: { network: 'car', count: 6 } });
+    agents.populate({ focus: [600, 600] });
+    const first = new Set(agents.agents.map(a => a.entity)), before = made.length;
+    run(2, [2700, 2700]);
+    const st = agents.getStatistics();
+    assert.ok(st.reused >= 1, 'a car from behind came back ahead');
+    assert.ok(agents.agents.some(a => first.has(a.entity)), 'the same entity, moved');
+    assert.equal(made.length, st.made, 'only those with no spare were made');
+    agents.dispose();
+    assert.equal(agents.getStatistics().spares, 0, 'disposing drops the spares too');
 });
 
 test('an agents record is checked: unknown fields and bad numbers are refused', () => {
