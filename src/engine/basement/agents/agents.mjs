@@ -32,7 +32,7 @@ export const AGENTS = Object.freeze({
     gone: 1900,              // and go once further than this
     trip: [700, 2400],       // how far a trip is, as the crow flies
     per_step: 2,             // at most this many appear each step
-    signals: Object.freeze({ green: 7, clear: 2, walk: 8, hold: 6, flash: 2 }),   // seconds each way in is green, the all-red between, the walk (every way red) once round where a crossing has no green to walk with, how much longer the all-red may hold while the junction or its crossings are still in use, and the least time a walk light flashes (nobody starts across)
+    signals: Object.freeze({ green: 7, least: 2, clear: 2, walk: 8, hold: 6, flash: 2 }),   // seconds each way in is green at most, and at least before it ends for want of anyone waiting on it, the all-red between, the walk (every way red) once round where a crossing has no green to walk with, how much longer the all-red may hold while the junction or its crossings are still in use, and the least time a walk light flashes (nobody starts across)
     indicate: Object.freeze({ ahead: 1200, within: 900, angle: 40 }),   // a car's turn signals: on from `ahead` units before a turn to its end, a turn being where its way bends more than `angle` degrees within `within` units; it sets `turning_left` or `turning_right` on the car, which its look's layers' `shown_when` read
     looks: Object.freeze({ head: null, bar: null, strip: null }),   // what the lights look like: templates for a light's head, its stop bar and a crossing's walk strips (none drawn when null)
     seed: 1
@@ -97,6 +97,8 @@ const QUEUE_ROWS = 2;                  // leave the pavement behind the queue op
 const CHECK_EVERY = .75;               // seconds between progress checks
 const KEEP = Object.freeze({ angle: 0, pace: 1 });
 const ASIDE = .5;     // the longest one standing in the way of someone coming off a crossing steps aside for (seconds), just far enough to be out of the way, and how long it then stands there once nobody more comes by
+const WANTED = 400;
+const CELL = 512;    // the grid (map units) the ways in to lights are kept in, to find the lights a car waits at   // how far before its light a car keeps that green on
 const GIVE_WAY = 2;                    // seconds a car waits on a green for people on a crossing before nobody more starts across
 const LANDING = 60;                    // how far past a crossing's far end one coming off it still walks on through those standing
 const AVOID_FOR = 30;                  // seconds one who turned back from a crossing plans no trip over it
@@ -114,7 +116,7 @@ const base = id => id.endsWith(':reverse') ? id.slice(0, -8) : id;
  */
 export class agentSystem {
     #physics; #net; #lanes = new Map(); #crossing = new Map(); #signals = new Map(); #light = new Map(); #junctions; #junction = new Map(); #spawn; #remove; #placeLook;
-    #kerbReach = 0; #carOn = new Map(); #flash = new Map(); #givesWay = new Map(); #looks_in = 0; #looking = new Set();
+    #kerbReach = 0; #carOn = new Map(); #flash = new Map(); #givesWay = new Map(); #want_cars = new Set(); #ways = new Map(); #want_on = new Set(); #want_at = new Set(); #looks_in = 0; #looking = new Set();
     #boxes = []; #near = []; #hits = []; #outlines = new WeakMap(); #walker = new WeakMap(); #pool = new Map(); #agents = []; #time = 0; #serial = 0; #rand; #stats = { made: 0, gone: 0, released: 0, trips: 0, diversions: 0, no_route: 0, ms: 0 };
     constructor(physics, { network, profiles = {}, spawn, remove = null, place = null, ...settings } = {}) {
         if (!physics?.navigation?.roads || !physics.traffic) throw new TypeError('agentSystem needs a physicsSystem with navigation and traffic');
@@ -179,6 +181,17 @@ export class agentSystem {
         });
         for (const c of network.crossings) for (const id of c.junctions ?? []) this.#junction.get(id)?.crossings.push(c);
         for (const s of network.signals ?? []) this.#junction.get(s.junction_id)?.signals.push(s);
+        // Each light's way in, the WANTED before its bar, in every grid cell it touches (for cars that are not agents).
+        for (const s of network.signals ?? []) {
+            if (!s.bar) continue;
+            const at = [(s.bar[0][0] + s.bar[1][0]) / 2, (s.bar[0][1] + s.bar[1][1]) / 2], u = [Math.cos(s.rotation), Math.sin(s.rotation)];
+            const way = { signal_id: s.signal_id, at, u, half: Math.hypot(s.bar[1][0] - s.bar[0][0], s.bar[1][1] - s.bar[0][1]) / 2 + 24 };
+            const far = [at[0] - u[0] * WANTED, at[1] - u[1] * WANTED], pad = way.half;
+            for (let cx = Math.floor((Math.min(at[0], far[0]) - pad) / CELL); cx <= Math.floor((Math.max(at[0], far[0]) + pad) / CELL); cx++)
+                for (let cy = Math.floor((Math.min(at[1], far[1]) - pad) / CELL); cy <= Math.floor((Math.max(at[1], far[1]) + pad) / CELL); cy++) {
+                    const key = `${cx},${cy}`; (this.#ways.get(key) ?? this.#ways.set(key, []).get(key)).push(way);
+                }
+        }
         this.#lights(0);
     }
     get agents() { return this.#agents.map(a => ({ name: a.name, entity: a.entity, state: a.state })); }
@@ -205,7 +218,7 @@ export class agentSystem {
         if (s.walk) return j.clearing || !j.alone.has(c.walkway_id) ? 'wait' : s.seconds - j.t <= flash ? 'flash' : 'walk';
         if (!set) return 'wait';
         let k, left;
-        if (j.clearing) { if (!set.has(j.i) || !set.has((j.i + 1) % n)) return 'wait'; k = (j.i + 1) % n; left = Math.max(0, clear - j.t) + j.spans[k].seconds; }
+        if (j.clearing) { if (!set.has(j.i) || !set.has(j.next)) return 'wait'; k = j.next; left = Math.max(0, clear - j.t) + j.spans[k].seconds; }
         else { if (!set.has(j.i)) return 'wait'; k = j.i; left = s.seconds - j.t; }
         for (let m = 1; m < n && set.has((k + 1) % n); m++) { k = (k + 1) % n; left += clear + j.spans[k].seconds; }
         return left <= this.#flash.get(c.walkway_id) ? 'flash' : 'walk';
@@ -216,18 +229,68 @@ export class agentSystem {
      * there never stops the lights) or (up to `hold` more) anyone is still on a crossing the next green sends cars
      * over, so it never starts into them.
      */
-    #lights(seconds) {
-        const { clear, hold } = this.settings.signals;
+    #lights(seconds, focus = null) {
+        const { clear, hold, least } = this.settings.signals;
+        this.#wanted(focus);
         for (const j of this.#junctions) {
             j.t += seconds;
-            if (!j.clearing && j.t >= j.spans[j.i].seconds) { j.t -= j.spans[j.i].seconds; j.clearing = true; }
-            if (j.clearing && j.t >= clear && !(j.area && j.t < clear + 2 * hold && this.#carIn(j, 0)) && (j.t >= clear + hold || this.#crossingsClear(j))) { j.clearing = false; j.t = 0; j.i = (j.i + 1) % j.spans.length; }
+            // The next green is the next one somebody waits on (or simply the next, while nobody waits on another).
+            const next = this.#next(j), span = j.spans[j.i];
+            j.next = next < 0 ? (j.i + 1) % j.spans.length : next;
+            if (!j.clearing) {
+                // A green stays on while nobody waits on another (its clock held back, so its walk lights keep on); else it ends at
+                // its most, or after its least once nobody waits on it (no car coming up to its lights, nobody on or at a crossing
+                // that walks in it and not in the next green).
+                if (next < 0) j.t = Math.min(j.t, least);
+                else if (j.t >= span.seconds) { j.t -= span.seconds; j.clearing = true; }
+                else if (!span.walk && j.t >= least && !this.#waitedOn(j, j.i, next)) { j.t = 0; j.clearing = true; }
+            }
+            if (j.clearing && j.t >= clear && !(j.area && j.t < clear + 2 * hold && this.#carIn(j, 0)) && (j.t >= clear + hold || this.#crossingsClear(j))) { j.clearing = false; j.t = 0; j.i = j.next; }
             this.#show(j);
         }
     }
-    /** Nobody on the junction's crossings that the next green sends cars over. */
+    /** Who waits on the lights now: the lights a car is coming up to (within WANTED), and the crossings someone is on or queued at. */
+    #wanted(focus) {
+        const traffic = this.#physics.traffic, cars = this.#want_cars, on = this.#want_on, at = this.#want_at; cars.clear(); on.clear(); at.clear();
+        for (const a of this.#agents) {
+            if (!a.car) { if (a.on) on.add(a.on); else if (a.spot && a.way?.[a.step]?.crossing) at.add(a.way[a.step].crossing.walkway_id); continue; }
+            const state = traffic.getState(a.entity); if (!state || state.finished) continue;
+            const next = a.stops?.find(s => s.signal_id && s.distance >= state.progress - 1);
+            if (next && next.distance - state.progress < WANTED) cars.add(next.signal_id);
+        }
+        // Any other car (the player's) waits on the lights whose way in it is on, within WANTED of the bar.
+        if (!focus) return;
+        const mine = new Set(this.#agents.map(a => a.car && a.entity.body).filter(Boolean)), near = this.settings.far;
+        const area = { left: focus[0] - near, top: focus[1] - near, right: focus[0] + near, bottom: focus[1] + near };
+        for (const body of this.#physics.spatial_grid.queryBounds(area, this.#near, GRID_CARS)) {
+            if (mine.has(body)) continue;
+            const b = this.#physics.getBodyBounds(body), x = (b.left + b.right) / 2, y = (b.top + b.bottom) / 2;
+            for (const w of this.#ways.get(`${Math.floor(x / CELL)},${Math.floor(y / CELL)}`) ?? []) {
+                const along = (x - w.at[0]) * w.u[0] + (y - w.at[1]) * w.u[1], side = (x - w.at[0]) * w.u[1] - (y - w.at[1]) * w.u[0];
+                if (along > -WANTED && along < 0 && Math.abs(side) < w.half) cars.add(w.signal_id);
+            }
+        }
+    }
+    /**
+     * Does anyone wait on the junction's green `i`: a car for one of its lights, someone on a crossing that walks in it,
+     * or someone at one that walks in it and not in green `then` (who may as well cross in that).
+     */
+    #waitedOn(j, i, then = -1) {
+        const on = this.#want_on, at = this.#want_at;
+        if (j.spans[i].walk) return j.crossings.some(c => j.alone.has(c.walkway_id) && (on.has(c.walkway_id) || at.has(c.walkway_id)));
+        if (j.spans[i].ids.some(id => this.#want_cars.has(id))) return true;
+        for (const c of j.crossings) { const set = j.walk_in.get(c.walkway_id); if (set?.has(i) && (on.has(c.walkway_id) || (!set.has(then) && at.has(c.walkway_id)))) return true; }
+        return false;
+    }
+    /** The junction's next green: the first after this one that somebody waits on (-1 if none). */
+    #next(j) {
+        const n = j.spans.length;
+        for (let k = 1; k < n; k++) { const i = (j.i + k) % n; if (this.#waitedOn(j, i)) return i; }
+        return -1;
+    }
+    /** Nobody on the junction's crossings that green `next` sends cars over. */
     #crossingsClear(j) {
-        const traffic = this.#physics.traffic, next = (j.i + 1) % j.spans.length;
+        const traffic = this.#physics.traffic, next = j.next;
         if (j.spans[next].walk) return true;
         for (const c of j.crossings) if (!j.walk_in.get(c.walkway_id)?.has(next) && traffic.getWalkway(c.walkway_id).length) return false;
         return true;
@@ -305,7 +368,7 @@ export class agentSystem {
     }
     updateState(seconds, { focus, view = null } = {}) {
         const t0 = performance.now();
-        this.#time += seconds; this.#carOn.clear(); this.#lights(seconds);
+        this.#time += seconds; this.#carOn.clear(); this.#lights(seconds, focus);
         for (const [id, w] of this.#givesWay) if (w.seen < this.#time - seconds - 1e-9) this.#givesWay.delete(id);   // (no car waited on it last step)
         if (focus && !(this.#looks_in-- > 0)) { this.#looks_in = LOOKS_EVERY - 1; this.#placeLooks(focus); }
         if (focus) {
@@ -428,7 +491,7 @@ export class agentSystem {
             for (const s of lane?.stops ?? []) {
                 if (s.distance < span.from - 1e-6 || s.distance > span.to + 1e-6) continue;
                 if (s.signal_id && s.turn !== next) continue;   // (only the light for the way it turns)
-                stops.push({ ...(s.signal_id ? { signal_id: s.signal_id, conflict_id: s.turn, clearance_distance: s.clearance ?? 20 } : { walkway_id: s.walkway_id }), distance: Math.min(total, Math.max(0, start + s.distance - span.from)) });
+                stops.push({ ...(s.signal_id ? { signal_id: s.signal_id, conflict_id: `${s.turn}:${a.id}`, clearance_distance: s.clearance ?? 20 } : { walkway_id: s.walkway_id }), distance: Math.min(total, Math.max(0, start + s.distance - span.from)) });
             }
             start += span.to - span.from;
         });
