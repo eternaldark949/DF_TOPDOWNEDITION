@@ -154,7 +154,7 @@ export class renderSystem {
         const world=this.#world;if(!entity.body||!world.findCloth)return null;
         // read once a draw: every step drawn through a cloth (hair has dozens) asks for the same points
         const seen=new Map();
-        return name=>{if(seen.has(name))return seen.get(name);const id=world.findCloth(entity,name),points=id===null?null:world.getClothState(id,[],blend).map(state=>state.position);seen.set(name,points);return points;};
+        return name=>{if(seen.has(name))return seen.get(name);const id=world.findCloth(entity,name),points=id===null?null:world.getClothPoints?world.getClothPoints(id,blend):world.getClothState(id,[],blend).map(state=>state.position);seen.set(name,points);return points;};
     }
     /** Draws every visible entity's look (a `drawing` asset) and its components into the open frame, at its `look.layer` and `look.depth`; a component layer's depth adds its height, so higher parts draw over lower ones. `time` (seconds of play) sets where pulsing layers are in their pulse, and with `beat` (the music's beats, audio.musicBeat(), or null) where animated lights are (setLightClock). With `weather` ({cover: {state: 0..1}, tops: {state: weather_cover id}}, the world's weather's covers: worldWeather.covers()) the covers are laid: each covered material's (`covers`) stages over its shapes, and `tops` over every walled part's top (covers.mjs). Returns how many entities it drew. */
     drawLooks(blend=1,{covers=null,time=0,beat=null,weather=null}={}){
@@ -523,13 +523,16 @@ export class renderSystem {
      * The world's particle systems (physics' readParticleSystems) over the open frame, each drawn from its record's
      * `look` (particles.mjs): streaks, dots or rings, between the last two steps at `blend`, leaning with the height
      * view when one is set. Particles of a `lit` look near the visible things' lights (and `lights`; `carried: false`
-     * leaves the visible ones out) take the light's colour. Drawn over everything, or with the looks of things at a look's `layer`. Returns how many packets it drew.
+     * leaves the visible ones out) take the light's colour. Drawn over everything, or with the looks of things at a look's `layer`. `layered` true draws
+     * only the systems whose look has a layer, false only those without, null both: draw the layered ones before
+     * anything that opens a pass of its own over the world (the night), so the looks over them still cover them.
+     * Returns how many packets it drew.
      */
-    drawParticles({lights=[],carried=true,margin=32,blend=1,phase=null}={}){
+    drawParticles({lights=[],carried=true,margin=32,blend=1,phase=null,layered=null}={}){
         this.#live();if(!this.#collecting)throw new Error('Draw the particles inside an open render frame');
         const systems=this.#world.readParticleSystems?.()??[];if(!systems.some(s=>s.look&&s.count))return 0;
         const v=this.#camera.getView(blend),bounds=this.#camera.getVisibleBounds({blend,margin}),all=systems.some(s=>s.look?.lit)?[...(carried?this.visibleLights(blend):[]),...lights]:[];
-        const groups=new Map();for(const s of systems){if(!s.look||!s.count)continue;const layer=particleLayer(s.look)??OVER_ALL;let group=groups.get(layer);if(!group)groups.set(layer,group=[]);group.push(s);}
+        const groups=new Map();for(const s of systems){if(!s.look||!s.count)continue;const own=particleLayer(s.look);if(layered!==null&&(own!==null)!==layered)continue;const layer=own??OVER_ALL;let group=groups.get(layer);if(!group)groups.set(layer,group=[]);group.push(s);}
         let drawn=0;for(const [layer,group] of groups){const packets=particlePackets(group,{bounds,blend,view:this.heightViewAt(blend),camera:v.position,zoom:v.zoom,lights:all,phase});for(const packet of packets)this.#frame.submit({...packet,layer});drawn+=packets.length;}
         return drawn;
     }

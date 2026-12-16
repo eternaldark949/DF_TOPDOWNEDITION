@@ -29,13 +29,22 @@ function world(profiles, settings = {}) {
     const run = (seconds, focus = [1600, 1600]) => { for (let t = 0; t < seconds; t += 1 / 30) { agents.updateState(1 / 30, { focus }); physics.updateState(1 / 30); } };
     return { physics, agents, run, made };
 }
+// Cars that are not agents (the player's), standing `back` behind the stop bar of each light given.
+function waiting(physics, ids, back = 100) {
+    return ids.map(id => {
+        const s = town().signals.find(x => x.signal_id === id), u = [Math.cos(s.rotation), Math.sin(s.rotation)];
+        const at = [(s.bar[0][0] + s.bar[1][0]) / 2 - u[0] * back, (s.bar[0][1] + s.bar[1][1]) / 2 - u[1] * back];
+        return physics.elements.createEntity({ kind: 'vehicle', position: at, rotation: s.rotation, mass: 1000, collision_shape: { shape_type: 'box', dimensions: [56, 28] } });
+    });
+}
 
 test('the lights cycle: one way into a junction is green at a time, with all red between', () => {
-    const { agents } = world({});
+    const { physics, agents } = world({});
     const ids = [0, 1, 2, 3].map(n => `X1200_1200/${n}`);
+    waiting(physics, ids); physics.updateState(1 / 30);
     const seen = new Set();
     for (let t = 0; t < 40; t += .5) {
-        agents.updateState(.5, {});
+        agents.updateState(.5, { focus: [1200, 1200] });
         const green = ids.filter(id => agents.getSignal(id) === 'go');
         assert.ok(green.length <= 1); seen.add(green.join() || 'red');
     }
@@ -74,6 +83,9 @@ test('an agents record is checked: unknown fields and bad numbers are refused', 
     assert.throws(() => readAgents({ profiles: { cars: { colour: 'red' } } }), /unknown field colour/);
     assert.throws(() => readAgents({ settings: { radius: 3 }, profiles: {} }), /unknown setting radius/);
     assert.throws(() => readAgents({ profiles: { cars: { count: -1 } } }), /count is a number/);
+    assert.ok(readAgents({ profiles: { people: { network: 'foot', speed: [64, 80], crossing: 1.5 } } }), 'a pace for each between two speeds, and quicker on a crossing');
+    assert.throws(() => readAgents({ profiles: { people: { speed: [80, 64] } } }), /slowest, fastest/);
+    assert.throws(() => readAgents({ profiles: { people: { crossing: .5 } } }), /crossing is how many times faster/);
 });
 
 test('people on foot steer round posts on the pavement and round each other, instead of walking into them', () => {
@@ -121,28 +133,43 @@ test('cars go into a junction only on their own green (a crosswalk on the stop l
 });
 
 test('the all-red holds while a car is still in the junction, and the walk waits for it', () => {
-    const { physics, agents } = world({}, { signals: { green: 2, clear: 1, walk: 3, hold: 2, flash: 1 } });
-    const j = town().junctions.find(x => x.junction_id === 'X1200_1200'), ids = j.phases.map(p => p[0]);
+    const { physics, agents } = world({}, { signals: { green: 2, least: 1, clear: 1, walk: 3, hold: 2, flash: 1 } });
+    const j = town().junctions.find(x => x.junction_id === 'X1200_1200'), ids = j.phases.map(p => p[0]), focus = { focus: [1200, 1200] };
+    waiting(physics, ids); physics.updateState(1 / 30);
     const moved = () => ids.some(id => agents.getSignal(id) === 'go') || agents.getWalk('cross0') !== 'wait';
     // run to a clear, then park a car in the middle of the box
-    let t = 0; while (!ids.some(id => agents.getLight(id) === 'amber') && t < 30) { agents.updateState(.1, {}); t += .1; }
+    let t = 0; while (!ids.some(id => agents.getLight(id) === 'amber') && t < 30) { agents.updateState(.1, focus); t += .1; }
     const car = physics.elements.createEntity({ kind: 'vehicle', position: [1200, 1200], mass: 1000, collision_shape: { shape_type: 'box', dimensions: [56, 28] } });
     physics.updateState(1 / 30);
-    for (let s = 0; s < 3.5; s += .1) { agents.updateState(.1, {}); assert.ok(ids.every(id => agents.getSignal(id) === 'stop'), 'nobody gets a green while a car is in the box'); }
+    for (let s = 0; s < 3.5; s += .1) { agents.updateState(.1, focus); assert.ok(ids.every(id => agents.getSignal(id) === 'stop'), 'nobody gets a green while a car is in the box'); }
     car.destroy(); physics.updateState(1 / 30);
-    let green = false; for (let s = 0; s < 3; s += .1) { agents.updateState(.1, {}); green ||= moved(); }
+    let green = false; for (let s = 0; s < 3; s += .1) { agents.updateState(.1, focus); green ||= moved(); }
     assert.ok(green, 'once it is out the lights move on');
 });
 
 test('a car held in the junction (by a queue past it) holds the all-red no more than twice `hold`: the lights never stop', () => {
-    const { physics, agents } = world({}, { signals: { green: 2, clear: 1, walk: 3, hold: 2, flash: 1 } });
-    const j = town().junctions.find(x => x.junction_id === 'X1200_1200'), ids = j.phases.map(p => p[0]);
-    let t = 0; while (!ids.some(id => agents.getLight(id) === 'amber') && t < 30) { agents.updateState(.1, {}); t += .1; }
+    const { physics, agents } = world({}, { signals: { green: 2, least: 1, clear: 1, walk: 3, hold: 2, flash: 1 } });
+    const j = town().junctions.find(x => x.junction_id === 'X1200_1200'), ids = j.phases.map(p => p[0]), focus = { focus: [1200, 1200] };
+    waiting(physics, ids); physics.updateState(1 / 30);
+    let t = 0; while (!ids.some(id => agents.getLight(id) === 'amber') && t < 30) { agents.updateState(.1, focus); t += .1; }
     physics.elements.createEntity({ kind: 'vehicle', position: [1200, 1200], mass: 1000, collision_shape: { shape_type: 'box', dimensions: [56, 28] } });
     physics.updateState(1 / 30);
     const seen = new Set();
-    for (let s = 0; s < 60; s += .1) { agents.updateState(.1, {}); for (const id of ids) if (agents.getSignal(id) === 'go') seen.add(id); }
+    for (let s = 0; s < 60; s += .1) { agents.updateState(.1, focus); for (const id of ids) if (agents.getSignal(id) === 'go') seen.add(id); }
     assert.equal(seen.size, ids.length, 'every way in still gets its green');
+});
+
+test('a green nobody waits on rests while nobody waits on another, and ends after its least once a car comes up to another light', () => {
+    const { physics, agents } = world({}, { signals: { green: 8, least: 2, clear: 1, walk: 3, hold: 2, flash: 1 } });
+    const ids = [0, 1, 2, 3].map(n => `X1200_1200/${n}`), focus = { focus: [1200, 1200] };
+    let t = 0; while (!ids.some(id => agents.getSignal(id) === 'go') && t < 60) { agents.updateState(.1, focus); t += .1; }
+    const resting = ids.find(id => agents.getSignal(id) === 'go');
+    for (let s = 0; s < 30; s += .1) { agents.updateState(.1, focus); assert.equal(agents.getSignal(resting), 'go', 'it stays green while nobody waits'); }
+    // a car (the player's) comes up to the light across: it gets its green after the least of this one and the clear, not the most
+    const other = ids.find(id => id !== resting && id.at(-1) === String((+resting.at(-1) + 2) % 4)) ?? ids.find(id => id !== resting);
+    waiting(physics, [other]); physics.updateState(1 / 30);
+    let waited = 0; while (agents.getSignal(other) !== 'go' && waited < 20) { agents.updateState(.1, focus); waited += .1; }
+    assert.ok(waited < 2 + 1 + 0.5, `its green came in ${waited.toFixed(1)} s`);
 });
 
 test('a junction or a crossing is its outline: a car beside a slanted corner, inside its box, holds nothing', () => {
@@ -256,5 +283,22 @@ test('crowded approaches divert walkers along the pavement without losing the po
     assert.ok(agents.agents.every(a => Math.abs(a.entity.position[0] - 900) >= 100));
     assert.deepEqual(physics.traffic.getWalkway('cross0'), []);
     assert.ok(agents.agents.filter(a => a.state === 'waiting').length < 15);
+    agents.dispose();
+});
+
+test('people cross with the greens that send no car over their crossing, never while a car may come over it', () => {
+    const { physics, agents, run } = world({ people: { network: 'foot', count: 30, speed: [64, 80], crossing: 1.5 } }, { seed: 3, signals: { green: 8, clear: 2, walk: 8, hold: 6, flash: 2 } });
+    const crossings = town().crossings.filter(c => c.junctions.includes('X1200_1200'));
+    let crossed = 0;
+    for (let t = 0; t < 60; t += 1 / 30) {
+        run(1 / 30);
+        for (const c of crossings) {
+            const walk = agents.getWalk(c.walkway_id), green = c.waits_for.filter(id => agents.getSignal(id) === 'go');
+            if (walk !== 'walk') continue;
+            assert.ok(green.every(id => c.walks_with.includes(id)), `${c.walkway_id} walks only with ${c.walks_with}: ${green} green`);
+            if (green.length) crossed++;
+        }
+    }
+    assert.ok(crossed > 0, 'they walk while their greens are on (and through the all-red between two of them)');
     agents.dispose();
 });

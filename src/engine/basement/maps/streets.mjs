@@ -81,7 +81,8 @@ function meet(p, d, q, e) { const den = cross(d, e); if (Math.abs(den) < 1e-6) r
  * intersections: [{id, x, y, w, h, poly?}], turn_speed?}`), `pavements` ([{x, y, w, h}]) and `crosswalks` ([{x, y, w, h,
  * orientation: 'H' | 'V' | 'D', poly?, axis?}]): `{nodes: [{node_id, position}], lanes: [{lane_id, from, to, points,
  * speed_limit, profiles, kind, ...}], junctions: [{junction_id, position, phases: [[signal_id]]}] (a phase for each way in, round the junction), crossings:
- * [{walkway_id, lane_id, width, waits_for: [signal_id], area, outline}]}` (a junction also has its `area` and `outline`). A car lane's `stops` are `[{distance, signal_id | walkway_id}]`
+ * [{walkway_id, lane_id, width, waits_for: [signal_id], walks_with: [signal_id], area, outline}]}` (a junction also has its `area` and
+ * `outline`; a crossing walks with the greens in `walks_with`, which bring no car straight over it, else in the walk). A car lane's `stops` are `[{distance, signal_id | walkway_id}]`
  * along it, ready for a traffic route. `kind` is `road` (an arm's lane), `turn` (through a junction), `pavement` or
  * `crossing`.
  */
@@ -224,28 +225,37 @@ export function streetNetwork({ streets = null, pavements = [], crosswalks = [],
     for (const t of lanes) if (t.kind === 'turn' && t.signal_id) { if (!by_junction.has(t.junction)) by_junction.set(t.junction, []); by_junction.get(t.junction).push(t); }
     for (const f of foot) if (f.walkway_id) f.box = box(f.poly);
     for (const f of foot) if (f.walkway_id) {
-        const waits = new Set(), at_junctions = new Set();
+        const waits = new Set(), at_junctions = new Set(), crossed = new Set();
         for (const l of lanes) if (l.profiles.includes(S.car)) {
             if (!overlaps(box(l.all), f.box)) continue;
             const span = through(l.all, f.poly); if (!span) continue;
             l.stops.push({ distance: Math.max(0, span[0] - S.stop_setback), walkway_id: f.walkway_id });
-            // At a junction those on foot cross while every way in has its red (the walk between the phases), so
-            // no car turns across them and none waits in the junction for them.
+            crossed.add(l.lane_id);
             // (the junction it is at: of the two an arm runs between, the nearer; its cars come through that one's lights)
             const centre = [(f.box[0] + f.box[2]) / 2, (f.box[1] + f.box[3]) / 2], near = id => { const jj = junctions.find(x => x.id === id); return jj ? len(sub(jj.centre, centre)) : Infinity; };
             const j = l.kind === 'road' ? [l.to_junction, l.from_junction].filter(Boolean).sort((a, b) => near(a) - near(b))[0] ?? null : null;
             if (j && by_junction.has(j)) { at_junctions.add(j); for (const t of by_junction.get(j)) waits.add(t.signal_id); }
         }
+        // At a junction those on foot cross with a green that sends no car straight over them and brings none in over
+        // them: only cars turning off it cross them, and those give way (they stop before a walkway in use). A crossing
+        // no green leaves free waits for the walk, when every way in is red.
+        const conflicts = new Set(), road_in = t => lanes.find(l => l.kind === 'road' && l.to === t.from), road_out = t => lanes.find(l => l.kind === 'road' && l.from === t.to);
+        for (const j of at_junctions) for (const t of by_junction.get(j)) {
+            const a = road_in(t), b = road_out(t);
+            if (crossed.has(a?.lane_id) || (t.turn === 'straight' && (crossed.has(t.lane_id) || crossed.has(b?.lane_id)))) conflicts.add(t.signal_id);
+        }
+        const walks_with = [...waits].filter(id => !conflicts.has(id));
         // Its area (what those on foot look over for cars before stepping off) and a strip along each kerb it meets,
         // a little in from its ends and its sides (where a walk light is drawn).
         const [p, q] = f.ends, d = unit(sub(q, p)), n = right(d), half = Math.max(0, f.width / 2 - S.strip_inset[1]);
         const strip = e => [round(add(e, mul(n, -half))), round(add(e, mul(n, half)))];
-        crossings.push({ walkway_id: f.walkway_id, lane_id: f.lane_id, width: f.width, waits_for: [...waits], junctions: [...at_junctions], area: { left: f.box[0], top: f.box[1], right: f.box[2], bottom: f.box[3] }, outline: f.poly.map(round), strips: [strip(add(p, mul(d, S.strip_inset[0]))), strip(add(q, mul(d, -S.strip_inset[0])))] });
+        crossings.push({ walkway_id: f.walkway_id, lane_id: f.lane_id, width: f.width, waits_for: [...waits], walks_with, junctions: [...at_junctions], area: { left: f.box[0], top: f.box[1], right: f.box[2], bottom: f.box[3] }, outline: f.poly.map(round), strips: [strip(add(p, mul(d, S.strip_inset[0]))), strip(add(q, mul(d, -S.strip_inset[0])))] });
     }
-    // A signal's stop line: before the turn, or before a crosswalk the arm reaches just before it.
+    // A signal's stop line: before the turn, or before the crosswalk across its way in at that junction.
+    const at_crossing = new Map(crossings.map(c => [c.walkway_id, c.junctions]));
     const ways = new Map();   // signal_id: the lanes in under it, each with where its line is
     for (const t of lanes) if (t.kind === 'turn' && t.signal_id) {
-        const a = lanes.find(l => l.kind === 'road' && l.to === t.from), last = a.stops.filter(s => s.walkway_id).map(s => s.distance).filter(d => d > lengths(a.all).at(-1) - 160);
+        const a = lanes.find(l => l.kind === 'road' && l.to === t.from), last = a.stops.filter(s => s.walkway_id && at_crossing.get(s.walkway_id)?.includes(t.junction)).map(s => s.distance);
         const distance = Math.max(0, (last.length ? Math.min(...last) : lengths(a.all).at(-1) - S.stop_setback));
         a.stops.push({ distance, signal_id: t.signal_id, turn: t.lane_id, clearance: Math.round(lengths(a.all).at(-1) - (last.length ? Math.min(...last) : lengths(a.all).at(-1)) + lengths(t.all).at(-1) + S.box_exit) });
         if (!ways.has(t.signal_id)) ways.set(t.signal_id, { junction_id: t.junction, lanes: new Map() });

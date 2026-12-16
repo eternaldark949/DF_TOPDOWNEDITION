@@ -5,6 +5,11 @@
 - `animationController.getPhases()`: each playing layer's clip, the share of its cycle played and its weight, for art kept per frame of a pose.
 - `rigs.setView(view, {detail: {at, radius}})` and `rigs.isPlain(body)`: a rig past the detail radius (or out of view) rests its physical chains and the cloth it owns, while its clips play on.
 
+## Plain cloth — 2026-12-16
+
+- A cloth that does not `collide` (in a world without vertical gravity) is kept as plain numbers instead of particle bodies and distance joints: positions, velocities, pins and thread lengths in flat arrays, stepped inside the solver's iterations exactly as its bodies were. It moves bit for bit the same (walking, settling, slack threads, wiggle, fall, wind, resting, waking, scaling, teleports and save/load all compared step by step against the old bodies), but adds no bodies, constraints, movers or spatial-index entries. Only gown trains, which collide, stay bodies.
+- `getClothPoints(cloth, blend, results)` returns just the vertices' drawn positions, with no state object per vertex; the renderer reads cloth through it.
+
 ## Particle bursts in a mover's frame — 2026-12-15
 
 - `burstParticles` takes `turn` (radians) and `carry` ([vx, vy]): the record's velocity ranges are turned to a mover's heading and its own speed is added, so a car's tyres can throw spray back and out whichever way it drives. Without them a burst is as before.

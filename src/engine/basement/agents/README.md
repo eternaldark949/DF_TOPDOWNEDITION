@@ -6,8 +6,9 @@ loop each step: sense (its lane ahead, the light it meets, the crosswalk), decid
 
 - A **car** hands its trip to the world's traffic controller (`physics.traffic`) as a route along the lanes. The route's
   stops are the lights it meets (only the light for the way it turns) and the crosswalks it crosses. The controller makes it
-  follow the car ahead on its own lanes. At a light it reserves its turn through the junction, and it goes in only when the
-  road past has room and the crosswalk just past is clear, so nobody blocks the box. It drives at its profile's `speed`
+  follow the car ahead on its own lanes. At a light it goes in on the green, close behind the car ahead (only one way in
+  is green at a time, so cars from it never cross each other), and only when the road past has room and the crosswalk
+  just past is clear, so nobody blocks the box. It drives at its profile's `speed`
   or each lane's `speed_limit`, whichever is lower, slowing ahead of a slower lane or turn.
 - **Turn signals.** A car's way is read for its turns (`routeTurns`: where it bends more than `indicate.angle` degrees
   within `indicate.within` units), and from `indicate.ahead` units before each turn to its end the car has `turning_left`
@@ -25,12 +26,31 @@ loop each step: sense (its lane ahead, the light it meets, the crosswalk), decid
   approaching a crowded crossing without a walk signal or failing to progress can choose a new destination along a nearby
   pavement. The route must avoid crossings. Walkers at their signal and those already on a
   crossing keep their places. `getStatistics().diversions` counts successful changes of route.
+  A walker turned back from a crossing plans no trip over that crossing for 30 seconds, so it does not walk straight
+  back to the same queue, and one with a free place in a queue keeps going to it however crowded the kerb is.
   Every third step each walker checks the spatial grid for people, the player and props. They follow people going
-  their way and steer round others within `room`, keeping to the same side while passing. Where space is tight
-  they wait, with room for a full sidestep to clear a crossing or pass a fixed obstacle.
+  their way and steer round others within `room`, keeping to the same side while passing; on a crossing no further
+  aside than its edge. Where space is tight they wait, with room for a full sidestep to clear a crossing or pass a
+  fixed obstacle. One on a crossing, or within 60 of its far end, walks on: whoever stands in its way there steps aside,
+  square to its way and just far enough, to a side that is not out on a crossing or into someone else, and waits there
+  while others still come by (as classic's walkers shoved their way off a crossing). One with nowhere to step to is
+  walked round.
+  Each walker has its own pace: a profile's `speed` may be `[slowest, fastest]`, and each walker picks one between
+  them. On a crossing it goes `crossing` times as fast.
 - **The lights** cycle each junction through its ways in, one at a time (straight on, right and left together, so no two
-  green ways cross). An all-red clear comes between them, and once round there is a walk, when every way in is red and
-  people cross. The clear lasts `clear` seconds and then holds while a car is still in the junction (its `outline`, by
+  green ways cross). An all-red clear comes between them. A green lasts `green` seconds at most (time for a queue of
+  about five cars), and ends after `least` once nobody waits on it while somebody waits on another; the next green is
+  the next way somebody waits on, so a way nobody waits on is passed over, and while nobody waits on another way the
+  green stays. Waiting means a car (an agent, or any other car such as the player's, within `far` of the focus) coming
+  up to the light within 400 units, someone on a crossing that walks with it, or someone queued at one that walks
+  with it and not with the next green. People cross with the greens: a crossing walks with the ways
+  in whose cars go nowhere straight over it (`walks_with`, from the network), and ways in that walk the same crossings
+  come one after the other, so those crossings walk through both greens and the clear between. A crossing walks while
+  there is time left to get across (its length at the slowest walker's crossing pace, or `flash`, whichever is longer)
+  and flashes after. Only a crossing whose greens together leave no such time crosses in the walk, once round, when
+  every way in is red; a junction with none has no walk. A car turning across a crossing in use waits on its green;
+  after 2 seconds nobody more starts across, until the crossing has been clear for 2 seconds on that car's green, no
+  car waits, or 60 seconds have gone by. The clear lasts `clear` seconds and then holds while a car is still in the junction (its `outline`, by
   the spatial grid; up to `2 × hold` seconds more, so a car held there by a queue past it never stops the lights), and up
   to `hold` seconds more while anyone is still on its crossings, so the next green or the walk never starts into them. Junctions start at their own point in the cycle. A light shows `go`, `amber` (the clear after its green) or
   `red`; a crossing's walk light `walk`, `flash` or `wait`.
@@ -55,7 +75,7 @@ const agents = new agentSystem(physics, {
     spawn: (name, profile, { position, rotation }) => entity,   // or {entity, updateState?, remove?}
     remove: handle => {},                              // optional; else handle.remove() or entity.destroy()
     place: (template, { position, rotation, values }) => entity,   // optional: the lights' looks
-    signals: { green: 5, clear: 1.5, walk: 8, hold: 6, flash: 2 }, indicate: { ahead: 1200, within: 900, angle: 40 }, near: 750, far: 1500, gone: 1900, seed: 1,
+    signals: { green: 8, least: 2, clear: 1.5, walk: 8, hold: 6, flash: 2 }, indicate: { ahead: 1200, within: 900, angle: 40 }, near: 750, far: 1500, gone: 1900, seed: 1,
     looks: { head: 'traffic:signal_head', bar: 'traffic:stop_bar', strip: 'traffic:walk_strip' }
 });
 agents.populate({ focus, view });                      // fill up at once (a level arriving)
@@ -75,7 +95,8 @@ routeTurns(points, { ahead, within, angle });          // [{from, to, side: 'lef
 |---|---|---|
 | `network` | `'car'` | The lane profile it uses: `car` drives (traffic), anything else walks |
 | `count` | 10 | How many round the focus |
-| `speed` | 150 | Units a second |
+| `speed` | 150 | Units a second, or `[slowest, fastest]`: each one made picks its own pace between them |
+| `crossing` | 1 | On foot, how many times as fast it goes on a crossing |
 | `gap` | 12 | Kept to whatever is ahead in its lane |
 | `spacing` | 90 | No two are made closer than this |
 | `spread` | 18 | On foot, how far to the right of the way each keeps (up to) |
@@ -89,7 +110,7 @@ routeTurns(points, { ahead, within, angle });          // [{from, to, side: 'lef
 | `near`, `far`, `gone` | 750, 1500, 1900 | Where agents appear round the focus, and where they go |
 | `trip` | [700, 2400] | How far a trip is, as the crow flies |
 | `per_step` | 2 | At most this many appear each step |
-| `signals` | `{green: 7, clear: 2, walk: 8, hold: 6, flash: 2}` | Seconds each way in is green, the all-red between, the walk once round, how much longer the all-red may wait for people still crossing (for a car still in the junction, twice that), and the walk's end when nobody starts across |
+| `signals` | `{green: 7, least: 2, clear: 2, walk: 8, hold: 6, flash: 2}` | Seconds each way in is green at most, and at least before it ends for want of anyone waiting on it, the all-red between, the walk once round (for crossings that cannot walk with the greens), how much longer the all-red may wait for people still crossing (for a car still in the junction, twice that), and the walk's end when nobody starts across |
 | `indicate` | `{ahead: 1200, within: 900, angle: 40}` | A car's turn signals: a turn is where its way bends more than `angle` degrees within `within` units, and it signals from `ahead` units before it |
 | `looks` | `{head: null, bar: null, strip: null}` | Templates for a light's head, its stop bar and a crossing's walk strip, made by `place` (none drawn when null) |
 | `seed` | 1 | The random choices (where, which trip) |

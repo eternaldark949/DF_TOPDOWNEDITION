@@ -252,7 +252,7 @@ test('a map level keeps its night and its particle systems, and puts the night\'
     e.dispose();
 });
 
-test('the loop draws a map\'s night and particles from its data: covers in drawLooks, then drawNight and drawParticles', async () => {
+test('the loop draws a map\'s night and particles from its data: covers in drawLooks, layered particles, then drawNight and the rest', async () => {
     const { mapLevel } = await import('../lobby/runtime/map-level.mjs');
     const night = { tint: 'rgba(24, 0, 78, 0.72)', scale: 0.4, glare: { reach: 40 }, covers: 30 };
     const rain = { density: 20, height: [30, 30], velocity: [[0, 0], [0, 0], [-60, -60]], look: { shape: 'streak' } };
@@ -260,17 +260,19 @@ test('the loop draws a map\'s night and particles from its data: covers in drawL
     class Place extends mapLevel { mapDefinition() { return { definition: city }; } }
     const e = new gameEngine({ asset_library: createEngineRegistry({ libraries: [] }), schedule_frame: null, render: { create_surface: () => ({}) } }); e.registerLevel('city', Place);
     const render = e.basement.render; await render.setRenderer('recording');
-    const calls = []; for (const name of ['drawLooks', 'drawNight', 'drawParticles']) { const own = render[name].bind(render); render[name] = (...args) => { calls.push([name, args[name === 'drawLooks' ? 1 : 0]]); return own(...args); }; }
+    const calls = []; for (const name of ['drawLooks', 'drawNight', 'drawParticles']) { const own = render[name].bind(render); render[name] = (...args) => { calls.push([name, args[name === 'drawLooks' ? 1 : 0], args[0]?.layered]); return own(...args); }; }
     const level = await e.loadLevel('city'), context = { basement: e.basement };
     e.start(); e.updateState(); calls.length = 0; e.render(1);
-    assert.deepEqual(calls.map(c => c[0]), ['drawLooks', 'drawParticles'], 'by day: the looks and the rain, no night');
+    assert.deepEqual(calls.map(c => c[0]), ['drawLooks', 'drawParticles', 'drawParticles'], 'by day: the looks and the particles, no night');
+    assert.deepEqual(calls.slice(1).map(c => c[2]), [true, false], 'particles with a look layer first (tyre spray under the cars), the rest over everything');
     assert.deepEqual(calls[0][1], { time: e.lobby.played, beat: null }, 'the seconds played, for pulsing looks, and the music\'s beat (none playing)'); assert.ok(e.lobby.played > 0);
     level.setNight(context, true); calls.length = 0; e.render(1);
-    assert.deepEqual(calls.map(c => c[0]), ['drawLooks', 'drawNight', 'drawParticles'], 'at night: the night between them');
-    assert.deepEqual(calls[0][1], { time: e.lobby.played, beat: null, covers: 30 }, 'the looks keep the night\'s covers'); assert.equal(calls[1][1].tint, night.tint); assert.equal(calls[1][1].scale, 0.4); assert.equal(calls[1][1].glare.reach, 40);
-    assert.equal(calls[1][1].amount, 1);
+    assert.deepEqual(calls.map(c => c[0]), ['drawLooks', 'drawParticles', 'drawNight', 'drawParticles'], 'at night: layered particles before the night, so its pass doesn\'t put them over the cars, the rest after');
+    assert.deepEqual([calls[1][2], calls[3][2]], [true, false]);
+    assert.deepEqual(calls[0][1], { time: e.lobby.played, beat: null, covers: 30 }, 'the looks keep the night\'s covers'); assert.equal(calls[2][1].tint, night.tint); assert.equal(calls[2][1].scale, 0.4); assert.equal(calls[2][1].glare.reach, 40);
+    assert.equal(calls[2][1].amount, 1);
     level.night_scale = .3; calls.length = 0; e.render(1);
-    assert.ok(Math.abs(calls[1][1].amount - .3) < 1e-9, 'a game\'s sight thins the dark (night vision)');
+    assert.ok(Math.abs(calls[2][1].amount - .3) < 1e-9, 'a game\'s sight thins the dark (night vision)');
     e.dispose();
 });
 

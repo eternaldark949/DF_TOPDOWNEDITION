@@ -20,7 +20,9 @@ test('a thing\'s lights go where it stands, turned with it, their "$name" colour
  near(b.rotation,Math.PI/2+.5,'a beam turns with it');assert.equal(b.over,true);
  const view=new heightView({camera:[0,0],eye:500});const [,lifted]=entityLights(e,{view});
  const k=view.k(50);near(lifted.position[0],100*k,'leaning, a light with a height is drawn where it leans to');
- assert.equal(lifted.still,false,'a projected light moves with the camera and stays out of the ground tiles');
+ assert.equal(lifted.still,'stamp','a projected light moves with the camera, so it stays out of the ground tiles and is stamped where it leans');
+ const [shaded]=entityLights(world.elements.createEntity({kind:'static',position:[100,200],lights:[{shape:'point',radius:40,height:50,shadows:'static'}]}),{view});
+ assert.equal(shaded.still,false,'a raised light that casts shadows is cut again every frame');
  assert.throws(()=>world.elements.createEntity({kind:'static',position:[0,0],lights:{radius:4}}),/list of light records/);
  const prop=world.elements.createEntity({kind:'static',position:[5,5],data:{emission:{shape:'strip',size:[10,2],position:[1,0],radius:null}}});
  const [strip]=entityLights(prop);assert.equal(strip.shape,'area','a map light\'s strip is an area light');near(strip.position[0],6);

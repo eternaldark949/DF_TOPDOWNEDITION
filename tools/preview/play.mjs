@@ -148,7 +148,7 @@ export async function bootPreview({ libraries, hud }) {
     const person = new humanoid(physics, { template, position: [0, 0], name: 'walker', look: walker_look });
     const base_parts = registry.resolveTemplate(template).components;
     engine.retainEntity(person.entity);
-    let zoom = 3, place = '';
+    let zoom = 2, place = '';   // starts at ZOOMS[2], 1x
     const ATTACK_WALK = .6;   // striking or shooting, it walks this much slower: a shorter, steadier step
     const WALK = 70;   // px/s: a 1.4 m/s walk; holding run walks 1.8 times as fast (2.5 m/s, a brisk walk)
     const TOUCH_PACE = 2.5;
