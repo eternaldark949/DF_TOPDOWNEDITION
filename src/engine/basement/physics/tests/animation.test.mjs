@@ -349,3 +349,11 @@ test('a still chain rests carried whole, wakes when its clip or body moves, save
     stiff.p.rigs.createPhysicalChain(stiff.body,{chain_id:'tail',joints:['a','b','c','tip'],rest:false});
     for(let i=0;i<60;i++)stiff.p.updateState();assert.equal(stiff.p.fetchBody(stiff.p.rigs.getPhysicalChains(stiff.body)[0].segments[0]).getState().active,true,'rest: false never rests');
 });
+
+test('the cycle readout excludes fades and one-shots and wraps the clip clock',()=>{
+    const c=new animationController({definition,clips:[clip,{...clip,clip_id:'once',loop:false}]});
+    assert.equal(c.getCycle(),null);
+    c.play('reach',{fade:.2});c.advance(.1);assert.equal(c.getCycle(),null);
+    advance(c,12);near(c.getCycle().phase,.3);assert.equal(c.getCycle().clip_id,'reach');
+    c.play('once');assert.equal(c.getCycle(),null);
+});

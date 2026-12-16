@@ -155,6 +155,13 @@ export class animationController {
         }
         return out;
     }
+    /** Position within a repeating clip once its transition has finished. */
+    getCycle(layer='base'){
+        const state=this.#layers.get(name(layer));
+        if(!state||state.fade_age<state.fade)return null;
+        const clip=this.#clips.get(state.clip_id);
+        return clip.loop?{clip_id:state.clip_id,phase:(state.time%clip.duration)/clip.duration}:null;
+    }
     getState(){return {paused:this.#paused,layer_order:[...this.#layers.keys()],layers:Object.fromEntries([...this.#layers].map(([key,state])=>[key,clone(state)]))};}
     getSnapshot(){return {format_version:1,definition:this.definition.toJSON(),clips:[...this.#clips.values()].map(clip=>clip.toJSON()),...this.getState(),procedural_pose:clone(this.#overlay),ik_goals:this.getIkGoals()};}
     load(snapshot){

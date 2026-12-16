@@ -98,3 +98,30 @@ test('a picture\'s max_density caps the density it is painted at, however far th
  assert.equal(pictureDensity(d,.8,1),1);assert.equal(pictureDensity(d,2.5,1),1,'capped');assert.equal(pictureDensity(d,5,1),1,'capped, not vector');
  assert.equal(pictureDensity(d,.3,1),.5,'under the cap it follows the view');assert.equal(pictureDensity(d,9,.1),.25,'under the first: the first');
 });
+
+test('distant moving bodies translate the world hull and the projected image independently',async()=>{
+ const {world,view,frame}=await scene(),c=car(world);
+ view.setView({zoom:.5});
+ const at=()=>frame().find(p=>p.solid?.body===c.entity_id);
+ frame();const a=at();assert.equal(a.type,'picture');
+ c.setPosition([20,100]);view.setView({position:[20,300]});
+ const b=at();assert.equal(b.picture.key,a.picture.key);
+ assert.equal(b.picture.matrix[4],20);
+ assert.equal(b.solid.hulls[0][0][0],a.solid.hulls[0][0][0]+20);
+ c.setPosition([30,100]);const d=at();
+ assert.equal(d.picture.key,b.picture.key);assert.ok(d.picture.matrix[4]>30);
+ world.updateBody(c,{rotation:.5});assert.ok(!at().picture?.key.startsWith('body:'));
+});
+
+test('coplanar floors share a tile only when adjacent in paint order',async()=>{
+ const {world,frame,view}=await scene({camera:[250,250],size:100});
+ const steps=Array.from({length:8},(_,i)=>rect(i*80-350,-500,100,1000,'#345'));
+ for(const depth of [0,2])world.elements.createEntity({kind:'static',position:[250,250],look:{layer:-100,depth},
+  components:[{name:'floor',layers:[{layer:0,height:0,thickness:0,steps}]}]});
+ const shown=()=>frame().filter(p=>!p.prepare&&p.picture?.key.startsWith('floor:'));
+ assert.equal(shown().length,1);
+ world.elements.createEntity({kind:'static',position:[250,250],look:{layer:-100,depth:1},
+  components:[{name:'inlay',layers:[{layer:0,height:0,thickness:0,steps:[round]}]}]});
+ assert.equal(shown().length,2,'the inlay stays between them');
+ view.setView({zoom:.25});assert.ok(shown().some(p=>p.picture.bounds[2]>512));
+});

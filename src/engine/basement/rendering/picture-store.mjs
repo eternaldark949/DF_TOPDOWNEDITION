@@ -5,13 +5,38 @@ export function pictureLimit(memory=globalThis.navigator?.deviceMemory){
     return (memory>=4?96:64)*1048576;
 }
 
+export function checkPictureLimit(bytes){
+    if(bytes!==null&&(!Number.isSafeInteger(bytes)||bytes<=0))throw new RangeError('Picture limit must be a positive whole number of bytes or null');
+}
+
+// A build can run lazily, after submission. Associate only builds that actually
+// used a texture's base colour with the tiles they waited for. No global key
+// generation, and no reverse list keeping an evicted picture alive.
+export const pendingPaints=new WeakMap();
+
 // When both are busy, leave three quarters for artwork and one quarter for composited layers.
 // Either can borrow idle space. Never displace visible art to prepare an off-screen tile.
 export class pictureStore {
     #entries=new Map();#bytes=0;#layerBytes=0;#frame=0;#free;#pending=0;#temporary=new Set();
+    #initialLimit;
     constructor(limit,free){
-        this.limit=limit;this.#free=free;
+        this.#initialLimit=this.limit=limit;this.#free=free;
         this.hits=this.builds=this.evictions=this.fallbacks=this.prepared=0;
+    }
+    setLimit(bytes){
+        checkPictureLimit(bytes);
+        this.limit=bytes??this.#initialLimit;
+        // Use the usual eviction order, including the backend's release hook.
+        if(this.#bytes>this.limit)this.reserve(0,false,true);
+    }
+    idleBytes(frames){
+        if(!Number.isSafeInteger(frames)||frames<1)throw new RangeError('Idle frames must be a positive integer');
+        let bytes=0;
+        for(const entry of this.#entries.values()){
+            const last=entry.frame<0?entry.wanted:entry.frame;
+            if(this.#frame-last>=frames)bytes+=entry.bytes;
+        }
+        return bytes;
     }
     beginFrame(){
         this.#frame++;
@@ -25,10 +50,20 @@ export class pictureStore {
     }
     // Prefer the exact density. A sharper neighbour also works for scale-independent paint.
     // A speculative lookup never promotes a tile ahead of the ones actually on screen.
+    #current(id){
+        const entry=this.#entries.get(id);
+        if(entry?.waiting){
+            for(const tile of entry.waiting)if(tile.state==='painted'){
+                this.#remove(entry);
+                return;
+            }
+        }
+        return entry;
+    }
     find(id,key,next,stamp){
-        let entry=this.#entries.get(id);
+        let entry=this.#current(id);
         if(!entry&&next!==undefined){
-            const sharper=this.#entries.get(key+'@'+next);
+            const sharper=this.#current(key+'@'+next);
             if(sharper?.scalable)entry=sharper;
         }
         if(entry&&!stamp&&entry.frame<0)entry.wanted=this.#frame;
@@ -93,7 +128,7 @@ export class pictureStore {
     keep(id,image,bytes,layer,stamp,packets,temporary=false){
         // Device-pixel effects would change size when a sharper picture is scaled down.
         const scalable=!packets.some(p=>p.material_id||p.material?.shadow||p.material?.blur);
-        const entry={id,image,bytes,layer,scalable,frame:stamp?this.#frame:-1,wanted:this.#frame};
+        const entry={id,image,bytes,layer,scalable,waiting:pendingPaints.get(packets),frame:stamp?this.#frame:-1,wanted:this.#frame};
         if(temporary)this.#temporary.add(entry);
         if(!stamp)this.#pending+=bytes;
         this.#entries.set(id,entry);this.#bytes+=bytes;

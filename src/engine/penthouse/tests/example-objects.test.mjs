@@ -99,7 +99,7 @@ test('a distant figure in a textured material is still one pose picture, painted
     assert.equal(first.fill, '#5a4030', 'the base colour, until the texture is painted');
     await render.texturesReady();
     const second = shot();
-    assert.notEqual(second.key, first.key, 'sampled again once the texture is painted');
+    assert.equal(second.key, first.key, 'the same sprite: a backend repaints a picture that was waiting for a texture (pendingPaints), so its key need not change');
     assert.equal(second.fill.type, 'pattern', 'and painted with it');
     render.dispose();
 });

@@ -319,3 +319,18 @@ test('live lights beyond the view skip submission, while a light reaching into t
  assert.equal(parts([lamp(130)]).length,0);
  assert.equal(parts([lamp(119)]).length,2);
 });
+
+test('automatic night tiles follow the light layer density and respect explicit sizes',async()=>{
+ const camera=new cameraSystem({position:[50,50],viewport:{width:100,height:100,pixel_ratio:2}});
+ const render=new renderSystem({physics_system:new physicsSystem(),camera});
+ render.registerRenderer('record',recordingRenderer);await render.setRenderer('record',{surface:null});
+ const width=(zoom,scale,tile_size)=>{
+  camera.setView({zoom});render.beginFrame();
+  render.drawNight({tint:'#001',scale,tile_size,lights:[{position:[50,50],radius:10,still:true}]});
+  render.endFrame();
+  return render.getFrameSnapshot().passes.flatMap(p=>p.packets).find(p=>p.picture).picture.bounds[2];
+ };
+ assert.equal(width(1,.5),256);assert.equal(width(.5,.5),512);
+ assert.equal(width(.5,1),256);assert.equal(width(.5,.5,128),128);
+ render.dispose();
+});

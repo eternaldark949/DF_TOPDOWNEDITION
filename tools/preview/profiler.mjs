@@ -49,9 +49,12 @@ export function previewProfiler(engine) {
         if (state.samples.length > 48) state.samples.shift();
         if (state.expanded) {
             const render = engine.basement.render;
-            if (renderer !== render.renderer_id) cacheSamples.length = 0;
-            renderer = render.renderer_id;
             const cache = render.getPictureStatistics();
+            if (renderer !== render.renderer_id || cacheSamples.at(-1)?.max_bytes !== cache?.max_bytes) {
+                cacheSamples.length = 0;
+                refresh = 0;
+            }
+            renderer = render.renderer_id;
             if (cache) cacheSamples.push(cache);
             if (cacheSamples.length > 30) cacheSamples.shift();
         }
@@ -66,7 +69,7 @@ export function previewProfiler(engine) {
         const report = profiler.summary(30, after);
         state.work = report.count ? report.duration_ms.toFixed(2) : '--';
         state.rows = profilerRows(report.rows);
-        if (cacheSamples.length) state.rows.splice(1, 0, cacheRow(cacheSamples));
+        if (cacheSamples.length) state.rows.splice(1, 0, cacheRow(cacheSamples, engine.basement.render.getIdlePictureBytes(60)));
     };
 }
 
@@ -130,7 +133,7 @@ export function profilerRows(rows) {
 }
 
 // Keep cache counts out of the timing tree. Rate uses displayed requests only.
-function cacheRow(samples) {
+function cacheRow(samples, idle) {
     const { bytes, max_bytes, pictures, layer_bytes } = samples.at(-1);
     const sum = key => samples.reduce((n, sample) => n + sample[key], 0);
     const hits = sum('hits'), builds = sum('builds'), prepared = sum('prepared'), fallback = sum('fallbacks');
@@ -138,10 +141,11 @@ function cacheRow(samples) {
     const row = (id, label, text, value) => ({ id: 'cache.' + id, label, text: String(text), value });
     const perFrame = (key, label, count) => row(key, label, (count / samples.length).toFixed(1), count / Math.max(1, draws));
     return {
-        id: 'cache', label: 'Picture cache', text: draws ? Math.round(100 * hits / draws) + '%' : '—',
+        id: 'cache', label: 'Picture cache hits', text: draws ? Math.round(100 * hits / draws) + '%' : '—',
         value: draws ? hits / draws : 0,
         children: [
             row('memory', 'MiB of ' + Math.round(max_bytes / 1048576), (bytes / 1048576).toFixed(1), bytes / max_bytes),
+            row('idle', 'Idle MiB (60f)', idle == null ? '—' : (idle / 1048576).toFixed(1), idle / max_bytes),
             row('layers', 'Layer MiB', (layer_bytes / 1048576).toFixed(1), layer_bytes / max_bytes),
             row('pictures', 'Stored pictures', pictures, bytes / max_bytes),
             perFrame('hits', 'Hits / frame', hits),

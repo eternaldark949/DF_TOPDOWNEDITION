@@ -374,17 +374,18 @@ function stampable(components,source){
 /**
  * A rigid body's (`look.solid_body`: a car) fingerprint for a stamp of its whole look: all that its parts are drawn
  * from but the camera and the screen (where it stands, its scale, its look, the height view's eye and lean, the
- * night, the weather, which conditional layers show and `extra`), with `components` and `steps` to check by identity.
+ * night, the weather, which conditional layers show), with `components` and `steps` to check by identity.
+ * With translate, position is handled by the projection error test.
  * Null when it cannot be stamped whole: not a solid body, hidden, on a bone, pulsing, a live mesh or a dressed facade.
  */
-export function bodyFingerprint(entity,source,blend,{eye,lean,shines=false,covers=null,weather=null,extra=''}={}){
+export function bodyFingerprint(entity,source,blend,{eye,lean,shines=false,covers=null,weather=null,translate=false}={}){
     const look=entity.get('look',{});if(look.solid_body!==true||look.visible===false)return null;
     const components=entity.get('components')??[];if(!components.length||!stampable(components,source))return null;
     const pose=entity.getRenderState(blend),shown=[],steps=[];
     for(const c of components)for(const layer of c.layers){steps.push(layerSteps(layer,source));if(layer.shown_when)shown.push(shownNow(entity,layer.shown_when)?1:0);}
     const amounts=weather?coverAmounts(weather.cover):null;
-    const key=[pose.position[0],pose.position[1],pose.rotation,pose.elevation??0,...(entity.world_scale??[1,1,1]),JSON.stringify(look),eye,lean,
-        shines?1:0,covers??'',amounts?coverKey(amounts):'',weather?.tops?JSON.stringify(weather.tops):'',shown.join(''),extra].join('|');
+    const key=[translate?'':pose.position[0],translate?'':pose.position[1],pose.rotation,pose.elevation??0,...(entity.world_scale??[1,1,1]),JSON.stringify(look),eye,lean,
+        shines?1:0,covers??'',amounts?coverKey(amounts):'',weather?.tops?JSON.stringify(weather.tops):'',shown.join('')].join('|');
     return {key,components,steps};
 }
 /**
@@ -446,15 +447,15 @@ function floorOf(packets){
  * that the screen's world `bounds` {left, top, right, bottom} show, each grown by `margin` world units: [{key, bounds}],
  * a tile being the FLOOR_TILE square of the world's grid it stands in and a unit round it, cut to the floor's box.
  */
-export function floorTiles(floor,bounds,camera,margin=0){
+export function floorTiles(floor,bounds,camera,margin=0,size=FLOOR_TILE){
     // the screen's box, taken back from the plane of the floor's top to the floor's own units: p = c + (q - c) / k
     const [cx,cy]=camera,k=floor.k,l=cx+(bounds.left-cx)/k-margin,t=cy+(bounds.top-cy)/k-margin,r=cx+(bounds.right-cx)/k+margin,b=cy+(bounds.bottom-cy)/k+margin;
     const [x0,y0,x1,y1]=floor.box,out=[];
-    const i0=Math.floor(Math.max(l,x0)/FLOOR_TILE),i1=Math.floor(Math.min(r,x1)/FLOOR_TILE),j0=Math.floor(Math.max(t,y0)/FLOOR_TILE),j1=Math.floor(Math.min(b,y1)/FLOOR_TILE);
+    const i0=Math.floor(Math.max(l,x0)/size),i1=Math.floor(Math.min(r,x1)/size),j0=Math.floor(Math.max(t,y0)/size),j1=Math.floor(Math.min(b,y1)/size);
     for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
         // (a world unit past each side: neighbours overlap, so no hairline shows where two tiles' smoothed edges meet)
-        const a=Math.max(x0,i*FLOOR_TILE-1),c=Math.max(y0,j*FLOOR_TILE-1),w=Math.min(x1,(i+1)*FLOOR_TILE+1)-a,h=Math.min(y1,(j+1)*FLOOR_TILE+1)-c;
-        if(w>0&&h>0)out.push({key:`${floor.key}:${i},${j}`,bounds:[a,c,w,h]});
+        const a=Math.max(x0,i*size-1),c=Math.max(y0,j*size-1),w=Math.min(x1,(i+1)*size+1)-a,h=Math.min(y1,(j+1)*size+1)-c;
+        if(w>0&&h>0)out.push({key:`${floor.key}:${size}:${i},${j}`,cell:`${size}:${i},${j}`,bounds:[a,c,w,h]});
     }
     return out;
 }

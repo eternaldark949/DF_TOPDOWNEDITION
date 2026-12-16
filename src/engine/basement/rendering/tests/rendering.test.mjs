@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cameraSystem,renderSystem,renderFrame,canvasRenderer,pictureCache} from '../index.mjs';
+import {retainPath} from '../packets.mjs';
 import {physicsSystem} from '../../physics/index.mjs';
 
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,`${a} != ${b}`);
@@ -67,6 +68,22 @@ test('reused path commands copy the current coordinates and trim a longer comman
   assert.throws(()=>frame.submit({...rect(),clips:[{geometry:path([bad])}]}),/path command|path coordinate/);
  }
  frame.abort();
+});
+
+test('a retained silhouette survives reuse of its shape and clip slots',()=>{
+ const frame=new renderFrame(),camera=view().getView();
+ const input={type:'path',commands:[['move',1,2],['line',3,4]]},mask=retainPath(input);
+ const draw=geometry=>{
+  frame.begin(camera);frame.submit({...rect(),geometry,clips:[{geometry}]});
+  return frame.finish().passes[0].packets[0];
+ };
+ const saved=draw(mask);
+ assert.equal(saved.geometry,mask);assert.equal(saved.clips[0].geometry,mask);
+ input.commands[0][1]=20;
+ const live=draw(input);
+ assert.equal(live.geometry.commands[0][1],20);assert.equal(live.clips[0].geometry.commands[0][1],20);
+ assert.equal(mask.commands[0][1],1);assert.ok(Object.isFrozen(mask.commands[0]));
+ assert.throws(()=>retainPath({type:'path',commands:[['move',1,NaN]]}),/path coordinate/);
 });
 
 test('ordered target passes create continuation barriers and reject unclosed nesting',()=>{
@@ -499,4 +516,128 @@ test('a temporary pose cannot exhaust the time slice for reusable scenery',()=>{
  const draw=(key,temporary)=>cache.draw(tracked().ctx,{key,temporary,bounds:[0,0,20,20]},()=>{clock+=4;return [rect()];});
  cache.beginFrame();assert.equal(draw('pose',true),'paint');assert.equal(draw('another',true),'vector');
  assert.equal(draw('street',false),'paint');assert.equal(draw('building',false),'vector');
+});
+
+test('a newly painted texture refreshes only pictures that used its base colour, even offscreen',async()=>{
+ const texture={kind:'texture',size:[4,4],base:'#222',steps:[{shape:'rectangle',width:4,height:4,fill:'#123'}]};
+ const world=new physicsSystem({asset_library:{getResource:()=>texture,resolveTemplate:(id,p)=>structuredClone(p)}});
+ const camera=view(),render=new renderSystem({physics_system:world,camera});
+ let patterns=0;
+ class Canvas extends canvasRenderer{constructor(){super({pictures:{budget_ms:Infinity},create_surface:(width,height)=>{
+  const s=Object.assign(tracked(),{width,height});
+  s.ctx.createPattern=()=>{patterns++;return {setTransform(){}};};return s;
+ }});}}
+ render.registerRenderer('canvas',Canvas);await render.setRenderer('canvas',{surface:tracked()});render.setHeightView({eye:900});
+ for(const [x,fill] of [[40,'#fff'],[60,{type:'pattern',texture:'art:cloth'}]]){
+  world.elements.createEntity({kind:'static',position:[x,50],components:[
+   {name:'hat',layers:[{height:0,thickness:0,layer:0,steps:[{shape:'circle',radius:5,fill}]}]}
+  ]});
+ }
+ const shot=()=>{render.beginFrame();render.drawLooks();render.endFrame();return render.getPictureStatistics();};
+ assert.equal(shot().builds,2);
+ await render.texturesReady();camera.setView({position:[500,500]});shot();
+ camera.setView({position:[50,50]});const ready=shot();
+ assert.equal(ready.builds,1);assert.equal(ready.hits,1);assert.ok(patterns>0);
+ render.resolvePaint({type:'pattern',texture:'art:boot'});
+ shot();await render.texturesReady();
+ const next=shot();assert.equal(next.hits,2);assert.equal(next.builds,0);
+ render.dispose();
+});
+
+test('frame capacity releases a one-off bake after two small frames',()=>{
+ const frame=new renderFrame(),draw=n=>{frame.begin(view().getView());for(let i=0;i<n;i++)frame.submit(rect());frame.finish();};
+ draw(1500);draw(2);draw(1500);assert.equal(frame.getStatistics().packet_capacity,1500);
+ draw(2);draw(3);draw(1);assert.equal(frame.getStatistics().packet_capacity,3);
+});
+
+test('a recurring pose reuses its clip phase and resets on a costume or animation change',async()=>{
+ const {world,camera,render}=fixture();
+ render.setHeightView({eye:1000});render.registerRenderer('poses',Capture);await render.setRenderer('poses',{surface:{}});
+ camera.setView({zoom:.5});
+ const look={pose_picture:{near:20,zoom:.8,rate:12,radius:30,frames:12}};
+ const e=world.elements.createEntity({kind:'character',position:[90,50],look,components:[
+  {name:'cap',layers:[{layer:0,height:10,thickness:0,steps:[{shape:'circle',radius:3,fill:'#fff'}]}]}
+ ]});
+ const rig=world.rigs.createRig(e,{definition:{rig_id:'head',joints:[{name:'root'}]},
+  clips:['walk','idle'].map(clip_id=>({clip_id,duration:1,loop:true,tracks:[]}))});
+ rig.play('walk');
+ const shot=t=>{
+  rig.seek(t);render.beginFrame();render.drawLooks(1,{time:t});render.endFrame();
+  return render.getFrameSnapshot().passes[0].packets[0].picture;
+ };
+ const first=shot(.1);
+ assert.equal(first.eager,true);   // a sprite (the shared walker sprites took the place of replay samples)
+ assert.notEqual(shot(.6).key,first.key);
+ assert.equal(shot(1.1).key,first.key);
+ rig.play('idle');assert.notEqual(shot(2.1).key,first.key);
+ rig.play('walk');e.set('look',{...look,values:{hat:'#123'}});
+ assert.notEqual(shot(3.1).key,first.key);
+ render.dispose();
+});
+
+test('a busy Canvas frame can borrow a lower density tile and upgrades it when the budget returns',()=>{
+ let clock=0;const cache=new pictureCache({budget_ms:1,now:()=>clock,create_surface:(w,h)=>Object.assign(tracked(),{width:w,height:h})});
+ const ctx=tracked().ctx,bounds=[0,0,20,20],build=()=>{clock+=2;return [rect()];};
+ const tile={bounds,source:bounds,key:'floor'};
+ cache.beginFrame();ctx.setTransform(.5,0,0,.5,0,0);assert.equal(cache.draw(ctx,tile,build),'paint');
+ ctx.setTransform(1,0,0,1,0,0);assert.equal(cache.draw(ctx,tile,build),'stamp');
+ cache.beginFrame();assert.equal(cache.draw(ctx,tile,build),'paint');
+});
+
+test('small replay pictures can finish a bounded batch without spending the scenery budget',()=>{
+ let clock=0;const cache=new pictureCache({budget_ms:1,now:()=>clock,create_surface:(w,h)=>Object.assign(tracked(),{width:w,height:h})});
+ const draw=(key,replay=true)=>cache.draw(tracked().ctx,{key,replay,bounds:[0,0,20,20]},()=>{clock+=2;return [rect()];});
+ cache.beginFrame();for(let i=0;i<5;i++)assert.equal(draw('loop'+i),'paint');
+ assert.equal(draw('sixth'),'vector');assert.equal(draw('ground',false),'paint');
+});
+
+test('visible layers get a bounded share after ground painting, without extending preloads',()=>{
+ let clock=0;
+ const cache=new pictureCache({budget_ms:4,now:()=>clock,create_surface:(w,h)=>Object.assign(tracked(),{width:w,height:h})});
+ const draw=(key,layer,stamp=true,cost=1)=>cache.draw(tracked().ctx,{key,layer,stamp,bounds:[0,0,20,20]},()=>{clock+=cost;return [rect()];});
+ cache.beginFrame();
+ assert.equal(draw('street',false,true,5),'paint');
+ assert.equal(draw('ahead',true,false),'later');
+ assert.equal(draw('dark',true),'paint');assert.equal(draw('glow',true),'paint');
+ assert.equal(draw('another',true),'vector');
+ cache.beginFrame();assert.equal(draw('another',true),'paint');
+ assert.equal(draw('more',false,true,3),'paint');
+ assert.equal(draw('next',true),'paint');assert.equal(draw('extra',true),'vector');
+});
+
+test('a live limit keeps hot pictures on growth, frees excess on reduction and samples idle memory on demand',()=>{
+ const surfaces=[],ctx=tracked().ctx;
+ const cache=new pictureCache({max_bytes:800,budget_ms:Infinity,create_surface:(width,height)=>{
+  const result=Object.assign(tracked(),{width,height});surfaces.push(result);return result;
+ }});
+ const draw=(key,stamp=true)=>cache.draw(ctx,{key,stamp,bounds:[0,0,10,10]},()=>[rect()]);
+ cache.beginFrame();draw('old');draw('hot');
+ cache.setLimit(1600);assert.equal(cache.statistics.bytes,800);
+ assert.equal(draw('hot'),'stamp');assert.equal(draw('ahead',false),'paint');
+ for(let i=0;i<60;i++){cache.beginFrame();draw('hot');}
+ assert.equal(cache.idleBytes(60),800);
+ assert.equal(cache.idleBytes(61),0);
+ assert.equal(draw('ahead',false),'kept');assert.equal(cache.idleBytes(60),400);
+ cache.setLimit(400);
+ assert.equal(cache.statistics.bytes,400);assert.equal(cache.statistics.pictures,1);
+ assert.equal(surfaces[0].width,0);assert.equal(surfaces[2].width,0);
+ assert.equal(draw('hot'),'stamp');assert.equal(cache.idleBytes(1),0);
+ cache.setLimit(null);assert.equal(cache.statistics.max_bytes,800);
+ for(const limit of [0,-1,NaN,Infinity,1.5,'64'])assert.throws(()=>cache.setLimit(limit),/limit/);
+ assert.equal(cache.statistics.max_bytes,800);assert.throws(()=>cache.idleBytes(0),/frames/);
+});
+
+test('the chosen limit follows renderer switches and auto restores each original limit',async()=>{
+ const {render}=fixture();
+ class Other extends canvasRenderer{constructor(){super({pictures:{max_bytes:8192}});}}
+ render.registerRenderer('first',canvasRenderer);render.registerRenderer('other',Other);
+ render.setPictureLimit(4096);
+ await render.setRenderer('first',{surface:surface()});
+ assert.equal(render.getPictureStatistics().max_bytes,4096);
+ render.beginFrame();assert.throws(()=>render.setPictureLimit(1),/between frames/);render.abortFrame();
+ await render.setRenderer('other',{surface:surface()});
+ assert.equal(render.getPictureStatistics().max_bytes,4096);
+ render.setPictureLimit(null);assert.equal(render.getPictureStatistics().max_bytes,8192);
+ assert.equal(render.getIdlePictureBytes(),0);
+ render.dispose();
 });
