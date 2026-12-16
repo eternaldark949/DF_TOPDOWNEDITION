@@ -5,7 +5,8 @@
 // decide (go, wait, turn round for a new trip) and move. A car hands its trip to the traffic controller, which
 // follows the car ahead on its lanes and stops at red lights and at crosswalks in use; someone on foot walks the
 // pavements and crosses where the lights let them, holding the crosswalk while they are on it. The junctions' lights
-// cycle through their phases with a clear (every light red) between, and once round a walk, every light red, for those on foot. Agents appear out of sight round the focus and
+// cycle through their phases with a clear (every light red) between; those on foot cross with the greens that send no car
+// straight over their crossing (and a walk, every light red, once round where a crossing has none). Agents appear out of sight round the focus and
 // go once they are far behind it. It knows nothing of the game: the game makes each agent (`spawn`) and takes it
 // away (`remove`).
 
@@ -13,7 +14,8 @@
 export const AGENT_PROFILE = Object.freeze({
     network: 'car',          // the lane profile it uses: car agents drive (traffic), any other walks
     count: 10,               // how many round the focus
-    speed: 150,              // units a second
+    speed: 150,              // units a second, or [slowest, fastest]: each one made picks its own pace between them
+    crossing: 1,             // on foot, how much faster it goes on a crossing than on the pavement
     gap: 12,                 // kept to whatever is ahead in its lane
     spacing: 90,             // no two are made closer than this
     spread: 18,              // on foot, how far to the right of the way each keeps (up to)
@@ -30,7 +32,7 @@ export const AGENTS = Object.freeze({
     gone: 1900,              // and go once further than this
     trip: [700, 2400],       // how far a trip is, as the crow flies
     per_step: 2,             // at most this many appear each step
-    signals: Object.freeze({ green: 7, clear: 2, walk: 8, hold: 6, flash: 2 }),   // seconds each way in is green, the all-red between, the walk (every way red) once round, how much longer the all-red may hold while the junction or its crossings are still in use, and the end of the walk when nobody starts across
+    signals: Object.freeze({ green: 7, clear: 2, walk: 8, hold: 6, flash: 2 }),   // seconds each way in is green, the all-red between, the walk (every way red) once round where a crossing has no green to walk with, how much longer the all-red may hold while the junction or its crossings are still in use, and the least time a walk light flashes (nobody starts across)
     indicate: Object.freeze({ ahead: 1200, within: 900, angle: 40 }),   // a car's turn signals: on from `ahead` units before a turn to its end, a turn being where its way bends more than `angle` degrees within `within` units; it sets `turning_left` or `turning_right` on the car, which its look's layers' `shown_when` read
     looks: Object.freeze({ head: null, bar: null, strip: null }),   // what the lights look like: templates for a light's head, its stop bar and a crossing's walk strips (none drawn when null)
     seed: 1
@@ -69,13 +71,16 @@ export function readAgents(record, where = 'agents') {
         if (!plain(p)) throw new TypeError(`${where}.profiles.${name} is a profile`);
         for (const key of Object.keys(p)) if (!Object.hasOwn(AGENT_PROFILE, key)) throw new TypeError(`${where}.profiles.${name}: unknown field ${key} (one of ${Object.keys(AGENT_PROFILE).join(', ')})`);
         if (p.avoid !== undefined && typeof p.avoid !== 'boolean') throw new TypeError(`${where}.profiles.${name}.avoid is true or false`);
-        for (const key of ['count', 'speed', 'gap', 'spacing', 'spread', 'look_ahead', 'room']) if (p[key] !== undefined && !(Number.isFinite(p[key]) && p[key] >= 0)) throw new TypeError(`${where}.profiles.${name}.${key} is a number (>= 0)`);
+        if (Array.isArray(p.speed) ? !(p.speed.length === 2 && p.speed.every(v => Number.isFinite(v) && v >= 0) && p.speed[0] <= p.speed[1]) : p.speed !== undefined && !(Number.isFinite(p.speed) && p.speed >= 0)) throw new TypeError(`${where}.profiles.${name}.speed is units a second (>= 0), or [slowest, fastest]`);
+        if (p.crossing !== undefined && !(Number.isFinite(p.crossing) && p.crossing >= 1)) throw new TypeError(`${where}.profiles.${name}.crossing is how many times faster on a crossing (>= 1)`);
+        for (const key of ['count', 'gap', 'spacing', 'spread', 'look_ahead', 'room']) if (p[key] !== undefined && !(Number.isFinite(p[key]) && p[key] >= 0)) throw new TypeError(`${where}.profiles.${name}.${key} is a number (>= 0)`);
         if (p.looks !== undefined && p.looks !== null && !(Array.isArray(p.looks) && p.looks.every(plain))) throw new TypeError(`${where}.profiles.${name}.looks is a list of look values`);
     }
     return record;
 }
 const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 const random = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const slowest = speed => Array.isArray(speed) ? speed[0] : speed;
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const inside = (p, v, margin) => v && p[0] > v[0] - margin && p[0] < v[2] + margin && p[1] > v[1] - margin && p[1] < v[3] + margin;
 const GRID_CARS = Object.freeze({ groups: 4, skip: 0, loose: false, instances: false });
@@ -91,6 +96,13 @@ const BIG = 160;                       // wider than this both ways: a building 
 const QUEUE_ROWS = 2;                  // leave the pavement behind the queue open
 const CHECK_EVERY = .75;               // seconds between progress checks
 const KEEP = Object.freeze({ angle: 0, pace: 1 });
+const ASIDE = .5;     // the longest one standing in the way of someone coming off a crossing steps aside for (seconds), just far enough to be out of the way, and how long it then stands there once nobody more comes by
+const GIVE_WAY = 2;                    // seconds a car waits on a green for people on a crossing before nobody more starts across
+const LANDING = 60;                    // how far past a crossing's far end one coming off it still walks on through those standing
+const AVOID_FOR = 30;                  // seconds one who turned back from a crossing plans no trip over it
+const GIVE_WAY_MOST = 60;             // the longest cars waiting keep people from starting across (more than a round of the lights)
+const GIVE_WAY_REACH = 400;            // how far before its light a car still counts as waiting at it
+const WAITING = 5;                     // a car slower than this is waiting
 const base = id => id.endsWith(':reverse') ? id.slice(0, -8) : id;
 
 /**
@@ -102,8 +114,8 @@ const base = id => id.endsWith(':reverse') ? id.slice(0, -8) : id;
  */
 export class agentSystem {
     #physics; #net; #lanes = new Map(); #crossing = new Map(); #signals = new Map(); #light = new Map(); #junctions; #junction = new Map(); #spawn; #remove; #placeLook;
-    #kerbReach = 0; #carOn = new Map(); #looks_in = 0; #looking = new Set();
-    #boxes = []; #near = []; #hits = []; #outlines = new WeakMap(); #pool = new Map(); #agents = []; #time = 0; #serial = 0; #rand; #stats = { made: 0, gone: 0, released: 0, trips: 0, diversions: 0, no_route: 0, ms: 0 };
+    #kerbReach = 0; #carOn = new Map(); #flash = new Map(); #givesWay = new Map(); #looks_in = 0; #looking = new Set();
+    #boxes = []; #near = []; #hits = []; #outlines = new WeakMap(); #walker = new WeakMap(); #pool = new Map(); #agents = []; #time = 0; #serial = 0; #rand; #stats = { made: 0, gone: 0, released: 0, trips: 0, diversions: 0, no_route: 0, ms: 0 };
     constructor(physics, { network, profiles = {}, spawn, remove = null, place = null, ...settings } = {}) {
         if (!physics?.navigation?.roads || !physics.traffic) throw new TypeError('agentSystem needs a physicsSystem with navigation and traffic');
         if (!network?.lanes) throw new TypeError('agentSystem needs a street network (streetNetwork)');
@@ -135,14 +147,34 @@ export class agentSystem {
             const a = nodes.get(l.from), b = nodes.get(l.to), points = [a, ...l.points, b];
             for (const p of l.profiles) { if (!this.#pool.has(p)) this.#pool.set(p, []); this.#pool.get(p).push({ lane: l, points }); }
         }
-        // The lights: each junction's phases in turn (a green for each way in, then the walk), each followed by the
-        // all-red clear; junctions start at their own point of the round.
-        const { green, clear, walk } = this.settings.signals;
+        // The lights: each junction's phases in turn (a green for each way in), each followed by the all-red clear;
+        // junctions start at their own point of the round. Those on foot cross with the greens their crossing walks
+        // with (`walks_with`: no car goes straight over it, and those turning across it give way), and the greens that
+        // let the same crossings walk come one after the other, so they walk through both and the clear between. A
+        // crossing walks while there is time left to get across before a car may come over it (at the slowest walker's
+        // pace), then flashes. One whose greens leave no such time crosses in the walk, every way red, once round.
+        const { green, clear, walk, flash } = this.settings.signals;
+        const foot = Math.min(Infinity, ...Object.values(this.profiles).filter(p => p.network !== 'car' && slowest(p.speed) > 0).map(p => slowest(p.speed) * (p.crossing ?? 1)));
+        for (const c of network.crossings) {
+            const l = this.#lanes.get(c.lane_id), p = l && nodes.get(l.from), q = l && nodes.get(l.to);
+            this.#flash.set(c.walkway_id, Math.max(flash, p && q && foot < Infinity ? dist(p, q) / foot : 0));
+        }
         this.#junctions = network.junctions.map(j => {
-            const spans = [...j.phases.map(ids => ({ ids, seconds: green, walk: false })), ...(walk > 0 ? [{ ids: [], seconds: walk, walk: true }] : [])];
+            const mine = network.crossings.filter(c => c.junctions?.includes(j.junction_id));
+            const walks = j.phases.map(ids => mine.filter(c => c.walks_with?.some(id => ids.includes(id))).map(c => c.walkway_id).sort().join());
+            const order = [...new Set(walks)].flatMap(w => [...j.phases.keys()].filter(k => walks[k] === w));
+            const spans = order.map(k => ({ ids: j.phases[k], seconds: green, walk: false })), walk_in = new Map(), alone = new Set();
+            for (const c of mine) {
+                const set = new Set(spans.flatMap((s, k) => c.walks_with?.some(id => s.ids.includes(id)) ? [k] : []));
+                // its longest run of greens (one after the other, round), and the clears between them
+                let run = 0;
+                for (const k of set) { let r = spans[k].seconds; for (let m = 1; m < spans.length && set.has((k + m) % spans.length); m++) r += clear + spans[(k + m) % spans.length].seconds; run = Math.max(run, r); }
+                if (run > this.#flash.get(c.walkway_id)) walk_in.set(c.walkway_id, set); else alone.add(c.walkway_id);
+            }
+            if (walk > 0 && alone.size) spans.push({ ids: [], seconds: walk, walk: true });
             let t = (hash(j.junction_id) % 1000) / 1000 * spans.reduce((s, p) => s + p.seconds + clear, 0), i = 0, clearing = false;
             for (;;) { if (t < spans[i].seconds) break; t -= spans[i].seconds; if (t < clear) { clearing = true; break; } t -= clear; i = (i + 1) % spans.length; }
-            const rec = { id: j.junction_id, position: j.position, area: j.area ?? null, outline: j.outline ?? null, spans, i, t, clearing, crossings: [], signals: [], looks: null };
+            const rec = { id: j.junction_id, position: j.position, area: j.area ?? null, outline: j.outline ?? null, spans, walk_in, alone, i, t, clearing, crossings: [], signals: [], looks: null };
             this.#junction.set(rec.id, rec); return rec;
         });
         for (const c of network.crossings) for (const id of c.junctions ?? []) this.#junction.get(id)?.crossings.push(c);
@@ -161,15 +193,28 @@ export class agentSystem {
     }
     #walkLight(c) {
         let out = 'walk';
-        for (const id of c.junctions ?? []) { const j = this.#junction.get(id); if (!j) continue; const w = this.#junctionWalk(j); if (w === 'wait') return 'wait'; if (w === 'flash') out = 'flash'; }
+        for (const id of c.junctions ?? []) { const j = this.#junction.get(id); if (!j) continue; const w = this.#junctionWalk(j, c); if (w === 'wait') return 'wait'; if (w === 'flash') out = 'flash'; }
         return out;
     }
-    #junctionWalk(j) { const s = j.spans[j.i]; return !s.walk || j.clearing ? 'wait' : s.seconds - j.t <= this.settings.signals.flash ? 'flash' : 'walk'; }
+    /**
+     * A crossing's walk at one junction: through the greens it walks with and the clears between them, flashing once
+     * less is left than it takes to get across; or, for one that has none, in the walk, its last `flash` seconds flashing.
+     */
+    #junctionWalk(j, c) {
+        const s = j.spans[j.i], n = j.spans.length, set = j.walk_in.get(c.walkway_id), { clear, flash } = this.settings.signals;
+        if (s.walk) return j.clearing || !j.alone.has(c.walkway_id) ? 'wait' : s.seconds - j.t <= flash ? 'flash' : 'walk';
+        if (!set) return 'wait';
+        let k, left;
+        if (j.clearing) { if (!set.has(j.i) || !set.has((j.i + 1) % n)) return 'wait'; k = (j.i + 1) % n; left = Math.max(0, clear - j.t) + j.spans[k].seconds; }
+        else { if (!set.has(j.i)) return 'wait'; k = j.i; left = s.seconds - j.t; }
+        for (let m = 1; m < n && set.has((k + 1) % n); m++) { k = (k + 1) % n; left += clear + j.spans[k].seconds; }
+        return left <= this.#flash.get(c.walkway_id) ? 'flash' : 'walk';
+    }
     /**
      * Each junction's lights move on: a green or the walk runs its seconds, then every light is red for `clear`
      * seconds, and longer while a car is still in the junction (its outline; up to `2 * hold` more, so a car held
-     * there never stops the lights) or (up to `hold` more) anyone is still on its crossings, so the next way in or the
-     * walk never starts into them.
+     * there never stops the lights) or (up to `hold` more) anyone is still on a crossing the next green sends cars
+     * over, so it never starts into them.
      */
     #lights(seconds) {
         const { clear, hold } = this.settings.signals;
@@ -180,10 +225,11 @@ export class agentSystem {
             this.#show(j);
         }
     }
-    /** Nobody on the junction's crossings. */
+    /** Nobody on the junction's crossings that the next green sends cars over. */
     #crossingsClear(j) {
-        const traffic = this.#physics.traffic;
-        for (const c of j.crossings) if (traffic.getWalkway(c.walkway_id).length) return false;
+        const traffic = this.#physics.traffic, next = (j.i + 1) % j.spans.length;
+        if (j.spans[next].walk) return true;
+        for (const c of j.crossings) if (!j.walk_in.get(c.walkway_id)?.has(next) && traffic.getWalkway(c.walkway_id).length) return false;
         return true;
     }
     /**
@@ -214,9 +260,10 @@ export class agentSystem {
         }
         kept.set(key, shape); return shape;
     }
-    /** May someone on foot start across `c` now: its walk light walks and no car is on it (asked once a step). */
+    /** May someone on foot start across `c` now: its walk light walks, no car is on it and none has waited long on a green for it (asked once a step). */
     #mayCross(c) {
         if (this.#walkLight(c) !== 'walk') return false;
+        if (this.#time - (this.#givesWay.get(c.walkway_id)?.since ?? Infinity) >= GIVE_WAY) return false;
         let on = this.#carOn.get(c.walkway_id); if (on === undefined) this.#carOn.set(c.walkway_id, on = this.#carIn(c.area ? c : { area: { left: 0, top: 0, right: 0, bottom: 0 } }, 2));
         return !on;
     }
@@ -228,7 +275,7 @@ export class agentSystem {
             if (this.#signals.get(id) !== go) { this.#signals.set(id, go); this.#physics.traffic.setSignal(id, go); }
             if (this.#light.get(id) !== light) { this.#light.set(id, light); for (const l of j.looks ?? []) if (l.signal_id === id) this.#lookShows(l); }
         }
-        const walk = this.#junctionWalk(j);
+        let walk = ''; for (const c of j.crossings) walk += this.#junctionWalk(j, c)[0];
         if (j.walk !== walk) { j.walk = walk; for (const l of j.looks ?? []) if (l.walkway_id) this.#lookShows(l); }
     }
     /** A look's properties from its light: a head's or a bar's `go`, `amber` and `red`, a walk strip's `walk`, `flash` and `wait` (one of them set). */
@@ -259,6 +306,7 @@ export class agentSystem {
     updateState(seconds, { focus, view = null } = {}) {
         const t0 = performance.now();
         this.#time += seconds; this.#carOn.clear(); this.#lights(seconds);
+        for (const [id, w] of this.#givesWay) if (w.seen < this.#time - seconds - 1e-9) this.#givesWay.delete(id);   // (no car waited on it last step)
         if (focus && !(this.#looks_in-- > 0)) { this.#looks_in = LOOKS_EVERY - 1; this.#placeLooks(focus); }
         if (focus) {
             // Those far behind go; the rest sense, decide and move.
@@ -308,8 +356,8 @@ export class agentSystem {
     #make(name, profile, focus, view, anywhere = false) {
         const at = this.#place(profile, focus, view, anywhere); if (!at) return false;
         const handle = this.#spawn(name, profile, { position: at.position, rotation: at.rotation }); if (!handle) return false;
-        const entity = handle.entity ?? handle, a = { id: ++this.#serial, name, profile, handle, entity, car: profile.network === 'car', side: 4 + this.#rand() * profile.spread, sense_in: Math.floor(this.#rand() * SENSE_EVERY), steer: KEEP, focus, state: 'new', route_id: null, way: null, step: 0, on: null, spot: null };
-        this.#agents.push(a); this.#stats.made++;
+        const entity = handle.entity ?? handle, a = { id: ++this.#serial, name, profile, handle, entity, car: profile.network === 'car', speed: Array.isArray(profile.speed) ? profile.speed[0] + this.#rand() * (profile.speed[1] - profile.speed[0]) : profile.speed, side: 4 + this.#rand() * profile.spread, sense_in: Math.floor(this.#rand() * SENSE_EVERY), steer: KEEP, focus, state: 'new', route_id: null, way: null, step: 0, on: null, spot: null };
+        this.#agents.push(a); this.#stats.made++; if (!a.car && a.entity.body) this.#walker.set(a.entity.body, a);
         if (!this.#trip(a, focus)) { this.#take(a); return false; }
         return true;
     }
@@ -335,11 +383,18 @@ export class agentSystem {
         if (this.#remove) this.#remove(a.handle); else if (a.handle.remove) a.handle.remove(); else a.entity.destroy?.();
         this.#agents.splice(this.#agents.indexOf(a), 1); this.#stats.gone++;
     }
-    /** A new trip from where it stands to somewhere a trip away, still round the focus. */
-    #trip(a, focus) {
+    /**
+     * A new trip from where it stands to somewhere a trip away, still round the focus. With `strict`, only a trip
+     * that keeps off the crossing it is avoiding (and none if there is no such trip).
+     */
+    #trip(a, focus, strict = false) {
         const roads = this.#physics.navigation.roads, profile = a.profile, from = [...a.entity.position], [lo, hi] = this.settings.trip;
         const pool = this.#pool.get(profile.network) ?? [];
-        for (let tries = 0, searches = 0; tries < 60 && searches < 3; tries++) {
+        // One who just turned back from a crossing goes somewhere that doesn't take them back over it for a while
+        // (else the next trip often leads straight back to the crowd they left).
+        const avoid = !a.car && a.avoid && this.#time < a.avoid.until ? a.avoid.lane_id : null;
+        let fallback = null;
+        for (let tries = 0, searches = 0; tries < 60 && searches < (avoid ? 5 : 3); tries++) {
             const { points } = pool[Math.floor(this.#rand() * pool.length)];
             // A walker may finish a trip part way along a block. Keep endpoints as candidates
             // too, so short pavements can still satisfy the minimum trip distance.
@@ -353,9 +408,12 @@ export class agentSystem {
             searches++;
             const route = roads.findRoute({ from, to: q, profile: profile.network, near_range: 80 });
             if (!route || route.length < lo / 2) continue;
+            if (avoid && route.lanes.some(id => base(id) === avoid)) { fallback ??= route; continue; }
             this.#stats.trips++;
             return a.car ? this.#drivePlan(a, route) : this.#walkPlan(a, route);
         }
+        if (strict) return false;
+        if (fallback) { this.#stats.trips++; return this.#walkPlan(a, fallback); }
         this.#stats.no_route++; return false;
     }
     // ---- cars: the trip is a traffic route along the lanes, its stops the lights and crosswalks it meets ----
@@ -375,8 +433,8 @@ export class agentSystem {
             start += span.to - span.from;
         });
         if (a.route_id) traffic.releaseRoute(a.route_id);
-        a.route_id = traffic.registerRoute(`agents:${a.id}:${this.#stats.trips}`, { points, stops, speed_limit: a.profile.speed, lanes: route.spans.map(span => { const limit = this.#lanes.get(base(span.lane_id))?.speed_limit; return limit > 0 ? { ...span, speed_limit: limit } : span; }) });
-        a.turns = routeTurns(points, this.settings.indicate);
+        a.route_id = traffic.registerRoute(`agents:${a.id}:${this.#stats.trips}`, { points, stops, speed_limit: a.speed, lanes: route.spans.map(span => { const limit = this.#lanes.get(base(span.lane_id))?.speed_limit; return limit > 0 ? { ...span, speed_limit: limit } : span; }) });
+        a.turns = routeTurns(points, this.settings.indicate); a.stops = stops;
         traffic.addVehicle(a.entity, { route_id: a.route_id, following_distance: a.profile.gap });
         a.state = 'driving'; return true;
     }
@@ -385,9 +443,34 @@ export class agentSystem {
         // Its turn signals: on from a little before each turn on its way to the turn's end.
         const turn = state && !state.finished ? a.turns?.find(t => state.progress >= t.from && state.progress <= t.to) : null;
         for (const side of ['left', 'right']) { const on = turn?.side === side, key = `turning_${side}`; if (!!a.entity.get?.(key) !== on) a.entity.set?.(key, on); }
-        if (state && !state.finished) return;
+        if (state && !state.finished) { this.#waitsOn(a, state); return; }
         // At the trip's end: on to another, or away.
         if (!this.#trip(a, a.focus)) this.#take(a);
+    }
+    /**
+     * A car waiting at its line on a green while people are on a crossing it has to cross before it is out of the
+     * junction (one it turns across, or one just past the junction): once it has waited `GIVE_WAY` seconds of green,
+     * nobody more starts across, so it goes as soon as those on it are over. The hold lasts while cars still wait for the
+     * crossing (through a red too, so the next green is theirs), and ends once none does, once the crossing is clear on
+     * the car's green (something else holds it up) or after `GIVE_WAY_MOST` seconds.
+     */
+    #waitsOn(a, state) {
+        if (Math.abs(a.entity.motor?.getSpeed?.() ?? 0) > WAITING) return;
+        const stops = a.stops ?? [], traffic = this.#physics.traffic;
+        let i = 0; while (i < stops.length && stops[i].distance < state.progress - 1) i++;
+        let signal; for (let k = i; k < stops.length && !signal; k++) if (stops[k].signal_id) signal = stops[k];
+        if (!signal || signal.distance > state.progress + GIVE_WAY_REACH) return;
+        const green = this.#signals.get(signal.signal_id) === 'go';
+        for (let k = i; k < stops.length && stops[k].distance <= signal.distance + signal.clearance_distance; k++) {
+            const id = stops[k].walkway_id; if (!id) continue;
+            const w = this.#givesWay.get(id);
+            const used = traffic.getWalkway(id).length > 0;
+            if (w) {
+                w.seen = this.#time; if (used || !green) w.clear = this.#time;
+                // (clear a while on its green, so something else holds it up; or held long enough)
+                if (this.#time - w.clear > GIVE_WAY || this.#time - w.since > GIVE_WAY_MOST) this.#givesWay.delete(id);
+            } else if (green && used) this.#givesWay.set(id, { since: this.#time, seen: this.#time, clear: this.#time });
+        }
     }
     // ---- on foot: the trip is the pavements and crossings it walks, each crossing waiting for its lights ----
     #walkPlan(a, route) {
@@ -419,9 +502,16 @@ export class agentSystem {
     #crowded(at, profile) {
         return this.#physics.spatial_grid.queryRadius(at, 2 * profile.look_ahead, this.#near, GRID_PEOPLE).length >= 5;
     }
-    // Leave by a pavement already within reach. Never send someone through a
-    // crossing to avoid a queue, or give up a walkway they have entered.
+    // Turn back from a crossing with no room to wait at: off somewhere else that doesn't go over it, so they turn
+    // round once and walk off, rather than step aside and come straight back to the same crowd. Failing that, leave by
+    // a pavement already within reach. Never send someone through a crossing to avoid a queue, or give up a walkway
+    // they have entered.
     #divert(a) {
+        const ahead = a.way.slice(a.step).find(l => l.crossing)?.crossing;
+        if (ahead) {
+            a.avoid = { lane_id: ahead.lane_id, until: this.#time + AVOID_FOR };
+            if (this.#trip(a, a.focus, true)) { this.#stats.diversions++; return true; }
+        }
         const roads = this.#physics.navigation.roads, from = a.entity.position;
         const options = { profile: a.profile.network, near_range: Math.max(a.profile.spread, a.radius * 4) };
         const nearby = roads.snapToLane(from, options, []);
@@ -440,8 +530,9 @@ export class agentSystem {
     #reserved(a, spot) {
         return this.#agents.some(o => o !== a && o.spot && dist(o.spot, spot) < a.radius + o.radius + a.profile.gap - 1e-6);
     }
-    // Reserve a place on the outgoing half of the kerb, leaving the other half for arrivals.
-    #queue(a, leg) {
+    // Reserve a place on the outgoing half of the kerb, leaving the other half for arrivals (`look`: only see whether
+    // there is one).
+    #queue(a, leg, look = false) {
         const { from, to, ux, uy, crossing } = leg, r = a.radius, pitch = 2 * r + a.profile.gap;
         const edge = Math.max(0, (crossing.width ?? 2 * pitch) / 2 - r);
         const columns = Math.max(1, Math.floor((edge + pitch / 2) / pitch));
@@ -450,6 +541,7 @@ export class agentSystem {
             const side = Math.min(edge, (i % columns + .5) * pitch);
             const spot = [from[0] - ux * back - uy * side, from[1] - uy * back + ux * side];
             if (this.#reserved(a, spot) || this.#physics.spatial_grid.queryRadius(spot, r, this.#near, GRID_THINGS).length) continue;
+            if (look) return true;
             leg.rows = rows;
             a.spot = spot;
             leg.target = [to[0] + ux * (r + 10) - uy * side, to[1] + uy * (r + 10) + ux * side];
@@ -459,10 +551,13 @@ export class agentSystem {
     }
     #walk(a, seconds) {
         const traffic = this.#physics.traffic, motor = a.entity.motor, here = a.entity.position;
+        // Asked to make way for someone coming off a crossing: step aside, then go back to what it was doing.
+        // It stands there while anyone is still coming by (each asks again as it comes), then goes back.
+        if (!a.on && a.aside?.hold > this.#time) { motor.setMovement(a.aside.until > this.#time ? a.aside.dir : [0, 0], { speed: a.speed, face_movement: false }); a.state = 'waiting'; return; }
         let leg = a.way[a.step];
         if (!a.on && this.#time >= a.check) {
             a.check = this.#time + CHECK_EVERY;
-            const stuck = a.last && dist(a.last, here) < Math.min(a.radius / 2, a.profile.speed * CHECK_EVERY / 4);
+            const stuck = a.last && dist(a.last, here) < Math.min(a.radius / 2, a.speed * CHECK_EVERY / 4);
             a.last = [...here];
             // A walker already waiting for a signal keeps their place. Turn back
             // earlier on a crowded approach, while there is still room to move.
@@ -473,7 +568,7 @@ export class agentSystem {
                 for (let i = a.step; i < a.step + 4 && i < a.way.length; i++) {
                     const crossing = a.way[i].crossing;
                     if (!crossing) continue;
-                    approach = this.#walkLight(crossing) !== 'walk' && this.#crowded(leg.to, a.profile);
+                    approach = this.#walkLight(crossing) !== 'walk' && this.#crowded(leg.to, a.profile) && !this.#queue(a, a.way[i], true);
                     break;
                 }
             }
@@ -518,7 +613,7 @@ export class agentSystem {
         if (!leg) { if (!this.#trip(a, a.focus)) this.#take(a); else this.#walk(a, seconds); return; }
         const to = a.spot ?? leg.target, dx = to[0] - here[0], dy = to[1] - here[1], d = Math.hypot(dx, dy);
         // Sense what is in the way and steer round it (or follow it, if it goes our way); else walk on.
-        let ux = dx / d, uy = dy / d, pace = a.profile.speed;
+        let ux = dx / d, uy = dy / d, pace = a.on ? a.speed * (a.profile.crossing ?? 1) : a.speed;
         // Near the exit, keep going forward instead of turning back to a missed point on the kerb.
         if (a.on && dx * leg.ux + dy * leg.uy < a.profile.look_ahead) {
             ux = leg.ux; uy = leg.uy;
@@ -541,13 +636,42 @@ export class agentSystem {
      * that gets furthest, slowly, or wait; held up, it may step further aside and try both sides. Buildings and walls (anything wider than BIG both ways) are left to collision: the pavements run beside
      * them, and a building's box would cover its forecourt. Returns { angle, pace } (radians off the way, a share of speed).
      */
+    /** On a crossing, or a step off its far end. */
+    #landing(a, leg) {
+        if (a.on) return true;
+        const prev = a.way[a.step - 1];
+        return !!prev?.crossing && dist(a.entity.position, prev.to) < LANDING;
+    }
+    /** One standing within `reach` ahead of `a`, walking `dir`, steps aside, square to that way and to the side it is already on, just far enough to let `a` by. True while it is stepping aside: `a` may walk on. */
+    #makeWay(other, a, dir, reach) {
+        const p = other.entity.position, from = a.entity.position, wx = p[0] - from[0], wy = p[1] - from[1], along = wx * dir[0] + wy * dir[1];
+        const need = a.radius + other.radius + 6 - Math.abs(wx * -dir[1] + wy * dir[0]);   // how far it must move to be out of the way
+        if (other.aside?.hold > this.#time) { other.aside.hold = this.#time + ASIDE; return true; }
+        if (along < 0 || along > reach || need <= 0) return false;
+        // To the side it is on, or the other if that would take it out onto a crossing or into someone; neither, it stays (and is walked round).
+        const reach_aside = need + other.radius, first = wx * -dir[1] + wy * dir[0] >= 0 ? 1 : -1;
+        for (const side of [first, -first]) {
+            const ux = -dir[1] * side, uy = dir[0] * side, to = [p[0] + ux * reach_aside, p[1] + uy * reach_aside];
+            if (this.#net.crossings.some(({ area: c }) => to[0] > c.left && to[0] < c.right && to[1] > c.top && to[1] < c.bottom)) continue;
+            const grid = this.#physics.spatial_grid, mine = b => b !== other.entity.body && b !== a.entity.body;
+            if (grid.queryRadius(to, other.radius, this.#near, GRID_PEOPLE).some(mine) || grid.queryRadius(to, other.radius, this.#near, GRID_THINGS).length) continue;
+            const until = this.#time + Math.min(ASIDE, need / Math.max(1, other.speed));
+            other.aside = { dir: [ux, uy], until, hold: until + ASIDE }; return true;
+        }
+        return false;
+    }
     #steer(a, leg, dir, distance) {
         const physics = this.#physics, here = a.entity.position, look = Math.min(distance, a.profile.look_ahead), room = a.profile.room, self = a.entity.body;
         const r = a.radius, reach = look + 2 * r, boxes = this.#boxes; boxes.length = 0;
         const area = { left: here[0] - reach, right: here[0] + reach, top: here[1] - reach, bottom: here[1] + reach };
         // People (and the player) are their body's middle and about its own size, not the box round their swinging arms.
+        // One coming off a crossing walks on, and those standing in its way at the kerb step aside for it (as in
+        // classic, where they shoved through), so nobody is left out in the road, or turning about at its edge, for want
+        // of room on the pavement. One with nowhere to step to is walked round.
+        const landing = this.#landing(a, leg);
         for (const body of physics.spatial_grid.queryBounds(area, this.#near, GRID_PEOPLE)) {
             if (body === self) continue;
+            if (landing) { const other = this.#walker.get(body); if (other?.state === 'waiting' && !other.on && this.#makeWay(other, a, dir, look + 2 * r)) continue; }
             const bb = physics.getBodyBounds(body), cx = (bb.left + bb.right) / 2, cy = (bb.top + bb.bottom) / 2;
             const radius = r + Math.min(bb.right - bb.left, bb.bottom - bb.top) / 2 + (a.on ? 0 : Math.min(3, a.profile.gap / 2));
             boxes.push({ body, radius, cx, cy });
@@ -573,7 +697,7 @@ export class agentSystem {
         }
         if (!boxes.length) return KEEP;
         const off = p => (p[0] - leg.from[0]) * leg.uy - (p[1] - leg.from[1]) * leg.ux;   // signed distance from the way's line
-        let need = look, past = look, wide = room + (a.held ?? 0) * r;   // how far a heading must be clear, where it is judged past, and how far aside it may go (wider the longer it has been held up)
+        let need = look, past = look, wide = leg.crossing ? Math.max(r, leg.crossing.width / 2 - r) : room + (a.held ?? 0) * r;   // how far a heading must be clear, where it is judged past, and how far aside it may go (wider the longer it has been held up; on a crossing, no further than its edge)
         const probe = angle => {
             const c = Math.cos(angle), sn = Math.sin(angle), vx = dir[0] * c - dir[1] * sn, vy = dir[0] * sn + dir[1] * c;
             // Stepping aside may take it up to `room` from the way (and further only back towards it), by the time it is past.
@@ -612,7 +736,7 @@ export class agentSystem {
         if (ahead.clear >= look) { a.held = 0; a.pass = 0; return KEEP; }
         // Going our way, about as fast: follow it at a distance rather than weave round it.
         const v = ahead.hit.body?.linear_velocity;
-        if (v && v[0] * dir[0] + v[1] * dir[1] > a.profile.speed * .4) return { angle: 0, pace: ahead.clear > a.profile.gap ? .8 : .35 };
+        if (v && v[0] * dir[0] + v[1] * dir[1] > a.speed * .4) return { angle: 0, pace: ahead.clear > a.profile.gap ? .8 : .35 };
         need = Math.min(look * .9, ahead.clear + 4 * r); past = Math.min(need, ahead.clear + r);
         let best = { angle: 0, clear: ahead.clear };
         // It keeps to one side till past: the side it is already on of what is in the way (the right when square behind it).
