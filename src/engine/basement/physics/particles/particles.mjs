@@ -1,5 +1,5 @@
 // ===== LV0 BASEMENT =====
-import { number, vector, clone, length, sub, add, rotate, BODY_GROUP } from '../core/values.mjs';
+import { number, vector, clone, length, sub, add, rotate, BODY_GROUP, EPS } from '../core/values.mjs';
 import { particleSystems } from './particle-systems.mjs';
 import { constraintRecord, updateConstraint } from '../constraints/constraint.mjs';
 
@@ -75,6 +75,22 @@ export class particlePhysics {
         const local_points = clone(points), bodies = [], constraints = [], id = this.next_id++;
         // On a joint its points are in that joint's frame (its pose and size this step); otherwise in its owner's.
         const frame = owner ? [...this._jointFrame({ owner_id: owner.id, joint }), ...owner.position] : null, at = p => frame ? place(frame, p, owner.rotation) : p;
+        if (rest && !owner) throw new TypeError('A cloth rests on its owner: rest needs an owner');
+        // A cloth that collides with nothing is plain numbers: its points and threads are moved here, by the same sums
+        // the world would use for a free body and a distance joint, but none of them is a body in the world's grid,
+        // contact pass or moving list. Under a vertical pull (gravity[2]) its points would need the world's falling, so
+        // there it stays bodies.
+        if (!packet.collide && !this.world.config.gravity[2]) {
+            const n = points.length, x = new Float64Array(2 * n), pins = new Uint8Array(n), threads = new Int32Array(2 * edges.length), lengths = new Float64Array(edges.length);
+            points.forEach((p, i) => { const [px, py] = owner ? at(p) : p; x[2 * i] = px; x[2 * i + 1] = py; });
+            for (const i of anchors) pins[i] = 1;
+            edges.forEach(([a, b], k) => { threads[2 * k] = a; threads[2 * k + 1] = b; lengths[k] = length(sub(at(points[a]), at(points[b]))); });
+            const pts = { x, p: Float64Array.from(x), v: new Float64Array(2 * n), f: new Float64Array(2 * n), pins, asleep: new Uint8Array(n), sleep_time: new Float64Array(n),
+                threads, lengths, mass, inverse: 1 / mass, damping, stiffness, slack };
+            const cloth = { pts, bodies, constraints, anchors, local_points, owner_id: owner?.id ?? null, wind, settle, name, ...(joint !== null ? { joint } : {}), ...(wiggle ? { wiggle } : {}), ...(fall && length(fall) ? { fall } : {}),
+                ...(rest ? { rest, still: 0, resting: null } : {}) };
+            this.cloths.set(id, cloth); this._indexCloth(id, cloth); return id;
+        }
         try {
             for (let i = 0; i < points.length; i++) bodies.push(this.world.createBody({
                 position: owner ? at(points[i]) : points[i], mass,
@@ -97,7 +113,8 @@ export class particlePhysics {
         this.world._mutate(() => {
             const owner = c.owner_id === null ? null : this.world._record(c.owner_id);
             const frame = owner ? [...this._jointFrame(c), ...owner.position] : null;
-            this.#wake(c); validated.forEach((p, i) => { c.local_points[c.anchors[i]] = p; c.bodies[c.anchors[i]].setPosition(owner ? place(frame, p, owner.rotation) : p); });
+            this.#wake(c); validated.forEach((p, i) => { c.local_points[c.anchors[i]] = p; const at = owner ? place(frame, p, owner.rotation) : p;
+                if (c.pts) { c.pts.x[2 * c.anchors[i]] = at[0]; c.pts.x[2 * c.anchors[i] + 1] = at[1]; } else c.bodies[c.anchors[i]].setPosition(at); });
         });
     }
     setClothWind(cloth_id, wind) {
@@ -113,7 +130,20 @@ export class particlePhysics {
     /** Each vertex's body state; with `blend` (0..1), where it is drawn between the last two steps. */
     getClothState(cloth_id, results = [], blend = null) {
         const c = this.cloths.get(cloth_id); if (!c) throw new Error('Unknown cloth');
-        results.length = 0; for (const b of c.bodies) results.push(blend === null ? b.getState() : b.getRenderState(blend)); return results;
+        results.length = 0;
+        if (c.pts) { const { x, p, v, pins, asleep } = c.pts;
+            for (let i = 0; i < c.local_points.length; i++) results.push(blend === null
+                ? { vertex: i, position: [x[2 * i], x[2 * i + 1]], linear_velocity: [v[2 * i], v[2 * i + 1]], physics_type: pins[i] ? 'static' : 'no_collision', sleeping: !!asleep[i], active: !c.resting }
+                : { vertex: i, position: [p[2 * i] + (x[2 * i] - p[2 * i]) * blend, p[2 * i + 1] + (x[2 * i + 1] - p[2 * i + 1]) * blend] });
+            return results; }
+        for (const b of c.bodies) results.push(blend === null ? b.getState() : b.getRenderState(blend)); return results;
+    }
+    /** Just where each vertex is drawn, between the last two steps (`blend` 0..1): what a drawing reads, with no state copied. */
+    getClothPoints(cloth_id, blend = 1, results = []) {
+        const c = this.cloths.get(cloth_id); if (!c) throw new Error('Unknown cloth');
+        results.length = 0;
+        if (c.pts) { const { x, p } = c.pts; for (let i = 0; i < c.local_points.length; i++) results.push([p[2 * i] + (x[2 * i] - p[2 * i]) * blend, p[2 * i + 1] + (x[2 * i + 1] - p[2 * i + 1]) * blend]); return results; }
+        for (const b of c.bodies) results.push(b.getRenderState(blend).position); return results;
     }
     removeCloth(cloth_id) {
         const c = this.cloths.get(cloth_id); if (!c) return;
@@ -136,6 +166,12 @@ export class particlePhysics {
                 const c = this.cloths.get(id); this.#wake(c); const index = new Map(c.bodies.map((b, i) => [b.body_id, i]));
                 if (c.joint === undefined) c.local_points = c.local_points.map(([x, y]) => [x * kx, y * ky]);
                 const frame = c.joint === undefined ? null : [...this._jointFrame(c, next), 0, 0], rest = p => frame ? place(frame, p, 0) : p;
+                if (c.pts) {
+                    const { x, p, threads, lengths } = c.pts;
+                    for (let i = 0; i < c.local_points.length; i++) { const [lx, ly] = local([x[2 * i], x[2 * i + 1]]), [wx, wy] = world([lx * kx, ly * ky]); x[2 * i] = p[2 * i] = wx; x[2 * i + 1] = p[2 * i + 1] = wy; }
+                    for (let k = 0; k < lengths.length; k++) lengths[k] = length(sub(rest(c.local_points[threads[2 * k]]), rest(c.local_points[threads[2 * k + 1]])));
+                    continue;
+                }
                 for (const b of c.bodies) {
                     const r = this.world._record(b), [x, y] = local(r.position);
                     r.position = world([x * kx, y * ky]); r.previous_position = [...r.position];
@@ -178,6 +214,7 @@ export class particlePhysics {
             // Falling: a steady pull, per second squared, the way its owner faces (or the world's way without one), so a
             // cloth no other force holds up comes to lie that way: hair down its owner's back.
             const fall = c.fall ? owner ? rotate(c.fall, this.world._record(owner).rotation) : c.fall : null;
+            if (c.pts) { this.#pushPoints(c, seconds, time, home ? frame : null, turn, w, side, fall); continue; }
             for (const [i, b] of c.bodies.entries()) {
                 const r = this.world._record(b);
                 if (r.config.physics_type === 'static') continue;
@@ -213,11 +250,19 @@ export class particlePhysics {
                 const r = this.world._record(owner), joint = c.frame ?? this._jointFrame(c), frame = [...joint, ...r.position], before = [...joint, ...r.previous_position];
                 // How far its anchors were carried (a teleport too) still counts as their motion when it decides to wake.
                 c.carried = 0;
+                if (c.pts) {
+                    const { x, p, pins } = c.pts;
+                    c.resting.forEach((at, i) => { const next = place(frame, at, r.rotation);
+                        if (pins[i]) c.carried = Math.max(c.carried, Math.hypot(next[0] - x[2 * i], next[1] - x[2 * i + 1]));
+                        const last = place(before, at, r.previous_rotation); p[2 * i] = last[0]; p[2 * i + 1] = last[1]; x[2 * i] = next[0]; x[2 * i + 1] = next[1]; });
+                    continue;
+                }
                 c.bodies.forEach((b, i) => { const v = this.world._record(b), next = place(frame, c.resting[i], r.rotation);
                     if (c.anchors.includes(i)) c.carried = Math.max(c.carried, Math.hypot(next[0] - v.position[0], next[1] - v.position[1]));
                     v.previous_position = place(before, c.resting[i], r.previous_rotation); v.position = next; });
             } else if (owner) {
                 const r = this.world._record(owner), frame = [...(c.frame ?? this._jointFrame(c)), ...r.position];
+                if (c.pts) { const x = c.pts.x; for (const i of c.anchors) { const [ax, ay] = place(frame, c.local_points[i], r.rotation); x[2 * i] = ax; x[2 * i + 1] = ay; } continue; }
                 // Anchor updates are internal to the engine step, before constraint solving.
                 for (const i of c.anchors) {
                     const anchor = this.world._record(c.bodies[i]);
@@ -232,6 +277,7 @@ export class particlePhysics {
     }
     _update(dt) {
         this.systems._update(dt);
+        for (const c of this.cloths.values()) if (c.pts && !c.resting) this.#sleepPoints(c, dt);
         for (const c of this.cloths.values()) if (c.rest) this.#restOrWake(c, dt);
         for (const p of this.pools.values()) for (const [id, v] of p.particles) {
             v.remaining -= dt;
@@ -247,29 +293,112 @@ export class particlePhysics {
         const owner = this.world.fetchBody(c.owner_id); if (!owner) return;
         const o = this.world._record(owner), { speed, delay } = c.rest, fast = v => v[0] * v[0] + v[1] * v[1] > speed * speed;
         const away = this.world.rigs.isResting(owner), calm = !length(c.wind) && !c.wiggle;
-        const moved = i => { const a = this.world._record(c.bodies[i]); return fast([(a.position[0] - a.previous_position[0]) / dt, (a.position[1] - a.previous_position[1]) / dt]); };
+        const moved = c.pts ? i => { const { x, p } = c.pts; return fast([(x[2 * i] - p[2 * i]) / dt, (x[2 * i + 1] - p[2 * i + 1]) / dt]); }
+            : i => { const a = this.world._record(c.bodies[i]); return fast([(a.position[0] - a.previous_position[0]) / dt, (a.position[1] - a.previous_position[1]) / dt]); };
         const stirring = fast(o.velocity) || Math.abs(o.angular_velocity) * c.rest.reach > speed || (c.resting ? (c.carried ?? 0) / dt > speed : c.anchors.some(moved));
         // Something struck a resting point (its velocity changed while it rested), or its owner moves.
+        // (Plain points have no body for anything to strike.)
         if (c.resting) { if (c.bodies.some(b => { const v = this.world._record(b).velocity; return v[0] || v[1]; }) || (!away && (!calm || stirring))) this.#wake(c); return; }
         if (!calm && !away) { c.still = 0; return; }
-        c.still = stirring || c.bodies.some(b => { const v = this.world._record(b); return v.config.physics_type !== 'static' && fast(v.velocity); }) ? 0 : c.still + dt;
+        const moving = c.pts ? () => { const { v, pins } = c.pts; for (let i = 0; i < pins.length; i++) if (!pins[i] && fast([v[2 * i], v[2 * i + 1]])) return true; return false; }
+            : () => c.bodies.some(b => { const v = this.world._record(b); return v.config.physics_type !== 'static' && fast(v.velocity); });
+        c.still = stirring || moving() ? 0 : c.still + dt;
         if (!away && c.still < delay) return;
         // Each point's place in its joint's frame, as it hangs now.
         const m = [...(c.frame ?? this._jointFrame(c)), ...o.position], det = m[0] * m[3] - m[1] * m[2];
         if (Math.abs(det) < 1e-12) return;
-        c.resting = c.bodies.map(b => { const [x, y] = rotate(sub(this.world._record(b).position, [m[6], m[7]]), -o.rotation), u = x - m[4], w = y - m[5];
-            return [(m[3] * u - m[2] * w) / det, (m[0] * w - m[1] * u) / det]; });
+        const local = position => { const [x, y] = rotate(sub(position, [m[6], m[7]]), -o.rotation), u = x - m[4], w = y - m[5];
+            return [(m[3] * u - m[2] * w) / det, (m[0] * w - m[1] * u) / det]; };
+        if (c.pts) {
+            const { x, v, pins, asleep } = c.pts;
+            c.resting = c.local_points.map((_, i) => local([x[2 * i], x[2 * i + 1]]));
+            c.placed_tick = this.world.simulation_tick; c.carried = 0;
+            for (let i = 0; i < pins.length; i++) { asleep[i] = 0; if (!pins[i]) v[2 * i] = v[2 * i + 1] = 0; }
+            return;
+        }
+        c.resting = c.bodies.map(b => local(this.world._record(b).position));
         c.placed_tick = this.world.simulation_tick; c.carried = 0;
         for (const b of c.bodies) this.world.updateBody(b, { active: false, ...(this.world._record(b).config.physics_type === 'static' ? {} : { linear_velocity: [0, 0] }) });
     }
+    /**
+     * A plain cloth's step before the joints, as the world steps a free body: last place kept for the blend, its
+     * forces (wind, fall, settling, wiggle) added, then (unless asleep) the velocity they give, gravity, damping, and
+     * the move. Its anchors are placed after its owner moves (_syncAnchors).
+     */
+    #pushPoints(c, dt, time, frame, turn, w, side, fall) {
+        const { x, p, v, f, pins, asleep, sleep_time, mass, inverse, damping } = c.pts, wind = c.wind, stirred = !!(length(wind) || w);
+        const g = this.world.config.gravity, gx = g[0] * mass * dt * inverse, gy = g[1] * mass * dt * inverse, keep = Math.exp(-damping * dt);
+        p.set(x);
+        for (let i = 0, n = pins.length; i < n; i++) {
+            if (pins[i]) continue;
+            const ix = 2 * i, iy = ix + 1;
+            let fx = f[ix] + wind[0], fy = f[iy] + wind[1];
+            if (fall) { fx += fall[0] * mass; fy += fall[1] * mass; }
+            if (frame) { const [tx, ty] = place(frame, c.local_points[i], turn), k = c.settle * mass; fx += (tx - x[ix]) * k; fy += (ty - x[iy]) * k; }
+            if (w) { const push = w.force * mass * Math.sin(time * w.rate + i * w.phase); fx += side[0] * push; fy += side[1] * push; }
+            if (stirred) { asleep[i] = 0; sleep_time[i] = 0; }
+            // Asleep, its push waits, as on a sleeping body.
+            if (asleep[i]) { f[ix] = fx; f[iy] = fy; continue; }
+            let vx = v[ix], vy = v[iy];
+            if (fx || fy) { vx += fx * dt * inverse; vy += fy * dt * inverse; sleep_time[i] = 0; }
+            if (g[0] || g[1]) { vx += gx; vy += gy; sleep_time[i] = 0; }
+            if (damping && (vx || vy)) { vx *= keep; vy *= keep; }
+            f[ix] = f[iy] = 0; v[ix] = vx; v[iy] = vy;
+            if (vx || vy) { x[ix] += vx * dt; x[iy] += vy * dt; }
+        }
+    }
+    /**
+     * One pass of every awake plain cloth's threads, `dt` a solver iteration: the world's distance joint between two
+     * points (its stiffness, slack and the joint's damping of 4), anchors fixed. Run once an iteration, after the
+     * anchors are placed. Returns whether any cloth was solved.
+     */
+    _solveCloths(dt) {
+        let any = false;
+        for (const c of this.cloths.values()) {
+            if (!c.pts || c.resting) continue;
+            any = true;
+            const { x, v, pins, asleep, sleep_time, threads, lengths, inverse, stiffness, slack } = c.pts, give = Math.min(0.2 / dt, stiffness), soften = Math.min(1, 4 * dt);
+            for (let k = 0, m = lengths.length; k < m; k++) {
+                const a = threads[2 * k], b = threads[2 * k + 1], ax = 2 * a, bx = 2 * b;
+                let dx = x[bx] - x[ax], dy = x[bx + 1] - x[ax + 1];
+                const distance = Math.hypot(dx, dy);
+                if (distance > EPS) { dx /= distance; dy /= distance; } else { dx = 1; dy = 0; }
+                const error = distance - lengths[k];
+                if (slack && error <= 0) continue;
+                const ia = pins[a] ? 0 : inverse, ib = pins[b] ? 0 : inverse, den = ia + ib;
+                if (den <= EPS) continue;
+                const vax = v[ax], vay = v[ax + 1], vbx = v[bx], vby = v[bx + 1];
+                const relative = (vbx - vax) * dx + (vby - vay) * dy, impulse = (error * give + relative * soften) / den;
+                if (!pins[a]) { v[ax] = vax + dx * impulse * ia; v[ax + 1] = vay + dy * impulse * ia; asleep[a] = 0; sleep_time[a] = 0; }
+                if (!pins[b]) { v[bx] = vbx - dx * impulse * ib; v[bx + 1] = vby - dy * impulse * ib; asleep[b] = 0; sleep_time[b] = 0; }
+                const correction = error * 0.5 / den;
+                x[ax] += dx * correction * ia; x[ax + 1] += dy * correction * ia;
+                x[bx] -= dx * correction * ib; x[bx + 1] -= dy * correction * ib;
+            }
+        }
+        return any;
+    }
+    /** After the joints, as the world does for a body: a point slower than its sleep speed for its sleep delay sleeps. */
+    #sleepPoints(c, dt) {
+        const { v, pins, asleep, sleep_time } = c.pts, { sleep_speed, sleep_delay } = this.world.config;
+        for (let i = 0, n = pins.length; i < n; i++) {
+            if (pins[i]) continue;
+            if (Math.hypot(v[2 * i], v[2 * i + 1]) < sleep_speed) {
+                sleep_time[i] += dt;
+                if (sleep_time[i] >= sleep_delay) { asleep[i] = 1; v[2 * i] = v[2 * i + 1] = 0; }
+            } else sleep_time[i] = 0;
+        }
+    }
     #wake(c) {
         if (!c?.resting) return; c.resting = null; c.still = 0;
+        if (c.pts) { c.pts.asleep.fill(0); return; }
         for (const b of c.bodies) if (this.world.fetchBody(b.body_id)) this.world.updateBody(b, { active: true });
     }
     _clear() { this.systems._clear(); this.pools.clear(); this.chains.clear(); this.cloths.clear(); this.cloth_vertices.clear(); this.owner_cloths.clear(); this.next_id = 1; }
     _saveState() {
         return { next_id: this.next_id,
-            cloths: [...this.cloths].map(([id, c]) => ({ id, ...clone({ ...c, frame: undefined, bodies: c.bodies.map(b => b.body_id), constraints: c.constraints.map(v => v.constraint_id) }) })),
+            cloths: [...this.cloths].map(([id, c]) => ({ id, ...clone({ ...c, frame: undefined, bodies: c.bodies.map(b => b.body_id), constraints: c.constraints.map(v => v.constraint_id),
+                ...(c.pts ? { pts: Object.fromEntries(Object.entries(c.pts).map(([k, v]) => [k, ArrayBuffer.isView(v) ? [...v] : v])) } : {}) }) })),
             pools: [...this.pools].map(([id, p]) => ({ id, capacity: p.capacity, config: clone(p.config), particles: [...p.particles].map(([body_id, v]) => ({ body_id, remaining: v.remaining })) })),
             chains: [...this.chains].map(([id, c]) => ({ id, bodies: c.bodies.map(b => b.body_id), constraints: c.constraints.map(v => v.constraint_id), anchors: [...c.anchors] })) };
     }
@@ -280,7 +409,16 @@ export class particlePhysics {
             const body = this.world.fetchBody(v.body_id); if (!body) throw new TypeError('Missing particle body');
             return [v.body_id, { body, remaining: number(v.remaining, 'remaining') }];
         })) });
+        const ARRAYS = { x: Float64Array, p: Float64Array, v: Float64Array, f: Float64Array, pins: Uint8Array, asleep: Uint8Array, sleep_time: Float64Array, threads: Int32Array, lengths: Float64Array };
         for (const c of packet.cloths ?? []) {
+            if (c.pts) {
+                const n = c.local_points?.length ?? 0, pts = { ...c.pts };
+                for (const [k, Type] of Object.entries(ARRAYS)) { if (!Array.isArray(pts[k]) || pts[k].some(v => !Number.isFinite(v))) throw new TypeError(`Invalid cloth ${k}`); pts[k] = Type.from(pts[k]); }
+                if (pts.x.length !== 2 * n || pts.lengths.length * 2 !== pts.threads.length || [...pts.threads].some(i => i < 0 || i >= n) || c.anchors.some(i => !Number.isInteger(i) || i < 0 || i >= n)) throw new TypeError('Invalid cloth points');
+                if (c.owner_id !== null) this.world._record(c.owner_id);
+                const cloth = { ...clone({ ...c, pts: undefined }), wind: vector(c.wind), bodies: [], constraints: [], pts };
+                delete cloth.id; this.cloths.set(c.id, cloth); this._indexCloth(c.id, cloth); continue;
+            }
             const bodies = c.bodies.map(id => { const b = this.world.fetchBody(id); if (!b) throw new TypeError('Missing cloth body'); return b; });
             if (c.owner_id !== null) this.world._record(c.owner_id);
             if (c.anchors.some(i => !Number.isInteger(i) || !bodies[i])) throw new TypeError('Invalid cloth anchor');

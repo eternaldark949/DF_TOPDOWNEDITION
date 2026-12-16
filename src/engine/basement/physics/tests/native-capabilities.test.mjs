@@ -91,10 +91,14 @@ test('a named cloth is found on its owner; slack threads pull but never push; a 
 });
 test('a cloth grows with its owner: rest points, vertices, thread lengths and radius', () => {
     const p = new physicsSystem(), actor = p.createEntity({ kind: 'character', position: [0, 0] });
-    const cloth = p.createCloth({ owner: actor, points: [[0, 0], [-10, 0], [-10, 4]], anchors: [0], edges: [[0, 1], [1, 2]], settle: 4, radius: 0.5 });
+    const mesh = { owner: actor, points: [[0, 0], [-10, 0], [-10, 4]], anchors: [0], edges: [[0, 1], [1, 2]], settle: 4, radius: 0.5 };
+    const plain = p.createCloth({ ...mesh, name: 'plain' }), cloth = p.createCloth({ ...mesh, name: 'bodies', collide: true });
     step(p, 5); actor.scaleTo([2, 3, 1]); step(p, 120);
-    const [, tail, corner] = p.getClothState(cloth);
-    close(tail.position[0], -20, 0.05); close(corner.position[1], 12, 0.05);
+    for (const id of [plain, cloth]) {   // plain points or bodies, it is the same cloth at the new size
+        const [, tail, corner] = p.getClothState(id);
+        close(tail.position[0], -20, 0.05); close(corner.position[1], 12, 0.05);
+    }
+    const [, tail] = p.getClothState(cloth);
     close(p.getBodyConstraints(p.fetchBody(tail.body_id)).map(c => c.getState().rest_length ?? c.getState().config?.rest_length).sort()[0], 12, 1e-9);
     assert.equal(p.fetchBody(tail.body_id).getState().collision_shape.radius, 1.25);
 });
@@ -398,9 +402,12 @@ test('a still cloth rests, carried whole on its owner, and wakes when its owner 
     actor.setPosition([30, 0]); step(p);   // its anchor goes faster than its rest speed: it wakes, from where it was carried
     assert.equal(p.isClothResting(cloth), false); close(p.getClothState(cloth)[2].position[0], 30, 0.5);
     step(p, 120); assert.equal(p.isClothResting(cloth), true); close(p.getClothState(cloth)[2].position[1], -20, 0.3);
-    p.fetchBody(p.getClothState(cloth)[2].body_id).applyImpulse([0.5, 0]); step(p, 2);
-    assert.equal(p.isClothResting(cloth), false, 'struck, it wakes');
-    step(p, 120); assert.equal(p.isClothResting(cloth), true);
+    // A cloth that collides is bodies, and one of them can be struck.
+    const hit = p.createCloth({ owner: actor, name: 'hit', points: [[0, 0], [-10, 0], [-20, 0]], anchors: [0], edges: [[0, 1], [1, 2]], settle: 4, collide: true });
+    step(p, 120); assert.equal(p.isClothResting(hit), true);
+    p.fetchBody(p.getClothState(hit)[2].body_id).applyImpulse([0.5, 0]); step(p, 2);
+    assert.equal(p.isClothResting(hit), false, 'struck, it wakes');
+    step(p, 120); assert.equal(p.isClothResting(hit), true);
     const copy = new physicsSystem(); copy.loadPhysicsState(p.savePhysicsState());
     assert.equal(copy.isClothResting(cloth), true, 'it saves resting');
     p.setClothWind(cloth, [5, 0]); step(p); assert.equal(p.isClothResting(cloth), false, 'wind wakes it');

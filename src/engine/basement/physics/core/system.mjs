@@ -583,11 +583,12 @@ export class physicsSystem {
             const changed = contacts && this.#collide(moving, i, endpoints);
             this.#attachments._syncAll();
             this.#particles._syncAnchors();
+            // A cloth of plain points (one that collides with nothing) is solved here, its threads beside the joints.
+            const cloths = profiler ? profiler.measure('physics.cloth', () => this.#particles._solveCloths(dt)) : this.#particles._solveCloths(dt);
             if (!joints.length) {
-                if (!changed) break;
-                continue;
-            }
-            if (profiler) {
+                if (!changed && !cloths) break;
+                if (!cloths) continue;
+            } else if (profiler) {
                 profiler.measure('physics.constraints', solve);
                 profiler.measure('physics.constraint_sync', sync);
             } else { solve(); sync(); }
@@ -843,6 +844,8 @@ export class physicsSystem {
     setClothAnchors(cloth, positions) { return this.#particles.setClothAnchors(cloth, positions); }
     setClothWind(cloth, wind) { return this.#particles.setClothWind(cloth, wind); }
     getClothState(cloth, result, blend) { return this.#particles.getClothState(cloth, result, blend ?? null); }
+    /** Where each of a cloth's vertices is drawn, between the last two steps (`blend` 0..1): [x, y] each, nothing else. */
+    getClothPoints(cloth, blend = 1, result) { return this.#particles.getClothPoints(cloth, blend, result); }
     findCloth(owner, name) { return this.#particles.findCloth(owner, name); }
     isClothResting(cloth) { return this.#particles.isClothResting(cloth); }
     _rescaleCloths(body, previous, next) { return this.#particles._rescale(this._record(body).id, previous, next); }
