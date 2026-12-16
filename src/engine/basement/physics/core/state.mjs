@@ -7,7 +7,9 @@ const bodies = new WeakMap();
 export const bodyRecord = body => { const r = bodies.get(body); if (!r) throw new TypeError('Expected a physicsBody'); return r; };
 export const bindBody = (body, record) => bodies.set(body, record);
 export function bodyConfig(packet = {}) {
-    const p = clone(packet);
+    // Read, never kept or changed: every field below is checked into a fresh value (shapes copy themselves), so the
+    // packet (with its data, components and drawing steps) is not copied whole for every body.
+    const p = packet;
     const type = p.physics_type ?? 'rigid';
     if (!PHYSICS_TYPES.includes(type)) throw new TypeError(`Invalid physics_type: ${type}`);
     const shape = new collisionShape(p.collision_shape ?? { shape_type: 'circle', radius: 1 });

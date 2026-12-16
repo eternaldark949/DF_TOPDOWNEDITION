@@ -22,12 +22,16 @@ function validateData(value) {
     if (value !== null && !['string', 'number', 'boolean'].includes(typeof value)) throw new TypeError('Asset libraries contain data only');
     if (typeof value === 'number' && !Number.isFinite(value)) throw new TypeError('Asset numbers must be finite');
 }
+// Each value is copied once: a base field the changes replace is never copied (an entity made from a big
+// template paid for its whole template twice, or more where records nest, before this).
 export function mergeDefinition(base, changes) {
-    const result = clone(base);
-    for (const [key, value] of Object.entries(changes)) {
-        if (['__proto__', 'prototype', 'constructor'].includes(key)) throw new TypeError(`Unsafe asset key: ${key}`);
-        result[key] = plain(value) && plain(result[key]) ? mergeDefinition(result[key], value) : clone(value);
+    for (const key of Object.keys(changes)) if (['__proto__', 'prototype', 'constructor'].includes(key)) throw new TypeError(`Unsafe asset key: ${key}`);
+    const result = {};
+    for (const [key, value] of Object.entries(base)) {
+        if (!Object.hasOwn(changes, key)) result[key] = clone(value);
+        else { const change = changes[key]; result[key] = plain(change) && plain(value) ? mergeDefinition(value, change) : clone(change); }
     }
+    for (const [key, value] of Object.entries(changes)) if (!Object.hasOwn(base, key)) result[key] = clone(value);
     return result;
 }
 function identifier(value, name) {

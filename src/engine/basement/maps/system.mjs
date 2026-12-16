@@ -23,7 +23,7 @@ const moved = (entity, packet) => Math.hypot(entity.position[0] - packet.positio
  * baked light, navigation) joins through `addTier`, each tier with its own radius.
  */
 export class mapInstance {
-    #physics; #entries; #openings; #byId = new Map(); #byRole = new Map(); #bySection = new Map(); #regions = new Map(); #memory = new Map(); #region_size; #tiers = new Map(); #inRange = null; #queue = []; #area = [0, 0]; #areaKeys = null;
+    #physics; #entries; #openings; #byId = new Map(); #byRole = new Map(); #bySection = new Map(); #regions = new Map(); #memory = new Map(); #region_size; #tiers = new Map(); #inRange = null; #queue = []; #area = [0, 0]; #areaKeys = null; #bounds = new Map();
     #stats = { region_loads: 0, region_unloads: 0, created: 0, destroyed: 0 };
     constructor(physics, definition, options = {}) {
         this.#physics = physics; this.map_id = definition.map_id ?? null;
@@ -57,7 +57,12 @@ export class mapInstance {
         this.rooms = new roomGraph(physics, this, definition, built.door_kinds);
     }
     #regionKey([x, y]) { return `${Math.floor(x / this.#region_size)},${Math.floor(y / this.#region_size)}`; }
-    #regionBounds(key) { const [rx, ry] = key.split(',').map(Number), s = this.#region_size; return { left: rx * s, top: ry * s, right: (rx + 1) * s, bottom: (ry + 1) * s }; }
+    // A region's bounds, worked out once per key: setFocus measures every region every step, and parsing the key each time cost more than the measuring.
+    #regionBounds(key) {
+        let b = this.#bounds.get(key);
+        if (!b) { const [rx, ry] = key.split(',').map(Number), s = this.#region_size; this.#bounds.set(key, b = Object.freeze({ left: rx * s, top: ry * s, right: (rx + 1) * s, bottom: (ry + 1) * s })); }
+        return b;
+    }
     /** Builds entries in their authored order, so a region set built at once matches a whole build. */
     #build(entries) { for (const entry of [...entries].sort((a, b) => a.order - b.order)) if (!entry.entity) this.#create(entry); }
     #create(entry) {
