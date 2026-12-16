@@ -8,6 +8,19 @@ const extentOf = packet => {
     if (!s) return 0;
     return s.shape_type === 'circle' ? 2 * s.radius : Math.max(...(s.dimensions ?? [0]));
 };
+// A city places the same lamp, bench or tree thousands of times. Each placement came out of the map builder with its
+// own deep copy of the kind's parts, so the map kept thousands of copies of the same drawing (85% of the city's part
+// data). Placements whose parts are equal now keep one shared copy. Nothing writes to a stored packet: an entity made
+// from it copies its parts when it is created.
+function shareParts(entries) {
+    const seen = new Map();
+    for (const entry of entries) {
+        const parts = entry.packet?.components;
+        if (!parts || typeof parts !== 'object') continue;
+        const key = JSON.stringify(parts), first = seen.get(key);
+        if (first) entry.packet = { ...entry.packet, components: first }; else seen.set(key, parts);
+    }
+}
 const moved = (entity, packet) => Math.hypot(entity.position[0] - packet.position[0], entity.position[1] - packet.position[1]) > 1e-6 || Math.abs((entity.rotation ?? 0) - (packet.rotation ?? 0)) > 1e-6;
 
 /**
@@ -28,6 +41,7 @@ export class mapInstance {
     constructor(physics, definition, options = {}) {
         this.#physics = physics; this.map_id = definition.map_id ?? null;
         const built = buildMapPackets(definition, options);
+        shareParts(built.entries);
         this.kind = built.kind; this.spawn = built.spawn; this.#entries = built.entries; this.#openings = built.openings;
         const regions = definition.regions ?? {}, size = regions.size ?? 1024;
         if (!(size > 0)) throw new TypeError('Map region size must be positive');

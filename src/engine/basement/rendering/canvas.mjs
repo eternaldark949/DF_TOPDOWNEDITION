@@ -65,13 +65,13 @@ export class canvasRenderer {
         this.#pictures=pictures instanceof pictureCache?pictures:new pictureCache({create_surface,lend:id=>this.#resources.get(id),...pictures});
     }
     /** Migration boundary for hosts which already own a Canvas pass. Artists still supply only data. */
-    static drawPackets(context,packets,{lend=null}={}){
+    static drawPackets(context,packets,{lend=null,keep=true}={}){
         if(!context?.canvas||typeof context.getTransform!=='function')throw new TypeError('A host Canvas context is required');
         let entry=overlays.get(context);
         if(!entry){const renderer=new canvasRenderer();renderer.initialize(context.canvas,{viewport:{width:context.canvas.width,height:context.canvas.height,pixel_ratio:1}});entry={renderer,frame:new renderFrame()};overlays.set(context,entry);}
         const m=context.getTransform(),view={width:Math.max(1,context.canvas.width),height:Math.max(1,context.canvas.height),world_to_screen:[m.a,m.b,m.c,m.d,m.e,m.f]},opacity=context.globalAlpha;
         entry.frame.begin(view,{clear_color:false});entry.renderer.#lend=lend;
-        try{for(const packet of packets){if(packet.resource_id||packet.geometry_id||packet.material_id||(packet.clips??[]).some(clip=>clip.geometry_id))throw new Error('Canvas overlay accepts inline packets; use renderSystem for resources');entry.frame.submit({...packet,opacity:(packet.opacity??1)*opacity});}entry.renderer.render(entry.frame.finish());}catch(error){entry.frame.abort();throw error;}
+        try{for(const packet of packets){if(packet.resource_id||packet.geometry_id||packet.material_id||(packet.clips??[]).some(clip=>clip.geometry_id))throw new Error('Canvas overlay accepts inline packets; use renderSystem for resources');entry.frame.submit({...packet,opacity:(packet.opacity??1)*opacity});}entry.renderer.render(entry.frame.finish());}catch(error){entry.frame.abort();throw error;}finally{if(!keep)overlays.delete(context);}
         return entry.frame.getStatistics().packets;
     }
     /**
@@ -615,7 +615,7 @@ export class pictureCache{
             if(!layered&&packets.some(p=>(p.blend??'normal')!=='normal')){this.#vectors.add(key);return stamp?vector(packets):'later';}
             if(!this.#store.reserve(bytes,layer,stamp))return stamp?vector(packets):'later';
             const surface=this.#create_surface(W,H),ctx=surface.getContext('2d');if(!ctx)throw new Error('Picture surface unavailable');
-            ctx.setTransform(W/bw,0,0,H/bh,-bx*W/bw,-by*H/bh);canvasRenderer.drawPackets(ctx,packets,{lend:this.#lend});
+            ctx.setTransform(W/bw,0,0,H/bh,-bx*W/bw,-by*H/bh);canvasRenderer.drawPackets(ctx,packets,{lend:this.#lend,keep:false});
             entry=this.#store.keep(id,surface,bytes,layer,stamp,packets,temporary);
             if(temporary)this.#temporarySpent+=this.#now()-t0;else this.#spent+=this.#now()-t0;
             how='paint';

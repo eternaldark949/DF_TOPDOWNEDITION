@@ -1,5 +1,10 @@
 # Changelog
 
+## Memory the city kept for nothing — 2026-12-16
+- Map entries with equal parts share one copy of them (`maps/system.mjs`). The city placed 4,143 entries with only 717 distinct part lists, each a deep copy: page memory after load went from about 193 to 130 MiB in the test browser.
+- A painted picture no longer keeps the renderer it was painted with (`drawPackets(..., {keep: false})`), nor the packets that renderer last drew.
+- The asset registry keeps the caller's library packet instead of a third copy of it.
+
 ## A rig's phases — 2026-12-16
 
 - `animationController.getPhases()`: each playing layer's clip, the share of its cycle played and its weight, for art kept per frame of a pose.

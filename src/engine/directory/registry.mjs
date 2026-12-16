@@ -103,7 +103,7 @@ export class assetLibrary {
         };
         for (const key of definitions.keys()) resolveTemplate(key);
         // Commit only after every parent/resource is resolved; failed libraries leave no partial entries.
-        this.#templates = templates; this.#resources = resources; this.#libraries.set(id, freeze(library));
+        this.#templates = templates; this.#resources = resources; this.#libraries.set(id, definition);   // the caller's own packet: its resolved copy is `resources`, and a third copy of a city map is about 20 MiB
         return this;
     }
     hasTemplate(template_id) { return this.#templates.has(template_id); }
@@ -126,5 +126,5 @@ export class assetLibrary {
         return value;
     }
     listResources({ kind } = {}) { return [...this.#resources].filter(([, value]) => !kind || value.kind === kind).map(([id]) => id); }
-    exportLibraries() { return clone([...this.#libraries.values()]); }
+    exportLibraries() { return [...this.#libraries.values()].map(library => readLengths(clone(library))); }
 }
