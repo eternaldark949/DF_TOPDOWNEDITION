@@ -555,8 +555,13 @@ function coverOf(steps,{at,rotation,scale},values,follow,view,z0,z1,paint='#ffff
     const k0=view.k(z0),k1=view.k(z1),path=[];
     for(const loop of sideLoops(steps,values,follow)){
         const pts=loop.map(place),n=pts.length,lo=pts.map(([px,py])=>view.scaled(px,py,k0)),hi=pts.map(([px,py])=>view.scaled(px,py,k1));
-        // the top and each wall as a quad, all wound one way, so the nonzero fill joins them
         const ring=r=>{if(signedArea(r)<0)r=[...r].reverse();r.forEach(([px,py],j)=>path.push([j?'line':'move',px,py]));path.push(['close']);};
+        // An outline that is convex, or nearly (a car's body, a box), leans into one convex shape: the hull of its base and
+        // its top, a single ring, its points thinned where they lie within a fifth of a unit of a straight run, rather
+        // than the top and a quad for every wall (a car's 84 rings, 484 commands). The cover is laid in the night's soft,
+        // half-size layer, where a dent that small never shows.
+        if(nearlyConvex(pts)){ring(thinRing(convexHull([...lo,...hi]),.2));continue;}
+        // otherwise the top and each wall as a quad, all wound one way, so the nonzero fill joins them
         ring(hi);for(let m=0;m<n;m++){const q=(m+1)%n;ring([lo[m],lo[q],hi[q],hi[m]]);}
     }
     if(!path.length)return null;
@@ -858,6 +863,20 @@ function sideLoops(steps,values,follow,traced=null){
     return byFollow[follow]=loops;
 }
 const EMPTY={};
+// Whether a closed outline fills at least 97% of its convex hull (its dents too small to matter in a cover).
+function nearlyConvex(pts){
+    if(pts.length<3)return false;const hull=convexHull(pts);if(hull.length<3)return false;
+    const area=Math.abs(signedArea(pts)),whole=Math.abs(signedArea(hull));return whole>0&&area>=.97*whole;
+}
+// A convex ring with each point dropped that lies within `tolerance` of the line between its kept neighbours.
+function thinRing(ring,tolerance){
+    if(ring.length<=8)return ring;const out=[ring[0]];
+    for(let i=1;i<ring.length;i++){
+        const a=out[out.length-1],b=ring[i],c=ring[(i+1)%ring.length],dx=c[0]-a[0],dy=c[1]-a[1],len=Math.hypot(dx,dy);
+        if(len>0&&Math.abs((b[0]-a[0])*dy-(b[1]-a[1])*dx)/len<tolerance)continue;out.push(b);
+    }
+    return out.length>=3?out:ring;
+}
 function signedArea(pts){let a=0;for(let i=0;i<pts.length;i++){const p=pts[i],q=pts[(i+1)%pts.length];a+=p[0]*q[1]-q[0]*p[1];}return a/2;}
 // Counter-clockwise on screen (y down) is a positive signed area here.
 function counterClockwise(pts){return signedArea(pts)<0?[...pts].reverse():pts;}
