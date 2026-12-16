@@ -1,0 +1,118 @@
+# Map loading: classic and the new engine side by side
+
+Written 2026-12-16 to keep what was found between sessions. Read it before changing how a map loads, streams or
+draws, and before any work on the city's speed. Numbers were measured on the branch behind PR 180
+(`claude/project-thread-dypwag`) at that date. The rules themselves are in
+[READ-FIRST/ENGINE-ARCHITECTURE.md](../READ-FIRST/ENGINE-ARCHITECTURE.md) and [READ-FIRST/ENGINE-API.md](../READ-FIRST/ENGINE-API.md),
+which win over this note.
+
+## The idea: a map is a map
+
+ETERNAL's design is that an indoor map and an outdoor map load and run in exactly the same way. The new engine does
+this today:
+
+- **One loader.** `mapInstance` (`src/engine/basement/maps/system.mjs`) builds every map. `kind` and `setting`
+  (`interior` or `exterior`) are labels for the game. They never choose a loading path.
+- **One level class.** `mapLevel` (`src/engine/lobby/runtime/map-level.mjs`) enters every map. The preview registers
+  one subclass, `mapPlace` in `tools/preview/play.mjs`, for all 21 maps, and no code checks a map id.
+- **Size decides, not type.** Every map is cut into regions (1024 units by default) and built within 4096 units of
+  its focus. A cafe (1200 × 1000) is smaller than that radius, so it is simply built whole. The city
+  (33,000 × 33,000) streams.
+- **Switches turn systems on.** What runs on a map is its `switches` record: the city has `light_grid`, `lighting`,
+  `day_night`, `weather`, `traffic` and `walkers`. The apartment has only `lighting`. The nightclub has `light_grid`
+  and `lighting`. The same code runs whatever the switches name.
+- **One drawer.** Floors, walls, props, lamps and buildings all become entities in the one physics world and the one
+  spatial grid, and they are all drawn by `renderSystem.drawLooks`.
+
+## How classic did it
+
+Classic was not "a map is a map". It had three loading paths and many map-id checks.
+(`reference/classic/engine/map-loading.js`, about 1,750 lines.)
+
+1. **The apartment had its own path.** `_doLoadMap` starts with `if (mapId === 'apt_949') return this._enterApartment(spawnAt)`.
+2. **The city had its own path.** `if (mapId === 'sdc')` runs the city's procedural generator (`CityLayout`, the
+   road network, buildings, lamps and foliage) the first time. It keeps the result in `_hubCache`, so every later
+   visit restores it without rebuilding anything (the "fast path").
+3. **Every other map** was built from `MAP_DATA` plus `createMapEntities(mapId)`.
+
+After that, the shared part still asks which map it is. It checks `activeMap.id === 'sdc'` for the Ollo door, the
+scrapyard, missions, bounties and the ambush. It checks `type === 'outdoor'` or `'indoor'` for weather, lamps and
+drawing. The city's traffic and walkers are only reset when the new map is not the city.
+
+Classic also had **two drawers**. The city's ground was drawn by `GroundBaker` (512 px tiles, painted once and
+stamped). Indoor floors were painted canvases from `INTERIOR_ART` (`engine/interiors.js`), released per map by
+`MAP_BAKES`.
+
+## Why classic runs the city so well
+
+Classic's speed in the city came from shortcuts that only work because the city was treated as a special case:
+
+| Classic | What it saves |
+| --- | --- |
+| The whole city is built once and kept in memory (`_hubCache`). Nothing streams while you walk or drive. | No building work during play at all. |
+| Static things (walls, buildings, lamps) are plain lists, not physics bodies. Each draw layer has its own `RenderGrid(400)` that returns what is in view. | Drawing walks only what is on screen, layer by layer. |
+| Fixed draw passes in a fixed order: ground tiles, floor zones, pavements, crosswalks, building bases, props, cars, people, building tops, glow. | No sorting of everything on screen against everything else. |
+| Zoom levels of detail (`_zoomLOD`) cap the work: at most 40, 18 or 10 lit lamps, and 5, 2 or 1 sign layers, by zoom. | A far zoom costs about what a near one does. |
+| One canvas pixel per CSS pixel (it never read `devicePixelRatio`). | A third to a quarter of the pixels the new engine drew at Sharp (2×). |
+| The world stepped 30 times a second. | Half the simulation work of 60 steps. |
+
+## What the new engine pays for being general
+
+These are the costs of the "a map is a map" design, so a fix should keep the design and attack the cost:
+
+1. **Everything is an entity.** Each floor step, building, lamp and prop is a body in the physics world and the
+   spatial grid, with a look drawn every frame. Classic's static lists cost nothing until drawn.
+2. **The city streams during play.** Classic built the city once. The new engine builds and releases regions
+   while you move, inside a 3 ms budget per step (`mapStreamBudget`). Measured in Node on a desktop
+   (map building only, no drawing or simulation), moving a focus east from the city's spawn for 10 s:
+
+   | Focus speed | `setFocus` per step, mean | p95 | Worst step | Regions built / released |
+   | --- | ---: | ---: | ---: | ---: |
+   | 600 units/s | 0.58 ms | 2.1 ms | 11 ms | 33 / 16 |
+   | 1,500 units/s | 0.87 ms | 4.3 ms | 13 ms | 78 / 57 |
+
+   The worst steps go over the 3 ms budget because one region's entities are built as a whole. On a phone, expect
+   several times these numbers. Every new entity also needs its picture painted the first time it is seen, which is
+   on top of this.
+3. **One draw order for everything.** In the height view, `occlusionOrder` orders every visible footprint against
+   the others. It is now remembered between frames (see `docs/performance-investigation/phone.md`, December 14),
+   but it is still work classic never did.
+4. **Generic art is dearer than hand-tuned art.** Classic's art was written for each thing. The new art is drawing
+   data turned into packets and pictures (`picture-store.mjs`). PR 257 (Codex, open) works on exactly this: reusing
+   ground, distant cars and walk poses while driving.
+
+## What each map builds on entry
+
+Measured in Node on a desktop (`new mapInstance` with the map's Directory data, no drawing):
+
+| Map | Size | Built on entry | Time to build |
+| --- | --- | --- | ---: |
+| `cozy_cafe_interior` | 1200 × 1000 | 56 entities (2 regions, the whole map) | 19 ms |
+| `apt_949` | 1400 × 900 | 121 entities (2 regions, the whole map) | 32 ms |
+| `moon_city_nightclub` | 1600 × 1200 | 350 entities (4 regions, the whole map) | 251 ms |
+| `sdc` (the city) | 33,000 × 33,000 | 698 of 4,143 entities (27 of 839 regions) | 2,444 ms, plus 118 ms to read the definition |
+
+The city takes about 2.4 s to enter on a desktop, behind the fade, and it pays that again on every visit. Classic
+paid its city build once and then restored `_hubCache`. The nightclub is slow for its size because of its 224 lamps.
+
+## Ideas that keep "a map is a map"
+
+None of these is done. Each would work for every map, not only the city:
+
+- **Remember a built map between visits**, as classic's `_hubCache` did, but for any map: keep the resolved
+  definition, and possibly the built regions, keyed by map id. Entering the city again would then cost close to
+  nothing.
+- **Build a region in slices** so no step goes past the stream budget (the 11 to 13 ms worst steps above).
+- **Treat still things as still.** Floors, walls and buildings that never move could be drawn from per-region
+  baked layers, the way classic's ground tiles and the light grid already work, instead of each being a look
+  every frame.
+- **Levels of detail by zoom, as data.** Classic's lamp and sign caps could become a map or renderer setting that
+  every map reads.
+
+## How these numbers were taken
+
+Each map was built in Node with the same setup as `src/game/data/tests/maps.test.mjs`: a `physicsSystem` on
+`createEngineRegistry` of every library, then `new mapInstance(physics, mapDefinition(...), {door_kinds, make_object})`,
+timed with `performance.now()`. For streaming, `map.setFocus([{position, velocity}], {budget_ms: 3})` was called
+600 times (10 s at 60 steps), moving the position east from the spawn each call. These are desktop timings without
+drawing, so compare them with each other, not with a phone.
