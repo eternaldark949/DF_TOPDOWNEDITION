@@ -289,23 +289,23 @@ export class renderSystem {
         const tick=Math.floor(time*look.pose_picture.rate+(entity.body_id%13)/13);
         const cached=this.#poses.get(entity),components=entity.get('components');
         if(cached&&cached.tick===tick&&cached.look===look&&cached.components===components&&
-            cached.z===pose.elevation&&cached.shines===shines&&cached.eye===view.eye&&cached.lean===view.lean&&
+            cached.z===pose.elevation&&cached.shines===shines&&cached.eye===view.eye&&cached.lean===view.lean&&cached.textures===this.#texturesPainted&&
             Math.abs(cached.angle-pose.rotation)<.25&&Math.hypot(cx-cached.cx,cy-cached.cy)<64)return {cached,x,y};
-        return {tick,look,components,x,y,cx,cy,angle:pose.rotation,z:pose.elevation,shines,eye:view.eye,lean:view.lean};
+        return {tick,look,components,x,y,cx,cy,angle:pose.rotation,z:pose.elevation,shines,eye:view.eye,lean:view.lean,textures:this.#texturesPainted};
     }
     #savePose(entity,sample,parts,view,put,layer,depth){
-        // Only flat, self-contained art. Walls, roof masks and textured layers
-        // must still interleave with the rest of the world.
+        // Only flat, self-contained art: walls and roof masks must still interleave with the rest of the world. A
+        // textured layer (most clothes) is painted with its texture, and sampled again once a texture is painted.
         if(!parts.length||parts.some(p=>p.cover||p.sides.length||p.tops?.length))return false;
         const packets=[],lights=[];
         for(const part of parts)for(const packet of part.packets){
-            if(packet.type!=='shape'||packet.blend!=='normal'||packet.material.fill?.texture||packet.material.stroke?.texture)return false;
+            if(packet.type!=='shape'||packet.blend!=='normal')return false;
             packets.push(packet);
             if(packet.shine)lights.push({packet,top:part.top});
         }
         const {x,y,look}=sample,r=look.pose_picture.radius,height=parts.at(-1).top;
         const [u,v]=entityLeaningView(view,entity,look).at(x,y,height/2);
-        const picture={key:'pose:'+ ++this.#poseSerial,bounds:[u-r,v-r,2*r,2*r],temporary:true,build:()=>packets};
+        const picture={key:'pose:'+ ++this.#poseSerial,bounds:[u-r,v-r,2*r,2*r],temporary:true,build:()=>packets.map(packet=>this.#textured(packet))};
         const saved={...sample,height,picture,lights};
         this.#poses.set(entity,saved);this.#stampPose(saved,x,y,put,layer,depth);return true;
     }
