@@ -95,6 +95,31 @@ Measured in Node on a desktop (`new mapInstance` with the map's Directory data, 
 The city takes about 2.4 s to enter on a desktop, behind the fade, and it pays that again on every visit. Classic
 paid its city build once and then restored `_hubCache`. The nightclub is slow for its size because of its 224 lamps.
 
+## Why streaming is slow (profiled 2026-12-16)
+
+A Node CPU profile of the 1,500 units/s drive above (streaming only, no drawing) splits the 460 ms of `setFocus`
+like this:
+
+1. **Deep copies of shared data, about 45 %.** Each entity costs 1 to 2.5 ms to build (a parked sedan 2.1 ms, an
+   SUV 2.6 ms, an arcade 1.8 ms, a street lamp 1.1 ms). Most of it is `structuredClone`. `resolveTemplate` runs
+   `mergeDefinition`, which clones the whole template and then clones each override again, nested objects more than
+   once. Then the body config and the components are cloned again. Every sedan copies the same frozen sedan data,
+   drawing steps included.
+2. **Region bookkeeping on every step, about 30 %.** `setFocus` measures its distance to every region of every tier
+   (839 in the city), and `#regionBounds` turns each key back from text (`"3,4".split(',').map(Number)`) each time.
+   That costs about 0.25 ms a step even when standing still, 60 times a second.
+3. **The budget is checked only between regions.** A region is always built whole, so a busy one runs past the 3 ms
+   budget. That is where the 11 to 13 ms worst steps come from.
+4. **Not in this profile:** the first paint of each new entity's picture when it comes into view.
+
+Entering the city (2.4 s) has its own causes. `buildMapPackets` turns all 3,455 city placements into packets
+(`objectPacket`) on every entry, not only the nearby ones. Each one clones its catalog record and components
+(`structuredClone`, about 1.6 s), and fits bounds and reach by walking every point of its drawing (`fit` in
+`rendering/looks.mjs`, about 0.7 s). Two sedans with the same look give the same answer, but it is worked out again
+for each.
+
+Classic paid none of this during play, because it never built anything after the first visit.
+
 ## Ideas that keep "a map is a map"
 
 None of these is done. Each would work for every map, not only the city:
@@ -102,7 +127,11 @@ None of these is done. Each would work for every map, not only the city:
 - **Remember a built map between visits**, as classic's `_hubCache` did, but for any map: keep the resolved
   definition, and possibly the built regions, keyed by map id. Entering the city again would then cost close to
   nothing.
+- **Share frozen templates instead of copying them.** Copy only what an entity changes. This removes most of the
+  per-entity cost above.
+- **Keep region bounds as numbers**, worked out once per region key, not parsed from text each step.
 - **Build a region in slices** so no step goes past the stream budget (the 11 to 13 ms worst steps above).
+- **Resolve each object packet once per catalog record and look**, and build placements' packets lazily by region.
 - **Treat still things as still.** Floors, walls and buildings that never move could be drawn from per-region
   baked layers, the way classic's ground tiles and the light grid already work, instead of each being a look
   every frame.
