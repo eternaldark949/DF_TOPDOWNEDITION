@@ -251,10 +251,11 @@ export function streetNetwork({ streets = null, pavements = [], crosswalks = [],
         const strip = e => [round(add(e, mul(n, -half))), round(add(e, mul(n, half)))];
         crossings.push({ walkway_id: f.walkway_id, lane_id: f.lane_id, width: f.width, waits_for: [...waits], walks_with, junctions: [...at_junctions], area: { left: f.box[0], top: f.box[1], right: f.box[2], bottom: f.box[3] }, outline: f.poly.map(round), strips: [strip(add(p, mul(d, S.strip_inset[0]))), strip(add(q, mul(d, -S.strip_inset[0])))] });
     }
-    // A signal's stop line: before the turn, or before a crosswalk the arm reaches just before it.
+    // A signal's stop line: before the turn, or before the crosswalk across its way in at that junction.
+    const at_crossing = new Map(crossings.map(c => [c.walkway_id, c.junctions]));
     const ways = new Map();   // signal_id: the lanes in under it, each with where its line is
     for (const t of lanes) if (t.kind === 'turn' && t.signal_id) {
-        const a = lanes.find(l => l.kind === 'road' && l.to === t.from), last = a.stops.filter(s => s.walkway_id).map(s => s.distance).filter(d => d > lengths(a.all).at(-1) - 160);
+        const a = lanes.find(l => l.kind === 'road' && l.to === t.from), last = a.stops.filter(s => s.walkway_id && at_crossing.get(s.walkway_id)?.includes(t.junction)).map(s => s.distance);
         const distance = Math.max(0, (last.length ? Math.min(...last) : lengths(a.all).at(-1) - S.stop_setback));
         a.stops.push({ distance, signal_id: t.signal_id, turn: t.lane_id, clearance: Math.round(lengths(a.all).at(-1) - (last.length ? Math.min(...last) : lengths(a.all).at(-1)) + lengths(t.all).at(-1) + S.box_exit) });
         if (!ways.has(t.signal_id)) ways.set(t.signal_id, { junction_id: t.junction, lanes: new Map() });

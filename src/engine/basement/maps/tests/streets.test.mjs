@@ -54,3 +54,18 @@ test('a crossing walks with the greens that send no car straight over it: across
     assert.deepEqual(across(450, 410).walks_with.sort(), ['X/0', 'X/2'], 'and the north arm\'s, with the east and west greens');
     for (const c of net.crossings) assert.ok(c.walks_with.every(id => c.waits_for.includes(id)), 'only lights it waits for');
 });
+
+test('a light\'s stop bar stands before the crosswalk across its way in, however wide the crosswalk', () => {
+    // a big junction with crosswalks 190 wide (as on the city's boulevards): the crossing starts well back from the junction
+    const h = 150, w = 190, c = 1200;
+    const roads = [{ id: 'H', lanes: 1, lane_width: 40, stops: [[0, c], [2 * c, c]] }, { id: 'V', lanes: 1, lane_width: 40, stops: [[c, 0], [c, 2 * c]] }];
+    const crosswalks = [{ x: c - h - w, y: c - h, w, h: 2 * h, orientation: 'V' }, { x: c + h, y: c - h, w, h: 2 * h, orientation: 'V' }, { x: c - h, y: c - h - w, w: 2 * h, h: w, orientation: 'H' }, { x: c - h, y: c + h, w: 2 * h, h: w, orientation: 'H' }];
+    const net = streetNetwork({ streets: { roads, intersections: [{ id: 'X', x: c - h, y: c - h, w: 2 * h, h: 2 * h }] }, crosswalks, pavements: [] });
+    assert.equal(net.signals.length, 4);
+    for (const s of net.signals) {
+        const u = [Math.cos(s.rotation), Math.sin(s.rotation)], mid = [(s.bar[0][0] + s.bar[1][0]) / 2, (s.bar[0][1] + s.bar[1][1]) / 2];
+        // how far before the junction's middle the bar stands, along its way in: beyond the crosswalk's far edge from it
+        const back = (c - mid[0]) * u[0] + (c - mid[1]) * u[1];
+        assert.ok(back > h + w, `${s.signal_id}'s bar is ${back} before the middle, the crosswalk starts ${h + w} before it`);
+    }
+});

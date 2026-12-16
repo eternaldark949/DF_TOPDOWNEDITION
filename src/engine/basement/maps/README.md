@@ -98,7 +98,7 @@ junctions, crossings, signals}`, ready for `physics.navigation.roads` and the [a
   profile `foot`). Where one pavement meets another's side, or two cross, it is cut and joined there, and a loose end is
   linked to the nearest end within `join`. Ends at one spot are one node.
 - **Stops.** A car lane's `stops` are its stop line before each turn's light (`{distance, signal_id, turn, clearance}`, set
-  before a crosswalk just ahead of the junction) and each crosswalk it crosses (`{distance, walkway_id}`). `crossings`
+  before the crosswalk across it at that junction, however wide) and each crosswalk it crosses (`{distance, walkway_id}`). `crossings`
   lists each crosswalk's walkway and the lights it waits for: every light of its junction (of the two an arm runs
   between, the nearer: its cars come through that one's lights), and `walks_with`, those of them whose green sends no car
   straight over it and brings none in over it (a car turning onto it gives way to those walking), so people cross with
