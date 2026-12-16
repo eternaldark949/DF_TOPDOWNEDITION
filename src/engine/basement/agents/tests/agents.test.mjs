@@ -74,6 +74,9 @@ test('an agents record is checked: unknown fields and bad numbers are refused', 
     assert.throws(() => readAgents({ profiles: { cars: { colour: 'red' } } }), /unknown field colour/);
     assert.throws(() => readAgents({ settings: { radius: 3 }, profiles: {} }), /unknown setting radius/);
     assert.throws(() => readAgents({ profiles: { cars: { count: -1 } } }), /count is a number/);
+    assert.ok(readAgents({ profiles: { people: { network: 'foot', speed: [64, 80], crossing: 1.5 } } }), 'a pace for each between two speeds, and quicker on a crossing');
+    assert.throws(() => readAgents({ profiles: { people: { speed: [80, 64] } } }), /slowest, fastest/);
+    assert.throws(() => readAgents({ profiles: { people: { crossing: .5 } } }), /crossing is how many times faster/);
 });
 
 test('people on foot steer round posts on the pavement and round each other, instead of walking into them', () => {
@@ -256,5 +259,22 @@ test('crowded approaches divert walkers along the pavement without losing the po
     assert.ok(agents.agents.every(a => Math.abs(a.entity.position[0] - 900) >= 100));
     assert.deepEqual(physics.traffic.getWalkway('cross0'), []);
     assert.ok(agents.agents.filter(a => a.state === 'waiting').length < 15);
+    agents.dispose();
+});
+
+test('people cross with the greens that send no car over their crossing, never while a car may come over it', () => {
+    const { physics, agents, run } = world({ people: { network: 'foot', count: 30, speed: [64, 80], crossing: 1.5 } }, { seed: 3, signals: { green: 8, clear: 2, walk: 8, hold: 6, flash: 2 } });
+    const crossings = town().crossings.filter(c => c.junctions.includes('X1200_1200'));
+    let crossed = 0;
+    for (let t = 0; t < 60; t += 1 / 30) {
+        run(1 / 30);
+        for (const c of crossings) {
+            const walk = agents.getWalk(c.walkway_id), green = c.waits_for.filter(id => agents.getSignal(id) === 'go');
+            if (walk !== 'walk') continue;
+            assert.ok(green.every(id => c.walks_with.includes(id)), `${c.walkway_id} walks only with ${c.walks_with}: ${green} green`);
+            if (green.length) crossed++;
+        }
+    }
+    assert.ok(crossed > 0, 'they walk while their greens are on (and through the all-red between two of them)');
     agents.dispose();
 });
