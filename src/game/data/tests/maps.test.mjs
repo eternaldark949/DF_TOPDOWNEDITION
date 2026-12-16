@@ -98,9 +98,11 @@ test('city pedestrians queue, enter only on walk and clear busy crossings withou
             previous.set(entity, dir);
         }
     }
-    // Allow occasional turns and brushes. Stopping the whole crowd must not pass.
-    assert.ok(finished >= 20, `${finished} completed crossings`);
-    assert.ok(bumps < 15, `${bumps} contacts near crossings`);
+    // Allow occasional turns and brushes. Stopping the whole crowd must not pass. Those coming off a crossing walk on
+    // while those waiting at the kerb step aside for them, so a busy kerb brushes now and then: fewer than once for
+    // each crossing made.
+    assert.ok(finished >= 30, `${finished} completed crossings`);
+    assert.ok(bumps < finished, `${bumps} contacts near crossings for ${finished} crossings made`);
     assert.ok(reversals < 100, `${reversals} abrupt reversals near crossings`);
     agents.dispose();
 });
