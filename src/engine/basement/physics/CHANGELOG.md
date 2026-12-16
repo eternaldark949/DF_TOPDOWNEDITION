@@ -4,6 +4,8 @@
 
 - `animationController.getPhases()`: each playing layer's clip, the share of its cycle played and its weight, for art kept per frame of a pose.
 - `rigs.setView(view, {detail: {at, radius}})` and `rigs.isPlain(body)`: a rig past the detail radius (or out of view) rests its physical chains and the cloth it owns, while its clips play on.
+- A plain rig is posed every fourth step (its clips every step); `animationController.advance` takes `pose: false` to move the clocks and work the pose out when it is read. The previous pose is copied only when the pose changed. A resting cloth reads the pose its rig was last worked out in.
+- `clone` copies small plain data (numbers, strings, arrays and plain objects a few levels deep) by hand, and anything else with structuredClone; a rig's root is compared field by field; a body's own inertia is kept while its shape and mass hold. 50 walkers in a browser bench: 7.6 to 4.4 ms a step.
 
 ## Plain cloth — 2026-12-16
 

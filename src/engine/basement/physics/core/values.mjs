@@ -27,7 +27,28 @@ export function freeze(v) {
     if (v && typeof v === 'object') { for (const x of Object.values(v)) freeze(x); Object.freeze(v); }
     return v;
 }
-export const clone = v => structuredClone(v);
+// A deep copy. Small plain data (numbers, strings, arrays and plain objects of them, a few levels deep: a pose, a
+// root, a motor's options) is copied by hand, many times quicker than structuredClone, which copies anything else
+// (and refuses what it refuses: a function, a symbol).
+export const clone = v => {
+    if (v === null || typeof v !== 'object') return typeof v === 'function' || typeof v === 'symbol' ? structuredClone(v) : v;
+    const out = copyPlain(v, 4); return out === UNCOPIED ? structuredClone(v) : out;
+};
+const UNCOPIED = Symbol('uncopied');
+function copyPlain(v, depth) {
+    if (v === null || typeof v !== 'object') return typeof v === 'function' || typeof v === 'symbol' || typeof v === 'bigint' ? UNCOPIED : v;
+    if (!depth) return UNCOPIED;
+    if (Array.isArray(v)) {
+        if (Object.getPrototypeOf(v) !== Array.prototype) return UNCOPIED;
+        const out = new Array(v.length);
+        for (let i = 0; i < v.length; i++) { if (!(i in v)) return UNCOPIED; const c = copyPlain(v[i], depth - 1); if (c === UNCOPIED) return UNCOPIED; out[i] = c; }
+        return out;
+    }
+    const proto = Object.getPrototypeOf(v); if (proto !== Object.prototype && proto !== null) return UNCOPIED;
+    const out = {};
+    for (const key of Object.keys(v)) { const c = copyPlain(v[key], depth - 1); if (c === UNCOPIED) return UNCOPIED; out[key] = c; }
+    return out;
+}
 export const boundsMeet = (a, b) => a.left <= b.right && a.right >= b.left && a.top <= b.bottom && a.bottom >= b.top;
 export const unionBounds = (a, b) => ({ left: Math.min(a.left, b.left), right: Math.max(a.right, b.right), top: Math.min(a.top, b.top), bottom: Math.max(a.bottom, b.bottom) });
 export function validBounds(b) {

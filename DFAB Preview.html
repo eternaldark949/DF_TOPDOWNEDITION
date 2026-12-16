@@ -263,7 +263,28 @@ function freeze(v) {
     if (v && typeof v === 'object') { for (const x of Object.values(v)) freeze(x); Object.freeze(v); }
     return v;
 }
-const clone = v => structuredClone(v);
+// A deep copy. Small plain data (numbers, strings, arrays and plain objects of them, a few levels deep: a pose, a
+// root, a motor's options) is copied by hand, many times quicker than structuredClone, which copies anything else
+// (and refuses what it refuses: a function, a symbol).
+const clone = v => {
+    if (v === null || typeof v !== 'object') return typeof v === 'function' || typeof v === 'symbol' ? structuredClone(v) : v;
+    const out = copyPlain(v, 4); return out === UNCOPIED ? structuredClone(v) : out;
+};
+const UNCOPIED = Symbol('uncopied');
+function copyPlain(v, depth) {
+    if (v === null || typeof v !== 'object') return typeof v === 'function' || typeof v === 'symbol' || typeof v === 'bigint' ? UNCOPIED : v;
+    if (!depth) return UNCOPIED;
+    if (Array.isArray(v)) {
+        if (Object.getPrototypeOf(v) !== Array.prototype) return UNCOPIED;
+        const out = new Array(v.length);
+        for (let i = 0; i < v.length; i++) { if (!(i in v)) return UNCOPIED; const c = copyPlain(v[i], depth - 1); if (c === UNCOPIED) return UNCOPIED; out[i] = c; }
+        return out;
+    }
+    const proto = Object.getPrototypeOf(v); if (proto !== Object.prototype && proto !== null) return UNCOPIED;
+    const out = {};
+    for (const key of Object.keys(v)) { const c = copyPlain(v[key], depth - 1); if (c === UNCOPIED) return UNCOPIED; out[key] = c; }
+    return out;
+}
 const boundsMeet = (a, b) => a.left <= b.right && a.right >= b.left && a.top <= b.bottom && a.bottom >= b.top;
 const unionBounds = (a, b) => ({ left: Math.min(a.left, b.left), right: Math.max(a.right, b.right), top: Math.min(a.top, b.top), bottom: Math.max(a.bottom, b.bottom) });
 function validBounds(b) {
@@ -380,11 +401,13 @@ const { add, sub, scale, rotate } = __req("src/engine/basement/physics/core/valu
 function invalidateMass(r) {
     for (let at = r; at; at = at.parent_mount?.parent) at.mass_properties = null;
 }
+// A body's own inertia, kept while its shape and mass are the ones it was worked out for (a car's motor asks every step).
 function ownInertia(r) {
     const p = r.config.collision_shape, mass = r.config.mass;
     if (p.shape_type === 'circle') return mass * p.radius ** 2 / 2;
-    const b = shapeBounds(r.shape, [0, 0], 0);
-    return mass * ((b.right - b.left) ** 2 + (b.bottom - b.top) ** 2) / 12;
+    const kept = r.own_inertia; if (kept && kept.shape === r.shape && kept.mass === mass) return kept.value;
+    const b = shapeBounds(r.shape, [0, 0], 0), value = mass * ((b.right - b.left) ** 2 + (b.bottom - b.top) ** 2) / 12;
+    r.own_inertia = { shape: r.shape, mass, value }; return value;
 }
 function massProperties(r) {
     if (r.mass_properties) return r.mass_properties;
@@ -1785,7 +1808,7 @@ class animationController {
     removeIkGoal(goal_id){this.#guard();if(this.#goals.delete(name(goal_id)))this.#stale=true;return this;}
     getIkGoals(){return Object.fromEntries([...this.#goals].map(([id,goal])=>[id,clone(goal)]));}
     /** The world pose world-space goals are solved against. Only the owning world sets it for an owned rig. */
-    _setRoot(root,authority,defer=false){if(this.#authority!==undefined&&authority!==this.#authority)throw new Error('Only the owning world may place this rig');const changed=JSON.stringify(root)!==JSON.stringify(this.#root);this.#root=root?clone(root):null;if(changed&&[...this.#goals.values()].some(goal=>goal.space==='world')){if(defer)this.#stale=true;else this.#evaluate();}}
+    _setRoot(root,authority,defer=false){if(this.#authority!==undefined&&authority!==this.#authority)throw new Error('Only the owning world may place this rig');const changed=!sameRoot(root,this.#root);this.#root=root?clone(root):null;if(changed&&[...this.#goals.values()].some(goal=>goal.space==='world')){if(defer)this.#stale=true;else this.#evaluate();}}
     /** Local rotations a world's physical chain measured; they override the animated pose for those joints. */
     _setPhysicalPose(locals,authority){if(this.#authority!==undefined&&authority!==this.#authority)throw new Error('Only the owning world may drive this rig physically');this.#physical=locals&&Object.keys(locals).length?clone(locals):null;this.#evaluate();}
     /** The pose before physical chains: clips, procedural pose and IK. What a chain's joints are driven toward. */
@@ -1809,7 +1832,7 @@ class animationController {
         if(this.#physical){(this.#animated??=new rigPose(this.definition)).setPose(this.#pose.getLocalPose());this.#pose.setPose(Object.fromEntries(Object.entries(this.#physical).map(([id,rotation])=>[id,{rotation}])));}else this.#animated=null;
         this.#revision++;
     }
-    advance(seconds,{distance=0}={},authority){
+    advance(seconds,{distance=0,pose=true}={},authority){
         this.#guard();if(this.#authority!==undefined&&authority!==this.#authority)throw new Error('Only the owning world may advance this rig');
         number(seconds,'animation step',0,.1);number(distance,'travel distance',0);if(this.#paused||!seconds){if(this.#stale)this.#evaluate();return [];}
         const events=[],next=new Map(),led=[];
@@ -1836,7 +1859,8 @@ class animationController {
             }
             next.set(layer,{...state,time:r.loop?end:Math.min(end,r.duration),started:state.started||delta>0,fade_age:Math.min(state.fade,state.fade_age+seconds)});
         }
-        events.sort((a,b)=>a._offset-b._offset);this.#layers=new Map([...this.#layers.keys()].map(layer=>[layer,next.get(layer)]));this.#evaluate();return events.map(({_offset,...event})=>event);
+        // (with `pose: false` the clocks move on and the pose is worked out when it is next read: a plain rig, drawn from afar, is read seldom)
+        events.sort((a,b)=>a._offset-b._offset);this.#layers=new Map([...this.#layers.keys()].map(layer=>[layer,next.get(layer)]));if(pose)this.#evaluate();else this.#stale=true;return events.map(({_offset,...event})=>event);
     }
     /** Clip seconds a distance-driven layer moves for `distance`: evenly, or along its distance curve (the share of the cycle's ground covered by each phase). */
     #distanceStep(state,duration,distance){
@@ -1854,6 +1878,10 @@ class animationController {
     getPose(){this.#fresh();return this.#pose.getLocalPose();}
     /** The pose as last worked out, before any change still waiting to be posed (the world's previous pose, for drawing between steps). */
     _posedPose(){return this.#pose.getLocalPose();}
+    /** A joint as the pose was last worked out, without working it out again (for what is carried whole on a far figure). */
+    _posedJoint(id,options){return this.#pose.getJoint(id,options);}
+    /** How many times the pose has been worked out, without working it out (a copy of it is current while this holds). */
+    _posedRevision(){return this.#revision;}
     /** The clip a layer plays and how far into it (seconds, counting every loop), or null: a cheap read for a caller that steps with the clip. */
     getClock(layer='base'){const state=this.#layers.get(name(layer));return state?{clip_id:state.clip_id,time:state.time}:null;}
     /**
@@ -1891,6 +1919,12 @@ class animationController {
         if(trial.#layers.get('base')?.root_motion)this.#rootGuard();
         this.#pose=trial.#pose;this.#rest=trial.#rest;this.#clips=trial.#clips;this.#layers=trial.#layers;this.#overlay=trial.#overlay;this.#goals=trial.#goals;this.#evaluate();this.#paused=trial.#paused;this.#revision++;return this;
     }
+}
+// Whether two rig roots ({position, rotation, scale?}, or null) are the same, field by field (read every step for every rig).
+function sameRoot(a,b){
+    if(!a||!b)return a===b;const ka=Object.keys(a),kb=Object.keys(b);if(ka.length!==kb.length)return false;
+    for(const k of ka){const x=a[k],y=b[k];if(Array.isArray(x)){if(!Array.isArray(y)||x.length!==y.length)return false;for(let i=0;i<x.length;i++)if(x[i]!==y[i])return false;}else if(typeof x==="object"&&x!==null?JSON.stringify(x)!==JSON.stringify(y):x!==y)return false;}
+    return true;
 }
 
 };
@@ -2039,8 +2073,10 @@ const { physicalChain } = __req("src/engine/basement/physics/animation/physical-
 const { rigPose } = __req("src/engine/basement/physics/animation/rig-pose.mjs");
 const { fields, name, inverse, multiply, describe } = __req("src/engine/basement/physics/animation/values.mjs");
 /** Body-owned animation service. Joints create no bodies unless a physical chain is asked for; no extra clock or spatial index. */
+// A plain rig's pose is worked out once every this many steps (15 times a second at 60 steps), its clips every step.
+const PLAIN_EVERY=4;
 class rigSystem {
-    #world;#rigs=new Map();#authority=Symbol('world rig clock');#guard=()=>{};#view=null;#detail=null;
+    #world;#rigs=new Map();#authority=Symbol('world rig clock');#guard=()=>{};#view=null;#detail=null;#steps=0;
     constructor(world){this.#world=world;}
     /**
      * Rests every rig whose body stands outside `view` ({left, top, right, bottom} world units, grown by `margin`): its
@@ -2161,13 +2197,19 @@ class rigSystem {
             for(const chain of entry.chains.values()){chain._restOrWake(seconds,away);chain._drive();}
         }
     }
-    _capturePrevious(){for(const entry of this.#rigs.values()){entry.previous=entry.controller._posedPose();entry.cached_pose=null;}}
+    // (a pose not worked out again since the last copy is that copy: a plain rig posed every few steps is copied as seldom)
+    _capturePrevious(){for(const entry of this.#rigs.values()){const revision=entry.controller._posedRevision();if(entry.previous&&entry.previous_revision===revision)continue;entry.previous=entry.controller._posedPose();entry.previous_revision=revision;entry.cached_pose=null;}}
     _update(seconds){
+        this.#steps++;
         for(const entry of this.#rigs.values())for(const chain of entry.chains.values())chain._carry();
         for(const entry of this.#rigs.values()){
             if(!entry.record.config.active||this.#resting(entry))continue;
             this.#place(entry,true);const distance=this.#world.getBodyMotion(entry.record.handle).distance;
-            for(const marker of entry.controller.advance(seconds,{distance},this.#authority))this.#world._emit('animationMarker',{body:entry.record.handle,...marker});
+            // A plain rig (past the detail radius) is a far figure: as a game engine updates a distant skeleton less often,
+            // its clips move on every step but its pose is worked out every PLAIN_EVERY steps (each rig on its own step).
+            const plain=this.#plain(entry),turn=!plain||(this.#steps+entry.record.id)%PLAIN_EVERY===0;
+            for(const marker of entry.controller.advance(seconds,{distance,pose:turn},this.#authority))this.#world._emit('animationMarker',{body:entry.record.handle,...marker});
+            if(!turn)continue;
             if(entry.chains.size)this.#measure(entry);
             this.#posed(entry);
         }
@@ -5093,7 +5135,9 @@ class particlePhysics {
         for (const [id, c] of this.cloths) {
             const owner = c.owner_id === null ? null : this.world.fetchBody(c.owner_id);
             if (c.owner_id !== null && !owner) { this.removeCloth(id); continue; }
-            if (c.resting) { c.frame = this._jointFrame(c); continue; }
+            // (a resting cloth is carried whole: the pose its rig was last worked out in is near enough, and asking for a
+            // newer one would work out a far figure's pose every step)
+            if (c.resting) { c.frame = this._jointFrame(c, null, true); continue; }
             // Its joint's pose is read once a step, as the rig stands after the last one; its owner moves it within the step.
             c.frame = owner ? this._jointFrame(c) : null;
             // Its rest shape lies where its owner will stand after this step (moving on at its speed), not where it stood
@@ -5123,11 +5167,11 @@ class particlePhysics {
      * Where a cloth's points lie on its owner: [a, b, c, d] taking a point of its frame into its owner's (unturned)
      * frame: its joint's pose in the owner's rig at the owner's size, or none for a cloth on the owner itself.
      */
-    _jointFrame(c, scale = null) {
+    _jointFrame(c, scale = null, posed = false) {
         if (c.joint === undefined || c.joint === null) return [1, 0, 0, 1, 0, 0];
         const rig = this.world.rigs.getRig(this.world._record(c.owner_id).handle);
         if (!rig) throw new TypeError(`A cloth on joint ${c.joint} needs a rig on its owner`);
-        const m = rig.getJoint(c.joint).matrix, [sx, sy] = scale ?? this.world.elements.fetchEntity(c.owner_id)?.world_scale ?? [1, 1];
+        const m = (posed ? rig._posedJoint(c.joint) : rig.getJoint(c.joint)).matrix, [sx, sy] = scale ?? this.world.elements.fetchEntity(c.owner_id)?.world_scale ?? [1, 1];
         return [m[0] * sx, m[1] * sy, m[2] * sx, m[3] * sy, m[4] * sx, m[5] * sy];
     }
     _syncAnchors() {
@@ -23160,6 +23204,9 @@ class humanoid {
         const s = this.#s;
         // Out of sight its rig rests (the physics rigs' view): nothing here would be seen, so its feet let go and it waits.
         if (s.physics.rigs.isResting(s.entity)) { feet.letGo(s); return this; }
+        // Far off (its rig plain: past the rigs' detail radius) it walks on, its clips steered and paced, but its feet do not
+        // plant: a figure that small is not seen to slide, and planting would work its pose out every step.
+        if (s.physics.rigs.isPlain(s.entity)) { feet.letGo(s); steering.stride(s, walking.walk(s)); feet.standing(s); steering.steer(s); return this; }
         // A performance frees the feet (its clip moves the legs); they plant again where they are once it has faded out.
         const dancing = acts.performing(s);
         if (dancing) feet.letGo(s);

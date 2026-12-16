@@ -202,7 +202,9 @@ export class particlePhysics {
         for (const [id, c] of this.cloths) {
             const owner = c.owner_id === null ? null : this.world.fetchBody(c.owner_id);
             if (c.owner_id !== null && !owner) { this.removeCloth(id); continue; }
-            if (c.resting) { c.frame = this._jointFrame(c); continue; }
+            // (a resting cloth is carried whole: the pose its rig was last worked out in is near enough, and asking for a
+            // newer one would work out a far figure's pose every step)
+            if (c.resting) { c.frame = this._jointFrame(c, null, true); continue; }
             // Its joint's pose is read once a step, as the rig stands after the last one; its owner moves it within the step.
             c.frame = owner ? this._jointFrame(c) : null;
             // Its rest shape lies where its owner will stand after this step (moving on at its speed), not where it stood
@@ -232,11 +234,11 @@ export class particlePhysics {
      * Where a cloth's points lie on its owner: [a, b, c, d] taking a point of its frame into its owner's (unturned)
      * frame: its joint's pose in the owner's rig at the owner's size, or none for a cloth on the owner itself.
      */
-    _jointFrame(c, scale = null) {
+    _jointFrame(c, scale = null, posed = false) {
         if (c.joint === undefined || c.joint === null) return [1, 0, 0, 1, 0, 0];
         const rig = this.world.rigs.getRig(this.world._record(c.owner_id).handle);
         if (!rig) throw new TypeError(`A cloth on joint ${c.joint} needs a rig on its owner`);
-        const m = rig.getJoint(c.joint).matrix, [sx, sy] = scale ?? this.world.elements.fetchEntity(c.owner_id)?.world_scale ?? [1, 1];
+        const m = (posed ? rig._posedJoint(c.joint) : rig.getJoint(c.joint)).matrix, [sx, sy] = scale ?? this.world.elements.fetchEntity(c.owner_id)?.world_scale ?? [1, 1];
         return [m[0] * sx, m[1] * sy, m[2] * sx, m[3] * sy, m[4] * sx, m[5] * sy];
     }
     _syncAnchors() {

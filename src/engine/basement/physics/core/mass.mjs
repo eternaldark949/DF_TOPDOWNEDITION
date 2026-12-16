@@ -6,11 +6,13 @@ import { add, sub, scale, rotate } from './values.mjs';
 export function invalidateMass(r) {
     for (let at = r; at; at = at.parent_mount?.parent) at.mass_properties = null;
 }
+// A body's own inertia, kept while its shape and mass are the ones it was worked out for (a car's motor asks every step).
 export function ownInertia(r) {
     const p = r.config.collision_shape, mass = r.config.mass;
     if (p.shape_type === 'circle') return mass * p.radius ** 2 / 2;
-    const b = shapeBounds(r.shape, [0, 0], 0);
-    return mass * ((b.right - b.left) ** 2 + (b.bottom - b.top) ** 2) / 12;
+    const kept = r.own_inertia; if (kept && kept.shape === r.shape && kept.mass === mass) return kept.value;
+    const b = shapeBounds(r.shape, [0, 0], 0), value = mass * ((b.right - b.left) ** 2 + (b.bottom - b.top) ** 2) / 12;
+    r.own_inertia = { shape: r.shape, mass, value }; return value;
 }
 export function massProperties(r) {
     if (r.mass_properties) return r.mass_properties;

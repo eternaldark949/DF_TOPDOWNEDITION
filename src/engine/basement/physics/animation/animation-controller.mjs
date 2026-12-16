@@ -66,7 +66,7 @@ export class animationController {
     removeIkGoal(goal_id){this.#guard();if(this.#goals.delete(name(goal_id)))this.#stale=true;return this;}
     getIkGoals(){return Object.fromEntries([...this.#goals].map(([id,goal])=>[id,clone(goal)]));}
     /** The world pose world-space goals are solved against. Only the owning world sets it for an owned rig. */
-    _setRoot(root,authority,defer=false){if(this.#authority!==undefined&&authority!==this.#authority)throw new Error('Only the owning world may place this rig');const changed=JSON.stringify(root)!==JSON.stringify(this.#root);this.#root=root?clone(root):null;if(changed&&[...this.#goals.values()].some(goal=>goal.space==='world')){if(defer)this.#stale=true;else this.#evaluate();}}
+    _setRoot(root,authority,defer=false){if(this.#authority!==undefined&&authority!==this.#authority)throw new Error('Only the owning world may place this rig');const changed=!sameRoot(root,this.#root);this.#root=root?clone(root):null;if(changed&&[...this.#goals.values()].some(goal=>goal.space==='world')){if(defer)this.#stale=true;else this.#evaluate();}}
     /** Local rotations a world's physical chain measured; they override the animated pose for those joints. */
     _setPhysicalPose(locals,authority){if(this.#authority!==undefined&&authority!==this.#authority)throw new Error('Only the owning world may drive this rig physically');this.#physical=locals&&Object.keys(locals).length?clone(locals):null;this.#evaluate();}
     /** The pose before physical chains: clips, procedural pose and IK. What a chain's joints are driven toward. */
@@ -90,7 +90,7 @@ export class animationController {
         if(this.#physical){(this.#animated??=new rigPose(this.definition)).setPose(this.#pose.getLocalPose());this.#pose.setPose(Object.fromEntries(Object.entries(this.#physical).map(([id,rotation])=>[id,{rotation}])));}else this.#animated=null;
         this.#revision++;
     }
-    advance(seconds,{distance=0}={},authority){
+    advance(seconds,{distance=0,pose=true}={},authority){
         this.#guard();if(this.#authority!==undefined&&authority!==this.#authority)throw new Error('Only the owning world may advance this rig');
         number(seconds,'animation step',0,.1);number(distance,'travel distance',0);if(this.#paused||!seconds){if(this.#stale)this.#evaluate();return [];}
         const events=[],next=new Map(),led=[];
@@ -117,7 +117,8 @@ export class animationController {
             }
             next.set(layer,{...state,time:r.loop?end:Math.min(end,r.duration),started:state.started||delta>0,fade_age:Math.min(state.fade,state.fade_age+seconds)});
         }
-        events.sort((a,b)=>a._offset-b._offset);this.#layers=new Map([...this.#layers.keys()].map(layer=>[layer,next.get(layer)]));this.#evaluate();return events.map(({_offset,...event})=>event);
+        // (with `pose: false` the clocks move on and the pose is worked out when it is next read: a plain rig, drawn from afar, is read seldom)
+        events.sort((a,b)=>a._offset-b._offset);this.#layers=new Map([...this.#layers.keys()].map(layer=>[layer,next.get(layer)]));if(pose)this.#evaluate();else this.#stale=true;return events.map(({_offset,...event})=>event);
     }
     /** Clip seconds a distance-driven layer moves for `distance`: evenly, or along its distance curve (the share of the cycle's ground covered by each phase). */
     #distanceStep(state,duration,distance){
@@ -135,6 +136,10 @@ export class animationController {
     getPose(){this.#fresh();return this.#pose.getLocalPose();}
     /** The pose as last worked out, before any change still waiting to be posed (the world's previous pose, for drawing between steps). */
     _posedPose(){return this.#pose.getLocalPose();}
+    /** A joint as the pose was last worked out, without working it out again (for what is carried whole on a far figure). */
+    _posedJoint(id,options){return this.#pose.getJoint(id,options);}
+    /** How many times the pose has been worked out, without working it out (a copy of it is current while this holds). */
+    _posedRevision(){return this.#revision;}
     /** The clip a layer plays and how far into it (seconds, counting every loop), or null: a cheap read for a caller that steps with the clip. */
     getClock(layer='base'){const state=this.#layers.get(name(layer));return state?{clip_id:state.clip_id,time:state.time}:null;}
     /**
@@ -172,4 +177,10 @@ export class animationController {
         if(trial.#layers.get('base')?.root_motion)this.#rootGuard();
         this.#pose=trial.#pose;this.#rest=trial.#rest;this.#clips=trial.#clips;this.#layers=trial.#layers;this.#overlay=trial.#overlay;this.#goals=trial.#goals;this.#evaluate();this.#paused=trial.#paused;this.#revision++;return this;
     }
+}
+// Whether two rig roots ({position, rotation, scale?}, or null) are the same, field by field (read every step for every rig).
+function sameRoot(a,b){
+    if(!a||!b)return a===b;const ka=Object.keys(a),kb=Object.keys(b);if(ka.length!==kb.length)return false;
+    for(const k of ka){const x=a[k],y=b[k];if(Array.isArray(x)){if(!Array.isArray(y)||x.length!==y.length)return false;for(let i=0;i<x.length;i++)if(x[i]!==y[i])return false;}else if(typeof x==="object"&&x!==null?JSON.stringify(x)!==JSON.stringify(y):x!==y)return false;}
+    return true;
 }

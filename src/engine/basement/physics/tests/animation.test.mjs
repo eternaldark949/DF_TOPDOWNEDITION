@@ -317,6 +317,15 @@ test('past the detail radius a rig is plain: its chain rests carried whole while
     p.rigs.setView(null);assert.equal(p.rigs.isPlain(body),false);
     assert.throws(()=>p.rigs.setView(null,{detail:{at:[0,0],radius:-1}}),/detail radius/);
 });
+test('a plain rig plays its clip every step but works its pose out every fourth, and its clock never falls behind',()=>{
+    const w=new physicsSystem(),body=w.createEntity({ kind: 'character', position:[0,0] }),c=w.rigs.createRig(body,{definition,clips:[{...clip,markers:[]}]});c.play('reach');
+    w.rigs.setView({left:-500,top:-500,right:500,bottom:500},{detail:{at:[400,0],radius:50}});assert.equal(w.rigs.isPlain(body),true);
+    const revisions=[],times=[];for(let i=0;i<8;i++){w.updateState();revisions.push(c._posedRevision());times.push(c.getClock().time);}
+    assert.equal(revisions.filter((r,i)=>i&&r!==revisions[i-1]).length,2,`posed twice in eight steps (${revisions})`);
+    for(let i=1;i<times.length;i++)assert.ok(times[i]>times[i-1],'its clock moves every step');
+    const read=c.getJoint('hand').position[0];near(read,10+times.at(-1)*10);   // read, the pose is worked out where its clock is
+    w.rigs.setView(null);const before=c._posedRevision();w.updateState();assert.ok(c._posedRevision()>before,'near again, it is posed every step');
+});
 test('a rig\'s phases say where each layer is in its cycle and how much it weighs',()=>{
     const c=new animationController({definition,clips:[{clip_id:'loop',duration:2,loop:true,tracks:[{joint:'hand',channel:'position',keys:[{time:0,value:[0,0]},{time:2,value:[1,0]}]}]}]});
     c.play('loop');for(let i=0;i<25;i++)c.advance(.1);

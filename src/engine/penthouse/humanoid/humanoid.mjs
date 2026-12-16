@@ -92,6 +92,9 @@ export class humanoid {
         const s = this.#s;
         // Out of sight its rig rests (the physics rigs' view): nothing here would be seen, so its feet let go and it waits.
         if (s.physics.rigs.isResting(s.entity)) { feet.letGo(s); return this; }
+        // Far off (its rig plain: past the rigs' detail radius) it walks on, its clips steered and paced, but its feet do not
+        // plant: a figure that small is not seen to slide, and planting would work its pose out every step.
+        if (s.physics.rigs.isPlain(s.entity)) { feet.letGo(s); steering.stride(s, walking.walk(s)); feet.standing(s); steering.steer(s); return this; }
         // A performance frees the feet (its clip moves the legs); they plant again where they are once it has faded out.
         const dancing = acts.performing(s);
         if (dancing) feet.letGo(s);

@@ -7,8 +7,10 @@ import {physicalChain} from './physical-chain.mjs';
 import {rigPose} from './rig-pose.mjs';
 import {fields,name,inverse,multiply,describe} from './values.mjs';
 /** Body-owned animation service. Joints create no bodies unless a physical chain is asked for; no extra clock or spatial index. */
+// A plain rig's pose is worked out once every this many steps (15 times a second at 60 steps), its clips every step.
+const PLAIN_EVERY=4;
 export class rigSystem {
-    #world;#rigs=new Map();#authority=Symbol('world rig clock');#guard=()=>{};#view=null;#detail=null;
+    #world;#rigs=new Map();#authority=Symbol('world rig clock');#guard=()=>{};#view=null;#detail=null;#steps=0;
     constructor(world){this.#world=world;}
     /**
      * Rests every rig whose body stands outside `view` ({left, top, right, bottom} world units, grown by `margin`): its
@@ -129,13 +131,19 @@ export class rigSystem {
             for(const chain of entry.chains.values()){chain._restOrWake(seconds,away);chain._drive();}
         }
     }
-    _capturePrevious(){for(const entry of this.#rigs.values()){entry.previous=entry.controller._posedPose();entry.cached_pose=null;}}
+    // (a pose not worked out again since the last copy is that copy: a plain rig posed every few steps is copied as seldom)
+    _capturePrevious(){for(const entry of this.#rigs.values()){const revision=entry.controller._posedRevision();if(entry.previous&&entry.previous_revision===revision)continue;entry.previous=entry.controller._posedPose();entry.previous_revision=revision;entry.cached_pose=null;}}
     _update(seconds){
+        this.#steps++;
         for(const entry of this.#rigs.values())for(const chain of entry.chains.values())chain._carry();
         for(const entry of this.#rigs.values()){
             if(!entry.record.config.active||this.#resting(entry))continue;
             this.#place(entry,true);const distance=this.#world.getBodyMotion(entry.record.handle).distance;
-            for(const marker of entry.controller.advance(seconds,{distance},this.#authority))this.#world._emit('animationMarker',{body:entry.record.handle,...marker});
+            // A plain rig (past the detail radius) is a far figure: as a game engine updates a distant skeleton less often,
+            // its clips move on every step but its pose is worked out every PLAIN_EVERY steps (each rig on its own step).
+            const plain=this.#plain(entry),turn=!plain||(this.#steps+entry.record.id)%PLAIN_EVERY===0;
+            for(const marker of entry.controller.advance(seconds,{distance,pose:turn},this.#authority))this.#world._emit('animationMarker',{body:entry.record.handle,...marker});
+            if(!turn)continue;
             if(entry.chains.size)this.#measure(entry);
             this.#posed(entry);
         }
