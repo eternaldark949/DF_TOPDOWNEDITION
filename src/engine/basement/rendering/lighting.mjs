@@ -56,7 +56,8 @@ function validLight(light,i){
  * is an area light). They turn and move with the object; each is `still` (cached in the light tiles) unless it
  * says otherwise or the object moves. A "$name" colour is read from the object's look values. With `view` (a
  * heightView, leaning) a light with a `height` is drawn where that height leans to: a lamp on its post, a
- * searchlight on its crown. A light that says `shadows` ('static', 'dynamic' or 'none') keeps it, with its `origin` on
+ * searchlight on its crown; one that holds still and casts no shadow is stamped there (one picture, placed where it
+ * leans each frame) rather than cut again. A light that says `shadows` ('static', 'dynamic' or 'none') keeps it, with its `origin` on
  * the ground (before any lean) and the height it shines from (`at_height`), for renderSystem.setLightShadows.
  */
 /** Beats played at this moment: the music's (`clock.beat`, what audio.musicBeat() gives) or, with none playing, the game's
@@ -131,9 +132,10 @@ export function entityLights(body,{pose=null,view=null,clock=null}={}){
         if(live?.offset)ground=[ground[0]+live.offset[0],ground[1]+live.offset[1]];
         const scale=view&&height>0?view.k(height):1,where=scale!==1?view.scaled(ground[0],ground[1],scale):ground;
         const out={...rest,height,shape:rest.shape??'point',position:where,rotation:a+rotation+(live?.turn??0),still:l.still??!moving};
-        // A lamp can stand still while its projected centre moves with the camera.
-        // Keep that cut and glow out of the ground tiles. Animated stamps still move as a unit.
-        if(!live&&scale!==1&&(out.still===true||out.still==='glow'))out.still=false;
+        // A lamp can stand still while its projected centre moves with the camera: its shape stays the same, only where
+        // it is drawn moves. So it is stamped (its cut and colour painted once as pictures, placed where it leans each
+        // frame) rather than cut and coloured again every frame; a shadow (a polygon, cast later) keeps it live.
+        if(!live&&scale!==1&&(out.still===true||out.still==='glow'))out.still=out.still===true&&!polygon&&(shadows===undefined||shadows===null)?'stamp':false;
         if(live){if(out.still===true)out.still='stamp';out.intensity=(out.intensity??1)*live.k;out.glow=(out.glow??0)*live.k;
             if(live.color){const was=out.color;out.color=live.color;if(out.glow_stops)out.glow_stops=out.glow_stops.map(([o,col])=>[o,col===was?live.color:col]);}}
         // (what casts its shadow, for renderSystem.setLightShadows: its `shadows` and where it stands on the ground, before any lean)

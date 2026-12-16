@@ -71,6 +71,7 @@ test('entering fills it, each guest at a place of its own; guests come and go by
     assert.equal(crowd.guests().length, 4, 'all of the wanted already in (prefill 1)');
     assert.equal(crowd.staff().length, 1);
     assert.ok(folk.extras().length >= 5 && folk.actors().length === 0, 'extras, not the cast');
+    assert.ok(folk.extras().every(a => a.entity.get('look').pose_picture?.rate === 12), 'drawn far off as one picture of their pose, as the street\'s walkers are');
     const taken = new Set();
     for (const m of crowd.members().filter(m => m.guest && m.act)) {
         const key = m.act === 'stool' ? `${m.actor._state.post.at}` : `${m.actor.position.map(Math.round)}`;

@@ -83,3 +83,23 @@ test('a texture is painted once per set of values into a tile and repeated; a ma
     render.dispose();
 });
 
+
+test('a distant figure in a textured material is still one pose picture, painted again once its texture is ready', async () => {
+    // (a renderer that paints each picture it is shown, as a backend does: what its first shape is filled with)
+    class Painter extends recordingRenderer { static last = null; constructor(options) { super(options); Painter.last = this; } render(frame) { this.pictures = frame.passes.flatMap(pass => pass.target_id === null ? pass.packets : []).filter(packet => packet.type === 'picture').map(packet => ({ ...packet.picture, fill: packet.build()[0].material.fill })); return super.render(frame); } }
+    const p = new physicsSystem({ asset_library: createEngineRegistry({ libraries: [floors] }) }), camera = new cameraSystem({ position: [0, 0], viewport: { width: 400, height: 300 } }), render = new renderSystem({ physics_system: p, camera });
+    render.registerRenderer('painter', Painter); await render.setRenderer('painter', { surface: null });
+    render.setHeightView({ eye: 1000 });
+    p.elements.createEntity({ kind: 'character', position: [90, 50], look: { pose_picture: { near: 20, zoom: .8, rate: 12, radius: 30 } }, components: [
+        { name: 'coat', layers: [{ layer: 0, height: 10, thickness: 0, steps: [{ shape: 'circle', radius: 3, material: 'floors:walnut_parquet' }] }] }] });
+    p.updateState(1 / 60);
+    const shot = () => { camera.setView({ zoom: .5 }); render.beginFrame(); render.drawLooks(1, { time: 0 }); render.endFrame(); return Painter.last.pictures[0]; };
+    const first = shot();
+    assert.equal(first?.temporary, true, 'a textured coat no longer keeps the figure drawn whole every frame');
+    assert.equal(first.fill, '#5a4030', 'the base colour, until the texture is painted');
+    await render.texturesReady();
+    const second = shot();
+    assert.notEqual(second.key, first.key, 'sampled again once the texture is painted');
+    assert.equal(second.fill.type, 'pattern', 'and painted with it');
+    render.dispose();
+});
