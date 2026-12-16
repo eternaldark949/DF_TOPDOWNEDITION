@@ -4,7 +4,14 @@ import { PALETTE, line, paintChart } from './map-art.mjs';
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-const inside = ([x, y], w, h, pad = 0) => x >= pad && y >= pad && x <= w - pad && y <= h - pad;
+// The minimap is round, so what is on it is what lies within its circle; the full map is a rectangle.
+const inside = ([x, y], w, h, pad = 0, round = false) => round
+    ? Math.hypot(x - w / 2, y - h / 2) <= Math.min(w, h) / 2 - pad
+    : x >= pad && y >= pad && x <= w - pad && y <= h - pad;
+// The minimap is 69% of the width it had, and it keeps the scale it had: the world it shows shrinks with it, nearer
+// round her, so roads, walls and markers read at the same size instead of shrinking.
+const MINI_SPAN = { city: 5500 * .69, interior: 900 * .69 };   // (world units across the minimap)
+const MINI_MARK = .7;   // (her arrow and the minimap's markers, against the full map's 1)
 
 function trace(ctx, points, close = false) {
     ctx.beginPath();
@@ -69,9 +76,9 @@ function symbol(ctx, kind, [x, y], angle = 0, scale = 1) {
     ctx.restore();
 }
 
-function edgePoint([x, y], w, h) {
-    const dx = x - w / 2, dy = y - h / 2;
-    const factor = Math.min((w / 2 - 14) / Math.abs(dx), (h / 2 - 14) / Math.abs(dy));
+// Where an off-map target is pointed to: on the minimap's rim, in its direction.
+function edgePoint([x, y], w, h, pad) {
+    const dx = x - w / 2, dy = y - h / 2, factor = (Math.min(w, h) / 2 - pad) / Math.hypot(dx, dy);
     return [w / 2 + dx * factor, h / 2 + dy * factor];
 }
 
@@ -122,7 +129,7 @@ export function mountMap({ engine, guidance, player }) {
     }
     function projection(size, dims, cam, compact) {
         const { w, h } = dims, [l, r, t, b] = dims.inset ?? [0, 0, 0, 0];
-        const k = compact ? w / (size[0] > 5000 ? 5500 : 900) : Math.min((w - l - r - 24) / size[0], (h - t - b - 24) / size[1]) * cam.zoom;
+        const k = compact ? w / (size[0] > 5000 ? MINI_SPAN.city : MINI_SPAN.interior) : Math.min((w - l - r - 24) / size[0], (h - t - b - 24) / size[1]) * cam.zoom;
         const origin = [l + (w - l - r) / 2 - cam.at[0] * k, t + (h - t - b) / 2 - cam.at[1] * k];
         return { k, origin, screen: p => p.map((v, i) => v * k + origin[i]), world: p => p.map((v, i) => (v - origin[i]) / k) };
     }
@@ -149,7 +156,7 @@ export function mountMap({ engine, guidance, player }) {
                     const [a, b, c] = points.slice(i - 1, i + 2);
                     const out = Math.atan2(c[1] - b[1], c[0] - b[0]), into = Math.atan2(b[1] - a[1], b[0] - a[0]);
                     if (Math.cos(out - into) > .88) continue;
-                    if (inside(b, w, h, 12)) symbol(ctx, 'turn', b, out);
+                    if (inside(b, w, h, 6, true)) symbol(ctx, 'turn', b, out, MINI_MARK);
                     break;
                 }
             }
@@ -164,18 +171,18 @@ export function mountMap({ engine, guidance, player }) {
         }
         for (const exit of guidance.exits(id)) {
             const at = screen(exit.at), next = guide?.exit === exit;
-            if (inside(at, w, h, 8) && (next || guidance.isCharted(id, exit.at))) {
-                symbol(ctx, 'exit', at, 0, compact ? .75 : 1);
+            if (inside(at, w, h, compact ? 4 : 8, compact) && (next || guidance.isCharted(id, exit.at))) {
+                symbol(ctx, 'exit', at, 0, compact ? MINI_MARK : 1);
                 if (next && !compact) { ctx.fillStyle = PALETTE.cream; ctx.font = '11px sans-serif'; ctx.fillText(exit.label, at[0] + 12, at[1] + 4); }
             }
         }
         const target = guide?.at ?? (pin?.map === id ? pin.at : null);
         if (target) {
             const at = screen(target);
-            if (inside(at, w, h, 13)) symbol(ctx, guide?.exit ? 'exit' : 'pin', at, 0, compact ? .8 : 1);
-            else if (compact) symbol(ctx, guide?.exit ? 'exit' : 'edge', edgePoint(at, w, h));
+            if (inside(at, w, h, compact ? 6 : 13, compact)) symbol(ctx, guide?.exit ? 'exit' : 'pin', at, 0, compact ? MINI_MARK : 1);
+            else if (compact) symbol(ctx, guide?.exit ? 'exit' : 'edge', edgePoint(at, w, h, 8), 0, MINI_MARK);
         }
-        if (here) symbol(ctx, 'you', screen(player.position), player.rotation, compact ? .8 : 1);
+        if (here) symbol(ctx, 'you', screen(player.position), player.rotation, compact ? MINI_MARK : 1);
         return framing;
     }
     function zoom(factor, around = null) {
