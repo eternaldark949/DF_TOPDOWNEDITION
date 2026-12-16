@@ -240,13 +240,13 @@ export class particlePhysics {
     }
     /**
      * After a step: a cloth whose owner, anchors and points have all been slower than its rest `speed` for `delay`
-     * seconds, or whose owner's rig rests out of view, rests; a resting one wakes when its owner or anchors move
+     * seconds, or whose owner's rig is plain (out of view, or past the rigs' detail radius), rests; a resting one wakes when its owner or anchors move
      * faster than that again (in view), or when wind, a new anchor or a new size reaches it.
      */
     #restOrWake(c, dt) {
         const owner = this.world.fetchBody(c.owner_id); if (!owner) return;
         const o = this.world._record(owner), { speed, delay } = c.rest, fast = v => v[0] * v[0] + v[1] * v[1] > speed * speed;
-        const away = this.world.rigs.isResting(owner), calm = !length(c.wind) && !c.wiggle;
+        const away = this.world.rigs.isPlain(owner), calm = !length(c.wind) && !c.wiggle;
         const moved = i => { const a = this.world._record(c.bodies[i]); return fast([(a.position[0] - a.previous_position[0]) / dt, (a.position[1] - a.previous_position[1]) / dt]); };
         const stirring = fast(o.velocity) || Math.abs(o.angular_velocity) * c.rest.reach > speed || (c.resting ? (c.carried ?? 0) / dt > speed : c.anchors.some(moved));
         // Something struck a resting point (its velocity changed while it rested), or its owner moves.

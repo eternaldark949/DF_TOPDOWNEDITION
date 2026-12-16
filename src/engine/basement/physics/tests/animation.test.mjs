@@ -305,6 +305,24 @@ test('a rig out of the view rests: no clip time passes until its body is back in
     r.play('stride',{root_motion:true});w.rigs.setView({left:100,top:100,right:200,bottom:200});
     assert.equal(r.root_motion,true);assert.equal(w.rigs.isResting(walker),false,'its clip moves its body, so it animates anywhere');
 });
+test('past the detail radius a rig is plain: its chain rests carried whole while its clip plays on',()=>{
+    const {p,body,rig,chain}=tailWorld(),resting=()=>p.fetchBody(chain.segments[0]).getState().active===false;
+    rig.play('sway');for(let i=0;i<5;i++)p.updateState();assert.ok(!resting(),'swaying, it is awake');
+    const [x,y]=body.position;
+    p.rigs.setView({left:x-500,top:y-500,right:x+500,bottom:y+500},{detail:{at:[x,y],radius:50}});
+    assert.equal(p.rigs.isPlain(body),false,'within the radius it keeps its detail');
+    p.rigs.setView({left:x-500,top:y-500,right:x+500,bottom:y+500},{detail:{at:[x+300,y],radius:50}});
+    assert.equal(p.rigs.isPlain(body),true);assert.equal(p.rigs.isResting(body),false,'in view, its rig still animates');
+    const t0=rig.getClock().time;p.updateState();assert.ok(resting(),'its chain rests');assert.ok(rig.getClock().time>t0,'its clip plays on');
+    p.rigs.setView(null);assert.equal(p.rigs.isPlain(body),false);
+    assert.throws(()=>p.rigs.setView(null,{detail:{at:[0,0],radius:-1}}),/detail radius/);
+});
+test('a rig\'s phases say where each layer is in its cycle and how much it weighs',()=>{
+    const c=new animationController({definition,clips:[{clip_id:'loop',duration:2,loop:true,tracks:[{joint:'hand',channel:'position',keys:[{time:0,value:[0,0]},{time:2,value:[1,0]}]}]}]});
+    c.play('loop');for(let i=0;i<25;i++)c.advance(.1);
+    const [base]=c.getPhases();assert.equal(base.clip_id,'loop');near(base.phase,.25);near(base.weight,1);
+    c.play('loop',{layer:'half',weight:.5,fade:1});c.advance(.05);near(c.getPhases()[1].weight,.025);
+});
 test('a still chain rests carried whole, wakes when its clip or body moves, saves resting, and rests with its rig out of view',()=>{
     const {p,body,rig,chain}=tailWorld(),resting=()=>p.fetchBody(chain.segments[0]).getState().active===false;
     for(let i=0;i<60;i++)p.updateState();assert.ok(resting(),'still for half a second, it rests');

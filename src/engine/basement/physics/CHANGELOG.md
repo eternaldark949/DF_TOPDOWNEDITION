@@ -1,5 +1,10 @@
 # Changelog
 
+## A rig's phases — 2026-12-16
+
+- `animationController.getPhases()`: each playing layer's clip, the share of its cycle played and its weight, for art kept per frame of a pose.
+- `rigs.setView(view, {detail: {at, radius}})` and `rigs.isPlain(body)`: a rig past the detail radius (or out of view) rests its physical chains and the cloth it owns, while its clips play on.
+
 ## Particle bursts in a mover's frame — 2026-12-15
 
 - `burstParticles` takes `turn` (radians) and `carry` ([vx, vy]): the record's velocity ranges are turned to a mover's heading and its own speed is added, so a car's tyres can throw spray back and out whichever way it drives. Without them a burst is as before.

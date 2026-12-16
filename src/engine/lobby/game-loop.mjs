@@ -28,7 +28,7 @@ export class gameLoop {
     #engine; #jacks; #world; #step; #controls; #ui; #audio; #damage; #decals; #camera; #render; #clock; #time; #weather; #played = 0;
     #levels = new Map(); #systems = new Map(); #active = null; #persistent = new Set();
     #running = false; #destroyed = false; #phase = 'idle'; #loading = false; #pauses = new Map();
-    #schedule; #cancel; #rest = null; #frame = null; #generation = 0; #slows = new Map(); #scale = 1;
+    #schedule; #cancel; #rest = null; #detail = null; #frame = null; #generation = 0; #slows = new Map(); #scale = 1;
 
     /**
      * `engine` is what contexts call `engine`; `jacks` are `{basement, directory, penthouse, game}`;
@@ -49,10 +49,14 @@ export class gameLoop {
         if (![config.MAX_FRAME_MS, config.MAX_STEPS, config.GAME_SPEED].every(v => Number.isFinite(v) && v > 0) || !Number.isInteger(config.MAX_STEPS) || !(Number.isFinite(config.STEP_BUDGET_MS) && config.STEP_BUDGET_MS >= 0)) throw new TypeError('Invalid Lobby clock configuration');
         this.#schedule = schedule_frame; this.#cancel = cancel_frame;
         // Rigs out of sight rest (basement rigs.setView): each step the view, grown by `margin` world units, is handed
-        // to the rigs before anything moves. `rest_unseen: false` animates every rig wherever it is.
-        const { rest_unseen = true, margin = 160, ...unknown } = animation ?? {};
-        if (Object.keys(unknown).length || typeof rest_unseen !== 'boolean' || !(Number.isFinite(margin) && margin >= 0)) throw new TypeError('animation is {rest_unseen: true or false, margin: world units >= 0}');
-        this.#rest = rest_unseen ? margin : null;
+        // to the rigs before anything moves. `rest_unseen: false` animates every rig wherever it is. With `detail`
+        // ({radius, zoom}), while the camera's zoom is at or under `zoom`, a rig farther than `radius` world units from the
+        // middle of the view is plain: its hair, hems and other chains rest carried whole while it walks on (drawn from
+        // afar as a sprite of its pose, `look.pose_picture`, they would not be seen).
+        const { rest_unseen = true, margin = 160, detail = null, ...unknown } = animation ?? {};
+        if (Object.keys(unknown).length || typeof rest_unseen !== 'boolean' || !(Number.isFinite(margin) && margin >= 0)) throw new TypeError('animation is {rest_unseen: true or false, margin: world units >= 0, detail: {radius, zoom} or null}');
+        if (detail !== null && !(Number.isFinite(detail?.radius) && detail.radius >= 0 && Number.isFinite(detail?.zoom) && detail.zoom > 0)) throw new TypeError('animation.detail is {radius: world units >= 0, zoom: > 0} or null');
+        this.#rest = rest_unseen ? margin : null; this.#detail = rest_unseen && detail ? { radius: detail.radius, zoom: detail.zoom } : null;
         this.#clock = new levelLobby(Object.freeze(config), frame_clock, jacks.basement.profiler);
         this.#time = time instanceof worldClock ? time : new worldClock(time);
         this.#weather = weather instanceof worldWeather ? weather : new worldWeather(weather);
@@ -255,7 +259,10 @@ export class gameLoop {
         if (this.paused || !this.#active) return false;
         const { level, context } = this.#active, seconds = this.#world.config.fixed_step;
         try {
-            if (this.#rest !== null && this.#camera.viewport) this.#world.rigs.setView(this.#camera.getVisibleBounds({ margin: this.#rest }));
+            if (this.#rest !== null && this.#camera.viewport) {
+                const d = this.#detail, b = d && this.#camera.getView().zoom <= d.zoom ? this.#camera.getVisibleBounds() : null;
+                this.#world.rigs.setView(this.#camera.getVisibleBounds({ margin: this.#rest }), { detail: b ? { at: [(b.left + b.right) / 2, (b.top + b.bottom) / 2], radius: d.radius } : null });
+            }
             this.#phase = 'beforePhysics';
             this.#callSystems('beforePhysics', seconds); synchronous(level.beforePhysics, level, [context, seconds]);
             this.#phase = 'physics';

@@ -11,6 +11,9 @@ import {occlusionOrder} from './depth.mjs';
 import {createLightLayerParts,entityLights,reach,lightGroupOf,groundLightPackets} from './lighting.mjs';
 import {GLARE,glarePackets,readGlare} from './glare.mjs';
 import {particlePackets,particleLayer} from './particles.mjs';
+// A distant figure's sprites (`look.pose_picture`): frames a clip cycle, facings round, world units a patch of the screen,
+// poses a second for a figure without a rig, world units round its outline, and how many sprites are kept.
+const POSE=Object.freeze({frames:8,directions:16,spread:512,rate:12,margin:6,kept:768});
 // Include off-screen sources up to the longest beam plus its offset on its owner.
 const LIGHT_MARGIN=1400;
 const OVER_ALL=1e9;   // the layer of what is drawn over everything in its pass (glare, particles)
@@ -40,7 +43,7 @@ const methods=['initialize','resize','render','registerResource','releaseResourc
  * host which surface is live.
  */
 export class renderSystem {
-    #poses=new WeakMap();#poseSerial=0;
+    #poses=new Map();#outfits=new WeakMap();#outfitSerial=0;
     #createSurface=null;#lean=null;#still=true;#floorBuilds=new WeakMap();#bodies=new Map();#bodySerial=0;#bodyBuilds=0;#texturesPainted=0;#textures=new Map();#texturesWanted=[];#textureChain=Promise.resolve();#world;#camera;#frame=new renderFrame();#renderers=new Map();#resources=new Map();#backend=null;#backendId=null;#surface=null;
     #background='transparent';#effects=Object.freeze([]);#slots=new Map();#layerEffects=new Map();#collecting=false;#busy=false;#disposed=false;#generation=0;#last=null;#surfaceListeners=new Set();#frameListeners=new Set();#requirements=[];#visible=[];#over=[];#halos=new Map();#haloMemo=null;#lightsMemo=null;#clock={time:0,beat:null};#groupsOff=new Set();#shadows=null;#shadowCache=new WeakMap();
     constructor({physics_system,camera,create_surface=null}={}){if(create_surface!==null&&typeof create_surface!=='function')throw new TypeError('create_surface makes a surface for a renderer id');this.#createSurface=create_surface;if(!physics_system?.queryEntitiesInBounds||!camera?.getView)throw new TypeError('renderSystem requires native world and camera');this.#world=physics_system;this.#camera=camera;}
@@ -190,7 +193,7 @@ export class renderSystem {
                 const sample=detail&&pictures&&screen&&screen.zoom<=detail.zoom&&!ring&&look.visible!==false
                     ?this.#samplePose(entity,look,view,blend,time,!!night&&lit):null;
                 if(sample?.cached){
-                    this.#stampPose(sample.cached,sample.x,sample.y,put,layer,depth);
+                    this.#stampPose(sample.cached,sample,put,layer,depth);
                     drawn++;continue;
                 }
                 const options={joints,meshes,view,pictures:pictures&&!sample,screen,shines:night&&lit,covers:night?covers:null,time,weather,profiler};
@@ -281,36 +284,57 @@ export class renderSystem {
         for(const tile of floorTiles(floor,screen.bounds,view.camera,FLOOR_TILE/2))if(!shown.has(tile.key))
             put({type:'picture',prepare:true,picture:{key:`${tile.key}@${gen}`,bounds:tile.bounds,source:tile.bounds,matrix:floor.matrix,max_density:FLOOR_DENSITY,build},layer,depth});
     }
-    // Sample only opted-in background art. Stagger samples across bodies and
-    // let the backend choose density independently as a following camera zooms.
+    // A distant figure's drawing, kept as a sprite: one picture per outfit (its parts, its look, its skeleton), per
+    // frame of each clip it plays (its rig's phases, `frames` a cycle, weighed by halves), per facing (`directions` round) and per patch
+    // of the screen (`spread` world units from the camera, so its lean is near enough), shared by everyone who wears
+    // that outfit and found again each time a walk comes round to that frame. A figure with no rig takes a new one
+    // `rate` times a second. The sprite is stamped where the figure stands, moved by the lean of its middle height.
     #samplePose(entity,look,view,blend,time,shines){
-        const pose=entity.getRenderState(blend),[x,y]=pose.position,[cx,cy]=view.camera;
-        if(Math.hypot(x-cx,y-cy)<=look.pose_picture.near)return null;
-        const tick=Math.floor(time*look.pose_picture.rate+(entity.body_id%13)/13);
-        const cached=this.#poses.get(entity),components=entity.get('components');
-        if(cached&&cached.tick===tick&&cached.look===look&&cached.components===components&&
-            cached.z===pose.elevation&&cached.shines===shines&&cached.eye===view.eye&&cached.lean===view.lean&&
-            Math.abs(cached.angle-pose.rotation)<.25&&Math.hypot(cx-cached.cx,cy-cached.cy)<64)return {cached,x,y};
-        return {tick,look,components,x,y,cx,cy,angle:pose.rotation,z:pose.elevation,shines,eye:view.eye,lean:view.lean};
+        const detail=look.pose_picture,pose=entity.getRenderState(blend),[x,y]=pose.position,[cx,cy]=view.camera;
+        if(Math.hypot(x-cx,y-cy)<=detail.near)return null;
+        const rig=this.#world.rigs?.getRig(entity),frames=detail.frames??POSE.frames,turns=detail.directions??POSE.directions,spread=detail.spread??POSE.spread;
+        let moment='';
+        if(rig){for(const {clip_id,phase,weight} of rig.getPhases()){const w=Math.round(weight*2);if(w)moment+=`${clip_id}:${Math.floor(phase*frames)%frames}:${w};`;}}   // (a layer under a quarter's weight, a lean into a turn, does not make frames of its own)
+        else moment='@'+Math.floor(time*(detail.rate??POSE.rate)+(entity.body_id%13)/13)+':'+this.#outfit(entity);
+        const facing=((Math.round(pose.rotation/(2*Math.PI)*turns)%turns)+turns)%turns;
+        const key=`${this.#outfit(entity.get('components'))}|${this.#outfit(look)}|${rig?this.#outfit(rig.definition):'-'}|${moment}|${facing}|${Math.floor((x-cx)/spread)},${Math.floor((y-cy)/spread)}|${pose.elevation??0}|${shines}|${view.eye},${view.lean}|${this.#texturesPainted}`;
+        const cached=this.#poses.get(key)??null;
+        if(cached){this.#poses.delete(key);this.#poses.set(key,cached);}   // (most recently used last: the oldest go first)
+        return {key,cached,x,y,look,lean:entityLeaningView(view,entity,look)};
+    }
+    // A number for what an object holds, the same for two that hold the same (two walkers in one outfit), kept per object.
+    #outfit(object){
+        if(object===null||typeof object!=='object')return String(object);
+        let id=this.#outfits.get(object);if(id!==undefined)return id;
+        let text;try{text=JSON.stringify(object);}catch{text=null;}
+        if(text===null||text===undefined)id='o'+ ++this.#outfitSerial;
+        else{let h=2166136261;for(let i=0;i<text.length;i++)h=Math.imul(h^text.charCodeAt(i),16777619);id=(h>>>0).toString(36)+'.'+text.length.toString(36);}
+        this.#outfits.set(object,id);return id;
     }
     #savePose(entity,sample,parts,view,put,layer,depth){
-        // Only flat, self-contained art. Walls, roof masks and textured layers
-        // must still interleave with the rest of the world.
+        // Only flat, self-contained art: walls and masks over the night must still interleave with the rest of the world.
         if(!parts.length||parts.some(p=>p.cover||p.sides.length||p.tops?.length))return false;
         const packets=[],lights=[];
         for(const part of parts)for(const packet of part.packets){
-            if(packet.type!=='shape'||packet.blend!=='normal'||packet.material.fill?.texture||packet.material.stroke?.texture)return false;
+            if(packet.type!=='shape'||packet.blend!=='normal')return false;
             packets.push(packet);
             if(packet.shine)lights.push({packet,top:part.top});
         }
-        const {x,y,look}=sample,r=look.pose_picture.radius,height=parts.at(-1).top;
-        const [u,v]=entityLeaningView(view,entity,look).at(x,y,height/2);
-        const picture={key:'pose:'+ ++this.#poseSerial,bounds:[u-r,v-r,2*r,2*r],temporary:true,build:()=>packets};
-        const saved={...sample,height,picture,lights};
-        this.#poses.set(entity,saved);this.#stampPose(saved,x,y,put,layer,depth);return true;
+        const {x,y,look,lean}=sample,r=look.pose_picture.radius,height=parts.at(-1).top;
+        const [u,v]=lean.at(x,y,height/2);
+        // as tight as the figure's own outline allows (its parts' boxes as drawn, and a margin for strokes and hair), never past `radius`
+        let l=Infinity,t=Infinity,R=-Infinity,b=-Infinity;
+        for(const part of parts){const box=part.solid?.box;if(!box)continue;if(box[0]<l)l=box[0];if(box[1]<t)t=box[1];if(box[2]>R)R=box[2];if(box[3]>b)b=box[3];}
+        const pad=POSE.margin,bounds=l<Infinity?[Math.max(u-r,l-pad),Math.max(v-r,t-pad),0,0]:[u-r,v-r,2*r,2*r];
+        if(l<Infinity){bounds[2]=Math.min(u+r,R+pad)-bounds[0];bounds[3]=Math.min(v+r,b+pad)-bounds[1];}
+        const picture={key:'pose:'+sample.key,bounds,eager:true,build:()=>packets.map(packet=>this.#textured(packet))};
+        const saved={height,picture,lights,u,v};
+        this.#poses.set(sample.key,saved);
+        if(this.#poses.size>POSE.kept)this.#poses.delete(this.#poses.keys().next().value);
+        this.#stampPose(saved,sample,put,layer,depth);return true;
     }
-    #stampPose(saved,x,y,put,layer,depth){
-        const dx=x-saved.x,dy=y-saved.y;
+    #stampPose(saved,{x,y,lean},put,layer,depth){
+        const [u,v]=lean.at(x,y,saved.height/2),dx=u-saved.u,dy=v-saved.v;
         put({type:'picture',picture:{...saved.picture,matrix:[1,0,0,1,dx,dy]},layer,depth:depth+saved.height});
         // Translate the cutouts in the darkness with the picture every frame.
         for(const {packet,top} of saved.lights){

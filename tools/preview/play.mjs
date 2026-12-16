@@ -55,6 +55,8 @@ const ZOOMS = [.5, .7, 1, 1.4, 2, 2.8];
 export async function bootPreview({ libraries, hud }) {
     const registry = createEngineRegistry({ libraries });
     const maps = libraries.filter(l => l.resources?.map?.kind === 'map').map(l => ({ id: l.library_id, label: l.resources.map.label ?? l.library_id, streets: !!l.resources.map.streets }));
+    // Street people beyond `near` world units, at the zoom or under, are drawn as shared sprites of their pose (`look.pose_picture`).
+    const SPRITES = { near: 220, zoom: .8 };
     const engine = new gameEngine({
         asset_library: registry, time: registry.getResource('time:city_clock'), weather: registry.getResource('weather:city_weather'),
         controls: { keymap: KEYMAP, vectors: {
@@ -63,6 +65,8 @@ export async function bootPreview({ libraries, hud }) {
             aim: { gamepad: 'right', touch: 'aim', dead_zone: .08 }
         } },
         camera: { zoom: 1 },
+        // Past the distance where street people are drawn as sprites of their pose, their hair and hems rest (carried whole).
+        animation: { detail: { radius: SPRITES.near, zoom: SPRITES.zoom } },
         // Saves go to the page's own storage, under a prefix of their own (a page that cannot keep any keeps them in memory).
         saves: { storage: pageStorage(), prefix: 'dfab.preview.saves' },
         // Each backend draws on a fresh canvas (a canvas keeps the first kind of context it gives): it takes the old one's place.
@@ -342,7 +346,7 @@ export async function bootPreview({ libraries, hud }) {
             const pick = profile.looks?.[Math.floor(Math.random() * profile.looks.length)] ?? {};
             // dressed from the map's street wardrobe, when it has one, on the walker's body (its skeleton carries hair and hats)
             const id = `${this.level_id}:street_wardrobe`, street = registry.listResources({ kind: 'street_wardrobe' }).includes(id) ? readStreetWardrobe(registry.getResource(id)) : null;
-            const someone = new humanoid(physics, { ...(street ? { template: 'wardrobe:preview_walker' } : {}), position: pose.position, rotation: pose.rotation, name, look: { ...look, pose_picture: { radius: 80, near: 220, zoom: .8, rate: 12 }, lean: .35, values: { ...look.values, ...pick } } });
+            const someone = new humanoid(physics, { ...(street ? { template: 'wardrobe:preview_walker' } : {}), position: pose.position, rotation: pose.rotation, name, look: { ...look, pose_picture: { radius: 80, ...SPRITES }, lean: .35, values: { ...look.values, ...pick } } });
             if (street) dressPerson(someone, streetLook(street), registry.getResource('cosmetics:catalog').items);
             return { entity: someone.entity, updateState: () => someone.updateState(), remove: () => someone.remove() };
         }

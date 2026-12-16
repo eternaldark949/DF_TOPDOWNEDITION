@@ -466,13 +466,30 @@ test('a distant pose tracks position through a driving zoom and refreshes on a n
   camera.setView({zoom});render.beginFrame();render.drawLooks(1,{time,covers:24});render.endFrame();
   return render.getFrameSnapshot().passes.flatMap(p=>p.packets)[0].picture;
  };
- const a=shot(0);assert.equal(a.temporary,true);
+ const sprite=p=>p?.key?.startsWith('pose:');
+ const a=shot(0);assert.ok(sprite(a));
  world.updateBody(entity,{position:[92,51]});
- const b=shot(0,.49);assert.equal(b.key,a.key);assert.deepEqual(b.matrix.slice(4),[2,1]);
+ // moved by the lean of its middle height (k(5) under an eye of 1000) as the view zooms
+ const b=shot(0,.49);assert.equal(b.key,a.key);const k=1000/995;near(b.matrix[4],2*k);near(b.matrix[5],1*k);
  const c=shot(.2);assert.notEqual(c.key,b.key);
  entity.set('look',{...look,values:{shirt:'#ff0'}});assert.notEqual(shot(.2).key,c.key);
- assert.ok(!shot(.2,1)?.temporary);
- world.updateBody(entity,{position:[51,50]});assert.ok(!shot(.2)?.temporary);
+ assert.ok(!sprite(shot(.2,1)));
+ world.updateBody(entity,{position:[51,50]});assert.ok(!sprite(shot(.2)));
+ render.dispose();
+});
+
+test('walkers in one outfit share one sprite per frame of their walk and per facing',async()=>{
+ const {world,camera,render}=fixture();
+ render.setHeightView({eye:1000});render.registerRenderer('poses',Capture);await render.setRenderer('poses',{surface:{}});
+ const look={pose_picture:{near:20,zoom:.8,radius:30}};
+ const body=at=>{const e=world.elements.createEntity({kind:'character',position:at,look,components:[
+  {name:'hand',joint:'hand',layers:[{layer:0,height:0,thickness:2,steps:[{shape:'circle',radius:3,fill:'#fff'}]}]}]});
+  world.rigs.createRig(e,{definition:{joints:[{name:'hand',height:20}]},clips:[{clip_id:'swing',duration:1,loop:true,tracks:[{joint:'hand',channel:'position',keys:[{time:0,value:[0,0]},{time:.5,value:[6,0]},{time:1,value:[0,0]}]}]}]}).play('swing');
+  return e;};
+ body([90,50]);body([140,60]);
+ camera.setView({zoom:.5});render.beginFrame();render.drawLooks(1,{time:0});render.endFrame();
+ const keys=render.getFrameSnapshot().passes.flatMap(p=>p.packets).filter(p=>p.picture?.key?.startsWith('pose:')).map(p=>p.picture.key);
+ assert.equal(keys.length,2);assert.equal(keys[0],keys[1],'one outfit, one frame, one facing: one sprite');
  render.dispose();
 });
 

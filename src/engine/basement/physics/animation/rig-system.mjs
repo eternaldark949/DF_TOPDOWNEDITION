@@ -8,18 +8,32 @@ import {rigPose} from './rig-pose.mjs';
 import {fields,name,inverse,multiply,describe} from './values.mjs';
 /** Body-owned animation service. Joints create no bodies unless a physical chain is asked for; no extra clock or spatial index. */
 export class rigSystem {
-    #world;#rigs=new Map();#authority=Symbol('world rig clock');#guard=()=>{};#view=null;
+    #world;#rigs=new Map();#authority=Symbol('world rig clock');#guard=()=>{};#view=null;#detail=null;
     constructor(world){this.#world=world;}
     /**
      * Rests every rig whose body stands outside `view` ({left, top, right, bottom} world units, grown by `margin`): its
      * clips and IK goals are not advanced or evaluated until it comes back in, while its body moves on as before. A rig
      * with root motion never rests (its animation moves its body); its physical chains rest with it, carried whole, unless
-     * one was made with `rest: false`. `null` animates every rig (the default).
+     * one was made with `rest: false`. `null` animates every rig (the default). With `detail` ({at, radius}), a rig past
+     * `radius` from `at` is plain too (`isPlain`): its chains and cloth rest while its clips play on.
      */
-    setView(view,{margin=0}={}){
+    setView(view,{margin=0,detail=null}={}){
+        if(detail!==null){number(detail?.radius,'detail radius',0);for(const v of detail?.at??[NaN,NaN])number(v,'detail point');if(detail.at?.length!==2)throw new TypeError('detail.at is [x, y]');}
+        this.#detail=detail===null?null:{at:[detail.at[0],detail.at[1]],radius:detail.radius};
         if(view===null){this.#view=null;return this;}
         number(margin,'rest margin',0);for(const k of ['left','top','right','bottom'])number(view?.[k],`view ${k}`);
         this.#view={left:view.left-margin,top:view.top-margin,right:view.right+margin,bottom:view.bottom+margin};return this;
+    }
+    /**
+     * Is this body's rig plain: out of the view, or (with `setView`'s `detail`, {at: [x, y], radius}) farther than
+     * `radius` from `at`? A plain rig's physical chains rest, carried whole, and so does cloth it owns, while its clips
+     * play on: a figure drawn from afar (a sprite of its pose) keeps walking without its hair and hems being simulated.
+     */
+    isPlain(body){const entry=this.#rigs.get(this.#record(body).id);return !!entry&&this.#plain(entry);}
+    #plain(entry){
+        if(this.#outside(entry))return true;
+        const d=this.#detail;if(!d||entry.controller.root_motion)return false;
+        const [x,y]=entry.record.position;return Math.hypot(x-d.at[0],y-d.at[1])>d.radius;
     }
     /** The view rigs rest outside of (margin included), or null when every rig animates. */
     getView(){return this.#view?{...this.#view}:null;}
@@ -111,7 +125,7 @@ export class rigSystem {
         }
         for(const request of requests)request();
         for(const entry of this.#rigs.values())if(entry.record.config.active&&entry.chains.size){
-            const away=this.#outside(entry);
+            const away=this.#plain(entry);
             for(const chain of entry.chains.values()){chain._restOrWake(seconds,away);chain._drive();}
         }
     }

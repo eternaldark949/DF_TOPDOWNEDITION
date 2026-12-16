@@ -137,6 +137,19 @@ export class animationController {
     _posedPose(){return this.#pose.getLocalPose();}
     /** The clip a layer plays and how far into it (seconds, counting every loop), or null: a cheap read for a caller that steps with the clip. */
     getClock(layer='base'){const state=this.#layers.get(name(layer));return state?{clip_id:state.clip_id,time:state.time}:null;}
+    /**
+     * Where each layer is in its clip, cheaply: [{layer, clip_id, phase, weight}] in layer order, `phase` the share of
+     * the cycle played (0 to 1; a clip that does not loop stops at 1) and `weight` the layer's weight times how far it
+     * has faded in. For a caller that keys art on the pose a rig is in (a walker's drawing kept per frame of its walk).
+     */
+    getPhases(){
+        const out=[];
+        for(const [layer,state] of this.#layers){
+            const clip=this.#clips.get(state.clip_id),d=clip.duration,t=d>0?state.time/d:0;
+            out.push({layer,clip_id:state.clip_id,phase:clip.loop?t-Math.floor(t):Math.min(1,t),weight:state.weight*(state.fade?Math.min(1,state.fade_age/state.fade):1)});
+        }
+        return out;
+    }
     getState(){return {paused:this.#paused,layer_order:[...this.#layers.keys()],layers:Object.fromEntries([...this.#layers].map(([key,state])=>[key,clone(state)]))};}
     getSnapshot(){return {format_version:1,definition:this.definition.toJSON(),clips:[...this.#clips.values()].map(clip=>clip.toJSON()),...this.getState(),procedural_pose:clone(this.#overlay),ik_goals:this.getIkGoals()};}
     load(snapshot){
