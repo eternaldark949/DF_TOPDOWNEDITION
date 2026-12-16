@@ -100,7 +100,9 @@ junctions, crossings, signals}`, ready for `physics.navigation.roads` and the [a
 - **Stops.** A car lane's `stops` are its stop line before each turn's light (`{distance, signal_id, turn, clearance}`, set
   before a crosswalk just ahead of the junction) and each crosswalk it crosses (`{distance, walkway_id}`). `crossings`
   lists each crosswalk's walkway and the lights it waits for: every light of its junction (of the two an arm runs
-  between, the nearer: its cars come through that one's lights), so people cross in the walk. Each also has its `area`
+  between, the nearer: its cars come through that one's lights), and `walks_with`, those of them whose green sends no car
+  straight over it and brings none in over it (a car turning onto it gives way to those walking), so people cross with
+  those greens. Each also has its `area`
   (`{left, top, right, bottom}`) and `outline` (its corners), the `junctions` it is at, and `strips`: a line along each kerb it meets, a little in
   from its ends and sides, where a walk light is drawn.
 - **Junctions and lights.** Each junction has its box (`area`) and its `outline` (its corners: a slanted junction's box takes in the roads up to it, its outline does not). `signals` lists every light where it stands: `{signal_id,
