@@ -40,7 +40,8 @@ test('off-screen cloth rests, survives a save, then follows a teleport with no s
         assert.ok(Math.hypot(tip.position[0] - 150, tip.position[1] - 150) < .1);
     }
     p.updateState();
-    assert.equal(p.getStatistics().active_movers, 3);
+    // A cloth that never collides is plain points, not movers: only its owner moves in the world.
+    assert.equal(p.getStatistics().active_movers, 1);
 });
 
 test('a resting cloth blends with its walking owner and goes when its owner does', () => {
@@ -59,7 +60,7 @@ test('a resting cloth blends with its walking owner and goes when its owner does
     assert.equal(p.getStatistics().constraints, 0);
 });
 
-test('visible cloth matches always-active cloth and maskless motion preserves collision pairs', () => {
+test('visible cloth matches always-active cloth, and plain cloth leaves the grid and collision pairs alone', () => {
     const a = scene(), b = scene({ rest: false });
     a.p.rigs.setView({ left: -20, top: -20, right: 20, bottom: 20 });
     a.p.updateState(); b.p.updateState();
@@ -71,7 +72,7 @@ test('visible cloth matches always-active cloth and maskless motion preserves co
     const end = a.p.getStatistics();
     assert.equal(end.broadphase_builds, start.broadphase_builds);
     assert.equal(end.broadphase_reuses - start.broadphase_reuses, 60);
-    assert.ok(end.spatial.updates > start.spatial.updates);
+    assert.equal(end.spatial.updates, start.spatial.updates);
 });
 
 test('a zero mask keeps the grid current and enabling collisions invalidates cached pairs', () => {

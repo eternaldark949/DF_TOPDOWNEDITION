@@ -151,7 +151,7 @@ export class renderSystem {
         const world=this.#world;if(!entity.body||!world.findCloth)return null;
         // read once a draw: every step drawn through a cloth (hair has dozens) asks for the same points
         const seen=new Map();
-        return name=>{if(seen.has(name))return seen.get(name);const id=world.findCloth(entity,name),points=id===null?null:world.getClothState(id,[],blend).map(state=>state.position);seen.set(name,points);return points;};
+        return name=>{if(seen.has(name))return seen.get(name);const id=world.findCloth(entity,name),points=id===null?null:world.getClothPoints?world.getClothPoints(id,blend):world.getClothState(id,[],blend).map(state=>state.position);seen.set(name,points);return points;};
     }
     /** Draws every visible entity's look (a `drawing` asset) and its components into the open frame, at its `look.layer` and `look.depth`; a component layer's depth adds its height, so higher parts draw over lower ones. `time` (seconds of play) sets where pulsing layers are in their pulse, and with `beat` (the music's beats, audio.musicBeat(), or null) where animated lights are (setLightClock). With `weather` ({cover: {state: 0..1}, tops: {state: weather_cover id}}, the world's weather's covers: worldWeather.covers()) the covers are laid: each covered material's (`covers`) stages over its shapes, and `tops` over every walled part's top (covers.mjs). Returns how many entities it drew. */
     drawLooks(blend=1,{covers=null,time=0,beat=null,weather=null}={}){
