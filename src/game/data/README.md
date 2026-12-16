@@ -558,4 +558,4 @@ are the source; edit them, not the classic data.
 
 ### Distant street outfits
 
-The preview applies the renderer's optional `look.pose_picture` to all street humanoids made from the same agent profile path. The parameters are `radius` (half the picture width in world units), `near` (full detail up to this camera distance), `zoom` (maximum zoom for sampling) and `rate` (poses per second). The preview uses `{radius: 80, near: 220, zoom: 0.8, rate: 12}` to cover the wardrobe and leave nearby interactions at full detail. The player and indoor crowds keep their usual look.
+The preview applies the renderer's optional `look.pose_picture` to all street humanoids made from the same agent profile path. The parameters are `radius` (half the picture width in world units), `near` (full detail up to this camera distance), `zoom` (maximum zoom for sampling) `rate` (poses per second) and optional `frames` (reusable samples per repeating clip). The preview uses `{radius: 80, near: 220, zoom: 0.8, rate: 12, frames: 12}` to cover the wardrobe and leave nearby interactions at full detail. The player and indoor crowds keep their usual look.

@@ -1,4 +1,5 @@
 // ===== LV0 BASEMENT =====
+import {batchFloors,groundCell} from './floor-batch.mjs';
 import {packet} from './packets.mjs';
 import {color,finite,freezeData,BLENDS} from './values.mjs';
 import {effect,effectStack} from './effects.mjs';
@@ -13,8 +14,18 @@ import {occlusionOrder} from './depth.mjs';
 export const softSteps=sigma=>sigma>0?2*Math.max(1,Math.round(2*sigma*sigma)):0;
 export class renderFrame {
     #pool=[];#passPool=[];#passes=[];#stack=[];#current=null;#count=0;#open=false;#view;#effects=[];#layerEffects=new Map();
+    #cells=new Map();#merged=0;
+    #previousCount=0;#previousPasses=0;
     begin(view,{clear_color='transparent'}={}){
-        if(this.#open)throw new Error('A render frame is already open');this.#open=true;this.#view=view;this.#passes.length=0;this.#stack.length=0;this.#count=0;this.#effects=[];this.#layerEffects.clear();
+        if(this.#open)throw new Error('A render frame is already open');
+        // A texture bake can dwarf the scene. Keep room for the last two draws
+        // (including alternating workloads), release oversized one-off buffers.
+        const used=Math.max(this.#count,this.#previousCount),passes=Math.max(this.#passes.length,this.#previousPasses);
+        if(this.#pool.length>Math.max(1024,used*2))this.#pool.length=used;
+        if(this.#passPool.length>passes)this.#passPool.length=passes;
+        this.#previousCount=this.#count;this.#previousPasses=this.#passes.length;
+        this.#cells.clear();this.#merged=0;
+        this.#open=true;this.#view=view;this.#passes.length=0;this.#stack.length=0;this.#count=0;this.#effects=[];this.#layerEffects.clear();
         this.#current=this.#pass(null,clear_color,{width:view.width,height:view.height});return this;
     }
     #pass(target_id,clear_color,viewport){
@@ -25,7 +36,9 @@ export class renderFrame {
     #require(){if(!this.#open)throw new Error('Submit only during an open render frame');}
     clear(clear_color){this.#require();if(this.#current.packets.length)throw new Error('Clear must precede packets in its pass');this.#current.clear_color=color(clear_color);return this;}
     submit(description){
-        this.#require();const slot=this.#pool[this.#count]??{};packet(description,slot);slot.sequence=this.#count;this.#pool[this.#count++]=slot;this.#current.packets.push(slot);return this;
+        this.#require();const slot=this.#pool[this.#count]??{};packet(description,slot);slot.sequence=this.#count;this.#pool[this.#count++]=slot;this.#current.packets.push(slot);
+        if(description[groundCell]!==undefined)this.#cells.set(slot,description[groundCell]);
+        return this;
     }
     beginPass({target_id=null,clear_color='transparent',viewport,layer=null}={}){
         this.#require();if(target_id!==null&&(typeof target_id!=='string'||!target_id))throw new TypeError('Pass target must be a resource ID');
@@ -59,9 +72,10 @@ export class renderFrame {
                 const ordered=occlusionOrder(pass.packets,{group});
                 if(ordered!==pass.packets)for(let i=0;i<ordered.length;i++)pass.packets[i]=ordered[i];
             }
+            if(this.#cells.size&&pass.target_id===null&&!pass.layer)this.#merged+=batchFloors(pass.packets,this.#cells);
         }
         if(this.#layerEffects.size)this.#splitLayers();
-        this.#open=false;return {format_version:1,view:this.#view,passes:this.#passes,packet_count:this.#count,effects:this.#effects};
+        this.#open=false;return {format_version:1,view:this.#view,passes:this.#passes,packet_count:this.#count-this.#merged,effects:this.#effects};
     }
     // A frame pass's packets of a layer with effects go into a layer pass of their own, in order.
     #splitLayers(){
@@ -83,8 +97,8 @@ export class renderFrame {
         }
         this.#passes.length=0;this.#passes.push(...out);
     }
-    abort(){this.#open=false;this.#current=null;this.#passes.length=0;this.#stack.length=0;this.#count=0;}
+    abort(){this.#merged=0;this.#cells.clear();this.#open=false;this.#current=null;this.#passes.length=0;this.#stack.length=0;this.#count=0;}
     snapshot(){return freezeData(structuredClone(   // a picture's build is not enumerable, so it is left behind
-        {format_version:1,view:this.#view,passes:this.#passes,packet_count:this.#count,effects:this.#effects}));}
-    getStatistics(){return {packets:this.#count,packet_capacity:this.#pool.length,passes:this.#passes.length,pass_capacity:this.#passPool.length};}
+        {format_version:1,view:this.#view,passes:this.#passes,packet_count:this.#count-this.#merged,effects:this.#effects}));}
+    getStatistics(){return {packets:this.#count-this.#merged,packet_capacity:this.#pool.length,passes:this.#passes.length,pass_capacity:this.#passPool.length};}
 }

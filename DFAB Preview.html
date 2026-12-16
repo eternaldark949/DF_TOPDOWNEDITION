@@ -1854,6 +1854,13 @@ class animationController {
     _posedPose(){return this.#pose.getLocalPose();}
     /** The clip a layer plays and how far into it (seconds, counting every loop), or null: a cheap read for a caller that steps with the clip. */
     getClock(layer='base'){const state=this.#layers.get(name(layer));return state?{clip_id:state.clip_id,time:state.time}:null;}
+    /** Position within a repeating clip once its transition has finished. */
+    getCycle(layer='base'){
+        const state=this.#layers.get(name(layer));
+        if(!state||state.fade_age<state.fade)return null;
+        const clip=this.#clips.get(state.clip_id);
+        return clip.loop?{clip_id:state.clip_id,phase:(state.time%clip.duration)/clip.duration}:null;
+    }
     getState(){return {paused:this.#paused,layer_order:[...this.#layers.keys()],layers:Object.fromEntries([...this.#layers].map(([key,state])=>[key,clone(state)]))};}
     getSnapshot(){return {format_version:1,definition:this.definition.toJSON(),clips:[...this.#clips.values()].map(clip=>clip.toJSON()),...this.getState(),procedural_pose:clone(this.#overlay),ik_goals:this.getIkGoals()};}
     load(snapshot){
@@ -7903,15 +7910,215 @@ function viewAhead(view,ahead=0){
 
 
 };
+__defs["src/engine/basement/rendering/picture-store.mjs"] = function (__exports, __req) {
+Object.defineProperties(__exports, { "pictureLimit": { get: () => pictureLimit, enumerable: true }, "pictureStore": { get: () => pictureStore, enumerable: true }, "pendingPaints": { get: () => pendingPaints, enumerable: true } });
+// ===== LV0 BASEMENT =====
+// The two backends own different pixel storage but make the same decisions about retention.
+// A ceiling on resident RGBA pixels, allocated on demand. A missing memory hint gets the smaller cap.
+function pictureLimit(memory=globalThis.navigator?.deviceMemory){
+    return (memory>=4?96:64)*1048576;
+}
+
+// A build can run lazily, after submission. Associate only builds that actually
+// used a texture's base colour with the tiles they waited for. No global key
+// generation, and no reverse list keeping an evicted picture alive.
+const pendingPaints=new WeakMap();
+
+// When both are busy, leave three quarters for artwork and one quarter for composited layers.
+// Either can borrow idle space. Never displace visible art to prepare an off-screen tile.
+class pictureStore {
+    #entries=new Map();#bytes=0;#layerBytes=0;#frame=0;#free;#pending=0;#temporary=new Set();
+    constructor(limit,free){
+        this.limit=limit;this.#free=free;
+        this.hits=this.builds=this.evictions=this.fallbacks=this.prepared=0;
+    }
+    beginFrame(){
+        this.#frame++;
+        // Short-lived animation frames are useless once their replacement was displayed.
+        for(const entry of this.#temporary)if(entry.frame<this.#frame-1)this.#remove(entry);
+        this.hits=this.builds=this.evictions=this.fallbacks=this.prepared=0;
+    }
+    get statistics(){
+        return Object.freeze({pictures:this.#entries.size,bytes:this.#bytes,max_bytes:this.limit,layer_bytes:this.#layerBytes,
+            hits:this.hits,builds:this.builds,evictions:this.evictions,fallbacks:this.fallbacks,prepared:this.prepared});
+    }
+    // Prefer the exact density. A sharper neighbour also works for scale-independent paint.
+    // A speculative lookup never promotes a tile ahead of the ones actually on screen.
+    #current(id){
+        const entry=this.#entries.get(id);
+        if(entry?.waiting){
+            for(const tile of entry.waiting)if(tile.state==='painted'){
+                this.#remove(entry);
+                return;
+            }
+        }
+        return entry;
+    }
+    find(id,key,next,stamp){
+        let entry=this.#current(id);
+        if(!entry&&next!==undefined){
+            const sharper=this.#current(key+'@'+next);
+            if(sharper?.scalable)entry=sharper;
+        }
+        if(entry&&!stamp&&entry.frame<0)entry.wanted=this.#frame;
+        if(entry&&stamp){
+            if(entry.frame<0)this.#pending-=entry.bytes;
+            this.#entries.delete(entry.id);this.#entries.set(entry.id,entry);
+            entry.frame=this.#frame;this.hits++;
+        }
+        return entry;
+    }
+    #remove(entry){
+        this.#entries.delete(entry.id);this.#bytes-=entry.bytes;
+        if(entry.layer)this.#layerBytes-=entry.bytes;
+        if(entry.frame<0)this.#pending-=entry.bytes;
+        this.#temporary.delete(entry);
+        this.#free(entry.image);
+    }
+    // Limit speculative work even on backends without a clock budget.
+    canPrepare(bytes){
+        if(this.prepared||bytes>this.limit)return false;
+        if(this.#bytes+bytes<=this.limit)return true;
+        // Room still wanted ahead counts towards a soft eighth. First prove
+        // the whole tile fits without evicting anything the last eight frames used.
+        let room=this.limit-this.#bytes,pending=this.#pending;
+        for(const entry of this.#entries.values()){
+            if(entry.frame<0){
+                if(entry.wanted>=this.#frame-8)continue;
+                pending-=entry.bytes;
+            }else if(entry.frame>=this.#frame-8)continue;
+            room+=entry.bytes;
+            if(room>=bytes&&pending+bytes<=this.limit/8)return true;
+        }
+        return false;
+    }
+    reserve(bytes,layer,stamp){
+        if(bytes>this.limit||(!stamp&&!this.canPrepare(bytes)))return false;
+        if(!stamp&&this.#bytes+bytes>this.limit){
+            // Discard abandoned preloads first, including those left behind by a turn.
+            for(const entry of this.#entries.values()){
+                if(entry.frame<0&&entry.wanted<this.#frame-8){
+                    this.#remove(entry);this.evictions++;
+                    if(this.#bytes+bytes<=this.limit&&this.#pending+bytes<=this.limit/8)break;
+                }
+            }
+        }
+        while(this.#bytes+bytes>this.limit){
+            const preferLayer=this.#layerBytes+(layer?bytes:0)>this.limit/4;
+            let victim=null;
+            for(const entry of this.#entries.values()){
+                if(!stamp&&(entry.frame<0||entry.frame>=this.#frame-8))continue;
+                // Look past this frame's art for unused preloads and pictures left behind.
+                if(entry.frame<this.#frame-1){victim=entry;break;}
+                // Recency wins over a soft share. Within the same frame prefer the
+                // overrepresented group, then its least recently stamped picture.
+                if(!victim||entry.frame<victim.frame||
+                    (entry.frame===victim.frame&&entry.layer===preferLayer&&victim.layer!==preferLayer))victim=entry;
+            }
+            this.#remove(victim);this.evictions++;
+        }
+        return true;
+    }
+    keep(id,image,bytes,layer,stamp,packets,temporary=false){
+        // Device-pixel effects would change size when a sharper picture is scaled down.
+        const scalable=!packets.some(p=>p.material_id||p.material?.shadow||p.material?.blur);
+        const entry={id,image,bytes,layer,scalable,waiting:pendingPaints.get(packets),frame:stamp?this.#frame:-1,wanted:this.#frame};
+        if(temporary)this.#temporary.add(entry);
+        if(!stamp)this.#pending+=bytes;
+        this.#entries.set(id,entry);this.#bytes+=bytes;
+        if(layer)this.#layerBytes+=bytes;
+        this.builds++;if(!stamp)this.prepared++;
+        return entry;
+    }
+    release(prefix=''){
+        for(const entry of this.#entries.values())if(entry.id.startsWith(prefix))this.#remove(entry);
+    }
+}
+
+};
+__defs["src/engine/basement/rendering/floor-batch.mjs"] = function (__exports, __req) {
+Object.defineProperties(__exports, { "batchFloors": { get: () => batchFloors, enumerable: true }, "groundCell": { get: () => groundCell, enumerable: true } });
+// ===== LV0 BASEMENT =====
+// Ground pictures can share a tile only after the frame has decided what
+// interleaves with them. A different layer or any other draw ends the run.
+const { pendingPaints } = __req("src/engine/basement/rendering/picture-store.mjs");
+
+// Private to the renderer, never part of a serialized picture.
+const groundCell=Symbol('ground cell');
+
+function together(builders){
+    const out=[];
+    for(const build of builders){
+        const parts=build();
+        for(const p of parts)out.push(p);
+        const waiting=pendingPaints.get(parts);
+        if(waiting){
+            if(!pendingPaints.has(out))pendingPaints.set(out,new Set());
+            for(const tile of waiting)pendingPaints.get(out).add(tile);
+        }
+    }
+    return out;
+}
+
+function join(first,next,builders){
+    const a=first.picture,b=next.picture,[x,y,w,h]=a.bounds,[u,v,s,t]=b.bounds;
+    const l=Math.min(x,u),top=Math.min(y,v);
+    a.bounds=[l,top,Math.max(x+w,u+s)-l,Math.max(y+h,v+t)-top];
+    a.source=[...a.bounds];
+    a.key+='|'+b.key;
+    first.prepare&&=next.prepare;
+    if(!builders){
+        builders=[first.build];
+        first.build=()=>together(builders);
+    }
+    builders.push(next.build);
+    return builders;
+}
+
+function batchFloors(packets,cells){
+    let end=0,read=0;
+    while(read<packets.length){
+        const start=read,layer=packets[start].layer;
+        if(!cells.has(packets[start])){packets[end++]=packets[read++];continue;}
+        const grouped=new Map();
+        while(read<packets.length&&packets[read].layer===layer&&cells.has(packets[read])){
+            const packet=packets[read++],cell=cells.get(packet),group=grouped.get(cell);
+            if(group)group.builders=join(group.packet,packet,group.builders);
+            else grouped.set(cell,{packet});
+        }
+        // Let the visible ground spend its budget before the look-ahead ring.
+        for(const {packet} of grouped.values())if(!packet.prepare)packets[end++]=packet;
+        for(const {packet} of grouped.values())if(packet.prepare)packets[end++]=packet;
+    }
+    const removed=packets.length-end;
+    packets.length=end;
+    return removed;
+}
+
+};
 __defs["src/engine/basement/rendering/packets.mjs"] = function (__exports, __req) {
-Object.defineProperties(__exports, { "geometry": { get: () => geometry, enumerable: true }, "material": { get: () => material, enumerable: true }, "packet": { get: () => packet, enumerable: true }, "requirements": { get: () => requirements, enumerable: true } });
+Object.defineProperties(__exports, { "retainPath": { get: () => retainPath, enumerable: true }, "geometry": { get: () => geometry, enumerable: true }, "material": { get: () => material, enumerable: true }, "packet": { get: () => packet, enumerable: true }, "requirements": { get: () => requirements, enumerable: true }, "isRetainedPath": { get: () => isRetainedPath, enumerable: true } });
 // ===== LV0 BASEMENT =====
 const { finite, vector, matrix, inverse, transform, color, identifier, BLENDS } = __req("src/engine/basement/rendering/values.mjs");
 
 const COMMAND_SIZES=Object.freeze({quadratic:5,cubic:7,ellipse:9,rect:5,close:1});
 const geometryBuffers = new WeakMap();
+// A retained silhouette feeds the cover, its tint and every clipped light.
+// Only engine-owned, validated copies may bypass the mutable packet buffers.
+const retained=new WeakSet();
+function retainPath(input){
+    if(input?.type!=='path'||retained.has(input))return input;
+    const path=geometry(input);
+    for(const cmd of path.commands)Object.freeze(cmd);
+    Object.freeze(path.commands);Object.freeze(path);retained.add(path);
+    return path;
+}
+const isRetainedPath=path=>retained.has(path);
+
 
 function geometry(packet,out={}){
+    if(retained.has(packet))return packet;
+    if(retained.has(out))out={};
     if(!packet||typeof packet!=='object')throw new TypeError('Geometry is required');
     if(out.type!==packet.type){delete out.size;delete out.radii;delete out.radius;delete out.commands;}
     out.type=packet.type;
@@ -7997,7 +8204,7 @@ function picture(input,out){
     const p=input.picture;if(!p||typeof p!=='object')throw new TypeError('A picture packet needs a picture');
     if(typeof p.key!=='string'||!p.key)throw new TypeError('A picture needs a key');if(typeof p.build!=='function')throw new TypeError('A picture needs a build function');
     const dst=out.picture??{};dst.key=p.key;dst.bounds=rect4(p.bounds,'picture bounds',dst.bounds??[]);if(!(dst.bounds[2]>0&&dst.bounds[3]>0))throw new TypeError('A picture needs finite bounds');
-    dst.matrix=matrix(p.matrix??[1,0,0,1,0,0],dst.matrix??[]);dst.source=p.source?rect4(p.source,'picture source',dst.source??[]):null;dst.layered=p.layered===true;dst.temporary=p.temporary===true;if(p.max_density!==undefined&&p.max_density!==null&&!(p.max_density>0&&Number.isFinite(p.max_density)))throw new TypeError('A picture\'s max_density is a number of pixels per unit above 0');dst.max_density=p.max_density??null;out.picture=dst;
+    dst.matrix=matrix(p.matrix??[1,0,0,1,0,0],dst.matrix??[]);dst.source=p.source?rect4(p.source,'picture source',dst.source??[]):null;dst.layered=p.layered===true;dst.temporary=p.temporary===true;dst.replay=p.replay===true;if(p.max_density!==undefined&&p.max_density!==null&&!(p.max_density>0&&Number.isFinite(p.max_density)))throw new TypeError('A picture\'s max_density is a number of pixels per unit above 0');dst.max_density=p.max_density??null;out.picture=dst;
     out.prepare=input.prepare===true;
     if(!Object.hasOwn(out,'build'))Object.defineProperty(out,'build',{writable:true,enumerable:false,value:null});out.build=p.build;
 }
@@ -8490,6 +8697,7 @@ function occlusionOrder(items,{solid=item=>item.solid??null,group=()=>0}={}){
 __defs["src/engine/basement/rendering/frame.mjs"] = function (__exports, __req) {
 Object.defineProperties(__exports, { "renderFrame": { get: () => renderFrame, enumerable: true }, "softSteps": { get: () => softSteps, enumerable: true } });
 // ===== LV0 BASEMENT =====
+const { batchFloors, groundCell } = __req("src/engine/basement/rendering/floor-batch.mjs");
 const { packet } = __req("src/engine/basement/rendering/packets.mjs");
 const { color, finite, freezeData, BLENDS } = __req("src/engine/basement/rendering/values.mjs");
 const { effect, effectStack } = __req("src/engine/basement/rendering/effects.mjs");
@@ -8504,8 +8712,18 @@ const { occlusionOrder } = __req("src/engine/basement/rendering/depth.mjs");
 const softSteps=sigma=>sigma>0?2*Math.max(1,Math.round(2*sigma*sigma)):0;
 class renderFrame {
     #pool=[];#passPool=[];#passes=[];#stack=[];#current=null;#count=0;#open=false;#view;#effects=[];#layerEffects=new Map();
+    #cells=new Map();#merged=0;
+    #previousCount=0;#previousPasses=0;
     begin(view,{clear_color='transparent'}={}){
-        if(this.#open)throw new Error('A render frame is already open');this.#open=true;this.#view=view;this.#passes.length=0;this.#stack.length=0;this.#count=0;this.#effects=[];this.#layerEffects.clear();
+        if(this.#open)throw new Error('A render frame is already open');
+        // A texture bake can dwarf the scene. Keep room for the last two draws
+        // (including alternating workloads), release oversized one-off buffers.
+        const used=Math.max(this.#count,this.#previousCount),passes=Math.max(this.#passes.length,this.#previousPasses);
+        if(this.#pool.length>Math.max(1024,used*2))this.#pool.length=used;
+        if(this.#passPool.length>passes)this.#passPool.length=passes;
+        this.#previousCount=this.#count;this.#previousPasses=this.#passes.length;
+        this.#cells.clear();this.#merged=0;
+        this.#open=true;this.#view=view;this.#passes.length=0;this.#stack.length=0;this.#count=0;this.#effects=[];this.#layerEffects.clear();
         this.#current=this.#pass(null,clear_color,{width:view.width,height:view.height});return this;
     }
     #pass(target_id,clear_color,viewport){
@@ -8516,7 +8734,9 @@ class renderFrame {
     #require(){if(!this.#open)throw new Error('Submit only during an open render frame');}
     clear(clear_color){this.#require();if(this.#current.packets.length)throw new Error('Clear must precede packets in its pass');this.#current.clear_color=color(clear_color);return this;}
     submit(description){
-        this.#require();const slot=this.#pool[this.#count]??{};packet(description,slot);slot.sequence=this.#count;this.#pool[this.#count++]=slot;this.#current.packets.push(slot);return this;
+        this.#require();const slot=this.#pool[this.#count]??{};packet(description,slot);slot.sequence=this.#count;this.#pool[this.#count++]=slot;this.#current.packets.push(slot);
+        if(description[groundCell]!==undefined)this.#cells.set(slot,description[groundCell]);
+        return this;
     }
     beginPass({target_id=null,clear_color='transparent',viewport,layer=null}={}){
         this.#require();if(target_id!==null&&(typeof target_id!=='string'||!target_id))throw new TypeError('Pass target must be a resource ID');
@@ -8550,9 +8770,10 @@ class renderFrame {
                 const ordered=occlusionOrder(pass.packets,{group});
                 if(ordered!==pass.packets)for(let i=0;i<ordered.length;i++)pass.packets[i]=ordered[i];
             }
+            if(this.#cells.size&&pass.target_id===null&&!pass.layer)this.#merged+=batchFloors(pass.packets,this.#cells);
         }
         if(this.#layerEffects.size)this.#splitLayers();
-        this.#open=false;return {format_version:1,view:this.#view,passes:this.#passes,packet_count:this.#count,effects:this.#effects};
+        this.#open=false;return {format_version:1,view:this.#view,passes:this.#passes,packet_count:this.#count-this.#merged,effects:this.#effects};
     }
     // A frame pass's packets of a layer with effects go into a layer pass of their own, in order.
     #splitLayers(){
@@ -8574,10 +8795,10 @@ class renderFrame {
         }
         this.#passes.length=0;this.#passes.push(...out);
     }
-    abort(){this.#open=false;this.#current=null;this.#passes.length=0;this.#stack.length=0;this.#count=0;}
+    abort(){this.#merged=0;this.#cells.clear();this.#open=false;this.#current=null;this.#passes.length=0;this.#stack.length=0;this.#count=0;}
     snapshot(){return freezeData(structuredClone(   // a picture's build is not enumerable, so it is left behind
-        {format_version:1,view:this.#view,passes:this.#passes,packet_count:this.#count,effects:this.#effects}));}
-    getStatistics(){return {packets:this.#count,packet_capacity:this.#pool.length,passes:this.#passes.length,pass_capacity:this.#passPool.length};}
+        {format_version:1,view:this.#view,passes:this.#passes,packet_count:this.#count-this.#merged,effects:this.#effects}));}
+    getStatistics(){return {packets:this.#count-this.#merged,packet_capacity:this.#pool.length,passes:this.#passes.length,pass_capacity:this.#passPool.length};}
 }
 
 };
@@ -9582,17 +9803,18 @@ function stampable(components,source){
 /**
  * A rigid body's (`look.solid_body`: a car) fingerprint for a stamp of its whole look: all that its parts are drawn
  * from but the camera and the screen (where it stands, its scale, its look, the height view's eye and lean, the
- * night, the weather, which conditional layers show and `extra`), with `components` and `steps` to check by identity.
+ * night, the weather, which conditional layers show), with `components` and `steps` to check by identity.
+ * With translate, position is handled by the projection error test.
  * Null when it cannot be stamped whole: not a solid body, hidden, on a bone, pulsing, a live mesh or a dressed facade.
  */
-function bodyFingerprint(entity,source,blend,{eye,lean,shines=false,covers=null,weather=null,extra=''}={}){
+function bodyFingerprint(entity,source,blend,{eye,lean,shines=false,covers=null,weather=null,translate=false}={}){
     const look=entity.get('look',{});if(look.solid_body!==true||look.visible===false)return null;
     const components=entity.get('components')??[];if(!components.length||!stampable(components,source))return null;
     const pose=entity.getRenderState(blend),shown=[],steps=[];
     for(const c of components)for(const layer of c.layers){steps.push(layerSteps(layer,source));if(layer.shown_when)shown.push(shownNow(entity,layer.shown_when)?1:0);}
     const amounts=weather?coverAmounts(weather.cover):null;
-    const key=[pose.position[0],pose.position[1],pose.rotation,pose.elevation??0,...(entity.world_scale??[1,1,1]),JSON.stringify(look),eye,lean,
-        shines?1:0,covers??'',amounts?coverKey(amounts):'',weather?.tops?JSON.stringify(weather.tops):'',shown.join(''),extra].join('|');
+    const key=[translate?'':pose.position[0],translate?'':pose.position[1],pose.rotation,pose.elevation??0,...(entity.world_scale??[1,1,1]),JSON.stringify(look),eye,lean,
+        shines?1:0,covers??'',amounts?coverKey(amounts):'',weather?.tops?JSON.stringify(weather.tops):'',shown.join('')].join('|');
     return {key,components,steps};
 }
 /**
@@ -9654,15 +9876,15 @@ function floorOf(packets){
  * that the screen's world `bounds` {left, top, right, bottom} show, each grown by `margin` world units: [{key, bounds}],
  * a tile being the FLOOR_TILE square of the world's grid it stands in and a unit round it, cut to the floor's box.
  */
-function floorTiles(floor,bounds,camera,margin=0){
+function floorTiles(floor,bounds,camera,margin=0,size=FLOOR_TILE){
     // the screen's box, taken back from the plane of the floor's top to the floor's own units: p = c + (q - c) / k
     const [cx,cy]=camera,k=floor.k,l=cx+(bounds.left-cx)/k-margin,t=cy+(bounds.top-cy)/k-margin,r=cx+(bounds.right-cx)/k+margin,b=cy+(bounds.bottom-cy)/k+margin;
     const [x0,y0,x1,y1]=floor.box,out=[];
-    const i0=Math.floor(Math.max(l,x0)/FLOOR_TILE),i1=Math.floor(Math.min(r,x1)/FLOOR_TILE),j0=Math.floor(Math.max(t,y0)/FLOOR_TILE),j1=Math.floor(Math.min(b,y1)/FLOOR_TILE);
+    const i0=Math.floor(Math.max(l,x0)/size),i1=Math.floor(Math.min(r,x1)/size),j0=Math.floor(Math.max(t,y0)/size),j1=Math.floor(Math.min(b,y1)/size);
     for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
         // (a world unit past each side: neighbours overlap, so no hairline shows where two tiles' smoothed edges meet)
-        const a=Math.max(x0,i*FLOOR_TILE-1),c=Math.max(y0,j*FLOOR_TILE-1),w=Math.min(x1,(i+1)*FLOOR_TILE+1)-a,h=Math.min(y1,(j+1)*FLOOR_TILE+1)-c;
-        if(w>0&&h>0)out.push({key:`${floor.key}:${i},${j}`,bounds:[a,c,w,h]});
+        const a=Math.max(x0,i*size-1),c=Math.max(y0,j*size-1),w=Math.min(x1,(i+1)*size+1)-a,h=Math.min(y1,(j+1)*size+1)-c;
+        if(w>0&&h>0)out.push({key:`${floor.key}:${size}:${i},${j}`,cell:`${size}:${i},${j}`,bounds:[a,c,w,h]});
     }
     return out;
 }
@@ -11188,9 +11410,12 @@ function particlePackets(systems,{bounds,blend=1,view=null,camera=null,zoom=1,li
 __defs["src/engine/basement/rendering/system.mjs"] = function (__exports, __req) {
 Object.defineProperties(__exports, { "renderSystem": { get: () => renderSystem, enumerable: true } });
 // ===== LV0 BASEMENT =====
-const { viewAhead } = __req("src/engine/basement/rendering/camera.mjs");
+const { coverAmounts, coverKey } = __req("src/engine/basement/rendering/covers.mjs");
+const { viewAhead, aheadOf } = __req("src/engine/basement/rendering/camera.mjs");
+const { groundCell } = __req("src/engine/basement/rendering/floor-batch.mjs");
+const { pendingPaints } = __req("src/engine/basement/rendering/picture-store.mjs");
 const { renderFrame } = __req("src/engine/basement/rendering/frame.mjs");
-const { geometry, material, requirements } = __req("src/engine/basement/rendering/packets.mjs");
+const { geometry, material, requirements, retainPath } = __req("src/engine/basement/rendering/packets.mjs");
 const { effect, effectStack, effectsAt, effectNeeds, effectTargets } = __req("src/engine/basement/rendering/effects.mjs");
 const { color, finite, identifier, freezeData, CAPABILITIES } = __req("src/engine/basement/rendering/values.mjs");
 const { artScene } = __req("src/engine/basement/rendering/art.mjs");
@@ -11229,8 +11454,8 @@ const methods=['initialize','resize','render','registerResource','releaseResourc
  * host which surface is live.
  */
 class renderSystem {
-    #poses=new WeakMap();#poseSerial=0;
-    #createSurface=null;#lean=null;#still=true;#floorBuilds=new WeakMap();#bodies=new Map();#bodySerial=0;#bodyBuilds=0;#texturesPainted=0;#textures=new Map();#texturesWanted=[];#textureChain=Promise.resolve();#world;#camera;#frame=new renderFrame();#renderers=new Map();#resources=new Map();#backend=null;#backendId=null;#surface=null;
+    #poses=new WeakMap();#poseSerial=0;#cycles=new Map();#poseBuilds=0;
+    #createSurface=null;#lean=null;#still=true;#floorBuilds=new WeakMap();#bodies=new Map();#bodySerial=0;#bodyBuilds=0;#textures=new Map();#texturesWanted=[];#textureChain=Promise.resolve();#world;#camera;#frame=new renderFrame();#renderers=new Map();#resources=new Map();#backend=null;#backendId=null;#surface=null;
     #background='transparent';#effects=Object.freeze([]);#slots=new Map();#layerEffects=new Map();#collecting=false;#busy=false;#disposed=false;#generation=0;#last=null;#surfaceListeners=new Set();#frameListeners=new Set();#requirements=[];#visible=[];#over=[];#halos=new Map();#haloMemo=null;#lightsMemo=null;#clock={time:0,beat:null};#groupsOff=new Set();#shadows=null;#shadowCache=new WeakMap();
     constructor({physics_system,camera,create_surface=null}={}){if(create_surface!==null&&typeof create_surface!=='function')throw new TypeError('create_surface makes a surface for a renderer id');this.#createSurface=create_surface;if(!physics_system?.queryEntitiesInBounds||!camera?.getView)throw new TypeError('renderSystem requires native world and camera');this.#world=physics_system;this.#camera=camera;}
     get renderer_id(){return this.#backendId;}
@@ -11307,16 +11532,29 @@ class renderSystem {
      * in the shape's space. The first frame a tile is asked for it is not painted yet, so the texture's `base` colour
      * stands in; its target is made after that frame and painted at the start of the next. Any other paint is returned.
      */
-    resolvePaint(paint){
+    resolvePaint(paint){return this.#paint(paint);}
+    #paint(paint,building){
         if(!paint||typeof paint!=='object'||paint.type!=='pattern'||paint.texture===undefined)return paint;
         const id=paint.texture,texture=this.#world.elements.asset_library.getResource(id);if(texture?.kind!=='texture')throw new TypeError(`${id} is not a texture`);
         const values={...(texture.values??{}),...(paint.values??{})},key=`${id} ${JSON.stringify(values)}`;let entry=this.#textures.get(key);
         if(!entry){const ppu=texture.pixels_per_unit??4,[w,h]=texture.size;entry={key,resource_id:`texture:${this.#textures.size}:${id}`,size:[w,h],pixels:[Math.max(1,Math.round(w*ppu)),Math.max(1,Math.round(h*ppu))],ppu,steps:texture.steps,values,state:'wanted'};this.#textures.set(key,entry);this.#texturesWanted.push(entry);}
-        if(entry.state!=='painted')return texture.base;
+        if(entry.state!=='painted'){
+            if(building){
+                let waiting=pendingPaints.get(building);
+                if(!waiting)pendingPaints.set(building,waiting=new Set());
+                waiting.add(entry);
+            }
+            return texture.base;
+        }
         const scale=paint.scale??1,turn=paint.rotation??0,[ox,oy]=paint.offset??[0,0],[sx,sy]=[entry.size[0]/entry.pixels[0]*scale,entry.size[1]/entry.pixels[1]*scale],c=Math.cos(turn),s=Math.sin(turn);
         return {type:'pattern',image:entry.resource_id,repeat:paint.repeat??'repeat',matrix:[c*sx,s*sx,-s*sy,c*sy,ox,oy]};
     }
-    #textured(packet){const m=packet.material;if(!m)return packet;const fill=this.resolvePaint(m.fill),stroke=this.resolvePaint(m.stroke);return fill===m.fill&&stroke===m.stroke?packet:{...packet,material:{...m,fill,stroke}};}
+    #picturePackets(packets){
+        const out=[];
+        for(const packet of packets)out.push(this.#textured(packet,out));
+        return out;
+    }
+    #textured(packet,building){const m=packet.material;if(!m)return packet;const fill=this.#paint(m.fill,building),stroke=this.#paint(m.stroke,building);return fill===m.fill&&stroke===m.stroke?packet:{...packet,material:{...m,fill,stroke}};}
     // After a frame: make a target for each tile asked for (a target is made at once; the promise settles before the next frame).
     /** Settles once every tile asked for so far has its target (for tests and loading screens). */
     texturesReady(){return this.#textureChain;}
@@ -11332,7 +11570,7 @@ class renderSystem {
             for(const dx of [-w,0,w])for(const dy of [-h,0,h])scene.draw(entry.steps,{at:[dx*pw/w,dy*ph/h],scale:[pw/w,ph/h],values:entry.values});
             frame.beginPass({target_id:entry.resource_id,clear_color:'transparent',viewport:{width:pw,height:ph}});
             for(const packet of scene.finish())frame.submit({...packet,space:'screen'});
-            frame.endPass();entry.state='painted';this.#texturesPainted++;
+            frame.endPass();entry.state='painted';
         }
     }
     /** An entity's live meshes for drawComponents: a cloth it carries (a garment's train), by name, where it is drawn now. */
@@ -11345,8 +11583,9 @@ class renderSystem {
     /** Draws every visible entity's look (a `drawing` asset) and its components into the open frame, at its `look.layer` and `look.depth`; a component layer's depth adds its height, so higher parts draw over lower ones. `time` (seconds of play) sets where pulsing layers are in their pulse, and with `beat` (the music's beats, audio.musicBeat(), or null) where animated lights are (setLightClock). With `weather` ({cover: {state: 0..1}, tops: {state: weather_cover id}}, the world's weather's covers: worldWeather.covers()) the covers are laid: each covered material's (`covers`) stages over its shapes, and `tops` over every walled part's top (covers.mjs). Returns how many entities it drew. */
     drawLooks(blend=1,{covers=null,time=0,beat=null,weather=null}={}){
         this.#live();if(!this.#collecting)throw new Error('Draw looks inside an open render frame');this.setLightClock({time,beat});
-        const source=this.#world.elements.asset_library,view=this.#height?new heightView({camera:this.#camera.getView(blend).position,...this.#height}):null;let drawn=0,shown=null,grounded=false;this.#over=[];this.#bodyBuilds=0;this.#halos=new Map();if(covers!==null&&!(Number.isFinite(covers)))throw new TypeError('covers is the height (world units) a part stands over to cover the light under it');
+        const source=this.#world.elements.asset_library,view=this.#height?new heightView({camera:this.#camera.getView(blend).position,...this.#height}):null;let drawn=0,shown=null,grounded=false;this.#over=[];this.#bodyBuilds=0;this.#poseBuilds=0;this.#halos=new Map();if(covers!==null&&!(Number.isFinite(covers)))throw new TypeError('covers is the height (world units) a part stands over to cover the light under it');
         const profiler=this.#world.profiler?.recording?this.#world.profiler:null;
+        const cover=weather?coverKey(coverAmounts(weather.cover)):'';
         const visible=profiler?profiler.measure('rendering.looks.visibility',()=>this.getVisibleEntities({blend},this.#visible)):this.getVisibleEntities({blend},this.#visible);
         for(const {entity} of visible){
             if(!entity)continue;
@@ -11372,12 +11611,12 @@ class renderSystem {
             }
             if(entity.has('components')){
                 let pose;const rigs=this.#world.rigs,joints=name=>{pose??=rigs?.getRig(entity)?rigs.getPose(entity,{blend,world_space:true}):null;return pose?.joints[name]??null;};
-                const pictures=this.#still&&!!this.#backend?.capabilities.includes('picture'),screen=view?(shown??={bounds:this.#camera.getView(blend).bounds,zoom:this.#camera.getView(blend).zoom}):null;
+                const pictures=this.#still&&!!this.#backend?.capabilities.includes('picture'),screen=view?(shown??=this.#camera.getView(blend)):null;
                 const night=covers!==null&&view,lit=!this.#groupsOff.size||this.lightGroupOn(lightGroupOf(entity));
                 const meshes=this.#meshes(entity,blend);
                 const detail=look.pose_picture;
                 const sample=detail&&pictures&&screen&&screen.zoom<=detail.zoom&&!ring&&look.visible!==false
-                    ?this.#samplePose(entity,look,view,blend,time,!!night&&lit):null;
+                    ?this.#samplePose(entity,look,view,blend,time,!!night&&lit,cover):null;
                 if(sample?.cached){
                     this.#stampPose(sample.cached,sample.x,sample.y,put,layer,depth);
                     drawn++;continue;
@@ -11397,8 +11636,8 @@ class renderSystem {
                         if(part.cover)this.#over.push({packet:part.cover,over:part.cover_low?'veil':'cover',height:part.peak,layer,depth:depth+part.depth,solid:part.cover_solid??null});   // (at its base, before its own: under its walls' windows and its glowing steps, over what stands lower)
                         for(const packet of part.sides){if(packet.shine){this.#over.push({packet,over:'shine',layer,depth:depth+part.depth+packet.depth,solid:packet.solid??null});continue;}put({...packet,layer,depth:depth+part.depth+packet.depth});}
                         for(const packet of part.packets){put({...packet,layer,depth:depth+part.top,solid:part.solid??null});if(packet.shine)this.#over.push({packet,over:'shine',layer,depth:depth+part.top,solid:part.solid??null});}
-                        if(part.picture){const {key,bounds,matrix,build}=part.picture,gen=this.#texturesPainted;   // (a texture painted later is a new picture: the old one held its base colour)
-                            put({type:'picture',picture:{key:`${key}@${gen}`,bounds,matrix,layered:true,build:()=>build().map(packet=>this.#textured(packet))},layer,depth:depth+part.top,solid:part.solid??null});}
+                        if(part.picture){const {key,bounds,matrix,build}=part.picture;
+                            put({type:'picture',picture:{key,bounds,matrix,layered:true,build:()=>this.#picturePackets(build())},layer,depth:depth+part.top,solid:part.solid??null});}
                         if(part.floor)this.#stampFloor(part.floor,put,ring,screen,view,layer,depth+part.top,part.solid??null);
                         for(const packet of part.tops??[])put({...packet,layer,depth:depth+part.top,solid:part.solid??null});   // (the weather's cover on its top, after the top)
                         drew=true;}
@@ -11415,19 +11654,18 @@ class renderSystem {
         return drawn;
     }
     /**
-     * A still rigid body (`look.solid_body`: a parked car) drawn as one picture of its whole look, its walls, tops and
-     * the weather on them, painted once and stamped every frame. The first frame it is seen, or any frame what it is drawn
-     * from changes (where it stands, its look, the night, the weather), it draws the usual way; once it holds still for a
-     * frame it is stamped. A stamp is made for one camera: as the camera moves, a height z of it would lean (1 - k(z))
-     * times as far, so the stamp moves by the lean of the middle of its heights and is made again once its top or its
-     * foot would stand BODY_DRIFT units off. At most BODY_BUILDS are made a frame; one waiting its turn keeps its old stamp
-     * until it is twice that far off, then draws the usual way. Returns whether it was stamped.
+     * A rigid body can reuse its picture and night silhouettes while its look
+     * and orientation hold. At low zoom only relative travel matters. Rebuild
+     * once either end would drift by BODY_DRIFT, allowing twice that error
+     * while the per-frame build slots are occupied. Otherwise draw live.
      */
     #stampBody(entity,look,source,view,blend,options,put,layer,depth){
         const own=entityLeaningView(view,entity,look),kept=this.#bodies.get(entity),[x,y]=entity.getRenderState(blend).position;
-        // (a body on the move, a car in traffic, is only checked for where it stands)
-        if(kept&&(kept.x!==x||kept.y!==y)){kept.x=x;kept.y=y;kept.key=null;kept.stamp=null;return false;}
-        const print=bodyFingerprint(entity,source,blend,{eye:own.eye,lean:own.lean,shines:options.shines,covers:options.covers,weather:options.weather,extra:this.#texturesPainted});
+        // At distance a moving rigid body can share its last projection.
+        // Turning still changes the fingerprint, including directional shading.
+        const zoom=options.screen.zoom,translate=zoom<=.8;
+        if(!translate&&kept&&(kept.x!==x||kept.y!==y)){kept.x=x;kept.y=y;kept.key=null;kept.stamp=null;return false;}
+        const print=bodyFingerprint(entity,source,blend,{translate,eye:own.eye,lean:own.lean,shines:options.shines,covers:options.covers,weather:options.weather});
         if(!print){this.#bodies.delete(entity);return false;}
         if(!kept||kept.key!==print.key||kept.components!==print.components||kept.steps.length!==print.steps.length||kept.steps.some((s,i)=>s!==print.steps[i])){
             this.#bodies.delete(entity);this.#bodies.set(entity,{x,y,key:print.key,components:print.components,steps:print.steps,stamp:null,failed:false});
@@ -11436,17 +11674,27 @@ class renderSystem {
         }
         if(kept.failed)return false;
         const [cx,cy]=own.camera;let stamp=kept.stamp;
-        if(stamp){const off=Math.hypot(cx-stamp.cx,cy-stamp.cy)*stamp.spread;if(off>BODY_DRIFT){if(this.#bodyBuilds<BODY_BUILDS)stamp=null;else if(off>2*BODY_DRIFT)return false;}}
+        if(stamp){
+            // Error at the highest/lowest plane is proportional to relative travel.
+            const off=Math.hypot(cx-stamp.cx-(x-stamp.x),cy-stamp.cy-(y-stamp.y))*stamp.spread*Math.min(1,zoom);
+            if(off>BODY_DRIFT){if(this.#bodyBuilds<BODY_BUILDS)stamp=null;else if(off>2*BODY_DRIFT)return false;}}
         if(!stamp){
             if(this.#bodyBuilds>=BODY_BUILDS)return false;
             this.#bodyBuilds++;
             const parts=drawComponents(entity,source,blend,{...options,pictures:false,screen:{zoom:options.screen.zoom}});
             const laid=bodyStamp(parts);if(!laid){kept.failed=true;return false;}
             const k0=own.k(laid.z0),k1=own.k(laid.z1),packets=laid.packets;
-            stamp=kept.stamp={...laid,cx,cy,km:(k0+k1)/2,spread:Math.abs(k1-k0)/2,key:`body:${++this.#bodySerial}`,build:()=>packets.map(packet=>this.#textured(packet))};
+            for(const item of laid.over){
+                const p=item.packet;
+                if(p.geometry?.type==='path')item.packet={...p,geometry:retainPath(p.geometry)};
+            }
+            stamp=kept.stamp={...laid,x,y,cx,cy,km:(k0+k1)/2,spread:Math.abs(k1-k0)/2,key:`body:${++this.#bodySerial}`,build:()=>this.#picturePackets(packets)};
         }
-        const dx=(1-stamp.km)*(cx-stamp.cx),dy=(1-stamp.km)*(cy-stamp.cy),b=stamp.solid.box;
-        const solid={...stamp.solid,box:[b[0]+dx,b[1]+dy,b[2]+dx,b[3]+dy],eye:own.camera};
+        const tx=x-stamp.x,ty=y-stamp.y;
+        const dx=stamp.km*tx+(1-stamp.km)*(cx-stamp.cx),dy=stamp.km*ty+(1-stamp.km)*(cy-stamp.cy),b=stamp.solid.box;
+        // Hulls are in world coordinates. The projected box and masks move with the picture.
+        const hulls=tx||ty?stamp.solid.hulls.map(loop=>loop.map(([u,v])=>[u+tx,v+ty])):stamp.solid.hulls;
+        const solid={...stamp.solid,hulls,box:[b[0]+dx,b[1]+dy,b[2]+dx,b[3]+dy],eye:own.camera};
         put({type:'picture',picture:{key:stamp.key,bounds:stamp.bounds,matrix:[1,0,0,1,dx,dy],temporary:true,build:stamp.build},layer,depth:depth+stamp.depth,solid});
         for(const o of stamp.over){
             const m=o.packet.matrix??[1,0,0,1,0,0],packet={...o.packet,matrix:[m[0],m[1],m[2],m[3],m[4]+dx,m[5]+dy]};
@@ -11462,40 +11710,68 @@ class renderSystem {
      */
     #stampFloor(floor,put,ring,screen,view,layer,depth,solid){
         if(ring){for(const packet of floor.packets)put({...packet,matrix:multiplyMatrix(floor.matrix,packet.matrix??[1,0,0,1,0,0]),layer,depth,solid});return;}
-        const gen=this.#texturesPainted;let build=this.#floorBuilds.get(floor.packets);
-        if(!build)this.#floorBuilds.set(floor.packets,build=()=>floor.packets.map(packet=>this.#textured(packet)));
+        let build=this.#floorBuilds.get(floor.packets);
+        if(!build)this.#floorBuilds.set(floor.packets,build=()=>this.#picturePackets(floor.packets));
+        // Double the ground tile width only when its interior still fits in 512 pixels.
+        // Raised floors have their own projection and must stay separate.
+        const flat=floor.k===1&&solid?.z0===0&&solid.z1===0;
+        const size=flat&&screen.zoom*screen.pixel_ratio<=.5?FLOOR_TILE*2:FLOOR_TILE;
         const shown=new Set();
-        for(const tile of floorTiles(floor,screen.bounds,view.camera)){shown.add(tile.key);
-            put({type:'picture',picture:{key:`${tile.key}@${gen}`,bounds:tile.bounds,source:tile.bounds,matrix:floor.matrix,max_density:FLOOR_DENSITY,build},layer,depth,solid});}
-        for(const tile of floorTiles(floor,screen.bounds,view.camera,FLOOR_TILE/2))if(!shown.has(tile.key))
-            put({type:'picture',prepare:true,picture:{key:`${tile.key}@${gen}`,bounds:tile.bounds,source:tile.bounds,matrix:floor.matrix,max_density:FLOOR_DENSITY,build},layer,depth});
+        const emit=(tile,prepare)=>put({type:'picture',prepare,[groundCell]:flat?tile.cell:undefined,picture:{key:tile.key,bounds:tile.bounds,source:tile.bounds,
+            matrix:floor.matrix,max_density:FLOOR_DENSITY,build},layer,depth,solid:prepare?null:solid});
+        for(const tile of floorTiles(floor,screen.bounds,view.camera,0,size)){
+            shown.add(tile.key);emit(tile,false);
+        }
+        const velocity=this.#camera.velocity??[0,0],speed=Math.hypot(...velocity);
+        const ahead=viewAhead(screen.bounds,aheadOf({velocity,lead:Math.min(.75,size/Math.max(1,speed))}));
+        for(const tile of floorTiles(floor,ahead,view.camera,size/2,size))if(!shown.has(tile.key))emit(tile,true);
     }
     // Sample only opted-in background art. Stagger samples across bodies and
     // let the backend choose density independently as a following camera zooms.
-    #samplePose(entity,look,view,blend,time,shines){
+    #samplePose(entity,look,view,blend,time,shines,cover){
         const pose=entity.getRenderState(blend),[x,y]=pose.position,[cx,cy]=view.camera;
-        if(Math.hypot(x-cx,y-cy)<=look.pose_picture.near)return null;
-        const tick=Math.floor(time*look.pose_picture.rate+(entity.body_id%13)/13);
-        const cached=this.#poses.get(entity),components=entity.get('components');
-        if(cached&&cached.tick===tick&&cached.look===look&&cached.components===components&&
-            cached.z===pose.elevation&&cached.shines===shines&&cached.eye===view.eye&&cached.lean===view.lean&&
-            Math.abs(cached.angle-pose.rotation)<.25&&Math.hypot(cx-cached.cx,cy-cached.cy)<64)return {cached,x,y};
-        return {tick,look,components,x,y,cx,cy,angle:pose.rotation,z:pose.elevation,shines,eye:view.eye,lean:view.lean};
+        const {near,rate,frames}=look.pose_picture;
+        if(Math.hypot(x-cx,y-cy)<=near)return null;
+        const tick=Math.floor(time*rate+(entity.body_id%13)/13),components=entity.get('components');
+        const cycle=frames>0?this.#world.rigs?.getRig(entity)?.getCycle():null;
+        const clip=cycle?.clip_id,slot=cycle?`${entity.body_id}/${Math.floor(cycle.phase*frames)}`:null;
+        const fits=p=>p&&p.look===look&&p.components===components&&p.clip===clip&&p.cover===cover&&
+            p.z===pose.elevation&&p.shines===shines&&p.eye===view.eye&&p.lean===view.lean&&
+            Math.abs(p.angle-pose.rotation)<.25&&Math.hypot(cx-p.cx-(x-p.x),cy-p.cy-(y-p.y))<64;
+        const last=this.#poses.get(entity),held=fits(last);
+        if(held&&last.tick===tick)return {cached:last,x,y};
+        if(cycle){
+            const saved=this.#cycles.get(slot);
+            if(fits(saved)){
+                this.#cycles.delete(slot);this.#cycles.set(slot,saved);
+                this.#poses.set(entity,{...saved,tick,time});
+                return {cached:saved,x,y};
+            }
+            // Spread refreshes across the crowd. Never wait for a different outfit,
+            // direction or clip, or hold the previous sample past two intervals.
+            if(held&&this.#poseBuilds>=5&&time>=last.time&&time-last.time<2/rate)return {cached:last,x,y};
+            this.#poseBuilds++;
+        }
+        return {tick,time,slot,clip,cover,look,components,x,y,cx,cy,angle:pose.rotation,z:pose.elevation,shines,eye:view.eye,lean:view.lean};
     }
     #savePose(entity,sample,parts,view,put,layer,depth){
-        // Only flat, self-contained art. Walls, roof masks and textured layers
-        // must still interleave with the rest of the world.
+        // Walls and roof masks must still interleave with the rest of the world.
         if(!parts.length||parts.some(p=>p.cover||p.sides.length||p.tops?.length))return false;
         const packets=[],lights=[];
         for(const part of parts)for(const packet of part.packets){
-            if(packet.type!=='shape'||packet.blend!=='normal'||packet.material.fill?.texture||packet.material.stroke?.texture)return false;
+            if(packet.type!=='shape'||packet.blend!=='normal')return false;
             packets.push(packet);
             if(packet.shine)lights.push({packet,top:part.top});
         }
         const {x,y,look}=sample,r=look.pose_picture.radius,height=parts.at(-1).top;
         const [u,v]=entityLeaningView(view,entity,look).at(x,y,height/2);
-        const picture={key:'pose:'+ ++this.#poseSerial,bounds:[u-r,v-r,2*r,2*r],temporary:true,build:()=>packets};
+        const picture={key:'pose:'+ ++this.#poseSerial,bounds:[u-r,v-r,2*r,2*r],temporary:!sample.slot,replay:!!sample.slot,build:()=>this.#picturePackets(packets)};
         const saved={...sample,height,picture,lights};
+        if(sample.slot){
+            // Geometry is bounded independently of the backends' pixel budgets.
+            this.#cycles.delete(sample.slot);this.#cycles.set(sample.slot,saved);
+            if(this.#cycles.size>96)this.#cycles.delete(this.#cycles.keys().next().value);
+        }
         this.#poses.set(entity,saved);this.#stampPose(saved,x,y,put,layer,depth);return true;
     }
     #stampPose(saved,x,y,put,layer,depth){
@@ -11648,10 +11924,14 @@ class renderSystem {
      * and the glare are laid at that strength, so a dusk can deepen into the night (0 draws nothing). Returns how
      * many lights it drew.
      */
-    drawNight({tint,lights=[],grids=[],areas=[],cuts=[],carried=true,scale=.5,soft=0,tile_size=256,margin=64,key='night',blend=1,glare=null,grade=null,amount=1,phase=null}={}){
+    drawNight({tint,lights=[],grids=[],areas=[],cuts=[],carried=true,scale=.5,soft=0,tile_size,margin=64,key='night',blend=1,glare=null,grade=null,amount=1,phase=null}={}){
         this.#live();if(!this.#collecting)throw new Error('Draw the night inside an open render frame');
         if(!(amount>=0&&amount<=1))throw new RangeError('Night amount is 0 to 1');if(amount<.001)return 0;
-        const view=this.#camera.getView(blend).bounds,all=[...(carried?this.visibleLights(blend):[]),...lights];
+        // Four small light tiles can share a picture while the result fits
+        // in 256 layer pixels per side. An explicit tile size always wins.
+        const screen=this.#camera.getView(blend);
+        if(tile_size===undefined)tile_size=screen.zoom*screen.pixel_ratio*scale<=.5?512:256;
+        const view=screen.bounds,all=[...(carried?this.visibleLights(blend):[]),...lights];
         phase?.('rendering.level.occlusion');
         const over=this.nightOver();
         phase?.('rendering.level.layer');
@@ -11813,118 +12093,7 @@ class renderSystem {
     /** Last rendered frame's picture traffic and resident storage, when the backend reports it. */
     getPictureStatistics(){this.#live();return this.#backend?.picture_statistics??null;}
     getStatistics(){return {...this.#frame.getStatistics(),resources:this.#resources.size,renderer_id:this.#backendId};}
-    dispose(){if(this.#disposed)return;this.#disposed=true;this.#generation++;this.abortFrame();try{this.#backend?.dispose();}finally{this.#backend=null;this.#surface=null;this.#resources.clear();this.#renderers.clear();this.#surfaceListeners.clear();this.#frameListeners.clear();this.#last=null;}}
-}
-
-};
-__defs["src/engine/basement/rendering/picture-store.mjs"] = function (__exports, __req) {
-Object.defineProperties(__exports, { "pictureLimit": { get: () => pictureLimit, enumerable: true }, "pictureStore": { get: () => pictureStore, enumerable: true } });
-// ===== LV0 BASEMENT =====
-// The two backends own different pixel storage but make the same decisions about retention.
-// A ceiling on resident RGBA pixels, allocated on demand. A missing memory hint gets the smaller cap.
-function pictureLimit(memory=globalThis.navigator?.deviceMemory){
-    return (memory>=4?96:64)*1048576;
-}
-
-// When both are busy, leave three quarters for artwork and one quarter for composited layers.
-// Either can borrow idle space. Never displace visible art to prepare an off-screen tile.
-class pictureStore {
-    #entries=new Map();#bytes=0;#layerBytes=0;#frame=0;#free;#pending=0;#temporary=new Set();
-    constructor(limit,free){
-        this.limit=limit;this.#free=free;
-        this.hits=this.builds=this.evictions=this.fallbacks=this.prepared=0;
-    }
-    beginFrame(){
-        this.#frame++;
-        // Short-lived animation frames are useless once their replacement was displayed.
-        for(const entry of this.#temporary)if(entry.frame<this.#frame-1)this.#remove(entry);
-        this.hits=this.builds=this.evictions=this.fallbacks=this.prepared=0;
-    }
-    get statistics(){
-        return Object.freeze({pictures:this.#entries.size,bytes:this.#bytes,max_bytes:this.limit,layer_bytes:this.#layerBytes,
-            hits:this.hits,builds:this.builds,evictions:this.evictions,fallbacks:this.fallbacks,prepared:this.prepared});
-    }
-    // Prefer the exact density. A sharper neighbour also works for scale-independent paint.
-    // A speculative lookup never promotes a tile ahead of the ones actually on screen.
-    find(id,key,next,stamp){
-        let entry=this.#entries.get(id);
-        if(!entry&&next!==undefined){
-            const sharper=this.#entries.get(key+'@'+next);
-            if(sharper?.scalable)entry=sharper;
-        }
-        if(entry&&!stamp&&entry.frame<0)entry.wanted=this.#frame;
-        if(entry&&stamp){
-            if(entry.frame<0)this.#pending-=entry.bytes;
-            this.#entries.delete(entry.id);this.#entries.set(entry.id,entry);
-            entry.frame=this.#frame;this.hits++;
-        }
-        return entry;
-    }
-    #remove(entry){
-        this.#entries.delete(entry.id);this.#bytes-=entry.bytes;
-        if(entry.layer)this.#layerBytes-=entry.bytes;
-        if(entry.frame<0)this.#pending-=entry.bytes;
-        this.#temporary.delete(entry);
-        this.#free(entry.image);
-    }
-    // Limit speculative work even on backends without a clock budget.
-    canPrepare(bytes){
-        if(this.prepared||bytes>this.limit)return false;
-        if(this.#bytes+bytes<=this.limit)return true;
-        // Room still wanted ahead counts towards a soft eighth. First prove
-        // the whole tile fits without evicting anything the last eight frames used.
-        let room=this.limit-this.#bytes,pending=this.#pending;
-        for(const entry of this.#entries.values()){
-            if(entry.frame<0){
-                if(entry.wanted>=this.#frame-8)continue;
-                pending-=entry.bytes;
-            }else if(entry.frame>=this.#frame-8)continue;
-            room+=entry.bytes;
-            if(room>=bytes&&pending+bytes<=this.limit/8)return true;
-        }
-        return false;
-    }
-    reserve(bytes,layer,stamp){
-        if(bytes>this.limit||(!stamp&&!this.canPrepare(bytes)))return false;
-        if(!stamp&&this.#bytes+bytes>this.limit){
-            // Discard abandoned preloads first, including those left behind by a turn.
-            for(const entry of this.#entries.values()){
-                if(entry.frame<0&&entry.wanted<this.#frame-8){
-                    this.#remove(entry);this.evictions++;
-                    if(this.#bytes+bytes<=this.limit&&this.#pending+bytes<=this.limit/8)break;
-                }
-            }
-        }
-        while(this.#bytes+bytes>this.limit){
-            const preferLayer=this.#layerBytes+(layer?bytes:0)>this.limit/4;
-            let victim=null;
-            for(const entry of this.#entries.values()){
-                if(!stamp&&(entry.frame<0||entry.frame>=this.#frame-8))continue;
-                // Look past this frame's art for unused preloads and pictures left behind.
-                if(entry.frame<this.#frame-1){victim=entry;break;}
-                // Recency wins over a soft share. Within the same frame prefer the
-                // overrepresented group, then its least recently stamped picture.
-                if(!victim||entry.frame<victim.frame||
-                    (entry.frame===victim.frame&&entry.layer===preferLayer&&victim.layer!==preferLayer))victim=entry;
-            }
-            this.#remove(victim);this.evictions++;
-        }
-        return true;
-    }
-    keep(id,image,bytes,layer,stamp,packets,temporary=false){
-        // Device-pixel effects would change size when a sharper picture is scaled down.
-        const scalable=!packets.some(p=>p.material_id||p.material?.shadow||p.material?.blur);
-        const entry={id,image,bytes,layer,scalable,frame:stamp?this.#frame:-1,wanted:this.#frame};
-        if(temporary)this.#temporary.add(entry);
-        if(!stamp)this.#pending+=bytes;
-        this.#entries.set(id,entry);this.#bytes+=bytes;
-        if(layer)this.#layerBytes+=bytes;
-        this.builds++;if(!stamp)this.prepared++;
-        return entry;
-    }
-    release(prefix=''){
-        for(const entry of this.#entries.values())if(entry.id.startsWith(prefix))this.#remove(entry);
-    }
+    dispose(){if(this.#disposed)return;this.#disposed=true;this.#generation++;this.abortFrame();try{this.#backend?.dispose();}finally{this.#backend=null;this.#surface=null;this.#resources.clear();this.#renderers.clear();this.#cycles.clear();this.#bodies.clear();this.#surfaceListeners.clear();this.#frameListeners.clear();this.#last=null;}}
 }
 
 };
@@ -11937,7 +12106,7 @@ const { BLENDS, CAPABILITIES } = __req("src/engine/basement/rendering/values.mjs
 
 /** Canvas's own composite operation for each engine blend name. */
 const COMPOSITE=Object.freeze({normal:'source-over',add:'lighter',multiply:'multiply',screen:'screen','source-in':'source-in','source-out':'source-out','destination-in':'destination-in','destination-out':'destination-out','source-atop':'source-atop','destination-over':'destination-over',overlay:'overlay','soft-light':'soft-light',lighten:'lighten',darken:'darken'});
-const { geometry } = __req("src/engine/basement/rendering/packets.mjs");
+const { geometry, isRetainedPath } = __req("src/engine/basement/rendering/packets.mjs");
 const { flattenGeometry, pathBounds } = __req("src/engine/basement/rendering/paths.mjs");
 const { GRAIN_SIZE, grainPixels, grainOffset, GLOWS, glowPlan, glowSizes, thresholdFilter, bokehPlan } = __req("src/engine/basement/rendering/effects.mjs");
 const { readColor } = __req("src/engine/basement/rendering/colors.mjs");
@@ -12106,7 +12275,17 @@ class canvasRenderer {
         set('shadowColor',m.shadow?.color??'transparent');set('shadowBlur',(m.shadow?.blur??0)*Math.max(sx,sy));set('shadowOffsetX',(m.shadow?.offset[0]??0)*sx);set('shadowOffsetY',(m.shadow?.offset[1]??0)*sy);
         set('filter',m.blur&&m.blur_spread[0]===m.blur_spread[1]?`blur(${m.blur*Math.max(sx,sy)}px)`:'none');
     }
-    #geometry(id,inline){return id?this.#resources.get(id):{descriptor:{geometry:inline},path:null};}
+    #retainedPaths=new WeakMap();
+    #geometry(id,inline){
+        if(id)return this.#resources.get(id);
+        if(!isRetainedPath(inline))return {descriptor:{geometry:inline},path:null};
+        let entry=this.#retainedPaths.get(inline);
+        if(!entry){
+            const path=this.#createPath();if(path)buildPath(path,inline);
+            entry={descriptor:{geometry:inline},path};this.#retainedPaths.set(inline,entry);
+        }
+        return entry;
+    }
     #shape(ctx,entry,m){
         const g=entry.descriptor.geometry,rule=g.fill_rule??'nonzero';
         // A strip of texture can carry thousands of single rectangle paths.
@@ -12124,7 +12303,7 @@ class canvasRenderer {
         const st=this.#set,alpha=draw.opacity,composite=COMPOSITE[draw.blend];
         if(st.globalAlpha!==alpha){ctx.globalAlpha=alpha;st.globalAlpha=alpha;}if(st.globalCompositeOperation!==composite){ctx.globalCompositeOperation=composite;st.globalCompositeOperation=composite;}
         if(st.filter!=='none'){ctx.filter='none';st.filter='none';}if(st.shadowColor!=='transparent'){ctx.shadowColor='transparent';st.shadowColor='transparent';}   // a stamp is not blurred or shadowed by the packet before it
-        const p=draw.picture,ask=this.#ask;ask.layer=layered;ask.key=p.key;ask.bounds=p.bounds;ask.matrix=p.matrix;ask.source=p.source;ask.layered=layered||p.layered;ask.temporary=p.temporary;ask.max_density=p.max_density??null;ask.stamp=!draw.prepare;ask.blend=draw.blend;
+        const p=draw.picture,ask=this.#ask;ask.layer=layered;ask.key=p.key;ask.bounds=p.bounds;ask.matrix=p.matrix;ask.source=p.source;ask.layered=layered||p.layered;ask.temporary=p.temporary;ask.replay=p.replay;ask.max_density=p.max_density??null;ask.stamp=!draw.prepare;ask.blend=draw.blend;
         if(this.#pictures.draw(ctx,ask,draw.build,phase)==='vector')this.#set={};   // the vector fallback drew packets of its own
     }
     // Hold the save/clip across adjacent packets with identical masks in identical coordinates.
@@ -12507,7 +12686,7 @@ const multiply=(a,b)=>[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[
  * base first, so its blends work on that and it is cached too (a light layer's dark with its cuts).
  */
 class pictureCache{
-    #store;#vectors=new Set();#spent=0;#temporarySpent=0;#budget_ms;#densities;#create_surface;#now;#lend;
+    #store;#vectors=new Set();#spent=0;#temporarySpent=0;#layerSpent=0;#replays=0;#budget_ms;#densities;#create_surface;#now;#lend;
     constructor({max_bytes=pictureLimit(),budget_ms=3,densities=[.25,.5,1,1.5,2,3,4],create_surface=createSurface,now=()=>performance.now(),lend=null}={}){
         this.#lend=lend;   // a renderer's images, for patterns inside a picture
         if(!(max_bytes>0)||!(budget_ms>=0))throw new TypeError('A picture cache needs a memory budget and a time budget');
@@ -12515,7 +12694,7 @@ class pictureCache{
         this.#store=new pictureStore(max_bytes,surface=>{surface.width=0;surface.height=0;});this.#budget_ms=budget_ms;this.#densities=[...densities];this.#create_surface=create_surface;this.#now=now;
     }
     /** A fresh painting budget, once a frame. */
-    beginFrame(){this.#spent=this.#temporarySpent=0;this.#store.beginFrame();}
+    beginFrame(){this.#spent=this.#temporarySpent=this.#layerSpent=this.#replays=0;this.#store.beginFrame();}
     get statistics(){return this.#store.statistics;}
     /**
      * Draws the picture; returns how: 'stamp' (from the cache), 'paint' (painted now, then stamped) or 'vector'.
@@ -12524,7 +12703,7 @@ class pictureCache{
      * `blend` is the blend the picture is stamped with (the context's composite, set by the caller): drawn
      * as vector, its normal packets take it, so the fallback looks the same as the stamp.
      */
-    draw(context,{key,bounds,matrix=[1,0,0,1,0,0],source=null,layered=false,layer=layered,stamp=true,temporary=false,blend=null,max_density=null},build,phase=null){
+    draw(context,{key,bounds,matrix=[1,0,0,1,0,0],source=null,layered=false,layer=layered,stamp=true,temporary=false,replay=false,blend=null,max_density=null},build,phase=null){
         if(!context?.canvas||typeof context.getTransform!=='function')throw new TypeError('A host Canvas context is required');
         if(typeof key!=='string'||!key)throw new TypeError('A picture needs a key');
         const [bx,by,bw,bh]=bounds;if(![bx,by,bw,bh].every(Number.isFinite)||!(bw>0&&bh>0))throw new TypeError('A picture needs finite bounds');
@@ -12534,13 +12713,25 @@ class pictureCache{
         const vector=packets=>{this.#store.fallbacks++;phase?.('rendering.backend.vector');packets??=build();if(blend)packets=packets.map(p=>(p.blend??'normal')==='normal'?{...p,blend}:p);context.save();try{context.transform(...matrix);context.beginPath();context.rect(rx,ry,rw,rh);context.clip();canvasRenderer.drawPackets(context,packets,{lend:this.#lend});}finally{context.restore();}return 'vector';};   // a picture is only its bounds, painted or not
         if(density===undefined||this.#vectors.has(key))return stamp?vector():'later';
         const id=`${key}@${density}`;let entry=this.#store.find(id,key,capped?undefined:this.#densities[this.#densities.indexOf(density)+1],stamp),how='stamp';
+        // Borrow the next smaller scalable tile only for a busy frame. Every
+        // subsequent lookup still tries the exact density first.
+        if(!entry&&stamp&&source&&this.#spent>=this.#budget_ms){
+            const lower=this.#densities[this.#densities.indexOf(density)-1];
+            if(lower!==undefined)entry=this.#store.find(id,key,lower,true);
+        }
         if(!stamp&&entry)return 'kept';
         if(!entry){
             // A changing pose drawn early in the frame must not starve street and
             // lighting tiles. Give transient paint a separate, smaller time slice.
-            const spent=temporary?this.#temporarySpent*3:this.#spent;
-            if(spent>=this.#budget_ms&&!(stamp&&source))return stamp?vector():'later';   // a tile waits for nothing: as vector it would draw the whole picture, clipped, which costs more than painting it
+            // Ground tiles can spend the entire budget before the light pass.
+            // Guarantee visible layers half a budget, sharing time already used.
+            const available=layer&&stamp?Math.min(this.#spent,this.#layerSpent*2):this.#spent;
+            const spent=temporary||replay?this.#temporarySpent*3:available;
             const W=Math.ceil(bw*density),H=Math.ceil(bh*density),bytes=W*H*4;
+            // These small repeating pictures would otherwise pay to draw all
+            // their shapes anyway. Save up to five within a bounded pixel cost.
+            const saveReplay=replay&&stamp&&this.#budget_ms>0&&this.#replays<5&&W*H<=160*160;
+            if(spent>=this.#budget_ms&&!(stamp&&source)&&!saveReplay)return stamp?vector():'later';
             if(!stamp&&!this.#store.canPrepare(bytes))return 'later';
             phase?.('rendering.backend.build');
             const t0=this.#now(),packets=build();
@@ -12549,7 +12740,13 @@ class pictureCache{
             const surface=this.#create_surface(W,H),ctx=surface.getContext('2d');if(!ctx)throw new Error('Picture surface unavailable');
             ctx.setTransform(W/bw,0,0,H/bh,-bx*W/bw,-by*H/bh);canvasRenderer.drawPackets(ctx,packets,{lend:this.#lend});
             entry=this.#store.keep(id,surface,bytes,layer,stamp,packets,temporary);
-            if(temporary)this.#temporarySpent+=this.#now()-t0;else this.#spent+=this.#now()-t0;
+            if(replay)this.#replays++;
+            const elapsed=this.#now()-t0;
+            if(temporary||replay)this.#temporarySpent+=elapsed;
+            else{
+                this.#spent+=elapsed;
+                if(layer)this.#layerSpent+=elapsed;
+            }
             how='paint';
             phase?.('rendering.backend.pictures');
         }
@@ -12627,7 +12824,7 @@ class recordingRenderer {
 __defs["src/engine/basement/rendering/webgl.mjs"] = function (__exports, __req) {
 Object.defineProperties(__exports, { "webglRenderer": { get: () => webglRenderer, enumerable: true }, "WEBGL_CAPABILITIES": { get: () => WEBGL_CAPABILITIES, enumerable: true } });
 // ===== LV0 BASEMENT =====
-const { pictureStore, pictureLimit } = __req("src/engine/basement/rendering/picture-store.mjs");
+const { pictureStore, pictureLimit, pendingPaints } = __req("src/engine/basement/rendering/picture-store.mjs");
 // WEBGL: the packet contract drawn with WebGL 2. It takes the same frames as the Canvas backend and
 // declares the part of the vocabulary it draws exactly (WEBGL_CAPABILITIES); the render system refuses a
 // frame that needs anything else before it is drawn, so a missing feature fails loudly and never draws
@@ -13107,7 +13304,9 @@ class webglRenderer {
     }
     // A picture's packets, checked against what this backend draws, the way the render system checks a frame's.
     #build(d){
-        return d.build().map(description=>{const p=normalizePacket(description,{});if(p.type==='picture')throw new Error('A picture cannot hold a picture');for(const need of requirements(p,this.#descriptor))if(!WEBGL_CAPABILITIES.includes(need))throw new Error(`Renderer capability unavailable: ${need}`);return p;});
+        const raw=d.build(),packets=raw.map(description=>{const p=normalizePacket(description,{});if(p.type==='picture')throw new Error('A picture cannot hold a picture');for(const need of requirements(p,this.#descriptor))if(!WEBGL_CAPABILITIES.includes(need))throw new Error(`Renderer capability unavailable: ${need}`);return p;});
+        if(pendingPaints.has(raw))pendingPaints.set(packets,pendingPaints.get(raw));
+        return packets;
     }
     #picture(d,m,context,clips,opacity,blend,phase){
         const p=d.picture,[bx,by,bw,bh]=p.bounds,local=multiply(m,p.matrix),wanted=this.#densities.find(x=>x>=scaleOf(local)-1e-9),density=pictureDensity(this.#densities,scaleOf(local),p.max_density??null),capped=density!==wanted,[rx,ry,rw,rh]=p.source??p.bounds;
@@ -30388,7 +30587,7 @@ async function bootPreview({ libraries, hud }) {
             const pick = profile.looks?.[Math.floor(Math.random() * profile.looks.length)] ?? {};
             // dressed from the map's street wardrobe, when it has one, on the walker's body (its skeleton carries hair and hats)
             const id = `${this.level_id}:street_wardrobe`, street = registry.listResources({ kind: 'street_wardrobe' }).includes(id) ? readStreetWardrobe(registry.getResource(id)) : null;
-            const someone = new humanoid(physics, { ...(street ? { template: 'wardrobe:preview_walker' } : {}), position: pose.position, rotation: pose.rotation, name, look: { ...look, pose_picture: { radius: 80, near: 220, zoom: .8, rate: 12 }, lean: .35, values: { ...look.values, ...pick } } });
+            const someone = new humanoid(physics, { ...(street ? { template: 'wardrobe:preview_walker' } : {}), position: pose.position, rotation: pose.rotation, name, look: { ...look, pose_picture: { radius: 80, near: 220, zoom: .8, rate: 12, frames: 12 }, lean: .35, values: { ...look.values, ...pick } } });
             if (street) dressPerson(someone, streetLook(street), registry.getResource('cosmetics:catalog').items);
             return { entity: someone.entity, updateState: () => someone.updateState(), remove: () => someone.remove() };
         }

@@ -1,5 +1,5 @@
 // ===== LV0 BASEMENT =====
-import {pictureStore,pictureLimit} from './picture-store.mjs';
+import {pictureStore,pictureLimit,pendingPaints} from './picture-store.mjs';
 // WEBGL: the packet contract drawn with WebGL 2. It takes the same frames as the Canvas backend and
 // declares the part of the vocabulary it draws exactly (WEBGL_CAPABILITIES); the render system refuses a
 // frame that needs anything else before it is drawn, so a missing feature fails loudly and never draws
@@ -479,7 +479,9 @@ export class webglRenderer {
     }
     // A picture's packets, checked against what this backend draws, the way the render system checks a frame's.
     #build(d){
-        return d.build().map(description=>{const p=normalizePacket(description,{});if(p.type==='picture')throw new Error('A picture cannot hold a picture');for(const need of requirements(p,this.#descriptor))if(!WEBGL_CAPABILITIES.includes(need))throw new Error(`Renderer capability unavailable: ${need}`);return p;});
+        const raw=d.build(),packets=raw.map(description=>{const p=normalizePacket(description,{});if(p.type==='picture')throw new Error('A picture cannot hold a picture');for(const need of requirements(p,this.#descriptor))if(!WEBGL_CAPABILITIES.includes(need))throw new Error(`Renderer capability unavailable: ${need}`);return p;});
+        if(pendingPaints.has(raw))pendingPaints.set(packets,pendingPaints.get(raw));
+        return packets;
     }
     #picture(d,m,context,clips,opacity,blend,phase){
         const p=d.picture,[bx,by,bw,bh]=p.bounds,local=multiply(m,p.matrix),wanted=this.#densities.find(x=>x>=scaleOf(local)-1e-9),density=pictureDensity(this.#densities,scaleOf(local),p.max_density??null),capped=density!==wanted,[rx,ry,rw,rh]=p.source??p.bounds;

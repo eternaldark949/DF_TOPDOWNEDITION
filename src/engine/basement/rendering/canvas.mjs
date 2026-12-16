@@ -5,7 +5,7 @@ import {BLENDS,CAPABILITIES} from './values.mjs';
 
 /** Canvas's own composite operation for each engine blend name. */
 const COMPOSITE=Object.freeze({normal:'source-over',add:'lighter',multiply:'multiply',screen:'screen','source-in':'source-in','source-out':'source-out','destination-in':'destination-in','destination-out':'destination-out','source-atop':'source-atop','destination-over':'destination-over',overlay:'overlay','soft-light':'soft-light',lighten:'lighten',darken:'darken'});
-import {geometry} from './packets.mjs';
+import {geometry,isRetainedPath} from './packets.mjs';
 import {flattenGeometry,pathBounds} from './paths.mjs';
 import {GRAIN_SIZE,grainPixels,grainOffset,GLOWS,glowPlan,glowSizes,thresholdFilter,bokehPlan} from './effects.mjs';
 import {readColor} from './colors.mjs';
@@ -174,7 +174,17 @@ export class canvasRenderer {
         set('shadowColor',m.shadow?.color??'transparent');set('shadowBlur',(m.shadow?.blur??0)*Math.max(sx,sy));set('shadowOffsetX',(m.shadow?.offset[0]??0)*sx);set('shadowOffsetY',(m.shadow?.offset[1]??0)*sy);
         set('filter',m.blur&&m.blur_spread[0]===m.blur_spread[1]?`blur(${m.blur*Math.max(sx,sy)}px)`:'none');
     }
-    #geometry(id,inline){return id?this.#resources.get(id):{descriptor:{geometry:inline},path:null};}
+    #retainedPaths=new WeakMap();
+    #geometry(id,inline){
+        if(id)return this.#resources.get(id);
+        if(!isRetainedPath(inline))return {descriptor:{geometry:inline},path:null};
+        let entry=this.#retainedPaths.get(inline);
+        if(!entry){
+            const path=this.#createPath();if(path)buildPath(path,inline);
+            entry={descriptor:{geometry:inline},path};this.#retainedPaths.set(inline,entry);
+        }
+        return entry;
+    }
     #shape(ctx,entry,m){
         const g=entry.descriptor.geometry,rule=g.fill_rule??'nonzero';
         // A strip of texture can carry thousands of single rectangle paths.
@@ -192,7 +202,7 @@ export class canvasRenderer {
         const st=this.#set,alpha=draw.opacity,composite=COMPOSITE[draw.blend];
         if(st.globalAlpha!==alpha){ctx.globalAlpha=alpha;st.globalAlpha=alpha;}if(st.globalCompositeOperation!==composite){ctx.globalCompositeOperation=composite;st.globalCompositeOperation=composite;}
         if(st.filter!=='none'){ctx.filter='none';st.filter='none';}if(st.shadowColor!=='transparent'){ctx.shadowColor='transparent';st.shadowColor='transparent';}   // a stamp is not blurred or shadowed by the packet before it
-        const p=draw.picture,ask=this.#ask;ask.layer=layered;ask.key=p.key;ask.bounds=p.bounds;ask.matrix=p.matrix;ask.source=p.source;ask.layered=layered||p.layered;ask.temporary=p.temporary;ask.max_density=p.max_density??null;ask.stamp=!draw.prepare;ask.blend=draw.blend;
+        const p=draw.picture,ask=this.#ask;ask.layer=layered;ask.key=p.key;ask.bounds=p.bounds;ask.matrix=p.matrix;ask.source=p.source;ask.layered=layered||p.layered;ask.temporary=p.temporary;ask.replay=p.replay;ask.max_density=p.max_density??null;ask.stamp=!draw.prepare;ask.blend=draw.blend;
         if(this.#pictures.draw(ctx,ask,draw.build,phase)==='vector')this.#set={};   // the vector fallback drew packets of its own
     }
     // Hold the save/clip across adjacent packets with identical masks in identical coordinates.
@@ -575,7 +585,7 @@ const multiply=(a,b)=>[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[
  * base first, so its blends work on that and it is cached too (a light layer's dark with its cuts).
  */
 export class pictureCache{
-    #store;#vectors=new Set();#spent=0;#temporarySpent=0;#budget_ms;#densities;#create_surface;#now;#lend;
+    #store;#vectors=new Set();#spent=0;#temporarySpent=0;#layerSpent=0;#replays=0;#budget_ms;#densities;#create_surface;#now;#lend;
     constructor({max_bytes=pictureLimit(),budget_ms=3,densities=[.25,.5,1,1.5,2,3,4],create_surface=createSurface,now=()=>performance.now(),lend=null}={}){
         this.#lend=lend;   // a renderer's images, for patterns inside a picture
         if(!(max_bytes>0)||!(budget_ms>=0))throw new TypeError('A picture cache needs a memory budget and a time budget');
@@ -583,7 +593,7 @@ export class pictureCache{
         this.#store=new pictureStore(max_bytes,surface=>{surface.width=0;surface.height=0;});this.#budget_ms=budget_ms;this.#densities=[...densities];this.#create_surface=create_surface;this.#now=now;
     }
     /** A fresh painting budget, once a frame. */
-    beginFrame(){this.#spent=this.#temporarySpent=0;this.#store.beginFrame();}
+    beginFrame(){this.#spent=this.#temporarySpent=this.#layerSpent=this.#replays=0;this.#store.beginFrame();}
     get statistics(){return this.#store.statistics;}
     /**
      * Draws the picture; returns how: 'stamp' (from the cache), 'paint' (painted now, then stamped) or 'vector'.
@@ -592,7 +602,7 @@ export class pictureCache{
      * `blend` is the blend the picture is stamped with (the context's composite, set by the caller): drawn
      * as vector, its normal packets take it, so the fallback looks the same as the stamp.
      */
-    draw(context,{key,bounds,matrix=[1,0,0,1,0,0],source=null,layered=false,layer=layered,stamp=true,temporary=false,blend=null,max_density=null},build,phase=null){
+    draw(context,{key,bounds,matrix=[1,0,0,1,0,0],source=null,layered=false,layer=layered,stamp=true,temporary=false,replay=false,blend=null,max_density=null},build,phase=null){
         if(!context?.canvas||typeof context.getTransform!=='function')throw new TypeError('A host Canvas context is required');
         if(typeof key!=='string'||!key)throw new TypeError('A picture needs a key');
         const [bx,by,bw,bh]=bounds;if(![bx,by,bw,bh].every(Number.isFinite)||!(bw>0&&bh>0))throw new TypeError('A picture needs finite bounds');
@@ -602,13 +612,25 @@ export class pictureCache{
         const vector=packets=>{this.#store.fallbacks++;phase?.('rendering.backend.vector');packets??=build();if(blend)packets=packets.map(p=>(p.blend??'normal')==='normal'?{...p,blend}:p);context.save();try{context.transform(...matrix);context.beginPath();context.rect(rx,ry,rw,rh);context.clip();canvasRenderer.drawPackets(context,packets,{lend:this.#lend});}finally{context.restore();}return 'vector';};   // a picture is only its bounds, painted or not
         if(density===undefined||this.#vectors.has(key))return stamp?vector():'later';
         const id=`${key}@${density}`;let entry=this.#store.find(id,key,capped?undefined:this.#densities[this.#densities.indexOf(density)+1],stamp),how='stamp';
+        // Borrow the next smaller scalable tile only for a busy frame. Every
+        // subsequent lookup still tries the exact density first.
+        if(!entry&&stamp&&source&&this.#spent>=this.#budget_ms){
+            const lower=this.#densities[this.#densities.indexOf(density)-1];
+            if(lower!==undefined)entry=this.#store.find(id,key,lower,true);
+        }
         if(!stamp&&entry)return 'kept';
         if(!entry){
             // A changing pose drawn early in the frame must not starve street and
             // lighting tiles. Give transient paint a separate, smaller time slice.
-            const spent=temporary?this.#temporarySpent*3:this.#spent;
-            if(spent>=this.#budget_ms&&!(stamp&&source))return stamp?vector():'later';   // a tile waits for nothing: as vector it would draw the whole picture, clipped, which costs more than painting it
+            // Ground tiles can spend the entire budget before the light pass.
+            // Guarantee visible layers half a budget, sharing time already used.
+            const available=layer&&stamp?Math.min(this.#spent,this.#layerSpent*2):this.#spent;
+            const spent=temporary||replay?this.#temporarySpent*3:available;
             const W=Math.ceil(bw*density),H=Math.ceil(bh*density),bytes=W*H*4;
+            // These small repeating pictures would otherwise pay to draw all
+            // their shapes anyway. Save up to five within a bounded pixel cost.
+            const saveReplay=replay&&stamp&&this.#budget_ms>0&&this.#replays<5&&W*H<=160*160;
+            if(spent>=this.#budget_ms&&!(stamp&&source)&&!saveReplay)return stamp?vector():'later';
             if(!stamp&&!this.#store.canPrepare(bytes))return 'later';
             phase?.('rendering.backend.build');
             const t0=this.#now(),packets=build();
@@ -617,7 +639,13 @@ export class pictureCache{
             const surface=this.#create_surface(W,H),ctx=surface.getContext('2d');if(!ctx)throw new Error('Picture surface unavailable');
             ctx.setTransform(W/bw,0,0,H/bh,-bx*W/bw,-by*H/bh);canvasRenderer.drawPackets(ctx,packets,{lend:this.#lend});
             entry=this.#store.keep(id,surface,bytes,layer,stamp,packets,temporary);
-            if(temporary)this.#temporarySpent+=this.#now()-t0;else this.#spent+=this.#now()-t0;
+            if(replay)this.#replays++;
+            const elapsed=this.#now()-t0;
+            if(temporary||replay)this.#temporarySpent+=elapsed;
+            else{
+                this.#spent+=elapsed;
+                if(layer)this.#layerSpent+=elapsed;
+            }
             how='paint';
             phase?.('rendering.backend.pictures');
         }
