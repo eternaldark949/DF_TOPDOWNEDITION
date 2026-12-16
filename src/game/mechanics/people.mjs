@@ -146,6 +146,11 @@ export function readPeopleSettings(record, where = 'settings') {
     if (!record || record.kind !== 'people_settings') throw new TypeError(`${where} is not a people_settings record`);
     for (const key of ['drift', 'settle', 'retry', 'walk', 'run', 'arrive', 'turn_speed', 'stuck', 'talk_reach']) number(record[key], `${where}.${key}`);
     text(record.template, `${where}.template`);
+    if (record.extra_pose_picture !== undefined) {
+        const pp = record.extra_pose_picture;
+        if (!pp || typeof pp !== 'object' || Array.isArray(pp) || Object.keys(pp).some(k => !['radius', 'near', 'zoom', 'rate'].includes(k))) throw new TypeError(`${where}.extra_pose_picture is {radius, near, zoom, rate}`);
+        for (const key of ['radius', 'near', 'zoom', 'rate']) number(pp[key], `${where}.extra_pose_picture.${key}`);
+    }
     return record;
 }
 
@@ -221,7 +226,7 @@ export function people({ engine, dances = null, emotes = 'emotes:emotes', emote_
     function makeActor(id, at, face, extra = null) {
         const R = extra ? { name: extra.name ?? 'Someone', temperament: 'neutral', extra: true } : lookOf(id);
         const body = new humanoid(physics, { template: S.template, position: at, rotation: face, name: R.name, body: R.body ?? null, build: R.build ?? null,
-            look: { ...base, lean: .35, values: { ...base.values, ...(R.skin ? { skin: R.skin } : {}) } } });
+            look: { ...base, ...(extra && S.extra_pose_picture ? { pose_picture: S.extra_pose_picture } : {}), lean: .35, values: { ...base.values, ...(R.skin ? { skin: R.skin } : {}) } } });
         for (const { garment, values = {} } of R.wear ?? []) body.wear(garment, { values });
         extra?.dress?.(body);
         const entity = body.entity;

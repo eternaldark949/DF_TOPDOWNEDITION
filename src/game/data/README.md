@@ -489,7 +489,7 @@ are the source; edit them, not the classic data.
   `mouth {curve, open, width, smirk}`, `blush`). `moods` (`kind: mood_rules`): classic's inferMood as `rules`, the first whose tests all
   hold picks its `mood` (`words`: one of these words; `ends`, `starts`, `has`: text or a list of it; `max_words`). `settings`
   (`kind: people_settings`): the body `template`, posts (`drift` 7, `settle` 0.7 s, `retry` 2.5 s: classic's), `walk` 60 and `run` 140 a
-  second, `arrive` 4, `turn_speed` 8, `stuck` 3 s (a walk that gains less than `arrive` in that long is blocked) and `talk_reach` 60.
+  second, `arrive` 4, `turn_speed` 8, `stuck` 3 s (a walk that gains less than `arrive` in that long is blocked), `talk_reach` 60, and `extra_pose_picture` (optional, the renderer's `look.pose_picture` given to extras, a venue's crowd: `{radius: 80, near: 220, zoom: 0.8, rate: 12}`, as the street's walkers).
 - `libraries/emotes.json`: the people's emotes besides the dances, written by `tools/emote-clips.mjs` (edit the poses there and run it).
   `emotes` (`kind: emote_set`): `fade`, and `emotes`, each `{id, label, icon, kind, clip}`; `kind` is `once` (wave, nod, shrug, laugh,
   point, clap: played through, then they stand again) or `hold` (classic's `arms_crossed`, `hands_on_hips`, `lean` (lean_rail) and
@@ -558,4 +558,4 @@ are the source; edit them, not the classic data.
 
 ### Distant street outfits
 
-The preview applies the renderer's optional `look.pose_picture` to all street humanoids made from the same agent profile path. The parameters are `radius` (half the picture width in world units), `near` (full detail up to this camera distance), `zoom` (maximum zoom for sampling) and `rate` (poses per second). The preview uses `{radius: 80, near: 220, zoom: 0.8, rate: 12}` to cover the wardrobe and leave nearby interactions at full detail. The player and indoor crowds keep their usual look.
+The preview applies the renderer's optional `look.pose_picture` to all street humanoids made from the same agent profile path. The parameters are `radius` (half the picture width in world units), `near` (full detail up to this camera distance), `zoom` (maximum zoom for sampling) and `rate` (poses per second). The preview uses `{radius: 80, near: 220, zoom: 0.8, rate: 12}` to cover the wardrobe and leave nearby interactions at full detail. A venue's crowd takes the same through the people settings' `extra_pose_picture`; the player and the cast keep their usual look.
