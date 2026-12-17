@@ -20,11 +20,14 @@ function trace(ctx, points, close = false) {
 
 function streetNames(ctx, streets, screen, w, h) {
     const drawn = [];
-    ctx.font = '600 10px Georgia, serif';
+    // The menus' Feminine face (ETERNAL's pick), a little spaced; it is fine-lined, so its dark rim is thinner than
+    // Georgia's was, or the rim swallows the letters.
+    ctx.font = "12px Feminine, Georgia, serif";
+    ctx.letterSpacing = '1px';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.strokeStyle = PALETTE.ground;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2;
     ctx.lineJoin = 'round';
     ctx.fillStyle = '#ffe0a5';
     for (const { name, at, angle } of streets) {
@@ -45,6 +48,7 @@ function streetNames(ctx, streets, screen, w, h) {
     }
     ctx.textAlign = 'start';
     ctx.textBaseline = 'alphabetic';
+    ctx.letterSpacing = '0px';
 }
 
 function symbol(ctx, kind, [x, y], angle = 0, scale = 1) {
@@ -74,6 +78,45 @@ function symbol(ctx, kind, [x, y], angle = 0, scale = 1) {
         trace(ctx, [[-3, top + 10], [-3, top], [5, top + 1], [3, top + 4], [-3, top + 4]]); ctx.stroke();
     }
     ctx.restore();
+}
+
+// The map's place marks (`map_mark` resources): a pin, diamond or badge in the mark's colour with its glyph, drawn on
+// a 40 x 48 box whose anchor is the pin's tip or the shape's centre. Glyphs are SVG path data on a 24 grid, so the
+// same record draws on the chart's canvas and as the Filter rows' SVG.
+const MARK_SHAPES = {
+    pin: { d: 'M20 46 C20 46 6 30 6 19 A14 14 0 1 1 34 19 C34 30 20 46 20 46 Z', anchor: [20, 46], glyph: [20, 19, .8] },
+    diamond: { d: 'M20 4 L36 20 L20 36 L4 20 Z', anchor: [20, 20], glyph: [20, 20, .8] },
+    badge: { d: 'M33 20 A13 13 0 1 1 7 20 A13 13 0 1 1 33 20 Z', anchor: [20, 20], glyph: [20, 20, .72] }
+};
+const MARK_HEIGHT = 30;   // (CSS px a mark stands on the chart, its 48-unit box)
+const paths = new Map();
+const path2d = d => { let p = paths.get(d); if (!p) paths.set(d, p = new Path2D(d)); return p; };
+function markIcon(ctx, mark, [x, y], height = MARK_HEIGHT) {
+    const shape = MARK_SHAPES[mark.shape] ?? MARK_SHAPES.pin, k = height / 48, [gx, gy, gs] = shape.glyph;
+    ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.translate(-shape.anchor[0], -shape.anchor[1]);
+    ctx.shadowColor = mark.color; ctx.shadowBlur = 8 * k * (globalThis.devicePixelRatio || 1);
+    ctx.fillStyle = '#14052a'; ctx.strokeStyle = mark.color; ctx.lineWidth = 2;
+    ctx.fill(path2d(shape.d)); ctx.stroke(path2d(shape.d));
+    ctx.shadowBlur = 0;
+    ctx.translate(gx - 12 * gs, gy - 12 * gs); ctx.scale(gs, gs);
+    ctx.fillStyle = mark.color; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const step of mark.glyph) {
+        if (step.fill) ctx.fill(path2d(step.d));
+        if (step.stroke) { ctx.lineWidth = step.stroke; ctx.stroke(path2d(step.d)); }
+    }
+    ctx.restore();
+}
+function markSvg(mark) {
+    const shape = MARK_SHAPES[mark.shape] ?? MARK_SHAPES.pin, [gx, gy, gs] = shape.glyph;
+    const glyph = mark.glyph.map(step => `<path d="${step.d}" fill="${step.fill ? mark.color : 'none'}"${step.stroke ? ` stroke="${mark.color}" stroke-width="${step.stroke}"` : ''}/>`).join('');
+    return `<svg viewBox="0 0 40 48" aria-hidden="true"><path d="${shape.d}" fill="#14052a" stroke="${mark.color}" stroke-width="2"/>` +
+        `<g transform="translate(${gx - 12 * gs} ${gy - 12 * gs}) scale(${gs})" stroke-linecap="round" stroke-linejoin="round">${glyph}</g></svg>`;
+}
+// Where the mark's icon covers on screen, for a tap.
+function markHit(mark, at, point) {
+    const shape = MARK_SHAPES[mark.shape] ?? MARK_SHAPES.pin, k = MARK_HEIGHT / 48;
+    const centre = [at[0] + (20 - shape.anchor[0]) * k, at[1] + (shape.glyph[1] - shape.anchor[1]) * k];
+    return dist(centre, point) <= 20;
 }
 
 // Where an off-map target is pointed to: on the minimap's rim, in its direction.
@@ -176,6 +219,12 @@ export function mountMap({ engine, guidance, player }) {
                 if (next && !compact) { ctx.fillStyle = PALETTE.cream; ctx.font = '11px sans-serif'; ctx.fillText(exit.label, at[0] + 12, at[1] + 4); }
             }
         }
+        if (!compact && filter.on) {
+            for (const { mark, at } of guidance.marks(id)) {
+                const point = screen(at);
+                if (filter[mark.filter] && inside(point, w, h, 8)) markIcon(ctx, mark, point);
+            }
+        }
         const target = guide?.at ?? (pin?.map === id ? pin.at : null);
         if (target) {
             const at = screen(target);
@@ -193,6 +242,10 @@ export function mountMap({ engine, guidance, player }) {
         dirty = true;
     }
     function pinAt(at) {
+        // A tap on a shown mark pins its place, by name.
+        const point = state.screen(at);
+        const place = filter.on && guidance.marks(viewed).find(({ mark, at: spot }) => filter[mark.filter] && markHit(mark, state.screen(spot), point));
+        if (place) { guidance.setPin(viewed, place.at, place.label); return; }
         const exit = guidance.exits(viewed).find(exit => dist(exit.at, at) <= 12 / state.k && guidance.isCharted(viewed, exit.at));
         if (exit) guidance.setPin(viewed, exit.at, exit.label);
         else if (guidance.isCharted(viewed, at)) guidance.setPin(viewed, at);
@@ -255,13 +308,14 @@ export function mountMap({ engine, guidance, player }) {
         can_clear: !!guidance.pin, can_browse: guidance.known().length > 1,
         nav_open: panels.nav, filters_open: panels.filters   // (the golden map's sidebars, on a small screen)
     }));
-    // Classic's Filter sidebar: what the chart marks, Missions alone at first. The game has none of those places on its
-    // maps yet, so for now it keeps the choice and marks nothing.
-    const FILTERS = ['missions', 'restaurants', 'workshops', 'homebases', 'pawnshops', 'clients', 'attractions', 'events', 'danger'];
-    const filter = { on: true, ...Object.fromEntries(FILTERS.map(id => [id, id === 'missions'])) }, panels = { nav: false, filters: false };
+    // Classic's Filter sidebar: what the chart marks. Each filter is a `map_mark` resource (its id is the mark's `filter`);
+    // every type starts shown, so the city's places are on the map from the first look.
+    const marks = engine.directory.assets.listResources({ kind: 'map_mark' }).map(id => engine.directory.assets.getResource(id));
+    const FILTERS = marks.map(mark => mark.filter);
+    const filter = { on: true, ...Object.fromEntries(FILTERS.map(id => [id, true])) }, panels = { nav: false, filters: false };
     ui.provide('map_filter', () => filter);
-    ui.on('map_filter', ({ data }) => { if (FILTERS.includes(data?.id)) filter[data.id] = !filter[data.id]; });
-    ui.on('map_filter_all', () => { filter.on = !filter.on; });
+    ui.on('map_filter', ({ data }) => { if (FILTERS.includes(data?.id)) { filter[data.id] = !filter[data.id]; dirty = true; } });
+    ui.on('map_filter_all', () => { filter.on = !filter.on; dirty = true; });
     ui.on('map_nav_toggle', () => { panels.nav = !panels.nav; panels.filters = false; });
     ui.on('map_filters_toggle', () => { panels.filters = !panels.filters; panels.nav = false; });
     ui.on('open', ({ screen }) => {
@@ -271,6 +325,13 @@ export function mountMap({ engine, guidance, player }) {
             // The phone's map opens on her, as classic's UMaps did ("You are here"); the golden map on the whole map.
             if (screen === 'phone.maps') { camera.at = [...player.position]; camera.zoom = clamp(Math.max(...guidance.map(viewed).size) / 3000, 1, 12); }
             full = canvas(node(screen, 'map_canvas'), 'Map. Tap to set a destination.');
+            // The street names' face may still be loading on the first open: draw again once it is in.
+            globalThis.document?.fonts?.load('11px Feminine').then(() => { dirty = true; });
+            // Each Filter row wears its mark's icon.
+            for (const mark of marks) {
+                const slot = node(screen, `mark_${mark.filter}`);   // (the row's empty `fl-mark` panel)
+                if (slot && !slot.firstElementChild) slot.innerHTML = markSvg(mark);
+            }
             pointers(full);
         }
     });
@@ -278,6 +339,8 @@ export function mountMap({ engine, guidance, player }) {
     ui.on('map_prev', () => choose(-1));
     ui.on('map_next', () => choose(1));
     ui.on('map_here', () => view(guidance.current));
+    // Re-centre: back to her on her own map, at the zoom it had.
+    ui.on('map_me', () => { if (viewed !== guidance.current) { const z = camera?.zoom ?? 1; if (!view(guidance.current)) return; camera.zoom = z; } camera.at = [...player.position]; dirty = true; });
     ui.on('map_zoom_in', () => zoom(1.35));
     ui.on('map_zoom_out', () => zoom(1 / 1.35));
     ui.on('map_pin', () => { if (state) pinAt(camera.at); });

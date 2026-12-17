@@ -122,7 +122,7 @@
     "use": "silver_queen_colours"
    },
    "data": {
-    "label": "Silver Queen Apts",
+    "label": "Silver Queen Apts", "map_mark": "map_ui:mark_homebases",
     "camera_out": {
      "zoom": 0.55,
      "reach": 1500,
@@ -59008,7 +59008,7 @@
    "extends": "engine:building",
    "blocks_light": true,
    "data": {
-    "label": "Cozy Cafe"
+    "label": "Cozy Cafe", "map_mark": "map_ui:mark_restaurants"
    },
    "lights": [
     {
@@ -64907,7 +64907,7 @@
    "extends": "engine:building",
    "blocks_light": true,
    "data": {
-    "label": "Torque Auto"
+    "label": "Torque Auto", "map_mark": "map_ui:mark_workshops"
    },
    "lights": [
     {
@@ -73226,7 +73226,7 @@
    "extends": "engine:building",
    "blocks_light": true,
    "data": {
-    "label": "Dr. Yin's"
+    "label": "Dr. Yin's", "map_mark": "map_ui:mark_clinics"
    },
    "lights": [
     {
@@ -75790,7 +75790,7 @@
    "extends": "engine:building",
    "blocks_light": true,
    "data": {
-    "label": "Neural Systems"
+    "label": "Neural Systems", "map_mark": "map_ui:mark_corporate"
    },
    "lights": [
     {
@@ -81272,7 +81272,7 @@
    "extends": "engine:building",
    "blocks_light": true,
    "data": {
-    "label": "Moon City Nightclub",
+    "label": "Moon City Nightclub", "map_mark": "map_ui:mark_nightlife",
     "camera_out": {
      "zoom": 0.6,
      "reach": 1300,
