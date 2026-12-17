@@ -400,7 +400,9 @@ are the source; edit them, not the classic data.
 - `libraries/screens.json`: the game's screens for the engine UI, after the classic's look: the main menu (`main`), the pause
   menu (`pause`) with its pages `pause.settings` and `pause.saves` (every menu is one column sized from the box the UI has, never from guessed heights: the pause menu is its title over a nav that scrolls when the window is short, and each page is `panel` > its `title`, a `body` list that scrolls, and `back` held at the foot; a page covers the pause column with its own, and opened from the title it stands alone without the title. The title screen and story picker are a centred column of the title over a list that scrolls), the `hud`, the phone (`phone`, opened by the `phone` action or the HUD's M, its apps
   as items) and its NEU.ME wardrobe (`phone.neume`: tabs and cards filled from `{wardrobe.tabs}` and `{wardrobe.cards}`, each card's
-  swatch read into its style and the worn ones `active`); and the classic's three fonts (Anthropology,
+  swatch read into its style and the worn ones `active`), Torque Auto's `car_shop` (her car drawn from `{car_shop.paint}`,
+  `{car_shop.headlight}` and `{car_shop.underglow}`, three rows of swatches from `{car_shop.paints}`, `{car_shop.underglows}` and
+  `{car_shop.headlights}` sending `car_shop_pick`, and Apply and Revert, every button at least 34 px for a thumb; it pauses the game); and the classic's three fonts (Anthropology,
   Feminine, Brooklyn, from `assets/fonts/`), and its `film_grain` (a fifth strong: classic's own 192-pixel tile,
   `assets/images/film-grain.png`, one CSS pixel a grain pixel, jumped through classic's twelve `offsets` in 0.84 s), switched by the settings' Film Grain toggle (`options.film_grain`). The settings' Finisher slider (`options.finisher`: Full, Subtle, Off) is read by `src/game/mechanics/finisher.mjs`. The pause menu's Inventory equips and unequips a weapon (the
   item's `active` is `{item.equipped}`), its Map opens `pause.map` and the phone's UMaps (classic's 🗺️ on a gold-edged tile, before NEU.ME, as classic ordered them) `phone.maps` (both `map-ui.json`). The HUD has the
@@ -454,6 +456,11 @@ are the source; edit them, not the classic data.
   each car's `collision_shape` is a convex `polygon` traced round its drawn body (the body's footprint, mirrors left out; her
   Lady Blackmark round her solid parts), 10 to 14 points mirrored across the car that sit within 3 units of the drawing,
   so a car is hit at its rounded nose and tail, not at a box's corners (`driving` reads a car's half length and width from it);
+  every car's lights are parts in `resources` (`headlight_beam` and `headlight_lamp` in `$headlight`, each type's own colour in its look
+  values, the headlamps' glow too; `underglow`, an `area` light the size of the car plus a margin, in `$underglow` at `$underglow_strength`
+  and `$underglow_glow`, which the base `car` sets to 0, so no car has one until it is styled); `car_style` (`kind: car_style`) says how
+  a car's own style (cars.mjs `restyle`) becomes look values: `paint_hi` and `paint_lo` shaded `shade.hi` lighter and `shade.lo` darker
+  from its paint, and an underglow lit at `underglow_strength` 0.5 with `underglow_glow` 0.55;
   their bodies are `cover: true`, so at night a car hides the lit road markings under it. And the junctions' lights as the
   classic drew them, in its colours: `signal_head` (a housing on the kerb, its green, amber and red lamps lit by the
   properties `go`, `amber` and `red`), `stop_bar` (across the way in) and `walk_strip` (along each kerb of a crossing:
@@ -494,10 +501,14 @@ are the source; edit them, not the classic data.
   Made up: the club's sizes (classic's 14, 24, 34 cut for the phone: each guest is a whole humanoid, classic's were
   cheap impostors; the preview starts at Low), classic's poses as the emotes there are
   (dancing a dance of `dances:moves`, leaning at the rail, laughing and nodding in a booth, polishing), the staff's suits.
+- `libraries/shops.json`: the city's shops. `torque_auto` (`kind: car_shop`, read by `src/game/mechanics/car-shop.mjs`) is Torque Auto, after
+  classic's auto shop: `name`, `screen` (the UI screen that shows it, `car_shop` in screens.json), `prices` per change (`paint` 75,
+  `headlight` 100, `underglow` 150 PP, classic's), and the swatches offered: `paints` (classic's), `type_paints` (offered first for a car of
+  that type: classic's brand colours, the Lady's for her Blackmark), `headlights`, and `underglows` (`null` is none).
 - `libraries/people.json`: the game's named people, read by `src/game/mechanics/people.mjs`. `cast` (`kind: cast`): each person by id
   (snake_case of their classic name; ids are kept in saves and scenes, never rename one): `name`, `colour` (classic's speaker colour),
   `temperament` (the mood a line falls back on, classic's CHARACTER_TEMPERAMENT, else `neutral`), `talk` (true for classic's talkers:
-  Anavia, Mirabel, Barista Ren, the Bartender, Dr. Yin), then either `crew` (a crew member, dressed from `crew:crew`) or a body: `body`
+  Anavia, Mirabel, Barista Ren, the Bartender, Dr. Yin, and Torque), `opens` (a talker's screen, opened when she talks to them: Torque's `car_shop`), then either `crew` (a crew member, dressed from `crew:crew`) or a body: `body`
   (`engine:body_female`, `_male` or `_androgynous`), `build`, `skin` and `wear` (wardrobe garments with values, converted from classic's
   cast.json appearances; an android's `skin` is its finish's colour and it carries `android: true`). `expressions` (`kind: expressions`):
   `moods`, classic's 13 faces plus `neutral` (`brow {lift, tilt, arch, raise}`, `lids {top, bottom}`, `gaze {x, y}`,
@@ -545,7 +556,7 @@ are the source; edit them, not the classic data.
   `reverse_below` 30 (under this speed down is reverse, not brake), `reverse_lock` 0.6 (backing up the wheel turns this
   share as far, classic's REVERSE_STEER_FACTOR); backing up, the stick points where the tail should go. `camera`: `wheel_zoom` 0.5 of the zoom at the
   wheel, `lead` 0.4 s of the car's velocity ahead, eased over `lead_ease` 0.7 s (classic's 700 ms), and at speed down
-  by `zoom_span` 0.25 to no less than `zoom_floor` 0.75 (classic's CAM_ZOOM). `own_car`: her car's id (`blackmark`, cars.mjs): the car is a placement on its map like the parked
+  by `zoom_span` 0.25 to no less than `zoom_floor` 0.75 (classic's CAM_ZOOM). `own_car_type`: its type (`traffic:lady_blackmark`), for a screen that shows it while it stands on another map (Torque Auto). `own_car`: her car's id (`blackmark`, cars.mjs): the car is a placement on its map like the parked
   ones (`maps/sdc.json`: `traffic:lady_blackmark` in her bay, 949, the middle of the three in the Silver Queen's motor court
   (classic's `parking_spot`), nose to the wing's wall, `authored_id`
   and `data.car_id` `blackmark`, `data.permanent` true, its `data.label` shown in the prompt).

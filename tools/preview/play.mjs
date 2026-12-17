@@ -30,6 +30,7 @@ import { gameFlow } from '../../src/game/mechanics/game-flow.mjs';
 import { driving } from '../../src/game/mechanics/driving.mjs';
 import { landmarkView } from '../../src/game/mechanics/landmark-view.mjs';
 import { cars } from '../../src/game/mechanics/cars.mjs';
+import { carShop } from '../../src/game/mechanics/car-shop.mjs';
 import { tyreSpray } from '../../src/game/mechanics/spray.mjs';
 import { previewCrew } from './crew.mjs';
 import { dancing, danceFloor } from '../../src/game/mechanics/dancing.mjs';
@@ -240,7 +241,12 @@ export async function bootPreview({ libraries, hud }) {
     globalThis.previewPeople = folk;
     // A venue's crowd (crowds.mjs): the club's, the café's and the lobby's guests and staff, as many as the Crowds setting asks.
     globalThis.previewCrowds = crowds({ engine, folk, setting: () => engine.ui.getValue('options.crowds') ?? 'low' });
-    folk.on('talk', ({ actor }) => { actor.face(person.entity).lookAt(person.entity); loot.notify(actor.record.name.toUpperCase()); });
+    folk.on('talk', ({ actor }) => { actor.face(person.entity).lookAt(person.entity); if (actor.record.opens) ui.open(actor.record.opens); else loot.notify(actor.record.name.toUpperCase()); });
+    // Torque Auto (car-shop.mjs): talking to Torque opens his shop, where her own car's paint, headlights and underglow
+    // are tried on free and paid for on Apply; the car wears them wherever it stands (cars.mjs keeps them by its id).
+    const ownCar = registry.getResource('driving:drive');
+    globalThis.previewShop = carShop({ engine, cars: fleet, wallet: player, notify: words => loot.notify(words),
+        car: () => ({ id: ownCar.own_car, type: ownCar.own_car_type, name: registry.resolveTemplate(ownCar.own_car_type).data?.label }) });
     const talkTo = () => { const who = folk.talkable(person.entity); if (who) folk.talk(who); return !!who; };
     drive.on('entered', () => { dances.stop(person, { fade: 0 }); dances.open(false); });
     ui.on('dance', ({ data }) => { if (data?.id && !engine.paused && !drive.driving) { dances.toggle(person, data.id); } });

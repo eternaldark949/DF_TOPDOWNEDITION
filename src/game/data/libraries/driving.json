@@ -81,7 +81,8 @@
     "ready_lean": 0.7,
     "lean_out_share": 1
    },
-   "own_car": "blackmark"
+   "own_car": "blackmark",
+   "own_car_type": "traffic:lady_blackmark"
   }
  }
 }

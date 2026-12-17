@@ -15,7 +15,13 @@
    "look": {
     "layer": 1,
     "lean": 0.6,
-    "solid_body": true
+    "solid_body": true,
+    "values": {
+     "headlight": "#ffeac7",
+     "underglow": "#000000",
+     "underglow_strength": 0,
+     "underglow_glow": 0
+    }
    }
   },
   "sedan": {
@@ -24,10 +30,11 @@
     "label": "Sedan"
    },
    "lights": [
-    {"shape": "beam", "position": [113.46, 19.47], "length": 1040, "width": 365, "near_width": 13, "color": "#ffeac7", "shadows": "static", "intensity": 0.88, "glow": 0.095, "cut": [[0, 0.72], [0.14, 1], [0.48, 0.76], [0.8, 0.25], [1, 0]]},
-    {"shape": "point", "position": [113.46, 19.47], "height": 8, "radius": 100, "color": "#ffeac7", "intensity": 0.55, "glow": 0.28},
-    {"shape": "beam", "position": [113.46, -19.47], "length": 1040, "width": 365, "near_width": 13, "color": "#ffeac7", "shadows": "static", "intensity": 0.88, "glow": 0.095, "cut": [[0, 0.72], [0.14, 1], [0.48, 0.76], [0.8, 0.25], [1, 0]]},
-    {"shape": "point", "position": [113.46, -19.47], "height": 8, "radius": 100, "color": "#ffeac7", "intensity": 0.55, "glow": 0.28}
+    {"use": "traffic:headlight_beam", "position": [113.46, 19.47], "length": 1040, "width": 365},
+    {"use": "traffic:headlight_lamp", "position": [113.46, 19.47]},
+    {"use": "traffic:headlight_beam", "position": [113.46, -19.47], "length": 1040, "width": 365},
+    {"use": "traffic:headlight_lamp", "position": [113.46, -19.47]},
+    {"use": "traffic:underglow", "position": [1.0, 0], "size": [339.4, 211.0]}
    ],
    "collision_shape": {
     "shape_type": "polygon",
@@ -38,6 +45,7 @@
    },
    "look": {
     "values": {
+     "headlight": "#ffeac7",
      "paint": "#c0c0c8",
      "paint_hi": "#dadae2",
      "paint_lo": "#8a8a94",
@@ -1297,7 +1305,7 @@
          "emits": {
           "strength": 0.55,
           "reach": 120,
-          "color": "#ffe7b8"
+          "color": "$headlight"
          }
         },
         {
@@ -1406,7 +1414,7 @@
          "emits": {
           "strength": 0.55,
           "reach": 120,
-          "color": "#ffe7b8"
+          "color": "$headlight"
          }
         },
         {
@@ -2501,10 +2509,11 @@
     "label": "SUV"
    },
    "lights": [
-    {"shape": "beam", "position": [110.03, 21.03], "length": 990, "width": 390, "near_width": 13, "color": "#ffe3b0", "shadows": "static", "intensity": 0.88, "glow": 0.095, "cut": [[0, 0.72], [0.14, 1], [0.48, 0.76], [0.8, 0.25], [1, 0]]},
-    {"shape": "point", "position": [110.03, 21.03], "height": 8, "radius": 100, "color": "#ffe3b0", "intensity": 0.55, "glow": 0.28},
-    {"shape": "beam", "position": [110.03, -25.45], "length": 990, "width": 390, "near_width": 13, "color": "#ffe3b0", "shadows": "static", "intensity": 0.88, "glow": 0.095, "cut": [[0, 0.72], [0.14, 1], [0.48, 0.76], [0.8, 0.25], [1, 0]]},
-    {"shape": "point", "position": [110.03, -25.45], "height": 8, "radius": 100, "color": "#ffe3b0", "intensity": 0.55, "glow": 0.28}
+    {"use": "traffic:headlight_beam", "position": [110.03, 21.03], "length": 990, "width": 390},
+    {"use": "traffic:headlight_lamp", "position": [110.03, 21.03]},
+    {"use": "traffic:headlight_beam", "position": [110.03, -25.45], "length": 990, "width": 390},
+    {"use": "traffic:headlight_lamp", "position": [110.03, -25.45]},
+    {"use": "traffic:underglow", "position": [-1.0, 0], "size": [342.4, 218.8]}
    ],
    "collision_shape": {
     "shape_type": "polygon",
@@ -2515,6 +2524,7 @@
    },
    "look": {
     "values": {
+     "headlight": "#ffe3b0",
      "paint": "#c0c0c8",
      "paint_hi": "#dadae2",
      "paint_lo": "#8a8a94",
@@ -3651,7 +3661,7 @@
          "emits": {
           "strength": 0.55,
           "reach": 120,
-          "color": "#ffe7b8"
+          "color": "$headlight"
          }
         },
         {
@@ -3742,7 +3752,7 @@
          "emits": {
           "strength": 0.55,
           "reach": 120,
-          "color": "#ffe7b8"
+          "color": "$headlight"
          }
         },
         {
@@ -4906,10 +4916,11 @@
     "label": "Sports car"
    },
    "lights": [
-    {"shape": "beam", "position": [94.16, 27.24], "length": 1160, "width": 340, "near_width": 13, "color": "#e4f3ff", "shadows": "static", "intensity": 0.88, "glow": 0.095, "cut": [[0, 0.72], [0.14, 1], [0.48, 0.76], [0.8, 0.25], [1, 0]]},
-    {"shape": "point", "position": [94.16, 27.24], "height": 8, "radius": 100, "color": "#e4f3ff", "intensity": 0.55, "glow": 0.28},
-    {"shape": "beam", "position": [94.16, -27.24], "length": 1160, "width": 340, "near_width": 13, "color": "#e4f3ff", "shadows": "static", "intensity": 0.88, "glow": 0.095, "cut": [[0, 0.72], [0.14, 1], [0.48, 0.76], [0.8, 0.25], [1, 0]]},
-    {"shape": "point", "position": [94.16, -27.24], "height": 8, "radius": 100, "color": "#e4f3ff", "intensity": 0.55, "glow": 0.28}
+    {"use": "traffic:headlight_beam", "position": [94.16, 27.24], "length": 1160, "width": 340},
+    {"use": "traffic:headlight_lamp", "position": [94.16, 27.24]},
+    {"use": "traffic:headlight_beam", "position": [94.16, -27.24], "length": 1160, "width": 340},
+    {"use": "traffic:headlight_lamp", "position": [94.16, -27.24]},
+    {"use": "traffic:underglow", "position": [0.0, 0], "size": [314.6, 210.8]}
    ],
    "collision_shape": {
     "shape_type": "polygon",
@@ -4920,6 +4931,7 @@
    },
    "look": {
     "values": {
+     "headlight": "#e4f3ff",
      "paint": "#c0c0c8",
      "paint_hi": "#dadae2",
      "paint_lo": "#8a8a94",
@@ -6215,7 +6227,7 @@
          "emits": {
           "strength": 0.55,
           "reach": 120,
-          "color": "#ffe7b8"
+          "color": "$headlight"
          }
         },
         {
@@ -6347,7 +6359,7 @@
          "emits": {
           "strength": 0.55,
           "reach": 120,
-          "color": "#ffe7b8"
+          "color": "$headlight"
          }
         },
         {
@@ -7678,10 +7690,11 @@
     "brand": "Lady"
    },
    "lights": [
-    {"shape": "beam", "position": [125.75, 32.5], "length": 1100, "width": 370, "near_width": 13, "color": "#ffeac7", "shadows": "static", "intensity": 0.88, "glow": 0.095, "cut": [[0, 0.72], [0.14, 1], [0.48, 0.76], [0.8, 0.25], [1, 0]]},
-    {"shape": "point", "position": [125.75, 32.5], "height": 8, "radius": 100, "color": "#ffeac7", "intensity": 0.55, "glow": 0.28},
-    {"shape": "beam", "position": [125.75, -32.5], "length": 1100, "width": 370, "near_width": 13, "color": "#ffeac7", "shadows": "static", "intensity": 0.88, "glow": 0.095, "cut": [[0, 0.72], [0.14, 1], [0.48, 0.76], [0.8, 0.25], [1, 0]]},
-    {"shape": "point", "position": [125.75, -32.5], "height": 8, "radius": 100, "color": "#ffeac7", "intensity": 0.55, "glow": 0.28}
+    {"use": "traffic:headlight_beam", "position": [125.75, 32.5], "length": 1100, "width": 370},
+    {"use": "traffic:headlight_lamp", "position": [125.75, 32.5]},
+    {"use": "traffic:headlight_beam", "position": [125.75, -32.5], "length": 1100, "width": 370},
+    {"use": "traffic:headlight_lamp", "position": [125.75, -32.5]},
+    {"use": "traffic:underglow", "position": [-3.3, 0], "size": [361.6, 220.6]}
    ],
    "collision_shape": {
     "shape_type": "polygon",
@@ -7692,6 +7705,7 @@
    },
    "look": {
     "values": {
+     "headlight": "#ffeac7",
      "paint": "#17151b",
      "paint_hi": "#34303a",
      "paint_lo": "#060508",
@@ -10046,7 +10060,7 @@
          "emits": {
           "strength": 0.55,
           "reach": 120,
-          "color": "#ffe7b8"
+          "color": "$headlight"
          }
         },
         {
@@ -10299,7 +10313,7 @@
          "emits": {
           "strength": 0.55,
           "reach": 120,
-          "color": "#ffe7b8"
+          "color": "$headlight"
          }
         },
         {
@@ -12243,5 +12257,11 @@
     }
    ]
   }
+ },
+ "resources": {
+  "headlight_beam": {"kind": "part", "shape": "beam", "near_width": 13, "color": "$headlight", "shadows": "static", "intensity": 0.88, "glow": 0.095, "cut": [[0, 0.72], [0.14, 1], [0.48, 0.76], [0.8, 0.25], [1, 0]]},
+  "headlight_lamp": {"kind": "part", "shape": "point", "height": 8, "radius": 100, "color": "$headlight", "intensity": 0.55, "glow": 0.28},
+  "underglow": {"kind": "part", "shape": "area", "color": "$underglow", "intensity": "$underglow_strength", "glow": "$underglow_glow"},
+  "car_style": {"kind": "car_style", "underglow_strength": 0.85, "underglow_glow": 0.9, "shade": {"hi": 0.2, "lo": 0.3}}
  }
 }

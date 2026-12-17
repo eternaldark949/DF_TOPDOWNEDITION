@@ -2173,6 +2173,436 @@
     }
    ]
   },
+  "car_shop": {
+   "kind": "screen",
+   "name": "car_shop",
+   "modal": true,
+   "pauses_game": true,
+   "controls": "menu",
+   "class": "cs-page",
+   "layer": 2,
+   "transition": {
+    "in": {
+     "kind": "slide",
+     "from": "right",
+     "seconds": 0.3
+    },
+    "out": {
+     "kind": "fade",
+     "seconds": 0.15
+    }
+   },
+   "items": [
+    {
+     "id": "frame",
+     "type": "panel",
+     "class": "cs-frame",
+     "layout": {
+      "kind": "list",
+      "align": "stretch"
+     },
+     "items": [
+      {
+       "id": "head",
+       "type": "panel",
+       "class": "cs-head",
+       "layout": {
+        "kind": "list",
+        "direction": "row",
+        "align": "centre",
+        "spacing": 8
+       },
+       "items": [
+        {
+         "id": "back",
+         "type": "button",
+         "class": "cs-back",
+         "text": "\u25c0",
+         "focusable": false,
+         "on_click": {
+          "back": true
+         }
+        },
+        {
+         "id": "title",
+         "type": "label",
+         "class": "cs-title",
+         "text": "{car_shop.name}"
+        },
+        {
+         "id": "balance",
+         "type": "label",
+         "class": "cs-balance",
+         "text": "{player.pp} PP"
+        }
+       ]
+      },
+      {
+       "id": "stage",
+       "type": "panel",
+       "class": "cs-stage",
+       "layout": {
+        "kind": "list",
+        "direction": "row",
+        "align": "centre",
+        "spacing": 12
+       },
+       "items": [
+        {
+         "id": "car",
+         "type": "panel",
+         "class": "cs-car",
+         "style": {
+          "background": "{car_shop.paint}"
+         },
+         "items": [
+          {
+           "id": "glow",
+           "type": "panel",
+           "class": "cs-glow",
+           "visible": "{car_shop.glowing}",
+           "style": {
+            "background": "{car_shop.underglow}",
+            "box-shadow": "{car_shop.underglow_shadow}"
+           }
+          },
+          {
+           "id": "body",
+           "type": "panel",
+           "class": "cs-body",
+           "style": {
+            "background": "{car_shop.paint}"
+           }
+          },
+          {
+           "id": "glass",
+           "type": "panel",
+           "class": "cs-glass"
+          },
+          {
+           "id": "lamp_l",
+           "type": "panel",
+           "class": "cs-lamp cs-lamp-l",
+           "style": {
+            "background": "{car_shop.headlight}",
+            "box-shadow": "{car_shop.headlight_shadow}"
+           }
+          },
+          {
+           "id": "lamp_r",
+           "type": "panel",
+           "class": "cs-lamp cs-lamp-r",
+           "style": {
+            "background": "{car_shop.headlight}",
+            "box-shadow": "{car_shop.headlight_shadow}"
+           }
+          }
+         ]
+        },
+        {
+         "id": "about",
+         "type": "panel",
+         "class": "cs-about",
+         "layout": {
+          "kind": "list",
+          "spacing": 2
+         },
+         "items": [
+          {
+           "id": "eyebrow",
+           "type": "label",
+           "class": "cs-eyebrow",
+           "text": "Customizing"
+          },
+          {
+           "id": "car_name",
+           "type": "label",
+           "class": "cs-car-name",
+           "text": "{car_shop.car}"
+          },
+          {
+           "id": "desc",
+           "type": "label",
+           "class": "cs-desc",
+           "text": "Try any colour free. You pay only when you apply."
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "parts",
+       "type": "panel",
+       "class": "cs-parts",
+       "layout": {
+        "kind": "list",
+        "spacing": 4,
+        "align": "stretch"
+       },
+       "items": [
+        {
+         "id": "paint_head",
+         "type": "panel",
+         "class": "cs-section",
+         "layout": {
+          "kind": "list",
+          "direction": "row",
+          "spacing": 6,
+          "align": "centre"
+         },
+         "items": [
+          {
+           "id": "paint_label",
+           "type": "label",
+           "class": "cs-label",
+           "text": "Paint"
+          },
+          {
+           "id": "paint_price",
+           "type": "label",
+           "class": "cs-price",
+           "text": "{car_shop.prices.paint} PP"
+          },
+          {
+           "id": "paint_changed",
+           "type": "label",
+           "class": "cs-changed",
+           "text": "changed",
+           "visible": "{car_shop.paint_changed}"
+          }
+         ]
+        },
+        {
+         "id": "paint_swatches",
+         "type": "list",
+         "class": "cs-swatches",
+         "layout": {
+          "kind": "list",
+          "direction": "row",
+          "spacing": 6
+         },
+         "from": "{car_shop.paints}",
+         "template": {
+          "type": "button",
+          "class": "cs-swatch",
+          "text": "",
+          "active": "{item.on}",
+          "style": {
+           "background": "{item.swatch}",
+           "box-shadow": "{item.glow}"
+          },
+          "on_click": {
+           "event": "car_shop_pick",
+           "data": {
+            "part": "{item.part}",
+            "color": "{item.color}"
+           }
+          },
+          "animations": {
+           "click": {
+            "name": "press",
+            "seconds": 0.15
+           }
+          }
+         }
+        },
+        {
+         "id": "underglow_head",
+         "type": "panel",
+         "class": "cs-section",
+         "layout": {
+          "kind": "list",
+          "direction": "row",
+          "spacing": 6,
+          "align": "centre"
+         },
+         "items": [
+          {
+           "id": "underglow_label",
+           "type": "label",
+           "class": "cs-label",
+           "text": "Underglow"
+          },
+          {
+           "id": "underglow_price",
+           "type": "label",
+           "class": "cs-price",
+           "text": "{car_shop.prices.underglow} PP"
+          },
+          {
+           "id": "underglow_changed",
+           "type": "label",
+           "class": "cs-changed",
+           "text": "changed",
+           "visible": "{car_shop.underglow_changed}"
+          }
+         ]
+        },
+        {
+         "id": "underglow_swatches",
+         "type": "list",
+         "class": "cs-swatches",
+         "layout": {
+          "kind": "list",
+          "direction": "row",
+          "spacing": 6
+         },
+         "from": "{car_shop.underglows}",
+         "template": {
+          "type": "button",
+          "class": "cs-swatch cs-round",
+          "text": "",
+          "active": "{item.on}",
+          "style": {
+           "background": "{item.swatch}",
+           "box-shadow": "{item.glow}"
+          },
+          "on_click": {
+           "event": "car_shop_pick",
+           "data": {
+            "part": "{item.part}",
+            "color": "{item.color}"
+           }
+          },
+          "animations": {
+           "click": {
+            "name": "press",
+            "seconds": 0.15
+           }
+          }
+         }
+        },
+        {
+         "id": "headlight_head",
+         "type": "panel",
+         "class": "cs-section",
+         "layout": {
+          "kind": "list",
+          "direction": "row",
+          "spacing": 6,
+          "align": "centre"
+         },
+         "items": [
+          {
+           "id": "headlight_label",
+           "type": "label",
+           "class": "cs-label",
+           "text": "Headlights"
+          },
+          {
+           "id": "headlight_price",
+           "type": "label",
+           "class": "cs-price",
+           "text": "{car_shop.prices.headlight} PP"
+          },
+          {
+           "id": "headlight_changed",
+           "type": "label",
+           "class": "cs-changed",
+           "text": "changed",
+           "visible": "{car_shop.headlight_changed}"
+          }
+         ]
+        },
+        {
+         "id": "headlight_swatches",
+         "type": "list",
+         "class": "cs-swatches",
+         "layout": {
+          "kind": "list",
+          "direction": "row",
+          "spacing": 6
+         },
+         "from": "{car_shop.headlights}",
+         "template": {
+          "type": "button",
+          "class": "cs-swatch cs-round",
+          "text": "",
+          "active": "{item.on}",
+          "style": {
+           "background": "{item.swatch}",
+           "box-shadow": "{item.glow}"
+          },
+          "on_click": {
+           "event": "car_shop_pick",
+           "data": {
+            "part": "{item.part}",
+            "color": "{item.color}"
+           }
+          },
+          "animations": {
+           "click": {
+            "name": "press",
+            "seconds": 0.15
+           }
+          }
+         }
+        }
+       ]
+      },
+      {
+       "id": "actions",
+       "type": "panel",
+       "class": "cs-actions",
+       "layout": {
+        "kind": "list",
+        "direction": "row",
+        "spacing": 8,
+        "align": "centre"
+       },
+       "items": [
+        {
+         "id": "apply",
+         "type": "button",
+         "class": "cs-apply",
+         "text": "{car_shop.apply}",
+         "visible": "{car_shop.changed}",
+         "enabled": "{car_shop.afford}",
+         "on_click": {
+          "event": "car_shop_apply"
+         },
+         "animations": {
+          "click": {
+           "name": "press",
+           "seconds": 0.15
+          }
+         }
+        },
+        {
+         "id": "revert",
+         "type": "button",
+         "class": "cs-revert",
+         "text": "Revert",
+         "visible": "{car_shop.changed}",
+         "on_click": {
+          "event": "car_shop_revert"
+         }
+        },
+        {
+         "id": "hint",
+         "type": "label",
+         "class": "cs-hint",
+         "text": "{car_shop.hint}",
+         "visible": "{car_shop.hint}"
+        }
+       ]
+      },
+      {
+       "id": "close",
+       "type": "button",
+       "class": "cs-close",
+       "text": "CLOSE  \u2715",
+       "on_click": {
+        "back": true
+       }
+      }
+     ]
+    }
+   ],
+   "css": [
+    ".ui-root .cs-page { align-items: center; justify-content: center; padding: max(10px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom)); background: rgba(5, 2, 10, 0.55); }\n.ui-root .cs-frame { width: min(440px, 100%); max-height: 100%; padding: 10px 12px 8px; border-radius: 16px; border: 1px solid rgba(232, 151, 42, 0.45); overflow: hidden;\n  background: radial-gradient(ellipse 80% 40% at 50% 18%, rgba(232, 151, 42, 0.16), transparent 70%), linear-gradient(180deg, rgba(20, 12, 8, 0.96), rgba(8, 5, 4, 0.98)); box-shadow: 0 30px 60px rgba(0, 0, 0, 0.9); }\n.ui-root .cs-head { flex-shrink: 0; padding-bottom: 6px; }\n.ui-root .cs-back { width: 34px; height: 34px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 0.8rem; background: rgba(10, 6, 4, 0.6); color: var(--champagne); border: 1px solid rgba(216, 198, 162, 0.3); }\n.ui-root .cs-title { flex: 1 1 auto; font: 700 1.05rem/1 var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: #f3b45a; text-shadow: 0 0 12px rgba(232, 151, 42, 0.4); }\n.ui-root .cs-balance { font: 600 0.7rem var(--font-ui); color: var(--gold); }\n.ui-root .cs-stage { flex-shrink: 0; padding: 8px 4px 10px; }\n.ui-root .cs-car { position: relative; flex-shrink: 0; width: 120px; height: 58px; background: transparent !important; }\n.ui-root .cs-glow { position: absolute; left: 4px; right: 4px; top: 6px; bottom: 6px; border-radius: 40%; opacity: 0.85; filter: blur(4px); }\n.ui-root .cs-body { position: absolute; left: 10px; right: 10px; top: 9px; bottom: 9px; border-radius: 14px 22px 22px 14px; box-shadow: inset 0 -6px 9px rgba(0, 0, 0, 0.45), inset 0 5px 7px rgba(255, 255, 255, 0.18), 0 0 0 1px rgba(255, 255, 255, 0.12); }\n.ui-root .cs-glass { position: absolute; left: 40px; width: 36px; top: 15px; bottom: 15px; border-radius: 7px 11px 11px 7px; background: linear-gradient(90deg, #1a2230, #0e131b); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }\n.ui-root .cs-lamp { position: absolute; right: 9px; width: 6px; height: 9px; border-radius: 3px; }\n.ui-root .cs-lamp-l { top: 13px; } .ui-root .cs-lamp-r { bottom: 13px; }\n.ui-root .cs-about { flex: 1 1 auto; min-width: 0; }\n.ui-root .cs-eyebrow { font: 600 0.45rem var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: #b9a58a; }\n.ui-root .cs-car-name { font: italic 600 1rem/1.1 'Cormorant Garamond', Georgia, serif; color: var(--cream); }\n.ui-root .cs-desc { font: 0.6rem/1.3 var(--font-ui); color: #9e9384; }\n.ui-root .cs-parts { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 2px 6px; scrollbar-width: thin; }\n.ui-root .cs-section { margin-top: 6px; }\n.ui-root .cs-label { font: 700 0.62rem var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: #efe3cf; }\n.ui-root .cs-price { font: 600 0.58rem var(--font-ui); color: #b9a58a; }\n.ui-root .cs-changed { font: 700 0.55rem var(--font-ui); color: var(--gold); }\n.ui-root .cs-swatches { flex-wrap: wrap; padding: 4px 2px; }\n.ui-root .cs-swatch { width: 34px; height: 34px; min-width: 34px; padding: 0; border-radius: 8px; border: 2px solid rgba(255, 255, 255, 0.18); }\n.ui-root .cs-swatch.cs-round { border-radius: 50%; }\n.ui-root .cs-swatch[style*='transparent'] { background: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.08) 0 4px, transparent 4px 8px) !important; }\n.ui-root .cs-swatch.is-active { border-color: var(--gold); outline: 2px solid rgba(255, 194, 72, 0.5); outline-offset: 2px; }\n.ui-root .cs-actions { flex-shrink: 0; flex-wrap: wrap; justify-content: center; min-height: 40px; padding: 6px 0 4px; border-top: 1px solid rgba(232, 151, 42, 0.2); }\n.ui-root .cs-apply { display: flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 16px; border-radius: 999px; font: 700 0.62rem var(--font-ui); letter-spacing: 1px; color: #1a0e02; background: linear-gradient(180deg, #f7c06a, #e8972a); border: none; }\n.ui-root .cs-apply.is-inactive { opacity: 0.45; }\n.ui-root .cs-revert { display: flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 14px; border-radius: 999px; font: 600 0.6rem var(--font-ui); color: var(--champagne); background: transparent; border: 1px solid rgba(216, 198, 162, 0.35); }\n.ui-root .cs-hint { font: italic 0.68rem 'Cormorant Garamond', Georgia, serif; color: #b9a58a; }\n.ui-root .cs-close { flex-shrink: 0; min-height: 38px; margin-top: 4px; font: 600 0.6rem var(--font-ui); letter-spacing: 2px; color: #b9a58a; background: transparent; border: none; }\n@media (max-height: 480px) { .ui-root .cs-frame { width: min(640px, 100%); } .ui-root .cs-stage { padding: 2px 4px 4px; } }\n"
+   ]
+  },
   "hud": {
    "kind": "screen",
    "name": "hud",

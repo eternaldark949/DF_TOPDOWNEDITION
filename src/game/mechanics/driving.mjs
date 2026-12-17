@@ -47,6 +47,7 @@ export function readDriving(record, where = 'driving') {
     if (typeof record.skids.color !== 'string') throw new TypeError(`${where}.skids.color is a colour`);
     if (typeof record.crashes.sound !== 'string') throw new TypeError(`${where}.crashes.sound names a sound`);
     if (record.own_car !== undefined && typeof record.own_car !== 'string') throw new TypeError(`${where}.own_car is her car's id`);
+    if (record.own_car_type !== undefined && typeof record.own_car_type !== 'string') throw new TypeError(`${where}.own_car_type is her car's type (a template id)`);
     return record;
 }
 

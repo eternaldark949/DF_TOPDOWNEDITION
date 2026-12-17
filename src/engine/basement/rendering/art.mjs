@@ -344,9 +344,10 @@ export function readValues(step,values){
         if(Array.isArray(value))return value.map(read);
         return value;
     };
-    // a paint object (a gradient, a pattern) reads its values too: its stops' colours, a texture's values
+    // a paint object (a gradient, a pattern) reads its values too: its stops' colours, a texture's values; and so does
+    // what a step emits (its colour: a car's headlamps glow in its `$headlight`)
     const deep=value=>value&&typeof value==='object'?(Array.isArray(value)?value.map(deep):Object.fromEntries(Object.entries(value).map(([k,v])=>[k,deep(v)]))):read(value);
-    return Object.fromEntries(Object.entries(step??{}).map(([k,v])=>[k,k==='steps'||k==='clip'?v:(k==='fill'||k==='stroke'||k==='shoulder')&&v&&typeof v==='object'?deep(v):read(v)]));
+    return Object.fromEntries(Object.entries(step??{}).map(([k,v])=>[k,k==='steps'||k==='clip'?v:(k==='fill'||k==='stroke'||k==='shoulder'||k==='emits')&&v&&typeof v==='object'?deep(v):read(v)]));
 }
 const rgbString=colour=>typeof colour==='string'&&colour.startsWith('#')?hexToRgb(colour).join(','):colour;
 
