@@ -491,3 +491,17 @@ test('Lobby samples accepted frames with individual system hooks and nested Base
     assert.equal(profiler.history().length, 1);
     e.dispose();
 });
+
+test('a frame of several steps runs afterPhysics each step and afterSteps once, after them; a hand step runs both once', async () => {
+    const e = await ready({ clock: { STEP_BUDGET_MS: 0 } }), seen = [];
+    e.registerSystem('probe', { afterPhysics() { seen.push('step'); }, afterSteps(context, steps) { seen.push(`frame:${steps}`); } });
+    e.start();
+    const clock = e.lobby.clock;
+    clock.accumulator = clock.loop_config.STEP_MS * 3.5;
+    clock.runEngine();
+    assert.deepEqual(seen, ['step', 'step', 'step', 'frame:3']);
+    seen.length = 0; e.updateState();
+    assert.deepEqual(seen, ['step', 'frame:1']);
+    seen.length = 0; const resume = e.lobby.pause('test'); clock.accumulator = clock.loop_config.STEP_MS * 2.5; clock.runEngine(); resume();
+    assert.deepEqual(seen, []);
+});

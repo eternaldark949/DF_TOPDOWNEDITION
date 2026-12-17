@@ -1,5 +1,8 @@
 # Changelog
 
+## Once a frame, not once a step — 2026-12-17
+- The loop has a new hook, `afterSteps(context, steps)`, for levels and systems. It runs once after a frame's steps. A map level now streams its map, places light-grid movers, bakes light grids, follows the weather, view and clock, and fills the streets (`agents.refill`) there, not after every step. Exits and sound still follow every step. On ETERNAL's phone (12 to 18 FPS) a frame runs 3 or 4 steps, so all that work ran 3 or 4 times a frame. Bench (headless, city at night, a frame of 4 steps): 22 ms down to 9 ms. Driving fast at 4x throttle: 108 down to 86 ms of simulation a frame, with the same regions loaded and none missing. A frame of several steps gets up to two steps' worth of streaming and baking budget.
+
 ## Lamps by zoom — 2026-12-17
 - `drawNight({max_lights})` draws at most that many live lights, nearest the middle of the view; still lights (in the light tiles) are always drawn. A map level passes the night's `max_lights` ([near, mid, far], default [40, 18, 10]) by zoom band with classic's bands (ETERNAL agreed to borrow classic's lamp budget).
 

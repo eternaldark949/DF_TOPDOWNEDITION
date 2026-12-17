@@ -16785,6 +16785,8 @@ class gameLevel {
     enter(context, prepared) {}
     beforePhysics(context, seconds) {}
     afterPhysics(context, seconds) {}
+    /** Once a frame, after however many steps it took (`steps`): work that need not run every step. */
+    afterSteps(context, steps) {}
     /** What the loop's drawLooks is given this frame (render.drawLooks options, such as `covers` at night). */
     lookOptions(context, blend) { return {}; }
     render(context, blend, frame) {}
@@ -17144,7 +17146,7 @@ const { gameLevel } = __req("src/engine/lobby/runtime/game-level.mjs");
 const { worldClock } = __req("src/engine/basement/timers/index.mjs");
 const { worldWeather } = __req("src/engine/basement/weather/index.mjs");
 
-const hooks = ['attach', 'detach', 'beforePhysics', 'afterPhysics', 'render', 'levelEntered', 'levelLeaving','gameplayPaused'];
+const hooks = ['attach', 'detach', 'beforePhysics', 'afterPhysics', 'afterSteps', 'render', 'levelEntered', 'levelLeaving','gameplayPaused'];
 function synchronous(fn, receiver, args) {
     if (fn && ['AsyncFunction', 'GeneratorFunction', 'AsyncGeneratorFunction'].includes(fn.constructor.name)) throw new TypeError('Runtime hooks must be synchronous; load assets in level.prepare');
     const result = fn?.apply(receiver, args);
@@ -17198,7 +17200,8 @@ class gameLoop {
         this.#weather = weather instanceof worldWeather ? weather : new worldWeather(weather);
         this.#clock.plugIn({ isRunning: () => this.running, isPaused: () => this.paused || !this.active_level,
             beginFrame: () => { if(this.paused || !this.active_level)this.#pollControls(); },
-            simulateStep: () => this.updateState(),
+            simulateStep: () => this.#simulate(),
+            afterSimulation: steps => this.#afterSteps(steps),
             renderFrame: blend => this.render(blend),
             timeScale: ms => this.#timeScale(ms),
             scheduleNextFrame: () => this.#queueFrame() });
@@ -17385,9 +17388,28 @@ class gameLoop {
         try { this.#controls.clear();this.#callSystems('gameplayPaused'); } catch(error) { this.#pauses.delete(token); throw error; }
         return () => { const released=this.#pauses.delete(token);if(released&&!this.paused)this.#controls.clear();return released; };
     }
-    updateState() {
+    /**
+     * One step, then the frame's own work (`afterSteps`), as a frame of one step would run them: what a caller that
+     * steps the loop by hand (a test, a tool) gets. The clock runs its steps through #simulate and the frame's work
+     * once after all of them.
+     */
+    updateState() { const stepped = this.#simulate(); if (stepped) this.#afterSteps(1); return stepped; }
+    #simulate() {
         const profiler = this.#jacks.basement.profiler;
         return profiler?.recording ? profiler.measure('lobby.simulation', () => this.#updateState()) : this.#updateState();
+    }
+    // Once a frame, after its steps: what need not run at the step's 60 times a second (streaming the map round the
+    // player, baking light grids, filling the streets) runs once for however many steps the frame took. On a phone
+    // drawing 15 frames a second that is 4 steps' worth of it done once.
+    #afterSteps(steps) {
+        if (!steps || this.paused || !this.#active || !this.running) return;
+        this.#idle();
+        const { level, context } = this.#active, profiler = this.#jacks.basement.profiler;
+        this.#phase = 'afterPhysics';
+        const run = () => { synchronous(level.afterSteps, level, [context, steps]); this.#callSystems('afterSteps', steps); this.#world.commitCommands(); };
+        try { if (profiler?.recording) profiler.measure('lobby.frame_work', run); else run(); }
+        catch (error) { this.stop(); throw error; }
+        finally { this.#phase = 'idle'; }
     }
     #updateState() {
         this.#idle(); if (!this.running) return false;
@@ -19080,7 +19102,7 @@ const base = id => id.endsWith(':reverse') ? id.slice(0, -8) : id;
 class agentSystem {
     #physics; #net; #spares = []; #lanes = new Map(); #crossing = new Map(); #signals = new Map(); #light = new Map(); #junctions; #junction = new Map(); #spawn; #remove; #placeLook;
     #kerbReach = 0; #carOn = new Map(); #flash = new Map(); #givesWay = new Map(); #want_cars = new Set(); #ways = new Map(); #want_on = new Set(); #want_at = new Set(); #looks_in = 0; #looking = new Set();
-    #boxes = []; #near = []; #hits = []; #outlines = new WeakMap(); #walker = new WeakMap(); #pool = new Map(); #agents = []; #time = 0; #serial = 0; #rand; #stats = { made: 0, reused: 0, gone: 0, released: 0, trips: 0, diversions: 0, no_route: 0, ms: 0 };
+    #boxes = []; #near = []; #hits = []; #outlines = new WeakMap(); #walker = new WeakMap(); #pool = new Map(); #agents = []; #time = 0; #serial = 0; #rand; #stats = { made: 0, reused: 0, gone: 0, released: 0, trips: 0, diversions: 0, no_route: 0, ms: 0, refill_ms: 0 };
     constructor(physics, { network, profiles = {}, spawn, remove = null, place = null, ...settings } = {}) {
         if (!physics?.navigation?.roads || !physics.traffic) throw new TypeError('agentSystem needs a physicsSystem with navigation and traffic');
         if (!network?.lanes) throw new TypeError('agentSystem needs a street network (streetNetwork)');
@@ -19329,7 +19351,7 @@ class agentSystem {
             for (const c of j.crossings) if (c.junctions[0] === j.id) for (const strip of c.strips ?? []) put(L.strip, line(strip), { walkway_id: c.walkway_id, crossing: c });
         }
     }
-    updateState(seconds, { focus, view = null } = {}) {
+    updateState(seconds, { focus, view = null, refill = true } = {}) {
         const t0 = performance.now();
         this.#time += seconds; this.#carOn.clear(); this.#lights(seconds, focus);
         for (const [id, w] of this.#givesWay) if (w.seen < this.#time - seconds - 1e-9) this.#givesWay.delete(id);   // (no car waited on it last step)
@@ -19346,16 +19368,25 @@ class agentSystem {
             } else {
                 for (const a of this.#agents) a.car ? this.#drive(a) : this.#walk(a, seconds);
             }
-            // New ones out of sight, a few a step.
-            let made = 0;
-            for (const [name, profile] of Object.entries(this.profiles)) {
-                let have = this.#agents.filter(a => a.name === name).length;
-                while (have < profile.count && made < this.settings.per_step) { if (!this.#make(name, profile, focus, view)) break; have++; made++; }
-            }
+            if (refill) this.#refill(focus, view);
         }
         this.#dropSpares();
         for (const a of this.#agents) a.handle.updateState?.();
         this.#stats.ms = performance.now() - t0;
+    }
+    /**
+     * New ones out of sight round the focus, `per_step` at most: what updateState does each step unless told
+     * `refill: false`, for a caller that fills the streets once a frame instead (a map level, after its steps).
+     */
+    refill({ focus, view = null } = {}) { if (focus) this.#refill(focus, view); return this; }
+    #refill(focus, view) {
+        const t0 = performance.now();
+        let made = 0;
+        for (const [name, profile] of Object.entries(this.profiles)) {
+            let have = this.#agents.filter(a => a.name === name).length;
+            while (have < profile.count && made < this.settings.per_step) { if (!this.#make(name, profile, focus, view)) break; have++; made++; }
+        }
+        this.#stats.refill_ms = performance.now() - t0;
     }
     /** Fills each profile up to its count round the focus at once, anywhere but too near (a level arriving). */
     populate({ focus, view = null } = {}) {
@@ -24051,7 +24082,7 @@ class mapLevel extends gameLevel {
         this.light_grid?.updateState({ budget_ms: Infinity });
         this.startSound(context, prepared.definition);
     }
-    beforePhysics(context, seconds) { this.agents?.updateState(seconds, this.agentFocus(context)); }
+    beforePhysics(context, seconds) { this.agents?.updateState(seconds, { ...this.agentFocus(context), refill: false }); }
     /**
      * The map's street life (`agents: {settings?, profiles: {name: profile}}`, see the Basement's AGENT_PROFILE), when
      * its `traffic` switch (the profiles on the car lanes) or `walkers` switch (the rest) is on; else null.
@@ -24082,17 +24113,24 @@ class mapLevel extends gameLevel {
         const first = this.mapFocuses(context)[0], focus = first?.position ?? first, b = context.basement.camera?.getVisibleBounds?.();
         return { focus: focus ? [focus[0], focus[1]] : null, view: b ? [b.left, b.top, b.right, b.bottom] : null };
     }
-    afterPhysics(context, seconds) {
-        this.followWeather(context); this.followView(context); this.followClock(context); this.followExits(context); this.followSound(context);
-        this.map.setFocus(this.mapFocuses(context), { budget_ms: this.mapStreamBudget(context) }); this.map.updateState(this.mapUpdateOptions(context));
+    // Every step: what follows the walk itself (an exit stepped into, a footstep heard).
+    afterPhysics(context, seconds) { this.followExits(context); this.followSound(context); }
+    // Once a frame, however many steps it took: the weather, the view and the clock followed, the map streamed round
+    // its focuses, the light grid's movers placed and its regions baked, the streets filled. Each budget is a frame's.
+    afterSteps(context, steps) {
+        this.followWeather(context); this.followView(context); this.followClock(context);
+        // (a slow frame of several steps gets up to two steps' budget, so streaming keeps up with a fast car on a slow phone)
+        const share = Math.min(steps, 2);
+        this.map.setFocus(this.mapFocuses(context), { budget_ms: this.mapStreamBudget(context) * share }); this.map.updateState(this.mapUpdateOptions(context));
         // (on a map with a night, its movers only while the night shows: by day the grid is not drawn, and dusk brings them in again)
-        if (this.light_grid) { if (this.night_on || !this.night) this.light_grid.setMovers(this.light_grid.moversOf(this.lightGridMovers(context))); this.light_grid.updateState({ budget_ms: this.lightGridBudget(context) }); }
+        if (this.light_grid) { if (this.night_on || !this.night) this.light_grid.setMovers(this.light_grid.moversOf(this.lightGridMovers(context))); this.light_grid.updateState({ budget_ms: this.lightGridBudget(context) * share }); }
+        this.agents?.refill(this.agentFocus(context));
     }
     /** The light grid's tier options (`radius`: how far round a focus regions keep a baked grid). */
     lightGridOptions(context) { return {}; }
     /** The entities that may carry glowing art as they move (by default every character and vehicle). */
     lightGridMovers(context) { const elements = context.basement.physics.elements; return [...elements.getEntities({ kind: 'character' }), ...elements.getEntities({ kind: 'vehicle' })]; }
-    /** Milliseconds a step may spend baking light grid regions (the old grid shows until its new one is ready). */
+    /** Milliseconds a step's worth of frame may spend baking light grid regions (the old grid shows until its new one is ready). */
     lightGridBudget(context) { return 2; }
     /**
      * What the map streams round: `[x, y]` points or `{position, velocity}`. By default every active
@@ -24104,7 +24142,7 @@ class mapLevel extends gameLevel {
         const focuses = context.basement.physics.elements.getEntities({ kind: 'character' }).filter(e => e.active !== false && !e.destroyed).map(e => ({ position: e.position, velocity: e.linear_velocity }));
         return focuses.length ? focuses : [this.map.spawn ?? this.definition.size.map(v => v / 2)];
     }
-    /** Milliseconds a step may spend building regions (the rest wait for the next step). */
+    /** Milliseconds a step's worth of frame may spend building regions (the rest wait for the next frame). */
     mapStreamBudget(context) { return 3; }
     /** What `map.updateState` is given each step (door ranges, who opens doors). */
     mapUpdateOptions(context) { return {}; }

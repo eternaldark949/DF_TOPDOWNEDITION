@@ -8,7 +8,7 @@ import { gameLevel } from './runtime/game-level.mjs';
 import { worldClock } from '../basement/timers/index.mjs';
 import { worldWeather } from '../basement/weather/index.mjs';
 
-const hooks = ['attach', 'detach', 'beforePhysics', 'afterPhysics', 'render', 'levelEntered', 'levelLeaving','gameplayPaused'];
+const hooks = ['attach', 'detach', 'beforePhysics', 'afterPhysics', 'afterSteps', 'render', 'levelEntered', 'levelLeaving','gameplayPaused'];
 function synchronous(fn, receiver, args) {
     if (fn && ['AsyncFunction', 'GeneratorFunction', 'AsyncGeneratorFunction'].includes(fn.constructor.name)) throw new TypeError('Runtime hooks must be synchronous; load assets in level.prepare');
     const result = fn?.apply(receiver, args);
@@ -62,7 +62,8 @@ export class gameLoop {
         this.#weather = weather instanceof worldWeather ? weather : new worldWeather(weather);
         this.#clock.plugIn({ isRunning: () => this.running, isPaused: () => this.paused || !this.active_level,
             beginFrame: () => { if(this.paused || !this.active_level)this.#pollControls(); },
-            simulateStep: () => this.updateState(),
+            simulateStep: () => this.#simulate(),
+            afterSimulation: steps => this.#afterSteps(steps),
             renderFrame: blend => this.render(blend),
             timeScale: ms => this.#timeScale(ms),
             scheduleNextFrame: () => this.#queueFrame() });
@@ -249,9 +250,28 @@ export class gameLoop {
         try { this.#controls.clear();this.#callSystems('gameplayPaused'); } catch(error) { this.#pauses.delete(token); throw error; }
         return () => { const released=this.#pauses.delete(token);if(released&&!this.paused)this.#controls.clear();return released; };
     }
-    updateState() {
+    /**
+     * One step, then the frame's own work (`afterSteps`), as a frame of one step would run them: what a caller that
+     * steps the loop by hand (a test, a tool) gets. The clock runs its steps through #simulate and the frame's work
+     * once after all of them.
+     */
+    updateState() { const stepped = this.#simulate(); if (stepped) this.#afterSteps(1); return stepped; }
+    #simulate() {
         const profiler = this.#jacks.basement.profiler;
         return profiler?.recording ? profiler.measure('lobby.simulation', () => this.#updateState()) : this.#updateState();
+    }
+    // Once a frame, after its steps: what need not run at the step's 60 times a second (streaming the map round the
+    // player, baking light grids, filling the streets) runs once for however many steps the frame took. On a phone
+    // drawing 15 frames a second that is 4 steps' worth of it done once.
+    #afterSteps(steps) {
+        if (!steps || this.paused || !this.#active || !this.running) return;
+        this.#idle();
+        const { level, context } = this.#active, profiler = this.#jacks.basement.profiler;
+        this.#phase = 'afterPhysics';
+        const run = () => { synchronous(level.afterSteps, level, [context, steps]); this.#callSystems('afterSteps', steps); this.#world.commitCommands(); };
+        try { if (profiler?.recording) profiler.measure('lobby.frame_work', run); else run(); }
+        catch (error) { this.stop(); throw error; }
+        finally { this.#phase = 'idle'; }
     }
     #updateState() {
         this.#idle(); if (!this.running) return false;

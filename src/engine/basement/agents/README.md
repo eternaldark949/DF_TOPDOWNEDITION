@@ -109,7 +109,7 @@ routeTurns(points, { ahead, within, angle });          // [{from, to, side: 'lef
 |---|---|---|
 | `near`, `far`, `gone` | 750, 1500, 1900 | Where agents appear round the focus, and where they go |
 | `trip` | [700, 2400] | How far a trip is, as the crow flies |
-| `per_step` | 2 | At most this many appear each step |
+| `per_step` | 2 | At most this many appear each step, or each `refill()` (a map level fills the streets once a frame: `updateState(seconds, {refill: false})` each step, then `refill({focus, view})`) |
 | `spare` | 2 | Seconds an agent left past `gone` is kept, stopped and out of sight, to be moved ahead as the next of its profile (its handle's `reuse(pose)`, or the body moved and stopped) instead of a new one made and dressed. Driving fast along a street this took making people from about 7% to 2% of the CPU. Spares nobody wants in time are removed as before; 0 turns it off |
 | `signals` | `{green: 7, least: 2, clear: 2, walk: 8, hold: 6, flash: 2}` | Seconds each way in is green at most, and at least before it ends for want of anyone waiting on it, the all-red between, the walk once round (for crossings that cannot walk with the greens), how much longer the all-red may wait for people still crossing (for a car still in the junction, twice that), and the walk's end when nobody starts across |
 | `indicate` | `{ahead: 1200, within: 900, angle: 40}` | A car's turn signals: a turn is where its way bends more than `angle` degrees within `within` units, and it signals from `ahead` units before it |

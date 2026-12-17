@@ -118,7 +118,7 @@ const base = id => id.endsWith(':reverse') ? id.slice(0, -8) : id;
 export class agentSystem {
     #physics; #net; #spares = []; #lanes = new Map(); #crossing = new Map(); #signals = new Map(); #light = new Map(); #junctions; #junction = new Map(); #spawn; #remove; #placeLook;
     #kerbReach = 0; #carOn = new Map(); #flash = new Map(); #givesWay = new Map(); #want_cars = new Set(); #ways = new Map(); #want_on = new Set(); #want_at = new Set(); #looks_in = 0; #looking = new Set();
-    #boxes = []; #near = []; #hits = []; #outlines = new WeakMap(); #walker = new WeakMap(); #pool = new Map(); #agents = []; #time = 0; #serial = 0; #rand; #stats = { made: 0, reused: 0, gone: 0, released: 0, trips: 0, diversions: 0, no_route: 0, ms: 0 };
+    #boxes = []; #near = []; #hits = []; #outlines = new WeakMap(); #walker = new WeakMap(); #pool = new Map(); #agents = []; #time = 0; #serial = 0; #rand; #stats = { made: 0, reused: 0, gone: 0, released: 0, trips: 0, diversions: 0, no_route: 0, ms: 0, refill_ms: 0 };
     constructor(physics, { network, profiles = {}, spawn, remove = null, place = null, ...settings } = {}) {
         if (!physics?.navigation?.roads || !physics.traffic) throw new TypeError('agentSystem needs a physicsSystem with navigation and traffic');
         if (!network?.lanes) throw new TypeError('agentSystem needs a street network (streetNetwork)');
@@ -367,7 +367,7 @@ export class agentSystem {
             for (const c of j.crossings) if (c.junctions[0] === j.id) for (const strip of c.strips ?? []) put(L.strip, line(strip), { walkway_id: c.walkway_id, crossing: c });
         }
     }
-    updateState(seconds, { focus, view = null } = {}) {
+    updateState(seconds, { focus, view = null, refill = true } = {}) {
         const t0 = performance.now();
         this.#time += seconds; this.#carOn.clear(); this.#lights(seconds, focus);
         for (const [id, w] of this.#givesWay) if (w.seen < this.#time - seconds - 1e-9) this.#givesWay.delete(id);   // (no car waited on it last step)
@@ -384,16 +384,25 @@ export class agentSystem {
             } else {
                 for (const a of this.#agents) a.car ? this.#drive(a) : this.#walk(a, seconds);
             }
-            // New ones out of sight, a few a step.
-            let made = 0;
-            for (const [name, profile] of Object.entries(this.profiles)) {
-                let have = this.#agents.filter(a => a.name === name).length;
-                while (have < profile.count && made < this.settings.per_step) { if (!this.#make(name, profile, focus, view)) break; have++; made++; }
-            }
+            if (refill) this.#refill(focus, view);
         }
         this.#dropSpares();
         for (const a of this.#agents) a.handle.updateState?.();
         this.#stats.ms = performance.now() - t0;
+    }
+    /**
+     * New ones out of sight round the focus, `per_step` at most: what updateState does each step unless told
+     * `refill: false`, for a caller that fills the streets once a frame instead (a map level, after its steps).
+     */
+    refill({ focus, view = null } = {}) { if (focus) this.#refill(focus, view); return this; }
+    #refill(focus, view) {
+        const t0 = performance.now();
+        let made = 0;
+        for (const [name, profile] of Object.entries(this.profiles)) {
+            let have = this.#agents.filter(a => a.name === name).length;
+            while (have < profile.count && made < this.settings.per_step) { if (!this.#make(name, profile, focus, view)) break; have++; made++; }
+        }
+        this.#stats.refill_ms = performance.now() - t0;
     }
     /** Fills each profile up to its count round the focus at once, anywhere but too near (a level arriving). */
     populate({ focus, view = null } = {}) {
