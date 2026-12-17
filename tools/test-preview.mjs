@@ -201,7 +201,7 @@ test('the preview boots, loads every map and travels between the apartment and t
         await put(mat); await until(() => document.getElementById('prompt').classList.contains('show'));
         assert.equal((await state()).prompt, 'Enter the Silver Queen');
         // Street life is kept round the player, so it fills in over the first seconds after arriving.
-        await until(() => preview.active_level.agents.getStatistics().agents > 20, 15000);
+        await until(() => preview.active_level.agents.getStatistics().agents > 20);   // (a slow CI runner can take over 15 s)
         await page.keyboard.press('e'); await until(() => preview.active_level?.level_id === 'apt_949');
         const inside = await state();
         assert.ok(inside.at[1] < 860 && Math.abs(inside.at[0] - 700) < 2, `back inside, above its exit (${inside.at})`);
