@@ -193,7 +193,12 @@
     "street_bulb": {"kind": "part", "shape": "point", "radius": 3, "color": "$lamp", "intensity": 0.9, "glow": 0, "glare": {"fog": 0}},
     "lamp_amber": {"kind": "part", "lamp": "#ffaa00", "lamp_glass": "#ffbd39", "lamp_hot": "#ffd889"},
     "lamp_rose": {"kind": "part", "lamp": "#ffcfae", "lamp_glass": "#ffd9bc", "lamp_hot": "#ffe6ce"},
-    "lamp_violet": {"kind": "part", "lamp": "#8142ff", "lamp_glass": "#a06ff8", "lamp_hot": "#cdaeef"}
+    "lamp_violet": {"kind": "part", "lamp": "#8142ff", "lamp_glass": "#a06ff8", "lamp_hot": "#cdaeef"},
+    "lamp_pink": {"kind": "part", "lamp": "#ff00aa", "lamp_glass": "#ff3eb8", "lamp_hot": "#ff94cd"},
+    "lamp_cyan": {"kind": "part", "lamp": "#00f3ff", "lamp_glass": "#40f4f8", "lamp_hot": "#99f5ef"},
+    "lamp_blue": {"kind": "part", "lamp": "#0088ff", "lamp_glass": "#40a4f8", "lamp_hot": "#99caef"},
+    "lamp_orange": {"kind": "part", "lamp": "#ff8800", "lamp_glass": "#ffa439", "lamp_hot": "#ffca89"},
+    "lamp_red": {"kind": "part", "lamp": "#ff2200", "lamp_glass": "#ff5739", "lamp_hot": "#ffa189"}
   },
   "templates": {
     "manhole": {
@@ -256,6 +261,26 @@
       "extends": "street_lamp",
       "look": {"values": {"use": "lamp_violet"}}
     },
+    "street_lamp_red": {
+      "extends": "street_lamp",
+      "look": {"values": {"use": "lamp_red"}}
+    },
+    "street_lamp_orange": {
+      "extends": "street_lamp",
+      "look": {"values": {"use": "lamp_orange"}}
+    },
+    "street_lamp_blue": {
+      "extends": "street_lamp",
+      "look": {"values": {"use": "lamp_blue"}}
+    },
+    "street_lamp_cyan": {
+      "extends": "street_lamp",
+      "look": {"values": {"use": "lamp_cyan"}}
+    },
+    "street_lamp_pink": {
+      "extends": "street_lamp",
+      "look": {"values": {"use": "lamp_pink"}}
+    },
     "street_lamp_crook": {
       "extends": "street_lamp_post",
       "data": {"label": "Crook street lamp"},
@@ -269,6 +294,26 @@
     "street_lamp_crook_violet": {
       "extends": "street_lamp_crook",
       "look": {"values": {"use": "lamp_violet"}}
+    },
+    "street_lamp_crook_red": {
+      "extends": "street_lamp_crook",
+      "look": {"values": {"use": "lamp_red"}}
+    },
+    "street_lamp_crook_orange": {
+      "extends": "street_lamp_crook",
+      "look": {"values": {"use": "lamp_orange"}}
+    },
+    "street_lamp_crook_blue": {
+      "extends": "street_lamp_crook",
+      "look": {"values": {"use": "lamp_blue"}}
+    },
+    "street_lamp_crook_cyan": {
+      "extends": "street_lamp_crook",
+      "look": {"values": {"use": "lamp_cyan"}}
+    },
+    "street_lamp_crook_pink": {
+      "extends": "street_lamp_crook",
+      "look": {"values": {"use": "lamp_pink"}}
     },
     "street_lamp_lantern": {
       "extends": "street_lamp_post",
@@ -284,6 +329,26 @@
       "extends": "street_lamp_lantern",
       "look": {"values": {"use": "lamp_violet"}}
     },
+    "street_lamp_lantern_red": {
+      "extends": "street_lamp_lantern",
+      "look": {"values": {"use": "lamp_red"}}
+    },
+    "street_lamp_lantern_orange": {
+      "extends": "street_lamp_lantern",
+      "look": {"values": {"use": "lamp_orange"}}
+    },
+    "street_lamp_lantern_blue": {
+      "extends": "street_lamp_lantern",
+      "look": {"values": {"use": "lamp_blue"}}
+    },
+    "street_lamp_lantern_cyan": {
+      "extends": "street_lamp_lantern",
+      "look": {"values": {"use": "lamp_cyan"}}
+    },
+    "street_lamp_lantern_pink": {
+      "extends": "street_lamp_lantern",
+      "look": {"values": {"use": "lamp_pink"}}
+    },
     "street_lamp_globe": {
       "extends": "street_lamp_post",
       "data": {"label": "Globe street lamp"},
@@ -297,6 +362,26 @@
     "street_lamp_globe_violet": {
       "extends": "street_lamp_globe",
       "look": {"values": {"use": "lamp_violet"}}
+    },
+    "street_lamp_globe_red": {
+      "extends": "street_lamp_globe",
+      "look": {"values": {"use": "lamp_red"}}
+    },
+    "street_lamp_globe_orange": {
+      "extends": "street_lamp_globe",
+      "look": {"values": {"use": "lamp_orange"}}
+    },
+    "street_lamp_globe_blue": {
+      "extends": "street_lamp_globe",
+      "look": {"values": {"use": "lamp_blue"}}
+    },
+    "street_lamp_globe_cyan": {
+      "extends": "street_lamp_globe",
+      "look": {"values": {"use": "lamp_cyan"}}
+    },
+    "street_lamp_globe_pink": {
+      "extends": "street_lamp_globe",
+      "look": {"values": {"use": "lamp_pink"}}
     }
   }
 }

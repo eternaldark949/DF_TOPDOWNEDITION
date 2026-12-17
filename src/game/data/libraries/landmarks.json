@@ -81413,6 +81413,78 @@
      "intensity": 0.85,
      "glow": 0.3,
      "height": 60
+    },
+    {
+     "shape": "point",
+     "position": [
+      -80.0,
+      1155.0
+     ],
+     "radius": 170,
+     "color": "#ff00aa",
+     "intensity": 0.8,
+     "glow": 0.3,
+     "height": 105
+    },
+    {
+     "shape": "point",
+     "position": [
+      -80.0,
+      975.0
+     ],
+     "radius": 170,
+     "color": "#ff00aa",
+     "intensity": 0.8,
+     "glow": 0.3,
+     "height": 105
+    },
+    {
+     "shape": "point",
+     "position": [
+      -80.0,
+      795.0
+     ],
+     "radius": 170,
+     "color": "#ff00aa",
+     "intensity": 0.8,
+     "glow": 0.3,
+     "height": 105
+    },
+    {
+     "shape": "point",
+     "position": [
+      80.0,
+      1155.0
+     ],
+     "radius": 170,
+     "color": "#ff00aa",
+     "intensity": 0.8,
+     "glow": 0.3,
+     "height": 105
+    },
+    {
+     "shape": "point",
+     "position": [
+      80.0,
+      975.0
+     ],
+     "radius": 170,
+     "color": "#ff00aa",
+     "intensity": 0.8,
+     "glow": 0.3,
+     "height": 105
+    },
+    {
+     "shape": "point",
+     "position": [
+      80.0,
+      795.0
+     ],
+     "radius": 170,
+     "color": "#ff00aa",
+     "intensity": 0.8,
+     "glow": 0.3,
+     "height": 105
     }
    ],
    "components": [
@@ -90969,6 +91041,182 @@
         }
        ],
        "sides": "#e8c27a"
+      },
+      {
+       "layer": 3,
+       "height": 50,
+       "thickness": 50,
+       "solid": false,
+       "cover": false,
+       "sides": "#a8823e",
+       "steps": [
+        {
+         "shape": "circle",
+         "x": -80.0,
+         "y": 1155.0,
+         "radius": 3,
+         "fill": "#e8c27a"
+        },
+        {
+         "shape": "circle",
+         "x": -80.0,
+         "y": 975.0,
+         "radius": 3,
+         "fill": "#e8c27a"
+        },
+        {
+         "shape": "circle",
+         "x": -80.0,
+         "y": 795.0,
+         "radius": 3,
+         "fill": "#e8c27a"
+        }
+       ]
+      },
+      {
+       "layer": 4,
+       "height": 100,
+       "thickness": 14,
+       "solid": false,
+       "cover": false,
+       "sides": "#ff3aa8",
+       "steps": [
+        {
+         "shape": "circle",
+         "x": -80.0,
+         "y": 1155.0,
+         "radius": 9,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -82.0,
+           1153.0
+          ],
+          "inner_radius": 0,
+          "to": [
+           -82.0,
+           1153.0
+          ],
+          "outer_radius": 9,
+          "stops": [
+           [
+            0,
+            "#ffe0f2"
+           ],
+           [
+            0.45,
+            "#ff6ec4"
+           ],
+           [
+            1,
+            "#ff00aa"
+           ]
+          ]
+         },
+         "emits": {
+          "strength": 0.5,
+          "reach": 60,
+          "color": "#ff00aa"
+         }
+        },
+        {
+         "shape": "circle",
+         "x": -80.0,
+         "y": 975.0,
+         "radius": 9,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -82.0,
+           973.0
+          ],
+          "inner_radius": 0,
+          "to": [
+           -82.0,
+           973.0
+          ],
+          "outer_radius": 9,
+          "stops": [
+           [
+            0,
+            "#ffe0f2"
+           ],
+           [
+            0.45,
+            "#ff6ec4"
+           ],
+           [
+            1,
+            "#ff00aa"
+           ]
+          ]
+         },
+         "emits": {
+          "strength": 0.5,
+          "reach": 60,
+          "color": "#ff00aa"
+         }
+        },
+        {
+         "shape": "circle",
+         "x": -80.0,
+         "y": 795.0,
+         "radius": 9,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -82.0,
+           793.0
+          ],
+          "inner_radius": 0,
+          "to": [
+           -82.0,
+           793.0
+          ],
+          "outer_radius": 9,
+          "stops": [
+           [
+            0,
+            "#ffe0f2"
+           ],
+           [
+            0.45,
+            "#ff6ec4"
+           ],
+           [
+            1,
+            "#ff00aa"
+           ]
+          ]
+         },
+         "emits": {
+          "strength": 0.5,
+          "reach": 60,
+          "color": "#ff00aa"
+         }
+        },
+        {
+         "shape": "circle",
+         "x": -80.0,
+         "y": 1155.0,
+         "radius": 4,
+         "fill": "#fff1c2"
+        },
+        {
+         "shape": "circle",
+         "x": -80.0,
+         "y": 975.0,
+         "radius": 4,
+         "fill": "#fff1c2"
+        },
+        {
+         "shape": "circle",
+         "x": -80.0,
+         "y": 795.0,
+         "radius": 4,
+         "fill": "#fff1c2"
+        }
+       ]
       }
      ]
     },
@@ -91312,6 +91560,182 @@
         }
        ],
        "sides": "#e8c27a"
+      },
+      {
+       "layer": 3,
+       "height": 50,
+       "thickness": 50,
+       "solid": false,
+       "cover": false,
+       "sides": "#a8823e",
+       "steps": [
+        {
+         "shape": "circle",
+         "x": 80.0,
+         "y": 1155.0,
+         "radius": 3,
+         "fill": "#e8c27a"
+        },
+        {
+         "shape": "circle",
+         "x": 80.0,
+         "y": 975.0,
+         "radius": 3,
+         "fill": "#e8c27a"
+        },
+        {
+         "shape": "circle",
+         "x": 80.0,
+         "y": 795.0,
+         "radius": 3,
+         "fill": "#e8c27a"
+        }
+       ]
+      },
+      {
+       "layer": 4,
+       "height": 100,
+       "thickness": 14,
+       "solid": false,
+       "cover": false,
+       "sides": "#ff3aa8",
+       "steps": [
+        {
+         "shape": "circle",
+         "x": 80.0,
+         "y": 1155.0,
+         "radius": 9,
+         "fill": {
+          "type": "radial",
+          "from": [
+           78.0,
+           1153.0
+          ],
+          "inner_radius": 0,
+          "to": [
+           78.0,
+           1153.0
+          ],
+          "outer_radius": 9,
+          "stops": [
+           [
+            0,
+            "#ffe0f2"
+           ],
+           [
+            0.45,
+            "#ff6ec4"
+           ],
+           [
+            1,
+            "#ff00aa"
+           ]
+          ]
+         },
+         "emits": {
+          "strength": 0.5,
+          "reach": 60,
+          "color": "#ff00aa"
+         }
+        },
+        {
+         "shape": "circle",
+         "x": 80.0,
+         "y": 975.0,
+         "radius": 9,
+         "fill": {
+          "type": "radial",
+          "from": [
+           78.0,
+           973.0
+          ],
+          "inner_radius": 0,
+          "to": [
+           78.0,
+           973.0
+          ],
+          "outer_radius": 9,
+          "stops": [
+           [
+            0,
+            "#ffe0f2"
+           ],
+           [
+            0.45,
+            "#ff6ec4"
+           ],
+           [
+            1,
+            "#ff00aa"
+           ]
+          ]
+         },
+         "emits": {
+          "strength": 0.5,
+          "reach": 60,
+          "color": "#ff00aa"
+         }
+        },
+        {
+         "shape": "circle",
+         "x": 80.0,
+         "y": 795.0,
+         "radius": 9,
+         "fill": {
+          "type": "radial",
+          "from": [
+           78.0,
+           793.0
+          ],
+          "inner_radius": 0,
+          "to": [
+           78.0,
+           793.0
+          ],
+          "outer_radius": 9,
+          "stops": [
+           [
+            0,
+            "#ffe0f2"
+           ],
+           [
+            0.45,
+            "#ff6ec4"
+           ],
+           [
+            1,
+            "#ff00aa"
+           ]
+          ]
+         },
+         "emits": {
+          "strength": 0.5,
+          "reach": 60,
+          "color": "#ff00aa"
+         }
+        },
+        {
+         "shape": "circle",
+         "x": 80.0,
+         "y": 1155.0,
+         "radius": 4,
+         "fill": "#fff1c2"
+        },
+        {
+         "shape": "circle",
+         "x": 80.0,
+         "y": 975.0,
+         "radius": 4,
+         "fill": "#fff1c2"
+        },
+        {
+         "shape": "circle",
+         "x": 80.0,
+         "y": 795.0,
+         "radius": 4,
+         "fill": "#fff1c2"
+        }
+       ]
       }
      ]
     },
