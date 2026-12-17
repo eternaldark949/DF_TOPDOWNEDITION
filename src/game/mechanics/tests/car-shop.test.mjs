@@ -6,17 +6,19 @@ import { gameEngine } from '../../../engine/game-engine.mjs';
 import { createEngineRegistry } from '../../../engine/directory/index.mjs';
 import { cars } from '../cars.mjs';
 import { carShop, readCarShop } from '../car-shop.mjs';
+import { garage } from '../garage.mjs';
 import { readCast } from '../people.mjs';
 
 const read = name => JSON.parse(readFileSync(new URL(`../../data/libraries/${name}.json`, import.meta.url), 'utf8'));
 
 function shop(money) {
-    const registry = createEngineRegistry({ libraries: ['traffic', 'shops'].map(read) });
+    const registry = createEngineRegistry({ libraries: ['traffic', 'shops', 'driving'].map(read) });
     const engine = new gameEngine({ asset_library: registry, schedule_frame: null, ui: false });
     const fleet = cars({ engine }), said = [];
-    const wallet = { money, spend(n) { if (n > this.money) return false; this.money -= n; return true; } };
-    const torque = carShop({ engine, cars: fleet, wallet, notify: words => said.push(words), car: () => ({ id: 'blackmark', type: 'traffic:lady_blackmark', name: 'Lady Blackmark V1' }) });
-    return { engine, fleet, wallet, torque, said };
+    const wallet = { money, spend(n) { if (n > this.money) return false; this.money -= n; return true; }, earn(n) { this.money += n; } };
+    const mine = garage({ engine });
+    const torque = carShop({ engine, cars: fleet, wallet, garage: mine, notify: words => said.push(words) });
+    return { engine, fleet, wallet, torque, said, mine };
 }
 
 test("Torque Auto's record and its screen are whole, and Torque opens the shop when talked to", () => {
@@ -73,4 +75,38 @@ test('the colour picker mixes any colour, which becomes the part pick at its pri
     assert.equal(fleet.styleOf('blackmark').paint, colour);
     torque.pick('underglow', 'custom'); torque.mix({ hex: 'C2186F' }); torque.cancelColour();
     assert.equal(torque.state().picks.underglow, null, 'Cancel leaves the pick as it was');
+});
+
+test('the showroom sells cars into her garage, a free bay each, and Sell buys them back at the sell rate', () => {
+    const { engine, fleet, wallet, torque, mine } = shop(20000);
+    const record = readCarShop(read('shops').resources.torque_auto);
+    const offers = torque.offers();
+    assert.ok(offers.length > 0 && offers.every(o => o.price === record.car_prices[o.model]), 'every car for sale is priced by car_prices');
+    const bolt = offers.find(o => o.type === 'traffic:sports');
+    assert.equal(torque.buy(bolt.brand_id, bolt.model), 'asking', 'the first tap asks');
+    assert.equal(wallet.money, 20000);
+    const car = torque.buy(bolt.brand_id, bolt.model);
+    assert.equal(car.type, 'traffic:sports'); assert.equal(wallet.money, 20000 - bolt.price);
+    const brand = mine.brands()[bolt.brand_id];
+    assert.equal(fleet.styleOf(car.id, car.type).paint, brand.paints[0], 'a bought car comes in its brand colours');
+    assert.equal(torque.state().car.id, car.id, 'the shop turns to the car just bought');
+    const [placed] = mine.placements(read('driving').resources.garage.map);
+    assert.deepEqual([placed.object, placed.authored_id, placed.data.car_id], [car.type, car.id, car.id]);
+    // As many cars as bays; then the showroom says the court is full.
+    const other = offers.find(o => o.type === 'traffic:sedan');
+    torque.buy(other.brand_id, other.model); torque.buy(other.brand_id, other.model);
+    assert.equal(mine.room, 0);
+    assert.equal(torque.buy(other.brand_id, other.model), null);
+    // Kept in saves; New Game leaves only her first car.
+    const saved = engine.saves.capture();
+    assert.equal(torque.sell(), 'asking');
+    assert.equal(torque.sell(), true);
+    assert.equal(mine.owned().length, 2);
+    assert.equal(wallet.money, 20000 - bolt.price - other.price + Math.floor(other.price * record.sell_rate));
+    engine.saves.restore(saved);
+    assert.equal(mine.owned().length, 3);
+    torque.choose(mine.first.id);
+    assert.equal(torque.sell(), false, 'her first car is never sold');
+    engine.saves.newGame();
+    assert.deepEqual(mine.owned().map(c => c.id), [mine.first.id]);
 });

@@ -1,21 +1,68 @@
 {
  "library_id": "shops",
- "description": "The city's shops as data. `torque_auto` is Torque Auto (classic's auto shop, engine/shops-menus.js and the auto_shop table of its GAME_DB): what a change to her car's paint, headlights or underglow costs, and the swatches offered. Read by src/game/mechanics/car-shop.mjs; Torque at the counter opens it (people.json `opens`).",
+ "description": "The city's shops as data. `torque_auto` is Torque Auto (classic's auto shop, engine/shops-menus.js and the auto_shop table of its GAME_DB): what a change to a car's paint, headlights or underglow costs, the swatches offered, the cars it sells (`car_prices`, PP per model of `traffic:car_brands`: classic's prices) and `sell_rate`, the share of the price paid back for a car sold. Read by src/game/mechanics/car-shop.mjs; Torque at the counter opens it (people.json `opens`).",
  "resources": {
   "torque_auto": {
    "kind": "car_shop",
    "name": "Torque Auto",
    "screen": "car_shop",
-   "prices": {"paint": 75, "headlight": 100, "underglow": 150},
-   "paints": ["#1a1a1a", "#0a0a0a", "#ffffff", "#333333", "#8b0000", "#003366", "#2d5a27", "#4a0e4e", "#d4af37", "#ff4500", "#ff69b4", "#e6e6fa", "#ccccff"],
-   "type_paints": {
-    "traffic:lady_blackmark": ["#050505", "#1a0b1a", "#0b1a1a", "#1a1a0b", "#2b0000"],
-    "traffic:sedan": ["#e6e6fa", "#ccccff", "#c0c0c0", "#cd7f32", "#9370db"],
-    "traffic:sports": ["#e6e6fa", "#ccccff", "#c0c0c0", "#cd7f32", "#9370db"],
-    "traffic:suv": ["#ffffff", "#aaaaaa", "#555555", "#a469ff", "#00f3ff"]
+   "prices": {
+    "paint": 75,
+    "headlight": 100,
+    "underglow": 150
    },
-   "headlights": ["#ffffaa", "#ffffff", "#ccddff", "#ff8800", "#00f3ff", "#ff69b4", "#d4af37", "#ff2244", "#e6e6fa", "#ccccff"],
-   "underglows": [null, "#ffffff", "#ff8800", "#00f3ff", "#ff00aa", "#00ff88", "#d4af37", "#ff2244", "#a469ff", "#ff4500", "#ff69b4", "#e6e6fa", "#ccccff"]
+   "paints": [
+    "#1a1a1a",
+    "#0a0a0a",
+    "#ffffff",
+    "#333333",
+    "#8b0000",
+    "#003366",
+    "#2d5a27",
+    "#4a0e4e",
+    "#d4af37",
+    "#ff4500",
+    "#ff69b4",
+    "#e6e6fa",
+    "#ccccff"
+   ],
+   "headlights": [
+    "#ffffaa",
+    "#ffffff",
+    "#ccddff",
+    "#ff8800",
+    "#00f3ff",
+    "#ff69b4",
+    "#d4af37",
+    "#ff2244",
+    "#e6e6fa",
+    "#ccccff"
+   ],
+   "underglows": [
+    null,
+    "#ffffff",
+    "#ff8800",
+    "#00f3ff",
+    "#ff00aa",
+    "#00ff88",
+    "#d4af37",
+    "#ff2244",
+    "#a469ff",
+    "#ff4500",
+    "#ff69b4",
+    "#e6e6fa",
+    "#ccccff"
+   ],
+   "sell_rate": 0.4,
+   "car_prices": {
+    "lady_blackmark_v1": 15000,
+    "zenxera_stratos": 3000,
+    "zenxera_apex": 4500,
+    "zenxera_bolt": 6000,
+    "gelfash_commuter": 1200,
+    "gelfash_ranger": 1800,
+    "gelfash_sprint": 2500
+   }
   }
  }
 }

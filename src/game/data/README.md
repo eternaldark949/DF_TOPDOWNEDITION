@@ -402,7 +402,10 @@ are the source; edit them, not the classic data.
   as items) and its NEU.ME wardrobe (`phone.neume`: tabs and cards filled from `{wardrobe.tabs}` and `{wardrobe.cards}`, each card's
   swatch read into its style and the worn ones `active`), Torque Auto's `car_shop` (her car itself, `{car_shop.picture}`, drawn by
   the preview in what is picked, three rows of swatches from `{car_shop.paints}`, `{car_shop.underglows}` and
-  `{car_shop.headlights}` sending `car_shop_pick`, each row ending in a `+` that opens the colour picker, and Apply and Revert, every button at least 34 px for a thumb; it pauses the game. The picker (`picker`, under `{colour_picker}`) is a floating window moved by its grip, warm black with a dark champagne bronze edge, as ETERNAL chose: a shade square and a hue strip (`pad` items), the old colour beside the new and its hex, the colours used lately, and Use this colour and Cancel); and the classic's three fonts (Anthropology,
+  `{car_shop.headlights}` sending `car_shop_pick`, tabs (Customize and Showroom, `car_shop_tab`), a chip for each of her cars
+  (`{car_shop.cars}`, `car_shop_car`, shown when she owns more than one), the showroom's cards (`{car_shop.showroom}`: the car drawn in
+  its brand's colours, its price, Buy sending `car_shop_buy` and asking "Sure?" before it buys), Sell for a bought car (`car_shop_sell`,
+  asking the same), each row ending in a `+` that opens the colour picker, and Apply and Revert, every button at least 34 px for a thumb; it pauses the game. The picker (`picker`, under `{colour_picker}`) is a floating window moved by its grip, warm black with a dark champagne bronze edge, as ETERNAL chose: a shade square and a hue strip (`pad` items), the old colour beside the new and its hex, the colours used lately, and Use this colour and Cancel); and the classic's three fonts (Anthropology,
   Feminine, Brooklyn, from `assets/fonts/`), and its `film_grain` (a fifth strong: classic's own 192-pixel tile,
   `assets/images/film-grain.png`, one CSS pixel a grain pixel, jumped through classic's twelve `offsets` in 0.84 s), switched by the settings' Film Grain toggle (`options.film_grain`). The settings' Finisher slider (`options.finisher`: Full, Subtle, Off) is read by `src/game/mechanics/finisher.mjs`. The pause menu's Inventory equips and unequips a weapon (the
   item's `active` is `{item.equipped}`), its Map opens `pause.map` and the phone's UMaps (classic's 🗺️ on a gold-edged tile, before NEU.ME, as classic ordered them) `phone.maps` (both `map-ui.json`). The HUD has the
@@ -460,7 +463,11 @@ are the source; edit them, not the classic data.
   values, the headlamps' glow too; `underglow`, an `area` light the size of the car plus a margin, in `$underglow` at `$underglow_strength`
   and `$underglow_glow`, which the base `car` sets to 0, so no car has one until it is styled); `car_style` (`kind: car_style`) says how
   a car's own style (cars.mjs `restyle`) becomes look values: `paint_hi` and `paint_lo` shaded `shade.hi` lighter and `shade.lo` darker
-  from its paint, and an underglow lit at `underglow_strength` 0.5 with `underglow_glow` 0.55;
+  from its paint, and an underglow lit at `underglow_strength` 0.85 with `underglow_glow` 0.9;
+  `car_brands` (`kind: car_brands`, read by garage.mjs) is classic's three makers (vehicles.json): each brand's `name`, the `paints`
+  its cars come in (the first is how a new one is delivered), its `headlight` and `underglow` (`null`: none; Gelfash's), and its
+  `models` by id, each `{name, type}` (the car type that draws it): Lady's Blackmark V1 (`lady_blackmark`), Zenxera's Stratos, Apex and
+  Bolt, Gelfash's Commuter, Ranger and Sprint (sedan, suv, sports). Classic's trucks and the Blackmark V3 wait for their own drawings;
   their bodies are `cover: true`, so at night a car hides the lit road markings under it. And the junctions' lights as the
   classic drew them, in its colours: `signal_head` (a housing on the kerb, its green, amber and red lamps lit by the
   properties `go`, `amber` and `red`), `stop_bar` (across the way in) and `walk_strip` (along each kerb of a crossing:
@@ -503,8 +510,10 @@ are the source; edit them, not the classic data.
   (dancing a dance of `dances:moves`, leaning at the rail, laughing and nodding in a booth, polishing), the staff's suits.
 - `libraries/shops.json`: the city's shops. `torque_auto` (`kind: car_shop`, read by `src/game/mechanics/car-shop.mjs`) is Torque Auto, after
   classic's auto shop: `name`, `screen` (the UI screen that shows it, `car_shop` in screens.json), `prices` per change (`paint` 75,
-  `headlight` 100, `underglow` 150 PP, classic's), and the swatches offered: `paints` (classic's), `type_paints` (offered first for a car of
-  that type: classic's brand colours, the Lady's for her Blackmark), `headlights`, and `underglows` (`null` is none).
+  `headlight` 100, `underglow` 150 PP, classic's), and the swatches offered: `paints` (classic's; a car's own brand colours, from
+  `traffic:car_brands`, are offered before them), `headlights`, and `underglows` (`null` is none); `car_prices`, the showroom's cars by
+  model id (classic's prices: Lady 15000, Zenxera 3000, 4500, 6000, Gelfash 1200, 1800, 2500 PP), and `sell_rate` 0.4 (classic's: a car
+  sells back for that share of its price).
 - `libraries/people.json`: the game's named people, read by `src/game/mechanics/people.mjs`. `cast` (`kind: cast`): each person by id
   (snake_case of their classic name; ids are kept in saves and scenes, never rename one): `name`, `colour` (classic's speaker colour),
   `temperament` (the mood a line falls back on, classic's CHARACTER_TEMPERAMENT, else `neutral`), `talk` (true for classic's talkers:
@@ -556,10 +565,13 @@ are the source; edit them, not the classic data.
   `reverse_below` 30 (under this speed down is reverse, not brake), `reverse_lock` 0.6 (backing up the wheel turns this
   share as far, classic's REVERSE_STEER_FACTOR); backing up, the stick points where the tail should go. `camera`: `wheel_zoom` 0.5 of the zoom at the
   wheel, `lead` 0.4 s of the car's velocity ahead, eased over `lead_ease` 0.7 s (classic's 700 ms), and at speed down
-  by `zoom_span` 0.25 to no less than `zoom_floor` 0.75 (classic's CAM_ZOOM). `own_car_type`: its type (`traffic:lady_blackmark`), for a screen that shows it while it stands on another map (Torque Auto). `own_car`: her car's id (`blackmark`, cars.mjs): the car is a placement on its map like the parked
+  by `zoom_span` 0.25 to no less than `zoom_floor` 0.75 (classic's CAM_ZOOM). `own_car`: her car's id (`blackmark`, cars.mjs): the car is a placement on its map like the parked
   ones (`maps/sdc.json`: `traffic:lady_blackmark` in her bay, 949, the middle of the three in the Silver Queen's motor court
   (classic's `parking_spot`), nose to the wing's wall, `authored_id`
   and `data.car_id` `blackmark`, `data.permanent` true, its `data.label` shown in the prompt).
+  `garage` (`kind: garage`, read by garage.mjs): her cars, after classic's PlayerGarage: `first` (`{id, brand, model}`: her Blackmark,
+  never sold; its id is `own_car`'s), `map` (`sdc`) and `bays` (`[{at, rotation}]`: the motor court's two GUEST bays either side of
+  hers, nose to the wing's wall as hers is): a car she buys stands in a free bay, so she owns at most three.
   `handling` also carries the two-axle tyres: `tyre_model` `two_axle`, `front_grip` and `rear_grip` 1,
   `cornering_stiffness` 18, `max_lateral_acceleration` 1600 (classic's driven car held far more; 800 turned in about a
   quarter as far as classic in the first half second), `grip_lock` 1.5 (at speed the wheel turns no further than 1.5 times the

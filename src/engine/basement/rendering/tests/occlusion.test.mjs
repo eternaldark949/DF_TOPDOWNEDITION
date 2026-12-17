@@ -21,6 +21,16 @@ test('a thing wholly lower never hides one above it; a line with the eye on one 
  assert.equal(canHide(west,east),false);assert.equal(canHide(east,west),false);
 });
 
+test('a paved court a sliver above a car\'s foot never hides the car stamped whole on it',()=>{
+ // (the motor court's paving, its top 1 unit up, under a car whose one stamped solid starts at its tyres' foot)
+ const court=solid([[[-200,-200],[200,-200],[200,200],[-200,200]]],1,1,[-200,-200,200,200]),car=solid([[[-100,-40],[100,-40],[100,40],[-100,40]]],0,87,[-100,-60,100,40]);
+ assert.equal(canHide(court,car),false);assert.equal(canHide(car,court),true);
+ assert.deepEqual(occlusionOrder([{n:'car',solid:car},{n:'court',solid:court}]).map(i=>i.n),['court','car']);
+ // an awning well above a figure's foot still can
+ const awning=solid([[[-20,-20],[20,-20],[20,20],[-20,20]]],50,51,[-20,-60,20,20]),figure=solid([[[-5,-5],[5,-5],[5,5],[-5,5]]],0,90,[-5,-80,5,5]);
+ assert.equal(canHide(awning,figure),true);
+});
+
 test('occlusionOrder keeps the order given except where one can hide another; a shared solid moves as one',()=>{
  const wall=solid([[[-50,0],[50,0]]],22,126,[-60,-80,60,2]),rail=solid([[[-10,5],[10,5],[10,10],[-10,10]]],20,26,[-11,-10,11,12]);
  const items=[{n:'rail a',solid:rail},{n:'rail b',solid:rail},{n:'loose'},{n:'wall',solid:wall}];

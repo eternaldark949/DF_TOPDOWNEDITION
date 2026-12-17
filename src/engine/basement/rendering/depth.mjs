@@ -55,7 +55,11 @@ export function depthBatches(items,{lookback=64}={}){
 // a piece wholly lower than another never hides it (every sight line comes down from above), and a piece on
 // the far side of a line from the other, with the eye on the other's side, never hides it either (the eye's
 // sight lines to the near one never cross the line). Everything else keeps the order it was given.
-const EPS_Z=1e-6,EPS_XY=.01;
+const EPS_Z=1e-6,EPS_XY=.01,THIN_Z=2;
+// A piece whose top is within THIN_Z world units of another's foot (a paved court, a mat), where the other rises
+// higher, never hides it either: at most that sliver of the other's foot is under its top, and a car stamped whole
+// (one solid from its tyres' foot up) would otherwise go under the whole court.
+const plateUnder=(a,b)=>a.z1<=b.z0+THIN_Z&&b.z1>a.z1+EPS_Z;
 // Whether `a` (one convex footprint) is held off `b` by a line with the eye on b's side.
 function heldOff(a,b,eye){
     for(const p of [a,b])for(let i=0;i<p.length;i++){
@@ -76,7 +80,7 @@ function heldOff(a,b,eye){
 }
 /** Whether solid `a` can hide any of solid `b` from an eye above `a.eye` (false only when it is proved it cannot). */
 export function canHide(a,b){
-    if(a.z1<=b.z0+EPS_Z)return false;
+    if(a.z1<=b.z0+EPS_Z||plateUnder(a,b))return false;
     if(!a.hulls.length||!b.hulls.length)return true;
     for(const p of a.hulls)for(const q of b.hulls)if(!heldOff(p,q,a.eye))return true;
     return false;
@@ -132,7 +136,7 @@ function heldOffSeen(p,q,eye){
     return false;
 }
 function canHideSeen(a,b,ha,hb){
-    if(a.z1<=b.z0+EPS_Z)return false;
+    if(a.z1<=b.z0+EPS_Z||plateUnder(a,b))return false;
     if(!ha.length||!hb.length)return true;
     for(const p of ha)for(const q of hb)if(!heldOffSeen(p,q,a.eye))return true;
     return false;

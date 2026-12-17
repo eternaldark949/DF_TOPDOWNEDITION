@@ -1,9 +1,12 @@
-// A CAR SHOP: Torque Auto's paint, headlights and underglow for her car, as classic's auto shop sold them
+// A CAR SHOP: Torque Auto's cars, paint, headlights and underglow, as classic's auto shop sold them
 // (engine/shops-menus.js), on the engine's UI. Everything it offers is a `car_shop` record (shops.json): the prices,
-// the swatches, and the screen that shows it. The car is a car of `cars.mjs`, under its id; what she buys is that car's
-// style (`cars.restyle`), kept by its id, put on it wherever it stands, and saved.
+// the swatches, the cars and the screen that shows it. Her cars are her garage's (garage.mjs), each a car of `cars.mjs`
+// under its id; what she buys for one is that car's style (`cars.restyle`), kept by its id, put on it wherever it
+// stands, and saved.
 //
-//   picking   the car's own paint and headlights as its type comes are offered first, then the record's swatches.
+//   her cars  the screen's chips pick which of her cars is worked on (`car_shop_car` {id}); her first is picked first.
+//   picking   the car's own paint and headlights as its type comes are offered first, then its brand's colours
+//             (`car_brands`), then the record's swatches.
 //             A swatch is free to try: the screen's car shows it at once. Each part changed from the car's own costs
 //             its price; Apply pays for them all at once, if she has the money, and Revert puts the picks back.
 //   screen    the record's `screen` is the UI screen (screens.json) that shows it. Opening it shows her car as it is
@@ -13,6 +16,10 @@
 //             'custom'): a shade square and a hue strip (UI pads), the colour as hex (typed too), the colours used
 //             lately; "Use this colour" makes it the part's pick, priced as any other. Its values are under
 //             `colour_picker`; it sends `colour_use` and `colour_cancel`, and is moved by its grip.
+//   showroom  the record's `car_prices` (model id -> price) are the cars for sale, each drawn in its brand's first
+//             paint. Buy (`car_shop_buy` {brand, model}) asks once ("Sure?") and buys on the second tap, if she has the
+//             money and her garage a free bay; the car comes in its brand's colours. Sell (`car_shop_sell`) does the
+//             same for the car picked (never her first), for its price times the record's `sell_rate`.
 //   picture   with `picture(type, values)` (a data URL of the car drawn in those look values) the screen shows
 //             the car itself, in what is picked, as `car_shop.picture`.
 
@@ -29,7 +36,8 @@ export function readCarShop(record, where = 'car_shop') {
         for (const c of list) if (!(none && c === null) && !(typeof c === 'string' && COLOUR.test(c))) throw new TypeError(`${where}.${name} holds '#rrggbb' colours${none ? ' or null' : ''}`);
     };
     colours(record.paints, 'paints'); colours(record.headlights, 'headlights'); colours(record.underglows, 'underglows', true);
-    for (const [type, list] of Object.entries(record.type_paints ?? {})) colours(list, `type_paints.${type}`);
+    for (const [model, price] of Object.entries(record.car_prices ?? {})) if (!(Number.isFinite(price) && price > 0)) throw new TypeError(`${where}.car_prices.${model} is a price`);
+    if (record.car_prices && !(record.sell_rate >= 0 && record.sell_rate <= 1)) throw new TypeError(`${where}.sell_rate is a share from 0 to 1`);
     return record;
 }
 
@@ -48,19 +56,27 @@ export function hexToHsv(hex) {
 }
 
 /**
- * The car shop `shop` (a `car_shop` record id) on `engine`'s UI, for the car `car()` gives (`{id, type, name}`: her own),
- * paid from `wallet` (`{money, spend(n)}`: the player's state). `cars` is the world's cars (cars.mjs); `notify(words)`
- * says what happened; `picture(type, values)`, when given, draws the car for the screen. Returns `{open(), pick(part,
- * color), custom(part), mix({hue, shade, hex}), useColour(), apply(), revert(), state()}`.
+ * The car shop `shop` (a `car_shop` record id) on `engine`'s UI, for the cars of `garage` (garage.mjs), paid from and
+ * into `wallet` (`{money, spend(n), earn(n)}`: the player's state). `cars` is the world's cars (cars.mjs);
+ * `notify(words)` says what happened; `picture(type, values)`, when given, draws the cars for the screen. Returns
+ * `{open(), choose(id), pick(part, color), custom(part), mix({hue, shade, hex}), useColour(), apply(), revert(),
+ * tab(name), offers(), buy(brand, model), sell(), state()}`.
  */
-export function carShop({ engine, cars, wallet, car, shop = 'shops:torque_auto', notify = () => {}, picture = null }) {
+export function carShop({ engine, cars, wallet, garage, shop = 'shops:torque_auto', notify = () => {}, picture = null }) {
     const ui = engine.ui, record = readCarShop(engine.directory.assets.getResource(shop), shop);
-    let was = null, picks = null, which = null, swatches = null, mixing = null, drawn = null;
-    const recent = [];
+    let was = null, picks = null, which = null, swatches = null, mixing = null, drawn = null, chosen = null, tabNow = 'custom', asking = null;
+    const recent = [], pictures = new Map();
+    const brandOf = car => garage.brands()[car?.brand] ?? null;
+    /** The colours a brand's cars come in, as a style. */
+    const brandStyle = brand => ({ paint: brand.paints[0], headlight: brand.headlight, underglow: brand.underglow ?? null });
+    const priceOf = car => record.car_prices?.[car.model] ?? 0;
+    const sellPrice = car => Math.floor(priceOf(car) * (record.sell_rate ?? 0));
     // (the car's own colours as its type comes are offered first, so a car can always go back to them)
     const own = part => { const v = which.type ? engine.directory.assets.resolveTemplate(which.type).look?.values?.[part] : null; return typeof v === 'string' ? [v] : []; };
     const unique = list => [...new Set(list.map(c => c.toLowerCase()))];
-    const lists = { paint: () => unique([...own('paint'), ...(record.type_paints?.[which.type] ?? []), ...record.paints]), headlight: () => unique([...own('headlight'), ...record.headlights]), underglow: () => record.underglows };
+    const brand = () => brandOf(which);
+    const lists = { paint: () => unique([...own('paint'), ...(brand()?.paints ?? []), ...record.paints]), headlight: () => unique([...own('headlight'), ...(brand() ? [brand().headlight] : []), ...record.headlights]),
+        underglow: () => [null, ...unique([...(brand()?.underglow ? [brand().underglow] : []), ...record.underglows.filter(Boolean)])] };
     const offered = (part, value) => lists[part]().some(c => same(c, value));
 
     /** What is picked against what the car has: each changed part, and what they cost together. */
@@ -85,6 +101,7 @@ export function carShop({ engine, cars, wallet, car, shop = 'shops:torque_auto',
         const plus = part => { const mine = picks[part] && !offered(part, picks[part]) ? picks[part] : null;
             return { part, color: 'custom', none: false, on: !!mine, text: mine ? '' : '+', plus: true,
                 swatch: mine ?? 'conic-gradient(from 0deg, #ff3b3b, #ffd23b, #4bff6a, #3bd8ff, #5b5bff, #ff3bd8, #ff3b3b)', glow: mine && part !== 'paint' ? `0 0 7px ${mine}` : 'none' }; };
+        const owned = garage.owned();
         const key = picture && JSON.stringify([which.type, picks]);
         if (key && key !== drawn?.key) drawn = { key, url: picture(which.type, cars.valuesOf(Object.fromEntries(PARTS.filter(p => picks[p] !== undefined && (p === 'underglow' || picks[p])).map(p => [p, picks[p]])))) };
         ui.setValue('car_shop', {
@@ -96,7 +113,14 @@ export function carShop({ engine, cars, wallet, car, shop = 'shops:torque_auto',
             paint_changed: s.changed.includes('paint'), headlight_changed: s.changed.includes('headlight'), underglow_changed: s.changed.includes('underglow'),
             changed: s.changed.length > 0, afford: s.afford,
             apply: `Apply ${s.changed.length} change${s.changed.length === 1 ? '' : 's'} · ${s.cost} PP`,
-            hint: s.changed.length ? (s.afford ? '' : `Not enough PP: ${s.cost} needed.`) : 'Tap a colour to try it on.'
+            hint: s.changed.length ? (s.afford ? '' : `Not enough PP: ${s.cost} needed.`) : 'Tap a colour to try it on.',
+            tab_custom: tabNow === 'custom', tab_showroom: tabNow === 'showroom',
+            cars: owned.map(car => ({ id: car.id, text: car.name, on: car.id === which.id })), switching: tabNow === 'custom' && owned.length > 1,
+            can_sell: !which.first && priceOf(which) > 0, selling: asking === `sell:${which.id}`,
+            sell: asking === `sell:${which.id}` ? `Sure? Sell · +${sellPrice(which)} PP` : `Sell · ${sellPrice(which)} PP`,
+            room: garage.room ? `Room in the motor court for ${garage.room} more car${garage.room === 1 ? '' : 's'}.` : 'The motor court is full: sell a car to make room.',
+            showroom: tabNow === 'showroom' ? offers().map(offer => { const key = `buy:${offer.brand_id}:${offer.model}`;
+                return { ...offer, asking: asking === key, can: garage.room > 0 && wallet.money >= offer.price, button: asking === key ? 'Sure?' : 'Buy' }; }) : []
         });
         // (the swatches stay the same lists while the shop is open, marked in place, so the UI keeps them as they are)
         if (!swatches) swatches = Object.fromEntries(PARTS.map(part => [part, [...lists[part]().map(c => swatch(part, c)), plus(part)]]));
@@ -104,14 +128,57 @@ export function carShop({ engine, cars, wallet, car, shop = 'shops:torque_auto',
         ui.setValue('car_shop.paints', swatches.paint); ui.setValue('car_shop.headlights', swatches.headlight); ui.setValue('car_shop.underglows', swatches.underglow);
         showPicker();
     }
-    /** Starts on her car as it is now. */
+    /** Starts on her car (the one chosen, else her first) as it is now. */
     function open() {
-        which = car(); if (!which?.id) throw new TypeError('carShop: no car to work on');
-        was = cars.styleOf(which.id, which.type); picks = { ...was }; swatches = null; mixing = null;
+        const owned = garage.owned();
+        which = owned.find(car => car.id === chosen) ?? owned[0]; chosen = which.id;
+        was = cars.styleOf(which.id, which.type); picks = { ...was }; swatches = null; mixing = null; asking = null;
         show();
+    }
+    /** Works on her car `id` instead (what was picked and not paid for is dropped). */
+    function choose(id) { if (!garage.owned().some(car => car.id === id)) return false; chosen = id; open(); return true; }
+    /** Shows the `custom` (her car's colours) or `showroom` (cars for sale) side. */
+    function tab(name) { if (!picks) open(); if (name !== 'custom' && name !== 'showroom') throw new TypeError(`carShop: tab ${name} is custom or showroom`); tabNow = name; asking = null; mixing = null; show(); }
+    /** The cars for sale: `{brand_id, brand, model, name, type, price, picture}`. */
+    function offers() {
+        const brands = garage.brands(), list = [];
+        for (const [model, price] of Object.entries(record.car_prices ?? {})) for (const [brand_id, brand] of Object.entries(brands)) {
+            const m = brand.models?.[model]; if (!m) continue;
+            if (picture && !pictures.has(model)) pictures.set(model, picture(m.type, cars.valuesOf(brandStyle(brand))));
+            list.push({ brand_id, brand: brand.name, model, name: m.name, type: m.type, price, picture: pictures.get(model) ?? '' });
+        }
+        return list;
+    }
+    /** Buys `brand`'s `model` on the second call in a row (the first asks). Returns the new car's entry, 'asking', or null. */
+    function buy(brand, model) {
+        if (!picks) open();
+        const offer = offers().find(o => o.brand_id === brand && o.model === model); if (!offer) throw new TypeError(`carShop: ${record.name} sells no ${brand} ${model}`);
+        const key = `buy:${brand}:${model}`;
+        if (!garage.room) { notify('THE MOTOR COURT IS FULL.'); asking = null; show(); return null; }
+        if (wallet.money < offer.price) { notify(`NOT ENOUGH PERSONICS (${offer.price} PP NEEDED).`); asking = null; show(); return null; }
+        if (asking !== key) { asking = key; show(); return 'asking'; }
+        asking = null;
+        if (!wallet.spend(offer.price)) { show(); return null; }
+        const car = garage.buy(brand, model);
+        cars.restyle(car.id, brandStyle(garage.brands()[brand]));
+        notify(`BOUGHT: ${car.name.toUpperCase()} · ${offer.price} PP. IT WAITS IN THE MOTOR COURT.`);
+        chosen = car.id; tabNow = 'custom'; open();
+        return car;
+    }
+    /** Sells the car picked (never her first) on the second call in a row (the first asks). Returns true, 'asking' or false. */
+    function sell() {
+        if (!picks) open();
+        if (which.first || !(priceOf(which) > 0)) return false;
+        const key = `sell:${which.id}`;
+        if (asking !== key) { asking = key; show(); return 'asking'; }
+        const money = sellPrice(which), name = which.name;
+        asking = null; garage.sell(which.id); wallet.earn(money);
+        notify(`SOLD: ${name.toUpperCase()} · +${money} PP`);
+        chosen = null; open(); return true;
     }
     function pick(part, color) {
         if (!picks) open();
+        asking = null;
         if (!PARTS.includes(part)) throw new TypeError(`carShop: ${part} is paint, headlight or underglow`);
         if (color === 'custom') return custom(part);
         const value = color === '' || color === null ? null : color;
@@ -156,7 +223,11 @@ export function carShop({ engine, cars, wallet, car, shop = 'shops:torque_auto',
     if (ui) {
         ui.setValue('colour_picker', { open: false });
         ui.on('open', ({ screen }) => { if (screen === record.screen) open(); });
-        ui.on('close', ({ screen }) => { if (screen === record.screen) { picks = was = swatches = mixing = null; ui.setValue('colour_picker.open', false); } });
+        ui.on('close', ({ screen }) => { if (screen === record.screen) { picks = was = swatches = mixing = asking = null; tabNow = 'custom'; ui.setValue('colour_picker.open', false); } });
+        ui.on('car_shop_car', ({ data }) => choose(data?.id));
+        ui.on('car_shop_tab', ({ data }) => tab(data?.tab));
+        ui.on('car_shop_buy', ({ data }) => buy(data?.brand, data?.model));
+        ui.on('car_shop_sell', sell);
         ui.on('car_shop_pick', ({ data }) => pick(data?.part, data?.color));
         ui.on('car_shop_apply', apply);
         ui.on('car_shop_revert', revert);
@@ -170,5 +241,5 @@ export function carShop({ engine, cars, wallet, car, shop = 'shops:torque_auto',
             else if (path === 'colour_picker.hex_typed') mix({ hex: value });
         });
     }
-    return { open, pick, custom, mix, useColour, cancelColour, apply, revert, state, get screen() { return record.screen; } };
+    return { open, choose, pick, custom, mix, useColour, cancelColour, apply, revert, tab, offers, buy, sell, state, get screen() { return record.screen; } };
 }

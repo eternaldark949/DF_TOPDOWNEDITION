@@ -31,6 +31,7 @@ import { driving } from '../../src/game/mechanics/driving.mjs';
 import { landmarkView } from '../../src/game/mechanics/landmark-view.mjs';
 import { cars } from '../../src/game/mechanics/cars.mjs';
 import { carShop } from '../../src/game/mechanics/car-shop.mjs';
+import { garage as herGarage } from '../../src/game/mechanics/garage.mjs';
 import { carPicture } from './car-picture.mjs';
 import { tyreSpray } from '../../src/game/mechanics/spray.mjs';
 import { previewCrew } from './crew.mjs';
@@ -219,6 +220,9 @@ export async function bootPreview({ libraries, hud }) {
     // Her driving (driving.mjs): E or USE beside a car gets her in, the stick or keys drive, Space or HAND BRAKE locks the rear.
     // Every car under one id (cars.mjs): her own is the car with her `own_car` id, on its map like the rest.
     const fleet = cars({ engine }); globalThis.previewCars = fleet;
+    // Her garage (garage.mjs): her Blackmark and the cars she buys, parked in the motor court's guest bays (each map's
+    // definition gets its bought cars as placements).
+    const myCars = herGarage({ engine }); globalThis.previewGarage = myCars;
     const drive = driving({ engine, entity: person.entity, agents: () => engine.active_level?.agents ?? null, cars: fleet });
     // Near a big landmark the camera draws back so it and its sign fit (each building's `camera_out`).
     const landmarks = landmarkView({ engine, entity: person.entity }); let landmarkZoom = 1;
@@ -243,12 +247,11 @@ export async function bootPreview({ libraries, hud }) {
     // A venue's crowd (crowds.mjs): the club's, the café's and the lobby's guests and staff, as many as the Crowds setting asks.
     globalThis.previewCrowds = crowds({ engine, folk, setting: () => engine.ui.getValue('options.crowds') ?? 'low' });
     folk.on('talk', ({ actor }) => { actor.face(person.entity).lookAt(person.entity); if (actor.record.opens) ui.open(actor.record.opens); else loot.notify(actor.record.name.toUpperCase()); });
-    // Torque Auto (car-shop.mjs): talking to Torque opens his shop, where her own car's paint, headlights and underglow
-    // are tried on free and paid for on Apply; the car wears them wherever it stands (cars.mjs keeps them by its id).
+    // Torque Auto (car-shop.mjs): talking to Torque opens his shop, where her cars' paint, headlights and underglow
+    // are tried on free and paid for on Apply; a car wears them wherever it stands (cars.mjs keeps them by its id).
     // The shop shows the car itself in what is picked (car-picture.mjs), and its + swatches open the colour picker.
-    const ownCar = registry.getResource('driving:drive');
-    globalThis.previewShop = carShop({ engine, cars: fleet, wallet: player, notify: words => loot.notify(words), picture: carPicture(registry),
-        car: () => ({ id: ownCar.own_car, type: ownCar.own_car_type, name: registry.resolveTemplate(ownCar.own_car_type).data?.label }) });
+    // Its showroom sells cars into her garage (garage.mjs), parked in the motor court's guest bays.
+    globalThis.previewShop = carShop({ engine, cars: fleet, wallet: player, garage: myCars, notify: words => loot.notify(words), picture: carPicture(registry) });
     const talkTo = () => { const who = folk.talkable(person.entity); if (who) folk.talk(who); return !!who; };
     drive.on('entered', () => { dances.stop(person, { fade: 0 }); dances.open(false); });
     ui.on('dance', ({ data }) => { if (data?.id && !engine.paused && !drive.driving) { dances.toggle(person, data.id); } });
@@ -359,7 +362,9 @@ export async function bootPreview({ libraries, hud }) {
 
     class mapPlace extends mapLevel {
         mapDefinition({ assets }) {
-            return { definition: mapDefinition(assets, `${this.level_id}:map`), map_options: { door_kinds: doorKindsOf(assets), make_object: (record, at, overrides) => objectPacket(assets, record, at, overrides) } };
+            const definition = mapDefinition(assets, `${this.level_id}:map`);
+            definition.placements = [...(definition.placements ?? []), ...myCars.placements(this.level_id)];
+            return { definition, map_options: { door_kinds: doorKindsOf(assets), make_object: (record, at, overrides) => objectPacket(assets, record, at, overrides) } };
         }
         // The footsteps setting quiets every step.
         footstepVolume(context, entity) { return ui.getValue('options.footsteps') === false ? 0 : super.footstepVolume(context, entity); }
