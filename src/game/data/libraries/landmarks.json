@@ -122,7 +122,8 @@
     "use": "silver_queen_colours"
    },
    "data": {
-    "label": "Silver Queen Apts"
+    "label": "Silver Queen Apts",
+    "camera_out": {"zoom": 0.55, "reach": 1500, "fade": 1000}
    },
    "blocks_light": true,
    "lights": [
@@ -81267,7 +81268,8 @@
    "extends": "engine:building",
    "blocks_light": true,
    "data": {
-    "label": "Moon City Nightclub"
+    "label": "Moon City Nightclub",
+    "camera_out": {"zoom": 0.6, "reach": 1300, "fade": 900}
    },
    "lights": [
     {
