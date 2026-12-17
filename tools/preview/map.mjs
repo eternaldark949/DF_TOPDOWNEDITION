@@ -20,11 +20,14 @@ function trace(ctx, points, close = false) {
 
 function streetNames(ctx, streets, screen, w, h) {
     const drawn = [];
-    ctx.font = '600 10px Georgia, serif';
+    // The menus' Feminine face (ETERNAL's pick), a little spaced; it is fine-lined, so its dark rim is thinner than
+    // Georgia's was, or the rim swallows the letters.
+    ctx.font = "12px Feminine, Georgia, serif";
+    ctx.letterSpacing = '1px';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.strokeStyle = PALETTE.ground;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2;
     ctx.lineJoin = 'round';
     ctx.fillStyle = '#ffe0a5';
     for (const { name, at, angle } of streets) {
@@ -45,6 +48,7 @@ function streetNames(ctx, streets, screen, w, h) {
     }
     ctx.textAlign = 'start';
     ctx.textBaseline = 'alphabetic';
+    ctx.letterSpacing = '0px';
 }
 
 function symbol(ctx, kind, [x, y], angle = 0, scale = 1) {
@@ -321,6 +325,8 @@ export function mountMap({ engine, guidance, player }) {
             // The phone's map opens on her, as classic's UMaps did ("You are here"); the golden map on the whole map.
             if (screen === 'phone.maps') { camera.at = [...player.position]; camera.zoom = clamp(Math.max(...guidance.map(viewed).size) / 3000, 1, 12); }
             full = canvas(node(screen, 'map_canvas'), 'Map. Tap to set a destination.');
+            // The street names' face may still be loading on the first open: draw again once it is in.
+            globalThis.document?.fonts?.load('11px Feminine').then(() => { dirty = true; });
             // Each Filter row wears its mark's icon.
             for (const mark of marks) {
                 const row = node(screen, `filter_${mark.filter}`);
