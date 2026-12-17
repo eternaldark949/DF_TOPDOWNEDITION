@@ -15,7 +15,7 @@ Demoness) and the Gatling Gunner the `ganger`. A piece several records hold insi
 `shop_window`, `shop_door`, `shop_sign` and `shop_bands`; the garments' shared parts (the hairs' `hair_scalp`, the
 tops' shoulders, upper arms, forearms and torso layer, the skirts', gowns' and trousers' pelvis, thighs and shins, the
 skirts' cloth and hem, the shoes' feet); two landmarks' colours shared with their grounds; the tables' service and
-couches' sheen; the save screens' card label. Code never asks a record's name what it is: it reads a field
+couches' sheen; the save screens' card label; the city's street rows (`sdc:street_row_pick`, the buildings a row may pick, was copied into all 216 rows) and each street building's looks (`arcade_looks`, `bakery_looks`, ...). Code never asks a record's name what it is: it reads a field
 (`boss_when_last`, `no_execute`, `body`, `body_scale`, `tags`, `light_group`, `player:start`'s `map`).
 `tests/one-base.test.mjs` holds it: no block of 240 bytes or more in two records, no id twice in a library, one
 record written whole per enemy brain, every lamp's light a part, and no record id, map id or id prefix compared in
