@@ -32,6 +32,7 @@ import { landmarkView } from '../../src/game/mechanics/landmark-view.mjs';
 import { cars } from '../../src/game/mechanics/cars.mjs';
 import { carShop } from '../../src/game/mechanics/car-shop.mjs';
 import { garage as herGarage } from '../../src/game/mechanics/garage.mjs';
+import { carMe } from '../../src/game/mechanics/car-me.mjs';
 import { carPicture } from './car-picture.mjs';
 import { tyreSpray } from '../../src/game/mechanics/spray.mjs';
 import { previewCrew } from './crew.mjs';
@@ -251,7 +252,11 @@ export async function bootPreview({ libraries, hud }) {
     // are tried on free and paid for on Apply; a car wears them wherever it stands (cars.mjs keeps them by its id).
     // The shop shows the car itself in what is picked (car-picture.mjs), and its + swatches open the colour picker.
     // Its showroom sells cars into her garage (garage.mjs), parked in the motor court's guest bays.
-    globalThis.previewShop = carShop({ engine, cars: fleet, wallet: player, garage: myCars, notify: words => loot.notify(words), picture: carPicture(registry) });
+    const drawCar = carPicture(registry);
+    globalThis.previewShop = carShop({ engine, cars: fleet, wallet: player, garage: myCars, notify: words => loot.notify(words), picture: drawCar });
+    // The phone's Car.ME (car-me.mjs): her cars with their spec sheets; Summon brings one round to her in the city.
+    globalThis.previewCarMe = carMe({ engine, garage: myCars, cars: fleet, her: person.entity, picture: drawCar, notify: words => loot.notify(words),
+        driving: () => drive.driving && drive.car ? fleet.idOf(drive.car) : null });
     const talkTo = () => { const who = folk.talkable(person.entity); if (who) folk.talk(who); return !!who; };
     drive.on('entered', () => { dances.stop(person, { fade: 0 }); dances.open(false); });
     ui.on('dance', ({ data }) => { if (data?.id && !engine.paused && !drive.driving) { dances.toggle(person, data.id); } });

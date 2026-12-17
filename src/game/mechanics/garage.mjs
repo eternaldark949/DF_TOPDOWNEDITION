@@ -36,7 +36,7 @@ export function readGarage(record, where = 'garage') {
 
 /**
  * Her garage on `engine`: `record` the `garage` record, `brands` the `car_brands` record. Registers the save section
- * `garage.cars`. Returns `{owned(), model(car), first, room, buy(brand, model), sell(id), placements(map_id), on}`;
+ * `garage.cars`. Returns `{owned(), model(car), brands(), first, map, room, buy(brand, model), sell(id), placements(map_id), on}`;
  * `on('change', fn)` hears a car bought or sold.
  */
 export function garage({ engine, record = 'driving:garage', brands = 'traffic:car_brands' }) {
@@ -60,6 +60,8 @@ export function garage({ engine, record = 'driving:garage', brands = 'traffic:ca
     });
     return {
         owned,
+        /** The map her cars live on (the record's `map`). */
+        get map() { return G.map; },
         /** Her first car (never sold). */
         get first() { return entry(G.first, true); },
         /** How many more cars there is room for (free bays). */

@@ -400,7 +400,9 @@ are the source; edit them, not the classic data.
 - `libraries/screens.json`: the game's screens for the engine UI, after the classic's look: the main menu (`main`), the pause
   menu (`pause`) with its pages `pause.settings` and `pause.saves` (every menu is one column sized from the box the UI has, never from guessed heights: the pause menu is its title over a nav that scrolls when the window is short, and each page is `panel` > its `title`, a `body` list that scrolls, and `back` held at the foot; a page covers the pause column with its own, and opened from the title it stands alone without the title. The title screen and story picker are a centred column of the title over a list that scrolls), the `hud`, the phone (`phone`, opened by the `phone` action or the HUD's M, its apps
   as items) and its NEU.ME wardrobe (`phone.neume`: tabs and cards filled from `{wardrobe.tabs}` and `{wardrobe.cards}`, each card's
-  swatch read into its style and the worn ones `active`), Torque Auto's `car_shop` (her car itself, `{car_shop.picture}`, drawn by
+  swatch read into its style and the worn ones `active`), its Car.ME (`phone.carme`, classic's 🚗 app, last on the phone as classic had it:
+  the car picked large in its own colours with its make and tier, its paint, glow and lights as dots, its spec bars from `{car_me.specs}`, Summon
+  (`car_me_summon`, shown greyed where her cars cannot come), then a tile for each of her cars, `car_me_pick`), Torque Auto's `car_shop` (her car itself, `{car_shop.picture}`, drawn by
   the preview in what is picked, three rows of swatches from `{car_shop.paints}`, `{car_shop.underglows}` and
   `{car_shop.headlights}` sending `car_shop_pick`, tabs (Customize and Showroom, `car_shop_tab`), a chip for each of her cars
   (`{car_shop.cars}`, `car_shop_car`, shown when she owns more than one), the showroom's cards (`{car_shop.showroom}`: the car drawn in
@@ -418,7 +420,7 @@ are the source; edit them, not the classic data.
   are there but inactive, and Save Game is live only when `{saves.can_save}` is. `app_launch` (`kind: app_launch`, read by `tools/preview/app-launch.mjs`) is classic's
   app-launch.js: a phone app opened within 0.7 s of its icon's tap grows its launch screen out of the icon (its glyph on a
   tile, its name, a line of light sweeping under it, on a ground lit in its `accents` colour by the app's item id:
-  classic's `#ffc45c` for UMaps, `#ff4fe0` for NEU.ME) over `grow_seconds` 0.34, holds to `splash_seconds` 0.52 and fades
+  classic's `#ffc45c` for UMaps, `#ff4fe0` for NEU.ME, `#ffb347` for Car.ME) over `grow_seconds` 0.34, holds to `splash_seconds` 0.52 and fades
   over `fade_seconds` 0.34; the icon (and the HUD's M) squishes in with classic's gold tap flash. The phone rises out of
   the HUD's M button over `rise_seconds` 0.42 (its screen's own transition only fades the shade in, 0.26 s, classic's), and
   its home screen settles back from a touch larger over `settle_seconds` 0.26 when an app closes. Reduced motion skips them all. The game hands the screens `place`, `clock`,
@@ -466,7 +468,8 @@ are the source; edit them, not the classic data.
   from its paint, and an underglow lit at `underglow_strength` 0.85 with `underglow_glow` 0.9;
   `car_brands` (`kind: car_brands`, read by garage.mjs) is classic's three makers (vehicles.json): each brand's `name`, the `paints`
   its cars come in (the first is how a new one is delivered), its `headlight` and `underglow` (`null`: none; Gelfash's), and its
-  `models` by id, each `{name, type}` (the car type that draws it): Lady's Blackmark V1 (`lady_blackmark`), Zenxera's Stratos, Apex and
+  `tier` (classic's: Ultra luxury, Mid luxury, Economy), and `models` by id, each `{name, type, spec}` (the car type that draws it, and
+  classic's spec sheet out of 100, against the record's `spec_labels`: top speed, traction, acceleration, toughness, lighting): Lady's Blackmark V1 (`lady_blackmark`), Zenxera's Stratos, Apex and
   Bolt, Gelfash's Commuter, Ranger and Sprint (sedan, suv, sports). Classic's trucks and the Blackmark V3 wait for their own drawings;
   their bodies are `cover: true`, so at night a car hides the lit road markings under it. And the junctions' lights as the
   classic drew them, in its colours: `signal_head` (a housing on the kerb, its green, amber and red lamps lit by the

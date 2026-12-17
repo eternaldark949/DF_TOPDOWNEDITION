@@ -295,6 +295,7 @@ A map is data: size, walls, placements, lights, triggers, rooms, doors and cloth
 | `maps.load(definition, options)` / `maps.unload()` | Builds a map's entities, or removes them |
 | `maps.setFocus(focuses, { radius })` / `maps.updateState()` | Streams regions in and out round the player |
 | `maps.getDoors()` | The map's doors |
+| `map.move(id, { position, rotation })` | Puts an authored entry (a parked car) somewhere else, built or not |
 | `maps.saveState()` / `maps.loadState(state)` | Door and prop state, and the region memory: where what was moved was left |
 | `new mapInstance(physics, definition, { memory })` | A map built with the region memory of an earlier instance (`saveState().memory`): what was moved is built where it was left |
 
