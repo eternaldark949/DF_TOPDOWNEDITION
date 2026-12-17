@@ -232,7 +232,11 @@ export function createLightLayerParts({extent,tint,areas=[],lights=[],grids=[],c
         // Keep the full list for roofs and surface lighting below.
         if(box[2]<visible.left||box[0]>visible.right||box[3]<visible.top||box[1]>visible.bottom)continue;
         if(l.over===true){cut(aloft,l,shape);glow(aloft,l,shape);continue;}   // (aloft: drawn over what stands tall, below)
-        if(l.still==='stamp'){const [c,g]=stamps(key,l,shape);if(c)cutStamps.push(c);if(g)colourStamps.push(g);continue;}
+        // A light with no shadow outline is stamped (its cut and colour painted once round its origin and stamped where it is, as
+        // classic stamped its glow sprites): a gradient painted every frame is among the dearest things a Canvas draws.
+        // One with a shadow (`polygon`, a new array as its shadow moves) is stamped once its shadow has held for a few
+        // frames (a street lamp's); while it moves (a car's headlights) it is painted live, unless it says `still: 'stamp'`.
+        if(l.still==='stamp'||(!l.still&&(!l.polygon||steadyShadow(l.polygon)))){const [c,g]=stamps(key,l,shape);if(c)cutStamps.push(c);if(g)colourStamps.push(g);continue;}
         if(l.still!==true)cut(cuts,l,shape);if(!l.still)glow(colour,l,shape);
     }
     const plain=new artScene();plain.fill(rect(left,top,right-left,bottom-top),tint);
@@ -247,6 +251,9 @@ export function createLightLayerParts({extent,tint,areas=[],lights=[],grids=[],c
  * keyed by its shape alone, and stamped where it is, turned as it is, at its strength. Shots of one kind
  * share one picture.
  */
+// How many times each shadow outline has been asked about: one asked about three times has held still.
+const shadowSeen=new WeakMap();
+function steadyShadow(polygon){const n=(shadowSeen.get(polygon)??0)+1;shadowSeen.set(polygon,n);return n>=3;}
 function stamps(key,l,shape){
     const [x,y]=l.position,a=l.rotation??0,c=Math.cos(a),s=Math.sin(a),matrix=[c,s,-s,c,x,y];
     const local={...l,position:[0,0],rotation:0,intensity:1,glow:1,polygon:l.polygon?l.polygon.map(([px,py])=>[(px-x)*c+(py-y)*s,-(px-x)*s+(py-y)*c]):null};

@@ -1,5 +1,8 @@
 # Changelog
 
+## Lights stamped, not painted — 2026-12-17
+- The light layer stamps every light without a shadow outline, and every light whose outline has held for three frames, from a picture of its cut and colour (`still: 'stamp'`'s path), as classic stamped glow sprites. City street at night: gradient fills per frame from 398 to 178, the light layer's work from about 7.5 to 5 ms in the test browser.
+
 ## Street life moved ahead, not made again — 2026-12-16
 - An agent left past `gone` is kept for `spare` seconds (default 2), stopped, and moved ahead as the next of its profile instead of the game making and dressing a new one. `getStatistics()` adds `reused` and `spares`.
 - An agent's trip is found before it is made: where none can be found nothing is made. Standing still mid-city, street life was being made and dressed about 7 times a second only to be taken away at once for want of a route (`no_route` matched `gone`); now about 2 a second are made, and the frame there went from about 26 to 22.6 ms in the test browser. The camera stops at the map's edge, so the screen there is full: what it saved was that churn, and fewer lights and people round it.
