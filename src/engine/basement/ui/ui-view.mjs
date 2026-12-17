@@ -161,7 +161,16 @@ export class uiView {
             if (ay === 100) s.bottom = `${-oy}px`; else s.top = ay === 50 ? `calc(50% + ${oy}px)` : `${oy}px`;
             s.translate = `${ax === 50 ? '-50%' : '0'} ${ay === 50 ? '-50%' : '0'}`;
         }
-        if (d.type === 'panel' || d.type === 'list') this.#layout(el, d.layout);
+        if (d.type === 'panel' || d.type === 'list' || d.type === 'pad') this.#layout(el, d.layout);
+        // A pad: where a finger or the mouse holds it, [x, y] from 0 to 1 across it from its top left, while it is held.
+        if (d.type === 'pad') {
+            el.style.touchAction = 'none'; el.setAttribute('role', 'slider');
+            const at = e => { const r = el.getBoundingClientRect(), k = v => Math.max(0, Math.min(1, v)); return [k((e.clientX - r.left) / (r.width || 1)), k((e.clientY - r.top) / (r.height || 1))]; };
+            let held = null;
+            el.addEventListener('pointerdown', e => { if (!node.enabled || held !== null) return; held = e.pointerId; el.setPointerCapture?.(e.pointerId); this.#handlers.input(screen, node, at(e)); });
+            el.addEventListener('pointermove', e => { if (e.pointerId === held) this.#handlers.input(screen, node, at(e)); });
+            for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(type, e => { if (e.pointerId === held) held = null; });
+        }
         for (const child of node.children) el.append(this.#build(screen, child));
         if (d.type === 'list' && d.empty !== undefined) { const empty = doc.createElement('div'); empty.className = 'ui-empty'; empty.textContent = d.empty; el.append(empty); }
         const h = this.#handlers;
@@ -197,7 +206,7 @@ export class uiView {
         const d = node.def, focus = screen.focus === node, on = node.active;
         const states = d.states ?? {}, style = { ...node.style, ...(!node.enabled && states.inactive), ...(on && states.active), ...(focus && states.focus), ...(node.hovered && node.enabled && states.hover), ...(node.pressed && node.enabled && states.pressed) };
         const value_text = this.#valueText(screen, node);
-        const key = JSON.stringify([node.text, value_text, node.value, node.enabled, node.visible, focus, node.hovered, node.pressed, style, d.src, d.class, on]);
+        const key = JSON.stringify([node.text, value_text, node.value, node.enabled, node.visible, focus, node.hovered, node.pressed, style, node.src, d.class, on]);
         if (key === node.rendered) return;
         const before = node.rendered ? JSON.parse(node.rendered) : null; node.rendered = key;
         el.hidden = !node.visible;
@@ -217,7 +226,7 @@ export class uiView {
         if (d.type === 'sparkline') drawSparkline(el.firstElementChild, d, node.value);
         if (d.type === 'bar') { const max = d.max ?? 1, min = d.min ?? 0; el.querySelector('.ui-fill').style.width = `${Math.max(0, Math.min(1, ((Number(node.value) || 0) - min) / ((max - min) || 1))) * 100}%`; }
         if (d.type === 'input') { const input = el.querySelector('input'); if (input.value !== String(node.value ?? '')) input.value = String(node.value ?? ''); if (d.placeholder) input.placeholder = d.placeholder; }
-        if (d.type === 'image' && d.src && el.getAttribute('src') !== d.src) el.setAttribute('src', d.src);
+        if (d.type === 'image' && node.src && el.getAttribute('src') !== node.src) el.setAttribute('src', node.src);
         if (['button', 'label'].includes(d.type) && !node.children.length) el.textContent = node.text;
         if (d.type === 'list' && d.empty !== undefined) { const empty = el.querySelector(':scope > .ui-empty'); if (empty) empty.hidden = node.children.length > 0; }
     }

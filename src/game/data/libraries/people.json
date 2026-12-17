@@ -53,6 +53,8 @@
      "name": "Torque",
      "colour": "#e8972a",
      "temperament": "neutral",
+     "talk": true,
+     "opens": "car_shop",
      "body": "engine:body_male",
      "skin": "#6b3a2a",
      "wear": [

@@ -144,6 +144,21 @@ test('a streamed entity belongs to the region it is in now: taken away, it stays
     assert.deepEqual([...next.entity('prop_0').position], [2500, 100], 'it builds it where it was left');
 });
 
+test('move puts an entry somewhere else, built or not: called round to a far focus, a car not built is built there', () => {
+    const lot = () => ({ map_id: 'lot', kind: 'exterior', size: [6000, 6000], regions: { size: 1000, radius: 400, keep: 400 }, spawn: [100, 100], placements: [{ type: 'car', x: 90, y: 90, width: 20, height: 20, movable: true }] });
+    const physics = new physicsSystem(), map = new mapInstance(physics, lot());
+    const live = map.move('prop_0', { position: [300, 120], rotation: 1 });
+    assert.deepEqual([[...live.position], live.rotation], [[300, 120], 1], 'a live entity moves at once');
+    map.setFocus([4500, 4500], { budget_ms: Infinity });
+    assert.equal(map.entity('prop_0'), null, 'far from it, it goes');
+    const called = map.move('prop_0', { position: [4520, 4500] });
+    assert.deepEqual([...called.position], [4520, 4500], 'called to a loaded region, it is built there');
+    map.setFocus([100, 100], { budget_ms: Infinity });
+    assert.equal(map.entity('prop_0'), null, 'and is not at home any more');
+    assert.equal(map.move('nobody', { position: [0, 0] }), null);
+    assert.throws(() => map.move('prop_0', { position: [NaN, 0] }), /finite/);
+});
+
 test('a mapSystem holds one map per world and releases the previous one', () => {
     const physics = new physicsSystem(), maps = new mapSystem(physics);
     const a = maps.load(room);

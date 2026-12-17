@@ -31,7 +31,8 @@
 //             any other (posts, tasks, emotes), dressed by `dress(body)`, found by no cast id, never talkable; `dismiss`
 //             takes one away, and they go with the map.
 //   talk      `talkable(entity)` is the nearest person with `talk: true` within `talk_reach` of `entity`, asked of the world's
-//             grid; `talk(actor)` says `talk` (`{actor}`), which the scenes hear to start a conversation.
+//             grid; `talk(actor)` says `talk` (`{actor}`), which the scenes hear to start a conversation. One whose cast
+//             record `opens` a screen (Torque: `car_shop`, his shop) has it opened by whoever hears `talk` (the game's boot).
 
 import { humanoid } from '../../engine/penthouse/index.mjs';
 import { readTimeOfDay } from '../../engine/basement/timers/index.mjs';
@@ -55,6 +56,7 @@ export function readCast(record, { moods = null, where = 'cast' } = {}) {
         if (p.skin !== undefined) colour(p.skin, `${at}.skin`);
         for (const key of ['body', 'build']) if (p[key] !== undefined) text(p[key], `${at}.${key}`);
         if (p.talk !== undefined && typeof p.talk !== 'boolean') throw new TypeError(`${at}.talk is true or false`);
+        if (p.opens !== undefined) { text(p.opens, `${at}.opens`); if (!p.talk) throw new TypeError(`${at}.opens a screen when talked to, so talks (talk: true)`); }
     }
     return record;
 }
@@ -239,7 +241,7 @@ export function people({ engine, dances = null, emotes = 'emotes:emotes', emote_
             last: [...at], still: 0, retry: 0, returning: false, moved: 0, shift: null, leaving: false, emote_left: null, dance: false, seat: null };
 
         /** The point a place names: a point, a spot of this map, or another actor. */
-        const pointOf = place => isPoint(place) ? place : typeof place === 'string' ? spot(place).at : place?.entity ? place.entity.position : null;
+        const pointOf = place => isPoint(place) ? place : typeof place === 'string' ? spot(place).at : place?.entity ? place.entity.position : isPoint(place?.position) ? place.position : null;   // (a point, a spot, an actor or an entity)
         function settle(task, outcome) {
             if (state.task !== task || task.state !== 'moving') return;
             task.state = outcome; state.task = null;

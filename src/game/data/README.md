@@ -400,7 +400,14 @@ are the source; edit them, not the classic data.
 - `libraries/screens.json`: the game's screens for the engine UI, after the classic's look: the main menu (`main`), the pause
   menu (`pause`) with its pages `pause.settings` and `pause.saves` (every menu is one column sized from the box the UI has, never from guessed heights: the pause menu is its title over a nav that scrolls when the window is short, and each page is `panel` > its `title`, a `body` list that scrolls, and `back` held at the foot; a page covers the pause column with its own, and opened from the title it stands alone without the title. The title screen and story picker are a centred column of the title over a list that scrolls), the `hud`, the phone (`phone`, opened by the `phone` action or the HUD's M, its apps
   as items) and its NEU.ME wardrobe (`phone.neume`: tabs and cards filled from `{wardrobe.tabs}` and `{wardrobe.cards}`, each card's
-  swatch read into its style and the worn ones `active`); and the classic's three fonts (Anthropology,
+  swatch read into its style and the worn ones `active`), its Car.ME (`phone.carme`, classic's 🚗 app, last on the phone as classic had it:
+  the car picked large in its own colours with its make and tier, its paint, glow and lights as dots, its spec bars from `{car_me.specs}`, Summon
+  (`car_me_summon`, shown greyed where her cars cannot come), then a tile for each of her cars, `car_me_pick`), Torque Auto's `car_shop` (her car itself, `{car_shop.picture}`, drawn by
+  the preview in what is picked, three rows of swatches from `{car_shop.paints}`, `{car_shop.underglows}` and
+  `{car_shop.headlights}` sending `car_shop_pick`, tabs (Customize and Showroom, `car_shop_tab`), a chip for each of her cars
+  (`{car_shop.cars}`, `car_shop_car`, shown when she owns more than one), the showroom's cards (`{car_shop.showroom}`: the car drawn in
+  its brand's colours, its price, Buy sending `car_shop_buy` and asking "Sure?" before it buys), Sell for a bought car (`car_shop_sell`,
+  asking the same), each row ending in a `+` that opens the colour picker, and Apply and Revert, every button at least 34 px for a thumb; it pauses the game. The picker (`picker`, under `{colour_picker}`) is a floating window moved by its grip, warm black with a dark champagne bronze edge, as ETERNAL chose: a shade square and a hue strip (`pad` items), the old colour beside the new and its hex, the colours used lately, and Use this colour and Cancel); and the classic's three fonts (Anthropology,
   Feminine, Brooklyn, from `assets/fonts/`), and its `film_grain` (a fifth strong: classic's own 192-pixel tile,
   `assets/images/film-grain.png`, one CSS pixel a grain pixel, jumped through classic's twelve `offsets` in 0.84 s), switched by the settings' Film Grain toggle (`options.film_grain`). The settings' Finisher slider (`options.finisher`: Full, Subtle, Off) is read by `src/game/mechanics/finisher.mjs`. The pause menu's Inventory equips and unequips a weapon (the
   item's `active` is `{item.equipped}`), its Map opens `pause.map` and the phone's UMaps (classic's 🗺️ on a gold-edged tile, before NEU.ME, as classic ordered them) `phone.maps` (both `map-ui.json`). The HUD has the
@@ -413,7 +420,7 @@ are the source; edit them, not the classic data.
   are there but inactive, and Save Game is live only when `{saves.can_save}` is. `app_launch` (`kind: app_launch`, read by `tools/preview/app-launch.mjs`) is classic's
   app-launch.js: a phone app opened within 0.7 s of its icon's tap grows its launch screen out of the icon (its glyph on a
   tile, its name, a line of light sweeping under it, on a ground lit in its `accents` colour by the app's item id:
-  classic's `#ffc45c` for UMaps, `#ff4fe0` for NEU.ME) over `grow_seconds` 0.34, holds to `splash_seconds` 0.52 and fades
+  classic's `#ffc45c` for UMaps, `#ff4fe0` for NEU.ME, `#ffb347` for Car.ME) over `grow_seconds` 0.34, holds to `splash_seconds` 0.52 and fades
   over `fade_seconds` 0.34; the icon (and the HUD's M) squishes in with classic's gold tap flash. The phone rises out of
   the HUD's M button over `rise_seconds` 0.42 (its screen's own transition only fades the shade in, 0.26 s, classic's), and
   its home screen settles back from a touch larger over `settle_seconds` 0.26 when an app closes. Reduced motion skips them all. The game hands the screens `place`, `clock`,
@@ -454,6 +461,21 @@ are the source; edit them, not the classic data.
   each car's `collision_shape` is a convex `polygon` traced round its drawn body (the body's footprint, mirrors left out; her
   Lady Blackmark round her solid parts), 10 to 14 points mirrored across the car that sit within 3 units of the drawing,
   so a car is hit at its rounded nose and tail, not at a box's corners (`driving` reads a car's half length and width from it);
+  every car's lights are parts in `resources` (`headlight_beam` and `headlight_lamp` in `$headlight`, each type's own colour in its look
+  values, the headlamps' glow too; `underglow`, an `area` light the size of the car plus a margin, in `$underglow` at `$underglow_strength`
+  and `$underglow_glow`, which the base `car` sets to 0, so no car has one until it is styled); `car_style` (`kind: car_style`) says how
+  a car's own style (cars.mjs `restyle`) becomes look values: `paint_hi` and `paint_lo` shaded `shade.hi` lighter and `shade.lo` darker
+  from its paint, and an underglow lit at `underglow_strength` 0.85 with `underglow_glow` 0.9;
+  `car_brands` (`kind: car_brands`, read by garage.mjs) is classic's three makers (vehicles.json): each brand's `name`, the `paints`
+  its cars come in (the first is how a new one is delivered), its `headlight` and `underglow` (`null`: none; Gelfash's), and its
+  `tier` (classic's: Ultra luxury, Mid luxury, Economy), and `models` by id, each `{name, type, spec}` (the car type that draws it, and
+  classic's spec sheet out of 100, against the record's `spec_labels`: top speed, traction, acceleration, toughness, lighting): Lady's Blackmark V1 (`lady_blackmark`), Zenxera's Stratos, Apex and
+  Bolt, Gelfash's Commuter, Ranger and Sprint (sedan, suv, sports). Each model has its own layered drawing from classic's: Zenxera's jewel-cut `zenxera_stratos` (prism wedge),
+  `zenxera_apex` (cut like a brilliant) and `zenxera_bolt` (arrowhead), flat planes each shaded as it faces the light with a see-through film so
+  they read on any paint, cyan creases; Gelfash's are the city's own `sedan`, `suv` and `sports` (ETERNAL: the
+  original cars are Gelfash); and Luxure's premium boxes (ETERNAL asked: muscle-car and big-SUV cues), the
+  `luxure_vandal` coupe (stripes, scoop, ducktail), `luxure_sovereign` sedan and `luxure_bastion` SUV: long hoods with a power bulge, a
+  blacked full-width grille with quad lamps in chrome, a chrome beltline, a racetrack tail lamp. Made by project tool `brand_cars.py`. Classic's trucks and the Blackmark V3 wait for their own drawings;
   their bodies are `cover: true`, so at night a car hides the lit road markings under it. And the junctions' lights as the
   classic drew them, in its colours: `signal_head` (a housing on the kerb, its green, amber and red lamps lit by the
   properties `go`, `amber` and `red`), `stop_bar` (across the way in) and `walk_strip` (along each kerb of a crossing:
@@ -494,10 +516,16 @@ are the source; edit them, not the classic data.
   Made up: the club's sizes (classic's 14, 24, 34 cut for the phone: each guest is a whole humanoid, classic's were
   cheap impostors; the preview starts at Low), classic's poses as the emotes there are
   (dancing a dance of `dances:moves`, leaning at the rail, laughing and nodding in a booth, polishing), the staff's suits.
+- `libraries/shops.json`: the city's shops. `torque_auto` (`kind: car_shop`, read by `src/game/mechanics/car-shop.mjs`) is Torque Auto, after
+  classic's auto shop: `name`, `screen` (the UI screen that shows it, `car_shop` in screens.json), `prices` per change (`paint` 75,
+  `headlight` 100, `underglow` 150 PP, classic's), and the swatches offered: `paints` (classic's; a car's own brand colours, from
+  `traffic:car_brands`, are offered before them), `headlights`, and `underglows` (`null` is none); `car_prices`, the showroom's cars by
+  model id (classic's prices: Lady 15000, Zenxera 3000, 4500, 6000, Gelfash 1200, 1800, 2500 PP), and `sell_rate` 0.4 (classic's: a car
+  sells back for that share of its price).
 - `libraries/people.json`: the game's named people, read by `src/game/mechanics/people.mjs`. `cast` (`kind: cast`): each person by id
   (snake_case of their classic name; ids are kept in saves and scenes, never rename one): `name`, `colour` (classic's speaker colour),
   `temperament` (the mood a line falls back on, classic's CHARACTER_TEMPERAMENT, else `neutral`), `talk` (true for classic's talkers:
-  Anavia, Mirabel, Barista Ren, the Bartender, Dr. Yin), then either `crew` (a crew member, dressed from `crew:crew`) or a body: `body`
+  Anavia, Mirabel, Barista Ren, the Bartender, Dr. Yin, and Torque), `opens` (a talker's screen, opened when she talks to them: Torque's `car_shop`), then either `crew` (a crew member, dressed from `crew:crew`) or a body: `body`
   (`engine:body_female`, `_male` or `_androgynous`), `build`, `skin` and `wear` (wardrobe garments with values, converted from classic's
   cast.json appearances; an android's `skin` is its finish's colour and it carries `android: true`). `expressions` (`kind: expressions`):
   `moods`, classic's 13 faces plus `neutral` (`brow {lift, tilt, arch, raise}`, `lids {top, bottom}`, `gaze {x, y}`,
@@ -549,6 +577,9 @@ are the source; edit them, not the classic data.
   ones (`maps/sdc.json`: `traffic:lady_blackmark` in her bay, 949, the middle of the three in the Silver Queen's motor court
   (classic's `parking_spot`), nose to the wing's wall, `authored_id`
   and `data.car_id` `blackmark`, `data.permanent` true, its `data.label` shown in the prompt).
+  `garage` (`kind: garage`, read by garage.mjs): her cars, after classic's PlayerGarage: `first` (`{id, brand, model}`: her Blackmark,
+  never sold; its id is `own_car`'s), `map` (`sdc`) and `bays` (`[{at, rotation}]`: the motor court's two GUEST bays either side of
+  hers, nose to the wing's wall as hers is): a car she buys stands in a free bay, so she owns at most three.
   `handling` also carries the two-axle tyres: `tyre_model` `two_axle`, `front_grip` and `rear_grip` 1,
   `cornering_stiffness` 18, `max_lateral_acceleration` 1600 (classic's driven car held far more; 800 turned in about a
   quarter as far as classic in the first half second), `grip_lock` 1.5 (at speed the wheel turns no further than 1.5 times the

@@ -1,6 +1,6 @@
 {
  "library_id": "driving",
- "description": "Her driving (classic's engine/cars.js and the VEHICLE_DRIVE chapter of its GAME_DB): how near a car she must be to get in, where she steps out, how a car handles with her at the wheel, how the stick and keys become wheel and pedals, how the camera leads a moving car, and her own car and where it waits. Read by src/game/mechanics/driving.mjs.",
+ "description": "Her driving (classic's engine/cars.js and the VEHICLE_DRIVE chapter of its GAME_DB): how near a car she must be to get in, where she steps out, how a car handles with her at the wheel, how the stick and keys become wheel and pedals, how the camera leads a moving car, and her own car and where it waits. Read by src/game/mechanics/driving.mjs. `garage`: the cars she owns: her first (her own car, `blackmark`, a Lady Blackmark V1, never sold) and the bays of the Silver Queen's motor court (`map` sdc) where cars she buys are parked: the two guest bays either side of hers. Read by src/game/mechanics/garage.mjs.",
  "resources": {
   "drive": {
    "kind": "driving",
@@ -82,6 +82,31 @@
     "lean_out_share": 1
    },
    "own_car": "blackmark"
+  },
+  "garage": {
+   "kind": "garage",
+   "map": "sdc",
+   "first": {
+    "id": "blackmark",
+    "brand": "lady",
+    "model": "lady_blackmark_v1"
+   },
+   "bays": [
+    {
+     "at": [
+      1462,
+      1431.25
+     ],
+     "rotation": 3.1416
+    },
+    {
+     "at": [
+      1462,
+      1771.25
+     ],
+     "rotation": 3.1416
+    }
+   ]
   }
  }
 }
