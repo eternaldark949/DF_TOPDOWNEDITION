@@ -472,8 +472,8 @@ are the source; edit them, not the classic data.
   classic's spec sheet out of 100, against the record's `spec_labels`: top speed, traction, acceleration, toughness, lighting): Lady's Blackmark V1 (`lady_blackmark`), Zenxera's Stratos, Apex and
   Bolt, Gelfash's Commuter, Ranger and Sprint (sedan, suv, sports). Each model has its own layered drawing from classic's: Zenxera's jewel-cut `zenxera_stratos` (prism wedge),
   `zenxera_apex` (cut like a brilliant) and `zenxera_bolt` (arrowhead), flat planes each shaded as it faces the light with a see-through film so
-  they read on any paint, cyan creases; Gelfash's boxy `gelfash_commuter`, `gelfash_ranger` (roof rails) and `gelfash_sprint` (twin stripes),
-  with black bumpers, square lamps and a flat roof over the glass. Made by project tool `brand_cars.py`. Classic's trucks and the Blackmark V3 wait for their own drawings;
+  they read on any paint, cyan creases; Gelfash's are the city's own `sedan`, `suv` and `sports` (ETERNAL: the
+  original cars are Gelfash). Made by project tool `brand_cars.py`. Classic's trucks and the Blackmark V3 wait for their own drawings;
   their bodies are `cover: true`, so at night a car hides the lit road markings under it. And the junctions' lights as the
   classic drew them, in its colours: `signal_head` (a housing on the kerb, its green, amber and red lamps lit by the
   properties `go`, `amber` and `red`), `stop_bar` (across the way in) and `walk_strip` (along each kerb of a crossing:
