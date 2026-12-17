@@ -36,7 +36,7 @@ async function city() {
 test('every car type is a traffic:car: what all cars share is written once', () => {
     const registry = createEngineRegistry({ libraries: [read('traffic')] }), templates = read('traffic').templates;
     const types = Object.keys(templates).filter(id => id !== 'car' && registry.resolveTemplate(`traffic:${id}`).kind === 'vehicle');
-    assert.deepEqual(types.sort(), ['lady_blackmark', 'sedan', 'sports', 'suv']);
+    assert.deepEqual(types.sort(), ['lady_blackmark', 'sedan', 'sports', 'suv', 'zenxera_bolt']);
     for (const id of types) assert.equal(templates[id].extends, 'traffic:car', `${id} is a car`);
     for (const id of types) assert.deepEqual([registry.resolveTemplate(`traffic:${id}`).look.layer, registry.resolveTemplate(`traffic:${id}`).look.lean, registry.resolveTemplate(`traffic:${id}`).look.solid_body], [1, .6, true], `${id} takes the car's look`);
 });
