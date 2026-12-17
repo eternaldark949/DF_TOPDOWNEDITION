@@ -42,3 +42,11 @@ test('a cover is drawn over each material that takes it, the same shape in the s
     assert.deepEqual(draw(1).map(p=>p.material.fill).slice(0,2),['#fff','#333'],'deep snow: the lawn under it is not drawn');
     assert.equal(draw(1).length,3,'a line takes no cover');
 });
+
+test('on a glowing step only its own paint shines through the night: the snow laid over it is drawn in the scene',()=>{
+    const {stages}=readWeatherCover(SNOW),paint={dust:{fill:'#eee'},drift:{fill:'#ddd'},full:{fill:'#fff'}};
+    const cover={state:'snow',stages:stages.map(s=>({...s,paint:paint[s.material]}))};
+    const scene=new artScene();scene.mark_shines=true;scene.weather={amounts:{snow:.45},cover:id=>id==='snow'?cover:null};
+    const out=scene.draw([{shape:'circle',radius:10,material:'crown',emits:{strength:1,reach:40}}],{materials:{crown:{fill:'#fc2',covers:['snow']}}}).finish().filter(p=>p.type==='shape');
+    assert.deepEqual(out.map(p=>[p.material.fill,!!p.shine]),[['#fc2',true],['#eee',false],['#ddd',false]]);
+});
