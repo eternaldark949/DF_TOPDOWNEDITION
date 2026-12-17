@@ -519,14 +519,22 @@ export class renderSystem {
      * and the glare are laid at that strength, so a dusk can deepen into the night (0 draws nothing). Returns how
      * many lights it drew.
      */
-    drawNight({tint,lights=[],grids=[],areas=[],cuts=[],carried=true,scale=.5,soft=0,tile_size,margin=64,key='night',blend=1,glare=null,grade=null,amount=1,phase=null}={}){
+    drawNight({tint,lights=[],grids=[],areas=[],cuts=[],carried=true,scale=.5,soft=0,tile_size,margin=64,key='night',blend=1,glare=null,grade=null,amount=1,max_lights=Infinity,phase=null}={}){
         this.#live();if(!this.#collecting)throw new Error('Draw the night inside an open render frame');
+        if(!(max_lights>=0))throw new RangeError('max_lights is how many live lights the night draws, 0 or more');
         if(!(amount>=0&&amount<=1))throw new RangeError('Night amount is 0 to 1');if(amount<.001)return 0;
         // Four small light tiles can share a picture while the result fits
         // in 256 layer pixels per side. An explicit tile size always wins.
         const screen=this.#camera.getView(blend);
         if(tile_size===undefined)tile_size=screen.zoom*screen.pixel_ratio*scale<=.5?512:256;
-        const view=screen.bounds,all=[...(carried?this.visibleLights(blend):[]),...lights];
+        const view=screen.bounds;let all=[...(carried?this.visibleLights(blend):[]),...lights];
+        // At most `max_lights` live lights, nearest the middle of the view first (classic lit its 40, 18 or 10 nearest
+        // lamps by zoom); a still light is in the light tiles already and costs nothing more, so it is always kept.
+        if(all.length>max_lights){
+            const [cx,cy]=[(view.left+view.right)/2,(view.top+view.bottom)/2],d=l=>(l.position[0]-cx)**2+(l.position[1]-cy)**2;
+            const live=all.filter(l=>l.still!==true).sort((a,b)=>d(a)-d(b));
+            if(live.length>max_lights){const kept=new Set(live.slice(0,max_lights));all=all.filter(l=>l.still===true||kept.has(l));}
+        }
         phase?.('rendering.level.occlusion');
         const over=this.nightOver();
         phase?.('rendering.level.layer');

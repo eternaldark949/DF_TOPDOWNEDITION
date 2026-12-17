@@ -1,5 +1,8 @@
 # Changelog
 
+## Lamps by zoom — 2026-12-17
+- `drawNight({max_lights})` draws at most that many live lights, nearest the middle of the view; still lights (in the light tiles) are always drawn. A map level passes the night's `max_lights` ([near, mid, far], default [40, 18, 10]) by zoom band with classic's bands (ETERNAL agreed to borrow classic's lamp budget).
+
 ## Lights stamped, not painted — 2026-12-17
 - The light layer stamps every light without a shadow outline, and every light whose outline has held for three frames, from a picture of its cut and colour (`still: 'stamp'`'s path), as classic stamped glow sprites. City street at night: gradient fills per frame from 398 to 178, the light layer's work from about 7.5 to 5 ms in the test browser.
 

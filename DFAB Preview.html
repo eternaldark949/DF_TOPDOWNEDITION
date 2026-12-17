@@ -12200,14 +12200,22 @@ class renderSystem {
      * and the glare are laid at that strength, so a dusk can deepen into the night (0 draws nothing). Returns how
      * many lights it drew.
      */
-    drawNight({tint,lights=[],grids=[],areas=[],cuts=[],carried=true,scale=.5,soft=0,tile_size,margin=64,key='night',blend=1,glare=null,grade=null,amount=1,phase=null}={}){
+    drawNight({tint,lights=[],grids=[],areas=[],cuts=[],carried=true,scale=.5,soft=0,tile_size,margin=64,key='night',blend=1,glare=null,grade=null,amount=1,max_lights=Infinity,phase=null}={}){
         this.#live();if(!this.#collecting)throw new Error('Draw the night inside an open render frame');
+        if(!(max_lights>=0))throw new RangeError('max_lights is how many live lights the night draws, 0 or more');
         if(!(amount>=0&&amount<=1))throw new RangeError('Night amount is 0 to 1');if(amount<.001)return 0;
         // Four small light tiles can share a picture while the result fits
         // in 256 layer pixels per side. An explicit tile size always wins.
         const screen=this.#camera.getView(blend);
         if(tile_size===undefined)tile_size=screen.zoom*screen.pixel_ratio*scale<=.5?512:256;
-        const view=screen.bounds,all=[...(carried?this.visibleLights(blend):[]),...lights];
+        const view=screen.bounds;let all=[...(carried?this.visibleLights(blend):[]),...lights];
+        // At most `max_lights` live lights, nearest the middle of the view first (classic lit its 40, 18 or 10 nearest
+        // lamps by zoom); a still light is in the light tiles already and costs nothing more, so it is always kept.
+        if(all.length>max_lights){
+            const [cx,cy]=[(view.left+view.right)/2,(view.top+view.bottom)/2],d=l=>(l.position[0]-cx)**2+(l.position[1]-cy)**2;
+            const live=all.filter(l=>l.still!==true).sort((a,b)=>d(a)-d(b));
+            if(live.length>max_lights){const kept=new Set(live.slice(0,max_lights));all=all.filter(l=>l.still===true||kept.has(l));}
+        }
         phase?.('rendering.level.occlusion');
         const over=this.nightOver();
         phase?.('rendering.level.layer');
@@ -13976,7 +13984,7 @@ const { readColor } = __req("src/engine/basement/rendering/colors.mjs");
  * - glare: the lens's glare over lights that ask for it (true, or GLARE's fields), or null for none.
  * - covers: the height (world units) a part stands over to keep the night on it (drawLooks' `covers`).
  */
-const NIGHT=Object.freeze({tint:'rgba(10,8,30,.86)',scale:.5,soft:1,effects:null,grade:null,glare:null,covers:24});
+const NIGHT=Object.freeze({tint:'rgba(10,8,30,.86)',scale:.5,soft:1,effects:null,grade:null,glare:null,covers:24,max_lights:[40,18,10]});   // max_lights: live lights drawn at near, mid and far zoom (classic's lamp budget)
 /** A night record checked and filled in from the defaults. Unknown fields are refused. */
 function readNight(night,where='night'){
     if(!night||typeof night!=='object'||Array.isArray(night))throw new TypeError(`${where} is {${Object.keys(NIGHT).join(', ')}}`);
@@ -13990,6 +13998,7 @@ function readNight(night,where='night'){
     else if(fx!==null&&!(fx&&typeof fx==='object'&&typeof fx.preset==='string'))throw new TypeError(`${where}.effects is a list of effects, {preset, ...changes} or null`);
     if(out.grade!==null){const g=out.grade;if(!g||typeof g!=='object'||Array.isArray(g)||(g.type!==undefined&&g.type!=='grade'))throw new TypeError(`${where}.grade is a grade's fields or null`);
         try{out.grade=effect({...g,type:'grade'});}catch(error){throw new TypeError(`${where}.grade: ${error.message}`);}}
+    if(!(Array.isArray(out.max_lights)&&out.max_lights.length===3&&out.max_lights.every(n=>Number.isInteger(n)&&n>=0)))throw new RangeError(`${where}.max_lights is [near, mid, far]: how many live lights at each zoom, whole numbers`);
     if(!(Number.isFinite(out.covers)&&out.covers>=0))throw new RangeError(`${where}.covers is a height, 0 or more`);
     if(out.glare!==null&&out.glare!==false)out.glare=readGlare(out.glare,undefined,`${where}.glare`);else out.glare=null;
     return Object.freeze(out);
@@ -24160,8 +24169,15 @@ class mapLevel extends gameLevel {
             phase?.('rendering.level.rooms');
             const areas = this.nightAreas(context);
             phase?.('rendering.level.night');
+            // Live lights by zoom, as classic lit its nearest 40, 18 or 10 lamps: a band each way so a car cruising near a
+            // threshold does not flicker lamps on and off. A map's `night.max_lights` ([near, mid, far]) overrides it.
+            const zoom = camera?.getView?.(blend)?.zoom ?? 1, bands = this.night.max_lights ?? [40, 18, 10];
+            let lod = this.light_lod ?? 0;
+            while (lod < 2 && zoom < [.68, .48][lod]) lod++;
+            while (lod > 0 && zoom > [.74, .54][lod - 1]) lod--;
+            this.light_lod = lod;
             render.drawNight({ tint: this.night.tint, scale: this.night.scale, soft: this.night.soft, glare: this.night.glare,
-                grade: this.night.grade, amount, grids, lights, areas, margin, blend, phase });
+                grade: this.night.grade, amount, grids, lights, areas, margin, blend, phase, max_lights: bands[lod] });
         }
         // Then the particles over everything, the map's weather and anything else's, day or night.
         phase?.('rendering.level.particles');

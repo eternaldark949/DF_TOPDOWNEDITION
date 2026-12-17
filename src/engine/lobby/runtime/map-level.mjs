@@ -192,8 +192,15 @@ export class mapLevel extends gameLevel {
             phase?.('rendering.level.rooms');
             const areas = this.nightAreas(context);
             phase?.('rendering.level.night');
+            // Live lights by zoom, as classic lit its nearest 40, 18 or 10 lamps: a band each way so a car cruising near a
+            // threshold does not flicker lamps on and off. A map's `night.max_lights` ([near, mid, far]) overrides it.
+            const zoom = camera?.getView?.(blend)?.zoom ?? 1, bands = this.night.max_lights ?? [40, 18, 10];
+            let lod = this.light_lod ?? 0;
+            while (lod < 2 && zoom < [.68, .48][lod]) lod++;
+            while (lod > 0 && zoom > [.74, .54][lod - 1]) lod--;
+            this.light_lod = lod;
             render.drawNight({ tint: this.night.tint, scale: this.night.scale, soft: this.night.soft, glare: this.night.glare,
-                grade: this.night.grade, amount, grids, lights, areas, margin, blend, phase });
+                grade: this.night.grade, amount, grids, lights, areas, margin, blend, phase, max_lights: bands[lod] });
         }
         // Then the particles over everything, the map's weather and anything else's, day or night.
         phase?.('rendering.level.particles');

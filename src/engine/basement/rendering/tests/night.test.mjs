@@ -334,3 +334,17 @@ test('automatic night tiles follow the light layer density and respect explicit 
  assert.equal(width(.5,1),256);assert.equal(width(.5,.5,128),128);
  render.dispose();
 });
+
+test('drawNight draws at most max_lights live lights, nearest the middle of the view, and every still one', async () => {
+ class Rec extends recordingRenderer{constructor(...a){super(...a);Rec.last=this;}}
+ const {render}=fixture();render.registerRenderer('recording',Rec);await render.setRenderer('recording',{surface:null});
+ const [cx,cy]=[50,50];
+ const live=[0,1,2,3,4].map(i=>({position:[cx+i*30,cy],radius:20,color:'#ffcc88',glow:.5}));
+ const still={still:true,position:[cx-40,cy],radius:20,color:'#ffcc88',glow:.5};
+ render.beginFrame();render.drawLooks();const all=render.drawNight({tint:'rgba(0,0,20,.8)',carried:false,lights:[...live,still]});render.endFrame();
+ render.beginFrame();render.drawLooks();const two=render.drawNight({tint:'rgba(0,0,20,.8)',carried:false,lights:[...live,still],max_lights:2});render.endFrame();
+ assert.equal(all,6);
+ assert.equal(two,3,'the two nearest live lights and the still one');
+ assert.throws(()=>{render.beginFrame();try{render.drawNight({tint:'#000',max_lights:-1});}finally{render.abortFrame();}},/max_lights/);
+ render.dispose();
+});
