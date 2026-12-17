@@ -439,7 +439,7 @@ are the source; edit them, not the classic data.
   its edge to close it again, and a tap on the chart closes it before it pins anything. Over the chart, the heading
   ("Map", ◀ the map's name ▶, the pin's line) and Zoom, Current map, Pin center and Clear pin. It reads `map_chart`
   (`title`, `detail`, `can_browse`, `can_clear`) and raises `map_prev`, `map_next`, `map_here`, `map_zoom_in`,
-  `map_zoom_out`, `map_pin` and `map_clear`.
+  `map_zoom_out` (one split rounded rectangle, − then +), `map_me` (the round locate button: back to her), `map_pin` and `map_clear`.
   `src/game/mechanics/map-guidance.mjs` keeps what she has charted and her pin.
 - `libraries/traffic.json`: the city's cars, every type extending `car` (the engine's `vehicle` with what all cars share: their
   look's `layer` 1, `lean` 0.6 and `solid_body` true, so the draw order weighs each car as one rigid body of eight-sided outlines, and `vehicle_template` `max_speed` 700 a second (about 50 km/h), so a street's own `speed_limit` and not the engine vehicle's 240 sets how fast traffic drives, and `acceleration` 200 (4 m/s², the engine's 140 left queues at a short green); a change for every car goes there, once), drawn at real size (no `scale`): `sports` (4.30 by 1.88 m, 1.27 m high), `sedan`

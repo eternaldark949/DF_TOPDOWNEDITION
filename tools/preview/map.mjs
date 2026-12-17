@@ -339,6 +339,8 @@ export function mountMap({ engine, guidance, player }) {
     ui.on('map_prev', () => choose(-1));
     ui.on('map_next', () => choose(1));
     ui.on('map_here', () => view(guidance.current));
+    // Re-centre: back to her on her own map, at the zoom it had.
+    ui.on('map_me', () => { if (viewed !== guidance.current) { const z = camera?.zoom ?? 1; if (!view(guidance.current)) return; camera.zoom = z; } camera.at = [...player.position]; dirty = true; });
     ui.on('map_zoom_in', () => zoom(1.35));
     ui.on('map_zoom_out', () => zoom(1 / 1.35));
     ui.on('map_pin', () => { if (state) pinAt(camera.at); });
