@@ -503,7 +503,7 @@ A `bar_chart` displays rows with a label, a fractional value and optional
 formatted text. Give a row `children` to make it expandable and a stable
 `id` to preserve its state across reordering.
 
-Item types include `button`, `label`, `list`, `slider`, `toggle`, `image`, `bar`, `sparkline`, `bar_chart`, `panel` and `input`. Verbs: `open`, `back`, `close`, `event`, `set`, `focus`. The game's own screens are in `src/game/data/libraries/screens.json`.
+Item types include `button`, `label`, `list`, `slider`, `toggle`, `image`, `bar`, `sparkline`, `bar_chart`, `panel`, `input` and `pad` (held and slid over: its value is `[x, y]` from 0 to 1 across it, as a colour picker's shade square). Verbs: `open`, `back`, `close`, `event`, `set`, `focus`. The game's own screens are in `src/game/data/libraries/screens.json`.
 
 Reference: [UI README](basement/ui/README.md).
 

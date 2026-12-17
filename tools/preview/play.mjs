@@ -31,6 +31,7 @@ import { driving } from '../../src/game/mechanics/driving.mjs';
 import { landmarkView } from '../../src/game/mechanics/landmark-view.mjs';
 import { cars } from '../../src/game/mechanics/cars.mjs';
 import { carShop } from '../../src/game/mechanics/car-shop.mjs';
+import { carPicture } from './car-picture.mjs';
 import { tyreSpray } from '../../src/game/mechanics/spray.mjs';
 import { previewCrew } from './crew.mjs';
 import { dancing, danceFloor } from '../../src/game/mechanics/dancing.mjs';
@@ -244,8 +245,9 @@ export async function bootPreview({ libraries, hud }) {
     folk.on('talk', ({ actor }) => { actor.face(person.entity).lookAt(person.entity); if (actor.record.opens) ui.open(actor.record.opens); else loot.notify(actor.record.name.toUpperCase()); });
     // Torque Auto (car-shop.mjs): talking to Torque opens his shop, where her own car's paint, headlights and underglow
     // are tried on free and paid for on Apply; the car wears them wherever it stands (cars.mjs keeps them by its id).
+    // The shop shows the car itself in what is picked (car-picture.mjs), and its + swatches open the colour picker.
     const ownCar = registry.getResource('driving:drive');
-    globalThis.previewShop = carShop({ engine, cars: fleet, wallet: player, notify: words => loot.notify(words),
+    globalThis.previewShop = carShop({ engine, cars: fleet, wallet: player, notify: words => loot.notify(words), picture: carPicture(registry),
         car: () => ({ id: ownCar.own_car, type: ownCar.own_car_type, name: registry.resolveTemplate(ownCar.own_car_type).data?.label }) });
     const talkTo = () => { const who = folk.talkable(person.entity); if (who) folk.talk(who); return !!who; };
     drive.on('entered', () => { dances.stop(person, { fade: 0 }); dances.open(false); });

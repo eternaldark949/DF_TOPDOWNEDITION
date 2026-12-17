@@ -56,7 +56,7 @@ ui.setGrain(filmGrainOf(registry));   // the game's film grain, if its data has 
 
 | Field | What it does |
 | --- | --- |
-| `id`, `type` | `type` is `button`, `label`, `list`, `slider`, `toggle`, `image`, `bar`, `sparkline`, `bar_chart`, `panel` or `input` |
+| `id`, `type` | `type` is `button`, `label`, `list`, `slider`, `toggle`, `image`, `bar`, `sparkline`, `bar_chart`, `panel`, `input` or `pad` |
 | `text` | What it says; `"{path}"` reads a value live: `"PP: {player.pp}"` |
 | `value` | A toggle's, slider's, bar's or input's value. A lone `"{options.volume}"` binds it both ways: changing the item writes the value |
 | `position` | `{ anchor: top_left \| top \| top_right \| left \| centre \| right \| bottom_left \| bottom \| bottom_right, offset: [x, y] }`, or leave it to the layout |
@@ -71,7 +71,7 @@ ui.setGrain(filmGrainOf(registry));   // the game's film grain, if its data has 
 | `min`, `max`, `step` | A slider's range (a bar's too: `max` defaults to 1) |
 | `choices` | A slider that steps through values: `[1, 2]` or `[{ value, text }]` |
 | `value_text`, `on_text`, `off_text` | How a slider shows its value (`"{value}%"`), and a toggle's words (ON and OFF) |
-| `src`, `placeholder` | An image's picture; an input's hint |
+| `src`, `placeholder` | An image's picture (a `"{value}"` read live, such as a data URL a game draws); an input's hint |
 
 ### Verbs
 
@@ -117,6 +117,14 @@ Given a root element, each open screen is a `div.ui-screen[data-ui="<name>"]` an
 - `ui-view.mjs`: the page elements, transitions and pointer.
 - `values.mjs`: `readScreen`, the item types, anchors, animations and `UI_BINDINGS`.
 - `tests/ui.test.mjs`: `node --test src/engine/basement/ui/tests/*.test.mjs`. `tools/test-preview.mjs` plays the game's screens in a browser.
+
+## Pads
+
+A `pad` is a panel you hold and slide over: while a finger, pen or the mouse holds it, its `value` is where, `[x, y]`
+from 0 to 1 across it from its top left (pointer capture keeps it while the finger strays off). Bind it to a writable
+path (`"{colour.shade}"`) and its `on_change` runs as it moves. It holds items like a panel (a thumb placed by a style
+that reads the value), and a floating panel's drag does not start on it. A colour picker's shade square is one, and
+its hue strip another, read along x.
 
 ## Floating panels and charts
 

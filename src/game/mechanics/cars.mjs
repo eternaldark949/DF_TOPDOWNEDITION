@@ -30,7 +30,7 @@ export function readCarStyle(style, where = 'style') {
 
 /**
  * The cars of the world under their ids. Registers the system `cars`, which gives each car its `car_id` as it
- * appears. Returns `{idOf(car), find(id), typeOf(car), lookOf(car), permanent(car), cars(), styleOf(id, type), restyle(id, style)}`;
+ * appears. Returns `{idOf(car), find(id), typeOf(car), lookOf(car), permanent(car), cars(), styleOf(id, type), restyle(id, style), valuesOf(style)}`;
  * `style` is the `car_style` record that says how a style becomes look values.
  */
 export function cars({ engine, style = 'traffic:car_style' }) {
@@ -114,6 +114,8 @@ export function cars({ engine, style = 'traffic:car_style' }) {
             const own = styles.get(id) ?? {};
             return { paint: own.paint ?? values.paint ?? null, headlight: own.headlight ?? values.headlight ?? null, underglow: own.underglow !== undefined ? own.underglow : values.underglow_strength > 0 ? values.underglow : null };
         },
+        /** The look values a style `{paint, headlight, underglow}` gives a car (a screen's picture of it). */
+        valuesOf: style => valuesOf(readCarStyle(style, 'valuesOf')),
         /** Gives the car with this id its own paint, headlights or underglow (any of them), kept by its id and saved. */
         restyle(id, style) {
             if (typeof id !== 'string' || !id) throw new TypeError('restyle: a car id');

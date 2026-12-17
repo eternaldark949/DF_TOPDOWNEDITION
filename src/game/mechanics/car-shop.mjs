@@ -9,6 +9,12 @@
 //   screen    the record's `screen` is the UI screen (screens.json) that shows it. Opening it shows her car as it is
 //             now; closing it drops what was not paid for. Its values are under `car_shop` (below), and it sends the
 //             events `car_shop_pick` ({part, color}), `car_shop_apply` and `car_shop_revert`.
+//   custom    the last swatch of each row (`+`) opens the colour picker on that part (`car_shop_pick` with color
+//             'custom'): a shade square and a hue strip (UI pads), the colour as hex (typed too), the colours used
+//             lately; "Use this colour" makes it the part's pick, priced as any other. Its values are under
+//             `colour_picker`; it sends `colour_use` and `colour_cancel`, and is moved by its grip.
+//   picture   with `picture(type, values)` (a data URL of the car drawn in those look values) the screen shows
+//             the car itself, in what is picked, as `car_shop.picture`.
 
 const PARTS = ['paint', 'headlight', 'underglow'];
 const COLOUR = /^#[0-9a-f]{6}$/i;
@@ -28,32 +34,61 @@ export function readCarShop(record, where = 'car_shop') {
 }
 
 const same = (a, b) => (a ?? null) === (b ?? null) || (typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase());
+const LABELS = { paint: 'Paint', headlight: 'Headlights', underglow: 'Underglow' }, RECENT = 6;
+
+/** '#rrggbb' from hue (degrees), saturation and value (0 to 1), and back. */
+export function hsvToHex(h, s, v) {
+    const f = n => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+    return '#' + [f(5), f(3), f(1)].map(c => Math.round(c * 255).toString(16).padStart(2, '0')).join('');
+}
+export function hexToHsv(hex) {
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), max = Math.max(r, g, b), d = max - Math.min(r, g, b);
+    const h = d === 0 ? 0 : max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return [h * 60, max ? d / max : 0, max];
+}
 
 /**
  * The car shop `shop` (a `car_shop` record id) on `engine`'s UI, for the car `car()` gives (`{id, type, name}`: her own),
  * paid from `wallet` (`{money, spend(n)}`: the player's state). `cars` is the world's cars (cars.mjs); `notify(words)`
- * says what happened. Returns `{open(), pick(part, color), apply(), revert(), state()}`.
+ * says what happened; `picture(type, values)`, when given, draws the car for the screen. Returns `{open(), pick(part,
+ * color), custom(part), mix({hue, shade, hex}), useColour(), apply(), revert(), state()}`.
  */
-export function carShop({ engine, cars, wallet, car, shop = 'shops:torque_auto', notify = () => {} }) {
+export function carShop({ engine, cars, wallet, car, shop = 'shops:torque_auto', notify = () => {}, picture = null }) {
     const ui = engine.ui, record = readCarShop(engine.directory.assets.getResource(shop), shop);
-    let was = null, picks = null, which = null, swatches = null;
+    let was = null, picks = null, which = null, swatches = null, mixing = null, drawn = null;
+    const recent = [];
     // (the car's own colours as its type comes are offered first, so a car can always go back to them)
     const own = part => { const v = which.type ? engine.directory.assets.resolveTemplate(which.type).look?.values?.[part] : null; return typeof v === 'string' ? [v] : []; };
     const unique = list => [...new Set(list.map(c => c.toLowerCase()))];
     const lists = { paint: () => unique([...own('paint'), ...(record.type_paints?.[which.type] ?? []), ...record.paints]), headlight: () => unique([...own('headlight'), ...record.headlights]), underglow: () => record.underglows };
+    const offered = (part, value) => lists[part]().some(c => same(c, value));
 
     /** What is picked against what the car has: each changed part, and what they cost together. */
     function state() {
         const changed = PARTS.filter(part => !same(picks[part], was[part]));
         const cost = changed.reduce((sum, part) => sum + record.prices[part], 0);
-        return { car: which, was: { ...was }, picks: { ...picks }, changed, cost, afford: wallet.money >= cost };
+        return { car: which, was: { ...was }, picks: { ...picks }, changed, cost, afford: wallet.money >= cost, mixing: mixing && { ...mixing, colour: hsvToHex(mixing.h, mixing.s, mixing.v) } };
+    }
+    function showPicker() {
+        if (!mixing) { ui.setValue('colour_picker.open', false); return; }
+        const { part, h, s, v } = mixing, colour = hsvToHex(h, s, v), before = picks[part] ?? 'transparent';
+        const values = { open: true, part: LABELS[part], colour, hex: colour.slice(1).toUpperCase(), was: before,
+            hue: [h / 360, .5], shade: [s, 1 - v], hue_colour: hsvToHex(h, 1, 1), hue_at: `${(h / 360 * 100).toFixed(2)}%`,
+            shade_x: `${(s * 100).toFixed(2)}%`, shade_y: `${((1 - v) * 100).toFixed(2)}%`, use: `Use this colour · ${record.prices[part]} PP`,
+            recent: recent.map(c => ({ color: c })), has_recent: recent.length > 0 };
+        for (const [k, value] of Object.entries(values)) ui.setValue(`colour_picker.${k}`, value);
     }
     function show() {
         if (!ui) return;
-        const s = state(), swatch = (part, color) => ({ part, color: color ?? '', none: color === null, on: same(color, picks[part]),
+        const s = state(), swatch = (part, color) => ({ part, color: color ?? '', none: color === null, on: same(color, picks[part]), text: '',
             swatch: color ?? 'transparent', glow: color && part !== 'paint' ? `0 0 7px ${color}` : 'none' });
+        const plus = part => { const mine = picks[part] && !offered(part, picks[part]) ? picks[part] : null;
+            return { part, color: 'custom', none: false, on: !!mine, text: mine ? '' : '+', plus: true,
+                swatch: mine ?? 'conic-gradient(from 0deg, #ff3b3b, #ffd23b, #4bff6a, #3bd8ff, #5b5bff, #ff3bd8, #ff3b3b)', glow: mine && part !== 'paint' ? `0 0 7px ${mine}` : 'none' }; };
+        const key = picture && JSON.stringify([which.type, picks]);
+        if (key && key !== drawn?.key) drawn = { key, url: picture(which.type, cars.valuesOf(Object.fromEntries(PARTS.filter(p => picks[p] !== undefined && (p === 'underglow' || picks[p])).map(p => [p, picks[p]])))) };
         ui.setValue('car_shop', {
-            name: record.name, car: which.name ?? which.id,
+            name: record.name, car: which.name ?? which.id, picture: drawn?.url ?? '', pictured: !!drawn?.url,
             paint: picks.paint ?? '#333333', headlight: picks.headlight ?? '#ffffff', underglow: picks.underglow ?? 'transparent', glowing: !!picks.underglow,
             underglow_shadow: picks.underglow ? `0 0 12px ${picks.underglow}, 0 0 22px ${picks.underglow}` : 'none',
             headlight_shadow: `0 0 9px ${picks.headlight ?? '#ffffff'}`,
@@ -64,23 +99,49 @@ export function carShop({ engine, cars, wallet, car, shop = 'shops:torque_auto',
             hint: s.changed.length ? (s.afford ? '' : `Not enough PP: ${s.cost} needed.`) : 'Tap a colour to try it on.'
         });
         // (the swatches stay the same lists while the shop is open, marked in place, so the UI keeps them as they are)
-        if (!swatches) swatches = Object.fromEntries(PARTS.map(part => [part, lists[part]().map(c => swatch(part, c))]));
-        else for (const part of PARTS) for (const entry of swatches[part]) entry.on = same(entry.none ? null : entry.color, picks[part]);
+        if (!swatches) swatches = Object.fromEntries(PARTS.map(part => [part, [...lists[part]().map(c => swatch(part, c)), plus(part)]]));
+        else for (const part of PARTS) for (const entry of swatches[part]) if (entry.plus) Object.assign(entry, plus(part)); else entry.on = same(entry.none ? null : entry.color, picks[part]);
         ui.setValue('car_shop.paints', swatches.paint); ui.setValue('car_shop.headlights', swatches.headlight); ui.setValue('car_shop.underglows', swatches.underglow);
+        showPicker();
     }
     /** Starts on her car as it is now. */
     function open() {
         which = car(); if (!which?.id) throw new TypeError('carShop: no car to work on');
-        was = cars.styleOf(which.id, which.type); picks = { ...was }; swatches = null;
+        was = cars.styleOf(which.id, which.type); picks = { ...was }; swatches = null; mixing = null;
         show();
     }
     function pick(part, color) {
         if (!picks) open();
         if (!PARTS.includes(part)) throw new TypeError(`carShop: ${part} is paint, headlight or underglow`);
+        if (color === 'custom') return custom(part);
         const value = color === '' || color === null ? null : color;
-        if (!lists[part]().some(c => same(c, value)) && !same(value, was[part])) throw new TypeError(`carShop: ${record.name} offers no ${part} ${color}`);
-        picks[part] = value; show();
+        if (!offered(part, value) && !same(value, was[part]) && !same(value, picks[part])) throw new TypeError(`carShop: ${record.name} offers no ${part} ${color}`);
+        picks[part] = value; mixing = null; show();
     }
+    /** Opens the colour picker on `part`, at its pick (or white). */
+    function custom(part) {
+        if (!picks) open();
+        if (!PARTS.includes(part)) throw new TypeError(`carShop: ${part} is paint, headlight or underglow`);
+        const [h, s, v] = hexToHsv(picks[part] ?? '#ffffff'); mixing = { part, h, s, v }; show();
+    }
+    /** Moves the picker: `hue` [x, y] along the strip, `shade` [x, y] over the square, or `hex` typed ('c2186f'). */
+    function mix({ hue, shade, hex } = {}) {
+        if (!mixing) return;
+        const k = v => Math.max(0, Math.min(1, v));
+        if (hue) mixing.h = k(hue[0]) * 360 % 360;
+        if (shade) { mixing.s = k(shade[0]); mixing.v = 1 - k(shade[1]); }
+        if (typeof hex === 'string' && /^#?[0-9a-f]{6}$/i.test(hex.trim())) [mixing.h, mixing.s, mixing.v] = hexToHsv('#' + hex.trim().replace('#', '').toLowerCase());
+        showPicker();
+    }
+    /** Makes the picker's colour its part's pick (paid for on Apply, as any pick), and closes it. */
+    function useColour() {
+        if (!mixing) return false;
+        const colour = hsvToHex(mixing.h, mixing.s, mixing.v);
+        picks[mixing.part] = colour;
+        recent.splice(0, recent.length, ...[colour, ...recent.filter(c => c !== colour)].slice(0, RECENT));
+        mixing = null; show(); return true;
+    }
+    function cancelColour() { mixing = null; if (ui) showPicker(); }
     /** Pays for every changed part and puts them on the car. Returns whether it did. */
     function apply() {
         const s = state();
@@ -90,14 +151,24 @@ export function carShop({ engine, cars, wallet, car, shop = 'shops:torque_auto',
         was = { ...picks }; notify(`${record.name.toUpperCase()}: ${s.changed.length} CHANGE${s.changed.length === 1 ? '' : 'S'} · ${s.cost} PP`);
         show(); return true;
     }
-    function revert() { if (!was) return; picks = { ...was }; show(); }
+    function revert() { if (!was) return; picks = { ...was }; mixing = null; show(); }
 
     if (ui) {
+        ui.setValue('colour_picker', { open: false });
         ui.on('open', ({ screen }) => { if (screen === record.screen) open(); });
-        ui.on('close', ({ screen }) => { if (screen === record.screen) { picks = was = swatches = null; } });
+        ui.on('close', ({ screen }) => { if (screen === record.screen) { picks = was = swatches = mixing = null; ui.setValue('colour_picker.open', false); } });
         ui.on('car_shop_pick', ({ data }) => pick(data?.part, data?.color));
         ui.on('car_shop_apply', apply);
         ui.on('car_shop_revert', revert);
+        ui.on('colour_use', useColour);
+        ui.on('colour_cancel', cancelColour);
+        ui.on('colour_recent', ({ data }) => { if (data?.color) mix({ hex: data.color }); });
+        ui.on('set', ({ path, value }) => {
+            if (!mixing) return;
+            if (path === 'colour_picker.hue_pad') mix({ hue: value });
+            else if (path === 'colour_picker.shade_pad') mix({ shade: value });
+            else if (path === 'colour_picker.hex_typed') mix({ hex: value });
+        });
     }
-    return { open, pick, apply, revert, state, get screen() { return record.screen; } };
+    return { open, pick, custom, mix, useColour, cancelColour, apply, revert, state, get screen() { return record.screen; } };
 }

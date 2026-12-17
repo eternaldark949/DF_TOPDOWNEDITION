@@ -53,3 +53,24 @@ test('picks are free to try; Apply pays for each changed part and the car keeps 
     assert.equal(fleet.styleOf('blackmark').underglow, '#00f3ff');
     assert.throws(() => torque.pick('paint', '#123456'), /offers no paint/);
 });
+
+test('the colour picker mixes any colour, which becomes the part pick at its price', async () => {
+    const { hsvToHex, hexToHsv } = await import('../car-shop.mjs');
+    assert.equal(hsvToHex(0, 1, 1), '#ff0000'); assert.equal(hsvToHex(210, 0, 1), '#ffffff');
+    for (const hex of ['#c2186f', '#1d8ebf', '#17151b']) assert.equal(hsvToHex(...hexToHsv(hex)), hex);
+    const { fleet, wallet, torque } = shop(400);
+    torque.open();
+    torque.pick('paint', 'custom');
+    assert.equal(torque.state().mixing.part, 'paint');
+    torque.mix({ hue: [200 / 360, .5], shade: [.85, .25] });
+    const colour = torque.state().mixing.colour;
+    assert.equal(colour, hsvToHex(200, .85, .75));
+    assert.ok(torque.useColour());
+    assert.equal(torque.state().picks.paint, colour);
+    assert.equal(torque.state().cost, 75, 'a custom paint costs as a swatch does');
+    assert.ok(torque.apply());
+    assert.equal(wallet.money, 325);
+    assert.equal(fleet.styleOf('blackmark').paint, colour);
+    torque.pick('underglow', 'custom'); torque.mix({ hex: 'C2186F' }); torque.cancelColour();
+    assert.equal(torque.state().picks.underglow, null, 'Cancel leaves the pick as it was');
+});
