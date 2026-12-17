@@ -480,7 +480,9 @@ are the source; edit them, not the classic data.
   they read on any paint, cyan creases; Gelfash's are the city's own `sedan`, `suv` and `sports` (ETERNAL: the
   original cars are Gelfash); and Luxure's premium boxes (ETERNAL asked: muscle-car and big-SUV cues), the
   `luxure_vandal` coupe (stripes, scoop, ducktail), `luxure_sovereign` sedan and `luxure_bastion` SUV: long hoods with a power bulge, a
-  blacked full-width grille with quad lamps in chrome, a chrome beltline, a racetrack tail lamp. Made by project tool `brand_cars.py`. Classic's trucks and the Blackmark V3 wait for their own drawings;
+  blacked full-width grille with quad lamps in chrome, a chrome beltline, a racetrack tail lamp. Made by project tool `brand_cars.py`. The city's street cars come in all four brands: each keeps its body type and paint, and its paint picks the
+  brand (Zenxera's colours drive Zenxera's model, the dark city colours Luxure's, the rest Gelfash's; about one dark SUV in 25 is a Blackmark),
+  written into `maps/sdc.json` by project tool `street_brands.py`. Classic's trucks and the Blackmark V3 wait for their own drawings;
   their bodies are `cover: true`, so at night a car hides the lit road markings under it. And the junctions' lights as the
   classic drew them, in its colours: `signal_head` (a housing on the kerb, its green, amber and red lamps lit by the
   properties `go`, `amber` and `red`), `stop_bar` (across the way in) and `walk_strip` (along each kerb of a crossing:
