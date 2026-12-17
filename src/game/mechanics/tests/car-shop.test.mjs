@@ -82,18 +82,18 @@ test('the showroom sells cars into her garage, a free bay each, and Sell buys th
     const record = readCarShop(read('shops').resources.torque_auto);
     const offers = torque.offers();
     assert.ok(offers.length > 0 && offers.every(o => o.price === record.car_prices[o.model]), 'every car for sale is priced by car_prices');
-    const bolt = offers.find(o => o.type === 'traffic:sports');
+    const bolt = offers.reduce((a, o) => o.price < a.price ? o : a);   // the cheapest car on offer
     assert.equal(torque.buy(bolt.brand_id, bolt.model), 'asking', 'the first tap asks');
     assert.equal(wallet.money, 20000);
     const car = torque.buy(bolt.brand_id, bolt.model);
-    assert.equal(car.type, 'traffic:sports'); assert.equal(wallet.money, 20000 - bolt.price);
+    assert.equal(car.type, bolt.type); assert.equal(wallet.money, 20000 - bolt.price);
     const brand = mine.brands()[bolt.brand_id];
     assert.equal(fleet.styleOf(car.id, car.type).paint, brand.paints[0], 'a bought car comes in its brand colours');
     assert.equal(torque.state().car.id, car.id, 'the shop turns to the car just bought');
     const [placed] = mine.placements(read('driving').resources.garage.map);
     assert.deepEqual([placed.object, placed.authored_id, placed.data.car_id], [car.type, car.id, car.id]);
     // As many cars as bays; then the showroom says the court is full.
-    const other = offers.find(o => o.type === 'traffic:sedan');
+    const other = offers.filter(o => o !== bolt).reduce((a, o) => o.price < a.price ? o : a);
     torque.buy(other.brand_id, other.model); torque.buy(other.brand_id, other.model);
     assert.equal(mine.room, 0);
     assert.equal(torque.buy(other.brand_id, other.model), null);
