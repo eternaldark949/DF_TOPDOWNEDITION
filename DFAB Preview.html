@@ -12209,12 +12209,14 @@ class renderSystem {
         const screen=this.#camera.getView(blend);
         if(tile_size===undefined)tile_size=screen.zoom*screen.pixel_ratio*scale<=.5?512:256;
         const view=screen.bounds;let all=[...(carried?this.visibleLights(blend):[]),...lights];
-        // At most `max_lights` live lights, nearest the middle of the view first (classic lit its 40, 18 or 10 nearest
-        // lamps by zoom); a still light is in the light tiles already and costs nothing more, so it is always kept.
+        // A light whose source is on screen always shines, whatever the zoom. Of the live lights off screen that only
+        // throw their glow in, at most `max_lights`, nearest the middle of the view first (classic lit its 40, 18 or 10
+        // nearest lamps by zoom); a still light is in the light tiles already and costs nothing more, so it is always kept.
         if(all.length>max_lights){
             const [cx,cy]=[(view.left+view.right)/2,(view.top+view.bottom)/2],d=l=>(l.position[0]-cx)**2+(l.position[1]-cy)**2;
-            const live=all.filter(l=>l.still!==true).sort((a,b)=>d(a)-d(b));
-            if(live.length>max_lights){const kept=new Set(live.slice(0,max_lights));all=all.filter(l=>l.still===true||kept.has(l));}
+            const shown=l=>{const [x,y]=l.position;return x>=view.left&&x<=view.right&&y>=view.top&&y<=view.bottom;};
+            const off=all.filter(l=>l.still!==true&&!shown(l)).sort((a,b)=>d(a)-d(b));
+            if(off.length>max_lights){const cut=new Set(off.slice(max_lights));all=all.filter(l=>!cut.has(l));}
         }
         phase?.('rendering.level.occlusion');
         const over=this.nightOver();

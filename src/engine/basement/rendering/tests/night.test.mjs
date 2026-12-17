@@ -335,16 +335,20 @@ test('automatic night tiles follow the light layer density and respect explicit 
  render.dispose();
 });
 
-test('drawNight draws at most max_lights live lights, nearest the middle of the view, and every still one', async () => {
+test('drawNight draws every live light on screen, at most max_lights of those off it (nearest first), and every still one', async () => {
  class Rec extends recordingRenderer{constructor(...a){super(...a);Rec.last=this;}}
  const {render}=fixture();render.registerRenderer('recording',Rec);await render.setRenderer('recording',{surface:null});
  const [cx,cy]=[50,50];
- const live=[0,1,2,3,4].map(i=>({position:[cx+i*30,cy],radius:20,color:'#ffcc88',glow:.5}));
+ const near=[0,1].map(i=>({position:[cx+i*10,cy],radius:20,color:'#ffcc88',glow:.5}));
+ const off=[0,1,2,3,4].map(i=>({position:[1e5+i*30,cy],radius:20,color:'#ffcc88',glow:.5}));
  const still={still:true,position:[cx-40,cy],radius:20,color:'#ffcc88',glow:.5};
- render.beginFrame();render.drawLooks();const all=render.drawNight({tint:'rgba(0,0,20,.8)',carried:false,lights:[...live,still]});render.endFrame();
- render.beginFrame();render.drawLooks();const two=render.drawNight({tint:'rgba(0,0,20,.8)',carried:false,lights:[...live,still],max_lights:2});render.endFrame();
- assert.equal(all,6);
- assert.equal(two,3,'the two nearest live lights and the still one');
+ const lights=[...near,...off,still];
+ render.beginFrame();render.drawLooks();const all=render.drawNight({tint:'rgba(0,0,20,.8)',carried:false,lights});render.endFrame();
+ render.beginFrame();render.drawLooks();const two=render.drawNight({tint:'rgba(0,0,20,.8)',carried:false,lights,max_lights:2});render.endFrame();
+ render.beginFrame();render.drawLooks();const none=render.drawNight({tint:'rgba(0,0,20,.8)',carried:false,lights,max_lights:0});render.endFrame();
+ assert.equal(all,8);
+ assert.equal(two,5,'both on screen, the two nearest off it and the still one');
+ assert.equal(none,3,'a light on screen shines whatever the cap');
  assert.throws(()=>{render.beginFrame();try{render.drawNight({tint:'#000',max_lights:-1});}finally{render.abortFrame();}},/max_lights/);
  render.dispose();
 });
