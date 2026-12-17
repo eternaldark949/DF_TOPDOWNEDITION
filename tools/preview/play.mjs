@@ -55,6 +55,9 @@ const ZOOMS = [.5, .7, 1, 1.4, 2, 2.8];
 export async function bootPreview({ libraries, hud }) {
     const registry = createEngineRegistry({ libraries });
     const maps = libraries.filter(l => l.resources?.map?.kind === 'map').map(l => ({ id: l.library_id, label: l.resources.map.label ?? l.library_id, streets: !!l.resources.map.streets }));
+    // Street people beyond `near` world units, at the zoom or under, are drawn as shared sprites of their pose (`look.pose_picture`).
+    const SPRITES = { near: 220, zoom: .8 };
+    const storage = pageStorage();
     const engine = new gameEngine({
         asset_library: registry, time: registry.getResource('time:city_clock'), weather: registry.getResource('weather:city_weather'),
         controls: { keymap: KEYMAP, vectors: {
@@ -63,8 +66,10 @@ export async function bootPreview({ libraries, hud }) {
             aim: { gamepad: 'right', touch: 'aim', dead_zone: .08 }
         } },
         camera: { zoom: 1 },
+        // Past the distance where street people are drawn as sprites of their pose, their hair and hems rest (carried whole).
+        animation: { detail: { radius: SPRITES.near, zoom: SPRITES.zoom } },
         // Saves go to the page's own storage, under a prefix of their own (a page that cannot keep any keeps them in memory).
-        saves: { storage: pageStorage(), prefix: 'dfab.preview.saves' },
+        saves: { storage, prefix: 'dfab.preview.saves' },
         // Each backend draws on a fresh canvas (a canvas keeps the first kind of context it gives): it takes the old one's place.
         render: { create_surface: () => { const old = document.getElementById('view'), next = old.cloneNode(false); old.replaceWith(next); return next; } }
     });
@@ -144,7 +149,7 @@ export async function bootPreview({ libraries, hud }) {
     const person = new humanoid(physics, { template, position: [0, 0], name: 'walker', look: walker_look });
     const base_parts = registry.resolveTemplate(template).components;
     engine.retainEntity(person.entity);
-    let zoom = 2, place = '';   // starts at ZOOMS[2], 1x
+    let zoom = ZOOMS.indexOf(1), place = '';
     const ATTACK_WALK = .6;   // striking or shooting, it walks this much slower: a shorter, steadier step
     const WALK = 70;   // px/s: a 1.4 m/s walk; holding run walks 1.8 times as fast (2.5 m/s, a brisk walk)
     const TOUCH_PACE = 2.5;
@@ -158,6 +163,16 @@ export async function bootPreview({ libraries, hud }) {
     // The settings' rows, wherever in the page they sit (its body list scrolls between the title and Back).
     const rowsOf = items => items.flatMap(item => [item, ...rowsOf(item.items ?? [])]), panel = rowsOf(settings.items);
     panel.find(item => item.id === 'preview_weapon').choices = choices;
+    // Keep the device preference outside game saves. Only accept choices the menu offers.
+    const cacheKey = 'dfab.preview.picture_cache';
+    const cacheChoices = panel.find(item => item.id === 'picture_cache').choices.map(choice => choice.value);
+    const applyCache = value => render.setPictureLimit(value === 'auto' ? null : value * 1048576);
+    let pictureCache = 'auto';
+    try {
+        const saved = storage.read(cacheKey);
+        pictureCache = cacheChoices.find(value => String(value) === saved) ?? 'auto';
+    } catch { /* storage may be unavailable */ }
+    applyCache(pictureCache);
     // The wardrobe (wardrobe.mjs): the phone's NEU.ME app and the settings' pickers, both from the cosmetics data.
     const wardrobe = previewWardrobe({ registry, ui, person, own_look: { skin: walker_look.values.skin } });
     for (const category of ['outfit', 'wig', 'skin']) panel.find(item => item.id === 'wardrobe_' + category).choices = wardrobe.choices(category);
@@ -177,7 +192,7 @@ export async function bootPreview({ libraries, hud }) {
     ui.provide('place', () => place).provide('clock', () => engine.time.text()).provide('weather', () => titled(engine.weather.state));
     ui.setValue('loot', { prompt: '', notice: '' });
     const grain = filmGrainOf(registry);   // the game's film grain, on by default as classic's was; the settings switch it
-    ui.setValue('options', { sound: true, music_volume: .7, footsteps: true, crowds: 'low', time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 'auto', dev_bar: true, film_grain: !!grain, finisher: 'full' });
+    ui.setValue('options', { sound: true, music_volume: .7, footsteps: true, crowds: 'low', time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 'auto', picture_cache: pictureCache, dev_bar: true, film_grain: !!grain, finisher: 'full' });
     const updateProfiler = previewProfiler(engine);
     requestAnimationFrame(monitorFrames);
     ui.setGrain(grain);
@@ -305,6 +320,10 @@ export async function bootPreview({ libraries, hud }) {
         if (path === 'options.zoom' && ZOOMS[zoom] !== value) setZoom(ZOOMS.indexOf(value));
         if (path === 'options.renderer' && render.renderer_id !== value) switchRenderer(value).then(id => hud.rendered(id), error => { hud.error(error); ui.setValue('options.renderer', render.renderer_id); });
         if (path === 'options.resolution') fit();
+        if (path === 'options.picture_cache' && cacheChoices.includes(value)) {
+            applyCache(value);
+            try { storage.write(cacheKey, String(value)); } catch { /* keep the live choice */ }
+        }
         if (path === 'options.dev_bar') document.body.classList.toggle('no-bar', !value);
     });
     // What a save keeps besides the engine's clock and weather, her state and where she is (game-flow.mjs): the lost property searched.
@@ -342,7 +361,7 @@ export async function bootPreview({ libraries, hud }) {
             const pick = profile.looks?.[Math.floor(Math.random() * profile.looks.length)] ?? {};
             // dressed from the map's street wardrobe, when it has one, on the walker's body (its skeleton carries hair and hats)
             const id = `${this.level_id}:street_wardrobe`, street = registry.listResources({ kind: 'street_wardrobe' }).includes(id) ? readStreetWardrobe(registry.getResource(id)) : null;
-            const someone = new humanoid(physics, { ...(street ? { template: 'wardrobe:preview_walker' } : {}), position: pose.position, rotation: pose.rotation, name, look: { ...look, pose_picture: { radius: 80, near: 220, zoom: .8, rate: 12 }, lean: .35, values: { ...look.values, ...pick } } });
+            const someone = new humanoid(physics, { ...(street ? { template: 'wardrobe:preview_walker' } : {}), position: pose.position, rotation: pose.rotation, name, look: { ...look, pose_picture: { radius: 80, ...SPRITES }, lean: .35, values: { ...look.values, ...pick } } });
             if (street) dressPerson(someone, streetLook(street), registry.getResource('cosmetics:catalog').items);
             return { entity: someone.entity, updateState: () => someone.updateState(), remove: () => someone.remove() };
         }

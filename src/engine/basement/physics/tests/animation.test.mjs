@@ -305,6 +305,33 @@ test('a rig out of the view rests: no clip time passes until its body is back in
     r.play('stride',{root_motion:true});w.rigs.setView({left:100,top:100,right:200,bottom:200});
     assert.equal(r.root_motion,true);assert.equal(w.rigs.isResting(walker),false,'its clip moves its body, so it animates anywhere');
 });
+test('past the detail radius a rig is plain: its chain rests carried whole while its clip plays on',()=>{
+    const {p,body,rig,chain}=tailWorld(),resting=()=>p.fetchBody(chain.segments[0]).getState().active===false;
+    rig.play('sway');for(let i=0;i<5;i++)p.updateState();assert.ok(!resting(),'swaying, it is awake');
+    const [x,y]=body.position;
+    p.rigs.setView({left:x-500,top:y-500,right:x+500,bottom:y+500},{detail:{at:[x,y],radius:50}});
+    assert.equal(p.rigs.isPlain(body),false,'within the radius it keeps its detail');
+    p.rigs.setView({left:x-500,top:y-500,right:x+500,bottom:y+500},{detail:{at:[x+300,y],radius:50}});
+    assert.equal(p.rigs.isPlain(body),true);assert.equal(p.rigs.isResting(body),false,'in view, its rig still animates');
+    const t0=rig.getClock().time;p.updateState();assert.ok(resting(),'its chain rests');assert.ok(rig.getClock().time>t0,'its clip plays on');
+    p.rigs.setView(null);assert.equal(p.rigs.isPlain(body),false);
+    assert.throws(()=>p.rigs.setView(null,{detail:{at:[0,0],radius:-1}}),/detail radius/);
+});
+test('a plain rig plays its clip every step but works its pose out every fourth, and its clock never falls behind',()=>{
+    const w=new physicsSystem(),body=w.createEntity({ kind: 'character', position:[0,0] }),c=w.rigs.createRig(body,{definition,clips:[{...clip,markers:[]}]});c.play('reach');
+    w.rigs.setView({left:-500,top:-500,right:500,bottom:500},{detail:{at:[400,0],radius:50}});assert.equal(w.rigs.isPlain(body),true);
+    const revisions=[],times=[];for(let i=0;i<8;i++){w.updateState();revisions.push(c._posedRevision());times.push(c.getClock().time);}
+    assert.equal(revisions.filter((r,i)=>i&&r!==revisions[i-1]).length,2,`posed twice in eight steps (${revisions})`);
+    for(let i=1;i<times.length;i++)assert.ok(times[i]>times[i-1],'its clock moves every step');
+    const read=c.getJoint('hand').position[0];near(read,10+times.at(-1)*10);   // read, the pose is worked out where its clock is
+    w.rigs.setView(null);const before=c._posedRevision();w.updateState();assert.ok(c._posedRevision()>before,'near again, it is posed every step');
+});
+test('a rig\'s phases say where each layer is in its cycle and how much it weighs',()=>{
+    const c=new animationController({definition,clips:[{clip_id:'loop',duration:2,loop:true,tracks:[{joint:'hand',channel:'position',keys:[{time:0,value:[0,0]},{time:2,value:[1,0]}]}]}]});
+    c.play('loop');for(let i=0;i<25;i++)c.advance(.1);
+    const [base]=c.getPhases();assert.equal(base.clip_id,'loop');near(base.phase,.25);near(base.weight,1);
+    c.play('loop',{layer:'half',weight:.5,fade:1});c.advance(.05);near(c.getPhases()[1].weight,.025);
+});
 test('a still chain rests carried whole, wakes when its clip or body moves, saves resting, and rests with its rig out of view',()=>{
     const {p,body,rig,chain}=tailWorld(),resting=()=>p.fetchBody(chain.segments[0]).getState().active===false;
     for(let i=0;i<60;i++)p.updateState();assert.ok(resting(),'still for half a second, it rests');
@@ -321,4 +348,12 @@ test('a still chain rests carried whole, wakes when its clip or body moves, save
     assert.throws(()=>stiff.p.rigs.createPhysicalChain(stiff.body,{chain_id:'tail',joints:['a','b','c','tip'],rest:{slow:1}}),/chain rest/);
     stiff.p.rigs.createPhysicalChain(stiff.body,{chain_id:'tail',joints:['a','b','c','tip'],rest:false});
     for(let i=0;i<60;i++)stiff.p.updateState();assert.equal(stiff.p.fetchBody(stiff.p.rigs.getPhysicalChains(stiff.body)[0].segments[0]).getState().active,true,'rest: false never rests');
+});
+
+test('the cycle readout excludes fades and one-shots and wraps the clip clock',()=>{
+    const c=new animationController({definition,clips:[clip,{...clip,clip_id:'once',loop:false}]});
+    assert.equal(c.getCycle(),null);
+    c.play('reach',{fade:.2});c.advance(.1);assert.equal(c.getCycle(),null);
+    advance(c,12);near(c.getCycle().phase,.3);assert.equal(c.getCycle().clip_id,'reach');
+    c.play('once');assert.equal(c.getCycle(),null);
 });

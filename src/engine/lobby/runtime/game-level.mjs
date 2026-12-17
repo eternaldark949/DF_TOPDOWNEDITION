@@ -10,6 +10,8 @@ export class gameLevel {
     enter(context, prepared) {}
     beforePhysics(context, seconds) {}
     afterPhysics(context, seconds) {}
+    /** Once a frame, after however many steps it took (`steps`): work that need not run every step. */
+    afterSteps(context, steps) {}
     /** What the loop's drawLooks is given this frame (render.drawLooks options, such as `covers` at night). */
     lookOptions(context, blend) { return {}; }
     render(context, blend, frame) {}

@@ -32,6 +32,7 @@ export const AGENTS = Object.freeze({
     gone: 1900,              // and go once further than this
     trip: [700, 2400],       // how far a trip is, as the crow flies
     per_step: 2,             // at most this many appear each step
+    spare: 2,                // seconds an agent left far behind is kept, out of sight, to be moved ahead as the next of its profile (made and dressed again only if none is spare)
     signals: Object.freeze({ green: 7, least: 2, clear: 2, walk: 8, hold: 6, flash: 2 }),   // seconds each way in is green at most, and at least before it ends for want of anyone waiting on it, the all-red between, the walk (every way red) once round where a crossing has no green to walk with, how much longer the all-red may hold while the junction or its crossings are still in use, and the least time a walk light flashes (nobody starts across)
     indicate: Object.freeze({ ahead: 1200, within: 900, angle: 40 }),   // a car's turn signals: on from `ahead` units before a turn to its end, a turn being where its way bends more than `angle` degrees within `within` units; it sets `turning_left` or `turning_right` on the car, which its look's layers' `shown_when` read
     looks: Object.freeze({ head: null, bar: null, strip: null }),   // what the lights look like: templates for a light's head, its stop bar and a crossing's walk strips (none drawn when null)
@@ -115,9 +116,9 @@ const base = id => id.endsWith(':reverse') ? id.slice(0, -8) : id;
  * bottom]})` runs a step; `dispose()` takes every agent away and clears the lanes and lights.
  */
 export class agentSystem {
-    #physics; #net; #lanes = new Map(); #crossing = new Map(); #signals = new Map(); #light = new Map(); #junctions; #junction = new Map(); #spawn; #remove; #placeLook;
+    #physics; #net; #spares = []; #lanes = new Map(); #crossing = new Map(); #signals = new Map(); #light = new Map(); #junctions; #junction = new Map(); #spawn; #remove; #placeLook;
     #kerbReach = 0; #carOn = new Map(); #flash = new Map(); #givesWay = new Map(); #want_cars = new Set(); #ways = new Map(); #want_on = new Set(); #want_at = new Set(); #looks_in = 0; #looking = new Set();
-    #boxes = []; #near = []; #hits = []; #outlines = new WeakMap(); #walker = new WeakMap(); #pool = new Map(); #agents = []; #time = 0; #serial = 0; #rand; #stats = { made: 0, gone: 0, released: 0, trips: 0, diversions: 0, no_route: 0, ms: 0 };
+    #boxes = []; #near = []; #hits = []; #outlines = new WeakMap(); #walker = new WeakMap(); #pool = new Map(); #agents = []; #time = 0; #serial = 0; #rand; #stats = { made: 0, reused: 0, gone: 0, released: 0, trips: 0, diversions: 0, no_route: 0, ms: 0, refill_ms: 0 };
     constructor(physics, { network, profiles = {}, spawn, remove = null, place = null, ...settings } = {}) {
         if (!physics?.navigation?.roads || !physics.traffic) throw new TypeError('agentSystem needs a physicsSystem with navigation and traffic');
         if (!network?.lanes) throw new TypeError('agentSystem needs a street network (streetNetwork)');
@@ -195,7 +196,7 @@ export class agentSystem {
         this.#lights(0);
     }
     get agents() { return this.#agents.map(a => ({ name: a.name, entity: a.entity, state: a.state })); }
-    getStatistics() { return { ...this.#stats, agents: this.#agents.length, by_profile: Object.fromEntries(Object.keys(this.profiles).map(n => [n, this.#agents.filter(a => a.name === n).length])) }; }
+    getStatistics() { return { ...this.#stats, agents: this.#agents.length, spares: this.#spares.length, by_profile: Object.fromEntries(Object.keys(this.profiles).map(n => [n, this.#agents.filter(a => a.name === n).length])) }; }
     /** A light's state for the traffic now: 'go' or 'stop'. */
     getSignal(signal_id) { return this.#signals.get(signal_id) ?? 'stop'; }
     /** What a light shows now: 'go', 'amber' (its green just ended: the all-red after it) or 'stop'. */
@@ -366,14 +367,14 @@ export class agentSystem {
             for (const c of j.crossings) if (c.junctions[0] === j.id) for (const strip of c.strips ?? []) put(L.strip, line(strip), { walkway_id: c.walkway_id, crossing: c });
         }
     }
-    updateState(seconds, { focus, view = null } = {}) {
+    updateState(seconds, { focus, view = null, refill = true } = {}) {
         const t0 = performance.now();
         this.#time += seconds; this.#carOn.clear(); this.#lights(seconds, focus);
         for (const [id, w] of this.#givesWay) if (w.seen < this.#time - seconds - 1e-9) this.#givesWay.delete(id);   // (no car waited on it last step)
         if (focus && !(this.#looks_in-- > 0)) { this.#looks_in = LOOKS_EVERY - 1; this.#placeLooks(focus); }
         if (focus) {
             // Those far behind go; the rest sense, decide and move.
-            for (const a of [...this.#agents]) if (a.entity.destroyed || dist(a.entity.position, focus) > this.settings.gone) this.#take(a);
+            for (const a of [...this.#agents]) if (a.entity.destroyed || dist(a.entity.position, focus) > this.settings.gone) this.#take(a, !a.entity.destroyed);
             const profiler = this.#physics.profiler;
             if (profiler?.recording) {
                 for (const a of this.#agents) {
@@ -383,15 +384,25 @@ export class agentSystem {
             } else {
                 for (const a of this.#agents) a.car ? this.#drive(a) : this.#walk(a, seconds);
             }
-            // New ones out of sight, a few a step.
-            let made = 0;
-            for (const [name, profile] of Object.entries(this.profiles)) {
-                let have = this.#agents.filter(a => a.name === name).length;
-                while (have < profile.count && made < this.settings.per_step) { if (!this.#make(name, profile, focus, view)) break; have++; made++; }
-            }
+            if (refill) this.#refill(focus, view);
         }
+        this.#dropSpares();
         for (const a of this.#agents) a.handle.updateState?.();
         this.#stats.ms = performance.now() - t0;
+    }
+    /**
+     * New ones out of sight round the focus, `per_step` at most: what updateState does each step unless told
+     * `refill: false`, for a caller that fills the streets once a frame instead (a map level, after its steps).
+     */
+    refill({ focus, view = null } = {}) { if (focus) this.#refill(focus, view); return this; }
+    #refill(focus, view) {
+        const t0 = performance.now();
+        let made = 0;
+        for (const [name, profile] of Object.entries(this.profiles)) {
+            let have = this.#agents.filter(a => a.name === name).length;
+            while (have < profile.count && made < this.settings.per_step) { if (!this.#make(name, profile, focus, view)) break; have++; made++; }
+        }
+        this.#stats.refill_ms = performance.now() - t0;
     }
     /** Fills each profile up to its count round the focus at once, anywhere but too near (a level arriving). */
     populate({ focus, view = null } = {}) {
@@ -418,10 +429,14 @@ export class agentSystem {
     }
     #make(name, profile, focus, view, anywhere = false) {
         const at = this.#place(profile, focus, view, anywhere); if (!at) return false;
-        const handle = this.#spawn(name, profile, { position: at.position, rotation: at.rotation }); if (!handle) return false;
+        // (its trip first: where none can be found, nothing is made)
+        const route = this.#route({ profile, car: profile.network === 'car' }, at.position, focus);
+        if (!route) { this.#stats.no_route++; return false; }
+        const pose = { position: at.position, rotation: at.rotation }, spare = this.#spareOf(name, pose);
+        const handle = spare ?? this.#spawn(name, profile, pose); if (!handle) return false; if (spare) this.#stats.reused++;
         const entity = handle.entity ?? handle, a = { id: ++this.#serial, name, profile, handle, entity, car: profile.network === 'car', speed: Array.isArray(profile.speed) ? profile.speed[0] + this.#rand() * (profile.speed[1] - profile.speed[0]) : profile.speed, side: 4 + this.#rand() * profile.spread, sense_in: Math.floor(this.#rand() * SENSE_EVERY), steer: KEEP, focus, state: 'new', route_id: null, way: null, step: 0, on: null, spot: null };
-        this.#agents.push(a); this.#stats.made++; if (!a.car && a.entity.body) this.#walker.set(a.entity.body, a);
-        if (!this.#trip(a, focus)) { this.#take(a); return false; }
+        this.#agents.push(a); if (!spare) this.#stats.made++; if (!a.car && a.entity.body) this.#walker.set(a.entity.body, a);
+        if (!this.#trip(a, focus, false, route)) { this.#take(a); return false; }
         return true;
     }
     /**
@@ -438,20 +453,48 @@ export class agentSystem {
         this.#agents.splice(this.#agents.indexOf(a), 1); this.#stats.released++;
         return a.handle;
     }
-    #take(a) {
+    #take(a, keep = false) {
         const traffic = this.#physics.traffic;
         if (a.on) traffic.leaveWalkway(a.on, a.entity.body_id ?? a.entity);
         if (a.car && !a.entity.destroyed) traffic.removeVehicle(a.entity);
         if (a.route_id) traffic.releaseRoute(a.route_id);
-        if (this.#remove) this.#remove(a.handle); else if (a.handle.remove) a.handle.remove(); else a.entity.destroy?.();
-        this.#agents.splice(this.#agents.indexOf(a), 1); this.#stats.gone++;
+        if (!a.car && a.entity.body) this.#walker.delete(a.entity.body);
+        this.#agents.splice(this.#agents.indexOf(a), 1);
+        // Left far behind and whole: kept a moment, stopped, for the next of its profile to be moved ahead instead of made.
+        if (keep && this.settings.spare > 0 && !a.entity.destroyed) {
+            // (moved off the streets while it waits: a body left standing would still block a lane or a crosswalk)
+            a.handle.park?.(); this.#still(a.entity, { position: [-1e5 - 200 * this.#spares.length, -1e5], rotation: 0 });
+            this.#spares.push({ name: a.name, handle: a.handle, entity: a.entity, until: this.#time + this.settings.spare });
+            return;
+        }
+        this.#drop(a.handle, a.entity); this.#stats.gone++;
+    }
+    #drop(handle, entity) { if (this.#remove) this.#remove(handle); else if (handle.remove) handle.remove(); else entity.destroy?.(); }
+    #still(entity, pose = null) { try { this.#physics.updateBody(entity, { ...(pose ?? {}), linear_velocity: [0, 0], angular_velocity: 0 }); } catch { /* (a body that takes no velocity) */ } entity.motor?.setMovement?.([0, 0]); }
+    // A spare of the profile, moved to `pose` (its handle's own `reuse(pose)` when it has one), or null.
+    #spareOf(name, pose) {
+        const i = this.#spares.findIndex(s => s.name === name && !s.entity.destroyed); if (i < 0) return null;
+        const [s] = this.#spares.splice(i, 1);
+        if (s.handle.reuse) s.handle.reuse(pose); else this.#still(s.entity, pose);
+        return s.handle;
+    }
+    // Spares nobody wanted in time go for good.
+    #dropSpares(all = false) {
+        for (let i = this.#spares.length - 1; i >= 0; i--) { const s = this.#spares[i]; if (all || s.entity.destroyed || s.until <= this.#time) { this.#spares.splice(i, 1); if (!s.entity.destroyed) this.#drop(s.handle, s.entity); this.#stats.gone++; } }
     }
     /**
      * A new trip from where it stands to somewhere a trip away, still round the focus. With `strict`, only a trip
      * that keeps off the crossing it is avoiding (and none if there is no such trip).
      */
-    #trip(a, focus, strict = false) {
-        const roads = this.#physics.navigation.roads, profile = a.profile, from = [...a.entity.position], [lo, hi] = this.settings.trip;
+    #trip(a, focus, strict = false, found = undefined) {
+        const route = found !== undefined ? found : this.#route(a, [...a.entity.position], focus, strict);
+        if (!route) { if (found === undefined) this.#stats.no_route++; return false; }
+        this.#stats.trips++;
+        return a.car ? this.#drivePlan(a, route) : this.#walkPlan(a, route);
+    }
+    // A route for a trip from `from` (see #trip), or null. Asked before an agent is made, too, so none is made and dressed only to be taken away for want of one.
+    #route(a, from, focus, strict = false) {
+        const roads = this.#physics.navigation.roads, profile = a.profile, [lo, hi] = this.settings.trip;
         const pool = this.#pool.get(profile.network) ?? [];
         // One who just turned back from a crossing goes somewhere that doesn't take them back over it for a while
         // (else the next trip often leads straight back to the crowd they left).
@@ -472,12 +515,10 @@ export class agentSystem {
             const route = roads.findRoute({ from, to: q, profile: profile.network, near_range: 80 });
             if (!route || route.length < lo / 2) continue;
             if (avoid && route.lanes.some(id => base(id) === avoid)) { fallback ??= route; continue; }
-            this.#stats.trips++;
-            return a.car ? this.#drivePlan(a, route) : this.#walkPlan(a, route);
+            return route;
         }
-        if (strict) return false;
-        if (fallback) { this.#stats.trips++; return this.#walkPlan(a, fallback); }
-        this.#stats.no_route++; return false;
+        if (strict) return null;
+        return fallback;
     }
     // ---- cars: the trip is a traffic route along the lanes, its stops the lights and crosswalks it meets ----
     #drivePlan(a, route) {
@@ -826,6 +867,7 @@ export class agentSystem {
     }
     dispose() {
         for (const a of [...this.#agents]) this.#take(a);
+        this.#dropSpares(true);
         for (const id of this.#signals.keys()) this.#physics.traffic.setSignal(id, 'stop');
         this.#signals.clear();
         for (const j of this.#looking) { for (const l of j.looks) l.entity.destroy?.(); j.looks = null; }

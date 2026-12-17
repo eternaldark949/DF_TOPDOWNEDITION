@@ -72,6 +72,7 @@ Without `templates[section]`, each section uses the engine's own types: walls `s
 
 One path for every map:
 
+- **Shared parts:** a map keeps every entry's packet so a released region can be built again. Entries whose parts are equal (the same lamp, bench or tree placed many times) keep one shared copy; in the city that is 717 distinct part lists for 4,143 entries, a third of the page's memory. A stored packet is never written to: an entity copies its parts when it is made.
 - **Regions:** entries are bucketed by the region their centre falls in. An entry larger than one region (the boundary, a long wall, a big building) stays loaded.
 - **Focuses:** `setFocus(focuses, {radius, keep, budget_ms = 3, lead = 1})` takes points `[x, y]` or moving focuses `{position, velocity}`; a moving focus also reaches `lead` seconds ahead. Regions within `radius` of the nearest focus are built, nearest first; regions past `radius + keep` are released, so walking along a border does not thrash. It returns `{loaded, unloaded, pending}`.
 - **Budget:** building stops once `budget_ms` is spent, and `pending` regions wait for the next call. The constructor builds round `options.focus` (default: the spawn, else the map's centre) all at once, as a level change does behind its fade. A map that fits inside the radius is therefore whole from the start, built in authored order.

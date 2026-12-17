@@ -23,6 +23,9 @@ to: general systems, everything else data and true/false switches. Follow it wha
   of your own for one feature.
 - **Data and docs in the same commit.** A new call updates `src/engine/API.md` and its folder's README; a new
   data field updates `src/game/data/README.md`.
+- **Map loading and the city's speed.** Before changing how a map loads, streams or draws, read
+  [docs/map-loading-vs-classic.md](docs/map-loading-vs-classic.md): how classic did it, why its city ran fast, and
+  what the one-path loader costs. Add what you learn there.
 - **Before you push**, merge the branch's latest and run CI's checks (`.github/workflows/build.yml`). If
   `DFAB Preview.html` conflicts, take theirs and rebuild it with `node tools/build-preview.mjs`.
 

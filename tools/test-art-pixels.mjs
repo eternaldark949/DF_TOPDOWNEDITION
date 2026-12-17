@@ -107,14 +107,15 @@ test('a light layer split into still pictures and live lights draws the same lay
             const parts = createLightLayerParts({ extent, tint, areas, lights }), again = createLightLayerParts({ extent, tint, areas, lights: lights.map(l => l.still ? l : { ...l, intensity: .2 }) });
             const moved = createLightLayerParts({ extent, tint, areas, lights: lights.map((l, i) => i ? l : { ...l, position: [52, 50] }) });
             const keys = p => p.filter(e => e.picture).map(e => e.picture.key);
+            const tileKeys = p => keys(p).filter(k => !k.includes(':stamp:'));   // (the live light's own stamps are not tiles)
             const tiled = createLightLayerParts({ extent, tint, areas, lights, tile_size: 64 }), view = createLightLayerParts({ extent, tint, areas, lights, tile_size: 64, view: { left: 0, top: 0, right: 60, bottom: 60 } });
             const nudged = createLightLayerParts({ extent, tint, areas, tile_size: 64, lights: lights.map((l, i) => i === 1 ? { ...l, position: [151, 70] } : l) });
-            const kept = keys(nudged).filter(k => keys(tiled).includes(k)).length;
+            const kept = tileKeys(nudged).filter(k => tileKeys(tiled).includes(k)).length;
             const dimmed = createLightLayerParts({ extent, tint, lights, tile_size: 64, areas: [{ ...areas[0], cut: .2 }] });
-            const area_repaints = keys(dimmed).filter(k => k.endsWith(':dark') && !keys(tiled).includes(k)).length;
-            return { area_repaints, worst, tile_worst, tiles: keys(tiled).filter(k => k.endsWith(':dark')).length, view: keys(view).filter(k => k.endsWith(':dark')).length, kept, pictures: keys(parts).length, live_only: keys(again).join() === keys(parts).join(), moved: keys(moved).every((k, i) => k !== keys(parts)[i]) };
+            const area_repaints = tileKeys(dimmed).filter(k => k.endsWith(':dark') && !tileKeys(tiled).includes(k)).length;
+            return { area_repaints, worst, tile_worst, tiles: tileKeys(tiled).filter(k => k.endsWith(':dark')).length, view: tileKeys(view).filter(k => k.endsWith(':dark')).length, kept, pictures: keys(parts).length, live_only: keys(again).join() === keys(parts).join(), moved: tileKeys(moved).every((k, i) => k !== tileKeys(parts)[i]) };
         });
-        assert.equal(result.pictures, 2, 'the still lights become two pictures: the dark with their cuts, and their colour');
+        assert.equal(result.pictures, 4, 'the still lights become two pictures (the dark with their cuts, and their colour), and the live one, with no shadow, its own cut and colour stamps');
         assert.ok(result.worst.every(d => d <= 3), `the split layer matches the whole one within rounding (${result.worst})`);
         assert.ok(result.tile_worst.every(d => d <= 3), `tiled, and with a lamp cutting live over its baked colour, it matches too, with no seams (${result.tile_worst})`);
         assert.equal(result.tiles, 7, 'a 200 × 100 extent is eight 64 px tiles, and those something cuts (all but one) hold a picture: the dark itself is one plain fill'); assert.equal(result.view, 1, 'and a view in one tile asks for that one');

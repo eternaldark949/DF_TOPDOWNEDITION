@@ -238,6 +238,11 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
     const whole=p=>view&&!p.c.joint&&base.get(p.c)>elevation;
     for(const p of parts){const w=whole(p);p.key=w?base.get(p.c):p.c.joint&&!p.layer.sides?p.z1:p.z0;p.far=view?-Math.hypot(p.place.at[0]-view.camera[0],p.place.at[1]-view.camera[1]):0;p.then=w?[p.order,p.z0,p.layer.layer]:[p.layer.layer,p.order,0];}
     parts.sort((a,b)=>a.key-b.key||a.far-b.far||a.then[0]-b.then[0]||a.then[1]-b.then[1]||a.then[2]-b.then[2]);
+    // A figure on a rig (a person) is one body to the rest of the frame: every part on a joint fills the same outline,
+    // round all of them from the lowest to the highest, so the frame asks once whether the person is behind a wall or
+    // not, and the limbs keep their own height order among themselves (occlusionOrder never weighs a body against itself).
+    let shell;
+    const bodyShell=()=>shell!==undefined?shell:(shell=view?rigShell(parts,source,values,view,look.depth??0,entity.entity_id??entity):null);
     const drawn=parts.map(({c,layer,z0,z1,fore,rise,place,key})=>{
         // A tipped bone is drawn in the plane of its joint, but its far end is lower or higher: leaning toward
         // the camera, it slants on to where that end is drawn, so a hanging leg reaches its knee and its foot.
@@ -274,7 +279,7 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
             }
             if(rigid){solid??=bodySolid(steps,values,place,view,z0,z1,fills,entity.entity_id??entity);whole_solid=cover?solid:null;return;}
             solid=view&&!layer.slope?(c.joint
-                ? jointSolid(authored,steps,values,place,view,z1,fore,rise,look.depth??0,entity.entity_id??entity)
+                ? bodyShell()
                 : partSolid(steps,values,place,view,z1,z1,fills.eye,fills.bias)):null;
             whole_solid=cover&&fills?partSolid(steps,values,place,view,z0,z1,fills.eye,fills.bias):null;
         };
@@ -369,17 +374,18 @@ function stampable(components,source){
 /**
  * A rigid body's (`look.solid_body`: a car) fingerprint for a stamp of its whole look: all that its parts are drawn
  * from but the camera and the screen (where it stands, its scale, its look, the height view's eye and lean, the
- * night, the weather, which conditional layers show and `extra`), with `components` and `steps` to check by identity.
+ * night, the weather, which conditional layers show), with `components` and `steps` to check by identity.
+ * With translate, position is handled by the projection error test.
  * Null when it cannot be stamped whole: not a solid body, hidden, on a bone, pulsing, a live mesh or a dressed facade.
  */
-export function bodyFingerprint(entity,source,blend,{eye,lean,shines=false,covers=null,weather=null,extra=''}={}){
+export function bodyFingerprint(entity,source,blend,{eye,lean,shines=false,covers=null,weather=null,translate=false}={}){
     const look=entity.get('look',{});if(look.solid_body!==true||look.visible===false)return null;
     const components=entity.get('components')??[];if(!components.length||!stampable(components,source))return null;
     const pose=entity.getRenderState(blend),shown=[],steps=[];
     for(const c of components)for(const layer of c.layers){steps.push(layerSteps(layer,source));if(layer.shown_when)shown.push(shownNow(entity,layer.shown_when)?1:0);}
     const amounts=weather?coverAmounts(weather.cover):null;
-    const key=[pose.position[0],pose.position[1],pose.rotation,pose.elevation??0,...(entity.world_scale??[1,1,1]),JSON.stringify(look),eye,lean,
-        shines?1:0,covers??'',amounts?coverKey(amounts):'',weather?.tops?JSON.stringify(weather.tops):'',shown.join(''),extra].join('|');
+    const key=[translate?'':pose.position[0],translate?'':pose.position[1],pose.rotation,pose.elevation??0,...(entity.world_scale??[1,1,1]),JSON.stringify(look),eye,lean,
+        shines?1:0,covers??'',amounts?coverKey(amounts):'',weather?.tops?JSON.stringify(weather.tops):'',shown.join('')].join('|');
     return {key,components,steps};
 }
 /**
@@ -441,15 +447,15 @@ function floorOf(packets){
  * that the screen's world `bounds` {left, top, right, bottom} show, each grown by `margin` world units: [{key, bounds}],
  * a tile being the FLOOR_TILE square of the world's grid it stands in and a unit round it, cut to the floor's box.
  */
-export function floorTiles(floor,bounds,camera,margin=0){
+export function floorTiles(floor,bounds,camera,margin=0,size=FLOOR_TILE){
     // the screen's box, taken back from the plane of the floor's top to the floor's own units: p = c + (q - c) / k
     const [cx,cy]=camera,k=floor.k,l=cx+(bounds.left-cx)/k-margin,t=cy+(bounds.top-cy)/k-margin,r=cx+(bounds.right-cx)/k+margin,b=cy+(bounds.bottom-cy)/k+margin;
     const [x0,y0,x1,y1]=floor.box,out=[];
-    const i0=Math.floor(Math.max(l,x0)/FLOOR_TILE),i1=Math.floor(Math.min(r,x1)/FLOOR_TILE),j0=Math.floor(Math.max(t,y0)/FLOOR_TILE),j1=Math.floor(Math.min(b,y1)/FLOOR_TILE);
+    const i0=Math.floor(Math.max(l,x0)/size),i1=Math.floor(Math.min(r,x1)/size),j0=Math.floor(Math.max(t,y0)/size),j1=Math.floor(Math.min(b,y1)/size);
     for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
         // (a world unit past each side: neighbours overlap, so no hairline shows where two tiles' smoothed edges meet)
-        const a=Math.max(x0,i*FLOOR_TILE-1),c=Math.max(y0,j*FLOOR_TILE-1),w=Math.min(x1,(i+1)*FLOOR_TILE+1)-a,h=Math.min(y1,(j+1)*FLOOR_TILE+1)-c;
-        if(w>0&&h>0)out.push({key:`${floor.key}:${i},${j}`,bounds:[a,c,w,h]});
+        const a=Math.max(x0,i*size-1),c=Math.max(y0,j*size-1),w=Math.min(x1,(i+1)*size+1)-a,h=Math.min(y1,(j+1)*size+1)-c;
+        if(w>0&&h>0)out.push({key:`${floor.key}:${size}:${i},${j}`,cell:`${size}:${i},${j}`,bounds:[a,c,w,h]});
     }
     return out;
 }
@@ -947,19 +953,22 @@ function octagon(loops){
     for(const loop of loops)for(const [x,y] of loop){if(x<l)l=x;if(x>r)r=x;if(y<t)t=y;if(y>b)b=y;const s=x+y,d=x-y;if(s<s0)s0=s;if(s>s1)s1=s;if(d<d0)d0=d;if(d>d1)d1=d;}
     return convexHull([[l,s0-l],[s0-t,t],[d1+t,t],[r,r-d1],[r,s1-r],[s1-b,b],[d0+b,b],[l,l-d0]]);
 }
-// The projected drawing supplies the box. A tipped joint uses the original footprint
-// shortened along the bone for occlusion, without computing another projected box.
-function jointSolid(authored,drawn,values,place,view,z,fore,rise,bias,body){
-    const projected=partSolid(drawn,values,place,view,z,z,view.camera,bias);if(projected)projected.body=body;
-    if(!projected||!rise)return projected;
-    const local=localBox(authored,values);
-    if(!local)return projected;
-    // A round end behind the joint stays at the joint's height.
-    const a=z+Math.max(0,local[0])*rise,b=z+Math.max(0,local[2])*rise;
-    const hulls=placedHulls(authored,values,place,null,fore);
-    if(hulls.length)projected.hulls=hulls;
-    projected.z0=Math.min(a,b);projected.z1=Math.max(a,b);
-    return projected;
+// What a figure on a rig fills, for the rest of the frame: one eight-sided outline round the boxes of all its parts on
+// joints (each part's own box, placed and shortened along its bone, kept between frames), from the lowest top (or tipped
+// end) of them to the highest, carrying the entity as its body. Four corners a part keep it cheap however many limbs the figure has.
+function rigShell(parts,source,values,view,bias,body){
+    const points=[];let lo=Infinity,hi=-Infinity;
+    for(const {c,layer,z1,fore,rise,place:{at,rotation,scale}} of parts){
+        if(!c.joint||layer.slope)continue;
+        const box=localBox(layerSteps(layer,source),values);if(!box)continue;
+        const [sx,sy]=typeof scale==='number'?[scale,scale]:scale,kx=sx*fore,co=Math.cos(rotation),si=Math.sin(rotation);
+        for(const [x,y] of [[box[0],box[1]],[box[2],box[1]],[box[2],box[3]],[box[0],box[3]]]){const px=x*kx,py=y*sy;points.push([at[0]+px*co-py*si,at[1]+px*si+py*co]);}
+        const a=z1+Math.max(0,box[0])*rise,b=z1+Math.max(0,box[2])*rise;
+        lo=Math.min(lo,a,b);hi=Math.max(hi,a,b);   // (a tipped bone's ends; a round end behind the joint stays at its height)
+    }
+    if(!points.length)return null;
+    const hull=octagon([points]);let l=Infinity,t=Infinity,r=-Infinity,d=-Infinity;for(const [x,y] of hull){if(x<l)l=x;if(x>r)r=x;if(y<t)t=y;if(y>d)d=y;}
+    return {hulls:[hull],z0:lo,z1:hi,box:drawnBox([[l,t],[r,d]],view,lo===hi?[view.k(hi)]:[view.k(lo),view.k(hi)]),eye:view.camera,bias,world:true,body};
 }
 function nearest([px,py],a,b){const ex=b[0]-a[0],ey=b[1]-a[1],L=ex*ex+ey*ey,t=L?Math.max(0,Math.min(1,((px-a[0])*ex+(py-a[1])*ey)/L)):0;return Math.hypot(a[0]+ex*t-px,a[1]+ey*t-py);}
 // A tipped bone's steps, kept between frames: the pitch's cosine and the lean are rounded to 1/256 (under a tenth of

@@ -55,7 +55,7 @@ A game registers its own libraries beside it (`createEngineRegistry({libraries: 
 | `listTemplates({kind?}={})` | Qualified template ids. |
 | `getResource(resource_id)` | Immutable resource `{kind, ...}`; an unknown id throws. |
 | `listResources({kind?}={})` | Qualified resource ids. |
-| `exportLibraries()` | Detached copies of the registered library packets. |
+| `exportLibraries()` | Detached copies of the registered library packets, lengths read. The registry keeps the caller's own packet rather than a copy of it: the resolved resources are the copy it works from. |
 
 `mergeDefinition(base, changes)` is the merge rule templates use: plain objects merge recursively, arrays and other values replace, nothing shared is mutated.
 

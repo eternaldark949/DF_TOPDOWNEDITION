@@ -319,3 +319,36 @@ test('live lights beyond the view skip submission, while a light reaching into t
  assert.equal(parts([lamp(130)]).length,0);
  assert.equal(parts([lamp(119)]).length,2);
 });
+
+test('automatic night tiles follow the light layer density and respect explicit sizes',async()=>{
+ const camera=new cameraSystem({position:[50,50],viewport:{width:100,height:100,pixel_ratio:2}});
+ const render=new renderSystem({physics_system:new physicsSystem(),camera});
+ render.registerRenderer('record',recordingRenderer);await render.setRenderer('record',{surface:null});
+ const width=(zoom,scale,tile_size)=>{
+  camera.setView({zoom});render.beginFrame();
+  render.drawNight({tint:'#001',scale,tile_size,lights:[{position:[50,50],radius:10,still:true}]});
+  render.endFrame();
+  return render.getFrameSnapshot().passes.flatMap(p=>p.packets).find(p=>p.picture).picture.bounds[2];
+ };
+ assert.equal(width(1,.5),256);assert.equal(width(.5,.5),512);
+ assert.equal(width(.5,1),256);assert.equal(width(.5,.5,128),128);
+ render.dispose();
+});
+
+test('drawNight draws every live light on screen, at most max_lights of those off it (nearest first), and every still one', async () => {
+ class Rec extends recordingRenderer{constructor(...a){super(...a);Rec.last=this;}}
+ const {render}=fixture();render.registerRenderer('recording',Rec);await render.setRenderer('recording',{surface:null});
+ const [cx,cy]=[50,50];
+ const near=[0,1].map(i=>({position:[cx+i*10,cy],radius:20,color:'#ffcc88',glow:.5}));
+ const off=[0,1,2,3,4].map(i=>({position:[1e5+i*30,cy],radius:20,color:'#ffcc88',glow:.5}));
+ const still={still:true,position:[cx-40,cy],radius:20,color:'#ffcc88',glow:.5};
+ const lights=[...near,...off,still];
+ render.beginFrame();render.drawLooks();const all=render.drawNight({tint:'rgba(0,0,20,.8)',carried:false,lights});render.endFrame();
+ render.beginFrame();render.drawLooks();const two=render.drawNight({tint:'rgba(0,0,20,.8)',carried:false,lights,max_lights:2});render.endFrame();
+ render.beginFrame();render.drawLooks();const none=render.drawNight({tint:'rgba(0,0,20,.8)',carried:false,lights,max_lights:0});render.endFrame();
+ assert.equal(all,8);
+ assert.equal(two,5,'both on screen, the two nearest off it and the still one');
+ assert.equal(none,3,'a light on screen shines whatever the cap');
+ assert.throws(()=>{render.beginFrame();try{render.drawNight({tint:'#000',max_lights:-1});}finally{render.abortFrame();}},/max_lights/);
+ render.dispose();
+});

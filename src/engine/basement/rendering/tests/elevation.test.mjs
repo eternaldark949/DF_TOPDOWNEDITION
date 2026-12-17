@@ -257,7 +257,8 @@ test('a joint keeps the ordinary height span when the wall outline has finer or 
   const ordinary=xs(false),wall=xs(true);
   assert.notEqual(Math.max(...ordinary),Math.max(...wall),'the fixture distinguishes the two outlines');
   const flat=draw();
-  if(shape.shape!=='rectangle')assert.equal(flat.hulls[0].length,wall.length);
+  assert.equal(flat.hulls.length,1,'a figure on a rig is one outline to the rest of the frame');assert.ok(flat.hulls[0].length<=8);
+  near(flat.z0,37);near(flat.z1,37);
   joint.pitch=.49;
   const raised=draw();
   near(raised.z0,37+Math.min(...ordinary)*Math.sin(joint.pitch));

@@ -1,5 +1,31 @@
 # Changelog
 
+## Once a frame, not once a step — 2026-12-17
+- The loop has a new hook, `afterSteps(context, steps)`, for levels and systems. It runs once after a frame's steps. A map level now streams its map, places light-grid movers, bakes light grids, follows the weather, view and clock, and fills the streets (`agents.refill`) there, not after every step. Exits and sound still follow every step. On ETERNAL's phone (12 to 18 FPS) a frame runs 3 or 4 steps, so all that work ran 3 or 4 times a frame. Bench (headless, city at night, a frame of 4 steps): 22 ms down to 9 ms. Driving fast at 4x throttle: 108 down to 86 ms of simulation a frame, with the same regions loaded and none missing. A frame of several steps gets up to two steps' worth of streaming and baking budget.
+
+## Lamps by zoom — 2026-12-17
+- Fix (ETERNAL saw lamps on screen go dark): the cap now only trims live lights whose source is off screen and whose glow reaches in. Every light on screen shines at every zoom.
+- `drawNight({max_lights})` draws at most that many live lights, nearest the middle of the view; still lights (in the light tiles) are always drawn. A map level passes the night's `max_lights` ([near, mid, far], default [40, 18, 10]) by zoom band with classic's bands (ETERNAL agreed to borrow classic's lamp budget).
+
+## Lights stamped, not painted — 2026-12-17
+- The light layer stamps every light without a shadow outline, and every light whose outline has held for three frames, from a picture of its cut and colour (`still: 'stamp'`'s path), as classic stamped glow sprites. City street at night: gradient fills per frame from 398 to 178, the light layer's work from about 7.5 to 5 ms in the test browser.
+
+## Street life moved ahead, not made again — 2026-12-16
+- An agent left past `gone` is kept for `spare` seconds (default 2), stopped, and moved ahead as the next of its profile instead of the game making and dressing a new one. `getStatistics()` adds `reused` and `spares`.
+- An agent's trip is found before it is made: where none can be found nothing is made. Standing still mid-city, street life was being made and dressed about 7 times a second only to be taken away at once for want of a route (`no_route` matched `gone`); now about 2 a second are made, and the frame there went from about 26 to 22.6 ms in the test browser. The camera stops at the map's edge, so the screen there is full: what it saved was that churn, and fewer lights and people round it.
+
+## Memory the city kept for nothing — 2026-12-16
+- Map entries with equal parts share one copy of them (`maps/system.mjs`). The city placed 4,143 entries with only 717 distinct part lists, each a deep copy: page memory after load went from about 193 to 130 MiB in the test browser.
+- A painted picture no longer keeps the renderer it was painted with (`drawPackets(..., {keep: false})`), nor the packets that renderer last drew.
+- The asset registry keeps the caller's library packet instead of a third copy of it.
+
+## A rig's phases — 2026-12-16
+
+- `animationController.getPhases()`: each playing layer's clip, the share of its cycle played and its weight, for art kept per frame of a pose.
+- `rigs.setView(view, {detail: {at, radius}})` and `rigs.isPlain(body)`: a rig past the detail radius (or out of view) rests its physical chains and the cloth it owns, while its clips play on.
+- A plain rig is posed every fourth step (its clips every step); `animationController.advance` takes `pose: false` to move the clocks and work the pose out when it is read. The previous pose is copied only when the pose changed. A resting cloth reads the pose its rig was last worked out in.
+- `clone` copies small plain data (numbers, strings, arrays and plain objects a few levels deep) by hand, and anything else with structuredClone; a rig's root is compared field by field; a body's own inertia is kept while its shape and mass hold. 50 walkers in a browser bench: 7.6 to 4.4 ms a step.
+
 ## Plain cloth — 2026-12-16
 
 - A cloth that does not `collide` (in a world without vertical gravity) is kept as plain numbers instead of particle bodies and distance joints: positions, velocities, pins and thread lengths in flat arrays, stepped inside the solver's iterations exactly as its bodies were. It moves bit for bit the same (walking, settling, slack threads, wiggle, fall, wind, resting, waking, scaling, teleports and save/load all compared step by step against the old bodies), but adds no bodies, constraints, movers or spatial-index entries. Only gown trains, which collide, stay bodies.

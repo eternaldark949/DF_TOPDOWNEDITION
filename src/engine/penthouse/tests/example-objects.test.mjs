@@ -95,11 +95,11 @@ test('a distant figure in a textured material is still one pose picture, painted
     p.updateState(1 / 60);
     const shot = () => { camera.setView({ zoom: .5 }); render.beginFrame(); render.drawLooks(1, { time: 0 }); render.endFrame(); return Painter.last.pictures[0]; };
     const first = shot();
-    assert.equal(first?.temporary, true, 'a textured coat no longer keeps the figure drawn whole every frame');
+    assert.ok(first?.key?.startsWith('pose:'), 'a textured coat no longer keeps the figure drawn whole every frame: it is a sprite');
     assert.equal(first.fill, '#5a4030', 'the base colour, until the texture is painted');
     await render.texturesReady();
     const second = shot();
-    assert.notEqual(second.key, first.key, 'sampled again once the texture is painted');
+    assert.equal(second.key, first.key, 'the same sprite: a backend repaints a picture that was waiting for a texture (pendingPaints), so its key need not change');
     assert.equal(second.fill.type, 'pattern', 'and painted with it');
     render.dispose();
 });

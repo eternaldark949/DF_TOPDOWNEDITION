@@ -74,7 +74,7 @@ export class mapLevel extends gameLevel {
         this.light_grid?.updateState({ budget_ms: Infinity });
         this.startSound(context, prepared.definition);
     }
-    beforePhysics(context, seconds) { this.agents?.updateState(seconds, this.agentFocus(context)); }
+    beforePhysics(context, seconds) { this.agents?.updateState(seconds, { ...this.agentFocus(context), refill: false }); }
     /**
      * The map's street life (`agents: {settings?, profiles: {name: profile}}`, see the Basement's AGENT_PROFILE), when
      * its `traffic` switch (the profiles on the car lanes) or `walkers` switch (the rest) is on; else null.
@@ -105,17 +105,24 @@ export class mapLevel extends gameLevel {
         const first = this.mapFocuses(context)[0], focus = first?.position ?? first, b = context.basement.camera?.getVisibleBounds?.();
         return { focus: focus ? [focus[0], focus[1]] : null, view: b ? [b.left, b.top, b.right, b.bottom] : null };
     }
-    afterPhysics(context, seconds) {
-        this.followWeather(context); this.followView(context); this.followClock(context); this.followExits(context); this.followSound(context);
-        this.map.setFocus(this.mapFocuses(context), { budget_ms: this.mapStreamBudget(context) }); this.map.updateState(this.mapUpdateOptions(context));
+    // Every step: what follows the walk itself (an exit stepped into, a footstep heard).
+    afterPhysics(context, seconds) { this.followExits(context); this.followSound(context); }
+    // Once a frame, however many steps it took: the weather, the view and the clock followed, the map streamed round
+    // its focuses, the light grid's movers placed and its regions baked, the streets filled. Each budget is a frame's.
+    afterSteps(context, steps) {
+        this.followWeather(context); this.followView(context); this.followClock(context);
+        // (a slow frame of several steps gets up to two steps' budget, so streaming keeps up with a fast car on a slow phone)
+        const share = Math.min(steps, 2);
+        this.map.setFocus(this.mapFocuses(context), { budget_ms: this.mapStreamBudget(context) * share }); this.map.updateState(this.mapUpdateOptions(context));
         // (on a map with a night, its movers only while the night shows: by day the grid is not drawn, and dusk brings them in again)
-        if (this.light_grid) { if (this.night_on || !this.night) this.light_grid.setMovers(this.light_grid.moversOf(this.lightGridMovers(context))); this.light_grid.updateState({ budget_ms: this.lightGridBudget(context) }); }
+        if (this.light_grid) { if (this.night_on || !this.night) this.light_grid.setMovers(this.light_grid.moversOf(this.lightGridMovers(context))); this.light_grid.updateState({ budget_ms: this.lightGridBudget(context) * share }); }
+        this.agents?.refill(this.agentFocus(context));
     }
     /** The light grid's tier options (`radius`: how far round a focus regions keep a baked grid). */
     lightGridOptions(context) { return {}; }
     /** The entities that may carry glowing art as they move (by default every character and vehicle). */
     lightGridMovers(context) { const elements = context.basement.physics.elements; return [...elements.getEntities({ kind: 'character' }), ...elements.getEntities({ kind: 'vehicle' })]; }
-    /** Milliseconds a step may spend baking light grid regions (the old grid shows until its new one is ready). */
+    /** Milliseconds a step's worth of frame may spend baking light grid regions (the old grid shows until its new one is ready). */
     lightGridBudget(context) { return 2; }
     /**
      * What the map streams round: `[x, y]` points or `{position, velocity}`. By default every active
@@ -127,7 +134,7 @@ export class mapLevel extends gameLevel {
         const focuses = context.basement.physics.elements.getEntities({ kind: 'character' }).filter(e => e.active !== false && !e.destroyed).map(e => ({ position: e.position, velocity: e.linear_velocity }));
         return focuses.length ? focuses : [this.map.spawn ?? this.definition.size.map(v => v / 2)];
     }
-    /** Milliseconds a step may spend building regions (the rest wait for the next step). */
+    /** Milliseconds a step's worth of frame may spend building regions (the rest wait for the next frame). */
     mapStreamBudget(context) { return 3; }
     /** What `map.updateState` is given each step (door ranges, who opens doors). */
     mapUpdateOptions(context) { return {}; }
@@ -192,8 +199,15 @@ export class mapLevel extends gameLevel {
             phase?.('rendering.level.rooms');
             const areas = this.nightAreas(context);
             phase?.('rendering.level.night');
+            // Live lights by zoom, as classic lit its nearest 40, 18 or 10 lamps: a band each way so a car cruising near a
+            // threshold does not flicker lamps on and off. A map's `night.max_lights` ([near, mid, far]) overrides it.
+            const zoom = camera?.getView?.(blend)?.zoom ?? 1, bands = this.night.max_lights ?? [40, 18, 10];
+            let lod = this.light_lod ?? 0;
+            while (lod < 2 && zoom < [.68, .48][lod]) lod++;
+            while (lod > 0 && zoom > [.74, .54][lod - 1]) lod--;
+            this.light_lod = lod;
             render.drawNight({ tint: this.night.tint, scale: this.night.scale, soft: this.night.soft, glare: this.night.glare,
-                grade: this.night.grade, amount, grids, lights, areas, margin, blend, phase });
+                grade: this.night.grade, amount, grids, lights, areas, margin, blend, phase, max_lights: bands[lod] });
         }
         // Then the particles over everything, the map's weather and anything else's, day or night.
         phase?.('rendering.level.particles');

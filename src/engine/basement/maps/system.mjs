@@ -8,6 +8,19 @@ const extentOf = packet => {
     if (!s) return 0;
     return s.shape_type === 'circle' ? 2 * s.radius : Math.max(...(s.dimensions ?? [0]));
 };
+// A city places the same lamp, bench or tree thousands of times. Each placement came out of the map builder with its
+// own deep copy of the kind's parts, so the map kept thousands of copies of the same drawing (85% of the city's part
+// data). Placements whose parts are equal now keep one shared copy. Nothing writes to a stored packet: an entity made
+// from it copies its parts when it is created.
+function shareParts(entries) {
+    const seen = new Map();
+    for (const entry of entries) {
+        const parts = entry.packet?.components;
+        if (!parts || typeof parts !== 'object') continue;
+        const key = JSON.stringify(parts), first = seen.get(key);
+        if (first) entry.packet = { ...entry.packet, components: first }; else seen.set(key, parts);
+    }
+}
 const moved = (entity, packet) => Math.hypot(entity.position[0] - packet.position[0], entity.position[1] - packet.position[1]) > 1e-6 || Math.abs((entity.rotation ?? 0) - (packet.rotation ?? 0)) > 1e-6;
 
 /**
@@ -23,11 +36,12 @@ const moved = (entity, packet) => Math.hypot(entity.position[0] - packet.positio
  * baked light, navigation) joins through `addTier`, each tier with its own radius.
  */
 export class mapInstance {
-    #physics; #entries; #openings; #byId = new Map(); #byRole = new Map(); #bySection = new Map(); #regions = new Map(); #memory = new Map(); #region_size; #tiers = new Map(); #inRange = null; #queue = []; #area = [0, 0]; #areaKeys = null;
+    #physics; #entries; #openings; #byId = new Map(); #byRole = new Map(); #bySection = new Map(); #regions = new Map(); #memory = new Map(); #region_size; #tiers = new Map(); #inRange = null; #queue = []; #area = [0, 0]; #areaKeys = null; #bounds = new Map();
     #stats = { region_loads: 0, region_unloads: 0, created: 0, destroyed: 0 };
     constructor(physics, definition, options = {}) {
         this.#physics = physics; this.map_id = definition.map_id ?? null;
         const built = buildMapPackets(definition, options);
+        shareParts(built.entries);
         this.kind = built.kind; this.spawn = built.spawn; this.#entries = built.entries; this.#openings = built.openings;
         const regions = definition.regions ?? {}, size = regions.size ?? 1024;
         if (!(size > 0)) throw new TypeError('Map region size must be positive');
@@ -57,7 +71,12 @@ export class mapInstance {
         this.rooms = new roomGraph(physics, this, definition, built.door_kinds);
     }
     #regionKey([x, y]) { return `${Math.floor(x / this.#region_size)},${Math.floor(y / this.#region_size)}`; }
-    #regionBounds(key) { const [rx, ry] = key.split(',').map(Number), s = this.#region_size; return { left: rx * s, top: ry * s, right: (rx + 1) * s, bottom: (ry + 1) * s }; }
+    // A region's bounds, worked out once per key: setFocus measures every region every step, and parsing the key each time cost more than the measuring.
+    #regionBounds(key) {
+        let b = this.#bounds.get(key);
+        if (!b) { const [rx, ry] = key.split(',').map(Number), s = this.#region_size; this.#bounds.set(key, b = Object.freeze({ left: rx * s, top: ry * s, right: (rx + 1) * s, bottom: (ry + 1) * s })); }
+        return b;
+    }
     /** Builds entries in their authored order, so a region set built at once matches a whole build. */
     #build(entries) { for (const entry of [...entries].sort((a, b) => a.order - b.order)) if (!entry.entity) this.#create(entry); }
     #create(entry) {

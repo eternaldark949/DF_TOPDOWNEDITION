@@ -22,12 +22,16 @@ function validateData(value) {
     if (value !== null && !['string', 'number', 'boolean'].includes(typeof value)) throw new TypeError('Asset libraries contain data only');
     if (typeof value === 'number' && !Number.isFinite(value)) throw new TypeError('Asset numbers must be finite');
 }
+// Each value is copied once: a base field the changes replace is never copied (an entity made from a big
+// template paid for its whole template twice, or more where records nest, before this).
 export function mergeDefinition(base, changes) {
-    const result = clone(base);
-    for (const [key, value] of Object.entries(changes)) {
-        if (['__proto__', 'prototype', 'constructor'].includes(key)) throw new TypeError(`Unsafe asset key: ${key}`);
-        result[key] = plain(value) && plain(result[key]) ? mergeDefinition(result[key], value) : clone(value);
+    for (const key of Object.keys(changes)) if (['__proto__', 'prototype', 'constructor'].includes(key)) throw new TypeError(`Unsafe asset key: ${key}`);
+    const result = {};
+    for (const [key, value] of Object.entries(base)) {
+        if (!Object.hasOwn(changes, key)) result[key] = clone(value);
+        else { const change = changes[key]; result[key] = plain(change) && plain(value) ? mergeDefinition(value, change) : clone(change); }
     }
+    for (const [key, value] of Object.entries(changes)) if (!Object.hasOwn(base, key)) result[key] = clone(value);
     return result;
 }
 function identifier(value, name) {
@@ -99,7 +103,7 @@ export class assetLibrary {
         };
         for (const key of definitions.keys()) resolveTemplate(key);
         // Commit only after every parent/resource is resolved; failed libraries leave no partial entries.
-        this.#templates = templates; this.#resources = resources; this.#libraries.set(id, freeze(library));
+        this.#templates = templates; this.#resources = resources; this.#libraries.set(id, definition);   // the caller's own packet: its resolved copy is `resources`, and a third copy of a city map is about 20 MiB
         return this;
     }
     hasTemplate(template_id) { return this.#templates.has(template_id); }
@@ -122,5 +126,5 @@ export class assetLibrary {
         return value;
     }
     listResources({ kind } = {}) { return [...this.#resources].filter(([, value]) => !kind || value.kind === kind).map(([id]) => id); }
-    exportLibraries() { return clone([...this.#libraries.values()]); }
+    exportLibraries() { return [...this.#libraries.values()].map(library => readLengths(clone(library))); }
 }

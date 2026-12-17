@@ -21,7 +21,7 @@ import {readColor} from './colors.mjs';
  * - glare: the lens's glare over lights that ask for it (true, or GLARE's fields), or null for none.
  * - covers: the height (world units) a part stands over to keep the night on it (drawLooks' `covers`).
  */
-export const NIGHT=Object.freeze({tint:'rgba(10,8,30,.86)',scale:.5,soft:1,effects:null,grade:null,glare:null,covers:24});
+export const NIGHT=Object.freeze({tint:'rgba(10,8,30,.86)',scale:.5,soft:1,effects:null,grade:null,glare:null,covers:24,max_lights:[40,18,10]});   // max_lights: live lights drawn at near, mid and far zoom (classic's lamp budget)
 /** A night record checked and filled in from the defaults. Unknown fields are refused. */
 export function readNight(night,where='night'){
     if(!night||typeof night!=='object'||Array.isArray(night))throw new TypeError(`${where} is {${Object.keys(NIGHT).join(', ')}}`);
@@ -35,6 +35,7 @@ export function readNight(night,where='night'){
     else if(fx!==null&&!(fx&&typeof fx==='object'&&typeof fx.preset==='string'))throw new TypeError(`${where}.effects is a list of effects, {preset, ...changes} or null`);
     if(out.grade!==null){const g=out.grade;if(!g||typeof g!=='object'||Array.isArray(g)||(g.type!==undefined&&g.type!=='grade'))throw new TypeError(`${where}.grade is a grade's fields or null`);
         try{out.grade=effect({...g,type:'grade'});}catch(error){throw new TypeError(`${where}.grade: ${error.message}`);}}
+    if(!(Array.isArray(out.max_lights)&&out.max_lights.length===3&&out.max_lights.every(n=>Number.isInteger(n)&&n>=0)))throw new RangeError(`${where}.max_lights is [near, mid, far]: how many live lights at each zoom, whole numbers`);
     if(!(Number.isFinite(out.covers)&&out.covers>=0))throw new RangeError(`${where}.covers is a height, 0 or more`);
     if(out.glare!==null&&out.glare!==false)out.glare=readGlare(out.glare,undefined,`${where}.glare`);else out.glare=null;
     return Object.freeze(out);

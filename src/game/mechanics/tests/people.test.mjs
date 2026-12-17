@@ -72,6 +72,16 @@ test('an actor walks to a point or a spot, says it arrived, and turns the way as
     assert.throws(() => a.goTo('nowhere'), /no spot/);
 });
 
+test('while walking an actor faces the way it goes, not the way it last stood', async () => {
+    // faced east (0), sent west: half way there it must face west
+    const { folk, run } = await world({ placements: [{ cast: 'bartender', at: [400, 100], face: 0 }] });
+    const a = folk.find('bartender');
+    a.goTo([100, 100]);
+    run(1);
+    assert.ok(a.position[0] < 380, `walking: ${a.position}`);
+    assert.ok(Math.cos(a.rotation) < -.9, `facing west while walking west: ${a.rotation}`);
+});
+
 test('shoved off a post they walk back once left alone, and face the way they did; a borrowed actor stays put', async () => {
     const { folk, run } = await world({ placements: [{ cast: 'barista_ren', at: [100, 100], face: Math.PI / 2 }] });
     const ren = folk.find('barista_ren');

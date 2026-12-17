@@ -3,8 +3,22 @@ import {finite,vector,matrix,inverse,transform,color,identifier,BLENDS} from './
 
 const COMMAND_SIZES=Object.freeze({quadratic:5,cubic:7,ellipse:9,rect:5,close:1});
 const geometryBuffers = new WeakMap();
+// A retained silhouette feeds the cover, its tint and every clipped light.
+// Only engine-owned, validated copies may bypass the mutable packet buffers.
+const retained=new WeakSet();
+export function retainPath(input){
+    if(input?.type!=='path'||retained.has(input))return input;
+    const path=geometry(input);
+    for(const cmd of path.commands)Object.freeze(cmd);
+    Object.freeze(path.commands);Object.freeze(path);retained.add(path);
+    return path;
+}
+export const isRetainedPath=path=>retained.has(path);
+
 
 export function geometry(packet,out={}){
+    if(retained.has(packet))return packet;
+    if(retained.has(out))out={};
     if(!packet||typeof packet!=='object')throw new TypeError('Geometry is required');
     if(out.type!==packet.type){delete out.size;delete out.radii;delete out.radius;delete out.commands;}
     out.type=packet.type;
@@ -90,7 +104,7 @@ function picture(input,out){
     const p=input.picture;if(!p||typeof p!=='object')throw new TypeError('A picture packet needs a picture');
     if(typeof p.key!=='string'||!p.key)throw new TypeError('A picture needs a key');if(typeof p.build!=='function')throw new TypeError('A picture needs a build function');
     const dst=out.picture??{};dst.key=p.key;dst.bounds=rect4(p.bounds,'picture bounds',dst.bounds??[]);if(!(dst.bounds[2]>0&&dst.bounds[3]>0))throw new TypeError('A picture needs finite bounds');
-    dst.matrix=matrix(p.matrix??[1,0,0,1,0,0],dst.matrix??[]);dst.source=p.source?rect4(p.source,'picture source',dst.source??[]):null;dst.layered=p.layered===true;dst.temporary=p.temporary===true;if(p.max_density!==undefined&&p.max_density!==null&&!(p.max_density>0&&Number.isFinite(p.max_density)))throw new TypeError('A picture\'s max_density is a number of pixels per unit above 0');dst.max_density=p.max_density??null;out.picture=dst;
+    dst.matrix=matrix(p.matrix??[1,0,0,1,0,0],dst.matrix??[]);dst.source=p.source?rect4(p.source,'picture source',dst.source??[]):null;dst.layered=p.layered===true;dst.temporary=p.temporary===true;dst.eager=p.eager===true;dst.replay=p.replay===true;if(p.max_density!==undefined&&p.max_density!==null&&!(p.max_density>0&&Number.isFinite(p.max_density)))throw new TypeError('A picture\'s max_density is a number of pixels per unit above 0');dst.max_density=p.max_density??null;out.picture=dst;
     out.prepare=input.prepare===true;
     if(!Object.hasOwn(out,'build'))Object.defineProperty(out,'build',{writable:true,enumerable:false,value:null});out.build=p.build;
 }

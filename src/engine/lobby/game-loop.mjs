@@ -8,7 +8,7 @@ import { gameLevel } from './runtime/game-level.mjs';
 import { worldClock } from '../basement/timers/index.mjs';
 import { worldWeather } from '../basement/weather/index.mjs';
 
-const hooks = ['attach', 'detach', 'beforePhysics', 'afterPhysics', 'render', 'levelEntered', 'levelLeaving','gameplayPaused'];
+const hooks = ['attach', 'detach', 'beforePhysics', 'afterPhysics', 'afterSteps', 'render', 'levelEntered', 'levelLeaving','gameplayPaused'];
 function synchronous(fn, receiver, args) {
     if (fn && ['AsyncFunction', 'GeneratorFunction', 'AsyncGeneratorFunction'].includes(fn.constructor.name)) throw new TypeError('Runtime hooks must be synchronous; load assets in level.prepare');
     const result = fn?.apply(receiver, args);
@@ -28,7 +28,7 @@ export class gameLoop {
     #engine; #jacks; #world; #step; #controls; #ui; #audio; #damage; #decals; #camera; #render; #clock; #time; #weather; #played = 0;
     #levels = new Map(); #systems = new Map(); #active = null; #persistent = new Set();
     #running = false; #destroyed = false; #phase = 'idle'; #loading = false; #pauses = new Map();
-    #schedule; #cancel; #rest = null; #frame = null; #generation = 0; #slows = new Map(); #scale = 1;
+    #schedule; #cancel; #rest = null; #detail = null; #frame = null; #generation = 0; #slows = new Map(); #scale = 1;
 
     /**
      * `engine` is what contexts call `engine`; `jacks` are `{basement, directory, penthouse, game}`;
@@ -49,16 +49,21 @@ export class gameLoop {
         if (![config.MAX_FRAME_MS, config.MAX_STEPS, config.GAME_SPEED].every(v => Number.isFinite(v) && v > 0) || !Number.isInteger(config.MAX_STEPS) || !(Number.isFinite(config.STEP_BUDGET_MS) && config.STEP_BUDGET_MS >= 0)) throw new TypeError('Invalid Lobby clock configuration');
         this.#schedule = schedule_frame; this.#cancel = cancel_frame;
         // Rigs out of sight rest (basement rigs.setView): each step the view, grown by `margin` world units, is handed
-        // to the rigs before anything moves. `rest_unseen: false` animates every rig wherever it is.
-        const { rest_unseen = true, margin = 160, ...unknown } = animation ?? {};
-        if (Object.keys(unknown).length || typeof rest_unseen !== 'boolean' || !(Number.isFinite(margin) && margin >= 0)) throw new TypeError('animation is {rest_unseen: true or false, margin: world units >= 0}');
-        this.#rest = rest_unseen ? margin : null;
+        // to the rigs before anything moves. `rest_unseen: false` animates every rig wherever it is. With `detail`
+        // ({radius, zoom}), while the camera's zoom is at or under `zoom`, a rig farther than `radius` world units from the
+        // middle of the view is plain: its hair, hems and other chains rest carried whole while it walks on (drawn from
+        // afar as a sprite of its pose, `look.pose_picture`, they would not be seen).
+        const { rest_unseen = true, margin = 160, detail = null, ...unknown } = animation ?? {};
+        if (Object.keys(unknown).length || typeof rest_unseen !== 'boolean' || !(Number.isFinite(margin) && margin >= 0)) throw new TypeError('animation is {rest_unseen: true or false, margin: world units >= 0, detail: {radius, zoom} or null}');
+        if (detail !== null && !(Number.isFinite(detail?.radius) && detail.radius >= 0 && Number.isFinite(detail?.zoom) && detail.zoom > 0)) throw new TypeError('animation.detail is {radius: world units >= 0, zoom: > 0} or null');
+        this.#rest = rest_unseen ? margin : null; this.#detail = rest_unseen && detail ? { radius: detail.radius, zoom: detail.zoom } : null;
         this.#clock = new levelLobby(Object.freeze(config), frame_clock, jacks.basement.profiler);
         this.#time = time instanceof worldClock ? time : new worldClock(time);
         this.#weather = weather instanceof worldWeather ? weather : new worldWeather(weather);
         this.#clock.plugIn({ isRunning: () => this.running, isPaused: () => this.paused || !this.active_level,
             beginFrame: () => { if(this.paused || !this.active_level)this.#pollControls(); },
-            simulateStep: () => this.updateState(),
+            simulateStep: () => this.#simulate(),
+            afterSimulation: steps => this.#afterSteps(steps),
             renderFrame: blend => this.render(blend),
             timeScale: ms => this.#timeScale(ms),
             scheduleNextFrame: () => this.#queueFrame() });
@@ -245,9 +250,28 @@ export class gameLoop {
         try { this.#controls.clear();this.#callSystems('gameplayPaused'); } catch(error) { this.#pauses.delete(token); throw error; }
         return () => { const released=this.#pauses.delete(token);if(released&&!this.paused)this.#controls.clear();return released; };
     }
-    updateState() {
+    /**
+     * One step, then the frame's own work (`afterSteps`), as a frame of one step would run them: what a caller that
+     * steps the loop by hand (a test, a tool) gets. The clock runs its steps through #simulate and the frame's work
+     * once after all of them.
+     */
+    updateState() { const stepped = this.#simulate(); if (stepped) this.#afterSteps(1); return stepped; }
+    #simulate() {
         const profiler = this.#jacks.basement.profiler;
         return profiler?.recording ? profiler.measure('lobby.simulation', () => this.#updateState()) : this.#updateState();
+    }
+    // Once a frame, after its steps: what need not run at the step's 60 times a second (streaming the map round the
+    // player, baking light grids, filling the streets) runs once for however many steps the frame took. On a phone
+    // drawing 15 frames a second that is 4 steps' worth of it done once.
+    #afterSteps(steps) {
+        if (!steps || this.paused || !this.#active || !this.running) return;
+        this.#idle();
+        const { level, context } = this.#active, profiler = this.#jacks.basement.profiler;
+        this.#phase = 'afterPhysics';
+        const run = () => { synchronous(level.afterSteps, level, [context, steps]); this.#callSystems('afterSteps', steps); this.#world.commitCommands(); };
+        try { if (profiler?.recording) profiler.measure('lobby.frame_work', run); else run(); }
+        catch (error) { this.stop(); throw error; }
+        finally { this.#phase = 'idle'; }
     }
     #updateState() {
         this.#idle(); if (!this.running) return false;
@@ -255,7 +279,10 @@ export class gameLoop {
         if (this.paused || !this.#active) return false;
         const { level, context } = this.#active, seconds = this.#world.config.fixed_step;
         try {
-            if (this.#rest !== null && this.#camera.viewport) this.#world.rigs.setView(this.#camera.getVisibleBounds({ margin: this.#rest }));
+            if (this.#rest !== null && this.#camera.viewport) {
+                const d = this.#detail, b = d && this.#camera.getView().zoom <= d.zoom ? this.#camera.getVisibleBounds() : null;
+                this.#world.rigs.setView(this.#camera.getVisibleBounds({ margin: this.#rest }), { detail: b ? { at: [(b.left + b.right) / 2, (b.top + b.bottom) / 2], radius: d.radius } : null });
+            }
             this.#phase = 'beforePhysics';
             this.#callSystems('beforePhysics', seconds); synchronous(level.beforePhysics, level, [context, seconds]);
             this.#phase = 'physics';

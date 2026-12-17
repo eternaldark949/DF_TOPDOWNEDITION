@@ -202,7 +202,9 @@ export class particlePhysics {
         for (const [id, c] of this.cloths) {
             const owner = c.owner_id === null ? null : this.world.fetchBody(c.owner_id);
             if (c.owner_id !== null && !owner) { this.removeCloth(id); continue; }
-            if (c.resting) { c.frame = this._jointFrame(c); continue; }
+            // (a resting cloth is carried whole: the pose its rig was last worked out in is near enough, and asking for a
+            // newer one would work out a far figure's pose every step)
+            if (c.resting) { c.frame = this._jointFrame(c, null, true); continue; }
             // Its joint's pose is read once a step, as the rig stands after the last one; its owner moves it within the step.
             c.frame = owner ? this._jointFrame(c) : null;
             // Its rest shape lies where its owner will stand after this step (moving on at its speed), not where it stood
@@ -232,11 +234,11 @@ export class particlePhysics {
      * Where a cloth's points lie on its owner: [a, b, c, d] taking a point of its frame into its owner's (unturned)
      * frame: its joint's pose in the owner's rig at the owner's size, or none for a cloth on the owner itself.
      */
-    _jointFrame(c, scale = null) {
+    _jointFrame(c, scale = null, posed = false) {
         if (c.joint === undefined || c.joint === null) return [1, 0, 0, 1, 0, 0];
         const rig = this.world.rigs.getRig(this.world._record(c.owner_id).handle);
         if (!rig) throw new TypeError(`A cloth on joint ${c.joint} needs a rig on its owner`);
-        const m = rig.getJoint(c.joint).matrix, [sx, sy] = scale ?? this.world.elements.fetchEntity(c.owner_id)?.world_scale ?? [1, 1];
+        const m = (posed ? rig._posedJoint(c.joint) : rig.getJoint(c.joint)).matrix, [sx, sy] = scale ?? this.world.elements.fetchEntity(c.owner_id)?.world_scale ?? [1, 1];
         return [m[0] * sx, m[1] * sy, m[2] * sx, m[3] * sy, m[4] * sx, m[5] * sy];
     }
     _syncAnchors() {
@@ -286,13 +288,13 @@ export class particlePhysics {
     }
     /**
      * After a step: a cloth whose owner, anchors and points have all been slower than its rest `speed` for `delay`
-     * seconds, or whose owner's rig rests out of view, rests; a resting one wakes when its owner or anchors move
+     * seconds, or whose owner's rig is plain (out of view, or past the rigs' detail radius), rests; a resting one wakes when its owner or anchors move
      * faster than that again (in view), or when wind, a new anchor or a new size reaches it.
      */
     #restOrWake(c, dt) {
         const owner = this.world.fetchBody(c.owner_id); if (!owner) return;
         const o = this.world._record(owner), { speed, delay } = c.rest, fast = v => v[0] * v[0] + v[1] * v[1] > speed * speed;
-        const away = this.world.rigs.isResting(owner), calm = !length(c.wind) && !c.wiggle;
+        const away = this.world.rigs.isPlain(owner), calm = !length(c.wind) && !c.wiggle;
         const moved = c.pts ? i => { const { x, p } = c.pts; return fast([(x[2 * i] - p[2 * i]) / dt, (x[2 * i + 1] - p[2 * i + 1]) / dt]); }
             : i => { const a = this.world._record(c.bodies[i]); return fast([(a.position[0] - a.previous_position[0]) / dt, (a.position[1] - a.previous_position[1]) / dt]); };
         const stirring = fast(o.velocity) || Math.abs(o.angular_velocity) * c.rest.reach > speed || (c.resting ? (c.carried ?? 0) / dt > speed : c.anchors.some(moved));
