@@ -171,12 +171,13 @@ export class artScene{
                 if(shown.hides)laid.hidden=true;
             }
         }
-        const out=laid?.hidden?this:shoulder!==undefined?this.#shoulder(shape,own,readShoulder(shoulder)):this[call](own);
+        const out=laid?.hidden?this:shoulder!==undefined?this.#shoulder(shape,own,readShoulder(shoulder)):this[call](own),m=this.packets.length;
         if(laid)for(const {stage,k} of laid)this[call]({...shapeOnly(shape,own),...stage.paint,alpha:(stage.paint.alpha??1)*k});
-        if(this.mark_shines&&this.packets.length>n){
+        if(this.mark_shines&&m>n){
             const record=material===undefined?null:typeof materials==='function'?materials(material):materials?.[material];
             const glow=emits!==undefined?readEmits(emits):record?.emits!==undefined?readEmits(record.emits):null;
-            if(glow&&glow.strength>0)for(let i=n;i<this.packets.length;i++)this.packets[i].shine=true;
+            // (only the step's own paint: the weather laid over it is drawn in the scene and shows through the cut)
+            if(glow&&glow.strength>0)for(let i=n;i<m;i++)this.packets[i].shine=true;
         }
         return out;
     }
