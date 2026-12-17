@@ -3,6 +3,9 @@ name: Engine checks
 # Checks the engine in src/engine: every level's tests, run with no game present, the real-canvas pixel
 # tests in Chromium, the engine preview built and played, the folder rules and the classic-code inventory. The classic game is frozen in
 # "DFAB V8.html" and reference/classic, and is not rebuilt.
+#
+# The checks run as parallel jobs, so a run takes as long as its slowest job rather than the sum of them all: the plain
+# Node checks need no browser; the pixel tests and the two halves of the preview test each install Chromium (cached).
 on:
   push:
     branches: [main]
@@ -21,29 +24,47 @@ jobs:
         with:
           node-version: 20
 
-      - name: Install Chromium through Playwright (the pixel tests run in it)
+      - name: Check the folder rules (src holds the engine and the game's data, classic code in reference/classic)
+        run: node tools/check-layout.mjs
+
+      - name: Check the migration inventory covers every classic script
+        run: node tools/migration-inventory.mjs --check
+
+      - name: Check the engine (every level, standalone), the game's data and its mechanics
+        run: node --test src/engine/tests/*.test.mjs src/engine/*/tests/*.test.mjs src/engine/basement/*/tests/*.test.mjs src/game/data/tests/*.test.mjs src/game/mechanics/tests/*.test.mjs
+
+  browser:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: pixels
+            run: node --test tools/test-art-pixels.mjs tools/test-webgl-pixels.mjs tools/test-reflection-pixels.mjs
+          # The preview test's longest test (every map loaded, the apartment and the city leading to each other) runs on
+          # its own; every other test in the file runs beside it. A new test lands in the second half by default.
+          - part: preview-maps
+            run: node --test --test-name-pattern="loads every map" tools/test-preview.mjs
+          - part: preview-rest
+            run: node --test --test-skip-pattern="loads every map" tools/test-preview.mjs
+    name: browser (${{ matrix.part }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Cache Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-1.63.0-chromium
+
+      - name: Install Chromium through Playwright
         run: |
           npm install --no-save --prefix "$RUNNER_TEMP/pw" playwright@1.63.0
           "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
           echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
 
-      - name: Check the folder rules (src holds the engine and the game's data, classic code in reference/classic)
-        run: node tools/check-layout.mjs
-
-      - name: Check the engine (every level, standalone), the game's data and its mechanics
-        run: node --test src/engine/tests/*.test.mjs src/engine/*/tests/*.test.mjs src/engine/basement/*/tests/*.test.mjs src/game/data/tests/*.test.mjs src/game/mechanics/tests/*.test.mjs
-
-      - name: Check the drawing on a real canvas
-        run: node --test tools/test-art-pixels.mjs
-
-      - name: Check the WebGL drawing against Canvas
-        run: node --test tools/test-webgl-pixels.mjs
-
-      - name: Check the reflections drawn on Canvas and WebGL
-        run: node --test tools/test-reflection-pixels.mjs
-
-      - name: Check the migration inventory covers every classic script
-        run: node tools/migration-inventory.mjs --check
-
-      - name: Build the engine preview and play it in Chromium (every map loads; the apartment and the city lead to each other)
-        run: node --test tools/test-preview.mjs
+      - name: Run the ${{ matrix.part }} checks in Chromium
+        run: ${{ matrix.run }}
