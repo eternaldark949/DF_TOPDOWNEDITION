@@ -82452,16 +82452,114 @@
            "reach": 120,
            "color": "#ff5aa0"
           }
-         }
-        ],
-        "piers": [
+         },
          {
-          "width": 22,
-          "fill": "#a8823e",
-          "edge": "#fff1c2",
-          "edge_width": 3,
-          "from": 40,
-          "to": 730
+          "width": 130.9,
+          "height": 690,
+          "at": 40,
+          "steps": [
+           {
+            "shape": "rectangle",
+            "x": -80.44984694978736,
+            "y": 0,
+            "width": 30,
+            "height": 690,
+            "fill": {
+             "type": "linear",
+             "from": [
+              -80.44984694978736,
+              0
+             ],
+             "to": [
+              -50.44984694978736,
+              0
+             ],
+             "stops": [
+              [
+               0,
+               "#a8823e"
+              ],
+              [
+               0.35,
+               "#fff1c2"
+              ],
+              [
+               0.6,
+               "#e8c27a"
+              ],
+              [
+               1,
+               "#a8823e"
+              ]
+             ]
+            }
+           },
+           {
+            "shape": "rectangle",
+            "x": -75.65,
+            "y": 24,
+            "width": 2.4,
+            "height": 642,
+            "fill": "rgba(60, 38, 12, 0.7)"
+           },
+           {
+            "shape": "rectangle",
+            "x": -69.65,
+            "y": 24,
+            "width": 2.4,
+            "height": 642,
+            "fill": "rgba(60, 38, 12, 0.7)"
+           },
+           {
+            "shape": "rectangle",
+            "x": -63.65,
+            "y": 24,
+            "width": 2.4,
+            "height": 642,
+            "fill": "rgba(60, 38, 12, 0.7)"
+           },
+           {
+            "shape": "rectangle",
+            "x": -57.65,
+            "y": 24,
+            "width": 2.4,
+            "height": 642,
+            "fill": "rgba(60, 38, 12, 0.7)"
+           },
+           {
+            "shape": "rectangle",
+            "x": -85.44984694978736,
+            "y": 0,
+            "width": 40,
+            "height": 16,
+            "fill": "#e8c27a"
+           },
+           {
+            "shape": "rectangle",
+            "x": -85.44984694978736,
+            "y": 674,
+            "width": 40,
+            "height": 16,
+            "fill": "#e8c27a"
+           },
+           {
+            "shape": "rectangle",
+            "x": -85.44984694978736,
+            "y": 16,
+            "width": 40,
+            "height": 3,
+            "fill": "#a8823e"
+           },
+           {
+            "shape": "rectangle",
+            "x": -85.44984694978736,
+            "y": 671,
+            "width": 40,
+            "height": 3,
+            "fill": "#a8823e"
+           }
+          ],
+          "detail": 3
          }
         ],
         "bands": [
@@ -82495,6 +82593,22 @@
           "to": 752,
           "fill": "rgba(255, 236, 190, 1)",
           "lit": true
+         },
+         {
+          "from": 678,
+          "to": 690,
+          "fill": "rgba(255, 40, 150, 1)",
+          "lit": true
+         },
+         {
+          "from": 676,
+          "to": 678,
+          "fill": "#a8823e"
+         },
+         {
+          "from": 690,
+          "to": 692,
+          "fill": "#a8823e"
          }
         ]
        }
@@ -82516,398 +82630,100 @@
          "line_width": 8
         },
         {
-         "shape": "line",
-         "points": [
-          [
-           -55.91,
-           349.67
-          ],
-          [
-           -63.96,
-           410.81
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -163.92,
-           320.73
-          ],
-          [
-           -187.51,
-           377.7
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -260.75,
-           264.82
-          ],
-          [
-           -298.29,
-           313.74
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -339.82,
-           185.75
-          ],
-          [
-           -388.74,
-           223.29
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -395.73,
-           88.92
-          ],
-          [
-           -452.7,
-           112.51
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -424.67,
-           -19.09
-          ],
-          [
-           -485.81,
-           -11.04
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -424.67,
-           -130.91
-          ],
-          [
-           -485.81,
-           -138.96
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -395.73,
-           -238.92
-          ],
-          [
-           -452.7,
-           -262.51
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -339.82,
-           -335.75
-          ],
-          [
-           -388.74,
-           -373.29
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -260.75,
-           -414.82
-          ],
-          [
-           -298.29,
-           -463.74
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -163.92,
-           -470.73
-          ],
-          [
-           -187.51,
-           -527.7
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -55.91,
-           -499.67
-          ],
-          [
-           -63.96,
-           -560.81
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           55.91,
-           -499.67
-          ],
-          [
-           63.96,
-           -560.81
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           163.92,
-           -470.73
-          ],
-          [
-           187.51,
-           -527.7
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           260.75,
-           -414.82
-          ],
-          [
-           298.29,
-           -463.74
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           339.82,
-           -335.75
-          ],
-          [
-           388.74,
-           -373.29
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           395.73,
-           -238.92
-          ],
-          [
-           452.7,
-           -262.51
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           424.67,
-           -130.91
-          ],
-          [
-           485.81,
-           -138.96
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           424.67,
-           -19.09
-          ],
-          [
-           485.81,
-           -11.04
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           395.73,
-           88.92
-          ],
-          [
-           452.7,
-           112.51
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           339.82,
-           185.75
-          ],
-          [
-           388.74,
-           223.29
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           260.75,
-           264.82
-          ],
-          [
-           298.29,
-           313.74
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           163.92,
-           320.73
-          ],
-          [
-           187.51,
-           377.7
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           55.91,
-           349.67
-          ],
-          [
-           63.96,
-           410.81
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
+         "shape": "circle",
+         "x": 0.0,
+         "y": -75.0,
+         "radius": 502,
+         "fill": null,
+         "stroke": "rgba(255, 40, 150, 1)",
+         "line_width": 6,
+         "emits": {
+          "strength": 0.3,
+          "reach": 90,
+          "color": "#ff2896"
+         }
         },
         {
          "shape": "circle",
          "x": 480.0,
          "y": -75.0,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           480.0,
+           -75.0
+          ],
+          "inner_radius": 0,
+          "to": [
+           480.0,
+           -75.0
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
         {
          "shape": "circle",
-         "x": 477.4,
-         "y": -24.8,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "x": 474.1,
+         "y": 0.1,
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           474.1,
+           0.1
+          ],
+          "inner_radius": 0,
+          "to": [
+           474.1,
+           0.1
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
-          "color": "#ffd9a0"
-         }
-        },
-        {
-         "shape": "circle",
-         "x": 469.5,
-         "y": 24.8,
-         "radius": 5,
-         "fill": "#fff0d6",
-         "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -82915,35 +82731,83 @@
          "shape": "circle",
          "x": 456.5,
          "y": 73.3,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           456.5,
+           73.3
+          ],
+          "inner_radius": 0,
+          "to": [
+           456.5,
+           73.3
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
         {
          "shape": "circle",
-         "x": 438.5,
-         "y": 120.2,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "x": 427.7,
+         "y": 142.9,
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           427.7,
+           142.9
+          ],
+          "inner_radius": 0,
+          "to": [
+           427.7,
+           142.9
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
-          "color": "#ffd9a0"
-         }
-        },
-        {
-         "shape": "circle",
-         "x": 415.7,
-         "y": 165.0,
-         "radius": 5,
-         "fill": "#fff0d6",
-         "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -82951,35 +82815,83 @@
          "shape": "circle",
          "x": 388.3,
          "y": 207.1,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           388.3,
+           207.1
+          ],
+          "inner_radius": 0,
+          "to": [
+           388.3,
+           207.1
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
         {
          "shape": "circle",
-         "x": 356.7,
-         "y": 246.2,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "x": 339.4,
+         "y": 264.4,
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           339.4,
+           264.4
+          ],
+          "inner_radius": 0,
+          "to": [
+           339.4,
+           264.4
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
-          "color": "#ffd9a0"
-         }
-        },
-        {
-         "shape": "circle",
-         "x": 321.2,
-         "y": 281.7,
-         "radius": 5,
-         "fill": "#fff0d6",
-         "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -82987,35 +82899,83 @@
          "shape": "circle",
          "x": 282.1,
          "y": 313.3,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           282.1,
+           313.3
+          ],
+          "inner_radius": 0,
+          "to": [
+           282.1,
+           313.3
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
         {
          "shape": "circle",
-         "x": 240.0,
-         "y": 340.7,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "x": 217.9,
+         "y": 352.7,
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           217.9,
+           352.7
+          ],
+          "inner_radius": 0,
+          "to": [
+           217.9,
+           352.7
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
-          "color": "#ffd9a0"
-         }
-        },
-        {
-         "shape": "circle",
-         "x": 195.2,
-         "y": 363.5,
-         "radius": 5,
-         "fill": "#fff0d6",
-         "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -83023,35 +82983,83 @@
          "shape": "circle",
          "x": 148.3,
          "y": 381.5,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           148.3,
+           381.5
+          ],
+          "inner_radius": 0,
+          "to": [
+           148.3,
+           381.5
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
         {
          "shape": "circle",
-         "x": 99.8,
-         "y": 394.5,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "x": 75.1,
+         "y": 399.1,
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           75.1,
+           399.1
+          ],
+          "inner_radius": 0,
+          "to": [
+           75.1,
+           399.1
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
-          "color": "#ffd9a0"
-         }
-        },
-        {
-         "shape": "circle",
-         "x": 50.2,
-         "y": 402.4,
-         "radius": 5,
-         "fill": "#fff0d6",
-         "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -83059,35 +83067,83 @@
          "shape": "circle",
          "x": 0.0,
          "y": 405.0,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           0.0,
+           405.0
+          ],
+          "inner_radius": 0,
+          "to": [
+           0.0,
+           405.0
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
         {
          "shape": "circle",
-         "x": -50.2,
-         "y": 402.4,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "x": -75.1,
+         "y": 399.1,
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -75.1,
+           399.1
+          ],
+          "inner_radius": 0,
+          "to": [
+           -75.1,
+           399.1
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
-          "color": "#ffd9a0"
-         }
-        },
-        {
-         "shape": "circle",
-         "x": -99.8,
-         "y": 394.5,
-         "radius": 5,
-         "fill": "#fff0d6",
-         "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -83095,35 +83151,83 @@
          "shape": "circle",
          "x": -148.3,
          "y": 381.5,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -148.3,
+           381.5
+          ],
+          "inner_radius": 0,
+          "to": [
+           -148.3,
+           381.5
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
         {
          "shape": "circle",
-         "x": -195.2,
-         "y": 363.5,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "x": -217.9,
+         "y": 352.7,
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -217.9,
+           352.7
+          ],
+          "inner_radius": 0,
+          "to": [
+           -217.9,
+           352.7
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
-          "color": "#ffd9a0"
-         }
-        },
-        {
-         "shape": "circle",
-         "x": -240.0,
-         "y": 340.7,
-         "radius": 5,
-         "fill": "#fff0d6",
-         "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -83131,35 +83235,83 @@
          "shape": "circle",
          "x": -282.1,
          "y": 313.3,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -282.1,
+           313.3
+          ],
+          "inner_radius": 0,
+          "to": [
+           -282.1,
+           313.3
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
         {
          "shape": "circle",
-         "x": -321.2,
-         "y": 281.7,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "x": -339.4,
+         "y": 264.4,
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -339.4,
+           264.4
+          ],
+          "inner_radius": 0,
+          "to": [
+           -339.4,
+           264.4
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
-          "color": "#ffd9a0"
-         }
-        },
-        {
-         "shape": "circle",
-         "x": -356.7,
-         "y": 246.2,
-         "radius": 5,
-         "fill": "#fff0d6",
-         "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -83167,35 +83319,83 @@
          "shape": "circle",
          "x": -388.3,
          "y": 207.1,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -388.3,
+           207.1
+          ],
+          "inner_radius": 0,
+          "to": [
+           -388.3,
+           207.1
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
         {
          "shape": "circle",
-         "x": -415.7,
-         "y": 165.0,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "x": -427.7,
+         "y": 142.9,
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -427.7,
+           142.9
+          ],
+          "inner_radius": 0,
+          "to": [
+           -427.7,
+           142.9
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
-          "color": "#ffd9a0"
-         }
-        },
-        {
-         "shape": "circle",
-         "x": -438.5,
-         "y": 120.2,
-         "radius": 5,
-         "fill": "#fff0d6",
-         "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -83203,35 +83403,83 @@
          "shape": "circle",
          "x": -456.5,
          "y": 73.3,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -456.5,
+           73.3
+          ],
+          "inner_radius": 0,
+          "to": [
+           -456.5,
+           73.3
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
         {
          "shape": "circle",
-         "x": -469.5,
-         "y": 24.8,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "x": -474.1,
+         "y": 0.1,
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -474.1,
+           0.1
+          ],
+          "inner_radius": 0,
+          "to": [
+           -474.1,
+           0.1
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
-          "color": "#ffd9a0"
-         }
-        },
-        {
-         "shape": "circle",
-         "x": -477.4,
-         "y": -24.8,
-         "radius": 5,
-         "fill": "#fff0d6",
-         "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -83239,35 +83487,83 @@
          "shape": "circle",
          "x": -480.0,
          "y": -75.0,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -480.0,
+           -75.0
+          ],
+          "inner_radius": 0,
+          "to": [
+           -480.0,
+           -75.0
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
         {
          "shape": "circle",
-         "x": -477.4,
-         "y": -125.2,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "x": -474.1,
+         "y": -150.1,
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -474.1,
+           -150.1
+          ],
+          "inner_radius": 0,
+          "to": [
+           -474.1,
+           -150.1
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
-          "color": "#ffd9a0"
-         }
-        },
-        {
-         "shape": "circle",
-         "x": -469.5,
-         "y": -174.8,
-         "radius": 5,
-         "fill": "#fff0d6",
-         "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -83275,35 +83571,83 @@
          "shape": "circle",
          "x": -456.5,
          "y": -223.3,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -456.5,
+           -223.3
+          ],
+          "inner_radius": 0,
+          "to": [
+           -456.5,
+           -223.3
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
         {
          "shape": "circle",
-         "x": -438.5,
-         "y": -270.2,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "x": -427.7,
+         "y": -292.9,
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -427.7,
+           -292.9
+          ],
+          "inner_radius": 0,
+          "to": [
+           -427.7,
+           -292.9
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
-          "color": "#ffd9a0"
-         }
-        },
-        {
-         "shape": "circle",
-         "x": -415.7,
-         "y": -315.0,
-         "radius": 5,
-         "fill": "#fff0d6",
-         "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -83311,35 +83655,83 @@
          "shape": "circle",
          "x": -388.3,
          "y": -357.1,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -388.3,
+           -357.1
+          ],
+          "inner_radius": 0,
+          "to": [
+           -388.3,
+           -357.1
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
         {
          "shape": "circle",
-         "x": -356.7,
-         "y": -396.2,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "x": -339.4,
+         "y": -414.4,
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -339.4,
+           -414.4
+          ],
+          "inner_radius": 0,
+          "to": [
+           -339.4,
+           -414.4
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
-          "color": "#ffd9a0"
-         }
-        },
-        {
-         "shape": "circle",
-         "x": -321.2,
-         "y": -431.7,
-         "radius": 5,
-         "fill": "#fff0d6",
-         "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -83347,35 +83739,83 @@
          "shape": "circle",
          "x": -282.1,
          "y": -463.3,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -282.1,
+           -463.3
+          ],
+          "inner_radius": 0,
+          "to": [
+           -282.1,
+           -463.3
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
         {
          "shape": "circle",
-         "x": -240.0,
-         "y": -490.7,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "x": -217.9,
+         "y": -502.7,
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -217.9,
+           -502.7
+          ],
+          "inner_radius": 0,
+          "to": [
+           -217.9,
+           -502.7
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
-          "color": "#ffd9a0"
-         }
-        },
-        {
-         "shape": "circle",
-         "x": -195.2,
-         "y": -513.5,
-         "radius": 5,
-         "fill": "#fff0d6",
-         "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -83383,35 +83823,83 @@
          "shape": "circle",
          "x": -148.3,
          "y": -531.5,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -148.3,
+           -531.5
+          ],
+          "inner_radius": 0,
+          "to": [
+           -148.3,
+           -531.5
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
         {
          "shape": "circle",
-         "x": -99.8,
-         "y": -544.5,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "x": -75.1,
+         "y": -549.1,
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -75.1,
+           -549.1
+          ],
+          "inner_radius": 0,
+          "to": [
+           -75.1,
+           -549.1
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
-          "color": "#ffd9a0"
-         }
-        },
-        {
-         "shape": "circle",
-         "x": -50.2,
-         "y": -552.4,
-         "radius": 5,
-         "fill": "#fff0d6",
-         "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -83419,35 +83907,83 @@
          "shape": "circle",
          "x": -0.0,
          "y": -555.0,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -0.0,
+           -555.0
+          ],
+          "inner_radius": 0,
+          "to": [
+           -0.0,
+           -555.0
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
         {
          "shape": "circle",
-         "x": 50.2,
-         "y": -552.4,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "x": 75.1,
+         "y": -549.1,
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           75.1,
+           -549.1
+          ],
+          "inner_radius": 0,
+          "to": [
+           75.1,
+           -549.1
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
-          "color": "#ffd9a0"
-         }
-        },
-        {
-         "shape": "circle",
-         "x": 99.8,
-         "y": -544.5,
-         "radius": 5,
-         "fill": "#fff0d6",
-         "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -83455,35 +83991,83 @@
          "shape": "circle",
          "x": 148.3,
          "y": -531.5,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           148.3,
+           -531.5
+          ],
+          "inner_radius": 0,
+          "to": [
+           148.3,
+           -531.5
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
         {
          "shape": "circle",
-         "x": 195.2,
-         "y": -513.5,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "x": 217.9,
+         "y": -502.7,
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           217.9,
+           -502.7
+          ],
+          "inner_radius": 0,
+          "to": [
+           217.9,
+           -502.7
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
-          "color": "#ffd9a0"
-         }
-        },
-        {
-         "shape": "circle",
-         "x": 240.0,
-         "y": -490.7,
-         "radius": 5,
-         "fill": "#fff0d6",
-         "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -83491,35 +84075,83 @@
          "shape": "circle",
          "x": 282.1,
          "y": -463.3,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           282.1,
+           -463.3
+          ],
+          "inner_radius": 0,
+          "to": [
+           282.1,
+           -463.3
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
         {
          "shape": "circle",
-         "x": 321.2,
-         "y": -431.7,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "x": 339.4,
+         "y": -414.4,
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           339.4,
+           -414.4
+          ],
+          "inner_radius": 0,
+          "to": [
+           339.4,
+           -414.4
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
-          "color": "#ffd9a0"
-         }
-        },
-        {
-         "shape": "circle",
-         "x": 356.7,
-         "y": -396.2,
-         "radius": 5,
-         "fill": "#fff0d6",
-         "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -83527,35 +84159,83 @@
          "shape": "circle",
          "x": 388.3,
          "y": -357.1,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           388.3,
+           -357.1
+          ],
+          "inner_radius": 0,
+          "to": [
+           388.3,
+           -357.1
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
         {
          "shape": "circle",
-         "x": 415.7,
-         "y": -315.0,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "x": 427.7,
+         "y": -292.9,
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           427.7,
+           -292.9
+          ],
+          "inner_radius": 0,
+          "to": [
+           427.7,
+           -292.9
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
-          "color": "#ffd9a0"
-         }
-        },
-        {
-         "shape": "circle",
-         "x": 438.5,
-         "y": -270.2,
-         "radius": 5,
-         "fill": "#fff0d6",
-         "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -83563,35 +84243,83 @@
          "shape": "circle",
          "x": 456.5,
          "y": -223.3,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           456.5,
+           -223.3
+          ],
+          "inner_radius": 0,
+          "to": [
+           456.5,
+           -223.3
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
         {
          "shape": "circle",
-         "x": 469.5,
-         "y": -174.8,
-         "radius": 5,
-         "fill": "#fff0d6",
+         "x": 474.1,
+         "y": -150.1,
+         "radius": 22,
+         "fill": {
+          "type": "radial",
+          "from": [
+           474.1,
+           -150.1
+          ],
+          "inner_radius": 0,
+          "to": [
+           474.1,
+           -150.1
+          ],
+          "outer_radius": 22,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.23,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.31,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
-          "color": "#ffd9a0"
-         }
-        },
-        {
-         "shape": "circle",
-         "x": 477.4,
-         "y": -125.2,
-         "radius": 5,
-         "fill": "#fff0d6",
-         "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         }
@@ -83611,368 +84339,8 @@
          "y": -75.0,
          "radius": 428.3,
          "fill": "rgb(15, 11, 17)",
-         "stroke": "#a8823e",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -47.86,
-           288.53
-          ],
-          [
-           -55.91,
-           349.67
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -140.32,
-           263.76
-          ],
-          [
-           -163.92,
-           320.73
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -223.21,
-           215.9
-          ],
-          [
-           -260.75,
-           264.82
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -290.9,
-           148.21
-          ],
-          [
-           -339.82,
-           185.75
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -338.76,
-           65.32
-          ],
-          [
-           -395.73,
-           88.92
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -363.53,
-           -27.14
-          ],
-          [
-           -424.67,
-           -19.09
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -363.53,
-           -122.86
-          ],
-          [
-           -424.67,
-           -130.91
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -338.76,
-           -215.32
-          ],
-          [
-           -395.73,
-           -238.92
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -290.9,
-           -298.21
-          ],
-          [
-           -339.82,
-           -335.75
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -223.21,
-           -365.9
-          ],
-          [
-           -260.75,
-           -414.82
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -140.32,
-           -413.76
-          ],
-          [
-           -163.92,
-           -470.73
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -47.86,
-           -438.53
-          ],
-          [
-           -55.91,
-           -499.67
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           47.86,
-           -438.53
-          ],
-          [
-           55.91,
-           -499.67
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           140.32,
-           -413.76
-          ],
-          [
-           163.92,
-           -470.73
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           223.21,
-           -365.9
-          ],
-          [
-           260.75,
-           -414.82
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           290.9,
-           -298.21
-          ],
-          [
-           339.82,
-           -335.75
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           338.76,
-           -215.32
-          ],
-          [
-           395.73,
-           -238.92
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           363.53,
-           -122.86
-          ],
-          [
-           424.67,
-           -130.91
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           363.53,
-           -27.14
-          ],
-          [
-           424.67,
-           -19.09
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           338.76,
-           65.32
-          ],
-          [
-           395.73,
-           88.92
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           290.9,
-           148.21
-          ],
-          [
-           339.82,
-           185.75
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           223.21,
-           215.9
-          ],
-          [
-           260.75,
-           264.82
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           140.32,
-           263.76
-          ],
-          [
-           163.92,
-           320.73
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           47.86,
-           288.53
-          ],
-          [
-           55.91,
-           349.67
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
+         "stroke": "rgba(0, 0, 0, 0.35)",
+         "line_width": 2
         },
         {
          "shape": "circle",
@@ -84004,368 +84372,8 @@
          "y": -75.0,
          "radius": 366.7,
          "fill": "rgb(18, 14, 20)",
-         "stroke": "#a8823e",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -39.81,
-           227.39
-          ],
-          [
-           -47.86,
-           288.53
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -116.72,
-           206.78
-          ],
-          [
-           -140.32,
-           263.76
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -185.67,
-           166.97
-          ],
-          [
-           -223.21,
-           215.9
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -241.97,
-           110.67
-          ],
-          [
-           -290.9,
-           148.21
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -281.78,
-           41.72
-          ],
-          [
-           -338.76,
-           65.32
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -302.39,
-           -35.19
-          ],
-          [
-           -363.53,
-           -27.14
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -302.39,
-           -114.81
-          ],
-          [
-           -363.53,
-           -122.86
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -281.78,
-           -191.72
-          ],
-          [
-           -338.76,
-           -215.32
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -241.97,
-           -260.67
-          ],
-          [
-           -290.9,
-           -298.21
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -185.67,
-           -316.97
-          ],
-          [
-           -223.21,
-           -365.9
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -116.72,
-           -356.78
-          ],
-          [
-           -140.32,
-           -413.76
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -39.81,
-           -377.39
-          ],
-          [
-           -47.86,
-           -438.53
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           39.81,
-           -377.39
-          ],
-          [
-           47.86,
-           -438.53
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           116.72,
-           -356.78
-          ],
-          [
-           140.32,
-           -413.76
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           185.67,
-           -316.97
-          ],
-          [
-           223.21,
-           -365.9
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           241.97,
-           -260.67
-          ],
-          [
-           290.9,
-           -298.21
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           281.78,
-           -191.72
-          ],
-          [
-           338.76,
-           -215.32
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           302.39,
-           -114.81
-          ],
-          [
-           363.53,
-           -122.86
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           302.39,
-           -35.19
-          ],
-          [
-           363.53,
-           -27.14
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           281.78,
-           41.72
-          ],
-          [
-           338.76,
-           65.32
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           241.97,
-           110.67
-          ],
-          [
-           290.9,
-           148.21
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           185.67,
-           166.97
-          ],
-          [
-           223.21,
-           215.9
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           116.72,
-           206.78
-          ],
-          [
-           140.32,
-           263.76
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           39.81,
-           227.39
-          ],
-          [
-           47.86,
-           288.53
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
+         "stroke": "rgba(0, 0, 0, 0.35)",
+         "line_width": 2
         }
        ],
        "sides": "rgb(18, 14, 20)"
@@ -84383,368 +84391,8 @@
          "y": -75.0,
          "radius": 305.0,
          "fill": "rgb(21, 17, 23)",
-         "stroke": "#a8823e",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -31.76,
-           166.25
-          ],
-          [
-           -39.81,
-           227.39
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -93.12,
-           149.81
-          ],
-          [
-           -116.72,
-           206.78
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -148.13,
-           118.05
-          ],
-          [
-           -185.67,
-           166.97
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -193.05,
-           73.13
-          ],
-          [
-           -241.97,
-           110.67
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -224.81,
-           18.12
-          ],
-          [
-           -281.78,
-           41.72
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -241.25,
-           -43.24
-          ],
-          [
-           -302.39,
-           -35.19
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -241.25,
-           -106.76
-          ],
-          [
-           -302.39,
-           -114.81
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -224.81,
-           -168.12
-          ],
-          [
-           -281.78,
-           -191.72
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -193.05,
-           -223.13
-          ],
-          [
-           -241.97,
-           -260.67
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -148.13,
-           -268.05
-          ],
-          [
-           -185.67,
-           -316.97
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -93.12,
-           -299.81
-          ],
-          [
-           -116.72,
-           -356.78
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -31.76,
-           -316.25
-          ],
-          [
-           -39.81,
-           -377.39
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           31.76,
-           -316.25
-          ],
-          [
-           39.81,
-           -377.39
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           93.12,
-           -299.81
-          ],
-          [
-           116.72,
-           -356.78
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           148.13,
-           -268.05
-          ],
-          [
-           185.67,
-           -316.97
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           193.05,
-           -223.13
-          ],
-          [
-           241.97,
-           -260.67
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           224.81,
-           -168.12
-          ],
-          [
-           281.78,
-           -191.72
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           241.25,
-           -106.76
-          ],
-          [
-           302.39,
-           -114.81
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           241.25,
-           -43.24
-          ],
-          [
-           302.39,
-           -35.19
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           224.81,
-           18.12
-          ],
-          [
-           281.78,
-           41.72
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           193.05,
-           73.13
-          ],
-          [
-           241.97,
-           110.67
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           148.13,
-           118.05
-          ],
-          [
-           185.67,
-           166.97
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           93.12,
-           149.81
-          ],
-          [
-           116.72,
-           206.78
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           31.76,
-           166.25
-          ],
-          [
-           39.81,
-           227.39
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
+         "stroke": "rgba(0, 0, 0, 0.35)",
+         "line_width": 2
         }
        ],
        "sides": "rgb(21, 17, 23)"
@@ -84762,368 +84410,8 @@
          "y": -75.0,
          "radius": 243.3,
          "fill": "rgb(24, 20, 26)",
-         "stroke": "#a8823e",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -23.71,
-           105.11
-          ],
-          [
-           -31.76,
-           166.25
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -69.52,
-           92.84
-          ],
-          [
-           -93.12,
-           149.81
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -110.59,
-           69.13
-          ],
-          [
-           -148.13,
-           118.05
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -144.13,
-           35.59
-          ],
-          [
-           -193.05,
-           73.13
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -167.84,
-           -5.48
-          ],
-          [
-           -224.81,
-           18.12
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -180.11,
-           -51.29
-          ],
-          [
-           -241.25,
-           -43.24
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -180.11,
-           -98.71
-          ],
-          [
-           -241.25,
-           -106.76
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -167.84,
-           -144.52
-          ],
-          [
-           -224.81,
-           -168.12
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -144.13,
-           -185.59
-          ],
-          [
-           -193.05,
-           -223.13
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -110.59,
-           -219.13
-          ],
-          [
-           -148.13,
-           -268.05
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -69.52,
-           -242.84
-          ],
-          [
-           -93.12,
-           -299.81
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -23.71,
-           -255.11
-          ],
-          [
-           -31.76,
-           -316.25
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           23.71,
-           -255.11
-          ],
-          [
-           31.76,
-           -316.25
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           69.52,
-           -242.84
-          ],
-          [
-           93.12,
-           -299.81
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           110.59,
-           -219.13
-          ],
-          [
-           148.13,
-           -268.05
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           144.13,
-           -185.59
-          ],
-          [
-           193.05,
-           -223.13
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           167.84,
-           -144.52
-          ],
-          [
-           224.81,
-           -168.12
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           180.11,
-           -98.71
-          ],
-          [
-           241.25,
-           -106.76
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           180.11,
-           -51.29
-          ],
-          [
-           241.25,
-           -43.24
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           167.84,
-           -5.48
-          ],
-          [
-           224.81,
-           18.12
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           144.13,
-           35.59
-          ],
-          [
-           193.05,
-           73.13
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           110.59,
-           69.13
-          ],
-          [
-           148.13,
-           118.05
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           69.52,
-           92.84
-          ],
-          [
-           93.12,
-           149.81
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           23.71,
-           105.11
-          ],
-          [
-           31.76,
-           166.25
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
+         "stroke": "rgba(0, 0, 0, 0.35)",
+         "line_width": 2
         }
        ],
        "sides": "rgb(24, 20, 26)"
@@ -85141,368 +84429,8 @@
          "y": -75.0,
          "radius": 181.7,
          "fill": "rgb(27, 23, 29)",
-         "stroke": "#a8823e",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -15.66,
-           43.97
-          ],
-          [
-           -23.71,
-           105.11
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -45.92,
-           35.87
-          ],
-          [
-           -69.52,
-           92.84
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -73.05,
-           20.2
-          ],
-          [
-           -110.59,
-           69.13
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -95.2,
-           -1.95
-          ],
-          [
-           -144.13,
-           35.59
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -110.87,
-           -29.08
-          ],
-          [
-           -167.84,
-           -5.48
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -118.97,
-           -59.34
-          ],
-          [
-           -180.11,
-           -51.29
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -118.97,
-           -90.66
-          ],
-          [
-           -180.11,
-           -98.71
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -110.87,
-           -120.92
-          ],
-          [
-           -167.84,
-           -144.52
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -95.2,
-           -148.05
-          ],
-          [
-           -144.13,
-           -185.59
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -73.05,
-           -170.2
-          ],
-          [
-           -110.59,
-           -219.13
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -45.92,
-           -185.87
-          ],
-          [
-           -69.52,
-           -242.84
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -15.66,
-           -193.97
-          ],
-          [
-           -23.71,
-           -255.11
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           15.66,
-           -193.97
-          ],
-          [
-           23.71,
-           -255.11
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           45.92,
-           -185.87
-          ],
-          [
-           69.52,
-           -242.84
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           73.05,
-           -170.2
-          ],
-          [
-           110.59,
-           -219.13
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           95.2,
-           -148.05
-          ],
-          [
-           144.13,
-           -185.59
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           110.87,
-           -120.92
-          ],
-          [
-           167.84,
-           -144.52
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           118.97,
-           -90.66
-          ],
-          [
-           180.11,
-           -98.71
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           118.97,
-           -59.34
-          ],
-          [
-           180.11,
-           -51.29
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           110.87,
-           -29.08
-          ],
-          [
-           167.84,
-           -5.48
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           95.2,
-           -1.95
-          ],
-          [
-           144.13,
-           35.59
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           73.05,
-           20.2
-          ],
-          [
-           110.59,
-           69.13
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           45.92,
-           35.87
-          ],
-          [
-           69.52,
-           92.84
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           15.66,
-           43.97
-          ],
-          [
-           23.71,
-           105.11
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.75)",
-         "line_width": 4
+         "stroke": "rgba(0, 0, 0, 0.35)",
+         "line_width": 2
         }
        ],
        "sides": "rgb(27, 23, 29)"
@@ -88055,15 +86983,6 @@
          "shape": "circle",
          "x": 0.0,
          "y": 435.0,
-         "radius": 184,
-         "fill": null,
-         "stroke": "rgba(255, 241, 194, 0.4)",
-         "line_width": 2
-        },
-        {
-         "shape": "circle",
-         "x": 0.0,
-         "y": 435.0,
          "radius": 166,
          "fill": null,
          "stroke": "rgba(255, 110, 180, 0.85)",
@@ -88073,186 +86992,6 @@
           "reach": 60,
           "color": "#ff5aa0"
          }
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -19.41,
-           507.44
-          ],
-          [
-           -41.41,
-           589.55
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.5)",
-         "line_width": 3
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -53.03,
-           488.03
-          ],
-          [
-           -113.14,
-           548.14
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.5)",
-         "line_width": 3
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -72.44,
-           454.41
-          ],
-          [
-           -154.55,
-           476.41
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.5)",
-         "line_width": 3
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -72.44,
-           415.59
-          ],
-          [
-           -154.55,
-           393.59
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.5)",
-         "line_width": 3
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -53.03,
-           381.97
-          ],
-          [
-           -113.14,
-           321.86
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.5)",
-         "line_width": 3
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -19.41,
-           362.56
-          ],
-          [
-           -41.41,
-           280.45
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.5)",
-         "line_width": 3
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           19.41,
-           362.56
-          ],
-          [
-           41.41,
-           280.45
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.5)",
-         "line_width": 3
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           53.03,
-           381.97
-          ],
-          [
-           113.14,
-           321.86
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.5)",
-         "line_width": 3
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           72.44,
-           415.59
-          ],
-          [
-           154.55,
-           393.59
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.5)",
-         "line_width": 3
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           72.44,
-           454.41
-          ],
-          [
-           154.55,
-           476.41
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.5)",
-         "line_width": 3
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           53.03,
-           488.03
-          ],
-          [
-           113.14,
-           548.14
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.5)",
-         "line_width": 3
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           19.41,
-           507.44
-          ],
-          [
-           41.41,
-           589.55
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.5)",
-         "line_width": 3
         },
         {
          "shape": "circle",
@@ -88566,22 +87305,43 @@
         },
         {
          "shape": "circle",
-         "x": 0.0,
-         "y": 435.0,
-         "radius": 280,
-         "fill": null,
-         "stroke": "rgba(255, 241, 194, 0.35)",
-         "line_width": 2
-        },
-        {
-         "shape": "circle",
          "x": 291.0,
          "y": 435.0,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           291.0,
+           435.0
+          ],
+          "inner_radius": 0,
+          "to": [
+           291.0,
+           435.0
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88589,11 +87349,41 @@
          "shape": "circle",
          "x": 289.5,
          "y": 464.9,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           289.5,
+           464.9
+          ],
+          "inner_radius": 0,
+          "to": [
+           289.5,
+           464.9
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88601,11 +87391,41 @@
          "shape": "circle",
          "x": 284.8,
          "y": 494.5,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           284.8,
+           494.5
+          ],
+          "inner_radius": 0,
+          "to": [
+           284.8,
+           494.5
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88613,11 +87433,41 @@
          "shape": "circle",
          "x": 277.2,
          "y": 523.5,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           277.2,
+           523.5
+          ],
+          "inner_radius": 0,
+          "to": [
+           277.2,
+           523.5
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88625,11 +87475,41 @@
          "shape": "circle",
          "x": 266.6,
          "y": 551.5,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           266.6,
+           551.5
+          ],
+          "inner_radius": 0,
+          "to": [
+           266.6,
+           551.5
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88637,11 +87517,41 @@
          "shape": "circle",
          "x": 253.3,
          "y": 578.3,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           253.3,
+           578.3
+          ],
+          "inner_radius": 0,
+          "to": [
+           253.3,
+           578.3
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88649,11 +87559,41 @@
          "shape": "circle",
          "x": 237.2,
          "y": 603.6,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           237.2,
+           603.6
+          ],
+          "inner_radius": 0,
+          "to": [
+           237.2,
+           603.6
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88661,11 +87601,41 @@
          "shape": "circle",
          "x": 218.6,
          "y": 627.1,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           218.6,
+           627.1
+          ],
+          "inner_radius": 0,
+          "to": [
+           218.6,
+           627.1
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88673,11 +87643,41 @@
          "shape": "circle",
          "x": 197.7,
          "y": 648.6,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           197.7,
+           648.6
+          ],
+          "inner_radius": 0,
+          "to": [
+           197.7,
+           648.6
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88685,11 +87685,41 @@
          "shape": "circle",
          "x": 174.7,
          "y": 667.8,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           174.7,
+           667.8
+          ],
+          "inner_radius": 0,
+          "to": [
+           174.7,
+           667.8
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88697,11 +87727,41 @@
          "shape": "circle",
          "x": 149.8,
          "y": 684.5,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           149.8,
+           684.5
+          ],
+          "inner_radius": 0,
+          "to": [
+           149.8,
+           684.5
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88709,11 +87769,41 @@
          "shape": "circle",
          "x": 123.4,
          "y": 698.6,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           123.4,
+           698.6
+          ],
+          "inner_radius": 0,
+          "to": [
+           123.4,
+           698.6
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88721,11 +87811,41 @@
          "shape": "circle",
          "x": 95.6,
          "y": 709.8,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           95.6,
+           709.8
+          ],
+          "inner_radius": 0,
+          "to": [
+           95.6,
+           709.8
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88733,11 +87853,41 @@
          "shape": "circle",
          "x": 66.8,
          "y": 718.2,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           66.8,
+           718.2
+          ],
+          "inner_radius": 0,
+          "to": [
+           66.8,
+           718.2
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88745,11 +87895,41 @@
          "shape": "circle",
          "x": 37.4,
          "y": 723.6,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           37.4,
+           723.6
+          ],
+          "inner_radius": 0,
+          "to": [
+           37.4,
+           723.6
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88757,11 +87937,41 @@
          "shape": "circle",
          "x": 7.5,
          "y": 725.9,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           7.5,
+           725.9
+          ],
+          "inner_radius": 0,
+          "to": [
+           7.5,
+           725.9
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88769,11 +87979,41 @@
          "shape": "circle",
          "x": -22.5,
          "y": 725.1,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -22.5,
+           725.1
+          ],
+          "inner_radius": 0,
+          "to": [
+           -22.5,
+           725.1
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88781,11 +88021,41 @@
          "shape": "circle",
          "x": -52.2,
          "y": 721.3,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -52.2,
+           721.3
+          ],
+          "inner_radius": 0,
+          "to": [
+           -52.2,
+           721.3
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88793,11 +88063,41 @@
          "shape": "circle",
          "x": -81.3,
          "y": 714.4,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -81.3,
+           714.4
+          ],
+          "inner_radius": 0,
+          "to": [
+           -81.3,
+           714.4
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88805,11 +88105,41 @@
          "shape": "circle",
          "x": -109.6,
          "y": 704.6,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -109.6,
+           704.6
+          ],
+          "inner_radius": 0,
+          "to": [
+           -109.6,
+           704.6
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88817,11 +88147,41 @@
          "shape": "circle",
          "x": -136.8,
          "y": 691.9,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -136.8,
+           691.9
+          ],
+          "inner_radius": 0,
+          "to": [
+           -136.8,
+           691.9
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88829,11 +88189,41 @@
          "shape": "circle",
          "x": -162.4,
          "y": 676.4,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -162.4,
+           676.4
+          ],
+          "inner_radius": 0,
+          "to": [
+           -162.4,
+           676.4
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88841,11 +88231,41 @@
          "shape": "circle",
          "x": -186.4,
          "y": 658.5,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -186.4,
+           658.5
+          ],
+          "inner_radius": 0,
+          "to": [
+           -186.4,
+           658.5
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88853,11 +88273,41 @@
          "shape": "circle",
          "x": -208.4,
          "y": 638.1,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -208.4,
+           638.1
+          ],
+          "inner_radius": 0,
+          "to": [
+           -208.4,
+           638.1
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88865,11 +88315,41 @@
          "shape": "circle",
          "x": -228.2,
          "y": 615.6,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -228.2,
+           615.6
+          ],
+          "inner_radius": 0,
+          "to": [
+           -228.2,
+           615.6
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88877,11 +88357,41 @@
          "shape": "circle",
          "x": -245.5,
          "y": 591.2,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -245.5,
+           591.2
+          ],
+          "inner_radius": 0,
+          "to": [
+           -245.5,
+           591.2
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88889,11 +88399,41 @@
          "shape": "circle",
          "x": -260.3,
          "y": 565.1,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -260.3,
+           565.1
+          ],
+          "inner_radius": 0,
+          "to": [
+           -260.3,
+           565.1
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88901,11 +88441,41 @@
          "shape": "circle",
          "x": -272.3,
          "y": 537.7,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -272.3,
+           537.7
+          ],
+          "inner_radius": 0,
+          "to": [
+           -272.3,
+           537.7
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88913,11 +88483,41 @@
          "shape": "circle",
          "x": -281.4,
          "y": 509.1,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -281.4,
+           509.1
+          ],
+          "inner_radius": 0,
+          "to": [
+           -281.4,
+           509.1
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88925,11 +88525,41 @@
          "shape": "circle",
          "x": -287.5,
          "y": 479.8,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -287.5,
+           479.8
+          ],
+          "inner_radius": 0,
+          "to": [
+           -287.5,
+           479.8
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88937,11 +88567,41 @@
          "shape": "circle",
          "x": -290.6,
          "y": 450.0,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -290.6,
+           450.0
+          ],
+          "inner_radius": 0,
+          "to": [
+           -290.6,
+           450.0
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88949,11 +88609,41 @@
          "shape": "circle",
          "x": -290.6,
          "y": 420.0,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -290.6,
+           420.0
+          ],
+          "inner_radius": 0,
+          "to": [
+           -290.6,
+           420.0
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88961,11 +88651,41 @@
          "shape": "circle",
          "x": -287.5,
          "y": 390.2,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -287.5,
+           390.2
+          ],
+          "inner_radius": 0,
+          "to": [
+           -287.5,
+           390.2
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88973,11 +88693,41 @@
          "shape": "circle",
          "x": -281.4,
          "y": 360.9,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -281.4,
+           360.9
+          ],
+          "inner_radius": 0,
+          "to": [
+           -281.4,
+           360.9
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88985,11 +88735,41 @@
          "shape": "circle",
          "x": -272.3,
          "y": 332.3,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -272.3,
+           332.3
+          ],
+          "inner_radius": 0,
+          "to": [
+           -272.3,
+           332.3
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -88997,11 +88777,41 @@
          "shape": "circle",
          "x": -260.3,
          "y": 304.9,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -260.3,
+           304.9
+          ],
+          "inner_radius": 0,
+          "to": [
+           -260.3,
+           304.9
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -89009,11 +88819,41 @@
          "shape": "circle",
          "x": -245.5,
          "y": 278.8,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -245.5,
+           278.8
+          ],
+          "inner_radius": 0,
+          "to": [
+           -245.5,
+           278.8
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -89021,11 +88861,41 @@
          "shape": "circle",
          "x": -228.2,
          "y": 254.4,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -228.2,
+           254.4
+          ],
+          "inner_radius": 0,
+          "to": [
+           -228.2,
+           254.4
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -89033,11 +88903,41 @@
          "shape": "circle",
          "x": -208.4,
          "y": 231.9,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -208.4,
+           231.9
+          ],
+          "inner_radius": 0,
+          "to": [
+           -208.4,
+           231.9
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -89045,11 +88945,41 @@
          "shape": "circle",
          "x": -186.4,
          "y": 211.5,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -186.4,
+           211.5
+          ],
+          "inner_radius": 0,
+          "to": [
+           -186.4,
+           211.5
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -89057,11 +88987,41 @@
          "shape": "circle",
          "x": -162.4,
          "y": 193.6,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -162.4,
+           193.6
+          ],
+          "inner_radius": 0,
+          "to": [
+           -162.4,
+           193.6
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -89069,11 +89029,41 @@
          "shape": "circle",
          "x": -136.8,
          "y": 178.1,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -136.8,
+           178.1
+          ],
+          "inner_radius": 0,
+          "to": [
+           -136.8,
+           178.1
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -89081,11 +89071,41 @@
          "shape": "circle",
          "x": -109.6,
          "y": 165.4,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -109.6,
+           165.4
+          ],
+          "inner_radius": 0,
+          "to": [
+           -109.6,
+           165.4
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -89093,11 +89113,41 @@
          "shape": "circle",
          "x": -81.3,
          "y": 155.6,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -81.3,
+           155.6
+          ],
+          "inner_radius": 0,
+          "to": [
+           -81.3,
+           155.6
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -89105,11 +89155,41 @@
          "shape": "circle",
          "x": -52.2,
          "y": 148.7,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -52.2,
+           148.7
+          ],
+          "inner_radius": 0,
+          "to": [
+           -52.2,
+           148.7
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -89117,11 +89197,41 @@
          "shape": "circle",
          "x": -22.5,
          "y": 144.9,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           -22.5,
+           144.9
+          ],
+          "inner_radius": 0,
+          "to": [
+           -22.5,
+           144.9
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -89129,11 +89239,41 @@
          "shape": "circle",
          "x": 7.5,
          "y": 144.1,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           7.5,
+           144.1
+          ],
+          "inner_radius": 0,
+          "to": [
+           7.5,
+           144.1
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -89141,11 +89281,41 @@
          "shape": "circle",
          "x": 37.4,
          "y": 146.4,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           37.4,
+           146.4
+          ],
+          "inner_radius": 0,
+          "to": [
+           37.4,
+           146.4
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -89153,11 +89323,41 @@
          "shape": "circle",
          "x": 66.8,
          "y": 151.8,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           66.8,
+           151.8
+          ],
+          "inner_radius": 0,
+          "to": [
+           66.8,
+           151.8
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -89165,11 +89365,41 @@
          "shape": "circle",
          "x": 95.6,
          "y": 160.2,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           95.6,
+           160.2
+          ],
+          "inner_radius": 0,
+          "to": [
+           95.6,
+           160.2
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -89177,11 +89407,41 @@
          "shape": "circle",
          "x": 123.4,
          "y": 171.4,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           123.4,
+           171.4
+          ],
+          "inner_radius": 0,
+          "to": [
+           123.4,
+           171.4
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -89189,11 +89449,41 @@
          "shape": "circle",
          "x": 149.8,
          "y": 185.5,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           149.8,
+           185.5
+          ],
+          "inner_radius": 0,
+          "to": [
+           149.8,
+           185.5
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -89201,11 +89491,41 @@
          "shape": "circle",
          "x": 174.7,
          "y": 202.2,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           174.7,
+           202.2
+          ],
+          "inner_radius": 0,
+          "to": [
+           174.7,
+           202.2
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -89213,11 +89533,41 @@
          "shape": "circle",
          "x": 197.7,
          "y": 221.4,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           197.7,
+           221.4
+          ],
+          "inner_radius": 0,
+          "to": [
+           197.7,
+           221.4
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -89225,11 +89575,41 @@
          "shape": "circle",
          "x": 218.6,
          "y": 242.9,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           218.6,
+           242.9
+          ],
+          "inner_radius": 0,
+          "to": [
+           218.6,
+           242.9
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -89237,11 +89617,41 @@
          "shape": "circle",
          "x": 237.2,
          "y": 266.4,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           237.2,
+           266.4
+          ],
+          "inner_radius": 0,
+          "to": [
+           237.2,
+           266.4
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -89249,11 +89659,41 @@
          "shape": "circle",
          "x": 253.3,
          "y": 291.7,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           253.3,
+           291.7
+          ],
+          "inner_radius": 0,
+          "to": [
+           253.3,
+           291.7
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -89261,11 +89701,41 @@
          "shape": "circle",
          "x": 266.6,
          "y": 318.5,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           266.6,
+           318.5
+          ],
+          "inner_radius": 0,
+          "to": [
+           266.6,
+           318.5
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -89273,11 +89743,41 @@
          "shape": "circle",
          "x": 277.2,
          "y": 346.5,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           277.2,
+           346.5
+          ],
+          "inner_radius": 0,
+          "to": [
+           277.2,
+           346.5
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -89285,11 +89785,41 @@
          "shape": "circle",
          "x": 284.8,
          "y": 375.5,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           284.8,
+           375.5
+          ],
+          "inner_radius": 0,
+          "to": [
+           284.8,
+           375.5
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         },
@@ -89297,11 +89827,41 @@
          "shape": "circle",
          "x": 289.5,
          "y": 405.1,
-         "radius": 4,
-         "fill": "#fff0d6",
+         "radius": 16,
+         "fill": {
+          "type": "radial",
+          "from": [
+           289.5,
+           405.1
+          ],
+          "inner_radius": 0,
+          "to": [
+           289.5,
+           405.1
+          ],
+          "outer_radius": 16,
+          "stops": [
+           [
+            0,
+            "#fff4e0"
+           ],
+           [
+            0.25,
+            "rgba(255, 226, 170, 0.95)"
+           ],
+           [
+            0.33,
+            "rgba(255, 200, 130, 0.35)"
+           ],
+           [
+            1,
+            "rgba(255, 170, 100, 0)"
+           ]
+          ]
+         },
          "emits": {
-          "strength": 0.05,
-          "reach": 26,
+          "strength": 0.35,
+          "reach": 70,
           "color": "#ffd9a0"
          }
         }
@@ -89953,49 +90513,6 @@
          "stroke": "#e8c27a",
          "line_width": 6,
          "fill": "#17111a"
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           -460.38,
-           80.42
-          ],
-          [
-           -535.22,
-           174.09
-          ],
-          [
-           -591.28,
-           280.08
-          ],
-          [
-           -626.59,
-           394.67
-          ],
-          [
-           -639.9,
-           513.83
-          ],
-          [
-           -630.76,
-           633.38
-          ],
-          [
-           -599.47,
-           749.13
-          ],
-          [
-           -547.14,
-           857.01
-          ],
-          [
-           -475.61,
-           953.24
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.5)",
-         "line_width": 3
         }
        ]
       }
@@ -90479,49 +90996,6 @@
          "stroke": "#e8c27a",
          "line_width": 6,
          "fill": "#17111a"
-        },
-        {
-         "shape": "line",
-         "points": [
-          [
-           460.38,
-           80.42
-          ],
-          [
-           535.22,
-           174.09
-          ],
-          [
-           591.28,
-           280.08
-          ],
-          [
-           626.59,
-           394.67
-          ],
-          [
-           639.9,
-           513.83
-          ],
-          [
-           630.76,
-           633.38
-          ],
-          [
-           599.47,
-           749.13
-          ],
-          [
-           547.14,
-           857.01
-          ],
-          [
-           475.61,
-           953.24
-          ]
-         ],
-         "stroke": "rgba(232, 194, 122, 0.5)",
-         "line_width": 3
         }
        ]
       }
