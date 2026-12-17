@@ -473,7 +473,9 @@ are the source; edit them, not the classic data.
   Bolt, Gelfash's Commuter, Ranger and Sprint (sedan, suv, sports). Each model has its own layered drawing from classic's: Zenxera's jewel-cut `zenxera_stratos` (prism wedge),
   `zenxera_apex` (cut like a brilliant) and `zenxera_bolt` (arrowhead), flat planes each shaded as it faces the light with a see-through film so
   they read on any paint, cyan creases; Gelfash's are the city's own `sedan`, `suv` and `sports` (ETERNAL: the
-  original cars are Gelfash). Made by project tool `brand_cars.py`. Classic's trucks and the Blackmark V3 wait for their own drawings;
+  original cars are Gelfash); and Luxure's premium boxes (ETERNAL asked: muscle-car and big-SUV cues), the
+  `luxure_vandal` coupe (stripes, scoop, ducktail), `luxure_sovereign` sedan and `luxure_bastion` SUV: long hoods with a power bulge, a
+  blacked full-width grille with quad lamps in chrome, a chrome beltline, a racetrack tail lamp. Made by project tool `brand_cars.py`. Classic's trucks and the Blackmark V3 wait for their own drawings;
   their bodies are `cover: true`, so at night a car hides the lit road markings under it. And the junctions' lights as the
   classic drew them, in its colours: `signal_head` (a housing on the kerb, its green, amber and red lamps lit by the
   properties `go`, `amber` and `red`), `stop_bar` (across the way in) and `walk_strip` (along each kerb of a crossing:

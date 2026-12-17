@@ -61,7 +61,10 @@
     "zenxera_bolt": 6000,
     "gelfash_commuter": 1200,
     "gelfash_ranger": 1800,
-    "gelfash_sprint": 2500
+    "gelfash_sprint": 2500,
+    "luxure_sovereign": 7500,
+    "luxure_bastion": 8500,
+    "luxure_vandal": 9000
    }
   }
  }
