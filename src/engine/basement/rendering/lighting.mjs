@@ -54,7 +54,8 @@ function validLight(light,i){
  * or a placement's `lights`: lamps, signs, searchlights, each a light record whose `position` and `rotation` are
  * in the object's own frame, as its drawing is) and its `emission` (a map light or a prop's `light`; a `strip`
  * is an area light). They turn and move with the object; each is `still` (cached in the light tiles) unless it
- * says otherwise or the object moves. A "$name" colour is read from the object's look values. With `view` (a
+ * says otherwise or the object moves. A "$name" colour, intensity or glow is read from the object's look values (a
+ * "$name" intensity that reads 0, with no glow, leaves the light out). With `view` (a
  * heightView, leaning) a light with a `height` is drawn where that height leans to: a lamp on its post, a
  * searchlight on its crown; one that holds still and casts no shadow is stamped there (one picture, placed where it
  * leans each frame) rather than cut again. A light that says `shadows` ('static', 'dynamic' or 'none') keeps it, with its `origin` on
@@ -124,7 +125,9 @@ export function entityLights(body,{pose=null,view=null,clock=null}={}){
     const at=pose?.position??body.position,a=pose?.rotation??body.rotation??0,c=Math.cos(a),s=Math.sin(a),values=data.look?.values??{};
     const moving=state.physics_type==='dynamic'||body.kind==='character'||body.kind==='vehicle';
     const read=v=>typeof v==='string'&&v.startsWith('$')?values[v.slice(1)]??null:v;
-    return list.map((l,i)=>{
+    // (a light whose strength reads 0 from its look, with no glow, is off: a car with no underglow carries none)
+    const lit=l=>!(typeof l.intensity==='string'&&!(read(l.intensity)>0)&&!(read(l.glow??0)>0));
+    return list.filter(lit).map((l,i)=>{
         const {position=[0,0],rotation=0,polygon,animation,shadows,look,soft,...rest}=l,[x,y]=position;
         const height=(rest.height??0)+elevation;let ground=[at[0]+x*c-y*s,at[1]+x*s+y*c];
         // (an animated light: its strength, colour, turn or place at this moment of the clock, before it leans)
@@ -140,7 +143,7 @@ export function entityLights(body,{pose=null,view=null,clock=null}={}){
             if(live.color){const was=out.color;out.color=live.color;if(out.glow_stops)out.glow_stops=out.glow_stops.map(([o,col])=>[o,col===was?live.color:col]);}}
         // (what casts its shadow, for renderSystem.setLightShadows: its `shadows` and where it stands on the ground, before any lean)
         if(shadows!==undefined&&shadows!==null){out.shadows=shadows;out.origin=ground;out.at_height=height;}
-        for(const k of ['color'])if(out[k]!==undefined)out[k]=read(out[k]);
+        for(const k of ['color','intensity','glow'])if(out[k]!==undefined)out[k]=read(out[k]);
         // (a glow stop's colour may be a "$name" look value too, and a third number its alpha: [offset, colour, alpha])
         if(out.glow_stops?.some(([,col,al])=>al!==undefined||(typeof col==='string'&&col.startsWith('$'))))out.glow_stops=out.glow_stops.map(([o,col,al])=>{const v=read(col)??'#ffffff';return [o,al===undefined?v:rgba(v,al)];});
         if(out.color===null)delete out.color;if(out.intensity===null)delete out.intensity;if(out.glow===null)delete out.glow;

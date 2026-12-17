@@ -3,7 +3,7 @@
 // menu bindings every game starts from, and the named animations items and screens can play.
 
 /** The item types. Focusable ones take focus and the menu actions; the rest show things. */
-export const ITEM_TYPES = Object.freeze(['button', 'label', 'list', 'slider', 'toggle', 'image', 'bar', 'panel', 'input', 'sparkline', 'bar_chart']);
+export const ITEM_TYPES = Object.freeze(['button', 'label', 'list', 'slider', 'toggle', 'image', 'bar', 'panel', 'input', 'sparkline', 'bar_chart', 'pad']);
 export const FOCUSABLE = Object.freeze(['button', 'slider', 'toggle', 'input']);
 /** The states an item's style can change in, in the order they are laid over its own style. */
 export const ITEM_STATES = Object.freeze(['inactive', 'active', 'focus', 'hover', 'pressed']);
@@ -102,7 +102,7 @@ function readItem(item, where, ids, template = false) {
     if (item.animations !== undefined) { if (!plain(item.animations)) fail(where, 'animations is { enter?, leave?, hover?, click? }'); for (const [k, a] of Object.entries(item.animations)) { if (!['enter', 'leave', 'hover', 'click', 'focus'].includes(k)) fail(where, `unknown animation moment ${k}`); readAnimation(a, `${where}.animations.${k}`); } }
     for (const k of EVENTS) if (item[k] !== undefined) readAction(item[k], `${where}.${k}`);
     if (item.items !== undefined) {
-        if (!['panel', 'list'].includes(item.type)) fail(where, 'only a panel or a list holds items');
+        if (!['panel', 'list', 'pad'].includes(item.type)) fail(where, 'only a panel, a list or a pad holds items');
         if (!Array.isArray(item.items)) fail(where, 'items is a list');
         item.items.forEach((child, i) => readItem(child, `${where}.items[${i}]`, ids));
     }

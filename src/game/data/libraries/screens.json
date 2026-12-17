@@ -2,7 +2,21 @@
  "library_id": "screens",
  "description": "The game's screens for the engine UI, after the classic look: the main menu, the pause menu and its pages (settings, saved games), the HUD, the phone and its NEU.ME wardrobe, the classic's three fonts and its film grain.",
  "resources": {
-  "save_card_label": {"kind": "part", "id": "delete", "type": "button", "class": "save-delete", "text": "{item.delete_text}", "visible": "{item.can_delete}", "active": "{item.confirming}", "on_click": {"event": "delete_save", "data": {"slot": "{item.slot}"}}},
+  "save_card_label": {
+   "kind": "part",
+   "id": "delete",
+   "type": "button",
+   "class": "save-delete",
+   "text": "{item.delete_text}",
+   "visible": "{item.can_delete}",
+   "active": "{item.confirming}",
+   "on_click": {
+    "event": "delete_save",
+    "data": {
+     "slot": "{item.slot}"
+    }
+   }
+  },
   "font_anthropology": {
    "kind": "font",
    "family": "Anthropology",
@@ -23,8 +37,60 @@
    "amount": 0.2,
    "size": 1,
    "fps": 14.285714285714286,
-   "tile": {"src": "assets/images/film-grain.png", "pixels": 192},
-   "offsets": [[-37,-121],[-150,-12],[-81,-170],[-6,-66],[-166,-98],[-58,-9],[-121,-141],[-21,-183],[-101,-44],[-177,-160],[-69,-88],[-138,-27]]
+   "tile": {
+    "src": "assets/images/film-grain.png",
+    "pixels": 192
+   },
+   "offsets": [
+    [
+     -37,
+     -121
+    ],
+    [
+     -150,
+     -12
+    ],
+    [
+     -81,
+     -170
+    ],
+    [
+     -6,
+     -66
+    ],
+    [
+     -166,
+     -98
+    ],
+    [
+     -58,
+     -9
+    ],
+    [
+     -121,
+     -141
+    ],
+    [
+     -21,
+     -183
+    ],
+    [
+     -101,
+     -44
+    ],
+    [
+     -177,
+     -160
+    ],
+    [
+     -69,
+     -88
+    ],
+    [
+     -138,
+     -27
+    ]
+   ]
   },
   "app_launch": {
    "kind": "app_launch",
@@ -35,7 +101,8 @@
    "settle_seconds": 0.26,
    "accents": {
     "app_maps": "#ffc45c",
-    "app_neume": "#ff4fe0"
+    "app_neume": "#ff4fe0",
+    "app_carme": "#ffb347"
    }
   },
   "main": {
@@ -1244,7 +1311,9 @@
              }
             }
            },
-           {"use": "save_card_label"}
+           {
+            "use": "save_card_label"
+           }
           ]
          }
         }
@@ -1634,6 +1703,39 @@
            "text": "NEU.ME"
           }
          ]
+        },
+        {
+         "id": "app_carme",
+         "type": "panel",
+         "focusable": true,
+         "class": "ph-app",
+         "on_click": {
+          "open": "phone.carme"
+         },
+         "animations": {
+          "enter": {
+           "name": "pop",
+           "seconds": 0.3,
+           "delay": 0.15
+          }
+         },
+         "items": [
+          {
+           "id": "app_carme_icon",
+           "type": "label",
+           "class": "ph-icon",
+           "text": "🚗",
+           "style": {
+            "border-color": "rgba(255, 179, 71, 0.25)"
+           }
+          },
+          {
+           "id": "app_carme_name",
+           "type": "label",
+           "class": "ph-app-name",
+           "text": "Car.ME"
+          }
+         ]
         }
        ]
       },
@@ -1650,7 +1752,7 @@
     }
    ],
    "css": [
-    ".ui-root .ph-shade { background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }\n.ui-root[data-ui-top=\"phone.neume\"] [data-ui=\"phone\"] { display: none; }\n.ui-root .ph-frame { position: relative; flex-shrink: 0; width: 300px; height: min(600px, calc(100% - 40px)); border-radius: 16px; border: 2px solid rgba(140, 20, 30, 0.6); overflow: hidden;\n  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.95), 0 0 30px rgba(140, 20, 30, 0.15); }\n.ui-root .ph-home { background: linear-gradient(180deg, rgba(5,2,10,0.85) 0%, rgba(8,3,15,0.7) 30%, rgba(10,5,20,0.6) 50%, rgba(20,8,5,0.75) 70%, rgba(40,15,5,0.9) 85%, rgba(15,5,2,0.95) 100%),\n  radial-gradient(ellipse at 30% 80%, rgba(255,120,20,0.25) 0%, transparent 50%), radial-gradient(ellipse at 70% 75%, rgba(255,80,0,0.2) 0%, transparent 40%),\n  radial-gradient(ellipse at 50% 90%, rgba(200,100,20,0.3) 0%, transparent 35%), radial-gradient(circle at 25% 85%, rgba(255,200,50,0.15) 0%, transparent 20%),\n  radial-gradient(circle at 75% 85%, rgba(255,150,30,0.15) 0%, transparent 20%), linear-gradient(180deg, #050210 0%, #0a0415 40%, #1a0808 100%); }\n.ui-root .ph-notch { position: absolute; top: 0; left: 50%; translate: -50% 0; width: 96px; height: 18px; border-radius: 0 0 12px 12px; background: #000; }\n.ui-root .ph-m { position: absolute; top: 14px; left: 18px; font: 700 1rem var(--font-tech); color: #daa520; text-shadow: 0 0 8px rgba(218, 165, 32, 0.4); }\n.ui-root .ph-time { margin: 55px 0 6px; text-align: center; font: 400 3.5rem/0.9 var(--font-script); color: #fff; text-shadow: 0 0 15px rgba(255, 255, 255, 0.2); }\n.ui-root .ph-weather { text-align: center; font: 500 0.75rem var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: #ccc; text-shadow: 0 2px 4px rgba(0,0,0,0.8); }\n.ui-root .ph-apps { margin-top: auto; padding: 8px 20px; }\n.ui-root .ph-app { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; background: none; border-radius: 12px; transition: transform 0.2s ease; }\n.ui-root .ph-app.is-focus, .ui-root .ph-app.is-hover { background: none; transform: translateY(-3px); }\n.ui-root .ph-app.is-pressed .ph-icon { transform: scale(0.88); }\n.ui-root .ph-icon { width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; border-radius: 12px; font-size: 1.1rem;\n  background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.08); box-shadow: 0 2px 8px rgba(0,0,0,0.3); transition: all 0.2s; }\n.ui-root .ph-app:is(.is-focus, .is-hover) .ph-icon { background: rgba(255, 170, 60, 0.12); border-color: rgba(255, 196, 92, 0.5) !important; box-shadow: 0 0 12px rgba(255, 184, 72, 0.3); }\n.ui-root .ph-app-name { font: 400 0.55rem var(--font-ui); letter-spacing: 0.3px; color: rgba(255, 255, 255, 0.5); }\n.ui-root .ph-close { align-self: center; flex-shrink: 0; margin: 12px 0 10px; padding: 4px 16px; border-radius: 12px; white-space: nowrap; font: 700 0.55rem var(--font-ui); letter-spacing: 2px;\n  color: #23055d; background: var(--lavender-pale); box-shadow: 0 0 10px rgba(202, 176, 250, 0.4); }\n.ui-root .ph-close:is(.is-focus, .is-hover) { background: #fff; box-shadow: 0 0 20px rgba(202, 176, 250, 0.75); }\n.ui-root .ph-x { width: 40px; height: 40px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 1rem; color: #fff;\n  background: rgba(35, 5, 93, 0.5); border: 1px solid rgba(202, 176, 250, 0.35); }\n.ui-root .ph-x.is-hover { background: rgba(93, 20, 226, 0.5); }\n",
+    ".ui-root .ph-shade { background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }\n.ui-root[data-ui-top=\"phone.neume\"] [data-ui=\"phone\"], .ui-root[data-ui-top=\"phone.carme\"] [data-ui=\"phone\"] { display: none; }\n.ui-root .ph-frame { position: relative; flex-shrink: 0; width: 300px; height: min(600px, calc(100% - 40px)); border-radius: 16px; border: 2px solid rgba(140, 20, 30, 0.6); overflow: hidden;\n  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.95), 0 0 30px rgba(140, 20, 30, 0.15); }\n.ui-root .ph-home { background: linear-gradient(180deg, rgba(5,2,10,0.85) 0%, rgba(8,3,15,0.7) 30%, rgba(10,5,20,0.6) 50%, rgba(20,8,5,0.75) 70%, rgba(40,15,5,0.9) 85%, rgba(15,5,2,0.95) 100%),\n  radial-gradient(ellipse at 30% 80%, rgba(255,120,20,0.25) 0%, transparent 50%), radial-gradient(ellipse at 70% 75%, rgba(255,80,0,0.2) 0%, transparent 40%),\n  radial-gradient(ellipse at 50% 90%, rgba(200,100,20,0.3) 0%, transparent 35%), radial-gradient(circle at 25% 85%, rgba(255,200,50,0.15) 0%, transparent 20%),\n  radial-gradient(circle at 75% 85%, rgba(255,150,30,0.15) 0%, transparent 20%), linear-gradient(180deg, #050210 0%, #0a0415 40%, #1a0808 100%); }\n.ui-root .ph-notch { position: absolute; top: 0; left: 50%; translate: -50% 0; width: 96px; height: 18px; border-radius: 0 0 12px 12px; background: #000; }\n.ui-root .ph-m { position: absolute; top: 14px; left: 18px; font: 700 1rem var(--font-tech); color: #daa520; text-shadow: 0 0 8px rgba(218, 165, 32, 0.4); }\n.ui-root .ph-time { margin: 55px 0 6px; text-align: center; font: 400 3.5rem/0.9 var(--font-script); color: #fff; text-shadow: 0 0 15px rgba(255, 255, 255, 0.2); }\n.ui-root .ph-weather { text-align: center; font: 500 0.75rem var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: #ccc; text-shadow: 0 2px 4px rgba(0,0,0,0.8); }\n.ui-root .ph-apps { margin-top: auto; padding: 8px 20px; }\n.ui-root .ph-app { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; background: none; border-radius: 12px; transition: transform 0.2s ease; }\n.ui-root .ph-app.is-focus, .ui-root .ph-app.is-hover { background: none; transform: translateY(-3px); }\n.ui-root .ph-app.is-pressed .ph-icon { transform: scale(0.88); }\n.ui-root .ph-icon { width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; border-radius: 12px; font-size: 1.1rem;\n  background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.08); box-shadow: 0 2px 8px rgba(0,0,0,0.3); transition: all 0.2s; }\n.ui-root .ph-app:is(.is-focus, .is-hover) .ph-icon { background: rgba(255, 170, 60, 0.12); border-color: rgba(255, 196, 92, 0.5) !important; box-shadow: 0 0 12px rgba(255, 184, 72, 0.3); }\n.ui-root .ph-app-name { font: 400 0.55rem var(--font-ui); letter-spacing: 0.3px; color: rgba(255, 255, 255, 0.5); }\n.ui-root .ph-close { align-self: center; flex-shrink: 0; margin: 12px 0 10px; padding: 4px 16px; border-radius: 12px; white-space: nowrap; font: 700 0.55rem var(--font-ui); letter-spacing: 2px;\n  color: #23055d; background: var(--lavender-pale); box-shadow: 0 0 10px rgba(202, 176, 250, 0.4); }\n.ui-root .ph-close:is(.is-focus, .is-hover) { background: #fff; box-shadow: 0 0 20px rgba(202, 176, 250, 0.75); }\n.ui-root .ph-x { width: 40px; height: 40px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 1rem; color: #fff;\n  background: rgba(35, 5, 93, 0.5); border: 1px solid rgba(202, 176, 250, 0.35); }\n.ui-root .ph-x.is-hover { background: rgba(93, 20, 226, 0.5); }\n",
     ".ui-root .ph-icon { position: relative; } .ui-root .ph-icon::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; opacity: 0; box-shadow: 0 0 0 0 rgba(255, 190, 80, 0.85), inset 0 0 12px rgba(255, 214, 130, 0.9); } .ui-root .ph-icon.tap-flash::after { animation: tapFlash 0.55s ease-out; } @keyframes tapFlash { 0% { opacity: 1; box-shadow: 0 0 0 0 rgba(255, 190, 80, 0.85), inset 0 0 14px rgba(255, 214, 130, 0.95); } 100% { opacity: 0; box-shadow: 0 0 0 14px rgba(255, 170, 60, 0), inset 0 0 4px rgba(255, 214, 130, 0); } }\n.ui-root .app-splash { position: absolute; z-index: 10000; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; pointer-events: auto; border-radius: 14px;\n  background: radial-gradient(ellipse 70% 55% at 50% 44%, color-mix(in srgb, var(--acc) 26%, transparent), transparent 70%), linear-gradient(180deg, #0c0612, #060309); transition: opacity 0.34s ease; }\n.ui-root .app-splash.out { opacity: 0; pointer-events: none; }\n.ui-root .app-splash .as-tile { width: 76px; height: 76px; border-radius: 22px; display: flex; align-items: center; justify-content: center; font-size: 38px; color: var(--acc);\n  background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--acc) 30%, #140a1c), #0a0510 80%); border: 1px solid color-mix(in srgb, var(--acc) 55%, transparent);\n  box-shadow: 0 0 26px color-mix(in srgb, var(--acc) 40%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.12); animation: asTile 0.52s cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }\n.ui-root .app-splash .as-name { font: 800 13px var(--font-ui); letter-spacing: 0.32em; text-transform: uppercase; color: #f6efff; padding-left: 0.32em; text-shadow: 0 0 12px color-mix(in srgb, var(--acc) 70%, transparent); animation: asName 0.5s ease 0.08s both; }\n.ui-root .app-splash .as-line { width: 64px; height: 2px; border-radius: 2px; overflow: hidden; background: rgba(255, 255, 255, 0.08); position: relative; }\n.ui-root .app-splash .as-line::after { content: ''; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, var(--acc), transparent); animation: asLine 0.7s ease-in-out infinite; }\n@keyframes asTile { from { transform: scale(0.7); opacity: 0; } to { transform: none; opacity: 1; } }\n@keyframes asName { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }\n@keyframes asLine { from { transform: translateX(-100%); } to { transform: translateX(250%); } }\n@media (prefers-reduced-motion: reduce) { .ui-root .app-splash, .ui-root .app-splash * { animation: none !important; } }"
    ]
   },
@@ -2154,7 +2256,9 @@
              }
             }
            },
-           {"use": "save_card_label"}
+           {
+            "use": "save_card_label"
+           }
           ]
          }
         }
@@ -2171,6 +2275,800 @@
       }
      ]
     }
+   ]
+  },
+  "car_shop": {
+   "kind": "screen",
+   "name": "car_shop",
+   "modal": true,
+   "pauses_game": true,
+   "controls": "menu",
+   "class": "cs-page",
+   "layer": 2,
+   "transition": {
+    "in": {
+     "kind": "slide",
+     "from": "right",
+     "seconds": 0.3
+    },
+    "out": {
+     "kind": "fade",
+     "seconds": 0.15
+    }
+   },
+   "items": [
+    {
+     "id": "frame",
+     "type": "panel",
+     "class": "cs-frame",
+     "layout": {
+      "kind": "list",
+      "align": "stretch"
+     },
+     "items": [
+      {
+       "id": "head",
+       "type": "panel",
+       "class": "cs-head",
+       "layout": {
+        "kind": "list",
+        "direction": "row",
+        "align": "centre",
+        "spacing": 8
+       },
+       "items": [
+        {
+         "id": "back",
+         "type": "button",
+         "class": "cs-back",
+         "text": "◀",
+         "focusable": false,
+         "on_click": {
+          "back": true
+         }
+        },
+        {
+         "id": "title",
+         "type": "label",
+         "class": "cs-title",
+         "text": "{car_shop.name}"
+        },
+        {
+         "id": "balance",
+         "type": "label",
+         "class": "cs-balance",
+         "text": "{player.pp} PP"
+        }
+       ]
+      },
+      {
+       "id": "tabs",
+       "type": "panel",
+       "class": "cs-tabs",
+       "layout": {
+        "kind": "list",
+        "direction": "row",
+        "spacing": 6,
+        "align": "stretch"
+       },
+       "items": [
+        {
+         "id": "tab_custom",
+         "type": "button",
+         "class": "cs-tab",
+         "text": "Customize",
+         "active": "{car_shop.tab_custom}",
+         "on_click": {
+          "event": "car_shop_tab",
+          "data": {
+           "tab": "custom"
+          }
+         }
+        },
+        {
+         "id": "tab_showroom",
+         "type": "button",
+         "class": "cs-tab",
+         "text": "Showroom",
+         "active": "{car_shop.tab_showroom}",
+         "on_click": {
+          "event": "car_shop_tab",
+          "data": {
+           "tab": "showroom"
+          }
+         }
+        }
+       ]
+      },
+      {
+       "id": "garage",
+       "type": "list",
+       "class": "cs-garage",
+       "visible": "{car_shop.switching}",
+       "layout": {
+        "kind": "list",
+        "direction": "row",
+        "spacing": 6
+       },
+       "from": "{car_shop.cars}",
+       "template": {
+        "type": "button",
+        "class": "cs-chip",
+        "text": "{item.text}",
+        "active": "{item.on}",
+        "on_click": {
+         "event": "car_shop_car",
+         "data": {
+          "id": "{item.id}"
+         }
+        },
+        "animations": {
+         "click": {
+          "name": "press",
+          "seconds": 0.15
+         }
+        }
+       }
+      },
+      {
+       "id": "stage",
+       "type": "panel",
+       "class": "cs-stage",
+       "layout": {
+        "kind": "list",
+        "direction": "row",
+        "align": "centre",
+        "spacing": 12
+       },
+       "items": [
+        {
+         "id": "car",
+         "type": "image",
+         "class": "cs-car-picture",
+         "src": "{car_shop.picture}"
+        },
+        {
+         "id": "about",
+         "type": "panel",
+         "class": "cs-about",
+         "layout": {
+          "kind": "list",
+          "spacing": 2
+         },
+         "items": [
+          {
+           "id": "eyebrow",
+           "type": "label",
+           "class": "cs-eyebrow",
+           "text": "Customizing"
+          },
+          {
+           "id": "car_name",
+           "type": "label",
+           "class": "cs-car-name",
+           "text": "{car_shop.car}"
+          },
+          {
+           "id": "desc",
+           "type": "label",
+           "class": "cs-desc",
+           "text": "Try any colour free. You pay only when you apply."
+          }
+         ]
+        }
+       ],
+       "visible": "{car_shop.tab_custom}"
+      },
+      {
+       "id": "parts",
+       "type": "panel",
+       "class": "cs-parts",
+       "layout": {
+        "kind": "list",
+        "spacing": 4,
+        "align": "stretch"
+       },
+       "items": [
+        {
+         "id": "paint_head",
+         "type": "panel",
+         "class": "cs-section",
+         "layout": {
+          "kind": "list",
+          "direction": "row",
+          "spacing": 6,
+          "align": "centre"
+         },
+         "items": [
+          {
+           "id": "paint_label",
+           "type": "label",
+           "class": "cs-label",
+           "text": "Paint"
+          },
+          {
+           "id": "paint_price",
+           "type": "label",
+           "class": "cs-price",
+           "text": "{car_shop.prices.paint} PP"
+          },
+          {
+           "id": "paint_changed",
+           "type": "label",
+           "class": "cs-changed",
+           "text": "changed",
+           "visible": "{car_shop.paint_changed}"
+          }
+         ]
+        },
+        {
+         "id": "paint_swatches",
+         "type": "list",
+         "class": "cs-swatches",
+         "layout": {
+          "kind": "list",
+          "direction": "row",
+          "spacing": 6
+         },
+         "from": "{car_shop.paints}",
+         "template": {
+          "type": "button",
+          "class": "cs-swatch",
+          "text": "{item.text}",
+          "active": "{item.on}",
+          "style": {
+           "background": "{item.swatch}",
+           "box-shadow": "{item.glow}"
+          },
+          "on_click": {
+           "event": "car_shop_pick",
+           "data": {
+            "part": "{item.part}",
+            "color": "{item.color}"
+           }
+          },
+          "animations": {
+           "click": {
+            "name": "press",
+            "seconds": 0.15
+           }
+          }
+         }
+        },
+        {
+         "id": "underglow_head",
+         "type": "panel",
+         "class": "cs-section",
+         "layout": {
+          "kind": "list",
+          "direction": "row",
+          "spacing": 6,
+          "align": "centre"
+         },
+         "items": [
+          {
+           "id": "underglow_label",
+           "type": "label",
+           "class": "cs-label",
+           "text": "Underglow"
+          },
+          {
+           "id": "underglow_price",
+           "type": "label",
+           "class": "cs-price",
+           "text": "{car_shop.prices.underglow} PP"
+          },
+          {
+           "id": "underglow_changed",
+           "type": "label",
+           "class": "cs-changed",
+           "text": "changed",
+           "visible": "{car_shop.underglow_changed}"
+          }
+         ]
+        },
+        {
+         "id": "underglow_swatches",
+         "type": "list",
+         "class": "cs-swatches",
+         "layout": {
+          "kind": "list",
+          "direction": "row",
+          "spacing": 6
+         },
+         "from": "{car_shop.underglows}",
+         "template": {
+          "type": "button",
+          "class": "cs-swatch cs-round",
+          "text": "{item.text}",
+          "active": "{item.on}",
+          "style": {
+           "background": "{item.swatch}",
+           "box-shadow": "{item.glow}"
+          },
+          "on_click": {
+           "event": "car_shop_pick",
+           "data": {
+            "part": "{item.part}",
+            "color": "{item.color}"
+           }
+          },
+          "animations": {
+           "click": {
+            "name": "press",
+            "seconds": 0.15
+           }
+          }
+         }
+        },
+        {
+         "id": "headlight_head",
+         "type": "panel",
+         "class": "cs-section",
+         "layout": {
+          "kind": "list",
+          "direction": "row",
+          "spacing": 6,
+          "align": "centre"
+         },
+         "items": [
+          {
+           "id": "headlight_label",
+           "type": "label",
+           "class": "cs-label",
+           "text": "Headlights"
+          },
+          {
+           "id": "headlight_price",
+           "type": "label",
+           "class": "cs-price",
+           "text": "{car_shop.prices.headlight} PP"
+          },
+          {
+           "id": "headlight_changed",
+           "type": "label",
+           "class": "cs-changed",
+           "text": "changed",
+           "visible": "{car_shop.headlight_changed}"
+          }
+         ]
+        },
+        {
+         "id": "headlight_swatches",
+         "type": "list",
+         "class": "cs-swatches",
+         "layout": {
+          "kind": "list",
+          "direction": "row",
+          "spacing": 6
+         },
+         "from": "{car_shop.headlights}",
+         "template": {
+          "type": "button",
+          "class": "cs-swatch cs-round",
+          "text": "{item.text}",
+          "active": "{item.on}",
+          "style": {
+           "background": "{item.swatch}",
+           "box-shadow": "{item.glow}"
+          },
+          "on_click": {
+           "event": "car_shop_pick",
+           "data": {
+            "part": "{item.part}",
+            "color": "{item.color}"
+           }
+          },
+          "animations": {
+           "click": {
+            "name": "press",
+            "seconds": 0.15
+           }
+          }
+         }
+        }
+       ],
+       "visible": "{car_shop.tab_custom}"
+      },
+      {
+       "id": "actions",
+       "type": "panel",
+       "class": "cs-actions",
+       "layout": {
+        "kind": "list",
+        "direction": "row",
+        "spacing": 8,
+        "align": "centre"
+       },
+       "items": [
+        {
+         "id": "apply",
+         "type": "button",
+         "class": "cs-apply",
+         "text": "{car_shop.apply}",
+         "visible": "{car_shop.changed}",
+         "enabled": "{car_shop.afford}",
+         "on_click": {
+          "event": "car_shop_apply"
+         },
+         "animations": {
+          "click": {
+           "name": "press",
+           "seconds": 0.15
+          }
+         }
+        },
+        {
+         "id": "revert",
+         "type": "button",
+         "class": "cs-revert",
+         "text": "Revert",
+         "visible": "{car_shop.changed}",
+         "on_click": {
+          "event": "car_shop_revert"
+         }
+        },
+        {
+         "id": "sell",
+         "type": "button",
+         "class": "cs-revert cs-sell",
+         "text": "{car_shop.sell}",
+         "visible": "{car_shop.can_sell}",
+         "active": "{car_shop.selling}",
+         "on_click": {
+          "event": "car_shop_sell"
+         },
+         "animations": {
+          "click": {
+           "name": "press",
+           "seconds": 0.15
+          }
+         }
+        },
+        {
+         "id": "hint",
+         "type": "label",
+         "class": "cs-hint",
+         "text": "{car_shop.hint}",
+         "visible": "{car_shop.hint}"
+        }
+       ],
+       "visible": "{car_shop.tab_custom}"
+      },
+      {
+       "id": "room",
+       "type": "label",
+       "class": "cs-hint cs-room",
+       "text": "{car_shop.room}",
+       "visible": "{car_shop.tab_showroom}"
+      },
+      {
+       "id": "showroom",
+       "type": "list",
+       "class": "cs-showroom",
+       "visible": "{car_shop.tab_showroom}",
+       "layout": {
+        "kind": "list",
+        "spacing": 6,
+        "align": "stretch"
+       },
+       "from": "{car_shop.showroom}",
+       "template": {
+        "type": "panel",
+        "class": "cs-offer",
+        "layout": {
+         "kind": "list",
+         "direction": "row",
+         "spacing": 8,
+         "align": "centre"
+        },
+        "items": [
+         {
+          "id": "offer_picture",
+          "type": "image",
+          "class": "cs-offer-picture",
+          "src": "{item.picture}"
+         },
+         {
+          "id": "offer_about",
+          "type": "panel",
+          "class": "cs-offer-about",
+          "layout": {
+           "kind": "list",
+           "spacing": 1
+          },
+          "items": [
+           {
+            "id": "offer_brand",
+            "type": "label",
+            "class": "cs-eyebrow",
+            "text": "{item.brand}"
+           },
+           {
+            "id": "offer_name",
+            "type": "label",
+            "class": "cs-offer-name",
+            "text": "{item.name}"
+           },
+           {
+            "id": "offer_price",
+            "type": "label",
+            "class": "cs-price",
+            "text": "{item.price} PP"
+           }
+          ]
+         },
+         {
+          "id": "offer_buy",
+          "type": "button",
+          "class": "cs-buy",
+          "text": "{item.button}",
+          "enabled": "{item.can}",
+          "active": "{item.asking}",
+          "on_click": {
+           "event": "car_shop_buy",
+           "data": {
+            "brand": "{item.brand_id}",
+            "model": "{item.model}"
+           }
+          },
+          "animations": {
+           "click": {
+            "name": "press",
+            "seconds": 0.15
+           }
+          }
+         }
+        ]
+       }
+      },
+      {
+       "id": "close",
+       "type": "button",
+       "class": "cs-close",
+       "text": "CLOSE  ✕",
+       "on_click": {
+        "back": true
+       }
+      }
+     ]
+    },
+    {
+     "id": "picker",
+     "type": "panel",
+     "class": "cp-window",
+     "drag_handle": "picker_bar",
+     "value": "{colour_picker.position}",
+     "visible": "{colour_picker.open}",
+     "layout": {
+      "kind": "list",
+      "align": "stretch"
+     },
+     "items": [
+      {
+       "id": "picker_bar",
+       "type": "panel",
+       "class": "cp-bar",
+       "layout": {
+        "kind": "list",
+        "direction": "row",
+        "align": "centre",
+        "spacing": 8
+       },
+       "items": [
+        {
+         "id": "picker_grip",
+         "type": "label",
+         "class": "cp-grip",
+         "text": ""
+        },
+        {
+         "id": "picker_title",
+         "type": "label",
+         "class": "cp-title",
+         "text": "Custom"
+        },
+        {
+         "id": "picker_part",
+         "type": "label",
+         "class": "cp-part",
+         "text": "{colour_picker.part}"
+        }
+       ]
+      },
+      {
+       "id": "picker_close",
+       "type": "button",
+       "class": "cp-x",
+       "text": "✕",
+       "focusable": false,
+       "on_click": {
+        "event": "colour_cancel"
+       }
+      },
+      {
+       "id": "picker_body",
+       "type": "panel",
+       "class": "cp-body",
+       "layout": {
+        "kind": "list",
+        "align": "stretch",
+        "spacing": 12
+       },
+       "items": [
+        {
+         "id": "shade",
+         "type": "pad",
+         "class": "cp-shade",
+         "value": "{colour_picker.shade_pad}",
+         "style": {
+          "--hue": "{colour_picker.hue_colour}"
+         },
+         "items": [
+          {
+           "id": "shade_thumb",
+           "type": "panel",
+           "class": "cp-thumb",
+           "style": {
+            "left": "{colour_picker.shade_x}",
+            "top": "{colour_picker.shade_y}",
+            "background": "{colour_picker.colour}"
+           }
+          }
+         ]
+        },
+        {
+         "id": "hue",
+         "type": "pad",
+         "class": "cp-hue",
+         "value": "{colour_picker.hue_pad}",
+         "items": [
+          {
+           "id": "hue_thumb",
+           "type": "panel",
+           "class": "cp-thumb cp-hue-thumb",
+           "style": {
+            "left": "{colour_picker.hue_at}",
+            "background": "{colour_picker.hue_colour}"
+           }
+          }
+         ]
+        },
+        {
+         "id": "picker_row",
+         "type": "panel",
+         "class": "cp-row",
+         "layout": {
+          "kind": "list",
+          "direction": "row",
+          "align": "centre",
+          "spacing": 10
+         },
+         "items": [
+          {
+           "id": "compare",
+           "type": "panel",
+           "class": "cp-compare",
+           "layout": {
+            "kind": "list",
+            "direction": "row"
+           },
+           "items": [
+            {
+             "id": "compare_was",
+             "type": "panel",
+             "class": "cp-was",
+             "style": {
+              "background": "{colour_picker.was}"
+             }
+            },
+            {
+             "id": "compare_now",
+             "type": "panel",
+             "class": "cp-now",
+             "style": {
+              "background": "{colour_picker.colour}"
+             }
+            }
+           ]
+          },
+          {
+           "id": "hex",
+           "type": "label",
+           "class": "cp-hex",
+           "text": "#  {colour_picker.hex}"
+          }
+         ]
+        },
+        {
+         "id": "recent_row",
+         "type": "panel",
+         "class": "cp-recent",
+         "visible": "{colour_picker.has_recent}",
+         "layout": {
+          "kind": "list",
+          "direction": "row",
+          "align": "centre",
+          "spacing": 8
+         },
+         "items": [
+          {
+           "id": "recent_label",
+           "type": "label",
+           "class": "cp-recent-label",
+           "text": "Recent"
+          },
+          {
+           "id": "recent",
+           "type": "list",
+           "class": "cp-recent-list",
+           "layout": {
+            "kind": "list",
+            "direction": "row",
+            "spacing": 8
+           },
+           "from": "{colour_picker.recent}",
+           "template": {
+            "type": "button",
+            "class": "cp-recent-dot",
+            "text": "",
+            "style": {
+             "background": "{item.color}"
+            },
+            "on_click": {
+             "event": "colour_recent",
+             "data": {
+              "color": "{item.color}"
+             }
+            }
+           }
+          }
+         ]
+        },
+        {
+         "id": "picker_actions",
+         "type": "panel",
+         "class": "cp-actions",
+         "layout": {
+          "kind": "list",
+          "direction": "row",
+          "spacing": 8,
+          "align": "centre"
+         },
+         "items": [
+          {
+           "id": "picker_use",
+           "type": "button",
+           "class": "cp-use",
+           "text": "{colour_picker.use}",
+           "on_click": {
+            "event": "colour_use"
+           },
+           "animations": {
+            "click": {
+             "name": "press",
+             "seconds": 0.15
+            }
+           }
+          },
+          {
+           "id": "picker_cancel",
+           "type": "button",
+           "class": "cp-cancel",
+           "text": "Cancel",
+           "on_click": {
+            "event": "colour_cancel"
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "css": [
+    ".ui-root .cs-page { align-items: center; justify-content: center; padding: max(10px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom)); background: rgba(5, 2, 10, 0.55); }\n.ui-root .cs-frame { width: min(440px, 100%); max-height: 100%; padding: 10px 12px 8px; border-radius: 16px; border: 1px solid rgba(232, 151, 42, 0.45); overflow: hidden;\n  background: radial-gradient(ellipse 80% 40% at 50% 18%, rgba(232, 151, 42, 0.16), transparent 70%), linear-gradient(180deg, rgba(20, 12, 8, 0.96), rgba(8, 5, 4, 0.98)); box-shadow: 0 30px 60px rgba(0, 0, 0, 0.9); }\n.ui-root .cs-head { flex-shrink: 0; padding-bottom: 6px; }\n.ui-root .cs-back { width: 34px; height: 34px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 0.8rem; background: rgba(10, 6, 4, 0.6); color: var(--champagne); border: 1px solid rgba(216, 198, 162, 0.3); }\n.ui-root .cs-title { flex: 1 1 auto; font: 700 1.05rem/1 var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: #f3b45a; text-shadow: 0 0 12px rgba(232, 151, 42, 0.4); }\n.ui-root .cs-balance { font: 600 0.7rem var(--font-ui); color: var(--gold); }\n.ui-root .cs-stage { flex-shrink: 0; padding: 8px 4px 10px; }\n.ui-root .cs-car-picture { flex-shrink: 0; width: 150px; height: 75px; object-fit: contain; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.6)); }\n.ui-root .cs-about { flex: 1 1 auto; min-width: 0; }\n.ui-root .cs-eyebrow { font: 600 0.45rem var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: #b9a58a; }\n.ui-root .cs-car-name { font: italic 600 1rem/1.1 'Cormorant Garamond', Georgia, serif; color: var(--cream); }\n.ui-root .cs-desc { font: 0.6rem/1.3 var(--font-ui); color: #9e9384; }\n.ui-root .cs-parts { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 2px 6px; scrollbar-width: thin; }\n.ui-root .cs-section { margin-top: 6px; }\n.ui-root .cs-label { font: 700 0.62rem var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: #efe3cf; }\n.ui-root .cs-price { font: 600 0.58rem var(--font-ui); color: #b9a58a; }\n.ui-root .cs-changed { font: 700 0.55rem var(--font-ui); color: var(--gold); }\n.ui-root .cs-swatches { flex-wrap: wrap; padding: 4px 2px; }\n.ui-root .cs-swatch { display: flex; align-items: center; justify-content: center; font: 700 1.1rem var(--font-ui); color: #fff; text-shadow: 0 1px 3px #000; width: 34px; height: 34px; min-width: 34px; padding: 0; border-radius: 8px; border: 2px solid rgba(255, 255, 255, 0.18); }\n.ui-root .cs-swatch.cs-round { border-radius: 50%; }\n.ui-root .cs-swatch[style*='transparent'] { background: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.08) 0 4px, transparent 4px 8px) !important; }\n.ui-root .cs-swatch.is-active { border-color: var(--gold); outline: 2px solid rgba(255, 194, 72, 0.5); outline-offset: 2px; }\n.ui-root .cs-actions { flex-shrink: 0; flex-wrap: wrap; justify-content: center; min-height: 40px; padding: 6px 0 4px; border-top: 1px solid rgba(232, 151, 42, 0.2); }\n.ui-root .cs-apply { display: flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 16px; border-radius: 999px; font: 700 0.62rem var(--font-ui); letter-spacing: 1px; color: #1a0e02; background: linear-gradient(180deg, #f7c06a, #e8972a); border: none; }\n.ui-root .cs-apply.is-inactive { opacity: 0.45; }\n.ui-root .cs-revert { display: flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 14px; border-radius: 999px; font: 600 0.6rem var(--font-ui); color: var(--champagne); background: transparent; border: 1px solid rgba(216, 198, 162, 0.35); }\n.ui-root .cs-hint { font: italic 0.68rem 'Cormorant Garamond', Georgia, serif; color: #b9a58a; }\n.ui-root .cs-close { flex-shrink: 0; min-height: 38px; margin-top: 4px; font: 600 0.6rem var(--font-ui); letter-spacing: 2px; color: #b9a58a; background: transparent; border: none; }\n.ui-root .cs-tabs { flex-shrink: 0; padding: 2px 0 6px; }\n.ui-root .cs-tab { flex: 1; min-height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 999px; font: 700 0.58rem var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: #b9a58a; background: rgba(10, 6, 4, 0.6); border: 1px solid rgba(216, 198, 162, 0.2); }\n.ui-root .cs-tab.is-active { color: #1a0e02; background: linear-gradient(180deg, #f7c06a, #e8972a); border-color: transparent; }\n.ui-root .cs-garage { flex-shrink: 0; flex-wrap: wrap; padding: 2px 0; }\n.ui-root .cs-chip { min-height: 32px; padding: 0 12px; display: flex; align-items: center; border-radius: 999px; font: 600 0.55rem var(--font-ui); letter-spacing: 1px; color: #d8c6a2; background: transparent; border: 1px solid rgba(216, 198, 162, 0.3); }\n.ui-root .cs-chip.is-active { color: #f3b45a; border-color: rgba(243, 180, 90, 0.8); background: rgba(232, 151, 42, 0.12); }\n.ui-root .cs-showroom { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 2px 6px; scrollbar-width: thin; }\n.ui-root .cs-offer { padding: 6px 8px; border-radius: 12px; background: rgba(10, 6, 4, 0.55); border: 1px solid rgba(216, 198, 162, 0.14); }\n.ui-root .cs-offer-picture { flex-shrink: 0; width: 104px; height: 52px; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.6)); }\n.ui-root .cs-offer-about { flex: 1 1 auto; min-width: 0; }\n.ui-root .cs-offer-name { font: italic 600 0.95rem/1.1 'Cormorant Garamond', Georgia, serif; color: var(--cream); }\n.ui-root .cs-buy { flex-shrink: 0; min-height: 36px; min-width: 64px; padding: 0 12px; display: flex; align-items: center; justify-content: center; border-radius: 999px; font: 700 0.55rem var(--font-ui); letter-spacing: 1px; color: #1a0e02; background: linear-gradient(180deg, #f7c06a, #e8972a); border: none; }\n.ui-root .cs-buy.is-inactive { opacity: 0.4; }\n.ui-root .cs-buy.is-active, .ui-root .cs-sell.is-active { color: #1a0e02; background: linear-gradient(180deg, #ffd9a0, #f0a64a); box-shadow: 0 0 12px rgba(243, 180, 90, 0.6); }\n.ui-root .cs-room { flex-shrink: 0; text-align: center; padding: 0 0 4px; }\n@media (max-height: 480px) { .ui-root .cs-frame { width: min(640px, 100%); } .ui-root .cs-stage { padding: 2px 4px 4px; } }\n.ui-root .cp-window { left: calc(50% - 150px); top: 16%; width: 300px; max-width: calc(100% - 16px); padding: 0 0 14px; border-radius: 14px; z-index: 5;\n  background: linear-gradient(180deg, #1b1510, #0f0b08); border: 1.5px solid #8c6b42; color: #efe3cf;\n  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 22px rgba(140, 107, 66, 0.25), 0 24px 50px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(232, 200, 150, 0.12); }\n.ui-root .cp-bar { height: 44px; padding: 0 48px 0 12px; border-bottom: 1px solid rgba(140, 107, 66, 0.45); border-radius: 13px 13px 0 0; background: linear-gradient(180deg, rgba(140, 107, 66, 0.18), rgba(140, 107, 66, 0.04)); }\n.ui-root .cp-grip { width: 14px; height: 14px; background: radial-gradient(circle, #c9a874 1.4px, transparent 1.8px) 0 0 / 5px 5px; opacity: 0.8; }\n.ui-root .cp-title { font: 700 0.62rem var(--font-ui); letter-spacing: 2.5px; text-transform: uppercase; color: #d9b77e; }\n.ui-root .cp-part { font: italic 600 0.95rem 'Cormorant Garamond', Georgia, serif; color: #f3e6cf; }\n.ui-root .cp-x { position: absolute; top: 5px; right: 6px; width: 34px; height: 34px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #c9a874; background: transparent; border: 1px solid rgba(140, 107, 66, 0.5); font-size: 0.8rem; }\n.ui-root .cp-body { padding: 12px 14px 0; }\n.ui-root .cp-shade { position: relative; height: 150px; border-radius: 9px; border: 1px solid rgba(140, 107, 66, 0.55); cursor: crosshair;\n  background: linear-gradient(0deg, #000, transparent), linear-gradient(90deg, #fff, var(--hue)); }\n.ui-root .cp-hue { position: relative; height: 22px; margin-top: 2px; border-radius: 11px; border: 1px solid rgba(140, 107, 66, 0.55); cursor: ew-resize;\n  background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }\n.ui-root .cp-thumb { position: absolute; width: 22px; height: 22px; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; border: 3px solid #f6ead2; box-shadow: 0 0 0 1.5px #000, 0 2px 8px rgba(0, 0, 0, 0.7); }\n.ui-root .cp-hue-thumb { top: 50%; width: 26px; height: 26px; }\n.ui-root .cp-compare { flex-shrink: 0; width: 86px; height: 38px; border-radius: 8px; overflow: hidden; border: 1px solid rgba(140, 107, 66, 0.55); }\n.ui-root .cp-was, .ui-root .cp-now { flex: 1; }\n.ui-root .cp-hex { flex: 1; height: 38px; display: flex; align-items: center; padding: 0 10px; border-radius: 8px; background: #0b0806; border: 1px solid rgba(140, 107, 66, 0.4); font: 600 0.8rem var(--font-ui); letter-spacing: 1.5px; color: #f3e6cf; white-space: pre; }\n.ui-root .cp-recent-label { font: 600 0.5rem var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: #9c8466; }\n.ui-root .cp-recent-dot { width: 28px; height: 28px; min-width: 28px; padding: 0; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.18); }\n.ui-root .cp-use { flex: 1; min-height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 999px; border: none; font: 700 0.62rem var(--font-ui); letter-spacing: 1px; color: #1a0e02;\n  background: linear-gradient(180deg, #e9c98f, #b88a4c); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35); }\n.ui-root .cp-cancel { min-height: 40px; padding: 0 16px; display: flex; align-items: center; border-radius: 999px; background: transparent; font: 600 0.6rem var(--font-ui); color: #d9c3a0; border: 1px solid rgba(140, 107, 66, 0.6); }\n"
    ]
   },
   "hud": {
@@ -2639,6 +3537,329 @@
     "@import url('https://fonts.googleapis.com/css2?family=Great+Vibes&family=Montserrat:wght@400;500;600;700&family=Orbitron:wght@500;700&family=Raleway:wght@400;500&display=swap');",
     ".ui-root { --font-script: 'Anthropology', 'Great Vibes', cursive; --font-ui: 'Montserrat', sans-serif; --font-menu: 'Feminine', 'Raleway', 'Montserrat', sans-serif;\n  --font-menu-body: 'Brooklyn', 'Raleway', 'Montserrat', sans-serif; --font-tech: 'Orbitron', sans-serif;\n  --lavender: #cab0fa; --lavender-pale: #f1e8fe; --lilac-grey: #b9aec4; --cream: #f3e4c6; --champagne: #d8c6a2; --gold: #ffc248; }",
     "\n.hud-health { width: 200px; height: 12px; border-radius: 0; background: rgba(30,5,5,.95); color: #8b0000; }\n.hud-health .ui-fill { background: linear-gradient(90deg, #3a0000, #6b0000, #8b0000); box-shadow: inset 0 1px 0 rgba(255,100,100,.15); border-radius: 0; transition: width .2s ease-out; }\n.hud-attunement { width: 200px; height: 12px; border-radius: 0; background: rgba(20,18,12,.95); color: #c8b078; }\n.hud-attunement .ui-fill { background: linear-gradient(90deg, #c8b078, #e8d8b0, #f5ecd8); box-shadow: inset 0 1px 0 rgba(255,255,255,.2); border-radius: 0; transition: width .2s ease-out; }\n.hud-pause { width: 44px; height: 44px; padding: 0 !important; border-radius: 50% !important; display: flex; align-items: center; justify-content: center;\n  background: rgba(20,0,10,.4) !important; border: 1px solid rgba(255,255,255,.2); color: #fff; font-size: calc(1.2rem - 2px); }\n.hud-pause.is-hover { background: rgba(60,10,40,.6) !important; }\n.hud-phone { width: 44px; height: 44px; padding: 0 !important; border-radius: 4px !important; display: flex; align-items: center; justify-content: center; background: rgba(10,8,5,.7) !important;\n  border: 1px solid rgba(218,165,32,.15); color: #daa520; font: 700 calc(1.3rem - 2px) var(--font-tech); transition: transform .12s ease, border-color .25s ease, box-shadow .25s ease; }\n.hud-phone.is-hover { border-color: rgba(255,196,92,.55); box-shadow: 0 0 14px rgba(255,184,72,.35); }\n.hud-phone.is-pressed { transform: scale(.88); }\n.hud-time { font: 500 calc(1.2rem - 2px) var(--font-tech); color: #fff; text-shadow: 0 0 5px #fff; letter-spacing: 2px; }\n.hud-money { font: 400 calc(.9rem - 2px) var(--font-ui); color: #ffd700; text-shadow: 0 0 5px #ffd700; }\n.hud-location { font: 400 calc(1.3rem - 2px) var(--font-script); color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,.8), 0 0 15px rgba(164,105,255,.3); }\n.hud-effects { pointer-events: none; }\n.ui-root .hud-effect { font: 600 calc(.62rem - 1px) var(--font-tech); letter-spacing: 2px; white-space: nowrap; }\n"
+   ]
+  },
+  "phone_carme": {
+   "kind": "screen",
+   "name": "phone.carme",
+   "modal": true,
+   "controls": "menu",
+   "class": "cm-page",
+   "layer": 2,
+   "transition": {
+    "in": {
+     "kind": "slide",
+     "from": "right",
+     "seconds": 0.3
+    },
+    "out": {
+     "kind": "fade",
+     "seconds": 0.15
+    }
+   },
+   "items": [
+    {
+     "id": "frame",
+     "type": "panel",
+     "class": "ph-frame cm-frame",
+     "layout": {
+      "kind": "list",
+      "align": "stretch"
+     },
+     "items": [
+      {
+       "id": "head",
+       "type": "panel",
+       "class": "cm-head",
+       "layout": {
+        "kind": "list",
+        "direction": "row",
+        "align": "centre",
+        "spacing": 8
+       },
+       "items": [
+        {
+         "id": "back",
+         "type": "button",
+         "class": "cm-back",
+         "text": "◀",
+         "focusable": false,
+         "on_click": {
+          "back": true
+         }
+        },
+        {
+         "id": "title",
+         "type": "label",
+         "class": "cm-title",
+         "text": "Car.ME"
+        },
+        {
+         "id": "where",
+         "type": "label",
+         "class": "cm-where",
+         "text": "{car_me.where}",
+         "active": "{car_me.far}"
+        }
+       ]
+      },
+      {
+       "id": "body",
+       "type": "panel",
+       "class": "cm-body",
+       "layout": {
+        "kind": "list",
+        "spacing": 6,
+        "align": "stretch"
+       },
+       "items": [
+        {
+         "id": "hero",
+         "type": "panel",
+         "class": "cm-hero",
+         "layout": {
+          "kind": "list",
+          "spacing": 4,
+          "align": "stretch"
+         },
+         "items": [
+          {
+           "id": "bay",
+           "type": "panel",
+           "class": "cm-bay",
+           "items": [
+            {
+             "id": "car",
+             "type": "image",
+             "class": "cm-car",
+             "src": "{car_me.picture}"
+            }
+           ]
+          },
+          {
+           "id": "eyebrow",
+           "type": "label",
+           "class": "cm-eyebrow",
+           "text": "{car_me.eyebrow}"
+          },
+          {
+           "id": "name",
+           "type": "label",
+           "class": "cm-name",
+           "text": "{car_me.name}"
+          },
+          {
+           "id": "dots",
+           "type": "list",
+           "class": "cm-dots",
+           "layout": {
+            "kind": "list",
+            "direction": "row",
+            "spacing": 10
+           },
+           "from": "{car_me.dots}",
+           "template": {
+            "type": "panel",
+            "class": "cm-dot",
+            "layout": {
+             "kind": "list",
+             "direction": "row",
+             "spacing": 4,
+             "align": "centre"
+            },
+            "items": [
+             {
+              "id": "dot_swatch",
+              "type": "panel",
+              "class": "cm-dot-swatch",
+              "active": "{item.none}",
+              "style": {
+               "background": "{item.colour}",
+               "box-shadow": "{item.glow}"
+              }
+             },
+             {
+              "id": "dot_label",
+              "type": "label",
+              "class": "cm-dot-label",
+              "text": "{item.label}"
+             }
+            ]
+           }
+          },
+          {
+           "id": "specs",
+           "type": "list",
+           "class": "cm-specs",
+           "layout": {
+            "kind": "list",
+            "spacing": 3,
+            "align": "stretch"
+           },
+           "from": "{car_me.specs}",
+           "template": {
+            "type": "panel",
+            "class": "cm-spec",
+            "layout": {
+             "kind": "list",
+             "direction": "row",
+             "spacing": 6,
+             "align": "centre"
+            },
+            "items": [
+             {
+              "id": "spec_label",
+              "type": "label",
+              "class": "cm-spec-label",
+              "text": "{item.label}"
+             },
+             {
+              "id": "spec_bar",
+              "type": "panel",
+              "class": "cm-spec-bar",
+              "items": [
+               {
+                "id": "spec_fill",
+                "type": "panel",
+                "class": "cm-spec-fill",
+                "style": {
+                 "width": "{item.width}"
+                }
+               }
+              ]
+             },
+             {
+              "id": "spec_value",
+              "type": "label",
+              "class": "cm-spec-value",
+              "text": "{item.value}"
+             }
+            ]
+           }
+          },
+          {
+           "id": "summon",
+           "type": "button",
+           "class": "cm-summon",
+           "text": "Summon",
+           "enabled": "{car_me.can_summon}",
+           "on_click": {
+            "event": "car_me_summon"
+           },
+           "animations": {
+            "click": {
+             "name": "press",
+             "seconds": 0.15
+            }
+           }
+          },
+          {
+           "id": "note",
+           "type": "label",
+           "class": "cm-note",
+           "text": "{car_me.note}",
+           "visible": "{car_me.note}"
+          }
+         ]
+        },
+        {
+         "id": "section",
+         "type": "panel",
+         "class": "cm-sec",
+         "layout": {
+          "kind": "list",
+          "direction": "row",
+          "align": "centre",
+          "spacing": 6
+         },
+         "items": [
+          {
+           "id": "sec_title",
+           "type": "label",
+           "class": "cm-sec-title",
+           "text": "The garage"
+          },
+          {
+           "id": "sec_count",
+           "type": "label",
+           "class": "cm-sec-count",
+           "text": "{car_me.count}"
+          }
+         ]
+        },
+        {
+         "id": "tiles",
+         "type": "list",
+         "class": "cm-tiles",
+         "layout": {
+          "kind": "list",
+          "spacing": 5,
+          "align": "stretch"
+         },
+         "from": "{car_me.cars}",
+         "template": {
+          "type": "panel",
+          "focusable": true,
+          "class": "cm-tile",
+          "active": "{item.on}",
+          "layout": {
+           "kind": "list",
+           "direction": "row",
+           "spacing": 8,
+           "align": "centre"
+          },
+          "on_click": {
+           "event": "car_me_pick",
+           "data": {
+            "id": "{item.id}"
+           }
+          },
+          "animations": {
+           "click": {
+            "name": "press",
+            "seconds": 0.15
+           }
+          },
+          "items": [
+           {
+            "id": "tile_car",
+            "type": "image",
+            "class": "cm-tile-car",
+            "src": "{item.picture}"
+           },
+           {
+            "id": "tile_text",
+            "type": "panel",
+            "class": "cm-tile-text",
+            "layout": {
+             "kind": "list",
+             "spacing": 0
+            },
+            "items": [
+             {
+              "id": "tile_name",
+              "type": "label",
+              "class": "cm-tile-name",
+              "text": "{item.name}"
+             },
+             {
+              "id": "tile_brand",
+              "type": "label",
+              "class": "cm-tile-brand",
+              "text": "{item.brand}"
+             }
+            ]
+           }
+          ]
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "css": [
+    ".ui-root .cm-page { align-items: flex-end; padding: 0 max(6cqw, 24px); background: linear-gradient(90deg, transparent 45%, rgba(10, 5, 2, 0.55)); }\n@media (max-aspect-ratio: 1/1) { .ui-root .cm-page { align-items: center; justify-content: center; padding: max(10px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); background: rgba(5, 2, 10, 0.55); }\n  .ui-root .ph-frame.cm-frame { width: min(360px, 100%); height: min(100%, 640px); } }\n.ui-root .cm-frame { padding: 8px 10px 8px; background: radial-gradient(ellipse 70% 35% at 50% 22%, rgba(255, 179, 71, 0.16), transparent 70%), linear-gradient(180deg, rgba(20, 12, 6, 0.95), rgba(8, 5, 3, 0.98)); border-color: rgba(255, 179, 71, 0.45); }\n.ui-root .cm-head { flex-shrink: 0; padding: 0 2px 6px; }\n.ui-root .cm-back { width: 30px; height: 30px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 0.7rem; background: rgba(10, 6, 4, 0.6); color: var(--champagne); border: 1px solid rgba(216, 198, 162, 0.3); }\n.ui-root .cm-title { flex: 1 1 auto; font: 700 1.05rem/1 var(--font-ui); letter-spacing: 2px; color: #ffb347; text-shadow: 0 0 12px rgba(255, 179, 71, 0.4); }\n.ui-root .cm-where { padding: 3px 8px; border-radius: 999px; font: 700 0.45rem var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: #8fe3a2; border: 1px solid rgba(143, 227, 162, 0.4); }\n.ui-root .cm-where.is-active { color: #b9a58a; border-color: rgba(185, 165, 138, 0.35); }\n.ui-root .cm-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding: 0 2px; }\n.ui-root .cm-hero { flex-shrink: 0; padding: 8px 10px 10px; border-radius: 14px; background: rgba(10, 6, 4, 0.55); border: 1px solid rgba(255, 179, 71, 0.18); }\n.ui-root .cm-bay { display: flex; align-items: center; justify-content: center; height: 96px; border-radius: 10px; background: radial-gradient(ellipse 60% 55% at 50% 55%, rgba(255, 179, 71, 0.14), transparent 70%), repeating-radial-gradient(circle at 50% 55%, rgba(255, 255, 255, 0.04) 0 2px, transparent 2px 14px); }\n.ui-root .cm-car { width: 190px; height: 95px; object-fit: contain; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.7)); }\n.ui-root .cm-eyebrow { font: 600 0.45rem var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: #b9a58a; }\n.ui-root .cm-name { font: italic 600 1.15rem/1.05 'Cormorant Garamond', Georgia, serif; color: var(--cream); }\n.ui-root .cm-dots { padding: 2px 0 4px; }\n.ui-root .cm-dot-swatch { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.3); }\n.ui-root .cm-dot-swatch.is-active { background: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.15) 0 2px, transparent 2px 4px) !important; }\n.ui-root .cm-dot-label { font: 600 0.5rem var(--font-ui); color: #d8c6a2; }\n.ui-root .cm-spec-label { width: 78px; flex-shrink: 0; font: 600 0.48rem var(--font-ui); letter-spacing: 1px; text-transform: uppercase; color: #b9a58a; }\n.ui-root .cm-spec-bar { position: relative; flex: 1 1 auto; height: 6px; border-radius: 3px; overflow: hidden; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.08) 0 calc(10% - 1px), transparent calc(10% - 1px) 10%); }\n.ui-root .cm-spec-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, #b86a1e, #ffb347); box-shadow: 0 0 6px rgba(255, 179, 71, 0.5); }\n.ui-root .cm-spec-value { width: 24px; flex-shrink: 0; text-align: right; font: 700 0.55rem var(--font-ui); color: #f3e6cf; }\n.ui-root .cm-summon { margin-top: 6px; min-height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 999px; border: none; font: 700 0.62rem var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: #1a0e02; background: linear-gradient(180deg, #ffc977, #e8912a); }\n.ui-root .cm-summon.is-inactive { opacity: 0.4; }\n.ui-root .cm-note { text-align: center; font: italic 0.68rem 'Cormorant Garamond', Georgia, serif; color: #b9a58a; }\n.ui-root .cm-sec { flex-shrink: 0; padding: 6px 2px 0; }\n.ui-root .cm-sec-title { flex: 1 1 auto; font: 700 0.55rem var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: #efe3cf; }\n.ui-root .cm-sec-count { font: 600 0.5rem var(--font-ui); color: #b9a58a; }\n.ui-root .cm-tile { min-height: 48px; padding: 4px 8px; border-radius: 10px; background: rgba(10, 6, 4, 0.5); border: 1px solid rgba(216, 198, 162, 0.14); }\n.ui-root .cm-tile.is-active { border-color: rgba(255, 179, 71, 0.7); background: rgba(255, 179, 71, 0.08); }\n.ui-root .cm-tile-car { flex-shrink: 0; width: 72px; height: 36px; object-fit: contain; }\n.ui-root .cm-tile-name { font: italic 600 0.85rem/1.1 'Cormorant Garamond', Georgia, serif; color: var(--cream); }\n.ui-root .cm-tile-brand { font: 600 0.45rem var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: #b9a58a; }"
    ]
   }
  }

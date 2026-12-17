@@ -214,9 +214,10 @@ export class uiSystem {
             node.visible = shown_above && (d.visible === undefined ? true : !!this.#resolve(screen, node, d.visible));
             if (d.value !== undefined || node.value === undefined) {
                 const bound = typeof d.value === 'string' && WHOLE.test(d.value), v = this.#resolve(screen, node, d.value);
-                if (bound || first || node.value === undefined) node.value = v ?? (d.type === 'toggle' ? false : d.type === 'slider' ? (d.choices ? this.#choice(d.choices[0]) : d.min) : d.type === 'input' ? '' : v);
+                if (bound || first || node.value === undefined) node.value = v ?? (d.type === 'toggle' ? false : d.type === 'slider' ? (d.choices ? this.#choice(d.choices[0]) : d.min) : d.type === 'input' ? '' : d.type === 'pad' ? [0, 0] : v);
             }
             node.text = d.text === undefined ? '' : shown(this.#resolve(screen, node, d.text));
+            node.src = d.src === undefined ? undefined : shown(this.#resolve(screen, node, d.src));   // (an image's picture may be a live value: a car drawn as it is picked)
             // On (a toggle that is on, the tab that is chosen, the piece that is worn): its own switch, else a toggle's value.
             node.active = d.active === undefined ? d.type === 'toggle' && !!node.value : !!this.#resolve(screen, node, d.active);
             node.style = d.style && Object.fromEntries(Object.entries(d.style).map(([k, v]) => [k, shown(this.#resolve(screen, node, v))]));
@@ -275,7 +276,7 @@ export class uiSystem {
     }
     /** A new value for a toggle, slider or input: written where it is bound ("{options.music}"), then its on_change runs. */
     #change(screen, node, value) {
-        if (!node.enabled || value === node.value) return;
+        if (!node.enabled || value === node.value || Array.isArray(value) && Array.isArray(node.value) && value.length === node.value.length && value.every((v, i) => v === node.value[i])) return;
         node.value = value;
         const bound = typeof node.def.value === 'string' && WHOLE.exec(node.def.value);
         if (bound && !/^(item|data|index|value)(\.|$)/.test(bound[1])) this.setValue(bound[1], value);

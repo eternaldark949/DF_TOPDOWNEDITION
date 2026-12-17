@@ -193,3 +193,14 @@ test('a floating chart reads bound values without taking menu focus', () => {
     assert.throws(() => readScreen({ ...screen, items: [{ id: 'curve', type: 'sparkline' }] }), /max/);
     ui.dispose();
 });
+
+test('a pad holds items and an image reads its picture live', () => {
+    readScreen({ name: 'pick', items: [{ id: 'shade', type: 'pad', value: '{colour.shade}', items: [{ id: 'thumb', type: 'panel' }] }] });
+    assert.throws(() => readScreen({ name: 'p', items: [{ id: 'a', type: 'button', items: [] }] }), /only a panel, a list or a pad holds items/);
+    const ui = new uiSystem();
+    ui.define({ name: 'pick', items: [{ id: 'shade', type: 'pad', value: '{colour.shade}' }, { id: 'car', type: 'image', src: '{car.picture}' }] });
+    ui.setValue('car', { picture: 'data:image/png;base64,AAAA' });
+    ui.open('pick'); ui.updateState();
+    assert.deepEqual(ui.get('shade').value ?? [0, 0], [0, 0]);
+    assert.equal(ui.getValue('car.picture'), 'data:image/png;base64,AAAA');
+});

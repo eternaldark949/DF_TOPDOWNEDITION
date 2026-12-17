@@ -111,6 +111,23 @@ export class mapInstance {
     /** The live entity built for an authored id, or null (unloaded region, destroyed). */
     entity(authored_id) { const e = this.#byId.get(authored_id)?.entity; return e && !e.destroyed ? e : null; }
     /**
+     * Puts the entry with this authored id at `position` (and `rotation`), built or not: a live entity is moved there at rest,
+     * one not built yet is remembered there and built now when that region is in reach (a car called round to whoever called
+     * it). Returns the live entity, or null (an unknown id, or a region not loaded).
+     */
+    move(authored_id, { position, rotation = 0 }) {
+        const entry = this.#byId.get(authored_id); if (!entry) return null;
+        if (!Array.isArray(position) || position.length !== 2 || !position.every(Number.isFinite) || !Number.isFinite(rotation)) throw new TypeError('move needs a finite [x, y] position and rotation');
+        this.#memory.set(authored_id, { position: [...position], rotation });
+        this.#rehome(entry, position);
+        const e = this.entity(authored_id);
+        if (e) { e.updateBody({ position: [...position], rotation, linear_velocity: [0, 0], angular_velocity: 0 }); return e; }
+        const loaded = this.#tiers.get('entities').loaded;
+        if (entry.region === null || loaded.has(entry.region)) this.#create(entry);
+        else if (this.#inRange?.(entry.region)) { loaded.add(entry.region); this.#build(this.#regions.get(entry.region)); }   // (a region in reach not built yet: all of it, as a focus would)
+        return this.entity(authored_id);
+    }
+    /**
      * Live entities with this data role ('wall', 'prop', 'lamp', 'door', ...), in build order; with
      * `{section}`, only those built from that part of the definition ('walls', 'placements', 'lights',
      * 'triggers', ...). Entries are sorted by role and section when the map is built, so a lookup walks
