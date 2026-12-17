@@ -329,8 +329,8 @@ export function mountMap({ engine, guidance, player }) {
             globalThis.document?.fonts?.load('11px Feminine').then(() => { dirty = true; });
             // Each Filter row wears its mark's icon.
             for (const mark of marks) {
-                const row = node(screen, `filter_${mark.filter}`);
-                if (row && !row.querySelector('.fl-mark')) row.insertAdjacentHTML('afterbegin', `<span class="fl-mark">${markSvg(mark)}</span>`);
+                const slot = node(screen, `mark_${mark.filter}`);   // (the row's empty `fl-mark` panel)
+                if (slot && !slot.firstElementChild) slot.innerHTML = markSvg(mark);
             }
             pointers(full);
         }
