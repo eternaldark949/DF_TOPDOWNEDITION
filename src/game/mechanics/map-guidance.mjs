@@ -15,6 +15,13 @@ export function mapGuidance({ engine, maps, traveller }) {
     const exits = new Map([...definitions].map(([id, map]) => [id, (map.triggers ?? [])
         .filter(t => t.role === 'transition' && definitions.has(t.data?.target))
         .map(t => ({ target: t.data.target, label: t.data.label ?? definitions.get(t.data.target).label, at: centre(t) }))]));
+    // The places a map marks: every placement whose object names a `map_mark` (a `map_mark` resource) in its data,
+    // with the object's label. Read once from the map's data; the chart draws those whose filter is on.
+    const marks = new Map([...definitions].map(([id, map]) => [id, (map.placements ?? []).flatMap(({ object, at }) => {
+        if (typeof object !== 'string' || !registry.hasTemplate(object)) return [];
+        const data = registry.resolveTemplate(object).data ?? {}, mark = data.map_mark && registry.getResource(data.map_mark);
+        return mark ? [{ mark, label: data.label ?? mark.label, at: [...at] }] : [];
+    })]));
     const visited = new Map();
     let current = null, pin = null, guide = null, refreshIn = 0, revision = 0;
 
@@ -118,6 +125,7 @@ export function mapGuidance({ engine, maps, traveller }) {
         get revision() { return revision; },
         map: id => definitions.get(id),
         exits: id => exits.get(id) ?? [],
+        marks: id => marks.get(id) ?? [],
         known: () => maps.filter(({ id }) => visited.has(id)),
         rooms: id => [...(visited.get(id) ?? [])],
         isCharted(id, at) {
