@@ -2,7 +2,7 @@
 
 ## Street life moved ahead, not made again — 2026-12-16
 - An agent left past `gone` is kept for `spare` seconds (default 2), stopped, and moved ahead as the next of its profile instead of the game making and dressing a new one. `getStatistics()` adds `reused` and `spares`.
-- Why the city's right edge ran faster on Crimson Blvd: half the screen is off the map, so half as much is drawn. Loaded bodies differ by under 10% (766 against 833) and a point one screen in from the edge costs the same as mid-city.
+- An agent's trip is found before it is made: where none can be found nothing is made. Standing still mid-city, street life was being made and dressed about 7 times a second only to be taken away at once for want of a route (`no_route` matched `gone`); now about 2 a second are made, and the frame there went from about 26 to 22.6 ms in the test browser. The camera stops at the map's edge, so the screen there is full: what it saved was that churn, and fewer lights and people round it.
 
 ## Memory the city kept for nothing — 2026-12-16
 - Map entries with equal parts share one copy of them (`maps/system.mjs`). The city placed 4,143 entries with only 717 distinct part lists, each a deep copy: page memory after load went from about 193 to 130 MiB in the test browser.

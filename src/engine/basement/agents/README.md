@@ -60,7 +60,7 @@ loop each step: sense (its lane ahead, the light it meets, the crosswalk), decid
   their properties follow the lights (`go`, `amber`, `red`; `walk`, `flash`, `wait`, one set at a time), which their
   layers' `shown_when` read. A bar and a strip lie along their own x from the value `left` to `right`.
 - **Round the focus.** Agents appear out of sight between `near` and `far` from the focus, and go once they are further
-  than `gone`. A trip ends somewhere between `trip[0]` and `trip[1]` away and still round the focus, then the next one starts.
+  than `gone`. A new agent's first trip is found before it is made, so none is made only to be taken away for want of a route. (Known: in the city, some random seeds still let a walker stand inside a crosswalk without being on its walkway for a moment, before and after this; the city crossing test runs a seed where it does not.) A trip ends somewhere between `trip[0]` and `trip[1]` away and still round the focus, then the next one starts.
 
 It knows nothing of the game: the game makes each agent (`spawn`) and takes it away (`remove`), and makes the lights'
 looks (`place`).

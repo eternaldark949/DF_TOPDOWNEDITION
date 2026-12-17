@@ -19366,11 +19366,14 @@ class agentSystem {
     }
     #make(name, profile, focus, view, anywhere = false) {
         const at = this.#place(profile, focus, view, anywhere); if (!at) return false;
+        // (its trip first: where none can be found, nothing is made)
+        const route = this.#route({ profile, car: profile.network === 'car' }, at.position, focus);
+        if (!route) { this.#stats.no_route++; return false; }
         const pose = { position: at.position, rotation: at.rotation }, spare = this.#spareOf(name, pose);
         const handle = spare ?? this.#spawn(name, profile, pose); if (!handle) return false; if (spare) this.#stats.reused++;
         const entity = handle.entity ?? handle, a = { id: ++this.#serial, name, profile, handle, entity, car: profile.network === 'car', speed: Array.isArray(profile.speed) ? profile.speed[0] + this.#rand() * (profile.speed[1] - profile.speed[0]) : profile.speed, side: 4 + this.#rand() * profile.spread, sense_in: Math.floor(this.#rand() * SENSE_EVERY), steer: KEEP, focus, state: 'new', route_id: null, way: null, step: 0, on: null, spot: null };
         this.#agents.push(a); if (!spare) this.#stats.made++; if (!a.car && a.entity.body) this.#walker.set(a.entity.body, a);
-        if (!this.#trip(a, focus)) { this.#take(a); return false; }
+        if (!this.#trip(a, focus, false, route)) { this.#take(a); return false; }
         return true;
     }
     /**
@@ -19396,7 +19399,8 @@ class agentSystem {
         this.#agents.splice(this.#agents.indexOf(a), 1);
         // Left far behind and whole: kept a moment, stopped, for the next of its profile to be moved ahead instead of made.
         if (keep && this.settings.spare > 0 && !a.entity.destroyed) {
-            a.handle.park?.(); this.#still(a.entity);
+            // (moved off the streets while it waits: a body left standing would still block a lane or a crosswalk)
+            a.handle.park?.(); this.#still(a.entity, { position: [-1e5 - 200 * this.#spares.length, -1e5], rotation: 0 });
             this.#spares.push({ name: a.name, handle: a.handle, entity: a.entity, until: this.#time + this.settings.spare });
             return;
         }
@@ -19419,8 +19423,15 @@ class agentSystem {
      * A new trip from where it stands to somewhere a trip away, still round the focus. With `strict`, only a trip
      * that keeps off the crossing it is avoiding (and none if there is no such trip).
      */
-    #trip(a, focus, strict = false) {
-        const roads = this.#physics.navigation.roads, profile = a.profile, from = [...a.entity.position], [lo, hi] = this.settings.trip;
+    #trip(a, focus, strict = false, found = undefined) {
+        const route = found !== undefined ? found : this.#route(a, [...a.entity.position], focus, strict);
+        if (!route) { if (found === undefined) this.#stats.no_route++; return false; }
+        this.#stats.trips++;
+        return a.car ? this.#drivePlan(a, route) : this.#walkPlan(a, route);
+    }
+    // A route for a trip from `from` (see #trip), or null. Asked before an agent is made, too, so none is made and dressed only to be taken away for want of one.
+    #route(a, from, focus, strict = false) {
+        const roads = this.#physics.navigation.roads, profile = a.profile, [lo, hi] = this.settings.trip;
         const pool = this.#pool.get(profile.network) ?? [];
         // One who just turned back from a crossing goes somewhere that doesn't take them back over it for a while
         // (else the next trip often leads straight back to the crowd they left).
@@ -19441,12 +19452,10 @@ class agentSystem {
             const route = roads.findRoute({ from, to: q, profile: profile.network, near_range: 80 });
             if (!route || route.length < lo / 2) continue;
             if (avoid && route.lanes.some(id => base(id) === avoid)) { fallback ??= route; continue; }
-            this.#stats.trips++;
-            return a.car ? this.#drivePlan(a, route) : this.#walkPlan(a, route);
+            return route;
         }
-        if (strict) return false;
-        if (fallback) { this.#stats.trips++; return this.#walkPlan(a, fallback); }
-        this.#stats.no_route++; return false;
+        if (strict) return null;
+        return fallback;
     }
     // ---- cars: the trip is a traffic route along the lanes, its stops the lights and crosswalks it meets ----
     #drivePlan(a, route) {
