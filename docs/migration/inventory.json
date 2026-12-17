@@ -1047,7 +1047,7 @@
   "area": "story",
   "status": "game_logic",
   "target": "story logic on the new runtime",
-  "note": ""
+  "note": "Deliveries rewritten as src/game/mechanics/deliveries.mjs (Amber Delivery); bounties and salvage still to do."
  },
  {
   "file": "classic/story/dialogue-bonding.js",
@@ -1562,13 +1562,6 @@
  },
  {
   "file": "classic/ui/messages.js",
-  "area": "ui",
-  "status": "game_logic",
-  "target": "UI layer (needs a Basement UI/HUD service)",
-  "note": ""
- },
- {
-  "file": "classic/ui/amber-app.js",
   "area": "ui",
   "status": "game_logic",
   "target": "UI layer (needs a Basement UI/HUD service)",

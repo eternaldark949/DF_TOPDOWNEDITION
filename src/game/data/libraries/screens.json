@@ -102,7 +102,8 @@
    "accents": {
     "app_maps": "#ffc45c",
     "app_neume": "#ff4fe0",
-    "app_carme": "#ffb347"
+    "app_carme": "#ffb347",
+    "app_amber": "#ffb347"
    }
   },
   "main": {
@@ -1736,6 +1737,50 @@
            "text": "Car.ME"
           }
          ]
+        },
+        {
+         "id": "app_amber",
+         "type": "panel",
+         "focusable": true,
+         "class": "ph-app",
+         "visible": "{amber.unlocked}",
+         "on_click": {
+          "open": "phone.amber"
+         },
+         "animations": {
+          "enter": {
+           "name": "pop",
+           "seconds": 0.3,
+           "delay": 0.2
+          }
+         },
+         "items": [
+          {
+           "id": "app_amber_icon",
+           "type": "panel",
+           "class": "ph-icon amb-icon",
+           "items": [
+            {
+             "id": "app_amber_glyph",
+             "type": "label",
+             "class": "amb-glyph",
+             "text": "📦"
+            },
+            {
+             "id": "app_amber_dot",
+             "type": "panel",
+             "class": "amb-dot",
+             "visible": "{amber.fresh}"
+            }
+           ]
+          },
+          {
+           "id": "app_amber_name",
+           "type": "label",
+           "class": "ph-app-name",
+           "text": "Amber"
+          }
+         ]
         }
        ]
       },
@@ -1752,7 +1797,7 @@
     }
    ],
    "css": [
-    ".ui-root .ph-shade { background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }\n.ui-root[data-ui-top=\"phone.neume\"] [data-ui=\"phone\"], .ui-root[data-ui-top=\"phone.carme\"] [data-ui=\"phone\"] { display: none; }\n.ui-root .ph-frame { position: relative; flex-shrink: 0; width: 300px; height: min(600px, calc(100% - 40px)); border-radius: 16px; border: 2px solid rgba(140, 20, 30, 0.6); overflow: hidden;\n  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.95), 0 0 30px rgba(140, 20, 30, 0.15); }\n.ui-root .ph-home { background: linear-gradient(180deg, rgba(5,2,10,0.85) 0%, rgba(8,3,15,0.7) 30%, rgba(10,5,20,0.6) 50%, rgba(20,8,5,0.75) 70%, rgba(40,15,5,0.9) 85%, rgba(15,5,2,0.95) 100%),\n  radial-gradient(ellipse at 30% 80%, rgba(255,120,20,0.25) 0%, transparent 50%), radial-gradient(ellipse at 70% 75%, rgba(255,80,0,0.2) 0%, transparent 40%),\n  radial-gradient(ellipse at 50% 90%, rgba(200,100,20,0.3) 0%, transparent 35%), radial-gradient(circle at 25% 85%, rgba(255,200,50,0.15) 0%, transparent 20%),\n  radial-gradient(circle at 75% 85%, rgba(255,150,30,0.15) 0%, transparent 20%), linear-gradient(180deg, #050210 0%, #0a0415 40%, #1a0808 100%); }\n.ui-root .ph-notch { position: absolute; top: 0; left: 50%; translate: -50% 0; width: 96px; height: 18px; border-radius: 0 0 12px 12px; background: #000; }\n.ui-root .ph-m { position: absolute; top: 14px; left: 18px; font: 700 1rem var(--font-tech); color: #daa520; text-shadow: 0 0 8px rgba(218, 165, 32, 0.4); }\n.ui-root .ph-time { margin: 55px 0 6px; text-align: center; font: 400 3.5rem/0.9 var(--font-script); color: #fff; text-shadow: 0 0 15px rgba(255, 255, 255, 0.2); }\n.ui-root .ph-weather { text-align: center; font: 500 0.75rem var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: #ccc; text-shadow: 0 2px 4px rgba(0,0,0,0.8); }\n.ui-root .ph-apps { margin-top: auto; padding: 8px 20px; }\n.ui-root .ph-app { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; background: none; border-radius: 12px; transition: transform 0.2s ease; }\n.ui-root .ph-app.is-focus, .ui-root .ph-app.is-hover { background: none; transform: translateY(-3px); }\n.ui-root .ph-app.is-pressed .ph-icon { transform: scale(0.88); }\n.ui-root .ph-icon { width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; border-radius: 12px; font-size: 1.1rem;\n  background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.08); box-shadow: 0 2px 8px rgba(0,0,0,0.3); transition: all 0.2s; }\n.ui-root .ph-app:is(.is-focus, .is-hover) .ph-icon { background: rgba(255, 170, 60, 0.12); border-color: rgba(255, 196, 92, 0.5) !important; box-shadow: 0 0 12px rgba(255, 184, 72, 0.3); }\n.ui-root .ph-app-name { font: 400 0.55rem var(--font-ui); letter-spacing: 0.3px; color: rgba(255, 255, 255, 0.5); }\n.ui-root .ph-close { align-self: center; flex-shrink: 0; margin: 12px 0 10px; padding: 4px 16px; border-radius: 12px; white-space: nowrap; font: 700 0.55rem var(--font-ui); letter-spacing: 2px;\n  color: #23055d; background: var(--lavender-pale); box-shadow: 0 0 10px rgba(202, 176, 250, 0.4); }\n.ui-root .ph-close:is(.is-focus, .is-hover) { background: #fff; box-shadow: 0 0 20px rgba(202, 176, 250, 0.75); }\n.ui-root .ph-x { width: 40px; height: 40px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 1rem; color: #fff;\n  background: rgba(35, 5, 93, 0.5); border: 1px solid rgba(202, 176, 250, 0.35); }\n.ui-root .ph-x.is-hover { background: rgba(93, 20, 226, 0.5); }\n",
+    ".ui-root .ph-shade { background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }\n.ui-root[data-ui-top=\"phone.neume\"] [data-ui=\"phone\"], .ui-root[data-ui-top=\"phone.carme\"] [data-ui=\"phone\"], .ui-root[data-ui-top=\"phone.amber\"] [data-ui=\"phone\"] { display: none; }\n.ui-root .ph-frame { position: relative; flex-shrink: 0; width: 300px; height: min(600px, calc(100% - 40px)); border-radius: 16px; border: 2px solid rgba(140, 20, 30, 0.6); overflow: hidden;\n  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.95), 0 0 30px rgba(140, 20, 30, 0.15); }\n.ui-root .ph-home { background: linear-gradient(180deg, rgba(5,2,10,0.85) 0%, rgba(8,3,15,0.7) 30%, rgba(10,5,20,0.6) 50%, rgba(20,8,5,0.75) 70%, rgba(40,15,5,0.9) 85%, rgba(15,5,2,0.95) 100%),\n  radial-gradient(ellipse at 30% 80%, rgba(255,120,20,0.25) 0%, transparent 50%), radial-gradient(ellipse at 70% 75%, rgba(255,80,0,0.2) 0%, transparent 40%),\n  radial-gradient(ellipse at 50% 90%, rgba(200,100,20,0.3) 0%, transparent 35%), radial-gradient(circle at 25% 85%, rgba(255,200,50,0.15) 0%, transparent 20%),\n  radial-gradient(circle at 75% 85%, rgba(255,150,30,0.15) 0%, transparent 20%), linear-gradient(180deg, #050210 0%, #0a0415 40%, #1a0808 100%); }\n.ui-root .ph-notch { position: absolute; top: 0; left: 50%; translate: -50% 0; width: 96px; height: 18px; border-radius: 0 0 12px 12px; background: #000; }\n.ui-root .ph-m { position: absolute; top: 14px; left: 18px; font: 700 1rem var(--font-tech); color: #daa520; text-shadow: 0 0 8px rgba(218, 165, 32, 0.4); }\n.ui-root .ph-time { margin: 55px 0 6px; text-align: center; font: 400 3.5rem/0.9 var(--font-script); color: #fff; text-shadow: 0 0 15px rgba(255, 255, 255, 0.2); }\n.ui-root .ph-weather { text-align: center; font: 500 0.75rem var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: #ccc; text-shadow: 0 2px 4px rgba(0,0,0,0.8); }\n.ui-root .ph-apps { margin-top: auto; padding: 8px 20px; }\n.ui-root .ph-app { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; background: none; border-radius: 12px; transition: transform 0.2s ease; }\n.ui-root .ph-app.is-focus, .ui-root .ph-app.is-hover { background: none; transform: translateY(-3px); }\n.ui-root .ph-app.is-pressed .ph-icon { transform: scale(0.88); }\n.ui-root .ph-icon { width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; border-radius: 12px; font-size: 1.1rem;\n  background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.08); box-shadow: 0 2px 8px rgba(0,0,0,0.3); transition: all 0.2s; }\n.ui-root .ph-app:is(.is-focus, .is-hover) .ph-icon { background: rgba(255, 170, 60, 0.12); border-color: rgba(255, 196, 92, 0.5) !important; box-shadow: 0 0 12px rgba(255, 184, 72, 0.3); }\n.ui-root .ph-app-name { font: 400 0.55rem var(--font-ui); letter-spacing: 0.3px; color: rgba(255, 255, 255, 0.5); }\n.ui-root .ph-close { align-self: center; flex-shrink: 0; margin: 12px 0 10px; padding: 4px 16px; border-radius: 12px; white-space: nowrap; font: 700 0.55rem var(--font-ui); letter-spacing: 2px;\n  color: #23055d; background: var(--lavender-pale); box-shadow: 0 0 10px rgba(202, 176, 250, 0.4); }\n.ui-root .ph-close:is(.is-focus, .is-hover) { background: #fff; box-shadow: 0 0 20px rgba(202, 176, 250, 0.75); }\n.ui-root .ph-x { width: 40px; height: 40px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 1rem; color: #fff;\n  background: rgba(35, 5, 93, 0.5); border: 1px solid rgba(202, 176, 250, 0.35); }\n.ui-root .ph-x.is-hover { background: rgba(93, 20, 226, 0.5); }\n.ui-root .amb-icon { position: relative; padding: 0; border-color: rgba(255, 170, 70, 0.4) !important; background: radial-gradient(circle at 50% 35%, rgba(255, 180, 90, 0.22), rgba(40, 16, 6, 0.4)); }\n.ui-root .amb-glyph { line-height: 1; }\n.ui-root .amb-dot { position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%; background: #ff5a4a; box-shadow: 0 0 8px rgba(255, 90, 74, 0.8); border: 1px solid #2a0d06; }\n",
     ".ui-root .ph-icon { position: relative; } .ui-root .ph-icon::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; opacity: 0; box-shadow: 0 0 0 0 rgba(255, 190, 80, 0.85), inset 0 0 12px rgba(255, 214, 130, 0.9); } .ui-root .ph-icon.tap-flash::after { animation: tapFlash 0.55s ease-out; } @keyframes tapFlash { 0% { opacity: 1; box-shadow: 0 0 0 0 rgba(255, 190, 80, 0.85), inset 0 0 14px rgba(255, 214, 130, 0.95); } 100% { opacity: 0; box-shadow: 0 0 0 14px rgba(255, 170, 60, 0), inset 0 0 4px rgba(255, 214, 130, 0); } }\n.ui-root .app-splash { position: absolute; z-index: 10000; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; pointer-events: auto; border-radius: 14px;\n  background: radial-gradient(ellipse 70% 55% at 50% 44%, color-mix(in srgb, var(--acc) 26%, transparent), transparent 70%), linear-gradient(180deg, #0c0612, #060309); transition: opacity 0.34s ease; }\n.ui-root .app-splash.out { opacity: 0; pointer-events: none; }\n.ui-root .app-splash .as-tile { width: 76px; height: 76px; border-radius: 22px; display: flex; align-items: center; justify-content: center; font-size: 38px; color: var(--acc);\n  background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--acc) 30%, #140a1c), #0a0510 80%); border: 1px solid color-mix(in srgb, var(--acc) 55%, transparent);\n  box-shadow: 0 0 26px color-mix(in srgb, var(--acc) 40%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.12); animation: asTile 0.52s cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }\n.ui-root .app-splash .as-name { font: 800 13px var(--font-ui); letter-spacing: 0.32em; text-transform: uppercase; color: #f6efff; padding-left: 0.32em; text-shadow: 0 0 12px color-mix(in srgb, var(--acc) 70%, transparent); animation: asName 0.5s ease 0.08s both; }\n.ui-root .app-splash .as-line { width: 64px; height: 2px; border-radius: 2px; overflow: hidden; background: rgba(255, 255, 255, 0.08); position: relative; }\n.ui-root .app-splash .as-line::after { content: ''; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, var(--acc), transparent); animation: asLine 0.7s ease-in-out infinite; }\n@keyframes asTile { from { transform: scale(0.7); opacity: 0; } to { transform: none; opacity: 1; } }\n@keyframes asName { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }\n@keyframes asLine { from { transform: translateX(-100%); } to { transform: translateX(250%); } }\n@media (prefers-reduced-motion: reduce) { .ui-root .app-splash, .ui-root .app-splash * { animation: none !important; } }"
    ]
   },
@@ -3499,6 +3544,82 @@
        -20
       ]
      }
+    },
+    {
+     "id": "amber_job",
+     "type": "panel",
+     "class": "amb-hud",
+     "layout": {
+      "kind": "list",
+      "spacing": 2,
+      "align": "stretch"
+     },
+     "items": [
+      {
+       "id": "amber_job_top",
+       "type": "panel",
+       "class": "amb-hud-top",
+       "layout": {
+        "kind": "list",
+        "direction": "row",
+        "align": "centre",
+        "spacing": 6
+       },
+       "items": [
+        {
+         "id": "amber_job_icon",
+         "type": "label",
+         "class": "amb-hud-icon",
+         "text": "📦"
+        },
+        {
+         "id": "amber_job_title",
+         "type": "label",
+         "class": "amb-hud-title",
+         "text": "{amber.hud.title}"
+        },
+        {
+         "id": "amber_job_time",
+         "type": "label",
+         "class": "amb-hud-time",
+         "text": "{amber.hud.time}",
+         "active": "{amber.hud.late}"
+        }
+       ]
+      },
+      {
+       "id": "amber_job_step",
+       "type": "label",
+       "class": "amb-hud-step",
+       "text": "{amber.hud.step}"
+      }
+     ],
+     "visible": "{amber.hud.visible}",
+     "position": {
+      "anchor": "top",
+      "offset": [
+       0,
+       10
+      ]
+     }
+    },
+    {
+     "id": "amber_text",
+     "type": "button",
+     "class": "amb-hud-text",
+     "text": "{amber.text}",
+     "visible": "{amber.text}",
+     "focusable": false,
+     "position": {
+      "anchor": "top",
+      "offset": [
+       0,
+       10
+      ]
+     },
+     "on_click": {
+      "event": "amber_text"
+     }
     }
    ],
    "css": [
@@ -3536,7 +3657,8 @@
     "\n.ui-root :is(.df-move-zone, .df-aim-zone) { display: none; }\nbody.touch .ui-root[data-ui-top=\"hud\"] :is(.df-move-zone, .df-aim-zone) { display: block; position: absolute; pointer-events: auto; touch-action: none; }\n.df-move-zone { left: 0; bottom: 0; width: 50%; height: 55%; }\n.df-aim-zone { right: max(44px, calc(env(safe-area-inset-right) + 32px)); bottom: max(44px, calc(env(safe-area-inset-bottom) + 32px)); width: 100px; height: 100px; }\n.df-stick { position: absolute; border-radius: 50%; background: rgba(20, 0, 10, .4); box-shadow: 0 4px 15px rgba(0, 0, 0, .5); backdrop-filter: blur(2px); pointer-events: none; }\n.ui-root .df-move-base { display: none; position: fixed; width: 128px; height: 128px; }\n.df-aim-base { left: 50%; top: 50%; translate: -50% -50%; width: 80px; height: 80px; }\n.df-stick-knob { position: absolute; top: 50%; left: 50%; width: 36px; height: 36px; border-radius: 50%; pointer-events: none;\n  transform: translate(calc(-50% + var(--lx, 0px)), calc(-50% + var(--ly, 0px)));\n  background: radial-gradient(circle at 35% 35%, #fffbf2 0%, #e8dcc0 40%, #c4a980 100%);\n  box-shadow: inset 2px 2px 3px #fff, inset -2px -2px 4px rgba(100, 80, 60, .4), 0 5px 10px rgba(0, 0, 0, .5); }\n.df-aim-ring, .df-aim-band { position: absolute; left: 50%; top: 50%; translate: -50% -50%; border-radius: 50%; pointer-events: none; }\n.df-aim-ring { width: 84px; height: 84px; border: 1.5px solid rgba(232, 194, 122, .35); box-shadow: 0 0 6px rgba(232, 194, 122, .15); }\n.df-aim-band { width: 128px; height: 128px; border: 3px solid currentColor; color: rgba(232, 194, 122, .55); opacity: 0; transition: opacity .15s, color .12s; }\n.df-aim-zone[data-stick-state]:not([data-stick-state=\"idle\"]) .df-aim-band { opacity: 1; }\n.df-aim-zone[data-stick-state=\"firing\"] :is(.df-aim-ring,.df-aim-band) { color: #ffd68c; border-color: #ffd68c; box-shadow: 0 0 14px rgba(255, 190, 90, .75); }\n.df-aim-zone[data-stick-state=\"armed\"] :is(.df-aim-ring,.df-aim-band) { color: #c8aaff; border-color: #c8aaff; box-shadow: 0 0 14px rgba(170, 130, 255, .8); animation: df-aim-armed .8s ease-in-out infinite; }\n@keyframes df-aim-armed { 50% { box-shadow: 0 0 22px #aa82ff; } }\n@media (prefers-reduced-motion: reduce) { .df-aim-zone[data-stick-state=\"armed\"] :is(.df-aim-ring,.df-aim-band) { animation: none; } }\n",
     "@import url('https://fonts.googleapis.com/css2?family=Great+Vibes&family=Montserrat:wght@400;500;600;700&family=Orbitron:wght@500;700&family=Raleway:wght@400;500&display=swap');",
     ".ui-root { --font-script: 'Anthropology', 'Great Vibes', cursive; --font-ui: 'Montserrat', sans-serif; --font-menu: 'Feminine', 'Raleway', 'Montserrat', sans-serif;\n  --font-menu-body: 'Brooklyn', 'Raleway', 'Montserrat', sans-serif; --font-tech: 'Orbitron', sans-serif;\n  --lavender: #cab0fa; --lavender-pale: #f1e8fe; --lilac-grey: #b9aec4; --cream: #f3e4c6; --champagne: #d8c6a2; --gold: #ffc248; }",
-    "\n.hud-health { width: 200px; height: 12px; border-radius: 0; background: rgba(30,5,5,.95); color: #8b0000; }\n.hud-health .ui-fill { background: linear-gradient(90deg, #3a0000, #6b0000, #8b0000); box-shadow: inset 0 1px 0 rgba(255,100,100,.15); border-radius: 0; transition: width .2s ease-out; }\n.hud-attunement { width: 200px; height: 12px; border-radius: 0; background: rgba(20,18,12,.95); color: #c8b078; }\n.hud-attunement .ui-fill { background: linear-gradient(90deg, #c8b078, #e8d8b0, #f5ecd8); box-shadow: inset 0 1px 0 rgba(255,255,255,.2); border-radius: 0; transition: width .2s ease-out; }\n.hud-pause { width: 44px; height: 44px; padding: 0 !important; border-radius: 50% !important; display: flex; align-items: center; justify-content: center;\n  background: rgba(20,0,10,.4) !important; border: 1px solid rgba(255,255,255,.2); color: #fff; font-size: calc(1.2rem - 2px); }\n.hud-pause.is-hover { background: rgba(60,10,40,.6) !important; }\n.hud-phone { width: 44px; height: 44px; padding: 0 !important; border-radius: 4px !important; display: flex; align-items: center; justify-content: center; background: rgba(10,8,5,.7) !important;\n  border: 1px solid rgba(218,165,32,.15); color: #daa520; font: 700 calc(1.3rem - 2px) var(--font-tech); transition: transform .12s ease, border-color .25s ease, box-shadow .25s ease; }\n.hud-phone.is-hover { border-color: rgba(255,196,92,.55); box-shadow: 0 0 14px rgba(255,184,72,.35); }\n.hud-phone.is-pressed { transform: scale(.88); }\n.hud-time { font: 500 calc(1.2rem - 2px) var(--font-tech); color: #fff; text-shadow: 0 0 5px #fff; letter-spacing: 2px; }\n.hud-money { font: 400 calc(.9rem - 2px) var(--font-ui); color: #ffd700; text-shadow: 0 0 5px #ffd700; }\n.hud-location { font: 400 calc(1.3rem - 2px) var(--font-script); color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,.8), 0 0 15px rgba(164,105,255,.3); }\n.hud-effects { pointer-events: none; }\n.ui-root .hud-effect { font: 600 calc(.62rem - 1px) var(--font-tech); letter-spacing: 2px; white-space: nowrap; }\n"
+    "\n.hud-health { width: 200px; height: 12px; border-radius: 0; background: rgba(30,5,5,.95); color: #8b0000; }\n.hud-health .ui-fill { background: linear-gradient(90deg, #3a0000, #6b0000, #8b0000); box-shadow: inset 0 1px 0 rgba(255,100,100,.15); border-radius: 0; transition: width .2s ease-out; }\n.hud-attunement { width: 200px; height: 12px; border-radius: 0; background: rgba(20,18,12,.95); color: #c8b078; }\n.hud-attunement .ui-fill { background: linear-gradient(90deg, #c8b078, #e8d8b0, #f5ecd8); box-shadow: inset 0 1px 0 rgba(255,255,255,.2); border-radius: 0; transition: width .2s ease-out; }\n.hud-pause { width: 44px; height: 44px; padding: 0 !important; border-radius: 50% !important; display: flex; align-items: center; justify-content: center;\n  background: rgba(20,0,10,.4) !important; border: 1px solid rgba(255,255,255,.2); color: #fff; font-size: calc(1.2rem - 2px); }\n.hud-pause.is-hover { background: rgba(60,10,40,.6) !important; }\n.hud-phone { width: 44px; height: 44px; padding: 0 !important; border-radius: 4px !important; display: flex; align-items: center; justify-content: center; background: rgba(10,8,5,.7) !important;\n  border: 1px solid rgba(218,165,32,.15); color: #daa520; font: 700 calc(1.3rem - 2px) var(--font-tech); transition: transform .12s ease, border-color .25s ease, box-shadow .25s ease; }\n.hud-phone.is-hover { border-color: rgba(255,196,92,.55); box-shadow: 0 0 14px rgba(255,184,72,.35); }\n.hud-phone.is-pressed { transform: scale(.88); }\n.hud-time { font: 500 calc(1.2rem - 2px) var(--font-tech); color: #fff; text-shadow: 0 0 5px #fff; letter-spacing: 2px; }\n.hud-money { font: 400 calc(.9rem - 2px) var(--font-ui); color: #ffd700; text-shadow: 0 0 5px #ffd700; }\n.hud-location { font: 400 calc(1.3rem - 2px) var(--font-script); color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,.8), 0 0 15px rgba(164,105,255,.3); }\n.hud-effects { pointer-events: none; }\n.ui-root .hud-effect { font: 600 calc(.62rem - 1px) var(--font-tech); letter-spacing: 2px; white-space: nowrap; }\n",
+    ".ui-root .amb-hud { max-width: min(62cqw, 360px); padding: 6px 12px 7px; border-radius: 12px; pointer-events: none; background: linear-gradient(180deg, rgba(28, 13, 6, 0.88), rgba(13, 6, 4, 0.88)); border: 1px solid rgba(255, 170, 70, 0.4); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5); }\n.ui-root .amb-hud-top { gap: 6px; }\n.ui-root .amb-hud-icon { font-size: 0.75rem; }\n.ui-root .amb-hud-title { flex: 1 1 auto; font: 700 0.5rem var(--font-ui); letter-spacing: 0.2em; text-transform: uppercase; color: #ffb347; }\n.ui-root .amb-hud-time { font: 700 0.6rem var(--font-ui); color: #ffe2b8; font-variant-numeric: tabular-nums; }\n.ui-root .amb-hud-time.is-active { color: #ff8a7a; }\n.ui-root .amb-hud-step { font: italic 600 0.8rem/1.15 'Cormorant Garamond', Georgia, serif; color: #fbe6c6; }\n.ui-root .amb-hud-text { min-height: 38px; padding: 6px 16px; border-radius: 99px; font: 700 0.58rem var(--font-ui); letter-spacing: 0.08em; color: #2a1206; background: linear-gradient(180deg, #ffc977, #e8912a); border: none; box-shadow: 0 4px 14px rgba(224, 131, 42, 0.45); }\n.ui-root:not([data-ui-top=\"hud\"]) :is(.amb-hud, .amb-hud-text) { display: none; }\n"
    ]
   },
   "phone_carme": {
@@ -3860,6 +3982,691 @@
    ],
    "css": [
     ".ui-root .cm-page { align-items: flex-end; padding: 0 max(6cqw, 24px); background: linear-gradient(90deg, transparent 45%, rgba(10, 5, 2, 0.55)); }\n@media (max-aspect-ratio: 1/1) { .ui-root .cm-page { align-items: center; justify-content: center; padding: max(10px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); background: rgba(5, 2, 10, 0.55); }\n  .ui-root .ph-frame.cm-frame { width: min(360px, 100%); height: min(100%, 640px); } }\n.ui-root .cm-frame { padding: 8px 10px 8px; background: radial-gradient(ellipse 70% 35% at 50% 22%, rgba(255, 179, 71, 0.16), transparent 70%), linear-gradient(180deg, rgba(20, 12, 6, 0.95), rgba(8, 5, 3, 0.98)); border-color: rgba(255, 179, 71, 0.45); }\n.ui-root .cm-head { flex-shrink: 0; padding: 0 2px 6px; }\n.ui-root .cm-back { width: 30px; height: 30px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 0.7rem; background: rgba(10, 6, 4, 0.6); color: var(--champagne); border: 1px solid rgba(216, 198, 162, 0.3); }\n.ui-root .cm-title { flex: 1 1 auto; font: 700 1.05rem/1 var(--font-ui); letter-spacing: 2px; color: #ffb347; text-shadow: 0 0 12px rgba(255, 179, 71, 0.4); }\n.ui-root .cm-where { padding: 3px 8px; border-radius: 999px; font: 700 0.45rem var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: #8fe3a2; border: 1px solid rgba(143, 227, 162, 0.4); }\n.ui-root .cm-where.is-active { color: #b9a58a; border-color: rgba(185, 165, 138, 0.35); }\n.ui-root .cm-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding: 0 2px; }\n.ui-root .cm-hero { flex-shrink: 0; padding: 8px 10px 10px; border-radius: 14px; background: rgba(10, 6, 4, 0.55); border: 1px solid rgba(255, 179, 71, 0.18); }\n.ui-root .cm-bay { display: flex; align-items: center; justify-content: center; height: 96px; border-radius: 10px; background: radial-gradient(ellipse 60% 55% at 50% 55%, rgba(255, 179, 71, 0.14), transparent 70%), repeating-radial-gradient(circle at 50% 55%, rgba(255, 255, 255, 0.04) 0 2px, transparent 2px 14px); }\n.ui-root .cm-car { width: 190px; height: 95px; object-fit: contain; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.7)); }\n.ui-root .cm-eyebrow { font: 600 0.45rem var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: #b9a58a; }\n.ui-root .cm-name { font: italic 600 1.15rem/1.05 'Cormorant Garamond', Georgia, serif; color: var(--cream); }\n.ui-root .cm-dots { padding: 2px 0 4px; }\n.ui-root .cm-dot-swatch { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.3); }\n.ui-root .cm-dot-swatch.is-active { background: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.15) 0 2px, transparent 2px 4px) !important; }\n.ui-root .cm-dot-label { font: 600 0.5rem var(--font-ui); color: #d8c6a2; }\n.ui-root .cm-spec-label { width: 78px; flex-shrink: 0; font: 600 0.48rem var(--font-ui); letter-spacing: 1px; text-transform: uppercase; color: #b9a58a; }\n.ui-root .cm-spec-bar { position: relative; flex: 1 1 auto; height: 6px; border-radius: 3px; overflow: hidden; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.08) 0 calc(10% - 1px), transparent calc(10% - 1px) 10%); }\n.ui-root .cm-spec-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, #b86a1e, #ffb347); box-shadow: 0 0 6px rgba(255, 179, 71, 0.5); }\n.ui-root .cm-spec-value { width: 24px; flex-shrink: 0; text-align: right; font: 700 0.55rem var(--font-ui); color: #f3e6cf; }\n.ui-root .cm-summon { margin-top: 6px; min-height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 999px; border: none; font: 700 0.62rem var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: #1a0e02; background: linear-gradient(180deg, #ffc977, #e8912a); }\n.ui-root .cm-summon.is-inactive { opacity: 0.4; }\n.ui-root .cm-note { text-align: center; font: italic 0.68rem 'Cormorant Garamond', Georgia, serif; color: #b9a58a; }\n.ui-root .cm-sec { flex-shrink: 0; padding: 6px 2px 0; }\n.ui-root .cm-sec-title { flex: 1 1 auto; font: 700 0.55rem var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: #efe3cf; }\n.ui-root .cm-sec-count { font: 600 0.5rem var(--font-ui); color: #b9a58a; }\n.ui-root .cm-tile { min-height: 48px; padding: 4px 8px; border-radius: 10px; background: rgba(10, 6, 4, 0.5); border: 1px solid rgba(216, 198, 162, 0.14); }\n.ui-root .cm-tile.is-active { border-color: rgba(255, 179, 71, 0.7); background: rgba(255, 179, 71, 0.08); }\n.ui-root .cm-tile-car { flex-shrink: 0; width: 72px; height: 36px; object-fit: contain; }\n.ui-root .cm-tile-name { font: italic 600 0.85rem/1.1 'Cormorant Garamond', Georgia, serif; color: var(--cream); }\n.ui-root .cm-tile-brand { font: 600 0.45rem var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: #b9a58a; }"
+   ]
+  },
+  "phone_amber": {
+   "kind": "screen",
+   "name": "phone.amber",
+   "modal": true,
+   "controls": "menu",
+   "class": "amb-page",
+   "layer": 2,
+   "transition": {
+    "in": {
+     "kind": "slide",
+     "from": "right",
+     "seconds": 0.3
+    },
+    "out": {
+     "kind": "fade",
+     "seconds": 0.15
+    }
+   },
+   "items": [
+    {
+     "id": "frame",
+     "type": "panel",
+     "class": "ph-frame amb-frame",
+     "layout": {
+      "kind": "list",
+      "spacing": 0,
+      "align": "stretch"
+     },
+     "items": [
+      {
+       "id": "head",
+       "type": "panel",
+       "class": "amb-head",
+       "layout": {
+        "kind": "list",
+        "direction": "row",
+        "align": "centre",
+        "spacing": 6
+       },
+       "items": [
+        {
+         "id": "back",
+         "type": "button",
+         "class": "amb-back",
+         "text": "◀",
+         "focusable": false,
+         "on_click": {
+          "back": true
+         }
+        },
+        {
+         "id": "brand",
+         "type": "panel",
+         "class": "amb-brand",
+         "layout": {
+          "kind": "list",
+          "spacing": 2,
+          "align": "stretch"
+         },
+         "items": [
+          {
+           "id": "brand_name",
+           "type": "label",
+           "class": "amb-brand-name",
+           "text": "amber"
+          },
+          {
+           "id": "brand_sub",
+           "type": "label",
+           "class": "amb-brand-sub",
+           "text": "delivery · driver"
+          }
+         ]
+        },
+        {
+         "id": "online",
+         "type": "button",
+         "class": "amb-toggle",
+         "text": "{amber.online_label}",
+         "active": "{amber.online}",
+         "on_click": {
+          "event": "amber_online"
+         },
+         "animations": {
+          "click": {
+           "name": "press",
+           "seconds": 0.15
+          }
+         }
+        }
+       ]
+      },
+      {
+       "id": "body",
+       "type": "panel",
+       "class": "amb-body",
+       "layout": {
+        "kind": "list",
+        "spacing": 7,
+        "align": "stretch"
+       },
+       "items": [
+        {
+         "id": "stats",
+         "type": "panel",
+         "class": "amb-stats",
+         "layout": {
+          "kind": "grid",
+          "columns": 4,
+          "spacing": 4
+         },
+         "items": [
+          {
+           "id": "stat_rating",
+           "type": "panel",
+           "class": "amb-stat",
+           "layout": {
+            "kind": "list",
+            "spacing": 2,
+            "align": "stretch"
+           },
+           "items": [
+            {
+             "id": "stat_rating_v",
+             "type": "label",
+             "class": "amb-stat-v",
+             "text": "{amber.rating}"
+            },
+            {
+             "id": "stat_rating_l",
+             "type": "label",
+             "class": "amb-stat-l",
+             "text": "Rating"
+            }
+           ]
+          },
+          {
+           "id": "stat_runs",
+           "type": "panel",
+           "class": "amb-stat",
+           "layout": {
+            "kind": "list",
+            "spacing": 2,
+            "align": "stretch"
+           },
+           "items": [
+            {
+             "id": "stat_runs_v",
+             "type": "label",
+             "class": "amb-stat-v",
+             "text": "{amber.runs}"
+            },
+            {
+             "id": "stat_runs_l",
+             "type": "label",
+             "class": "amb-stat-l",
+             "text": "Runs"
+            }
+           ]
+          },
+          {
+           "id": "stat_tips",
+           "type": "panel",
+           "class": "amb-stat",
+           "layout": {
+            "kind": "list",
+            "spacing": 2,
+            "align": "stretch"
+           },
+           "items": [
+            {
+             "id": "stat_tips_v",
+             "type": "label",
+             "class": "amb-stat-v",
+             "text": "{amber.tips}"
+            },
+            {
+             "id": "stat_tips_l",
+             "type": "label",
+             "class": "amb-stat-l",
+             "text": "Tips · PP"
+            }
+           ]
+          },
+          {
+           "id": "stat_earned",
+           "type": "panel",
+           "class": "amb-stat",
+           "layout": {
+            "kind": "list",
+            "spacing": 2,
+            "align": "stretch"
+           },
+           "items": [
+            {
+             "id": "stat_earned_v",
+             "type": "label",
+             "class": "amb-stat-v",
+             "text": "{amber.earned}"
+            },
+            {
+             "id": "stat_earned_l",
+             "type": "label",
+             "class": "amb-stat-l",
+             "text": "Earned · PP"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "id": "live",
+         "type": "panel",
+         "class": "amb-card amb-live",
+         "layout": {
+          "kind": "list",
+          "spacing": 4,
+          "align": "stretch"
+         },
+         "items": [
+          {
+           "id": "live_kind",
+           "type": "label",
+           "class": "amb-k",
+           "text": "{amber.live.kind}"
+          },
+          {
+           "id": "live_address",
+           "type": "label",
+           "class": "amb-addr",
+           "text": "{amber.live.address}"
+          },
+          {
+           "id": "live_bars",
+           "type": "panel",
+           "class": "amb-bars",
+           "layout": {
+            "kind": "list",
+            "direction": "row",
+            "align": "centre",
+            "spacing": 6
+           },
+           "items": [
+            {
+             "id": "live_time",
+             "type": "label",
+             "class": "amb-bar",
+             "text": "Time {amber.live.time}",
+             "active": "{amber.live.late}"
+            },
+            {
+             "id": "live_box",
+             "type": "label",
+             "class": "amb-bar",
+             "text": "Box {amber.live.box}",
+             "active": "{amber.live.rough}"
+            }
+           ]
+          },
+          {
+           "id": "live_meter",
+           "type": "panel",
+           "class": "amb-meter",
+           "active": "{amber.live.late}",
+           "items": [
+            {
+             "id": "live_fill",
+             "type": "panel",
+             "class": "amb-fill",
+             "style": {
+              "width": "{amber.live.width}"
+             }
+            }
+           ]
+          },
+          {
+           "id": "live_buttons",
+           "type": "panel",
+           "class": "amb-live-buttons",
+           "layout": {
+            "kind": "list",
+            "direction": "row",
+            "align": "centre",
+            "spacing": 6
+           },
+           "items": [
+            {
+             "id": "live_way",
+             "type": "button",
+             "class": "amb-btn ghost",
+             "text": "Pin it",
+             "on_click": {
+              "event": "amber_way"
+             },
+             "animations": {
+              "click": {
+               "name": "press",
+               "seconds": 0.15
+              }
+             }
+            },
+            {
+             "id": "live_drop",
+             "type": "button",
+             "class": "amb-btn ghost dim",
+             "text": "Drop job",
+             "on_click": {
+              "event": "amber_drop"
+             },
+             "animations": {
+              "click": {
+               "name": "press",
+               "seconds": 0.15
+              }
+             }
+            }
+           ]
+          }
+         ],
+         "visible": "{amber.live.visible}"
+        },
+        {
+         "id": "tip",
+         "type": "label",
+         "class": "amb-tip",
+         "text": "{amber.tip_line}",
+         "visible": "{amber.has_tip}"
+        },
+        {
+         "id": "sec",
+         "type": "panel",
+         "class": "amb-sec",
+         "layout": {
+          "kind": "list",
+          "direction": "row",
+          "align": "centre",
+          "spacing": 6
+         },
+         "items": [
+          {
+           "id": "sec_title",
+           "type": "label",
+           "class": "amb-sec-title",
+           "text": "Orders near you"
+          },
+          {
+           "id": "sec_note",
+           "type": "label",
+           "class": "amb-sec-note",
+           "text": "{amber.pings}"
+          }
+         ]
+        },
+        {
+         "id": "none",
+         "type": "label",
+         "class": "amb-none",
+         "text": "No orders right now.",
+         "visible": "{amber.none}"
+        },
+        {
+         "id": "orders",
+         "type": "list",
+         "class": "amb-orders",
+         "layout": {
+          "kind": "list",
+          "spacing": 6,
+          "align": "stretch"
+         },
+         "from": "{amber.orders}",
+         "template": {
+          "type": "panel",
+          "class": "amb-card amb-order",
+          "active": "{item.express}",
+          "layout": {
+           "kind": "list",
+           "spacing": 4,
+           "align": "stretch"
+          },
+          "items": [
+           {
+            "id": "order_kind",
+            "type": "label",
+            "class": "amb-k",
+            "text": "{item.kind}"
+           },
+           {
+            "id": "order_address",
+            "type": "label",
+            "class": "amb-addr",
+            "text": "{item.address}"
+           },
+           {
+            "id": "order_row",
+            "type": "panel",
+            "class": "amb-row",
+            "layout": {
+             "kind": "list",
+             "direction": "row",
+             "align": "centre",
+             "spacing": 6
+            },
+            "items": [
+             {
+              "id": "order_money",
+              "type": "panel",
+              "class": "amb-money",
+              "layout": {
+               "kind": "list",
+               "spacing": 0,
+               "align": "stretch"
+              },
+              "items": [
+               {
+                "id": "order_pay",
+                "type": "label",
+                "class": "amb-pay",
+                "text": "{item.pay}"
+               },
+               {
+                "id": "order_tips",
+                "type": "label",
+                "class": "amb-tips",
+                "text": "{item.tips}"
+               }
+              ]
+             },
+             {
+              "id": "order_take",
+              "type": "button",
+              "class": "amb-btn",
+              "text": "{item.take}",
+              "enabled": "{item.can}",
+              "on_click": {
+               "event": "amber_order",
+               "data": {
+                "i": "{item.i}"
+               }
+              },
+              "animations": {
+               "click": {
+                "name": "press",
+                "seconds": 0.15
+               }
+              }
+             }
+            ]
+           }
+          ]
+         }
+        },
+        {
+         "id": "premium",
+         "type": "panel",
+         "class": "amb-prem",
+         "active": "{amber.premium}",
+         "layout": {
+          "kind": "list",
+          "direction": "row",
+          "align": "centre",
+          "spacing": 8
+         },
+         "items": [
+          {
+           "id": "prem_text",
+           "type": "panel",
+           "class": "amb-prem-text",
+           "layout": {
+            "kind": "list",
+            "spacing": 2,
+            "align": "stretch"
+           },
+           "items": [
+            {
+             "id": "prem_name",
+             "type": "label",
+             "class": "amb-prem-name",
+             "text": "Amber Premium"
+            },
+            {
+             "id": "prem_note",
+             "type": "label",
+             "class": "amb-prem-note",
+             "text": "{amber.premium_note}"
+            }
+           ]
+          },
+          {
+           "id": "prem_buy",
+           "type": "button",
+           "class": "amb-btn gold",
+           "text": "{amber.premium_cost}",
+           "visible": "{amber.can_buy}",
+           "on_click": {
+            "event": "amber_premium"
+           },
+           "animations": {
+            "click": {
+             "name": "press",
+             "seconds": 0.15
+            }
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "css": [
+    ".ui-root .amb-page { align-items: flex-end; padding: 0 max(6cqw, 24px); background: linear-gradient(90deg, transparent 45%, rgba(10, 5, 2, 0.55)); }\n@media (max-aspect-ratio: 1/1) { .ui-root .amb-page { align-items: center; justify-content: center; padding: max(10px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); background: rgba(5, 2, 10, 0.55); }\n  .ui-root .ph-frame.amb-frame { width: min(360px, 100%); height: min(100%, 640px); } }\n.ui-root .amb-frame { padding: 8px 10px; background: radial-gradient(120% 60% at 50% 0%, rgba(255, 150, 50, 0.16), transparent 60%), linear-gradient(180deg, #1c0d06, #0d0604); border-color: rgba(255, 170, 70, 0.45); }\n.ui-root .amb-head { flex-shrink: 0; padding: 6px 2px 8px; border-bottom: 1px solid rgba(255, 170, 70, 0.18); }\n.ui-root .amb-back { width: 30px; height: 30px; flex-shrink: 0; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 0.7rem; background: rgba(10, 6, 4, 0.6); color: var(--champagne); border: 1px solid rgba(216, 198, 162, 0.3); }\n.ui-root .amb-brand { flex: 1 1 auto; }\n.ui-root .amb-brand-name { font: italic 700 1.15rem/1 'Cormorant Garamond', Georgia, serif; color: #ffb347; letter-spacing: 0.02em; text-shadow: 0 0 10px rgba(255, 150, 50, 0.45); }\n.ui-root .amb-brand-sub { font: 600 0.42rem var(--font-ui); letter-spacing: 0.3em; text-transform: uppercase; color: #c9a27a; }\n.ui-root .amb-toggle { min-height: 30px; font: 700 0.5rem var(--font-ui); letter-spacing: 0.12em; text-transform: uppercase; padding: 5px 12px; border-radius: 99px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.15); color: #a08a78; }\n.ui-root .amb-toggle.is-active { background: rgba(120, 220, 140, 0.14); border-color: rgba(120, 220, 140, 0.5); color: #9cf0b0; box-shadow: 0 0 10px rgba(120, 220, 140, 0.25); }\n.ui-root .amb-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding: 8px 2px 12px; }\n.ui-root .amb-stat { padding: 6px 4px; text-align: center; border-radius: 8px; background: rgba(255, 170, 70, 0.07); border: 1px solid rgba(255, 170, 70, 0.14); }\n.ui-root .amb-stat-v { font: 700 0.82rem/1 var(--font-ui); color: #ffe2b8; }\n.ui-root .amb-stat-l { font: 600 0.4rem var(--font-ui); letter-spacing: 0.14em; text-transform: uppercase; color: #a8876a; }\n.ui-root .amb-card { position: relative; flex-shrink: 0; padding: 8px 10px 8px 13px; border-radius: 10px; background: linear-gradient(150deg, rgba(226, 178, 122, 0.12), rgba(74, 36, 22, 0.35)); border: 1px solid rgba(226, 178, 122, 0.2); }\n.ui-root .amb-card::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: #c4874a; }\n.ui-root .amb-order.is-active { border-color: rgba(255, 200, 90, 0.5); box-shadow: 0 0 14px rgba(255, 170, 60, 0.18); }\n.ui-root .amb-order.is-active::before { background: #ffd06a; }\n.ui-root .amb-order.is-active .amb-k { color: #ffd06a; }\n.ui-root .amb-live { border-color: rgba(255, 179, 71, 0.45); }\n.ui-root .amb-k { font: 600 0.44rem var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; color: #c9a27a; }\n.ui-root .amb-addr { font: italic 600 0.95rem/1.1 'Cormorant Garamond', Georgia, serif; color: #fbe6c6; }\n.ui-root .amb-row { justify-content: space-between; }\n.ui-root .amb-pay { font: 700 0.66rem var(--font-ui); color: #ffe2b8; }\n.ui-root .amb-tips { font: 500 0.48rem var(--font-ui); color: #a8876a; }\n.ui-root .amb-btn { min-height: 34px; display: flex; align-items: center; justify-content: center; font: 700 0.52rem var(--font-ui); letter-spacing: 0.1em; text-transform: uppercase; padding: 6px 14px; border-radius: 99px; border: none; color: #2a1206; background: linear-gradient(180deg, #ffb347, #e0832a); box-shadow: 0 2px 8px rgba(224, 131, 42, 0.35); }\n.ui-root .amb-btn.is-inactive { background: rgba(255, 255, 255, 0.08); color: #7a6656; box-shadow: none; }\n.ui-root .amb-btn.ghost { background: transparent; border: 1px solid rgba(255, 179, 71, 0.45); color: #ffb347; box-shadow: none; }\n.ui-root .amb-btn.ghost.dim { border-color: rgba(255, 255, 255, 0.15); color: #a08a78; }\n.ui-root .amb-btn.gold { flex-shrink: 0; background: linear-gradient(180deg, #ffe08a, #e8b23a); }\n.ui-root .amb-bars { gap: 12px; }\n.ui-root .amb-bar { font: 600 0.52rem var(--font-ui); color: #ffe2b8; }\n.ui-root .amb-bar.is-active { color: #ff8a7a; }\n.ui-root .amb-meter { height: 4px; border-radius: 99px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }\n.ui-root .amb-fill { height: 100%; background: linear-gradient(90deg, #ffd06a, #ff9a3c); }\n.ui-root .amb-meter.is-active .amb-fill { background: #ff7a6a; }\n.ui-root .amb-live-buttons { padding-top: 2px; }\n.ui-root .amb-tip { flex-shrink: 0; padding: 6px 10px; border-radius: 8px; background: rgba(120, 220, 140, 0.08); border: 1px solid rgba(120, 220, 140, 0.25); font: 500 0.54rem var(--font-ui); color: #c9f0d2; }\n.ui-root .amb-sec { flex-shrink: 0; justify-content: space-between; margin-top: 4px; }\n.ui-root .amb-sec-title { font: 700 0.48rem var(--font-ui); letter-spacing: 0.26em; text-transform: uppercase; color: #ffb347; }\n.ui-root .amb-sec-note { font: 500 0.5rem var(--font-ui); color: #8f7560; }\n.ui-root .amb-none { text-align: center; padding: 8px; font: italic 500 0.72rem 'Cormorant Garamond', Georgia, serif; color: #8f7560; }\n.ui-root .amb-prem { flex-shrink: 0; margin-top: 2px; padding: 9px 10px; border-radius: 10px; background: linear-gradient(135deg, rgba(255, 208, 106, 0.16), rgba(140, 60, 220, 0.14)); border: 1px solid rgba(255, 208, 106, 0.35); }\n.ui-root .amb-prem-text { flex: 1 1 auto; }\n.ui-root .amb-prem-name { font: italic 700 0.9rem 'Cormorant Garamond', Georgia, serif; color: #ffe08a; }\n.ui-root .amb-prem.is-active .amb-prem-name::after { content: ' ✓'; color: #9cf0b0; font-style: normal; }\n.ui-root .amb-prem-note { font: 500 0.5rem/1.3 var(--font-ui); color: #d8c2a0; }\n"
+   ]
+  },
+  "amber_offer": {
+   "kind": "screen",
+   "name": "amber.offer",
+   "modal": true,
+   "pauses_game": true,
+   "controls": "menu",
+   "class": "amo-shade",
+   "layer": 2,
+   "transition": {
+    "in": {
+     "kind": "fade",
+     "seconds": 0.2
+    },
+    "out": {
+     "kind": "fade",
+     "seconds": 0.15
+    }
+   },
+   "items": [
+    {
+     "id": "card",
+     "type": "panel",
+     "class": "amo-card",
+     "layout": {
+      "kind": "list",
+      "spacing": 10,
+      "align": "stretch"
+     },
+     "items": [
+      {
+       "id": "who",
+       "type": "panel",
+       "class": "amo-who",
+       "layout": {
+        "kind": "list",
+        "direction": "row",
+        "align": "centre",
+        "spacing": 6
+       },
+       "items": [
+        {
+         "id": "face",
+         "type": "label",
+         "class": "amo-face",
+         "text": "{amber.offer.initial}"
+        },
+        {
+         "id": "who_text",
+         "type": "panel",
+         "class": "amo-who-text",
+         "layout": {
+          "kind": "list",
+          "spacing": 1,
+          "align": "stretch"
+         },
+         "items": [
+          {
+           "id": "who_name",
+           "type": "label",
+           "class": "amo-name",
+           "text": "{amber.offer.who}"
+          },
+          {
+           "id": "who_brand",
+           "type": "label",
+           "class": "amo-brand",
+           "text": "amber · delivery"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "line",
+       "type": "label",
+       "class": "amo-line",
+       "text": "“{amber.offer.line}”"
+      },
+      {
+       "id": "job",
+       "type": "panel",
+       "class": "amo-job",
+       "layout": {
+        "kind": "list",
+        "spacing": 3,
+        "align": "stretch"
+       },
+       "items": [
+        {
+         "id": "job_kind",
+         "type": "label",
+         "class": "amo-k",
+         "text": "{amber.offer.kind} · {amber.offer.info}"
+        },
+        {
+         "id": "job_address",
+         "type": "label",
+         "class": "amo-addr",
+         "text": "{amber.offer.address}"
+        },
+        {
+         "id": "job_pay",
+         "type": "label",
+         "class": "amo-pay",
+         "text": "{amber.offer.pay}"
+        }
+       ],
+       "visible": "{amber.offer.can}"
+      },
+      {
+       "id": "buttons",
+       "type": "panel",
+       "class": "amo-buttons",
+       "layout": {
+        "kind": "list",
+        "direction": "row",
+        "align": "centre",
+        "spacing": 6
+       },
+       "items": [
+        {
+         "id": "decline",
+         "type": "button",
+         "class": "amo-btn dim",
+         "text": "Not now",
+         "on_click": [
+          {
+           "event": "amber_decline"
+          },
+          {
+           "close": "amber.offer"
+          }
+         ],
+         "animations": {
+          "click": {
+           "name": "press",
+           "seconds": 0.15
+          }
+         }
+        },
+        {
+         "id": "take",
+         "type": "button",
+         "class": "amo-btn",
+         "text": "Take it",
+         "visible": "{amber.offer.can}",
+         "on_click": [
+          {
+           "event": "amber_take"
+          },
+          {
+           "close": "amber.offer"
+          }
+         ],
+         "animations": {
+          "click": {
+           "name": "press",
+           "seconds": 0.15
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "focus": "take",
+   "css": [
+    ".ui-root .amo-shade { align-items: center; justify-content: center; padding: 16px; background: rgba(5, 2, 10, 0.5); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }\n.ui-root .amo-card { width: min(340px, 100%); padding: 14px 16px; border-radius: 16px; background: radial-gradient(120% 70% at 50% 0%, rgba(255, 150, 50, 0.16), transparent 60%), linear-gradient(180deg, #1c0d06, #0d0604); border: 1px solid rgba(255, 170, 70, 0.45); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.9), 0 0 24px rgba(255, 150, 50, 0.12); }\n.ui-root .amo-face { width: 38px; height: 38px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; font: italic 700 1.2rem 'Cormorant Garamond', Georgia, serif; color: #2a1206; background: radial-gradient(circle at 35% 30%, #f0c08a, #cd853f); box-shadow: 0 0 10px rgba(205, 133, 63, 0.5); }\n.ui-root .amo-name { font: italic 700 1rem/1 'Cormorant Garamond', Georgia, serif; color: #fbe6c6; }\n.ui-root .amo-brand { font: 600 0.42rem var(--font-ui); letter-spacing: 0.3em; text-transform: uppercase; color: #c9a27a; }\n.ui-root .amo-line { font: italic 500 0.9rem/1.25 'Cormorant Garamond', Georgia, serif; color: #f3e6cf; }\n.ui-root .amo-job { padding: 8px 10px; border-radius: 10px; background: rgba(255, 170, 70, 0.07); border: 1px solid rgba(255, 170, 70, 0.2); }\n.ui-root .amo-pay { font: 700 0.75rem var(--font-ui); color: #ffd06a; }\n.ui-root .amo-buttons { justify-content: flex-end; gap: 8px; }\n.ui-root .amo-k { font: 600 0.44rem var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; color: #c9a27a; }\n.ui-root .amo-addr { font: italic 600 1.05rem/1.1 'Cormorant Garamond', Georgia, serif; color: #fbe6c6; }\n.ui-root .amo-btn { min-width: 104px; min-height: 42px; display: flex; align-items: center; justify-content: center; font: 700 0.56rem var(--font-ui); letter-spacing: 0.1em; text-transform: uppercase; padding: 6px 16px; border-radius: 99px; border: none; color: #2a1206; background: linear-gradient(180deg, #ffb347, #e0832a); box-shadow: 0 2px 8px rgba(224, 131, 42, 0.35); }\n.ui-root .amo-btn.dim { background: transparent; border: 1px solid rgba(255, 255, 255, 0.18); color: #b9a58a; box-shadow: none; }\n.ui-root .amo-btn:is(.is-focus, .is-hover) { filter: brightness(1.12); }\n"
    ]
   }
  }

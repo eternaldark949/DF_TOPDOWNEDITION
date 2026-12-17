@@ -34,6 +34,7 @@ import { carShop } from '../../src/game/mechanics/car-shop.mjs';
 import { garage as herGarage } from '../../src/game/mechanics/garage.mjs';
 import { carMe } from '../../src/game/mechanics/car-me.mjs';
 import { carPicture } from './car-picture.mjs';
+import { deliveries } from '../../src/game/mechanics/deliveries.mjs';
 import { tyreSpray } from '../../src/game/mechanics/spray.mjs';
 import { previewCrew } from './crew.mjs';
 import { dancing, danceFloor } from '../../src/game/mechanics/dancing.mjs';
@@ -257,6 +258,11 @@ export async function bootPreview({ libraries, hud }) {
     // The phone's Car.ME (car-me.mjs): her cars with their spec sheets; Summon brings one round to her in the city.
     globalThis.previewCarMe = carMe({ engine, garage: myCars, cars: fleet, her: person.entity, picture: drawCar, notify: words => loot.notify(words),
         driving: () => drive.driving && drive.car ? fleet.idOf(drive.car) : null });
+    // Amber Delivery (deliveries.mjs): Barista Ren hands her a box, the drop-off is an apartment door in the city, and a
+    // resident steps out to take it from her hand; five runs in, the Amber app on her phone has orders any time.
+    const amber = deliveries({ engine, wallet: player, guidance, folk, her: person.entity, driving: () => !!drive.driving, notify: words => loot.notify(words) });
+    drive.on('crash', ({ strength }) => amber.knock(strength));
+    globalThis.previewAmber = amber;
     const talkTo = () => { const who = folk.talkable(person.entity); if (who) folk.talk(who); return !!who; };
     drive.on('entered', () => { dances.stop(person, { fade: 0 }); dances.open(false); });
     ui.on('dance', ({ data }) => { if (data?.id && !engine.paused && !drive.driving) { dances.toggle(person, data.id); } });
