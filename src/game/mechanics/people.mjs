@@ -288,7 +288,8 @@ export function people({ engine, dances = null, emotes = 'emotes:emotes', emote_
                 const task = { state: 'moving', back: _back, to: [...to], face: Number.isFinite(facing) ? facing : null, resolve, done: () => promise, since: 0 };
                 state.task = task; state.moved = 0;
                 entity.motor?.clearFacing?.();
-                entity.motor?.moveTo?.(to, { speed: speed ?? (run ? S.run : S.walk), arrival_distance: S.arrive });
+                // facing the way they go, turning as a person does, as street walkers do (agents.mjs)
+                entity.motor?.moveTo?.(to, { speed: speed ?? (run ? S.run : S.walk), arrival_distance: S.arrive, face_movement: true, turn_speed: S.turn_speed });
                 if (Math.hypot(to[0] - entity.position[0], to[1] - entity.position[1]) <= S.arrive) settle(task, 'arrived');
                 return task;
             },
