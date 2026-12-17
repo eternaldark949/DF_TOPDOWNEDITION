@@ -28,6 +28,7 @@ import { webAudioBackend } from '../../src/engine/basement/audio/index.mjs';
 import { playerState } from '../../src/game/mechanics/player-state.mjs';
 import { gameFlow } from '../../src/game/mechanics/game-flow.mjs';
 import { driving } from '../../src/game/mechanics/driving.mjs';
+import { landmarkView } from '../../src/game/mechanics/landmark-view.mjs';
 import { cars } from '../../src/game/mechanics/cars.mjs';
 import { tyreSpray } from '../../src/game/mechanics/spray.mjs';
 import { previewCrew } from './crew.mjs';
@@ -217,6 +218,8 @@ export async function bootPreview({ libraries, hud }) {
     // Every car under one id (cars.mjs): her own is the car with her `own_car` id, on its map like the rest.
     const fleet = cars({ engine }); globalThis.previewCars = fleet;
     const drive = driving({ engine, entity: person.entity, agents: () => engine.active_level?.agents ?? null, cars: fleet });
+    // Near a big landmark the camera draws back so it and its sign fit (each building's `camera_out`).
+    const landmarks = landmarkView({ engine, entity: person.entity }); let landmarkZoom = 1;
     globalThis.previewDriving = drive;
     // On a wet road every moving car's rear tyres throw spray, drawn under the cars (spray.mjs).
     globalThis.previewSpray = tyreSpray({ engine });
@@ -438,7 +441,8 @@ export async function bootPreview({ libraries, hud }) {
             if (car) camera.follow(car, { offset: view.lead, smoothing: .12, snap: false });
             else if (following !== person.entity) camera.follow(person.entity, { smoothing: .12, snap: false });
             following = car ?? person.entity;
-            if ((car || view.zoom < .9999) && Math.abs(camera.getView().zoom - ZOOMS[zoom] * view.zoom) > 1e-4 && !ui.isOpen('phone.neume')) camera.setView({ zoom: ZOOMS[zoom] * view.zoom });
+            const out = landmarks.update(seconds, (car ?? person.entity).position), easing = out !== landmarkZoom; landmarkZoom = out;
+            if ((car || view.zoom < .9999 || out < 1 || easing) && Math.abs(camera.getView().zoom - ZOOMS[zoom] * view.zoom * out) > 1e-4 && !ui.isOpen('phone.neume')) camera.setView({ zoom: ZOOMS[zoom] * view.zoom * out });
             const level = context.engine.active_level, size = level?.definition?.size; if (!size) return;
             const body = car ?? person.entity, [x, y] = body.position, r = car ? 120 : 12, cx = Math.min(Math.max(x, r), size[0] - r), cy = Math.min(Math.max(y, r), size[1] - r);
             if (cx !== x || cy !== y) physics.updateBody(body, { position: [cx, cy] });
@@ -471,7 +475,7 @@ export async function bootPreview({ libraries, hud }) {
                 if (target) await engine.loadLevel(target, { travellers: [person.entity.entity_id] });
                 else await travel.travel();
                 if (snapshot) saves.restore(snapshot);
-                camera.setView({ position: person.entity.position, zoom: ZOOMS[zoom] });
+                landmarks.reset(); landmarkZoom = 1; camera.setView({ position: person.entity.position, zoom: ZOOMS[zoom] });
                 return true;
             } catch (error) { hud.error(error); return false; }
             finally { hud.fade(false); }
