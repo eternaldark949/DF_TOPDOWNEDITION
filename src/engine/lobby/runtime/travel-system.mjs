@@ -3,7 +3,7 @@
  * Travel between levels through their exits. Each step it notes the exit the leading traveller
  * stands in (a map level's `exitAt`); `travel()` then loads the exit's target level, carrying the
  * travellers: the leader is placed just inside the exit leading back, the rest beside it. An exit marked
- * `auto` travels on contact. The game says who travels (`get_travellers`: leader first, each must be a
+ * `auto` travels on contact; one with an `arrive` pose puts the leader there on its target instead. The game says who travels (`get_travellers`: leader first, each must be a
  * session or retained entity: the runtime retires level entities on the way out) and may veto an exit (`can_travel`). The current and
  * previous level ids are plain state, saved with the game and given back with `loadState`.
  */
@@ -21,7 +21,7 @@ export class travelSystem {
     afterPhysics(context) {
         const level = context.engine.active_level, [leader] = this.#travellers();
         const exit = leader && typeof level?.exitAt === 'function' && !this.#pending ? level.exitAt(leader) : null;
-        const offer = exit ? { target: exit.target, label: exit.label, auto: exit.auto, available: context.engine.listLevels().includes(exit.target) && !!this.#can(exit, context) } : null;
+        const offer = exit ? { target: exit.target, label: exit.label, auto: exit.auto, ...(exit.arrive ? { arrive: exit.arrive } : {}), available: context.engine.listLevels().includes(exit.target) && !!this.#can(exit, context) } : null;
         const changed = (offer?.target ?? null) !== (this.exit?.target ?? null);
         this.exit = offer;
         if (changed) for (const listener of this.#listeners) listener(offer);
@@ -41,7 +41,8 @@ export class travelSystem {
         if (this.#pending) return this.#pending;
         if (typeof target !== 'string') throw new Error('There is no exit to take here');
         const from = context.engine.active_level?.level_id ?? null, travellers = this.#travellers().map(e => e.entity_id);
-        this.#pending = context.engine.loadLevel(target, { arrival: { from }, travellers });
+        const at = this.exit?.target === target ? this.exit.arrive ?? null : null;
+        this.#pending = context.engine.loadLevel(target, { arrival: at ? { from, at } : { from }, travellers });
         try { const level = await this.#pending; this.previous_level = from; return level; }
         finally { this.#pending = null; }
     }

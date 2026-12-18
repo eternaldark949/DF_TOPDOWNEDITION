@@ -1416,6 +1416,93 @@
     }
    ]
   },
+  "grum_talk": {
+   "kind": "scene",
+   "name": "Talk: Grum North",
+   "group": "Talks",
+   "flag": "talked.grum_north",
+   "setup": {
+    "map": "sdc",
+    "at": [
+     30660,
+     26960
+    ],
+    "face": -90,
+    "people": [
+     {
+      "cast": "grum_north",
+      "at": [
+       30620,
+       26900
+      ],
+      "face": 90
+     }
+    ]
+   },
+   "steps": [
+    {
+     "note": "Talking to Grum North by the Scrapyard (people.json's cast record names this scene). Classic's three-button talk (story/npc-dialogue.js 'Grum North'): his line, then GAUNTLET (his menu of arenas), BOSS REPLAY (back to the Sanctum for the Triumvirate) or LEAVE. The menu and the replay start once the talk has ended (event)."
+    },
+    {
+     "bars": true
+    },
+    {
+     "camera": "move",
+     "to": [
+      30640,
+      26930
+     ],
+     "zoom": 1.8,
+     "seconds": 0.8
+    },
+    {
+     "say": "grum_north",
+     "text": "Freelancer. I run the Gauntlet — waves of hostiles, no mercy, good pay."
+    },
+    {
+     "say": "grum_north",
+     "text": "Your record: Wave {flag:gauntlet.best}.",
+     "when": {
+      "flag": "gauntlet.best",
+      "at_least": 1
+     }
+    },
+    {
+     "say": "grum_north",
+     "text": "I can also send you back to the Sanctum if you want another crack at the Triumvirate."
+    },
+    {
+     "choose": [
+      {
+       "text": "Gauntlet",
+       "then": [
+        {
+         "event": "gauntlet_menu"
+        }
+       ]
+      },
+      {
+       "text": "Boss replay",
+       "then": [
+        {
+         "event": "boss_replay",
+         "data": {
+          "encounter": "waves:sanctum_replay"
+         }
+        }
+       ]
+      },
+      {
+       "text": "Leave",
+       "then": []
+      }
+     ]
+    },
+    {
+     "clear": "line"
+    }
+   ]
+  },
   "scene": {
    "kind": "screen",
    "name": "scene",

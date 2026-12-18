@@ -33,10 +33,11 @@ async function world(extra = {}) {
 test('every scene in scenes.json reads and uses only the stage\'s verbs; the story\'s opening is player:start\'s scene', async () => {
     const { engine } = await world();
     const ids = engine.scenes.list().map(s => s.id);
-    for (const id of ['scenes:prologue', 'scenes:van', 'scenes:new_game', 'scenes:bartender_talk']) assert.ok(ids.includes(id), id);
+    for (const id of ['scenes:prologue', 'scenes:van', 'scenes:new_game', 'scenes:bartender_talk', 'scenes:grum_talk']) assert.ok(ids.includes(id), id);
     assert.deepEqual(engine.scenes.missingVerbs(), []);
     assert.equal(read('libraries/player').resources.start.scene, 'scenes:new_game');
     assert.equal(read('libraries/people').resources.cast.people.bartender.scene, 'scenes:bartender_talk');
+    assert.equal(read('libraries/people').resources.cast.people.grum_north.scene, 'scenes:grum_talk');
     const registry = createEngineRegistry({ libraries: LIBRARIES });
     assert.equal(scenesOf(registry).length, ids.length);
     engine.dispose();
@@ -98,5 +99,26 @@ test('a skip leaves everyone where the scene would, stops at a choice, and a sce
     assert.equal(mirabel.owner, null, 'given back');
     assert.ok(Math.hypot(mirabel.post.at[0] - 100, mirabel.post.at[1] - 100) < 1, 'where the scene left her is her post');
     assert.equal(engine.basement.camera.getView().zoom, 1.4, 'the camera is the game\'s again');
+    engine.dispose();
+});
+
+test('a line reads a story flag, and an event the scene names is told once it has ended (a stopped scene tells nothing)', async () => {
+    const { engine, stage, run, ui } = await world();
+    engine.scenes.flags.set('gauntlet.best', 7);
+    engine.scenes.define('test:grum', { steps: [
+        { say: 'mirabel', text: 'Your record: Wave {flag:gauntlet.best}.' },
+        { choose: [{ text: 'Gauntlet', then: [{ event: 'gauntlet_menu', data: { from: 'test' } }] }, { text: 'Leave', then: [] }] }
+    ] });
+    const heard = [];
+    stage.on('gauntlet_menu', e => heard.push({ ...e, playing: engine.scenes.playing }));
+    engine.scenes.play('test:grum'); run(3);
+    assert.equal(ui.getValue('scene.line.text'), 'Your record: Wave 7.');
+    stage.tap(); run(.1); stage.pick(0);
+    assert.deepEqual(heard, [], 'not while the scene plays');
+    run(.2);
+    assert.deepEqual(heard, [{ scene: 'test:grum', data: { from: 'test' }, playing: null }], 'told once it has ended');
+    engine.scenes.play('test:grum'); run(3); stage.tap(); run(.1); stage.pick(0); engine.scenes.stop(); run(.2);
+    assert.equal(heard.length, 1, 'a stopped scene tells nothing');
+    await new Promise(r => setTimeout(r, 0));   // (the stopped scene's way back settles first)
     engine.dispose();
 });

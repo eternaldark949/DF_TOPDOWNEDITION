@@ -1,5 +1,5 @@
 import { rideService } from '../../src/game/mechanics/rides.mjs';
-import { waveEncounter } from '../../src/game/mechanics/waves.mjs';
+import { waveEncounter, readGauntlet } from '../../src/game/mechanics/waves.mjs';
 // THE ENGINE PREVIEW: explore the native maps, try combat presentation, and search lost property.
 // It is built into one page by tools/build-preview.mjs, which hands it every library as `libraries`.
 import { gameEngine } from '../../src/engine/game-engine.mjs';
@@ -414,12 +414,45 @@ export async function bootPreview({ libraries, hud }) {
     }));
     globalThis.previewEnemies = { ...foes, hazards, tryHazard, bringHere: (distance, id, options) => foes.bring(person.entity, distance, id, options) };   // (for the preview's tests and the console)
     const crowd = Math.min(12, Number(new URLSearchParams(location.search).get('enemies')) || 0);
-    const waves = waveEncounter({ forces: foes.forces, player, notify: words => loot.notify(words),
+    // The Gauntlet (waves.mjs): Grum North by the Scrapyard talks (scenes:grum_talk), his menu (`gauntlet`) sends her to an
+    // arena, whose waves start on arrival; its exit lands her back by him. Its readout is the HUD's `waves.hud`, its run
+    // is kept in the save (`gauntlet`), its best waves are story flags. Death or leaving ends a run.
+    const waves = waveEncounter({ forces: foes.forces, player, notify: words => loot.notify(words), flags: engine.scenes.flags,
+        earn: (n, tags) => globalThis.previewResonance?.earn(n, tags),
         place: at => engine.basement.physics.findClearPlacement({ body: person.entity, from: at, to: at, query_unmounted: true }) });
     globalThis.previewWaves = waves;
-    const encounters = new Set(registry.listResources({ kind: 'wave_encounter' }));
+    const encounters = registry.listResources({ kind: 'wave_encounter' });
+    const arenaOf = id => registry.getResource(id).map ?? id.slice(id.indexOf(':') + 1), keyOf = id => id.slice(id.indexOf(':') + 1);
+    const gauntlet = readGauntlet(registry.getResource('waves:gauntlet'), 'waves:gauntlet');
+    let asked = null;   // the encounter Grum sent her to: it starts when its map is the one entered
+    /** The encounter to run on entering `level`: the one she was sent to, else one that starts on entry there. */
+    function encounterOn(level) {
+        const id = asked && arenaOf(asked) === level ? asked : encounters.find(e => arenaOf(e) === level && registry.getResource(e).start !== 'asked') ?? null;
+        asked = null; return id;
+    }
+    async function startEncounter(id) {
+        if (!encounters.includes(id) || busy) return false;
+        asked = id;
+        const ok = await go(arenaOf(id));
+        if (!ok) asked = null;
+        return ok;
+    }
+    ui.provide('waves', () => ({ hud: waves.view() }));
+    waves.on('wave', () => { if (!motion.matches) camera.shake({ amplitude: 8, duration: .3 }); });
+    // Grum's menu: one card per arena, its best wave; sealed ones greyed (one list kept, its rows updated in place)
+    const arenaRows = gauntlet.arenas.map((a, i) => ({ id: a.encounter ?? `sealed_${i}`, blurb: a.blurb }));
+    ui.provide('gauntlet', () => {
+        gauntlet.arenas.forEach((a, i) => {
+            const best = a.locked ? 0 : waves.best(keyOf(a.encounter));
+            Object.assign(arenaRows[i], { open: !a.locked, label: (a.locked ? '🔒 ' : '') + a.label, best: a.locked ? '' : best ? `BEST: WAVE ${best}` : 'UNPLAYED' });
+        });
+        return { arenas: arenaRows };
+    });
+    story.on('gauntlet_menu', () => ui.open('gauntlet'));
+    story.on('boss_replay', ({ data }) => { if (data?.encounter) startEncounter(data.encounter); });
+    ui.on('gauntlet_start', ({ data }) => { if (!encounters.includes(data?.id)) return; ui.close('gauntlet'); startEncounter(data.id); });
     let bringOnEntry = 0, downFor = null;
-    engine.damage.on('death', ({ target }) => { if (target === person.entity) { waves.enter(null); downFor = 0; loot.notify('DOWN'); } });
+    engine.damage.on('death', ({ target }) => { if (target === person.entity) { waves.end(); downFor = 0; loot.notify('DOWN'); } });
     ui.on('set', ({ path, value }) => {
         if (path === 'options.time_speed') engine.time.setSpeed(value);
         if (path === 'options.sound') engine.audio.setLevel('master', value ? 1 : 0);
@@ -438,6 +471,14 @@ export async function bootPreview({ libraries, hud }) {
     // What a save keeps besides the engine's clock and weather, her state and where she is (game-flow.mjs): the lost property searched.
     saves.section('crew', { capture: () => team.state(), check: state => team.check(state), restore: state => team.restore(state), reset: () => team.restore(null) });
     saves.section('lost_property', { capture: () => loot.state(), check: checkLostProperty, restore: state => loot.restore(state), reset: () => loot.restore(null) });
+    // a run saved in an arena goes on where it stood (the map has loaded by now); a fight Grum started (the Sanctum's replay) too
+    saves.section('gauntlet', { capture: () => waves.state(), check: state => state === null || typeof state === 'object',
+        restore: state => {
+            const run = state?.run, id = run && encounters.find(e => keyOf(e) === run.id);
+            if (id && !waves.active && arenaOf(id) === engine.active_level?.level_id) waves.enter(registry.getResource(id), keyOf(id));
+            waves.restore(state);
+        },
+        reset: () => {} });   // (a save from before runs were kept, made in an arena, keeps the fresh run its map started, as classic's did)
     // A load or a new game moves the clock and the weather: the settings show what they are now.
     const showWorld = () => { ui.setValue('options.time_speed', engine.time.state().speed); ui.setValue('options.weather', engine.weather.state); };
     saves.on('loaded', showWorld); saves.on('new_game', showWorld);
@@ -484,8 +525,8 @@ export async function bootPreview({ libraries, hud }) {
             camera.follow(person.entity, { smoothing: .12 });
             place = this.definition.label ?? this.level_id;
             hud.arrived(this.level_id, place);
-            const encounter = 'waves:' + this.level_id;
-            waves.enter(encounters.has(encounter) ? registry.getResource(encounter) : null);
+            const encounter = encounterOn(this.level_id);
+            waves.enter(encounter ? registry.getResource(encounter) : null, encounter ? keyOf(encounter) : null);
             bringOnEntry = crowd;
         }
     }
