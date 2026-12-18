@@ -482,9 +482,10 @@ are the source; edit them, not the classic data.
   `items`), with classic's Filter: OFF shows every shelf; ON shows one shelf at a time, each an `inventory_filter`
   resource in `items.json` (`shelf_<id>`: `filter`, `label`, `categories`, the item categories it shows: Items for
   consumables, Collectibles, Weapons, Pets, Mounts; a category no shelf names goes under Other). A pill
-  (`fl-pill type-<category>`, classic's colour for each kind: violet weapons, crimson consumables, moonstone
+  (`fl-inv type-<category>`, classic's colour for each kind: violet weapons, crimson consumables, moonstone
   collectibles, rose-gold mounts, and spell, cosmetic and furniture kept for later) shows the icon, the name with
-  EQUIPPED while it is worn (the pale pill, `active`), the description and a QTY chip. Its gold diamond
+  EQUIPPED while it is worn (the pale pill, `active`), the description and a QTY chip. The list takes the whole middle area, and each pill sizes itself to the width it gets (the shelf list is a size
+  container), so a phone keeps everything inside the capsule; the class is not `fl-pill`, which is the Filter switch's. Its gold diamond
   (`pill_node`) opens its one action (`pill_equip` EQUIP or UNEQUIP, `pill_consume` CONSUME), which raises `use_item`;
   one pill is open at a time, and a tap on the pill itself opens it too. The same diamond is the handle a pill is
   dragged by up or down its shelf (the list's `reorder`): the order is kept in saves (`inventory.order`, item ids) as
