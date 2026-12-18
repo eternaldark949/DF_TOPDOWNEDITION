@@ -22,10 +22,10 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | Status | Files | Lines | Meaning |
 |---|---:|---:|---|
 | `replaced` | 27 | 11,392 | A Basement/Directory replacement exists. Switch the remaining callers, then delete. |
-| `partly` | 74 | 30,318 | Part of it has a new home; the rest still needs porting. |
+| `partly` | 78 | 30,949 | Part of it has a new home; the rest still needs porting. |
 | `to_build` | 7 | 6,661 | No new home yet. The Basement or Directory service must be built first. |
 | `art` | 53 | 21,131 | Drawing code. Convert to appearance producers that submit render packets. |
-| `game_logic` | 49 | 18,463 | Game rules or UI that stay, but must run on the new runtime and native entities. |
+| `game_logic` | 45 | 17,832 | Game rules or UI that stay, but must run on the new runtime and native entities. |
 | `glue` | 6 | 3,420 | Classic engine wiring. Goes away when the new runtime boots the game. |
 | `data` | 15 | 408 | Data. Stays; native code reads the same files. |
 | `native` | 0 | 0 | Already the new engine. |
@@ -216,13 +216,13 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/story/dialogue-bonding.js` | 330 | story | `game_logic` | story logic on the new runtime |  |
 | `classic/story/npc-dialogue.js` | 201 | story | `game_logic` | story logic on the new runtime |  |
 | `classic/story/scene-vision.js` | 173 | story | `game_logic` | story logic on the new runtime |  |
-| `classic/ui/cinematic-dialogue.js` | 298 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
+| `classic/ui/cinematic-dialogue.js` | 298 | ui | `partly` | scenes.json's scene screen + src/game/mechanics/scenes.mjs | Lines, choices with a timer, title cards, the place marker, black, letterbox, memory vignette, pause and skip are the scene screen. Left: living portrait cameos (portraits are placeholders until redone) and the listener's dimmed cameo. |
 | `classic/ui/hud-reveal.js` | 86 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
 | `classic/ui/coach.js` | 134 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
-| `classic/story/scene-runner.js` | 363 | story | `partly` | motion timelines + native scene actors |  |
-| `classic/story/scenes/cast.js` | 8 | story | `game_logic` | story logic on the new runtime |  |
-| `classic/story/scenes/prologue.js` | 115 | story | `game_logic` | story logic on the new runtime |  |
-| `classic/story/scenes/van.js` | 210 | story | `game_logic` | story logic on the new runtime |  |
+| `classic/story/scene-runner.js` | 363 | story | `partly` | src/engine/basement/scenes (the player) + src/game/mechanics/scenes.mjs (the verbs) | Rewritten as the engine's scene player with scenes as data. Left: classic's scene props (s.prop, the van's exterior), sway and bump of a moving vehicle, the HUD tutorial prompts (s.hud), and the knock sound. |
+| `classic/story/scenes/cast.js` | 8 | story | `partly` | people.json cast (speaker names and colours) | The scene cast is the people cast: keeper and traveler added. Which side a speaker stands on is 949's left, everyone else's right (scenes.mjs). |
+| `classic/story/scenes/prologue.js` | 115 | story | `partly` | scenes.json prologue | Steps, lines and camera are data. Left: the vision of Vanoga in the flames (scene-vision.js), the ember pops, the Keeper's robe pulled tighter and the Traveller's lean. |
+| `classic/story/scenes/van.js` | 210 | story | `partly` | scenes.json van | Steps, lines, choices, flags and camera are data. Left: the van's sway and bumps, Max's sparks, the field mask, the phone ringing on her HUD (told as lines), paying the deposit into her wallet, the knock sound, and the hotel front in the city (the crew comes in at the lobby's door). |
 | `classic/lobby/level-lobby.js` | 3 | runtime | `replaced` | engine/lobby/level-lobby.mjs |  |
 | `classic/lobby/level-pause.js` | 52 | runtime | `partly` | runtime pause |  |
 | `classic/lobby/level-stages.js` | 40 | runtime | `partly` | runtime stages |  |

@@ -1073,9 +1073,9 @@
  {
   "file": "classic/ui/cinematic-dialogue.js",
   "area": "ui",
-  "status": "game_logic",
-  "target": "UI layer (needs a Basement UI/HUD service)",
-  "note": ""
+  "status": "partly",
+  "target": "scenes.json's scene screen + src/game/mechanics/scenes.mjs",
+  "note": "Lines, choices with a timer, title cards, the place marker, black, letterbox, memory vignette, pause and skip are the scene screen. Left: living portrait cameos (portraits are placeholders until redone) and the listener's dimmed cameo."
  },
  {
   "file": "classic/ui/hud-reveal.js",
@@ -1095,29 +1095,29 @@
   "file": "classic/story/scene-runner.js",
   "area": "story",
   "status": "partly",
-  "target": "motion timelines + native scene actors",
-  "note": ""
+  "target": "src/engine/basement/scenes (the player) + src/game/mechanics/scenes.mjs (the verbs)",
+  "note": "Rewritten as the engine's scene player with scenes as data. Left: classic's scene props (s.prop, the van's exterior), sway and bump of a moving vehicle, the HUD tutorial prompts (s.hud), and the knock sound."
  },
  {
   "file": "classic/story/scenes/cast.js",
   "area": "story",
-  "status": "game_logic",
-  "target": "story logic on the new runtime",
-  "note": ""
+  "status": "partly",
+  "target": "people.json cast (speaker names and colours)",
+  "note": "The scene cast is the people cast: keeper and traveler added. Which side a speaker stands on is 949's left, everyone else's right (scenes.mjs)."
  },
  {
   "file": "classic/story/scenes/prologue.js",
   "area": "story",
-  "status": "game_logic",
-  "target": "story logic on the new runtime",
-  "note": ""
+  "status": "partly",
+  "target": "scenes.json prologue",
+  "note": "Steps, lines and camera are data. Left: the vision of Vanoga in the flames (scene-vision.js), the ember pops, the Keeper's robe pulled tighter and the Traveller's lean."
  },
  {
   "file": "classic/story/scenes/van.js",
   "area": "story",
-  "status": "game_logic",
-  "target": "story logic on the new runtime",
-  "note": ""
+  "status": "partly",
+  "target": "scenes.json van",
+  "note": "Steps, lines, choices, flags and camera are data. Left: the van's sway and bumps, Max's sparks, the field mask, the phone ringing on her HUD (told as lines), paying the deposit into her wallet, the knock sound, and the hotel front in the city (the crew comes in at the lobby's door)."
  },
  {
   "file": "classic/lobby/level-lobby.js",

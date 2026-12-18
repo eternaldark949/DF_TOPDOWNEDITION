@@ -17,7 +17,8 @@ export const saveNumber = slot => Number(NUMBERED.exec(slot)?.[1] ?? 0);
  * Runs the menus' flow on `engine` for `player` (playerState) and her `entity`. `maps` lists the map ids that can be
  * loaded; `travel(map, save)` loads a map (and then restores `save` over it when given) and resolves true when it
  * did; `notify(words)` shows a message; `label()` names the moment for a save card ("Silver Queen · 340 PP");
- * `start` is the player_start record (its `map` is where a new game wakes). `page` is the page whose hiding makes
+ * `start` is the player_start record (its `map` is where a new game wakes, and its `scene`, when the engine has that
+ * scene, plays once she is there: the story's opening). `page` is the page whose hiding makes
  * the autosave (null for none). Returns its calls.
  */
 export function gameFlow({ engine, entity, maps, travel, notify = () => {}, label = () => '', start = 'player:start', page = globalThis.document ?? null }) {
@@ -83,6 +84,7 @@ export function gameFlow({ engine, entity, maps, travel, notify = () => {}, labe
             if (!await travel(begin.map, null)) return false;
             closeMenus('main.story', 'main');
             showSlots();
+            if (begin.scene && engine.scenes?.has(begin.scene)) engine.scenes.play(begin.scene);
             return true;
         });
     }

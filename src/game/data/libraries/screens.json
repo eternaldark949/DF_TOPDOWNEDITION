@@ -705,6 +705,23 @@
          "class": "pm-item"
         },
         {
+         "id": "scenes",
+         "type": "button",
+         "text": "Scenes",
+         "class": "pm-item",
+         "on_click": {
+          "open": "pause.scenes"
+         },
+         "animations": {
+          "enter": {
+           "name": "slide_right",
+           "seconds": 0.46,
+           "stagger": 0.035,
+           "delay": 0.12
+          }
+         }
+        },
+        {
          "id": "settings",
          "type": "button",
          "text": "Settings",

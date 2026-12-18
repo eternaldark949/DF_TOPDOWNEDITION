@@ -25,7 +25,7 @@ function failures(errors, message) { if (errors.length) throw new AggregateError
 
 
 export class gameLoop {
-    #engine; #jacks; #world; #step; #controls; #ui; #audio; #damage; #decals; #camera; #render; #clock; #time; #weather; #played = 0;
+    #engine; #jacks; #world; #step; #controls; #ui; #audio; #damage; #decals; #scenes; #camera; #render; #clock; #time; #weather; #played = 0;
     #levels = new Map(); #systems = new Map(); #active = null; #persistent = new Set();
     #running = false; #destroyed = false; #phase = 'idle'; #loading = false; #pauses = new Map();
     #schedule; #cancel; #rest = null; #detail = null; #frame = null; #generation = 0; #slows = new Map(); #scale = 1;
@@ -42,7 +42,7 @@ export class gameLoop {
         if (typeof step_world !== 'function') throw new TypeError('The loop needs step_world');
         this.#engine = engine; this.#jacks = jacks; this.#step = step_world;
         const { physics, controls, camera, render } = jacks.basement;
-        this.#world = physics; this.#controls = controls; this.#ui = jacks.basement.ui ?? null; this.#audio = jacks.basement.audio ?? null; this.#damage = jacks.basement.damage ?? null; this.#decals = jacks.basement.decals ?? null; this.#camera = camera; this.#render = render;
+        this.#world = physics; this.#controls = controls; this.#ui = jacks.basement.ui ?? null; this.#audio = jacks.basement.audio ?? null; this.#damage = jacks.basement.damage ?? null; this.#decals = jacks.basement.decals ?? null; this.#scenes = jacks.basement.scenes ?? null; this.#camera = camera; this.#render = render;
         this.#world.rigs._setGuard(()=>{if(this.#phase==='render')throw new Error('Render hooks cannot change animation');});
         const config = { STEP_MS: this.#world.config.fixed_step * 1000, MAX_FRAME_MS: 100, MAX_STEPS: 6, STEP_BUDGET_MS: 24, GAME_SPEED: 1, ...clock };
         if (config.STEP_MS !== this.#world.config.fixed_step * 1000) throw new TypeError('Lobby and physics fixed steps must match');
@@ -284,6 +284,8 @@ export class gameLoop {
                 this.#world.rigs.setView(this.#camera.getVisibleBounds({ margin: this.#rest }), { detail: b ? { at: [(b.left + b.right) / 2, (b.top + b.bottom) / 2], radius: d.radius } : null });
             }
             this.#phase = 'beforePhysics';
+            // The story's scenes go first: what a step tells people and the camera to do is in place for every system after it.
+            this.#scenes?.updateState(seconds);
             this.#callSystems('beforePhysics', seconds); synchronous(level.beforePhysics, level, [context, seconds]);
             this.#phase = 'physics';
             const profiler = this.#jacks.basement.profiler;

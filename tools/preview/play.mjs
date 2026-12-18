@@ -47,6 +47,7 @@ import { dancing, danceFloor } from '../../src/game/mechanics/dancing.mjs';
 import { people } from '../../src/game/mechanics/people.mjs';
 import { castRecord, makePerson } from '../../src/game/mechanics/person.mjs';
 import { crowds } from '../../src/game/mechanics/crowds.mjs';
+import { sceneStage } from '../../src/game/mechanics/scenes.mjs';
 import { readStreetWardrobe, streetLook, dressPerson } from '../../src/game/mechanics/street-wear.mjs';
 
 const KEYMAP = {
@@ -285,7 +286,18 @@ export async function bootPreview({ libraries, hud }) {
     globalThis.previewPeople = folk;
     // A venue's crowd (crowds.mjs): the club's, the café's and the lobby's guests and staff, as many as the Crowds setting asks.
     globalThis.previewCrowds = crowds({ engine, folk, setting: () => engine.ui.getValue('options.crowds') ?? 'low' });
-    folk.on('talk', ({ actor }) => { actor.face(person.entity).lookAt(person.entity); if (actor.record.opens) ui.open(actor.record.opens); else loot.notify(actor.record.name.toUpperCase()); });
+    folk.on('talk', ({ actor }) => {
+        actor.face(person.entity).lookAt(person.entity);
+        if (actor.record.scene && story.scenes.has(actor.record.scene)) story.scenes.play(actor.record.scene, { data: { with: actor.id } });
+        else if (actor.record.opens) ui.open(actor.record.opens); else loot.notify(actor.record.name.toUpperCase());
+    });
+    // The story's scenes (scenes.mjs): the engine's scene player with the game's verbs. Pause → Scenes plays any of them;
+    // while one plays the scene has her controls and the camera.
+    const story = sceneStage({ engine, folk, her: person, travel: id => go(id), zoom: () => ZOOMS[zoom] });
+    globalThis.previewScenes = story;
+    // A scene has the whole screen: the preview's bar steps aside while one plays.
+    engine.scenes.on('started', () => document.body.classList.add('in-scene'));
+    for (const event of ['ended', 'stopped']) engine.scenes.on(event, () => document.body.classList.remove('in-scene'));
     // Torque Auto (car-shop.mjs): talking to Torque opens his shop, where her cars' paint, headlights and underglow
     // are tried on free and paid for on Apply; a car wears them wherever it stands (cars.mjs keeps them by its id).
     // The shop shows the car itself in what is picked (car-picture.mjs), and its + swatches open the colour picker.
@@ -463,6 +475,8 @@ export async function bootPreview({ libraries, hud }) {
             if (controls.justActivated('preview_hunters')) foes.bring(person.entity, 300, HUNTERS[hunters++ % HUNTERS.length]);
             if (controls.justActivated('preview_drone')) foes.bring(person.entity, 240, 'enemies:drone', { variant: DRONES[drones++ % DRONES.length] });
             for (; bringOnEntry > 0; bringOnEntry--) foes.bring(person.entity, 220 + 60 * bringOnEntry);
+            // While a scene plays she walks where it sends her (her motor), not by the stick.
+            if (story.holdsControls) { if (dances.of(person)) dances.stop(person); person.updateState(); return; }
             if (drive.driving) {
                 moves.sprint(false);
                 // At the wheel: a stick points where the car should go; keys are pedals and wheel (driving.mjs).
@@ -509,7 +523,8 @@ export async function bootPreview({ libraries, hud }) {
         // An exit's doorway may open onto the map's edge: the walker stays on the map.
         afterPhysics(context, seconds) {
             if (downFor !== null && (downFor += seconds) > 1.5) { downFor = null; foes.forces.clear(); engine.damage.revive(person.entity); }
-            // The camera leads a moving car and draws back a little at speed; on foot it is hers again.
+            // The camera leads a moving car and draws back a little at speed; on foot it is hers again. A scene's camera is the scene's.
+            if (story.holdsControls) { following = null; return; }
             const car = drive.car, view = drive.view();
             if (car) camera.follow(car, { offset: view.lead, smoothing: .12, snap: false });
             else if (following !== person.entity) camera.follow(person.entity, { smoothing: .12, snap: false });

@@ -12,6 +12,7 @@ The mechanisms any game could use: physics, forces, joints, motors, rigs and ani
 - **Decals:** marks on the world that fade, [`decals/`](decals/README.md): still decorations drawn from steps, aged on the game's clock, the oldest going past a cap.
 - **UI:** one overlay for every screen, [`ui/`](ui/README.md): screens as data on a stack, focus and the menu actions through Controls' `menu` context, live values, transitions, drawn as page elements with CSS.
 - **Saves:** the game-wide save envelope, [`saves/`](saves/README.md): sections any system keeps, slots in a storage the game hands in, migrations, checks before anything restores, and new-game resets.
+- **Scenes:** a story's scenes as data and the flags it remembers, [`scenes/`](scenes/README.md): steps played on the game's clock, verbs the game defines by name, branches and choices, skipping that leaves the end state, the flags kept in every save.
 - **Inventory:** what someone carries, [`inventory/`](inventory/README.md): counts of catalog items within their stacks (money is an item with no limit), equipment slots, state for a save.
 - **Status effects:** timed changes to properties as data, [`status/`](status/README.md): modifiers that multiply or add, refresh, extend or stack, stepped by the Lobby.
 - **Units:** one length unit everywhere, the world unit; [`units/`](units/README.md) says how many make a metre and reads `"3 m"` or `"24 cm"` in data.
