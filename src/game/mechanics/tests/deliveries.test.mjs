@@ -80,3 +80,21 @@ test('app orders are picked up in the city only, and a dropped job clears', () =
     assert.ok(job.offer(), 'Ren offers inside the café');
     assert.ok(job.take());
 });
+
+test('a cached offer keeps its pay and gets extra travel time if pickup moves farther away', () => {
+    const { job, her } = setUp();
+    her.position = [16500, 16500];
+    const offer = job.offer();
+    her.position = [offer.door[0] < 16500 ? 33000 : 0, offer.door[1] < 16500 ? 33000 : 0];
+    assert.ok(job.take());
+    assert.equal(job.job.pay, offer.pay);
+    assert.ok(job.job.eta > offer.eta);
+});
+
+test('moving closer before pickup never shortens the displayed offer', () => {
+    const { job, her } = setUp();
+    const offer = job.offer();
+    her.position = [...offer.door];
+    assert.ok(job.take());
+    assert.equal(job.job.eta, offer.eta);
+});

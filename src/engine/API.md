@@ -858,3 +858,10 @@ or null if interrupted. Call `release()` on every exit to free the route and lis
 `snapToLane` hit and returns a connected trip with points, lane spans and length
 for `agents.driveRoute`, or null if no through route is available. Recent lane
 ids lower the priority of a turn. Supply a unit-interval random source for tests.
+
+### Road travel estimates
+
+`agents.travelSeconds(route, { speed, signal_wait })` totals the time to travel
+each span at its lane speed limit capped by the supplied vehicle speed in world
+units per second. Each signal adds `signal_wait` seconds (default zero).
+This is a planning estimate and does not sample live queues.

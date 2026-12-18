@@ -6,6 +6,14 @@ export function rideFare(record, from, to) {
     return Math.round(record.base + distance(from, to) * record.rate);
 }
 
+// Use the same ordered approaches for trip quotes and actual dispatch.
+export function* roadTrips(roads, starts, ends) {
+    for (const end of ends.slice(0, 12)) for (const point of starts) {
+        const route = roads.findRoute({ from: point, to: end.position, near_range: 50, profile: 'car' });
+        if (route && route.points.length >= 2 && route.length >= 1) yield route;
+    }
+}
+
 export function rideService({ engine, drive, player, notify, guidance = null, random = Math.random, ui = engine.ui, record = engine.directory.assets.getResource('rides:zib') }) {
     const physics = engine.basement.physics, roads = physics.navigation.roads;
     const here = () => engine.active_level?.level_id === record.map && engine.active_level.agents;
@@ -91,9 +99,7 @@ export function rideService({ engine, drive, player, notify, guidance = null, ra
         const ends = roads.snapToLane(stop.at, { near_range: id === 'map_pin' ? record.pickup * 2 : record.pickup }, []);
         if (!ends.length) return fail('No road near this stop');
         const starts = [...approaches(from, taxi)];
-        for (const end of ends.slice(0, 12)) for (const point of starts) {
-            const route = roads.findRoute({ from: point, to: end.position, near_range: 50, profile: 'car' });
-            if (!route || route.points.length < 2 || route.length < 1) continue;
+        for (const route of roadTrips(roads, starts, ends)) {
             const car = taxi ? dispatch(route) : drive.car;
             if (!car) continue;
             const control = agents.driveRoute(car, route, { speed: record.speed });

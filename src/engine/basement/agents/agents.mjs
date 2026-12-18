@@ -536,6 +536,17 @@ export class agentSystem {
         return fallback;
     }
     // ---- cars: the trip is a traffic route along the lanes, its stops the lights and crosswalks it meets ----
+    /** Free-flow travel at posted limits and the vehicle cap, plus expected waits at signals. */
+    travelSeconds(route, { speed, signal_wait = 0 }) {
+        let seconds = 0;
+        for (const span of route.spans) {
+            const lane = this.#lanes.get(base(span.lane_id));
+            const limit = Math.min(speed, lane?.speed_limit || speed);
+            seconds += (span.to - span.from) / limit;
+            if (lane?.signal_id) seconds += signal_wait;
+        }
+        return seconds;
+    }
     /** A single trip for a caller-owned vehicle. The caller releases it before taking back the controls. */
     driveRoute(entity, route, { speed = 500, gap = 45 } = {}) {
         const car = { entity, id: ++this.#serial, speed, profile: { gap } };

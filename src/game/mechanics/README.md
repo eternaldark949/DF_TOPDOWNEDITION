@@ -67,3 +67,11 @@ booking and refunds unused distance on early exit or the full fare if blocked.
 The city HUD shows AUTO DRIVE for drivers. With a city pin, it drives to the closest reachable lane. Without one it cruises, choosing open turns and preferring streets it has not just taken. Moving or clearing the pin updates that trip. The button switches to CANCEL while active. Zib also offers the city pin as a fare. Booked rides keep their original destination. Zib passengers use the phone for ride controls.
 
 On touch screens AutoDrive takes the holster position in the firing paw while driving. The desktop HUD keeps its standalone button. Both read the same autodrive state.
+
+### Amber timing
+
+Amber uses the same candidate lanes and routing as AutoDrive for city quotes.
+Direct distance still determines pay. Accepting a cached offer can extend its ETA
+from the pickup location. A job accepted indoors uses a provisional estimate
+until the first city step. The recalculation can only increase the quoted time.
+Saved runs keep their elapsed time and whether a city estimate is pending.
