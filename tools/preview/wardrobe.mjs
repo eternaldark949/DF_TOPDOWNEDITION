@@ -5,7 +5,7 @@
 // hats and the rest show up here on their own as their garments arrive; a tab with nothing ready is left out.
 const COLOUR = /^(#|rgb|hsl)/;
 
-export function previewWardrobe({ registry, ui, person, own_look }) {
+export function previewWardrobe({ registry, ui, person, own_look, saves = null }) {
     const catalog = registry.getResource('cosmetics:catalog').items, garments = new Set(registry.listResources({ kind: 'garment' }));
     const ready = item => !!item.look || !!item.wear?.length && item.wear.every(({ garment }) => garments.has(garment));
     const tabs = registry.listResources({ kind: 'cosmetic_tabs' }).flatMap(id => registry.getResource(id).tabs);
@@ -76,6 +76,25 @@ export function previewWardrobe({ registry, ui, person, own_look }) {
         ui.setValue('wardrobe.sequenced', false); ui.setValue('wardrobe.sequenced', true);
         clearTimeout(timer); timer = setTimeout(() => ui.setValue('wardrobe.sequenced', false), 1500);
     }
+
+    /** Puts on what `kept` lists by category (a save's, or nothing for a new game). Pieces the data no longer has are skipped. */
+    function dressIn(kept) {
+        for (const tab of tabs) {
+            const ids = (kept[tab.category] ?? []).filter(id => pieces.get(tab.category).includes(id));
+            worn.set(tab.category, tab.many ? ids : ids.slice(0, 1));
+        }
+        apply(); mark();
+    }
+    // What she wears is kept in every save and taken off by New Game, as the rest of her state is.
+    saves?.section('player.wardrobe', {
+        capture: () => Object.fromEntries([...worn].map(([category, ids]) => [category, [...ids]])),
+        check: data => {
+            if (!data || typeof data !== 'object' || Array.isArray(data) || Object.values(data).some(ids => !Array.isArray(ids) || ids.some(id => typeof id !== 'string')))
+                throw new TypeError('player.wardrobe: is {category: [catalog ids]}');
+        },
+        restore: dressIn,
+        reset: () => dressIn({})
+    });
 
     ui.setValue('wardrobe', { available: true, tabs: tabEntries, cards: [], note: '', look: '', sequenced: false, tab: shown[0]?.category ?? '' });
     openTab(shown[0]?.category);

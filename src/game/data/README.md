@@ -414,7 +414,7 @@ are the source; edit them, not the classic data.
 - `libraries/screens.json`: the game's screens for the engine UI, after the classic's look: the main menu (`main`), the pause
   menu (`pause`) with its pages `pause.settings` and `pause.saves` (every menu is one column sized from the box the UI has, never from guessed heights: the pause menu is its title over a nav that scrolls when the window is short, and each page is `panel` > its `title`, a `body` list that scrolls, and `back` held at the foot; a page covers the pause column with its own, and opened from the title it stands alone without the title. The title screen and story picker are a centred column of the title over a list that scrolls), the `hud`, the phone (`phone`, opened by the `phone` action or the HUD's M, its apps
   as items) and its NEU.ME wardrobe (`phone.neume`: tabs and cards filled from `{wardrobe.tabs}` and `{wardrobe.cards}`, each card's
-  swatch read into its style and the worn ones `active`), its Car.ME (`phone.carme`, classic's 🚗 app, last on the phone as classic had it:
+  swatch read into its style and the worn ones `active`; what she wears is kept in the save section `player.wardrobe`, by tab, and New Game takes it off), its Car.ME (`phone.carme`, classic's 🚗 app, last on the phone as classic had it:
   the car picked large in its own colours with its make and tier, its paint, glow and lights as dots, its spec bars from `{car_me.specs}`, Summon
   (`car_me_summon`, shown greyed where her cars cannot come), then a tile for each of her cars, `car_me_pick`), Torque Auto's `car_shop` (her car itself, `{car_shop.picture}`, drawn by
   the preview in what is picked, three rows of swatches from `{car_shop.paints}`, `{car_shop.underglows}` and

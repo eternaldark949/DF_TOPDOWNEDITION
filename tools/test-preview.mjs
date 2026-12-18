@@ -219,6 +219,8 @@ test('the preview boots, loads every map and travels between the apartment and t
         assert.equal(await page.evaluate(() => previewPlayer.value('speed', 70)), 84);
         await page.keyboard.press('Escape'); await until(() => !preview.ui.isOpen('pause.inventory'));
         assert.match(await page.evaluate(() => document.querySelector('[data-ui-item="effects.0"]').textContent), /NEON RUSH ACTIVE · 2h 00m/);
+        // What she wears goes in the save too.
+        await page.evaluate(() => { preview.ui.setValue('wardrobe.outfit', 'outfit_gold'); preview.ui.setValue('wardrobe.wig', 'wig_ponytail_black'); });
         await page.click('[data-ui="pause"] [data-ui-item="save"]'); await until(() => preview.ui.isOpen('pause.save'));
         assert.deepEqual(await page.evaluate(() => preview.ui.getValue('saves.write_slots').map(s => s.label)), ['New Save']);
         await page.click('[data-ui="pause.save"] [data-ui-item="slots.0.pick"]');
@@ -226,7 +228,8 @@ test('the preview boots, loads every map and travels between the apartment and t
         const kept = await page.evaluate(() => ({ clock: preview.time.time_of_day, slot: preview.ui.getValue('saves.slots')[0] }));
         assert.match(kept.slot.label, /^Save 1 · Silver Queen Apartments · 70 PP$/);
         await page.keyboard.press('Escape'); await until(() => !preview.paused);
-        await page.evaluate(() => { preview.time.setTime({ hour: (preview.time.hour + 5) % 24 }); previewPlayer.spend(70); previewPlayer.status.clear('player'); });
+        await page.evaluate(() => { preview.time.setTime({ hour: (preview.time.hour + 5) % 24 }); previewPlayer.spend(70); previewPlayer.status.clear('player');
+            preview.ui.setValue('wardrobe.outfit', 'none'); preview.ui.setValue('wardrobe.wig', 'none'); });
         await go('sdc');
         await page.evaluate(() => preview.ui.open('pause.saves')); await until(() => preview.ui.isOpen('pause.saves'));
         await page.click('[data-ui="pause.saves"] [data-ui-item="slots.0.pick"]');
@@ -236,6 +239,7 @@ test('the preview boots, loads every map and travels between the apartment and t
         const gap = await page.evaluate(() => preview.time.time_of_day) - kept.clock;
         assert.ok(gap >= 0 && gap < 600, `and at the hour she was saved (${gap} s on)`);
         assert.deepEqual(await page.evaluate(() => [previewPlayer.money, previewPlayer.status.has('player', 'status:neon_rush')]), [70, true], 'with her money and her drink');
+        assert.deepEqual(await page.evaluate(() => ['outfit', 'wig'].map(k => preview.ui.getValue('wardrobe.' + k))), ['outfit_gold', 'wig_ponytail_black'], 'and dressed as she was');
         assert.deepEqual(errors, []);
     } finally { await browser.close(); rmSync(dir, { recursive: true, force: true }); }
 });

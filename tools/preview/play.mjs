@@ -181,7 +181,7 @@ export async function bootPreview({ libraries, hud }) {
     } catch { /* storage may be unavailable */ }
     applyCache(pictureCache);
     // The wardrobe (wardrobe.mjs): the phone's NEU.ME app and the settings' pickers, both from the cosmetics data.
-    const wardrobe = previewWardrobe({ registry, ui, person, own_look: { skin: walker_look.values.skin } });
+    const wardrobe = previewWardrobe({ registry, ui, person, own_look: { skin: walker_look.values.skin }, saves: engine.saves });
     for (const category of ['outfit', 'wig', 'skin']) panel.find(item => item.id === 'wardrobe_' + category).choices = wardrobe.choices(category);
     ui.define(screens); ui.addFonts(fontsOf(registry)).catch(error => console.warn('A font did not load', error));
     const titled = word => word ? word[0].toUpperCase() + word.slice(1) : '';
