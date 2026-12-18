@@ -764,12 +764,12 @@ A map light or a prop's `light` may say `animation` (the map builder's `declared
 | Member | What it does |
 |---|---|
 | `mapDefinition({ assets }, options)` | Returns the map's definition (override this) |
-| `getExits()` / `exitAt(body)` | The map's exits, or the one a body stands in |
+| `getExits()` / `exitAt(body)` | The map's exits, or the one a body stands in; an exit whose trigger data gives `arrive: [x, y]` (or `[x, y, angle]`) lands its travellers there on its target, for a map with no exit back to the one left |
 | `mapFocuses(context)` | What the map streams round |
 
 ### Travel
 
-`travelSystem` moves the player and companions through an exit to another map: `await travel.travel(target)`, which defaults to the exit the player stands in. It is a system: register it with `engine.registerSystem`. `travel.onExitChanged(fn)` tells a prompt which exit the player stands in (null on stepping off, or leaving the map). An arriving party steps out of the exit leading back, away from whatever stands behind it: in from a map edge, or out of a door into the street.
+`travelSystem` moves the player and companions through an exit to another map: `await travel.travel(target)`, which defaults to the exit the player stands in. It is a system: register it with `engine.registerSystem`. `travel.onExitChanged(fn)` tells a prompt which exit the player stands in (null on stepping off, or leaving the map). An arriving party steps out of the exit leading back, away from whatever stands behind it: in from a map edge, or out of a door into the street. An exit with an `arrive` pose in its trigger data lands the party there instead (`loadLevel(id, {arrival: {from, at: {position, rotation}}})`).
 
 ---
 
@@ -844,3 +844,24 @@ const lamp = context.engine.createObject('yard:lamp', [100, 50]);   // drawn eve
 A drawing step is solid when it says `solid: true`; when no step says so, every shape but glows, ground shadows, text and lines is. Bounds are fitted once, from the drawing at rest, so an animation never changes the hitbox.
 
 Reference: [Penthouse README](penthouse/README.md).
+
+### One vehicle trip
+
+`agents.driveRoute(entity, route, { speed, gap })` sends a caller-owned vehicle along a
+road route from `physics.navigation.roads.findRoute`. It returns null for a degenerate
+route. Read the handle's `state()` for traffic progress, `{finished: true}` on arrival,
+or null if interrupted. Call `release()` on every exit to free the route and listener.
+
+### Cruising
+
+`physics.navigation.roads.cruiseRoute(start, {profile, recent, random})` takes a
+`snapToLane` hit and returns a connected trip with points, lane spans and length
+for `agents.driveRoute`, or null if no through route is available. Recent lane
+ids lower the priority of a turn. Supply a unit-interval random source for tests.
+
+### Road travel estimates
+
+`agents.travelSeconds(route, { speed, signal_wait })` totals the time to travel
+each span at its lane speed limit capped by the supplied vehicle speed in world
+units per second. Each signal adds `signal_wait` seconds (default zero).
+This is a planning estimate and does not sample live queues.

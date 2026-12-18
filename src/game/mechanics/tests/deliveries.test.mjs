@@ -12,11 +12,12 @@ const libraries = [...folder('../../data/libraries/'), ...folder('../../data/map
 const registry = createEngineRegistry({ libraries });
 
 /** The job on an engine standing in the city (or `where`), its system stepped by hand. */
-function setUp({ where = 'sdc', seed = 7 } = {}) {
+function setUp({ where = 'sdc', seed = 7, roads = null } = {}) {
     let a = seed; const random = () => { a = (a * 16807) % 2147483647; return a / 2147483647; };
     const real = new gameEngine({ asset_library: registry, schedule_frame: null, ui: false });
-    let system = null, level = { level_id: where };
-    const engine = { directory: real.directory, saves: real.saves, ui: null, get active_level() { return level; }, registerSystem: (id, s) => { system = s; } };
+    let system = null, level = { level_id: where, agents: roads && { travelSeconds: route => route.length / 100 } };
+    const engine = { directory: real.directory, saves: real.saves, ui: null, get active_level() { return level; }, registerSystem: (id, s) => { system = s; },
+        basement: roads && { physics: { navigation: { roads } } } };
     const wallet = { money: 0, earn(n) { this.money += n; }, spend(n) { this.money -= n; } };
     const her = { position: [0, 0] }, said = [];
     let car = false;
@@ -73,10 +74,45 @@ test('knocks in the car bruise the box; five runs for Ren open the app, whose or
     wallet.money = 5000; assert.ok(job.buyPremium()); assert.equal(job.board().length, 4); assert.ok(job.board()[0].express);
 });
 
+test('a board of app orders searches no roads at once: their road quotes follow, one offer a step', () => {
+    let searches = 0;
+    const roads = { findRoute: ({ from, to }) => (searches++, { points: [from, to], length: 5000 }), snapToLane: () => [] };
+    const { job, step } = setUp({ roads });
+    for (let run = 0; run < 5; run++) { job.offer(); job.take(); job.drop(); }
+    step(1, 12);
+    searches = 0;
+    const board = job.board();
+    assert.equal(board.length, 3);
+    assert.equal(searches, 0, 'straight-line estimates first');
+    assert.ok(board.every(o => o.quoted === false && o.eta > 0));
+    step(); assert.equal(searches, 1); assert.equal(board.filter(o => o.quoted).length, 1);
+    step(.1, 2); assert.equal(searches, 3); assert.ok(board.every(o => o.quoted));
+    assert.equal(board[0].eta, Math.ceil(40 + 1.4 * 50), 'the road quote replaces the estimate');
+    step(); assert.equal(searches, 3, 'nothing left to quote');
+});
+
 test('app orders are picked up in the city only, and a dropped job clears', () => {
     const { job, said, go } = setUp();
     assert.ok(job.offer()); job.take(); assert.ok(job.drop()); assert.equal(job.job, null);
     go('cozy_cafe_interior');
     assert.ok(job.offer(), 'Ren offers inside the café');
     assert.ok(job.take());
+});
+
+test('a cached offer keeps its pay and gets extra travel time if pickup moves farther away', () => {
+    const { job, her } = setUp();
+    her.position = [16500, 16500];
+    const offer = job.offer();
+    her.position = [offer.door[0] < 16500 ? 33000 : 0, offer.door[1] < 16500 ? 33000 : 0];
+    assert.ok(job.take());
+    assert.equal(job.job.pay, offer.pay);
+    assert.ok(job.job.eta > offer.eta);
+});
+
+test('moving closer before pickup never shortens the displayed offer', () => {
+    const { job, her } = setUp();
+    const offer = job.offer();
+    her.position = [...offer.door];
+    assert.ok(job.take());
+    assert.equal(job.job.eta, offer.eta);
 });

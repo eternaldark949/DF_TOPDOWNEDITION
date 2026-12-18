@@ -535,8 +535,8 @@
   "file": "classic/entities/enemies.js",
   "area": "entities",
   "status": "partly",
-  "target": "src/game/mechanics/enemies.mjs (enemies:* records; the ganger and the Gatling Gunner as the gunnerBrain), wardens.mjs (the Triumvirate), damage through basement/combat",
-  "note": "The ganger, the Gatling Gunner, elites and the Sanctum's wardens are ported. The ganger's room sweep, the wardens' own art and intro, Velvet Cat, RestrictedZone, HordeGauntlet and LastKnownMarker still classic."
+  "target": "src/game/mechanics/enemies.mjs (enemies:* records; the ganger and the Gatling Gunner as the gunnerBrain), wardens.mjs (the Triumvirate), waves.mjs and waves.json (HordeGauntlet), damage through basement/combat",
+  "note": "The ganger, the Gatling Gunner, elites, the Sanctum's wardens and the Horde Gauntlet (both arenas, its readout, its saved runs, the best waves) are ported. The ganger's room sweep, the wardens' own art and intro, the Demoness's intro in the palace, the Dark Element every third wave, Velvet Cat, RestrictedZone and LastKnownMarker still classic."
  },
  {
   "file": "classic/entities/hunters.js",
@@ -1061,7 +1061,7 @@
   "area": "story",
   "status": "game_logic",
   "target": "story logic on the new runtime",
-  "note": ""
+  "note": "Grum North's talk is scenes:grum_talk (its buttons as a choice, its menu and boss replay as scene events)."
  },
  {
   "file": "classic/story/scene-vision.js",
@@ -1355,7 +1355,7 @@
   "area": "ui",
   "status": "game_logic",
   "target": "UI layer",
-  "note": ""
+  "note": "The gauntlet map picker (openGauntletMenu) is the gauntlet screen in screens.json."
  },
  {
   "file": "classic/engine/daytime-flit.js",

@@ -957,6 +957,8 @@
      "name": "Grum North",
      "colour": "#aa5533",
      "temperament": "neutral",
+     "talk": true,
+     "scene": "scenes:grum_talk",
      "body": "engine:body_male",
      "skin": "#8a7565",
      "wear": [

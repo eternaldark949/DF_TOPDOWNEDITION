@@ -10,7 +10,7 @@
       "near_metres": 120,
       "pay": { "base": 70, "per_metre": 0.14, "spread": 25 },
       "express_pay": 1.5,
-      "eta": { "seconds": 30, "metres_per_second": 6, "express": 0.75 },
+      "eta": { "standard_seconds": 40, "express_seconds": 30, "standard_buffer": 1.4, "express_buffer": 1.15, "signal_wait": 6, "metres_per_second": 6 },
       "tip": { "share": 0.3, "slowest": 0.2, "care_least": 0.25, "spread": 0.15, "premium": 1.5 },
       "box": { "from_speed": 150, "least": 4, "per_speed": 0.035, "most": 30, "warn_below": 70, "rattle_below": 60 },
       "meet": { "appear": 900, "approach": 450, "reach": 260, "hand": 80, "hint": 700, "leave_after": 4 },

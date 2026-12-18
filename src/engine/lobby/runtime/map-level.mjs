@@ -17,6 +17,12 @@ import { readMapAudio, readFootsteps, musicMix, floorAt } from '../../basement/a
 const remembered = new WeakMap();
 const memoryOf = context => { const world = context.basement.physics; let maps = remembered.get(world); if (!maps) remembered.set(world, maps = new Map()); return maps; };
 
+/** An exit's `data.arrive` as a pose: `[x, y]` (facing up the map) or `[x, y, angle]`; anything else is none. */
+function arrivePose(value) {
+    if (!Array.isArray(value) || value.length < 2 || !value.every(Number.isFinite)) return null;
+    return { position: [value[0], value[1]], rotation: value[2] ?? -Math.PI / 2 };
+}
+
 export class mapLevel extends gameLevel {
     map = null;
     /** Returns `{definition, map_options}` for this level; `assets` is the Directory data source. */
@@ -34,9 +40,10 @@ export class mapLevel extends gameLevel {
         const travellers = prepared.travellers.map(id => context.basement.elements.fetchEntity(id)).filter(e => e && !e.destroyed);
         if (travellers.length) {
             // A streamed map builds its exits only round a focus: build round the one leading back before looking for it.
-            const from = prepared.arrival?.from ?? null, gate = from === null ? null : (prepared.definition.triggers ?? []).find(t => t.data?.target === from);
-            if (gate) this.map.setFocus([gate.x + (gate.w ?? gate.width ?? 0) / 2, gate.y + (gate.h ?? gate.height ?? 0) / 2], { budget_ms: Infinity });
-            this.placeTravellers(context, travellers, this.arrivalPose(context, from, travellers[0]));
+            const from = prepared.arrival?.from ?? null, at = prepared.arrival?.at ?? null, gate = from === null || at ? null : (prepared.definition.triggers ?? []).find(t => t.data?.target === from);
+            if (at) this.map.setFocus(at.position, { budget_ms: Infinity });
+            else if (gate) this.map.setFocus([gate.x + (gate.w ?? gate.width ?? 0) / 2, gate.y + (gate.h ?? gate.height ?? 0) / 2], { budget_ms: Infinity });
+            this.placeTravellers(context, travellers, at ?? this.arrivalPose(context, from, travellers[0]));
         }
         // The light grid, when the map's switches turn it on: its regions bake behind the level change too.
         // The camera's height view, when the map gives one: how high the eye stands and how far walls lean from it.
@@ -307,11 +314,12 @@ export class mapLevel extends gameLevel {
         const on = new Set(); for (const body of this.exitFocuses(context)) { const exit = this.exitAt(body, exits); if (exit) on.add(exit.entity); }
         for (const { entity } of exits) { const now = on.has(entity); if (!!entity.get('occupied') !== now) entity.set('occupied', now); }
     }
-    /** Every exit: `{entity, target, label, auto, bounds}`. */
+    /** Every exit: `{entity, target, label, auto, arrive, bounds}`. `arrive` (the trigger's `data.arrive`, `[x, y]` or
+     * `[x, y, angle]`) is where on the target map someone taking it arrives, for an exit with no way back there. */
     getExits() {
         if (!this.map) return [];
         return this.map.entities(undefined, { section: 'triggers' }).filter(e => typeof e.data?.target === 'string').map(entity => {
-            const b = entity.physics_system.getBodyBounds(entity); return { entity, target: entity.data.target, label: entity.data.label ?? null, auto: !!entity.data.auto, bounds: b };
+            const b = entity.physics_system.getBodyBounds(entity); return { entity, target: entity.data.target, label: entity.data.label ?? null, auto: !!entity.data.auto, arrive: arrivePose(entity.data.arrive), bounds: b };
         });
     }
     /** The exit a body stands in, or null. */

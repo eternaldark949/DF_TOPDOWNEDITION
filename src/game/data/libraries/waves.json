@@ -1,0 +1,459 @@
+{
+ "library_id": "waves",
+ "description": "Wave encounters (the Gauntlet's arenas, the Sanctum's replay) and Grum's menu of arenas. Read by src/game/mechanics/waves.mjs.",
+ "resources": {
+  "gauntlet": {
+   "kind": "gauntlet",
+   "description": "Grum North's menu (classic's GAUNTLET_MAPS): one card per arena, sealed ones are placeholders for arenas to come.",
+   "arenas": [
+    {
+     "encounter": "waves:house_of_death",
+     "label": "The House of Death",
+     "blurb": "A gothic villa of glass and black marble. Doors swing under fire, rooms sink into shadow — hold the house, wave after wave."
+    },
+    {
+     "encounter": "waves:demoness_palace",
+     "label": "The Demoness Palace",
+     "blurb": "Obsidian and gold, lit by embers. Her hunters see in the dark and cross a room in a blink, and every fifth wave she hunts you herself."
+    },
+    {
+     "label": "Sealed",
+     "blurb": "Coming soon.",
+     "locked": true
+    },
+    {
+     "label": "Sealed",
+     "blurb": "Coming soon.",
+     "locked": true
+    }
+   ]
+  },
+  "house_of_death": {
+   "kind": "wave_encounter",
+   "initial_delay": 1.5,
+   "intermission": 3.5,
+   "min_distance": 350,
+   "lead_error": 300,
+   "stall_seconds": 20,
+   "stall_error": 220,
+   "scale_after": 15,
+   "health_factor": 1.04,
+   "damage_step": 0.02,
+   "elite_from": 12,
+   "elite_every": 6,
+   "reward": {
+    "base": 40,
+    "per_wave": 20,
+    "scrap": 5,
+    "every": 5,
+    "bonus": 100,
+    "resonance": 40
+   },
+   "fallback": [
+    [
+     120,
+     380
+    ],
+    [
+     440,
+     390
+    ],
+    [
+     280,
+     110
+    ],
+    [
+     900,
+     300
+    ],
+    [
+     610,
+     100
+    ],
+    [
+     1195,
+     380
+    ],
+    [
+     1300,
+     300
+    ],
+    [
+     1450,
+     250
+    ],
+    [
+     1620,
+     200
+    ],
+    [
+     80,
+     800
+    ],
+    [
+     480,
+     850
+    ],
+    [
+     300,
+     520
+    ],
+    [
+     650,
+     500
+    ],
+    [
+     1150,
+     950
+    ],
+    [
+     760,
+     960
+    ],
+    [
+     1150,
+     700
+    ],
+    [
+     1350,
+     600
+    ],
+    [
+     1700,
+     700
+    ],
+    [
+     1400,
+     880
+    ],
+    [
+     1650,
+     580
+    ],
+    [
+     100,
+     1100
+    ],
+    [
+     450,
+     1350
+    ],
+    [
+     300,
+     1120
+    ],
+    [
+     650,
+     1300
+    ],
+    [
+     1150,
+     1100
+    ],
+    [
+     1300,
+     1090
+    ],
+    [
+     1710,
+     1250
+    ],
+    [
+     1560,
+     1090
+    ],
+    [
+     1300,
+     1320
+    ],
+    [
+     1560,
+     1330
+    ]
+   ],
+   "groups": [
+    {
+     "enemy": "enemies:ganger",
+     "from": 1,
+     "initial": 6,
+     "every": 1,
+     "cap": 14,
+     "health": 40,
+     "growth": 6,
+     "elites": [
+      "swift",
+      "armored",
+      "warded"
+     ],
+     "weapons": [
+      {
+       "from": 4,
+       "id": "weapons:rifle_rb98"
+      },
+      {
+       "from": 8,
+       "id": "weapons:sniper_sr86"
+      }
+     ],
+     "call": [
+      "GANGER",
+      "GANGERS"
+     ]
+    },
+    {
+     "enemy": "enemies:gatling_gunner",
+     "from": 5,
+     "initial": 1,
+     "every": 3,
+     "health": 150,
+     "growth": 15,
+     "points": [
+      [
+       760,
+       700
+      ],
+      [
+       1380,
+       560
+      ],
+      [
+       280,
+       820
+      ],
+      [
+       700,
+       380
+      ]
+     ],
+     "call": [
+      "GUNNER",
+      "GUNNERS"
+     ],
+     "chip": [
+      "Gunner",
+      "gunners"
+     ]
+    }
+   ],
+   "map": "house_of_death"
+  },
+  "demoness_palace": {
+   "kind": "wave_encounter",
+   "map": "demoness_palace",
+   "initial_delay": 1.5,
+   "intermission": 3.5,
+   "min_distance": 350,
+   "lead_error": 300,
+   "stall_seconds": 20,
+   "stall_error": 220,
+   "scale_after": 15,
+   "health_factor": 1.04,
+   "damage_step": 0.02,
+   "elite_from": 12,
+   "elite_every": 6,
+   "reward": {
+    "base": 40,
+    "per_wave": 20,
+    "scrap": 5,
+    "every": 5,
+    "bonus": 100,
+    "resonance": 40
+   },
+   "fallback": [
+    [
+     150,
+     180
+    ],
+    [
+     760,
+     180
+    ],
+    [
+     1000,
+     150
+    ],
+    [
+     1300,
+     150
+    ],
+    [
+     1600,
+     310
+    ],
+    [
+     140,
+     520
+    ],
+    [
+     460,
+     900
+    ],
+    [
+     1350,
+     520
+    ],
+    [
+     1650,
+     900
+    ],
+    [
+     690,
+     490
+    ],
+    [
+     1110,
+     960
+    ],
+    [
+     420,
+     1300
+    ],
+    [
+     120,
+     1250
+    ],
+    [
+     1300,
+     1300
+    ],
+    [
+     1700,
+     1300
+    ]
+   ],
+   "groups": [
+    {
+     "enemy": "enemies:hunter",
+     "from": 1,
+     "initial": 4,
+     "every": 1,
+     "cap": 10,
+     "not_every": 10,
+     "health": 55,
+     "growth": 8,
+     "elites": [
+      "swift",
+      "armored",
+      "warded"
+     ],
+     "call": [
+      "HUNTER",
+      "HUNTERS"
+     ]
+    },
+    {
+     "enemy": "enemies:hunter_alpha",
+     "from": 3,
+     "initial": 1,
+     "every": 4,
+     "not_every": 10,
+     "health": 104.5,
+     "growth": 15.2,
+     "elites": [
+      "swift",
+      "armored",
+      "warded"
+     ],
+     "call": [
+      "ALPHA",
+      "ALPHAS"
+     ],
+     "chip": [
+      "Alpha",
+      "alphas"
+     ]
+    },
+    {
+     "enemy": "enemies:demoness",
+     "from": 5,
+     "initial": 1,
+     "only_every": 5,
+     "not_every": 10,
+     "health": 1000,
+     "growth": 80,
+     "health_scales": false,
+     "points": [
+      [
+       900,
+       480
+      ]
+     ],
+     "chip": "The Demoness",
+     "then": "AND SHE COMES"
+    },
+    {
+     "enemy": "enemies:lilitu",
+     "from": 10,
+     "initial": 1,
+     "only_every": 10,
+     "health": 3000,
+     "growth": 100,
+     "health_scales": false,
+     "points": [
+      [
+       900,
+       480
+      ]
+     ],
+     "chip": "Lilitu",
+     "alone": "LILITU HUNTS YOU ALONE"
+    }
+   ]
+  },
+  "sanctum_replay": {
+   "kind": "wave_encounter",
+   "name": "Replay",
+   "map": "church_boss",
+   "start": "asked",
+   "last_wave": 1,
+   "initial_delay": 0.5,
+   "intermission": 0,
+   "min_distance": 0,
+   "lead_error": 120,
+   "stall_seconds": 20,
+   "stall_error": 120,
+   "scale_after": 1000,
+   "health_factor": 1,
+   "damage_step": 0,
+   "fallback": [
+    [
+     600,
+     310
+    ]
+   ],
+   "groups": [
+    {
+     "enemy": "enemies:warden",
+     "members": [
+      {
+       "at": [
+        360,
+        330
+       ],
+       "slot": 0,
+       "variant": "vesper"
+      },
+      {
+       "at": [
+        600,
+        290
+       ],
+       "slot": 1,
+       "variant": "matins"
+      },
+      {
+       "at": [
+        840,
+        330
+       ],
+       "slot": 2,
+       "variant": "compline"
+      }
+     ],
+     "chip": "The Triumvirate",
+     "alone": "THE TRIUMVIRATE AWAKENS (REPLAY)"
+    }
+   ]
+  }
+ }
+}

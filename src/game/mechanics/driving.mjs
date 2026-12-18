@@ -156,7 +156,7 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
     }
 
     /** Into `car` (the nearest by default): true when she got in. */
-    function enter(car = near()) {
+    function enter(car = near(), { passenger = false } = {}) {
         if (state.car || !car || car.destroyed || !car.motor) return false;
         const taken = !!agents()?.release(car);
         const [hl] = size(car), H = D.handling;
@@ -166,8 +166,8 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
         car.motor.realignSteering(); car.motor.setHandbrake(0); car.motor.brakeVehicle(0); car.motor.accelerateVehicle(0);
         entity.motor?.setMovement?.([0, 0]);
         // (the driver's seat, seat 0: seats.mjs)
-        sit(car, entity, 0);
-        car.set('driver', 'player');
+        sit(car, entity, passenger ? 1 : 0);
+        car.set('driver', passenger ? 'service' : 'player');
         state.car = car; state.near = null; state.skid = null;
         emit('entered', { car, taken });
         return true;
@@ -175,7 +175,7 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
     /** Out of the car beside it: true when she got out (false while every side is blocked). */
     function exit({ force = false } = {}) {
         const car = state.car; if (!car) return false;
-        if (!car.detach(entity, { exit_points: doors(car, seatsOf(car)[0], force), inherit_velocity: false })) { emit('exit_blocked', { car }); return false; }
+        if (!car.detach(entity, { exit_points: doors(car, seatsOf(car)[riders.get(entity).index], force), inherit_velocity: false })) { emit('exit_blocked', { car }); return false; }
         riders.delete(entity); show(entity, true);
         // her crew get out with her (a crew member boxed in stays put until the next try)
         for (const person of [...riders.keys()]) alight(person, { force });

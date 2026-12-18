@@ -28,12 +28,14 @@ function tween(seconds, at, ease = EASE.in_out) {
  *   her        the player's person (person.mjs): `entity`, `updateState()`
  *   travel     `(map) => Promise<boolean>`: loads a map, the way the game's own doors do
  *   zoom       `() => number`: the camera's zoom when a scene gives it back
- * Returns `{scenes, playing, holdsCamera, holdsControls, tap(), pick(i), skip(), list()}`.
+ * Returns `{scenes, playing, holdsCamera, holdsControls, tap(), pick(i), skip(), list(), on(event, fn)}`: `on` hears the
+ * game's own events a scene names (`{event: name, data}`), each once the scene has ended, with `{scene, data}`.
  */
 export function sceneStage({ engine, folk, her, travel, zoom = () => 1, ui = engine.ui, camera = engine.basement.camera }) {
     const scenes = engine.scenes, assets = engine.directory.assets;
     const borrowed = new Map(), brought = new Set();   // cast id → actor the scene holds; ids the scene brought onto the map
     let tapped = false, skipArmed = 0, hidden = false, line = null;
+    const told = [], listeners = new Map();   // the events the scene names, told once it ends; who hears them
     const blank = () => ({ show: false, black: 0, bars: false, memory: 0, scrim: false, skip_text: 'SKIP', skip_armed: false,
         line: { show: false, narr: false, done: false, name: '', text: '', colour: '#e8c27a', initial: '', mood: '', side: 'right' },
         choices: [], choice_left: 0, choice_timer: false,
@@ -123,7 +125,8 @@ export function sceneStage({ engine, folk, her, travel, zoom = () => 1, ui = eng
     /** A line typed out: a tap fills it in, the next tap (or its reading time, with `auto`) moves on. */
     function say(id, text, { mood = null, auto = false, side = null, instant = false } = {}) {
         if (instant) { set('line.show', false); return DONE; }
-        const S = speaker(id), words = String(text);
+        // `{flag:name}` in a line reads that story flag (Grum's "Your record: Wave {flag:gauntlet.best}.")
+        const S = speaker(id), words = String(text).replace(/\{flag:([a-z0-9_.:-]+)\}/g, (_, name) => String(scenes.flags.get(name, '')));
         const moodNow = id !== null && folk.cast[id] ? (mood ?? folk.moodOf(words, id)) : '';
         if (id !== null && borrowed.get(id)) { try { borrowed.get(id).setExpression(moodNow); } catch { /* a mood the faces lack */ } }
         const leftSide = side ?? (id === '949' || id === playerId() ? 'left' : 'right');
@@ -275,6 +278,8 @@ export function sceneStage({ engine, folk, her, travel, zoom = () => 1, ui = eng
             travelling = ready.catch(() => {});
             return { done: () => over, must_wait: true };
         },
+        /** `{event: name, data}`: tells the game `name` (its `on`) once the scene has ended: a talk that opens a menu or starts a fight. */
+        event(step) { told.push({ name: step.event, data: step.data ?? null }); },
         /** `{choose: [...], timer, default}` (the player's choose step): options on the right, picked with a tap; `timer` seconds picks `default`. */
         choose(step) {
             set('choices', step.choose.map((text, index) => ({ text, index, key: String(index + 1) })));
@@ -321,6 +326,7 @@ export function sceneStage({ engine, folk, her, travel, zoom = () => 1, ui = eng
     });
 
     scenes.on('started', () => {
+        told.length = 0;
         view = blank(); view.show = true; ui.setValue('scene', view);
         tapped = false; skipArmed = 0;
         travelling = null;
@@ -338,8 +344,12 @@ export function sceneStage({ engine, folk, her, travel, zoom = () => 1, ui = eng
     };
     // A scene that ends leaves her where it took her; one that is stopped part way takes her back to where it began.
     let home = null, travelling = null;
-    scenes.on('ended', wrapUp);
+    scenes.on('ended', ({ id }) => {
+        wrapUp();
+        for (const { name, data } of told.splice(0)) for (const fn of [...(listeners.get(name) ?? [])]) fn({ scene: id, data });
+    });
     scenes.on('stopped', () => {
+        told.length = 0;
         wrapUp();
         const back = home; home = null;
         // A map the scene was still loading lands first, then she goes back.
@@ -378,6 +388,7 @@ export function sceneStage({ engine, folk, her, travel, zoom = () => 1, ui = eng
         pick(i) { if (picked === null) picked = i; },
         skip() { return scenes.skip(); },
         list: () => scenes.list(),
+        on(name, fn) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(fn); return () => listeners.get(name).delete(fn); },
         get line() { return line; }
     };
 }

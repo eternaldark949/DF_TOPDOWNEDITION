@@ -508,7 +508,7 @@ test('every menu fits the visible box on a phone with its browser bars showing',
     const dir = mkdtempSync(join(tmpdir(), 'preview-')), out = join(dir, 'preview.html');
     execFileSync(process.execPath, [join(root, 'tools/build-preview.mjs'), '--check', '--out', out]);
     const browser = await chromium.launch();
-    const EXITS = { main: 'exit', 'main.story': 'story_back', pause: 'quit', 'pause.settings': 'back', 'pause.saves': 'back', 'pause.save': 'back', 'pause.inventory': 'back' };
+    const EXITS = { main: 'exit', 'main.story': 'story_back', pause: 'quit', 'pause.settings': 'back', 'pause.saves': 'back', 'pause.save': 'back', 'pause.inventory': 'back', gauntlet: 'close' };
     try {
         for (const [width, height, visible] of [[390, 844, 664], [844, 390, 300], [900, 415, 415]]) {
             const page = await browser.newPage({ viewport: { width, height }, isMobile: true, hasTouch: true });
@@ -683,4 +683,80 @@ test('the HUD profiler folds, drags and stays reachable after a reload and a res
         assert.equal(await page.evaluate(() => preview.basement.profiler.enabled), false);
         assert.deepEqual(errors, []);
     } finally { await browser.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('Zib keeps its header in view and the final fare reachable in a long list', { skip: !chromium, timeout: 90000 }, async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ hasTouch: true });
+        await page.route('http://localhost/zib?nomenu', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.goto('http://localhost/zib?nomenu#sdc');
+        await page.waitForFunction(() => window.preview?.active_level?.level_id === 'sdc');
+        await page.evaluate(() => {
+            const ui = preview.ui;
+            for (const id of [...ui.stack].reverse()) if (id !== 'hud') ui.close(id);
+            ui.open('phone');
+            ui.open('phone.zib');
+            const rides = ui.getValue('rides');
+            ui.setValue('rides', { ...rides, stops: Array.from({ length: 70 }, (_, i) => ({
+                id: 'stop' + i, label: 'Destination ' + i + ' with a very long name', cost: '1234 PP'
+            })) });
+        });
+        for (const [width, height] of [[844, 300], [320, 540]]) {
+            await page.setViewportSize({ width, height });
+            await page.waitForTimeout(600);
+            const result = await page.locator('.zb-stops').evaluate(list => {
+                const header = document.querySelector('.zb-head');
+                list.scrollTop = 0;
+                const top = header.getBoundingClientRect().top;
+                list.scrollTop = list.scrollHeight;
+                const box = list.lastElementChild.getBoundingClientRect();
+                return list.scrollTop > 0 && list.scrollWidth <= list.clientWidth + 1 &&
+                    box.bottom <= list.getBoundingClientRect().bottom + 1 && box.top >= list.getBoundingClientRect().top &&
+                    top >= 0 && header.getBoundingClientRect().top === top;
+            });
+            assert.ok(result, width + ' × ' + height);
+        }
+    } finally { await browser.close(); }
+});
+
+test('Grum\'s talk opens his menu, an arena\'s waves start with their readout, and its way out lands her by him', { skip: !chromium, timeout: 150000 }, async () => {
+    const browser = await chromium.launch(), errors = [];
+    try {
+        const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+        page.on('pageerror', e => errors.push(e.message));
+        await page.route('http://localhost/gauntlet?nomenu', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.goto('http://localhost/gauntlet?nomenu#sdc');
+        await page.waitForFunction(() => window.preview?.running && preview.active_level?.level_id === 'sdc', null, { timeout: 60000 });
+        const her = () => page.evaluate(() => [...preview.basement.elements.getEntities({ kind: 'character' })[0].position]);
+        // Grum stands by the Scrapyard all day; his talk (scenes:grum_talk) ends on a choice, and Gauntlet opens his menu once it is over
+        await page.waitForFunction(() => !!previewPeople.find('grum_north'), null, { timeout: 10000 });   // (placed on the city's first step)
+        await page.evaluate(() => previewScenes.scenes.play('scenes:grum_talk', { data: { with: 'grum_north' } }));
+        await page.waitForFunction(() => { previewScenes.tap(); return preview.ui.getValue('scene.choices')?.length === 3; }, null, { polling: 250, timeout: 30000 });
+        assert.deepEqual(await page.evaluate(() => preview.ui.getValue('scene.choices').map(c => c.text)), ['Gauntlet', 'Boss replay', 'Leave']);
+        await page.evaluate(() => previewScenes.pick(0));
+        await page.waitForFunction(() => preview.ui.isOpen('gauntlet') && !preview.ui.isOpen('scene'), null, { timeout: 10000 });
+        await page.waitForTimeout(400);
+        const cards = await page.evaluate(() => [...document.querySelectorAll('[data-ui="gauntlet"] .gt-arena')].map(el => [el.querySelector('.gt-name').textContent, el.classList.contains('is-inactive')]));
+        assert.deepEqual(cards, [['The House of Death', false], ['The Demoness Palace', false], ['🔒 Sealed', true], ['🔒 Sealed', true]]);
+        assert.equal(await page.evaluate(() => preview.paused), true, 'his menu holds the game');
+        // The House of Death: she arrives, the first wave comes in after its countdown and the readout counts it
+        await page.locator('[data-ui="gauntlet"] .gt-arena').first().click();
+        await page.waitForFunction(() => preview.active_level?.level_id === 'house_of_death' && previewWaves.active && !preview.paused, null, { timeout: 60000 });
+        await page.waitForFunction(() => previewWaves.wave === 1 && previewWaves.remaining === 6, null, { timeout: 20000 });
+        await page.waitForFunction(() => { const el = document.querySelector('.wave-hud'); return el && !el.hidden && /Wave 1/i.test(el.textContent) && /6 left/i.test(el.textContent); }, null, { timeout: 5000 });
+        assert.ok(await page.evaluate(() => preview.scenes.flags.get('gauntlet.best.house_of_death') === 1), 'her best wave is kept');
+        // A save in the middle of the wave and a load put the run back as it was
+        const saved = await page.evaluate(() => JSON.stringify(previewWaves.state()));
+        assert.equal(JSON.parse(saved).run.members.length, 6);
+        // Out through the house's exit: the run ends and she comes out beside Grum
+        await page.evaluate(() => { const e = preview.basement.elements.getEntities({ kind: 'character' })[0]; preview.basement.physics.updateBody(e, { position: [900, 1485] }); });
+        await page.waitForTimeout(300);
+        await page.keyboard.press('e');
+        await page.waitForFunction(() => preview.active_level?.level_id === 'sdc' && !previewFlow.busy, null, { timeout: 60000 });
+        const at = await her();
+        assert.ok(Math.hypot(at[0] - 30660, at[1] - 26960) < 40, `beside Grum (${at})`);
+        assert.equal(await page.evaluate(() => previewWaves.active), false, 'leaving ended the run');
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
 });

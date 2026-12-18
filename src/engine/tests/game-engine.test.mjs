@@ -197,6 +197,25 @@ test('a traveller arriving in a streamed map stands at the exit leading back, ho
     e.dispose();
 });
 
+test('an exit that names where it arrives lands the traveller there, on a map with no way back', async () => {
+    const { mapLevel } = await import('../lobby/runtime/map-level.mjs');
+    const { travelSystem } = await import('../lobby/runtime/travel-system.mjs');
+    const maps = {
+        arena: { map_id: 'arena', size: [400, 300], spawn: [200, 150], triggers: [{ x: 360, y: 100, w: 40, h: 100, role: 'exit', data: { target: 'city', arrive: [4800, 2100, 0] } }] },
+        city: { map_id: 'city', size: [6000, 6000], regions: { size: 512 }, spawn: [300, 300] }
+    };
+    class Place extends mapLevel { mapDefinition() { return { definition: maps[this.level_id] }; } }
+    const e = runtime(); e.registerLevel('arena', Place).registerLevel('city', Place);
+    let walker; e.registerSystem('party', { attach(c) { walker = c.createEntity({ kind: 'character', position: [200, 150], collision_shape: { shape_type: 'circle', radius: 8 } }, { lifetime: 'session' }); } });
+    const travel = new travelSystem({ get_travellers: () => [walker] }); e.registerSystem('travel', travel);
+    await e.loadLevel('arena'); e.start(); e.basement.physics.updateBody(walker, { position: [380, 150] }); e.updateState();
+    assert.deepEqual(travel.exit.arrive, { position: [4800, 2100], rotation: 0 });
+    await travel.travel(); assert.equal(e.active_level.level_id, 'city');
+    assert.deepEqual(walker.position.map(Math.round), [4800, 2100], 'at the exit\'s arrival, not the spawn');
+    assert.equal(walker.rotation, 0);
+    e.dispose();
+});
+
 test('a map level whose switches turn the light grid on bakes it on entry and re-bakes round a glowing mover after physics', async () => {
     const { mapLevel } = await import('../lobby/runtime/map-level.mjs');
     const glow = { library_id: 'glow', resources: { underglow: { kind: 'drawing', steps: [{ shape: 'ellipse', radius_x: 20, radius_y: 10, fill: '#33ccff', emits: { reach: 80 } }] } } };
