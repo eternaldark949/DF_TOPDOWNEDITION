@@ -499,6 +499,8 @@ ui.on('set', ({ path, value }) => settings.apply(path, value));
 | `ui.on(event, fn)` | The game's own events (`{event: "save"}`) and `open`, `close`, `focus`, `click`, `change`, `set` |
 | `ui.addFonts(...fonts)` | Loads fonts (`fontsOf(registry)`) |
 | `ui.addStyles(...styles)` | Adds CSS that several screens share (`screenStylesOf(registry)`), after every screen's own |
+| Item field `reorder` | A filled list whose entries are dragged into order by a handle inside each; `on_change` gets the ids in their new order |
+| Item `class` read live | `"pill type-{item.category}"`: a class may read a value like text does |
 | Item field `steady` | A top-level item that stays put, scroll and all, when one call closes a screen and opens another holding the same id: a shared sidebar holds still while the middle fades |
 | `ui.setGrain({ amount, size, fps } \| null)` | Film grain laid over the game by the browser, under the screens, at no cost to the frame (`filmGrainOf(registry)`); null takes it away |
 

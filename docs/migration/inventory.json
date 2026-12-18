@@ -1017,9 +1017,9 @@
  {
   "file": "classic/ui/inventory-augments.js",
   "area": "ui",
-  "status": "game_logic",
-  "target": "UI layer (needs a Basement UI/HUD service)",
-  "note": ""
+  "status": "partly",
+  "target": "pause.inventory in screens.json, tools/preview/menu.mjs and the UI list's reorder (engine/basement/ui/reorder.mjs)",
+  "note": "The inventory's pills run on the engine: a heading per shelf, a colour per kind, EQUIPPED, QTY, the gold diamond's action (equip, unequip, consume) and drag to reorder, kept in saves. Still to port: DROP and INSPECT, Alt+Up and Alt+Down to move a pill, the Equipped screen, cosmetics and registry entries in the list, and the augments."
  },
  {
   "file": "classic/gameplay/abilities/legacy-ability-launch.js",

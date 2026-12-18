@@ -86,7 +86,7 @@ function readPosition(position, where) {
     if (position.offset !== undefined && !(Array.isArray(position.offset) && position.offset.length === 2 && position.offset.every(Number.isFinite))) fail(where, 'offset is [x, y] in pixels');
     for (const k of Object.keys(position)) if (!['anchor', 'offset'].includes(k)) fail(where, `unknown position field ${k}`);
 }
-const ITEM_FIELDS = ['id', 'type', 'text', 'value', 'value_text', 'position', 'style', 'class', 'states', 'animations', 'enabled', 'visible', 'focusable', 'active', 'items', 'layout', 'from', 'template', 'empty', 'min', 'max', 'step', 'choices', 'src', 'placeholder', 'on_text', 'off_text', 'drag_handle', 'steady', ...EVENTS];
+const ITEM_FIELDS = ['id', 'type', 'text', 'value', 'value_text', 'position', 'style', 'class', 'states', 'animations', 'enabled', 'visible', 'focusable', 'active', 'items', 'layout', 'from', 'template', 'empty', 'min', 'max', 'step', 'choices', 'src', 'placeholder', 'on_text', 'off_text', 'drag_handle', 'steady', 'reorder', ...EVENTS];
 const TEMPLATE_FIELDS = ITEM_FIELDS.filter(k => !['id', 'from', 'template', 'empty', 'steady'].includes(k));
 function readItem(item, where, ids, template = false) {
     if (!plain(item)) fail(where, 'an item is an object');
@@ -118,6 +118,10 @@ function readItem(item, where, ids, template = false) {
         if (!text(item.from) || !plain(item.template)) fail(where, 'a filled list has from ("{value}" naming a list) and a template item');
         readItem(item.template, `${where}.template`, ids, true);
         if (item.empty !== undefined && !text(item.empty)) fail(where, 'empty is the text shown when the list has nothing');
+    }
+    if (item.reorder !== undefined) {
+        const holds = (def, id) => def.id === id || (def.items ?? []).some(child => holds(child, id));
+        if (!text(item.reorder) || item.from === undefined || !holds({ items: [item.template] }, item.reorder)) fail(where, 'reorder names an item inside a filled list\'s template (the handle an entry is dragged by)');
     }
     if (item.type === 'slider' && item.choices === undefined && (item.min === undefined || item.max === undefined)) fail(where, 'a slider has min and max, or choices');
 }

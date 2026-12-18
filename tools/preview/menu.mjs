@@ -1,6 +1,6 @@
 // The freelancer menu's frame as the preview runs it (src/game/data/libraries/freelancer-menu.json): the pages that carry
 // its sidebar (pause.map, pause.inventory, pause.team), the small screen's sidebars behind classic's diamond handles, and
-// the inventory page's Filter (classic's: one shelf at a time while it is ON, everything while it is OFF).
+// the inventory page's Filter (classic's: one shelf at a time while it is ON, everything while it is OFF) and its pills.
 
 /** Keeps a filled list the same list while the same entries are in it, so the page does not rebuild it every poll. */
 function steadyList() {
@@ -34,14 +34,46 @@ export function mountMenu({ engine, screens }) {
     ui.provide('inventory_filter', () => ({ on: pick.on, ...Object.fromEntries(shelves.map(s => [s.filter, s.filter === pick.shelf])) }));
     ui.on('inventory_filter', ({ data }) => { if (shelves.some(s => s.filter === data?.id)) pick.shelf = data.id; });
     ui.on('inventory_filter_all', () => { pick.on = !pick.on; });
-    const listed = steadyList();
+    // Classic's pills: the page lists what she carries under a heading per shelf ("Weapons · 2"), each pill in the order
+    // the player dragged it to (kept in saves, as classic's entryOrder was). The gold diamond at a pill's end opens its
+    // actions (one pill open at a time); the same diamond is the handle a pill is dragged by.
+    let order = [], open = null;
+    const rank = list => { const at = new Map(order.map((id, i) => [id, i])); return list.map((item, i) => ({ item, i, r: at.get(item.id) ?? Infinity })).sort((a, b) => a.r - b.r || a.i - b.i).map(x => x.item); };
+    // A section put in order takes the place of the earliest of its pills in the kept order, so the others keep theirs.
+    const keep = section => {
+        const rest = order.filter(id => !section.includes(id)), first = order.findIndex(id => section.includes(id));
+        const at = first < 0 ? rest.length : order.slice(0, first).filter(id => !section.includes(id)).length;
+        order = [...rest.slice(0, at), ...section, ...rest.slice(at)];
+    };
+    const actionOf = item => item.slot_item ? (item.equipped ? 'UNEQUIP' : 'EQUIP') : 'CONSUME';
+    const sections = steadyList(), pills = new Map();
+    const pillsOf = id => { if (!pills.has(id)) pills.set(id, steadyList()); return pills.get(id); };
     ui.provide('inventory', () => {
         const carried = ui.getValue('player.items') ?? [], shelf = shelves.find(s => s.filter === pick.shelf);
-        const shown = pick.on && shelf ? carried.filter(item => shelf.categories.includes(item.category)) : carried;
+        if (open && !carried.some(item => item.id === open && item.usable)) open = null;
+        const row = item => ({ ...item, open: item.id === open, action: actionOf(item), can_equip: item.usable && item.slot_item, can_consume: item.usable && !item.slot_item });
+        const groups = shelves.map(s => ({ id: s.filter, label: s.label, items: carried.filter(item => s.categories.includes(item.category)) }));
+        const shelved = new Set(shelves.flatMap(s => s.categories));
+        groups.push({ id: 'other', label: 'Other', items: carried.filter(item => !shelved.has(item.category)) });   // a kind no shelf names still shows
+        const shown = groups.filter(g => g.items.length && (!pick.on || !shelf || g.id === shelf.filter));
         return {
-            items: listed(shown.map(item => ({ ...item }))), is_empty: !shown.length,
-            empty: pick.on && shelf ? `No ${shelf.label.toLowerCase()} owned` : 'Nothing carried'
+            sections: sections(shown.map(g => ({ id: g.id, label: g.label, count: g.items.length, items: pillsOf(g.id)(rank(g.items).map(row)) }))),
+            is_empty: !shown.length,
+            empty: pick.on && shelf ? `No owned ${shelf.label.toLowerCase()}` : 'Nothing carried'
         };
+    });
+    ui.on('inventory_node', ({ data }) => {
+        const item = (ui.getValue('player.items') ?? []).find(entry => entry.id === data?.id);
+        if (item?.usable) open = open === item.id ? null : item.id;
+    });
+    ui.on('use_item', () => { open = null; });
+    ui.on('inventory_order', ({ value }) => { if (Array.isArray(value)) keep(value.map(String)); });
+    ui.on('close', ({ screen }) => { if (screen === 'pause.inventory') open = null; });
+    engine.saves?.section('inventory.order', {
+        capture: () => [...order],
+        check: state => { if (!Array.isArray(state) || !state.every(id => typeof id === 'string')) throw new TypeError('inventory.order is a list of item ids'); },
+        restore: state => { order = [...state]; open = null; },
+        reset: () => { order = []; open = null; }
     });
 
     return { get open() { return panels.nav || panels.filters; }, close() { panels.nav = panels.filters = false; } };
