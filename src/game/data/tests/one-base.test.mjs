@@ -62,7 +62,11 @@ test('no library names one id twice (JSON keeps the last silently, and edits to 
 });
 
 test('every enemy of a brain but one extends another of that brain', () => {
-    const enemies = [...records()].filter(([, r, section]) => section === 'resources' && (r.kind === 'enemy' || r.extends));
+    // (an enemy: a resource of kind enemy, or one extending an enemy; a screen or anything else that extends is not)
+    const resources = new Map([...records()].filter(([, , section]) => section === 'resources'));
+    const parentOf = (id, r) => r.extends.includes(':') ? r.extends : `${id.split(':')[0]}:${r.extends}`;
+    const isEnemy = id => { const r = resources.get(id); return !!r && (r.kind === 'enemy' || !!r.extends && isEnemy(parentOf(id, r))); };
+    const enemies = [...resources].filter(([id]) => isEnemy(id));
     const byId = new Map(enemies), brainOf = id => { const r = byId.get(id); return r.brain ?? brainOf(r.extends.includes(':') ? r.extends : `${id.split(':')[0]}:${r.extends}`); };
     const bases = new Map();
     for (const [id, record] of enemies) {

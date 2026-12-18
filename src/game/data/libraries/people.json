@@ -320,6 +320,8 @@
      "name": "Concierge Lux",
      "colour": "#cccccc",
      "temperament": "smile",
+     "talk": true,
+     "opens": "store",
      "body": "engine:body_androgynous",
      "build": "engine:build_slim",
      "skin": "#c9a24a",

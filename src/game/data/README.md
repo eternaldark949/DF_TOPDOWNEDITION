@@ -549,11 +549,27 @@ are the source; edit them, not the classic data.
   `headlight` 100, `underglow` 150 PP, classic's), and the swatches offered: `paints` (classic's; a car's own brand colours, from
   `traffic:car_brands`, are offered before them), `headlights`, and `underglows` (`null` is none); `car_prices`, the showroom's cars by
   model id (classic's prices: Lady 15000, Zenxera 3000, 4500, 6000, Gelfash 1200, 1800, 2500 PP), and `sell_rate` 0.4 (classic's: a car
-  sells back for that share of its price).
+  sells back for that share of its price). `enni_cole` (`kind: store`, read by `src/game/mechanics/store.mjs`) is Enni Cole's
+  store: `name`, `screen` (`store` in screens.json, which extends `car_shop` for its look), and `departments`, each `{id, name, hint?,
+  offers}`, an offer `{object, name, price}`: the furniture record sold and its PP (Living: the patio sofa 600, sage loveseat 800,
+  velvet sofa 1200, cream sofa 1400, velvet settee 1600, channel couch 2400; Sleep: the nightstand 300, the beds 2000 to 2800). The
+  prices are new (classic's Enni Cole sold nothing). What she buys is kept as a count per object, saved as `home.furniture`.
+- `libraries/furniture.json`: furniture as data, each piece layers at their real heights recoloured by its look values. The couches
+  (`velvet_sofa`, `velvet_settee`, `cream_sofa`, `channel_couch`, `sage_loveseat`, `patio_sofa`, `crescent_sofa`, the upgrades of the
+  classic sofas) and Moon City's own pieces (`moon_city_*`, `champagne_table`); `bed`, the apartment's queen bed after classic's
+  (a blush channel-tufted headboard with gold studs, a wine duvet quilted in a diamond stitch, the sheet folded back, euro shams,
+  pillows and a lumbar, a knit throw at the foot), its colourways `bed_noir`, `bed_ivory` and `bed_sage` (each `extends` it with its
+  look values `main`, `frame`, `duvet`, `sheet`, `pillow`, `accent`, `throw`, `trim`, `leg` and its own side materials), and
+  `nightstand` (walnut, a pleated lamp shade, a book, a bud vase). The beds and the nightstand are written by `furniture_bed.py`
+  (kept with the project's tools): a walled layer keeps only its body's outline, its details lying flat on its top in a layer with no
+  walls (walls cost a frame's time for every outline in their layer), and is `cover: false`, so a room's lamps light it as they
+  light the floor. They are placed in the interiors by `place_furniture.py` (placements `furn_*`: the apartment, Enni Cole's
+  furniture floor, the Double Nights lobby, the penthouse suite, Cozy Cafe), which hangs the nearest lamp over each couch (`height`
+  75), as a couch's back keeps the night unless a lamp stands over it.
 - `libraries/people.json`: the game's named people, read by `src/game/mechanics/people.mjs`. `cast` (`kind: cast`): each person by id
   (snake_case of their classic name; ids are kept in saves and scenes, never rename one): `name`, `colour` (classic's speaker colour),
   `temperament` (the mood a line falls back on, classic's CHARACTER_TEMPERAMENT, else `neutral`), `talk` (true for classic's talkers:
-  Anavia, Mirabel, Barista Ren, the Bartender, Dr. Yin, and Torque), `opens` (a talker's screen, opened when she talks to them: Torque's `car_shop`, Barista Ren's `amber.offer`), then either `crew` (a crew member, dressed from `crew:crew`) or a body: `body`
+  Anavia, Mirabel, Barista Ren, the Bartender, Dr. Yin, and Torque), `opens` (a talker's screen, opened when she talks to them: Torque's `car_shop`, Barista Ren's `amber.offer`, Concierge Lux's `store`), then either `crew` (a crew member, dressed from `crew:crew`) or a body: `body`
   (`engine:body_female`, `_male` or `_androgynous`), `build`, `skin` and `wear` (wardrobe garments with values, converted from classic's
   cast.json appearances; an android's `skin` is its finish's colour and it carries `android: true`). `expressions` (`kind: expressions`):
   `moods`, classic's 13 faces plus `neutral` (`brow {lift, tilt, arch, raise}`, `lids {top, bottom}`, `gaze {x, y}`,

@@ -1,6 +1,6 @@
 {
  "library_id": "shops",
- "description": "The city's shops as data. `torque_auto` is Torque Auto (classic's auto shop, engine/shops-menus.js and the auto_shop table of its GAME_DB): what a change to a car's paint, headlights or underglow costs, the swatches offered, the cars it sells (`car_prices`, PP per model of `traffic:car_brands`: classic's prices) and `sell_rate`, the share of the price paid back for a car sold. Read by src/game/mechanics/car-shop.mjs; Torque at the counter opens it (people.json `opens`).",
+ "description": "The city's shops as data. `torque_auto` is Torque Auto (classic's auto shop, engine/shops-menus.js and the auto_shop table of its GAME_DB): what a change to a car's paint, headlights or underglow costs, the swatches offered, the cars it sells (`car_prices`, PP per model of `traffic:car_brands`: classic's prices) and `sell_rate`, the share of the price paid back for a car sold. Read by src/game/mechanics/car-shop.mjs; Torque at the counter opens it (people.json `opens`). `enni_cole` is Enni Cole's store (a `store` record, src/game/mechanics/store.mjs): its departments (`id`, `name`, an optional `hint`) each list `offers`, `{object, name, price}`, the catalog record sold (furniture.json) and its PP; Concierge Lux opens it. Its prices are new, not classic's (classic's Enni Cole sold nothing).",
  "resources": {
   "torque_auto": {
    "kind": "car_shop",
@@ -66,6 +66,82 @@
     "luxure_bastion": 8500,
     "luxure_vandal": 9000
    }
+  },
+  "enni_cole": {
+   "kind": "store",
+   "name": "Enni Cole",
+   "screen": "store",
+   "departments": [
+    {
+     "id": "living",
+     "name": "Living",
+     "hint": "Sofas and settees from the furniture floor. What you buy is kept for your home.",
+     "offers": [
+      {
+       "object": "furniture:patio_sofa",
+       "name": "Patio Sofa",
+       "price": 600
+      },
+      {
+       "object": "furniture:sage_loveseat",
+       "name": "Sage Loveseat",
+       "price": 800
+      },
+      {
+       "object": "furniture:velvet_sofa",
+       "name": "Velvet Sofa",
+       "price": 1200
+      },
+      {
+       "object": "furniture:cream_sofa",
+       "name": "Cream Sofa",
+       "price": 1400
+      },
+      {
+       "object": "furniture:velvet_settee",
+       "name": "Velvet Settee",
+       "price": 1600
+      },
+      {
+       "object": "furniture:channel_couch",
+       "name": "Channel Couch",
+       "price": 2400
+      }
+     ]
+    },
+    {
+     "id": "sleep",
+     "name": "Sleep",
+     "hint": "Beds made up in four colourways, and a nightstand. What you buy is kept for your home.",
+     "offers": [
+      {
+       "object": "furniture:nightstand",
+       "name": "Nightstand",
+       "price": 300
+      },
+      {
+       "object": "furniture:bed",
+       "name": "Blush Bed",
+       "price": 2000
+      },
+      {
+       "object": "furniture:bed_ivory",
+       "name": "Ivory Bed",
+       "price": 2200
+      },
+      {
+       "object": "furniture:bed_sage",
+       "name": "Sage Bed",
+       "price": 2200
+      },
+      {
+       "object": "furniture:bed_noir",
+       "name": "Noir Bed",
+       "price": 2800
+      }
+     ]
+    }
+   ]
   }
  }
 }
