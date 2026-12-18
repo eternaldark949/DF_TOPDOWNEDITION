@@ -36,6 +36,7 @@ import { carMe } from '../../src/game/mechanics/car-me.mjs';
 import { carPicture } from './car-picture.mjs';
 import { deliveries } from '../../src/game/mechanics/deliveries.mjs';
 import { tyreSpray } from '../../src/game/mechanics/spray.mjs';
+import { carWheels } from '../../src/game/mechanics/wheels.mjs';
 import { previewCrew } from './crew.mjs';
 import { dancing, danceFloor } from '../../src/game/mechanics/dancing.mjs';
 import { people } from '../../src/game/mechanics/people.mjs';
@@ -231,6 +232,8 @@ export async function bootPreview({ libraries, hud }) {
     globalThis.previewDriving = drive;
     // On a wet road every moving car's rear tyres throw spray, drawn under the cars (spray.mjs).
     globalThis.previewSpray = tyreSpray({ engine });
+    // The wheels each car steers with turn with its steering, and a sliding car smokes from its driven wheels (wheels.mjs).
+    globalThis.previewWheels = carWheels({ engine });
     // A crash shakes the view (unless motion is reduced) and buzzes the pad or the phone, as classic's crunch did.
     const crashBuzz = impactHaptics(controls.gamepad);
     drive.on('crash', ({ shake }) => { if (!motion.matches) camera.shake({ amplitude: shake, duration: .25 }); crashBuzz(60 + shake * 10, Math.min(1, shake / 12)); });
