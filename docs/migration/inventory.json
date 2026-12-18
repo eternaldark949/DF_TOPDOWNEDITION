@@ -1544,7 +1544,7 @@
   "area": "runtime",
   "status": "partly",
   "target": "src/game/mechanics/game-flow.mjs and the screens main / main.story",
-  "note": "The title's story list and New Game into her apartment run on the engine. Still to port: tap to begin (fullscreen, sound), the loading screen and the prologue (with story and audio), the freelancer navs."
+  "note": "The title's story list and New Game into her apartment run on the engine. Still to port: tap to begin (fullscreen, sound), the loading screen and the prologue (with story and audio), the freelancer nav's other pages (its frame, Team, Inventory and Map run on the engine: freelancer-menu.json)."
  },
  {
   "file": "classic/ui/phone.js",

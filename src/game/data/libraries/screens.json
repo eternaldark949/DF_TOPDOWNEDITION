@@ -1343,55 +1343,44 @@
    "name": "pause.team",
    "modal": true,
    "controls": "menu",
-   "class": "pm-page",
-   "layout": {
-    "kind": "list",
-    "direction": "row",
-    "justify": "end"
-   },
+   "layer": 3,
+   "class": "fl-page",
    "transition": {
     "in": {
-     "kind": "slide",
-     "from": "right",
-     "seconds": 0.3
+     "kind": "fade",
+     "seconds": 0.26
     },
     "out": {
      "kind": "fade",
-     "seconds": 0.15
+     "seconds": 0.2
     }
    },
+   "css": [
+    "\n.ui-root [data-ui=\"pause.team\"] .crew-who { display: flex; align-items: center; flex: 1; min-height: 40px; padding: 0 12px; background: linear-gradient(90deg, rgba(20,6,26,.55), transparent); border-left: 2px solid var(--lavender); font: 500 calc(.72rem - 2px) var(--font-ui); letter-spacing: 2px; color: #e6dff0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.ui-root [data-ui=\"pause.team\"] .crew-toggle { flex: none; min-width: 92px; display: flex; align-items: center; justify-content: center; background: none !important; border: 1px solid rgba(185,174,196,.25); border-radius: 0; font: 600 calc(.62rem - 2px) var(--font-ui); letter-spacing: 2px; color: rgba(185,174,196,.85); padding: 0 12px; }\n.ui-root [data-ui=\"pause.team\"] .crew-toggle.is-focus { color: #fff; border-color: var(--lavender); }\n.ui-root [data-ui=\"pause.team\"] .crew-toggle.is-active { color: var(--lavender); border-color: rgba(202,176,250,.6); }"
+   ],
    "items": [
     {
-     "id": "panel",
+     "id": "centre",
      "type": "panel",
-     "class": "pm-page-panel",
-     "layout": {
-      "kind": "list",
-      "align": "stretch"
-     },
+     "class": "fl-centre",
      "items": [
       {
-       "id": "title",
+       "id": "team_title",
        "type": "label",
-       "class": "pm-title",
-       "text": "Paused"
+       "class": "fl-title",
+       "text": "Team"
+      },
+      {
+       "id": "crew_label",
+       "type": "label",
+       "class": "fl-note",
+       "text": "Crew"
       },
       {
        "id": "body",
-       "type": "list",
-       "class": "pm-page-body",
-       "layout": {
-        "kind": "list",
-        "spacing": 6,
-        "align": "stretch"
-       },
+       "type": "panel",
+       "class": "fl-body",
        "items": [
-        {
-         "id": "crew_label",
-         "type": "label",
-         "class": "set-section",
-         "text": "Crew"
-        },
         {
          "id": "members",
          "type": "list",
@@ -1442,21 +1431,18 @@
          }
         }
        ]
-      },
-      {
-       "id": "back",
-       "type": "button",
-       "class": "set-back",
-       "text": "Back",
-       "on_click": {
-        "back": true
-       }
       }
      ]
+    },
+    {
+     "use": "freelancer_menu:sidebar"
+    },
+    {
+     "use": "freelancer_menu:back"
+    },
+    {
+     "use": "freelancer_menu:handle_left"
     }
-   ],
-   "css": [
-    "\n.ui-root [data-ui=\"pause.team\"] .crew-who { display: flex; align-items: center; flex: 1; min-height: 40px; padding: 0 12px; background: linear-gradient(90deg, rgba(20,6,26,.55), transparent); border-left: 2px solid var(--lavender); font: 500 calc(.72rem - 2px) var(--font-ui); letter-spacing: 2px; color: #e6dff0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.ui-root [data-ui=\"pause.team\"] .crew-toggle { flex: none; min-width: 92px; display: flex; align-items: center; justify-content: center; background: none !important; border: 1px solid rgba(185,174,196,.25); border-radius: 0; font: 600 calc(.62rem - 2px) var(--font-ui); letter-spacing: 2px; color: rgba(185,174,196,.85); padding: 0 12px; }\n.ui-root [data-ui=\"pause.team\"] .crew-toggle.is-focus { color: #fff; border-color: var(--lavender); }\n.ui-root [data-ui=\"pause.team\"] .crew-toggle.is-active { color: var(--lavender); border-color: rgba(202,176,250,.6); }"
    ]
   },
   "pause_inventory": {
@@ -1464,61 +1450,49 @@
    "name": "pause.inventory",
    "modal": true,
    "controls": "menu",
+   "layer": 3,
+   "class": "fl-page",
+   "transition": {
+    "in": {
+     "kind": "fade",
+     "seconds": 0.26
+    },
+    "out": {
+     "kind": "fade",
+     "seconds": 0.2
+    }
+   },
    "css": [
-    ".ui-root { --font-script: 'Anthropology', 'Great Vibes', cursive; --font-ui: 'Montserrat', sans-serif; --font-menu: 'Feminine', 'Raleway', 'Montserrat', sans-serif;\n  --font-menu-body: 'Brooklyn', 'Raleway', 'Montserrat', sans-serif; --font-tech: 'Orbitron', sans-serif;\n  --lavender: #cab0fa; --lavender-pale: #f1e8fe; --lilac-grey: #b9aec4; --cream: #f3e4c6; --champagne: #d8c6a2; --gold: #ffc248; }",
-    "\n/* The pause menu and its pages: each is one column (a title, a body that scrolls when it runs long, a foot that stays) sized\n   from the box the UI really has. Nothing is placed by a guess at how tall another part will be. */\n.ui-root { --pm-pad: clamp(8px, 3cqh, 24px); --pm-title-font: clamp(22px, 7.5cqh, calc(3.4rem - 2px)); --pm-title-pad: min(14px, 1.3cqh); --pm-title-gap: min(26px, 2.4cqh); }\n.pm, .pm-page { padding: max(var(--pm-pad), env(safe-area-inset-top)) max(7%, env(safe-area-inset-right)) max(var(--pm-pad), env(safe-area-inset-bottom)) max(3%, env(safe-area-inset-left)); }\n.pm-right, .pm-page-panel { width: min(520px, 46cqw); max-height: 100%; min-height: 0; flex-shrink: 0; }\n.pm-title { flex: none; font-family: var(--font-script); font-size: var(--pm-title-font); line-height: 1.35; color: var(--lavender-pale); text-align: center; margin-bottom: var(--pm-title-gap); padding-bottom: var(--pm-title-pad);\n  text-shadow: 0 0 18px rgba(202,176,250,.55), 0 0 2px rgba(255,255,255,.6); border-bottom: 1px solid;\n  border-image: linear-gradient(90deg, transparent, rgba(216,198,162,.55), rgba(255,255,255,.6), rgba(216,198,162,.55), transparent) 1; }\n.pm-nav, .pm-page-body { flex: 0 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(200,180,220,.35) transparent; padding: 0 2%; }\n.pm-page { align-items: center !important; }\n/* A page covers the pause menu's column with its own; opened from the title it stands alone in the middle, under no title */\n.ui-root:is([data-ui-open~=\"pause.settings\"], [data-ui-open~=\"pause.saves\"], [data-ui-open~=\"pause.inventory\"], [data-ui-open~=\"pause.save\"], [data-ui-open~=\"pause.team\"]) .pm-right { visibility: hidden; }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page { justify-content: center !important; background: rgba(8,1,8,.86); backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page .pm-title { display: none; }\n.set-section { font: 600 calc(.6rem - 2px) var(--font-ui); letter-spacing: 4px; color: var(--champagne); text-transform: uppercase; text-align: right; margin-top: min(10px, 1cqh); }\n.ui-root .set-back { align-self: center; margin-top: min(14px, 1.3cqh); background: none !important; font: 500 calc(.8rem - 2px) var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: #888; padding: clamp(4px, 1cqh, 10px) 22px; }\n/* Back is the column's foot: it never scrolls away, however long the list */\n.ui-root .pm-page-panel > .set-back { flex: none; align-self: stretch; margin-top: min(8px, 1cqh); padding-top: clamp(6px, 1.4cqh, 12px); min-height: 40px; }\n.set-back.is-focus { color: #fff; text-shadow: 0 0 8px rgba(255,255,255,.7); }\n",
     "\n.ui-root .inv-item { text-align: left; font: 400 calc(.8rem - 2px) var(--font-ui); color: var(--cream); background: rgba(20,8,24,.6); padding: 6px 12px; border-left: 2px solid transparent; }\n.ui-root .inv-item.is-focus { border-left-color: var(--gold); color: #fff; }\n.ui-root .inv-item.is-inactive { opacity: 1; color: var(--lilac-grey); }\n.inv-items .ui-empty { font: italic 400 calc(.8rem - 2px) var(--font-ui); color: #888; text-align: center; }\n"
    ],
-   "class": "pm-page",
-   "layout": {
-    "kind": "list",
-    "direction": "row",
-    "justify": "end"
-   },
    "items": [
     {
-     "id": "panel",
+     "id": "centre",
      "type": "panel",
-     "class": "pm-page-panel",
-     "layout": {
-      "kind": "list",
-      "align": "stretch"
-     },
+     "class": "fl-centre",
      "items": [
       {
-       "id": "title",
+       "id": "inventory_title",
        "type": "label",
-       "class": "pm-title",
-       "text": "Paused"
+       "class": "fl-title",
+       "text": "Inventory"
+      },
+      {
+       "id": "inventory_wallet",
+       "type": "label",
+       "class": "fl-note",
+       "text": "Personics · {player.pp} PP"
       },
       {
        "id": "body",
-       "type": "list",
-       "class": "pm-page-body",
-       "layout": {
-        "kind": "list",
-        "spacing": 10,
-        "align": "stretch"
-       },
+       "type": "panel",
+       "class": "fl-body",
        "items": [
-        {
-         "id": "inventory_title",
-         "type": "label",
-         "class": "set-section",
-         "text": "Inventory"
-        },
-        {
-         "id": "inventory_wallet",
-         "type": "label",
-         "class": "set-section",
-         "text": "Personics · {player.pp} PP"
-        },
         {
          "id": "inventory_items",
          "type": "list",
          "class": "inv-items",
-         "from": "{player.items}",
-         "empty": "Nothing carried",
+         "from": "{inventory.items}",
          "layout": {
           "kind": "list",
           "spacing": 4,
@@ -1544,19 +1518,176 @@
            }
           }
          }
+        },
+        {
+         "id": "inventory_none",
+         "type": "label",
+         "class": "fl-empty",
+         "text": "{inventory.empty}",
+         "visible": "{inventory.is_empty}"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "use": "freelancer_menu:sidebar"
+    },
+    {
+     "use": "freelancer_menu:back"
+    },
+    {
+     "id": "inventory_filters",
+     "type": "panel",
+     "class": "fl-sidebar-right",
+     "active": "{menu.filters_open}",
+     "items": [
+      {
+       "id": "filter_header",
+       "type": "panel",
+       "class": "fl-filter-header",
+       "layout": {
+        "kind": "list",
+        "direction": "row",
+        "align": "centre",
+        "spacing": 15
+       },
+       "items": [
+        {
+         "id": "filter_title",
+         "type": "label",
+         "class": "fl-filter-title",
+         "text": "Filter"
+        },
+        {
+         "use": "freelancer_menu:filter_toggle",
+         "active": "{inventory_filter.on}",
+         "on_click": {
+          "event": "inventory_filter_all"
+         },
+         "focusable": true
         }
        ]
       },
       {
-       "id": "back",
-       "type": "button",
-       "class": "set-back",
-       "text": "Back",
-       "on_click": {
-        "back": true
-       }
+       "id": "filter_list",
+       "type": "panel",
+       "class": "fl-filter-list",
+       "items": [
+        {
+         "id": "filter_items",
+         "type": "panel",
+         "class": "fl-filter-item fl-plain",
+         "active": "{inventory_filter.items}",
+         "focusable": true,
+         "on_click": {
+          "event": "inventory_filter",
+          "data": {
+           "id": "items"
+          }
+         },
+         "items": [
+          {
+           "id": "name_items",
+           "type": "label",
+           "class": "fl-name",
+           "text": "Items"
+          }
+         ]
+        },
+        {
+         "id": "filter_collectibles",
+         "type": "panel",
+         "class": "fl-filter-item fl-plain",
+         "active": "{inventory_filter.collectibles}",
+         "focusable": true,
+         "on_click": {
+          "event": "inventory_filter",
+          "data": {
+           "id": "collectibles"
+          }
+         },
+         "items": [
+          {
+           "id": "name_collectibles",
+           "type": "label",
+           "class": "fl-name",
+           "text": "Collectibles"
+          }
+         ]
+        },
+        {
+         "id": "filter_weapons",
+         "type": "panel",
+         "class": "fl-filter-item fl-plain",
+         "active": "{inventory_filter.weapons}",
+         "focusable": true,
+         "on_click": {
+          "event": "inventory_filter",
+          "data": {
+           "id": "weapons"
+          }
+         },
+         "items": [
+          {
+           "id": "name_weapons",
+           "type": "label",
+           "class": "fl-name",
+           "text": "Weapons"
+          }
+         ]
+        },
+        {
+         "id": "filter_pets",
+         "type": "panel",
+         "class": "fl-filter-item fl-plain",
+         "active": "{inventory_filter.pets}",
+         "focusable": true,
+         "on_click": {
+          "event": "inventory_filter",
+          "data": {
+           "id": "pets"
+          }
+         },
+         "items": [
+          {
+           "id": "name_pets",
+           "type": "label",
+           "class": "fl-name",
+           "text": "Pets"
+          }
+         ]
+        },
+        {
+         "id": "filter_mounts",
+         "type": "panel",
+         "class": "fl-filter-item fl-plain",
+         "active": "{inventory_filter.mounts}",
+         "focusable": true,
+         "on_click": {
+          "event": "inventory_filter",
+          "data": {
+           "id": "mounts"
+          }
+         },
+         "items": [
+          {
+           "id": "name_mounts",
+           "type": "label",
+           "class": "fl-name",
+           "text": "Mounts"
+          }
+         ]
+        }
+       ]
       }
      ]
+    },
+    {
+     "use": "freelancer_menu:handle_left"
+    },
+    {
+     "use": "freelancer_menu:handle_right"
     }
    ]
   },

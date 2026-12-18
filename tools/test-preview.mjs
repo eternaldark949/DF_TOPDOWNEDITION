@@ -174,6 +174,16 @@ test('the preview boots, loads every map and travels between the apartment and t
         await until(() => previewGuidance.pin?.map === 'apt_949');
         await page.click('[data-ui-item="map_clear"]');
         await until(() => !previewGuidance.pin);
+        // The freelancer menu's shared sidebar: Inventory swaps the map's middle for the inventory's, fading, while the
+        // sidebar and Back hold still (handed over, not played again); Map swaps back.
+        await page.click('[data-ui="pause.map"] [data-ui-item="nav_inventory"]');
+        await until(() => preview.ui.isOpen('pause.inventory') && !preview.ui.isOpen('pause.map'));
+        assert.deepEqual(await page.evaluate(() => {
+            const page = document.querySelector('[data-ui="pause.inventory"]'), moving = id => page.querySelector(`[data-ui-item="${id}"]`).getAnimations().length > 0;
+            return [moving('fl_left'), moving('back'), moving('centre'), page.getAnimations().length > 0];
+        }), [false, false, true, false], 'only the middle fades');
+        await page.click('[data-ui="pause.inventory"] [data-ui-item="nav_map"]');
+        await until(() => preview.ui.isOpen('pause.map') && !preview.ui.isOpen('pause.inventory'));
         await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
         await page.locator('[data-ui-item="mini_map"] canvas').waitFor();
         await page.evaluate(() => previewGuidance.setPin('sdc', [1075, 2700], 'City waypoint'));

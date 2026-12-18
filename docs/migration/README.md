@@ -283,7 +283,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/engine/apartment-rooms.js` | 16 | maps | `replaced` | basement/maps roomGraph | Thin shim over the room graph. |
 | `classic/engine/apartment-renderer.js` | 110 | rendering | `partly` | render packets for the native apartment |  |
 | `classic/engine/apartment-level.js` | 113 | runtime | `partly` | native scene host | Generalise into a native map host for every map. |
-| `classic/app/menu-wiring.js` | 86 | runtime | `partly` | src/game/mechanics/game-flow.mjs and the screens main / main.story | The title's story list and New Game into her apartment run on the engine. Still to port: tap to begin (fullscreen, sound), the loading screen and the prologue (with story and audio), the freelancer navs. |
+| `classic/app/menu-wiring.js` | 86 | runtime | `partly` | src/game/mechanics/game-flow.mjs and the screens main / main.story | The title's story list and New Game into her apartment run on the engine. Still to port: tap to begin (fullscreen, sound), the loading screen and the prologue (with story and audio), the freelancer nav's other pages (its frame, Team, Inventory and Map run on the engine: freelancer-menu.json). |
 | `classic/ui/phone.js` | 1112 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
 | `classic/ui/app-launch.js` | 144 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
 | `classic/ui/messages.js` | 1279 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
