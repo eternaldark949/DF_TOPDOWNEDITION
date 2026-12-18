@@ -22,10 +22,10 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | Status | Files | Lines | Meaning |
 |---|---:|---:|---|
 | `replaced` | 27 | 11,392 | A Basement/Directory replacement exists. Switch the remaining callers, then delete. |
-| `partly` | 73 | 29,747 | Part of it has a new home; the rest still needs porting. |
+| `partly` | 74 | 30,318 | Part of it has a new home; the rest still needs porting. |
 | `to_build` | 7 | 6,661 | No new home yet. The Basement or Directory service must be built first. |
 | `art` | 53 | 21,131 | Drawing code. Convert to appearance producers that submit render packets. |
-| `game_logic` | 50 | 19,034 | Game rules or UI that stay, but must run on the new runtime and native entities. |
+| `game_logic` | 49 | 18,463 | Game rules or UI that stay, but must run on the new runtime and native entities. |
 | `glue` | 6 | 3,420 | Classic engine wiring. Goes away when the new runtime boots the game. |
 | `data` | 15 | 408 | Data. Stays; native code reads the same files. |
 | `native` | 0 | 0 | Already the new engine. |
@@ -208,7 +208,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/world/city-layout.js` | 1615 | maps | `to_build` | exterior map generator writing map data | Random block fill must become seeded data for the exterior map system. |
 | `classic/world/scrapyard.js` | 107 | maps | `partly` | map data |  |
 | `classic/world/billboards.js` | 143 | entities | `partly` | Directory billboard templates + packets |  |
-| `classic/ui/inventory-augments.js` | 571 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
+| `classic/ui/inventory-augments.js` | 571 | ui | `partly` | pause.inventory in screens.json, tools/preview/menu.mjs and the UI list's reorder (engine/basement/ui/reorder.mjs) | The inventory's pills run on the engine: a heading per shelf, a colour per kind, EQUIPPED, QTY, the gold diamond's action (equip, unequip, consume) and drag to reorder, kept in saves. Still to port: DROP and INSPECT, Alt+Up and Alt+Down to move a pill, the Equipped screen, cosmetics and registry entries in the list, and the augments. |
 | `classic/gameplay/abilities/legacy-ability-launch.js` | 13 | gameplay | `glue` | ability-system.mjs | Classic launch shim. |
 | `classic/ui/action-dock.js` | 59 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
 | `classic/world/bokeh.js` | 93 | effects | `art` | render packets |  |
@@ -283,7 +283,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/engine/apartment-rooms.js` | 16 | maps | `replaced` | basement/maps roomGraph | Thin shim over the room graph. |
 | `classic/engine/apartment-renderer.js` | 110 | rendering | `partly` | render packets for the native apartment |  |
 | `classic/engine/apartment-level.js` | 113 | runtime | `partly` | native scene host | Generalise into a native map host for every map. |
-| `classic/app/menu-wiring.js` | 86 | runtime | `partly` | src/game/mechanics/game-flow.mjs and the screens main / main.story | The title's story list and New Game into her apartment run on the engine. Still to port: tap to begin (fullscreen, sound), the loading screen and the prologue (with story and audio), the freelancer navs. |
+| `classic/app/menu-wiring.js` | 86 | runtime | `partly` | src/game/mechanics/game-flow.mjs and the screens main / main.story | The title's story list and New Game into her apartment run on the engine. Still to port: tap to begin (fullscreen, sound), the loading screen and the prologue (with story and audio), the freelancer nav's other pages (its frame, Team, Inventory and Map run on the engine: freelancer-menu.json). |
 | `classic/ui/phone.js` | 1112 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
 | `classic/ui/app-launch.js` | 144 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
 | `classic/ui/messages.js` | 1279 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |

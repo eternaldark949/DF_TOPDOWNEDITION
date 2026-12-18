@@ -13,21 +13,29 @@
 // Nothing here knows which record it is making.
 import { fitBounds, drawingReach, componentSteps, qualifyResource } from '../../basement/rendering/index.mjs';
 import { readComponents } from '../../basement/physics/index.mjs';
-import { validateDrawing, validateMaterial } from '../../directory/index.mjs';
+import { validateDrawing, validateMaterial, freeze } from '../../directory/index.mjs';
 
 const SURFACE = Object.freeze(['friction', 'restitution']);
+// A map places the same tree, drain or lamp thousands of times (the city about 7,000). What a record makes besides its
+// pose (its resolved look, components, fitted bounds, reach, lights and surface) depends only on its template and its
+// own fields, not on where it stands, so it is worked out once per data source, template and fields and shared.
+// Registered templates never change (the registry hands out frozen data and refuses a library twice), and nothing
+// writes to a packet (an entity made from one copies it), so what is shared is frozen.
+const POSE = new Set(['position', 'rotation', 'elevation', 'data']);
+const worked = new WeakMap();
+const workedKey = packet => JSON.stringify(Object.keys(packet).filter(key => !POSE.has(key)).sort().map(key => [key, packet[key]]));
 
 /** The entity packet a record makes at `at`: the record's fields plus everything worked out from its look. */
 export function objectPacket(source, record, at = [0, 0], overrides = {}) {
     if (!source || typeof source.resolveTemplate !== 'function' || typeof source.getResource !== 'function') throw new TypeError('createObject needs the world\'s data source');
     const base = typeof record === 'string' ? { template: record } : record;
     if (!base || typeof base !== 'object' || Array.isArray(base)) throw new TypeError('A record is a template id or a plain record');
-    const packet = { ...base, ...overrides, position: at }, resolved = source.resolveTemplate(packet.template, packet);
+    const packet = { ...base, ...overrides, position: at };
+    const cache = typeof packet.template === 'string' ? (worked.get(source) ?? worked.set(source, new Map()).get(source)) : null, key = cache ? workedKey(packet) : null, hit = cache?.get(key);
+    if (hit) return finished(packet, hit);
+    const resolved = source.resolveTemplate(packet.template, packet);
     const extra = {}, look = resolved.look;
-    if (look !== undefined) {
-        if (!look || typeof look !== 'object' || Array.isArray(look)) throw new TypeError('A look is {values, scale, layer, depth, visible}');
-        extra.data = { ...(packet.data ?? {}), look };
-    }
+    if (look !== undefined && (!look || typeof look !== 'object' || Array.isArray(look))) throw new TypeError('A look is {values, scale, layer, depth, visible}');
     const drawing_id = resolved.assets?.drawing, components = resolved.components === undefined ? null : readComponents(resolved.components);
     // A layer's bare drawing name is in its record's own library.
     if (components && typeof packet.template === 'string') for (const c of components) for (const layer of c.layers) if (layer.drawing) layer.drawing = qualifyResource(layer.drawing, packet.template);
@@ -53,7 +61,15 @@ export function objectPacket(source, record, at = [0, 0], overrides = {}) {
         validateMaterial(material, material_id);
         for (const key of SURFACE) if (material.surface?.[key] !== undefined && resolved[key] === undefined) extra[key] = material.surface[key];
     }
-    return { ...packet, ...extra };
+    const made = freeze({ look, extra });
+    if (cache) cache.set(key, made);
+    return finished(packet, made);
+}
+/** A packet with what its record makes laid over it: its look in its data, beside the data it was given. */
+function finished(packet, { look, extra }) {
+    const out = { ...packet, ...extra };
+    if (look !== undefined) out.data = { ...(packet.data ?? {}), look };
+    return out;
 }
 
 /** Makes an object from a record at `at` in a world's `elements`. `engine.createObject` is the same call, with level lifetime. */

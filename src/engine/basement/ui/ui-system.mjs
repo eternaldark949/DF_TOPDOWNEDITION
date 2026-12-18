@@ -88,10 +88,10 @@ export class uiSystem {
     // ── Items ───────────────────────────────────────────────────────────
     /** Moves focus to an item (on the top screen that has it, or on `screen`). */
     focus(id, screen = null) { const [s, node] = this.#find(id, screen); if (!this.#focusable(node)) return false; this.#setFocus(s, node); this.#sync(); return true; }
-    /** An item as it is now: { id, type, text, value, enabled, visible, focused, hovered, pressed }. */
+    /** An item as it is now: { id, type, text, value, class, enabled, visible, focused, hovered, pressed }. */
     get(id, screen = null) {
         const [s, node] = this.#find(id, screen);
-        return Object.freeze({ id: node.id, type: node.def.type, screen: s.name, text: node.text, value: node.value, enabled: node.enabled, visible: node.visible, active: node.active, focused: s.focus === node, hovered: !!node.hovered, pressed: !!node.pressed, count: node.children.length });
+        return Object.freeze({ id: node.id, type: node.def.type, screen: s.name, text: node.text, value: node.value, class: node.class ?? node.def.class, enabled: node.enabled, visible: node.visible, active: node.active, focused: s.focus === node, hovered: !!node.hovered, pressed: !!node.pressed, count: node.children.length });
     }
     /** Changes an item live: any of its data fields (text, value, enabled, visible, style, states, on_click, …). */
     set(id, key, value, screen = null) {
@@ -111,6 +111,13 @@ export class uiSystem {
     setGrain(grain) { this.#grain = grain === null || grain === false ? null : readGrain(grain); this.#view?.setGrain(this.#grain); return this; }
     /** The film grain set, or null. */
     get grain() { return this.#grain; }
+    /** CSS every screen may use (each { css: text or a list of rules }), so pages that share a piece share its look. Added once each; without a page it does nothing. */
+    addStyles(...styles) {
+        this.#live();
+        for (const s of styles.flat()) if (!s || !(typeof s.css === 'string' && s.css || Array.isArray(s.css) && s.css.length && s.css.every(r => typeof r === 'string' && r))) throw new TypeError('A style is { css: text or a list of rules }');
+        for (const s of styles.flat()) this.#view?.addStyle([s.css].flat().join('\n'));
+        return this;
+    }
     /** Loads fonts for the screens' CSS: each { family, src, weight?, style? }. Without a page it does nothing. Resolves when all can be drawn. */
     async addFonts(...fonts) {
         this.#live();
@@ -220,6 +227,7 @@ export class uiSystem {
             node.src = d.src === undefined ? undefined : shown(this.#resolve(screen, node, d.src));   // (an image's picture may be a live value: a car drawn as it is picked)
             // On (a toggle that is on, the tab that is chosen, the piece that is worn): its own switch, else a toggle's value.
             node.active = d.active === undefined ? d.type === 'toggle' && !!node.value : !!this.#resolve(screen, node, d.active);
+            node.class = typeof d.class === 'string' && d.class.includes('{') ? shown(this.#resolve(screen, node, d.class)) : d.class;   // (a class may read a value: "card kind-{item.kind}")
             node.style = d.style && Object.fromEntries(Object.entries(d.style).map(([k, v]) => [k, shown(this.#resolve(screen, node, v))]));
             if (d.from !== undefined) {
                 const list = this.#resolve(screen, node, d.from), entries = Array.isArray(list) ? list : [];

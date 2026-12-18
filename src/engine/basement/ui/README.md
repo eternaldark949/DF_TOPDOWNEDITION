@@ -29,8 +29,9 @@ That is a working pause menu: Escape opens it and pauses the game, arrows or the
 From the Directory, screens are `screen` resources in a library and fonts are `font` resources:
 
 ```js
-import { screensOf, fontsOf, filmGrainOf } from './engine/directory/index.mjs';
+import { screensOf, screenStylesOf, fontsOf, filmGrainOf } from './engine/directory/index.mjs';
 ui.define(screensOf(registry));
+ui.addStyles(screenStylesOf(registry));   // CSS that several screens share
 await ui.addFonts(fontsOf(registry));
 ui.setGrain(filmGrainOf(registry));   // the game's film grain, if its data has one
 ```
@@ -60,7 +61,7 @@ ui.setGrain(filmGrainOf(registry));   // the game's film grain, if its data has 
 | `text` | What it says; `"{path}"` reads a value live: `"PP: {player.pp}"` |
 | `value` | A toggle's, slider's, bar's or input's value. A lone `"{options.volume}"` binds it both ways: changing the item writes the value |
 | `position` | `{ anchor: top_left \| top \| top_right \| left \| centre \| right \| bottom_left \| bottom \| bottom_right, offset: [x, y] }`, or leave it to the layout |
-| `style`, `class` | Its look. A style value may read `"{…}"` like text does: a list entry's swatch is `"background": "{item.swatch}"` |
+| `style`, `class` | Its look. A style value may read `"{…}"` like text does: a list entry's swatch is `"background": "{item.swatch}"`. So may a class: `"pill type-{item.category}"` gives each entry the class of its kind |
 | `active` | `true`, `false` or a `"{value}"` read live: the item is on (the chosen tab, the piece being worn), drawn with `is-active` and its `active` state. A toggle without it is on while its value is |
 | `states` | Style laid over its own for `inactive`, `active` (on, by `active` or a toggle's value), `focus`, `hover`, `pressed` |
 | `animations` | `{ enter, leave, hover, click, focus }`, each `{ name, seconds, delay, stagger, easing }`. Names: fade, slide_left, slide_right, slide_up, slide_down, pop, pulse, press, glow, shake. `stagger` delays each sibling a little more |
@@ -71,6 +72,8 @@ ui.setGrain(filmGrainOf(registry));   // the game's film grain, if its data has 
 | `min`, `max`, `step` | A slider's range (a bar's too: `max` defaults to 1) |
 | `choices` | A slider that steps through values: `[1, 2]` or `[{ value, text }]` |
 | `value_text`, `on_text`, `off_text` | How a slider shows its value (`"{value}%"`), and a toggle's words (ON and OFF) |
+| `reorder` | On a filled list: the id of an item inside its `template` that an entry is held by. Dragging that handle up or down moves the entry, the others sliding out of its way, and when it is let go somewhere new the list's `on_change` runs with `value` as the entries' ids in their new order (an entry without an `id` gives its index). The game keeps that order and sends the list back in it. A press that moves less than a few pixels stays a click |
+| `steady` | `true` on an item at the top of a screen: when one call closes a screen and opens another (`[{ "back": true }, { "open": "pause.team" }]`) and both have a steady item with the same id, it stays where it is, scroll and all, while the rest of the new screen fades in. A sidebar that every page shares holds still while the middle changes |
 | `src`, `placeholder` | An image's picture (a `"{value}"` read live, such as a data URL a game draws); an input's hint |
 
 ### Verbs
@@ -100,6 +103,7 @@ Strings in `data` and `value` read `"{…}"` too, so a save slot's button can se
 | `ui.provide(name, fn \| object)` | Live game data under a name: `ui.provide('clock', () => engine.time.text())` makes `{clock}` read it each poll. `null` removes it |
 | `ui.on(event, fn)` | The game's own events, and `open`, `close`, `focus`, `click`, `change`, `set`. Returns a call that stops |
 | `ui.addFonts(...fonts)` | Loads `{ family, src, weight, style }` fonts for the screens' CSS |
+| `ui.addStyles(...styles)` | Adds `{ css }` styles (text or a list of rules) that several screens share, once each. They come after every screen's own CSS, so a screen changes a shared rule with a more particular selector |
 | `ui.setGrain({ amount, size, fps, tile?, offsets? } \| null)`, `ui.grain` | Film grain over the game, beneath the UI. `amount` is opacity and `size` is CSS pixels per grain pixel. The browser moves the tile `fps` times per second and holds it still under reduced motion. Supply `tile: { src, pixels }` and optional `[x, y]` offsets in tile pixels to use an authored texture. The frame's `grain` effect is the drawn alternative for screenshots and recordings. |
 | `ui.updateState()` | The Lobby's call |
 
@@ -115,6 +119,7 @@ Given a root element, each open screen is a `div.ui-screen[data-ui="<name>"]` an
 
 - `ui-system.mjs`: the stack, focus, values, verbs and input.
 - `ui-view.mjs`: the page elements, transitions and pointer.
+- `reorder.mjs`: a filled list's entries dragged into order by a handle (`reorder`), the others sliding aside.
 - `values.mjs`: `readScreen`, the item types, anchors, animations and `UI_BINDINGS`.
 - `tests/ui.test.mjs`: `node --test src/engine/basement/ui/tests/*.test.mjs`. `tools/test-preview.mjs` plays the game's screens in a browser.
 
