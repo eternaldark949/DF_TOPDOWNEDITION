@@ -705,3 +705,14 @@ are the source; edit them, not the classic data.
 ### Distant street outfits
 
 The preview applies the renderer's optional `look.pose_picture` to all street humanoids made from the same agent profile path: past `near` they are drawn as sprites, one picture per outfit, per frame of their walk and per facing, kept and shared (see the rendering README). The parameters are `radius` (at most half the picture width in world units), `near` (full detail up to this camera distance), `zoom` (maximum zoom for sprites), `frames` (sprites a clip cycle, 8), `directions` (facings, 16) and `spread` (world units of screen a sprite serves, 512). The preview uses `{radius: 80, near: 220, zoom: 0.8}` to cover the wardrobe and leave nearby interactions at full detail, and at the same distance and zoom rests their hair and hems (the engine's `animation.detail`). A venue's crowd takes the same through the people settings' `extra_pose_picture`; the player and the cast keep their usual look.
+
+### Wave encounters
+
+Each `wave_encounter` in `waves.json` uses the map id as its key. Entry starts a fresh run.
+Times are seconds, distances and spawn coordinates are map units. A group starts at
+`from` with `initial` enemies and adds one every `every` waves up to its optional
+`cap`. Group points take priority over the shared fallback pool. List weapon
+thresholds in ascending order. Health is base plus growth per wave, multiplied by
+`health_factor` once per wave past `scale_after`. Projectile damage gains
+`damage_step` of its base per extra wave. Eligible groups roll one chance in
+`elite_every` starting at `elite_from`. Rewards are paid once after the last death.
