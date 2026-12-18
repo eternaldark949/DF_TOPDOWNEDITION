@@ -1,6 +1,7 @@
+import { deliveryETA, deliveryDoors } from '../deliveries.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { gameEngine } from '../../../engine/game-engine.mjs';
 import { gameLevel } from '../../../engine/lobby/runtime/game-level.mjs';
 import { createEngineRegistry } from '../../../engine/directory/index.mjs';
@@ -165,4 +166,33 @@ test('a cruise can choose different legal turns, and a Zib booking keeps its pin
     actions.ride_skip();
     assert.deepEqual(player.entity.position, [818.75, 2405.25]);
     assert.equal(player.money, 15);
+});
+
+for (const target of [[12500,6000], [26000,24000]]) test('Amber allows for signals and handoff near ' + target, async () => {
+    const { engine, drive, player, rides, actions, guidance } = await city();
+    const folder = dir => readdirSync(new URL('../../data/' + dir, import.meta.url)).filter(f => f.endsWith('.json'))
+        .map(f => JSON.parse(readFileSync(new URL('../../data/' + dir + '/' + f, import.meta.url))));
+    const registry = createEngineRegistry({ libraries: [...folder('libraries'), ...folder('maps')] }), level = engine.active_level;
+    const eta = registry.getResource('jobs:amber').eta, service = registry.getResource('rides:zib');
+    const from = [2925, 1700];
+    const car = engine.createEntity({ template: 'traffic:sedan', position: from, rotation: Math.PI / 2 });
+    drive.enter(car);
+    const doors = deliveryDoors(registry.getResource('sdc:map'), registry);
+    const quote = express => deliveryETA(eta, level.agents, engine.basement.physics.navigation.roads, service, from, guidance.pin.at, express);
+    const gap = d => Math.hypot(d.at[0] - target[0], d.at[1] - target[1]);
+    const door = doors.sort((a,b) => gap(a) - gap(b))[0];
+    guidance.pin = { map: 'sdc', label: door.kind, at: door.at };
+    const standard = quote(false), express = quote(true);
+    assert.ok(standard > express);
+    actions.auto_drive();
+    assert.ok(rides.active);
+    let ticks = 0;
+    while (rides.active && ticks < standard * 60) {
+        level.agents.updateState(1 / 60, { focus: player.entity.position, refill: false });
+        engine.updateState();
+        ticks++;
+    }
+    assert.ok(ticks / 60 + 40 <= standard);
+    assert.ok(Math.hypot(car.position[0] - door.at[0], car.position[1] - door.at[1]) < 1500);
+    assert.ok(ticks / 60 + 30 <= express);
 });

@@ -5,8 +5,8 @@
 //             `data.delivery_door`, a point in its own frame before its front door), at least `near_metres` from her,
 //             named by its street (`24 Crimson Blvd`: the nearest straight road, numbered along it, even on one side
 //             and odd on the other). Taking it pins the door on her map (map-guidance.mjs).
-//   the run   the clock runs while she plays (not while paused); the estimate is `eta.seconds` plus the distance at
-//             `eta.metres_per_second`. Knocks while she drives bruise the box (`box`). Near the door a resident steps
+//   the run   the clock runs while she plays (not while paused); the estimate includes road travel, lights,
+//             pickup and handoff. Knocks while she drives bruise the box (`box`). Near the door a resident steps
 //             out (people.mjs's `extra`), comes over once she is on foot, and takes it from her hand: the box goes hand
 //             to hand, so pulling up in the car is not enough.
 //   pay       `pay.base` + `pay.per_metre` a metre, give or take `pay.spread`; an order from the app adds a tip that
@@ -20,6 +20,7 @@
 //   values    under `amber` for the screens; events `amber_take`, `amber_decline`, `amber_text`, `amber_order` {i},
 //             `amber_online`, `amber_premium`, `amber_way`, `amber_drop`. The save section `jobs.amber` keeps her
 //             numbers, the app and the run she is on.
+import { roadTrips } from './rides.mjs';
 import { toMetres } from '../../engine/basement/units/index.mjs';
 import { rowPlacements } from '../../engine/basement/maps/index.mjs';
 import { readStreetWardrobe, streetLook, dressPerson } from './street-wear.mjs';
@@ -32,7 +33,7 @@ const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 export function readDeliveryJob(record, where = 'delivery_job') {
     if (!plain(record) || record.kind !== 'delivery_job') throw new TypeError(`${where} is not a delivery_job record`);
     if (typeof record.map !== 'string' || !record.map) throw new TypeError(`${where}.map names the map its doors are on`);
-    for (const [block, keys] of Object.entries({ pay: ['base', 'per_metre', 'spread'], eta: ['seconds', 'metres_per_second', 'express'], tip: ['share', 'slowest', 'care_least', 'spread', 'premium'],
+    for (const [block, keys] of Object.entries({ pay: ['base', 'per_metre', 'spread'], eta: ['standard_seconds', 'express_seconds', 'standard_buffer', 'express_buffer', 'signal_wait', 'metres_per_second'], tip: ['share', 'slowest', 'care_least', 'spread', 'premium'],
         box: ['from_speed', 'least', 'per_speed', 'most', 'warn_below', 'rattle_below'], meet: ['appear', 'approach', 'reach', 'hand', 'hint', 'leave_after'], premium: ['cost', 'orders'] })) {
         if (!plain(record[block])) throw new TypeError(`${where}.${block} is {${keys.join(', ')}}`);
         for (const k of keys) num(record[block][k], `${where}.${block}.${k}`);
@@ -73,6 +74,20 @@ export function streetAddress(map, at) {
     return `${Math.max(1, Math.round(toMetres(along) / 6)) * 2 + (before ? 0 : 1)} ${best.name}`;
 }
 
+// Quotes are made at offer and pickup only. Away from the city its road network is unloaded.
+export function deliveryETA(eta, agents, roads, service, at, door, express) {
+    const fixed = express ? eta.express_seconds : eta.standard_seconds;
+    const buffer = express ? eta.express_buffer : eta.standard_buffer;
+    let travel = toMetres(dist(at, door)) / eta.metres_per_second;
+    if (agents && roads) {
+        const starts = roads.snapToLane(at, { near_range: service.pickup }, []).slice(0, 12).map(s => s.position);
+        const ends = roads.snapToLane(door, { near_range: service.pickup * 2 }, []);
+        const route = roadTrips(roads, starts, ends).next().value;
+        if (route) travel = agents.travelSeconds(route, { speed: service.speed, signal_wait: eta.signal_wait });
+    }
+    return Math.ceil(fixed + buffer * travel);
+}
+
 const fresh = () => ({ unlocked: false, online: false, premium: false, ren_runs: 0, runs: 0, tips: 0, earned: 0, stars: [], last_tip: null });
 const clock = seconds => { const s = Math.max(0, Math.round(seconds)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const stars = n => '★'.repeat(n) + '☆'.repeat(5 - n);
@@ -104,20 +119,24 @@ export function deliveries({ engine, wallet, guidance = null, folk = null, her, 
         const here = engine.active_level?.level_id, exit = guidance?.exits(J.map).find(e => e.target === here);
         return exit ? [...exit.at] : [...(map.spawn ?? [0, 0])];
     }
+    function estimate(at, door, express) {
+        return deliveryETA(J.eta, onMap() && engine.active_level?.agents, engine.basement?.physics.navigation.roads,
+            registry.getResource('rides:zib'), at, door, express);
+    }
     /** A delivery from `at`: a door at least `near_metres` off, its pay and estimate. */
     function make({ source, at = from(), express = false } = {}) {
         const all = doorsOf(); if (!all.length) return null;
         const far = all.filter(d => toMetres(dist(d.at, at)) >= J.near_metres), door = pick(far.length ? far : all);
         const metres = toMetres(dist(door.at, at));
         const pay = Math.round((J.pay.base + metres * J.pay.per_metre + random() * J.pay.spread) * (express ? J.express_pay : 1));
-        const eta = Math.round((J.eta.seconds + metres / J.eta.metres_per_second) * (express ? J.eta.express : 1));
+        const eta = estimate(at, door.at, express);
         return { source, express, door: door.at, face: door.face, kind: door.kind, address: door.address, metres: Math.round(metres), pay, eta, elapsed: 0, box: 100 };
     }
 
     // ── taking a job and finishing it ────────────────────────────────
     function take(offer) {
         if (!offer || job) return false;
-        job = { ...offer, elapsed: 0, box: 100 }; pending = null; text = 0; hinted = false; warned = false;
+        job = { ...offer, eta: Math.max(offer.eta, estimate(from(), offer.door, offer.express)), awaiting_city: !onMap(), elapsed: 0, box: 100 }; pending = null; text = 0; hinted = false; warned = false;
         guidance?.setPin(J.map, job.door, job.address);
         emit('taken', { job }); show();
         return true;
@@ -273,7 +292,7 @@ export function deliveries({ engine, wallet, guidance = null, folk = null, her, 
     }
 
     // ── the save, the screens' events and the clock ──────────────────
-    const keep = j => j && { source: j.source, express: j.express, door: j.door, face: j.face, kind: j.kind, address: j.address, metres: j.metres, pay: j.pay, eta: j.eta, elapsed: j.elapsed, box: j.box };
+    const keep = j => j && { source: j.source, express: j.express, door: j.door, face: j.face, kind: j.kind, address: j.address, metres: j.metres, pay: j.pay, eta: j.eta, awaiting_city: !!j.awaiting_city, elapsed: j.elapsed, box: j.box };
     engine.saves?.section('jobs.amber', {
         capture: () => ({ ...S, stars: [...S.stars], job: keep(job) }),
         check: state => {
@@ -305,6 +324,10 @@ export function deliveries({ engine, wallet, guidance = null, folk = null, her, 
             boardAge += seconds;
             if (text > 0 && (text -= seconds) <= 0) { text = 0; if (pending?.texted) pending = null; }
             if (leaving && (leaving.left -= seconds) <= 0) { try { folk?.dismiss(leaving.actor); } catch { /* gone */ } leaving = null; }
+            if (job?.awaiting_city && onMap() && engine.active_level.agents) {
+                job.eta = Math.max(job.eta, estimate(from(), job.door, job.express));
+                job.awaiting_city = false;
+            }
             if (job) { job.elapsed += seconds; if (onMap()) meet(seconds); }
             else if (S.unlocked && S.online && onMap() && pingIn !== null && (pingIn -= seconds) <= 0) ping();
             if ((shown -= seconds) <= 0) { shown = .25; show(); }

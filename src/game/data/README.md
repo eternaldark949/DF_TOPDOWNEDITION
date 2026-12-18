@@ -136,8 +136,9 @@ are the source; edit them, not the classic data.
 - `libraries/jobs.json`: work she is paid for. `amber` (`kind: delivery_job`, checked by `readDeliveryJob` and read by
   `src/game/mechanics/deliveries.mjs`) is Amber Delivery, after classic's deliveries and its driver app: `map` (where the doors are),
   `giver` (who hands the jobs out, Barista Ren), `near_metres` (the least distance to a drop-off), `pay` (`base` 70 + `per_metre`
-  0.14, give or take `spread` 25 PP), `express_pay` 1.5, `eta` (`seconds` 30 + the distance at `metres_per_second` 6; `express`
-  0.75 of it), `tip` (`share` 0.3 of the pay, down to `slowest` 0.2 when late and `care_least` 0.25 of it for a wrecked box,
+  0.14, give or take `spread` 25 PP), `express_pay` 1.5, `eta` (road travel including `signal_wait` 6 seconds per light,
+  multiplied by `standard_buffer` 1.4 or `express_buffer` 1.15, plus `standard_seconds` 40 or `express_seconds` 30
+  for pickup and handoff. Without a route, estimate travel at `metres_per_second` 6 over direct distance), `tip` (`share` 0.3 of the pay, down to `slowest` 0.2 when late and `care_least` 0.25 of it for a wrecked box,
   `spread` 0.15, `premium` 1.5: classic's), `box` (a crash at `from_speed` and over costs `least` + `per_speed` a unit/s over it,
   at most `most`; a warning below `warn_below`, the resident remarks below `rattle_below`), `meet` (the resident appears within
   `appear`, comes to meet her within `approach` up to `reach` from the door, takes the box within `hand`; the car hint within

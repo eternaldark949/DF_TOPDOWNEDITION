@@ -142,3 +142,10 @@ Use `driveRoute(entity, route, { speed, gap })` for one trip with the same signa
 lane and crosswalk rules as ambient traffic. The car stays outside the population
 pool. Poll `state()` for progress and completion and call `release()` when done,
 including on interruption. Manual motor input interrupts a trip.
+
+### Road travel estimates
+
+`agents.travelSeconds(route, { speed, signal_wait })` totals the time to travel
+each span at its lane speed limit capped by the supplied vehicle speed in world
+units per second. Each signal adds `signal_wait` seconds (default zero).
+This is a planning estimate and does not sample live queues.
