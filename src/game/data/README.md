@@ -471,6 +471,13 @@ are the source; edit them, not the classic data.
   and `$underglow_glow`, which the base `car` sets to 0, so no car has one until it is styled); `car_style` (`kind: car_style`) says how
   a car's own style (cars.mjs `restyle`) becomes look values: `paint_hi` and `paint_lo` shaded `shade.hi` lighter and `shade.lo` darker
   from its paint, and an underglow lit at `underglow_strength` 0.85 with `underglow_glow` 0.9;
+  Every car's wheels are parts of their own (`wheel_fl`, `wheel_fr`, `wheel_rl`, `wheel_rr`, each at its tyre's middle; the `tyres`
+  component keeps the shadow; project tool `wheel_parts.py` split them): `traffic:car` gives every car `data.steers` (the front pair, share 1)
+  and `data.drivetrain` (`{use: traffic:rwd}`); the `fwd`, `rwd` and `awd` parts list the wheels each drives (`drives`), and a car picks
+  one (my picks: the sedan FWD; the suv, Apex and Bastion AWD; the rest RWD). `steered_wheels` (`step` 0.08 rad, `reach` 300) and
+  `tyre_smoke` (from a slide of 45 a second, full at 260, or the handbrake above 140; 90 puffs a second from each driven wheel, carrying .3
+  of the car's speed) are read by wheels.mjs; `tyre_smoke_puffs` is the smoke: soft pale dots that grow to 62 across and fade over 1.4 to
+  2.4 s, drifting back and with the wind, lit by the lamps they pass.
   `car_brands` (`kind: car_brands`, read by garage.mjs) is classic's three makers (vehicles.json): each brand's `name`, the `paints`
   its cars come in (the first is how a new one is delivered), its `headlight` and `underglow` (`null`: none; Gelfash's), and its
   `tier` (classic's: Ultra luxury, Mid luxury, Economy), and `models` by id, each `{name, type, spec}` (the car type that draws it, and
