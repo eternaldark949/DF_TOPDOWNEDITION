@@ -144,6 +144,7 @@
      "colour": "#cd853f",
      "temperament": "smile",
      "talk": true,
+     "opens": "amber.offer",
      "body": "engine:body_female",
      "skin": "#a0724a",
      "wear": [
