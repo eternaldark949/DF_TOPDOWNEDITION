@@ -34,7 +34,9 @@ export function handlingOf(data) {
 
 // `blocked(aiming)`: true while her hands are elsewhere (at the wheel); `steer(direction)` turns the aim into the one she
 // can shoot along (out of her car's window); `holdFire()`: true while a shot must wait (not yet out of the window).
-export function previewWeapons(engine, registry, person, { onShot, blocked = () => false, steer = direction => direction, holdFire = () => false } = {}) {
+// `rate()` scales the time between shots and strikes (an augment's `fire_cooldown`); `assist(from, angle)` is the angle a
+// round leaves at (an augment's `aim_assist` bends it toward a hostile in her line of fire).
+export function previewWeapons(engine, registry, person, { onShot, blocked = () => false, steer = direction => direction, holdFire = () => false, rate = () => 1, assist = (from, angle) => angle } = {}) {
     const { physics, controls } = engine.basement;
     const { ui } = engine;
     const walker = person.entity, rig = physics.rigs.getRig(walker);
@@ -137,7 +139,7 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
         const data = held.data, haymaker = fists ? fists.punch(data, facingNow()).haymaker : false;
         landing = { left: LANDS + ease, weapon: data, haymaker };
         if (blade) engine.audio.playSound('sounds:slash', { at: walker.position });   // a blade through the air
-        cooldown = held?.get('fire_interval', .25) ?? .25;
+        cooldown = (held?.get('fire_interval', .25) ?? .25) * rate();
         activeTrace = meleeTrace(engine, walker, physics.rigs.getAnchor(walker, hand), profile);
         activeTrace.source = blade
             ? () => held.toWorld(profile.edge.map(value => value * .95))
@@ -152,7 +154,7 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
         onFired?.();
         const quickShot = angle !== null;
         const position = quickShot ? [walker.position[0] + Math.cos(angle) * 20, walker.position[1] + Math.sin(angle) * 20] : held.toWorld(muzzle);
-        const rotation = quickShot ? angle : held.rotation, elevation = held.world_elevation;
+        const rotation = assist(position, quickShot ? angle : held.rotation), elevation = held.world_elevation;
         if (projectile) onShot?.(held.get('kick', 0));
         engine.audio.playSound(held.get('shot_sound', 'sounds:shoot'), { at: position });
         const look = { values: { color, core } };
@@ -215,7 +217,7 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
         /** The game's quick draw (quick-draw.mjs) on this weapon: its draw, shot and holster are these hands'. */
         quickDrawWith(make) {
             quick = make({ draw: angle => { physics.updateBody(walker, { rotation: angle }); hands.draw(); },
-                fire: angle => { if (held && !melee()) { fire(angle); cooldown = held.get('fire_interval', .25); } },
+                fire: angle => { if (held && !melee()) { fire(angle); cooldown = held.get('fire_interval', .25) * rate(); } },
                 holster: () => hands.stow(), wait: () => cooldown });
             return quick;
         },
@@ -308,7 +310,7 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
                     (!firesOnRelease() || controls.gamepad.isActive('gamepadRTrigger'));
                 if (!melee() && hands.ready && !holdFire() && (requested || ((released || firing) && cooldown === 0))) {
                     fire();
-                    cooldown = held.get('fire_interval', .25);
+                    cooldown = held.get('fire_interval', .25) * rate();
                 }
             }
             for (const trace of meleeTraces) {

@@ -125,7 +125,8 @@ function edgePoint([x, y], w, h, pad) {
     return [w / 2 + dx * factor, h / 2 + dy * factor];
 }
 
-export function mountMap({ engine, guidance, player }) {
+// `radar()`: the hostiles the mini map shows (an augment's `radar`, classic's Echo Pulse), as world points, or none.
+export function mountMap({ engine, guidance, player, radar = () => null }) {
     const { ui } = engine, { controls } = engine.basement;
     let full = null, mini = null, viewed = null, camera = null, state = null;
     let drawnRevision = -1, dirty = true, lastStick = 0, guideLabel = '';
@@ -230,6 +231,10 @@ export function mountMap({ engine, guidance, player }) {
             const at = screen(target);
             if (inside(at, w, h, compact ? 6 : 13, compact)) symbol(ctx, guide?.exit ? 'exit' : 'pin', at, 0, compact ? MINI_MARK : 1);
             else if (compact) symbol(ctx, guide?.exit ? 'exit' : 'edge', edgePoint(at, w, h, 8), 0, MINI_MARK);
+        }
+        if (here && compact) for (const at of radar() ?? []) {
+            const [x, y] = screen(at); if (!inside([x, y], w, h, 3, true)) continue;
+            ctx.beginPath(); ctx.arc(x, y, 3.2, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255, 60, 90, 0.95)'; ctx.shadowColor = '#ff3c5a'; ctx.shadowBlur = 6; ctx.fill(); ctx.shadowBlur = 0;
         }
         if (here) symbol(ctx, 'you', screen(player.position), player.rotation, compact ? MINI_MARK : 1);
         return framing;

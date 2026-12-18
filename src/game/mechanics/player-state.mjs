@@ -78,6 +78,9 @@ export function playerState({ engine, entity, start = 'player:start', money = 'i
     engine.registerSystem('player_state', {
         afterPhysics(context, seconds) {
             status.updateState(seconds * engine.time.state().speed);
+            // her armor (0..1, the share damage takes off every hit) is what her status effects make it: an augment's `armor`
+            const armor = Math.min(1, Math.max(0, status.value(HOLDER, 'armor', 0)));
+            if ((entity.get('armor') ?? 0) !== armor) entity.set('armor', armor || undefined);
             if (!regen) return;
             if (entity.get('dead') || health() <= 0 || health() >= max_health()) { mend.tick = 0; mend.calm += seconds; return; }
             if ((mend.calm += seconds) < regen.after) return;

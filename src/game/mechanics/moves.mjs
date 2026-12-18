@@ -86,7 +86,10 @@ export function playerMoves({ engine, entity, player = null, moves = 'player:mov
         return true;
     }
     /** A stim: health back, if she is hurt and has one. Returns what it healed (0 when it did nothing). */
+    /** How many boosters she can carry: the record's count, as her augments change it (`boosters`). */
+    const most = () => Math.max(0, Math.round(value('boosters', M.booster.count)));
     function booster() {
+        state.boosters = Math.min(state.boosters, most());
         if (state.boosters < 1) { emit('booster', { healed: 0, reason: 'none' }); return 0; }
         const healed = damage.heal(entity, M.booster.heal);
         if (!(healed > 0)) { emit('booster', { healed: 0, reason: 'full' }); return 0; }
@@ -95,7 +98,7 @@ export function playerMoves({ engine, entity, player = null, moves = 'player:mov
         return healed;
     }
     /** A clinic or a checkpoint: the boosters back, and the pool full. */
-    function refill() { state.boosters = M.booster.count; state.attunement = M.flit.capacity; }
+    function refill() { state.boosters = most(); state.attunement = M.flit.capacity; }
 
     engine.registerSystem('player_moves', {
         afterPhysics(context, seconds) {
@@ -104,13 +107,13 @@ export function playerMoves({ engine, entity, player = null, moves = 'player:mov
             if (state.dodge > 0 && (state.dodge -= seconds) <= 0) { state.dodge = 0; entity.set('dodging', false); }
         }
     });
-    const check = data => { if (!data || !(data.attunement >= 0 && data.attunement <= M.flit.capacity) || !(Number.isInteger(data.boosters) && data.boosters >= 0 && data.boosters <= M.booster.count)) throw new TypeError('player.moves: is {attunement, boosters} within the record\'s capacity and count'); };
+    const check = data => { if (!data || !(data.attunement >= 0 && data.attunement <= M.flit.capacity) || !(Number.isInteger(data.boosters) && data.boosters >= 0)) throw new TypeError('player.moves: is {attunement, boosters} within the record\'s capacity and count'); };
     engine.saves?.section('player.moves', {
         capture: () => ({ attunement: state.attunement, boosters: state.boosters }), check,
         restore: data => { state.attunement = data.attunement; state.boosters = data.boosters; },
         reset: () => { sneak(false); sprint(false); refill(); }
     });
-    engine.ui?.provide('moves', () => ({ sneaking: state.sneaking, sprinting: state.sprinting, attunement: state.attunement, attunement_share: state.attunement / M.flit.capacity, flit_ready: state.attunement >= cost(), boosters: state.boosters, max_boosters: M.booster.count }));
+    engine.ui?.provide('moves', () => ({ sneaking: state.sneaking, sprinting: state.sprinting, attunement: state.attunement, attunement_share: state.attunement / M.flit.capacity, flit_ready: state.attunement >= cost(), boosters: Math.min(state.boosters, most()), max_boosters: most() }));
 
     return {
         sneak, sprint, flit, booster, refill, pace,
