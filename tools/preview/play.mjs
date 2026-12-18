@@ -41,6 +41,8 @@ import { deliveries } from '../../src/game/mechanics/deliveries.mjs';
 import { tyreSpray } from '../../src/game/mechanics/spray.mjs';
 import { carWheels } from '../../src/game/mechanics/wheels.mjs';
 import { previewCrew } from './crew.mjs';
+import { augments } from '../../src/game/mechanics/augments.mjs';
+import { resonance } from '../../src/game/mechanics/resonance.mjs';
 import { dancing, danceFloor } from '../../src/game/mechanics/dancing.mjs';
 import { people } from '../../src/game/mechanics/people.mjs';
 import { crowds } from '../../src/game/mechanics/crowds.mjs';
@@ -161,8 +163,9 @@ export async function bootPreview({ libraries, hud }) {
     engine.retainEntity(person.entity);
     let zoom = ZOOMS.indexOf(1), place = '';
     const ATTACK_WALK = .6;   // striking or shooting, it walks this much slower: a shorter, steadier step
-    const WALK = 70;   // px/s: a 1.4 m/s walk; holding run walks 1.8 times as fast (2.5 m/s, a brisk walk)
-    const TOUCH_PACE = 2.5;
+    const WALK = 70;   // px/s: a 1.4 m/s walk; the touch stick pushed all the way jogs 2.5 times as fast (175 px/s)
+    const TOUCH_PACE = 2.5;   // a sprint (moves.mjs, Shift or the stick held at its rim) runs at twice that: 350 px/s
+    let sticks = null;   // the touch sticks (sticks.mjs): mounted once the HUD is open
 
     // The screens: the game's main menu, pause menu and its pages and HUD, all data (src/game/data/libraries/screens.json).
     // The preview hands them live values by name and hears what they set and ask for.
@@ -195,10 +198,34 @@ export async function bootPreview({ libraries, hud }) {
     // Her health, money, what she carries and the effects on her (the game's player state, kept in every save).
     const player = playerState({ engine, entity: person.entity });
     const guidance = mapGuidance({ engine, maps, traveller: () => ({ body: person.entity }) });
-    mountMap({ engine, guidance, player: person.entity, menu });
+    // Hostiles near her, by the spatial grid: within `reach` px, alive and not on her side (her augments' radar and aim assist).
+    const hostilesNear = (at, reach) => physics.queryEntitiesInBounds({ bounds: { left: at[0] - reach, top: at[1] - reach, right: at[0] + reach, bottom: at[1] + reach }, include_groups: 2, bounds_type: 'collision', sort_by: 'none' })
+        .filter(e => e !== person.entity && e.get('health') > 0 && !e.get('dead') && e.get('team') !== undefined && e.get('team') !== (person.entity.get('team') ?? 'player') && Math.hypot(e.position[0] - at[0], e.position[1] - at[1]) <= reach);
+    // the radar's dots (Echo Pulse): looked for a few times a second, not every frame
+    let radarAt = -1, radarDots = null;
+    const radar = () => {
+        const reach = player.value('radar', 0); if (!(reach > 0)) return null;
+        const now = performance.now(); if (now - radarAt > 250) { radarAt = now; radarDots = hostilesNear(person.entity.position, reach).map(e => [...e.position]); }
+        return radarDots;
+    };
+    mountMap({ engine, guidance, player: person.entity, menu, radar });
     mountAppLaunch(ui, registry.getResource('screens:app_launch'));   // phone apps open out of their icons, as classic's did
     globalThis.previewGuidance = guidance;
-    const loot = lostProperty({ engine, walker: person.entity, wallet: player, canInteract: () => !travel.exit?.available && !drive?.driving && !drive?.near() });
+    const loot = lostProperty({ engine, walker: person.entity, wallet: player, canInteract: () => !travel.exit?.available && !drive?.driving && !drive?.near(), reach: range => player.value('search_reach', range) });
+    // Her augments (augments.mjs): Dr. Yin's clinic sells them (talk to her), the pause menu's Augments fits them.
+    globalThis.previewAugments = augments({ engine, player, notify: words => loot.notify(words) });
+    // Neural Lock (an augment's `aim_assist`, radians): a round bends toward the hostile nearest its line within classic's 350 px and 60° each side
+    const ASSIST_RANGE = 350, ASSIST_CONE = Math.PI / 3;
+    const aimAssist = (from, angle) => {
+        const most = player.value('aim_assist', 0); if (!(most > 0)) return angle;
+        let best = null, bestOff = Infinity;
+        for (const e of hostilesNear(from, ASSIST_RANGE)) {
+            const to = Math.atan2(e.position[1] - from[1], e.position[0] - from[0]), off = Math.atan2(Math.sin(to - angle), Math.cos(to - angle));
+            const miss = Math.abs(Math.sin(off)) * Math.hypot(e.position[0] - from[0], e.position[1] - from[1]);
+            if (Math.abs(off) <= ASSIST_CONE && miss < bestOff) { best = off; bestOff = miss; }
+        }
+        return best === null ? angle : angle + Math.max(-most, Math.min(most, best));
+    };
     globalThis.previewPlayer = player;   // (for the preview's tests and the console)
     globalThis.previewWeather = engine.weather;   // (for the preview's tests and the console: its cover, setCover)
     ui.provide('place', () => place).provide('clock', () => engine.time.text()).provide('weather', () => titled(engine.weather.state));
@@ -221,7 +248,8 @@ export async function bootPreview({ libraries, hud }) {
         rumble: impactHaptics(controls.gamepad), reducedMotion: () => motion.matches
     });
     // at the wheel she shoots out of her window (driving.mjs): aiming leans her out, held inside her side's arc, and a shot waits until she is out
-    const weapons = previewWeapons(engine, registry, person, { onShot: feedback.recoil,
+    const weapons = previewWeapons(engine, registry, person, { onShot: feedback.recoil, rate: () => player.value('fire_cooldown', 1), assist: aimAssist,
+        firstShot: since => since <= player.value('quick_draw_window', 0) ? 1 + player.value('quick_draw', 0) : 1,
         blocked: aiming => !!drive?.driving && !aiming && !drive.leaning,
         steer: direction => drive?.driving ? drive.aimFrom(direction) : direction,
         holdFire: () => !!drive?.driving && !drive.ready });
@@ -231,7 +259,7 @@ export async function bootPreview({ libraries, hud }) {
     // Her garage (garage.mjs): her Blackmark and the cars she buys, parked in the motor court's guest bays (each map's
     // definition gets its bought cars as placements).
     const myCars = herGarage({ engine }); globalThis.previewGarage = myCars;
-    const drive = driving({ engine, entity: person.entity, agents: () => engine.active_level?.agents ?? null, cars: fleet });
+    const drive = driving({ engine, entity: person.entity, agents: () => engine.active_level?.agents ?? null, cars: fleet, tune: (property, base) => player.value(property, base) });
     // Near a big landmark the camera draws back so it and its sign fit (each building's `camera_out`).
     const landmarks = landmarkView({ engine, entity: person.entity }); let landmarkZoom = 1;
     globalThis.previewDriving = drive;
@@ -310,10 +338,10 @@ export async function bootPreview({ libraries, hud }) {
         else if (id === 'hymn') hazards.lay('combat:hymn', [x + Math.cos(a) * 300, y + Math.sin(a) * 300]);
         else hazards.lay('combat:' + id, [x, y]);
     }
-    // Her moves (moves.mjs): C sneaks, Q flits, R takes a booster; a flit is heard by the enemies near it.
+    // Her moves (moves.mjs): C sneaks, Q flits, R takes a booster, Shift (or the move stick held at its rim) sprints; a flit is heard by the enemies near it.
     // Her crew (crew.mjs): Pause → Team Management recruits and dismisses them, `?crew=all` (or `?crew=victoria,yenna`) brings them in.
     // They follow her, fight beside her, ride in her car's free seats and shoot out of its windows.
-    const team = previewCrew(engine, registry, { leader: () => person.entity, drive, look });
+    const team = previewCrew(engine, registry, { leader: () => person.entity, drive, look, aura: () => player.value('crew_aura', 1) });
     globalThis.previewCrew = team;
     // (one list kept and its rows updated in place: a new list each frame would rebuild the rows under a finger)
     const crewRows = team.members().map(m => ({ id: m.id, label: m.label }));
@@ -332,6 +360,8 @@ export async function bootPreview({ libraries, hud }) {
     if (crewAsked) for (const id of crewAsked === 'all' ? team.members().map(m => m.id) : crewAsked.split(',')) if (team.members().some(m => m.id === id)) team.recruit(id);
     const moves = previewMoves(engine, { entity: person.entity, player, noise: (at, radius) => foes.forces.hear(at, { radius }), notify: words => loot.notify(words) });
     globalThis.previewMoves = moves;
+    // her Resonance (resonance.mjs): kills pay it, Dr. Yin's tuning screen settles it, its ranks are status effects on her
+    globalThis.previewResonance = resonance({ engine, entity: person.entity, player, moves, notify: words => loot.notify(words) });
     // Golden Retribution's haymakers and slams (knuckles.mjs), and executions from behind (executions.mjs): F does both.
     const takedowns = previewTakedowns(engine, { entity: person.entity, forces: foes.forces, weapons, noise: (at, radius) => foes.forces.hear(at, { radius }), notify: words => loot.notify(words) });
     globalThis.previewTakedowns = takedowns;
@@ -432,6 +462,7 @@ export async function bootPreview({ libraries, hud }) {
             if (controls.justActivated('preview_drone')) foes.bring(person.entity, 240, 'enemies:drone', { variant: DRONES[drones++ % DRONES.length] });
             for (; bringOnEntry > 0; bringOnEntry--) foes.bring(person.entity, 220 + 60 * bringOnEntry);
             if (drive.driving) {
+                moves.sprint(false);
                 // At the wheel: a stick points where the car should go; keys are pedals and wheel (driving.mjs).
                 const move = controls.direction('move'), keys = [controls.axis('move_left', 'move_right'), controls.axis('move_up', 'move_down')];
                 drive.drive({ move, analog: !keys[0] && !keys[1], handbrake: controls.active('handbrake') });
@@ -458,7 +489,9 @@ export async function bootPreview({ libraries, hud }) {
             }
             if (dances.of(person) && (x || y || aiming || weapons.attacking || downFor !== null)) dances.stop(person);
             const motor = person.entity.motor;
-            const fast = onWheel ? TOUCH_PACE : controls.active('run') && !moves.sneaking ? 1.8 : 1;
+            // a sprint while she is moving and neither aiming nor striking: Shift, or the move stick held at its rim
+            moves.sprint((x || y) && downFor === null && !aiming && !weapons.attacking && (controls.active('run') || (onWheel && sticks?.sprinting())));
+            const fast = moves.sprinting ? 1 : onWheel ? TOUCH_PACE : 1;
             motor.setMovement([x, y], { speed: player.value('speed', WALK) * fast * moves.pace() * (weapons.attacking ? ATTACK_WALK : 1), face_movement: !aiming, turn_speed: person.turn_speed });
             if (aiming) motor.lookInDirection(aim, { turn_speed: 60 });
             else if (motor.facing) motor.clearFacing();
@@ -537,7 +570,7 @@ export async function bootPreview({ libraries, hud }) {
     const start = decodeURIComponent(location.hash.slice(1)) || new URLSearchParams(location.search).get('map') || registry.getResource('player:start').map;   // (#sdc or ?map=sdc opens on that map; else where a new game wakes)
     await go(maps.some(m => m.id === start) ? start : maps[0].id);
     ui.open('hud');
-    mountPreviewSticks(ui, controls, weapons);
+    sticks = mountPreviewSticks(ui, controls, weapons, { flit: angle => !drive.driving && downFor === null && moves.flit(angle) });
     if (!new URLSearchParams(location.search).has('nomenu')) ui.open('main');   // (?nomenu goes straight to walking)
     engine.start();
     return engine;

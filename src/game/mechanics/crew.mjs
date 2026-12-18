@@ -58,11 +58,11 @@ function plainBody(engine, R, at, rotation) {
 
 /**
  * Her crew on `engine`, following and fighting beside `leader` (her entity). `drive` is her driving (driving.mjs), for
- * the seats. Registers the system `crew`. Returns `{recruit(id), dismiss(id), members(), of(entity), state(),
+ * the seats; `aura()` scales how fast her nearness heals them (an augment's `crew_aura`, 1 by default). Registers the system `crew`. Returns `{recruit(id), dismiss(id), members(), of(entity), state(),
  * restore(state), check(state), on}`; `on` hears `recruited`, `downed`, `recovered`, `stim`, `left_behind` (`{ids}`),
  * `shot` (`{member, round, angle}`).
  */
-export function crew({ engine, leader, drive = null, record = 'crew:crew', makeBody = null, random = Math.random }) {
+export function crew({ engine, leader, drive = null, record = 'crew:crew', makeBody = null, random = Math.random, aura = () => 1 }) {
     const R = readCrew(engine.directory.assets.getResource(record), record), physics = engine.basement.physics, registry = engine.directory.assets;
     const F = R.follow, G = R.fight, H = R.health;
     const listeners = new Map();
@@ -168,7 +168,7 @@ export function crew({ engine, leader, drive = null, record = 'crew:crew', makeB
         const h = m.entity.get('health'); if (!(h > 0)) return;
         if (m.calm > H.regen_after && h < H.health && (m.regen_t += seconds) >= H.regen_every) { m.regen_t = 0; heal(m, H.regen); } else if (m.calm <= H.regen_after) m.regen_t = 0;
         if (h < H.health * H.stim_below && m.stims > 0 && m.stim_cd <= 0) { m.stims--; m.stim_cd = H.stim_gap; heal(m, H.stim_heal); emit('stim', { member: m }); }
-        if (distance(m.entity.position, leader().position) < H.aura_reach && h < H.health) { if ((m.aura_t += seconds) >= H.aura_every) { m.aura_t = 0; heal(m, H.aura); } } else m.aura_t = 0;
+        if (distance(m.entity.position, leader().position) < H.aura_reach && h < H.health) { if ((m.aura_t += seconds) >= H.aura_every / aura()) { m.aura_t = 0; heal(m, H.aura); } } else m.aura_t = 0;
     }
 
     function onDeath({ target }) {

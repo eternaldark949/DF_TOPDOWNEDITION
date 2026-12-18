@@ -21,9 +21,9 @@ export { bodyValues } from './body.mjs';
 
 const strip = ({ kind, ...data }) => data;
 // Its own layers blend in this order, all before any layer a game plays over it (order 0: a weapon's hold, a strike)
-// however often one stops and starts again: the walk, its pace, the stance, the side step (arms out, hips square), the stride's
+// however often one stops and starts again: the walk, its pace, its run, the stance, the side step (arms out, hips square), the stride's
 // turn, the shoulders' lead, and a performance over them all (a dance: still under a game's own layers).
-const ORDER = Object.freeze({ base: -60, pace: -50, stance: -40, side: -35, step: -30, lead: -10, perform: -5 });
+const ORDER = Object.freeze({ base: -60, pace: -50, run: -45, stance: -40, side: -35, step: -30, lead: -10, perform: -5 });
 
 export class humanoid {
     // What its parts share, handed to each (the parts never call each other): the world, its entity and rig, the layer

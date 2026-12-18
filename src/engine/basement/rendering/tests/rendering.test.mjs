@@ -170,7 +170,7 @@ test('Canvas overlay validates a complete inline batch before painting and recov
 
 test('a picture is painted once at the density the view needs and stamped after, under the given matrix',()=>{
  const host=()=>{const ctx=context(),cv=surface(ctx);cv.width=cv.height=200;ctx.canvas=cv;ctx.globalAlpha=1;let m={a:1.2,b:0,c:0,d:1.2,e:0,f:0};ctx.getTransform=()=>m;ctx.zoom=k=>{m={a:k,b:0,c:0,d:k,e:0,f:0};};return ctx;};
- const made=[],cache=new pictureCache({create_surface:(w,h)=>{const s=surface();s.width=w;s.height=h;s.ctx.canvas=s;s.ctx.globalAlpha=1;s.ctx.getTransform=()=>({a:1,b:0,c:0,d:1,e:0,f:0});made.push(s);return s;}});
+ const made=[],cache=new pictureCache({now:()=>0,create_surface:(w,h)=>{const s=surface();s.width=w;s.height=h;s.ctx.canvas=s;s.ctx.globalAlpha=1;s.ctx.getTransform=()=>({a:1,b:0,c:0,d:1,e:0,f:0});made.push(s);return s;}});   // (a still clock: a slow runner's first paint must not spend the budget the second needs)
  const ctx=host();let builds=0;const build=()=>{builds++;return [rect('#0f0',{position:[0,0]})];};
  const at={key:'chair:1',bounds:[-12,-12,24,24],matrix:[1,0,0,1,40,50]};
  assert.equal(cache.draw(ctx,at,build),'paint');assert.equal(cache.draw(ctx,at,build),'stamp');assert.equal(builds,1);

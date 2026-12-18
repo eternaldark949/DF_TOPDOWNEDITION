@@ -2,7 +2,8 @@
 // back by New Game. It is game code on the engine: an inventory and the status system from the Basement, records
 // from the game's data (`player:start`, `items:*`, `status:*`), the player entity's own `health` and `max_health`
 // properties (the same ones damage uses on everyone), and the save sections that keep them. The HUD reads it as the
-// UI value `player`.
+// UI value `player`. Her health comes back by itself, as classic's did: once `regen.after` s have passed since she was
+// last hit, `regen.amount` every `regen.every` s (her status effects change it: the `regen` property), while she lives.
 import { inventory } from '../../engine/basement/inventory/index.mjs';
 import { statusSystem } from '../../engine/basement/status/index.mjs';
 
@@ -47,21 +48,23 @@ export function playerState({ engine, entity, start = 'player:start', money = 'i
     const emit = (event, payload) => { for (const fn of [...(listeners.get(event) ?? [])]) fn(payload); };
 
     const health = () => entity.get('health') ?? 0, max_health = () => entity.get('max_health') ?? 0;
-    function setVitals({ health: hp, max_health: max }) {
+    const vital = { bonus: 0 };   // (what her status effects have added to her max health so far)
+    function setVitals({ health: hp, max_health: max, bonus = 0 }) {
+        vital.bonus = bonus;
         if (!(Number.isFinite(max) && max > 0) || !(Number.isFinite(hp) && hp >= 0 && hp <= max)) throw new TypeError('player.vitals: is {health, max_health}, 0 <= health <= max_health');
         entity.set('max_health', max); entity.set('health', hp);
     }
     function reset() {
-        setVitals(begin);
+        setVitals({ ...begin, bonus: 0 });
         bag.restore({ items: begin.items ?? [], equipped: begin.equipped ?? {} });
         status.restore(HOLDER, []);
     }
     reset();
 
     saves.section('player.vitals', {
-        capture: () => ({ health: health(), max_health: max_health() }),
-        check: data => { if (!data || !(Number.isFinite(data.max_health) && data.max_health > 0) || !(Number.isFinite(data.health) && data.health >= 0 && data.health <= data.max_health)) throw new TypeError('player.vitals: is {health, max_health}, 0 <= health <= max_health'); },
-        restore: setVitals, reset: () => setVitals(begin)
+        capture: () => ({ health: health(), max_health: max_health(), bonus: vital.bonus }),
+        check: data => { if (!data || !(Number.isFinite(data.max_health) && data.max_health > 0) || !(Number.isFinite(data.health) && data.health >= 0 && data.health <= data.max_health) || !(data.bonus === undefined || Number.isInteger(data.bonus))) throw new TypeError('player.vitals: is {health, max_health, bonus?}, 0 <= health <= max_health, bonus a whole number'); },
+        restore: setVitals, reset: () => setVitals({ ...begin, bonus: 0 })
     });
     saves.section('player.inventory', { capture: () => bag.state(), check: state => bag.check(state), restore: state => bag.restore(state), reset: () => bag.restore({ items: begin.items ?? [], equipped: begin.equipped ?? {} }) });
     saves.section('player.status', { capture: () => status.state(HOLDER), check: state => status.check(state), restore: state => status.restore(HOLDER, state), reset: () => status.restore(HOLDER, []) });
@@ -69,7 +72,49 @@ export function playerState({ engine, entity, start = 'player:start', money = 'i
     status.on('expired', ({ id }) => emit('status_ended', { id, effect: status.effect(id) }));
     // Effects last in world-clock time, as classic's buffs did (its durations were in-game minutes): a step of play
     // moves them as far as it moves the world's clock, so they pause with the game and run fast with a fast clock.
-    engine.registerSystem('player_state', { afterPhysics(context, seconds) { status.updateState(seconds * engine.time.state().speed); } });
+    // Her regen runs on play time (not the world's clock): it waits out `after` s from her last hit, then heals.
+    const regen = begin.regen ?? null, mend = { calm: 0, tick: 0 };
+    if (regen && !(regen.after >= 0 && regen.every > 0 && regen.amount >= 0)) throw new TypeError(`${start}.regen is {after >= 0, every > 0, amount >= 0}`);
+    const calm = () => { mend.calm = 0; mend.tick = 0; };
+    const stopHits = engine.damage?.on?.('hit', ({ target }) => { if (target === entity) calm(); });
+    // What her status effects do to hits: `damage_taken` scales what reaches her, `last_stand` (seconds between) leaves
+    // her at 1 HP from a hit that would kill her; `gun_damage` scales her shots, `punch_damage` her blunt blows.
+    const stand = { ready: 0, clock: 0 };
+    const stopAdjust = engine.damage?.adjust?.(({ target, from, kind, amount }) => {
+        if (target === entity) {
+            let scale = status.value(HOLDER, 'damage_taken', 1);
+            const every = status.value(HOLDER, 'last_stand', 0), hp = health(), reach = amount * (1 - Math.min(1, Math.max(0, entity.get('armor') ?? 0)));
+            if (every > 0 && stand.clock >= stand.ready && hp > 1 && reach * scale >= hp && reach > 0) {
+                stand.ready = stand.clock + every; scale = (hp - 1) / reach; emit('last_stand', { every });
+            }
+            return scale;
+        }
+        if (from !== entity) return 1;
+        return kind === 'shot' ? status.value(HOLDER, 'gun_damage', 1) : kind === 'blunt' ? status.value(HOLDER, 'punch_damage', 1) : 1;
+    });
+    engine.registerSystem('player_state', {
+        afterPhysics(context, seconds) {
+            status.updateState(seconds * engine.time.state().speed);
+            stand.clock += seconds;
+            // her status effects add to her max health (`max_health`, on the record's): a change moves it, and her health with a rise
+            const bonus = Math.round(status.value(HOLDER, 'max_health', begin.max_health)) - begin.max_health;
+            if (bonus !== vital.bonus) {
+                const most = Math.max(1, max_health() + bonus - vital.bonus), gain = Math.max(0, bonus - vital.bonus);
+                vital.bonus = bonus; entity.set('max_health', most); entity.set('health', Math.min(most, health() + gain));
+            }
+            // her armor (0..1, the share damage takes off every hit) is what her status effects make it: an augment's `armor`
+            const armor = Math.min(1, Math.max(0, status.value(HOLDER, 'armor', 0)));
+            if ((entity.get('armor') ?? 0) !== armor) entity.set('armor', armor || undefined);
+            // and her poise (0..1, the share of a hit's shove she stands against) what `push_taken` leaves of a shove
+            const poise = Math.min(1, Math.max(0, 1 - status.value(HOLDER, 'push_taken', 1)));
+            if ((entity.get('poise') ?? 0) !== poise) entity.set('poise', poise || undefined);
+            if (!regen) return;
+            if (entity.get('dead') || health() <= 0 || health() >= max_health()) { mend.tick = 0; mend.calm += seconds; return; }
+            if ((mend.calm += seconds) < Math.max(1, status.value(HOLDER, 'regen_after', regen.after))) return;
+            for (mend.tick += seconds; mend.tick >= regen.every; mend.tick -= regen.every) engine.damage.heal(entity, status.value(HOLDER, 'regen', regen.amount));
+        },
+        detach() { stopHits?.(); stopAdjust?.(); }
+    });
 
     /** The status effects as the HUD shows them: those with a label, and how long each has left on the world's clock. */
     const shown = () => status.active(HOLDER).filter(e => e.effect.label).map(e => ({ id: e.id, label: e.effect.label, color: e.effect.color ?? '#ffffff', icon: e.effect.icon, stacks: e.stacks,
@@ -126,6 +171,8 @@ export function playerState({ engine, entity, start = 'player:start', money = 'i
         },
         /** `property` as her status effects make it from `base` (her walking `speed`, say). */
         value(property, base) { return status.value(HOLDER, property, base); },
+        /** Seconds since she was last hit (as her regen counts them). */
+        get since_hit() { return mend.calm; },
         /** Sets her health, kept within 0 and her max_health. */
         setHealth(hp) { entity.set('health', Math.max(0, Math.min(max_health(), hp))); },
         /** Puts everything back as a new game starts (the save service's newGame does this too). */

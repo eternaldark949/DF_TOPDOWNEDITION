@@ -537,7 +537,7 @@ A map level plays its map's `audio` section for you (see [Map levels](#map-level
 ### Damage
 
 `engine.damage` is the one way health is lost. Any object with a `health` property can be hit; its `armor`,
-`resist`, `team` and `hit_grace` properties say how it takes it. A projectile with a `damage` property deals it on
+`resist`, `poise`, `team` and `hit_grace` properties say how it takes it. A projectile with a `damage` property deals it on
 contact. Hits and deaths are `hit` and `death` events on the object (`entity.on('hit')`) and on the system
 (`engine.damage.on('death')`). Wounds (`afflict`) tick on the game's clock; the Lobby steps it after physics. A
 guard (`engine.damage.guard(fn)`) sees each hit before it lands and can stop it (a `blocked` event): a ward, a shield. An adjuster (`engine.damage.adjust(fn)`) returns a multiplier

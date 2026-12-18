@@ -17,6 +17,7 @@ entity.on('death', ({ kind, from }) => ...);
 | --- | --- |
 | `health`, `max_health` | What it has left and its most; an object with no `health` cannot be hurt |
 | `armor` | Share (0..1) taken off every hit |
+| `poise` | Share (0..1) taken off every hit's `push` (the shove) |
 | `resist` | `{<kind>: share}` more taken off hits of that kind (`shot`, `cut`, `blunt`, `bleed`, `burn`, ...: the kinds are the game's words) |
 | `team` | A hit from its own team does not land unless `damage.friendly_fire` is set |
 | `hit_grace` | Seconds a graced hit (a swing, a bump) keeps it from the next graced one |

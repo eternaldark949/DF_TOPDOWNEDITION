@@ -41,7 +41,12 @@
      1
     ]
    ],
-   "equipped": {}
+   "equipped": {},
+   "regen": {
+    "after": 10,
+    "every": 1,
+    "amount": 5
+   }
   },
   "moves": {
    "kind": "player_moves",
@@ -50,8 +55,13 @@
     "step_noise": 0.35,
     "visibility": 0.75
    },
+   "sprint": {
+    "speed": 5,
+    "step_noise": 1.6
+   },
    "flit": {
     "capacity": 120,
+    "follow_up": 0.6,
     "cost": 40,
     "recharge": 20,
     "distance": 120,

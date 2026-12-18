@@ -4,7 +4,7 @@ const SEARCH_RANGE = 60;
 const EMPTY = 'EMPTY. SOMEONE BEAT YOU TO IT.';
 
 /** `wallet` is where the money goes: `{earn(n)}` (the player's state). */
-export function lostProperty({ engine, walker, wallet, canInteract }) {
+export function lostProperty({ engine, walker, wallet, canInteract, reach = range => range }) {
     const { ui, time } = engine;
     const { elements } = engine.basement.physics;
     let claims = new Map(), props = [], target = null;
@@ -24,7 +24,7 @@ export function lostProperty({ engine, walker, wallet, canInteract }) {
 
     function nearby() {
         if (!canInteract()) return null;
-        let nearest = null, distance = SEARCH_RANGE;
+        let nearest = null, distance = reach(SEARCH_RANGE);   // (her augments can stretch it: `search_reach`)
         for (const prop of props) {
             const gap = walker.distanceTo(prop);
             if (gap < distance) { nearest = prop; distance = gap; }
