@@ -684,3 +684,38 @@ test('the HUD profiler folds, drags and stays reachable after a reload and a res
         assert.deepEqual(errors, []);
     } finally { await browser.close(); rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('Zib keeps its header in view and the final fare reachable in a long list', { skip: !chromium, timeout: 90000 }, async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ hasTouch: true });
+        await page.route('http://localhost/zib?nomenu', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.goto('http://localhost/zib?nomenu#sdc');
+        await page.waitForFunction(() => window.preview?.active_level?.level_id === 'sdc');
+        await page.evaluate(() => {
+            const ui = preview.ui;
+            for (const id of [...ui.stack].reverse()) if (id !== 'hud') ui.close(id);
+            ui.open('phone');
+            ui.open('phone.zib');
+            const rides = ui.getValue('rides');
+            ui.setValue('rides', { ...rides, stops: Array.from({ length: 70 }, (_, i) => ({
+                id: 'stop' + i, label: 'Destination ' + i + ' with a very long name', cost: '1234 PP'
+            })) });
+        });
+        for (const [width, height] of [[844, 300], [320, 540]]) {
+            await page.setViewportSize({ width, height });
+            await page.waitForTimeout(600);
+            const result = await page.locator('.zb-stops').evaluate(list => {
+                const header = document.querySelector('.zb-head');
+                list.scrollTop = 0;
+                const top = header.getBoundingClientRect().top;
+                list.scrollTop = list.scrollHeight;
+                const box = list.lastElementChild.getBoundingClientRect();
+                return list.scrollTop > 0 && list.scrollWidth <= list.clientWidth + 1 &&
+                    box.bottom <= list.getBoundingClientRect().bottom + 1 && box.top >= list.getBoundingClientRect().top &&
+                    top >= 0 && header.getBoundingClientRect().top === top;
+            });
+            assert.ok(result, width + ' × ' + height);
+        }
+    } finally { await browser.close(); }
+});

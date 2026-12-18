@@ -21,11 +21,12 @@ export function rideService({ engine, drive, player, notify, guidance = null, ra
     function show(message) {
         const city = !!here(), taxi = !drive.car;
         ui.setValue('rides', {
+            balance: player.money + ' PP',
             status: message ?? (trip ? trip.stop.label + ' · ' + Math.round(100 * trip.share) + '%' :
-                !city ? 'Service available in the city' : taxi ? 'Pick a stop · ' + player.money + ' PP available' : 'AutoDrive · Choose a stop'),
+                !city ? 'Service available in the city' : taxi ? 'Where to?' : 'AutoDrive · Choose a stop'),
             active: !!trip, passenger: !!trip?.taxi, idle: city && !trip,
             leave: trip?.taxi ? 'Exit early · ' + Math.round(trip.share * trip.fare) + ' PP' : 'Take the wheel',
-            stops: destinations().map(stop => ({ id: stop.id, label: stop.label + (taxi ? '  ·  ' + rideFare(record, origin(), stop.at) + ' PP' : '') }))
+            stops: destinations().map(stop => ({ id: stop.id, label: stop.label, cost: taxi ? rideFare(record, origin(), stop.at) + ' PP' : '' }))
         });
     }
     function close() {
