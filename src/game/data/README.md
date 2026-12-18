@@ -605,12 +605,12 @@ are the source; edit them, not the classic data.
   `temperament` (the mood a line falls back on, classic's CHARACTER_TEMPERAMENT, else `neutral`), `talk` (true for classic's talkers:
   Anavia, Mirabel, Barista Ren, the Bartender, Dr. Yin, and Torque), `opens` (a talker's screen, opened when she talks to them: Torque's `car_shop`, Barista Ren's `amber.offer`, Concierge Lux's `store`, Prisma's `neural_store`), then either `crew` (a crew member, dressed from `crew:crew`) or a body: `body`
   (`engine:body_female`, `_male` or `_androgynous`), `build`, `skin` and `wear` (wardrobe garments with values, converted from classic's
-  cast.json appearances; an android's `skin` is its finish's colour and it carries `android: true`). `expressions` (`kind: expressions`):
+  cast.json appearances; an android's `skin` is its finish's colour and it carries `android: true`), and `values`, more look colours by name, as the player's `shirt` and `hair`). Every body, the player's, the street's, the crew's, the enemies' and the dancers' too, is made by `src/game/mechanics/person.mjs`. The cast's `player` record is her: `Her`, the preview walker's purple shirt and dark hair. `expressions` (`kind: expressions`):
   `moods`, classic's 13 faces plus `neutral` (`brow {lift, tilt, arch, raise}`, `lids {top, bottom}`, `gaze {x, y}`,
   `mouth {curve, open, width, smirk}`, `blush`). `moods` (`kind: mood_rules`): classic's inferMood as `rules`, the first whose tests all
   hold picks its `mood` (`words`: one of these words; `ends`, `starts`, `has`: text or a list of it; `max_words`). `settings`
   (`kind: people_settings`): the body `template`, posts (`drift` 7, `settle` 0.7 s, `retry` 2.5 s: classic's), `walk` 60 and `run` 140 a
-  second, `arrive` 4, `turn_speed` 8, `stuck` 3 s (a walk that gains less than `arrive` in that long is blocked), `talk_reach` 60, and `extra_pose_picture` (optional, the renderer's `look.pose_picture` given to extras, a venue's crowd: `{radius: 80, near: 220, zoom: 0.8, rate: 12}`, as the street's walkers).
+  second, `arrive` 4, `turn_speed` 8, `stuck` 3 s (a walk that gains less than `arrive` in that long is blocked), `talk_reach` 60, `player` (the cast id that is her: `player`), and `extra_pose_picture` (optional, the renderer's `look.pose_picture` given to extras, a venue's crowd: `{radius: 80, near: 220, zoom: 0.8, rate: 12}`, as the street's walkers).
 - `libraries/emotes.json`: the people's emotes besides the dances, written by `tools/emote-clips.mjs` (edit the poses there and run it).
   `emotes` (`kind: emote_set`): `fade`, and `emotes`, each `{id, label, icon, kind, clip}`; `kind` is `once` (wave, nod, shrug, laugh,
   point, clap: played through, then they stand again) or `hold` (classic's `arms_crossed`, `hands_on_hips`, `lean` (lean_rail) and

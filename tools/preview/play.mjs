@@ -19,7 +19,7 @@ import { impactHaptics } from './haptics.mjs';
 import { hazardField } from '../../src/game/mechanics/hazards.mjs';
 import { lostProperty, checkLostProperty } from './lost-property.mjs';
 import { webStorage, memoryStorage } from '../../src/engine/basement/saves/index.mjs';
-import { humanoid, objectPacket } from '../../src/engine/penthouse/index.mjs';
+import { objectPacket } from '../../src/engine/penthouse/index.mjs';
 import { previewWardrobe } from './wardrobe.mjs';
 import { mountMap } from './map.mjs';
 import { mountMenu } from './menu.mjs';
@@ -45,6 +45,7 @@ import { augments } from '../../src/game/mechanics/augments.mjs';
 import { resonance } from '../../src/game/mechanics/resonance.mjs';
 import { dancing, danceFloor } from '../../src/game/mechanics/dancing.mjs';
 import { people } from '../../src/game/mechanics/people.mjs';
+import { castRecord, makePerson } from '../../src/game/mechanics/person.mjs';
 import { crowds } from '../../src/game/mechanics/crowds.mjs';
 import { readStreetWardrobe, streetLook, dressPerson } from '../../src/game/mechanics/street-wear.mjs';
 
@@ -155,10 +156,10 @@ export async function bootPreview({ libraries, hud }) {
     };
 
     // The person who walks: the engine's humanoid, kept across every map.
-    const look = registry.resolveTemplate('engine:humanoid').look;
-    const walker_look = { ...look, lean: .35, values: { ...look.values, shirt: '#6b3fa0', hair: '#1d1520' } };
-    const template = 'wardrobe:preview_walker';
-    const person = new humanoid(physics, { template, position: [0, 0], name: 'walker', look: walker_look });
+    // She is the cast's player record (people:settings names it), made the way everyone is (person.mjs).
+    const people_settings = registry.getResource('people:settings'), template = people_settings.template;
+    const her = castRecord(registry, people_settings.player);
+    const person = makePerson(engine, { template, name: 'walker', record: her });
     const base_parts = registry.resolveTemplate(template).components;
     engine.retainEntity(person.entity);
     let zoom = ZOOMS.indexOf(1), place = '';
@@ -187,7 +188,7 @@ export async function bootPreview({ libraries, hud }) {
     } catch { /* storage may be unavailable */ }
     applyCache(pictureCache);
     // The wardrobe (wardrobe.mjs): the phone's NEU.ME app and the settings' pickers, both from the cosmetics data.
-    const wardrobe = previewWardrobe({ registry, ui, person, own_look: { skin: walker_look.values.skin }, saves: engine.saves })
+    const wardrobe = previewWardrobe({ registry, ui, person, own_look: { skin: person.entity.get('look').values.skin }, saves: engine.saves })
     globalThis.previewWardrobe = wardrobe;   // (for the preview's tests and the console);
     for (const category of ['outfit', 'wig', 'skin']) panel.find(item => item.id === 'wardrobe_' + category).choices = wardrobe.choices(category);
     ui.define(screens); ui.addStyles(screenStylesOf(registry)); ui.addFonts(fontsOf(registry)).catch(error => console.warn('A font did not load', error));
@@ -327,7 +328,7 @@ export async function bootPreview({ libraries, hud }) {
         gameplayPaused: feedback.clear,
         levelLeaving: feedback.clear
     });
-    const foes = previewEnemies(engine, registry, { target: () => person.entity, look, hazards, blocks_sight: (a, b) => hazards.blocksSight(a, b) });
+    const foes = previewEnemies(engine, registry, { target: () => person.entity, hazards, blocks_sight: (a, b) => hazards.blocksSight(a, b) });
     const HAZARD_TRIES = ['sigil', 'censer', 'hymn', 'rite'], ELITES = [null, null, 'armored', null, null, 'swift', null, null, 'warded'];
     let hazardTry = 0, brought = 0, drones = 0;
     const DRONES = ['lancer', 'grappler', 'seer'], HUNTERS = ['enemies:hunter', 'enemies:hunter_alpha', 'enemies:demoness', 'enemies:lilitu'];
@@ -341,7 +342,7 @@ export async function bootPreview({ libraries, hud }) {
     // Her moves (moves.mjs): C sneaks, Q flits, R takes a booster, Shift (or the move stick held at its rim) sprints; a flit is heard by the enemies near it.
     // Her crew (crew.mjs): Pause → Team Management recruits and dismisses them, `?crew=all` (or `?crew=victoria,yenna`) brings them in.
     // They follow her, fight beside her, ride in her car's free seats and shoot out of its windows.
-    const team = previewCrew(engine, registry, { leader: () => person.entity, drive, look, aura: () => player.value('crew_aura', 1) });
+    const team = previewCrew(engine, registry, { leader: () => person.entity, drive, aura: () => player.value('crew_aura', 1) });
     globalThis.previewCrew = team;
     // (one list kept and its rows updated in place: a new list each frame would rebuild the rows under a finger)
     const crewRows = team.members().map(m => ({ id: m.id, label: m.label }));
@@ -432,8 +433,9 @@ export async function bootPreview({ libraries, hud }) {
             const pick = profile.looks?.[Math.floor(Math.random() * profile.looks.length)] ?? {};
             // dressed from the map's street wardrobe, when it has one, on the walker's body (its skeleton carries hair and hats)
             const id = `${this.level_id}:street_wardrobe`, street = registry.listResources({ kind: 'street_wardrobe' }).includes(id) ? readStreetWardrobe(registry.getResource(id)) : null;
-            const someone = new humanoid(physics, { ...(street ? { template: 'wardrobe:preview_walker' } : {}), position: pose.position, rotation: pose.rotation, name, look: { ...look, pose_picture: { radius: 80, ...SPRITES }, lean: .35, values: { ...look.values, ...pick } } });
-            if (street) dressPerson(someone, streetLook(street), registry.getResource('cosmetics:catalog').items);
+            const someone = makePerson(engine, { template: street ? 'wardrobe:preview_walker' : 'engine:humanoid', at: pose.position, face: pose.rotation, name,
+                record: { values: pick }, look: { pose_picture: { radius: 80, ...SPRITES } },
+                dress: street ? body => dressPerson(body, streetLook(street), registry.getResource('cosmetics:catalog').items) : null });
             return { entity: someone.entity, updateState: () => someone.updateState(), remove: () => someone.remove() };
         }
         enter(context, prepared) {

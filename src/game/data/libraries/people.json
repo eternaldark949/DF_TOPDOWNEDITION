@@ -14,7 +14,13 @@
    "turn_speed": 8,
    "stuck": 3,
    "talk_reach": 60,
-   "extra_pose_picture": { "radius": 80, "near": 220, "zoom": 0.8, "rate": 12 }
+   "extra_pose_picture": {
+    "radius": 80,
+    "near": 220,
+    "zoom": 0.8,
+    "rate": 12
+   },
+   "player": "player"
   },
   "cast": {
    "kind": "cast",
@@ -1051,6 +1057,16 @@
        }
       }
      ]
+    },
+    "player": {
+     "name": "Her",
+     "colour": "#6b3fa0",
+     "temperament": "neutral",
+     "talk": false,
+     "values": {
+      "shirt": "#6b3fa0",
+      "hair": "#1d1520"
+     }
     }
    }
   },
