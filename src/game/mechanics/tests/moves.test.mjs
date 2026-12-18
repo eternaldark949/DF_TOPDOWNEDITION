@@ -37,6 +37,20 @@ test('sneaking behind a ganger in half light, she is not seen; standing up, she 
     engine.dispose();
 });
 
+test('a sprint runs at five times her walk with louder steps, ends a sneak, and a sneak ends it', async () => {
+    const { engine, her, moves } = await arena();
+    const told = []; moves.on('sprint', ({ on }) => told.push(on));
+    moves.sneak(true);
+    assert.equal(moves.sprint(true), true);
+    assert.ok(moves.sprinting && !moves.sneaking && moves.pace() === 5 && her.get('step_noise') === 1.6, 'running, loud, no longer crouched');
+    moves.sneak(true);
+    assert.ok(!moves.sprinting && moves.sneaking && moves.pace() === .55 && her.get('step_noise') === .35, 'a crouch ends the run');
+    moves.sneak(false); moves.sprint(true); moves.sprint(false);
+    assert.ok(moves.pace() === 1 && her.get('step_noise') === 1, 'back to her walk');
+    assert.deepEqual(told, [true, false, true, false]);
+    engine.dispose();
+});
+
 test('a flit blinks her, costs attunement that refills, leaves her dodging a moment, puts out a burn and is heard', async () => {
     const { engine, her, moves, run, heard } = await arena([0, 0]);
     engine.damage.afflict(her, { kind: 'burn', dps: 5, seconds: 5 });

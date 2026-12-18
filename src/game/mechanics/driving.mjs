@@ -58,7 +58,7 @@ export function readDriving(record, where = 'driving') {
  * (`{car, taken}`), `exited` (`{car}`), `exit_blocked` (`{car}`), `crash` (`{car, with, strength, at, shake}`: a knock hard
  * enough to crunch, `shake` the camera's in logical pixels), `hit` and `knocked` (`{car, target, strength}`).
  */
-export function driving({ engine, entity, record = 'driving:drive', agents = () => null, cars = null }) {
+export function driving({ engine, entity, record = 'driving:drive', agents = () => null, cars = null, tune = (property, base) => base }) {
     const D = readDriving(engine.directory.assets.getResource(record), record), physics = engine.basement.physics;
     const listeners = new Map();
     const emit = (event, packet) => { for (const fn of [...(listeners.get(event) ?? [])]) fn(packet); };
@@ -161,7 +161,8 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
         const taken = !!agents()?.release(car);
         const [hl] = size(car), H = D.handling;
         const { wheel_base_share, ...motor } = H;
-        car.motor.assembleVehicle({ ...motor, wheel_base: 2 * hl * wheel_base_share });
+        // (her augments can tune the car she gets into: `car_top_speed` and `car_acceleration` scale its handling)
+        car.motor.assembleVehicle({ ...motor, max_speed: tune('car_top_speed', motor.max_speed), acceleration: tune('car_acceleration', motor.acceleration), wheel_base: 2 * hl * wheel_base_share });
         car.motor.realignSteering(); car.motor.setHandbrake(0); car.motor.brakeVehicle(0); car.motor.accelerateVehicle(0);
         entity.motor?.setMovement?.([0, 0]);
         // (the driver's seat, seat 0: seats.mjs)

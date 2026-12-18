@@ -74,11 +74,11 @@ test('the preview boots, loads every map and travels between the apartment and t
         await page.click('[data-ui-item="story_747_text"]'); await page.waitForFunction(() => preview.ui.getValue('title.notice') === 'TIMELINE 747 LOCKED.');
         await page.click('[data-ui-item="story_949_text"]'); await page.waitForFunction(() => !preview.ui.isOpen('main') && !previewFlow.busy);
         assert.deepEqual(await screens(), { stack: ['hud'], paused: false, input: 'gameplay' });
-        // Escape pauses into the pause menu. Settings comes after Save, Load, Inventory, Map and Team Management.
+        // Escape pauses into the pause menu. Settings comes after Save, Load, Inventory, Map, Team Management and Augments.
         await page.keyboard.press('Escape'); await page.waitForFunction(() => preview.ui.isOpen('pause'));
         assert.deepEqual(await screens(), { stack: ['hud', 'pause'], paused: true, input: 'menu' });
         assert.equal(await page.evaluate(() => document.querySelector('[data-ui-item="mini_map"] canvas')?.getBoundingClientRect().width), 0, 'the minimap is the HUD\'s alone: it does not spread over the pause menu');
-        for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+        for (let i = 0; i < 7; i++) await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
         await page.waitForFunction(() => preview.ui.isOpen('pause.settings'));
         const sky = await page.evaluate(() => preview.weather.state);
         await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');   // Weather: one choice on
@@ -131,6 +131,17 @@ test('the preview boots, loads every map and travels between the apartment and t
         await page.waitForFunction(() => !preview.paused &&
             !preview.basement.physics.elements.getEntities({ kind: 'character' })[0].hasComponent('ponytail_0'));
         assert.deepEqual(await wardrobe(), { ...dressed, tail: false, segments: 0 });
+        // She owns only the starting pieces. Neural Systems' counter sells the rest (Buy, then Sure?): a piece bought takes
+        // its price and goes on, and one she owns cannot be bought again.
+        const bought = await page.evaluate(() => {
+            const shop = previewNeuralStore, before = previewWardrobe.owns('outfit_gold');
+            previewPlayer.earn(400 + 200 + 250);
+            const buys = ['outfit_gold', 'leg_thigh_bands', 'leg_hose_stripe'].map(id => [shop.buy(id), shop.buy(id)]);
+            const gold = shop.offers('outfit').find(o => o.object === 'outfit_gold');
+            return { before, buys, again: shop.buy('outfit_gold'), money: previewPlayer.money, gold: [gold.button, gold.can],
+                sells: ['acc_mirror_glass', 'outfit_casual'].map(id => shop.offers('outfit').concat(shop.offers('wig')).some(o => o.object === id)) };
+        });
+        assert.deepEqual(bought, { before: false, buys: [['asking', 1], ['asking', 1], ['asking', 1]], again: null, money: 100, gold: ['Owned', false], sells: [false, false] });
         // The phone (P): its NEU.ME app puts a piece on at once, the game still paused, and Escape twice puts the phone away.
         await page.keyboard.press('p'); await page.waitForFunction(() => preview.ui.isOpen('phone'));
         // UMaps comes first, as classic listed it; NEU.ME is beside it.
@@ -146,8 +157,10 @@ test('the preview boots, loads every map and travels between the apartment and t
         assert.equal(await page.evaluate(() => preview.ui.getValue('wardrobe.outfit')), 'outfit_gold', 'the settings picker follows the phone');
         await page.click('[data-ui="phone.neume"] [data-ui-item="tabs.3"]');
         await page.waitForFunction(() => preview.ui.getValue('wardrobe.cards')[0]?.category === 'legwear');
-        await page.click('[data-ui="phone.neume"] [data-ui-item="cards.0"]'); await page.click('[data-ui="phone.neume"] [data-ui-item="cards.7"]');
+        assert.deepEqual(await page.evaluate(() => preview.ui.getValue('wardrobe.cards').map(c => c.id)), ['leg_thigh_bands', 'leg_hose_stripe'], 'NEU.ME lists only what she owns');
         assert.equal(await page.evaluate(() => preview.ui.getValue('wardrobe.cards').filter(c => c.on).length), 2, 'legwear layers: bands and tights at once');
+        await page.click('[data-ui="phone.neume"] [data-ui-item="cards.0"]');
+        assert.deepEqual(await page.evaluate(() => preview.ui.getValue('wardrobe.cards').filter(c => c.on).map(c => c.id)), ['leg_hose_stripe'], 'a tap takes one off');
         await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForFunction(() => !preview.ui.isOpen('phone') && !preview.paused);
         // Every map from the picker.
         const maps = await page.evaluate(async () => {
@@ -244,6 +257,8 @@ test('the preview boots, loads every map and travels between the apartment and t
         assert.equal(await page.evaluate(() => preview.ui.getValue('inventory.sections').some(s => s.items.some(item => item.open))), false);
         await page.keyboard.press('Escape'); await until(() => !preview.ui.isOpen('pause.inventory'));
         assert.match(await page.evaluate(() => document.querySelector('[data-ui-item="effects.0"]').textContent), /NEON RUSH ACTIVE · 2h 00m/);
+        // What she wears goes in the save too.
+        await page.evaluate(() => { preview.ui.setValue('wardrobe.outfit', 'outfit_gold'); preview.ui.setValue('wardrobe.wig', 'wig_ponytail_black'); });
         await page.click('[data-ui="pause"] [data-ui-item="save"]'); await until(() => preview.ui.isOpen('pause.save'));
         assert.deepEqual(await page.evaluate(() => preview.ui.getValue('saves.write_slots').map(s => s.label)), ['New Save']);
         await page.click('[data-ui="pause.save"] [data-ui-item="slots.0.pick"]');
@@ -251,7 +266,8 @@ test('the preview boots, loads every map and travels between the apartment and t
         const kept = await page.evaluate(() => ({ clock: preview.time.time_of_day, slot: preview.ui.getValue('saves.slots')[0] }));
         assert.match(kept.slot.label, /^Save 1 · Silver Queen Apartments · 70 PP$/);
         await page.keyboard.press('Escape'); await until(() => !preview.paused);
-        await page.evaluate(() => { preview.time.setTime({ hour: (preview.time.hour + 5) % 24 }); previewPlayer.spend(70); previewPlayer.status.clear('player'); });
+        await page.evaluate(() => { preview.time.setTime({ hour: (preview.time.hour + 5) % 24 }); previewPlayer.spend(70); previewPlayer.status.clear('player');
+            preview.ui.setValue('wardrobe.outfit', 'none'); preview.ui.setValue('wardrobe.wig', 'none'); });
         await go('sdc');
         await page.evaluate(() => preview.ui.open('pause.saves')); await until(() => preview.ui.isOpen('pause.saves'));
         await page.click('[data-ui="pause.saves"] [data-ui-item="slots.0.pick"]');
@@ -261,6 +277,7 @@ test('the preview boots, loads every map and travels between the apartment and t
         const gap = await page.evaluate(() => preview.time.time_of_day) - kept.clock;
         assert.ok(gap >= 0 && gap < 600, `and at the hour she was saved (${gap} s on)`);
         assert.deepEqual(await page.evaluate(() => [previewPlayer.money, previewPlayer.status.has('player', 'status:neon_rush')]), [70, true], 'with her money and her drink');
+        assert.deepEqual(await page.evaluate(() => ['outfit', 'wig'].map(k => preview.ui.getValue('wardrobe.' + k))), ['outfit_gold', 'wig_ponytail_black'], 'and dressed as she was');
         assert.deepEqual(errors, []);
     } finally { await browser.close(); rmSync(dir, { recursive: true, force: true }); }
 });

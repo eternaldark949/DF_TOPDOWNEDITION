@@ -3,9 +3,12 @@
 // Everything it lists comes from the data: the tabs and their order from the cosmetics library's `cosmetic_tabs`,
 // the pieces from its catalog. A piece is ready once every garment it wears is built (or it sets a look), so hair,
 // hats and the rest show up here on their own as their garments arrive; a tab with nothing ready is left out.
+// She owns the catalog's `default` pieces from the start and buys the rest at a store (store.mjs, Neural Systems as
+// classic had it), which keeps them here through `keeper`; NEU.ME lists only what she owns, as classic's did. The
+// settings' Preview Wardrobe tries anything on.
 const COLOUR = /^(#|rgb|hsl)/;
 
-export function previewWardrobe({ registry, ui, person, own_look }) {
+export function previewWardrobe({ registry, ui, person, own_look, saves = null, shop = 'Neural Systems' }) {
     const catalog = registry.getResource('cosmetics:catalog').items, garments = new Set(registry.listResources({ kind: 'garment' }));
     const ready = item => !!item.look || !!item.wear?.length && item.wear.every(({ garment }) => garments.has(garment));
     const tabs = registry.listResources({ kind: 'cosmetic_tabs' }).flatMap(id => registry.getResource(id).tabs);
@@ -15,6 +18,9 @@ export function previewWardrobe({ registry, ui, person, own_look }) {
     const worn = new Map(tabs.map(tab => [tab.category, []]));   // category → the ids worn, in the order put on
     const slotsOf = id => (catalog[id].wear ?? []).map(({ garment }) => registry.getResource(garment).slot);
     let applied = new Map(), skin = null, timer = null;
+    const starting = () => Object.keys(catalog).filter(id => catalog[id].default);
+    const owned = new Set(starting());
+    const mine = category => pieces.get(category).filter(id => owned.has(id));
 
     /** The colour a card shows: the item's own `swatch`, its skin, or the first colours of what it wears, top over bottom. */
     function swatch(item) {
@@ -31,9 +37,9 @@ export function previewWardrobe({ registry, ui, person, own_look }) {
     function openTab(category) {
         const tab = tabOf.get(category) ?? shown[0]; if (!tab) return;
         const cards = (tab.none ? [{ id: '', category: tab.category, name: tab.none, swatch: 'transparent', on: false }] : [])
-            .concat(pieces.get(tab.category).map(id => ({ id, category: tab.category, name: catalog[id].name, swatch: swatch(catalog[id]), on: false })));
+            .concat(mine(tab.category).map(id => ({ id, category: tab.category, name: catalog[id].name, swatch: swatch(catalog[id]), on: false })));
         ui.setValue('wardrobe.cards', cards);
-        ui.setValue('wardrobe.note', tab.note ?? '');
+        ui.setValue('wardrobe.note', mine(tab.category).length ? tab.note ?? '' : `None owned yet. Find ${tab.label.toLowerCase()} at ${shop}.`);
         if (ui.getValue('wardrobe.tab') !== tab.category) ui.setValue('wardrobe.tab', tab.category);
         mark();
     }
@@ -77,9 +83,32 @@ export function previewWardrobe({ registry, ui, person, own_look }) {
         clearTimeout(timer); timer = setTimeout(() => ui.setValue('wardrobe.sequenced', false), 1500);
     }
 
+    /** Puts on what `kept` lists by category (a save's, or nothing for a new game). Pieces the data no longer has are skipped. */
+    function dressIn(kept) {
+        for (const tab of tabs) {
+            const ids = (kept[tab.category] ?? []).filter(id => pieces.get(tab.category).includes(id));
+            worn.set(tab.category, tab.many ? ids : ids.slice(0, 1));
+        }
+        apply(); mark();
+    }
+    // What she wears is kept in every save and taken off by New Game, as the rest of her state is.
+    // What she owns and wears is kept in every save; New Game gives back only the starting pieces and takes them off.
+    const ids = list => Array.isArray(list) && list.every(id => typeof id === 'string');
+    saves?.section('player.wardrobe', {
+        version: 2,
+        migrations: { 1: worn_then => ({ owned: [...starting(), ...Object.values(worn_then ?? {}).flat()], worn: worn_then }) },   // before buying, all she wore was hers
+        capture: () => ({ owned: [...owned], worn: Object.fromEntries([...worn].map(([category, list]) => [category, [...list]])) }),
+        check: data => {
+            if (!data || !ids(data.owned) || !data.worn || typeof data.worn !== 'object' || Array.isArray(data.worn) || !Object.values(data.worn).every(ids))
+                throw new TypeError('player.wardrobe: is {owned: [catalog ids], worn: {category: [catalog ids]}}');
+        },
+        restore: data => { owned.clear(); for (const id of [...starting(), ...data.owned]) if (catalog[id]) owned.add(id); dressIn(data.worn); openTab(ui.getValue('wardrobe.tab')); },
+        reset: () => { owned.clear(); for (const id of starting()) owned.add(id); dressIn({}); openTab(ui.getValue('wardrobe.tab')); }
+    });
+
     ui.setValue('wardrobe', { available: true, tabs: tabEntries, cards: [], note: '', look: '', sequenced: false, tab: shown[0]?.category ?? '' });
     openTab(shown[0]?.category);
-    ui.on('wardrobe_wear', ({ data }) => wear(data.category, data.id));
+    ui.on('wardrobe_wear', ({ data }) => { if (!data.id || owned.has(data.id)) wear(data.category, data.id); });   // NEU.ME wears only what she owns
     ui.on('set', ({ path, value }) => {
         if (path === 'wardrobe.tab' && !(ui.getValue('wardrobe.cards') ?? []).some(card => card.category === value)) openTab(value);
         // A settings picker: one piece of a one-piece tab.
@@ -90,6 +119,31 @@ export function previewWardrobe({ registry, ui, person, own_look }) {
     return {
         /** The settings picker's choices for a one-piece tab: its none, then each ready piece. */
         choices(category) { const tab = tabOf.get(category); return [{ value: 'none', text: tab?.none ?? 'None' }, ...(pieces.get(category) ?? []).map(id => ({ value: id, text: catalog[id].name }))]; },
+        /** Whether she owns `id`. */
+        owns: id => owned.has(id),
+        /** The pieces she owns, in the catalog's order. */
+        get owned() { return Object.keys(catalog).filter(id => owned.has(id)); },
+        /**
+         * What a store keeps her clothes in (store.mjs's keeper): each piece owned once; it sells the pieces ready to
+         * wear and not crafted at home, and a piece bought goes on at once.
+         */
+        keeper: {
+            once: true, kept: 'IT IS IN YOUR NEU.ME WARDROBE.',
+            sells: id => !!catalog[id] && !catalog[id].crafted && ready(catalog[id]),
+            count: id => owned.has(id) ? 1 : 0,
+            owned: () => Object.fromEntries(Object.keys(catalog).filter(id => owned.has(id)).map(id => [id, 1])),
+            add(id) {
+                owned.add(id); wear(catalog[id].category, id);
+                if (ui.getValue('wardrobe.tab') === catalog[id].category) openTab(catalog[id].category);
+            }
+        },
+        /** A store's picture of a piece: its card's colours on a round swatch (an SVG data URL). */
+        picture(id) {
+            const item = catalog[id], paint = swatch(item), colours = paint.startsWith('linear-gradient') ? paint.match(/#[0-9a-f]{3,8}|rgba?\([^)]*\)/gi) ?? ['#555'] : [paint];
+            const [a, b = a] = colours;
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><clipPath id="c"><circle cx="32" cy="32" r="27"/></clipPath><g clip-path="url(#c)"><rect width="64" height="64" fill="${a}"/><path d="M64 10 L64 64 L10 64 Z" fill="${b}"/></g><circle cx="32" cy="32" r="27" fill="none" stroke="#d8b46a" stroke-width="2.5"/></svg>`;
+            return 'data:image/svg+xml,' + encodeURIComponent(svg);
+        },
         /** What is worn, by category. */
         get worn() { return Object.fromEntries([...worn].map(([k, v]) => [k, [...v]])); }
     };

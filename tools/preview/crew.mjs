@@ -6,7 +6,7 @@ import { handlingOf } from './weapons.mjs';
 
 const KIT = 'weapons:carry';
 
-export function previewCrew(engine, registry, { leader, drive, look }) {
+export function previewCrew(engine, registry, { leader, drive, look, aura }) {
     const physics = engine.basement.physics;
     const clips = registry.getResource('wardrobe:preview_combat_clips').clips;
     function makeBody(member, at, rotation) {
@@ -37,5 +37,5 @@ export function previewCrew(engine, registry, { leader, drive, look }) {
             remove() { hands.clear(); for (const item of items) if (!item.destroyed) item.destroy(); person.remove(); }
         };
     }
-    return crew({ engine, leader, drive, makeBody });
+    return crew({ engine, leader, drive, makeBody, aura });
 }

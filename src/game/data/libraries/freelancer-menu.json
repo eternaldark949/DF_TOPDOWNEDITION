@@ -40,7 +40,14 @@
        "type": "button",
        "class": "fl-nav-item",
        "text": "Augments",
-       "enabled": false
+       "on_click": [
+        {
+         "back": true
+        },
+        {
+         "open": "pause.augments"
+        }
+       ]
       },
       {
        "id": "nav_character",
@@ -110,7 +117,14 @@
        "type": "button",
        "class": "fl-nav-item",
        "text": "Skills",
-       "enabled": false
+       "on_click": [
+        {
+         "back": true
+        },
+        {
+         "open": "pause.skills"
+        }
+       ]
       },
       {
        "id": "nav_collection",

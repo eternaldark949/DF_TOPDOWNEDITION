@@ -184,12 +184,12 @@ test('its walk grows with its speed: a longer stride, a wider arm swing and more
         for (let i = 0; i < 360; i++) {
             person.entity.motor.setMovement([1, 0], { speed }); person.updateState(); p.updateState();
             const { joints } = p.rigs.getPose(person.entity, { world_space: true }), local = person.rig.getPose();
-            rows.push({ x: person.entity.position[0], l: [...joints.foot_l.position], r: [...joints.foot_r.position], hand: joints.hand_l.position[0] - person.entity.position[0], pelvis: local.pelvis.rotation, sway: local.pelvis.position[1] });
+            rows.push({ x: person.entity.position[0], l: [...joints.foot_l.position], r: [...joints.foot_r.position], hand: joints.hand_l.position[0] - person.entity.position[0], pelvis: local.pelvis.rotation, sway: local.pelvis.position[1], elbow: local.elbow_l.pitch });
         }
         const late = rows.slice(160), range = key => Math.max(...late.map(row => row[key])) - Math.min(...late.map(row => row[key]));
         let slid = 0;
         for (let i = 1; i < late.length; i++) { const a = late[i - 1], b = late[i], back = side => (a[side][0] - a.x) - (b[side][0] - b.x), side = back('l') > back('r') ? 'l' : 'r'; slid += gap(a[side], b[side]); }
-        return { stride: Math.max(...late.map(row => row.l[0] - row.x)) - Math.min(...late.map(row => row.l[0] - row.x)), arms: range('hand'), twist: range('pelvis'), sway: range('sway'), slid: slid / (late.length - 1), layers: person.rig.getState().layer_order };
+        return { stride: Math.max(...late.map(row => row.l[0] - row.x)) - Math.min(...late.map(row => row.l[0] - row.x)), arms: range('hand'), twist: range('pelvis'), sway: range('sway'), slid: slid / (late.length - 1), elbow: late.reduce((a, row) => a + row.elbow, 0) / late.length, layers: person.rig.getState().layer_order };
     };
     const slow = at(30), normal = at(70), brisk = at(160);
     for (const [a, b, what] of [[slow, normal, 'slow to normal'], [normal, brisk, 'normal to brisk']]) {
@@ -198,7 +198,11 @@ test('its walk grows with its speed: a longer stride, a wider arm swing and more
         assert.ok(b.twist > a.twist * 1.4, `${what}: the hips turn more (${a.twist.toFixed(3)} to ${b.twist.toFixed(3)})`);
         assert.ok(b.sway < a.sway, `${what}: the hips sway less (${a.sway.toFixed(2)} to ${b.sway.toFixed(2)})`);
     }
-    for (const [run, speed] of [[slow, 30], [normal, 70], [brisk, 160]]) assert.ok(run.slid < .1, `at ${speed} px/s the planted foot slides ${run.slid.toFixed(3)} a step while the body goes ${(speed / 60).toFixed(2)}`);
+    // past brisk, its run: a longer stride, more twist, the arms bent to pump, on a layer of its own over the brisk walk
+    const running = at(350);
+    assert.ok(running.layers.includes('pace_run') && !brisk.layers.includes('pace_run'), 'the run blends in only past the brisk walk');
+    assert.ok(running.stride > brisk.stride * 1.2 && running.twist > brisk.twist && running.elbow > brisk.elbow + 1 && running.sway < brisk.sway, `brisk to run: stride ${brisk.stride.toFixed(1)} to ${running.stride.toFixed(1)}, elbows ${brisk.elbow.toFixed(2)} to ${running.elbow.toFixed(2)} rad`);
+    for (const [run, speed] of [[slow, 30], [normal, 70], [brisk, 160], [running, 350]]) assert.ok(run.slid < .1, `at ${speed} px/s the planted foot slides ${run.slid.toFixed(3)} a step while the body goes ${(speed / 60).toFixed(2)}`);
     // a save keeps its pace: the copy walks on exactly as the original does
     const p = world(), person = new humanoid(p, { position: [100, 100], rotation: 0 }), walk = (who, world) => { who.entity.motor.setMovement([1, 0], { speed: 100 }); who.updateState(); world.updateState(); };
     for (let i = 0; i < 100; i++) walk(person, p);
