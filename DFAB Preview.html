@@ -14079,6 +14079,23 @@ function entityBlockers(packet,source=null){
     }
     return out;
 }
+// A city places the same lamp or sign thousands of times. Frozen steps (a registered drawing, or the shared parts of
+// placements made from one record) glow the same wherever they stand, so their emitters are found once at the origin,
+// per data source, steps, offset and look values, and moved into place: the light grid gathered the city's glow in
+// 2.1 s before, nearly all of it the same lamps worked out again. Steps that can change in place are worked out each time.
+const ORIGIN=new WeakMap(),NO_SOURCE={};
+function placedEmitters(steps,{x,y,rotation:turn,values,materials,source},{at,rotation,elevation}){
+    const group=[{shape:'group',x,y,rotation:turn,steps}];
+    if(!Object.isFrozen(steps))return drawingEmitters(group,{at,rotation,values,materials,elevation});
+    let bySource=ORIGIN.get(source??NO_SOURCE);if(!bySource)ORIGIN.set(source??NO_SOURCE,bySource=new WeakMap());
+    let byKey=bySource.get(steps);if(!byKey)bySource.set(steps,byKey=new Map());
+    const key=`${x},${y},${turn},${JSON.stringify(values)}`;
+    let local=byKey.get(key);if(!local)byKey.set(key,local=drawingEmitters(group,{values,materials}));
+    const c=Math.cos(rotation),s=Math.sin(rotation);
+    return local.map(e=>{const outline=e.outline.map(([u,v])=>[at[0]+u*c-v*s,at[1]+u*s+v*c]),h=e.width/2;let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity;
+        for(const [px,py] of outline){if(px<l)l=px;if(px>r)r=px;if(py<t)t=py;if(py>b)b=py;}
+        return {...e,outline,bounds:[l-h,t-h,r+h,b+h],height:e.height+elevation};});
+}
 /**
  * The glowing shapes of an entity or entity packet, in the world at its pose: its drawing asset's steps
  * (read from `source`) and its components' layers, each at its elevation and layer height, and the lit
@@ -14089,12 +14106,13 @@ function entityEmitters(body,source,{pose=null}={}){
     const materials=source?name=>source.getResource(name):null,out=[];
     const values=(typeof body.get==='function'?body.get('look',{}):body.data?.look)?.values??{};
     const drawing=body.assets?.drawing;
-    if(drawing&&source){const steps=source.getResource(drawing)?.steps;if(steps)out.push(...drawingEmitters(steps,{at,rotation,values,materials,elevation}));}
+    const glows=(steps,x,y,turn,z)=>out.push(...placedEmitters(steps,{x,y,rotation:turn,values,materials,source},{at,rotation,elevation:z}));
+    if(drawing&&source){const steps=source.getResource(drawing)?.steps;if(steps)glows(steps,0,0,0,elevation);}
     const components=typeof body.get==='function'?body.get('components')??body.components??[]:body.components??[];
     for(const c of components)for(const layer of c.layers??[]){if(layer.shown_when)continue;   // (a switched layer comes and goes: it does not light the baked grid)
         const steps=layer.steps??(layer.drawing&&source?source.getResource(layer.drawing)?.steps:null);if(!steps)continue;
         const [cx,cy]=c.at??[0,0];
-        out.push(...drawingEmitters([{shape:'group',x:cx,y:cy,rotation:c.rotation??0,steps}],{at,rotation,values,materials,elevation:elevation+(layer.height??0)}));
+        glows(steps,cx,cy,c.rotation??0,elevation+(layer.height??0));
         if(layer.facade&&layer.sides){const cs=Math.cos(rotation),sn=Math.sin(rotation),z0=elevation+(layer.height??0);
             out.push(...facadeEmitters(steps,layer.facade,{at:[at[0]+cx*cs-cy*sn,at[1]+cx*sn+cy*cs],rotation:rotation+(c.rotation??0),scale:1},values,z0,z0+(layer.thickness??0),{follow:layer.sides.follow}));}
     }
@@ -18606,13 +18624,16 @@ const extentOf = packet => {
 // own deep copy of the kind's parts, so the map kept thousands of copies of the same drawing (85% of the city's part
 // data). Placements whose parts are equal now keep one shared copy. Nothing writes to a stored packet: an entity made
 // from it copies its parts when it is created.
+// Placements made from one record by a maker that shares its parts already arrive with the same parts object: those are
+// known by the object, without writing its parts out as text again (0.75 s for the city).
 function shareParts(entries) {
-    const seen = new Map();
+    const seen = new Map(), known = new Map();
     for (const entry of entries) {
         const parts = entry.packet?.components;
         if (!parts || typeof parts !== 'object') continue;
-        const key = JSON.stringify(parts), first = seen.get(key);
-        if (first) entry.packet = { ...entry.packet, components: first }; else seen.set(key, parts);
+        let first = known.get(parts);
+        if (first === undefined) { const key = JSON.stringify(parts); first = seen.get(key); if (first === undefined) seen.set(key, first = parts); known.set(parts, first); }
+        if (first !== parts) entry.packet = { ...entry.packet, components: first };
     }
 }
 const moved = (entity, packet) => Math.hypot(entity.position[0] - packet.position[0], entity.position[1] - packet.position[1]) > 1e-6 || Math.abs((entity.rotation ?? 0) - (packet.rotation ?? 0)) > 1e-6;
@@ -22981,7 +23002,7 @@ Object.defineProperties(__exports, {  });
 // ===== LV2 DIRECTORY =====
 // The engine's data layer: the registry, data structures, loading and default libraries. See README.md.
 __from(__exports, __req("src/engine/directory/registry.mjs"), [["assetLibrary","assetLibrary"],["mergeDefinition","mergeDefinition"]]);
-__from(__exports, __req("src/engine/directory/values.mjs"), [["identifier","identifier"],["nonnegative","nonnegative"],["jsonCopy","jsonCopy"]]);
+__from(__exports, __req("src/engine/directory/values.mjs"), [["identifier","identifier"],["nonnegative","nonnegative"],["jsonCopy","jsonCopy"],["freeze","freeze"]]);
 __from(__exports, __req("src/engine/directory/structures.mjs"), [["STRUCTURES","STRUCTURES"],["validatePropCatalog","validatePropCatalog"],["validateMapLayout","validateMapLayout"],["checkLook","checkLook"],["validateSkeleton","validateSkeleton"],["validateGarment","validateGarment"],["validateBody","validateBody"],["validateBodyBuild","validateBodyBuild"],["BODY_FIELDS","BODY_FIELDS"],["validateClipSet","validateClipSet"],["validateCarry","validateCarry"],["validateLocomotion","validateLocomotion"],["validateDoorKind","validateDoorKind"],["validateDrawing","validateDrawing"],["validateMaterial","validateMaterial"],["validateTexture","validateTexture"],["validateMap","validateMap"],["mapDefinition","mapDefinition"],["validateLibrary","validateLibrary"],["validateRegistered","validateRegistered"],["doorKindsOf","doorKindsOf"],["validateScreen","validateScreen"],["screensOf","screensOf"],["validateFont","validateFont"],["fontsOf","fontsOf"],["validateScreenStyle","validateScreenStyle"],["screenStylesOf","screenStylesOf"],["validateFilmGrain","validateFilmGrain"],["filmGrainOf","filmGrainOf"],["validateItem","validateItem"],["validateStatusEffect","validateStatusEffect"]]);
 __from(__exports, __req("src/engine/directory/defaults/index.mjs"), [["ENGINE_LIBRARIES","ENGINE_LIBRARIES"],["createEngineRegistry","createEngineRegistry"]]);
 __from(__exports, __req("src/engine/directory/loading.mjs"), [["resolvePlacement","resolvePlacement"],["resolveLayout","resolveLayout"],["resolvePropLook","resolvePropLook"],["isMovable","isMovable"]]);
@@ -23999,21 +24020,29 @@ Object.defineProperties(__exports, { "objectPacket": { get: () => objectPacket, 
 // Nothing here knows which record it is making.
 const { fitBounds, drawingReach, componentSteps, qualifyResource } = __req("src/engine/basement/rendering/index.mjs");
 const { readComponents } = __req("src/engine/basement/physics/index.mjs");
-const { validateDrawing, validateMaterial } = __req("src/engine/directory/index.mjs");
+const { validateDrawing, validateMaterial, freeze } = __req("src/engine/directory/index.mjs");
 
 const SURFACE = Object.freeze(['friction', 'restitution']);
+// A map places the same tree, drain or lamp thousands of times (the city about 7,000). What a record makes besides its
+// pose (its resolved look, components, fitted bounds, reach, lights and surface) depends only on its template and its
+// own fields, not on where it stands, so it is worked out once per data source, template and fields and shared.
+// Registered templates never change (the registry hands out frozen data and refuses a library twice), and nothing
+// writes to a packet (an entity made from one copies it), so what is shared is frozen.
+const POSE = new Set(['position', 'rotation', 'elevation', 'data']);
+const worked = new WeakMap();
+const workedKey = packet => JSON.stringify(Object.keys(packet).filter(key => !POSE.has(key)).sort().map(key => [key, packet[key]]));
 
 /** The entity packet a record makes at `at`: the record's fields plus everything worked out from its look. */
 function objectPacket(source, record, at = [0, 0], overrides = {}) {
     if (!source || typeof source.resolveTemplate !== 'function' || typeof source.getResource !== 'function') throw new TypeError('createObject needs the world\'s data source');
     const base = typeof record === 'string' ? { template: record } : record;
     if (!base || typeof base !== 'object' || Array.isArray(base)) throw new TypeError('A record is a template id or a plain record');
-    const packet = { ...base, ...overrides, position: at }, resolved = source.resolveTemplate(packet.template, packet);
+    const packet = { ...base, ...overrides, position: at };
+    const cache = typeof packet.template === 'string' ? (worked.get(source) ?? worked.set(source, new Map()).get(source)) : null, key = cache ? workedKey(packet) : null, hit = cache?.get(key);
+    if (hit) return finished(packet, hit);
+    const resolved = source.resolveTemplate(packet.template, packet);
     const extra = {}, look = resolved.look;
-    if (look !== undefined) {
-        if (!look || typeof look !== 'object' || Array.isArray(look)) throw new TypeError('A look is {values, scale, layer, depth, visible}');
-        extra.data = { ...(packet.data ?? {}), look };
-    }
+    if (look !== undefined && (!look || typeof look !== 'object' || Array.isArray(look))) throw new TypeError('A look is {values, scale, layer, depth, visible}');
     const drawing_id = resolved.assets?.drawing, components = resolved.components === undefined ? null : readComponents(resolved.components);
     // A layer's bare drawing name is in its record's own library.
     if (components && typeof packet.template === 'string') for (const c of components) for (const layer of c.layers) if (layer.drawing) layer.drawing = qualifyResource(layer.drawing, packet.template);
@@ -24039,7 +24068,15 @@ function objectPacket(source, record, at = [0, 0], overrides = {}) {
         validateMaterial(material, material_id);
         for (const key of SURFACE) if (material.surface?.[key] !== undefined && resolved[key] === undefined) extra[key] = material.surface[key];
     }
-    return { ...packet, ...extra };
+    const made = freeze({ look, extra });
+    if (cache) cache.set(key, made);
+    return finished(packet, made);
+}
+/** A packet with what its record makes laid over it: its look in its data, beside the data it was given. */
+function finished(packet, { look, extra }) {
+    const out = { ...packet, ...extra };
+    if (look !== undefined) out.data = { ...(packet.data ?? {}), look };
+    return out;
 }
 
 /** Makes an object from a record at `at` in a world's `elements`. `engine.createObject` is the same call, with level lifetime. */
