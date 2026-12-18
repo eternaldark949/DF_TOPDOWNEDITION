@@ -129,6 +129,14 @@ test('the preview boots, loads every map and travels between the apartment and t
         await page.waitForFunction(() => !preview.paused &&
             !preview.basement.physics.elements.getEntities({ kind: 'character' })[0].hasComponent('ponytail_0'));
         assert.deepEqual(await wardrobe(), { ...dressed, tail: false, segments: 0 });
+        // She owns only the starting pieces; buying one takes its price and puts it on, and a second buy of it does nothing.
+        const bought = await page.evaluate(() => {
+            const before = previewWardrobe.owns('outfit_gold');
+            previewPlayer.earn(400 + 200 + 250);
+            const buys = ['outfit_gold', 'leg_thigh_bands', 'leg_hose_stripe', 'outfit_gold'].map(id => previewWardrobe.buy(id));
+            return { before, buys, money: previewPlayer.money, crafted: previewWardrobe.buy('acc_mirror_glass') };
+        });
+        assert.deepEqual(bought, { before: false, buys: [true, true, true, false], money: 100, crafted: false });
         // The phone (P): its NEU.ME app puts a piece on at once, the game still paused, and Escape twice puts the phone away.
         await page.keyboard.press('p'); await page.waitForFunction(() => preview.ui.isOpen('phone'));
         // UMaps comes first, as classic listed it; NEU.ME is beside it.
@@ -144,8 +152,10 @@ test('the preview boots, loads every map and travels between the apartment and t
         assert.equal(await page.evaluate(() => preview.ui.getValue('wardrobe.outfit')), 'outfit_gold', 'the settings picker follows the phone');
         await page.click('[data-ui="phone.neume"] [data-ui-item="tabs.3"]');
         await page.waitForFunction(() => preview.ui.getValue('wardrobe.cards')[0]?.category === 'legwear');
-        await page.click('[data-ui="phone.neume"] [data-ui-item="cards.0"]'); await page.click('[data-ui="phone.neume"] [data-ui-item="cards.7"]');
+        assert.deepEqual(await page.evaluate(() => preview.ui.getValue('wardrobe.cards').map(c => c.id)), ['leg_thigh_bands', 'leg_hose_stripe'], 'NEU.ME lists only what she owns');
         assert.equal(await page.evaluate(() => preview.ui.getValue('wardrobe.cards').filter(c => c.on).length), 2, 'legwear layers: bands and tights at once');
+        await page.click('[data-ui="phone.neume"] [data-ui-item="cards.0"]');
+        assert.deepEqual(await page.evaluate(() => preview.ui.getValue('wardrobe.cards').filter(c => c.on).map(c => c.id)), ['leg_hose_stripe'], 'a tap takes one off');
         await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForFunction(() => !preview.ui.isOpen('phone') && !preview.paused);
         // Every map from the picker.
         const maps = await page.evaluate(async () => {
