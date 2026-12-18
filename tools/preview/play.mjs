@@ -39,6 +39,7 @@ import { tyreSpray } from '../../src/game/mechanics/spray.mjs';
 import { carWheels } from '../../src/game/mechanics/wheels.mjs';
 import { previewCrew } from './crew.mjs';
 import { augments } from '../../src/game/mechanics/augments.mjs';
+import { resonance } from '../../src/game/mechanics/resonance.mjs';
 import { dancing, danceFloor } from '../../src/game/mechanics/dancing.mjs';
 import { people } from '../../src/game/mechanics/people.mjs';
 import { crowds } from '../../src/game/mechanics/crowds.mjs';
@@ -243,6 +244,7 @@ export async function bootPreview({ libraries, hud }) {
     });
     // at the wheel she shoots out of her window (driving.mjs): aiming leans her out, held inside her side's arc, and a shot waits until she is out
     const weapons = previewWeapons(engine, registry, person, { onShot: feedback.recoil, rate: () => player.value('fire_cooldown', 1), assist: aimAssist,
+        firstShot: since => since <= player.value('quick_draw_window', 0) ? 1 + player.value('quick_draw', 0) : 1,
         blocked: aiming => !!drive?.driving && !aiming && !drive.leaning,
         steer: direction => drive?.driving ? drive.aimFrom(direction) : direction,
         holdFire: () => !!drive?.driving && !drive.ready });
@@ -347,6 +349,8 @@ export async function bootPreview({ libraries, hud }) {
     if (crewAsked) for (const id of crewAsked === 'all' ? team.members().map(m => m.id) : crewAsked.split(',')) if (team.members().some(m => m.id === id)) team.recruit(id);
     const moves = previewMoves(engine, { entity: person.entity, player, noise: (at, radius) => foes.forces.hear(at, { radius }), notify: words => loot.notify(words) });
     globalThis.previewMoves = moves;
+    // her Resonance (resonance.mjs): kills pay it, Dr. Yin's tuning screen settles it, its ranks are status effects on her
+    globalThis.previewResonance = resonance({ engine, entity: person.entity, player, moves, notify: words => loot.notify(words) });
     // Golden Retribution's haymakers and slams (knuckles.mjs), and executions from behind (executions.mjs): F does both.
     const takedowns = previewTakedowns(engine, { entity: person.entity, forces: foes.forces, weapons, noise: (at, radius) => foes.forces.hear(at, { radius }), notify: words => loot.notify(words) });
     globalThis.previewTakedowns = takedowns;

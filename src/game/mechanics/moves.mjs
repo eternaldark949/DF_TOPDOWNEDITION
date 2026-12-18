@@ -66,7 +66,10 @@ export function playerMoves({ engine, entity, player = null, moves = 'player:mov
     }
     /** The share of her walk she moves at: a sneak's crouch, a sprint's run, else all of it. */
     const pace = () => state.sneaking ? M.sneak.speed : state.sprinting ? M.sprint.speed : 1;
-    const cost = () => Math.floor(value('flit_cooldown', M.flit.cost));
+    // (a second flit soon after the first costs less, by her `flit_follow_up` share, inside the record's `follow_up` s)
+    const cost = () => Math.floor(value('flit_cooldown', M.flit.cost) * (state.clock - state.last_flit <= (M.flit.follow_up ?? 0) ? 1 - Math.min(1, value('flit_follow_up', 0)) : 1));
+    /** Her pool's size: the record's capacity, as her status effects change it (`attunement`). */
+    const capacity = () => Math.max(1, value('attunement', M.flit.capacity));
 
     /** A flit at `angle` (her facing when none): true when she went. */
     function flit(angle = entity.rotation) {
@@ -81,6 +84,8 @@ export function playerMoves({ engine, entity, player = null, moves = 'player:mov
         entity.set('dodging', true);
         damage.cure(entity, 'burn');   // a flit puts out a burn, as classic's did
         noise?.(to, M.flit.noise);
+        // (her `afterimage`: the ghost she leaves where she was draws eyes there, heard as far as the flit is)
+        if (value('afterimage', 0) > 0) noise?.(from, M.flit.noise);
         engine.audio?.playSound('sounds:flit', { at: to });
         emit('flit', { from, to, angle, short: distance - travelled > Math.max(6, distance * .05) });
         return true;
@@ -91,29 +96,32 @@ export function playerMoves({ engine, entity, player = null, moves = 'player:mov
     function booster() {
         state.boosters = Math.min(state.boosters, most());
         if (state.boosters < 1) { emit('booster', { healed: 0, reason: 'none' }); return 0; }
-        const healed = damage.heal(entity, M.booster.heal);
+        const healed = damage.heal(entity, value('booster_heal', M.booster.heal));
         if (!(healed > 0)) { emit('booster', { healed: 0, reason: 'full' }); return 0; }
         state.boosters--;
         emit('booster', { healed });
         return healed;
     }
     /** A clinic or a checkpoint: the boosters back, and the pool full. */
-    function refill() { state.boosters = most(); state.attunement = M.flit.capacity; }
+    function refill() { state.boosters = most(); state.attunement = capacity(); }
+    // her `flit_strike`: what she lands within `flit_strike_window` s of a flit hits harder by that share
+    const stopAdjust = damage.adjust?.(({ from }) => from === entity && state.clock - state.last_flit <= value('flit_strike_window', 0) ? 1 + value('flit_strike', 0) : 1);
 
     engine.registerSystem('player_moves', {
         afterPhysics(context, seconds) {
             state.clock += seconds;
-            state.attunement = Math.min(M.flit.capacity, state.attunement + M.flit.recharge * seconds);
+            state.attunement = Math.min(capacity(), state.attunement + M.flit.recharge * seconds);
             if (state.dodge > 0 && (state.dodge -= seconds) <= 0) { state.dodge = 0; entity.set('dodging', false); }
-        }
+        },
+        detach() { stopAdjust?.(); }
     });
-    const check = data => { if (!data || !(data.attunement >= 0 && data.attunement <= M.flit.capacity) || !(Number.isInteger(data.boosters) && data.boosters >= 0)) throw new TypeError('player.moves: is {attunement, boosters} within the record\'s capacity and count'); };
+    const check = data => { if (!data || !(data.attunement >= 0) || !(Number.isInteger(data.boosters) && data.boosters >= 0)) throw new TypeError('player.moves: is {attunement, boosters} attunement >= 0 (a step keeps it within her capacity), boosters a whole number'); };
     engine.saves?.section('player.moves', {
         capture: () => ({ attunement: state.attunement, boosters: state.boosters }), check,
         restore: data => { state.attunement = data.attunement; state.boosters = data.boosters; },
         reset: () => { sneak(false); sprint(false); refill(); }
     });
-    engine.ui?.provide('moves', () => ({ sneaking: state.sneaking, sprinting: state.sprinting, attunement: state.attunement, attunement_share: state.attunement / M.flit.capacity, flit_ready: state.attunement >= cost(), boosters: Math.min(state.boosters, most()), max_boosters: most() }));
+    engine.ui?.provide('moves', () => ({ sneaking: state.sneaking, sprinting: state.sprinting, attunement: state.attunement, attunement_share: state.attunement / capacity(), flit_ready: state.attunement >= cost(), boosters: Math.min(state.boosters, most()), max_boosters: most() }));
 
     return {
         sneak, sprint, flit, booster, refill, pace,

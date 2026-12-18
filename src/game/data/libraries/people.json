@@ -531,7 +531,7 @@
      "colour": "#00f3ff",
      "temperament": "neutral",
      "talk": true,
-     "opens": "augment_clinic",
+     "opens": "resonance_tuning",
      "body": "engine:body_female",
      "build": "engine:build_slim",
      "skin": "#e8d0b8",

@@ -35,8 +35,9 @@ export function handlingOf(data) {
 // `blocked(aiming)`: true while her hands are elsewhere (at the wheel); `steer(direction)` turns the aim into the one she
 // can shoot along (out of her car's window); `holdFire()`: true while a shot must wait (not yet out of the window).
 // `rate()` scales the time between shots and strikes (an augment's `fire_cooldown`); `assist(from, angle)` is the angle a
-// round leaves at (an augment's `aim_assist` bends it toward a hostile in her line of fire).
-export function previewWeapons(engine, registry, person, { onShot, blocked = () => false, steer = direction => direction, holdFire = () => false, rate = () => 1, assist = (from, angle) => angle } = {}) {
+// round leaves at (an augment's `aim_assist` bends it toward a hostile in her line of fire); `firstShot(seconds)` multiplies
+// the damage of the first round after a draw, by how long the gun has been out (a resonance's `quick_draw`).
+export function previewWeapons(engine, registry, person, { onShot, blocked = () => false, steer = direction => direction, holdFire = () => false, rate = () => 1, assist = (from, angle) => angle, firstShot = () => 1 } = {}) {
     const { physics, controls } = engine.basement;
     const { ui } = engine;
     const walker = person.entity, rig = physics.rigs.getRig(walker);
@@ -48,6 +49,7 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
     const meleeTraces = new Set();
     let held = null;
     let selection = 'none';
+    let drawn = { since: 0, fresh: true };   // seconds since the gun came out, and whether it has fired since
     let wanted = 'none';   // the weapon picked: put the one in hand away first, then draw it
     let requested = false;
     let released = null;
@@ -165,8 +167,9 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
         const round = engine.createEntity({
             template: projectile, position, rotation, elevation, look,
             owner_id: walker.entity_id, direction: [Math.cos(rotation), Math.sin(rotation)],
-            data: { damage: held.get('damage', 0), team: walker.get('team') ?? 'player' }
+            data: { damage: held.get('damage', 0) * (drawn.fresh ? firstShot(drawn.since) : 1), team: walker.get('team') ?? 'player' }
         });
+        drawn.fresh = false;
         const trace = engine.createEntity({ template: 'engine:decoration', position, elevation, look: { layer: 4 } });
         const style = registry.getResource(trail);
         projectiles.set(round.entity_id, {
@@ -301,6 +304,8 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
             }
             const direction = aimDirection(), aiming = direction.some(Boolean);
             cooldown = Math.max(0, cooldown - seconds);
+            // (how long the gun has been out: a gun put away waits for its next draw, and its first shot after it)
+            if (hands.stage === 'holstered' || hands.stage === 'empty') drawn = { since: 0, fresh: true }; else drawn.since += seconds;
             // drawn, a gun points where it aims (or ahead), a melee weapon sits square in the fist; it turns there as it comes up
             const bearing = aiming ? Math.atan2(direction[1], direction[0]) : walker.rotation;
             hands.update(seconds, { turn: () => melee() ? 0 : bearing - physics.rigs.getAnchor(walker, 'hand_r').rotation });

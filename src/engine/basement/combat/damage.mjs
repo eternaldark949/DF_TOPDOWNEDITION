@@ -59,7 +59,7 @@ export class damageSystem {
     /**
      * Hurts `target` by `amount` of `kind`, from `from` (an object, or null), landing `at` (a point) along `direction`
      * (a unit vector the hit travels). Its `armor` (0..1) takes that share off, its `resist: {<kind>: share}` more;
-     * `push` (an impulse) shoves it along `direction`. `grace` (default true) is a hit that, landing, keeps the target
+     * `push` (an impulse) shoves it along `direction`, less by its `poise` (0..1, the share it stands against). `grace` (default true) is a hit that, landing, keeps the target
      * from the next graced hit for its `hit_grace` seconds (a swing or a bump), and is refused inside one; shots, bleeds
      * and burns pass `grace: false`. `crit` multiplies it. Returns `{amount, health, killed}`, or null when it did not land
      * (no health, dead, the same team, inside grace).
@@ -85,7 +85,8 @@ export class damageSystem {
         target.set('health', health);
         if (grace && target.get('hit_grace') > 0) this.#grace.set(target.entity_id, target.get('hit_grace'));
         if (push && direction && target.physics_type !== 'static') {
-            try { target.body.applyImpulse([direction[0] * push, direction[1] * push]); } catch { /* a body that takes no impulse (a mount) is not shoved */ }
+            const shove = push * (1 - clamp01(target.get('poise') ?? 0));
+            try { target.body.applyImpulse([direction[0] * shove, direction[1] * shove]); } catch { /* a body that takes no impulse (a mount) is not shoved */ }
         }
         const killed = health <= 0;
         this.#stats.hits++;
