@@ -27,6 +27,8 @@ test('impact haptics use the phone without a rumble-capable controller and cance
 
 const root = join(fileURLToPath(import.meta.url), '../..');
 let chromium = null; try { ({ chromium } = createRequire(import.meta.url)('playwright')); } catch {}
+// The inventory pill that holds an item, by the id its parts carry (run in the page: shelf, then place on the shelf).
+const pillOf = id => { for (const [i, shelf] of preview.ui.getValue('inventory.sections').entries()) { const j = shelf.items.findIndex(item => item.id === id); if (j >= 0) return `inventory_sections.${i}.inventory_items.${j}`; } return null; };
 
 test('the compact preview unpacks its data and opens the city offline', { skip: !chromium && 'Playwright is not installed', timeout: 90000 }, async () => {
     const dir = mkdtempSync(join(tmpdir(), 'preview-')), out = join(dir, 'compact.html');
@@ -187,6 +189,16 @@ test('the preview boots, loads every map and travels between the apartment and t
         await until(() => previewGuidance.pin?.map === 'apt_949');
         await page.click('[data-ui-item="map_clear"]');
         await until(() => !previewGuidance.pin);
+        // The freelancer menu's shared sidebar: Inventory swaps the map's middle for the inventory's, fading, while the
+        // sidebar and Back hold still (handed over, not played again); Map swaps back.
+        await page.click('[data-ui="pause.map"] [data-ui-item="nav_inventory"]');
+        await until(() => preview.ui.isOpen('pause.inventory') && !preview.ui.isOpen('pause.map'));
+        assert.deepEqual(await page.evaluate(() => {
+            const page = document.querySelector('[data-ui="pause.inventory"]'), moving = id => page.querySelector(`[data-ui-item="${id}"]`).getAnimations().length > 0;
+            return [moving('fl_left'), moving('back'), moving('centre'), page.getAnimations().length > 0];
+        }), [false, false, true, false], 'only the middle fades');
+        await page.click('[data-ui="pause.inventory"] [data-ui-item="nav_map"]');
+        await until(() => preview.ui.isOpen('pause.map') && !preview.ui.isOpen('pause.inventory'));
         await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
         await page.locator('[data-ui-item="mini_map"] canvas').waitFor();
         await page.evaluate(() => previewGuidance.setPin('sdc', [1075, 2700], 'City waypoint'));
@@ -226,10 +238,23 @@ test('the preview boots, loads every map and travels between the apartment and t
         assert.ok(await page.evaluate(() => previewPlayer.buy('items:bubble_tea')));
         await page.evaluate(() => preview.ui.open('pause')); await until(() => preview.ui.isOpen('pause'));
         await page.click('[data-ui="pause"] [data-ui-item="inventory"]'); await until(() => preview.ui.isOpen('pause.inventory'));
-        const tea = await page.evaluate(() => preview.ui.getValue('player.items').findIndex(item => item.id === 'items:bubble_tea'));
-        await page.click(`[data-ui="pause.inventory"] [data-ui-item="inventory_items.${tea}"]`);
+        // Classic's pills: a tap on a pill opens its gold diamond, and the action that slides out drinks the tea.
+        const tea = await page.evaluate(pillOf, 'items:bubble_tea');
+        await page.click(`[data-ui="pause.inventory"] [data-ui-item="${tea}"]`);
+        await page.click(`[data-ui="pause.inventory"] [data-ui-item="${tea}.pill_menu.pill_consume"]`);
         await until(() => preview.ui.getValue('player.effects').length === 1);
         assert.equal(await page.evaluate(() => previewPlayer.value('speed', 70)), 84);
+        // A pill dragged by its diamond moves down its shelf, the order is kept, and the press that dragged it opens nothing.
+        const weapons = await page.evaluate(() => preview.ui.getValue('inventory.sections').find(s => s.id === 'weapons').items.map(item => item.id));
+        const first = await page.evaluate(pillOf, weapons[0]), second = await page.evaluate(pillOf, weapons[1]);
+        const grip = await page.locator(`[data-ui="pause.inventory"] [data-ui-item="${first}.pill_node"]`).boundingBox();
+        const below = await page.locator(`[data-ui="pause.inventory"] [data-ui-item="${second}"]`).boundingBox();
+        const gx = grip.x + grip.width / 2, gy = grip.y + grip.height / 2;
+        await page.mouse.move(gx, gy); await page.mouse.down();
+        await page.mouse.move(gx, gy + 12, { steps: 3 }); await page.mouse.move(gx, below.y + below.height * 0.8, { steps: 10 }); await page.mouse.up();
+        await page.waitForFunction(([a, b]) => { const ids = preview.ui.getValue('inventory.sections').find(s => s.id === 'weapons').items.map(item => item.id); return ids[0] === b && ids[1] === a; }, [weapons[0], weapons[1]], { timeout: 10000 });
+        assert.deepEqual(await page.evaluate(() => preview.saves.capture().sections['inventory.order']?.data?.slice(0, 2) ?? null), [weapons[1], weapons[0]]);
+        assert.equal(await page.evaluate(() => preview.ui.getValue('inventory.sections').some(s => s.items.some(item => item.open))), false);
         await page.keyboard.press('Escape'); await until(() => !preview.ui.isOpen('pause.inventory'));
         assert.match(await page.evaluate(() => document.querySelector('[data-ui-item="effects.0"]').textContent), /NEON RUSH ACTIVE · 2h 00m/);
         // What she wears goes in the save too.
@@ -277,14 +302,16 @@ test('the touch HUD moves and aims independently, and only an armed sniper relea
         const button = id => page.locator(`[data-ui="hud"] [data-ui-item="${id}"]`);
         await button('pause_button').tap();
         await page.locator('[data-ui="pause"] [data-ui-item="inventory"]').tap();
-        const rifle = page.locator('[data-ui="pause.inventory"] [data-ui-item="inventory_items.1"]');
-        await rifle.tap();
+        // A tap on the rifle's pill opens its diamond; the action equips it, and again takes it off.
+        const rifle = await page.evaluate(pillOf, 'items:sniper_sara');
+        const equip = async () => { await page.locator(`[data-ui="pause.inventory"] [data-ui-item="${rifle}"]`).tap(); await page.locator(`[data-ui="pause.inventory"] [data-ui-item="${rifle}.pill_menu.pill_equip"]`).tap(); };
+        await equip();
         await page.waitForFunction(() => previewPlayer.inventory.equipped('weapon') === 'items:sniper_sara');
-        // The item shows it as worn at the UI's next poll, not in the same frame.
-        await page.waitForFunction(() => document.querySelector('[data-ui="pause.inventory"] [data-ui-item="inventory_items.1"]')?.getAttribute('aria-pressed') === 'true');
-        await rifle.tap();
+        // The pill shows it as worn at the UI's next poll, not in the same frame.
+        await page.waitForFunction(id => document.querySelector(`[data-ui="pause.inventory"] [data-ui-item="${id}"]`)?.classList.contains('is-active'), rifle);
+        await equip();
         await page.waitForFunction(() => previewPlayer.inventory.equipped('weapon') === null);
-        await rifle.tap();
+        await equip();
         await page.waitForFunction(() => previewPlayer.inventory.equipped('weapon') === 'items:sniper_sara');
         await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
         await page.waitForFunction(() => !preview.paused && preview.basement.elements.getEntities().some(e => e.template_id === 'weapons:sniper_sara'));

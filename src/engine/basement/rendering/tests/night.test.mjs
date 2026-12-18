@@ -352,3 +352,13 @@ test('drawNight draws every live light on screen, at most max_lights of those of
  assert.throws(()=>{render.beginFrame();try{render.drawNight({tint:'#000',max_lights:-1});}finally{render.abortFrame();}},/max_lights/);
  render.dispose();
 });
+
+test('frozen steps glow the same wherever they stand: worked out once at the origin and moved, as if worked out in place',()=>{
+ const lamp=Object.freeze([Object.freeze({shape:'circle',x:4,y:2,radius:6,fill:'#ffaa00',emits:Object.freeze({strength:.8,reach:90,height:30})}),Object.freeze({shape:'line',points:Object.freeze([Object.freeze([-10,0]),Object.freeze([10,0])]),line_width:2,stroke:'#88ccff',emits:Object.freeze({strength:.5,reach:40})})]);
+ const loose=JSON.parse(JSON.stringify(lamp));
+ for(const [position,rotation,elevation] of [[[0,0],0,0],[[300,-120],.7,12],[[-50,900],2.4,0]]){
+  const placed=(steps)=>entityEmitters({position,rotation,elevation,components:[{name:'l',at:[5,-3],rotation:.3,layers:[{layer:0,height:8,thickness:0,steps}]}],data:{look:{values:{}}}},null);
+  const a=placed(lamp),b=placed(loose);assert.equal(a.length,2);
+  a.forEach((e,i)=>{assert.equal(e.color,b[i].color);near(e.height,b[i].height);near(e.reach,b[i].reach);e.bounds.forEach((v,k)=>near(v,b[i].bounds[k]));e.outline.forEach((p,k)=>{near(p[0],b[i].outline[k][0]);near(p[1],b[i].outline[k][1]);});});
+ }
+});

@@ -138,6 +138,27 @@ None of these is done. Each would work for every map, not only the city:
 - **Levels of detail by zoom, as data.** Classic's lamp and sign caps could become a map or renderer setting that
   every map reads.
 
+## Entering the city, measured again (2026-12-18)
+
+The city had grown to 7,111 object placements (3,455 on December 16): 1,791 tree pits, 1,188 kerb drains, 967 street
+planes, 398 oaks, 316 arcades and 391 lamps among them, but only 142 different record-and-look pairs. Entering it took
+about 14 s in Node on a desktop: `new mapInstance` 11.3 s (each placement's `objectPacket` cloned its template and
+walked its whole drawing for its reach), the light grid's `attach` 2.1 s (the same glow worked out for every lamp),
+the street network 0.6 s and the first light grid bake 0.5 s.
+
+Two changes keep "a map is a map" and work for every map:
+
+- **`objectPacket` works out each record once.** What a record makes besides its pose is kept per data source,
+  template and the record's own fields (pose and `data` aside), frozen and shared. `shareParts` knows those shared
+  parts by the object, without writing them out as text. `new mapInstance` for the city: 11.3 s to 1.5 s.
+- **Frozen steps glow the same wherever they stand.** `entityEmitters` finds a frozen drawing's or shared part's
+  emitters once at the origin and moves them into place. The light grid's `attach`: 2.1 s to 0.6 s.
+
+The city's packets came out identical, and its emitters the same to a millionth of a unit. Entering the city now costs
+about 3.7 s on the same desktop, and it is still paid on every visit: remembering a built map between visits
+(classic's `_hubCache`, for any map) is the next idea above. Entity creation (`resolveTemplate` cloning a template
+for each of about 700 arriving entities, 0.7 s) and the street network (0.6 s) are what is left of the build.
+
 ## How these numbers were taken
 
 Each map was built in Node with the same setup as `src/game/data/tests/maps.test.mjs`: a `physicsSystem` on

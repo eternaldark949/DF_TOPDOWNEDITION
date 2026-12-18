@@ -156,6 +156,17 @@ test('readScreen refuses what a screen cannot hold, and says why', () => {
     assert.doesNotThrow(() => readScreen(PAUSE));
 });
 
+test('a steady item is a true or false at the top of a screen; shared styles are CSS, and without a page they are only checked', () => {
+    assert.doesNotThrow(() => readScreen({ name: 'p', items: [{ id: 'side', type: 'panel', steady: true, items: [{ id: 'a', type: 'button' }] }] }));
+    assert.throws(() => readScreen({ name: 'p', items: [{ id: 'side', type: 'panel', steady: 'yes' }] }), /steady is true or false/);
+    assert.throws(() => readScreen({ name: 'p', items: [{ id: 'side', type: 'panel', items: [{ id: 'a', type: 'button', steady: true }] }] }), /top of a screen/);
+    assert.throws(() => readScreen({ name: 'p', items: [{ id: 'l', type: 'list', from: '{x}', template: { type: 'label', steady: true } }] }), /unknown item field steady/);
+    const ui = new uiSystem();
+    assert.equal(ui.addStyles({ css: '.a { color: red; }' }, [{ css: ['.b {}', '.c {}'] }]), ui);
+    assert.throws(() => ui.addStyles({ css: '' }), /A style is/);
+    assert.throws(() => ui.addStyles({ rules: '.a {}' }), /A style is/);
+});
+
 test('dispose releases the pauses it holds', () => {
     const { ui, pauses } = setup();
     ui.open('pause'); assert.equal(pauses.length, 1);
@@ -203,4 +214,16 @@ test('a pad holds items and an image reads its picture live', () => {
     ui.open('pick'); ui.updateState();
     assert.deepEqual(ui.get('shade').value ?? [0, 0], [0, 0]);
     assert.equal(ui.getValue('car.picture'), 'data:image/png;base64,AAAA');
+});
+
+test('a class may read a value, and a filled list may be put in order by hand through a handle in its template', () => {
+    const ui = new uiSystem();
+    ui.define({ name: 'bag', items: [{ id: 'things', type: 'list', from: '{things}', reorder: 'grip', on_change: { event: 'order' }, template: { type: 'panel', class: 'pill kind-{item.kind}', items: [{ id: 'grip', type: 'button', text: '◆' }] } }] });
+    const things = [{ id: 'a', kind: 'weapon' }, { id: 'b', kind: 'consumable' }];
+    ui.setValue('things', things); ui.open('bag');
+    assert.equal(ui.get('things.0').class, 'pill kind-weapon'); assert.equal(ui.get('things.1').class, 'pill kind-consumable');
+    things[0].kind = 'collectible'; ui.updateState();
+    assert.equal(ui.get('things.0').class, 'pill kind-collectible', 'the class is read again as the value changes');
+    assert.throws(() => readScreen({ name: 'p', items: [{ id: 'l', type: 'list', from: '{x}', reorder: 'nope', template: { type: 'panel', items: [{ id: 'grip', type: 'button' }] } }] }), /reorder names an item inside/);
+    assert.throws(() => readScreen({ name: 'p', items: [{ id: 'l', type: 'list', items: [{ id: 'grip', type: 'button' }], reorder: 'grip' }] }), /reorder names an item inside/, 'only a filled list is put in order by hand');
 });
