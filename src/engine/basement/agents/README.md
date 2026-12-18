@@ -135,3 +135,10 @@ Measured in the engine preview on the city (Chromium, software canvas, 1280×800
 
 Drawing them is the renderer's cost, like any other entity. Passing cars' lamps are drawn as live lights and are not
 baked into the light grid; a car that stops is baked once.
+
+### Caller-owned cars
+
+Use `driveRoute(entity, route, { speed, gap })` for one trip with the same signal,
+lane and crosswalk rules as ambient traffic. The car stays outside the population
+pool. Poll `state()` for progress and completion and call `release()` when done,
+including on interruption. Manual motor input interrupts a trip.

@@ -844,3 +844,17 @@ const lamp = context.engine.createObject('yard:lamp', [100, 50]);   // drawn eve
 A drawing step is solid when it says `solid: true`; when no step says so, every shape but glows, ground shadows, text and lines is. Bounds are fitted once, from the drawing at rest, so an animation never changes the hitbox.
 
 Reference: [Penthouse README](penthouse/README.md).
+
+### One vehicle trip
+
+`agents.driveRoute(entity, route, { speed, gap })` sends a caller-owned vehicle along a
+road route from `physics.navigation.roads.findRoute`. It returns null for a degenerate
+route. Read the handle's `state()` for traffic progress, `{finished: true}` on arrival,
+or null if interrupted. Call `release()` on every exit to free the route and listener.
+
+### Cruising
+
+`physics.navigation.roads.cruiseRoute(start, {profile, recent, random})` takes a
+`snapToLane` hit and returns a connected trip with points, lane spans and length
+for `agents.driveRoute`, or null if no through route is available. Recent lane
+ids lower the priority of a turn. Supply a unit-interval random source for tests.

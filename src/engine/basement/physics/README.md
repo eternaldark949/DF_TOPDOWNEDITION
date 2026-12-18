@@ -57,3 +57,10 @@ For another project, copy this entire directory and import `index.mjs`. The runt
 Inside a copied package directory, run `node --test tests/*.test.mjs`, `node examples/headless.mjs` and `node benchmarks/spatial.mjs`.
 
 [Incremental spatial performance](docs/spatial-performance.md) covers pose/shape caching, entering/leaving cell updates, candidate invalidation, diagnostics and reproducible local benchmarks.
+
+### Cruising
+
+`physics.navigation.roads.cruiseRoute(start, {profile, recent, random})` takes a
+`snapToLane` hit and returns a connected trip with points, lane spans and length
+for `agents.driveRoute`, or null if no through route is available. Recent lane
+ids lower the priority of a turn. Supply a unit-interval random source for tests.
