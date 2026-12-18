@@ -69,3 +69,16 @@ test('collide: true makes each particle a body: it lands on the roof under it, o
     assert.ok(splash.count > 0 && [...splash.z.slice(0, splash.count)].every(z => z === 20), 'the burst is born on the roof');
     w.removeParticleSystem(roof); w.removeParticleSystem(street); assert.equal(w.readParticleSystems().length, 0);
 });
+
+test('a full system skips a birth, or with full: oldest lets its oldest give way; each particle has a seed', () => {
+    const w = new physicsSystem();
+    const skip = w.createParticleSystem({ capacity: 3, life: [9, 9] }), oldest = w.createParticleSystem({ capacity: 3, life: [9, 9], full: 'oldest' });
+    for (let i = 0; i < 3; i++) { w.burstParticles(skip, 1, { at: [i, 0] }); w.burstParticles(oldest, 1, { at: [i, 0] }); steps(w, 1); }
+    w.burstParticles(skip, 1, { at: [10, 0] }); w.burstParticles(oldest, 1, { at: [10, 0] });
+    const a = system(w, skip), b = system(w, oldest), xs = s => [...s.x.subarray(0, s.count)].sort((p, q) => p - q);
+    assert.deepEqual(xs(a), [0, 1, 2], 'none born past capacity');
+    assert.deepEqual(xs(b), [1, 2, 10], 'the oldest gave way to the newest');
+    const seeds = [...b.seed.subarray(0, b.count)];
+    assert.ok(seeds.every(s => s >= 0 && s < 1) && new Set(seeds).size === 3, 'a seed each, from 0 to 1');
+    assert.throws(() => readParticleSystem({ full: 'newest' }), /full is skip or oldest/);
+});

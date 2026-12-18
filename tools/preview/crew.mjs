@@ -22,6 +22,7 @@ export function previewCrew(engine, registry, { leader, drive, aura }) {
         return {
             entity: person.entity,
             muzzle: () => hands.inHand ? items[0].toWorld(data.muzzle) : null,
+            muzzleElevation: () => items[0].world_elevation ?? 0,
             fired: () => hands.fired(),
             aim(angle) { aim = angle; },
             updateState(seconds) {

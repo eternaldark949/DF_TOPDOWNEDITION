@@ -189,3 +189,20 @@ test('a streak is longer high in its fall (trail_top) and a dot shrinks over its
     assert.ok(Math.abs(flake(.5,{size_end:.25})-2.5)<1e-6,'straight between');assert.ok(flake(.5,{size_end:.25,size_curve:2})>2.5,'a curve over 1 keeps it big for longer');
     assert.ok(Math.abs(flake(1,{size_end:.25,grow:true})-1)<1e-6&&Math.abs(flake(.5,{grow:true})-2)<1e-6,'with grow it grows to size_end of size');
 });
+
+test('a twinkling look: alphas rise and fall on each particle\'s own seed, glints at the top, a late fade',()=>{
+    assert.throws(()=>readParticleLook({twinkle:2}),/twinkle/);assert.throws(()=>readParticleLook({twinkle_rate:[5,1]}),/twinkle_rate/);
+    assert.throws(()=>readParticleLook({fade_from:1}),/fade_from/);
+    const n=40,arr=v=>Float32Array.from({length:n},(_,i)=>typeof v==='function'?v(i):v);
+    const sys=(look,age=1)=>[{id:1,look,count:n,top:1,x:arr(i=>10+i*5),y:arr(200),z:arr(0),px:arr(i=>10+i*5),py:arr(200),pz:arr(0),vx:arr(0),vy:arr(0),vz:arr(0),age:arr(age),life:arr(25),seed:arr(i=>i/n)}];
+    const alphas=packets=>packets.map(p=>Number(/rgba\([^)]*,([\d.]+)\)/.exec(p.material?.fill??p.material?.stroke??'')?.[1])).filter(Number.isFinite);
+    const flat=particlePackets(sys({shape:'dot',size:.6}),{bounds});
+    assert.equal(flat.length,1,'one batch without a twinkle');
+    const tw=particlePackets(sys({shape:'dot',size:.6,twinkle:.55,twinkle_sharp:6,glint:3.8}),{bounds});
+    assert.ok(tw.length>2,`batched by brightness: ${tw.length} packets`);
+    assert.ok(Math.min(...alphas(tw))<.6&&Math.max(...alphas(tw))>.9,'some dim, some at their peak');
+    assert.ok(tw.some(p=>p.blend==='add'||p.material?.blend==='add'||p.style?.blend==='add'||JSON.stringify(p).includes('"add"')),'the glints are added light');
+    // fade_from: bright until then, gone at the end
+    const early=alphas(particlePackets(sys({shape:'dot',fade:true,fade_from:.9},10),{bounds})),late=alphas(particlePackets(sys({shape:'dot',fade:true,fade_from:.9},24.5),{bounds}));
+    assert.ok(Math.min(...early)>.9,'not yet fading');assert.ok(Math.max(...late)<.4,'fading in its last tenth');
+});

@@ -2,7 +2,7 @@
 // Animated lights: a light's `animation` read by the map builder and shown at a moment of the clock and the beat.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { animateLight, beatsAt, entityLights } from '../index.mjs';
+import { animateLight, beatsAt, entityLights, lightAt } from '../index.mjs';
 import { declaredLight } from '../../maps/index.mjs';
 
 test('the beat comes from the music when it plays, else from the seconds at the light\'s bpm', () => {
@@ -50,4 +50,20 @@ test('a ground light keeps its layer and its colour is added as packets, for the
     assert.equal(l.ground, -100);
     const packets = groundLightPackets([l]);
     assert.ok(packets.length > 0 && packets.every(p => p.blend === 'add'));
+});
+
+test('a light\'s reach can be a look value, and lightAt reads how much lights lift the dark at a point', () => {
+    const flash = { position: [0, 0], rotation: 0, kind: 'decoration', data: { lights: [{ position: [0, 0], radius: '$radius', intensity: '$fade', color: '$color' }], look: { values: { radius: 120, fade: .5, color: '#ff0000' } } } };
+    const [l] = entityLights(flash);
+    assert.equal(l.radius, 120); assert.equal(l.intensity, .5); assert.equal(l.color, '#ff0000');
+    const lamp = { shape: 'point', position: [0, 0], radius: 100, intensity: 1 };
+    assert.equal(lightAt([0, 0], [lamp]), 1, 'full at the middle');
+    assert.ok(Math.abs(lightAt([50, 0], [lamp]) - .5) < 1e-9, 'half way out, half (its cut falls straight)');
+    assert.equal(lightAt([150, 0], [lamp]), 0, 'past its reach, none');
+    assert.equal(lightAt([0, 0], [lamp], { clear: () => false }), 0, 'something stands between');
+    assert.equal(lightAt([0, 0], [{ ...lamp, polygon: [[10, -10], [20, -10], [20, 10], [10, 10]] }]), 0, 'outside its shadow outline');
+    const beam = { shape: 'beam', position: [0, 0], rotation: 0, length: 400, width: 100, near_width: 10, intensity: 1 };
+    assert.ok(lightAt([100, 0], [beam]) > .7 && lightAt([100, 80], [beam]) === 0 && lightAt([-20, 0], [beam]) === 0, 'a beam lights ahead, within its widths');
+    assert.ok(Math.abs(lightAt([0, 0], [lamp, beam], { weights: { point: .8, beam: .9 } }) - 1.7) < 1e-9, 'weighted by shape and summed');
+    assert.equal(lightAt([0, 0], [{ ...lamp, ground: 0 }]), 0, 'a ground light lifts no dark');
 });
