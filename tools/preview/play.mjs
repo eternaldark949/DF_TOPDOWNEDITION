@@ -184,7 +184,8 @@ export async function bootPreview({ libraries, hud }) {
     } catch { /* storage may be unavailable */ }
     applyCache(pictureCache);
     // The wardrobe (wardrobe.mjs): the phone's NEU.ME app and the settings' pickers, both from the cosmetics data.
-    const wardrobe = previewWardrobe({ registry, ui, person, own_look: { skin: walker_look.values.skin } });
+    const wardrobe = previewWardrobe({ registry, ui, person, own_look: { skin: walker_look.values.skin }, saves: engine.saves })
+    globalThis.previewWardrobe = wardrobe;   // (for the preview's tests and the console);
     for (const category of ['outfit', 'wig', 'skin']) panel.find(item => item.id === 'wardrobe_' + category).choices = wardrobe.choices(category);
     ui.define(screens); ui.addStyles(screenStylesOf(registry)); ui.addFonts(fontsOf(registry)).catch(error => console.warn('A font did not load', error));
     const menu = mountMenu({ engine, screens });   // the freelancer menu's frame: its sidebars and the inventory's Filter
@@ -268,6 +269,9 @@ export async function bootPreview({ libraries, hud }) {
     // Enni Cole's store (store.mjs): talking to Concierge Lux opens it; its departments sell the furniture library's
     // couches, beds and nightstand, each shown as the world draws it (object-picture.mjs). What she buys is kept (saved).
     globalThis.previewStore = store({ engine, wallet: player, notify: words => loot.notify(words), picture: objectPicture(registry) });
+    // Neural Systems' counter (store.mjs again): Prisma sells the cosmetics, as classic's counter did; what she buys is
+    // kept by the wardrobe (wardrobe.mjs), so NEU.ME lists it and the save keeps it.
+    globalThis.previewNeuralStore = store({ engine, wallet: player, shop: 'shops:neural_systems', keeper: wardrobe.keeper, notify: words => loot.notify(words), picture: id => wardrobe.picture(id) });
     // Amber Delivery (deliveries.mjs): Barista Ren hands her a box, the drop-off is an apartment door in the city, and a
     // resident steps out to take it from her hand; five runs in, the Amber app on her phone has orders any time.
     const amber = deliveries({ engine, wallet: player, guidance, folk, her: person.entity, driving: () => !!drive.driving, notify: words => loot.notify(words) });

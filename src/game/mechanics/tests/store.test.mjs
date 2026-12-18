@@ -56,3 +56,24 @@ test('what she owns is saved and loaded', () => {
     b.engine.saves.restore(saved);
     assert.deepEqual(b.shop.owned(), { 'furniture:bed': 1 });
 });
+
+test("Neural Systems stocks the cosmetics catalog by category at its own prices, and a piece is owned once", () => {
+    const registry = createEngineRegistry({ libraries: ['shops', 'furniture', 'cosmetics'].map(read) });
+    const engine = new gameEngine({ asset_library: registry, schedule_frame: null, ui: false });
+    const wallet = { money: 1000, spend(n) { if (n > this.money) return false; this.money -= n; return true; } };
+    const mine = new Set(), keeper = { once: true, kept: 'KEPT.', sells: id => id !== 'outfit_angel', count: id => mine.has(id) ? 1 : 0, add: id => mine.add(id), owned: () => Object.fromEntries([...mine].map(id => [id, 1])) };
+    const shop = store({ engine, wallet, shop: 'shops:neural_systems', keeper });
+    const record = readStore(read('shops').resources.neural_systems), catalog = read('cosmetics').resources.catalog.items;
+    assert.equal(read('people').resources.cast.people.prisma.opens, record.screen, 'Prisma opens it');
+    assert.ok(read('screens').resources[record.screen], 'its screen is in screens.json');
+    const outfits = shop.offers('outfit');
+    assert.ok(outfits.length > 10);
+    for (const o of outfits) assert.deepEqual([o.name, o.price], [catalog[o.object].name, catalog[o.object].price], `${o.object} at the catalog's name and price`);
+    assert.ok(!outfits.some(o => o.object === 'outfit_casual'), 'the free starting pieces are not sold');
+    assert.ok(!outfits.some(o => o.object === 'outfit_angel'), 'nor what the keeper does not sell');
+    assert.equal(shop.buy('outfit_gold'), 'asking'); assert.equal(shop.buy('outfit_gold'), 1);
+    assert.equal(wallet.money, 600);
+    assert.equal(shop.buy('outfit_gold'), null, 'hers already: nothing asked');
+    assert.deepEqual((({ button, can, owned_text }) => ({ button, can, owned_text }))(shop.offers('outfit').find(o => o.object === 'outfit_gold')), { button: 'Owned', can: false, owned_text: 'Owned' });
+    assert.throws(() => readStore({ ...record, departments: [{ id: 'a', name: 'A', stock: { catalog: 'cosmetics:catalog', category: 'wig' }, offers: [] }] }), /not both/);
+});

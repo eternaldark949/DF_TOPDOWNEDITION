@@ -414,7 +414,7 @@ are the source; edit them, not the classic data.
 - `libraries/screens.json`: the game's screens for the engine UI, after the classic's look: the main menu (`main`), the pause
   menu (`pause`) with its pages `pause.settings` and `pause.saves` (every menu is one column sized from the box the UI has, never from guessed heights: the pause menu is its title over a nav that scrolls when the window is short, and each page is `panel` > its `title`, a `body` list that scrolls, and `back` held at the foot; a page covers the pause column with its own, and opened from the title it stands alone without the title. The title screen and story picker are a centred column of the title over a list that scrolls), the `hud`, the phone (`phone`, opened by the `phone` action or the HUD's M, its apps
   as items) and its NEU.ME wardrobe (`phone.neume`: tabs and cards filled from `{wardrobe.tabs}` and `{wardrobe.cards}`, each card's
-  swatch read into its style and the worn ones `active`), its Car.ME (`phone.carme`, classic's 🚗 app, last on the phone as classic had it:
+  swatch read into its style and the worn ones `active`; what she wears is kept in the save section `player.wardrobe`, by tab, and New Game takes it off), its Car.ME (`phone.carme`, classic's 🚗 app, last on the phone as classic had it:
   the car picked large in its own colours with its make and tier, its paint, glow and lights as dots, its spec bars from `{car_me.specs}`, Summon
   (`car_me_summon`, shown greyed where her cars cannot come), then a tile for each of her cars, `car_me_pick`), Torque Auto's `car_shop` (her car itself, `{car_shop.picture}`, drawn by
   the preview in what is picked, three rows of swatches from `{car_shop.paints}`, `{car_shop.underglows}` and
@@ -582,6 +582,11 @@ are the source; edit them, not the classic data.
   offers}`, an offer `{object, name, price}`: the furniture record sold and its PP (Living: the patio sofa 600, sage loveseat 800,
   velvet sofa 1200, cream sofa 1400, velvet settee 1600, channel couch 2400; Sleep: the nightstand 300, the beds 2000 to 2800). The
   prices are new (classic's Enni Cole sold nothing). What she buys is kept as a count per object, saved as `home.furniture`.
+  A store may also have a store-wide `hint`, and a department may give a `stock` `{catalog, category}` in place of `offers`: every
+  piece of that category in the catalog resource with a price above 0, at its own name and price (the price is written once, in
+  the catalog). `neural_systems` is classic's Neural Systems counter (Prisma, `neural_store` in screens.json, which extends
+  `store`): the `cosmetics:catalog` outfits, hair, skin, legwear, hats and jewelry, each owned once and kept by the wardrobe
+  (`player.wardrobe`: `{owned, worn}`; she starts with the catalog's `default` pieces, NEU.ME lists only what she owns).
 - `libraries/furniture.json`: furniture as data, each piece layers at their real heights recoloured by its look values. The couches
   (`velvet_sofa`, `velvet_settee`, `cream_sofa`, `channel_couch`, `sage_loveseat`, `patio_sofa`, `crescent_sofa`, the upgrades of the
   classic sofas) and Moon City's own pieces (`moon_city_*`, `champagne_table`); `bed`, the apartment's queen bed after classic's
@@ -597,7 +602,7 @@ are the source; edit them, not the classic data.
 - `libraries/people.json`: the game's named people, read by `src/game/mechanics/people.mjs`. `cast` (`kind: cast`): each person by id
   (snake_case of their classic name; ids are kept in saves and scenes, never rename one): `name`, `colour` (classic's speaker colour),
   `temperament` (the mood a line falls back on, classic's CHARACTER_TEMPERAMENT, else `neutral`), `talk` (true for classic's talkers:
-  Anavia, Mirabel, Barista Ren, the Bartender, Dr. Yin, and Torque), `opens` (a talker's screen, opened when she talks to them: Torque's `car_shop`, Barista Ren's `amber.offer`, Concierge Lux's `store`), then either `crew` (a crew member, dressed from `crew:crew`) or a body: `body`
+  Anavia, Mirabel, Barista Ren, the Bartender, Dr. Yin, and Torque), `opens` (a talker's screen, opened when she talks to them: Torque's `car_shop`, Barista Ren's `amber.offer`, Concierge Lux's `store`, Prisma's `neural_store`), then either `crew` (a crew member, dressed from `crew:crew`) or a body: `body`
   (`engine:body_female`, `_male` or `_androgynous`), `build`, `skin` and `wear` (wardrobe garments with values, converted from classic's
   cast.json appearances; an android's `skin` is its finish's colour and it carries `android: true`). `expressions` (`kind: expressions`):
   `moods`, classic's 13 faces plus `neutral` (`brow {lift, tilt, arch, raise}`, `lids {top, bottom}`, `gaze {x, y}`,
