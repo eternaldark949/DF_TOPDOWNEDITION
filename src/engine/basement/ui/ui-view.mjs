@@ -4,6 +4,7 @@
 // (Web Animations), and hands mouse and touch back to the system as hover, press, click and input.
 import { drawBars, drawSparkline } from './charts.mjs';
 import { dragPanel } from './drag.mjs';
+import { reorderList } from './reorder.mjs';
 import { ANIMATIONS } from './values.mjs';
 import { GRAIN_SIZE, grainPixels, grainOffset } from '../rendering/effects.mjs';   // the one grain texture, as the grain effect draws it
 
@@ -153,7 +154,7 @@ export class uiView {
     #build(screen, node) {
         const d = node.def, doc = this.#document, el = doc.createElement(d.type === 'image' ? 'img' : 'div');
         el.dataset.uiItem = node.id; node.element = el;
-        el.className = `ui-item ui-${d.type}${d.focusable ? ' ui-focusable' : ''}${d.class ? ' ' + d.class : ''}`;
+        el.className = `ui-item ui-${d.type}${d.focusable ? ' ui-focusable' : ''}`; this.#classes(el, node);
         if (['button', 'toggle', 'slider'].includes(d.type)) el.setAttribute('role', d.type === 'button' ? 'button' : d.type === 'toggle' ? 'switch' : 'slider');
         if (d.type === 'toggle' || d.type === 'slider') {
             el.innerHTML = '<span class="ui-label"></span><span class="ui-value"></span>';
@@ -186,6 +187,12 @@ export class uiView {
             for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(type, e => { if (e.pointerId === held) held = null; });
         }
         for (const child of node.children) el.append(this.#build(screen, child));
+        // A list put in order by hand: the order its entries were let go in goes back as its value (each entry's id, else its index),
+        // and the entries the game then sends in that order are drawn without playing their entrance again.
+        if (d.type === 'list' && d.reorder) reorderList(el, d.reorder, moved => {
+            const order = moved.map(e => node.children.find(c => c.element === e)).filter(Boolean).map(c => c.entry?.id ?? c.index);
+            node.quiet = Date.now(); this.#handlers.input(screen, node, order);
+        });
         if (d.type === 'list' && d.empty !== undefined) { const empty = doc.createElement('div'); empty.className = 'ui-empty'; empty.textContent = d.empty; el.append(empty); }
         const h = this.#handlers;
         // Hover starts when the pointer moves over an item, not when a screen opens under a pointer that is standing still.
@@ -226,10 +233,11 @@ export class uiView {
         const d = node.def, focus = screen.focus === node, on = node.active;
         const states = d.states ?? {}, style = { ...node.style, ...(!node.enabled && states.inactive), ...(on && states.active), ...(focus && states.focus), ...(node.hovered && node.enabled && states.hover), ...(node.pressed && node.enabled && states.pressed) };
         const value_text = this.#valueText(screen, node);
-        const key = JSON.stringify([node.text, value_text, node.value, node.enabled, node.visible, focus, node.hovered, node.pressed, style, node.src, d.class, on]);
+        const key = JSON.stringify([node.text, value_text, node.value, node.enabled, node.visible, focus, node.hovered, node.pressed, style, node.src, node.class, on]);
         if (key === node.rendered) return;
         const before = node.rendered ? JSON.parse(node.rendered) : null; node.rendered = key;
         el.hidden = !node.visible;
+        if (before && before[10] !== node.class) this.#classes(el, node);
         el.classList.toggle('is-focus', focus); el.classList.toggle('is-hover', !!node.hovered); el.classList.toggle('is-pressed', !!node.pressed);
         el.classList.toggle('is-inactive', !node.enabled); el.classList.toggle('is-active', on);
         if (before) for (const k of Object.keys(before[7] ?? {})) if (!(k in style)) el.style.removeProperty(kebab(k));
@@ -259,6 +267,11 @@ export class uiView {
             if (r.top < b.top) box.scrollTop -= b.top - r.top; else if (r.bottom > b.bottom) box.scrollTop += Math.min(r.bottom - b.bottom, r.top - b.top);
         }
     }
+    /** An item's own classes (its `class`, which may read a value), swapped for the new ones when they change. */
+    #classes(el, node) {
+        const next = String(node.class ?? node.def.class ?? '').split(/\s+/).filter(Boolean);
+        el.classList.remove(...(el.uiClasses ?? [])); el.classList.add(...next); el.uiClasses = next;
+    }
     #valueText(screen, node) {
         const d = node.def;
         if (d.type === 'toggle') return node.value ? (d.on_text ?? 'ON') : (d.off_text ?? 'OFF');
@@ -273,7 +286,8 @@ export class uiView {
         for (const child of [...el.children]) if (child.dataset.uiItem) child.remove();
         const empty = el.querySelector(':scope > .ui-empty');
         for (const child of node.children) { const built = this.#build(screen, child); empty ? el.insertBefore(built, empty) : el.append(built); }
-        const visit = n => { this.#mountPanel(screen, n); this.#enter(n, n.index); n.children.forEach(visit); }; node.children.forEach(visit);
+        const quiet = node.quiet && Date.now() - node.quiet < 1000; node.quiet = 0;   // (the entries a hand just put in order)
+        const visit = n => { this.#mountPanel(screen, n); if (!quiet) this.#enter(n, n.index); n.children.forEach(visit); }; node.children.forEach(visit);
     }
     dispose() { this.#releasePanels(this.root); this.setGrain(null); for (const el of [...this.root.children]) if (el.classList?.contains('ui-screen')) el.remove(); this.#base?.remove(); for (const s of [...this.#css.values(), ...this.#styles.values()]) s.remove(); this.#css.clear(); this.#styles.clear(); this.root.classList.remove('ui-root'); }
 }

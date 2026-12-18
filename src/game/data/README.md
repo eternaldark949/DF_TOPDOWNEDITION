@@ -477,13 +477,23 @@ are the source; edit them, not the classic data.
   `on_click`). The sidebar, Back and the left handle are `steady`, so when the nav swaps one page for another they hold
   still and only the middle fades (each page's `transition` is a fade). A page that filters lists a right panel
   (`fl-sidebar-right`) of its own rows with `filter_toggle` and `handle_right`; Team has none.
-  `pause.inventory` (in `screens.json`) is the middle's Inventory title, her Personics, and her items from `{inventory.items}`, with
-  classic's Filter: OFF shows everything; ON shows one shelf at a time, each row an `inventory_filter` resource in
-  `items.json` (`shelf_<id>`: `filter`, `label`, `categories`, the item categories it shows: Items for consumables,
-  Collectibles, Weapons, Pets, Mounts). It reads `inventory_filter` (`on`, and each shelf's id) and raises
-  `inventory_filter` (`data.id`) and `inventory_filter_all`; when a shelf is empty it says so ("No Pets owned").
-  `pause.team` is the middle's Team title over the crew rows. `tools/preview/menu.mjs` keeps the shelves and the small
-  screen's open sidebars, which close again when the menu closes.
+  `pause.inventory` (in `screens.json`) is the middle's Inventory title, her Personics, and what she carries as
+  classic's pills, under a heading per shelf ("Weapons · 7") from `{inventory.sections}` (`id`, `label`, `count`,
+  `items`), with classic's Filter: OFF shows every shelf; ON shows one shelf at a time, each an `inventory_filter`
+  resource in `items.json` (`shelf_<id>`: `filter`, `label`, `categories`, the item categories it shows: Items for
+  consumables, Collectibles, Weapons, Pets, Mounts; a category no shelf names goes under Other). A pill
+  (`fl-pill type-<category>`, classic's colour for each kind: violet weapons, crimson consumables, moonstone
+  collectibles, rose-gold mounts, and spell, cosmetic and furniture kept for later) shows the icon, the name with
+  EQUIPPED while it is worn (the pale pill, `active`), the description and a QTY chip. Its gold diamond
+  (`pill_node`) opens its one action (`pill_equip` EQUIP or UNEQUIP, `pill_consume` CONSUME), which raises `use_item`;
+  one pill is open at a time, and a tap on the pill itself opens it too. The same diamond is the handle a pill is
+  dragged by up or down its shelf (the list's `reorder`): the order is kept in saves (`inventory.order`, item ids) as
+  classic kept entryOrder. Classic's DROP and INSPECT actions wait for a world drop and notes. It reads
+  `inventory_filter` (`on`, and each shelf's id) and raises `inventory_filter` (`data.id`), `inventory_filter_all`,
+  `inventory_node` (`data.id`) and `inventory_order` (`value`, a shelf's item ids in their new order); when a shelf is
+  empty it says so ("No owned pets"). Each row of `player.items` carries `description`, `count`, `slot_item` and
+  `usable` for it. `pause.team` is the middle's Team title over the crew rows. `tools/preview/menu.mjs` keeps the
+  shelves, the pills' order and open pill, and the small screen's open sidebars, which close again when the menu closes.
 - `libraries/traffic.json`: the city's cars, every type extending `car` (the engine's `vehicle` with what all cars share: their
   look's `layer` 1, `lean` 0.6 and `solid_body` true, so the draw order weighs each car as one rigid body of eight-sided outlines, and `vehicle_template` `max_speed` 700 a second (about 50 km/h), so a street's own `speed_limit` and not the engine vehicle's 240 sets how fast traffic drives, and `acceleration` 200 (4 m/s², the engine's 140 left queues at a short green); a change for every car goes there, once), drawn at real size (no `scale`): `sports` (4.30 by 1.88 m, 1.27 m high), `sedan`
   (4.84 by 1.84 m, 1.46 m) and `suv` (4.90 by 1.96 m, 1.74 m): tyres, a body in `$paint` with a raised bonnet and (sports, sedan) boot lid on it,

@@ -215,3 +215,15 @@ test('a pad holds items and an image reads its picture live', () => {
     assert.deepEqual(ui.get('shade').value ?? [0, 0], [0, 0]);
     assert.equal(ui.getValue('car.picture'), 'data:image/png;base64,AAAA');
 });
+
+test('a class may read a value, and a filled list may be put in order by hand through a handle in its template', () => {
+    const ui = new uiSystem();
+    ui.define({ name: 'bag', items: [{ id: 'things', type: 'list', from: '{things}', reorder: 'grip', on_change: { event: 'order' }, template: { type: 'panel', class: 'pill kind-{item.kind}', items: [{ id: 'grip', type: 'button', text: '◆' }] } }] });
+    const things = [{ id: 'a', kind: 'weapon' }, { id: 'b', kind: 'consumable' }];
+    ui.setValue('things', things); ui.open('bag');
+    assert.equal(ui.get('things.0').class, 'pill kind-weapon'); assert.equal(ui.get('things.1').class, 'pill kind-consumable');
+    things[0].kind = 'collectible'; ui.updateState();
+    assert.equal(ui.get('things.0').class, 'pill kind-collectible', 'the class is read again as the value changes');
+    assert.throws(() => readScreen({ name: 'p', items: [{ id: 'l', type: 'list', from: '{x}', reorder: 'nope', template: { type: 'panel', items: [{ id: 'grip', type: 'button' }] } }] }), /reorder names an item inside/);
+    assert.throws(() => readScreen({ name: 'p', items: [{ id: 'l', type: 'list', items: [{ id: 'grip', type: 'button' }], reorder: 'grip' }] }), /reorder names an item inside/, 'only a filled list is put in order by hand');
+});
