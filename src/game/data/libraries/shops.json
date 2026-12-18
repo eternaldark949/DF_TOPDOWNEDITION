@@ -142,6 +142,62 @@
      ]
     }
    ]
+  },
+  "neural_systems": {
+   "kind": "store",
+   "name": "Neural Systems",
+   "screen": "neural_store",
+   "hint": "Tap Buy, then Sure? to pay. What you buy goes on at once and waits in NEU.ME on your phone.",
+   "departments": [
+    {
+     "id": "outfit",
+     "name": "Outfits",
+     "stock": {
+      "catalog": "cosmetics:catalog",
+      "category": "outfit"
+     }
+    },
+    {
+     "id": "wig",
+     "name": "Hair",
+     "stock": {
+      "catalog": "cosmetics:catalog",
+      "category": "wig"
+     }
+    },
+    {
+     "id": "skin",
+     "name": "Skin",
+     "stock": {
+      "catalog": "cosmetics:catalog",
+      "category": "skin"
+     }
+    },
+    {
+     "id": "legwear",
+     "name": "Legs",
+     "stock": {
+      "catalog": "cosmetics:catalog",
+      "category": "legwear"
+     }
+    },
+    {
+     "id": "hat",
+     "name": "Hats",
+     "stock": {
+      "catalog": "cosmetics:catalog",
+      "category": "hat"
+     }
+    },
+    {
+     "id": "jewelry",
+     "name": "Jewelry",
+     "stock": {
+      "catalog": "cosmetics:catalog",
+      "category": "jewelry"
+     }
+    }
+   ]
   }
  }
 }

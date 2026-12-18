@@ -129,14 +129,17 @@ test('the preview boots, loads every map and travels between the apartment and t
         await page.waitForFunction(() => !preview.paused &&
             !preview.basement.physics.elements.getEntities({ kind: 'character' })[0].hasComponent('ponytail_0'));
         assert.deepEqual(await wardrobe(), { ...dressed, tail: false, segments: 0 });
-        // She owns only the starting pieces; buying one takes its price and puts it on, and a second buy of it does nothing.
+        // She owns only the starting pieces. Neural Systems' counter sells the rest (Buy, then Sure?): a piece bought takes
+        // its price and goes on, and one she owns cannot be bought again.
         const bought = await page.evaluate(() => {
-            const before = previewWardrobe.owns('outfit_gold');
+            const shop = previewNeuralStore, before = previewWardrobe.owns('outfit_gold');
             previewPlayer.earn(400 + 200 + 250);
-            const buys = ['outfit_gold', 'leg_thigh_bands', 'leg_hose_stripe', 'outfit_gold'].map(id => previewWardrobe.buy(id));
-            return { before, buys, money: previewPlayer.money, crafted: previewWardrobe.buy('acc_mirror_glass') };
+            const buys = ['outfit_gold', 'leg_thigh_bands', 'leg_hose_stripe'].map(id => [shop.buy(id), shop.buy(id)]);
+            const gold = shop.offers('outfit').find(o => o.object === 'outfit_gold');
+            return { before, buys, again: shop.buy('outfit_gold'), money: previewPlayer.money, gold: [gold.button, gold.can],
+                sells: ['acc_mirror_glass', 'outfit_casual'].map(id => shop.offers('outfit').concat(shop.offers('wig')).some(o => o.object === id)) };
         });
-        assert.deepEqual(bought, { before: false, buys: [true, true, true, false], money: 100, crafted: false });
+        assert.deepEqual(bought, { before: false, buys: [['asking', 1], ['asking', 1], ['asking', 1]], again: null, money: 100, gold: ['Owned', false], sells: [false, false] });
         // The phone (P): its NEU.ME app puts a piece on at once, the game still paused, and Escape twice puts the phone away.
         await page.keyboard.press('p'); await page.waitForFunction(() => preview.ui.isOpen('phone'));
         // UMaps comes first, as classic listed it; NEU.ME is beside it.

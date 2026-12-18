@@ -3,11 +3,12 @@
 // Everything it lists comes from the data: the tabs and their order from the cosmetics library's `cosmetic_tabs`,
 // the pieces from its catalog. A piece is ready once every garment it wears is built (or it sets a look), so hair,
 // hats and the rest show up here on their own as their garments arrive; a tab with nothing ready is left out.
-// She owns the catalog's `default` pieces from the start and buys the rest (`buy`, at the item's `price`, from the
-// `wallet`); NEU.ME lists only what she owns, as classic's did. The settings' Preview Wardrobe tries anything on.
+// She owns the catalog's `default` pieces from the start and buys the rest at a store (store.mjs, Neural Systems as
+// classic had it), which keeps them here through `keeper`; NEU.ME lists only what she owns, as classic's did. The
+// settings' Preview Wardrobe tries anything on.
 const COLOUR = /^(#|rgb|hsl)/;
 
-export function previewWardrobe({ registry, ui, person, own_look, saves = null, wallet = null, shop = 'Neural Systems' }) {
+export function previewWardrobe({ registry, ui, person, own_look, saves = null, shop = 'Neural Systems' }) {
     const catalog = registry.getResource('cosmetics:catalog').items, garments = new Set(registry.listResources({ kind: 'garment' }));
     const ready = item => !!item.look || !!item.wear?.length && item.wear.every(({ garment }) => garments.has(garment));
     const tabs = registry.listResources({ kind: 'cosmetic_tabs' }).flatMap(id => registry.getResource(id).tabs);
@@ -123,17 +124,25 @@ export function previewWardrobe({ registry, ui, person, own_look, saves = null, 
         /** The pieces she owns, in the catalog's order. */
         get owned() { return Object.keys(catalog).filter(id => owned.has(id)); },
         /**
-         * Buys `id` at its price from the wallet and puts it on. Returns whether she did: not for a piece she owns, one
-         * crafted at home, one not ready to wear, or one she cannot pay for.
+         * What a store keeps her clothes in (store.mjs's keeper): each piece owned once; it sells the pieces ready to
+         * wear and not crafted at home, and a piece bought goes on at once.
          */
-        buy(id) {
-            const item = catalog[id];
-            if (!item || owned.has(id) || item.crafted || !ready(item)) return false;
-            if (item.price && !wallet?.spend(item.price)) return false;
-            owned.add(id);
-            wear(item.category, id);
-            if (ui.getValue('wardrobe.tab') === item.category) openTab(item.category);
-            return true;
+        keeper: {
+            once: true, kept: 'IT IS IN YOUR NEU.ME WARDROBE.',
+            sells: id => !!catalog[id] && !catalog[id].crafted && ready(catalog[id]),
+            count: id => owned.has(id) ? 1 : 0,
+            owned: () => Object.fromEntries(Object.keys(catalog).filter(id => owned.has(id)).map(id => [id, 1])),
+            add(id) {
+                owned.add(id); wear(catalog[id].category, id);
+                if (ui.getValue('wardrobe.tab') === catalog[id].category) openTab(catalog[id].category);
+            }
+        },
+        /** A store's picture of a piece: its card's colours on a round swatch (an SVG data URL). */
+        picture(id) {
+            const item = catalog[id], paint = swatch(item), colours = paint.startsWith('linear-gradient') ? paint.match(/#[0-9a-f]{3,8}|rgba?\([^)]*\)/gi) ?? ['#555'] : [paint];
+            const [a, b = a] = colours;
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><clipPath id="c"><circle cx="32" cy="32" r="27"/></clipPath><g clip-path="url(#c)"><rect width="64" height="64" fill="${a}"/><path d="M64 10 L64 64 L10 64 Z" fill="${b}"/></g><circle cx="32" cy="32" r="27" fill="none" stroke="#d8b46a" stroke-width="2.5"/></svg>`;
+            return 'data:image/svg+xml,' + encodeURIComponent(svg);
         },
         /** What is worn, by category. */
         get worn() { return Object.fromEntries([...worn].map(([k, v]) => [k, [...v]])); }

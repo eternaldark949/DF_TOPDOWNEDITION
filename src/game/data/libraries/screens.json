@@ -3285,6 +3285,10 @@
     }
    ]
   },
+  "neural_store": {
+   "extends": "store",
+   "name": "neural_store"
+  },
   "hud": {
    "kind": "screen",
    "name": "hud",

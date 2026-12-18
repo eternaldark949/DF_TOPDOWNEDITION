@@ -805,6 +805,8 @@
      "name": "Prisma",
      "colour": "#b06aff",
      "temperament": "neutral",
+     "talk": true,
+     "opens": "neural_store",
      "body": "engine:body_female",
      "skin": "#c8b8d0",
      "wear": [
