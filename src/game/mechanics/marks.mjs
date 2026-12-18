@@ -1,8 +1,9 @@
 // MARKS: what a fight leaves on the world, after classic's combat-fx.js. A hit sprays blood in the colour of what
 // was hit (its `blood` property: a kind in `combat:marks`, `red` when it says none, nothing for `none`) along the hit,
 // a few droplets trailing; a bleed drips; a round that hits something with no health (a wall, a car) leaves a pock
-// at its foot where it struck, chips scattered out from it. Every mark is an engine decal and
-// fades as classic's did. Classic left no holes; they are new.
+// at its foot where it struck, chips scattered out from it, and kicks up a puff of dust (classic's createImpactDust:
+// charcoal motes thrown back out of the wall, drifting and fading in about a second), the record's `dust` particle
+// system. Every mark is an engine decal and fades as classic's did. Classic left no holes; they are new.
 
 const rgba = (rgb, a) => `rgba(${rgb}, ${+a.toFixed(3)})`;
 const between = (random, [a, b]) => a + random() * (b - a);
@@ -13,6 +14,7 @@ export function readMarks(record, where = 'combat_marks') {
     if (!record.blood?.red) throw new TypeError(`${where}.blood needs a red kind`);
     for (const [name, kind] of Object.entries(record.blood)) for (const field of ['drop', 'decal']) if (!/^\d+, \d+, \d+$/.test(kind[field] ?? '')) throw new TypeError(`${where}.blood.${name}.${field} is "r, g, b"`);
     for (const group of ['splash', 'drip', 'hole']) if (!record[group]) throw new TypeError(`${where}.${group} is missing`);
+    if (record.dust !== undefined && !(typeof record.dust?.system === 'string' && Number.isInteger(record.dust.count) && record.dust.count >= 0)) throw new TypeError(`${where}.dust is {system, count}`);
     return record;
 }
 
@@ -53,7 +55,13 @@ export function combatMarks({ engine, marks = 'combat:marks', random = Math.rand
             steps.push({ shape: 'rectangle', x: Math.cos(a) * d - w / 2, y: Math.sin(a) * d - w / 2, width: w, height: w, fill: rgba(h.debris_color, .6 + random() * .4) });
         }
         decals.add({ position: [world_point[0] + n[0] * (h.radius + .5), world_point[1] + n[1] * (h.radius + .5)], steps, seconds: h.seconds, fade_start: m.fade_start });
+        // the dust: thrown back out of the wall, the way the round came (one particle system for every hit, made when first needed)
+        if (m.dust?.count && engine.basement.camera?.pointInView?.(world_point, { margin: 64 }) !== false) {
+            dust ??= physics.createParticleSystem(m.dust.system);
+            physics.burstParticles(dust, m.dust.count, { at: [world_point[0] + n[0], world_point[1] + n[1]], turn: Math.atan2(n[1], n[0]) });
+        }
     }
+    let dust = null;
 
     const stops = [
         engine.damage.on('hit', packet => {
@@ -67,5 +75,7 @@ export function combatMarks({ engine, marks = 'combat:marks', random = Math.rand
             hole(event);
         })
     ];
-    return { stop() { for (const stop of stops) stop(); } };
+    // (the dust's particle system goes with the map it was made on)
+    engine.registerSystem('combat_marks_dust', { levelLeaving() { if (dust !== null) physics.removeParticleSystem(dust); dust = null; } });
+    return { stop() { for (const stop of stops) stop(); if (dust !== null) physics.removeParticleSystem(dust); dust = null; } };
 }

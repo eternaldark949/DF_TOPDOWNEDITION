@@ -186,7 +186,7 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
             data: { damage: gun.damage ?? 0, team: enemy.kind.team, ...(gun.damage_kind ? { damage_kind: gun.damage_kind } : {}) }
         });
         body.fired?.(round, { angle: fired, at });
-        emit('shot', { enemy, round, position, angle: fired, at });
+        emit('shot', { enemy, round, position, angle: fired, at, gun, elevation: body.muzzleElevation?.() ?? 0 });
         return round;
     }
 

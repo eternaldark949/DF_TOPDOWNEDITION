@@ -34,7 +34,7 @@ test('a hit sprays blood of its kind; none bleeds nothing; a bleed drips; the ma
     engine.dispose();
 });
 
-test('a round into a wall leaves a pock at its foot', async () => {
+test('a round into a wall leaves a pock at its foot, and a puff of dust', async () => {
     const { engine, run } = await arena();
     engine.createEntity({ kind: 'static', position: [100, 0], collision_shape: { shape_type: 'box', dimensions: [10, 200] } });
     engine.createEntity({ template: 'weapons:round', position: [0, 0], rotation: 0, direction: [1, 0], elevation: 30, data: { damage: 10 } });
@@ -42,5 +42,10 @@ test('a round into a wall leaves a pock at its foot', async () => {
     assert.equal(engine.decals.count, 1);
     const hole = engine.basement.elements.getEntities().find(e => e.get('components')?.[0]?.name === 'mark');
     assert.ok(hole.position[0] < 95 && hole.position[0] > 90, 'on this side of the wall');
+    // and a puff of dust thrown back out of it, the way the round came (classic's impact dust), gone in a second or so
+    const dust = () => engine.basement.physics.readParticleSystems().find(s => s.source === 'combat:impact_dust');
+    assert.ok(dust().count > 0 && dust().count <= 16, `dust (${dust().count})`);
+    assert.ok([...dust().x.subarray(0, dust().count)].every(x => x < 95), 'on her side of the wall');
+    run(90); assert.equal(dust().count, 0);
     engine.dispose();
 });
