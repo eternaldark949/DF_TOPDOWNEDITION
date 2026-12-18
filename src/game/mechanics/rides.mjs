@@ -114,6 +114,15 @@ export function rideService({ engine, drive, player, notify, ui = engine.ui, rec
         }
     });
     ui.on('open', ({ screen: name }) => { if (name === screen) show(); });
+    ui.provide('autodrive', () => ({
+        visible: !!drive.car && !!here() && !trip?.taxi,
+        label: trip ? 'CANCEL' : 'AUTO DRIVE'
+    }));
+    ui.on('auto_drive', () => {
+        if (!drive.car || !here() || trip?.taxi || engine.paused) return;
+        if (trip) takeWheel();
+        else ui.open(screen);
+    });
     ui.on('ride_start', ({ data }) => start(data?.id));
     ui.on('ride_end', () => { if (finish('early')) close(); });
     ui.on('ride_skip', () => { if (trip?.taxi && finish('skip')) close(); });

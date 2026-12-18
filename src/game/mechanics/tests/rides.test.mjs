@@ -22,7 +22,7 @@ async function city() {
     const entity = engine.createEntity({ kind: 'character', position: map.spawn, collision_shape: { shape_type: 'circle', radius: 12 } });
     const drive = driving({ engine, entity });
     const player = { entity, money: 100, earn(n) { this.money += n; }, spend(n) { this.money -= n; return true; } };
-    const actions = {}, ui = { on(name, fn) { actions[name] = fn; }, setValue() {}, isOpen() { return false; } };
+    const actions = {}, ui = { provide(name, fn) { actions[name] = fn; }, open(name) { actions.opened = name; }, on(name, fn) { actions[name] = fn; }, setValue() {}, isOpen() { return false; } };
     const rides = rideService({ engine, drive, player, ui, notify() {} });
     return { engine, drive, player, rides, actions };
 }
@@ -46,6 +46,7 @@ test('Zib finds the inbound lanes to the Scrapyard and settles a skip once', asy
 test('leaving early refunds unused distance and AutoDrive leaves the driver in control', async () => {
     const { engine, drive, player, rides, actions } = await city();
     assert.ok(rides.start('silver_queen_door'));
+    assert.equal(actions.autodrive().visible, false);
     for (let i = 0; i < 120; i++) engine.updateState();
     const paid = Math.round(85 * rides.progress);
     assert.ok(paid > 0 && paid < 85);
@@ -54,7 +55,11 @@ test('leaving early refunds unused distance and AutoDrive leaves the driver in c
     const car = engine.createEntity({ template: 'traffic:sedan', position: [3075, 1375], rotation: Math.PI / 2 });
     drive.enter(car);
     assert.ok(rides.start('scrapyard'));
-    actions.ride_end();
+    assert.equal(actions.autodrive().label, 'CANCEL');
+    actions.auto_drive();
+    assert.equal(actions.autodrive().label, 'AUTO DRIVE');
+    actions.auto_drive();
+    assert.equal(actions.opened, 'phone.zib');
     assert.equal(drive.car, car);
     assert.equal(rides.active, false);
     assert.equal(player.money, 100 - paid);

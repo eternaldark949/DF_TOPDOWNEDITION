@@ -60,3 +60,5 @@ The phone can skip a passenger ride, end it early or return control of a persona
 car. Steering also cancels AutoDrive. The service reserves the full fare at
 booking and refunds unused distance on early exit or the full fare if blocked.
 `driving.enter(car, { passenger: true })` seats the player beside the driver.
+
+The city HUD shows AUTO DRIVE for drivers. It opens the destination picker directly and switches to CANCEL during AutoDrive. Zib passengers use the phone for ride controls.
