@@ -103,6 +103,46 @@
    "stack": 9,
    "price": 75,
    "status": "status:stellar_rush"
+  },
+  "shelf_items": {
+   "kind": "inventory_filter",
+   "filter": "items",
+   "label": "Items",
+   "categories": [
+    "consumable"
+   ]
+  },
+  "shelf_collectibles": {
+   "kind": "inventory_filter",
+   "filter": "collectibles",
+   "label": "Collectibles",
+   "categories": [
+    "collectible"
+   ]
+  },
+  "shelf_weapons": {
+   "kind": "inventory_filter",
+   "filter": "weapons",
+   "label": "Weapons",
+   "categories": [
+    "weapon"
+   ]
+  },
+  "shelf_pets": {
+   "kind": "inventory_filter",
+   "filter": "pets",
+   "label": "Pets",
+   "categories": [
+    "pet"
+   ]
+  },
+  "shelf_mounts": {
+   "kind": "inventory_filter",
+   "filter": "mounts",
+   "label": "Mounts",
+   "categories": [
+    "mount"
+   ]
   }
  }
 }

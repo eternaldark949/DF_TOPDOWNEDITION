@@ -125,7 +125,7 @@ function edgePoint([x, y], w, h, pad) {
     return [w / 2 + dx * factor, h / 2 + dy * factor];
 }
 
-export function mountMap({ engine, guidance, player }) {
+export function mountMap({ engine, guidance, player, menu }) {
     const { ui } = engine, { controls } = engine.basement;
     let full = null, mini = null, viewed = null, camera = null, state = null;
     let drawnRevision = -1, dirty = true, lastStick = 0, guideLabel = '';
@@ -277,7 +277,7 @@ export function mountMap({ engine, guidance, player }) {
         const finish = event => {
             if (active.delete(event.pointerId) && event.type === 'pointerup' && drag && !drag.moved && state) {
                 // A tap beside an open sidebar puts it away, as a drawer does, before it pins anything.
-                if (panels.nav || panels.filters) panels.nav = panels.filters = false;
+                if (menu?.open) menu.close();
                 else pinAt(state.world(at(event)));
             }
             drag = null;
@@ -305,19 +305,16 @@ export function mountMap({ engine, guidance, player }) {
         detail: guidance.pin
             ? ['Pinned', guidance.pin.label, guideLabel !== guidance.pin.label && guideLabel].filter(Boolean).join(' · ')
             : 'Tap to pin · drag to pan',
-        can_clear: !!guidance.pin, can_browse: guidance.known().length > 1,
-        nav_open: panels.nav, filters_open: panels.filters   // (the golden map's sidebars, on a small screen)
+        can_clear: !!guidance.pin, can_browse: guidance.known().length > 1
     }));
     // Classic's Filter sidebar: what the chart marks. Each filter is a `map_mark` resource (its id is the mark's `filter`);
     // every type starts shown, so the city's places are on the map from the first look.
     const marks = engine.directory.assets.listResources({ kind: 'map_mark' }).map(id => engine.directory.assets.getResource(id));
     const FILTERS = marks.map(mark => mark.filter);
-    const filter = { on: true, ...Object.fromEntries(FILTERS.map(id => [id, true])) }, panels = { nav: false, filters: false };
+    const filter = { on: true, ...Object.fromEntries(FILTERS.map(id => [id, true])) };
     ui.provide('map_filter', () => filter);
     ui.on('map_filter', ({ data }) => { if (FILTERS.includes(data?.id)) { filter[data.id] = !filter[data.id]; dirty = true; } });
     ui.on('map_filter_all', () => { filter.on = !filter.on; dirty = true; });
-    ui.on('map_nav_toggle', () => { panels.nav = !panels.nav; panels.filters = false; });
-    ui.on('map_filters_toggle', () => { panels.filters = !panels.filters; panels.nav = false; });
     ui.on('open', ({ screen }) => {
         if (screen === 'hud') mini = canvas(node('hud', 'mini_map'), 'Nearby map');
         if (mapScreens.has(screen)) {
@@ -335,7 +332,7 @@ export function mountMap({ engine, guidance, player }) {
             pointers(full);
         }
     });
-    ui.on('close', ({ screen }) => { if (mapScreens.has(screen)) { full = null; state = null; panels.nav = panels.filters = false; } });
+    ui.on('close', ({ screen }) => { if (mapScreens.has(screen)) { full = null; state = null; } });
     ui.on('map_prev', () => choose(-1));
     ui.on('map_next', () => choose(1));
     ui.on('map_here', () => view(guidance.current));

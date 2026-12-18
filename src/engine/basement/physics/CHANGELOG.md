@@ -1,5 +1,19 @@
 # Changelog
 
+## Left-turn lanes and left turns together — 2026-12-18
+- Streets (`maps/streets.mjs`): on a way in of two lanes or more that has left turns, the inside lane is for turning left only, and the lane beside it goes straight on into either lane past the junction. Where two ways in face each other, their left turns get a green of their own together (a left light, `signal_id` ending in `L`, with `turn: 'left'` in `signals`), then their straight on and right turns go together. On a one-lane way in, a left turn may also go on the straight-on green in a gap. New settings: `left_lanes`, `opposite_together`, `left_in_gap`, `turn_room` .6, `left_head` 24.
+- Traffic: a signal stop can give `box` (turns of the same green that cross this one: wait while a car is on one) and `gap` (the other green this stop may go on, the turns to give way to, and the lanes coming the other way: wait while a car on one moving at 20 or more would reach the junction within 3 seconds).
+- Agents: a crossing walks with a phase only when it walks with every light in it.
+- City run (30 cars, 60 walkers, 2 minutes, seeds 43, 7, 11, 29, 31, 5, 13): trips 3919 before, 3950 after; walkers across the 4 seeds measured both ways, 168 before and 168 after. Cars bumping walkers stayed at a handful a run. Engine time about 5 to 8% higher (8.1 to 8.3 seconds before, 8.7 to 8.9 after, for 3600 steps).
+
+## Turns cars can follow — 2026-12-18
+- Turns through a junction are now the widest circular arc that meets both lanes (`maps/streets.mjs`), not a tight curve, and a junction's arms end before its crosswalks so the turn starts at the stop line and ends past the far crosswalk (ETERNAL saw cars struggle with sharp turns). City right turns had a tightest bend of about 49 to 64 units across, where a car at full lock needs about 210 to 250; now side streets give about 360 and the boulevards about 275. New settings `turn_step` and `crosswalk_reach`.
+- City run (30 cars, 60 walkers, 2 minutes, seeds 43, 7 and 11): how far a turning car drifts off its line, median 13 to 15 units before, 6 to 8 after, and 90th percentile 27 to 32 before, 16 to 18 after. Trips made rose about 6% (507 to 543, 530 to 558, 525 to 560). Engine time the same (about 9 s for the run, both).
+- Fix: a car whose trip ended at a stop line started its next trip on the turn without the turn's light, so it could go on red. A trip that starts at a turn's line now waits for its light.
+
+## Turning cars wait only for walkers in their way — 2026-12-18
+- A walkway stop can give `crosses: [from, to]`, the stretch of the crosswalk the car's path and body cover. The car then waits only for those on that stretch or heading into it within 3 seconds, not for anyone anywhere on the crosswalk (ETERNAL saw turning cars wait until the whole crosswalk was clear). Those past the stretch, or walking away from it, no longer hold it. `walkwayBlocked(walkway_id, crosses?)` gives the answer; a stop with no `crosses` waits for the whole crosswalk as before. Walkways' saves are unchanged.
+
 ## Once a frame, not once a step — 2026-12-17
 - The loop has a new hook, `afterSteps(context, steps)`, for levels and systems. It runs once after a frame's steps. A map level now streams its map, places light-grid movers, bakes light grids, follows the weather, view and clock, and fills the streets (`agents.refill`) there, not after every step. Exits and sound still follow every step. On ETERNAL's phone (12 to 18 FPS) a frame runs 3 or 4 steps, so all that work ran 3 or 4 times a frame. Bench (headless, city at night, a frame of 4 steps): 22 ms down to 9 ms. Driving fast at 4x throttle: 108 down to 86 ms of simulation a frame, with the same regions loaded and none missing. A frame of several steps gets up to two steps' worth of streaming and baking budget.
 

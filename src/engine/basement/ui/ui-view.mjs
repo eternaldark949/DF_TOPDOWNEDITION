@@ -4,6 +4,7 @@
 // (Web Animations), and hands mouse and touch back to the system as hover, press, click and input.
 import { drawBars, drawSparkline } from './charts.mjs';
 import { dragPanel } from './drag.mjs';
+import { reorderList } from './reorder.mjs';
 import { ANIMATIONS } from './values.mjs';
 import { GRAIN_SIZE, grainPixels, grainOffset } from '../rendering/effects.mjs';   // the one grain texture, as the grain effect draws it
 
@@ -42,6 +43,8 @@ const kebab = k => k.startsWith('--') ? k : k.replace(/[A-Z]/g, c => '-' + c.toL
 
 export class uiView {
     #panels = new Map();
+    #leaving = new Map();   // the steady roots of screens closed in this call, by id
+    #styles = new Map();   // the shared styles (addStyle), by their CSS
     #document; #handlers; #css = new Map(); #base; #grain = null; #grainStyle = null; #grainTile = null;
     /** `root` is the element to draw in; `handlers` are the system's {hover, press, click, input}. */
     constructor(root, handlers) {
@@ -82,9 +85,18 @@ export class uiView {
         for (const node of screen.roots) el.append(this.#build(screen, node));
         this.root.append(el);
         for (const node of screen.nodes.values()) this.#mountPanel(screen, node);
-        const t = r.transition?.in;
-        if (t && t.kind !== 'none') this.#animate(el, this.#frames(t), t.seconds ?? .25, 0, 'cubic-bezier(.2,.8,.25,1)');
-        let i = 0; for (const node of screen.nodes.values()) this.#enter(node, i++);
+        // A steady root the screen that just closed also had (the same id) is handed over: it shows at once, as it
+        // stood, and only the rest of the screen plays the transition (a sidebar shared by pages holds still).
+        const kept = new Set();
+        for (const node of screen.roots) {
+            const left = node.def.steady && this.#leaving.get(node.id); if (!left) continue;
+            left.style.visibility = 'hidden'; this.#leaving.delete(node.id); kept.add(node);
+            const scrolled = new Map([...left.querySelectorAll('[data-ui-item]')].filter(e => e.scrollTop > 0).map(e => [e.dataset.uiItem, e.scrollTop]));
+            for (const e of node.element.querySelectorAll('[data-ui-item]')) if (scrolled.has(e.dataset.uiItem)) e.scrollTop = scrolled.get(e.dataset.uiItem);
+        }
+        const t = r.transition?.in, root = node => { while (node.parent) node = node.parent; return node; };
+        if (t && t.kind !== 'none') for (const target of kept.size ? screen.roots.filter(n => !kept.has(n)).map(n => n.element) : [el]) this.#animate(target, this.#frames(t), t.seconds ?? .25, 0, 'cubic-bezier(.2,.8,.25,1)');
+        let i = 0; for (const node of screen.nodes.values()) { if (!kept.has(root(node))) this.#enter(node, i); i++; }
     }
     #mountPanel(screen, node) {
         if (!node.def.drag_handle) return;
@@ -102,6 +114,9 @@ export class uiView {
         const el = screen.element; if (!el) return;
         this.#releasePanels(el);
         screen.element = null; el.classList.add('ui-leaving');
+        // Its steady roots wait for the rest of this call: a screen opened in it with the same steady root takes them over.
+        for (const node of screen.roots) if (node.def.steady && node.element) this.#leaving.set(node.id, node.element);
+        if (this.#leaving.size) queueMicrotask(() => this.#leaving.clear());
         const t = screen.record.transition?.out;
         const done = () => el.remove();
         if (t && t.kind !== 'none' && typeof el.animate === 'function') { const a = this.#animate(el, [...this.#frames(t)].reverse(), t.seconds ?? .2, 0, 'ease-in'); a ? a.finished.then(done, done) : done(); }
@@ -139,7 +154,7 @@ export class uiView {
     #build(screen, node) {
         const d = node.def, doc = this.#document, el = doc.createElement(d.type === 'image' ? 'img' : 'div');
         el.dataset.uiItem = node.id; node.element = el;
-        el.className = `ui-item ui-${d.type}${d.focusable ? ' ui-focusable' : ''}${d.class ? ' ' + d.class : ''}`;
+        el.className = `ui-item ui-${d.type}${d.focusable ? ' ui-focusable' : ''}`; this.#classes(el, node);
         if (['button', 'toggle', 'slider'].includes(d.type)) el.setAttribute('role', d.type === 'button' ? 'button' : d.type === 'toggle' ? 'switch' : 'slider');
         if (d.type === 'toggle' || d.type === 'slider') {
             el.innerHTML = '<span class="ui-label"></span><span class="ui-value"></span>';
@@ -172,6 +187,12 @@ export class uiView {
             for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(type, e => { if (e.pointerId === held) held = null; });
         }
         for (const child of node.children) el.append(this.#build(screen, child));
+        // A list put in order by hand: the order its entries were let go in goes back as its value (each entry's id, else its index),
+        // and the entries the game then sends in that order are drawn without playing their entrance again.
+        if (d.type === 'list' && d.reorder) reorderList(el, d.reorder, moved => {
+            const order = moved.map(e => node.children.find(c => c.element === e)).filter(Boolean).map(c => c.entry?.id ?? c.index);
+            node.quiet = Date.now(); this.#handlers.input(screen, node, order);
+        });
         if (d.type === 'list' && d.empty !== undefined) { const empty = doc.createElement('div'); empty.className = 'ui-empty'; empty.textContent = d.empty; el.append(empty); }
         const h = this.#handlers;
         // Hover starts when the pointer moves over an item, not when a screen opens under a pointer that is standing still.
@@ -188,6 +209,12 @@ export class uiView {
     /** Marks the root with the open screens (data-ui-open="pause pause.settings") and the top one, for CSS that spans screens. */
     syncRoot(names) { const open = names.join(' '), top = names.at(-1) ?? ''; if (this.root.dataset.uiOpen !== open) this.root.dataset.uiOpen = open; if (this.root.dataset.uiTop !== top) this.root.dataset.uiTop = top; }
     /** Loads a font for the page: { family, src, weight?, style? }; resolves true once it can be drawn. */
+    /** CSS every screen may use, added once however often it is asked for. */
+    addStyle(css) {
+        if (this.#styles.has(css)) return;
+        const el = this.#document.createElement('style'); el.dataset.ui = `style-${this.#styles.size}`; el.textContent = css;
+        this.#base.before(el); this.#styles.set(css, el);   // (after every screen's own CSS: a screen outdoes it with a more particular selector)
+    }
     async addFont({ family, src, weight = 'normal', style = 'normal' }) {
         const FontFaceType = this.#document.defaultView?.FontFace; if (!FontFaceType || !this.#document.fonts) return false;
         const face = new FontFaceType(family, `url(${JSON.stringify(src)})`, { weight: String(weight), style });
@@ -206,10 +233,11 @@ export class uiView {
         const d = node.def, focus = screen.focus === node, on = node.active;
         const states = d.states ?? {}, style = { ...node.style, ...(!node.enabled && states.inactive), ...(on && states.active), ...(focus && states.focus), ...(node.hovered && node.enabled && states.hover), ...(node.pressed && node.enabled && states.pressed) };
         const value_text = this.#valueText(screen, node);
-        const key = JSON.stringify([node.text, value_text, node.value, node.enabled, node.visible, focus, node.hovered, node.pressed, style, node.src, d.class, on]);
+        const key = JSON.stringify([node.text, value_text, node.value, node.enabled, node.visible, focus, node.hovered, node.pressed, style, node.src, node.class, on]);
         if (key === node.rendered) return;
         const before = node.rendered ? JSON.parse(node.rendered) : null; node.rendered = key;
         el.hidden = !node.visible;
+        if (before && before[10] !== node.class) this.#classes(el, node);
         el.classList.toggle('is-focus', focus); el.classList.toggle('is-hover', !!node.hovered); el.classList.toggle('is-pressed', !!node.pressed);
         el.classList.toggle('is-inactive', !node.enabled); el.classList.toggle('is-active', on);
         if (before) for (const k of Object.keys(before[7] ?? {})) if (!(k in style)) el.style.removeProperty(kebab(k));
@@ -239,6 +267,11 @@ export class uiView {
             if (r.top < b.top) box.scrollTop -= b.top - r.top; else if (r.bottom > b.bottom) box.scrollTop += Math.min(r.bottom - b.bottom, r.top - b.top);
         }
     }
+    /** An item's own classes (its `class`, which may read a value), swapped for the new ones when they change. */
+    #classes(el, node) {
+        const next = String(node.class ?? node.def.class ?? '').split(/\s+/).filter(Boolean);
+        el.classList.remove(...(el.uiClasses ?? [])); el.classList.add(...next); el.uiClasses = next;
+    }
     #valueText(screen, node) {
         const d = node.def;
         if (d.type === 'toggle') return node.value ? (d.on_text ?? 'ON') : (d.off_text ?? 'OFF');
@@ -253,7 +286,8 @@ export class uiView {
         for (const child of [...el.children]) if (child.dataset.uiItem) child.remove();
         const empty = el.querySelector(':scope > .ui-empty');
         for (const child of node.children) { const built = this.#build(screen, child); empty ? el.insertBefore(built, empty) : el.append(built); }
-        const visit = n => { this.#mountPanel(screen, n); this.#enter(n, n.index); n.children.forEach(visit); }; node.children.forEach(visit);
+        const quiet = node.quiet && Date.now() - node.quiet < 1000; node.quiet = 0;   // (the entries a hand just put in order)
+        const visit = n => { this.#mountPanel(screen, n); if (!quiet) this.#enter(n, n.index); n.children.forEach(visit); }; node.children.forEach(visit);
     }
-    dispose() { this.#releasePanels(this.root); this.setGrain(null); for (const el of [...this.root.children]) if (el.classList?.contains('ui-screen')) el.remove(); this.#base?.remove(); for (const s of this.#css.values()) s.remove(); this.#css.clear(); this.root.classList.remove('ui-root'); }
+    dispose() { this.#releasePanels(this.root); this.setGrain(null); for (const el of [...this.root.children]) if (el.classList?.contains('ui-screen')) el.remove(); this.#base?.remove(); for (const s of [...this.#css.values(), ...this.#styles.values()]) s.remove(); this.#css.clear(); this.#styles.clear(); this.root.classList.remove('ui-root'); }
 }

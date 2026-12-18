@@ -12,13 +12,16 @@ const extentOf = packet => {
 // own deep copy of the kind's parts, so the map kept thousands of copies of the same drawing (85% of the city's part
 // data). Placements whose parts are equal now keep one shared copy. Nothing writes to a stored packet: an entity made
 // from it copies its parts when it is created.
+// Placements made from one record by a maker that shares its parts already arrive with the same parts object: those are
+// known by the object, without writing its parts out as text again (0.75 s for the city).
 function shareParts(entries) {
-    const seen = new Map();
+    const seen = new Map(), known = new Map();
     for (const entry of entries) {
         const parts = entry.packet?.components;
         if (!parts || typeof parts !== 'object') continue;
-        const key = JSON.stringify(parts), first = seen.get(key);
-        if (first) entry.packet = { ...entry.packet, components: first }; else seen.set(key, parts);
+        let first = known.get(parts);
+        if (first === undefined) { const key = JSON.stringify(parts); first = seen.get(key); if (first === undefined) seen.set(key, first = parts); known.set(parts, first); }
+        if (first !== parts) entry.packet = { ...entry.packet, components: first };
     }
 }
 const moved = (entity, packet) => Math.hypot(entity.position[0] - packet.position[0], entity.position[1] - packet.position[1]) > 1e-6 || Math.abs((entity.rotation ?? 0) - (packet.rotation ?? 0)) > 1e-6;

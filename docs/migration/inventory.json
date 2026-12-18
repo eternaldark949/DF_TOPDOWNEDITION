@@ -1017,9 +1017,9 @@
  {
   "file": "classic/ui/inventory-augments.js",
   "area": "ui",
-  "status": "game_logic",
-  "target": "UI layer (needs a Basement UI/HUD service)",
-  "note": ""
+  "status": "partly",
+  "target": "pause.inventory in screens.json, tools/preview/menu.mjs and the UI list's reorder (engine/basement/ui/reorder.mjs)",
+  "note": "The inventory's pills run on the engine: a heading per shelf, a colour per kind, EQUIPPED, QTY, the gold diamond's action (equip, unequip, consume) and drag to reorder, kept in saves. Still to port: DROP and INSPECT, Alt+Up and Alt+Down to move a pill, the Equipped screen, cosmetics and registry entries in the list, and the augments."
  },
  {
   "file": "classic/gameplay/abilities/legacy-ability-launch.js",
@@ -1544,7 +1544,7 @@
   "area": "runtime",
   "status": "partly",
   "target": "src/game/mechanics/game-flow.mjs and the screens main / main.story",
-  "note": "The title's story list and New Game into her apartment run on the engine. Still to port: tap to begin (fullscreen, sound), the loading screen and the prologue (with story and audio), the freelancer navs."
+  "note": "The title's story list and New Game into her apartment run on the engine. Still to port: tap to begin (fullscreen, sound), the loading screen and the prologue (with story and audio), the freelancer nav's other pages (its frame, Team, Inventory and Map run on the engine: freelancer-menu.json)."
  },
  {
   "file": "classic/ui/phone.js",
