@@ -851,3 +851,10 @@ Reference: [Penthouse README](penthouse/README.md).
 road route from `physics.navigation.roads.findRoute`. It returns null for a degenerate
 route. Read the handle's `state()` for traffic progress, `{finished: true}` on arrival,
 or null if interrupted. Call `release()` on every exit to free the route and listener.
+
+### Cruising
+
+`physics.navigation.roads.cruiseRoute(start, {profile, recent, random})` takes a
+`snapToLane` hit and returns a connected trip with points, lane spans and length
+for `agents.driveRoute`, or null if no through route is available. Recent lane
+ids lower the priority of a turn. Supply a unit-interval random source for tests.

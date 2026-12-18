@@ -6,13 +6,18 @@ export function rideFare(record, from, to) {
     return Math.round(record.base + distance(from, to) * record.rate);
 }
 
-export function rideService({ engine, drive, player, notify, ui = engine.ui, record = engine.directory.assets.getResource('rides:zib') }) {
+export function rideService({ engine, drive, player, notify, guidance = null, random = Math.random, ui = engine.ui, record = engine.directory.assets.getResource('rides:zib') }) {
     const physics = engine.basement.physics, roads = physics.navigation.roads;
     const here = () => engine.active_level?.level_id === record.map && engine.active_level.agents;
     const origin = () => (drive.car ?? player.entity).position;
     const screen = 'phone.zib';
     let trip = null;
 
+    const pin = () => guidance?.pin?.map === record.map ? guidance.pin : null;
+    function destinations() {
+        const target = pin();
+        return target ? [{ ...target, id: 'map_pin', label: 'Pin · ' + target.label }, ...record.stops] : record.stops;
+    }
     function show(message) {
         const city = !!here(), taxi = !drive.car;
         ui.setValue('rides', {
@@ -20,13 +25,13 @@ export function rideService({ engine, drive, player, notify, ui = engine.ui, rec
                 !city ? 'Service available in the city' : taxi ? 'Pick a stop · ' + player.money + ' PP available' : 'AutoDrive · Choose a stop'),
             active: !!trip, passenger: !!trip?.taxi, idle: city && !trip,
             leave: trip?.taxi ? 'Exit early · ' + Math.round(trip.share * trip.fare) + ' PP' : 'Take the wheel',
-            stops: record.stops.map(stop => ({ id: stop.id, label: stop.label + (taxi ? '  ·  ' + rideFare(record, origin(), stop.at) + ' PP' : '') }))
+            stops: destinations().map(stop => ({ id: stop.id, label: stop.label + (taxi ? '  ·  ' + rideFare(record, origin(), stop.at) + ' PP' : '') }))
         });
     }
     function close() {
         for (const name of [screen, 'phone']) if (ui.isOpen(name)) ui.close(name);
     }
-    function fail(reason) { show(reason); return false; }
+    function fail(reason) { if (ui.isOpen(screen)) show(reason); else notify(reason); return false; }
 
     // Dispatch at a clear lane near the caller, facing along the first leg.
     function dispatch(route) {
@@ -50,12 +55,39 @@ export function rideService({ engine, drive, player, notify, ui = engine.ui, rec
             }
         }
     }
-    function start(id) {
-        const agents = here(), stop = record.stops.find(s => s.id === id);
+    function automatic(previous = null) {
+        const old = trip, car = drive.car;
+        if (!car || !here() || old?.taxi) return false;
+        if (old) { old.control.release(); trip = null; }
+        if (pin()) {
+            if (start('map_pin', true)) return true;
+        } else {
+            const nearby = roads.snapToLane(car.position, { near_range: 400 }, []);
+            const score = p => p.distance + 350 * (1 - Math.cos(car.rotation - pathGeometry.pointOnPath(p.lane.points, p.along).rotation));
+            nearby.sort((a, b) => score(a) - score(b));
+            const recent = previous?.recent ?? [];
+            for (const point of nearby) {
+                const route = roads.cruiseRoute(point, { recent, random });
+                if (!route) continue;
+                const control = here().driveRoute(car, route, { speed: record.speed });
+                if (!control) continue;
+                trip = { car, control, stop: { label: 'Free cruise' }, length: route.length,
+                    share: 0, progress: 0, idle: 0, automatic: true, target: null,
+                    recent: [...recent, ...route.spans.map(s => s.lane_id)].slice(-24) };
+                if (!previous) notify('AutoDrive · Free cruise');
+                return true;
+            }
+            notify('Move onto a through road to cruise');
+        }
+        car.motor.stopVehicle();
+        return false;
+    }
+    function start(id, automatic = false) {
+        const agents = here(), stop = destinations().find(s => s.id === id);
         if (trip || !agents || !stop) return false;
         const taxi = !drive.car, from = origin(), fare = taxi ? rideFare(record, from, stop.at) : 0;
         if (fare > player.money) return fail('Insufficient funds · ' + fare + ' PP needed');
-        const ends = roads.snapToLane(stop.at, { near_range: record.pickup }, []);
+        const ends = roads.snapToLane(stop.at, { near_range: id === 'map_pin' ? record.pickup * 2 : record.pickup }, []);
         if (!ends.length) return fail('No road near this stop');
         const starts = [...approaches(from, taxi)];
         for (const end of ends.slice(0, 12)) for (const point of starts) {
@@ -69,8 +101,8 @@ export function rideService({ engine, drive, player, notify, ui = engine.ui, rec
                 return fail('Route unavailable');
             }
             if (fare) player.spend(fare);
-            trip = { car, taxi, stop, control, fare, length: route.length, share: 0, idle: 0, progress: 0 };
-            close();
+            trip = { car, taxi, stop, control, fare, automatic, target: pin(), length: route.length, share: 0, idle: 0, progress: 0 };
+            if (!automatic) close();
             notify(stop.label + (taxi ? ' · Zib · Open phone to skip' : ' · AutoDrive'));
             return true;
         }
@@ -91,7 +123,8 @@ export function rideService({ engine, drive, player, notify, ui = engine.ui, rec
             if (paid < t.fare) player.earn(t.fare - paid);
             if (drive.car === t.car) drive.exit({ force: true });
             if (!drive.car && !t.car.destroyed) t.car.destroy();
-            if (full && !drive.car) {
+            // A user pin can be inside scenery. Leave the passenger at the roadside on normal arrival.
+            if (full && !drive.car && (mode === 'skip' || t.stop.id !== 'map_pin')) {
                 const at = t.stop.at, body = player.entity;
                 const landing = physics.findClearPlacement({ body, from: at, to: at, query_unmounted: true });
                 if (landing) body.body.setPosition(landing.position, { placement_mode: 'clear' });
@@ -105,8 +138,10 @@ export function rideService({ engine, drive, player, notify, ui = engine.ui, rec
         levelLeaving() { finish('early'); },
         afterPhysics(context, seconds) {
             if (!trip) return;
+            if (trip.automatic && trip.target !== pin()) { automatic(); return; }
             const state = trip.control.state();
             if (!state) return finish('blocked');
+            if (state.finished && trip.automatic && !trip.target) { automatic(trip); return; }
             if (state.finished) return finish('arrived');
             trip.share = Math.min(1, Math.max(0, state.progress / trip.length));
             if (state.progress > trip.progress + 15) { trip.idle = 0; trip.progress = state.progress; }
@@ -122,7 +157,7 @@ export function rideService({ engine, drive, player, notify, ui = engine.ui, rec
     ui.on('auto_drive', () => {
         if (!drive.car || !here() || trip?.taxi || engine.paused) return;
         if (trip) takeWheel();
-        else ui.open(screen);
+        else automatic();
     });
     ui.on('ride_start', ({ data }) => start(data?.id));
     ui.on('ride_end', () => { if (finish('early')) close(); });

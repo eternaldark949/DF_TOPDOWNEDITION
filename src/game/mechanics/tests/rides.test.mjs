@@ -23,8 +23,9 @@ async function city() {
     const drive = driving({ engine, entity });
     const player = { entity, money: 100, earn(n) { this.money += n; }, spend(n) { this.money -= n; return true; } };
     const actions = {}, ui = { provide(name, fn) { actions[name] = fn; }, open(name) { actions.opened = name; }, on(name, fn) { actions[name] = fn; }, setValue() {}, isOpen() { return false; } };
-    const rides = rideService({ engine, drive, player, ui, notify() {} });
-    return { engine, drive, player, rides, actions };
+    const guidance = { pin: null };
+    const rides = rideService({ random: () => .45, guidance, engine, drive, player, ui, notify() {} });
+    return { engine, drive, player, rides, actions, guidance };
 }
 
 test('Zib finds the inbound lanes to the Scrapyard and settles a skip once', async () => {
@@ -61,7 +62,9 @@ test('leaving early refunds unused distance and AutoDrive leaves the driver in c
     assert.equal(actions.autodrive().label, 'AUTO DRIVE');
     assert.equal(actions.autodrive().engaged, false);
     actions.auto_drive();
-    assert.equal(actions.opened, 'phone.zib');
+    assert.equal(actions.opened, undefined);
+    assert.ok(rides.active);
+    actions.auto_drive();
     assert.equal(drive.car, car);
     assert.equal(rides.active, false);
     assert.equal(player.money, 100 - paid);
@@ -102,10 +105,12 @@ test('a lost route refunds the whole fare and releases the passenger', async () 
 });
 
 test('AutoDrive parks a personal car on the approach and charges nothing', async () => {
-    const { engine, drive, player, rides } = await city();
+    const { engine, drive, player, rides, actions, guidance } = await city();
     const car = engine.createEntity({ template: 'traffic:sedan', position: [2925, 1700], rotation: Math.PI / 2 });
     drive.enter(car);
-    assert.ok(rides.start('silver_queen_door'));
+    guidance.pin = { map: 'sdc', label: 'My pin', at: [818.75, 2405.25] };
+    actions.auto_drive();
+    assert.ok(rides.active);
     for (let i = 0; i < 60 * 110 && rides.active; i++) {
         engine.active_level.agents.updateState(1 / 60, { focus: player.entity.position, refill: false });
         engine.updateState();
@@ -114,4 +119,50 @@ test('AutoDrive parks a personal car on the approach and charges nothing', async
     assert.equal(drive.car, car);
     assert.ok(Math.hypot(car.position[0] - 818.75, car.position[1] - 3075) < 80);
     assert.equal(player.money, 100);
+});
+
+test('one tap cruises across legs, follows a moved pin and cruises again when cleared', async () => {
+    const { engine, drive, player, rides, actions, guidance } = await city();
+    const car = engine.createEntity({ template: 'traffic:sedan', position: [2925, 1700], rotation: Math.PI / 2 });
+    drive.enter(car);
+    const route = () => engine.basement.physics.traffic.getState(car)?.route_id;
+    actions.auto_drive();
+    const first = route();
+    assert.ok(first);
+    for (let i = 0; i < 60 * 150 && first === route(); i++) {
+        engine.active_level.agents.updateState(1 / 60, { focus: player.entity.position, refill: false });
+        engine.updateState();
+    }
+    assert.ok(route() && route() !== first);
+    for (const pin of [{map:'sdc', at:[30660,26912.5], label:'South'}, {map:'sdc', at:[818,2405], label:'North'}, null]) {
+        const before = route();
+        guidance.pin = pin;
+        engine.updateState();
+        assert.ok(route() && route() !== before);
+    }
+    actions.auto_drive();
+    assert.equal(rides.active, false);
+    assert.equal(player.money, 100);
+});
+
+test('a cruise can choose different legal turns, and a Zib booking keeps its pin', async () => {
+    const { engine, player, guidance, rides, actions } = await city();
+    const roads = engine.basement.physics.navigation.roads;
+    const start = roads.snapToLane([2925, 1700]);
+    const turns = new Set();
+    for (const value of [0, .25, .5, .75, .99]) {
+        const route = roads.cruiseRoute(start, { random: () => value });
+        assert.ok(route);
+        const lanes = route.spans.map(s => roads.getLane(s.lane_id));
+        for (let i = 1; i < lanes.length; i++) assert.equal(lanes[i - 1].to, lanes[i].from);
+        turns.add(lanes.at(-1).lane_id);
+    }
+    assert.ok(turns.size > 1);
+    guidance.pin = { map: 'sdc', at: [818.75, 2405.25], label: 'Apartment' };
+    assert.ok(rides.start('map_pin'));
+    guidance.pin = null;
+    engine.updateState();
+    actions.ride_skip();
+    assert.deepEqual(player.entity.position, [818.75, 2405.25]);
+    assert.equal(player.money, 15);
 });

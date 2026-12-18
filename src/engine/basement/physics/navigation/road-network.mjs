@@ -176,6 +176,37 @@ export class roadNetwork {
         let length = 0; for (let i = 1; i < points.length; i++) length += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
         return { points, lanes, spans, length, travel_seconds: best.seconds, revision: this.#revision };
     }
+    /** Follow open directed lanes, picking a fresh exit at each fork. End mid-block so a
+     * following leg can plan its next crossing before reaching the signal. */
+    cruiseRoute(start, { profile = 'car', recent = [], random = Math.random } = {}) {
+        const spans = [], points = [], seen = new Set(recent);
+        const open = lane => lane.open && lane.profiles.has(profile);
+        const exits = lane => this.#out.get(lane.to).filter(open);
+        let lane = this.#lanes.get(start.lane.lane_id), from = start.along, length = 0;
+        if (!lane || !open(lane)) return null;
+        for (let step = 0; step < 24; step++) {
+            const next = exits(lane);
+            if (!next.length) return null;
+            const end = length > 800 && lane.length > 900;
+            const to = end ? lane.length / 2 : lane.length;
+            if (to > from) {
+                spans.push({ lane_id: lane.lane_id, from, to });
+                for (const p of this.#slice(lane, from, to)) points.push(p);
+                length += to - from;
+            }
+            if (end) return { points, spans, length };
+            seen.add(lane.lane_id);
+            // A short connector can lead straight out of the playable network.
+            const through = next.filter(n => exits(n).some(k => exits(k).length));
+            const forward = through.filter(n => n.to !== lane.from);
+            const fresh = forward.filter(n => !seen.has(n.lane_id));
+            const pool = fresh.length ? fresh : forward.length ? forward : through;
+            if (!pool.length) return null;
+            lane = pool[Math.floor(random() * pool.length)];
+            from = 0;
+        }
+        return null;
+    }
     #slice(lane, a, b) {
         const out = [pathGeometry.pointOnPath(lane.points, a).position];
         let walked = 0;

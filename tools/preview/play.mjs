@@ -273,7 +273,7 @@ export async function bootPreview({ libraries, hud }) {
     globalThis.previewWheels = carWheels({ engine });
     // A crash shakes the view (unless motion is reduced) and buzzes the pad or the phone, as classic's crunch did.
     const crashBuzz = impactHaptics(controls.gamepad);
-    const rides = rideService({ engine, drive, player, notify: words => loot.notify(words) });
+    const rides = rideService({ engine, drive, player, guidance, notify: words => loot.notify(words) });
     globalThis.previewRides = rides;
     drive.on('crash', ({ shake }) => { if (!motion.matches) camera.shake({ amplitude: shake, duration: .25 }); crashBuzz(60 + shake * 10, Math.min(1, shake / 12)); });
     ui.on('drive', () => { if (!engine.paused && !busy) drive.driving ? drive.exit() : talkTo() || drive.enter(); });
