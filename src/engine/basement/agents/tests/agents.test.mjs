@@ -38,17 +38,21 @@ function waiting(physics, ids, back = 100) {
     });
 }
 
-test('the lights cycle: one way into a junction is green at a time, with all red between', () => {
+test('the lights cycle: the ways in facing each other go together, their left turns first, with all red between', () => {
     const { physics, agents } = world({});
-    const ids = [0, 1, 2, 3].map(n => `X1200_1200/${n}`);
+    const ids = [0, 1, 2, 3].flatMap(n => [`X1200_1200/${n}L`, `X1200_1200/${n}`]);
     waiting(physics, ids); physics.updateState(1 / 30);
-    const seen = new Set();
-    for (let t = 0; t < 40; t += .5) {
-        agents.updateState(.5, { focus: [1200, 1200] });
-        const green = ids.filter(id => agents.getSignal(id) === 'go');
-        assert.ok(green.length <= 1); seen.add(green.join() || 'red');
+    const seen = [];
+    for (let t = 0; t < 60; t += .25) {
+        agents.updateState(.25, { focus: [1200, 1200] });
+        const green = ids.filter(id => agents.getSignal(id) === 'go').sort().join() || 'red';
+        if (seen.at(-1) !== green) seen.push(green);
     }
-    assert.deepEqual([...seen].sort(), ['red', ...ids].sort(), 'every phase, and the clear');
+    const round = ['X1200_1200/0L,X1200_1200/2L', 'X1200_1200/0,X1200_1200/2', 'X1200_1200/1L,X1200_1200/3L', 'X1200_1200/1,X1200_1200/3'];
+    assert.deepEqual([...new Set(seen)].sort(), ['red', ...round].sort(), 'every green, and the clear');
+    // in turn round: each green followed by the clear, then the next
+    const greens = seen.filter(g => g !== 'red'), k = round.indexOf(greens[0]);
+    greens.forEach((g, i) => assert.equal(g, round[(k + i) % 4], `green ${i}`));
 });
 
 test('cars and walkers appear round the focus, make their trips and never sit in each other', () => {
@@ -136,8 +140,9 @@ test('cars go into a junction only on their own green (a crosswalk on the stop l
             if (box && !was.get(a.entity)) {
                 // its way in: the light of this junction that faces the way it drives
                 const heading = Math.atan2(a.entity.linear_velocity[1], a.entity.linear_velocity[0]), turn = s => Math.abs(Math.atan2(Math.sin(s.rotation - heading), Math.cos(s.rotation - heading)));
-                const way = signals.filter(s => s.junction_id === box.j.junction_id).sort((p, q) => turn(p) - turn(q))[0];
-                if (way && turn(way) < .5) { entered++; if (agents.getLight(way.signal_id) === 'stop') bad.push({ t: +t.toFixed(2), sig: way.signal_id, at: [x, y].map(Math.round), v: a.entity.linear_velocity.map(Math.round) }); }
+                // (its lights: a way in has one for straight on and right, and one for left turns, which may also go in a gap on the other)
+                const ways = signals.filter(s => s.junction_id === box.j.junction_id && turn(s) < .5);
+                if (ways.length) { entered++; if (ways.every(w => agents.getLight(w.signal_id) === 'stop')) bad.push({ t: +t.toFixed(2), sig: ways[0].signal_id, at: [x, y].map(Math.round), v: a.entity.linear_velocity.map(Math.round) }); }
             }
             was.set(a.entity, !!box);
         }
@@ -314,5 +319,24 @@ test('people cross with the greens that send no car over their crossing, never w
         }
     }
     assert.ok(crossed > 0, 'they walk while their greens are on (and through the all-red between two of them)');
+    agents.dispose();
+});
+test('a car waits at a crosswalk only for the stretch of it its lane runs over', () => {
+    const { physics, agents, run } = world({ cars: { network: 'car', count: 12, speed: 160 } }, { seed: 5 });
+    run(3);
+    const net = town(), walk = new Map(net.crossings.map(c => [c.walkway_id, c])), nodes = new Map(net.nodes.map(n => [n.node_id, n.position]));
+    let seen = 0;
+    for (const [, route] of physics.traffic._saveState().routes) for (const s of route.stops) {
+        const length = route.points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - route.points[i][0], p[1] - route.points[i][1]), 0);
+        if (!s.walkway_id || s.distance >= length - 10) continue;   // (a crosswalk at or past the trip's end is never reached)
+        assert.ok(s.crosses, `${s.walkway_id}: its stretch is known`);
+        const c = walk.get(s.walkway_id), lane = net.lanes.find(l => l.lane_id === c.lane_id), from = nodes.get(lane.from), to = nodes.get(lane.to);
+        const across = Math.hypot(to[0] - from[0], to[1] - from[1]), [p, q] = s.crosses, stretch = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        // On the walk across, as wide as the car (28) and the room either side, and well short of the whole crosswalk.
+        for (const x of [p, q]) assert.ok(Math.abs((x[0] - from[0]) * (to[1] - from[1]) - (x[1] - from[1]) * (to[0] - from[0])) / across < 1e-6, 'it lies on the walk across');
+        assert.ok(stretch >= 28 + 16 - 1e-6 && stretch < across * 0.8, `${s.walkway_id}: ${stretch} of ${across}`);
+        seen++;
+    }
+    assert.ok(seen > 0, 'the cars have crosswalks on their way');
     agents.dispose();
 });
