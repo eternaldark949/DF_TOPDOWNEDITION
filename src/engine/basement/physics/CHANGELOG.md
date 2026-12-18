@@ -1,5 +1,8 @@
 # Changelog
 
+## Turning cars wait only for walkers in their way — 2026-12-18
+- A walkway stop can give `crosses: [from, to]`, the stretch of the crosswalk the car's path and body cover. The car then waits only for those on that stretch or heading into it within 3 seconds, not for anyone anywhere on the crosswalk (ETERNAL saw turning cars wait until the whole crosswalk was clear). Those past the stretch, or walking away from it, no longer hold it. `walkwayBlocked(walkway_id, crosses?)` gives the answer; a stop with no `crosses` waits for the whole crosswalk as before. Walkways' saves are unchanged.
+
 ## Once a frame, not once a step — 2026-12-17
 - The loop has a new hook, `afterSteps(context, steps)`, for levels and systems. It runs once after a frame's steps. A map level now streams its map, places light-grid movers, bakes light grids, follows the weather, view and clock, and fills the streets (`agents.refill`) there, not after every step. Exits and sound still follow every step. On ETERNAL's phone (12 to 18 FPS) a frame runs 3 or 4 steps, so all that work ran 3 or 4 times a frame. Bench (headless, city at night, a frame of 4 steps): 22 ms down to 9 ms. Driving fast at 4x throttle: 108 down to 86 ms of simulation a frame, with the same regions loaded and none missing. A frame of several steps gets up to two steps' worth of streaming and baking budget.
 

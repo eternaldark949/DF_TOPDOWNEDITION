@@ -107,6 +107,18 @@ const GIVE_WAY_MOST = 60;             // the longest cars waiting keep people fr
 const GIVE_WAY_REACH = 400;            // how far before its light a car still counts as waiting at it
 const WAITING = 5;                     // a car slower than this is waiting
 const base = id => id.endsWith(':reverse') ? id.slice(0, -8) : id;
+const STRETCH_STEP = 4;                // units between the points along a car's way looked at to find the stretch of a crosswalk it covers
+const STRETCH_REACH = [300, 400];      // how far before and after its stop a car's way is looked along for the crosswalk
+const STRETCH_ROOM = 8;                // kept either side of a car's body on the stretch of a crosswalk it crosses
+/** Is `p` inside the polygon `poly` ([[x, y]])? */
+const within = (p, poly) => { let w = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) w = !w; } return w; };
+/** Half a body's width across its heading, from its collision shape (0 when it has none). */
+const halfWidth = shape => {
+    if (!shape) return 0;
+    if (Array.isArray(shape.points) && shape.points.length) return Math.max(...shape.points.map(p => Math.abs(p[1])));
+    if (Array.isArray(shape.dimensions)) return shape.dimensions[1] / 2;
+    return shape.radius ?? 0;
+};
 
 /**
  * The life of a street network: `new agentSystem(physics, {network, profiles: {name: profile}, spawn(name, profile,
@@ -118,7 +130,7 @@ const base = id => id.endsWith(':reverse') ? id.slice(0, -8) : id;
 export class agentSystem {
     #physics; #net; #spares = []; #lanes = new Map(); #crossing = new Map(); #signals = new Map(); #light = new Map(); #junctions; #junction = new Map(); #spawn; #remove; #placeLook;
     #kerbReach = 0; #carOn = new Map(); #flash = new Map(); #givesWay = new Map(); #want_cars = new Set(); #ways = new Map(); #want_on = new Set(); #want_at = new Set(); #looks_in = 0; #looking = new Set();
-    #boxes = []; #near = []; #hits = []; #outlines = new WeakMap(); #walker = new WeakMap(); #pool = new Map(); #agents = []; #time = 0; #serial = 0; #rand; #stats = { made: 0, reused: 0, gone: 0, released: 0, trips: 0, diversions: 0, no_route: 0, ms: 0, refill_ms: 0 };
+    #walkway = new Map(); #boxes = []; #near = []; #hits = []; #outlines = new WeakMap(); #walker = new WeakMap(); #pool = new Map(); #agents = []; #time = 0; #serial = 0; #rand; #stats = { made: 0, reused: 0, gone: 0, released: 0, trips: 0, diversions: 0, no_route: 0, ms: 0, refill_ms: 0 };
     constructor(physics, { network, profiles = {}, spawn, remove = null, place = null, ...settings } = {}) {
         if (!physics?.navigation?.roads || !physics.traffic) throw new TypeError('agentSystem needs a physicsSystem with navigation and traffic');
         if (!network?.lanes) throw new TypeError('agentSystem needs a street network (streetNetwork)');
@@ -144,6 +156,7 @@ export class agentSystem {
             }
             this.#crossing.set(c.lane_id, { ...c, kerbs });
         }
+        for (const c of this.#crossing.values()) if (c.kerbs.length && c.outline?.length > 2) this.#walkway.set(c.walkway_id, c);
         // Where each kind may appear: lanes along the road (not through a junction), by their profile.
         for (const l of network.lanes) {
             if (l.kind !== 'road' && l.kind !== 'pavement') continue;
@@ -526,6 +539,7 @@ export class agentSystem {
         for (const p of route.points) if (!points.length || dist(points.at(-1), p) > 1e-3) points.push(p);
         if (points.length < 2) return false;
         let total = 0; for (let i = 1; i < points.length; i++) total += dist(points[i], points[i - 1]);
+        const along = [0]; for (let i = 1; i < points.length; i++) along.push(along[i - 1] + dist(points[i], points[i - 1]));
         let start = 0;
         route.spans.forEach((span, i) => {
             const lane = this.#lanes.get(span.lane_id), next = route.spans[i + 1]?.lane_id;
@@ -536,11 +550,35 @@ export class agentSystem {
             }
             start += span.to - span.from;
         });
+        for (const stop of stops) if (stop.walkway_id) { const crosses = this.#crosses(points, along, stop, a); if (crosses) stop.crosses = crosses; }
         if (a.route_id) traffic.releaseRoute(a.route_id);
         a.route_id = traffic.registerRoute(`agents:${a.id}:${this.#stats.trips}`, { points, stops, speed_limit: a.speed, lanes: route.spans.map(span => { const limit = this.#lanes.get(base(span.lane_id))?.speed_limit; return limit > 0 ? { ...span, speed_limit: limit } : span; }) });
         a.turns = routeTurns(points, this.settings.indicate); a.stops = stops;
         traffic.addVehicle(a.entity, { route_id: a.route_id, following_distance: a.profile.gap });
         a.state = 'driving'; return true;
+    }
+    /**
+     * The stretch of a crosswalk a car covers where its way (`points`, `along` each) runs over it, on the walk across
+     * from its first kerb: where the way's middle line is inside the crosswalk's outline near the stop, widened by the
+     * car's half width and `STRETCH_ROOM`. The car waits there only for those on, or coming to, that stretch. Null
+     * where its way never goes in (it waits for the whole crosswalk).
+     */
+    #crosses(points, along, stop, a) {
+        const c = this.#walkway.get(stop.walkway_id); if (!c) return null;
+        const { at, ux, uy } = c.kerbs[0], first = stop.distance - STRETCH_REACH[0], last = stop.distance + STRETCH_REACH[1];
+        let lo = Infinity, hi = -Infinity;
+        for (let i = 1; i < points.length && along[i - 1] <= last; i++) {
+            if (along[i] < first) continue;
+            const p = points[i - 1], q = points[i], step = along[i] - along[i - 1]; if (!step) continue;
+            for (let t = Math.max(0, first - along[i - 1]); t <= Math.min(step, last - along[i - 1]); t += STRETCH_STEP) {
+                const x = [p[0] + (q[0] - p[0]) * t / step, p[1] + (q[1] - p[1]) * t / step];
+                if (!within(x, c.outline)) continue;
+                const k = (x[0] - at[0]) * ux + (x[1] - at[1]) * uy; lo = Math.min(lo, k); hi = Math.max(hi, k);
+            }
+        }
+        if (lo > hi) return null;
+        const room = halfWidth(a.entity.collision_shape) + STRETCH_ROOM; lo -= room; hi += room;
+        return [[at[0] + ux * lo, at[1] + uy * lo], [at[0] + ux * hi, at[1] + uy * hi]];
     }
     #drive(a) {
         const state = this.#physics.traffic.getState(a.entity);
@@ -552,7 +590,7 @@ export class agentSystem {
         if (!this.#trip(a, a.focus)) this.#take(a);
     }
     /**
-     * A car waiting at its line on a green while people are on a crossing it has to cross before it is out of the
+     * A car waiting at its line on a green while people in its way are on a crossing it has to cross before it is out of the
      * junction (one it turns across, or one just past the junction): once it has waited `GIVE_WAY` seconds of green,
      * nobody more starts across, so it goes as soon as those on it are over. The hold lasts while cars still wait for the
      * crossing (through a red too, so the next green is theirs), and ends once none does, once the crossing is clear on
@@ -568,7 +606,7 @@ export class agentSystem {
         for (let k = i; k < stops.length && stops[k].distance <= signal.distance + signal.clearance_distance; k++) {
             const id = stops[k].walkway_id; if (!id) continue;
             const w = this.#givesWay.get(id);
-            const used = traffic.getWalkway(id).length > 0;
+            const used = traffic.walkwayBlocked(id, stops[k].crosses);
             if (w) {
                 w.seen = this.#time; if (used || !green) w.clear = this.#time;
                 // (clear a while on its green, so something else holds it up; or held long enough)

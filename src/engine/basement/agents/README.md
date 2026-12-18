@@ -17,8 +17,10 @@ loop each step: sense (its lane ahead, the light it meets, the crosswalk), decid
   its own amount. At a crossing they queue on the outgoing half of the kerb. The width of the crossing, the
   walker's size and the profile's `gap` determine how many places fit side by side. A walker keeps its place until
   the one ahead opens. Only the front row may start, with a walk light and no car over the crossing (its `outline`). Nobody
-  starts during `flash`. Once across, each holds the walkway until clear of the far kerb. Cars stop before a
-  walkway in use.
+  starts during `flash`. Once across, each holds the walkway until clear of the far kerb. A car stops before a
+  crosswalk only for those on the stretch of it its way runs over (where its route's middle line is inside the
+  crosswalk's `outline` near the stop, widened by the car's half width and 8 units either side) or heading into that
+  stretch: the walkway stop carries it as `crosses`. A crosswalk its way never goes into holds it while anyone is on it. Those already past it, or walking away from it, let the car go.
   Queues have at most two rows and skip places blocked by solid props. To leave room for arrivals,
   the first 40 of 60 destination attempts sample along blocks and avoid areas with five or more
   character bodies within two look-ahead distances in the grid. The remaining attempts keep
@@ -48,8 +50,8 @@ loop each step: sense (its lane ahead, the light it meets, the crosswalk), decid
   come one after the other, so those crossings walk through both greens and the clear between. A crossing walks while
   there is time left to get across (its length at the slowest walker's crossing pace, or `flash`, whichever is longer)
   and flashes after. Only a crossing whose greens together leave no such time crosses in the walk, once round, when
-  every way in is red; a junction with none has no walk. A car turning across a crossing in use waits on its green;
-  after 2 seconds nobody more starts across, until the crossing has been clear for 2 seconds on that car's green, no
+  every way in is red; a junction with none has no walk. A car turning across a crossing waits on its green for those in its way;
+  after 2 seconds nobody more starts across, until its way over the crossing has been clear for 2 seconds on that car's green, no
   car waits, or 60 seconds have gone by. The clear lasts `clear` seconds and then holds while a car is still in the junction (its `outline`, by
   the spatial grid; up to `2 × hold` seconds more, so a car held there by a queue past it never stops the lights), and up
   to `hold` seconds more while anyone is still on its crossings, so the next green or the walk never starts into them. Junctions start at their own point in the cycle. A light shows `go`, `amber` (the clear after its green) or

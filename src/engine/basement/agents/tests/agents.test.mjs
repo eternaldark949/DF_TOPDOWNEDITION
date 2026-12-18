@@ -316,3 +316,22 @@ test('people cross with the greens that send no car over their crossing, never w
     assert.ok(crossed > 0, 'they walk while their greens are on (and through the all-red between two of them)');
     agents.dispose();
 });
+test('a car waits at a crosswalk only for the stretch of it its lane runs over', () => {
+    const { physics, agents, run } = world({ cars: { network: 'car', count: 12, speed: 160 } }, { seed: 5 });
+    run(3);
+    const net = town(), walk = new Map(net.crossings.map(c => [c.walkway_id, c])), nodes = new Map(net.nodes.map(n => [n.node_id, n.position]));
+    let seen = 0;
+    for (const [, route] of physics.traffic._saveState().routes) for (const s of route.stops) {
+        const length = route.points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - route.points[i][0], p[1] - route.points[i][1]), 0);
+        if (!s.walkway_id || s.distance >= length - 10) continue;   // (a crosswalk at or past the trip's end is never reached)
+        assert.ok(s.crosses, `${s.walkway_id}: its stretch is known`);
+        const c = walk.get(s.walkway_id), lane = net.lanes.find(l => l.lane_id === c.lane_id), from = nodes.get(lane.from), to = nodes.get(lane.to);
+        const across = Math.hypot(to[0] - from[0], to[1] - from[1]), [p, q] = s.crosses, stretch = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        // On the walk across, as wide as the car (28) and the room either side, and well short of the whole crosswalk.
+        for (const x of [p, q]) assert.ok(Math.abs((x[0] - from[0]) * (to[1] - from[1]) - (x[1] - from[1]) * (to[0] - from[0])) / across < 1e-6, 'it lies on the walk across');
+        assert.ok(stretch >= 28 + 16 - 1e-6 && stretch < across * 0.8, `${s.walkway_id}: ${stretch} of ${across}`);
+        seen++;
+    }
+    assert.ok(seen > 0, 'the cars have crosswalks on their way');
+    agents.dispose();
+});

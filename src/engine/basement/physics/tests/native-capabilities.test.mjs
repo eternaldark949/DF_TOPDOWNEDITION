@@ -205,6 +205,28 @@ test('cars stop before a walkway while anyone is on it, and take a crossing only
     assert.ok(a.position[0] > 300 && b.position[0] > 300, `both go on once it is clear (${a.position[0]}, ${b.position[0]})`);
     assert.throws(() => p.traffic.registerRoute('bad', { points: [[0, 0], [1, 0]], stops: [{ distance: 0, walkway_id: '' }] }), /walkway_id|Stop/);
 });
+test('a car that crosses one stretch of a walkway waits only for walkers on it or heading into it', () => {
+    const p = new physicsSystem(), template = { max_speed: 60, wheel_base: 10, braking: 80 };
+    const walker = p.createEntity({ kind: 'character',  position: [150, 100], collision_shape: { shape_type: 'circle', radius: 4 } });
+    const crosses = [[150, -20], [150, 20]];   // (the walkway runs along x = 150; the car's way over it is y -20 to 20)
+    const held = (position, velocity) => { p.updateBody(walker, { position, linear_velocity: velocity }); return p.traffic.walkwayBlocked('zebra', crosses); };
+    assert.equal(p.traffic.walkwayBlocked('zebra', crosses), false, 'nobody on it');
+    p.traffic.enterWalkway('zebra', walker);
+    assert.equal(held([150, 10], [0, 50]), true, 'on the stretch');
+    assert.equal(held([150, 100], [0, 50]), false, 'past it, walking away');
+    assert.equal(held([150, 100], [0, -50]), true, 'coming to it, there within the lead');
+    assert.equal(held([150, 290], [0, -50]), false, 'coming to it, but far off');
+    assert.equal(held([150, 100], [0, 0]), true, 'standing: may turn either way');
+    assert.equal(p.traffic.walkwayBlocked('zebra'), true, 'with no stretch, anyone on it holds a car');
+    assert.throws(() => p.traffic.registerRoute('bad', { points: [[0, 0], [400, 0]], stops: [{ distance: 150, walkway_id: 'zebra', crosses: [[1, 1], [1, 1]] }] }), /crosses/);
+    const car = p.createEntity({ kind: 'vehicle',  position: [0, 0], vehicle_template: template, collision_shape: { shape_type: 'box', dimensions: [30, 14] } });
+    p.traffic.registerRoute('walk', { points: [[0, 0], [400, 0]], speed_limit: 60, stops: [{ distance: 130, walkway_id: 'zebra', crosses, clearance_distance: 40 }] });
+    p.traffic.addVehicle(car, { route_id: 'walk' });
+    p.updateBody(walker, { position: [150, 60] });
+    for (let i = 0; i < 600; i++) { p.updateBody(walker, { linear_velocity: [0, 40] }); step(p); }
+    assert.ok(car.position[0] > 300, `it goes on while the walker is past its way and walking off (${car.position[0]})`);
+    assert.deepEqual(p.traffic.getWalkway('zebra'), [walker.body_id], 'though the walker is still on the walkway');
+});
 test('Flit finds the furthest free interval even when a fixed sample scan would miss it', () => {
     const p = new physicsSystem(), actor = p.createEntity({ kind: 'character',  collision_shape: { shape_type: 'circle', radius: 0.01 } });
     p.elements.createEntity({ kind: 'static',  position: [99.95, 0], collision_shape: { shape_type: 'box', dimensions: [0.1, 1] } });
