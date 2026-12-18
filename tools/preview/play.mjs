@@ -34,6 +34,8 @@ import { carShop } from '../../src/game/mechanics/car-shop.mjs';
 import { garage as herGarage } from '../../src/game/mechanics/garage.mjs';
 import { carMe } from '../../src/game/mechanics/car-me.mjs';
 import { carPicture } from './car-picture.mjs';
+import { objectPicture } from './object-picture.mjs';
+import { store } from '../../src/game/mechanics/store.mjs';
 import { deliveries } from '../../src/game/mechanics/deliveries.mjs';
 import { tyreSpray } from '../../src/game/mechanics/spray.mjs';
 import { carWheels } from '../../src/game/mechanics/wheels.mjs';
@@ -262,6 +264,9 @@ export async function bootPreview({ libraries, hud }) {
     // The phone's Car.ME (car-me.mjs): her cars with their spec sheets; Summon brings one round to her in the city.
     globalThis.previewCarMe = carMe({ engine, garage: myCars, cars: fleet, her: person.entity, picture: drawCar, notify: words => loot.notify(words),
         driving: () => drive.driving && drive.car ? fleet.idOf(drive.car) : null });
+    // Enni Cole's store (store.mjs): talking to Concierge Lux opens it; its departments sell the furniture library's
+    // couches, beds and nightstand, each shown as the world draws it (object-picture.mjs). What she buys is kept (saved).
+    globalThis.previewStore = store({ engine, wallet: player, notify: words => loot.notify(words), picture: objectPicture(registry) });
     // Amber Delivery (deliveries.mjs): Barista Ren hands her a box, the drop-off is an apartment door in the city, and a
     // resident steps out to take it from her hand; five runs in, the Amber app on her phone has orders any time.
     const amber = deliveries({ engine, wallet: player, guidance, folk, her: person.entity, driving: () => !!drive.driving, notify: words => loot.notify(words) });
