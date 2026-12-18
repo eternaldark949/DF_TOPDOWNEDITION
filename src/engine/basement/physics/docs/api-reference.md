@@ -188,6 +188,7 @@ A particle system is data: a record says where particles are born, how they move
 | `life` | [1, 1] | Seconds a particle lives, a range. |
 | `land` | `'die'` | At the ground (elevation 0, or a roof in collide mode): `die`, `stop`, `bounce` (keeps `bounce` of its fall speed) or `none` (falls on through). |
 | `on_land` | null | `{system, count}`: each landing bursts `count` particles of another system (a record, or a `particle_system` resource id) where it landed, made once per maker. |
+| `full` | `'skip'` | What a birth does once `capacity` are alive: `skip` (none is born) or `oldest` (the oldest gives way, so the newest always appears: spent brass lying about). |
 | `collide` | false | Off: packed arrays, no bodies, cheap enough for thousands. On: each particle is a real body in `BODY_GROUP.PARTICLE` that hits world bodies but not other particles, and lands on what is under it (a roof, a table) by its height span. |
 | `seed` | 0 | The same seed and steps give the same particles. |
 | `look` | null | Not read by physics: how rendering draws it (`readParticleLook` in rendering). A system without one is not drawn. |

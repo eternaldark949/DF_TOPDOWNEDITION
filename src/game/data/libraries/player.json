@@ -48,6 +48,7 @@
     "amount": 5
    }
   },
+  "stealth": {"kind": "stealth", "dark": 1.3, "lamp": 0.8, "beam": 0.9, "area": 0.6, "glow": 0.6, "hidden_below": 0.3, "every": 0.1, "chest": 40},
   "moves": {
    "kind": "player_moves",
    "sneak": {

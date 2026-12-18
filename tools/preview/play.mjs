@@ -14,6 +14,9 @@ import { previewTakedowns } from './takedowns.mjs';
 import { previewFinisher } from './finisher.mjs';
 import { previewSights } from './sights.mjs';
 import { combatMarks } from '../../src/game/mechanics/marks.mjs';
+import { gunfire as makeGunfire } from '../../src/game/mechanics/gunfire.mjs';
+import { stealth as makeStealth } from '../../src/game/mechanics/stealth.mjs';
+import { noise as makeNoise } from '../../src/game/mechanics/noise.mjs';
 import { impactFeedback } from '../../src/game/mechanics/impact-feedback.mjs';
 import { impactHaptics } from './haptics.mjs';
 import { hazardField } from '../../src/game/mechanics/hazards.mjs';
@@ -232,7 +235,7 @@ export async function bootPreview({ libraries, hud }) {
     ui.provide('place', () => place).provide('clock', () => engine.time.text()).provide('weather', () => titled(engine.weather.state));
     ui.setValue('loot', { prompt: '', notice: '' });
     const grain = filmGrainOf(registry);   // the game's film grain, on by default as classic's was; the settings switch it
-    ui.setValue('options', { sound: true, music_volume: .7, footsteps: true, crowds: 'low', time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 'auto', picture_cache: pictureCache, dev_bar: true, film_grain: !!grain, finisher: 'full' });
+    ui.setValue('options', { sound: true, music_volume: .7, footsteps: true, crowds: 'low', time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 'auto', picture_cache: pictureCache, dev_bar: true, film_grain: !!grain, finisher: 'full', sound_rings: 'mirage' });
     const updateProfiler = previewProfiler(engine);
     requestAnimationFrame(monitorFrames);
     ui.setGrain(grain);
@@ -248,8 +251,18 @@ export async function bootPreview({ libraries, hud }) {
         listener: person.entity, camera, profile: registry.getResource('combat:impact_feedback'),
         rumble: impactHaptics(controls.gamepad), reducedMotion: () => motion.matches
     });
+    // Every shot's flash, its light for a moment, and her spent brass (gunfire.mjs); how well she is seen by the light where
+    // she stands, and HIDDEN on the HUD in the dark (stealth.mjs); what gives her away, and the rings that show it (noise.mjs:
+    // her shots, steps, flits, punches and takedowns are heard by the enemies near; theirs reach her as ember rings).
+    const shots = makeGunfire({ engine });
+    const seen = makeStealth({ engine, entity: person.entity });
+    let foes = null;
+    const sound = makeNoise({ engine, her: () => person.entity, hear: (at, reach) => foes?.forces.hear(at, { radius: reach }), setting: () => ui.getValue('options.sound_rings') ?? 'mirage' });
+    shots.on('shot', ({ at }) => { if (Math.hypot(at[0] - person.entity.position[0], at[1] - person.entity.position[1]) < 300) seen.refresh(); });
+    globalThis.previewStealth = { gunfire: shots, stealth: seen, noise: sound };
     // at the wheel she shoots out of her window (driving.mjs): aiming leans her out, held inside her side's arc, and a shot waits until she is out
     const weapons = previewWeapons(engine, registry, person, { onShot: feedback.recoil, rate: () => player.value('fire_cooldown', 1), assist: aimAssist,
+        gunfire: shots, heard: (at, reach) => sound.emit(at, reach),
         firstShot: since => since <= player.value('quick_draw_window', 0) ? 1 + player.value('quick_draw', 0) : 1,
         blocked: aiming => !!drive?.driving && !aiming && !drive.leaning,
         steer: direction => drive?.driving ? drive.aimFrom(direction) : direction,
@@ -328,7 +341,12 @@ export async function bootPreview({ libraries, hud }) {
         gameplayPaused: feedback.clear,
         levelLeaving: feedback.clear
     });
-    const foes = previewEnemies(engine, registry, { target: () => person.entity, hazards, blocks_sight: (a, b) => hazards.blocksSight(a, b) });
+    foes = previewEnemies(engine, registry, { target: () => person.entity, hazards, blocks_sight: (a, b) => hazards.blocksSight(a, b) });
+    // their shots flash at their guns too, and reach her as ember rings
+    foes.forces.on('shot', ({ enemy, gun, position, angle, elevation }) => {
+        shots.shot(gun, { at: position, rotation: angle, elevation });
+        sound.emit(position, gun.noise ?? registry.getResource('combat:sound_rings').enemy_shot, { theirs: true, source: enemy });
+    });
     const HAZARD_TRIES = ['sigil', 'censer', 'hymn', 'rite'], ELITES = [null, null, 'armored', null, null, 'swift', null, null, 'warded'];
     let hazardTry = 0, brought = 0, drones = 0;
     const DRONES = ['lancer', 'grappler', 'seer'], HUNTERS = ['enemies:hunter', 'enemies:hunter_alpha', 'enemies:demoness', 'enemies:lilitu'];
@@ -343,6 +361,7 @@ export async function bootPreview({ libraries, hud }) {
     // Her crew (crew.mjs): Pause → Team Management recruits and dismisses them, `?crew=all` (or `?crew=victoria,yenna`) brings them in.
     // They follow her, fight beside her, ride in her car's free seats and shoot out of its windows.
     const team = previewCrew(engine, registry, { leader: () => person.entity, drive, aura: () => player.value('crew_aura', 1) });
+    team.on('shot', ({ gun, position, angle, elevation }) => { if (position) shots.shot(gun, { at: position, rotation: angle, elevation }); });
     globalThis.previewCrew = team;
     // (one list kept and its rows updated in place: a new list each frame would rebuild the rows under a finger)
     const crewRows = team.members().map(m => ({ id: m.id, label: m.label }));
@@ -359,12 +378,12 @@ export async function bootPreview({ libraries, hud }) {
     team.on('stim', ({ member }) => loot.notify(`${member.M.name}: Still breathing.`));
     const crewAsked = new URLSearchParams(location.search).get('crew');
     if (crewAsked) for (const id of crewAsked === 'all' ? team.members().map(m => m.id) : crewAsked.split(',')) if (team.members().some(m => m.id === id)) team.recruit(id);
-    const moves = previewMoves(engine, { entity: person.entity, player, noise: (at, radius) => foes.forces.hear(at, { radius }), notify: words => loot.notify(words) });
+    const moves = previewMoves(engine, { entity: person.entity, player, noise: (at, radius) => sound.emit(at, radius), notify: words => loot.notify(words) });
     globalThis.previewMoves = moves;
     // her Resonance (resonance.mjs): kills pay it, Dr. Yin's tuning screen settles it, its ranks are status effects on her
     globalThis.previewResonance = resonance({ engine, entity: person.entity, player, moves, notify: words => loot.notify(words) });
     // Golden Retribution's haymakers and slams (knuckles.mjs), and executions from behind (executions.mjs): F does both.
-    const takedowns = previewTakedowns(engine, { entity: person.entity, forces: foes.forces, weapons, noise: (at, radius) => foes.forces.hear(at, { radius }), notify: words => loot.notify(words) });
+    const takedowns = previewTakedowns(engine, { entity: person.entity, forces: foes.forces, weapons, noise: (at, radius) => sound.emit(at, radius), notify: words => loot.notify(words) });
     globalThis.previewTakedowns = takedowns;
     // The finisher (finisher.mjs): a boss's death or a stylish kill of hers slows time while the camera goes to the body, then to her.
     globalThis.previewFinisher = previewFinisher(engine, { entity: person.entity, forces: foes.forces, moves, weapons });

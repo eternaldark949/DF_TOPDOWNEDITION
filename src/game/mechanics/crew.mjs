@@ -121,7 +121,7 @@ export function crew({ engine, leader, drive = null, record = 'crew:crew', makeB
         // a burst: `burst` shots `burst_gap` apart, then a rest of the weapon's interval times the burst
         if (--m.burst_left > 0) m.cooldown = m.M.burst_gap;
         else { m.cooldown = (gun.fire_interval ?? .33) * Math.max(m.M.burst, G.rest_min_shots); m.burst_left = m.M.burst; }
-        emit('shot', { member: m, round, angle: fired });
+        emit('shot', { member: m, round, angle: fired, position, gun, elevation: m.body.muzzleElevation?.() ?? 0 });
     }
 
     // ----- on foot -----

@@ -32,6 +32,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
         return {
             entity: person.entity, turn_speed: person.turn_speed ?? 8,
             muzzle: () => items[0].toWorld(data.muzzle),
+            muzzleElevation: () => items[0].world_elevation ?? 0,
             fired: () => hands.fired(),
             die() { dead = true; hands.aim(false); line.set('components', readComponents([])); },
             updateState(seconds, enemy) {

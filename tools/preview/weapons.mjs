@@ -1,6 +1,7 @@
 // Preview controls exercise the game's weapon art without involving mission or inventory state. The body's part
 // (carrying, drawing, holds, stances, strikes moving the hips, kicks, the swing) is the engine's `carrier`; this
-// decides when, and makes the shots, flashes and trails.
+// decides when, and makes the shots and trails; the flash, its light and the spent brass are the game's gunfire
+// (gunfire.mjs), and a shot is heard as far as the gun's `noise` (`heard(at, reach)`, noise.mjs).
 import { readComponents } from '../../src/engine/basement/physics/index.mjs';
 import { carrier } from '../../src/engine/penthouse/index.mjs';
 import { shotSteps } from './shot-effects.mjs';
@@ -37,7 +38,8 @@ export function handlingOf(data) {
 // `rate()` scales the time between shots and strikes (an augment's `fire_cooldown`); `assist(from, angle)` is the angle a
 // round leaves at (an augment's `aim_assist` bends it toward a hostile in her line of fire); `firstShot(seconds)` multiplies
 // the damage of the first round after a draw, by how long the gun has been out (a resonance's `quick_draw`).
-export function previewWeapons(engine, registry, person, { onShot, blocked = () => false, steer = direction => direction, holdFire = () => false, rate = () => 1, assist = (from, angle) => angle, firstShot = () => 1 } = {}) {
+// `gunfire` (gunfire.mjs) makes each shot's flash and brass; `heard(at, reach)` is how far a shot carries (noise.mjs).
+export function previewWeapons(engine, registry, person, { onShot, blocked = () => false, steer = direction => direction, holdFire = () => false, rate = () => 1, assist = (from, angle) => angle, firstShot = () => 1, gunfire = null, heard = null } = {}) {
     const { physics, controls } = engine.basement;
     const { ui } = engine;
     const walker = person.entity, rig = physics.rigs.getRig(walker);
@@ -45,7 +47,6 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
     const hands = new carrier(physics, person, { kit: KIT });
     const places = registry.getResource(KIT).places;
     const projectiles = new Map();
-    const effects = new Map();
     const meleeTraces = new Set();
     let held = null;
     let selection = 'none';
@@ -151,7 +152,7 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
 
     // (a quick draw fires along its release before the gun is up: from just ahead of her, that way)
     function fire(angle = null) {
-        const { effect, effect_scale, muzzle, projectile, color, trail, core, trail_color, streak_length } = held.data;
+        const { muzzle, projectile, color, trail, core, trail_color, streak_length } = held.data;
         hands.fired();   // (its kick rocks the body back, as far as the weapon's `kick`)
         onFired?.();
         const quickShot = angle !== null;
@@ -160,9 +161,8 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
         if (projectile) onShot?.(held.get('kick', 0));
         engine.audio.playSound(held.get('shot_sound', 'sounds:shoot'), { at: position });
         const look = { values: { color, core } };
-        const flash = engine.createEntity({ template: 'weapons:' + effect, position, rotation, elevation, look: { ...look, scale: effect_scale } });
-        const lifetime = flash.get('lifetime');
-        effects.set(flash, { lifetime, remaining: lifetime, scale: effect_scale, fade: effect === 'flash' });
+        gunfire?.shot(held.data, { at: position, rotation, elevation, casing: true });
+        if (held.get('noise')) heard?.(position, held.get('noise'));
         if (!projectile) return;
         const round = engine.createEntity({
             template: projectile, position, rotation, elevation, look,
@@ -290,18 +290,6 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
                 else meleeStrike(engine, walker, landing.weapon, { facing, multiplier: landing.haymaker ? landing.weapon.haymaker ?? 1 : 1 });
                 landing = null;
             }
-            for (const [effect, shot] of effects) {
-                shot.remaining -= seconds;
-                if (shot.remaining <= 1e-8) {
-                    effect.destroy();
-                    effects.delete(effect);
-                } else if (shot.fade) {
-                    const ratio = shot.remaining / shot.lifetime;
-                    const look = effect.get('look');
-                    effect.set('look', { ...look, scale: shot.scale * (.7 + .3 * ratio),
-                        values: { ...look.values, fade: .35 + .65 * ratio } });
-                }
-            }
             const direction = aimDirection(), aiming = direction.some(Boolean);
             cooldown = Math.max(0, cooldown - seconds);
             // (how long the gun has been out: a gun put away waits for its next draw, and its first shot after it)
@@ -346,7 +334,6 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
             queuedPunch = false;
             guarding = false;
             sincePunch = Infinity;
-            effects.clear();
             meleeTraces.clear();
             projectiles.clear();
         }

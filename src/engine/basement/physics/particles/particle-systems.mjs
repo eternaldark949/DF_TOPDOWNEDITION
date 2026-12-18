@@ -28,12 +28,15 @@ import { number, vector, BODY_GROUP } from '../core/values.mjs';
  *   (`bounce` keeps that share of the fall's speed) or 'none' (they pass through).
  * - on_land: {system, count}: a burst of `count` particles of another system (a record or its id) where one lands.
  * - collide: false: plain numbers; true: each particle a physics body (radius `radius`) that hits what is there.
+ * - full: what a birth does once `capacity` are alive: 'skip' (the default: none is born) or 'oldest' (the
+ *   oldest gives way to it, as spent brass lying about does: the newest shot always throws its casing).
  * - seed: which particles (the same seed and steps give the same particles).
  * - look: how it is drawn (the render system's; physics keeps it as data).
  */
 export const PARTICLE_SYSTEM = Object.freeze({ capacity: 2000, rate: 0, density: 0, area: null, at: [0, 0], radius: 0, height: [0, 0],
     velocity: [[0, 0], [0, 0], [0, 0]], gravity: [0, 0, 0], wind: [0, 0], drag: 0, life: [1, 1], land: 'die', bounce: 0.3, on_land: null,
-    collide: false, seed: 0, look: null });
+    collide: false, full: 'skip', seed: 0, look: null });
+const FULL = ['skip', 'oldest'];
 const LANDS = ['die', 'stop', 'bounce', 'none'];
 const range = (v, name, lo = -Infinity) => { if (!Array.isArray(v) || v.length !== 2) throw new TypeError(`${name} is [lowest, highest]`); const out = [number(v[0], name, lo), number(v[1], name, lo)]; if (out[1] < out[0]) throw new RangeError(`${name}: the highest is under the lowest`); return out; };
 /** A particle system record checked and filled in from the defaults. Unknown fields are refused. */
@@ -56,12 +59,14 @@ export function readParticleSystem(record, where = 'particle system') {
     if (r.on_land !== null && !(r.on_land && typeof r.on_land === 'object' && (typeof r.on_land.system === 'string' || (r.on_land.system && typeof r.on_land.system === 'object')))) throw new TypeError(`${where}.on_land is {system, count} or null`);
     out.on_land = r.on_land === null ? null : { system: r.on_land.system, count: named('on_land.count', () => number(r.on_land.count ?? 1, 'count', 0, 64)) };
     if (typeof r.collide !== 'boolean') throw new TypeError(`${where}.collide is true or false`); out.collide = r.collide;
+    if (!FULL.includes(r.full)) throw new TypeError(`${where}.full is ${FULL.join(' or ')}`); out.full = r.full;
     out.seed = named('seed', () => number(r.seed, 'seed'));
     if (r.look !== null && (typeof r.look !== 'object' || Array.isArray(r.look))) throw new TypeError(`${where}.look is an object or null`); out.look = r.look;
     return Object.freeze(out);
 }
 
-const FIELDS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'age', 'life', 'px', 'py', 'pz'];
+// (`seed`: a number from 0 to 1 each particle is born with, so a look can vary one from the next: a casing's twinkle)
+const FIELDS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'age', 'life', 'px', 'py', 'pz', 'seed'];
 const lerp = ([a, b], t) => a + (b - a) * t;
 /** One system's particles, in packed arrays (or bodies when it collides). */
 class particleSystem {
@@ -115,7 +120,7 @@ export class particleSystems {
         id = this.create(target); const child = this.systems.get(id); child.owner = s.id; s.children.set(key, id); return child;
     }
     #birth(s, at = null, height = null, turn = 0, carry = null) {
-        const r = s.record; if (s.alive() >= r.capacity) return;
+        const r = s.record; if (s.alive() >= r.capacity && !(r.full === 'oldest' && this.#retire(s))) return;
         const [x, y] = at ?? s.birthplace(), z = height ?? lerp(r.height, s.random()), v = r.velocity.map(span => lerp(span, s.random())), life = lerp(r.life, s.random());
         if (turn) { const c = Math.cos(turn), n = Math.sin(turn), vx = v[0]; v[0] = vx * c - v[1] * n; v[1] = vx * n + v[1] * c; }
         if (carry) { v[0] += carry[0]; v[1] += carry[1]; }
@@ -123,10 +128,16 @@ export class particleSystems {
             const body = this.world.createBody({ position: [x, y], elevation: z, vertical_velocity: v[2], linear_velocity: [v[0] + r.wind[0], v[1] + r.wind[1]], mass: 0.01,
                 collision_shape: { shape_type: 'circle', radius: Math.max(0.05, r.radius || 0.5) }, collision_group: BODY_GROUP.PARTICLE, collision_mask: BODY_GROUP.ALL & ~BODY_GROUP.PARTICLE, query_mask: 0,
                 gravity_scale: 0, axis_lock: { rotation: true }, sleep_enabled: false, height_span: [0, Math.max(0.1, r.radius || 0.5)] });
-            s.bodies.push({ body, age: 0, life, z, landed: false }); return;
+            s.bodies.push({ body, age: 0, life, z, landed: false, seed: s.random() }); return;
         }
         const i = s.count++;
-        s.x[i] = s.px[i] = x; s.y[i] = s.py[i] = y; s.z[i] = s.pz[i] = z; s.vx[i] = v[0]; s.vy[i] = v[1]; s.vz[i] = v[2]; s.age[i] = 0; s.life[i] = life;
+        s.x[i] = s.px[i] = x; s.y[i] = s.py[i] = y; s.z[i] = s.pz[i] = z; s.vx[i] = v[0]; s.vy[i] = v[1]; s.vz[i] = v[2]; s.age[i] = 0; s.life[i] = life; s.seed[i] = s.random();
+    }
+    // A full system whose record says `full: 'oldest'`: the oldest particle gives way (true once one has).
+    #retire(s) {
+        if (s.bodies) { let k = -1; for (let i = 0; i < s.bodies.length; i++) if (k < 0 || s.bodies[i].age > s.bodies[k].age) k = i; if (k < 0) return false; this.world.removeBody(s.bodies[k].body); s.bodies.splice(k, 1); return true; }
+        let k = -1; for (let i = 0; i < s.count; i++) if (k < 0 || s.age[i] > s.age[k]) k = i;
+        if (k < 0) return false; this.#kill(s, k); return true;
     }
     #kill(s, i) { const j = --s.count; if (i !== j) for (const f of FIELDS) s[f][i] = s[f][j]; }
     #land(s, x, y, z = 0) { if (s.record.on_land && s.record.on_land.count) { const child = this.#child(s); for (let k = 0; k < s.record.on_land.count; k++) this.#birth(child, [x, y], z); } }
@@ -165,14 +176,14 @@ export class particleSystems {
     /**
      * What drawing reads: each system's look, source and live particles, each one where the last step left it
      * and where it was before (drawing blends between them): `{id, source, look, wind, top, count, x, y, z, px, py,
-     * pz, vx, vy, vz, age, life}` (packed arrays to `count`; `top` the highest a particle is born at). The arrays are the system's own: read them, don't keep them.
+     * pz, vx, vy, vz, age, life, seed}` (packed arrays to `count`; `top` the highest a particle is born at). The arrays are the system's own: read them, don't keep them.
      */
     read() {
         const out = [];
         for (const s of this.systems.values()) {
-            if (!s.bodies) { out.push({ id: s.id, source: s.source, look: s.record.look, wind: s.record.wind, top: s.record.height[1], count: s.count, x: s.x, y: s.y, z: s.z, px: s.px, py: s.py, pz: s.pz, vx: s.vx, vy: s.vy, vz: s.vz, age: s.age, life: s.life }); continue; }
+            if (!s.bodies) { out.push({ id: s.id, source: s.source, look: s.record.look, wind: s.record.wind, top: s.record.height[1], count: s.count, x: s.x, y: s.y, z: s.z, px: s.px, py: s.py, pz: s.pz, vx: s.vx, vy: s.vy, vz: s.vz, age: s.age, life: s.life, seed: s.seed }); continue; }
             const n = s.bodies.length, a = Object.fromEntries(FIELDS.map(f => [f, new Float32Array(n)]));
-            s.bodies.forEach((p, i) => { const r = this.world._record(p.body); a.x[i] = r.position[0]; a.y[i] = r.position[1]; a.z[i] = r.elevation; a.px[i] = r.previous_position?.[0] ?? r.position[0]; a.py[i] = r.previous_position?.[1] ?? r.position[1]; a.pz[i] = r.previous_elevation ?? r.elevation; a.vx[i] = r.velocity[0]; a.vy[i] = r.velocity[1]; a.vz[i] = r.vertical_velocity; a.age[i] = p.age; a.life[i] = p.life; });
+            s.bodies.forEach((p, i) => { const r = this.world._record(p.body); a.x[i] = r.position[0]; a.y[i] = r.position[1]; a.z[i] = r.elevation; a.px[i] = r.previous_position?.[0] ?? r.position[0]; a.py[i] = r.previous_position?.[1] ?? r.position[1]; a.pz[i] = r.previous_elevation ?? r.elevation; a.vx[i] = r.velocity[0]; a.vy[i] = r.velocity[1]; a.vz[i] = r.vertical_velocity; a.age[i] = p.age; a.life[i] = p.life; a.seed[i] = p.seed ?? 0; });
             out.push({ id: s.id, source: s.source, look: s.record.look, wind: [0, 0], top: s.record.height[1], count: n, ...a });
         }
         return out;

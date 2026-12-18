@@ -143,10 +143,11 @@ export function entityLights(body,{pose=null,view=null,clock=null}={}){
             if(live.color){const was=out.color;out.color=live.color;if(out.glow_stops)out.glow_stops=out.glow_stops.map(([o,col])=>[o,col===was?live.color:col]);}}
         // (what casts its shadow, for renderSystem.setLightShadows: its `shadows` and where it stands on the ground, before any lean)
         if(shadows!==undefined&&shadows!==null){out.shadows=shadows;out.origin=ground;out.at_height=height;}
-        for(const k of ['color','intensity','glow'])if(out[k]!==undefined)out[k]=read(out[k]);
+        // (a "$name" colour, strength, glow or reach is read from its look: a muzzle flash's light as big as its gun's flash)
+        for(const k of ['color','intensity','glow','radius'])if(out[k]!==undefined)out[k]=read(out[k]);
         // (a glow stop's colour may be a "$name" look value too, and a third number its alpha: [offset, colour, alpha])
         if(out.glow_stops?.some(([,col,al])=>al!==undefined||(typeof col==='string'&&col.startsWith('$'))))out.glow_stops=out.glow_stops.map(([o,col,al])=>{const v=read(col)??'#ffffff';return [o,al===undefined?v:rgba(v,al)];});
-        if(out.color===null)delete out.color;if(out.intensity===null)delete out.intensity;if(out.glow===null)delete out.glow;
+        if(out.color===null)delete out.color;if(out.intensity===null)delete out.intensity;if(out.glow===null)delete out.glow;if(out.radius===null)out.radius=0;
         validLight(out,i);return out;
     });
 }
@@ -281,6 +282,45 @@ export function reach(l,shape){
     const corners=shape==='area'?[[-l.size[0]/2,-l.size[1]/2],[l.size[0]/2,-l.size[1]/2],[l.size[0]/2,l.size[1]/2],[-l.size[0]/2,l.size[1]/2]]:[[0,-n],[l.length,-l.width],[l.length,l.width],[0,n]];
     const xs=corners.map(([u,v])=>x+u*c-v*s),ys=corners.map(([u,v])=>y+u*s+v*c);
     return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
+}
+/**
+ * How much the lights lift the dark at `point` [x, y]: each light's cut there as the light layer draws it (its `cut`
+ * stops at how far along its reach the point lies, times its `intensity` up to 1), summed. A point light reaches
+ * `radius` (from `inner_radius`), a beam `length` ahead along its turn between its near and far widths, an area light
+ * its turned `size` (or `polygon`, or `rects`). A light with a shadow outline (`polygon`, from setLightShadows) lights
+ * only inside it; otherwise `clear(light)` (true by default) says whether anything stands between (a raycast to it).
+ * `weights` ({point, area, beam}, 1 each by default) scale each shape's share: a game's sense of how much each shows
+ * someone up (a stealth meter). Ground lights (`ground`) lie on the floor and lift no dark, so they are left out.
+ */
+export function lightAt(point,lights,{clear=null,weights=null}={}){
+    const [px,py]=point;let total=0;
+    for(const l of lights??[]){
+        if(!l||l.ground!==undefined)continue;const shape=l.shape??'point',k=Math.min(1,l.intensity??1);if(!(k>0)||!Array.isArray(l.position))continue;
+        const [x,y]=l.position,dx=px-x,dy=py-y;let u=null;
+        if(shape==='point'){const r=l.radius??0,d=Math.hypot(dx,dy),r0=l.inner_radius??0;if(!(r>0)||d>=r)continue;u=d<=r0?0:(d-r0)/Math.max(1e-6,r-r0);}
+        else{const a=l.rotation??0,c=Math.cos(a),n=Math.sin(a),along=dx*c+dy*n,across=-dx*n+dy*c;
+            if(shape==='beam'){const L=l.length??0;if(!(L>0)||along<0||along>L)continue;const half=(l.near_width??15)+((l.width??0)-(l.near_width??15))*along/L;if(Math.abs(across)>half)continue;u=along/L;}
+            else if(l.polygon&&!l.size){if(!pointInPolygon(px,py,l.polygon))continue;u=0;}
+            else if(Array.isArray(l.size)){if(Math.abs(along)>l.size[0]/2||Math.abs(across)>l.size[1]/2)continue;u=0;}
+            else if(l.rects){if(!l.rects.some(q=>px>=q.x&&px<=q.x+q.w&&py>=q.y&&py<=q.y+q.h))continue;u=0;}
+            else continue;}
+        if(shape!=='area'&&l.polygon){if(!pointInPolygon(px,py,l.polygon))continue;}
+        else if(clear&&!clear(l))continue;
+        total+=cutAt(l.cut??LIGHT_CUT,u)*k*(weights?.[shape]??1);
+    }
+    return total;
+}
+/** A cut's alpha at offset u (0..1) along its stops [[offset, alpha]]. */
+function cutAt(stops,u){
+    if(u<=stops[0][0])return stops[0][1];
+    for(let i=1;i<stops.length;i++){const [o,a]=stops[i];if(u<=o){const [o0,a0]=stops[i-1];return a0+(a-a0)*(o-o0>0?(u-o0)/(o-o0):1);}}
+    return stops.at(-1)[1];
+}
+/** Whether [x, y] is inside a polygon's points [[x, y], ...] (polygon points may also be flat [x0, y0, x1, y1, ...]). */
+function pointInPolygon(x,y,polygon){
+    const pts=Array.isArray(polygon[0])?polygon:Array.from({length:polygon.length/2},(_,i)=>[polygon[2*i],polygon[2*i+1]]);let inside=false;
+    for(let i=0,j=pts.length-1;i<pts.length;j=i++){const [xi,yi]=pts[i],[xj,yj]=pts[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)inside=!inside;}
+    return inside;
 }
 /** The extent whole, or its tiles of `size` that meet `view`, each [x, y, w, h] (edge tiles cut to the extent). */
 function tiles({left,top,right,bottom},size,view){
