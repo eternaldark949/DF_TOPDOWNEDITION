@@ -471,6 +471,13 @@ are the source; edit them, not the classic data.
   and `$underglow_glow`, which the base `car` sets to 0, so no car has one until it is styled); `car_style` (`kind: car_style`) says how
   a car's own style (cars.mjs `restyle`) becomes look values: `paint_hi` and `paint_lo` shaded `shade.hi` lighter and `shade.lo` darker
   from its paint, and an underglow lit at `underglow_strength` 0.85 with `underglow_glow` 0.9;
+  Every car's wheels are parts of their own (`wheel_fl`, `wheel_fr`, `wheel_rl`, `wheel_rr`, each at its tyre's middle; the `tyres`
+  component keeps the shadow; project tool `wheel_parts.py` split them): `traffic:car` gives every car `data.steers` (the front pair, share 1)
+  and `data.drivetrain` (`{use: traffic:rwd}`); the `fwd`, `rwd` and `awd` parts list the wheels each drives (`drives`), and a car picks
+  one (my picks: the sedan FWD; the suv, Apex and Bastion AWD; the rest RWD). `steered_wheels` (`step` 0.08 rad, `reach` 300) and
+  `tyre_smoke` (from a slide of 45 a second, full at 260, or the handbrake above 140; 90 puffs a second from each driven wheel, carrying .3
+  of the car's speed) are read by wheels.mjs; `tyre_smoke_puffs` is the smoke: soft pale dots that grow to 62 across and fade over 1.4 to
+  2.4 s, drifting back and with the wind, lit by the lamps they pass.
   `car_brands` (`kind: car_brands`, read by garage.mjs) is classic's three makers (vehicles.json): each brand's `name`, the `paints`
   its cars come in (the first is how a new one is delivered), its `headlight` and `underglow` (`null`: none; Gelfash's), and its
   `tier` (classic's: Ultra luxury, Mid luxury, Economy), and `models` by id, each `{name, type, spec}` (the car type that draws it, and
@@ -480,7 +487,9 @@ are the source; edit them, not the classic data.
   they read on any paint, cyan creases; Gelfash's are the city's own `sedan`, `suv` and `sports` (ETERNAL: the
   original cars are Gelfash); and Luxure's premium boxes (ETERNAL asked: muscle-car and big-SUV cues), the
   `luxure_vandal` coupe (stripes, scoop, ducktail), `luxure_sovereign` sedan and `luxure_bastion` SUV: long hoods with a power bulge, a
-  blacked full-width grille with quad lamps in chrome, a chrome beltline, a racetrack tail lamp. Made by project tool `brand_cars.py`. Classic's trucks and the Blackmark V3 wait for their own drawings;
+  blacked full-width grille with quad lamps in chrome, a chrome beltline, a racetrack tail lamp. Made by project tool `brand_cars.py`. The city's street cars come in all four brands: each keeps its body type and paint, and its paint picks the
+  brand (Zenxera's colours drive Zenxera's model, the dark city colours Luxure's, the rest Gelfash's; about one dark SUV in 25 is a Blackmark),
+  written into `maps/sdc.json` by project tool `street_brands.py`. Classic's trucks and the Blackmark V3 wait for their own drawings;
   their bodies are `cover: true`, so at night a car hides the lit road markings under it. And the junctions' lights as the
   classic drew them, in its colours: `signal_head` (a housing on the kerb, its green, amber and red lamps lit by the
   properties `go`, `amber` and `red`), `stop_bar` (across the way in) and `walk_strip` (along each kerb of a crossing:
