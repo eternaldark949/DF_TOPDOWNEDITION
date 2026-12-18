@@ -3,6 +3,9 @@
 //
 //   sneak    a toggle: a low, careful crouch at a share of her pace; her steps carry a third as far, she is harder to
 //            make out, and an unaware back is hers to take. It sets her `sneaking`, `visibility` and `step_noise`.
+//   sprint   held, not toggled: she runs at a multiple of her walk (twice her top jog), her steps louder (`step_noise`).
+//            It ends a sneak, and a sneak ends it. The game says when she wants it (a held key, the stick at its rim)
+//            and when she may (moving, not aiming or striking).
 //   flit     a blink a fixed distance the way she is moving (or facing), through what is between (as classic's) but
 //            landing clear, from a pool of attunement
 //            that refills; for a moment after it she is `dodging` (out of reach of hazards, tethers and hooks), and it
@@ -17,7 +20,7 @@ const number = (value, where) => { if (!(Number.isFinite(value) && value >= 0)) 
 /** Checks a `player_moves` record and returns it. */
 export function readMoves(record, where = 'player_moves') {
     if (!record || record.kind !== 'player_moves') throw new TypeError(`${where} is not a player_moves record`);
-    const fields = { sneak: ['speed', 'step_noise', 'visibility'], flit: ['capacity', 'cost', 'recharge', 'distance', 'minimum', 'dodge', 'noise'], booster: ['count', 'heal'] };
+    const fields = { sneak: ['speed', 'step_noise', 'visibility'], sprint: ['speed', 'step_noise'], flit: ['capacity', 'cost', 'recharge', 'distance', 'minimum', 'dodge', 'noise'], booster: ['count', 'heal'] };
     for (const [group, names] of Object.entries(fields)) {
         if (!record[group]) throw new TypeError(`${where}.${group} is missing`);
         for (const name of names) number(record[group][name], `${where}.${group}.${name}`);
@@ -29,19 +32,20 @@ export function readMoves(record, where = 'player_moves') {
  * Her moves on `engine`, for the player `entity`. `player` is her playerState (for the status effects that change a
  * flit, and her health); `noise(at, radius)` is how a flit is heard (the enemies' `hear`). Registers the system
  * `player_moves` (the pool refills, the dodge runs out), the save section `player.moves` and the UI value `moves`.
- * Returns `{sneak(on?), flit(angle?), booster(), refill(), sneaking, attunement, boosters, last_flit, on}`; `on`
- * hears `sneak`, `flit` (`{from, to, angle, short}`), `flit_failed` (`{reason}`), `booster` (`{healed}`).
+ * Returns `{sneak(on?), sprint(on), flit(angle?), booster(), refill(), pace(), sneaking, sprinting, attunement, boosters, last_flit, on}`; `on`
+ * hears `sneak`, `sprint` (`{on}`), `flit` (`{from, to, angle, short}`), `flit_failed` (`{reason}`), `booster` (`{healed}`).
  */
 export function playerMoves({ engine, entity, player = null, moves = 'player:moves', noise = null }) {
     const M = readMoves(engine.directory.assets.getResource(moves), moves), physics = engine.basement.physics, damage = engine.damage;
     const listeners = new Map();
     const emit = (event, packet) => { for (const fn of [...(listeners.get(event) ?? [])]) fn(packet); };
     const value = (property, base) => player ? player.value(property, base) : base;
-    const state = { sneaking: false, attunement: M.flit.capacity, boosters: M.booster.count, dodge: 0, clock: 0, last_flit: -Infinity };
+    const state = { sneaking: false, sprinting: false, attunement: M.flit.capacity, boosters: M.booster.count, dodge: 0, clock: 0, last_flit: -Infinity };
 
     function sneak(on = !state.sneaking) {
         on = !!on;
         if (state.sneaking === on) return on;
+        if (on) sprint(false);
         state.sneaking = on;
         entity.set('sneaking', on);
         entity.set('step_noise', on ? M.sneak.step_noise : 1);
@@ -50,8 +54,18 @@ export function playerMoves({ engine, entity, player = null, moves = 'player:mov
         emit('sneak', { on });
         return on;
     }
-    /** The share of her pace she moves at: a sneak's crouch, else all of it. */
-    const pace = () => state.sneaking ? M.sneak.speed : 1;
+    /** Runs while `on` (the game asks each step): her pace becomes the sprint's, her steps louder; it ends a sneak. Returns whether she sprints. */
+    function sprint(on) {
+        on = !!on;
+        if (state.sprinting === on) return on;
+        if (on) sneak(false);
+        state.sprinting = on;
+        entity.set('step_noise', on ? M.sprint.step_noise : 1);
+        emit('sprint', { on });
+        return on;
+    }
+    /** The share of her walk she moves at: a sneak's crouch, a sprint's run, else all of it. */
+    const pace = () => state.sneaking ? M.sneak.speed : state.sprinting ? M.sprint.speed : 1;
     const cost = () => Math.floor(value('flit_cooldown', M.flit.cost));
 
     /** A flit at `angle` (her facing when none): true when she went. */
@@ -94,13 +108,14 @@ export function playerMoves({ engine, entity, player = null, moves = 'player:mov
     engine.saves?.section('player.moves', {
         capture: () => ({ attunement: state.attunement, boosters: state.boosters }), check,
         restore: data => { state.attunement = data.attunement; state.boosters = data.boosters; },
-        reset: () => { sneak(false); refill(); }
+        reset: () => { sneak(false); sprint(false); refill(); }
     });
-    engine.ui?.provide('moves', () => ({ sneaking: state.sneaking, attunement: state.attunement, attunement_share: state.attunement / M.flit.capacity, flit_ready: state.attunement >= cost(), boosters: state.boosters, max_boosters: M.booster.count }));
+    engine.ui?.provide('moves', () => ({ sneaking: state.sneaking, sprinting: state.sprinting, attunement: state.attunement, attunement_share: state.attunement / M.flit.capacity, flit_ready: state.attunement >= cost(), boosters: state.boosters, max_boosters: M.booster.count }));
 
     return {
-        sneak, flit, booster, refill, pace,
+        sneak, sprint, flit, booster, refill, pace,
         get sneaking() { return state.sneaking; },
+        get sprinting() { return state.sprinting; },
         get attunement() { return state.attunement; },
         get boosters() { return state.boosters; },
         /** Seconds since her last flit (Infinity before the first). */

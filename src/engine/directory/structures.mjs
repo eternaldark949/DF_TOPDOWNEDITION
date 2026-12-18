@@ -225,14 +225,16 @@ export function validateLocomotion(data, where = 'locomotion') {
         if (steer.side_arms !== undefined && !(steer.side_arms >= 0 && steer.side_arms <= 1)) fail(where, 'steer.side_arms is 0..1');
     }
     if (data.pace !== undefined) {
-        const { pace } = data, ends = ['slow', 'brisk'], factors = ['arms', 'elbows', 'hips', 'shoulders', 'stride', 'sway'];
-        if (!plain(pace) || Object.keys(pace).some(key => !['speed', ...ends].includes(key))) fail(where, 'pace has only speed, slow and brisk');
+        const { pace } = data, ends = ['slow', 'brisk', 'run'], factors = ['arms', 'elbows', 'hips', 'shoulders', 'stride', 'sway'];
+        if (!plain(pace) || Object.keys(pace).some(key => !['speed', ...ends].includes(key))) fail(where, 'pace has only speed, slow, brisk and run');
+        if (pace.run !== undefined && !(pace.brisk?.speed < pace.run?.speed)) fail(where, 'pace.run needs pace.brisk, and its speed is above pace.brisk.speed');
         if (!(pace.speed > 0)) fail(where, 'pace.speed is the positive px/s the walk clip is made for');
         if (!data.plant) fail(where, 'pace needs plant.legs, whose feet it keeps flat as the stride changes');
         for (const end of ends) {
             const at = pace[end];
             if (at === undefined) continue;
-            if (!plain(at) || Object.keys(at).some(key => !['speed', ...factors].includes(key))) fail(where, `pace.${end} has only speed, ${factors.join(', ')}`);
+            if (!plain(at) || Object.keys(at).some(key => !['speed', 'bend', ...factors].includes(key))) fail(where, `pace.${end} has only speed, bend, ${factors.join(', ')}`);
+            if (at.bend !== undefined && !(at.bend >= 0 && at.bend <= Math.PI / 2)) fail(where, `pace.${end}.bend holds the elbows 0..π/2 rad more bent`);
             if (!(at.speed > 0) || (end === 'slow' ? !(at.speed < pace.speed) : !(at.speed > pace.speed))) fail(where, `pace.${end}.speed is a positive px/s ${end === 'slow' ? 'below' : 'above'} pace.speed`);
             for (const key of factors) if (at[key] !== undefined && !(at[key] >= 0 && at[key] <= 4)) fail(where, `pace.${end}.${key} scales the walk by 0..4`);
         }

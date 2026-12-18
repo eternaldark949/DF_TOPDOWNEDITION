@@ -1,5 +1,15 @@
 // The native HUD owns the stick elements; Controls owns touch capture and geometry.
-export function mountPreviewSticks(ui, controls, weapons) {
+//
+// The move stick, after classic's initJoystick (engine/player-draw-input.js): full speed at TRAVEL px out. Held at its
+// rim (RIM of the way out or more) for HOLD s, she sprints until the thumb eases back inside KEEP. Round it is
+// classic's flit ring, its fill her attunement: a fast flick out past RING_IN (at least RING_TRAVEL px at RING_SPEED
+// px/ms within RING_WINDOW ms) flits her that way, once, until the thumb comes back inside RING_OUT. A slow push to the
+// rim is a sprint, never a flit; a flick is a flit (a sprinting thumb can flick out of the run too).
+const TRAVEL = 60, RIM = .95, HOLD = .3, KEEP = .8;
+const RING_IN = 82, RING_OUT = 65, RING_WINDOW = 120, RING_TRAVEL = 24, RING_SPEED = .5;
+
+/** Mounts the HUD's sticks and buttons. `flit(angle)` flits her (true when she went). Returns `{ sprinting() }`. */
+export function mountPreviewSticks(ui, controls, weapons, { flit = () => false } = {}) {
     const item = id => ui.root.querySelector('[data-ui="hud"] [data-ui-item="' + id + '"]');
     // classic's cat's paw round the fire stick, and its action dock's Use above it
     controls.touch.buttons([
@@ -9,9 +19,36 @@ export function mountPreviewSticks(ui, controls, weapons) {
     ]);
     const aim = item('touch_aim');
     const face = state => { aim.dataset.stickState = state; };
+    const ring = item('touch_flit_ring'), now = e => Number.isFinite(e?.timeStamp) && e.timeStamp > 0 ? e.timeStamp : performance.now();
+    const cue = name => ring?.animate?.(name === 'flash'
+        ? [{ filter: 'drop-shadow(0 0 14px rgba(232, 194, 122, 1)) brightness(1.8)' }, { filter: 'drop-shadow(0 0 6px rgba(190, 140, 255, 0.6))' }]
+        : [{ transform: 'translateX(0)' }, { transform: 'translateX(-4px)', filter: 'drop-shadow(0 0 10px rgba(255, 70, 100, 0.95)) hue-rotate(-60deg)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(0)' }], { duration: name === 'flash' ? 350 : 320, easing: 'ease-out' });
+    // the sprint: since when the thumb has been at the rim (null: not there), and whether it runs
+    let rimSince = null, running = false;
+    // the flit ring: armed until it flits, re-armed back inside RING_OUT; the thumb's recent distances out, as classic kept them
+    let armed = true, trail = [];
     controls.touch.stick('move', {
         zone: item('touch_move'), base: item('touch_move_base'), knob: item('touch_move_knob'),
-        anchor: 'touch', travel: 60, base_radius: 64, edge: 80
+        anchor: 'touch', travel: TRAVEL, base_radius: 64, edge: 100,
+        onStart: (S, e) => { rimSince = null; running = false; armed = true; trail = [{ t: now(e), far: 0 }]; },
+        onMove: (S, e) => {
+            const t = now(e), far = S.far;
+            if (far >= TRAVEL * RIM) rimSince ??= t;
+            else if (far < TRAVEL * KEEP) { rimSince = null; running = false; }
+            if (far <= RING_OUT) armed = true;
+            // a rested thumb sends nothing: a flick out of a rest arrives as one jump, measured as if it took the whole window
+            const last = trail.at(-1);
+            if (!last || t - last.t > RING_WINDOW) trail = [{ t: t - RING_WINDOW, far: last?.far ?? 0 }];
+            while (trail.length > 1 && t - trail[0].t > RING_WINDOW) trail.shift();
+            if (armed && far >= RING_IN && far > trail.at(-1).far && trail.some(p => t > p.t && far - p.far >= RING_TRAVEL && far - p.far >= RING_SPEED * (t - p.t))) {
+                armed = false; trail = [];
+                if (flit(S.angle)) { cue('flash'); try { navigator.vibrate?.(12); } catch { /* no haptics */ } }
+                else { armed = true; cue('blocked'); }
+            }
+            trail.push({ t, far });
+            if (trail.length > 64) trail.shift();
+        },
+        onEnd: () => { rimSince = null; running = false; trail = []; }
     });
     controls.touch.stick('aim', {
         zone: aim, knob: item('touch_aim_knob'), anchor: 'centre', travel: 74,
@@ -26,4 +63,11 @@ export function mountPreviewSticks(ui, controls, weapons) {
         }
     });
     face('idle');
+    return {
+        /** Whether the move stick sprints: held at its rim for HOLD s (a still thumb sends nothing, so it is timed here). */
+        sprinting() {
+            if (!running && rimSince !== null && (performance.now() - rimSince) / 1000 >= HOLD) running = true;
+            return running;
+        }
+    };
 }

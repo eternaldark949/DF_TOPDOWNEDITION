@@ -158,8 +158,9 @@ export async function bootPreview({ libraries, hud }) {
     engine.retainEntity(person.entity);
     let zoom = ZOOMS.indexOf(1), place = '';
     const ATTACK_WALK = .6;   // striking or shooting, it walks this much slower: a shorter, steadier step
-    const WALK = 70;   // px/s: a 1.4 m/s walk; holding run walks 1.8 times as fast (2.5 m/s, a brisk walk)
-    const TOUCH_PACE = 2.5;
+    const WALK = 70;   // px/s: a 1.4 m/s walk; the touch stick pushed all the way jogs 2.5 times as fast (175 px/s)
+    const TOUCH_PACE = 2.5;   // a sprint (moves.mjs, Shift or the stick held at its rim) runs at twice that: 350 px/s
+    let sticks = null;   // the touch sticks (sticks.mjs): mounted once the HUD is open
 
     // The screens: the game's main menu, pause menu and its pages and HUD, all data (src/game/data/libraries/screens.json).
     // The preview hands them live values by name and hears what they set and ask for.
@@ -299,7 +300,7 @@ export async function bootPreview({ libraries, hud }) {
         else if (id === 'hymn') hazards.lay('combat:hymn', [x + Math.cos(a) * 300, y + Math.sin(a) * 300]);
         else hazards.lay('combat:' + id, [x, y]);
     }
-    // Her moves (moves.mjs): C sneaks, Q flits, R takes a booster; a flit is heard by the enemies near it.
+    // Her moves (moves.mjs): C sneaks, Q flits, R takes a booster, Shift (or the move stick held at its rim) sprints; a flit is heard by the enemies near it.
     // Her crew (crew.mjs): Pause → Team Management recruits and dismisses them, `?crew=all` (or `?crew=victoria,yenna`) brings them in.
     // They follow her, fight beside her, ride in her car's free seats and shoot out of its windows.
     const team = previewCrew(engine, registry, { leader: () => person.entity, drive, look });
@@ -421,6 +422,7 @@ export async function bootPreview({ libraries, hud }) {
             if (controls.justActivated('preview_drone')) foes.bring(person.entity, 240, 'enemies:drone', { variant: DRONES[drones++ % DRONES.length] });
             for (; bringOnEntry > 0; bringOnEntry--) foes.bring(person.entity, 220 + 60 * bringOnEntry);
             if (drive.driving) {
+                moves.sprint(false);
                 // At the wheel: a stick points where the car should go; keys are pedals and wheel (driving.mjs).
                 const move = controls.direction('move'), keys = [controls.axis('move_left', 'move_right'), controls.axis('move_up', 'move_down')];
                 drive.drive({ move, analog: !keys[0] && !keys[1], handbrake: controls.active('handbrake') });
@@ -447,7 +449,9 @@ export async function bootPreview({ libraries, hud }) {
             }
             if (dances.of(person) && (x || y || aiming || weapons.attacking || downFor !== null)) dances.stop(person);
             const motor = person.entity.motor;
-            const fast = onWheel ? TOUCH_PACE : controls.active('run') && !moves.sneaking ? 1.8 : 1;
+            // a sprint while she is moving and neither aiming nor striking: Shift, or the move stick held at its rim
+            moves.sprint((x || y) && downFor === null && !aiming && !weapons.attacking && (controls.active('run') || (onWheel && sticks?.sprinting())));
+            const fast = moves.sprinting ? 1 : onWheel ? TOUCH_PACE : 1;
             motor.setMovement([x, y], { speed: player.value('speed', WALK) * fast * moves.pace() * (weapons.attacking ? ATTACK_WALK : 1), face_movement: !aiming, turn_speed: person.turn_speed });
             if (aiming) motor.lookInDirection(aim, { turn_speed: 60 });
             else if (motor.facing) motor.clearFacing();
@@ -526,7 +530,7 @@ export async function bootPreview({ libraries, hud }) {
     const start = decodeURIComponent(location.hash.slice(1)) || new URLSearchParams(location.search).get('map') || registry.getResource('player:start').map;   // (#sdc or ?map=sdc opens on that map; else where a new game wakes)
     await go(maps.some(m => m.id === start) ? start : maps[0].id);
     ui.open('hud');
-    mountPreviewSticks(ui, controls, weapons);
+    sticks = mountPreviewSticks(ui, controls, weapons, { flit: angle => !drive.driving && downFor === null && moves.flit(angle) });
     if (!new URLSearchParams(location.search).has('nomenu')) ui.open('main');   // (?nomenu goes straight to walking)
     engine.start();
     return engine;
