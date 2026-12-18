@@ -1,3 +1,4 @@
+import { waveEncounter } from '../../src/game/mechanics/waves.mjs';
 // THE ENGINE PREVIEW: explore the native maps, try combat presentation, and search lost property.
 // It is built into one page by tools/build-preview.mjs, which hands it every library as `libraries`.
 import { gameEngine } from '../../src/engine/game-engine.mjs';
@@ -410,8 +411,12 @@ export async function bootPreview({ libraries, hud }) {
     }));
     globalThis.previewEnemies = { ...foes, hazards, tryHazard, bringHere: (distance, id, options) => foes.bring(person.entity, distance, id, options) };   // (for the preview's tests and the console)
     const crowd = Math.min(12, Number(new URLSearchParams(location.search).get('enemies')) || 0);
+    const waves = waveEncounter({ forces: foes.forces, player, notify: words => loot.notify(words),
+        place: at => engine.basement.physics.findClearPlacement({ body: person.entity, from: at, to: at, query_unmounted: true }) });
+    globalThis.previewWaves = waves;
+    const encounters = new Set(registry.listResources({ kind: 'wave_encounter' }));
     let bringOnEntry = 0, downFor = null;
-    engine.damage.on('death', ({ target }) => { if (target === person.entity) { downFor = 0; loot.notify('DOWN'); } });
+    engine.damage.on('death', ({ target }) => { if (target === person.entity) { waves.enter(null); downFor = 0; loot.notify('DOWN'); } });
     ui.on('set', ({ path, value }) => {
         if (path === 'options.time_speed') engine.time.setSpeed(value);
         if (path === 'options.sound') engine.audio.setLevel('master', value ? 1 : 0);
@@ -476,6 +481,8 @@ export async function bootPreview({ libraries, hud }) {
             camera.follow(person.entity, { smoothing: .12 });
             place = this.definition.label ?? this.level_id;
             hud.arrived(this.level_id, place);
+            const encounter = 'waves:' + this.level_id;
+            waves.enter(encounters.has(encounter) ? registry.getResource(encounter) : null);
             bringOnEntry = crowd;
         }
     }
@@ -541,6 +548,7 @@ export async function bootPreview({ libraries, hud }) {
         },
         // An exit's doorway may open onto the map's edge: the walker stays on the map.
         afterPhysics(context, seconds) {
+            waves.update(seconds);
             if (downFor !== null && (downFor += seconds) > 1.5) { downFor = null; foes.forces.clear(); engine.damage.revive(person.entity); }
             // The camera leads a moving car and draws back a little at speed; on foot it is hers again. A scene's camera is the scene's.
             if (story.holdsControls) { following = null; return; }

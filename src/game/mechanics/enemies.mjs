@@ -115,7 +115,7 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
     const squadShared = { flanker: null };
     const squad = () => [...enemies].filter(e => e.kind.brain === 'warden' && e.brain.state !== 'dead').sort((a, b) => a.brain.slot - b.brain.slot).map(e => e.brain);
 
-    function spawn(id, at, { rotation = random() * TAU, weapon = null, elite = null, variant = null, slot = null, dormant = false, health = null } = {}) {
+    function spawn(id, at, { rotation = random() * TAU, weapon = null, elite = null, variant = null, slot = null, dormant = false, damage_scale = 1, health = null } = {}) {
         let kind = kindOf(id);
         const mark = elite ? eliteKinds?.marks[elite] : null;
         if (elite && !mark) throw new TypeError(`No elite ${elite}`);
@@ -138,14 +138,14 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
         if (mark) {
             entity.set('elite', elite);
             if (mark.resist) entity.set('resist', { ...(entity.get('resist') ?? {}), ...mark.resist });   // armored: burns and bleeds do half
-            if (mark.ward) { entity.set('ward', Math.round(kind.health * mark.ward)); entity.set('ward_max', Math.round(kind.health * mark.ward)); entity.set('ward_arc', eliteKinds.ward_arc); }
+            if (mark.ward) { entity.set('ward', Math.round((health ?? kind.health) * mark.ward)); entity.set('ward_max', Math.round((health ?? kind.health) * mark.ward)); entity.set('ward_arc', eliteKinds.ward_arc); }
         }
         // its mark: a ring at its feet in the elite's colour, as classic drew it
         const ring = mark ? physics.createEntity({ kind: 'decoration', physics_type: 'static', collision_group: 0, collision_mask: 0, query_mask: 0, position: at, look: { layer: -30 },
             components: readComponents([{ name: 'elite', layers: [{ layer: 0, height: 0, thickness: 1, solid: false, steps: [{ shape: 'ellipse', x: 0, y: 0, radius_x: kind.radius + 6, radius_y: kind.radius + 6, stroke: mark.color, line_width: 1.6, alpha: .8 }] }] }]) }) : null;
         if (ring) entity.attach(ring);
         const round = gun.projectile ? registry.getTemplate(gun.projectile) : null;
-        const enemy = { id, kind, body, entity, weapon: weapon_id, gun, elite, ring, dead_for: 0, brain: null, stops: [] };
+        const enemy = { id, kind, body, entity, damage_scale, weapon: weapon_id, gun, elite, ring, dead_for: 0, brain: null, stops: [] };
         const fire = (angle, options) => shoot(enemy, angle, options);
         enemy.variant = chosen;
         if (kind.brain === 'warden') {
@@ -183,7 +183,7 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
         if (!gun.projectile) return null;
         const round = engine.createEntity({
             template: gun.projectile, position, rotation: fired, owner_id: entity.entity_id, direction, look: { values: { color: gun.color, core: gun.core } },
-            data: { damage: gun.damage ?? 0, team: enemy.kind.team, ...(gun.damage_kind ? { damage_kind: gun.damage_kind } : {}) }
+            data: { damage: (gun.damage ?? 0) * enemy.damage_scale, team: enemy.kind.team, ...(gun.damage_kind ? { damage_kind: gun.damage_kind } : {}) }
         });
         body.fired?.(round, { angle: fired, at });
         emit('shot', { enemy, round, position, angle: fired, at, gun, elevation: body.muzzleElevation?.() ?? 0 });
