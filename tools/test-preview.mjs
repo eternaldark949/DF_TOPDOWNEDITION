@@ -73,12 +73,17 @@ test('the preview boots, loads every map and travels between the apartment and t
         await page.click('[data-ui-item="new_game_text"]'); await page.waitForFunction(() => preview.ui.isOpen('main.story'));
         await page.click('[data-ui-item="story_747_text"]'); await page.waitForFunction(() => preview.ui.getValue('title.notice') === 'TIMELINE 747 LOCKED.');
         await page.click('[data-ui-item="story_949_text"]'); await page.waitForFunction(() => !preview.ui.isOpen('main') && !previewFlow.busy);
+        // New Game plays the opening scene (player:start.scene) over the game; stopping it gives the game back.
+        await page.waitForFunction(() => preview.ui.isOpen('scene'), null, { timeout: 10000 });
+        assert.deepEqual(await screens(), { stack: ['hud', 'scene'], paused: false, input: 'menu' });
+        await page.evaluate(() => previewScenes.scenes.stop());
+        await page.waitForFunction(() => !preview.ui.isOpen('scene') && !previewFlow.busy && preview.active_level?.level_id === 'apt_949', null, { timeout: 30000 });
         assert.deepEqual(await screens(), { stack: ['hud'], paused: false, input: 'gameplay' });
-        // Escape pauses into the pause menu. Settings comes after Save, Load, Inventory, Map, Team Management and Augments.
+        // Escape pauses into the pause menu. Settings comes after Save, Load, Inventory, Map, Team Management, Augments and Scenes.
         await page.keyboard.press('Escape'); await page.waitForFunction(() => preview.ui.isOpen('pause'));
         assert.deepEqual(await screens(), { stack: ['hud', 'pause'], paused: true, input: 'menu' });
         assert.equal(await page.evaluate(() => document.querySelector('[data-ui-item="mini_map"] canvas')?.getBoundingClientRect().width), 0, 'the minimap is the HUD\'s alone: it does not spread over the pause menu');
-        for (let i = 0; i < 7; i++) await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+        for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
         await page.waitForFunction(() => preview.ui.isOpen('pause.settings'));
         const sky = await page.evaluate(() => preview.weather.state);
         await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');   // Weather: one choice on

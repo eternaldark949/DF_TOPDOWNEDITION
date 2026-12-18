@@ -272,6 +272,7 @@ export function sceneStage({ engine, folk, her, travel, zoom = () => 1, ui = eng
                 over = true;
             });
             ready.catch(error => { over = true; console.error(error); });
+            travelling = ready.catch(() => {});
             return { done: () => over, must_wait: true };
         },
         /** `{choose: [...], timer, default}` (the player's choose step): options on the right, picked with a tap; `timer` seconds picks `default`. */
@@ -322,6 +323,8 @@ export function sceneStage({ engine, folk, her, travel, zoom = () => 1, ui = eng
     scenes.on('started', () => {
         view = blank(); view.show = true; ui.setValue('scene', view);
         tapped = false; skipArmed = 0;
+        travelling = null;
+        home = { map: engine.active_level?.level_id, at: her.entity ? [...her.entity.position] : null };
         if (!ui.isOpen('scene')) ui.open('scene');
     });
     const wrapUp = () => {
@@ -333,7 +336,18 @@ export function sceneStage({ engine, folk, her, travel, zoom = () => 1, ui = eng
         if (ui.isOpen('scene')) ui.close('scene');
         line = null; picked = null; markerOwner = null;
     };
-    scenes.on('ended', wrapUp); scenes.on('stopped', wrapUp);
+    // A scene that ends leaves her where it took her; one that is stopped part way takes her back to where it began.
+    let home = null, travelling = null;
+    scenes.on('ended', wrapUp);
+    scenes.on('stopped', () => {
+        wrapUp();
+        const back = home; home = null;
+        // A map the scene was still loading lands first, then she goes back.
+        Promise.resolve(travelling).then(() => {
+            if (!back?.map || engine.active_level?.level_id === back.map) return;
+            return Promise.resolve(travel(back.map)).then(ok => { if (ok !== false && back.at) herActor.place(back.at, null); });
+        }).catch(error => console.error(error));
+    });
 
     // The screen's taps: a tap anywhere goes on; a choice is picked; Skip, tapped twice, skips.
     ui.on('scene_tap', () => { tapped = true; });
