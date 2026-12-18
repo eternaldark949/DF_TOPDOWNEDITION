@@ -4,7 +4,7 @@ import { gameEngine } from '../../src/engine/game-engine.mjs';
 import { readComponents } from '../../src/engine/basement/physics/index.mjs';
 import { mapLevel } from '../../src/engine/lobby/runtime/map-level.mjs';
 import { travelSystem } from '../../src/engine/lobby/runtime/travel-system.mjs';
-import { createEngineRegistry, mapDefinition, doorKindsOf, screensOf, fontsOf, filmGrainOf } from '../../src/engine/directory/index.mjs';
+import { createEngineRegistry, mapDefinition, doorKindsOf, screensOf, fontsOf, screenStylesOf, filmGrainOf } from '../../src/engine/directory/index.mjs';
 import { previewProfiler } from './profiler.mjs';
 import { mountPreviewSticks } from './sticks.mjs';
 import { previewWeapons, weaponChoices } from './weapons.mjs';
@@ -22,6 +22,7 @@ import { webStorage, memoryStorage } from '../../src/engine/basement/saves/index
 import { humanoid, objectPacket } from '../../src/engine/penthouse/index.mjs';
 import { previewWardrobe } from './wardrobe.mjs';
 import { mountMap } from './map.mjs';
+import { mountMenu } from './menu.mjs';
 import { mountAppLaunch } from './app-launch.mjs';
 import { mapGuidance } from '../../src/game/mechanics/map-guidance.mjs';
 import { webAudioBackend } from '../../src/engine/basement/audio/index.mjs';
@@ -186,7 +187,8 @@ export async function bootPreview({ libraries, hud }) {
     // The wardrobe (wardrobe.mjs): the phone's NEU.ME app and the settings' pickers, both from the cosmetics data.
     const wardrobe = previewWardrobe({ registry, ui, person, own_look: { skin: walker_look.values.skin } });
     for (const category of ['outfit', 'wig', 'skin']) panel.find(item => item.id === 'wardrobe_' + category).choices = wardrobe.choices(category);
-    ui.define(screens); ui.addFonts(fontsOf(registry)).catch(error => console.warn('A font did not load', error));
+    ui.define(screens); ui.addStyles(screenStylesOf(registry)); ui.addFonts(fontsOf(registry)).catch(error => console.warn('A font did not load', error));
+    const menu = mountMenu({ engine, screens });   // the freelancer menu's frame: its sidebars and the inventory's Filter
     const titled = word => word ? word[0].toUpperCase() + word.slice(1) : '';
     const saves = engine.saves;
     const travel = new travelSystem({ get_travellers: () => [person.entity] });
@@ -203,7 +205,7 @@ export async function bootPreview({ libraries, hud }) {
         const now = performance.now(); if (now - radarAt > 250) { radarAt = now; radarDots = hostilesNear(person.entity.position, reach).map(e => [...e.position]); }
         return radarDots;
     };
-    mountMap({ engine, guidance, player: person.entity, radar });
+    mountMap({ engine, guidance, player: person.entity, menu, radar });
     mountAppLaunch(ui, registry.getResource('screens:app_launch'));   // phone apps open out of their icons, as classic's did
     globalThis.previewGuidance = guidance;
     const loot = lostProperty({ engine, walker: person.entity, wallet: player, canInteract: () => !travel.exit?.available && !drive?.driving && !drive?.near(), reach: range => player.value('search_reach', range) });

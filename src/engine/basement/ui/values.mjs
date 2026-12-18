@@ -86,8 +86,8 @@ function readPosition(position, where) {
     if (position.offset !== undefined && !(Array.isArray(position.offset) && position.offset.length === 2 && position.offset.every(Number.isFinite))) fail(where, 'offset is [x, y] in pixels');
     for (const k of Object.keys(position)) if (!['anchor', 'offset'].includes(k)) fail(where, `unknown position field ${k}`);
 }
-const ITEM_FIELDS = ['id', 'type', 'text', 'value', 'value_text', 'position', 'style', 'class', 'states', 'animations', 'enabled', 'visible', 'focusable', 'active', 'items', 'layout', 'from', 'template', 'empty', 'min', 'max', 'step', 'choices', 'src', 'placeholder', 'on_text', 'off_text', 'drag_handle', ...EVENTS];
-const TEMPLATE_FIELDS = ITEM_FIELDS.filter(k => !['id', 'from', 'template', 'empty'].includes(k));
+const ITEM_FIELDS = ['id', 'type', 'text', 'value', 'value_text', 'position', 'style', 'class', 'states', 'animations', 'enabled', 'visible', 'focusable', 'active', 'items', 'layout', 'from', 'template', 'empty', 'min', 'max', 'step', 'choices', 'src', 'placeholder', 'on_text', 'off_text', 'drag_handle', 'steady', 'reorder', ...EVENTS];
+const TEMPLATE_FIELDS = ITEM_FIELDS.filter(k => !['id', 'from', 'template', 'empty', 'steady'].includes(k));
 function readItem(item, where, ids, template = false) {
     if (!plain(item)) fail(where, 'an item is an object');
     if (!template) { if (!text(item.id) || !ID.test(item.id)) fail(where, 'an item needs an id (letters, digits, _ . -)'); if (ids.has(item.id)) fail(where, `item id ${item.id} is used twice`); ids.add(item.id); }
@@ -111,12 +111,17 @@ function readItem(item, where, ids, template = false) {
             fail(where, 'drag_handle names a child of a panel');
         if (item.position && item.position.anchor !== 'top_left') fail(where, 'a draggable panel uses the top_left anchor');
     }
+    if (item.steady !== undefined && typeof item.steady !== 'boolean') fail(where, 'steady is true or false');
     if (item.type === 'sparkline' && !(item.max > (item.min ?? 0))) fail(where, 'a sparkline needs max above min');
     if (item.from !== undefined || item.template !== undefined) {
         if (item.type !== 'list') fail(where, 'only a list is filled from a value');
         if (!text(item.from) || !plain(item.template)) fail(where, 'a filled list has from ("{value}" naming a list) and a template item');
         readItem(item.template, `${where}.template`, ids, true);
         if (item.empty !== undefined && !text(item.empty)) fail(where, 'empty is the text shown when the list has nothing');
+    }
+    if (item.reorder !== undefined) {
+        const holds = (def, id) => def.id === id || (def.items ?? []).some(child => holds(child, id));
+        if (!text(item.reorder) || item.from === undefined || !holds({ items: [item.template] }, item.reorder)) fail(where, 'reorder names an item inside a filled list\'s template (the handle an entry is dragged by)');
     }
     if (item.type === 'slider' && item.choices === undefined && (item.min === undefined || item.max === undefined)) fail(where, 'a slider has min and max, or choices');
 }
@@ -131,6 +136,8 @@ export function readScreen(screen, where = 'screen') {
     for (const k of Object.keys(screen)) if (!SCREEN_FIELDS.includes(k)) fail(where, `unknown screen field ${k}`);
     if (!Array.isArray(screen.items)) fail(where, 'items is a list');
     const ids = new Set(); screen.items.forEach((item, i) => readItem(item, `${where}.items[${i}]`, ids));
+    const nested = items => items.some(item => item.steady !== undefined || nested(item.items ?? []));
+    if (screen.items.some(item => nested(item.items ?? []))) fail(where, 'only an item at the top of a screen is steady');
     readLayout(screen.layout, `${where}.layout`); readStyle(screen.style, `${where}.style`);
     if (screen.focus !== undefined && (!text(screen.focus) || !ids.has(screen.focus))) fail(where, `focus names one of its items`);
     if (screen.transition !== undefined) {

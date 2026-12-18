@@ -788,7 +788,7 @@
     "@import url('https://fonts.googleapis.com/css2?family=Great+Vibes&family=Montserrat:wght@400;500;600;700&family=Orbitron:wght@500;700&family=Raleway:wght@400;500&display=swap');",
     ".ui-root { --font-script: 'Anthropology', 'Great Vibes', cursive; --font-ui: 'Montserrat', sans-serif; --font-menu: 'Feminine', 'Raleway', 'Montserrat', sans-serif;\n  --font-menu-body: 'Brooklyn', 'Raleway', 'Montserrat', sans-serif; --font-tech: 'Orbitron', sans-serif;\n  --lavender: #cab0fa; --lavender-pale: #f1e8fe; --lilac-grey: #b9aec4; --cream: #f3e4c6; --champagne: #d8c6a2; --gold: #ffc248; }",
     "\n.pm { gap: 4cqw; justify-content: space-between !important;\n  background: linear-gradient(90deg, rgba(20,4,10,.25) 0%, rgba(14,3,12,.55) 45%, rgba(10,2,10,.93) 70%, rgba(8,1,8,.96) 100%),\n    radial-gradient(ellipse 60% 70% at 20% 40%, rgba(120,30,10,.18), transparent 70%);\n  backdrop-filter: blur(9px) saturate(1.25); -webkit-backdrop-filter: blur(9px) saturate(1.25); }\n.pm-left { width: min(380px, 40cqw); flex-shrink: 1; min-width: 0; max-height: 100%; overflow: hidden; }\n.pm-nav { gap: clamp(2px, .55cqh, 6px) !important; }\n.pm-block { padding: 7px 12px; border-left: 2px solid rgba(255,255,255,.1); background: linear-gradient(90deg, rgba(20,6,26,.55), transparent); }\n.pm-block.story { border-left-color: var(--lavender); } .pm-block.optional { border-left-color: rgba(120,220,205,.6); } .pm-block.side { border-left-color: var(--gold); }\n.pm-block-label { font: 600 7px var(--font-ui); color: var(--champagne); letter-spacing: 2.5px; text-transform: uppercase; }\n.pm-block-text { font: 400 10px/1.35 var(--font-ui); color: #e6dff0; }\n.ui-root .pm-item { background: none !important; font: 400 calc(.74rem - 2px) var(--font-ui); letter-spacing: 4px; text-transform: uppercase; color: var(--lilac-grey);\n  padding: clamp(3px, 1.1cqh, 10px) 24px; position: relative; z-index: 0; transition: color .25s ease; border-radius: 0; }\n.pm-item.is-hover { color: #fff; }\n.pm-item.is-focus { color: #120818; font-weight: 700; }\n.pm-item::before { content: ''; position: absolute; left: -2%; right: -2%; top: 50%; translate: 0 -50%; height: calc(100% + 2px); border-radius: 16px; z-index: -1; opacity: 0; transition: opacity .2s;\n  background: linear-gradient(90deg, transparent 0%, rgba(176,150,210,.7) 12%, #f2ecf4 40%, #f2ecf4 60%, rgba(176,150,210,.7) 88%, transparent 100%); box-shadow: 0 0 22px rgba(202,176,250,.35); }\n.pm-item.is-focus::before { opacity: 1; }\n.pm-item.is-inactive { opacity: .32; }\n",
-    "\n/* The pause menu and its pages: each is one column (a title, a body that scrolls when it runs long, a foot that stays) sized\n   from the box the UI really has. Nothing is placed by a guess at how tall another part will be. */\n.ui-root { --pm-pad: clamp(8px, 3cqh, 24px); --pm-title-font: clamp(22px, 7.5cqh, calc(3.4rem - 2px)); --pm-title-pad: min(14px, 1.3cqh); --pm-title-gap: min(26px, 2.4cqh); }\n.pm, .pm-page { padding: max(var(--pm-pad), env(safe-area-inset-top)) max(7%, env(safe-area-inset-right)) max(var(--pm-pad), env(safe-area-inset-bottom)) max(3%, env(safe-area-inset-left)); }\n.pm-right, .pm-page-panel { width: min(520px, 46cqw); max-height: 100%; min-height: 0; flex-shrink: 0; }\n.pm-title { flex: none; font-family: var(--font-script); font-size: var(--pm-title-font); line-height: 1.35; color: var(--lavender-pale); text-align: center; margin-bottom: var(--pm-title-gap); padding-bottom: var(--pm-title-pad);\n  text-shadow: 0 0 18px rgba(202,176,250,.55), 0 0 2px rgba(255,255,255,.6); border-bottom: 1px solid;\n  border-image: linear-gradient(90deg, transparent, rgba(216,198,162,.55), rgba(255,255,255,.6), rgba(216,198,162,.55), transparent) 1; }\n.pm-nav, .pm-page-body { flex: 0 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(200,180,220,.35) transparent; padding: 0 2%; }\n.pm-page { align-items: center !important; }\n/* A page covers the pause menu's column with its own; opened from the title it stands alone in the middle, under no title */\n.ui-root:is([data-ui-open~=\"pause.settings\"], [data-ui-open~=\"pause.saves\"], [data-ui-open~=\"pause.inventory\"], [data-ui-open~=\"pause.save\"], [data-ui-open~=\"pause.team\"], [data-ui-open~=\"pause.augments\"]) .pm-right { visibility: hidden; }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page { justify-content: center !important; background: rgba(8,1,8,.86); backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page .pm-title { display: none; }\n.set-section { font: 600 calc(.6rem - 2px) var(--font-ui); letter-spacing: 4px; color: var(--champagne); text-transform: uppercase; text-align: right; margin-top: min(10px, 1cqh); }\n.ui-root .set-back { align-self: center; margin-top: min(14px, 1.3cqh); background: none !important; font: 500 calc(.8rem - 2px) var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: #888; padding: clamp(4px, 1cqh, 10px) 22px; }\n/* Back is the column's foot: it never scrolls away, however long the list */\n.ui-root .pm-page-panel > .set-back { flex: none; align-self: stretch; margin-top: min(8px, 1cqh); padding-top: clamp(6px, 1.4cqh, 12px); min-height: 40px; }\n.set-back.is-focus { color: #fff; text-shadow: 0 0 8px rgba(255,255,255,.7); }\n"
+    "\n/* The pause menu and its pages: each is one column (a title, a body that scrolls when it runs long, a foot that stays) sized\n   from the box the UI really has. Nothing is placed by a guess at how tall another part will be. */\n.ui-root { --pm-pad: clamp(8px, 3cqh, 24px); --pm-title-font: clamp(22px, 7.5cqh, calc(3.4rem - 2px)); --pm-title-pad: min(14px, 1.3cqh); --pm-title-gap: min(26px, 2.4cqh); }\n.pm, .pm-page { padding: max(var(--pm-pad), env(safe-area-inset-top)) max(7%, env(safe-area-inset-right)) max(var(--pm-pad), env(safe-area-inset-bottom)) max(3%, env(safe-area-inset-left)); }\n.pm-right, .pm-page-panel { width: min(520px, 46cqw); max-height: 100%; min-height: 0; flex-shrink: 0; }\n.pm-title { flex: none; font-family: var(--font-script); font-size: var(--pm-title-font); line-height: 1.35; color: var(--lavender-pale); text-align: center; margin-bottom: var(--pm-title-gap); padding-bottom: var(--pm-title-pad);\n  text-shadow: 0 0 18px rgba(202,176,250,.55), 0 0 2px rgba(255,255,255,.6); border-bottom: 1px solid;\n  border-image: linear-gradient(90deg, transparent, rgba(216,198,162,.55), rgba(255,255,255,.6), rgba(216,198,162,.55), transparent) 1; }\n.pm-nav, .pm-page-body { flex: 0 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(200,180,220,.35) transparent; padding: 0 2%; }\n.pm-page { align-items: center !important; }\n/* A page covers the pause menu's column with its own; opened from the title it stands alone in the middle, under no title */\n.ui-root:is([data-ui-open~=\"pause.settings\"], [data-ui-open~=\"pause.saves\"], [data-ui-open~=\"pause.inventory\"], [data-ui-open~=\"pause.save\"], [data-ui-open~=\"pause.team\"], [data-ui-open~=\"pause.augments\"], [data-ui-open~=\"pause.skills\"]) .pm-right { visibility: hidden; }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page { justify-content: center !important; background: rgba(8,1,8,.86); backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page .pm-title { display: none; }\n.set-section { font: 600 calc(.6rem - 2px) var(--font-ui); letter-spacing: 4px; color: var(--champagne); text-transform: uppercase; text-align: right; margin-top: min(10px, 1cqh); }\n.ui-root .set-back { align-self: center; margin-top: min(14px, 1.3cqh); background: none !important; font: 500 calc(.8rem - 2px) var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: #888; padding: clamp(4px, 1cqh, 10px) 22px; }\n/* Back is the column's foot: it never scrolls away, however long the list */\n.ui-root .pm-page-panel > .set-back { flex: none; align-self: stretch; margin-top: min(8px, 1cqh); padding-top: clamp(6px, 1.4cqh, 12px); min-height: 40px; }\n.set-back.is-focus { color: #fff; text-shadow: 0 0 8px rgba(255,255,255,.7); }\n"
    ]
   },
   "pause_settings": {
@@ -1311,7 +1311,7 @@
    ],
    "css": [
     ".ui-root { --font-script: 'Anthropology', 'Great Vibes', cursive; --font-ui: 'Montserrat', sans-serif; --font-menu: 'Feminine', 'Raleway', 'Montserrat', sans-serif;\n  --font-menu-body: 'Brooklyn', 'Raleway', 'Montserrat', sans-serif; --font-tech: 'Orbitron', sans-serif;\n  --lavender: #cab0fa; --lavender-pale: #f1e8fe; --lilac-grey: #b9aec4; --cream: #f3e4c6; --champagne: #d8c6a2; --gold: #ffc248; }",
-    "\n/* The pause menu and its pages: each is one column (a title, a body that scrolls when it runs long, a foot that stays) sized\n   from the box the UI really has. Nothing is placed by a guess at how tall another part will be. */\n.ui-root { --pm-pad: clamp(8px, 3cqh, 24px); --pm-title-font: clamp(22px, 7.5cqh, calc(3.4rem - 2px)); --pm-title-pad: min(14px, 1.3cqh); --pm-title-gap: min(26px, 2.4cqh); }\n.pm, .pm-page { padding: max(var(--pm-pad), env(safe-area-inset-top)) max(7%, env(safe-area-inset-right)) max(var(--pm-pad), env(safe-area-inset-bottom)) max(3%, env(safe-area-inset-left)); }\n.pm-right, .pm-page-panel { width: min(520px, 46cqw); max-height: 100%; min-height: 0; flex-shrink: 0; }\n.pm-title { flex: none; font-family: var(--font-script); font-size: var(--pm-title-font); line-height: 1.35; color: var(--lavender-pale); text-align: center; margin-bottom: var(--pm-title-gap); padding-bottom: var(--pm-title-pad);\n  text-shadow: 0 0 18px rgba(202,176,250,.55), 0 0 2px rgba(255,255,255,.6); border-bottom: 1px solid;\n  border-image: linear-gradient(90deg, transparent, rgba(216,198,162,.55), rgba(255,255,255,.6), rgba(216,198,162,.55), transparent) 1; }\n.pm-nav, .pm-page-body { flex: 0 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(200,180,220,.35) transparent; padding: 0 2%; }\n.pm-page { align-items: center !important; }\n/* A page covers the pause menu's column with its own; opened from the title it stands alone in the middle, under no title */\n.ui-root:is([data-ui-open~=\"pause.settings\"], [data-ui-open~=\"pause.saves\"], [data-ui-open~=\"pause.inventory\"], [data-ui-open~=\"pause.save\"], [data-ui-open~=\"pause.team\"]) .pm-right { visibility: hidden; }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page { justify-content: center !important; background: rgba(8,1,8,.86); backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page .pm-title { display: none; }\n.set-section { font: 600 calc(.6rem - 2px) var(--font-ui); letter-spacing: 4px; color: var(--champagne); text-transform: uppercase; text-align: right; margin-top: min(10px, 1cqh); }\n.ui-root .set-back { align-self: center; margin-top: min(14px, 1.3cqh); background: none !important; font: 500 calc(.8rem - 2px) var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: #888; padding: clamp(4px, 1cqh, 10px) 22px; }\n/* Back is the column's foot: it never scrolls away, however long the list */\n.ui-root .pm-page-panel > .set-back { flex: none; align-self: stretch; margin-top: min(8px, 1cqh); padding-top: clamp(6px, 1.4cqh, 12px); min-height: 40px; }\n.set-back.is-focus { color: #fff; text-shadow: 0 0 8px rgba(255,255,255,.7); }\n",
+    "\n/* The pause menu and its pages: each is one column (a title, a body that scrolls when it runs long, a foot that stays) sized\n   from the box the UI really has. Nothing is placed by a guess at how tall another part will be. */\n.ui-root { --pm-pad: clamp(8px, 3cqh, 24px); --pm-title-font: clamp(22px, 7.5cqh, calc(3.4rem - 2px)); --pm-title-pad: min(14px, 1.3cqh); --pm-title-gap: min(26px, 2.4cqh); }\n.pm, .pm-page { padding: max(var(--pm-pad), env(safe-area-inset-top)) max(7%, env(safe-area-inset-right)) max(var(--pm-pad), env(safe-area-inset-bottom)) max(3%, env(safe-area-inset-left)); }\n.pm-right, .pm-page-panel { width: min(520px, 46cqw); max-height: 100%; min-height: 0; flex-shrink: 0; }\n.pm-title { flex: none; font-family: var(--font-script); font-size: var(--pm-title-font); line-height: 1.35; color: var(--lavender-pale); text-align: center; margin-bottom: var(--pm-title-gap); padding-bottom: var(--pm-title-pad);\n  text-shadow: 0 0 18px rgba(202,176,250,.55), 0 0 2px rgba(255,255,255,.6); border-bottom: 1px solid;\n  border-image: linear-gradient(90deg, transparent, rgba(216,198,162,.55), rgba(255,255,255,.6), rgba(216,198,162,.55), transparent) 1; }\n.pm-nav, .pm-page-body { flex: 0 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(200,180,220,.35) transparent; padding: 0 2%; }\n.pm-page { align-items: center !important; }\n/* A page covers the pause menu's column with its own; opened from the title it stands alone in the middle, under no title */\n.ui-root:is([data-ui-open~=\"pause.settings\"], [data-ui-open~=\"pause.saves\"], [data-ui-open~=\"pause.inventory\"], [data-ui-open~=\"pause.save\"], [data-ui-open~=\"pause.team\"], [data-ui-open~=\"pause.augments\"], [data-ui-open~=\"pause.skills\"]) .pm-right { visibility: hidden; }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page { justify-content: center !important; background: rgba(8,1,8,.86); backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page .pm-title { display: none; }\n.set-section { font: 600 calc(.6rem - 2px) var(--font-ui); letter-spacing: 4px; color: var(--champagne); text-transform: uppercase; text-align: right; margin-top: min(10px, 1cqh); }\n.ui-root .set-back { align-self: center; margin-top: min(14px, 1.3cqh); background: none !important; font: 500 calc(.8rem - 2px) var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: #888; padding: clamp(4px, 1cqh, 10px) 22px; }\n/* Back is the column's foot: it never scrolls away, however long the list */\n.ui-root .pm-page-panel > .set-back { flex: none; align-self: stretch; margin-top: min(8px, 1cqh); padding-top: clamp(6px, 1.4cqh, 12px); min-height: 40px; }\n.set-back.is-focus { color: #fff; text-shadow: 0 0 8px rgba(255,255,255,.7); }\n",
     "\n[data-ui=\"pause.settings\"] .pm-page-body { gap: clamp(2px, calc(1.2cqh - 7px), 6px) !important; }\n.set-row { padding: clamp(2px, calc(1.6cqh - 9px), 8px) 16px !important; border-radius: 4px; background: none !important; align-items: center; transition: background .2s; }\n.set-row.is-focus { background: rgba(255,255,255,.05) !important; }\n.set-row .ui-label { font: 500 calc(.75rem - 2px) var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: var(--lilac-grey); }\n.set-row.is-focus .ui-label { color: var(--lavender-pale); }\n.set-row .ui-value { font: 600 calc(.64rem - 2px) var(--font-ui); letter-spacing: 1.5px; color: var(--lavender-pale); padding: 4px 14px; min-width: 60px; text-align: center;\n  border: 1px dotted rgba(202,176,250,.5); border-radius: 12px; transition: all .2s; }\n.set-row.is-focus .ui-value { border-color: var(--lavender); color: #fff; box-shadow: 0 0 10px rgba(202,176,250,.35); }\n.set-row.ui-toggle .ui-value { color: rgba(185,174,196,.5); border-color: rgba(185,174,196,.18); }\n.set-row.ui-toggle.is-active .ui-value { color: #1b0d2e; border: 1px solid rgba(255,255,255,.7); background: radial-gradient(ellipse 70% 120% at 50% 50%, #f2ecf4 0%, var(--lavender) 90%); }\n"
    ]
   },
@@ -1432,7 +1432,7 @@
    ],
    "css": [
     ".ui-root { --font-script: 'Anthropology', 'Great Vibes', cursive; --font-ui: 'Montserrat', sans-serif; --font-menu: 'Feminine', 'Raleway', 'Montserrat', sans-serif;\n  --font-menu-body: 'Brooklyn', 'Raleway', 'Montserrat', sans-serif; --font-tech: 'Orbitron', sans-serif;\n  --lavender: #cab0fa; --lavender-pale: #f1e8fe; --lilac-grey: #b9aec4; --cream: #f3e4c6; --champagne: #d8c6a2; --gold: #ffc248; }",
-    "\n/* The pause menu and its pages: each is one column (a title, a body that scrolls when it runs long, a foot that stays) sized\n   from the box the UI really has. Nothing is placed by a guess at how tall another part will be. */\n.ui-root { --pm-pad: clamp(8px, 3cqh, 24px); --pm-title-font: clamp(22px, 7.5cqh, calc(3.4rem - 2px)); --pm-title-pad: min(14px, 1.3cqh); --pm-title-gap: min(26px, 2.4cqh); }\n.pm, .pm-page { padding: max(var(--pm-pad), env(safe-area-inset-top)) max(7%, env(safe-area-inset-right)) max(var(--pm-pad), env(safe-area-inset-bottom)) max(3%, env(safe-area-inset-left)); }\n.pm-right, .pm-page-panel { width: min(520px, 46cqw); max-height: 100%; min-height: 0; flex-shrink: 0; }\n.pm-title { flex: none; font-family: var(--font-script); font-size: var(--pm-title-font); line-height: 1.35; color: var(--lavender-pale); text-align: center; margin-bottom: var(--pm-title-gap); padding-bottom: var(--pm-title-pad);\n  text-shadow: 0 0 18px rgba(202,176,250,.55), 0 0 2px rgba(255,255,255,.6); border-bottom: 1px solid;\n  border-image: linear-gradient(90deg, transparent, rgba(216,198,162,.55), rgba(255,255,255,.6), rgba(216,198,162,.55), transparent) 1; }\n.pm-nav, .pm-page-body { flex: 0 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(200,180,220,.35) transparent; padding: 0 2%; }\n.pm-page { align-items: center !important; }\n/* A page covers the pause menu's column with its own; opened from the title it stands alone in the middle, under no title */\n.ui-root:is([data-ui-open~=\"pause.settings\"], [data-ui-open~=\"pause.saves\"], [data-ui-open~=\"pause.inventory\"], [data-ui-open~=\"pause.save\"], [data-ui-open~=\"pause.team\"]) .pm-right { visibility: hidden; }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page { justify-content: center !important; background: rgba(8,1,8,.86); backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page .pm-title { display: none; }\n.set-section { font: 600 calc(.6rem - 2px) var(--font-ui); letter-spacing: 4px; color: var(--champagne); text-transform: uppercase; text-align: right; margin-top: min(10px, 1cqh); }\n.ui-root .set-back { align-self: center; margin-top: min(14px, 1.3cqh); background: none !important; font: 500 calc(.8rem - 2px) var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: #888; padding: clamp(4px, 1cqh, 10px) 22px; }\n/* Back is the column's foot: it never scrolls away, however long the list */\n.ui-root .pm-page-panel > .set-back { flex: none; align-self: stretch; margin-top: min(8px, 1cqh); padding-top: clamp(6px, 1.4cqh, 12px); min-height: 40px; }\n.set-back.is-focus { color: #fff; text-shadow: 0 0 8px rgba(255,255,255,.7); }\n",
+    "\n/* The pause menu and its pages: each is one column (a title, a body that scrolls when it runs long, a foot that stays) sized\n   from the box the UI really has. Nothing is placed by a guess at how tall another part will be. */\n.ui-root { --pm-pad: clamp(8px, 3cqh, 24px); --pm-title-font: clamp(22px, 7.5cqh, calc(3.4rem - 2px)); --pm-title-pad: min(14px, 1.3cqh); --pm-title-gap: min(26px, 2.4cqh); }\n.pm, .pm-page { padding: max(var(--pm-pad), env(safe-area-inset-top)) max(7%, env(safe-area-inset-right)) max(var(--pm-pad), env(safe-area-inset-bottom)) max(3%, env(safe-area-inset-left)); }\n.pm-right, .pm-page-panel { width: min(520px, 46cqw); max-height: 100%; min-height: 0; flex-shrink: 0; }\n.pm-title { flex: none; font-family: var(--font-script); font-size: var(--pm-title-font); line-height: 1.35; color: var(--lavender-pale); text-align: center; margin-bottom: var(--pm-title-gap); padding-bottom: var(--pm-title-pad);\n  text-shadow: 0 0 18px rgba(202,176,250,.55), 0 0 2px rgba(255,255,255,.6); border-bottom: 1px solid;\n  border-image: linear-gradient(90deg, transparent, rgba(216,198,162,.55), rgba(255,255,255,.6), rgba(216,198,162,.55), transparent) 1; }\n.pm-nav, .pm-page-body { flex: 0 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(200,180,220,.35) transparent; padding: 0 2%; }\n.pm-page { align-items: center !important; }\n/* A page covers the pause menu's column with its own; opened from the title it stands alone in the middle, under no title */\n.ui-root:is([data-ui-open~=\"pause.settings\"], [data-ui-open~=\"pause.saves\"], [data-ui-open~=\"pause.inventory\"], [data-ui-open~=\"pause.save\"], [data-ui-open~=\"pause.team\"], [data-ui-open~=\"pause.augments\"], [data-ui-open~=\"pause.skills\"]) .pm-right { visibility: hidden; }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page { justify-content: center !important; background: rgba(8,1,8,.86); backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page .pm-title { display: none; }\n.set-section { font: 600 calc(.6rem - 2px) var(--font-ui); letter-spacing: 4px; color: var(--champagne); text-transform: uppercase; text-align: right; margin-top: min(10px, 1cqh); }\n.ui-root .set-back { align-self: center; margin-top: min(14px, 1.3cqh); background: none !important; font: 500 calc(.8rem - 2px) var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: #888; padding: clamp(4px, 1cqh, 10px) 22px; }\n/* Back is the column's foot: it never scrolls away, however long the list */\n.ui-root .pm-page-panel > .set-back { flex: none; align-self: stretch; margin-top: min(8px, 1cqh); padding-top: clamp(6px, 1.4cqh, 12px); min-height: 40px; }\n.set-back.is-focus { color: #fff; text-shadow: 0 0 8px rgba(255,255,255,.7); }\n",
     "\n.save-slots .ui-empty { font: italic 400 calc(.68rem - 2px) var(--font-ui); color: rgba(185,174,196,.55); text-align: center; padding: 18px 0; }\n.save-slot { background: linear-gradient(90deg, rgba(20,6,26,.55), transparent) !important; border-left: 2px solid var(--lavender); border-radius: 0; text-align: left;\n  font: 500 calc(.72rem - 2px) var(--font-ui); letter-spacing: 2px; color: #e6dff0; }\n.save-slot.is-focus { background: linear-gradient(90deg, rgba(202,176,250,.25), transparent) !important; color: #fff; }\n.save-row > .save-slot { flex: 1; }\n.ui-root .save-delete { flex: none; min-width: 44px; display: flex; align-items: center; justify-content: center; background: none !important; border: 1px solid rgba(185,174,196,.25); border-radius: 0; font: 600 calc(.62rem - 2px) var(--font-ui); letter-spacing: 2px; color: rgba(185,174,196,.7); padding: 0 12px; }\n.ui-root .save-delete.is-focus { color: #fff; border-color: var(--lavender); }\n.ui-root .save-delete.is-active { color: #ff4d6d; border-color: #ff4d6d; }\n.ui-root .save-slot.is-active { color: #ff4d6d; border-left-color: #ff4d6d; }\n"
    ]
   },
@@ -1441,55 +1441,44 @@
    "name": "pause.team",
    "modal": true,
    "controls": "menu",
-   "class": "pm-page",
-   "layout": {
-    "kind": "list",
-    "direction": "row",
-    "justify": "end"
-   },
+   "layer": 3,
+   "class": "fl-page",
    "transition": {
     "in": {
-     "kind": "slide",
-     "from": "right",
-     "seconds": 0.3
+     "kind": "fade",
+     "seconds": 0.26
     },
     "out": {
      "kind": "fade",
-     "seconds": 0.15
+     "seconds": 0.2
     }
    },
+   "css": [
+    "\n.ui-root [data-ui=\"pause.team\"] .crew-who { display: flex; align-items: center; flex: 1; min-height: 40px; padding: 0 12px; background: linear-gradient(90deg, rgba(20,6,26,.55), transparent); border-left: 2px solid var(--lavender); font: 500 calc(.72rem - 2px) var(--font-ui); letter-spacing: 2px; color: #e6dff0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.ui-root [data-ui=\"pause.team\"] .crew-toggle { flex: none; min-width: 92px; display: flex; align-items: center; justify-content: center; background: none !important; border: 1px solid rgba(185,174,196,.25); border-radius: 0; font: 600 calc(.62rem - 2px) var(--font-ui); letter-spacing: 2px; color: rgba(185,174,196,.85); padding: 0 12px; }\n.ui-root [data-ui=\"pause.team\"] .crew-toggle.is-focus { color: #fff; border-color: var(--lavender); }\n.ui-root [data-ui=\"pause.team\"] .crew-toggle.is-active { color: var(--lavender); border-color: rgba(202,176,250,.6); }"
+   ],
    "items": [
     {
-     "id": "panel",
+     "id": "centre",
      "type": "panel",
-     "class": "pm-page-panel",
-     "layout": {
-      "kind": "list",
-      "align": "stretch"
-     },
+     "class": "fl-centre",
      "items": [
       {
-       "id": "title",
+       "id": "team_title",
        "type": "label",
-       "class": "pm-title",
-       "text": "Paused"
+       "class": "fl-title",
+       "text": "Team"
+      },
+      {
+       "id": "crew_label",
+       "type": "label",
+       "class": "fl-note",
+       "text": "Crew"
       },
       {
        "id": "body",
-       "type": "list",
-       "class": "pm-page-body",
-       "layout": {
-        "kind": "list",
-        "spacing": 6,
-        "align": "stretch"
-       },
+       "type": "panel",
+       "class": "fl-body",
        "items": [
-        {
-         "id": "crew_label",
-         "type": "label",
-         "class": "set-section",
-         "text": "Crew"
-        },
         {
          "id": "members",
          "type": "list",
@@ -1540,21 +1529,18 @@
          }
         }
        ]
-      },
-      {
-       "id": "back",
-       "type": "button",
-       "class": "set-back",
-       "text": "Back",
-       "on_click": {
-        "back": true
-       }
       }
      ]
+    },
+    {
+     "use": "freelancer_menu:sidebar"
+    },
+    {
+     "use": "freelancer_menu:back"
+    },
+    {
+     "use": "freelancer_menu:handle_left"
     }
-   ],
-   "css": [
-    "\n.ui-root [data-ui=\"pause.team\"] .crew-who { display: flex; align-items: center; flex: 1; min-height: 40px; padding: 0 12px; background: linear-gradient(90deg, rgba(20,6,26,.55), transparent); border-left: 2px solid var(--lavender); font: 500 calc(.72rem - 2px) var(--font-ui); letter-spacing: 2px; color: #e6dff0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.ui-root [data-ui=\"pause.team\"] .crew-toggle { flex: none; min-width: 92px; display: flex; align-items: center; justify-content: center; background: none !important; border: 1px solid rgba(185,174,196,.25); border-radius: 0; font: 600 calc(.62rem - 2px) var(--font-ui); letter-spacing: 2px; color: rgba(185,174,196,.85); padding: 0 12px; }\n.ui-root [data-ui=\"pause.team\"] .crew-toggle.is-focus { color: #fff; border-color: var(--lavender); }\n.ui-root [data-ui=\"pause.team\"] .crew-toggle.is-active { color: var(--lavender); border-color: rgba(202,176,250,.6); }"
    ]
   },
   "pause_inventory": {
@@ -1562,99 +1548,387 @@
    "name": "pause.inventory",
    "modal": true,
    "controls": "menu",
-   "css": [
-    ".ui-root { --font-script: 'Anthropology', 'Great Vibes', cursive; --font-ui: 'Montserrat', sans-serif; --font-menu: 'Feminine', 'Raleway', 'Montserrat', sans-serif;\n  --font-menu-body: 'Brooklyn', 'Raleway', 'Montserrat', sans-serif; --font-tech: 'Orbitron', sans-serif;\n  --lavender: #cab0fa; --lavender-pale: #f1e8fe; --lilac-grey: #b9aec4; --cream: #f3e4c6; --champagne: #d8c6a2; --gold: #ffc248; }",
-    "\n/* The pause menu and its pages: each is one column (a title, a body that scrolls when it runs long, a foot that stays) sized\n   from the box the UI really has. Nothing is placed by a guess at how tall another part will be. */\n.ui-root { --pm-pad: clamp(8px, 3cqh, 24px); --pm-title-font: clamp(22px, 7.5cqh, calc(3.4rem - 2px)); --pm-title-pad: min(14px, 1.3cqh); --pm-title-gap: min(26px, 2.4cqh); }\n.pm, .pm-page { padding: max(var(--pm-pad), env(safe-area-inset-top)) max(7%, env(safe-area-inset-right)) max(var(--pm-pad), env(safe-area-inset-bottom)) max(3%, env(safe-area-inset-left)); }\n.pm-right, .pm-page-panel { width: min(520px, 46cqw); max-height: 100%; min-height: 0; flex-shrink: 0; }\n.pm-title { flex: none; font-family: var(--font-script); font-size: var(--pm-title-font); line-height: 1.35; color: var(--lavender-pale); text-align: center; margin-bottom: var(--pm-title-gap); padding-bottom: var(--pm-title-pad);\n  text-shadow: 0 0 18px rgba(202,176,250,.55), 0 0 2px rgba(255,255,255,.6); border-bottom: 1px solid;\n  border-image: linear-gradient(90deg, transparent, rgba(216,198,162,.55), rgba(255,255,255,.6), rgba(216,198,162,.55), transparent) 1; }\n.pm-nav, .pm-page-body { flex: 0 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(200,180,220,.35) transparent; padding: 0 2%; }\n.pm-page { align-items: center !important; }\n/* A page covers the pause menu's column with its own; opened from the title it stands alone in the middle, under no title */\n.ui-root:is([data-ui-open~=\"pause.settings\"], [data-ui-open~=\"pause.saves\"], [data-ui-open~=\"pause.inventory\"], [data-ui-open~=\"pause.save\"], [data-ui-open~=\"pause.team\"]) .pm-right { visibility: hidden; }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page { justify-content: center !important; background: rgba(8,1,8,.86); backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page .pm-title { display: none; }\n.set-section { font: 600 calc(.6rem - 2px) var(--font-ui); letter-spacing: 4px; color: var(--champagne); text-transform: uppercase; text-align: right; margin-top: min(10px, 1cqh); }\n.ui-root .set-back { align-self: center; margin-top: min(14px, 1.3cqh); background: none !important; font: 500 calc(.8rem - 2px) var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: #888; padding: clamp(4px, 1cqh, 10px) 22px; }\n/* Back is the column's foot: it never scrolls away, however long the list */\n.ui-root .pm-page-panel > .set-back { flex: none; align-self: stretch; margin-top: min(8px, 1cqh); padding-top: clamp(6px, 1.4cqh, 12px); min-height: 40px; }\n.set-back.is-focus { color: #fff; text-shadow: 0 0 8px rgba(255,255,255,.7); }\n",
-    "\n.ui-root .inv-item { text-align: left; font: 400 calc(.8rem - 2px) var(--font-ui); color: var(--cream); background: rgba(20,8,24,.6); padding: 6px 12px; border-left: 2px solid transparent; }\n.ui-root .inv-item.is-focus { border-left-color: var(--gold); color: #fff; }\n.ui-root .inv-item.is-inactive { opacity: 1; color: var(--lilac-grey); }\n.inv-items .ui-empty { font: italic 400 calc(.8rem - 2px) var(--font-ui); color: #888; text-align: center; }\n"
-   ],
-   "class": "pm-page",
-   "layout": {
-    "kind": "list",
-    "direction": "row",
-    "justify": "end"
+   "layer": 3,
+   "class": "fl-page",
+   "transition": {
+    "in": {
+     "kind": "fade",
+     "seconds": 0.26
+    },
+    "out": {
+     "kind": "fade",
+     "seconds": 0.2
+    }
    },
+   "css": [
+    "\n/* Classic's inventory pills (hud-menus.css, panels-phone.css): a dashed capsule per thing carried, coloured by its kind, under a\n   heading per shelf. The gold diamond at its end opens its action and is the handle it is dragged by (the list's reorder). */\n.ui-root .fl-sections { gap: 0; }\n.ui-root .fl-section-title { font: 600 calc(.7rem - 2px) var(--font-ui); letter-spacing: 2px; color: var(--champagne); text-transform: uppercase; margin: 8px 8px 18px; }\n.ui-root .fl-inv-list { gap: 14px; margin-bottom: 14px; }\n.ui-root .fl-inv { position: relative; z-index: 0; width: 100%; min-height: 76px; flex-direction: row; align-items: center; padding: 12px 66px 12px 56px; border: 1.5px dashed #8e55f5; border-radius: 44px; cursor: pointer;\n  font-family: var(--font-menu); transition: filter 0.3s ease, box-shadow 0.35s ease;\n  background: radial-gradient(ellipse 22% 95% at 7% 50%, #000 0%, #000 45%, rgba(0, 0, 0, 0) 100%), linear-gradient(90deg, #050010 0%, #0d0222 14%, #3f0aa0 34%, #5210c9 58%, #5f14e7 80%, #6618e1 100%);\n  box-shadow: inset 0 0 22px 2px rgba(48, 8, 122, 0.9); }\n.ui-root .fl-inv:is(.is-hover, .is-focus) { filter: brightness(1.08); }\n.ui-root .fl-inv.is-focus { outline: 1px solid rgba(255, 240, 212, 0.55); outline-offset: 3px; }\n.ui-root .fl-inv-icon { flex-shrink: 0; position: relative; width: 54px; height: 54px; margin-right: 51px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: calc(1.4rem - 2px); }\n.ui-root .fl-inv-icon::after { content: ''; position: absolute; right: -24px; top: -8px; bottom: -8px; width: 1px; background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.75) 50%, rgba(255, 255, 255, 0) 100%); }\n.ui-root .fl-inv-body { flex: 1; min-width: 0; }\n.ui-root .fl-inv-head { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding-bottom: 7px; margin-bottom: 7px;\n  background: linear-gradient(90deg, #8e55f5 0%, #8e55f5 70%, rgba(142, 85, 245, 0)) left bottom / 71% 1px no-repeat; }\n.ui-root .fl-inv-name { min-width: 0; overflow-wrap: anywhere; font: 400 calc(.82rem - 2px) var(--font-menu); letter-spacing: 0.3px; text-transform: uppercase; color: #8e55f5; }\n.ui-root .fl-inv-tag { color: #5b2fc4; background: rgba(255, 255, 255, 0.55); border-radius: 8px; padding: 1px 8px; font: 700 calc(.55rem - 2px) var(--font-menu); letter-spacing: 1.5px; }\n.ui-root .fl-inv-desc { max-width: 85%; margin-top: 2px; font: 400 calc(.8rem - 2px)/1.3 var(--font-menu-body); color: var(--lavender); transition: color 0.3s; }\n.ui-root .fl-inv-qty { flex-shrink: 0; margin-left: 24px; align-items: center; gap: 5px; font-family: var(--font-menu); color: var(--lavender); }\n.ui-root .fl-inv-qty-label { font-size: calc(.74rem - 2px); letter-spacing: 0.5px; }\n.ui-root .fl-inv-qty-value { min-width: 62px; padding: 4px 10px; text-align: center; background: #24055b; border: 1.5px dotted #8e55f5; border-radius: 14px; font-size: calc(.96rem - 2px); line-height: 1.2; }\n/* worn: pale lavender to violet, the icon on a soft-edged black tile */\n.ui-root .fl-inv.is-active { background: linear-gradient(90deg, #f1e8fe 0%, #efe5fe 20%, #e2d0fc 38%, #ccadfb 60%, #ad81f8 82%, #9560f6 100%); box-shadow: inset 0 0 20px 2px rgba(112, 66, 200, 0.75); }\n.ui-root .fl-inv.is-active .fl-inv-desc { color: #390892; }\n.ui-root .fl-inv.is-active .fl-inv-icon { background: #050103; box-shadow: 0 0 12px 6px rgba(5, 1, 3, 0.85); }\n.ui-root .fl-inv.is-active .fl-inv-icon::after { display: none; }\n.ui-root .fl-inv.is-active .fl-inv-qty { color: #f2dcdb; }\n/* the gold diamond: a tap opens the action, a drag moves the pill up or down its shelf */\n.ui-root .fl-inv-node { position: absolute; top: 50%; right: 14px; z-index: 3; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 12px; background: transparent; transform: translateY(-50%); cursor: grab; touch-action: none; }\n.ui-root .fl-inv-node.is-focus, .ui-root .fl-inv-node.is-hover { background: transparent; }\n.ui-root .fl-inv-node::before { content: ''; position: absolute; left: 17px; top: 17px; width: 10px; height: 10px; background: #fff0d4; transform: rotate(45deg); transition: transform .3s, box-shadow .3s;\n  box-shadow: 0 0 4px 1px rgba(255, 170, 60, .95), 0 0 12px 2px rgba(255, 140, 40, .45); }\n.ui-root .fl-inv-node.is-hover::before { transform: rotate(45deg) scale(1.2); }\n.ui-root .fl-inv-node.is-active::before { transform: rotate(225deg) scale(1.15); box-shadow: 0 0 5px 2px rgba(255, 180, 70, 1), 0 0 16px 4px rgba(255, 150, 40, .6); }\n/* open: a veil over the pill's contents and a gold glow gathered at its end */\n.ui-root .fl-inv::after { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 0.3s ease;\n  background: radial-gradient(ellipse 24% 85% at 100% 50%, rgba(255, 176, 60, 0.55) 0%, rgba(255, 140, 30, 0.18) 50%, rgba(255, 140, 30, 0) 100%), rgba(8, 1, 16, 0.64); }\n.ui-root .fl-inv:has(> .fl-inv-node.is-active) { z-index: 5; }\n.ui-root .fl-inv:has(> .fl-inv-node.is-active)::after { opacity: 1; }\n.ui-root .fl-inv.is-dragging { z-index: 10; transition: none; cursor: grabbing; filter: brightness(1.12) drop-shadow(0 10px 18px rgba(0, 0, 0, 0.6)); }\n.ui-root .fl-inv.is-dragging .fl-inv-node { cursor: grabbing; }\n/* the action: tucked into the diamond, it slides out to the left with its caption */\n.ui-root .fl-inv-menu { position: absolute; right: 62px; top: 50%; z-index: 2; transform: translateY(-50%); flex-direction: row; align-items: center; gap: 12px; pointer-events: none; }\n.ui-root .fl-inv-caption { white-space: nowrap; margin-right: 2px; font: 400 calc(.92rem - 2px) var(--font-menu); letter-spacing: 0.5px; color: #dcc4ff; opacity: 0; transform: translateX(14px); transition: opacity 0.22s ease, transform 0.3s ease; }\n.ui-root .fl-inv-action { flex-shrink: 0; width: 42px; height: 42px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: center / 100% 100% no-repeat; filter: drop-shadow(0 0 5px rgba(164, 105, 255, 0.7));\n  opacity: 0; transform: translateX(64px) scale(0.3); transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease, scale 0.2s; }\n.ui-root .fl-inv-action:is(.is-hover, .is-focus) { scale: 1.1; }\n.ui-root .fl-inv-action.is-focus { outline: 2px solid var(--champagne); outline-offset: 2px; }\n.ui-root .fl-inv-equip { background-image: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3CradialGradient id='d' cx='50%25' cy='45%25' r='60%25'%3E%3Cstop offset='0' stop-color='%239a5cf4'/%3E%3Cstop offset='1' stop-color='%237d40e6'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='50' cy='50' r='49' fill='%232a0b40' fill-opacity='.55'/%3E%3Ccircle cx='50' cy='50' r='46' fill='%231c0629'/%3E%3Ccircle cx='50' cy='50' r='47' fill='none' stroke='%23e1c6fe' stroke-width='2'/%3E%3Ccircle cx='50' cy='50' r='42.5' fill='%23e1c6fe'/%3E%3Ccircle cx='50' cy='50' r='36.5' fill='url%28%23d%29'/%3E%3Cg fill='none' stroke='%23f6eeff' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M45 36 a5.5 5.5 0 1 1 7.5 5 c-2 1 -2.5 2.5 -2.5 4.5 L27 62 h46 L50 45.5'/%3E%3C/g%3E%3C/svg%3E\"); }\n.ui-root .fl-inv-consume { background-image: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3CradialGradient id='d' cx='50%25' cy='45%25' r='60%25'%3E%3Cstop offset='0' stop-color='%239a5cf4'/%3E%3Cstop offset='1' stop-color='%237d40e6'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='50' cy='50' r='49' fill='%232a0b40' fill-opacity='.55'/%3E%3Ccircle cx='50' cy='50' r='46' fill='%231c0629'/%3E%3Ccircle cx='50' cy='50' r='47' fill='none' stroke='%23e1c6fe' stroke-width='2'/%3E%3Ccircle cx='50' cy='50' r='42.5' fill='%23e1c6fe'/%3E%3Ccircle cx='50' cy='50' r='36.5' fill='url%28%23d%29'/%3E%3Cg fill='none' stroke='%23f6eeff' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M33 46 h28 v9 a12 12 0 0 1 -12 12 h-4 a12 12 0 0 1 -12 -12 Z M61 49.5 h3.5 a5.5 5.5 0 0 1 0 11 H61 M42 31 q-3.5 4 0 8 M51 31 q-3.5 4 0 8'/%3E%3C/g%3E%3C/svg%3E\"); }\n.ui-root .fl-inv:has(> .fl-inv-node.is-active) .fl-inv-menu { pointer-events: auto; }\n.ui-root .fl-inv:has(> .fl-inv-node.is-active) .fl-inv-caption { opacity: 1; transform: none; transition-delay: 50ms; }\n.ui-root .fl-inv:has(> .fl-inv-node.is-active) .fl-inv-action { opacity: 1; transform: none; }\n",
+    "/* each kind its own colour (classic's scheme); weapons and anything unnamed keep the violet pill */\n.ui-root .fl-inv.type-consumable { border-color: #d0141c; background: radial-gradient(ellipse 22% 95% at 7% 50%, #000 0%, #000 45%, rgba(0, 0, 0, 0) 100%), linear-gradient(90deg, #050000 0%, #140002 14%, #42040c 34%, #5a0712 58%, #6a0a18 80%, #740c1b 100%); box-shadow: inset 0 0 22px 2px rgba(110, 4, 14, 0.9); }\n.ui-root .fl-inv.type-consumable .fl-inv-name { color: #ff4b55; } .ui-root .fl-inv.type-consumable .fl-inv-head { background-image: linear-gradient(90deg, #e0252f 0%, #e0252f 70%, rgba(0, 0, 0, 0)); }\n.ui-root .fl-inv.type-consumable :is(.fl-inv-desc, .fl-inv-qty) { color: #f6cdd1; } .ui-root .fl-inv.type-consumable .fl-inv-qty-value { background: #3d0309; border-color: #e0252f; }\n.ui-root .fl-inv.type-consumable.is-active { background: linear-gradient(90deg, #fee9eb 0%, #fde3e6 20%, #f9c6cc 38%, #f39aa4 60%, #e4606e 82%, #d43a4b 100%); box-shadow: inset 0 0 20px 2px rgba(180, 30, 50, 0.7); } .ui-root .fl-inv.type-consumable.is-active .fl-inv-name { color: #c0101c; } .ui-root .fl-inv.type-consumable.is-active .fl-inv-desc { color: #6a0614; }\n.ui-root .fl-inv.type-collectible { border-color: #c9c3d6; background: radial-gradient(ellipse 22% 95% at 7% 50%, #000 0%, #000 45%, rgba(0, 0, 0, 0) 100%), radial-gradient(ellipse 40% 120% at 78% 0%, rgba(222, 196, 245, 0.16), rgba(0, 0, 0, 0) 70%), linear-gradient(90deg, #050507 0%, #101015 14%, #34333f 34%, #54525f 58%, #6e6a7a 80%, #7d7889 100%); box-shadow: inset 0 0 22px 2px rgba(40, 38, 54, 0.9); }\n.ui-root .fl-inv.type-collectible .fl-inv-name { color: #e6e1f0; } .ui-root .fl-inv.type-collectible .fl-inv-head { background-image: linear-gradient(90deg, #c9c3d6 0%, #c9c3d6 70%, rgba(0, 0, 0, 0)); }\n.ui-root .fl-inv.type-collectible :is(.fl-inv-desc, .fl-inv-qty) { color: #ece9f2; } .ui-root .fl-inv.type-collectible .fl-inv-qty-value { background: #23222b; border-color: #c9c3d6; }\n.ui-root .fl-inv.type-collectible.is-active { background: linear-gradient(90deg, #fbfaff 0%, #eeebf4 20%, #d9d4e3 38%, #bdb6cb 60%, #a39bb4 82%, #918aa3 100%); box-shadow: inset 0 0 20px 2px rgba(110, 102, 130, 0.7); } .ui-root .fl-inv.type-collectible.is-active .fl-inv-name { color: #5a5468; } .ui-root .fl-inv.type-collectible.is-active .fl-inv-desc { color: #2c2838; } .ui-root .fl-inv.type-collectible.is-active .fl-inv-tag { color: #5a5468; }\n.ui-root .fl-inv.type-mount { border-color: #e8a688; background: radial-gradient(ellipse 22% 95% at 7% 50%, #000 0%, #000 45%, rgba(0, 0, 0, 0) 100%), radial-gradient(ellipse 40% 120% at 78% 0%, rgba(255, 200, 170, 0.12), rgba(0, 0, 0, 0) 70%), linear-gradient(90deg, #060302 0%, #180a08 14%, #4e2120 34%, #713230 58%, #874339 80%, #934d41 100%); box-shadow: inset 0 0 22px 2px rgba(86, 38, 22, 0.9); }\n.ui-root .fl-inv.type-mount .fl-inv-name { color: #ffb89a; } .ui-root .fl-inv.type-mount .fl-inv-head { background-image: linear-gradient(90deg, #e8a688 0%, #e8a688 70%, rgba(0, 0, 0, 0)); }\n.ui-root .fl-inv.type-mount :is(.fl-inv-desc, .fl-inv-qty) { color: #f7dccf; } .ui-root .fl-inv.type-mount .fl-inv-qty-value { background: #3a1a10; border-color: #e8a688; }\n.ui-root .fl-inv.type-mount.is-active { background: linear-gradient(90deg, #fff1ea 0%, #fde6dc 20%, #f7cdbb 38%, #eeaa8e 60%, #dc8a6c 82%, #cc7556 100%); box-shadow: inset 0 0 20px 2px rgba(170, 90, 60, 0.65); } .ui-root .fl-inv.type-mount.is-active .fl-inv-name { color: #9a4426; } .ui-root .fl-inv.type-mount.is-active .fl-inv-desc { color: #4f1d0d; } .ui-root .fl-inv.type-mount.is-active .fl-inv-tag { color: #9a4426; }\n.ui-root .fl-inv.type-spell { border-color: #3ee08f; background: radial-gradient(ellipse 22% 95% at 7% 50%, #000 0%, #000 45%, rgba(0, 0, 0, 0) 100%), radial-gradient(ellipse 40% 120% at 78% 0%, rgba(140, 255, 200, 0.10), rgba(0, 0, 0, 0) 70%), linear-gradient(90deg, #000503 0%, #011409 14%, #044a26 34%, #066a36 58%, #088040 80%, #0a8a46 100%); box-shadow: inset 0 0 22px 2px rgba(4, 70, 36, 0.9); }\n.ui-root .fl-inv.type-spell .fl-inv-name { color: #5cf0a6; } .ui-root .fl-inv.type-spell .fl-inv-head { background-image: linear-gradient(90deg, #3ee08f 0%, #3ee08f 70%, rgba(0, 0, 0, 0)); }\n.ui-root .fl-inv.type-spell :is(.fl-inv-desc, .fl-inv-qty) { color: #cdf7e0; } .ui-root .fl-inv.type-spell .fl-inv-qty-value { background: #03301a; border-color: #3ee08f; }\n.ui-root .fl-inv.type-spell.is-active { background: linear-gradient(90deg, #ecfff5 0%, #e1fcee 20%, #c0f3d8 38%, #8de6b8 60%, #55d293 82%, #2fbf78 100%); box-shadow: inset 0 0 20px 2px rgba(30, 150, 90, 0.6); } .ui-root .fl-inv.type-spell.is-active .fl-inv-name { color: #0b7a42; } .ui-root .fl-inv.type-spell.is-active .fl-inv-desc { color: #053a20; } .ui-root .fl-inv.type-spell.is-active .fl-inv-tag { color: #0b7a42; }\n.ui-root .fl-inv.type-cosmetic { border-color: #f39ac0; background: radial-gradient(ellipse 22% 95% at 7% 50%, #000 0%, #000 45%, rgba(0, 0, 0, 0) 100%), radial-gradient(ellipse 40% 120% at 78% 0%, rgba(255, 190, 220, 0.14), rgba(0, 0, 0, 0) 70%), linear-gradient(90deg, #060204 0%, #18070f 14%, #4c1630 34%, #6e2146 58%, #852b57 80%, #923060 100%); box-shadow: inset 0 0 22px 2px rgba(90, 20, 54, 0.9); }\n.ui-root .fl-inv.type-cosmetic .fl-inv-name { color: #ffa8cc; } .ui-root .fl-inv.type-cosmetic .fl-inv-head { background-image: linear-gradient(90deg, #f39ac0 0%, #f39ac0 70%, rgba(0, 0, 0, 0)); }\n.ui-root .fl-inv.type-cosmetic :is(.fl-inv-desc, .fl-inv-qty) { color: #fbdbe9; } .ui-root .fl-inv.type-cosmetic .fl-inv-qty-value { background: #3a0c22; border-color: #f39ac0; }\n.ui-root .fl-inv.type-cosmetic.is-active { background: linear-gradient(90deg, #fff0f6 0%, #fde6f0 20%, #f9cde0 38%, #f2a8c8 60%, #e47eab 82%, #d66395 100%); box-shadow: inset 0 0 20px 2px rgba(170, 60, 110, 0.6); } .ui-root .fl-inv.type-cosmetic.is-active .fl-inv-name { color: #a8306a; } .ui-root .fl-inv.type-cosmetic.is-active .fl-inv-desc { color: #521232; } .ui-root .fl-inv.type-cosmetic.is-active .fl-inv-tag { color: #a8306a; }\n.ui-root .fl-inv.type-furniture { border-color: #c99a6a; background: radial-gradient(ellipse 22% 95% at 7% 50%, #000 0%, #000 45%, rgba(0, 0, 0, 0) 100%), radial-gradient(ellipse 40% 120% at 78% 0%, rgba(255, 215, 170, 0.10), rgba(0, 0, 0, 0) 70%), linear-gradient(90deg, #050302 0%, #140d08 14%, #3a2a1e 34%, #54402e 58%, #66503a 80%, #6e5740 100%); box-shadow: inset 0 0 22px 2px rgba(60, 40, 24, 0.9); }\n.ui-root .fl-inv.type-furniture .fl-inv-name { color: #e2b98e; } .ui-root .fl-inv.type-furniture .fl-inv-head { background-image: linear-gradient(90deg, #c99a6a 0%, #c99a6a 70%, rgba(0, 0, 0, 0)); }\n.ui-root .fl-inv.type-furniture :is(.fl-inv-desc, .fl-inv-qty) { color: #efe2d3; } .ui-root .fl-inv.type-furniture .fl-inv-qty-value { background: #2c2016; border-color: #c99a6a; }\n.ui-root .fl-inv.type-furniture.is-active { background: linear-gradient(90deg, #fbf5ee 0%, #f6ecdf 20%, #ead6bf 38%, #d8b894 60%, #c09670 82%, #ad835e 100%); box-shadow: inset 0 0 20px 2px rgba(120, 85, 55, 0.6); } .ui-root .fl-inv.type-furniture.is-active .fl-inv-name { color: #7a5130; } .ui-root .fl-inv.type-furniture.is-active .fl-inv-desc { color: #3a2414; } .ui-root .fl-inv.type-furniture.is-active .fl-inv-tag { color: #7a5130; }\n",
+    "/* The inventory takes the whole middle area, as classic's and the old list did; the pills size themselves to the width they get\n   (the shelf list is the size container), so a phone in either orientation keeps the icon, text, QTY and diamond inside the capsule. */\n.ui-root .fl-body:has(> .fl-sections) { width: min(980px, 100%); }\n.ui-root .fl-sections, .ui-root .fl-section, .ui-root .fl-inv-list { width: 100%; min-width: 0; align-self: stretch; }\n.ui-root .fl-sections { container-type: inline-size; }\n.ui-root .fl-inv { flex: none; max-width: 100%; }\n@container (max-width: 620px) {\n  .ui-root .fl-inv { min-height: 70px; padding: 10px 54px 10px 26px; border-radius: 36px; }\n  .ui-root .fl-inv-icon { width: 40px; height: 40px; margin-right: 26px; font-size: calc(1.15rem - 2px); } .ui-root .fl-inv-icon::after { right: -13px; }\n  .ui-root .fl-inv-name { font-size: calc(.72rem - 2px); } .ui-root .fl-inv-desc { max-width: none; font-size: calc(.72rem - 2px); }\n  .ui-root .fl-inv-qty { margin-left: 10px; } .ui-root .fl-inv-qty-label { font-size: calc(.62rem - 2px); } .ui-root .fl-inv-qty-value { min-width: 40px; padding: 3px 6px; font-size: calc(.82rem - 2px); }\n  .ui-root .fl-inv-node { right: 6px; } .ui-root .fl-inv-menu { right: 48px; gap: 8px; } .ui-root .fl-inv-action { width: 36px; height: 36px; } .ui-root .fl-inv-caption { font-size: calc(.74rem - 2px); }\n}\n@container (max-width: 400px) {\n  .ui-root .fl-inv { padding-left: 16px; padding-right: 48px; }\n  .ui-root .fl-inv-icon { width: 32px; height: 32px; margin-right: 16px; } .ui-root .fl-inv-icon::after { right: -8px; }\n  .ui-root .fl-inv-qty-label { display: none; } .ui-root .fl-inv-qty { margin-left: 6px; } .ui-root .fl-inv-qty-value { min-width: 30px; }\n  .ui-root .fl-inv-caption { display: none; }\n}\n"
+   ],
    "items": [
     {
-     "id": "panel",
+     "id": "centre",
      "type": "panel",
-     "class": "pm-page-panel",
-     "layout": {
-      "kind": "list",
-      "align": "stretch"
-     },
+     "class": "fl-centre",
      "items": [
       {
-       "id": "title",
+       "id": "inventory_title",
        "type": "label",
-       "class": "pm-title",
-       "text": "Paused"
+       "class": "fl-title",
+       "text": "Inventory"
+      },
+      {
+       "id": "inventory_wallet",
+       "type": "label",
+       "class": "fl-note",
+       "text": "Personics · {player.pp} PP"
       },
       {
        "id": "body",
-       "type": "list",
-       "class": "pm-page-body",
-       "layout": {
-        "kind": "list",
-        "spacing": 10,
-        "align": "stretch"
-       },
+       "type": "panel",
+       "class": "fl-body",
        "items": [
         {
-         "id": "inventory_title",
-         "type": "label",
-         "class": "set-section",
-         "text": "Inventory"
-        },
-        {
-         "id": "inventory_wallet",
-         "type": "label",
-         "class": "set-section",
-         "text": "Personics · {player.pp} PP"
-        },
-        {
-         "id": "inventory_items",
+         "id": "inventory_sections",
          "type": "list",
-         "class": "inv-items",
-         "from": "{player.items}",
-         "empty": "Nothing carried",
+         "class": "fl-sections",
+         "from": "{inventory.sections}",
          "layout": {
           "kind": "list",
-          "spacing": 4,
           "align": "stretch"
          },
          "template": {
-          "type": "button",
-          "class": "inv-item",
-          "text": "{item.icon}  {item.name}{item.count_text}{item.note}",
-          "enabled": "{item.usable}",
-          "active": "{item.equipped}",
-          "on_click": {
-           "event": "use_item",
-           "data": {
-            "id": "{item.id}"
+          "type": "panel",
+          "class": "fl-section",
+          "items": [
+           {
+            "id": "section_title",
+            "type": "label",
+            "class": "fl-section-title",
+            "text": "{item.label} · {item.count}"
+           },
+           {
+            "id": "inventory_items",
+            "type": "list",
+            "class": "fl-inv-list",
+            "from": "{item.items}",
+            "reorder": "pill_node",
+            "on_change": {
+             "event": "inventory_order"
+            },
+            "layout": {
+             "kind": "list",
+             "align": "stretch"
+            },
+            "template": {
+             "type": "panel",
+             "class": "fl-inv type-{item.category}",
+             "active": "{item.equipped}",
+             "focusable": true,
+             "on_click": {
+              "event": "inventory_node",
+              "data": {
+               "id": "{item.id}"
+              }
+             },
+             "animations": {
+              "enter": {
+               "name": "slide_up",
+               "seconds": 0.3,
+               "stagger": 0.03
+              }
+             },
+             "items": [
+              {
+               "id": "pill_icon",
+               "type": "label",
+               "class": "fl-inv-icon",
+               "text": "{item.icon}"
+              },
+              {
+               "id": "pill_body",
+               "type": "panel",
+               "class": "fl-inv-body",
+               "items": [
+                {
+                 "id": "pill_head",
+                 "type": "panel",
+                 "class": "fl-inv-head",
+                 "items": [
+                  {
+                   "id": "pill_name",
+                   "type": "label",
+                   "class": "fl-inv-name",
+                   "text": "{item.name}"
+                  },
+                  {
+                   "id": "pill_tag",
+                   "type": "label",
+                   "class": "fl-inv-tag",
+                   "text": "EQUIPPED",
+                   "visible": "{item.equipped}"
+                  }
+                 ]
+                },
+                {
+                 "id": "pill_desc",
+                 "type": "label",
+                 "class": "fl-inv-desc",
+                 "text": "{item.description}"
+                }
+               ]
+              },
+              {
+               "id": "pill_qty",
+               "type": "panel",
+               "class": "fl-inv-qty",
+               "items": [
+                {
+                 "id": "pill_qty_label",
+                 "type": "label",
+                 "class": "fl-inv-qty-label",
+                 "text": "QTY"
+                },
+                {
+                 "id": "pill_qty_value",
+                 "type": "label",
+                 "class": "fl-inv-qty-value",
+                 "text": "{item.count}"
+                }
+               ]
+              },
+              {
+               "id": "pill_menu",
+               "type": "panel",
+               "class": "fl-inv-menu",
+               "visible": "{item.usable}",
+               "items": [
+                {
+                 "id": "pill_caption",
+                 "type": "label",
+                 "class": "fl-inv-caption",
+                 "text": "{item.action}"
+                },
+                {
+                 "id": "pill_equip",
+                 "type": "button",
+                 "class": "fl-inv-action fl-inv-equip",
+                 "text": "",
+                 "visible": "{item.can_equip}",
+                 "focusable": "{item.open}",
+                 "on_click": {
+                  "event": "use_item",
+                  "data": {
+                   "id": "{item.id}"
+                  }
+                 }
+                },
+                {
+                 "id": "pill_consume",
+                 "type": "button",
+                 "class": "fl-inv-action fl-inv-consume",
+                 "text": "",
+                 "visible": "{item.can_consume}",
+                 "focusable": "{item.open}",
+                 "on_click": {
+                  "event": "use_item",
+                  "data": {
+                   "id": "{item.id}"
+                  }
+                 }
+                }
+               ]
+              },
+              {
+               "id": "pill_node",
+               "type": "button",
+               "class": "fl-inv-node",
+               "text": "",
+               "visible": "{item.usable}",
+               "focusable": false,
+               "active": "{item.open}",
+               "on_click": {
+                "event": "inventory_node",
+                "data": {
+                 "id": "{item.id}"
+                }
+               }
+              }
+             ]
+            }
            }
-          },
-          "animations": {
-           "enter": {
-            "name": "slide_up",
-            "seconds": 0.3,
-            "stagger": 0.03
-           }
-          }
+          ]
          }
+        },
+        {
+         "id": "inventory_none",
+         "type": "label",
+         "class": "fl-empty",
+         "text": "{inventory.empty}",
+         "visible": "{inventory.is_empty}"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "use": "freelancer_menu:sidebar"
+    },
+    {
+     "use": "freelancer_menu:back"
+    },
+    {
+     "id": "inventory_filters",
+     "type": "panel",
+     "class": "fl-sidebar-right",
+     "active": "{menu.filters_open}",
+     "items": [
+      {
+       "id": "filter_header",
+       "type": "panel",
+       "class": "fl-filter-header",
+       "layout": {
+        "kind": "list",
+        "direction": "row",
+        "align": "centre",
+        "spacing": 15
+       },
+       "items": [
+        {
+         "id": "filter_title",
+         "type": "label",
+         "class": "fl-filter-title",
+         "text": "Filter"
+        },
+        {
+         "use": "freelancer_menu:filter_toggle",
+         "active": "{inventory_filter.on}",
+         "on_click": {
+          "event": "inventory_filter_all"
+         },
+         "focusable": true
         }
        ]
       },
       {
-       "id": "back",
-       "type": "button",
-       "class": "set-back",
-       "text": "Back",
-       "on_click": {
-        "back": true
-       }
+       "id": "filter_list",
+       "type": "panel",
+       "class": "fl-filter-list",
+       "items": [
+        {
+         "id": "filter_items",
+         "type": "panel",
+         "class": "fl-filter-item fl-plain",
+         "active": "{inventory_filter.items}",
+         "focusable": true,
+         "on_click": {
+          "event": "inventory_filter",
+          "data": {
+           "id": "items"
+          }
+         },
+         "items": [
+          {
+           "id": "name_items",
+           "type": "label",
+           "class": "fl-name",
+           "text": "Items"
+          }
+         ]
+        },
+        {
+         "id": "filter_collectibles",
+         "type": "panel",
+         "class": "fl-filter-item fl-plain",
+         "active": "{inventory_filter.collectibles}",
+         "focusable": true,
+         "on_click": {
+          "event": "inventory_filter",
+          "data": {
+           "id": "collectibles"
+          }
+         },
+         "items": [
+          {
+           "id": "name_collectibles",
+           "type": "label",
+           "class": "fl-name",
+           "text": "Collectibles"
+          }
+         ]
+        },
+        {
+         "id": "filter_weapons",
+         "type": "panel",
+         "class": "fl-filter-item fl-plain",
+         "active": "{inventory_filter.weapons}",
+         "focusable": true,
+         "on_click": {
+          "event": "inventory_filter",
+          "data": {
+           "id": "weapons"
+          }
+         },
+         "items": [
+          {
+           "id": "name_weapons",
+           "type": "label",
+           "class": "fl-name",
+           "text": "Weapons"
+          }
+         ]
+        },
+        {
+         "id": "filter_pets",
+         "type": "panel",
+         "class": "fl-filter-item fl-plain",
+         "active": "{inventory_filter.pets}",
+         "focusable": true,
+         "on_click": {
+          "event": "inventory_filter",
+          "data": {
+           "id": "pets"
+          }
+         },
+         "items": [
+          {
+           "id": "name_pets",
+           "type": "label",
+           "class": "fl-name",
+           "text": "Pets"
+          }
+         ]
+        },
+        {
+         "id": "filter_mounts",
+         "type": "panel",
+         "class": "fl-filter-item fl-plain",
+         "active": "{inventory_filter.mounts}",
+         "focusable": true,
+         "on_click": {
+          "event": "inventory_filter",
+          "data": {
+           "id": "mounts"
+          }
+         },
+         "items": [
+          {
+           "id": "name_mounts",
+           "type": "label",
+           "class": "fl-name",
+           "text": "Mounts"
+          }
+         ]
+        }
+       ]
       }
      ]
+    },
+    {
+     "use": "freelancer_menu:handle_left"
+    },
+    {
+     "use": "freelancer_menu:handle_right"
     }
    ]
   },
@@ -3775,7 +4049,8 @@
     ".ui-root { --font-script: 'Anthropology', 'Great Vibes', cursive; --font-ui: 'Montserrat', sans-serif; --font-menu: 'Feminine', 'Raleway', 'Montserrat', sans-serif;\n  --font-menu-body: 'Brooklyn', 'Raleway', 'Montserrat', sans-serif; --font-tech: 'Orbitron', sans-serif;\n  --lavender: #cab0fa; --lavender-pale: #f1e8fe; --lilac-grey: #b9aec4; --cream: #f3e4c6; --champagne: #d8c6a2; --gold: #ffc248; }",
     "\n.hud-health { width: 200px; height: 12px; border-radius: 0; background: rgba(30,5,5,.95); color: #8b0000; }\n.hud-health .ui-fill { background: linear-gradient(90deg, #3a0000, #6b0000, #8b0000); box-shadow: inset 0 1px 0 rgba(255,100,100,.15); border-radius: 0; transition: width .2s ease-out; }\n.hud-attunement { width: 200px; height: 12px; border-radius: 0; background: rgba(20,18,12,.95); color: #c8b078; }\n.hud-attunement .ui-fill { background: linear-gradient(90deg, #c8b078, #e8d8b0, #f5ecd8); box-shadow: inset 0 1px 0 rgba(255,255,255,.2); border-radius: 0; transition: width .2s ease-out; }\n.hud-pause { width: 44px; height: 44px; padding: 0 !important; border-radius: 50% !important; display: flex; align-items: center; justify-content: center;\n  background: rgba(20,0,10,.4) !important; border: 1px solid rgba(255,255,255,.2); color: #fff; font-size: calc(1.2rem - 2px); }\n.hud-pause.is-hover { background: rgba(60,10,40,.6) !important; }\n.hud-phone { width: 44px; height: 44px; padding: 0 !important; border-radius: 4px !important; display: flex; align-items: center; justify-content: center; background: rgba(10,8,5,.7) !important;\n  border: 1px solid rgba(218,165,32,.15); color: #daa520; font: 700 calc(1.3rem - 2px) var(--font-tech); transition: transform .12s ease, border-color .25s ease, box-shadow .25s ease; }\n.hud-phone.is-hover { border-color: rgba(255,196,92,.55); box-shadow: 0 0 14px rgba(255,184,72,.35); }\n.hud-phone.is-pressed { transform: scale(.88); }\n.hud-time { font: 500 calc(1.2rem - 2px) var(--font-tech); color: #fff; text-shadow: 0 0 5px #fff; letter-spacing: 2px; }\n.hud-money { font: 400 calc(.9rem - 2px) var(--font-ui); color: #ffd700; text-shadow: 0 0 5px #ffd700; }\n.hud-resonance { font: 600 calc(.62rem - 1px) var(--font-tech); letter-spacing: 2px; color: rgba(184,156,255,.75); }\n.hud-resonance.is-active { color: #d9c8ff; text-shadow: 0 0 6px #b89cff, 0 0 14px rgba(184,156,255,.6); animation: hud-res-glow 1.6s ease-in-out infinite alternate; }\n@keyframes hud-res-glow { from { opacity: .75; } to { opacity: 1; } }\n.hud-location { font: 400 calc(1.3rem - 2px) var(--font-script); color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,.8), 0 0 15px rgba(164,105,255,.3); }\n.hud-effects { pointer-events: none; }\n.ui-root .hud-effect { font: 600 calc(.62rem - 1px) var(--font-tech); letter-spacing: 2px; white-space: nowrap; }\n",
     ".ui-root .amb-hud { max-width: min(62cqw, 360px); padding: 6px 12px 7px; border-radius: 12px; pointer-events: none; background: linear-gradient(180deg, rgba(28, 13, 6, 0.88), rgba(13, 6, 4, 0.88)); border: 1px solid rgba(255, 170, 70, 0.4); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5); }\n.ui-root .amb-hud-top { gap: 6px; }\n.ui-root .amb-hud-icon { font-size: 0.75rem; }\n.ui-root .amb-hud-title { flex: 1 1 auto; font: 700 0.5rem var(--font-ui); letter-spacing: 0.2em; text-transform: uppercase; color: #ffb347; }\n.ui-root .amb-hud-time { font: 700 0.6rem var(--font-ui); color: #ffe2b8; font-variant-numeric: tabular-nums; }\n.ui-root .amb-hud-time.is-active { color: #ff8a7a; }\n.ui-root .amb-hud-step { font: italic 600 0.8rem/1.15 'Cormorant Garamond', Georgia, serif; color: #fbe6c6; }\n.ui-root .amb-hud-text { min-height: 38px; padding: 6px 16px; border-radius: 99px; font: 700 0.58rem var(--font-ui); letter-spacing: 0.08em; color: #2a1206; background: linear-gradient(180deg, #ffc977, #e8912a); border: none; box-shadow: 0 4px 14px rgba(224, 131, 42, 0.45); }\n.ui-root:not([data-ui-top=\"hud\"]) :is(.amb-hud, .amb-hud-text) { display: none; }\n",
-    "/* Dr. Yin's clinic pages (augment_clinic, resonance_tuning): the frame they share */\n.ui-root .yc-page { align-items: center; justify-content: center; padding: max(10px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom)); background: rgba(2, 6, 10, 0.6); }\n.ui-root .yc-frame { width: min(520px, 100%); max-height: 100%; padding: 10px 12px 8px; border-radius: 16px; border: 1px solid rgba(0, 243, 255, 0.4); overflow: hidden;\n  background: radial-gradient(ellipse 80% 40% at 50% 14%, rgba(0, 243, 255, 0.12), transparent 70%), linear-gradient(180deg, rgba(6, 14, 20, 0.96), rgba(3, 6, 10, 0.98)); box-shadow: 0 30px 60px rgba(0, 0, 0, 0.9); }\n.ui-root .yc-head { flex-shrink: 0; padding-bottom: 4px; }\n.ui-root .yc-back { width: 34px; height: 34px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 0.8rem; background: rgba(4, 10, 14, 0.6); color: #bff9ff; border: 1px solid rgba(0, 243, 255, 0.3); }\n.ui-root .yc-title { flex: 1 1 auto; font: 700 1.05rem/1 var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: #7ff8ff; text-shadow: 0 0 12px rgba(0, 243, 255, 0.4); }\n.ui-root .yc-balance { font: 600 0.7rem var(--font-ui); color: var(--gold); }\n.ui-root .yc-sub { flex-shrink: 0; padding: 0 2px 6px; font: 600 0.55rem var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: rgba(191, 249, 255, 0.7); }\n.ui-root .yc-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 2px 6px; scrollbar-width: thin; }"
+    "/* Dr. Yin's clinic pages (augment_clinic, resonance_tuning): the frame they share */\n.ui-root .yc-page { align-items: center; justify-content: center; padding: max(10px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom)); background: rgba(2, 6, 10, 0.6); }\n.ui-root .yc-frame { width: min(520px, 100%); max-height: 100%; padding: 10px 12px 8px; border-radius: 16px; border: 1px solid rgba(0, 243, 255, 0.4); overflow: hidden;\n  background: radial-gradient(ellipse 80% 40% at 50% 14%, rgba(0, 243, 255, 0.12), transparent 70%), linear-gradient(180deg, rgba(6, 14, 20, 0.96), rgba(3, 6, 10, 0.98)); box-shadow: 0 30px 60px rgba(0, 0, 0, 0.9); }\n.ui-root .yc-head { flex-shrink: 0; padding-bottom: 4px; }\n.ui-root .yc-back { width: 34px; height: 34px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 0.8rem; background: rgba(4, 10, 14, 0.6); color: #bff9ff; border: 1px solid rgba(0, 243, 255, 0.3); }\n.ui-root .yc-title { flex: 1 1 auto; font: 700 1.05rem/1 var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: #7ff8ff; text-shadow: 0 0 12px rgba(0, 243, 255, 0.4); }\n.ui-root .yc-balance { font: 600 0.7rem var(--font-ui); color: var(--gold); }\n.ui-root .yc-sub { flex-shrink: 0; padding: 0 2px 6px; font: 600 0.55rem var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: rgba(191, 249, 255, 0.7); }\n.ui-root .yc-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 2px 6px; scrollbar-width: thin; }",
+    "/* The rows of Dr. Yin's pages and the menu's Augments and Skills pages */\n.ui-root :is(.yc-frame, .fl-aug) .aug-row { padding: 8px 10px; background: linear-gradient(90deg, rgba(20,6,26,.6), rgba(20,6,26,.15)); border-left: 2px solid var(--lavender); }\n.ui-root :is(.yc-frame, .fl-aug) .aug-icon { flex: none; width: 34px; text-align: center; font-size: 1.3rem; color: #00f3ff; }\n.ui-root :is(.yc-frame, .fl-aug) .aug-what { flex: 1; min-width: 0; }\n.ui-root :is(.yc-frame, .fl-aug) .aug-slot { font: 600 calc(.55rem - 1px) var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: rgba(185,174,196,.7); }\n.ui-root :is(.yc-frame, .fl-aug) .aug-name { font: 600 .72rem var(--font-ui); letter-spacing: 2px; color: #f2ecfa; }\n.ui-root :is(.yc-frame, .fl-aug) .aug-desc { font: 400 .62rem var(--font-ui); line-height: 1.3; color: rgba(230,223,240,.75); white-space: normal; }\n.ui-root :is(.yc-frame, .fl-aug) .aug-side { flex: none; width: 96px; align-items: stretch; }\n.ui-root :is(.yc-frame, .fl-aug) .aug-price { text-align: center; font: 600 .6rem var(--font-ui); letter-spacing: 1px; color: #e8c27a; }\n.ui-root :is(.yc-frame, .fl-aug) .aug-price.is-active { color: #00f3ff; }\n.ui-root :is(.yc-frame, .fl-aug) .aug-act { min-height: 34px; display: flex; align-items: center; justify-content: center; background: none !important; border: 1px solid rgba(185,174,196,.3); border-radius: 0; font: 600 calc(.62rem - 2px) var(--font-ui); letter-spacing: 2px; color: rgba(230,223,240,.9); }\n.ui-root :is(.yc-frame, .fl-aug) .aug-act.is-active { color: var(--lavender); border-color: rgba(202,176,250,.6); }\n.ui-root :is(.yc-frame, .fl-aug) .aug-act.is-focus { color: #fff; border-color: var(--lavender); }\n.ui-root :is(.yc-frame, .fl-aug) .aug-act:disabled, .ui-root :is(.yc-frame, .fl-aug) .aug-act.is-inactive { opacity: .4; }\n.ui-root :is(.yc-frame, .fl-aug) .aug-empty { padding: 12px; font: 400 .65rem var(--font-ui); color: rgba(230,223,240,.7); white-space: normal; }\n.ui-root .res-frame { width: min(560px, 100%); }\n.ui-root .res-row { border-left-color: var(--accent); }\n.ui-root .res-tree { flex: 1; padding-top: 4px; }\n.ui-root .res-tree-name { font: 700 .72rem var(--font-ui); letter-spacing: 4px; color: var(--accent); text-shadow: 0 0 10px var(--accent); }\n.ui-root .res-tree-blurb { font: italic 400 .62rem var(--font-ui); color: rgba(230,223,240,.65); white-space: normal; }\n.ui-root .res-pips { font-size: .6rem; letter-spacing: 2px; color: rgba(230,223,240,.35); }\n.ui-root .res-pips.is-active { color: var(--accent); }\n.ui-root .res-act { flex: none; width: 74px; }\n.ui-root .res-act.is-active { color: #fff; border-color: var(--accent); box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 40%, transparent); }\n.ui-root .res-meter { flex-shrink: 0; padding: 0 2px 6px; }\n.ui-root .res-level { font: 600 .58rem var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: #d9c8ff; white-space: nowrap; }\n.ui-root .res-bar { flex: 1; height: 6px; background: rgba(40,30,60,.8); color: #b89cff; }\n.ui-root .res-bar .ui-fill { background: linear-gradient(90deg, #6b4fc4, #b89cff); }\n.ui-root .res-points { font: 600 .58rem var(--font-ui); letter-spacing: 1px; color: rgba(230,223,240,.6); white-space: nowrap; }\n.ui-root .res-points.is-active { color: #e8c27a; }\n.ui-root .res-tabs { flex-shrink: 0; padding: 0 2px 6px; }\n.ui-root .res-tab { flex: 1; }\n.ui-root .res-unsettled { font: 600 .58rem var(--font-ui); letter-spacing: 1px; color: rgba(230,223,240,.45); white-space: nowrap; }\n.ui-root .res-unsettled.is-active { color: #d9c8ff; text-shadow: 0 0 8px #b89cff; }\n.ui-root .res-hint { padding: 0 2px 8px; font: italic 400 .62rem var(--font-ui); color: rgba(230,223,240,.6); white-space: normal; }"
    ]
   },
   "phone_carme": {
@@ -4872,9 +5147,6 @@
       }
      ]
     }
-   ],
-   "css": [
-    ".ui-root .yc-frame .aug-row { padding: 8px 10px; background: linear-gradient(90deg, rgba(20,6,26,.6), rgba(20,6,26,.15)); border-left: 2px solid var(--lavender); }\n.ui-root .yc-frame .aug-icon { flex: none; width: 34px; text-align: center; font-size: 1.3rem; color: #00f3ff; }\n.ui-root .yc-frame .aug-what { flex: 1; min-width: 0; }\n.ui-root .yc-frame .aug-slot { font: 600 calc(.55rem - 1px) var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: rgba(185,174,196,.7); }\n.ui-root .yc-frame .aug-name { font: 600 .72rem var(--font-ui); letter-spacing: 2px; color: #f2ecfa; }\n.ui-root .yc-frame .aug-desc { font: 400 .62rem var(--font-ui); line-height: 1.3; color: rgba(230,223,240,.75); white-space: normal; }\n.ui-root .yc-frame .aug-side { flex: none; width: 96px; align-items: stretch; }\n.ui-root .yc-frame .aug-price { text-align: center; font: 600 .6rem var(--font-ui); letter-spacing: 1px; color: #e8c27a; }\n.ui-root .yc-frame .aug-price.is-active { color: #00f3ff; }\n.ui-root .yc-frame .aug-act { min-height: 34px; display: flex; align-items: center; justify-content: center; background: none !important; border: 1px solid rgba(185,174,196,.3); border-radius: 0; font: 600 calc(.62rem - 2px) var(--font-ui); letter-spacing: 2px; color: rgba(230,223,240,.9); }\n.ui-root .yc-frame .aug-act.is-active { color: var(--lavender); border-color: rgba(202,176,250,.6); }\n.ui-root .yc-frame .aug-act.is-focus { color: #fff; border-color: var(--lavender); }\n.ui-root .yc-frame .aug-act:disabled, .ui-root .yc-frame .aug-act.is-inactive { opacity: .4; }\n.ui-root .yc-frame .aug-empty { padding: 12px; font: 400 .65rem var(--font-ui); color: rgba(230,223,240,.7); white-space: normal; }"
    ]
   },
   "pause_augments": {
@@ -4882,55 +5154,41 @@
    "name": "pause.augments",
    "modal": true,
    "controls": "menu",
-   "class": "pm-page",
-   "layout": {
-    "kind": "list",
-    "direction": "row",
-    "justify": "end"
-   },
+   "layer": 3,
+   "class": "fl-page",
    "transition": {
     "in": {
-     "kind": "slide",
-     "from": "right",
-     "seconds": 0.3
+     "kind": "fade",
+     "seconds": 0.26
     },
     "out": {
      "kind": "fade",
-     "seconds": 0.15
+     "seconds": 0.2
     }
    },
    "items": [
     {
-     "id": "panel",
+     "id": "centre",
      "type": "panel",
-     "class": "pm-page-panel",
-     "layout": {
-      "kind": "list",
-      "align": "stretch"
-     },
+     "class": "fl-centre",
      "items": [
       {
        "id": "title",
        "type": "label",
-       "class": "pm-title",
-       "text": "Paused"
+       "class": "fl-title",
+       "text": "Augments"
+      },
+      {
+       "id": "note",
+       "type": "label",
+       "class": "fl-note",
+       "text": "{augments.fitted_text}"
       },
       {
        "id": "body",
-       "type": "list",
-       "class": "pm-page-body",
-       "layout": {
-        "kind": "list",
-        "spacing": 6,
-        "align": "stretch"
-       },
+       "type": "panel",
+       "class": "fl-body fl-aug",
        "items": [
-        {
-         "id": "aug_head",
-         "type": "label",
-         "class": "set-section",
-         "text": "Augments · {augments.fitted_text}"
-        },
         {
          "id": "augs",
          "type": "list",
@@ -4947,21 +5205,18 @@
          }
         }
        ]
-      },
-      {
-       "id": "back",
-       "type": "button",
-       "class": "set-back",
-       "text": "Back",
-       "on_click": {
-        "back": true
-       }
       }
      ]
+    },
+    {
+     "use": "freelancer_menu:sidebar"
+    },
+    {
+     "use": "freelancer_menu:back"
+    },
+    {
+     "use": "freelancer_menu:handle_left"
     }
-   ],
-   "css": [
-    ".ui-root [data-ui=\"pause.augments\"] .aug-row { padding: 8px 10px; background: linear-gradient(90deg, rgba(20,6,26,.6), rgba(20,6,26,.15)); border-left: 2px solid var(--lavender); }\n.ui-root [data-ui=\"pause.augments\"] .aug-icon { flex: none; width: 34px; text-align: center; font-size: 1.3rem; color: #00f3ff; }\n.ui-root [data-ui=\"pause.augments\"] .aug-what { flex: 1; min-width: 0; }\n.ui-root [data-ui=\"pause.augments\"] .aug-slot { font: 600 calc(.55rem - 1px) var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: rgba(185,174,196,.7); }\n.ui-root [data-ui=\"pause.augments\"] .aug-name { font: 600 .72rem var(--font-ui); letter-spacing: 2px; color: #f2ecfa; }\n.ui-root [data-ui=\"pause.augments\"] .aug-desc { font: 400 .62rem var(--font-ui); line-height: 1.3; color: rgba(230,223,240,.75); white-space: normal; }\n.ui-root [data-ui=\"pause.augments\"] .aug-side { flex: none; width: 96px; align-items: stretch; }\n.ui-root [data-ui=\"pause.augments\"] .aug-price { text-align: center; font: 600 .6rem var(--font-ui); letter-spacing: 1px; color: #e8c27a; }\n.ui-root [data-ui=\"pause.augments\"] .aug-price.is-active { color: #00f3ff; }\n.ui-root [data-ui=\"pause.augments\"] .aug-act { min-height: 34px; display: flex; align-items: center; justify-content: center; background: none !important; border: 1px solid rgba(185,174,196,.3); border-radius: 0; font: 600 calc(.62rem - 2px) var(--font-ui); letter-spacing: 2px; color: rgba(230,223,240,.9); }\n.ui-root [data-ui=\"pause.augments\"] .aug-act.is-active { color: var(--lavender); border-color: rgba(202,176,250,.6); }\n.ui-root [data-ui=\"pause.augments\"] .aug-act.is-focus { color: #fff; border-color: var(--lavender); }\n.ui-root [data-ui=\"pause.augments\"] .aug-act:disabled, .ui-root [data-ui=\"pause.augments\"] .aug-act.is-inactive { opacity: .4; }\n.ui-root [data-ui=\"pause.augments\"] .aug-empty { padding: 12px; font: 400 .65rem var(--font-ui); color: rgba(230,223,240,.7); white-space: normal; }"
    ]
   },
   "resonance_row": {
@@ -5059,7 +5314,7 @@
      "id": "act",
      "type": "button",
      "class": "save-delete aug-act res-act",
-     "visible": "{item.node}",
+     "visible": "{item.raisable}",
      "text": "{item.action}",
      "active": "{item.can}",
      "enabled": "{item.can}",
@@ -5217,9 +5472,115 @@
       }
      ]
     }
-   ],
-   "css": [
-    ".ui-root .res-frame { width: min(560px, 100%); }\n.ui-root .res-row { border-left-color: var(--accent); }\n.ui-root .res-tree { flex: 1; padding-top: 4px; }\n.ui-root .res-tree-name { font: 700 .72rem var(--font-ui); letter-spacing: 4px; color: var(--accent); text-shadow: 0 0 10px var(--accent); }\n.ui-root .res-tree-blurb { font: italic 400 .62rem var(--font-ui); color: rgba(230,223,240,.65); white-space: normal; }\n.ui-root .res-pips { font-size: .6rem; letter-spacing: 2px; color: rgba(230,223,240,.35); }\n.ui-root .res-pips.is-active { color: var(--accent); }\n.ui-root .res-act { flex: none; width: 74px; }\n.ui-root .res-act.is-active { color: #fff; border-color: var(--accent); box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 40%, transparent); }\n.ui-root .res-meter { flex-shrink: 0; padding: 0 2px 6px; }\n.ui-root .res-level { font: 600 .58rem var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: #d9c8ff; white-space: nowrap; }\n.ui-root .res-bar { flex: 1; height: 6px; background: rgba(40,30,60,.8); color: #b89cff; }\n.ui-root .res-bar .ui-fill { background: linear-gradient(90deg, #6b4fc4, #b89cff); }\n.ui-root .res-points { font: 600 .58rem var(--font-ui); letter-spacing: 1px; color: rgba(230,223,240,.6); white-space: nowrap; }\n.ui-root .res-points.is-active { color: #e8c27a; }\n.ui-root .res-tabs { flex-shrink: 0; padding: 0 2px 6px; }\n.ui-root .res-tab { flex: 1; }"
+   ]
+  },
+  "pause_skills": {
+   "kind": "screen",
+   "name": "pause.skills",
+   "modal": true,
+   "controls": "menu",
+   "layer": 3,
+   "class": "fl-page",
+   "transition": {
+    "in": {
+     "kind": "fade",
+     "seconds": 0.26
+    },
+    "out": {
+     "kind": "fade",
+     "seconds": 0.2
+    }
+   },
+   "items": [
+    {
+     "id": "centre",
+     "type": "panel",
+     "class": "fl-centre",
+     "items": [
+      {
+       "id": "title",
+       "type": "label",
+       "class": "fl-title",
+       "text": "Skills"
+      },
+      {
+       "id": "note",
+       "type": "label",
+       "class": "fl-note",
+       "text": "Resonance · {resonance.level_text}"
+      },
+      {
+       "id": "body",
+       "type": "panel",
+       "class": "fl-body fl-aug",
+       "items": [
+        {
+         "id": "meter",
+         "type": "panel",
+         "class": "res-meter",
+         "layout": {
+          "kind": "list",
+          "direction": "row",
+          "align": "centre",
+          "spacing": 8
+         },
+         "items": [
+          {
+           "id": "bar",
+           "type": "bar",
+           "class": "res-bar",
+           "value": "{resonance.xp_share}",
+           "max": 1
+          },
+          {
+           "id": "points",
+           "type": "label",
+           "class": "res-points",
+           "text": "{resonance.points_text}",
+           "active": "{resonance.points}"
+          },
+          {
+           "id": "unsettled",
+           "type": "label",
+           "class": "res-unsettled",
+           "text": "{resonance.unsettled} unsettled",
+           "active": "{resonance.has_unsettled}"
+          }
+         ]
+        },
+        {
+         "id": "hint",
+         "type": "label",
+         "class": "res-hint",
+         "text": "Visit Dr. Yin at the clinic to tune. Unsettled Resonance is lost by half if you fall before you get there."
+        },
+        {
+         "id": "nodes",
+         "type": "list",
+         "class": "save-slots",
+         "from": "{resonance.rows}",
+         "layout": {
+          "kind": "list",
+          "spacing": 5,
+          "align": "stretch"
+         },
+         "template": {
+          "use": "resonance_row"
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "use": "freelancer_menu:sidebar"
+    },
+    {
+     "use": "freelancer_menu:back"
+    },
+    {
+     "use": "freelancer_menu:handle_left"
+    }
    ]
   }
  }

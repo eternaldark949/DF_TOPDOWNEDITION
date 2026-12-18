@@ -159,7 +159,9 @@ export function resonance({ engine, entity, player, moves = null, rules = 'reson
         for (const n of t.nodes) rows.push({ id: n.id, header: false, node: true, name: n.name, color: t.color });
     }
     engine.ui?.provide('resonance', () => {
+        const tuning = !!engine.ui.stack?.includes(R.screen);   // (raised only at Dr. Yin's: the menu's Skills page shows them)
         for (const row of rows) {
+            row.raisable = row.node && tuning;
             if (row.header) continue;
             const n = nodes.get(row.id), r = rank(n.id), most = n.ranks.length, ok = canRaise(n.id);
             const locked = state.level < n.unlock_level, closed = n.above && rank(n.above.id) < 1;

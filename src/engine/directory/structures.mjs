@@ -86,6 +86,7 @@ export const STRUCTURES = Object.freeze({
     material: 'How a substance looks and behaves: { fill?, stroke?, line_width?, line_cap?, line_join?, dash?, alpha?, blend?, shadow?, surface?: { friction?, restitution?, hit_sound?, hit_effect?, footstep? }, emits?, reflect?: true | { strength? (0..1), wet?, plane? }, covers?: [weather_cover id] }; fill may be a colour, a gradient or a pattern { type: "pattern", image, repeat? }.',
     film_grain: 'Film grain over the game, under the UI: { amount (opacity, 0 to 1), size (CSS pixels a grain), fps (jumps a second, 0 still) }. Laid with ui.setGrain(filmGrainOf(registry)).',
     font: 'A font the UI\'s screens may name in their CSS: { family, src (a path or URL), weight?, style? }. Loaded with ui.addFonts(fontsOf(registry)).',
+    screen_style: 'CSS every UI screen may use, so screens that share a piece (a part) share its look: { css (text or a list of rules) }. Added with ui.addStyles(screenStylesOf(registry)).',
     screen: 'A UI screen (context) for the Basement UI: { name, items: [{ id, type, text?, value?, position?, style?, states?, animations?, on_click?, ... }], layout?, focus?, transition?, pauses_game?, controls?, modal?, closes_on_back?, open_with?, style?, css?, layer? }. Defined with ui.define(...screensOf(registry)).',
     body: 'A humanoid\'s proportions in px: { shoulder, shoulder_back, deltoid, chest_front, chest, upper_back, back, bust: { x, y, radius, forward?, cleavage? } | null, hip_front, hip_back, hip_width, cleft, leg, thigh, calf, upper_arm, forearm ([near, belly, far] radii), thigh_belly, calf_belly, upper_arm_belly, forearm_belly (0..1), hand, foot (scale) }. Built with new humanoid(physics, { body, build }).',
     body_build: 'Changes a body: { width?, depth?, head? (scale across, front to back, of the head), scale?: { <body number>: factor } }.',
@@ -388,6 +389,13 @@ export function validateFont(resource, where = 'font') {
     if (resource.style !== undefined && !['normal', 'italic', 'oblique'].includes(resource.style)) fail(where, 'style is normal, italic or oblique');
     return resource;
 }
+/** Throws unless `resource` is a screen style: { css } (text, or a list of rules). Returns it. */
+export function validateScreenStyle(resource, where = 'screen_style') {
+    for (const k of Object.keys(resource)) if (!['kind', 'css'].includes(k)) fail(where, `unknown screen_style field ${k}`);
+    const rule = r => typeof r === 'string' && r.length > 0;
+    if (!rule(resource.css) && !(Array.isArray(resource.css) && resource.css.length && resource.css.every(rule))) fail(where, 'a screen style has css: text, or a list of rules');
+    return resource;
+}
 const GARMENT_FIELDS = ['kind', 'slot', 'components', 'values', 'chain', 'cloth', 'hides'];
 const CLOTH_FIELDS = ['name', 'points', 'edges', 'anchors', 'mass', 'radius', 'stiffness', 'damping', 'settle', 'slack', 'wind', 'collide', 'joint', 'wiggle', 'fall'];
 /** Throws unless `garment` is a garment: a slot, its components on rig joints, colour values and an optional chain. Returns it. */
@@ -463,7 +471,7 @@ export function validateBodyBuild(build, where = 'body_build') {
     }
     return build;
 }
-const VALIDATORS = { item: validateItem, status_effect: validateStatusEffect, sound: (r, w) => (readSound(r, w), r), reverb: (r, w) => (readReverb(r, w), r), footsteps: (r, w) => (readFootsteps(r, w), r), body: validateBody, body_build: validateBodyBuild, garment: validateGarment, font: validateFont, film_grain: validateFilmGrain, screen: validateScreen, world_clock: validateWorldClock, world_weather: validateWorldWeather, weather_cover: (r, w) => { try { readWeatherCover(r, w); } catch (error) { fail(w, error.message); } return r; }, drawing: validateDrawing, material: validateMaterial, texture: validateTexture, prop_catalog: validatePropCatalog, skeleton: validateSkeleton, clip_set: validateClipSet, carry: validateCarry, locomotion: validateLocomotion, door_kind: validateDoorKind, effects: validateEffectsPreset, particle_system: validateParticleSystem, map: validateMap };
+const VALIDATORS = { item: validateItem, status_effect: validateStatusEffect, sound: (r, w) => (readSound(r, w), r), reverb: (r, w) => (readReverb(r, w), r), footsteps: (r, w) => (readFootsteps(r, w), r), body: validateBody, body_build: validateBodyBuild, garment: validateGarment, font: validateFont, screen_style: validateScreenStyle, film_grain: validateFilmGrain, screen: validateScreen, world_clock: validateWorldClock, world_weather: validateWorldWeather, weather_cover: (r, w) => { try { readWeatherCover(r, w); } catch (error) { fail(w, error.message); } return r; }, drawing: validateDrawing, material: validateMaterial, texture: validateTexture, prop_catalog: validatePropCatalog, skeleton: validateSkeleton, clip_set: validateClipSet, carry: validateCarry, locomotion: validateLocomotion, door_kind: validateDoorKind, effects: validateEffectsPreset, particle_system: validateParticleSystem, map: validateMap };
 /** Validates every resource of a library whose kind has a structure here; other kinds pass through. Returns the library. */
 export function validateLibrary(library, { skip = null } = {}) {
     for (const [id, resource] of Object.entries(library?.resources ?? {})) if (!skip?.(resource)) VALIDATORS[resource?.kind]?.(resource, `${library.library_id}:${id}`);
@@ -487,6 +495,10 @@ export function filmGrainOf(registry) {
 /** A registry's fonts, ready for ui.addFonts (each without its kind). */
 export function fontsOf(registry) {
     return registry.listResources({ kind: 'font' }).map(id => { const { kind, ...font } = registry.getResource(id); return structuredClone(font); });
+}
+/** A registry's screen styles, ready for ui.addStyles (each without its kind), in the order the registry lists them. */
+export function screenStylesOf(registry) {
+    return registry.listResources({ kind: 'screen_style' }).map(id => { const { kind, ...style } = registry.getResource(id); return structuredClone(style); });
 }
 /** A registry's door kinds by name, ready for the map builder's `door_kinds` option. */
 export function doorKindsOf(registry) {

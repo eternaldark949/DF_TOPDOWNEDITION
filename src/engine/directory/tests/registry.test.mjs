@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { physicsSystem, gameEntity } from '../../basement/physics/index.mjs';
-import { assetLibrary, filmGrainOf, validateLibrary } from '../index.mjs';
+import { assetLibrary, filmGrainOf, screenStylesOf, validateLibrary } from '../index.mjs';
 
 const definition = () => ({ library_id: 'test', resources: { image: { kind: 'image', url: 'hero.png' } }, templates: {
     actor: { kind: 'character', collision_shape: { shape_type: 'circle', radius: 3 }, mass: 10, movement: { max_speed: 60 }, assets: { portrait: 'image' }, data: { health: 100, inventory: [] } },
@@ -79,6 +79,14 @@ test('a library\'s film grain is read for ui.setGrain, checked as a library is, 
     assert.equal(filmGrainOf(library()), null);
     assert.throws(() => validateLibrary({ library_id: 'bad', resources: { grain: { kind: 'film_grain', amount: 2 } } }), /amount/);
     assert.throws(() => validateLibrary({ library_id: 'bad', resources: { grain: { kind: 'film_grain', speed: 2 } } }), /Unknown/);
+});
+
+test('a library\'s screen styles are read for ui.addStyles, in order, and checked as a library is', () => {
+    const looks = new assetLibrary({ libraries: [{ library_id: 'look', resources: { frame: { kind: 'screen_style', css: '.frame {}' }, more: { kind: 'screen_style', css: ['.a {}', '.b {}'] } } }] });
+    assert.deepEqual(screenStylesOf(looks), [{ css: '.frame {}' }, { css: ['.a {}', '.b {}'] }]);
+    assert.deepEqual(screenStylesOf(library()), []);
+    assert.throws(() => validateLibrary({ library_id: 'bad', resources: { s: { kind: 'screen_style', css: [] } } }), /css/);
+    assert.throws(() => validateLibrary({ library_id: 'bad', resources: { s: { kind: 'screen_style', css: '.a {}', name: 'x' } } }), /unknown screen_style field/);
 });
 
 test('a resource extends another, and a part written once is used anywhere with its own fields over it', () => {

@@ -57,3 +57,15 @@ test('a look draws at the entity pose with its materials, and the record refuses
     assert.throws(() => createEngineRegistry({ libraries: [{ library_id: 'bad', resources: { m: { kind: 'material', fill: '#000', glossy: true } } }] }), /unknown field glossy/);
     assert.throws(() => createEngineRegistry({ libraries: [{ library_id: 'bad', resources: { d: { kind: 'drawing', steps: [{ shape: 'star' }] } } }] }), /unknown shape star/);
 });
+test('placing one record many times works it out once: placements share its frozen parts, a look of their own is worked out apart', () => {
+    const source = createEngineRegistry({ libraries: [library] });
+    const a = objectPacket(source, 'toys:lamp', [0, 0], { rotation: 1, data: { n: 1 } }), b = objectPacket(source, 'toys:lamp', [500, 20], { rotation: 2, data: { n: 2 } });
+    assert.equal(a.render_shape, b.render_shape, 'the same reach, worked out once'); assert.ok(Object.isFrozen(a.render_shape), 'what is shared cannot be changed');
+    assert.deepEqual([a.position, a.rotation, a.data.n, b.position, b.rotation, b.data.n], [[0, 0], 1, 1, [500, 20], 2, 2], 'its pose and data are its own');
+    assert.deepEqual(a.data.look.values, { light: '#ffd27f' });
+    const red = objectPacket(source, 'toys:lamp', [0, 0], { look: { values: { light: '#ff0000' } } });
+    assert.notEqual(red.data.look, a.data.look); assert.equal(red.data.look.values.light, '#ff0000', 'a look laid over it is its own');
+    assert.equal(objectPacket(source, 'toys:lamp', [0, 0], { bounds: 'capsule' }).collision_shape.shape_type, 'capsule', 'a field of its own is worked out apart');
+    const p = new physicsSystem({ asset_library: source }), lamp = p.elements.createEntity(a);
+    lamp.set('look', { ...lamp.get('look'), visible: false }); assert.equal(b.data.look.visible, undefined, 'an entity made from it has its own copy');
+});

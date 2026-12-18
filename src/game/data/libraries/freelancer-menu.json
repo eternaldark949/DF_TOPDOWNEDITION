@@ -1,0 +1,227 @@
+{
+ "library_id": "freelancer_menu",
+ "description": "The freelancer menu's frame, after classic's #freelancer-menu: the pieces every page in it shares, as parts, and their look (menu_style). A page carries sidebar, back and handle_left (steady: when one page swaps for another they hold still while the rest fades); a page that filters adds a fl-sidebar-right panel of its own with the filter_toggle part and handle_right. The preview's menu.mjs keeps the small screen's open sidebars (menu.nav_open, menu.filters_open; events menu_nav_toggle, menu_filters_toggle).",
+ "resources": {
+  "menu_style": {
+   "kind": "screen_style",
+   "css": [
+    "/* The freelancer menu's frame (classic's #freelancer-menu): the left sidebar (portrait, nav, Back) and, on the pages that filter,\n   the right Filter sidebar, shared by every page in it (freelancer_menu parts). The pages that show it: pause.map, pause.inventory, pause.team */\n.ui-root { --font-script: 'Anthropology', 'Great Vibes', cursive; --font-ui: 'Montserrat', sans-serif; --font-menu: 'Feminine', 'Raleway', 'Montserrat', sans-serif;\n  --font-menu-body: 'Brooklyn', 'Raleway', 'Montserrat', sans-serif; --lavender: #cab0fa; --lavender-pale: #f1e8fe; --lilac-grey: #b9aec4; --cream: #f3e4c6; --champagne: #d8c6a2; --gold: #ffc248; }",
+    ".ui-root .fl-sidebar-left, .ui-root .fl-sidebar-right { position: absolute; top: 0; height: 100%; z-index: 20; display: flex; flex-direction: column; box-sizing: border-box; transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1); }\n.ui-root .fl-sidebar-left { left: 0; width: clamp(240px, 27.4cqw, 360px); align-items: center; padding: clamp(10px, 8cqh, 64px) 0 max(30px, env(safe-area-inset-bottom)) env(safe-area-inset-left);\n  background: radial-gradient(ellipse 62% 30% at 50% 17%, rgba(122, 8, 72, 0.30), transparent 72%), radial-gradient(ellipse 70% 22% at 50% 92%, rgba(84, 30, 160, 0.20), transparent 75%), linear-gradient(180deg, #070101 0%, #0b0202 55%, #190507 100%); }\n.ui-root .fl-nav { position: relative; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; flex: 1 1 0; min-height: 0; width: 66%; overflow-y: auto; scrollbar-width: none; padding: clamp(6px, 2.4cqh, 20px) 0 0; margin-bottom: calc(clamp(28px, 4.7cqh, 38px) + clamp(30px, 8.4cqh, 64px));\n  border-top: 1px solid transparent; border-image: linear-gradient(90deg, transparent, rgba(236, 226, 246, 0.6) 30%, rgba(236, 226, 246, 0.6) 70%, transparent) 1; }\n.ui-root .fl-nav-item { position: relative; z-index: 0; flex-shrink: 0; width: 100%; min-height: 0; height: clamp(22px, 5.15cqh, 44px); padding: 0; display: flex; align-items: center; justify-content: center; line-height: 1; background: none; border: none;\n  font: 400 clamp(8px, min(1.6cqh, 2.6cqw), 13px) var(--font-menu); letter-spacing: 0.36em; text-indent: 0.36em; text-transform: uppercase; color: #cdc6d2; white-space: nowrap; }\n.ui-root .fl-nav-item:is(.is-focus, .is-hover) { background: none; color: #fff; text-shadow: 0 0 10px rgba(202, 176, 250, 0.6); }\n.ui-root .fl-nav-item.is-inactive { opacity: 0.72; }\n.ui-root .fl-nav-item:is([data-ui=\"pause.map\"] [data-ui-item=\"nav_map\"], [data-ui=\"pause.inventory\"] [data-ui-item=\"nav_inventory\"], [data-ui=\"pause.team\"] [data-ui-item=\"nav_team\"]) { color: #0c0610; font-weight: 700; text-shadow: none; }\n.ui-root .fl-nav-item:is([data-ui=\"pause.map\"] [data-ui-item=\"nav_map\"], [data-ui=\"pause.inventory\"] [data-ui-item=\"nav_inventory\"], [data-ui=\"pause.team\"] [data-ui-item=\"nav_team\"])::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; translate: 0 -50%; height: clamp(18px, 3.7cqh, 28px); z-index: -1; box-shadow: 0 0 16px rgba(236, 206, 170, 0.22);\n  background: linear-gradient(90deg, transparent 0%, rgba(150, 118, 176, 0.75) 16%, #e9e1ee 44%, #f6f2f4 56%, rgba(214, 200, 188, 0.85) 84%, transparent 100%); }\n.ui-root .fl-back { position: absolute; z-index: 22; left: calc(env(safe-area-inset-left) + clamp(240px, 27.4cqw, 360px) * 0.175); width: calc(clamp(240px, 27.4cqw, 360px) * 0.655); bottom: max(clamp(30px, 8.4cqh, 64px), env(safe-area-inset-bottom)); height: clamp(28px, 4.7cqh, 38px);\n  transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1), left 0.4s cubic-bezier(0.22, 1, 0.36, 1), letter-spacing 0.4s ease; min-height: 0; padding: 0; border: 0; border-radius: 24px; background: #cfc5dc; outline: 1.2px dashed rgba(255, 255, 255, 0.85); outline-offset: 1px;\n  box-shadow: 0 0 22px 5px rgba(120, 60, 225, 0.45), 0 6px 46px 12px rgba(80, 25, 200, 0.30); color: #0c0812; font: 700 clamp(8px, 1.45cqh, 12px) var(--font-menu); letter-spacing: 0.42em; white-space: pre; display: flex; align-items: center; justify-content: center; }\n.ui-root .fl-back::after { content: ' (B)'; white-space: pre; }\n.ui-root .fl-back:is(.is-focus, .is-hover) { background: #dad0e8; box-shadow: 0 0 28px 8px rgba(130, 70, 235, 0.5), 0 0 70px 12px rgba(90, 30, 210, 0.32); }\n.ui-root .fl-sidebar-right { right: 0; width: clamp(180px, 19.2cqw, 260px); align-items: center; padding: clamp(12px, 19cqh, 150px) max(12px, env(safe-area-inset-right)) 30px 12px; overflow-y: auto; scrollbar-width: none; background: linear-gradient(180deg, #030100, #060201); }\n.ui-root .fl-filter-header { width: 48%; min-width: 110px; justify-content: center; gap: clamp(6px, 1.6cqh, 12px); margin-bottom: clamp(8px, 2.2cqh, 18px); padding-bottom: clamp(6px, 1.6cqh, 12px); border-bottom: 1px solid transparent;\n  border-image: linear-gradient(90deg, transparent, rgba(236, 226, 214, 0.55) 30%, rgba(236, 226, 214, 0.55) 70%, transparent) 1; }\n.ui-root .fl-filter-title { font: 400 clamp(1.1rem, 4.2cqh, 2.2rem)/1 var(--font-script); color: #fee9be; text-shadow: 0 0 8px rgba(255, 194, 72, 0.25); }\n.ui-root .fl-filter-toggle { position: relative; display: flex; flex-direction: row; align-items: center; gap: clamp(5px, 1.3cqh, 10px); padding: 0 0 0 clamp(7px, 1.8cqh, 14px); min-height: 0; background: none; border: none; font: 400 clamp(6px, 1.1cqh, 9px) var(--font-menu); }\n.ui-root .fl-filter-toggle::before { content: ''; position: absolute; left: 0; top: -6px; bottom: -6px; width: 1px; background: linear-gradient(180deg, rgba(60, 60, 60, 0), #3a3a3a 25%, #3a3a3a 75%, rgba(60, 60, 60, 0)); }\n.ui-root .fl-filter-toggle:is(.is-focus, .is-hover) { background: none; }\n.ui-root .fl-toggle-labels { display: flex; flex-direction: column; align-items: flex-end; gap: clamp(4px, 1.2cqh, 9px); color: #6b4a0c; line-height: 1; }\n.ui-root .fl-filter-toggle.is-active .fl-on, .ui-root .fl-filter-toggle:not(.is-active) .fl-off { color: var(--gold); text-shadow: 0 0 6px rgba(255, 194, 72, 0.4); }\n.ui-root .fl-toggle-track { display: flex; flex-direction: column; align-items: center; gap: 3px; }\n.ui-root .fl-pill { width: clamp(16px, 3.9cqh, 30px); height: clamp(6px, 1.4cqh, 11px); border-radius: 8px; box-sizing: border-box; background: #2a1d05; border: 1px solid transparent; transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease; }\n.ui-root .fl-filter-toggle.is-active .fl-pill-on, .ui-root .fl-filter-toggle:not(.is-active) .fl-pill-off { background: #ffc34b; border-color: #ffac05; box-shadow: 0 0 8px 1px rgba(255, 172, 5, 0.75), 0 0 18px rgba(255, 150, 0, 0.35); }\n.ui-root .fl-pill-dot { width: 3px; height: 3px; border-radius: 50%; background: #ffe7a6; box-shadow: 0 0 4px rgba(255, 194, 72, 0.9); }\n.ui-root .fl-filter-list { display: flex; flex-direction: column; gap: 0; align-items: stretch; align-self: stretch; }\n.ui-root .fl-filter-item { position: relative; z-index: 0; flex-shrink: 0; min-height: 0; height: clamp(20px, 4.6cqh, 36px); padding: 0; display: flex; align-items: center; justify-content: center; line-height: 1; background: none; border: none;\n  font: 400 clamp(7.5px, min(1.6cqh, 2.6cqw), 12.5px) var(--font-menu); letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; color: #ead7a8; text-shadow: 0 0 6px rgba(255, 206, 130, 0.35); text-align: center; }\n.ui-root .fl-filter-item:is(.is-focus, .is-hover) { background: none; color: #fff3dc; }\n/* each row wears its map mark (tools/preview/map.mjs puts the mark's SVG in); a hidden type's icon goes grey */\n.ui-root .fl-filter-item { padding: 0 6% 0 24%; }\n.ui-root .fl-filter-item .fl-name { white-space: normal; line-height: 1.1; text-align: center; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; }  /* a long name wraps to two lines beside its icon (Pawn Shops / Vendors), as classic's did */\n.ui-root .fl-filter-item .fl-mark { position: absolute; left: 4%; top: 50%; translate: 0 -50%; height: 92%; aspect-ratio: 40 / 48; pointer-events: none; transition: filter 0.25s ease, opacity 0.25s ease; }\n.ui-root .fl-filter-item .fl-mark > svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 3px rgba(255, 200, 120, 0.45)); }\n.ui-root .fl-filter-item:not(.is-active) .fl-mark { filter: grayscale(1); opacity: 0.75; }\n.ui-root .fl-filter-item.is-active { color: #17100a; text-shadow: none; }\n.ui-root .fl-filter-item.is-active::before { content: ''; position: absolute; left: 20%; right: 2%; top: 50%; translate: 0 -50%; height: clamp(18px, 3.7cqh, 28px); z-index: -1;\n  background: linear-gradient(90deg, transparent 0%, rgba(120, 104, 76, 0.85) 16%, #e8dcc0 46%, #f1e8d4 54%, rgba(150, 132, 100, 0.85) 84%, transparent 100%); }\n.ui-root .fl-handle { display: none; position: absolute; top: 50%; translate: 0 -50%; z-index: 21; width: 40px; height: 40px; min-height: 0; padding: 0; background: none; border: none; transition: left 0.4s cubic-bezier(0.22, 1, 0.36, 1), right 0.4s cubic-bezier(0.22, 1, 0.36, 1); }\n.ui-root .fl-handle::after { content: ''; position: absolute; inset: 14px; background: #fffdfa; rotate: 45deg; box-shadow: 0 0 10px rgba(255, 194, 72, 0.7), 0 0 24px rgba(202, 176, 250, 0.5); }\n.ui-root .fl-handle-left { left: max(6px, env(safe-area-inset-left)); } .ui-root .fl-handle-right { right: max(6px, env(safe-area-inset-right)); }\n@media (max-width: 700px), (max-height: 450px) {\n  .ui-root .fl-sidebar-left { transform: translateX(-100%); }\n  .ui-root .fl-sidebar-right { transform: translateX(100%); }\n  .ui-root .fl-sidebar-left.is-active, .ui-root .fl-sidebar-right.is-active { transform: none; }\n  .ui-root .fl-handle { display: block; }\n  /* the handle rides the open sidebar's edge, so the diamond that opened it closes it (a tap on the map closes it too) */\n  .ui-root .fl-handle-left.is-active { left: 234px; } .ui-root .fl-handle-right.is-active { right: 174px; }\n  .ui-root .fl-handle.is-active::after { background: #f2ecf4; box-shadow: 0 0 14px rgba(255, 194, 72, 0.9), 0 0 30px rgba(202, 176, 250, 0.7); }\n  /* Back never leaves the screen: a short pill in the corner while the sidebar is away, the sidebar's full width when it's out */\n  .ui-root .fl-back { width: 104px; left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); height: 30px; letter-spacing: 0.24em; font-size: 9px; }\n  .ui-root .fl-back::after { content: none; }\n  .ui-root .fl-sidebar-left.is-active ~ .fl-back { width: 168px; left: 36px; letter-spacing: 0.42em; }\n  .ui-root .fl-nav { margin-bottom: 54px; } .ui-root .fl-nav-item { height: clamp(22px, 5.2cqh, 40px); }\n  @media (max-height: 450px) { .ui-root .fl-sidebar-left { padding-top: 10px; } .ui-root .fl-nav { padding-top: 4px; margin-bottom: 48px; } .ui-root .fl-nav-item { height: 21px; } .ui-root .fl-nav-item:is([data-ui=\"pause.map\"] [data-ui-item=\"nav_map\"], [data-ui=\"pause.inventory\"] [data-ui-item=\"nav_inventory\"], [data-ui=\"pause.team\"] [data-ui-item=\"nav_team\"])::before { height: 18px; } } .ui-root .fl-sidebar-right { padding-top: clamp(12px, 10cqh, 60px); }\n}\n/* Classic's sidebar portrait slot (index.html .sidebar-portrait, after ETERNAL's mock-up): a dark maroon rounded square in a faint plum glow,\n   ringed by the split double-dashed peach rim. It holds a pink mystery person until portraits are decided (ETERNAL, 2026-12-18) */\n.ui-root .fl-portrait { position: relative; flex-shrink: 0; width: clamp(60px, 16.8cqh, 124px); aspect-ratio: 1; margin-bottom: clamp(8px, 3cqh, 26px); border-radius: 40%; background: #120302;\n  box-shadow: 0 0 34px 8px rgba(120, 8, 70, 0.14), 0 0 80px 26px rgba(96, 6, 58, 0.14), 0 0 140px 40px rgba(70, 4, 40, 0.10); overflow: visible; }\n.ui-root .fl-portrait::after { content: ''; position: absolute; inset: -6px; pointer-events: none; background: url(\"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 136 136'><path d='M81.0 1.5 H80.5 A54.0 54.0 0 0 1 134.5 55.5 V80.5 A54.0 54.0 0 0 1 80.5 134.5 H81.0 M55.0 1.5 H55.5 A54.0 54.0 0 0 0 1.5 55.5 V80.5 A54.0 54.0 0 0 0 55.5 134.5 H55.0 M81.0 5.2 H80.5 A50.3 50.3 0 0 1 130.8 55.5 V80.5 A50.3 50.3 0 0 1 80.5 130.8 H81.0 M55.0 5.2 H55.5 A50.3 50.3 0 0 0 5.2 55.5 V80.5 A50.3 50.3 0 0 0 55.5 130.8 H55.0' fill='none' stroke='%23d9a68c' stroke-width='1.2' stroke-dasharray='4.2 2.6'/></svg>\") center / 100% 100% no-repeat; }\n@media (max-height: 450px) { .ui-root .fl-portrait::after { inset: -4px; } }\n/* the placeholder: a pink silhouette with a question mark, cut to the slot's rounded square */\n.ui-root .fl-portrait::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0.92;\n  background: url(\"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='p' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23ff9fd6'/><stop offset='1' stop-color='%23d9488f'/></linearGradient></defs><circle cx='50' cy='39' r='17' fill='url(%23p)'/><path d='M14 100 C14 74 31 62 50 62 C69 62 86 74 86 100 Z' fill='url(%23p)'/><path d='M44.5 33.5 C44.5 29.5 47 27.5 50.5 27.5 C54 27.5 56.5 29.8 56.5 33 C56.5 37.5 51 37.8 51 42.5' fill='none' stroke='%23120302' stroke-width='3.6' stroke-linecap='round'/><circle cx='51' cy='48.5' r='2.3' fill='%23120302'/></svg>\") center bottom / 84% 84% no-repeat; filter: drop-shadow(0 0 10px rgba(255, 110, 190, 0.35)); }",
+    "/* A page in the frame: the dark of the golden map behind it, its own part (.fl-centre) between the sidebars, which fades as the page changes */\n.ui-root .fl-page { padding: 0; display: block; background: radial-gradient(ellipse 55% 45% at 50% 0%, #2a0716, transparent 70%), rgba(5, 1, 3, 0.97); color: #fff1d0; }\n.ui-root .fl-centre { position: absolute; top: 0; bottom: 0; left: calc(env(safe-area-inset-left) + clamp(240px, 27.4cqw, 360px)); right: 0; display: flex; flex-direction: column; align-items: center;\n  padding: clamp(10px, 8cqh, 64px) clamp(16px, 4cqw, 48px) max(24px, env(safe-area-inset-bottom)); min-height: 0; }\n.ui-root .ui-screen:has(> .fl-sidebar-right) > .fl-centre { right: clamp(180px, 19.2cqw, 260px); }\n.ui-root .fl-title { flex: none; font: 400 clamp(1.6rem, 7cqh, 2.8rem)/1.2 var(--font-script); color: #f6efff; padding: 0 0.3em clamp(4px, 1.2cqh, 10px); margin-bottom: clamp(6px, 2cqh, 16px); text-align: center;\n  text-shadow: 0 0 12px rgba(184, 156, 255, 0.95), 0 0 26px rgba(164, 105, 255, 0.55); border-bottom: 1px solid transparent; border-image: linear-gradient(90deg, transparent, rgba(236, 226, 246, 0.6) 30%, rgba(236, 226, 246, 0.6) 70%, transparent) 1; }\n.ui-root .fl-note { flex: none; font: 600 clamp(8px, 1.4cqh, 11px) var(--font-ui); letter-spacing: 4px; color: var(--champagne); text-transform: uppercase; margin-bottom: clamp(6px, 1.6cqh, 14px); }\n.ui-root .fl-body { flex: 0 1 auto; min-height: 0; width: min(560px, 100%); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(200, 180, 220, 0.35) transparent; }\n.ui-root .fl-empty { font: italic 400 clamp(10px, 1.6cqh, 13px) var(--font-ui); letter-spacing: 2px; color: #8a8094; text-align: center; text-transform: uppercase; padding: 18px 0; }\n@media (max-width: 700px), (max-height: 450px) { .ui-root .fl-centre, .ui-root .ui-screen:has(> .fl-sidebar-right) > .fl-centre { left: 0; right: 0; padding-left: max(52px, env(safe-area-inset-left)); padding-right: max(52px, env(safe-area-inset-right)); padding-bottom: calc(max(12px, env(safe-area-inset-bottom)) + 40px); } }\n/* a filter row with no icon (the inventory's) has its words in the middle */\n.ui-root .fl-filter-item.fl-plain { padding: 0 6%; } .ui-root .fl-filter-item.fl-plain.is-active::before { left: 2%; }"
+   ]
+  },
+  "sidebar": {
+   "kind": "part",
+   "id": "fl_left",
+   "type": "panel",
+   "class": "fl-sidebar-left",
+   "active": "{menu.nav_open}",
+   "steady": true,
+   "items": [
+    {
+     "id": "fl_portrait",
+     "type": "panel",
+     "class": "fl-portrait"
+    },
+    {
+     "id": "fl_nav",
+     "type": "panel",
+     "class": "fl-nav",
+     "items": [
+      {
+       "id": "nav_story",
+       "type": "button",
+       "class": "fl-nav-item",
+       "text": "Story/Missions",
+       "enabled": false
+      },
+      {
+       "id": "nav_augments",
+       "type": "button",
+       "class": "fl-nav-item",
+       "text": "Augments",
+       "on_click": [
+        {
+         "back": true
+        },
+        {
+         "open": "pause.augments"
+        }
+       ]
+      },
+      {
+       "id": "nav_character",
+       "type": "button",
+       "class": "fl-nav-item",
+       "text": "Character",
+       "enabled": false
+      },
+      {
+       "id": "nav_team",
+       "type": "button",
+       "class": "fl-nav-item",
+       "text": "Team",
+       "on_click": [
+        {
+         "back": true
+        },
+        {
+         "open": "pause.team"
+        }
+       ]
+      },
+      {
+       "id": "nav_contacts",
+       "type": "button",
+       "class": "fl-nav-item",
+       "text": "Contacts",
+       "enabled": false
+      },
+      {
+       "id": "nav_inventory",
+       "type": "button",
+       "class": "fl-nav-item",
+       "text": "Inventory",
+       "on_click": [
+        {
+         "back": true
+        },
+        {
+         "open": "pause.inventory"
+        }
+       ]
+      },
+      {
+       "id": "nav_map",
+       "type": "button",
+       "class": "fl-nav-item",
+       "text": "Map",
+       "on_click": [
+        {
+         "back": true
+        },
+        {
+         "open": "pause.map"
+        }
+       ]
+      },
+      {
+       "id": "nav_equipped",
+       "type": "button",
+       "class": "fl-nav-item",
+       "text": "Equipped",
+       "enabled": false
+      },
+      {
+       "id": "nav_skills",
+       "type": "button",
+       "class": "fl-nav-item",
+       "text": "Skills",
+       "on_click": [
+        {
+         "back": true
+        },
+        {
+         "open": "pause.skills"
+        }
+       ]
+      },
+      {
+       "id": "nav_collection",
+       "type": "button",
+       "class": "fl-nav-item",
+       "text": "Collection",
+       "enabled": false
+      }
+     ]
+    }
+   ]
+  },
+  "back": {
+   "kind": "part",
+   "id": "back",
+   "type": "button",
+   "class": "fl-back",
+   "text": "◀   BACK",
+   "steady": true,
+   "on_click": {
+    "back": true
+   }
+  },
+  "handle_left": {
+   "kind": "part",
+   "id": "fl_handle_left",
+   "type": "button",
+   "class": "fl-handle fl-handle-left",
+   "text": "",
+   "focusable": false,
+   "steady": true,
+   "on_click": {
+    "event": "menu_nav_toggle"
+   },
+   "active": "{menu.nav_open}"
+  },
+  "handle_right": {
+   "kind": "part",
+   "id": "fl_handle_right",
+   "type": "button",
+   "class": "fl-handle fl-handle-right",
+   "text": "",
+   "focusable": false,
+   "on_click": {
+    "event": "menu_filters_toggle"
+   },
+   "active": "{menu.filters_open}"
+  },
+  "filter_toggle": {
+   "kind": "part",
+   "id": "filter_toggle",
+   "type": "panel",
+   "class": "fl-filter-toggle",
+   "items": [
+    {
+     "id": "filter_labels",
+     "type": "panel",
+     "class": "fl-toggle-labels",
+     "items": [
+      {
+       "id": "filter_on",
+       "type": "label",
+       "class": "fl-on",
+       "text": "ON"
+      },
+      {
+       "id": "filter_off",
+       "type": "label",
+       "class": "fl-off",
+       "text": "OFF"
+      }
+     ]
+    },
+    {
+     "id": "filter_track",
+     "type": "panel",
+     "class": "fl-toggle-track",
+     "items": [
+      {
+       "id": "pill_on",
+       "type": "panel",
+       "class": "fl-pill fl-pill-on"
+      },
+      {
+       "id": "pill_dot",
+       "type": "panel",
+       "class": "fl-pill-dot"
+      },
+      {
+       "id": "pill_off",
+       "type": "panel",
+       "class": "fl-pill fl-pill-off"
+      }
+     ]
+    }
+   ],
+   "focusable": true
+  }
+ }
+}

@@ -122,9 +122,9 @@ export function playerState({ engine, entity, start = 'player:start', money = 'i
     /** What she carries as the inventory page lists it: money first, then the rest in the order picked up. */
     const carried = () => bag.entries().filter(e => e.id !== money).map(({ id, count, item }) => {
         const worn = item.slot && bag.equipped(item.slot) === id;
-        return { id, icon: item.icon, name: item.name, count_text: item.stack === 1 ? '' : ` ×${count}`,
+        return { id, icon: item.icon, name: item.name, category: item.category, description: item.description ?? '', count, count_text: item.stack === 1 ? '' : ` ×${count}`,
             note: worn ? ' · equipped' : item.slot ? ' · equip' : item.status ? ' · use' : '',
-            equipped: !!worn, usable: Boolean(item.slot || item.status) };
+            equipped: !!worn, usable: Boolean(item.slot || item.status), slot_item: Boolean(item.slot) };
     });
     const effects_list = steadyList(), items_list = steadyList();
     ui.provide('player', () => {
