@@ -42,6 +42,8 @@ const kebab = k => k.startsWith('--') ? k : k.replace(/[A-Z]/g, c => '-' + c.toL
 
 export class uiView {
     #panels = new Map();
+    #leaving = new Map();   // the steady roots of screens closed in this call, by id
+    #styles = new Map();   // the shared styles (addStyle), by their CSS
     #document; #handlers; #css = new Map(); #base; #grain = null; #grainStyle = null; #grainTile = null;
     /** `root` is the element to draw in; `handlers` are the system's {hover, press, click, input}. */
     constructor(root, handlers) {
@@ -82,9 +84,18 @@ export class uiView {
         for (const node of screen.roots) el.append(this.#build(screen, node));
         this.root.append(el);
         for (const node of screen.nodes.values()) this.#mountPanel(screen, node);
-        const t = r.transition?.in;
-        if (t && t.kind !== 'none') this.#animate(el, this.#frames(t), t.seconds ?? .25, 0, 'cubic-bezier(.2,.8,.25,1)');
-        let i = 0; for (const node of screen.nodes.values()) this.#enter(node, i++);
+        // A steady root the screen that just closed also had (the same id) is handed over: it shows at once, as it
+        // stood, and only the rest of the screen plays the transition (a sidebar shared by pages holds still).
+        const kept = new Set();
+        for (const node of screen.roots) {
+            const left = node.def.steady && this.#leaving.get(node.id); if (!left) continue;
+            left.style.visibility = 'hidden'; this.#leaving.delete(node.id); kept.add(node);
+            const scrolled = new Map([...left.querySelectorAll('[data-ui-item]')].filter(e => e.scrollTop > 0).map(e => [e.dataset.uiItem, e.scrollTop]));
+            for (const e of node.element.querySelectorAll('[data-ui-item]')) if (scrolled.has(e.dataset.uiItem)) e.scrollTop = scrolled.get(e.dataset.uiItem);
+        }
+        const t = r.transition?.in, root = node => { while (node.parent) node = node.parent; return node; };
+        if (t && t.kind !== 'none') for (const target of kept.size ? screen.roots.filter(n => !kept.has(n)).map(n => n.element) : [el]) this.#animate(target, this.#frames(t), t.seconds ?? .25, 0, 'cubic-bezier(.2,.8,.25,1)');
+        let i = 0; for (const node of screen.nodes.values()) { if (!kept.has(root(node))) this.#enter(node, i); i++; }
     }
     #mountPanel(screen, node) {
         if (!node.def.drag_handle) return;
@@ -102,6 +113,9 @@ export class uiView {
         const el = screen.element; if (!el) return;
         this.#releasePanels(el);
         screen.element = null; el.classList.add('ui-leaving');
+        // Its steady roots wait for the rest of this call: a screen opened in it with the same steady root takes them over.
+        for (const node of screen.roots) if (node.def.steady && node.element) this.#leaving.set(node.id, node.element);
+        if (this.#leaving.size) queueMicrotask(() => this.#leaving.clear());
         const t = screen.record.transition?.out;
         const done = () => el.remove();
         if (t && t.kind !== 'none' && typeof el.animate === 'function') { const a = this.#animate(el, [...this.#frames(t)].reverse(), t.seconds ?? .2, 0, 'ease-in'); a ? a.finished.then(done, done) : done(); }
@@ -188,6 +202,12 @@ export class uiView {
     /** Marks the root with the open screens (data-ui-open="pause pause.settings") and the top one, for CSS that spans screens. */
     syncRoot(names) { const open = names.join(' '), top = names.at(-1) ?? ''; if (this.root.dataset.uiOpen !== open) this.root.dataset.uiOpen = open; if (this.root.dataset.uiTop !== top) this.root.dataset.uiTop = top; }
     /** Loads a font for the page: { family, src, weight?, style? }; resolves true once it can be drawn. */
+    /** CSS every screen may use, added once however often it is asked for. */
+    addStyle(css) {
+        if (this.#styles.has(css)) return;
+        const el = this.#document.createElement('style'); el.dataset.ui = `style-${this.#styles.size}`; el.textContent = css;
+        this.#base.before(el); this.#styles.set(css, el);   // (after every screen's own CSS: a screen outdoes it with a more particular selector)
+    }
     async addFont({ family, src, weight = 'normal', style = 'normal' }) {
         const FontFaceType = this.#document.defaultView?.FontFace; if (!FontFaceType || !this.#document.fonts) return false;
         const face = new FontFaceType(family, `url(${JSON.stringify(src)})`, { weight: String(weight), style });
@@ -255,5 +275,5 @@ export class uiView {
         for (const child of node.children) { const built = this.#build(screen, child); empty ? el.insertBefore(built, empty) : el.append(built); }
         const visit = n => { this.#mountPanel(screen, n); this.#enter(n, n.index); n.children.forEach(visit); }; node.children.forEach(visit);
     }
-    dispose() { this.#releasePanels(this.root); this.setGrain(null); for (const el of [...this.root.children]) if (el.classList?.contains('ui-screen')) el.remove(); this.#base?.remove(); for (const s of this.#css.values()) s.remove(); this.#css.clear(); this.root.classList.remove('ui-root'); }
+    dispose() { this.#releasePanels(this.root); this.setGrain(null); for (const el of [...this.root.children]) if (el.classList?.contains('ui-screen')) el.remove(); this.#base?.remove(); for (const s of [...this.#css.values(), ...this.#styles.values()]) s.remove(); this.#css.clear(); this.#styles.clear(); this.root.classList.remove('ui-root'); }
 }

@@ -111,6 +111,13 @@ export class uiSystem {
     setGrain(grain) { this.#grain = grain === null || grain === false ? null : readGrain(grain); this.#view?.setGrain(this.#grain); return this; }
     /** The film grain set, or null. */
     get grain() { return this.#grain; }
+    /** CSS every screen may use (each { css: text or a list of rules }), so pages that share a piece share its look. Added once each; without a page it does nothing. */
+    addStyles(...styles) {
+        this.#live();
+        for (const s of styles.flat()) if (!s || !(typeof s.css === 'string' && s.css || Array.isArray(s.css) && s.css.length && s.css.every(r => typeof r === 'string' && r))) throw new TypeError('A style is { css: text or a list of rules }');
+        for (const s of styles.flat()) this.#view?.addStyle([s.css].flat().join('\n'));
+        return this;
+    }
     /** Loads fonts for the screens' CSS: each { family, src, weight?, style? }. Without a page it does nothing. Resolves when all can be drawn. */
     async addFonts(...fonts) {
         this.#live();

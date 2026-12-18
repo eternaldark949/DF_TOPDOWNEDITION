@@ -443,14 +443,14 @@ are the source; edit them, not the classic data.
   from its icon and shown as a phone panel beside the phone as NEU.ME is: a gold-accented frame with the map's name, the
   chart opened on her (classic's "You are here"), the pin's detail line, zoom, recentre, pin the centre and clear the pin.
   `map`, the screen `pause.map`, classic's golden map as one of the menu's screens: the chart full-bleed (`map_canvas`)
-  under classic's shared sidebars, framed in the room they leave. The left sidebar is classic's portrait slot
-  (`map_portrait`: the maroon rounded square, its plum glow and split dashed peach rim, holding a placeholder bust until
-  portraits are decided) over the menu's nav. Both sidebars are laid out after ETERNAL's mock-up of the menu (drawn 594 px
+  under classic's shared sidebars (the `sidebar`, `back` and handle parts of `freelancer-menu.json`), framed in the room they leave. The left sidebar is classic's portrait slot
+  (`fl_portrait`: the maroon rounded square, its plum glow and split dashed peach rim, holding a pink mystery-person icon until
+  portraits are decided, as ETERNAL asked) over the menu's nav. Both sidebars are laid out after ETERNAL's mock-up of the menu (drawn 594 px
   tall, so its sizes are kept as shares of the screen's height: the portrait, divider, item rows, pills and Back scale
   with it between a phone's floor and a desktop's ceiling) (classic's
   FREELANCER_NAV_ITEMS: Story/Missions, Augments, Character, Team, Contacts, Inventory, Map, Equipped, Skills, Collection;
-  Map lit as the page here, Inventory swaps the map for `pause.inventory` (back, then open, so Back leaves the menu
-  rather than bouncing between its pages), the rest inactive until built) over the lilac Back pill (`map_back`, its own
+  the page here lit, Team, Inventory and Map swapping one page for another (back, then open, so Back leaves the menu
+  rather than bouncing between its pages), the rest inactive until built) over the lilac Back pill (`back`, its own
   item so it never leaves the screen: a short pill in the corner while the sidebar is away);
   the right is classic's Filter sidebar (its ON/OFF pills, and a row per place type, every one on at first; the UI
   value `map_filter`, its events `map_filter` (`data.id`) and `map_filter_all`). Each type is a `map_mark` resource
@@ -461,12 +461,29 @@ are the source; edit them, not the classic data.
   while that type is hidden, and its name in `name_<filter>`, wrapping to two lines when long. A placed object whose
   data names a mark (`data.map_mark`, a `map_mark` id; the landmarks do) is shown on the chart by that icon while its
   type is on, and a tap on it pins the place by its `data.label` (map-guidance.mjs `marks(map)`). On a small screen (700 px wide or 450 tall) both slide away behind classic's diamond handles
-  (`map_nav_toggle`, `map_filters_toggle`, and `map_chart.nav_open` / `filters_open`); an open sidebar's handle rides
+  (`menu_nav_toggle`, `menu_filters_toggle`, and `menu.nav_open` / `filters_open`, kept by `tools/preview/menu.mjs`); an open sidebar's handle rides
   its edge to close it again, and a tap on the chart closes it before it pins anything. Over the chart, the heading
   ("Map", ◀ the map's name ▶, the pin's line) and Zoom, Current map, Pin center and Clear pin. It reads `map_chart`
   (`title`, `detail`, `can_browse`, `can_clear`) and raises `map_prev`, `map_next`, `map_here`, `map_zoom_in`,
   `map_zoom_out` (one split rounded rectangle, − then +), `map_me` (the round locate button: back to her), `map_pin` and `map_clear`.
   `src/game/mechanics/map-guidance.mjs` keeps what she has charted and her pin.
+- `libraries/freelancer-menu.json` (library `freelancer_menu`): classic's #freelancer-menu frame, which `pause.map`,
+  `pause.inventory` and `pause.team` share. `menu_style` (`kind: screen_style`, added once for every screen with
+  `ui.addStyles`) is its look: the sidebars, nav, portrait, Back pill, handles and filter panel moved out of the map's
+  CSS, the page's middle column between the sidebars (`fl-page`, `fl-centre`, `fl-title`, `fl-note`, `fl-body`), and
+  the lit nav row, one selector naming each page with its own row. Its parts, which a page takes with `use`: `sidebar`
+  (`fl_left`: the portrait and the ten nav rows), `back`, `handle_left` and `handle_right` (the small screen's diamond
+  handles), and `filter_toggle` (the filter's ON/OFF pills, with no bindings: a page gives its own `active` and
+  `on_click`). The sidebar, Back and the left handle are `steady`, so when the nav swaps one page for another they hold
+  still and only the middle fades (each page's `transition` is a fade). A page that filters lists a right panel
+  (`fl-sidebar-right`) of its own rows with `filter_toggle` and `handle_right`; Team has none.
+  `pause.inventory` (in `screens.json`) is the middle's Inventory title, her Personics, and her items from `{inventory.items}`, with
+  classic's Filter: OFF shows everything; ON shows one shelf at a time, each row an `inventory_filter` resource in
+  `items.json` (`shelf_<id>`: `filter`, `label`, `categories`, the item categories it shows: Items for consumables,
+  Collectibles, Weapons, Pets, Mounts). It reads `inventory_filter` (`on`, and each shelf's id) and raises
+  `inventory_filter` (`data.id`) and `inventory_filter_all`; when a shelf is empty it says so ("No Pets owned").
+  `pause.team` is the middle's Team title over the crew rows. `tools/preview/menu.mjs` keeps the shelves and the small
+  screen's open sidebars, which close again when the menu closes.
 - `libraries/traffic.json`: the city's cars, every type extending `car` (the engine's `vehicle` with what all cars share: their
   look's `layer` 1, `lean` 0.6 and `solid_body` true, so the draw order weighs each car as one rigid body of eight-sided outlines, and `vehicle_template` `max_speed` 700 a second (about 50 km/h), so a street's own `speed_limit` and not the engine vehicle's 240 sets how fast traffic drives, and `acceleration` 200 (4 m/s², the engine's 140 left queues at a short green); a change for every car goes there, once), drawn at real size (no `scale`): `sports` (4.30 by 1.88 m, 1.27 m high), `sedan`
   (4.84 by 1.84 m, 1.46 m) and `suv` (4.90 by 1.96 m, 1.74 m): tyres, a body in `$paint` with a raised bonnet and (sports, sedan) boot lid on it,
