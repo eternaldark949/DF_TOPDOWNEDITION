@@ -192,6 +192,7 @@
     "app_maps": "#ffc45c",
     "app_neume": "#ff4fe0",
     "app_carme": "#ffb347",
+    "app_zib": "#ba91ff",
     "app_amber": "#ffb347"
    }
   },
@@ -2124,6 +2125,39 @@
            "type": "label",
            "class": "ph-app-name",
            "text": "Car.ME"
+          }
+         ]
+        },
+        {
+         "id": "app_zib",
+         "type": "panel",
+         "focusable": true,
+         "class": "ph-app",
+         "on_click": {
+          "open": "phone.zib"
+         },
+         "animations": {
+          "enter": {
+           "name": "pop",
+           "seconds": 0.3,
+           "delay": 0.15
+          }
+         },
+         "items": [
+          {
+           "id": "app_zib_icon",
+           "type": "label",
+           "class": "ph-icon",
+           "text": "🚕",
+           "style": {
+            "border-color": "rgba(186, 145, 255, 0.25)"
+           }
+          },
+          {
+           "id": "app_zib_name",
+           "type": "label",
+           "class": "ph-app-name",
+           "text": "Zib"
           }
          ]
         },
@@ -4241,6 +4275,114 @@
     ".ui-root .amb-hud { max-width: min(62cqw, 360px); padding: 6px 12px 7px; border-radius: 12px; pointer-events: none; background: linear-gradient(180deg, rgba(28, 13, 6, 0.88), rgba(13, 6, 4, 0.88)); border: 1px solid rgba(255, 170, 70, 0.4); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5); }\n.ui-root .amb-hud-top { gap: 6px; }\n.ui-root .amb-hud-icon { font-size: 0.75rem; }\n.ui-root .amb-hud-title { flex: 1 1 auto; font: 700 0.5rem var(--font-ui); letter-spacing: 0.2em; text-transform: uppercase; color: #ffb347; }\n.ui-root .amb-hud-time { font: 700 0.6rem var(--font-ui); color: #ffe2b8; font-variant-numeric: tabular-nums; }\n.ui-root .amb-hud-time.is-active { color: #ff8a7a; }\n.ui-root .amb-hud-step { font: italic 600 0.8rem/1.15 'Cormorant Garamond', Georgia, serif; color: #fbe6c6; }\n.ui-root .amb-hud-text { min-height: 38px; padding: 6px 16px; border-radius: 99px; font: 700 0.58rem var(--font-ui); letter-spacing: 0.08em; color: #2a1206; background: linear-gradient(180deg, #ffc977, #e8912a); border: none; box-shadow: 0 4px 14px rgba(224, 131, 42, 0.45); }\n.ui-root:not([data-ui-top=\"hud\"]) :is(.amb-hud, .amb-hud-text) { display: none; }\n",
     "/* Dr. Yin's clinic pages (augment_clinic, resonance_tuning): the frame they share */\n.ui-root .yc-page { align-items: center; justify-content: center; padding: max(10px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom)); background: rgba(2, 6, 10, 0.6); }\n.ui-root .yc-frame { width: min(520px, 100%); max-height: 100%; padding: 10px 12px 8px; border-radius: 16px; border: 1px solid rgba(0, 243, 255, 0.4); overflow: hidden;\n  background: radial-gradient(ellipse 80% 40% at 50% 14%, rgba(0, 243, 255, 0.12), transparent 70%), linear-gradient(180deg, rgba(6, 14, 20, 0.96), rgba(3, 6, 10, 0.98)); box-shadow: 0 30px 60px rgba(0, 0, 0, 0.9); }\n.ui-root .yc-head { flex-shrink: 0; padding-bottom: 4px; }\n.ui-root .yc-back { width: 34px; height: 34px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 0.8rem; background: rgba(4, 10, 14, 0.6); color: #bff9ff; border: 1px solid rgba(0, 243, 255, 0.3); }\n.ui-root .yc-title { flex: 1 1 auto; font: 700 1.05rem/1 var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: #7ff8ff; text-shadow: 0 0 12px rgba(0, 243, 255, 0.4); }\n.ui-root .yc-balance { font: 600 0.7rem var(--font-ui); color: var(--gold); }\n.ui-root .yc-sub { flex-shrink: 0; padding: 0 2px 6px; font: 600 0.55rem var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: rgba(191, 249, 255, 0.7); }\n.ui-root .yc-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 2px 6px; scrollbar-width: thin; }",
     "/* The rows of Dr. Yin's pages and the menu's Augments and Skills pages */\n.ui-root :is(.yc-frame, .fl-aug) .aug-row { padding: 8px 10px; background: linear-gradient(90deg, rgba(20,6,26,.6), rgba(20,6,26,.15)); border-left: 2px solid var(--lavender); }\n.ui-root :is(.yc-frame, .fl-aug) .aug-icon { flex: none; width: 34px; text-align: center; font-size: 1.3rem; color: #00f3ff; }\n.ui-root :is(.yc-frame, .fl-aug) .aug-what { flex: 1; min-width: 0; }\n.ui-root :is(.yc-frame, .fl-aug) .aug-slot { font: 600 calc(.55rem - 1px) var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: rgba(185,174,196,.7); }\n.ui-root :is(.yc-frame, .fl-aug) .aug-name { font: 600 .72rem var(--font-ui); letter-spacing: 2px; color: #f2ecfa; }\n.ui-root :is(.yc-frame, .fl-aug) .aug-desc { font: 400 .62rem var(--font-ui); line-height: 1.3; color: rgba(230,223,240,.75); white-space: normal; }\n.ui-root :is(.yc-frame, .fl-aug) .aug-side { flex: none; width: 96px; align-items: stretch; }\n.ui-root :is(.yc-frame, .fl-aug) .aug-price { text-align: center; font: 600 .6rem var(--font-ui); letter-spacing: 1px; color: #e8c27a; }\n.ui-root :is(.yc-frame, .fl-aug) .aug-price.is-active { color: #00f3ff; }\n.ui-root :is(.yc-frame, .fl-aug) .aug-act { min-height: 34px; display: flex; align-items: center; justify-content: center; background: none !important; border: 1px solid rgba(185,174,196,.3); border-radius: 0; font: 600 calc(.62rem - 2px) var(--font-ui); letter-spacing: 2px; color: rgba(230,223,240,.9); }\n.ui-root :is(.yc-frame, .fl-aug) .aug-act.is-active { color: var(--lavender); border-color: rgba(202,176,250,.6); }\n.ui-root :is(.yc-frame, .fl-aug) .aug-act.is-focus { color: #fff; border-color: var(--lavender); }\n.ui-root :is(.yc-frame, .fl-aug) .aug-act:disabled, .ui-root :is(.yc-frame, .fl-aug) .aug-act.is-inactive { opacity: .4; }\n.ui-root :is(.yc-frame, .fl-aug) .aug-empty { padding: 12px; font: 400 .65rem var(--font-ui); color: rgba(230,223,240,.7); white-space: normal; }\n.ui-root .res-frame { width: min(560px, 100%); }\n.ui-root .res-row { border-left-color: var(--accent); }\n.ui-root .res-tree { flex: 1; padding-top: 4px; }\n.ui-root .res-tree-name { font: 700 .72rem var(--font-ui); letter-spacing: 4px; color: var(--accent); text-shadow: 0 0 10px var(--accent); }\n.ui-root .res-tree-blurb { font: italic 400 .62rem var(--font-ui); color: rgba(230,223,240,.65); white-space: normal; }\n.ui-root .res-pips { font-size: .6rem; letter-spacing: 2px; color: rgba(230,223,240,.35); }\n.ui-root .res-pips.is-active { color: var(--accent); }\n.ui-root .res-act { flex: none; width: 74px; }\n.ui-root .res-act.is-active { color: #fff; border-color: var(--accent); box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 40%, transparent); }\n.ui-root .res-meter { flex-shrink: 0; padding: 0 2px 6px; }\n.ui-root .res-level { font: 600 .58rem var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: #d9c8ff; white-space: nowrap; }\n.ui-root .res-bar { flex: 1; height: 6px; background: rgba(40,30,60,.8); color: #b89cff; }\n.ui-root .res-bar .ui-fill { background: linear-gradient(90deg, #6b4fc4, #b89cff); }\n.ui-root .res-points { font: 600 .58rem var(--font-ui); letter-spacing: 1px; color: rgba(230,223,240,.6); white-space: nowrap; }\n.ui-root .res-points.is-active { color: #e8c27a; }\n.ui-root .res-tabs { flex-shrink: 0; padding: 0 2px 6px; }\n.ui-root .res-tab { flex: 1; }\n.ui-root .res-unsettled { font: 600 .58rem var(--font-ui); letter-spacing: 1px; color: rgba(230,223,240,.45); white-space: nowrap; }\n.ui-root .res-unsettled.is-active { color: #d9c8ff; text-shadow: 0 0 8px #b89cff; }\n.ui-root .res-hint { padding: 0 2px 8px; font: italic 400 .62rem var(--font-ui); color: rgba(230,223,240,.6); white-space: normal; }"
+   ]
+  },
+  "phone_zib": {
+   "kind": "screen",
+   "name": "phone.zib",
+   "modal": true,
+   "controls": "menu",
+   "class": "zb-page",
+   "layer": 2,
+   "transition": {
+    "in": {
+     "kind": "slide",
+     "from": "right",
+     "seconds": 0.3
+    },
+    "out": {
+     "kind": "fade",
+     "seconds": 0.15
+    }
+   },
+   "items": [
+    {
+     "id": "frame",
+     "type": "panel",
+     "class": "ph-frame zb-frame",
+     "layout": {
+      "kind": "list",
+      "align": "stretch"
+     },
+     "items": [
+      {
+       "id": "head",
+       "type": "panel",
+       "class": "cm-head",
+       "layout": {
+        "kind": "list",
+        "direction": "row",
+        "align": "centre",
+        "spacing": 8
+       },
+       "items": [
+        {
+         "id": "back",
+         "type": "button",
+         "class": "cm-back",
+         "text": "◀",
+         "focusable": false,
+         "on_click": {
+          "back": true
+         }
+        },
+        {
+         "id": "title",
+         "type": "label",
+         "class": "cm-title",
+         "text": "Zib   /   AutoDrive"
+        }
+       ]
+      },
+      {
+       "id": "status",
+       "type": "label",
+       "text": "{rides.status}"
+      },
+      {
+       "id": "stops",
+       "type": "list",
+       "visible": "{rides.idle}",
+       "layout": {
+        "kind": "list",
+        "spacing": 5,
+        "align": "stretch"
+       },
+       "template": {
+        "type": "button",
+        "text": "{item.label}",
+        "on_click": {
+         "event": "ride_start",
+         "data": {
+          "id": "{item.id}"
+         }
+        }
+       },
+       "from": "{rides.stops}"
+      },
+      {
+       "id": "skip",
+       "type": "button",
+       "visible": "{rides.passenger}",
+       "text": "Skip ride",
+       "on_click": {
+        "event": "ride_skip"
+       }
+      },
+      {
+       "id": "leave",
+       "type": "button",
+       "visible": "{rides.active}",
+       "text": "{rides.leave}",
+       "on_click": {
+        "event": "ride_end"
+       }
+      }
+     ]
+    }
+   ],
+   "css": [
+    ".ui-root .zb-frame { background: #160f25; color: #f2eaff; padding: 18px; gap: 10px; overflow-y: auto; font-size: 13px; } .ui-root .zb-frame button { background: #392751; color: #fff; border: 1px solid #8458ac; border-radius: 10px; padding: 9px; min-height: 36px; font-size: 13px; } .ui-root .zb-frame button:hover { background: #633d86; }"
    ]
   },
   "phone_carme": {

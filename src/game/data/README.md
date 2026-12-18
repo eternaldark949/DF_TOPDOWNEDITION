@@ -716,3 +716,12 @@ thresholds in ascending order. Health is base plus growth per wave, multiplied b
 `health_factor` once per wave past `scale_after`. Projectile damage gains
 `damage_step` of its base per extra wave. Eligible groups roll one chance in
 `elite_every` starting at `elite_from`. Rewards are paid once after the last death.
+
+### Rides
+
+`rides:zib` selects the city map and its cab agent profile. Each stop has a stable
+`id`, display `label` and sidewalk position `at` in map units. Both AutoDrive
+and Zib look up reachable lanes nearby. The search range is `pickup` and the
+cruising speed is `speed` in units per second. A passenger pays `base` plus
+`rate` per straight-line unit, rounded to whole personics. The phone screen is
+`phone.zib` in screens.json.

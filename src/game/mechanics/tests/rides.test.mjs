@@ -1,0 +1,110 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { gameEngine } from '../../../engine/game-engine.mjs';
+import { gameLevel } from '../../../engine/lobby/runtime/game-level.mjs';
+import { createEngineRegistry } from '../../../engine/directory/index.mjs';
+import { agentSystem } from '../../../engine/basement/agents/index.mjs';
+import { streetNetwork } from '../../../engine/basement/maps/index.mjs';
+import { driving } from '../driving.mjs';
+import { rideService } from '../rides.mjs';
+
+async function city() {
+    const read = name => JSON.parse(readFileSync(new URL('../../data/' + name + '.json', import.meta.url)));
+    const registry = createEngineRegistry({ libraries: ['traffic', 'rides', 'driving', 'sounds'].map(id => read('libraries/' + id)) });
+    const engine = new gameEngine({ asset_library: registry, schedule_frame: null, ui: false });
+    engine.registerLevel('sdc', class extends gameLevel {});
+    await engine.loadLevel('sdc');
+    engine.start();
+    const map = read('maps/sdc').resources.map;
+    engine.active_level.definition = map;
+    engine.active_level.agents = new agentSystem(engine.basement.physics, { network: streetNetwork(map), spawn() {} });
+    const entity = engine.createEntity({ kind: 'character', position: map.spawn, collision_shape: { shape_type: 'circle', radius: 12 } });
+    const drive = driving({ engine, entity });
+    const player = { entity, money: 100, earn(n) { this.money += n; }, spend(n) { this.money -= n; return true; } };
+    const actions = {}, ui = { on(name, fn) { actions[name] = fn; }, setValue() {}, isOpen() { return false; } };
+    const rides = rideService({ engine, drive, player, ui, notify() {} });
+    return { engine, drive, player, rides, actions };
+}
+
+test('Zib finds the inbound lanes to the Scrapyard and settles a skip once', async () => {
+    const { engine, drive, player, rides, actions } = await city();
+    assert.equal(rides.start('scrapyard'), false);
+    assert.equal(player.money, 100);
+    player.money = 2000;
+    assert.equal(rides.start('scrapyard'), true);
+    assert.equal(player.money, 1034);
+    for (let i = 0; i < 150; i++) engine.updateState();
+    assert.ok(rides.progress > 0);
+    actions.ride_skip();
+    actions.ride_skip();
+    assert.equal(player.money, 1034);
+    assert.equal(drive.driving, false);
+    assert.deepEqual(player.entity.position, [30660, 26912.5]);
+});
+
+test('leaving early refunds unused distance and AutoDrive leaves the driver in control', async () => {
+    const { engine, drive, player, rides, actions } = await city();
+    assert.ok(rides.start('silver_queen_door'));
+    for (let i = 0; i < 120; i++) engine.updateState();
+    const paid = Math.round(85 * rides.progress);
+    assert.ok(paid > 0 && paid < 85);
+    drive.exit();
+    assert.equal(player.money, 100 - paid);
+    const car = engine.createEntity({ template: 'traffic:sedan', position: [3075, 1375], rotation: Math.PI / 2 });
+    drive.enter(car);
+    assert.ok(rides.start('scrapyard'));
+    actions.ride_end();
+    assert.equal(drive.car, car);
+    assert.equal(rides.active, false);
+    assert.equal(player.money, 100 - paid);
+});
+
+test('a complete Silver Queen ride arrives without skipping', async () => {
+    const { engine, drive, player, rides } = await city();
+    assert.ok(rides.start('silver_queen_door'));
+    for (let i = 0; i < 60 * 110 && rides.active; i++) {
+        engine.active_level.agents.updateState(1 / 60, { focus: player.entity.position, refill: false });
+        engine.updateState();
+    }
+    assert.equal(drive.driving, false);
+    assert.equal(player.money, 15);
+    assert.deepEqual(player.entity.position, [818.75, 2405.25]);
+});
+
+test('the long trip to the Scrapyard crosses the city under traffic control', async () => {
+    const { engine, player, rides } = await city();
+    player.money = 2000;
+    assert.ok(rides.start('scrapyard'));
+    for (let i = 0; i < 60 * 480 && rides.active; i++) {
+        engine.active_level.agents.updateState(1 / 60, { focus: player.entity.position, refill: false });
+        engine.updateState();
+    }
+    assert.deepEqual(player.entity.position, [30660, 26912.5]);
+    assert.equal(player.money, 1034);
+});
+
+test('a lost route refunds the whole fare and releases the passenger', async () => {
+    const { engine, player, rides, drive } = await city();
+    assert.ok(rides.start('silver_queen_door'));
+    drive.car.motor.stopVehicle();
+    engine.updateState();
+    assert.equal(player.money, 100);
+    assert.equal(rides.active, false);
+    assert.equal(drive.driving, false);
+});
+
+test('AutoDrive parks a personal car on the approach and charges nothing', async () => {
+    const { engine, drive, player, rides } = await city();
+    const car = engine.createEntity({ template: 'traffic:sedan', position: [2925, 1700], rotation: Math.PI / 2 });
+    drive.enter(car);
+    assert.ok(rides.start('silver_queen_door'));
+    for (let i = 0; i < 60 * 110 && rides.active; i++) {
+        engine.active_level.agents.updateState(1 / 60, { focus: player.entity.position, refill: false });
+        engine.updateState();
+    }
+    assert.equal(rides.active, false);
+    assert.equal(drive.car, car);
+    assert.ok(Math.hypot(car.position[0] - 818.75, car.position[1] - 3075) < 80);
+    assert.equal(player.money, 100);
+});

@@ -536,6 +536,26 @@ export class agentSystem {
         return fallback;
     }
     // ---- cars: the trip is a traffic route along the lanes, its stops the lights and crosswalks it meets ----
+    /** A single trip for a caller-owned vehicle. The caller releases it before taking back the controls. */
+    driveRoute(entity, route, { speed = 500, gap = 45 } = {}) {
+        const car = { entity, id: ++this.#serial, speed, profile: { gap } };
+        if (!this.#drivePlan(car, route)) return null;
+        const traffic = this.#physics.traffic;
+        let finished = false;
+        const stop = this.#physics.on('trafficRouteCompleted', ({ route_id }) => {
+            if (route_id === car.route_id) finished = true;
+        });
+        return {
+            state: () => finished ? { finished: true } : traffic.getState(entity),
+            release() {
+                if (!car.route_id) return;
+                stop();
+                if (!entity.destroyed) traffic.removeVehicle(entity);
+                traffic.releaseRoute(car.route_id);
+                car.route_id = null;
+            }
+        };
+    }
     #drivePlan(a, route) {
         const traffic = this.#physics.traffic, points = [], stops = [];
         for (const p of route.points) if (!points.length || dist(points.at(-1), p) > 1e-3) points.push(p);

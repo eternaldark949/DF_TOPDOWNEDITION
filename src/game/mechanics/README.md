@@ -52,3 +52,11 @@ game's data, and nothing in `src/engine/` imports it. See
 check, the player wallet and a notification function. Call `enter(record)` on arrival,
 `update(seconds)` after physics and `enter(null)` to stop. Level departure already
 clears the forces. Enemy spawn options accept `damage_scale` for projectile damage.
+
+### Zib and AutoDrive
+
+Open Zib on foot to select a fare, or in a car near a road to use free AutoDrive.
+The phone can skip a passenger ride, end it early or return control of a personal
+car. Steering also cancels AutoDrive. The service reserves the full fare at
+booking and refunds unused distance on early exit or the full fare if blocked.
+`driving.enter(car, { passenger: true })` seats the player beside the driver.

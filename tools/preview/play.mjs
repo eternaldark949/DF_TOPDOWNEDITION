@@ -1,3 +1,4 @@
+import { rideService } from '../../src/game/mechanics/rides.mjs';
 import { waveEncounter } from '../../src/game/mechanics/waves.mjs';
 // THE ENGINE PREVIEW: explore the native maps, try combat presentation, and search lost property.
 // It is built into one page by tools/build-preview.mjs, which hands it every library as `libraries`.
@@ -272,6 +273,8 @@ export async function bootPreview({ libraries, hud }) {
     globalThis.previewWheels = carWheels({ engine });
     // A crash shakes the view (unless motion is reduced) and buzzes the pad or the phone, as classic's crunch did.
     const crashBuzz = impactHaptics(controls.gamepad);
+    const rides = rideService({ engine, drive, player, notify: words => loot.notify(words) });
+    globalThis.previewRides = rides;
     drive.on('crash', ({ shake }) => { if (!motion.matches) camera.shake({ amplitude: shake, duration: .25 }); crashBuzz(60 + shake * 10, Math.min(1, shake / 12)); });
     ui.on('drive', () => { if (!engine.paused && !busy) drive.driving ? drive.exit() : talkTo() || drive.enter(); });
     engine.registerSystem('preview_weapons', weapons);
@@ -488,7 +491,8 @@ export async function bootPreview({ libraries, hud }) {
                 moves.sprint(false);
                 // At the wheel: a stick points where the car should go; keys are pedals and wheel (driving.mjs).
                 const move = controls.direction('move'), keys = [controls.axis('move_left', 'move_right'), controls.axis('move_up', 'move_down')];
-                drive.drive({ move, analog: !keys[0] && !keys[1], handbrake: controls.active('handbrake') });
+                if (rides.active && (Math.hypot(...move) > .2 || controls.active('handbrake'))) rides.takeWheel();
+                if (!rides.active) drive.drive({ move, analog: !keys[0] && !keys[1], handbrake: controls.active('handbrake') });
                 if (controls.justActivated('exit_car') && !busy) drive.exit();
                 if (controls.justActivated('zoom_in')) setZoom(zoom + 1);
                 if (controls.justActivated('zoom_out')) setZoom(zoom - 1);
