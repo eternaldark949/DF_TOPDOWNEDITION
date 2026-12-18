@@ -730,7 +730,7 @@ test('Grum\'s talk opens his menu, an arena\'s waves start with their readout, a
         await page.waitForFunction(() => window.preview?.running && preview.active_level?.level_id === 'sdc', null, { timeout: 60000 });
         const her = () => page.evaluate(() => [...preview.basement.elements.getEntities({ kind: 'character' })[0].position]);
         // Grum stands by the Scrapyard all day; his talk (scenes:grum_talk) ends on a choice, and Gauntlet opens his menu once it is over
-        assert.ok(await page.evaluate(() => !!previewPeople.find('grum_north')), 'Grum is in the city');
+        await page.waitForFunction(() => !!previewPeople.find('grum_north'), null, { timeout: 10000 });   // (placed on the city's first step)
         await page.evaluate(() => previewScenes.scenes.play('scenes:grum_talk', { data: { with: 'grum_north' } }));
         await page.waitForFunction(() => { previewScenes.tap(); return preview.ui.getValue('scene.choices')?.length === 3; }, null, { polling: 250, timeout: 30000 });
         assert.deepEqual(await page.evaluate(() => preview.ui.getValue('scene.choices').map(c => c.text)), ['Gauntlet', 'Boss replay', 'Leave']);
