@@ -1,6 +1,6 @@
 {
  "library_id": "screens",
- "description": "The game's screens for the engine UI, after the classic look: the main menu, the pause menu and its pages (settings, saved games), the HUD, the phone and its NEU.ME wardrobe, the classic's three fonts and its film grain.",
+ "description": "The game's screens for the engine UI, after the classic look: the main menu, the pause menu and its pages (settings, saved games), the HUD, the phone and its NEU.ME wardrobe, the classic's three fonts and its film grain. `store` is a store's screen (store.mjs, Enni Cole's departments and offers): it extends `car_shop` for its look and classes.",
  "resources": {
   "save_card_label": {
    "kind": "part",
@@ -3388,6 +3388,175 @@
    ],
    "css": [
     ".ui-root .cs-page { align-items: center; justify-content: center; padding: max(10px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom)); background: rgba(5, 2, 10, 0.55); }\n.ui-root .cs-frame { width: min(440px, 100%); max-height: 100%; padding: 10px 12px 8px; border-radius: 16px; border: 1px solid rgba(232, 151, 42, 0.45); overflow: hidden;\n  background: radial-gradient(ellipse 80% 40% at 50% 18%, rgba(232, 151, 42, 0.16), transparent 70%), linear-gradient(180deg, rgba(20, 12, 8, 0.96), rgba(8, 5, 4, 0.98)); box-shadow: 0 30px 60px rgba(0, 0, 0, 0.9); }\n.ui-root .cs-head { flex-shrink: 0; padding-bottom: 6px; }\n.ui-root .cs-back { width: 34px; height: 34px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 0.8rem; background: rgba(10, 6, 4, 0.6); color: var(--champagne); border: 1px solid rgba(216, 198, 162, 0.3); }\n.ui-root .cs-title { flex: 1 1 auto; font: 700 1.05rem/1 var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: #f3b45a; text-shadow: 0 0 12px rgba(232, 151, 42, 0.4); }\n.ui-root .cs-balance { font: 600 0.7rem var(--font-ui); color: var(--gold); }\n.ui-root .cs-stage { flex-shrink: 0; padding: 8px 4px 10px; }\n.ui-root .cs-car-picture { flex-shrink: 0; width: 150px; height: 75px; object-fit: contain; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.6)); }\n.ui-root .cs-about { flex: 1 1 auto; min-width: 0; }\n.ui-root .cs-eyebrow { font: 600 0.45rem var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: #b9a58a; }\n.ui-root .cs-car-name { font: italic 600 1rem/1.1 'Cormorant Garamond', Georgia, serif; color: var(--cream); }\n.ui-root .cs-desc { font: 0.6rem/1.3 var(--font-ui); color: #9e9384; }\n.ui-root .cs-parts { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 2px 6px; scrollbar-width: thin; }\n.ui-root .cs-section { margin-top: 6px; }\n.ui-root .cs-label { font: 700 0.62rem var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: #efe3cf; }\n.ui-root .cs-price { font: 600 0.58rem var(--font-ui); color: #b9a58a; }\n.ui-root .cs-changed { font: 700 0.55rem var(--font-ui); color: var(--gold); }\n.ui-root .cs-swatches { flex-wrap: wrap; padding: 4px 2px; }\n.ui-root .cs-swatch { display: flex; align-items: center; justify-content: center; font: 700 1.1rem var(--font-ui); color: #fff; text-shadow: 0 1px 3px #000; width: 34px; height: 34px; min-width: 34px; padding: 0; border-radius: 8px; border: 2px solid rgba(255, 255, 255, 0.18); }\n.ui-root .cs-swatch.cs-round { border-radius: 50%; }\n.ui-root .cs-swatch[style*='transparent'] { background: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.08) 0 4px, transparent 4px 8px) !important; }\n.ui-root .cs-swatch.is-active { border-color: var(--gold); outline: 2px solid rgba(255, 194, 72, 0.5); outline-offset: 2px; }\n.ui-root .cs-actions { flex-shrink: 0; flex-wrap: wrap; justify-content: center; min-height: 40px; padding: 6px 0 4px; border-top: 1px solid rgba(232, 151, 42, 0.2); }\n.ui-root .cs-apply { display: flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 16px; border-radius: 999px; font: 700 0.62rem var(--font-ui); letter-spacing: 1px; color: #1a0e02; background: linear-gradient(180deg, #f7c06a, #e8972a); border: none; }\n.ui-root .cs-apply.is-inactive { opacity: 0.45; }\n.ui-root .cs-revert { display: flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 14px; border-radius: 999px; font: 600 0.6rem var(--font-ui); color: var(--champagne); background: transparent; border: 1px solid rgba(216, 198, 162, 0.35); }\n.ui-root .cs-hint { font: italic 0.68rem 'Cormorant Garamond', Georgia, serif; color: #b9a58a; }\n.ui-root .cs-close { flex-shrink: 0; min-height: 38px; margin-top: 4px; font: 600 0.6rem var(--font-ui); letter-spacing: 2px; color: #b9a58a; background: transparent; border: none; }\n.ui-root .cs-tabs { flex-shrink: 0; padding: 2px 0 6px; }\n.ui-root .cs-tab { flex: 1; min-height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 999px; font: 700 0.58rem var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: #b9a58a; background: rgba(10, 6, 4, 0.6); border: 1px solid rgba(216, 198, 162, 0.2); }\n.ui-root .cs-tab.is-active { color: #1a0e02; background: linear-gradient(180deg, #f7c06a, #e8972a); border-color: transparent; }\n.ui-root .cs-garage { flex-shrink: 0; flex-wrap: wrap; padding: 2px 0; }\n.ui-root .cs-chip { min-height: 32px; padding: 0 12px; display: flex; align-items: center; border-radius: 999px; font: 600 0.55rem var(--font-ui); letter-spacing: 1px; color: #d8c6a2; background: transparent; border: 1px solid rgba(216, 198, 162, 0.3); }\n.ui-root .cs-chip.is-active { color: #f3b45a; border-color: rgba(243, 180, 90, 0.8); background: rgba(232, 151, 42, 0.12); }\n.ui-root .cs-showroom { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 2px 6px; scrollbar-width: thin; }\n.ui-root .cs-offer { padding: 6px 8px; border-radius: 12px; background: rgba(10, 6, 4, 0.55); border: 1px solid rgba(216, 198, 162, 0.14); }\n.ui-root .cs-offer-picture { flex-shrink: 0; width: 104px; height: 52px; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.6)); }\n.ui-root .cs-offer-about { flex: 1 1 auto; min-width: 0; }\n.ui-root .cs-offer-name { font: italic 600 0.95rem/1.1 'Cormorant Garamond', Georgia, serif; color: var(--cream); }\n.ui-root .cs-buy { flex-shrink: 0; min-height: 36px; min-width: 64px; padding: 0 12px; display: flex; align-items: center; justify-content: center; border-radius: 999px; font: 700 0.55rem var(--font-ui); letter-spacing: 1px; color: #1a0e02; background: linear-gradient(180deg, #f7c06a, #e8972a); border: none; }\n.ui-root .cs-buy.is-inactive { opacity: 0.4; }\n.ui-root .cs-buy.is-active, .ui-root .cs-sell.is-active { color: #1a0e02; background: linear-gradient(180deg, #ffd9a0, #f0a64a); box-shadow: 0 0 12px rgba(243, 180, 90, 0.6); }\n.ui-root .cs-room { flex-shrink: 0; text-align: center; padding: 0 0 4px; }\n@media (max-height: 480px) { .ui-root .cs-frame { width: min(640px, 100%); } .ui-root .cs-stage { padding: 2px 4px 4px; } }\n.ui-root .cp-window { left: calc(50% - 150px); top: 16%; width: 300px; max-width: calc(100% - 16px); padding: 0 0 14px; border-radius: 14px; z-index: 5;\n  background: linear-gradient(180deg, #1b1510, #0f0b08); border: 1.5px solid #8c6b42; color: #efe3cf;\n  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 22px rgba(140, 107, 66, 0.25), 0 24px 50px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(232, 200, 150, 0.12); }\n.ui-root .cp-bar { height: 44px; padding: 0 48px 0 12px; border-bottom: 1px solid rgba(140, 107, 66, 0.45); border-radius: 13px 13px 0 0; background: linear-gradient(180deg, rgba(140, 107, 66, 0.18), rgba(140, 107, 66, 0.04)); }\n.ui-root .cp-grip { width: 14px; height: 14px; background: radial-gradient(circle, #c9a874 1.4px, transparent 1.8px) 0 0 / 5px 5px; opacity: 0.8; }\n.ui-root .cp-title { font: 700 0.62rem var(--font-ui); letter-spacing: 2.5px; text-transform: uppercase; color: #d9b77e; }\n.ui-root .cp-part { font: italic 600 0.95rem 'Cormorant Garamond', Georgia, serif; color: #f3e6cf; }\n.ui-root .cp-x { position: absolute; top: 5px; right: 6px; width: 34px; height: 34px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #c9a874; background: transparent; border: 1px solid rgba(140, 107, 66, 0.5); font-size: 0.8rem; }\n.ui-root .cp-body { padding: 12px 14px 0; }\n.ui-root .cp-shade { position: relative; height: 150px; border-radius: 9px; border: 1px solid rgba(140, 107, 66, 0.55); cursor: crosshair;\n  background: linear-gradient(0deg, #000, transparent), linear-gradient(90deg, #fff, var(--hue)); }\n.ui-root .cp-hue { position: relative; height: 22px; margin-top: 2px; border-radius: 11px; border: 1px solid rgba(140, 107, 66, 0.55); cursor: ew-resize;\n  background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }\n.ui-root .cp-thumb { position: absolute; width: 22px; height: 22px; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; border: 3px solid #f6ead2; box-shadow: 0 0 0 1.5px #000, 0 2px 8px rgba(0, 0, 0, 0.7); }\n.ui-root .cp-hue-thumb { top: 50%; width: 26px; height: 26px; }\n.ui-root .cp-compare { flex-shrink: 0; width: 86px; height: 38px; border-radius: 8px; overflow: hidden; border: 1px solid rgba(140, 107, 66, 0.55); }\n.ui-root .cp-was, .ui-root .cp-now { flex: 1; }\n.ui-root .cp-hex { flex: 1; height: 38px; display: flex; align-items: center; padding: 0 10px; border-radius: 8px; background: #0b0806; border: 1px solid rgba(140, 107, 66, 0.4); font: 600 0.8rem var(--font-ui); letter-spacing: 1.5px; color: #f3e6cf; white-space: pre; }\n.ui-root .cp-recent-label { font: 600 0.5rem var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: #9c8466; }\n.ui-root .cp-recent-dot { width: 28px; height: 28px; min-width: 28px; padding: 0; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.18); }\n.ui-root .cp-use { flex: 1; min-height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 999px; border: none; font: 700 0.62rem var(--font-ui); letter-spacing: 1px; color: #1a0e02;\n  background: linear-gradient(180deg, #e9c98f, #b88a4c); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35); }\n.ui-root .cp-cancel { min-height: 40px; padding: 0 16px; display: flex; align-items: center; border-radius: 999px; background: transparent; font: 600 0.6rem var(--font-ui); color: #d9c3a0; border: 1px solid rgba(140, 107, 66, 0.6); }\n"
+   ]
+  },
+  "store": {
+   "extends": "car_shop",
+   "name": "store",
+   "items": [
+    {
+     "id": "frame",
+     "type": "panel",
+     "class": "cs-frame",
+     "layout": {
+      "kind": "list",
+      "align": "stretch"
+     },
+     "items": [
+      {
+       "id": "head",
+       "type": "panel",
+       "class": "cs-head",
+       "layout": {
+        "kind": "list",
+        "direction": "row",
+        "align": "centre",
+        "spacing": 8
+       },
+       "items": [
+        {
+         "id": "back",
+         "type": "button",
+         "class": "cs-back",
+         "text": "◀",
+         "focusable": false,
+         "on_click": {
+          "back": true
+         }
+        },
+        {
+         "id": "title",
+         "type": "label",
+         "class": "cs-title",
+         "text": "{store.name}"
+        },
+        {
+         "id": "balance",
+         "type": "label",
+         "class": "cs-balance",
+         "text": "{player.pp} PP"
+        }
+       ]
+      },
+      {
+       "id": "departments",
+       "type": "list",
+       "class": "cs-tabs",
+       "layout": {
+        "kind": "list",
+        "direction": "row",
+        "spacing": 6,
+        "align": "stretch"
+       },
+       "from": "{store.departments}",
+       "template": {
+        "type": "button",
+        "class": "cs-tab",
+        "text": "{item.text}",
+        "active": "{item.on}",
+        "on_click": {
+         "event": "store_department",
+         "data": {
+          "id": "{item.id}"
+         }
+        }
+       }
+      },
+      {
+       "id": "hint",
+       "type": "label",
+       "class": "cs-hint",
+       "text": "{store.hint}"
+      },
+      {
+       "id": "offers",
+       "type": "list",
+       "class": "cs-showroom",
+       "layout": {
+        "kind": "list",
+        "spacing": 6,
+        "align": "stretch"
+       },
+       "from": "{store.offers}",
+       "template": {
+        "type": "panel",
+        "class": "cs-offer",
+        "layout": {
+         "kind": "list",
+         "direction": "row",
+         "spacing": 8,
+         "align": "centre"
+        },
+        "items": [
+         {
+          "id": "offer_picture",
+          "type": "image",
+          "class": "cs-offer-picture",
+          "src": "{item.picture}"
+         },
+         {
+          "id": "offer_about",
+          "type": "panel",
+          "class": "cs-offer-about",
+          "layout": {
+           "kind": "list",
+           "spacing": 1
+          },
+          "items": [
+           {
+            "id": "offer_owned",
+            "type": "label",
+            "class": "cs-eyebrow",
+            "text": "{item.owned_text}"
+           },
+           {
+            "id": "offer_name",
+            "type": "label",
+            "class": "cs-offer-name",
+            "text": "{item.name}"
+           },
+           {
+            "id": "offer_price",
+            "type": "label",
+            "class": "cs-price",
+            "text": "{item.price} PP"
+           }
+          ]
+         },
+         {
+          "id": "offer_buy",
+          "type": "button",
+          "class": "cs-buy",
+          "text": "{item.button}",
+          "enabled": "{item.can}",
+          "active": "{item.asking}",
+          "on_click": {
+           "event": "store_buy",
+           "data": {
+            "object": "{item.object}"
+           }
+          },
+          "animations": {
+           "click": {
+            "name": "press",
+            "seconds": 0.15
+           }
+          }
+         }
+        ]
+       }
+      },
+      {
+       "id": "close",
+       "type": "button",
+       "class": "cs-close",
+       "text": "CLOSE  ✕",
+       "on_click": {
+        "back": true
+       }
+      }
+     ]
+    }
    ]
   },
   "hud": {
