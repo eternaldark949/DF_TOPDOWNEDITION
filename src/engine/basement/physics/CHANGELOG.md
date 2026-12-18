@@ -1,5 +1,10 @@
 # Changelog
 
+## Turns cars can follow — 2026-12-18
+- Turns through a junction are now the widest circular arc that meets both lanes (`maps/streets.mjs`), not a tight curve, and a junction's arms end before its crosswalks so the turn starts at the stop line and ends past the far crosswalk (ETERNAL saw cars struggle with sharp turns). City right turns had a tightest bend of about 49 to 64 units across, where a car at full lock needs about 210 to 250; now side streets give about 360 and the boulevards about 275. New settings `turn_step` and `crosswalk_reach`.
+- City run (30 cars, 60 walkers, 2 minutes, seeds 43, 7 and 11): how far a turning car drifts off its line, median 13 to 15 units before, 6 to 8 after, and 90th percentile 27 to 32 before, 16 to 18 after. Trips made rose about 6% (507 to 543, 530 to 558, 525 to 560). Engine time the same (about 9 s for the run, both).
+- Fix: a car whose trip ended at a stop line started its next trip on the turn without the turn's light, so it could go on red. A trip that starts at a turn's line now waits for its light.
+
 ## Turning cars wait only for walkers in their way — 2026-12-18
 - A walkway stop can give `crosses: [from, to]`, the stretch of the crosswalk the car's path and body cover. The car then waits only for those on that stretch or heading into it within 3 seconds, not for anyone anywhere on the crosswalk (ETERNAL saw turning cars wait until the whole crosswalk was clear). Those past the stretch, or walking away from it, no longer hold it. `walkwayBlocked(walkway_id, crosses?)` gives the answer; a stop with no `crosses` waits for the whole crosswalk as before. Walkways' saves are unchanged.
 

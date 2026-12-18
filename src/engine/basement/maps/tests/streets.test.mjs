@@ -69,3 +69,21 @@ test('a light\'s stop bar stands before the crosswalk across its way in, however
         assert.ok(back > h + w, `${s.signal_id}'s bar is ${back} before the middle, the crosswalk starts ${h + w} before it`);
     }
 });
+
+test('a turn is a wide arc a car can follow: it starts at the stop line on its lane\'s heading and takes in the crosswalks', () => {
+    const net = streetNetwork(crossroads), pos = new Map(net.nodes.map(n => [n.node_id, n.position]));
+    const radius = (a, b, c) => { const ab = Math.hypot(b[0] - a[0], b[1] - a[1]), bc = Math.hypot(c[0] - b[0], c[1] - b[1]), ca = Math.hypot(a[0] - c[0], a[1] - c[1]), cross = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])); return cross < 1e-9 ? Infinity : ab * bc * ca / (2 * cross); };
+    const tightest = { right: Infinity, left: Infinity };
+    for (const t of net.lanes.filter(l => l.kind === 'turn' && l.turn !== 'straight')) {
+        const way = [pos.get(t.from), ...t.points, pos.get(t.to)];
+        for (let i = 2; i < way.length; i++) tightest[t.turn] = Math.min(tightest[t.turn], radius(way[i - 2], way[i - 1], way[i]));
+        const into = net.lanes.find(l => l.kind === 'road' && l.to === t.from), come = [pos.get(into.from), pos.get(into.to)];
+        const h = p => Math.atan2(p[1][1] - p[0][1], p[1][0] - p[0][0]), off = Math.abs(Math.atan2(Math.sin(h(come) - h(way)), Math.cos(h(come) - h(way))));
+        assert.ok(off < .2, `${t.lane_id} sets off the way its lane comes in (${off.toFixed(2)} rad off)`);
+    }
+    // the arm ends at its crosswalk (x 410 on the west arm), so a right turn sweeps 70 units round, a left 110 (rounded to whole units)
+    assert.ok(tightest.right > 60, `a right turn is no tighter than its corner allows (${tightest.right.toFixed(0)})`);
+    assert.ok(tightest.left > 95, `nor a left (${tightest.left.toFixed(0)})`);
+    const east = net.lanes.find(l => l.kind === 'road' && l.road === 'EW' && l.to_junction === 'X' && pos.get(l.to)[0] > pos.get(l.from)[0]);
+    assert.equal(pos.get(east.to)[0], 410, 'the west arm ends where its crosswalk begins');
+});

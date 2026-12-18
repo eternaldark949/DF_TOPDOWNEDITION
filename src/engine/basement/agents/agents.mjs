@@ -130,7 +130,7 @@ const halfWidth = shape => {
 export class agentSystem {
     #physics; #net; #spares = []; #lanes = new Map(); #crossing = new Map(); #signals = new Map(); #light = new Map(); #junctions; #junction = new Map(); #spawn; #remove; #placeLook;
     #kerbReach = 0; #carOn = new Map(); #flash = new Map(); #givesWay = new Map(); #want_cars = new Set(); #ways = new Map(); #want_on = new Set(); #want_at = new Set(); #looks_in = 0; #looking = new Set();
-    #walkway = new Map(); #boxes = []; #near = []; #hits = []; #outlines = new WeakMap(); #walker = new WeakMap(); #pool = new Map(); #agents = []; #time = 0; #serial = 0; #rand; #stats = { made: 0, reused: 0, gone: 0, released: 0, trips: 0, diversions: 0, no_route: 0, ms: 0, refill_ms: 0 };
+    #walkway = new Map(); #line = new Map(); #boxes = []; #near = []; #hits = []; #outlines = new WeakMap(); #walker = new WeakMap(); #pool = new Map(); #agents = []; #time = 0; #serial = 0; #rand; #stats = { made: 0, reused: 0, gone: 0, released: 0, trips: 0, diversions: 0, no_route: 0, ms: 0, refill_ms: 0 };
     constructor(physics, { network, profiles = {}, spawn, remove = null, place = null, ...settings } = {}) {
         if (!physics?.navigation?.roads || !physics.traffic) throw new TypeError('agentSystem needs a physicsSystem with navigation and traffic');
         if (!network?.lanes) throw new TypeError('agentSystem needs a street network (streetNetwork)');
@@ -157,6 +157,8 @@ export class agentSystem {
             this.#crossing.set(c.lane_id, { ...c, kerbs });
         }
         for (const c of this.#crossing.values()) if (c.kerbs.length && c.outline?.length > 2) this.#walkway.set(c.walkway_id, c);
+        // Each turn's light, by the turn: a trip that starts on a turn's first stretch (the last one ended at the line) still stops for it.
+        for (const l of network.lanes) for (const st of l.stops ?? []) if (st.signal_id && st.turn) this.#line.set(st.turn, st);
         // Where each kind may appear: lanes along the road (not through a junction), by their profile.
         for (const l of network.lanes) {
             if (l.kind !== 'road' && l.kind !== 'pavement') continue;
@@ -541,6 +543,9 @@ export class agentSystem {
         let total = 0; for (let i = 1; i < points.length; i++) total += dist(points[i], points[i - 1]);
         const along = [0]; for (let i = 1; i < points.length; i++) along.push(along[i - 1] + dist(points[i], points[i - 1]));
         let start = 0;
+        // A trip that starts on a turn at its line (the last one ended there) still waits for the turn's light.
+        const first = route.spans[0], line = first && first.from < 1 ? this.#line.get(first.lane_id) : null;
+        if (line) stops.push({ signal_id: line.signal_id, conflict_id: `${line.turn}:${a.id}`, clearance_distance: line.clearance ?? 20, distance: 0 });
         route.spans.forEach((span, i) => {
             const lane = this.#lanes.get(span.lane_id), next = route.spans[i + 1]?.lane_id;
             for (const s of lane?.stops ?? []) {

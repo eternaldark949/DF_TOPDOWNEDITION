@@ -5,7 +5,8 @@ Cars and people on foot are one thing here: an **agent** on one street network (
 loop each step: sense (its lane ahead, the light it meets, the crosswalk), decide (go, wait, start a new trip) and move.
 
 - A **car** hands its trip to the world's traffic controller (`physics.traffic`) as a route along the lanes. The route's
-  stops are the lights it meets (only the light for the way it turns) and the crosswalks it crosses. The controller makes it
+  stops are the lights it meets (only the light for the way it turns, and the light of the turn it starts on when its
+  trip begins at the line) and the crosswalks it crosses. The controller makes it
   follow the car ahead on its own lanes. At a light it goes in on the green, close behind the car ahead (only one way in
   is green at a time, so cars from it never cross each other), and only when the road past has room and the crosswalk
   just past is clear, so nobody blocks the box. It drives at its profile's `speed`

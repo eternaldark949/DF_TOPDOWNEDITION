@@ -90,16 +90,20 @@ The map system uses the world's one spatial grid and navigation field. It never 
 junctions, crossings, signals}`, ready for `physics.navigation.roads` and the [agents](../agents/README.md).
 
 - **Roads.** Each road is cut into arms by the junctions it passes through (the authored ones, and one where a road's end
-  meets another road). Each arm has a lane per lane each way, driven on the right (`kind: 'road'`).
+  meets another road). An arm ends before the crosswalks across it at a junction (those within `crosswalk_reach` of the
+  junction), so a turn starts at the stop line. Each arm has a lane per lane each way, driven on the right (`kind: 'road'`).
 - **Turns.** Through a junction the lanes join by turns (`kind: 'turn'`, `turn: straight | right | left`, a curve through
-  the junction). Straight on keeps its lane, and a middle lane may also move into the lanes either side. A right turn goes
+  the junction and its crosswalks). A turn is the widest circular arc that meets both lanes, with a straight run first or
+  last where one lane reaches the corner sooner, sampled every `turn_step` radians (at least `turn_samples` points), so a
+  car can follow it; it falls back to a smooth curve where no arc fits. Straight on keeps its lane, and a middle lane may also move into the lanes either side. A right turn goes
   from the kerb lane, a left from the inner lane, and nobody turns back or takes a turn sharper than `sharpest_turn`. Each turn is under its way in's light
   (`signal_id`), and `junctions[].phases` lists the lights in turn round the junction.
 - **On foot.** Pavements run along their length and crosswalks across their road (`kind: 'pavement' | 'crossing'`, two-way,
   profile `foot`). Where one pavement meets another's side, or two cross, it is cut and joined there, and a loose end is
   linked to the nearest end within `join`. Ends at one spot are one node.
 - **Stops.** A car lane's `stops` are its stop line before each turn's light (`{distance, signal_id, turn, clearance}`, set
-  before the crosswalk across it at that junction, however wide) and each crosswalk it crosses (`{distance, walkway_id}`). `crossings`
+  at the arm's end, just before the crosswalk across it at that junction, however wide) and each crosswalk it crosses
+  (`{distance, walkway_id}`), a turn's lane included. `crossings`
   lists each crosswalk's walkway and the lights it waits for: every light of its junction (of the two an arm runs
   between, the nearer: its cars come through that one's lights), and `walks_with`, those of them whose green sends no car
   straight over it and brings none in over it (a car turning onto it gives way to those walking), so people cross with
@@ -112,7 +116,8 @@ junctions, crossings, signals}`, ready for `physics.navigation.roads` and the [a
 
 - **Speeds.** A road's lanes take its `speed_limit` (units a second; `STREETS.speed_limit` when it gives none), a turn the map's `streets.turn_speed` (`STREETS.turn_speed` when it gives none), and straight on through a junction the slower of the two roads. Routes prefer the quicker roads, and the agents' cars keep to each lane's limit.
 
-`STREETS` holds the settings: `lane_width` 60, `speed_limit` 180, `turn_speed` 90, `turn_samples` 6, `straight_angle`
+`STREETS` holds the settings: `lane_width` 60, `speed_limit` 180, `turn_speed` 90, `turn_samples` 6, `turn_step` .15
+(radians between a turn's points), `crosswalk_reach` 40 (a crosswalk this near a junction's cut is taken into the turns), `straight_angle`
 .6, `sharpest_turn` 2.2 (radians: no turn sharper, as a car could not make it inside the junction without swinging into the oncoming lane), `join` 120, `stop_setback` 4, `box_exit` 110 (how far past a junction a car needs room, and the crosswalk clear,
 before it goes in), `bar_back` 8 and `bar_inset` 5 (a stop bar behind its line, and in from the centre line and the
 kerb), `head_at` [6, 22] (a head on from its bar and out past the kerb), `strip_inset` [3, 7] (a walk strip in from a
