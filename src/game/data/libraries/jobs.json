@@ -1,0 +1,47 @@
+{
+  "library_id": "jobs",
+  "description": "Work she is paid for, as data. `amber` is Amber Delivery (classic's story/missions.js deliveries and ui/amber-app.js): Barista Ren hands her a box in person, the drop-off is an apartment door in the city (any building whose template has `data.delivery_door`), a resident steps out to meet her and she walks it over; the pay is by the distance, a tip rides on time against the estimate and the box's condition. After `unlock_after` runs the Amber app opens on her phone: orders near her any time, online pings, and Amber Premium. Read by src/game/mechanics/deliveries.mjs. Distances are metres, times real seconds of play, money PP.",
+  "resources": {
+    "amber": {
+      "kind": "delivery_job",
+      "name": "Amber Delivery",
+      "map": "sdc",
+      "giver": "Barista Ren",
+      "near_metres": 120,
+      "pay": { "base": 70, "per_metre": 0.14, "spread": 25 },
+      "express_pay": 1.5,
+      "eta": { "seconds": 30, "metres_per_second": 6, "express": 0.75 },
+      "tip": { "share": 0.3, "slowest": 0.2, "care_least": 0.25, "spread": 0.15, "premium": 1.5 },
+      "box": { "from_speed": 150, "least": 4, "per_speed": 0.035, "most": 30, "warn_below": 70, "rattle_below": 60 },
+      "meet": { "appear": 900, "approach": 450, "reach": 260, "hand": 80, "hint": 700, "leave_after": 4 },
+      "unlock_after": 5,
+      "orders": 3,
+      "board_seconds": 150,
+      "ping_seconds": [90, 200],
+      "text_seconds": 60,
+      "premium": { "cost": 1200, "orders": 4 },
+      "lines": {
+        "offer": [
+          "Got one going out. Can you run it?",
+          "Order up. Fancy a drive?",
+          "This one smells amazing. Take it for me?",
+          "Someone's hungry across town. You in?"
+        ],
+        "again": [
+          "That was quick! Got another one ready. The courier can meet you wherever you are. Want it?",
+          "People are loving you. Another order just came in. You in?",
+          "Three for three, Stella. One more?",
+          "Rush hour at Cozy. Can you take one more?"
+        ],
+        "app": [
+          "Five runs, Stella. You're officially our favourite driver.",
+          "Amber has a driver app. Orders whenever you want, tips straight to you, the works. I put your name in. Check your phone!"
+        ],
+        "busy": "Finish the one you've got first, love.",
+        "thanks": ["Thank you!", "Oh, that smells amazing.", "Right on time. Thanks!", "You're a lifesaver."],
+        "late": ["Finally. Thanks, I guess.", "Took your time, didn't you?"],
+        "rattle": "Is it... supposed to rattle?"
+      }
+    }
+  }
+}
