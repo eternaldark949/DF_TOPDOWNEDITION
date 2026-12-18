@@ -56,8 +56,10 @@ test('leaving early refunds unused distance and AutoDrive leaves the driver in c
     drive.enter(car);
     assert.ok(rides.start('scrapyard'));
     assert.equal(actions.autodrive().label, 'CANCEL');
+    assert.equal(actions.autodrive().engaged, true);
     actions.auto_drive();
     assert.equal(actions.autodrive().label, 'AUTO DRIVE');
+    assert.equal(actions.autodrive().engaged, false);
     actions.auto_drive();
     assert.equal(actions.opened, 'phone.zib');
     assert.equal(drive.car, car);

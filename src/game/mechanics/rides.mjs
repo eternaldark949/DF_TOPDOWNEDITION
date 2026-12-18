@@ -116,6 +116,7 @@ export function rideService({ engine, drive, player, notify, ui = engine.ui, rec
     ui.on('open', ({ screen: name }) => { if (name === screen) show(); });
     ui.provide('autodrive', () => ({
         visible: !!drive.car && !!here() && !trip?.taxi,
+        engaged: !!trip,
         label: trip ? 'CANCEL' : 'AUTO DRIVE'
     }));
     ui.on('auto_drive', () => {

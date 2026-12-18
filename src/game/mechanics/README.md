@@ -62,3 +62,5 @@ booking and refunds unused distance on early exit or the full fare if blocked.
 `driving.enter(car, { passenger: true })` seats the player beside the driver.
 
 The city HUD shows AUTO DRIVE for drivers. It opens the destination picker directly and switches to CANCEL during AutoDrive. Zib passengers use the phone for ride controls.
+
+On touch screens AutoDrive takes the holster position in the firing paw while driving. The desktop HUD keeps its standalone button. Both read the same autodrive state.
