@@ -10,7 +10,7 @@
 //               dressed from its wardrobe lists, facing its `face` point, each on a move of its own that it changes now
 //               and then; they go when the map is left.
 
-import { humanoid } from '../../engine/penthouse/index.mjs';
+import { makePerson } from './person.mjs';
 
 const number = (value, where, low = 0) => { if (!(Number.isFinite(value) && value >= low)) throw new TypeError(`${where} is a number >= ${low}`); return value; };
 const text = (value, where) => { if (typeof value !== 'string' || !value) throw new TypeError(`${where} is a name`); return value; };
@@ -142,12 +142,13 @@ export function danceFloor({ engine, dances, catalog = 'cosmetics:catalog', rand
         for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [spots[i], spots[j]] = [spots[j], spots[i]]; }
         for (const at of spots.slice(0, F.count)) {
             const toward = F.face ? Math.atan2(F.face[1] - at[1], F.face[0] - at[0]) : random() * Math.PI * 2;
-            const person = new humanoid(physics, { template: F.template, position: at, rotation: toward + (random() - .5) * 1.2, name: 'dancer' });
-            for (const group of F.wardrobe ?? []) {
-                const item = items[pick(group)]; if (!item) continue;
-                for (const { garment, values } of item.wear ?? []) person.wear(garment, { values });
-                if (item.look) person.setLook(item.look);
-            }
+            const person = makePerson(engine, { template: F.template, at, face: toward + (random() - .5) * 1.2, name: 'dancer', dress: body => {
+                for (const group of F.wardrobe ?? []) {
+                    const item = items[pick(group)]; if (!item) continue;
+                    for (const { garment, values } of item.wear ?? []) body.wear(garment, { values });
+                    if (item.look) body.setLook(item.look);
+                }
+            } });
             // off a pole or a neighbour: the grid's nearest clear spot near where it was put
             const free = physics.findNearbyPlacement(person.entity, { near_range: F.spacing, spacing: 6 });
             if (free?.position) person.entity.moveTo(free.position);

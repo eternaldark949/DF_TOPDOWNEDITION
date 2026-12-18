@@ -3,7 +3,8 @@
 // button) brings a ganger in near the walker, every third an elite; B the Gatling Gunner; `?enemies=N` brings N on
 // every map entered.
 import { readComponents } from '../../src/engine/basement/physics/index.mjs';
-import { carrier, humanoid } from '../../src/engine/penthouse/index.mjs';
+import { carrier } from '../../src/engine/penthouse/index.mjs';
+import { makePerson } from '../../src/game/mechanics/person.mjs';
 import { enemyForces } from '../../src/game/mechanics/enemies.mjs';
 import { handlingOf } from './weapons.mjs';
 
@@ -11,7 +12,7 @@ const KIT = 'weapons:carry';
 const TELEGRAPH_LENGTH = 260;   // world units the aim line reaches at its fullest
 const HIT_SOUNDS = { shot: 'sounds:crunch', blunt: 'sounds:crunch', cut: 'sounds:cut' };
 
-export function previewEnemies(engine, registry, { target, look, blocks_sight = null, hazards = null }) {
+export function previewEnemies(engine, registry, { target, blocks_sight = null, hazards = null }) {
     const physics = engine.basement.physics;
     const clips = registry.getResource('wardrobe:preview_combat_clips').clips;
     function makeBody(kind, at, rotation, values, weapon, variant) {
@@ -19,7 +20,7 @@ export function previewEnemies(engine, registry, { target, look, blocks_sight = 
         // warden: twice hers, in its variant's mantle and trim, steel where skin would be: its record's looks)
         if (kind.body === 'drone') return droneBody(kind, at, rotation);
         const guise = variant ? kind.variants?.[variant] ?? null : null;
-        const person = new humanoid(physics, { position: at, rotation, name: 'enemy', look: { ...look, lean: .35, values: { ...look.values, ...(values ?? {}) } } });
+        const person = makePerson(engine, { at, face: rotation, name: 'enemy', record: { values: values ?? {} } });
         if (kind.body_scale) person.entity.scaleTo(kind.body_scale);
         const rig = physics.rigs.getRig(person.entity);
         for (const clip of clips) rig.addClip(clip);

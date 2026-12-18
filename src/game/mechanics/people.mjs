@@ -3,7 +3,8 @@
 // `people` record of placements); a map's named spots are its `<map>:spots` resource, shared with the scenes.
 //
 //   cast      each person: `name`, `colour` (their subtitle's), `temperament` (their resting mood), and their body: `body`,
-//             `build`, `skin`, `wear` (wardrobe garments with their values). A crew member's record says `crew: <id>` and
+//             `build`, `skin`, `values` (look colours), `wear` (wardrobe garments with their values); its body is made by
+//             person.mjs's `makePerson`, as everyone's is. The settings' `player` names her record. A crew member's record says `crew: <id>` and
 //             its body comes from the crew's record (`crew:crew`), so a look is kept in one place.
 //   actors    everyone on the current map is an actor a scene (or anything else) can drive: `goTo(place, {run, face})`
 //             returns a task (`state` moving, arrived or blocked; `done()` a promise of the state it ends in), `face`,
@@ -34,7 +35,7 @@
 //             grid; `talk(actor)` says `talk` (`{actor}`), which the scenes hear to start a conversation. One whose cast
 //             record `opens` a screen (Torque: `car_shop`, his shop) has it opened by whoever hears `talk` (the game's boot).
 
-import { humanoid } from '../../engine/penthouse/index.mjs';
+import { castRecord, makePerson } from './person.mjs';
 import { readTimeOfDay } from '../../engine/basement/timers/index.mjs';
 
 const isPoint = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
@@ -54,6 +55,7 @@ export function readCast(record, { moods = null, where = 'cast' } = {}) {
         if (p.crew !== undefined) { text(p.crew, `${at}.crew`); continue; }
         if (p.wear !== undefined && (!Array.isArray(p.wear) || p.wear.some(w => typeof w?.garment !== 'string'))) throw new TypeError(`${at}.wear is a list of garments`);
         if (p.skin !== undefined) colour(p.skin, `${at}.skin`);
+        if (p.values !== undefined) { if (!p.values || typeof p.values !== 'object' || Array.isArray(p.values)) throw new TypeError(`${at}.values names look colours`); for (const [k, v] of Object.entries(p.values)) colour(v, `${at}.values.${k}`); }
         for (const key of ['body', 'build']) if (p[key] !== undefined) text(p[key], `${at}.${key}`);
         if (p.talk !== undefined && typeof p.talk !== 'boolean') throw new TypeError(`${at}.talk is true or false`);
         if (p.opens !== undefined) { text(p.opens, `${at}.opens`); if (!p.talk) throw new TypeError(`${at}.opens a screen when talked to, so talks (talk: true)`); }
@@ -148,6 +150,7 @@ export function readPeopleSettings(record, where = 'settings') {
     if (!record || record.kind !== 'people_settings') throw new TypeError(`${where} is not a people_settings record`);
     for (const key of ['drift', 'settle', 'retry', 'walk', 'run', 'arrive', 'turn_speed', 'stuck', 'talk_reach']) number(record[key], `${where}.${key}`);
     text(record.template, `${where}.template`);
+    if (record.player !== undefined) text(record.player, `${where}.player`);
     if (record.extra_pose_picture !== undefined) {
         const pp = record.extra_pose_picture;
         if (!pp || typeof pp !== 'object' || Array.isArray(pp) || Object.keys(pp).some(k => !['radius', 'near', 'zoom', 'rate'].includes(k))) throw new TypeError(`${where}.extra_pose_picture is {radius, near, zoom, rate}`);
@@ -206,8 +209,6 @@ export function people({ engine, dances = null, emotes = 'emotes:emotes', emote_
     for (const e of emoteById.values()) if (!e.duration) throw new TypeError(`Emote ${e.id} plays ${e.clip}, which ${emote_clips} lacks`);
     const taught = new WeakSet();
     const teach = body => { if (taught.has(body)) return; taught.add(body); const known = new Set(body.rig.getSnapshot().clips.map(c => c.clip_id)); for (const c of emoteClips) if (!known.has(c.clip_id)) body.rig.addClip(c); };
-    const crewRecord = () => assets.listResources({ kind: 'crew' }).includes(crew) ? assets.getResource(crew) : null;
-    const base = assets.resolveTemplate('engine:humanoid').look;
     const listeners = new Map(), emit = (event, packet) => { for (const fn of [...(listeners.get(event) ?? [])]) fn(packet); };
     const on = (map, event, fn) => { if (!map.has(event)) map.set(event, new Set()); map.get(event).add(fn); return () => map.get(event).delete(fn); };
     const cast = new Map();      // id → actor, on this map
@@ -216,21 +217,11 @@ export function people({ engine, dances = null, emotes = 'emotes:emotes', emote_
     let next_extra = 1;
     let level = null, pending = null, placements = null, spotsOf = null, clock = 0, rosterIn = 0;
 
-    /** Who `id` is and how they look: their cast record, with a crew member's body from the crew's record. */
-    function lookOf(id) {
-        const R = C.people[id]; if (!R) throw new TypeError(`No one in the cast is ${id}`);
-        if (!R.crew) return R;
-        const M = crewRecord()?.members?.[R.crew]; if (!M) throw new TypeError(`${id} is crew member ${R.crew}, whom ${crew} lacks`);
-        return { ...R, build: M.build ? 'engine:' + M.build : undefined, skin: M.skin, wear: M.wear ?? [] };
-    }
-
     /** An actor: one of the cast (`id`), or an extra (no cast record: `extra` gives its name and `dress(body)`). */
     function makeActor(id, at, face, extra = null) {
-        const R = extra ? { name: extra.name ?? 'Someone', temperament: 'neutral', extra: true } : lookOf(id);
-        const body = new humanoid(physics, { template: S.template, position: at, rotation: face, name: R.name, body: R.body ?? null, build: R.build ?? null,
-            look: { ...base, ...(extra && S.extra_pose_picture ? { pose_picture: S.extra_pose_picture } : {}), lean: .35, values: { ...base.values, ...(R.skin ? { skin: R.skin } : {}) } } });
-        for (const { garment, values = {} } of R.wear ?? []) body.wear(garment, { values });
-        extra?.dress?.(body);
+        const R = extra ? { name: extra.name ?? 'Someone', temperament: 'neutral', extra: true } : { ...castRecord(assets, id, { cast: record, crew }) };
+        const body = makePerson(engine, { template: S.template, at, face, name: R.name, record: R,
+            look: extra && S.extra_pose_picture ? { pose_picture: S.extra_pose_picture } : {}, dress: extra?.dress });
         const entity = body.entity;
         if (!extra) entity.set('cast_id', id);
         // off a wall, a prop or someone already there: the grid's nearest clear spot near where it was put
