@@ -70,7 +70,12 @@ On touch screens AutoDrive takes the holster position in the firing paw while dr
 
 ### Amber timing
 
-Amber uses the same candidate lanes and routing as AutoDrive for city quotes.
+Amber quotes a city drive with one fastest-route search from every lane near the
+pickup to every lane near the door (the lanes AutoDrive picks from), falling back to
+AutoDrive's own pair-by-pair search when that finds nothing. A new board of orders
+(a ping, the app's refresh) starts on straight-line estimates, and the system quotes
+one of its offers by road each step: a whole board at once held one frame for up to
+40 ms on Dec 18, one quote now takes about 1 ms.
 Direct distance still determines pay. Accepting a cached offer can extend its ETA
 from the pickup location. A job accepted indoors uses a provisional estimate
 until the first city step. The recalculation can only increase the quoted time.

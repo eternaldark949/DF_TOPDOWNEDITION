@@ -80,9 +80,11 @@ export function deliveryETA(eta, agents, roads, service, at, door, express) {
     const buffer = express ? eta.express_buffer : eta.standard_buffer;
     let travel = toMetres(dist(at, door)) / eta.metres_per_second;
     if (agents && roads) {
-        const starts = roads.snapToLane(at, { near_range: service.pickup }, []).slice(0, 12).map(s => s.position);
-        const ends = roads.snapToLane(door, { near_range: service.pickup * 2 }, []);
-        const route = roadTrips(roads, starts, ends).next().value;
+        // One search from every lane near her to every lane near the door finds the fastest drive at once. Trying
+        // each pair in turn (roadTrips, as AutoDrive picks its route) ran up to 60 failed searches for one quote.
+        const route = roads.findRoute({ from: at, to: door, near_range: service.pickup * 2, max_candidates: 12, profile: 'car' })
+            ?? roadTrips(roads, roads.snapToLane(at, { near_range: service.pickup }, []).slice(0, 12).map(s => s.position),
+                roads.snapToLane(door, { near_range: service.pickup * 2 }, [])).next().value;
         if (route) travel = agents.travelSeconds(route, { speed: service.speed, signal_wait: eta.signal_wait });
     }
     return Math.ceil(fixed + buffer * travel);
@@ -124,13 +126,15 @@ export function deliveries({ engine, wallet, guidance = null, folk = null, her, 
             registry.getResource('rides:zib'), at, door, express);
     }
     /** A delivery from `at`: a door at least `near_metres` off, its pay and estimate. */
-    function make({ source, at = from(), express = false } = {}) {
+    function make({ source, at = from(), express = false, later = false } = {}) {
         const all = doorsOf(); if (!all.length) return null;
         const far = all.filter(d => toMetres(dist(d.at, at)) >= J.near_metres), door = pick(far.length ? far : all);
         const metres = toMetres(dist(door.at, at));
         const pay = Math.round((J.pay.base + metres * J.pay.per_metre + random() * J.pay.spread) * (express ? J.express_pay : 1));
-        const eta = estimate(at, door.at, express);
-        return { source, express, door: door.at, face: door.face, kind: door.kind, address: door.address, metres: Math.round(metres), pay, eta, elapsed: 0, box: 100 };
+        // `later`: a board offer starts with the straight-line estimate and its road quote follows, one offer a step
+        const eta = later ? deliveryETA(J.eta, null, null, null, at, door.at, express) : estimate(at, door.at, express);
+        return { source, express, door: door.at, face: door.face, kind: door.kind, address: door.address, metres: Math.round(metres), pay, eta, elapsed: 0, box: 100,
+            ...(later ? { from: at, quoted: false } : {}) };
     }
 
     // ── taking a job and finishing it ────────────────────────────────
@@ -204,7 +208,7 @@ export function deliveries({ engine, wallet, guidance = null, folk = null, her, 
         if (!force && board.length && boardAge < J.board_seconds) return board;
         const n = S.premium ? J.premium.orders : J.orders, at = from(), out = [];
         for (let i = 0; i < n * 3 && out.length < n; i++) {
-            const o = make({ source: 'amber', at, express: S.premium && out.length === 0 });
+            const o = make({ source: 'amber', at, express: S.premium && out.length === 0, later: true });
             if (o && !out.some(x => x.address === o.address)) out.push(o);
         }
         board = out; boardAge = 0;
@@ -322,6 +326,9 @@ export function deliveries({ engine, wallet, guidance = null, folk = null, her, 
             for (const l of later) l.in -= seconds;
             const due = later.filter(l => l.in <= 0); later = later.filter(l => l.in > 0); for (const l of due) l.run();
             boardAge += seconds;
+            // A board's road quotes, one offer a step: a whole board at once held a frame for up to 40 ms (Dec 18)
+            const unquoted = onMap() && engine.active_level?.agents && board.find(o => o.quoted === false);
+            if (unquoted) { unquoted.eta = estimate(unquoted.from, unquoted.door, unquoted.express); unquoted.quoted = true; }
             if (text > 0 && (text -= seconds) <= 0) { text = 0; if (pending?.texted) pending = null; }
             if (leaving && (leaving.left -= seconds) <= 0) { try { folk?.dismiss(leaving.actor); } catch { /* gone */ } leaving = null; }
             if (job?.awaiting_city && onMap() && engine.active_level.agents) {
