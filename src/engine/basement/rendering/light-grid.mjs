@@ -42,6 +42,23 @@ export function entityBlockers(packet,source=null){
     }
     return out;
 }
+// A city places the same lamp or sign thousands of times. Frozen steps (a registered drawing, or the shared parts of
+// placements made from one record) glow the same wherever they stand, so their emitters are found once at the origin,
+// per data source, steps, offset and look values, and moved into place: the light grid gathered the city's glow in
+// 2.1 s before, nearly all of it the same lamps worked out again. Steps that can change in place are worked out each time.
+const ORIGIN=new WeakMap(),NO_SOURCE={};
+function placedEmitters(steps,{x,y,rotation:turn,values,materials,source},{at,rotation,elevation}){
+    const group=[{shape:'group',x,y,rotation:turn,steps}];
+    if(!Object.isFrozen(steps))return drawingEmitters(group,{at,rotation,values,materials,elevation});
+    let bySource=ORIGIN.get(source??NO_SOURCE);if(!bySource)ORIGIN.set(source??NO_SOURCE,bySource=new WeakMap());
+    let byKey=bySource.get(steps);if(!byKey)bySource.set(steps,byKey=new Map());
+    const key=`${x},${y},${turn},${JSON.stringify(values)}`;
+    let local=byKey.get(key);if(!local)byKey.set(key,local=drawingEmitters(group,{values,materials}));
+    const c=Math.cos(rotation),s=Math.sin(rotation);
+    return local.map(e=>{const outline=e.outline.map(([u,v])=>[at[0]+u*c-v*s,at[1]+u*s+v*c]),h=e.width/2;let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity;
+        for(const [px,py] of outline){if(px<l)l=px;if(px>r)r=px;if(py<t)t=py;if(py>b)b=py;}
+        return {...e,outline,bounds:[l-h,t-h,r+h,b+h],height:e.height+elevation};});
+}
 /**
  * The glowing shapes of an entity or entity packet, in the world at its pose: its drawing asset's steps
  * (read from `source`) and its components' layers, each at its elevation and layer height, and the lit
@@ -52,12 +69,13 @@ export function entityEmitters(body,source,{pose=null}={}){
     const materials=source?name=>source.getResource(name):null,out=[];
     const values=(typeof body.get==='function'?body.get('look',{}):body.data?.look)?.values??{};
     const drawing=body.assets?.drawing;
-    if(drawing&&source){const steps=source.getResource(drawing)?.steps;if(steps)out.push(...drawingEmitters(steps,{at,rotation,values,materials,elevation}));}
+    const glows=(steps,x,y,turn,z)=>out.push(...placedEmitters(steps,{x,y,rotation:turn,values,materials,source},{at,rotation,elevation:z}));
+    if(drawing&&source){const steps=source.getResource(drawing)?.steps;if(steps)glows(steps,0,0,0,elevation);}
     const components=typeof body.get==='function'?body.get('components')??body.components??[]:body.components??[];
     for(const c of components)for(const layer of c.layers??[]){if(layer.shown_when)continue;   // (a switched layer comes and goes: it does not light the baked grid)
         const steps=layer.steps??(layer.drawing&&source?source.getResource(layer.drawing)?.steps:null);if(!steps)continue;
         const [cx,cy]=c.at??[0,0];
-        out.push(...drawingEmitters([{shape:'group',x:cx,y:cy,rotation:c.rotation??0,steps}],{at,rotation,values,materials,elevation:elevation+(layer.height??0)}));
+        glows(steps,cx,cy,c.rotation??0,elevation+(layer.height??0));
         if(layer.facade&&layer.sides){const cs=Math.cos(rotation),sn=Math.sin(rotation),z0=elevation+(layer.height??0);
             out.push(...facadeEmitters(steps,layer.facade,{at:[at[0]+cx*cs-cy*sn,at[1]+cx*sn+cy*cs],rotation:rotation+(c.rotation??0),scale:1},values,z0,z0+(layer.thickness??0),{follow:layer.sides.follow}));}
     }
