@@ -41,7 +41,12 @@
      1
     ]
    ],
-   "equipped": {}
+   "equipped": {},
+   "regen": {
+    "after": 10,
+    "every": 1,
+    "amount": 5
+   }
   },
   "moves": {
    "kind": "player_moves",

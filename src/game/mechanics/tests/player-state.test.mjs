@@ -68,3 +68,17 @@ test('a save keeps health, money, items and effects; New Game puts the start bac
     assert.throws(() => engine.saves.restore(bad), /player\.vitals/); assert.equal(player.health, 35, 'a bad save changes nothing');
     engine.dispose();
 });
+
+test("her health comes back by itself as classic's did: 5 HP a second, once 10 s have passed since her last hit", async () => {
+    const { engine, player } = boot();
+    engine.registerLevel('arena', class extends gameLevel {}); await engine.loadLevel('arena'); engine.start();
+    const run = seconds => { for (let i = 0; i < Math.round(seconds * 60); i++) engine.updateState(); };
+    engine.damage.damage(player.entity, { amount: 40, grace: false });
+    assert.equal(player.health, 60);
+    run(9.5); assert.equal(player.health, 60, 'nothing before 10 s');
+    run(2.6); assert.equal(player.health, 70, 'two ticks after it');
+    engine.damage.damage(player.entity, { amount: 10, grace: false }); run(9.5);
+    assert.equal(player.health, 60, 'a hit starts the wait again');
+    run(20); assert.equal(player.health, 100, 'never past her max');
+    engine.dispose();
+});

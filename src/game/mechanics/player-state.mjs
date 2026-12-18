@@ -2,7 +2,8 @@
 // back by New Game. It is game code on the engine: an inventory and the status system from the Basement, records
 // from the game's data (`player:start`, `items:*`, `status:*`), the player entity's own `health` and `max_health`
 // properties (the same ones damage uses on everyone), and the save sections that keep them. The HUD reads it as the
-// UI value `player`.
+// UI value `player`. Her health comes back by itself, as classic's did: once `regen.after` s have passed since she was
+// last hit, `regen.amount` every `regen.every` s (her status effects change it: the `regen` property), while she lives.
 import { inventory } from '../../engine/basement/inventory/index.mjs';
 import { statusSystem } from '../../engine/basement/status/index.mjs';
 
@@ -69,7 +70,21 @@ export function playerState({ engine, entity, start = 'player:start', money = 'i
     status.on('expired', ({ id }) => emit('status_ended', { id, effect: status.effect(id) }));
     // Effects last in world-clock time, as classic's buffs did (its durations were in-game minutes): a step of play
     // moves them as far as it moves the world's clock, so they pause with the game and run fast with a fast clock.
-    engine.registerSystem('player_state', { afterPhysics(context, seconds) { status.updateState(seconds * engine.time.state().speed); } });
+    // Her regen runs on play time (not the world's clock): it waits out `after` s from her last hit, then heals.
+    const regen = begin.regen ?? null, mend = { calm: 0, tick: 0 };
+    if (regen && !(regen.after >= 0 && regen.every > 0 && regen.amount >= 0)) throw new TypeError(`${start}.regen is {after >= 0, every > 0, amount >= 0}`);
+    const calm = () => { mend.calm = 0; mend.tick = 0; };
+    const stopHits = engine.damage?.on?.('hit', ({ target }) => { if (target === entity) calm(); });
+    engine.registerSystem('player_state', {
+        afterPhysics(context, seconds) {
+            status.updateState(seconds * engine.time.state().speed);
+            if (!regen) return;
+            if (entity.get('dead') || health() <= 0 || health() >= max_health()) { mend.tick = 0; mend.calm += seconds; return; }
+            if ((mend.calm += seconds) < regen.after) return;
+            for (mend.tick += seconds; mend.tick >= regen.every; mend.tick -= regen.every) engine.damage.heal(entity, status.value(HOLDER, 'regen', regen.amount));
+        },
+        detach() { stopHits?.(); }
+    });
 
     /** The status effects as the HUD shows them: those with a label, and how long each has left on the world's clock. */
     const shown = () => status.active(HOLDER).filter(e => e.effect.label).map(e => ({ id: e.id, label: e.effect.label, color: e.effect.color ?? '#ffffff', icon: e.effect.icon, stacks: e.stacks,
@@ -126,6 +141,8 @@ export function playerState({ engine, entity, start = 'player:start', money = 'i
         },
         /** `property` as her status effects make it from `base` (her walking `speed`, say). */
         value(property, base) { return status.value(HOLDER, property, base); },
+        /** Seconds since she was last hit (as her regen counts them). */
+        get since_hit() { return mend.calm; },
         /** Sets her health, kept within 0 and her max_health. */
         setHealth(hp) { entity.set('health', Math.max(0, Math.min(max_health(), hp))); },
         /** Puts everything back as a new game starts (the save service's newGame does this too). */
