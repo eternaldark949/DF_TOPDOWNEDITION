@@ -1,6 +1,6 @@
 {
   "library_id": "jobs",
-  "description": "Work she is paid for, as data. `amber` is Amber Delivery (classic's story/missions.js deliveries and ui/amber-app.js): Barista Ren hands her a box in person, the drop-off is an apartment door in the city (any building whose template has `data.delivery_door`), a resident steps out to meet her and she walks it over; the pay is by the distance, a tip rides on time against the estimate and the box's condition. After `unlock_after` runs the Amber app opens on her phone: orders near her any time, online pings, and Amber Premium. Read by src/game/mechanics/deliveries.mjs. Distances are metres, times real seconds of play, money PP.",
+  "description": "Work she is paid for, as data. `amber` is Amber Delivery (classic's story/missions.js deliveries and ui/amber-app.js): Barista Ren hands her a box in person, the drop-off is an apartment door in the city (any building whose template has `data.delivery_door`), a resident steps out to meet her and she walks it over; the pay is by the distance, a tip rides on time against the estimate and the box's condition. After `unlock_after` runs the Amber app opens on her phone: orders near her any time, online pings, and Amber Premium. Read by src/game/mechanics/deliveries.mjs. Distances are metres, times real seconds of play, money PP. `bounty` and `salvage` are `contract` records (classic's bounties and Anavia's salvage ops, story/missions.js), read by src/game/mechanics/missions.mjs: who hands them out, a spot before an apartment door on the map, who stands there, what it pays and whether a crate waits.",
   "resources": {
     "amber": {
       "kind": "delivery_job",
@@ -42,6 +42,165 @@
         "late": ["Finally. Thanks, I guess.", "Took your time, didn't you?"],
         "rattle": "Is it... supposed to rattle?"
       }
+    },
+    "bounty": {
+      "kind": "contract",
+      "name": "Bounty",
+      "map": "sdc",
+      "giver": "bartender",
+      "brand": "Moon City",
+      "icon": "◎",
+      "title": "Bounty · {name}",
+      "names": [
+        "Shadow Fang",
+        "Neon Viper",
+        "Ghost Wire",
+        "Crimson Edge",
+        "Ash Phantom",
+        "Null Spike",
+        "Dread Loop",
+        "Hex Blade"
+      ],
+      "near_metres": 150,
+      "offset": 60,
+      "appear": 1100,
+      "unlock": null,
+      "counts": "missions.bounties",
+      "targets": [
+        {
+          "enemy": "enemies:bounty_mark",
+          "count": [
+            1,
+            1
+          ],
+          "health": [
+            200,
+            200
+          ],
+          "weapons": [
+            "weapons:pistol_fpx",
+            "weapons:rifle_rb98",
+            "weapons:sniper_sr86",
+            "weapons:pistol_anavia",
+            "weapons:sniper_sara"
+          ],
+          "ring": [
+            0,
+            40
+          ],
+          "spread": 3.141593,
+          "named": true
+        }
+      ],
+      "crate": null,
+      "pay": {
+        "money": [
+          200,
+          399
+        ],
+        "scrap": [
+          15,
+          25
+        ]
+      },
+      "lines": {
+        "offer": [
+          "Welcome to Moon City. We've got a bounty that needs handling. Dangerous type, good payout. Interested?",
+          "Somebody left a name under a glass tonight. Want it?",
+          "Got a napkin with a name on it. Bring them down and the drinks are on the house."
+        ],
+        "busy": "Handle your current contract first, Freelancer. Then we'll talk bounties.",
+        "locked": "Nothing tonight.",
+        "taken": "Bounty taken",
+        "done": "Bounty collected: {name}"
+      },
+      "steps": {
+        "travel": "Find {name} near {address}",
+        "fight": "Take {name} down"
+      }
+    },
+    "salvage": {
+      "kind": "contract",
+      "name": "Salvage",
+      "map": "sdc",
+      "giver": "anavia",
+      "brand": "Enni Cole",
+      "icon": "⚙",
+      "title": "Salvage · {name}",
+      "names": [
+        "Dark Cache",
+        "Buried Yield",
+        "Scrap Vein",
+        "Ghost Freight",
+        "Dead Drop",
+        "Iron Nest",
+        "Cold Salvage",
+        "Ember Haul"
+      ],
+      "near_metres": 150,
+      "offset": 80,
+      "appear": 1100,
+      "unlock": {
+        "flag": "missions.bounties",
+        "at_least": 5,
+        "notice": "ANAVIA HAS NOTICED YOUR WORK. VISIT HER."
+      },
+      "counts": "missions.salvage",
+      "targets": [
+        {
+          "enemy": "enemies:salvage_guard",
+          "count": [
+            3,
+            5
+          ],
+          "health": [
+            120,
+            179
+          ],
+          "weapons": [
+            "weapons:pistol_fpx",
+            "weapons:rifle_rb98",
+            "weapons:sniper_sr86",
+            "weapons:pistol_anavia"
+          ],
+          "ring": [
+            60,
+            160
+          ],
+          "spread": 1.4,
+          "named": false
+        }
+      ],
+      "crate": {
+        "object": "pickups:salvage_crate",
+        "reach": 45
+      },
+      "pay": {
+        "money": [
+          50,
+          100
+        ],
+        "scrap": [
+          30,
+          50
+        ]
+      },
+      "lines": {
+        "offer": [
+          "You've been making noise, 949. Good noise. I know where the real materials are: abandoned caches, forgotten freight. I'll mark it, you clear it. The scrap is yours. Interested?",
+          "I found something buried. Dig it up for me."
+        ],
+        "busy": "Handle your current operation first, 949. I don't invest in distracted people.",
+        "locked": "Well, what a surprise visit. I'm curious to know if you work as good as you look. Come back later and I just might have something for you.",
+        "taken": "Salvage site marked",
+        "done": "Salvage done: {name}",
+        "cleared": "Hostiles cleared. Scrap crate available.",
+        "collected": "Scrap crate recovered."
+      },
+      "steps": {
+        "travel": "Head to the site near {address}",
+        "fight": "Clear the hostiles · {left} left",
+        "crate": "Collect the scrap crate"
+      }
     }
-  }
-}
+  }}

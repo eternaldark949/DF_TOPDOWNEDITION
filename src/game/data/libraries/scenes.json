@@ -1288,7 +1288,7 @@
    },
    "steps": [
     {
-     "note": "Talking to the Bartender at Moon City (people.json's cast record names this scene). Lines from classic's talks (dialogue.json talks.Bartender): one of his small talks, then a topic."
+     "note": "Talking to the Bartender at Moon City (people.json's cast record names this scene). Lines from classic's talks (dialogue.json talks.Bartender): one of his small talks, then a topic. Ask about work opens his bounty card once the talk has ended (event job_offer, missions.mjs); where the bounties come from is classic's topic."
     },
     {
      "bars": true
@@ -1316,6 +1316,85 @@
     },
     {
      "choose": [
+      {
+       "text": "Ask about work",
+       "then": [
+        {
+         "say": "949",
+         "text": "Got any work for me?"
+        },
+        {
+         "event": "job_offer",
+         "data": {
+          "contract": "jobs:bounty"
+         }
+        }
+       ]
+      },
+      {
+       "text": "Ask where the bounties come from",
+       "then": [
+        {
+         "say": "bartender",
+         "text": "People leave names on napkins. Under glasses. Folded into tips."
+        },
+        {
+         "say": "bartender",
+         "text": "I just read the napkins."
+        },
+        {
+         "choose": [
+          {
+           "text": "Who pays for them?",
+           "then": [
+            {
+             "say": "bartender",
+             "text": "People who lost something. People who want something. Same people, mostly, a week apart."
+            },
+            {
+             "add": {
+              "bond.bartender": 2
+             }
+            }
+           ]
+          },
+          {
+           "text": "That's grim.",
+           "then": [
+            {
+             "say": "bartender",
+             "text": "It's a bar in a city like this. Grim is the house special."
+            },
+            {
+             "add": {
+              "bond.bartender": 1
+             }
+            }
+           ]
+          },
+          {
+           "text": "Keep the napkins coming.",
+           "then": [
+            {
+             "say": "bartender",
+             "text": "For you? I'll start reading the floor too.",
+             "mood": "grin"
+            },
+            {
+             "add": {
+              "bond.bartender": 3
+             }
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "say": "bartender",
+         "text": "Watch the door on your way out."
+        }
+       ]
+      },
       {
        "text": "Ask his name",
        "when": {
@@ -1398,18 +1477,23 @@
            ]
           }
          ]
+        },
+        {
+         "say": "bartender",
+         "text": "Watch the door on your way out."
         }
        ]
       },
       {
        "text": "Goodbye",
-       "then": []
+       "then": [
+        {
+         "say": "bartender",
+         "text": "Watch the door on your way out."
+        }
+       ]
       }
      ]
-    },
-    {
-     "say": "bartender",
-     "text": "Watch the door on your way out."
     },
     {
      "clear": "line"
@@ -1495,6 +1579,185 @@
       {
        "text": "Leave",
        "then": []
+      }
+     ]
+    },
+    {
+     "clear": "line"
+    }
+   ]
+  },
+  "anavia_talk": {
+   "kind": "scene",
+   "name": "Talk: Anavia",
+   "group": "Talks",
+   "flag": "talked.anavia",
+   "setup": {
+    "map": "sdc",
+    "time": "21:00",
+    "at": [
+     16770,
+     14640
+    ],
+    "face": -90,
+    "people": [
+     {
+      "cast": "anavia",
+      "at": [
+       16770,
+       14560
+      ],
+      "face": 90
+     }
+    ]
+   },
+   "steps": [
+    {
+     "note": "Talking to Anavia outside Enni Cole (people.json's cast record names this scene). Lines from classic: her hello (story/talks.js Anavia.hello, first visit and later), her work line by state (story/npc-dialogue.js, on the offer card) and the scrap topic once five bounties are done (dialogue.json talks.Anavia). Ask about work opens her salvage card once the talk has ended (event job_offer, missions.mjs)."
+    },
+    {
+     "bars": true
+    },
+    {
+     "camera": "move",
+     "to": [
+      16770,
+      14600
+     ],
+     "zoom": 2,
+     "seconds": 0.8
+    },
+    {
+     "say": "anavia",
+     "text": "Oh? A visit with no job attached. Now I'm intrigued.",
+     "mood": "sultry",
+     "when": {
+      "not": {
+       "flag": "talked.anavia",
+       "set": true
+      }
+     }
+    },
+    {
+     "say": "anavia",
+     "text": "Back again. Careful, 949. I'll start expecting you.",
+     "mood": "sultry",
+     "when": {
+      "flag": "talked.anavia",
+      "set": true
+     }
+    },
+    {
+     "choose": [
+      {
+       "text": "Ask about work",
+       "then": [
+        {
+         "say": "949",
+         "text": "Got anything for me?"
+        },
+        {
+         "event": "job_offer",
+         "data": {
+          "contract": "jobs:salvage"
+         }
+        }
+       ]
+      },
+      {
+       "text": "Ask why she pays so well for scrap",
+       "when": {
+        "flag": "missions.bounties",
+        "at_least": 5
+       },
+       "then": [
+        {
+         "say": "949",
+         "text": "You pay well for scrap. Nobody pays well for scrap."
+        },
+        {
+         "say": "anavia",
+         "text": "Everything this city throws away, someone paid for once. I'm collecting what they forgot."
+        },
+        {
+         "choose": [
+          {
+           "text": "That's not an answer.",
+           "then": [
+            {
+             "say": "anavia",
+             "text": "No. It's a door."
+            },
+            {
+             "say": "anavia",
+             "text": "You'll find the handle if you keep coming back.",
+             "mood": "sultry"
+            },
+            {
+             "set": {
+              "talk.anavia.scrap": "pushed"
+             }
+            },
+            {
+             "add": {
+              "bond.anavia": 3
+             }
+            }
+           ]
+          },
+          {
+           "text": "Collecting for what?",
+           "then": [
+            {
+             "say": "anavia",
+             "text": "A collection. Some of it belonged to people I loved."
+            },
+            {
+             "say": "anavia",
+             "text": "Bring me the crates. Don't open them."
+            },
+            {
+             "set": {
+              "talk.anavia.scrap": "curious"
+             }
+            },
+            {
+             "add": {
+              "bond.anavia": 2
+             }
+            }
+           ]
+          },
+          {
+           "text": "As long as the pay clears.",
+           "then": [
+            {
+             "say": "anavia",
+             "text": "It clears. It always clears with me."
+            },
+            {
+             "say": "anavia",
+             "text": "I hoped you'd be curious. Pity."
+            },
+            {
+             "set": {
+              "talk.anavia.scrap": "paid"
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "text": "Goodbye",
+       "then": [
+        {
+         "say": "anavia",
+         "text": "Don't be a stranger."
+        }
+       ]
       }
      ]
     },

@@ -43,6 +43,7 @@ import { carPicture } from './car-picture.mjs';
 import { objectPicture } from './object-picture.mjs';
 import { store } from '../../src/game/mechanics/store.mjs';
 import { deliveries } from '../../src/game/mechanics/deliveries.mjs';
+import { missions } from '../../src/game/mechanics/missions.mjs';
 import { tyreSpray } from '../../src/game/mechanics/spray.mjs';
 import { carWheels } from '../../src/game/mechanics/wheels.mjs';
 import { previewCrew } from './crew.mjs';
@@ -332,7 +333,8 @@ export async function bootPreview({ libraries, hud }) {
     globalThis.previewNeuralStore = store({ engine, wallet: player, shop: 'shops:neural_systems', keeper: wardrobe.keeper, notify: words => loot.notify(words), picture: id => wardrobe.picture(id) });
     // Amber Delivery (deliveries.mjs): Barista Ren hands her a box, the drop-off is an apartment door in the city, and a
     // resident steps out to take it from her hand; five runs in, the Amber app on her phone has orders any time.
-    const amber = deliveries({ engine, wallet: player, guidance, folk, her: person.entity, driving: () => !!drive.driving, notify: words => loot.notify(words) });
+    let contracts = null;   // (bounties and salvage, below: one job at a time across them and Amber's)
+    const amber = deliveries({ engine, wallet: player, guidance, folk, her: person.entity, driving: () => !!drive.driving, busy: () => !!contracts?.job, notify: words => loot.notify(words) });
     drive.on('crash', ({ strength }) => amber.knock(strength));
     globalThis.previewAmber = amber;
     const talkTo = () => { const who = folk.talkable(person.entity); if (who) folk.talk(who); return !!who; };
@@ -359,6 +361,19 @@ export async function bootPreview({ libraries, hud }) {
     });
     foes = previewEnemies(engine, registry, { target: () => person.entity, hazards, blocks_sight: (a, b) => hazards.blocksSight(a, b) });
     // their shots flash at their guns too, and reach her as ember rings
+    // Bounties and salvage jobs (missions.mjs): Ask about work in the Bartender's talk at Moon City offers a bounty, Anavia's
+    // outside Enni Cole a salvage job once five bounties are done; the mark or the guards come in as she nears the pinned
+    // spot, a salvage job's crate once they are down. One job at a time, Amber's included. Pause → Story/Missions lists it.
+    contracts = missions({ engine, forces: foes.forces, wallet: player, guidance, her: person.entity, driving: () => !!drive.driving, busy: () => !!amber.job,
+        place: at => engine.basement.physics.findClearPlacement({ body: person.entity, from: at, to: at, query_unmounted: true }), notify: words => loot.notify(words),
+        others: () => {
+            const j = amber.job; if (!j) return [];
+            const H = ui.getValue('amber.hud') ?? {};
+            return [{ source: 'amber', kind: 'Delivery', title: H.title ?? 'Delivery', step: H.step ?? '', place: j.address, pay: `${j.pay} PP`, drop: () => amber.drop(),
+                pin: () => { guidance.setPin(registry.getResource('jobs:amber').map, j.door, j.address); loot.notify(`PINNED · ${j.address.toUpperCase()}`); } }];
+        } });
+    story.on('job_offer', ({ data }) => { if (data?.contract) contracts.open(data.contract); });
+    globalThis.previewMissions = contracts;
     foes.forces.on('shot', ({ enemy, gun, position, angle, elevation }) => {
         shots.shot(gun, { at: position, rotation: angle, elevation });
         sound.emit(position, gun.noise ?? registry.getResource('combat:sound_rings').enemy_shot, { theirs: true, source: enemy });

@@ -1,6 +1,6 @@
 {
   "library_id": "pickups",
-  "description": "World drop art for Personics, scrap, stims, and Dark Element.",
+  "description": "World drop art for Personics, scrap, stims, and Dark Element, and the salvage crate (classic's black crate with a gold rim and SCRAP across it, made 36 units square for the city's real scale), which a salvage job (jobs.json, missions.mjs) puts on its spot once the guards are down.",
   "resources": {
     "personics": {
       "kind": "drawing",
@@ -58,12 +58,14 @@
         {"shape": "line", "points": [[1.1, 1.3], [2.3, -1.2], [3.65, -1.95]], "stroke": "#ba71ff", "line_width": 0.72, "line_cap": "round"},
         {"shape": "line", "points": [[-1.2, -0.65], [1.1, 1.3], [0.3, 3.55]], "stroke": "#ead3ff", "line_width": 0.42, "line_cap": "round"}
       ]
-    }
+    },
+    "salvage_crate": {"kind": "drawing", "steps": [{"shape": "ellipse", "x": 1.5, "y": 3, "radius_x": 24, "radius_y": 17, "fill": "rgba(10,5,15,.6)", "blur": 2, "solid": false}, {"shape": "glow", "x": 0, "y": 0, "radius": 40, "color": "#ffd700", "alpha": 0.22, "solid": false}, {"shape": "rectangle", "x": -18, "y": -18, "width": 36, "height": 36, "radius": 2, "fill": "#1a1a1a", "stroke": "#ffd700", "line_width": 2.6}, {"shape": "rectangle", "x": -15, "y": -15, "width": 30, "height": 30, "fill": {"type": "linear", "from": [-15, -15], "to": [15, 15], "stops": [[0, "#2a2620"], [1, "#121110"]]}, "solid": false}, {"shape": "line", "points": [[-17, -17], [17, 17]], "stroke": "#b8860b", "line_width": 2.2}, {"shape": "line", "points": [[17, -17], [-17, 17]], "stroke": "#b8860b", "line_width": 2.2}, {"shape": "rectangle", "x": -11, "y": -4, "width": 22, "height": 8, "radius": 1.5, "fill": "#1a1a1a", "solid": false}, {"shape": "text", "text": "SCRAP", "x": 0, "y": 0.4, "size": 5.4, "weight": 700, "align": "center", "baseline": "middle", "family": "monospace", "fill": "#ffd700"}]}
   },
   "templates": {
     "personics": {"extends": "engine:decoration", "assets": {"drawing": "personics"}, "look": {"layer": 2}},
     "scrap": {"extends": "engine:decoration", "assets": {"drawing": "scrap"}, "look": {"layer": 2}},
     "stim": {"extends": "engine:decoration", "assets": {"drawing": "stim"}, "look": {"layer": 2}},
-    "dark_element": {"extends": "engine:decoration", "assets": {"drawing": "dark_element"}, "look": {"layer": 2}}
+    "dark_element": {"extends": "engine:decoration", "assets": {"drawing": "dark_element"}, "look": {"layer": 2}},
+    "salvage_crate": {"extends": "engine:decoration", "assets": {"drawing": "salvage_crate"}, "look": {"layer": 2}}
   }
 }

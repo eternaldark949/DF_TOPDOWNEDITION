@@ -760,3 +760,42 @@ test('Grum\'s talk opens his menu, an arena\'s waves start with their readout, a
         assert.deepEqual(errors, []);
     } finally { await browser.close(); }
 });
+
+test('Anavia\'s talk offers salvage once five bounties are done, its guards come in at the spot, and Story/Missions lists the job', { skip: !chromium, timeout: 150000 }, async () => {
+    const browser = await chromium.launch(), errors = [];
+    try {
+        const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+        page.on('pageerror', e => errors.push(e.message));
+        await page.route('http://localhost/missions?nomenu', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.goto('http://localhost/missions?nomenu#sdc');
+        await page.waitForFunction(() => window.preview?.running && preview.active_level?.level_id === 'sdc', null, { timeout: 60000 });
+        // Anavia stands outside Enni Cole; before five bounties her talk has no scrap topic and her card only says come back later
+        await page.waitForFunction(() => !!previewPeople.find('anavia'), null, { timeout: 10000 });
+        await page.evaluate(() => previewScenes.scenes.play('scenes:anavia_talk', { data: { with: 'anavia' } }));
+        await page.waitForFunction(() => { previewScenes.tap(); return preview.ui.getValue('scene.choices')?.length > 0; }, null, { polling: 250, timeout: 30000 });
+        assert.deepEqual(await page.evaluate(() => preview.ui.getValue('scene.choices').map(c => c.text)), ['Ask about work', 'Goodbye']);
+        await page.evaluate(() => previewScenes.pick(0));
+        await page.waitForFunction(() => { previewScenes.tap(); return preview.ui.isOpen('job.offer') && !preview.ui.isOpen('scene'); }, null, { polling: 250, timeout: 20000 });
+        assert.equal(await page.evaluate(() => preview.ui.getValue('contracts.offer.can')), false);
+        await page.locator('[data-ui="job.offer"] [data-ui-item="decline"]').click();
+        // five bounties in: her card has a job; taking it pins the spot and the HUD reads it
+        await page.evaluate(() => { preview.scenes.flags.set('missions.bounties', 5); previewMissions.open('jobs:salvage'); });
+        await page.waitForFunction(() => preview.ui.isOpen('job.offer') && preview.ui.getValue('contracts.offer.can') === true, null, { timeout: 5000 });
+        await page.locator('[data-ui="job.offer"] [data-ui-item="take"]').click();
+        await page.waitForFunction(() => !!previewMissions.job && !preview.ui.isOpen('job.offer'), null, { timeout: 5000 });
+        const job = await page.evaluate(() => ({ at: previewMissions.job.at, n: previewMissions.job.targets.length, title: previewMissions.job.title }));
+        assert.equal(await page.evaluate(() => previewGuidance.pin?.label), job.title);
+        await page.waitForFunction(() => { const el = document.querySelector('.job-hud'); return el && getComputedStyle(el).display !== 'none' && /Head to the site/.test(el.textContent); }, null, { timeout: 5000 });
+        // at the spot the guards come in
+        const before = await page.evaluate(() => previewEnemies.forces.list().length);
+        await page.evaluate(([x, y]) => { const e = preview.basement.elements.getEntities({ kind: 'character' })[0]; preview.basement.physics.updateBody(e, { position: [x, y + 400] }); }, job.at);
+        await page.waitForFunction(([b, n]) => previewEnemies.forces.list().length >= b + n && previewMissions.job.phase === 'fight', [before, job.n], { timeout: 30000 });
+        // Pause → Story/Missions lists the story's mission and the job on
+        await page.evaluate(() => preview.ui.open('pause.story'));
+        await page.waitForTimeout(500);
+        const text = await page.evaluate(() => document.querySelector('[data-ui="pause.story"]').textContent);
+        assert.match(text, /Old Contacts/); assert.match(text, new RegExp(job.title.replace(/[·]/g, '.')));
+        assert.match(text, /Clear the hostiles/);
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});

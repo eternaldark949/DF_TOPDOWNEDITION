@@ -859,6 +859,7 @@
      "colour": "#66ccaa",
      "temperament": "sultry",
      "talk": true,
+     "scene": "scenes:anavia_talk",
      "body": "engine:body_female",
      "skin": "#c68e63",
      "wear": [

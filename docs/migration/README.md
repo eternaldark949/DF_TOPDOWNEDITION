@@ -22,10 +22,10 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | Status | Files | Lines | Meaning |
 |---|---:|---:|---|
 | `replaced` | 27 | 11,392 | A Basement/Directory replacement exists. Switch the remaining callers, then delete. |
-| `partly` | 78 | 30,949 | Part of it has a new home; the rest still needs porting. |
+| `partly` | 79 | 31,508 | Part of it has a new home; the rest still needs porting. |
 | `to_build` | 7 | 6,661 | No new home yet. The Basement or Directory service must be built first. |
 | `art` | 53 | 21,131 | Drawing code. Convert to appearance producers that submit render packets. |
-| `game_logic` | 45 | 17,832 | Game rules or UI that stay, but must run on the new runtime and native entities. |
+| `game_logic` | 44 | 17,273 | Game rules or UI that stay, but must run on the new runtime and native entities. |
 | `glue` | 6 | 3,420 | Classic engine wiring. Goes away when the new runtime boots the game. |
 | `data` | 15 | 408 | Data. Stays; native code reads the same files. |
 | `native` | 0 | 0 | Already the new engine. |
@@ -212,7 +212,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/gameplay/abilities/legacy-ability-launch.js` | 13 | gameplay | `glue` | ability-system.mjs | Classic launch shim. |
 | `classic/ui/action-dock.js` | 59 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
 | `classic/world/bokeh.js` | 93 | effects | `art` | render packets |  |
-| `classic/story/missions.js` | 559 | story | `game_logic` | story logic on the new runtime | Deliveries rewritten as src/game/mechanics/deliveries.mjs (Amber Delivery); bounties and salvage still to do. |
+| `classic/story/missions.js` | 559 | story | `partly` | src/game/mechanics/deliveries.mjs, missions.mjs | Deliveries rewritten as src/game/mechanics/deliveries.mjs (Amber Delivery); bounties and salvage as src/game/mechanics/missions.mjs (contract records in jobs.json, the Story/Missions page). The crew's texts about a job (phoneSystem.crewBanter, jobText), a marker over the bounty's mark and the crafting schematics at its end still to do. |
 | `classic/story/dialogue-bonding.js` | 330 | story | `game_logic` | story logic on the new runtime |  |
 | `classic/story/npc-dialogue.js` | 201 | story | `game_logic` | story logic on the new runtime | Grum North's talk is scenes:grum_talk (its buttons as a choice, its menu and boss replay as scene events). |
 | `classic/story/scene-vision.js` | 173 | story | `game_logic` | story logic on the new runtime |  |
