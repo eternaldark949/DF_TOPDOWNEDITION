@@ -67,6 +67,7 @@ import { readWorldWeather } from '../basement/weather/index.mjs';
 import { readMarker, readRow } from '../basement/maps/index.mjs';
 import { readAgents } from '../basement/agents/index.mjs';
 import { readScreen, readGrain } from '../basement/ui/index.mjs';
+import { readScene } from '../basement/scenes/index.mjs';
 import { readComponents } from '../basement/physics/index.mjs';
 import { readItem } from '../basement/inventory/index.mjs';
 import { readStatusEffect } from '../basement/status/index.mjs';
@@ -94,6 +95,7 @@ export const STRUCTURES = Object.freeze({
     sound: 'A sound as data, played with audio.playSound(id, { at?, volume? }): { channel? (dialogue | music | sfx), steps: [{ shape: "tone", wave, from, to?, glide?, filter?, amp, attack?, decay, at? } | { shape: "noise", color (white | pink | brown), filter: [type, Hz, Q?, gain?], sweep?: [Hz, s], amp, attack?, decay, rate?, at? } | { shape: "file", file, amp?, rate?, loop?, at? }], volume?, voices?, length?, reach? (world units), vary? (0..0.5), dry? }.',
     reverb: 'A room\'s reverb, set with audio.setRoom(id): { decay (s), predelay (ms), damp (Hz), wet, echo? (s), feedback?, echo_level? }.',
     footsteps: 'Which sound each floor makes underfoot, and each shoe on it: { floors: { <floor>: { sound, soft? (0..1) } }, shoes?: { <shoe>: sound }, shoe?, volume? }. A map\'s audio names one.',
+    scene: 'A scene of the story, played by the Basement scene player: { name?, group?, steps: [step], flag? (set when it ends; default seen.<id>), start_when? (a condition that starts it by itself), once? (default true), skippable? (default true), setup? (what a jump to it readies: the game reads it; its flags are set) }. A step is { <verb or control>: value, ...arguments, when?, background? }. Defined with engine.scenes.define(...) for each of scenesOf(registry).',
     item: 'Something an inventory holds (the Basement inventory\'s ITEM): { name, description?, icon?, category?, stack? (the most one holds; null for no limit, as money), slot? (the equipment slot it goes in), price?, status? (a status effect it gives when used), tags?, ...fields other systems read }.',
     status_effect: 'A timed change to someone\'s properties (the Basement status system\'s STATUS_EFFECT): { name, label?, color?, icon?, seconds? (null until cleared), stacking?: refresh | extend | stack | ignore, max_stacks?, modifiers: [{ property, multiply?, add? }], ...fields other systems read }.',
     weather_cover: 'What a weather leaves on a surface as it lasts: { state (the weather state), stages: [{ material, from? (0), to? (1) }] }, each stage laid over the surface, fading in as the cover goes from `from` to `to`. A material takes it with covers: [id]; a weather state lays one over walled parts\' tops with cover.tops.',
@@ -471,7 +473,7 @@ export function validateBodyBuild(build, where = 'body_build') {
     }
     return build;
 }
-const VALIDATORS = { item: validateItem, status_effect: validateStatusEffect, sound: (r, w) => (readSound(r, w), r), reverb: (r, w) => (readReverb(r, w), r), footsteps: (r, w) => (readFootsteps(r, w), r), body: validateBody, body_build: validateBodyBuild, garment: validateGarment, font: validateFont, screen_style: validateScreenStyle, film_grain: validateFilmGrain, screen: validateScreen, world_clock: validateWorldClock, world_weather: validateWorldWeather, weather_cover: (r, w) => { try { readWeatherCover(r, w); } catch (error) { fail(w, error.message); } return r; }, drawing: validateDrawing, material: validateMaterial, texture: validateTexture, prop_catalog: validatePropCatalog, skeleton: validateSkeleton, clip_set: validateClipSet, carry: validateCarry, locomotion: validateLocomotion, door_kind: validateDoorKind, effects: validateEffectsPreset, particle_system: validateParticleSystem, map: validateMap };
+const VALIDATORS = { scene: (r, w) => { const { kind, ...scene } = r; readScene(scene, w); return r; }, item: validateItem, status_effect: validateStatusEffect, sound: (r, w) => (readSound(r, w), r), reverb: (r, w) => (readReverb(r, w), r), footsteps: (r, w) => (readFootsteps(r, w), r), body: validateBody, body_build: validateBodyBuild, garment: validateGarment, font: validateFont, screen_style: validateScreenStyle, film_grain: validateFilmGrain, screen: validateScreen, world_clock: validateWorldClock, world_weather: validateWorldWeather, weather_cover: (r, w) => { try { readWeatherCover(r, w); } catch (error) { fail(w, error.message); } return r; }, drawing: validateDrawing, material: validateMaterial, texture: validateTexture, prop_catalog: validatePropCatalog, skeleton: validateSkeleton, clip_set: validateClipSet, carry: validateCarry, locomotion: validateLocomotion, door_kind: validateDoorKind, effects: validateEffectsPreset, particle_system: validateParticleSystem, map: validateMap };
 /** Validates every resource of a library whose kind has a structure here; other kinds pass through. Returns the library. */
 export function validateLibrary(library, { skip = null } = {}) {
     for (const [id, resource] of Object.entries(library?.resources ?? {})) if (!skip?.(resource)) VALIDATORS[resource?.kind]?.(resource, `${library.library_id}:${id}`);
@@ -486,6 +488,10 @@ export function validateRegistered(registry, library_id, { only = null } = {}) {
 /** A registry's UI screens, ready for ui.define (each without its kind), in library order. */
 export function screensOf(registry) {
     return registry.listResources({ kind: 'screen' }).map(id => { const { kind, ...screen } = registry.getResource(id); return structuredClone(screen); });
+}
+/** A registry's scenes, `[id, record]` (each without its kind) in library order, ready for engine.scenes.define. */
+export function scenesOf(registry) {
+    return registry.listResources({ kind: 'scene' }).map(id => { const { kind, ...scene } = registry.getResource(id); return [id, structuredClone(scene)]; });
 }
 /** A registry's film grain, ready for ui.setGrain (without its kind): the first `film_grain` resource, or null. */
 export function filmGrainOf(registry) {

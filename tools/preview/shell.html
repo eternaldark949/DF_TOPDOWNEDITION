@@ -44,7 +44,7 @@ button.on { background: var(--accent); border-color: var(--accent); color: #fff;
 #stage > .bar, #stage > #prompt, #stage > #help, #stage > #fade, #stage > #err, #stage > #loading { position: absolute; }
 /* The touch sticks are supplied by the native HUD. */
 body.touch #help { display: none; }
-body.no-bar .bar, body.no-bar #help { display: none; }
+body.no-bar .bar, body.no-bar #help, body.in-scene .bar, body.in-scene #help, body.in-scene #prompt { display: none; }
 @media (max-width: 640px) { .chip { padding: 5px 7px; } .hide-sm { display: none; } }
 </style>
 </head>

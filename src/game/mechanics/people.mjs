@@ -59,6 +59,7 @@ export function readCast(record, { moods = null, where = 'cast' } = {}) {
         for (const key of ['body', 'build']) if (p[key] !== undefined) text(p[key], `${at}.${key}`);
         if (p.talk !== undefined && typeof p.talk !== 'boolean') throw new TypeError(`${at}.talk is true or false`);
         if (p.opens !== undefined) { text(p.opens, `${at}.opens`); if (!p.talk) throw new TypeError(`${at}.opens a screen when talked to, so talks (talk: true)`); }
+        if (p.scene !== undefined) { text(p.scene, `${at}.scene`); if (!p.talk) throw new TypeError(`${at}.scene plays when talked to, so talks (talk: true)`); }
     }
     return record;
 }

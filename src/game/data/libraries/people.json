@@ -586,6 +586,7 @@
      "colour": "#ff2277",
      "temperament": "smile",
      "talk": true,
+     "scene": "scenes:bartender_talk",
      "body": "engine:body_male",
      "skin": "#c9a87c",
      "wear": [
@@ -1054,6 +1055,95 @@
         "hair_deep": "#070303",
         "hair_lift": "#565252",
         "hair_shine": "#605c5c"
+       }
+      }
+     ]
+    },
+    "keeper": {
+     "name": "The Keeper",
+     "colour": "#d4485a",
+     "temperament": "neutral",
+     "body": "engine:body_female",
+     "skin": "#c9a488",
+     "wear": [
+      {
+       "garment": "wardrobe:coat",
+       "values": {
+        "top": "#8a1224",
+        "top_seam": "#a8283a",
+        "top_inner": "#5a0a18"
+       }
+      },
+      {
+       "garment": "wardrobe:skirt",
+       "values": {
+        "bottom": "#5a0a18"
+       }
+      },
+      {
+       "garment": "wardrobe:heels",
+       "values": {
+        "shoes": "#2a0a10",
+        "shoes_sheen": "#5f4448"
+       }
+      },
+      {
+       "garment": "wardrobe:hair_ponytail",
+       "values": {
+        "hair": "#b9b2c4",
+        "hair_sheen": "#d6d0de",
+        "hair_tie": "#8f889a",
+        "hair_dark": "#5e5866",
+        "hair_shade": "#6f6978",
+        "hair_mid": "#cfc9d8",
+        "hair_deep": "#78727f",
+        "hair_lift": "#e0dbe6",
+        "hair_shine": "#ebe7f0"
+       }
+      }
+     ]
+    },
+    "traveler": {
+     "name": "The Traveller",
+     "colour": "#c9b48a",
+     "temperament": "neutral",
+     "body": "engine:body_male",
+     "skin": "#b98a66",
+     "wear": [
+      {
+       "garment": "wardrobe:coat",
+       "values": {
+        "top": "#3b2f27",
+        "top_seam": "#574638",
+        "top_inner": "#231c17"
+       }
+      },
+      {
+       "garment": "wardrobe:pants",
+       "values": {
+        "bottom": "#231c17",
+        "bottom_seam": "#3a2f27"
+       }
+      },
+      {
+       "garment": "wardrobe:boots",
+       "values": {
+        "shoes": "#1c1410",
+        "shoes_sheen": "#4a3f38"
+       }
+      },
+      {
+       "garment": "wardrobe:hair_short",
+       "values": {
+        "hair": "#2a1d14",
+        "hair_sheen": "#5d4d3d",
+        "hair_tie": "#4c3a29",
+        "hair_dark": "#0e0700",
+        "hair_shade": "#170b00",
+        "hair_mid": "#594838",
+        "hair_deep": "#1c0e00",
+        "hair_lift": "#6c5e4f",
+        "hair_shine": "#756759"
        }
       }
      ]

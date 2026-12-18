@@ -20,6 +20,7 @@ What the engine is meant to become is in [READ-FIRST/ENGINE-API.md](../../READ-F
   - [Controls](#controls)
   - [UI](#ui)
   - [Saves](#saves)
+  - [Scenes and story flags](#scenes-and-story-flags)
   - [Inventory and status effects](#inventory-and-status-effects)
 - [Lobby (LV1)](#lobby-lv1)
   - [The clock and pausing](#the-clock-and-pausing)
@@ -93,6 +94,7 @@ Levels and systems get a **context** with the same jacks (`context.basement`, `c
 | `engine.damage` | Health and hits on any object: `damage`, wounds, grace, `hit` and `death` events (see [Damage](#damage)) |
 | `engine.decals` | Marks on the world that fade: `add({position, steps, layer, seconds})` (see [Damage](#damage)) |
 | `engine.saves` | The save service: sections, slots, `save`, `load` and `newGame` (see [Saves](#saves)); `new gameEngine({saves: {storage, prefix, version, migrations}})` sets it up |
+| `engine.scenes` | The story's scene player and its flags (`scenes.flags`): scenes as data, verbs the game defines, played first before physics each step, the flags kept in every save (see [Scenes and story flags](#scenes-and-story-flags)) |
 | `engine.registerLevel(id, LevelClass)` | Adds a level (a `gameLevel` subclass) |
 | `await engine.loadLevel(id, options)` | Leaves the current level and enters this one |
 | `engine.unloadLevel()` | Leaves the current level |
@@ -585,6 +587,45 @@ engine.saves.list();                  // [{slot, label, saved_at, meta}], newest
 Load between steps (from a UI event or a level change), never during `render`. Which map to load is the game's: keep it in a section or in `meta`, and call `engine.loadLevel` before `saves.load`.
 
 Reference: [Saves README](basement/saves/README.md).
+
+### Scenes and story flags
+
+`engine.scenes` (also `basement.scenes`) plays the story's scenes: each a record of steps, run one fixed step at a time
+on the game's clock (the Lobby steps it first in the before-physics phase, so it pauses with the game). The player
+knows only its own steps (wait, side by side, branch, choose, jump to a label, set and add flags, play another scene,
+end); every other step is a verb the game defines by name, so the engine names no game. Its flags (`scenes.flags`)
+are the facts the story remembers, kept in every save as the section `story.flags`.
+
+```js
+engine.scenes.defineVerb('say', (step, run) => {
+    if (run.instant) return;                                  // a skip: leave the end state at once
+    show(step.say, step.text);
+    return { done: () => tapped };                            // the scene waits until this is done
+});
+engine.scenes.define('hello', { steps: [
+    { say: 'barkeep', text: 'What will it be?' },
+    { choose: [{ text: 'Water', then: [{ set: { sober: true } }] }, { text: 'Nothing', then: [] }] },
+    { if: 'sober', then: [{ say: 'barkeep', text: 'Wise.' }] }
+] });
+engine.scenes.play('hello');                                  // or { jump: true } to ready its world first (setSetup)
+engine.scenes.skip();                                         // the rest at once, up to the next choice
+```
+
+| Call | What it does |
+| --- | --- |
+| `scenes.define(id, record)` | Adds a scene (`readScene` checks it); the Directory's `scene` resources come from `scenesOf(registry)` |
+| `scenes.defineVerb(name, fn)` / `defineVerbs({...})` | `fn(step, run)` returns nothing or a waitable `{done(), value?, updateState?(seconds), finish?(), must_wait?}`; `run.instant` is true during a skip |
+| `scenes.defineCondition(name, fn)` | A test a condition may name (`{near: ...}`) |
+| `scenes.setSetup(fn)` | `fn(setup, run)` readies the world for `play(id, {jump: true})` and returns a waitable |
+| `scenes.play(id, {jump, data})` / `skip()` / `stop()` | Starts, skips (stopping at a choice) or abandons a scene; one plays at a time |
+| `scenes.playing`, `state`, `list()`, `test(condition)`, `missingVerbs()` | Reads it |
+| `scenes.on('started' \| 'ended' \| 'stopped', fn)` | Hears each |
+| `scenes.flags.get/is/set/add/all/restore/on` | The story's flags (true or false, a number, a text) |
+
+A save made while a scene plays keeps the flags it began with, so the scene plays again from its start. A scene's
+`start_when` starts it by itself (checked four times a second while none plays), `once` while its flag is unset.
+
+Reference: [Scenes README](basement/scenes/README.md).
 
 ### Inventory and status effects
 

@@ -442,11 +442,25 @@ test('a map level plays its audio: the listener\'s room\'s reverb, its music thr
 test('the engine keeps its world clock and weather in every save, and a new game puts back how they began', () => {
     const e = runtime({ time: { start: { time: '08:00' } }, weather: { states: { clear: {}, rain: {} } } });
     assert.equal(e.saves, e.basement.saves);
-    assert.deepEqual(e.saves.sections, ['world.clock', 'world.weather']);
+    assert.deepEqual(e.saves.sections, ['world.clock', 'world.weather', 'story.flags']);
     e.time.setTime({ time: '22:30' }); e.weather.set('rain', undefined, { fade: 0 });
     e.saves.save('one');
     e.saves.newGame(); assert.equal(e.time.text(), '08:00'); assert.equal(e.weather.state, 'clear');
     e.saves.load('one'); assert.equal(e.time.text(), '22:30'); assert.equal(e.weather.state, 'rain');
+    e.dispose();
+});
+
+test('the engine plays scenes before the systems each step, and keeps the story\'s flags in every save', async () => {
+    const e = await ready(), order = [];
+    assert.equal(e.scenes, e.basement.scenes);
+    e.scenes.defineVerb('mark', () => { order.push('scene'); });
+    e.scenes.define('first', { steps: [{ mark: true }, { set: { met: true } }] });
+    e.registerSystem('probe', { beforePhysics() { order.push('system'); } });
+    e.scenes.play('first'); e.start(); e.updateState();
+    assert.deepEqual(order.slice(0, 2), ['scene', 'system']);
+    assert.equal(e.scenes.flags.get('met'), true);
+    e.saves.save('one'); e.saves.newGame(); assert.equal(e.scenes.flags.count, 0);
+    e.saves.load('one'); assert.equal(e.scenes.flags.get('met'), true);
     e.dispose();
 });
 
