@@ -179,11 +179,11 @@ export class agentSystem {
         }
         this.#junctions = network.junctions.map(j => {
             const mine = network.crossings.filter(c => c.junctions?.includes(j.junction_id));
-            const walks = j.phases.map(ids => mine.filter(c => c.walks_with?.some(id => ids.includes(id))).map(c => c.walkway_id).sort().join());
+            const walks = j.phases.map(ids => mine.filter(c => ids.every(id => c.walks_with?.includes(id))).map(c => c.walkway_id).sort().join());
             const order = [...new Set(walks)].flatMap(w => [...j.phases.keys()].filter(k => walks[k] === w));
             const spans = order.map(k => ({ ids: j.phases[k], seconds: green, walk: false })), walk_in = new Map(), alone = new Set();
             for (const c of mine) {
-                const set = new Set(spans.flatMap((s, k) => c.walks_with?.some(id => s.ids.includes(id)) ? [k] : []));
+                const set = new Set(spans.flatMap((s, k) => s.ids.length && s.ids.every(id => c.walks_with?.includes(id)) ? [k] : []));
                 // its longest run of greens (one after the other, round), and the clears between them
                 let run = 0;
                 for (const k of set) { let r = spans[k].seconds; for (let m = 1; m < spans.length && set.has((k + m) % spans.length); m++) r += clear + spans[(k + m) % spans.length].seconds; run = Math.max(run, r); }
@@ -545,13 +545,14 @@ export class agentSystem {
         let start = 0;
         // A trip that starts on a turn at its line (the last one ended there) still waits for the turn's light.
         const first = route.spans[0], line = first && first.from < 1 ? this.#line.get(first.lane_id) : null;
-        if (line) stops.push({ signal_id: line.signal_id, conflict_id: `${line.turn}:${a.id}`, clearance_distance: line.clearance ?? 20, distance: 0 });
+        const yields = s => ({ ...(s.box ? { box: s.box } : {}), ...(s.gap ? { gap: s.gap } : {}) });
+        if (line) stops.push({ signal_id: line.signal_id, conflict_id: `${line.turn}:${a.id}`, clearance_distance: line.clearance ?? 20, ...yields(line), distance: 0 });
         route.spans.forEach((span, i) => {
             const lane = this.#lanes.get(span.lane_id), next = route.spans[i + 1]?.lane_id;
             for (const s of lane?.stops ?? []) {
                 if (s.distance < span.from - 1e-6 || s.distance > span.to + 1e-6) continue;
                 if (s.signal_id && s.turn !== next) continue;   // (only the light for the way it turns)
-                stops.push({ ...(s.signal_id ? { signal_id: s.signal_id, conflict_id: `${s.turn}:${a.id}`, clearance_distance: s.clearance ?? 20 } : { walkway_id: s.walkway_id }), distance: Math.min(total, Math.max(0, start + s.distance - span.from)) });
+                stops.push({ ...(s.signal_id ? { signal_id: s.signal_id, conflict_id: `${s.turn}:${a.id}`, clearance_distance: s.clearance ?? 20, ...yields(s) } : { walkway_id: s.walkway_id }), distance: Math.min(total, Math.max(0, start + s.distance - span.from)) });
             }
             start += span.to - span.from;
         });

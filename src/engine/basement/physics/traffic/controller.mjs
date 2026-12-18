@@ -17,6 +17,10 @@ const WALKWAY_LEAD = 3;
 const WALKWAY_ROOM = 12;
 /** A walker slower than this along the walkway (units a second) may turn either way: it holds a car wherever it is on it. */
 const WALKWAY_MOVING = 10;
+/** A car giving way (a left turn in a gap) waits while one coming the other way will be at its line within this many seconds. */
+const GIVE_WAY_LEAD = 3;
+/** Slower than this (units a second), one coming the other way is waiting at its line, and is not given way to. */
+const GIVE_WAY_MOVING = 20;
 const fronts = new WeakMap();
 /** How far a body's shape reaches ahead of its centre (along its heading): where its nose is. */
 const frontOf = shape => { let f = fronts.get(shape); if (f === undefined) fronts.set(shape, f = Math.max(0, shapeBounds(shape, [0, 0]).right)); return f; };
@@ -56,6 +60,12 @@ export class trafficController {
             number(stop.clearance_distance ??= 20, 'clearance_distance', 0);
             if (!stop.signal_id && !stop.conflict_id && !stop.walkway_id) throw new TypeError('Stop needs a signal_id, conflict_id or walkway_id');
             for (const key of ['signal_id', 'conflict_id', 'walkway_id']) if (stop[key] !== undefined && (typeof stop[key] !== 'string' || !stop[key])) throw new TypeError(`Invalid ${key}`);
+            if (stop.box !== undefined && (!stop.signal_id || !Array.isArray(stop.box) || stop.box.some(id => typeof id !== 'string'))) throw new TypeError('A stop\'s box is the lane ids of the turns that cross its own, on a light\'s stop');
+            if (stop.gap !== undefined) {
+                const g = stop.gap;
+                if (!stop.signal_id || typeof g?.signal_id !== 'string' || !Array.isArray(g.box ?? []) || (g.box ?? []).some(id => typeof id !== 'string') || !Array.isArray(g.oncoming ?? []) || (g.oncoming ?? []).some(o => typeof o?.lane_id !== 'string' || !(o.length > 0))) throw new TypeError('A stop\'s gap is {signal_id, box: [lane_id], oncoming: [{lane_id, length}]}, the other green it may go on, giving way, on a light\'s stop');
+                stop.gap = { signal_id: g.signal_id, box: [...(g.box ?? [])], oncoming: (g.oncoming ?? []).map(o => ({ lane_id: o.lane_id, length: Number(o.length) })) };
+            }
             if (stop.crosses !== undefined) {
                 if (!stop.walkway_id || !Array.isArray(stop.crosses) || stop.crosses.length !== 2) throw new TypeError('A stop\'s crosses is the two ends of the stretch of its walkway it crosses');
                 stop.crosses = stop.crosses.map(p => vector(p));
@@ -200,6 +210,15 @@ export class trafficController {
         const d = this.#drivers.get(this.world._record(referenceBody(vehicle)).id);
         return d ? { ...clone(d.config), progress: d.progress, speed_cap: d.speed_cap, finished: d.finished, suspended: !!d.suspended, body_id: d.body.body_id } : null;
     }
+    /** Must a car wait: another car on a turn in `box`, or one coming along an `oncoming` lane that will be at its line within `GIVE_WAY_LEAD` seconds? */
+    #giveWay({ box, oncoming }, id) {
+        for (const lane_id of box ?? []) for (const o of this.#occupancy.get(lane_id) ?? []) if (o.id !== id) return true;
+        for (const { lane_id, length } of oncoming ?? []) for (const o of this.#occupancy.get(lane_id) ?? []) {
+            if (o.id === id || o.speed < GIVE_WAY_MOVING) continue;
+            if (Math.max(0, length - o.along - o.reach) / o.speed < GIVE_WAY_LEAD) return true;
+        }
+        return false;
+    }
     /** Files every driver on a lane route under its lane and how far along, nearest the lane's start first. */
     #fileOnLanes() {
         for (const list of this.#occupancy.values()) list.length = 0;
@@ -274,11 +293,15 @@ export class trafficController {
                 // (a crossing just past a crosswalk, a crosswalk inside a crossing).
                 if (remaining < 0) continue;
                 const horizon = speed * speed / (2 * braking) + motor.config.wheel_base + d.config.following_distance;
-                const signal_ok = !stop.signal_id || this.#signals.get(stop.signal_id) === 'go';
+                const own = !stop.signal_id || this.#signals.get(stop.signal_id) === 'go';
+                // (or on another green, in a gap: nothing on a turn that crosses it, nothing coming the other way soon)
+                const in_gap = !own && !!stop.gap && this.#signals.get(stop.gap.signal_id) === 'go', signal_ok = own || in_gap;
                 const owner = this.#reservations.get(stop.conflict_id);
                 // A car holding the crossing that can no longer stop before the line goes on through a change to red.
                 const committed = owner === id && remaining <= speed * speed / (2 * braking) + frontOf(r.shape);
                 let admitted = (signal_ok || committed) && (!stop.conflict_id || owner === undefined || owner === id) && (!stop.walkway_id || committed || !this.walkwayBlocked(stop.walkway_id, stop.crosses));
+                // Not into a turn while a car is on one that crosses it, nor (giving way) ahead of a car coming the other way.
+                if (admitted && !committed && owner !== id && (in_gap ? this.#giveWay(stop.gap, id) : stop.box && this.#giveWay(stop, id))) admitted = false;
                 // A crossing is taken only when the walkways inside it and just past it are clear, so no car waits in the box for walkers.
                 if (admitted && stop.conflict_id && owner !== id) for (let j = k + 1; j < stops.length; j++) {
                     const next = stops[j]; if (next.distance > stop.distance + stop.clearance_distance) break;

@@ -38,17 +38,21 @@ function waiting(physics, ids, back = 100) {
     });
 }
 
-test('the lights cycle: one way into a junction is green at a time, with all red between', () => {
+test('the lights cycle: the ways in facing each other go together, their left turns first, with all red between', () => {
     const { physics, agents } = world({});
-    const ids = [0, 1, 2, 3].map(n => `X1200_1200/${n}`);
+    const ids = [0, 1, 2, 3].flatMap(n => [`X1200_1200/${n}L`, `X1200_1200/${n}`]);
     waiting(physics, ids); physics.updateState(1 / 30);
-    const seen = new Set();
-    for (let t = 0; t < 40; t += .5) {
-        agents.updateState(.5, { focus: [1200, 1200] });
-        const green = ids.filter(id => agents.getSignal(id) === 'go');
-        assert.ok(green.length <= 1); seen.add(green.join() || 'red');
+    const seen = [];
+    for (let t = 0; t < 60; t += .25) {
+        agents.updateState(.25, { focus: [1200, 1200] });
+        const green = ids.filter(id => agents.getSignal(id) === 'go').sort().join() || 'red';
+        if (seen.at(-1) !== green) seen.push(green);
     }
-    assert.deepEqual([...seen].sort(), ['red', ...ids].sort(), 'every phase, and the clear');
+    const round = ['X1200_1200/0L,X1200_1200/2L', 'X1200_1200/0,X1200_1200/2', 'X1200_1200/1L,X1200_1200/3L', 'X1200_1200/1,X1200_1200/3'];
+    assert.deepEqual([...new Set(seen)].sort(), ['red', ...round].sort(), 'every green, and the clear');
+    // in turn round: each green followed by the clear, then the next
+    const greens = seen.filter(g => g !== 'red'), k = round.indexOf(greens[0]);
+    greens.forEach((g, i) => assert.equal(g, round[(k + i) % 4], `green ${i}`));
 });
 
 test('cars and walkers appear round the focus, make their trips and never sit in each other', () => {
@@ -136,8 +140,9 @@ test('cars go into a junction only on their own green (a crosswalk on the stop l
             if (box && !was.get(a.entity)) {
                 // its way in: the light of this junction that faces the way it drives
                 const heading = Math.atan2(a.entity.linear_velocity[1], a.entity.linear_velocity[0]), turn = s => Math.abs(Math.atan2(Math.sin(s.rotation - heading), Math.cos(s.rotation - heading)));
-                const way = signals.filter(s => s.junction_id === box.j.junction_id).sort((p, q) => turn(p) - turn(q))[0];
-                if (way && turn(way) < .5) { entered++; if (agents.getLight(way.signal_id) === 'stop') bad.push({ t: +t.toFixed(2), sig: way.signal_id, at: [x, y].map(Math.round), v: a.entity.linear_velocity.map(Math.round) }); }
+                // (its lights: a way in has one for straight on and right, and one for left turns, which may also go in a gap on the other)
+                const ways = signals.filter(s => s.junction_id === box.j.junction_id && turn(s) < .5);
+                if (ways.length) { entered++; if (ways.every(w => agents.getLight(w.signal_id) === 'stop')) bad.push({ t: +t.toFixed(2), sig: ways[0].signal_id, at: [x, y].map(Math.round), v: a.entity.linear_velocity.map(Math.round) }); }
             }
             was.set(a.entity, !!box);
         }

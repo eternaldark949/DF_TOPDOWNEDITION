@@ -1,5 +1,11 @@
 # Changelog
 
+## Left-turn lanes and left turns together — 2026-12-18
+- Streets (`maps/streets.mjs`): on a way in of two lanes or more that has left turns, the inside lane is for turning left only, and the lane beside it goes straight on into either lane past the junction. Where two ways in face each other, their left turns get a green of their own together (a left light, `signal_id` ending in `L`, with `turn: 'left'` in `signals`), then their straight on and right turns go together. On a one-lane way in, a left turn may also go on the straight-on green in a gap. New settings: `left_lanes`, `opposite_together`, `left_in_gap`, `turn_room` .6, `left_head` 24.
+- Traffic: a signal stop can give `box` (turns of the same green that cross this one: wait while a car is on one) and `gap` (the other green this stop may go on, the turns to give way to, and the lanes coming the other way: wait while a car on one moving at 20 or more would reach the junction within 3 seconds).
+- Agents: a crossing walks with a phase only when it walks with every light in it.
+- City run (30 cars, 60 walkers, 2 minutes, seeds 43, 7, 11, 29, 31, 5, 13): trips 3919 before, 3950 after; walkers across the 4 seeds measured both ways, 168 before and 168 after. Cars bumping walkers stayed at a handful a run. Engine time about 5 to 8% higher (8.1 to 8.3 seconds before, 8.7 to 8.9 after, for 3600 steps).
+
 ## Turns cars can follow — 2026-12-18
 - Turns through a junction are now the widest circular arc that meets both lanes (`maps/streets.mjs`), not a tight curve, and a junction's arms end before its crosswalks so the turn starts at the stop line and ends past the far crosswalk (ETERNAL saw cars struggle with sharp turns). City right turns had a tightest bend of about 49 to 64 units across, where a car at full lock needs about 210 to 250; now side streets give about 360 and the boulevards about 275. New settings `turn_step` and `crosswalk_reach`.
 - City run (30 cars, 60 walkers, 2 minutes, seeds 43, 7 and 11): how far a turning car drifts off its line, median 13 to 15 units before, 6 to 8 after, and 90th percentile 27 to 32 before, 16 to 18 after. Trips made rose about 6% (507 to 543, 530 to 558, 525 to 560). Engine time the same (about 9 s for the run, both).

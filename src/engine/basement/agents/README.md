@@ -7,8 +7,9 @@ loop each step: sense (its lane ahead, the light it meets, the crosswalk), decid
 - A **car** hands its trip to the world's traffic controller (`physics.traffic`) as a route along the lanes. The route's
   stops are the lights it meets (only the light for the way it turns, and the light of the turn it starts on when its
   trip begins at the line) and the crosswalks it crosses. The controller makes it
-  follow the car ahead on its own lanes. At a light it goes in on the green, close behind the car ahead (only one way in
-  is green at a time, so cars from it never cross each other), and only when the road past has room and the crosswalk
+  follow the car ahead on its own lanes. At a light it goes in on the green, close behind the car ahead (the turns of one green
+  cross only where the network says one gives way to another, its stop's `box`; a left turn from a one-lane way in may
+  also go in a gap on the straight-on green, its stop's `gap`), and only when the road past has room and the crosswalk
   just past is clear, so nobody blocks the box. It drives at its profile's `speed`
   or each lane's `speed_limit`, whichever is lower, slowing ahead of a slower lane or turn.
 - **Turn signals.** A car's way is read for its turns (`routeTurns`: where it bends more than `indicate.angle` degrees
@@ -40,14 +41,14 @@ loop each step: sense (its lane ahead, the light it meets, the crosswalk), decid
   walked round.
   Each walker has its own pace: a profile's `speed` may be `[slowest, fastest]`, and each walker picks one between
   them. On a crossing it goes `crossing` times as fast.
-- **The lights** cycle each junction through its ways in, one at a time (straight on, right and left together, so no two
-  green ways cross). An all-red clear comes between them. A green lasts `green` seconds at most (time for a queue of
+- **The lights** cycle each junction through its phases (`junctions[].phases`): a way in at a time (straight on, right and
+  left together), or two ways in facing each other together, their left turns first and then their straight on and right. An all-red clear comes between them. A green lasts `green` seconds at most (time for a queue of
   about five cars), and ends after `least` once nobody waits on it while somebody waits on another; the next green is
   the next way somebody waits on, so a way nobody waits on is passed over, and while nobody waits on another way the
   green stays. Waiting means a car (an agent, or any other car such as the player's, within `far` of the focus) coming
   up to the light within 400 units, someone on a crossing that walks with it, or someone queued at one that walks
-  with it and not with the next green. People cross with the greens: a crossing walks with the ways
-  in whose cars go nowhere straight over it (`walks_with`, from the network), and ways in that walk the same crossings
+  with it and not with the next green. People cross with the greens: a crossing walks with a phase whose every light sends
+  no car straight over it (`walks_with`, from the network), and phases that walk the same crossings
   come one after the other, so those crossings walk through both greens and the clear between. A crossing walks while
   there is time left to get across (its length at the slowest walker's crossing pace, or `flash`, whichever is longer)
   and flashes after. Only a crossing whose greens together leave no such time crosses in the walk, once round, when

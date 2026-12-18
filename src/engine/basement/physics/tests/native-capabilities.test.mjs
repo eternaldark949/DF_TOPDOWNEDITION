@@ -163,6 +163,40 @@ test('drivers on the lanes are filed by lane, and follow the one ahead without a
     assert.throws(() => p.traffic.registerRoute('bad', { points: [[0, 0], [1, 0]], lanes: [] }), /lanes/);
     assert.throws(() => p.traffic.registerRoute('bad', { points: [[0, 0], [1, 0]], lanes: [{ from: 0, to: 1 }] }), /lane_id/);
 });
+test('a car on a green gives way to a car on a turn that crosses it, and one going in a gap to traffic coming the other way', () => {
+    const p = new physicsSystem(), template = { max_speed: 120, acceleration: 400, wheel_base: 10, braking: 200 };
+    const car = position => p.createEntity({ kind: 'vehicle', position, vehicle_template: template, collision_shape: { shape_type: 'box', dimensions: [30, 14] } });
+    // (each on its own line, well apart, so only the stops tie them together)
+    const lane = (id, y, to, stops = []) => p.traffic.registerRoute(id, { points: [[0, y], [to, y]], lanes: [{ lane_id: id, from: 0, to }], speed_limit: 120, stops });
+    lane('cross', 300, 400, [{ distance: 300, signal_id: 'held' }]);
+    lane('turn', 0, 400, [{ distance: 150, signal_id: 'mine', box: ['cross'] }]);
+    p.traffic.setSignal('held', 'stop'); p.traffic.setSignal('mine', 'go');
+    const other = car([0, 300]), me = car([0, 0]);
+    p.traffic.addVehicle(other, { route_id: 'cross' }); p.traffic.addVehicle(me, { route_id: 'turn' });
+    step(p, 180);
+    assert.ok(me.position[0] < 150, `on its green, it waits while a car is on a turn that crosses it (${me.position[0]})`);
+    p.traffic.removeVehicle(other); p.removeEntity?.(other); step(p, 120);
+    assert.ok(me.position[0] > 160, `then goes (${me.position[0]})`);
+    assert.throws(() => p.traffic.registerRoute('bad', { points: [[0, 0], [400, 0]], stops: [{ distance: 150, signal_id: 'x', box: [1] }] }), /box/);
+    assert.throws(() => p.traffic.registerRoute('bad', { points: [[0, 0], [400, 0]], stops: [{ distance: 150, signal_id: 'x', gap: { signal_id: 'y', oncoming: [{ lane_id: 'on', length: 0 }] } }] }), /length|oncoming/);
+
+    const q = new physicsSystem(), make = position => q.createEntity({ kind: 'vehicle', position, vehicle_template: template, collision_shape: { shape_type: 'box', dimensions: [30, 14] } });
+    q.traffic.registerRoute('on', { points: [[600, 600], [2000, 600]], lanes: [{ lane_id: 'on', from: 600, to: 2000 }], speed_limit: 120 });
+    q.traffic.registerRoute('left', { points: [[0, 0], [400, 0]], lanes: [{ lane_id: 'left', from: 0, to: 400 }], speed_limit: 120,
+        stops: [{ distance: 150, signal_id: 'arrow', gap: { signal_id: 'ahead', box: [], oncoming: [{ lane_id: 'on', length: 1000 }] } }] });
+    q.traffic.setSignal('arrow', 'stop'); q.traffic.setSignal('ahead', 'go');
+    const coming = make([600, 600]), turner = make([0, 0]);
+    q.traffic.addVehicle(coming, { route_id: 'on' }); q.traffic.addVehicle(turner, { route_id: 'left' });
+    let held_while_near = true, went = false;
+    for (let i = 0; i < 60 * 14; i++) {
+        q.updateState(1 / 60);
+        const near = coming.position[0] > 700 && coming.position[0] < 990;
+        if (near && turner.position[0] > 160) held_while_near = false;
+        if (coming.position[0] > 1100 && turner.position[0] > 160) went = true;
+    }
+    assert.ok(held_while_near, 'on the other green, in a gap only: not while a car coming the other way is about to reach the junction');
+    assert.ok(went, `and once it has passed, it goes on its arrow's red (${turner.position[0]})`);
+});
 test('a lane span\'s speed_limit holds on it, and a driver slows for a slower one ahead in time', () => {
     const p = new physicsSystem(), template = { max_speed: 200, acceleration: 200, wheel_base: 10, braking: 200 };
     const car = p.createEntity({ kind: 'vehicle', position: [0, 0], vehicle_template: template, collision_shape: { shape_type: 'box', dimensions: [30, 14] } });

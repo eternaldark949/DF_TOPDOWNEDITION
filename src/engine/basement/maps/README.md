@@ -96,8 +96,15 @@ junctions, crossings, signals}`, ready for `physics.navigation.roads` and the [a
   the junction and its crosswalks). A turn is the widest circular arc that meets both lanes, with a straight run first or
   last where one lane reaches the corner sooner, sampled every `turn_step` radians (at least `turn_samples` points), so a
   car can follow it; it falls back to a smooth curve where no arc fits. Straight on keeps its lane, and a middle lane may also move into the lanes either side. A right turn goes
-  from the kerb lane, a left from the inner lane, and nobody turns back or takes a turn sharper than `sharpest_turn`. Each turn is under its way in's light
-  (`signal_id`), and `junctions[].phases` lists the lights in turn round the junction.
+  from the kerb lane, a left from the inner lane, and nobody turns back or takes a turn sharper than `sharpest_turn`. With
+  `left_lanes`, a way in of two lanes or more that has left turns keeps its inner lane for them: that lane only turns left,
+  and the lane beside it may go straight on into the inner lane past the junction. Each turn is under its way in's light
+  (`signal_id`), and `junctions[].phases` lists the lights in turn round the junction: a phase for each way in, or, with
+  `opposite_together` where two ways in face each other, one phase for both their left turns (each way's own left light,
+  `signal_id` ending in `L`) and then one for both their straight on and right turns. A left turn on its own green gives way
+  to a car already on a turn of the same green that crosses it (its stop's `box`). With `left_in_gap`, a left turn from a way
+  in of one lane may also go on its way's straight-on green in a gap (its stop's `gap`): while no car is on a turn that
+  crosses it and none coming the other way is about to reach the junction; those turns in turn give way to a car on it.
 - **On foot.** Pavements run along their length and crosswalks across their road (`kind: 'pavement' | 'crossing'`, two-way,
   profile `foot`). Where one pavement meets another's side, or two cross, it is cut and joined there, and a loose end is
   linked to the nearest end within `join`. Ends at one spot are one node.
@@ -112,7 +119,8 @@ junctions, crossings, signals}`, ready for `physics.navigation.roads` and the [a
   from its ends and sides, where a walk light is drawn.
 - **Junctions and lights.** Each junction has its box (`area`) and its `outline` (its corners: a slanted junction's box takes in the roads up to it, its outline does not). `signals` lists every light where it stands: `{signal_id,
   junction_id, bar: [[x, y], [x, y]], head: [x, y], rotation}`, its stop bar across its way in just behind the line (from
-  the centre line to the kerb) and its head on the kerb beside it, turned the way the cars come in.
+  the centre line to the kerb) and its head on the kerb beside it, turned the way the cars come in. A left light (`turn:
+  'left'`) has the bar of its own lane and its head `left_head` further on than its way's other light.
 
 - **Speeds.** A road's lanes take its `speed_limit` (units a second; `STREETS.speed_limit` when it gives none), a turn the map's `streets.turn_speed` (`STREETS.turn_speed` when it gives none), and straight on through a junction the slower of the two roads. Routes prefer the quicker roads, and the agents' cars keep to each lane's limit.
 
@@ -121,7 +129,8 @@ junctions, crossings, signals}`, ready for `physics.navigation.roads` and the [a
 .6, `sharpest_turn` 2.2 (radians: no turn sharper, as a car could not make it inside the junction without swinging into the oncoming lane), `join` 120, `stop_setback` 4, `box_exit` 110 (how far past a junction a car needs room, and the crosswalk clear,
 before it goes in), `bar_back` 8 and `bar_inset` 5 (a stop bar behind its line, and in from the centre line and the
 kerb), `head_at` [6, 22] (a head on from its bar and out past the kerb), `strip_inset` [3, 7] (a walk strip in from a
-crossing's ends and sides), and the lane profiles `car` and `foot`.
+crossing's ends and sides), `left_lanes`, `opposite_together` and `left_in_gap` (all on), `turn_room` .6 (two turns
+closer than this many lane widths cross), `left_head` 24, and the lane profiles `car` and `foot`.
 
 ## API
 
