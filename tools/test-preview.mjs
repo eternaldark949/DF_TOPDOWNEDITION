@@ -841,3 +841,39 @@ test('colour grades compare, reset, round-trip through JSON and survive reload',
         assert.deepEqual(await grade(), custom);
     } finally { await browser.close(); }
 });
+
+test('Auto grades follow the clock with separate Day, Night and legacy Manual values', { skip: !chromium, timeout: 120000 }, async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
+        await page.route('http://localhost/cycle?nomenu', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.addInitScript(() => {
+            const key = 'dfab.preview.colour_grade';
+            if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ values: { saturate: 83 } }));
+        });
+        await page.goto('http://localhost/cycle?nomenu#apt_949');
+        const open = () => page.evaluate(() => { preview.ui.open('pause'); preview.ui.open('colour_grade'); });
+        const click = id => page.locator('.cg [data-ui-item="' + id + '"]').click();
+        const saturation = () => page.evaluate(() => preview.basement.render.getEffects().frame[0].saturation);
+        await page.waitForFunction(() => window.preview?.running);
+        assert.equal(await saturation(), .83);
+        await open();
+        await click('day'); await click('neon_dream');
+        assert.equal(await saturation(), 1.4);
+        await click('night'); await click('amber_night');
+        assert.equal(await saturation(), 1.1);
+        await page.evaluate(() => { preview.ui.close('colour_grade'); preview.ui.close('pause'); preview.time.setSpeed(0); });
+        for (const [hour, expected] of [[12, 1.4], [19, 1.19], [22, 1.1], [6, 1.25]]) {
+            await page.evaluate(hour => { preview.time.setTime({ hour, minute: 0, second: 0 }); }, hour);
+            await page.waitForFunction(value => Math.abs(preview.basement.render.getEffects().frame[0].saturation - value) < .0001, expected);
+        }
+        await page.reload();
+        await page.waitForFunction(() => window.preview?.running);
+        assert.equal(await page.evaluate(() => preview.ui.getValue('grading').auto), true);
+        await open();
+        for (const [id, expected] of [['day', 1.4], ['night', 1.1], ['manual', .83]]) {
+            await click(id);
+            assert.equal(await saturation(), expected);
+        }
+    } finally { await browser.close(); }
+});

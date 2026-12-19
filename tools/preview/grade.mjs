@@ -2,7 +2,7 @@
 const KEY = 'dfab.preview.colour_grade';
 const slot = 'colour_grade';
 
-export function colourGrade({ ui, render, storage, registry, screen }) {
+export function colourGrade({ ui, render, storage, registry, time, screen }) {
     const { presets } = registry.getResource('screens:grade_presets');
     const sliders = screen.items[0].items.find(item => item.id === 'cg_body').items.filter(item => item.type === 'slider');
     const defaults = presets[0].values;
@@ -11,10 +11,25 @@ export function colourGrade({ ui, render, storage, registry, screen }) {
     const wash = document.createElement('div');
     wash.style.cssText = 'position:absolute;inset:0;pointer-events:none;mix-blend-mode:soft-light';
     document.getElementById('view').after(wash);
-    let values = { ...defaults }, selected = presets[0], original = false;
+    const profile = key => {
+        const preset = presets.find(p => p.key === key);
+        return { key, values: { ...preset.values } };
+    };
+    const looks = { manual: profile('none'), day: profile('amber_night'), night: profile('neon_dream') };
+    let target = 'manual', preview = 'live', lastDark = -1;
     const status = message => ui.setValue('grade_status', message);
-    function apply() {
-        const g = original ? defaults : values;
+    const current = () => looks[target];
+    const dominant = () => time.darkness >= .5 ? 'night' : 'day';
+    const mixed = {};
+    function draw(dark) {
+        lastDark = dark;
+        let g = current().values;
+        if (preview === 'original') g = defaults;
+        else if (target !== 'manual' && preview === 'live') {
+            const day = looks.day.values, night = looks.night.values;
+            for (const { id } of sliders) mixed[id] = day[id] + (night[id] - day[id]) * dark;
+            g = mixed;
+        }
         const effects = [];
         if (g.exposure || g.brightness !== 100 || g.contrast !== 100 || g.saturate !== 100) {
             effects.push({ type: 'grade', exposure: Math.log2((1 + g.exposure / 200) * g.brightness / 100),
@@ -26,14 +41,26 @@ export function colourGrade({ ui, render, storage, registry, screen }) {
         wash.hidden = !t && !m;
         wash.style.background = 'rgb(' + [128 + t + Math.max(0, m), 128 - m, 128 - t + Math.max(0, m)].join(',') + ')';
         wash.style.opacity = Math.max(Math.abs(g.temp), Math.abs(g.tint)) / 200;
-        ui.setValue('grading', { label: selected?.key === 'none' ? 'None' : selected?.name ?? 'Custom',
-            before: original, after: !original, ...(selected ? { [selected.key]: true } : {}) });
+    }
+    function refresh() {
+        const selected = presets.find(p => p.key === current().key);
+        const auto = target !== 'manual';
+        const name = selected?.key === 'none' ? 'None' : selected?.name ?? 'Custom';
+        ui.setValue('grade', { ...current().values });
+        ui.setValue('grading', { label: auto && preview === 'live' ? Math.round(time.darkness * 100) + '% night' : name,
+            auto, [target]: true, before: preview === 'original', after: preview === 'live',
+            ...(selected ? { [selected.key]: true } : {}) });
+        draw(time.darkness);
+    }
+    function save() {
+        status('');
+        try { storage.write(KEY, JSON.stringify({ target, looks })); }
+        catch { status('Applied for this session only'); }
     }
     function change(next, preset = null) {
-        selected = preset; values = { ...next }; original = false;
-        ui.setValue('grade', { ...values }); status(''); apply();
-        try { storage.write(KEY, JSON.stringify({ key: selected?.key, values })); }
-        catch { status('Applied for this session only'); }
+        looks[target] = { key: preset?.key, values: { ...next } };
+        preview = target === 'manual' ? 'live' : 'edit';
+        refresh(); save();
     }
     // Accept Classic exports and plain slider objects. Never assign arbitrary imported keys.
     function read(data) {
@@ -50,29 +77,46 @@ export function colourGrade({ ui, render, storage, registry, screen }) {
     }
     try {
         const saved = JSON.parse(storage.read(KEY));
-        if (saved) {
-            values = read(saved);
-            selected = presets.find(p => p.key === saved.key);
-        }
+        if (saved?.looks) {
+            for (const id of Object.keys(looks)) {
+                const item = saved.looks[id];
+                looks[id] = { key: item.key, values: read(item) };
+            }
+            if (Object.hasOwn(looks, saved.target)) target = saved.target;
+        } else if (saved) looks.manual = { key: saved.key, values: read(saved) };
     } catch { /* Defaults on first use or a damaged preference. */ }
-    ui.setValue('grade', { ...values }); status(''); apply();
+    status(''); refresh();
+    ui.on('grade_mode', ({ data: { mode } }) => {
+        if (mode === 'auto') {
+            if (target === 'manual') target = dominant();
+        } else target = mode;
+        preview = mode === 'night' || mode === 'day' ? 'edit' : 'live';
+        refresh(); save();
+    });
     ui.on('set', ({ path, value }) => {
         if (!path.startsWith('grade.')) return;
         const id = path.slice(6);
-        if (Object.hasOwn(defaults, id)) change({ ...values, [id]: value });
+        if (Object.hasOwn(defaults, id)) change({ ...current().values, [id]: value });
     });
     ui.on('grade_preset', ({ data }) => {
         const preset = presets.find(p => p.key === data.key);
         if (preset) change(preset.values, preset);
     });
-    ui.on('grade_before', () => { original = true; apply(); });
-    ui.on('grade_after', () => { original = false; apply(); });
+    ui.on('open', ({ screen }) => {
+        if (screen !== slot) return;
+        if (target !== 'manual') target = dominant();
+        refresh();
+    });
+    ui.on('grade_before', () => { preview = 'original'; refresh(); });
+    ui.on('grade_after', () => { preview = 'live'; refresh(); });
     ui.on('close', ({ screen }) => {
         if (screen !== slot) return;
         status('');
-        if (original) { original = false; apply(); }
+        if (preview !== 'live') { preview = 'live'; refresh(); }
     });
     ui.on('grade_export', () => {
+        const { key, values } = current();
+        const selected = presets.find(p => p.key === key);
         const name = selected && selected.key !== 'none' ? selected.name : 'Custom';
         const data = { game: 'DFAB', kind: 'colour-grade', version: 1, name, exportDate: new Date().toISOString(), values };
         const link = document.createElement('a');
@@ -106,11 +150,18 @@ export function colourGrade({ ui, render, storage, registry, screen }) {
             const rect = track.getBoundingClientRect();
             const share = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
             const value = Math.round(min + share * (max - min));
-            if (value !== values[id]) ui.setValue('grade.' + id, value);
+            if (value !== current().values[id]) ui.setValue('grade.' + id, value);
         };
         track.setPointerCapture(event.pointerId);
         track.onpointermove = move;
         track.onlostpointercapture = () => { track.onpointermove = null; };
         move(event);
     });
+    return {
+        afterPhysics() {
+            if (target === 'manual' || preview !== 'live') return;
+            const dark = time.darkness;
+            if (dark !== lastDark) draw(dark);
+        }
+    };
 }

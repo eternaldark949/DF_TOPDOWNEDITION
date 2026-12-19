@@ -968,6 +968,65 @@
        },
        "items": [
         {
+         "id": "cycle",
+         "type": "panel",
+         "layout": {
+          "kind": "list",
+          "direction": "row",
+          "align": "centre"
+         },
+         "items": [
+          {
+           "id": "manual",
+           "type": "button",
+           "text": "Manual",
+           "active": "{grading.manual}",
+           "on_click": {
+            "event": "grade_mode",
+            "data": {
+             "mode": "manual"
+            }
+           }
+          },
+          {
+           "id": "auto",
+           "type": "button",
+           "text": "Auto",
+           "active": "{grading.auto}",
+           "on_click": {
+            "event": "grade_mode",
+            "data": {
+             "mode": "auto"
+            }
+           }
+          },
+          {
+           "id": "day",
+           "type": "button",
+           "text": "Day",
+           "active": "{grading.day}",
+           "on_click": {
+            "event": "grade_mode",
+            "data": {
+             "mode": "day"
+            }
+           }
+          },
+          {
+           "id": "night",
+           "type": "button",
+           "text": "Night",
+           "active": "{grading.night}",
+           "on_click": {
+            "event": "grade_mode",
+            "data": {
+             "mode": "night"
+            }
+           }
+          }
+         ]
+        },
+        {
          "id": "presets",
          "type": "panel",
          "layout": {
@@ -1202,7 +1261,7 @@
      "class": "cg-card"
     }
    ],
-   "css": "\n.ui-root[data-ui-top=\"colour_grade\"] .ui-screen:not(.cg),body:has([data-ui-top=\"colour_grade\"]) #stage > :is(.bar,#help) { visibility:hidden!important }\n.ui-root .cg { justify-content:flex-end; padding: max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left)); font: 500 12px var(--font-ui); color:#e6dff0 }\n.ui-root .cg .cg-card { width:min(380px,100%); max-height:min(62cqh,490px); padding:10px 14px; border:2px dotted #cab0fa75; border-radius:22px; background:linear-gradient(100deg,#040106ed,#16062edb 60%,#280c60bd); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); overflow:hidden }\n@container (aspect-ratio > 1) { .ui-root .cg { align-items:flex-end; justify-content:center } .ui-root .cg .cg-card { max-height:min(100%,490px);width:min(380px,55cqw) } }\n.cg [data-ui-item=\"cg_head\"] { flex:none; border-bottom:1px solid #d8c6a277; padding-bottom:4px; margin-bottom:8px; gap:8px }\n.cg [data-ui-item=\"title\"] { flex:1; color:#fff4dc; text-transform:uppercase; font-weight:600; letter-spacing:3px }\n.cg [data-ui-item=\"selection\"],.cg [data-ui-item=\"status\"] { color:var(--champagne); font-size:11px }\n.cg [data-ui-item=\"cg_body\"] { min-height:0; overflow-y:auto; overflow-x:hidden; scrollbar-width:thin; overscroll-behavior:contain; padding:3px; touch-action:pan-y }\n.cg [data-ui-item=\"cg_body\"] > * { flex:none }\n.cg [data-ui-item=\"presets\"],.cg [data-ui-item=\"files\"],.cg [data-ui-item=\"compare\"] { gap:6px; flex-wrap:wrap }\n.cg [data-ui-item=\"presets\"] { margin-bottom:9px }\n.cg [data-ui-item=\"files\"],.cg [data-ui-item=\"compare\"] { margin:7px 0 2px }\n.cg .ui-button { border-radius:20px; padding:6px 11px; font-size:11px; letter-spacing:.5px; background:#14082288; border:1px solid #cab0fa60; color:#e6dff0 }\n.cg .ui-button.is-active { background:#dfcbff; color:#210b34 }\n.cg .ui-button.is-focus,.cg .ui-slider.is-focus { outline:1px solid #dfc794; outline-offset:1px }\n.cg .ui-button.is-hover { border-color:#fff }\n.cg [data-ui-item=\"close\"] { font-size:15px; background:none; border:none; padding:6px 9px }\n.cg .ui-slider { padding:0; display:grid; grid-template-columns:90px minmax(0,1fr) 30px; align-items:center; gap:9px; height:32px }\n.cg .ui-slider.is-focus { background:#cab0fa14 }\n.cg .ui-label,.cg [data-ui-item=\"file\"],.cg [data-ui-item=\"preview\"] { color:#cdbdda; font-size:10px; text-transform:uppercase; letter-spacing:1.4px; width:90px }\n.cg .ui-value { grid-column:3; grid-row:1; font-variant-numeric:tabular-nums; color:#e3cfaa; text-align:right }\n.cg .ui-track { grid-column:2; grid-row:1; background:linear-gradient(90deg,#cab0fa40,#cab0fa99); touch-action:none; cursor:ew-resize }\n.cg .ui-track::before { content:\"\"; position:absolute; inset:-13px -5px }\n.cg .ui-track .ui-fill { background:transparent }\n.cg .ui-fill::after { content:\"\"; position:absolute; top:50%; right:0; width:13px; height:13px; transform:translate(50%,-50%) rotate(45deg); border-radius:2px; background:#dfcbff; border:1px solid #fff; box-shadow:0 0 8px #cab0facc }\n.cg [data-ui-item=\"temp\"] .ui-track { background:linear-gradient(90deg,#4488ff,#5a4a6a,#ffaa44) }\n.cg [data-ui-item=\"tint\"] .ui-track { background:linear-gradient(90deg,#44cc66,#5a4a6a,#cc44aa) }\n",
+   "css": "\n.ui-root[data-ui-top=\"colour_grade\"] .ui-screen:not(.cg),body:has([data-ui-top=\"colour_grade\"]) #stage > :is(.bar,#help) { visibility:hidden!important }\n.ui-root .cg { justify-content:flex-end; padding: max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left)); font: 500 12px var(--font-ui); color:#e6dff0 }\n.ui-root .cg .cg-card { width:min(380px,100%); max-height:min(62cqh,540px); padding:10px 14px; border:2px dotted #cab0fa75; border-radius:22px; background:linear-gradient(100deg,#040106ed,#16062edb 60%,#280c60bd); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); overflow:hidden }\n@container (aspect-ratio > 1) { .ui-root .cg { align-items:flex-end; justify-content:center } .ui-root .cg .cg-card { max-height:min(100%,540px);width:min(380px,55cqw) } }\n.cg [data-ui-item=\"cg_head\"] { flex:none; border-bottom:1px solid #d8c6a277; padding-bottom:4px; margin-bottom:8px; gap:8px }\n.cg [data-ui-item=\"title\"] { flex:1; color:#fff4dc; text-transform:uppercase; font-weight:600; letter-spacing:3px }\n.cg [data-ui-item=\"selection\"],.cg [data-ui-item=\"status\"] { color:var(--champagne); font-size:11px }\n.cg [data-ui-item=\"cg_body\"] { min-height:0; overflow-y:auto; overflow-x:hidden; scrollbar-width:thin; overscroll-behavior:contain; padding:3px; touch-action:pan-y }\n.cg [data-ui-item=\"cg_body\"] > * { flex:none }\n.cg [data-ui-item=\"cycle\"] { margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid #cab0fa40 }\n.cg [data-ui-item=\"cycle\"],.cg [data-ui-item=\"presets\"],.cg [data-ui-item=\"files\"],.cg [data-ui-item=\"compare\"] { gap:6px; flex-wrap:wrap }\n.cg [data-ui-item=\"presets\"] { margin-bottom:9px }\n.cg [data-ui-item=\"files\"],.cg [data-ui-item=\"compare\"] { margin:7px 0 2px }\n.cg .ui-button { border-radius:20px; padding:6px 11px; font-size:11px; letter-spacing:.5px; background:#14082288; border:1px solid #cab0fa60; color:#e6dff0 }\n.cg .ui-button.is-active { background:#dfcbff; color:#210b34 }\n.cg .ui-button.is-focus,.cg .ui-slider.is-focus { outline:1px solid #dfc794; outline-offset:1px }\n.cg .ui-button.is-hover { border-color:#fff }\n.cg [data-ui-item=\"close\"] { font-size:15px; background:none; border:none; padding:6px 9px }\n.cg .ui-slider { padding:0; display:grid; grid-template-columns:90px minmax(0,1fr) 30px; align-items:center; gap:9px; height:32px }\n.cg .ui-slider.is-focus { background:#cab0fa14 }\n.cg .ui-label,.cg [data-ui-item=\"file\"],.cg [data-ui-item=\"preview\"] { color:#cdbdda; font-size:10px; text-transform:uppercase; letter-spacing:1.4px; width:90px }\n.cg .ui-value { grid-column:3; grid-row:1; font-variant-numeric:tabular-nums; color:#e3cfaa; text-align:right }\n.cg .ui-track { grid-column:2; grid-row:1; background:linear-gradient(90deg,#cab0fa40,#cab0fa99); touch-action:none; cursor:ew-resize }\n.cg .ui-track::before { content:\"\"; position:absolute; inset:-13px -5px }\n.cg .ui-track .ui-fill { background:transparent }\n.cg .ui-fill::after { content:\"\"; position:absolute; top:50%; right:0; width:13px; height:13px; transform:translate(50%,-50%) rotate(45deg); border-radius:2px; background:#dfcbff; border:1px solid #fff; box-shadow:0 0 8px #cab0facc }\n.cg [data-ui-item=\"temp\"] .ui-track { background:linear-gradient(90deg,#4488ff,#5a4a6a,#ffaa44) }\n.cg [data-ui-item=\"tint\"] .ui-track { background:linear-gradient(90deg,#44cc66,#5a4a6a,#cc44aa) }\n",
    "class": "cg"
   },
   "pause_settings": {
