@@ -107,3 +107,12 @@ test('city pedestrians queue, enter only on walk and clear busy crossings withou
     assert.ok(reversals < 100, `${reversals} abrupt reversals near crossings`);
     agents.dispose();
 });
+
+test('Enni Cole’s Books & Stationery shelf keeps the classic aisle footprint', () => {
+    const map = build(world(), 'enni_cole_interior:map');
+    const shelves = map.entities('prop').filter(e => e.get('object') === 'furniture:books_aisle');
+    const display = shelves.find(e => e.position[0] === 2810 && e.position[1] === 360);
+    assert.ok(display, 'aisle 09');
+    assert.equal(display.collision_shape.shape_type, 'box');
+    assert.deepEqual(display.collision_shape.dimensions, [40, 360]);
+});

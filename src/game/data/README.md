@@ -631,6 +631,7 @@ are the source; edit them, not the classic data.
   the catalog). `neural_systems` is classic's Neural Systems counter (Prisma, `neural_store` in screens.json, which extends
   `store`): the `cosmetics:catalog` outfits, hair, skin, legwear, hats and jewelry, each owned once and kept by the wardrobe
   (`player.wardrobe`: `{owned, worn}`; she starts with the catalog's `default` pieces, NEU.ME lists only what she owns).
+- `furniture:books_aisle` is the double-sided Books & Stationery display in Enni Cole’s Emporium (placement `books_09`). It occupies a 40 × 360 box. The books, gift boxes and pencil cups on top keep the display legible from overhead.
 - `libraries/furniture.json`: furniture as data, each piece layers at their real heights recoloured by its look values. The couches
   (`velvet_sofa`, `velvet_settee`, `cream_sofa`, `channel_couch`, `sage_loveseat`, `patio_sofa`, `crescent_sofa`, the upgrades of the
   classic sofas) and Moon City's own pieces (`moon_city_*`, `champagne_table`); `bed`, the apartment's queen bed after classic's
