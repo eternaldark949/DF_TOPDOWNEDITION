@@ -513,7 +513,7 @@ test('every menu fits the visible box on a phone with its browser bars showing',
         for (const [width, height, visible] of [[390, 844, 664], [844, 390, 300], [900, 415, 415]]) {
             const page = await browser.newPage({ viewport: { width, height }, isMobile: true, hasTouch: true });
             await page.goto(pathToFileURL(out).href);
-            await page.waitForFunction(() => window.preview?.active_level, null, { timeout: 60000 });
+            await page.waitForFunction(() => window.preview?.running && preview.ui.isOpen('main'), null, { timeout: 60000 });
             await page.addStyleTag({ content: `#stage { height: ${visible}px !important; max-height: ${visible}px !important; }` });
             for (const [screen, exit] of Object.entries(EXITS)) {
                 // Its way out takes the focus, as keys or a pad would bring it there: a list that scrolls must show it.
