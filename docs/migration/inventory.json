@@ -1045,9 +1045,9 @@
  {
   "file": "classic/story/missions.js",
   "area": "story",
-  "status": "game_logic",
-  "target": "story logic on the new runtime",
-  "note": "Deliveries rewritten as src/game/mechanics/deliveries.mjs (Amber Delivery); bounties and salvage still to do."
+  "status": "partly",
+  "target": "src/game/mechanics/deliveries.mjs, missions.mjs",
+  "note": "Deliveries rewritten as src/game/mechanics/deliveries.mjs (Amber Delivery); bounties and salvage as src/game/mechanics/missions.mjs (contract records in jobs.json, the Story/Missions page). The crew's texts about a job (phoneSystem.crewBanter, jobText), a marker over the bounty's mark and the crafting schematics at its end still to do."
  },
  {
   "file": "classic/story/dialogue-bonding.js",

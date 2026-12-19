@@ -97,10 +97,11 @@ const stars = n => '★'.repeat(n) + '☆'.repeat(5 - n);
 /**
  * Amber Delivery on `engine`: `wallet` her money (`{money, earn, spend}`), `guidance` her map pins (map-guidance.mjs),
  * `folk` the people (people.mjs, for the resident), `her` her entity, `driving()` whether she is at the wheel, `notify`
- * says what happened, `dress(body)` dresses a resident (by default from the job map's street wardrobe). Returns `{offer, take, decline, board, order, online, buyPremium,
+ * says what happened, `dress(body)` dresses a resident (by default from the job map's street wardrobe), `busy()` whether
+ * another job is on (a bounty or salvage job, missions.mjs: one job at a time, as classic). Returns `{offer, take, decline, board, order, online, buyPremium,
  * knock, drop, state, job, on}`; `on` hears `taken`, `delivered`, `unlocked` and `ping`.
  */
-export function deliveries({ engine, wallet, guidance = null, folk = null, her, driving = () => false, notify = () => {}, dress = null, record = 'jobs:amber', random = Math.random }) {
+export function deliveries({ engine, wallet, guidance = null, folk = null, her, driving = () => false, busy = () => false, notify = () => {}, dress = null, record = 'jobs:amber', random = Math.random }) {
     const registry = engine.directory.assets, J = readDeliveryJob(registry.getResource(record), record), ui = engine.ui;
     const map = registry.getResource(`${J.map}:map`);
     // a resident is dressed like the city's people on foot (its street wardrobe), unless the caller dresses them
@@ -139,7 +140,7 @@ export function deliveries({ engine, wallet, guidance = null, folk = null, her, 
 
     // ── taking a job and finishing it ────────────────────────────────
     function take(offer) {
-        if (!offer || job) return false;
+        if (!offer || job || busy()) return false;
         job = { ...offer, eta: Math.max(offer.eta, estimate(from(), offer.door, offer.express)), awaiting_city: !onMap(), elapsed: 0, box: 100 }; pending = null; text = 0; hinted = false; warned = false;
         guidance?.setPin(J.map, job.door, job.address);
         emit('taken', { job }); show();
@@ -171,7 +172,7 @@ export function deliveries({ engine, wallet, guidance = null, folk = null, her, 
         } else {
             // Ren texts another, handed to her by the courier wherever she is
             const next = make({ source: 'ren', at: [...her.position] });
-            if (next) later.push({ in: 4, run: () => { if (job) return; pending = { ...next, line: J.lines.again[(S.ren_runs - 1) % J.lines.again.length], texted: true }; text = J.text_seconds; show(); } });
+            if (next) later.push({ in: 4, run: () => { if (job || busy()) return; pending = { ...next, line: J.lines.again[(S.ren_runs - 1) % J.lines.again.length], texted: true }; text = J.text_seconds; show(); } });
         }
         show();
     }
@@ -191,7 +192,7 @@ export function deliveries({ engine, wallet, guidance = null, folk = null, her, 
     // ── the offer card and the app ───────────────────────────────────
     /** Ren's offer: what she has going out (one is made when she is asked), or why not. */
     function offer() {
-        if (job) return null;
+        if (job || busy()) return null;
         if (!pending) { const o = make({ source: 'ren' }); if (o) pending = { ...o, line: pick(J.lines.offer), texted: false }; }
         return pending;
     }
@@ -216,6 +217,7 @@ export function deliveries({ engine, wallet, guidance = null, folk = null, her, 
     }
     function order(i) {
         const o = refreshBoard()[i]; if (!o || job) return false;
+        if (busy()) { notify('FINISH YOUR CURRENT JOB FIRST.'); return false; }
         if (!onMap()) { notify('AMBER ORDERS ARE PICKED UP IN THE CITY.'); return false; }
         board.splice(i, 1);
         take(o); notify('AMBER\'S COURIER HANDS YOU THE PACKAGE. WALK IT TO THE DOOR.');
@@ -273,7 +275,7 @@ export function deliveries({ engine, wallet, guidance = null, folk = null, her, 
     function show() {
         if (!ui) return;
         const tipMost = o => Math.round(o.pay * J.tip.share * (1 + J.tip.spread) * (S.premium ? J.tip.premium : 1));
-        const busy = !!job, list = S.unlocked ? refreshBoard() : [];
+        const busy_now = !!job || busy(), list = S.unlocked ? refreshBoard() : [];
         const p = pending, H = hud();
         ui.setValue('amber', {
             unlocked: S.unlocked, fresh: S.unlocked && fresh_order, online: S.online, online_label: S.online ? '● Online' : 'Offline',
@@ -283,13 +285,13 @@ export function deliveries({ engine, wallet, guidance = null, folk = null, her, 
             has_tip: !!S.last_tip, tip_line: S.last_tip ? `${stars(S.last_tip.stars)} · ${S.last_tip.address} tipped ${S.last_tip.tip} PP${S.last_tip.on_time ? ' · on time' : ''}` : '',
             pings: S.online ? 'pings on' : 'go online for pings',
             orders: list.map((o, i) => ({ i, express: o.express, kind: `${o.express ? '⚡ Express' : 'Cozy Cafe'} · ${(o.metres / 1000).toFixed(2)} km · ~${clock(o.eta)}`,
-                address: o.address, pay: `${o.pay} PP`, tips: `+ tips up to ${tipMost(o)}`, take: busy ? 'Busy' : 'Accept', can: !busy })),
+                address: o.address, pay: `${o.pay} PP`, tips: `+ tips up to ${tipMost(o)}`, take: busy_now ? 'Busy' : 'Accept', can: !busy_now })),
             none: S.unlocked && !list.length,
             premium: S.premium, can_buy: !S.premium, premium_cost: `${J.premium.cost} PP`,
             premium_note: S.premium ? 'Tips ×1.5 · Express orders · a fourth order on the board' : 'Tips ×1.5 · Express orders that pay 50% more · a fourth order on the board',
             offer: p ? { who: giver, initial: [...giver.replace(/^Barista /, '')][0], line: p.line, address: p.address, kind: p.kind,
                 pay: `${p.pay} PP`, info: `${(p.metres / 1000).toFixed(2)} km · ~${clock(p.eta)}`, can: true, busy: false }
-                : { who: giver, initial: [...giver.replace(/^Barista /, '')][0], line: job ? J.lines.busy : 'Nothing going out right now.', address: job?.address ?? '', kind: '', pay: '', info: '', can: false, busy: true },
+                : { who: giver, initial: [...giver.replace(/^Barista /, '')][0], line: job || busy() ? J.lines.busy : 'Nothing going out right now.', address: job?.address ?? '', kind: '', pay: '', info: '', can: false, busy: true },
             text: text > 0 && p?.texted ? `📦 ${giver.replace(/^Barista /, '')}: another one?` : '',
             hud: H
         });

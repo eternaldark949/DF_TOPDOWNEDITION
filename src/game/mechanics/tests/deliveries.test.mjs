@@ -116,3 +116,15 @@ test('moving closer before pickup never shortens the displayed offer', () => {
     assert.ok(job.take());
     assert.equal(job.job.eta, offer.eta);
 });
+
+test('one job at a time: while a bounty or salvage job is on, Ren has nothing to hand over and the app takes no order', () => {
+    const real = new gameEngine({ asset_library: registry, schedule_frame: null, ui: false });
+    let other = true, system = null;
+    const engine = { directory: real.directory, saves: real.saves, ui: null, active_level: { level_id: 'sdc' }, registerSystem: (id, s) => { system = s; } };
+    const job = deliveries({ engine, wallet: { money: 0, earn() {}, spend() {} }, her: { position: [0, 0] }, busy: () => other, notify() {} });
+    assert.equal(job.offer(), null);
+    assert.equal(job.take(), false);
+    other = false;
+    assert.ok(job.offer() && job.take());
+    assert.ok(system);
+});
