@@ -109,6 +109,8 @@ export class humanoid {
      * into it one at a time (and back out, given null), as they step round a turn.
      */
     stand(clip, { fade = .2 } = {}) { feet.stand(this.#s, clip, fade); return this; }
+    /** Release walking contacts before an external pose takes control of the legs. */
+    releaseFeet() { feet.letGo(this.#s); return this; }
     /** The stance clip it stands in when still, or null. */
     get stance() { return this.#s.stance.clip; }
 

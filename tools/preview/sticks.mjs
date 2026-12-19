@@ -6,6 +6,7 @@
 // px/ms within RING_WINDOW ms) flits her that way, once, until the thumb comes back inside RING_OUT. A slow push to the
 // rim is a sprint, never a flit; a flick is a flit (a sprinting thumb can flick out of the run too).
 const TRAVEL = 60, RIM = .95, HOLD = .3, KEEP = .8;
+export const DRIVE_DEAD_ZONE = 7 / TRAVEL;
 const RING_IN = 82, RING_OUT = 65, RING_WINDOW = 120, RING_TRAVEL = 24, RING_SPEED = .5;
 
 /** Mounts the HUD's sticks and buttons. `flit(angle)` flits her (true when she went). Returns `{ sprinting() }`. */

@@ -60,10 +60,10 @@ export function tyreSpray({ engine, record = 'weather:wet_tyres' }) {
             if (speed <= R.speed) { owed.delete(car); continue; }
             const want = R.per_second * seconds * share * Math.min(1, (speed - R.speed) / (R.full_speed - R.speed)) + (owed.get(car) ?? 0);
             const count = Math.floor(want); owed.set(car, want - count); if (!count) continue;
-            const [hl, hw] = size(car), back = along >= 0 ? -1 : 1, x = back * hl * R.axle_share, y = Math.max(0, hw - R.inset);
+            const [hl, hw] = size(car), back = along >= 0 ? -1 : 1, x = back * hl * R.axle_share, y = car.get('single_track') ? 0 : Math.max(0, hw - R.inset);
             const options = { turn: car.rotation + (along >= 0 ? 0 : Math.PI), carry: [v[0] * R.carry, v[1] * R.carry] };
             physics.burstParticles(system, count, { ...options, at: car.toWorld([x, -y]) });
-            physics.burstParticles(system, count, { ...options, at: car.toWorld([x, y]) });
+            if (y) physics.burstParticles(system, count, { ...options, at: car.toWorld([x, y]) });
         }
         found.length = 0;
     }

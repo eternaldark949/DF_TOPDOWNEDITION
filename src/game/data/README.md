@@ -554,10 +554,15 @@ are the source; edit them, not the classic data.
   so a car is hit at its rounded nose and tail, not at a box's corners (`driving` reads a car's half length and width from it);
   every car's lights are parts in `resources` (`headlight_beam` and `headlight_lamp` in `$headlight`, each type's own colour in its look
   values, the headlamps' glow too; `underglow`, an `area` light the size of the car plus a margin, in `$underglow` at `$underglow_strength`
-  and `$underglow_glow`, which the base `car` sets to 0, so no car has one until it is styled); `car_style` (`kind: car_style`) says how
+  and `$underglow_glow`, which the base `car` sets to 0 unless a template or style supplies one); `car_style` (`kind: car_style`) says how
   a car's own style (cars.mjs `restyle`) becomes look values: `paint_hi` and `paint_lo` shaded `shade.hi` lighter and `shade.lo` darker
   from its paint, and an underglow lit at `underglow_strength` 0.85 with `underglow_glow` 0.9;
-  Every car's wheels are parts of their own (`wheel_fl`, `wheel_fr`, `wheel_rl`, `wheel_rr`, each at its tyre's middle; the `tyres`
+  The Vesper 01 (`traffic:vesper_01`) parks east of the Silver Queen door at [1020, 2490]. It inherits
+  `traffic:car`. Its front wheel and bars use the two steering slots, and the `chain` drivetrain drives one rear wheel.
+  `data.single_track` centers spray and skid marks. `data.handling` overrides individual drive settings before augments.
+  Its single seat uses `data.saddle` (local rider position) and the live humanoid. `data.riding` names the steering component (`bars`), its local `grip`, the bike-local `peg` and left foot's `ground` point. The mirrored targets use positive Y for the right side. `seat_height` and lateral `lean` are world units, `plant_speed` and `lift_speed` bound the transition from ground to peg in units per second.
+  Saddle riders keep their hands on the bars and cannot lean out to shoot.
+  Four-wheel cars' wheels are parts of their own (`wheel_fl`, `wheel_fr`, `wheel_rl`, `wheel_rr`, each at its tyre's middle; the `tyres`
   component keeps the shadow; project tool `wheel_parts.py` split them): `traffic:car` gives every car `data.steers` (the front pair, share 1)
   and `data.drivetrain` (`{use: traffic:rwd}`); the `fwd`, `rwd` and `awd` parts list the wheels each drives (`drives`), and a car picks
   one (my picks: the sedan FWD; the suv, Apex and Bastion AWD; the rest RWD). `steered_wheels` (`step` 0.08 rad, `reach` 300) and
@@ -712,8 +717,12 @@ are the source; edit them, not the classic data.
   handles with her at the wheel (the vehicle motor's `max_speed` 1200 and `reverse_speed` 400 a second, about 86 and
   29 km/h; `acceleration` 520, `braking` 1300, `max_steering` 0.6 rad, `steering_rate` 5 (0.12 s to full lock), `lateral_grip` 9, `drag`
   0.25, and `wheel_base_share` 0.66 of the car's length, classic's axles a third of it either side of the centre).
-  `stick`, classic's touch stick: `light_lock` 0.35 and `full_lock_push` 0.6 (a light push turns gently, 0.6 of the
-  stick's travel is full lock), `yaw_damp` 0.08 (the wheel unwinds by this times the car's turn in rad/s, classic's 5
+  Driving uses 7 px of dead travel on the 60 px touch stick. For steering, `stick` shapes the remaining push
+  with classic's 30% linear and 70% power (2.2) curve. `light_lock` 0.35 fades in over the first 15% of travel
+  outside the dead zone. `full_lock_push` 0.6 is measured after shaping. `center_gain` softens small heading
+  corrections. `turn_rate` controls exponential turn-in, multiplied by 1.6 for countersteering. On release the
+  rate rises from `return_rate` to `fast_return_rate` with speed (all rates in inverse seconds). Per-vehicle
+  `data.stick` can override these settings, as on the Vesper. `yaw_damp` 0.08 (the wheel unwinds by this times the car's turn in rad/s, classic's 5
   a tick), `haul_back` 1.9 rad (pulled back further than this off the nose while rolling, the stick is the brake),
   `reverse_below` 30 (under this speed down is reverse, not brake), `reverse_lock` 0.6 (backing up the wheel turns this
   share as far, classic's REVERSE_STEER_FACTOR); backing up, the stick points where the tail should go. `camera`: `wheel_zoom` 0.5 of the zoom at the

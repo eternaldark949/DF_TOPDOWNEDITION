@@ -7,17 +7,18 @@ import { readFileSync } from 'node:fs';
 import { gameEngine } from '../../../engine/game-engine.mjs';
 import { createEngineRegistry } from '../../../engine/directory/index.mjs';
 import { gameLevel } from '../../../engine/lobby/runtime/game-level.mjs';
+import { humanoid } from '../../../engine/penthouse/index.mjs';
 import { driving, readDriving } from '../driving.mjs';
 
 const read = name => JSON.parse(readFileSync(new URL(`../../data/libraries/${name}.json`, import.meta.url), 'utf8'));
-async function lot({ released = null } = {}) {
+async function lot({ released = null, template = 'traffic:sedan' } = {}) {
     const registry = createEngineRegistry({ libraries: ['traffic', 'driving', 'sounds'].map(read) });
     const engine = new gameEngine({ asset_library: registry, schedule_frame: null, ui: false });
     engine.registerLevel('lot', class extends gameLevel {});
     await engine.loadLevel('lot'); engine.start();
     const her = engine.createEntity({ kind: 'character', position: [0, -100], collision_shape: { shape_type: 'circle', radius: 12 } }, { lifetime: 'session' });
     const drive = driving({ engine, entity: her, agents: () => ({ release: car => (released?.push(car), car) }) });
-    const car = engine.createEntity({ template: 'traffic:sedan', position: [0, 0], rotation: 0 });
+    const car = engine.createEntity({ template, position: [0, 0], rotation: 0 });
     const run = (seconds, input) => { for (let i = 0; i < Math.round(seconds * 60); i++) { if (input) drive.drive(input); engine.updateState(); } };
     return { engine, her, car, drive, run };
 }
@@ -173,5 +174,87 @@ test('traffic keeps both beams and the same live glow through a stop', async () 
             assert.deepEqual(grid.liveLights(), glow);
         }
     }
+    engine.dispose();
+});
+
+test('the live rider holds the moving grips and pegs, then walks again', async () => {
+    const registry = createEngineRegistry({ libraries: ['traffic', 'driving', 'sounds', 'wardrobe'].map(read) });
+    const engine = new gameEngine({ asset_library: registry, schedule_frame: null, ui: false });
+    engine.registerLevel('lot', class extends gameLevel {});
+    await engine.loadLevel('lot'); engine.start();
+    const person = new humanoid(engine.basement.physics, { template: 'wardrobe:preview_walker', position: [0, -60] });
+    const { entity, rig } = person;
+    const drive = driving({ engine, entity, person });
+    const bike = engine.createEntity({ template: 'traffic:vesper_01', position: [0, 0], rotation: .2 });
+    person.updateState(); engine.updateState();
+    assert.ok(drive.enter(bike));
+    const check = (joint, point, z) => {
+        const pose = engine.basement.physics.rigs.getPose(entity, { world_space: true }).joints[joint];
+        const [x, y] = bike.toLocal(pose.position);
+        assert.ok(Math.hypot(x - point[0], y - point[1], pose.height - z) < .1, joint);
+    };
+    engine.updateState();
+    assert.notEqual(entity.get('look').visible, false);
+    check('foot_l', [-10, -22], 2);
+    person.wear('wardrobe:track_jacket');
+    engine.updateState();
+    assert.ok(entity.get('look').layer > bike.get('look').layer);
+    const worn = person.wearing;
+    for (let i = 0; i < 75; i++) {
+        drive.drive({ move: [i > 50 ? 1 : 0, -1] });
+        engine.updateState();
+    }
+    const bars = bike.getComponent('wheel_fr');
+    bars.rotateTo(.4);
+    engine.updateState();
+    check('hand_l', bars.toEntity([-1, -15]), 51);
+    check('hand_r', bars.toEntity([-1, 15]), 51);
+    check('foot_r', [-9, 16], 14);
+    check('foot_l', [-9, -16], 14);
+    assert.ok(Math.abs(rig.getJoint('torso').position[1]) > .1);
+    assert.ok(drive.exit());
+    assert.deepEqual(person.wearing, worn);
+    assert.equal(entity.get('look').layer ?? 0, 0);
+    engine.basement.camera.setView({ position: entity.position });
+    for (let i = 0; i < 30; i++) { person.updateState(); engine.updateState(); }
+    assert.ok(Object.keys(rig.getIkGoals()).some(id => id.startsWith('plant_')));
+    engine.dispose();
+});
+
+test('analog corrections ease in and unwind without taking away a deliberate turn', async () => {
+    for (const template of ['traffic:sedan', 'traffic:vesper_01']) {
+        const { engine, car, drive, run } = await lot({ template });
+        drive.enter(car);
+        const tick = (push, offset) => {
+            const a = car.rotation + offset;
+            drive.drive({ analog: true, move: [push * Math.cos(a), push * Math.sin(a)] });
+            engine.updateState();
+            return car.motor.steering;
+        };
+        run(1, { move: [1, 0], analog: true });
+        const first = tick(.25, .2);
+        assert.ok(first > 0 && first < (template === 'traffic:sedan' ? .045 : .025), template);
+        const second = tick(.25, .2);
+        assert.ok(second > first);
+        const released = tick(0, 0);
+        assert.ok(released > 0 && released < second);
+        run(.5, { analog: true });
+        assert.equal(car.motor.steering, 0);
+        assert.ok(tick(1, .85) > .075, 'a hard turn still uses the full wheel rate');
+        for (let i = 0; i < 10; i++) tick(1, .85);
+        assert.ok(car.motor.steering > .75 * car.motor.lock, 'can still reach high lock');
+        for (let i = 0; i < 9; i++) tick(1, -.85);
+        assert.ok(car.motor.steering < 0, 'no stale input fighting a countersteer');
+        engine.dispose();
+    }
+});
+
+test('a key tap retains direct steering and releases even when the idle stick takes over', async () => {
+    const { engine, car, drive } = await lot();
+    drive.enter(car);
+    drive.drive({ move: [1, -1] }); engine.updateState();
+    assert.equal(car.motor.inputs.steer, 1);
+    drive.drive({ analog: true });
+    assert.equal(car.motor.inputs.steer, 0);
     engine.dispose();
 });
