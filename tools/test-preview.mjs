@@ -508,12 +508,12 @@ test('every menu fits the visible box on a phone with its browser bars showing',
     const dir = mkdtempSync(join(tmpdir(), 'preview-')), out = join(dir, 'preview.html');
     execFileSync(process.execPath, [join(root, 'tools/build-preview.mjs'), '--check', '--out', out]);
     const browser = await chromium.launch();
-    const EXITS = { main: 'exit', 'main.story': 'story_back', pause: 'quit', 'pause.settings': 'back', 'pause.saves': 'back', 'pause.save': 'back', 'pause.inventory': 'back', gauntlet: 'close' };
+    const EXITS = { main: 'exit', 'main.story': 'story_back', pause: 'quit', 'pause.settings': 'back', 'pause.saves': 'back', 'pause.save': 'back', 'pause.inventory': 'back', gauntlet: 'close', colour_grade: 'close' };
     try {
         for (const [width, height, visible] of [[390, 844, 664], [844, 390, 300], [900, 415, 415]]) {
             const page = await browser.newPage({ viewport: { width, height }, isMobile: true, hasTouch: true });
             await page.goto(pathToFileURL(out).href);
-            await page.waitForFunction(() => window.preview?.active_level, null, { timeout: 60000 });
+            await page.waitForFunction(() => window.preview?.running && preview.ui.isOpen('main'), null, { timeout: 60000 });
             await page.addStyleTag({ content: `#stage { height: ${visible}px !important; max-height: ${visible}px !important; }` });
             for (const [screen, exit] of Object.entries(EXITS)) {
                 // Its way out takes the focus, as keys or a pad would bring it there: a list that scrolls must show it.
@@ -799,5 +799,45 @@ test('Anavia\'s talk offers salvage once five bounties are done, its guards come
         assert.match(text, /Old Contacts/); assert.match(text, new RegExp(job.title.replace(/[·]/g, '.')));
         assert.match(text, /Clear the hostiles/);
         assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
+
+test('colour grades compare, reset, round-trip through JSON and survive reload', { skip: !chromium, timeout: 90000 }, async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
+        await page.route('http://localhost/grade?nomenu', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.goto('http://localhost/grade?nomenu#apt_949');
+        await page.waitForFunction(() => window.preview?.running);
+        await page.evaluate(() => preview.ui.open('pause'));
+        await page.locator('[data-ui="pause"] [data-ui-item="colour_grade"]').click();
+        const item = id => page.locator('.cg [data-ui-item="' + id + '"]');
+        const frame = () => page.evaluate(() => preview.basement.render.getEffects().frame);
+        const grade = () => page.evaluate(() => preview.ui.getValue('grade'));
+        const baseline = await frame();
+        await item('neon_dream').click();
+        assert.equal((await grade()).saturate, 140);
+        assert.notDeepEqual(await frame(), baseline);
+        await item('before').click();
+        assert.deepEqual(await frame(), baseline);
+        await item('after').click();
+        await page.setViewportSize({ width: 390, height: 664 });
+        const track = await item('temp').locator('.ui-track').boundingBox();
+        await page.mouse.click(track.x + track.width * .7, track.y + 1);
+        const custom = await grade();
+        assert.ok(Math.abs(custom.temp - 40) <= 2);
+        const download = page.waitForEvent('download');
+        await item('export').click();
+        const file = await (await download).path();
+        await item('none').click();
+        assert.deepEqual(await frame(), baseline);
+        const chooser = page.waitForEvent('filechooser');
+        await item('import').click();
+        await (await chooser).setFiles(file);
+        await page.waitForFunction(() => preview.ui.getValue('grade_status') === 'Grade imported');
+        assert.deepEqual(await grade(), custom);
+        await page.reload();
+        await page.waitForFunction(() => window.preview?.running);
+        assert.deepEqual(await grade(), custom);
     } finally { await browser.close(); }
 });

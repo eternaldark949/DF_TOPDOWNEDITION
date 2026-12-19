@@ -740,6 +740,13 @@
          }
         },
         {
+         "id": "colour_grade",
+         "type": "button",
+         "text": "Color Grade",
+         "class": "pm-item",
+         "on_click": {"open": "colour_grade"}
+        },
+        {
          "id": "dlc",
          "type": "button",
          "text": "Manage DLC",
@@ -808,6 +815,395 @@
     "\n.pm { gap: 4cqw; justify-content: space-between !important;\n  background: linear-gradient(90deg, rgba(20,4,10,.25) 0%, rgba(14,3,12,.55) 45%, rgba(10,2,10,.93) 70%, rgba(8,1,8,.96) 100%),\n    radial-gradient(ellipse 60% 70% at 20% 40%, rgba(120,30,10,.18), transparent 70%);\n  backdrop-filter: blur(9px) saturate(1.25); -webkit-backdrop-filter: blur(9px) saturate(1.25); }\n.pm-left { width: min(380px, 40cqw); flex-shrink: 1; min-width: 0; max-height: 100%; overflow: hidden; }\n.pm-nav { gap: clamp(2px, .55cqh, 6px) !important; }\n.pm-block { padding: 7px 12px; border-left: 2px solid rgba(255,255,255,.1); background: linear-gradient(90deg, rgba(20,6,26,.55), transparent); }\n.pm-block.story { border-left-color: var(--lavender); } .pm-block.optional { border-left-color: rgba(120,220,205,.6); } .pm-block.side { border-left-color: var(--gold); }\n.pm-block-label { font: 600 7px var(--font-ui); color: var(--champagne); letter-spacing: 2.5px; text-transform: uppercase; }\n.pm-block-text { font: 400 10px/1.35 var(--font-ui); color: #e6dff0; }\n.ui-root .pm-item { background: none !important; font: 400 calc(.74rem - 2px) var(--font-ui); letter-spacing: 4px; text-transform: uppercase; color: var(--lilac-grey);\n  padding: clamp(3px, 1.1cqh, 10px) 24px; position: relative; z-index: 0; transition: color .25s ease; border-radius: 0; }\n.pm-item.is-hover { color: #fff; }\n.pm-item.is-focus { color: #120818; font-weight: 700; }\n.pm-item::before { content: ''; position: absolute; left: -2%; right: -2%; top: 50%; translate: 0 -50%; height: calc(100% + 2px); border-radius: 16px; z-index: -1; opacity: 0; transition: opacity .2s;\n  background: linear-gradient(90deg, transparent 0%, rgba(176,150,210,.7) 12%, #f2ecf4 40%, #f2ecf4 60%, rgba(176,150,210,.7) 88%, transparent 100%); box-shadow: 0 0 22px rgba(202,176,250,.35); }\n.pm-item.is-focus::before { opacity: 1; }\n.pm-item.is-inactive { opacity: .32; }\n",
     "\n/* The pause menu and its pages: each is one column (a title, a body that scrolls when it runs long, a foot that stays) sized\n   from the box the UI really has. Nothing is placed by a guess at how tall another part will be. */\n.ui-root { --pm-pad: clamp(8px, 3cqh, 24px); --pm-title-font: clamp(22px, 7.5cqh, calc(3.4rem - 2px)); --pm-title-pad: min(14px, 1.3cqh); --pm-title-gap: min(26px, 2.4cqh); }\n.pm, .pm-page { padding: max(var(--pm-pad), env(safe-area-inset-top)) max(7%, env(safe-area-inset-right)) max(var(--pm-pad), env(safe-area-inset-bottom)) max(3%, env(safe-area-inset-left)); }\n.pm-right, .pm-page-panel { width: min(520px, 46cqw); max-height: 100%; min-height: 0; flex-shrink: 0; }\n.pm-title { flex: none; font-family: var(--font-script); font-size: var(--pm-title-font); line-height: 1.35; color: var(--lavender-pale); text-align: center; margin-bottom: var(--pm-title-gap); padding-bottom: var(--pm-title-pad);\n  text-shadow: 0 0 18px rgba(202,176,250,.55), 0 0 2px rgba(255,255,255,.6); border-bottom: 1px solid;\n  border-image: linear-gradient(90deg, transparent, rgba(216,198,162,.55), rgba(255,255,255,.6), rgba(216,198,162,.55), transparent) 1; }\n.pm-nav, .pm-page-body { flex: 0 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(200,180,220,.35) transparent; padding: 0 2%; }\n.pm-page { align-items: center !important; }\n/* A page covers the pause menu's column with its own; opened from the title it stands alone in the middle, under no title */\n.ui-root:is([data-ui-open~=\"pause.settings\"], [data-ui-open~=\"pause.saves\"], [data-ui-open~=\"pause.inventory\"], [data-ui-open~=\"pause.save\"], [data-ui-open~=\"pause.team\"], [data-ui-open~=\"pause.augments\"], [data-ui-open~=\"pause.skills\"]) .pm-right { visibility: hidden; }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page { justify-content: center !important; background: rgba(8,1,8,.86); backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page .pm-title { display: none; }\n.set-section { font: 600 calc(.6rem - 2px) var(--font-ui); letter-spacing: 4px; color: var(--champagne); text-transform: uppercase; text-align: right; margin-top: min(10px, 1cqh); }\n.ui-root .set-back { align-self: center; margin-top: min(14px, 1.3cqh); background: none !important; font: 500 calc(.8rem - 2px) var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: #888; padding: clamp(4px, 1cqh, 10px) 22px; }\n/* Back is the column's foot: it never scrolls away, however long the list */\n.ui-root .pm-page-panel > .set-back { flex: none; align-self: stretch; margin-top: min(8px, 1cqh); padding-top: clamp(6px, 1.4cqh, 12px); min-height: 40px; }\n.set-back.is-focus { color: #fff; text-shadow: 0 0 8px rgba(255,255,255,.7); }\n"
    ]
+  },
+  "grade_presets": {
+   "kind": "grade_presets",
+   "presets": [
+    {
+     "key": "none",
+     "name": "Reset",
+     "values": {
+      "exposure": 0,
+      "brightness": 100,
+      "contrast": 100,
+      "saturate": 100,
+      "temp": 0,
+      "tint": 0,
+      "vignette": 0
+     }
+    },
+    {
+     "key": "amber_night",
+     "name": "Amber Night",
+     "values": {
+      "exposure": 5,
+      "brightness": 95,
+      "contrast": 130,
+      "saturate": 110,
+      "temp": 40,
+      "tint": -10,
+      "vignette": 35
+     }
+    },
+    {
+     "key": "violet_noir",
+     "name": "Violet Noir",
+     "values": {
+      "exposure": -5,
+      "brightness": 90,
+      "contrast": 140,
+      "saturate": 80,
+      "temp": -25,
+      "tint": 30,
+      "vignette": 45
+     }
+    },
+    {
+     "key": "crimson",
+     "name": "Crimson",
+     "values": {
+      "exposure": 0,
+      "brightness": 92,
+      "contrast": 135,
+      "saturate": 120,
+      "temp": 30,
+      "tint": 15,
+      "vignette": 30
+     }
+    },
+    {
+     "key": "cold_teal",
+     "name": "Cold Teal",
+     "values": {
+      "exposure": -8,
+      "brightness": 95,
+      "contrast": 125,
+      "saturate": 75,
+      "temp": -45,
+      "tint": -15,
+      "vignette": 25
+     }
+    },
+    {
+     "key": "dreampunk",
+     "name": "Dreampunk",
+     "values": {
+      "exposure": 3,
+      "brightness": 93,
+      "contrast": 145,
+      "saturate": 95,
+      "temp": 15,
+      "tint": 20,
+      "vignette": 50
+     }
+    },
+    {
+     "key": "neon_dream",
+     "name": "Neon Dream",
+     "values": {
+      "exposure": 4,
+      "brightness": 96,
+      "contrast": 128,
+      "saturate": 140,
+      "temp": 12,
+      "tint": 48,
+      "vignette": 45
+     }
+    }
+   ]
+  },
+  "colour_grade": {
+   "kind": "screen",
+   "name": "colour_grade",
+   "modal": true,
+   "pauses_game": true,
+   "controls": "menu",
+   "focus": "none",
+   "items": [
+    {
+     "id": "drawer",
+     "type": "panel",
+     "layout": {
+      "kind": "list",
+      "direction": "column",
+      "align": "stretch"
+     },
+     "items": [
+      {
+       "id": "cg_head",
+       "type": "panel",
+       "layout": {
+        "kind": "list",
+        "direction": "row",
+        "align": "centre"
+       },
+       "items": [
+        {
+         "id": "title",
+         "type": "label",
+         "text": "Color Grade"
+        },
+        {
+         "id": "selection",
+         "type": "label",
+         "text": "{grading.label}"
+        },
+        {
+         "id": "close",
+         "text": "✕",
+         "type": "button",
+         "on_click": {
+          "close": "colour_grade"
+         }
+        }
+       ]
+      },
+      {
+       "id": "cg_body",
+       "type": "panel",
+       "layout": {
+        "kind": "list",
+        "direction": "column",
+        "align": "stretch"
+       },
+       "items": [
+        {
+         "id": "presets",
+         "type": "panel",
+         "layout": {
+          "kind": "list",
+          "direction": "row",
+          "align": "centre"
+         },
+         "items": [
+          {
+           "id": "none",
+           "type": "button",
+           "text": "Reset",
+           "active": "{grading.none}",
+           "on_click": {
+            "event": "grade_preset",
+            "data": {
+             "key": "none"
+            }
+           }
+          },
+          {
+           "id": "amber_night",
+           "type": "button",
+           "text": "Amber Night",
+           "active": "{grading.amber_night}",
+           "on_click": {
+            "event": "grade_preset",
+            "data": {
+             "key": "amber_night"
+            }
+           }
+          },
+          {
+           "id": "violet_noir",
+           "type": "button",
+           "text": "Violet Noir",
+           "active": "{grading.violet_noir}",
+           "on_click": {
+            "event": "grade_preset",
+            "data": {
+             "key": "violet_noir"
+            }
+           }
+          },
+          {
+           "id": "crimson",
+           "type": "button",
+           "text": "Crimson",
+           "active": "{grading.crimson}",
+           "on_click": {
+            "event": "grade_preset",
+            "data": {
+             "key": "crimson"
+            }
+           }
+          },
+          {
+           "id": "cold_teal",
+           "type": "button",
+           "text": "Cold Teal",
+           "active": "{grading.cold_teal}",
+           "on_click": {
+            "event": "grade_preset",
+            "data": {
+             "key": "cold_teal"
+            }
+           }
+          },
+          {
+           "id": "dreampunk",
+           "type": "button",
+           "text": "Dreampunk",
+           "active": "{grading.dreampunk}",
+           "on_click": {
+            "event": "grade_preset",
+            "data": {
+             "key": "dreampunk"
+            }
+           }
+          },
+          {
+           "id": "neon_dream",
+           "type": "button",
+           "text": "Neon Dream",
+           "active": "{grading.neon_dream}",
+           "on_click": {
+            "event": "grade_preset",
+            "data": {
+             "key": "neon_dream"
+            }
+           }
+          }
+         ]
+        },
+        {
+         "type": "slider",
+         "id": "exposure",
+         "text": "Exposure",
+         "min": -100,
+         "max": 100,
+         "step": 1,
+         "value": "{grade.exposure}"
+        },
+        {
+         "type": "slider",
+         "id": "brightness",
+         "text": "Brightness",
+         "min": 50,
+         "max": 150,
+         "step": 1,
+         "value": "{grade.brightness}"
+        },
+        {
+         "type": "slider",
+         "id": "contrast",
+         "text": "Contrast",
+         "min": 50,
+         "max": 200,
+         "step": 1,
+         "value": "{grade.contrast}"
+        },
+        {
+         "type": "slider",
+         "id": "saturate",
+         "text": "Saturation",
+         "min": 0,
+         "max": 200,
+         "step": 1,
+         "value": "{grade.saturate}"
+        },
+        {
+         "type": "slider",
+         "id": "temp",
+         "text": "Temp",
+         "min": -100,
+         "max": 100,
+         "step": 1,
+         "value": "{grade.temp}"
+        },
+        {
+         "type": "slider",
+         "id": "tint",
+         "text": "Tint",
+         "min": -100,
+         "max": 100,
+         "step": 1,
+         "value": "{grade.tint}"
+        },
+        {
+         "type": "slider",
+         "id": "vignette",
+         "text": "Vignette",
+         "min": 0,
+         "max": 100,
+         "step": 1,
+         "value": "{grade.vignette}"
+        },
+        {
+         "id": "compare",
+         "type": "panel",
+         "layout": {
+          "kind": "list",
+          "direction": "row",
+          "align": "centre"
+         },
+         "items": [
+          {
+           "id": "preview",
+           "type": "label",
+           "text": "Preview"
+          },
+          {
+           "id": "before",
+           "type": "button",
+           "text": "Original",
+           "on_click": {
+            "event": "grade_before"
+           },
+           "active": "{grading.before}"
+          },
+          {
+           "id": "after",
+           "type": "button",
+           "text": "Graded",
+           "on_click": {
+            "event": "grade_after"
+           },
+           "active": "{grading.after}"
+          }
+         ]
+        },
+        {
+         "id": "files",
+         "type": "panel",
+         "layout": {
+          "kind": "list",
+          "direction": "row",
+          "align": "centre"
+         },
+         "items": [
+          {
+           "id": "file",
+           "type": "label",
+           "text": "File"
+          },
+          {
+           "id": "export",
+           "type": "button",
+           "text": "Export",
+           "on_click": {
+            "event": "grade_export"
+           }
+          },
+          {
+           "id": "import",
+           "type": "button",
+           "text": "Import",
+           "on_click": {
+            "event": "grade_import"
+           }
+          }
+         ]
+        },
+        {
+         "id": "status",
+         "type": "label",
+         "text": "{grade_status}"
+        }
+       ]
+      }
+     ],
+     "class": "cg-card"
+    }
+   ],
+   "css": "\n.ui-root[data-ui-top=\"colour_grade\"] .ui-screen:not(.cg),body:has([data-ui-top=\"colour_grade\"]) #stage > :is(.bar,#help) { visibility:hidden!important }\n.ui-root .cg { justify-content:flex-end; padding: max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left)); font: 500 12px var(--font-ui); color:#e6dff0 }\n.ui-root .cg .cg-card { width:min(380px,100%); max-height:min(62cqh,490px); padding:10px 14px; border:2px dotted #cab0fa75; border-radius:22px; background:linear-gradient(100deg,#040106ed,#16062edb 60%,#280c60bd); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); overflow:hidden }\n@container (aspect-ratio > 1) { .ui-root .cg { align-items:flex-end; justify-content:center } .ui-root .cg .cg-card { max-height:min(100%,490px);width:min(380px,55cqw) } }\n.cg [data-ui-item=\"cg_head\"] { flex:none; border-bottom:1px solid #d8c6a277; padding-bottom:4px; margin-bottom:8px; gap:8px }\n.cg [data-ui-item=\"title\"] { flex:1; color:#fff4dc; text-transform:uppercase; font-weight:600; letter-spacing:3px }\n.cg [data-ui-item=\"selection\"],.cg [data-ui-item=\"status\"] { color:var(--champagne); font-size:11px }\n.cg [data-ui-item=\"cg_body\"] { min-height:0; overflow-y:auto; overflow-x:hidden; scrollbar-width:thin; overscroll-behavior:contain; padding:3px; touch-action:pan-y }\n.cg [data-ui-item=\"cg_body\"] > * { flex:none }\n.cg [data-ui-item=\"presets\"],.cg [data-ui-item=\"files\"],.cg [data-ui-item=\"compare\"] { gap:6px; flex-wrap:wrap }\n.cg [data-ui-item=\"presets\"] { margin-bottom:9px }\n.cg [data-ui-item=\"files\"],.cg [data-ui-item=\"compare\"] { margin:7px 0 2px }\n.cg .ui-button { border-radius:20px; padding:6px 11px; font-size:11px; letter-spacing:.5px; background:#14082288; border:1px solid #cab0fa60; color:#e6dff0 }\n.cg .ui-button.is-active { background:#dfcbff; color:#210b34 }\n.cg .ui-button.is-focus,.cg .ui-slider.is-focus { outline:1px solid #dfc794; outline-offset:1px }\n.cg .ui-button.is-hover { border-color:#fff }\n.cg [data-ui-item=\"close\"] { font-size:15px; background:none; border:none; padding:6px 9px }\n.cg .ui-slider { padding:0; display:grid; grid-template-columns:90px minmax(0,1fr) 30px; align-items:center; gap:9px; height:32px }\n.cg .ui-slider.is-focus { background:#cab0fa14 }\n.cg .ui-label,.cg [data-ui-item=\"file\"],.cg [data-ui-item=\"preview\"] { color:#cdbdda; font-size:10px; text-transform:uppercase; letter-spacing:1.4px; width:90px }\n.cg .ui-value { grid-column:3; grid-row:1; font-variant-numeric:tabular-nums; color:#e3cfaa; text-align:right }\n.cg .ui-track { grid-column:2; grid-row:1; background:linear-gradient(90deg,#cab0fa40,#cab0fa99); touch-action:none; cursor:ew-resize }\n.cg .ui-track::before { content:\"\"; position:absolute; inset:-13px -5px }\n.cg .ui-track .ui-fill { background:transparent }\n.cg .ui-fill::after { content:\"\"; position:absolute; top:50%; right:0; width:13px; height:13px; transform:translate(50%,-50%) rotate(45deg); border-radius:2px; background:#dfcbff; border:1px solid #fff; box-shadow:0 0 8px #cab0facc }\n.cg [data-ui-item=\"temp\"] .ui-track { background:linear-gradient(90deg,#4488ff,#5a4a6a,#ffaa44) }\n.cg [data-ui-item=\"tint\"] .ui-track { background:linear-gradient(90deg,#44cc66,#5a4a6a,#cc44aa) }\n",
+   "class": "cg"
   },
   "pause_settings": {
    "kind": "screen",
@@ -1087,6 +1483,13 @@
            "value": "full"
           }
          ]
+        },
+        {
+         "id": "colour_grade",
+         "type": "button",
+         "text": "Color Grade",
+         "class": "set-row",
+         "on_click": {"open": "colour_grade"}
         },
         {
          "id": "film_grain",
