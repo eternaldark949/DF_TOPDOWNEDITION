@@ -560,7 +560,7 @@ are the source; edit them, not the classic data.
   The Vesper 01 (`traffic:vesper_01`) parks east of the Silver Queen door at [1020, 2490]. It inherits
   `traffic:car`. Its front wheel and bars use the two steering slots, and the `chain` drivetrain drives one rear wheel.
   `data.single_track` centers spray and skid marks. `data.handling` overrides individual drive settings before augments.
-  Its single seat uses `data.saddle` (local rider position) and helmeted layers shown while `driver` is set.
+  Its single seat uses `data.saddle` (local rider position) and the live humanoid. `data.riding` names the steering component (`bars`), its local `grip`, the bike-local `peg` and left foot's `ground` point. The mirrored targets use positive Y for the right side. `seat_height` and lateral `lean` are world units, `plant_speed` and `lift_speed` bound the transition from ground to peg in units per second.
   Saddle riders keep their hands on the bars and cannot lean out to shoot.
   Four-wheel cars' wheels are parts of their own (`wheel_fl`, `wheel_fr`, `wheel_rl`, `wheel_rr`, each at its tyre's middle; the `tyres`
   component keeps the shadow; project tool `wheel_parts.py` split them): `traffic:car` gives every car `data.steers` (the front pair, share 1)

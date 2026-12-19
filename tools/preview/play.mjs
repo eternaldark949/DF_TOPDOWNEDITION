@@ -268,7 +268,7 @@ export async function bootPreview({ libraries, hud }) {
     const weapons = previewWeapons(engine, registry, person, { onShot: feedback.recoil, rate: () => player.value('fire_cooldown', 1), assist: aimAssist,
         gunfire: shots, heard: (at, reach) => sound.emit(at, reach),
         firstShot: since => since <= player.value('quick_draw_window', 0) ? 1 + player.value('quick_draw', 0) : 1,
-        blocked: aiming => !!drive?.driving && !aiming && !drive.leaning,
+        blocked: aiming => !!drive?.driving && (!!drive.car.get('saddle') || (!aiming && !drive.leaning)),
         steer: direction => drive?.driving ? drive.aimFrom(direction) : direction,
         holdFire: () => !!drive?.driving && !drive.ready });
     // Her driving (driving.mjs): E or USE beside a car gets her in, the stick or keys drive, Space or HAND BRAKE locks the rear.
@@ -277,14 +277,14 @@ export async function bootPreview({ libraries, hud }) {
     // Her garage (garage.mjs): her Blackmark and the cars she buys, parked in the motor court's guest bays (each map's
     // definition gets its bought cars as placements).
     const myCars = herGarage({ engine }); globalThis.previewGarage = myCars;
-    const drive = driving({ engine, entity: person.entity, agents: () => engine.active_level?.agents ?? null, cars: fleet, tune: (property, base) => player.value(property, base) });
+    // The wheels each car steers with turn with its steering, and a sliding car smokes from its driven wheels (wheels.mjs).
+    globalThis.previewWheels = carWheels({ engine });
+    const drive = driving({ engine, entity: person.entity, person, agents: () => engine.active_level?.agents ?? null, cars: fleet, tune: (property, base) => player.value(property, base) });
     // Near a big landmark the camera draws back so it and its sign fit (each building's `camera_out`).
     const landmarks = landmarkView({ engine, entity: person.entity }); let landmarkZoom = 1;
     globalThis.previewDriving = drive;
     // On a wet road every moving car's rear tyres throw spray, drawn under the cars (spray.mjs).
     globalThis.previewSpray = tyreSpray({ engine });
-    // The wheels each car steers with turn with its steering, and a sliding car smokes from its driven wheels (wheels.mjs).
-    globalThis.previewWheels = carWheels({ engine });
     // A crash shakes the view (unless motion is reduced) and buzzes the pad or the phone, as classic's crunch did.
     const crashBuzz = impactHaptics(controls.gamepad);
     const rides = rideService({ engine, drive, player, guidance, notify: words => loot.notify(words) });

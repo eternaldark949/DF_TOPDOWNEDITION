@@ -126,7 +126,7 @@ test('Vesper 01 has one saddle, takes the wheel and releases its rider', async (
     assert.ok(drive.enter());
     run(.1);
     assert.equal(bike.get('driver'), 'player');
-    assert.deepEqual(bike.toLocal(her.position), [-14, 0]);
+    assert.deepEqual(bike.toLocal(her.position), [-10, 0]);
     assert.equal(drive.board(engine.createEntity({ kind: 'character', position: [100, 100] })), -1);
     assert.deepEqual(drive.aimFrom([0, 1]), [0, 0]);
     run(.5, { move: [0, -1] });

@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { gameEngine } from '../../../engine/game-engine.mjs';
 import { createEngineRegistry } from '../../../engine/directory/index.mjs';
 import { gameLevel } from '../../../engine/lobby/runtime/game-level.mjs';
+import { humanoid } from '../../../engine/penthouse/index.mjs';
 import { driving, readDriving } from '../driving.mjs';
 
 const read = name => JSON.parse(readFileSync(new URL(`../../data/libraries/${name}.json`, import.meta.url), 'utf8'));
@@ -173,5 +174,49 @@ test('traffic keeps both beams and the same live glow through a stop', async () 
             assert.deepEqual(grid.liveLights(), glow);
         }
     }
+    engine.dispose();
+});
+
+test('the live rider holds the moving grips and pegs, then walks again', async () => {
+    const registry = createEngineRegistry({ libraries: ['traffic', 'driving', 'sounds', 'wardrobe'].map(read) });
+    const engine = new gameEngine({ asset_library: registry, schedule_frame: null, ui: false });
+    engine.registerLevel('lot', class extends gameLevel {});
+    await engine.loadLevel('lot'); engine.start();
+    const person = new humanoid(engine.basement.physics, { template: 'wardrobe:preview_walker', position: [0, -60] });
+    const { entity, rig } = person;
+    const drive = driving({ engine, entity, person });
+    const bike = engine.createEntity({ template: 'traffic:vesper_01', position: [0, 0], rotation: .2 });
+    person.updateState(); engine.updateState();
+    assert.ok(drive.enter(bike));
+    const check = (joint, point, z) => {
+        const pose = engine.basement.physics.rigs.getPose(entity, { world_space: true }).joints[joint];
+        const [x, y] = bike.toLocal(pose.position);
+        assert.ok(Math.hypot(x - point[0], y - point[1], pose.height - z) < .1, joint);
+    };
+    engine.updateState();
+    assert.notEqual(entity.get('look').visible, false);
+    check('foot_l', [-10, -22], 2);
+    person.wear('wardrobe:track_jacket');
+    engine.updateState();
+    assert.ok(entity.get('look').layer > bike.get('look').layer);
+    const worn = person.wearing;
+    for (let i = 0; i < 75; i++) {
+        drive.drive({ move: [i > 50 ? 1 : 0, -1] });
+        engine.updateState();
+    }
+    const bars = bike.getComponent('wheel_fr');
+    bars.rotateTo(.4);
+    engine.updateState();
+    check('hand_l', bars.toEntity([-1, -15]), 51);
+    check('hand_r', bars.toEntity([-1, 15]), 51);
+    check('foot_r', [-9, 16], 14);
+    check('foot_l', [-9, -16], 14);
+    assert.ok(Math.abs(rig.getJoint('torso').position[1]) > .1);
+    assert.ok(drive.exit());
+    assert.deepEqual(person.wearing, worn);
+    assert.equal(entity.get('look').layer ?? 0, 0);
+    engine.basement.camera.setView({ position: entity.position });
+    for (let i = 0; i < 30; i++) { person.updateState(); engine.updateState(); }
+    assert.ok(Object.keys(rig.getIkGoals()).some(id => id.startsWith('plant_')));
     engine.dispose();
 });

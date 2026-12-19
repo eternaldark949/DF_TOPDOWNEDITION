@@ -32,9 +32,19 @@
     "label": "Vesper 01",
     "single_track": true,
     "seats": 1,
-    "saddle": [-14, 0],
+    "saddle": [-10, 0],
     "handling": {"acceleration": 740, "braking": 1440, "max_steering": 0.45, "steering_rate": 6, "wheel_base_share": 0.69},
-    "drivetrain": {"use": "traffic:chain"}
+    "drivetrain": {"use": "traffic:chain"},
+    "riding": {
+     "bars": "wheel_fr",
+     "grip": [-1, 15, 51],
+     "peg": [-9, 16, 14],
+     "ground": [-10, -22, 2],
+     "seat_height": 41,
+     "lean": 6,
+     "plant_speed": 18,
+     "lift_speed": 80
+    }
    },
    "vehicle_template": {"wheel_base": 72},
    "collision_shape": {"shape_type": "polygon", "points": [[-52, -5], [-12, -15], [26, -18], [52, -5], [52, 5], [26, 18], [-12, 15], [-52, 5]]},
@@ -161,17 +171,6 @@
         {"shape": "circle", "x": 1, "y": 8, "radius": 1.6, "fill": "#cd945b"}
        ],
        "sides": "#100f17"
-      },
-      {
-       "layer": 8,
-       "height": 60,
-       "thickness": 0,
-       "steps": [
-        {"shape": "rectangle", "x": -4, "y": -17.4, "width": 6, "height": 4.8, "fill": "#100f17", "radius": 1.5},
-        {"shape": "rectangle", "x": -4, "y": 12.6, "width": 6, "height": 4.8, "fill": "#100f17", "radius": 1.5}
-       ],
-       "solid": false,
-       "shown_when": "driver"
       }
      ]
     },
@@ -263,72 +262,6 @@
         {"shape": "line", "points": [[-9, 7], [-7, 7.6]], "stroke": "#cd945b", "line_width": 0.7}
        ],
        "sides": "$paint_lo"
-      },
-      {
-       "layer": 6,
-       "height": 49,
-       "thickness": 0,
-       "steps": [
-        {"shape": "line", "points": [[-22, -5], [0, -13]], "stroke": "#100f17", "line_width": 9},
-        {"shape": "line", "points": [[-20, -5], [0, -13]], "stroke": "#302937", "line_width": 6},
-        {"shape": "line", "points": [[-12, -15], [0, -14]], "stroke": "#100f17", "line_width": 5},
-        {"shape": "circle", "x": 0, "y": -13, "radius": 3.6, "fill": "#483949"},
-        {"shape": "line", "points": [[-10, -16], [-5, -16]], "stroke": "#cd945b", "line_width": 0.7},
-        {"shape": "line", "points": [[-22, 5], [0, 13]], "stroke": "#100f17", "line_width": 9},
-        {"shape": "line", "points": [[-20, 5], [0, 13]], "stroke": "#302937", "line_width": 6},
-        {"shape": "line", "points": [[-12, 15], [0, 14]], "stroke": "#100f17", "line_width": 5},
-        {"shape": "circle", "x": 0, "y": 13, "radius": 3.6, "fill": "#483949"},
-        {"shape": "line", "points": [[-10, 16], [-5, 16]], "stroke": "#cd945b", "line_width": 0.7}
-       ],
-       "solid": false,
-       "shown_when": "driver"
-      },
-      {
-       "layer": 7,
-       "height": 59,
-       "thickness": 0,
-       "steps": [
-        {"shape": "line", "points": [[8, -10], [4, -18]], "stroke": "#100f17", "line_width": 6},
-        {"shape": "line", "points": [[4, -18], [22, -15]], "stroke": "#100f17", "line_width": 5},
-        {"shape": "line", "points": [[5, -17], [19, -15]], "stroke": "#624052", "line_width": 3},
-        {"shape": "line", "points": [[6, -18], [17, -16]], "stroke": "#cd945b", "line_width": 0.6},
-        {"shape": "line", "points": [[8, 10], [4, 18]], "stroke": "#100f17", "line_width": 6},
-        {"shape": "line", "points": [[4, 18], [22, 15]], "stroke": "#100f17", "line_width": 5},
-        {"shape": "line", "points": [[5, 17], [19, 15]], "stroke": "#624052", "line_width": 3},
-        {"shape": "line", "points": [[6, 18], [17, 16]], "stroke": "#cd945b", "line_width": 0.6},
-        {"shape": "rectangle", "x": -21, "y": -9, "width": 11, "height": 18, "fill": "#100f17", "radius": 4},
-        {"shape": "polygon", "points": [[-17, -9], [-7, -7], [7, -13], [12, -10], [12, 10], [7, 13], [-7, 7], [-17, 9]], "fill": "#392133"},
-        {"shape": "line", "points": [[-15, -8], [-15, 8]], "stroke": "#cd945b", "line_width": 1},
-        {"shape": "line", "points": [[-14, 0], [10, 0]], "stroke": "#100f17", "line_width": 1},
-        {"shape": "line", "points": [[-13, -6], [6, -10]], "stroke": "#cd945b", "line_width": 0.75},
-        {"shape": "circle", "x": 7, "y": -10, "radius": 3.5, "fill": "#513046"},
-        {"shape": "line", "points": [[-13, 6], [6, 10]], "stroke": "#cd945b", "line_width": 0.75},
-        {"shape": "circle", "x": 7, "y": 10, "radius": 3.5, "fill": "#513046"},
-        {"shape": "line", "points": [[-6, -5], [3, -6]], "stroke": "#764059", "line_width": 1},
-        {"shape": "line", "points": [[2, -6], [6, -2]], "stroke": "#ac6b56", "line_width": 0.65},
-        {"shape": "line", "points": [[-6, 5], [3, 6]], "stroke": "#764059", "line_width": 1},
-        {"shape": "line", "points": [[2, 6], [6, 2]], "stroke": "#ac6b56", "line_width": 0.65}
-       ],
-       "solid": false,
-       "shown_when": "driver"
-      },
-      {
-       "layer": 9,
-       "height": 71,
-       "thickness": 0,
-       "steps": [
-        {"shape": "circle", "x": 13, "y": 0, "radius": 8, "fill": "#100f17"},
-        {"shape": "circle", "x": 13, "y": 0, "radius": 7.2, "fill": "$paint_lo"},
-        {"shape": "circle", "x": 12, "y": 0, "radius": 6, "fill": "$paint"},
-        {"shape": "rectangle", "x": 15, "y": -6, "width": 5, "height": 12, "fill": "#181923", "radius": 2},
-        {"shape": "line", "points": [[17, -5], [19, 2]], "stroke": "#a6b7c7", "line_width": 0.8},
-        {"shape": "line", "points": [[7, -3], [14, -5]], "stroke": "$paint_hi", "line_width": 1},
-        {"shape": "line", "points": [[7, 3], [14, 5]], "stroke": "#cd945b", "line_width": 0.7},
-        {"shape": "line", "points": [[7, -2], [12, -3]], "stroke": "$paint_hi", "line_width": 0.4},
-        {"shape": "line", "points": [[7, 2], [12, 3]], "stroke": "$paint_hi", "line_width": 0.4}
-       ],
-       "solid": false,
-       "shown_when": "driver"
       }
      ]
     }

@@ -22,6 +22,7 @@
 //         seats.mjs), turned the way she aims inside her side's arc, and shoots once she is far enough out. The crew
 //         take the other seats (`board`) and lean out the same way (`aimCrew`); they get out with her.
 
+import { saddlePose } from './riding.mjs';
 import { seatLayout, seatAim, seatPose, inArc } from './seats.mjs';
 
 const number = (value, where, min = 0) => { if (!(Number.isFinite(value) && value >= min)) throw new TypeError(`${where} is a number >= ${min}`); return value; };
@@ -58,8 +59,9 @@ export function readDriving(record, where = 'driving') {
  * (`{car, taken}`), `exited` (`{car}`), `exit_blocked` (`{car}`), `crash` (`{car, with, strength, at, shake}`: a knock hard
  * enough to crunch, `shake` the camera's in logical pixels), `hit` and `knocked` (`{car, target, strength}`).
  */
-export function driving({ engine, entity, record = 'driving:drive', agents = () => null, cars = null, tune = (property, base) => base }) {
+export function driving({ engine, entity, person = null, record = 'driving:drive', agents = () => null, cars = null, tune = (property, base) => base }) {
     const D = readDriving(engine.directory.assets.getResource(record), record), physics = engine.basement.physics;
+    let saddle = null;
     const listeners = new Map();
     const emit = (event, packet) => { for (const fn of [...(listeners.get(event) ?? [])]) fn(packet); };
     const state = { car: null, lead: [0, 0], zoom: 1, near: null, skid: null, crunch: 0, hits: new Map(), clock: 0 };
@@ -101,7 +103,7 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
         const seat = seatsOf(car)[index];
         car.attach(person, { at: car.get('saddle') ?? seatPose(seat, size(car), car.rotation, null, 0, S).at });
         person.motor?.setMovement?.([0, 0]);
-        show(person, false);
+        if (!car.get('saddle')) show(person, false);
         riders.set(person, { index, lean: 0, target: 0, angle: null, previous: null, limited: false });
     }
     /** Lays each rider where their lean puts them: sat out of sight, or out of the window, turned the way they aim. */
@@ -171,13 +173,15 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
         car.set('driver', passenger ? 'service' : 'player');
         state.car = car; state.near = null; state.skid = null;
         emit('entered', { car, taken });
+        if (person && car.get('riding')) saddle = saddlePose(person, car);
         return true;
     }
     /** Out of the car beside it: true when she got out (false while every side is blocked). */
     function exit({ force = false } = {}) {
         const car = state.car; if (!car) return false;
         if (!car.detach(entity, { exit_points: doors(car, seatsOf(car)[riders.get(entity).index], force), inherit_velocity: false })) { emit('exit_blocked', { car }); return false; }
-        riders.delete(entity); show(entity, true);
+        saddle?.stop(); saddle = null;
+        riders.delete(entity); if (!car.get('saddle')) show(entity, true);
         // her crew get out with her (a crew member boxed in stays put until the next try)
         for (const person of [...riders.keys()]) alight(person, { force });
         // nobody at the wheel: it rolls on and comes to a stop where it is
@@ -286,11 +290,11 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
     engine.registerSystem('driving', {
         attach(context) { context.defer(physics.on('contactBegin', contact)); },
         levelLeaving() {
-            if (state.car && !exit({ force: true })) { for (const person of riders.keys()) show(person, true); riders.clear(); state.car = null; }
+            if (state.car && !exit({ force: true })) { saddle?.stop(); saddle = null; for (const person of riders.keys()) show(person, true); riders.clear(); state.car = null; }
             state.lead = [0, 0]; state.zoom = 1;
         },
         afterPhysics(context, seconds) {
-            state.clock += seconds; skids(seconds); poseRiders(seconds);
+            state.clock += seconds; skids(seconds); poseRiders(seconds); saddle?.step(seconds);
             for (const [who, t] of state.hits) if (state.clock - t > 2 || who.destroyed) state.hits.delete(who);
             const car = state.car, C = D.camera, k = 1 - Math.exp(-seconds / Math.max(1e-3, C.lead_ease));
             const v = car ? car.linear_velocity : [0, 0], speed = car ? Math.abs(car.motor.getSpeed()) : 0;
