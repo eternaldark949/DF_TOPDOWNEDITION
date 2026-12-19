@@ -786,6 +786,7 @@ test('Anavia\'s talk offers salvage once five bounties are done, its guards come
         await page.locator('[data-ui="job.offer"] [data-ui-item="take"]:visible').click();
         await page.waitForFunction(() => !!previewMissions.job && !preview.ui.isOpen('job.offer'), null, { timeout: 5000 });
         const job = await page.evaluate(() => ({ at: previewMissions.job.at, n: previewMissions.job.targets.length, title: previewMissions.job.title }));
+        await page.waitForFunction(title => previewGuidance.pin?.label === title, job.title, { timeout: 5000 });
         assert.equal(await page.evaluate(() => previewGuidance.pin?.label), job.title);
         await page.waitForFunction(() => { const el = document.querySelector('.job-hud'); return el && getComputedStyle(el).display !== 'none' && /Head to the site/.test(el.textContent); }, null, { timeout: 5000 });
         // at the spot the guards come in
@@ -793,6 +794,7 @@ test('Anavia\'s talk offers salvage once five bounties are done, its guards come
         await page.evaluate(([x, y]) => { const e = preview.basement.elements.getEntities({ kind: 'character' })[0]; preview.basement.physics.updateBody(e, { position: [x, y + 400] }); }, job.at);
         await page.waitForFunction(([b, n]) => previewEnemies.forces.list().length >= b + n && previewMissions.job.phase === 'fight', [before, job.n], { timeout: 30000 });
         // Pause → Story/Missions lists the story's mission and the job on
+        await page.waitForFunction(() => /Clear the hostiles/.test(document.querySelector(".job-hud")?.textContent), null, { timeout: 5000 });
         await page.evaluate(() => preview.ui.open('pause.story'));
         await page.waitForTimeout(500);
         const text = await page.evaluate(() => document.querySelector('[data-ui="pause.story"]').textContent);
