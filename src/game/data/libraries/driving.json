@@ -30,6 +30,10 @@
    },
    "stick": {
     "light_lock": 0.35,
+    "center_gain": 0.6,
+    "turn_rate": 32,
+    "return_rate": 15,
+    "fast_return_rate": 32,
     "full_lock_push": 0.6,
     "yaw_damp": 0.08,
     "haul_back": 1.9,

@@ -33,6 +33,7 @@
     "single_track": true,
     "seats": 1,
     "saddle": [-10, 0],
+    "stick": {"center_gain": 0.48, "turn_rate": 25},
     "handling": {"acceleration": 740, "braking": 1440, "max_steering": 0.45, "steering_rate": 6, "wheel_base_share": 0.69},
     "drivetrain": {"use": "traffic:chain"},
     "riding": {

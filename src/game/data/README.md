@@ -717,8 +717,12 @@ are the source; edit them, not the classic data.
   handles with her at the wheel (the vehicle motor's `max_speed` 1200 and `reverse_speed` 400 a second, about 86 and
   29 km/h; `acceleration` 520, `braking` 1300, `max_steering` 0.6 rad, `steering_rate` 5 (0.12 s to full lock), `lateral_grip` 9, `drag`
   0.25, and `wheel_base_share` 0.66 of the car's length, classic's axles a third of it either side of the centre).
-  `stick`, classic's touch stick: `light_lock` 0.35 and `full_lock_push` 0.6 (a light push turns gently, 0.6 of the
-  stick's travel is full lock), `yaw_damp` 0.08 (the wheel unwinds by this times the car's turn in rad/s, classic's 5
+  Driving uses 7 px of dead travel on the 60 px touch stick. For steering, `stick` shapes the remaining push
+  with classic's 30% linear and 70% power (2.2) curve. `light_lock` 0.35 fades in over the first 15% of travel
+  outside the dead zone. `full_lock_push` 0.6 is measured after shaping. `center_gain` softens small heading
+  corrections. `turn_rate` controls exponential turn-in, multiplied by 1.6 for countersteering. On release the
+  rate rises from `return_rate` to `fast_return_rate` with speed (all rates in inverse seconds). Per-vehicle
+  `data.stick` can override these settings, as on the Vesper. `yaw_damp` 0.08 (the wheel unwinds by this times the car's turn in rad/s, classic's 5
   a tick), `haul_back` 1.9 rad (pulled back further than this off the nose while rolling, the stick is the brake),
   `reverse_below` 30 (under this speed down is reverse, not brake), `reverse_lock` 0.6 (backing up the wheel turns this
   share as far, classic's REVERSE_STEER_FACTOR); backing up, the stick points where the tail should go. `camera`: `wheel_zoom` 0.5 of the zoom at the

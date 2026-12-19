@@ -8,7 +8,7 @@ import { mapLevel } from '../../src/engine/lobby/runtime/map-level.mjs';
 import { travelSystem } from '../../src/engine/lobby/runtime/travel-system.mjs';
 import { createEngineRegistry, mapDefinition, doorKindsOf, screensOf, fontsOf, screenStylesOf, filmGrainOf } from '../../src/engine/directory/index.mjs';
 import { previewProfiler } from './profiler.mjs';
-import { mountPreviewSticks } from './sticks.mjs';
+import { DRIVE_DEAD_ZONE, mountPreviewSticks } from './sticks.mjs';
 import { previewWeapons, weaponChoices } from './weapons.mjs';
 import { previewEnemies } from './enemies.mjs';
 import { previewMoves } from './moves.mjs';
@@ -82,6 +82,7 @@ export async function bootPreview({ libraries, hud }) {
         asset_library: registry, time: registry.getResource('time:city_clock'), weather: registry.getResource('weather:city_weather'),
         controls: { keymap: KEYMAP, vectors: {
             move: { gamepad: 'left', touch: 'move', dead_zone: .15 },
+            drive_touch: { touch: 'move', dead_zone: DRIVE_DEAD_ZONE },
             touch_move: { touch: 'move', dead_zone: .15 },
             aim: { gamepad: 'right', touch: 'aim', dead_zone: .08 }
         } },
@@ -565,7 +566,9 @@ export async function bootPreview({ libraries, hud }) {
             if (drive.driving) {
                 moves.sprint(false);
                 // At the wheel: a stick points where the car should go; keys are pedals and wheel (driving.mjs).
-                const move = controls.direction('move'), keys = [controls.axis('move_left', 'move_right'), controls.axis('move_up', 'move_down')];
+                const keys = [controls.axis('move_left', 'move_right'), controls.axis('move_up', 'move_down')];
+                const touch = controls.direction('drive_touch');
+                const move = !keys[0] && !keys[1] && touch.some(Boolean) ? touch : controls.direction('move');
                 if (rides.active && (Math.hypot(...move) > .2 || controls.active('handbrake'))) rides.takeWheel();
                 if (!rides.active) drive.drive({ move, analog: !keys[0] && !keys[1], handbrake: controls.active('handbrake') });
                 if (controls.justActivated('exit_car') && !busy) drive.exit();
