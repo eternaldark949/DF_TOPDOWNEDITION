@@ -108,11 +108,20 @@ test('city pedestrians queue, enter only on walk and clear busy crossings withou
     agents.dispose();
 });
 
-test('Enni Cole’s Books & Stationery shelf keeps the classic aisle footprint', () => {
+test('Enni Cole’s Emporium has two runs of twelve departments around the classic cross-aisle', () => {
     const map = build(world(), 'enni_cole_interior:map');
-    const shelves = map.entities('prop').filter(e => e.get('object') === 'furniture:books_aisle');
-    const display = shelves.find(e => e.position[0] === 2810 && e.position[1] === 360);
-    assert.ok(display, 'aisle 09');
-    assert.equal(display.collision_shape.shape_type, 'box');
-    assert.deepEqual(display.collision_shape.dimensions, [40, 360]);
+    const shelves = map.entities('prop').filter(e => e.get('object')?.endsWith('_aisle'));
+    const furniture = libraries.find(l => l.library_id === 'furniture');
+    const departments = 'bakery pantry tea preserves sweets wine linen bath books toys mens womens'.split(' ');
+    assert.equal(shelves.length, 24);
+    for (const [i, name] of departments.entries()) {
+        const id = name + '_aisle';
+        assert.equal(furniture.templates[id].extends, 'emporium_aisle');
+        for (const y of [360, 800]) {
+            const display = shelves.find(e => e.position[0] === 2090 + i * 90 && e.position[1] === y);
+            assert.equal(display?.get('object'), 'furniture:' + id);
+            assert.equal(display.collision_shape.shape_type, 'box');
+            assert.deepEqual(display.collision_shape.dimensions, [40, 360]);
+        }
+    }
 });
