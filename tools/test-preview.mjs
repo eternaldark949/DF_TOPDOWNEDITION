@@ -1,0 +1,803 @@
+// The engine preview, built and played in Chromium: it boots on the apartment, every map loads from the picker, and
+// a walker takes the apartment's exit to the city (its streets alive with traffic and people) and the Silver Queen's
+// door back in.
+// Run: node --test tools/test-preview.mjs   (needs Playwright with Chromium; skips without it)
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
+import { profilerRows } from './preview/profiler.mjs';
+import { shotSteps } from './preview/shot-effects.mjs';
+import { impactHaptics } from './preview/haptics.mjs';
+
+test('impact haptics use the phone without a rumble-capable controller and cancel on the previous output', () => {
+    const calls = [], gamepad = { pad: {}, rumble: (ms, strength) => calls.push(['controller', ms, strength]) };
+    const pulse = impactHaptics(gamepad, { vibrate: ms => calls.push(['phone', ms]) });
+    pulse(89.6, .2);
+    gamepad.pad.vibrationActuator = { playEffect() {} };
+    pulse(240, 1);
+    pulse(0, 0);
+    assert.deepEqual(calls, [['phone', 90], ['phone', 0], ['controller', 240, 1], ['controller', 0, 0]]);
+    assert.doesNotThrow(() => impactHaptics({ pad: null }, {})(90, .2));
+});
+
+const root = join(fileURLToPath(import.meta.url), '../..');
+let chromium = null; try { ({ chromium } = createRequire(import.meta.url)('playwright')); } catch {}
+// The inventory pill that holds an item, by the id its parts carry (run in the page: shelf, then place on the shelf).
+const pillOf = id => { for (const [i, shelf] of preview.ui.getValue('inventory.sections').entries()) { const j = shelf.items.findIndex(item => item.id === id); if (j >= 0) return `inventory_sections.${i}.inventory_items.${j}`; } return null; };
+
+test('the compact preview unpacks its data and opens the city offline', { skip: !chromium && 'Playwright is not installed', timeout: 90000 }, async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'preview-')), out = join(dir, 'compact.html');
+    let browser;
+    try {
+        execFileSync(process.execPath, [join(root, 'tools/build-preview.mjs'), '--compact', '--check', '--out', out]);
+        browser = await chromium.launch();
+        const page = await browser.newPage({ offline: true }), errors = [];
+        page.on('pageerror', e => errors.push(e.message));
+        await page.goto(pathToFileURL(out).href + '?nomenu&map=sdc');
+        await page.waitForFunction(() => window.preview?.running && preview.active_level?.level_id === 'sdc', null, { timeout: 60000 });
+        assert.equal(await page.locator('#preview-data').count(), 0, 'released the compressed payload');
+        assert.deepEqual(errors, []);
+    } finally {
+        await browser?.close();
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+test('the preview boots, loads every map and travels between the apartment and the city', { skip: !chromium && 'Playwright is not installed', timeout: 240000 }, async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'preview-')), out = join(dir, 'preview.html');
+    execFileSync(process.execPath, [join(root, 'tools/build-preview.mjs'), '--check', '--out', out]);
+    const browser = await chromium.launch(), errors = [];
+    try {
+        const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+        page.on('pageerror', e => errors.push(e.message));
+        await page.goto(pathToFileURL(out).href);
+        await page.waitForFunction(() => window.preview?.active_level, null, { timeout: 60000 });
+        const state = () => page.evaluate(() => ({ level: preview.active_level?.level_id, at: [...preview.basement.elements.getEntities({ kind: 'character' })[0].position], prompt: document.getElementById('prompt').classList.contains('show') ? document.getElementById('exit-label').textContent : null }));
+        assert.equal((await state()).level, 'apt_949', 'it opens in the apartment');
+        // The main menu (engine UI, screens from data) is up over a paused game; Start New Game lets the game run.
+        const screens = () => page.evaluate(() => ({ stack: preview.ui.stack, paused: preview.paused, input: preview.basement.controls.input_context }));
+        await page.waitForFunction(() => preview.ui.isOpen('main'), null, { timeout: 10000 });
+        assert.deepEqual(await screens(), { stack: ['hud', 'main'], paused: true, input: 'menu' });
+        // A click on the words of a row works as Enter would (the words are labels inside the pressable row): Start New
+        // Game opens classic's story list, where 747 is still locked and 949 starts the game in her apartment.
+        // Load Saved Game on the title opens the saves page over the title, where it can be seen and tapped (not under it).
+        await page.click('[data-ui-item="load_game_text"]'); await page.waitForFunction(() => preview.ui.isOpen('pause.saves'));
+        assert.ok(await page.evaluate(() => { const back = document.querySelector('[data-ui="pause.saves"] [data-ui-item="back"]').getBoundingClientRect();
+            return !!document.elementFromPoint(back.x + back.width / 2, back.y + back.height / 2)?.closest('[data-ui="pause.saves"]'); }), 'the saves page is on top of the title');
+        await page.click('[data-ui="pause.saves"] [data-ui-item="back"]'); await page.waitForFunction(() => !preview.ui.isOpen('pause.saves'));
+        await page.click('[data-ui-item="new_game_text"]'); await page.waitForFunction(() => preview.ui.isOpen('main.story'));
+        await page.click('[data-ui-item="story_747_text"]'); await page.waitForFunction(() => preview.ui.getValue('title.notice') === 'TIMELINE 747 LOCKED.');
+        await page.click('[data-ui-item="story_949_text"]'); await page.waitForFunction(() => !preview.ui.isOpen('main') && !previewFlow.busy);
+        // New Game plays the opening scene (player:start.scene) over the game; stopping it gives the game back.
+        await page.waitForFunction(() => preview.ui.isOpen('scene'), null, { timeout: 10000 });
+        assert.deepEqual(await screens(), { stack: ['hud', 'scene'], paused: false, input: 'menu' });
+        await page.evaluate(() => previewScenes.scenes.stop());
+        await page.waitForFunction(() => !preview.ui.isOpen('scene') && !previewFlow.busy && preview.active_level?.level_id === 'apt_949', null, { timeout: 30000 });
+        assert.deepEqual(await screens(), { stack: ['hud'], paused: false, input: 'gameplay' });
+        // Escape pauses into the pause menu. Settings comes after Save, Load, Inventory, Map, Team Management, Augments and Scenes.
+        await page.keyboard.press('Escape'); await page.waitForFunction(() => preview.ui.isOpen('pause'));
+        assert.deepEqual(await screens(), { stack: ['hud', 'pause'], paused: true, input: 'menu' });
+        assert.equal(await page.evaluate(() => document.querySelector('[data-ui-item="mini_map"] canvas')?.getBoundingClientRect().width), 0, 'the minimap is the HUD\'s alone: it does not spread over the pause menu');
+        for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+        await page.waitForFunction(() => preview.ui.isOpen('pause.settings'));
+        const sky = await page.evaluate(() => preview.weather.state);
+        await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');   // Weather: one choice on
+        await page.waitForFunction(sky => preview.weather.state !== sky, sky);
+        // The wardrobe's pickers list the cosmetics whose garments are built: a click steps to the next one.
+        const outfit = page.locator('[data-ui="pause.settings"] [data-ui-item="wardrobe_outfit"]'), hair = page.locator('[data-ui="pause.settings"] [data-ui-item="wardrobe_wig"]');
+        assert.deepEqual(await page.evaluate(() => ['outfit', 'wig', 'skin'].map(k => preview.ui.getValue('wardrobe.' + k))), ['none', 'none', 'none']);
+        await hair.click();
+        await page.evaluate(() => { preview.ui.setValue('wardrobe.outfit', 'outfit_sorcerer_long'); preview.ui.setValue('wardrobe.skin', 'skin_ebony'); });
+        await page.waitForFunction(() => /Street Sorcerer \(Long Sleeve\)/.test(document.querySelector('[data-ui="pause.settings"] [data-ui-item="wardrobe_outfit"]').textContent));
+        assert.match(await hair.textContent(), /Midnight Afro/, 'the first wig in the catalog');
+        await page.evaluate(() => preview.ui.setValue('wardrobe.wig', 'wig_ponytail_black'));
+        await page.waitForFunction(() => /Sorcerer's Tail/.test(document.querySelector('[data-ui="pause.settings"] [data-ui-item="wardrobe_wig"]').textContent));
+        await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForFunction(() => !preview.ui.isOpen('pause'));
+        assert.deepEqual(await screens(), { stack: ['hud'], paused: false, input: 'gameplay' });
+        assert.equal(await page.evaluate(() => document.querySelector('[data-ui-item="location"]').textContent), 'Silver Queen Apartments', 'the HUD reads the place it is in');
+        const grain = () => page.evaluate(() => {
+            const el = document.querySelector('.ui-grain');
+            if (!el) return null;
+            const css = getComputedStyle(el);
+            return { blend: css.mixBlendMode, opacity: css.opacity, moving: css.animationName, size: css.backgroundSize,
+                duration: css.animationDuration, embedded: css.backgroundImage.startsWith('url("data:image/png;base64,') };
+        });
+        assert.deepEqual(await grain(), { blend: 'overlay', opacity: '0.2', moving: 'ui-grain', size: '192px 192px',
+            duration: '0.84s', embedded: true }, 'the offline preview uses the same gameplay grain as Classic');
+        await page.evaluate(() => preview.ui.setValue('options.film_grain', false)); assert.equal(await grain(), null, 'and the setting takes it away');
+        await page.evaluate(() => preview.ui.setValue('options.film_grain', true));
+        const wardrobe = () => page.evaluate(() => {
+            const { elements, rigs } = preview.basement.physics;
+            const walker = elements.getEntities({ kind: 'character' }).find(entity => entity.name === 'walker');
+            return {
+                id: walker.entity_id,
+                top: walker.get('look').values.top ?? null, skin: walker.get('look').values.skin,
+                tail: walker.hasComponent('ponytail_0'),
+                segments: rigs.getPhysicalChains(walker).find(chain => chain.chain_id === 'ponytail')?.segments.length ?? 0
+            };
+        });
+        await page.waitForFunction(() => preview.ui.getValue('wardrobe.wig') === 'wig_ponytail_black' &&
+            preview.basement.physics.elements.getEntities({ kind: 'character' })[0].hasComponent('ponytail_0'));
+        const dressed = await wardrobe();
+        assert.deepEqual(dressed, { id: dressed.id, top: '#1a0a2a', skin: '#2b1a12', tail: true, segments: 6 });
+
+        // Clear just the wig, leaving the outfit equipped and the player on the same entity.
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(() => preview.ui.isOpen('pause'));
+        await page.locator('[data-ui="pause"] [data-ui-item="settings"]').first().click();
+        await page.waitForFunction(() => preview.ui.isOpen('pause.settings'));
+        await hair.click();   // past the only built wig, back to her own hair
+        await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+        await page.waitForFunction(() => !preview.paused &&
+            !preview.basement.physics.elements.getEntities({ kind: 'character' })[0].hasComponent('ponytail_0'));
+        assert.deepEqual(await wardrobe(), { ...dressed, tail: false, segments: 0 });
+        // She owns only the starting pieces. Neural Systems' counter sells the rest (Buy, then Sure?): a piece bought takes
+        // its price and goes on, and one she owns cannot be bought again.
+        const bought = await page.evaluate(() => {
+            const shop = previewNeuralStore, before = previewWardrobe.owns('outfit_gold');
+            previewPlayer.earn(400 + 200 + 250);
+            const buys = ['outfit_gold', 'leg_thigh_bands', 'leg_hose_stripe'].map(id => [shop.buy(id), shop.buy(id)]);
+            const gold = shop.offers('outfit').find(o => o.object === 'outfit_gold');
+            return { before, buys, again: shop.buy('outfit_gold'), money: previewPlayer.money, gold: [gold.button, gold.can],
+                sells: ['acc_mirror_glass', 'outfit_casual'].map(id => shop.offers('outfit').concat(shop.offers('wig')).some(o => o.object === id)) };
+        });
+        assert.deepEqual(bought, { before: false, buys: [['asking', 1], ['asking', 1], ['asking', 1]], again: null, money: 100, gold: ['Owned', false], sells: [false, false] });
+        // The phone (P): its NEU.ME app puts a piece on at once, the game still paused, and Escape twice puts the phone away.
+        await page.keyboard.press('p'); await page.waitForFunction(() => preview.ui.isOpen('phone'));
+        // UMaps comes first, as classic listed it; NEU.ME is beside it.
+        await page.keyboard.press('ArrowRight'); await page.keyboard.press('Enter'); await page.waitForFunction(() => preview.ui.isOpen('phone.neume'));
+        // It opens out of its icon behind its launch screen (classic's app-launch), which then gives way to the app.
+        await page.waitForFunction(() => document.querySelector('.app-splash')?.style.getPropertyValue('--acc') === '#ff4fe0');
+        await page.waitForFunction(() => !document.querySelector('.app-splash'));
+        assert.deepEqual(await page.evaluate(() => preview.ui.getValue('wardrobe.tabs').map(t => t.category)), ['outfit', 'wig', 'skin', 'legwear', 'hat', 'jewelry'], 'the tabs with something ready to wear, in the data\'s order');
+        const gold = await page.evaluate(() => preview.ui.getValue('wardrobe.cards').findIndex(c => c.id === 'outfit_gold'));
+        await page.click(`[data-ui="phone.neume"] [data-ui-item="cards.${gold}"]`);
+        await page.waitForFunction(() => preview.basement.physics.elements.getEntities({ kind: 'character' })[0].get('look').values.top === '#daa520');
+        assert.equal(await page.evaluate(() => preview.paused), true, 'dressed while the game waits');
+        assert.equal(await page.evaluate(() => preview.ui.getValue('wardrobe.outfit')), 'outfit_gold', 'the settings picker follows the phone');
+        await page.click('[data-ui="phone.neume"] [data-ui-item="tabs.3"]');
+        await page.waitForFunction(() => preview.ui.getValue('wardrobe.cards')[0]?.category === 'legwear');
+        assert.deepEqual(await page.evaluate(() => preview.ui.getValue('wardrobe.cards').map(c => c.id)), ['leg_thigh_bands', 'leg_hose_stripe'], 'NEU.ME lists only what she owns');
+        assert.equal(await page.evaluate(() => preview.ui.getValue('wardrobe.cards').filter(c => c.on).length), 2, 'legwear layers: bands and tights at once');
+        await page.click('[data-ui="phone.neume"] [data-ui-item="cards.0"]');
+        assert.deepEqual(await page.evaluate(() => preview.ui.getValue('wardrobe.cards').filter(c => c.on).map(c => c.id)), ['leg_hose_stripe'], 'a tap takes one off');
+        await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForFunction(() => !preview.ui.isOpen('phone') && !preview.paused);
+        // Every map from the picker.
+        const maps = await page.evaluate(async () => {
+            const out = {}, select = document.getElementById('maps');
+            for (const id of [...select.options].map(o => o.value)) {
+                select.value = id; select.dispatchEvent(new Event('change'));
+                const t0 = performance.now(); while (preview.active_level?.level_id !== id && performance.now() - t0 < 20000) await new Promise(r => setTimeout(r, 50));
+                out[id] = preview.active_level?.level_id === id;
+            }
+            return out;
+        });
+        assert.equal(Object.keys(maps).length, 21); assert.deepEqual(Object.entries(maps).filter(([, ok]) => !ok), [], 'every map loads');
+        // Into the apartment, onto its exit, and out to the city.
+        const go = id => page.evaluate(async id => { const s = document.getElementById('maps'); s.value = id; s.dispatchEvent(new Event('change')); while (preview.active_level?.level_id !== id) await new Promise(r => setTimeout(r, 50)); }, id);
+        const put = at => page.evaluate(at => { const e = preview.basement.elements.getEntities({ kind: 'character' })[0]; preview.basement.physics.updateBody(e, { position: at }); }, at);
+        const until = (test, ms = 30000) => page.waitForFunction(test, null, { timeout: ms });
+        await go('apt_949');
+        await page.keyboard.press('Escape');
+        await page.locator('[data-ui="pause"] [data-ui-item="map"]').click();
+        const chart = page.locator('[data-ui="pause.map"] canvas');
+        await chart.waitFor();
+        // The starting bedroom is charted. The living room remains hidden until entered.
+        await until(() => previewMap.at([1060, 380]));
+        const [bedX, bedY] = await page.evaluate(() => previewMap.at([1060, 380]));
+        await chart.click({ position: { x: bedX, y: bedY } });
+        await until(() => previewGuidance.pin?.map === 'apt_949');
+        await page.click('[data-ui-item="map_clear"]');
+        await until(() => !previewGuidance.pin);
+        // The freelancer menu's shared sidebar: Inventory swaps the map's middle for the inventory's, fading, while the
+        // sidebar and Back hold still (handed over, not played again); Map swaps back.
+        await page.click('[data-ui="pause.map"] [data-ui-item="nav_inventory"]');
+        await until(() => preview.ui.isOpen('pause.inventory') && !preview.ui.isOpen('pause.map'));
+        assert.deepEqual(await page.evaluate(() => {
+            const page = document.querySelector('[data-ui="pause.inventory"]'), moving = id => page.querySelector(`[data-ui-item="${id}"]`).getAnimations().length > 0;
+            return [moving('fl_left'), moving('back'), moving('centre'), page.getAnimations().length > 0];
+        }), [false, false, true, false], 'only the middle fades');
+        await page.click('[data-ui="pause.inventory"] [data-ui-item="nav_map"]');
+        await until(() => preview.ui.isOpen('pause.map') && !preview.ui.isOpen('pause.inventory'));
+        await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+        await page.locator('[data-ui-item="mini_map"] canvas').waitFor();
+        await page.evaluate(() => previewGuidance.setPin('sdc', [1075, 2700], 'City waypoint'));
+        await until(() => previewGuidance.guide?.exit?.target === 'sdc');
+        await put([700, 880]);
+        await until(() => document.getElementById('prompt').classList.contains('show'));
+        assert.equal((await state()).prompt, 'Exit to City');
+        await page.keyboard.press('e'); await until(() => preview.active_level?.level_id === 'sdc');
+        await until(() => previewGuidance.guide?.points.length > 1 && !previewGuidance.guide.exit);
+        assert.equal(await page.evaluate(() => previewGuidance.pin.label), 'City waypoint');
+        assert.equal(await page.locator('[data-ui-item="mini_map"]').textContent(), '');
+        assert.equal(await page.locator('[data-ui-item="mini_waypoint"]').count(), 0, 'the minimap stays text-free with an active waypoint');
+        await page.evaluate(() => previewGuidance.clearPin());
+        const outside = await state();
+        assert.ok(Math.abs(outside.at[0] - 818.75) < 2 && outside.at[1] > 2350 && outside.at[1] < 2470, `out of the Silver Queen's door onto the street (${outside.at})`);
+        assert.equal(outside.prompt, null, 'the apartment\'s exit prompt went with the apartment');
+        // The keys walk (up the steps), and on the door's mat the prompt shows. (The city's traffic and people slow a
+        // software-drawn frame enough that a walker can cross the mat between two looks, so it is stood on it.)
+        // Held until it has walked: on a slow software-drawn runner 400 ms can be only a few frames.
+        await page.keyboard.down('w');
+        await page.waitForFunction(y => preview.basement.elements.getEntities({ kind: 'character' })[0].position[1] < y - 5, outside.at[1], { timeout: 5000 }).catch(() => {});
+        await page.keyboard.up('w');
+        assert.ok((await state()).at[1] < outside.at[1] - 5, 'w walks up');
+        const mat = await page.evaluate(() => { const b = preview.active_level.getExits().find(x => x.label === 'Enter the Silver Queen').bounds; return [(b.left + b.right) / 2, (b.top + b.bottom) / 2]; });
+        await put(mat); await until(() => document.getElementById('prompt').classList.contains('show'));
+        assert.equal((await state()).prompt, 'Enter the Silver Queen');
+        // Street life is kept round the player, so it fills in over the first seconds after arriving.
+        await until(() => preview.active_level.agents.getStatistics().agents > 20);   // (a slow CI runner can take over 15 s)
+        await page.keyboard.press('e'); await until(() => preview.active_level?.level_id === 'apt_949');
+        const inside = await state();
+        assert.ok(inside.at[1] < 860 && Math.abs(inside.at[0] - 700) < 2, `back inside, above its exit (${inside.at})`);
+        // Save Game keeps where she is and the clock in the engine's save; out in the city at another hour, the
+        // slot's Load brings both back, and the main menu's Load lists it.
+        // Her state: 100 PP and the loadout at the start; a bubble tea bought and drunk from the inventory page shows its
+        // effect on the HUD and quickens her step.
+        assert.deepEqual(await page.evaluate(() => [previewPlayer.health, previewPlayer.money, previewPlayer.inventory.entries({ category: 'weapon' }).length]), [100, 100, 7]);
+        assert.ok(await page.evaluate(() => previewPlayer.buy('items:bubble_tea')));
+        await page.evaluate(() => preview.ui.open('pause')); await until(() => preview.ui.isOpen('pause'));
+        await page.click('[data-ui="pause"] [data-ui-item="inventory"]'); await until(() => preview.ui.isOpen('pause.inventory'));
+        // Classic's pills: a tap on a pill opens its gold diamond, and the action that slides out drinks the tea.
+        const tea = await page.evaluate(pillOf, 'items:bubble_tea');
+        await page.click(`[data-ui="pause.inventory"] [data-ui-item="${tea}"]`);
+        await page.click(`[data-ui="pause.inventory"] [data-ui-item="${tea}.pill_menu.pill_consume"]`);
+        await until(() => preview.ui.getValue('player.effects').length === 1);
+        assert.equal(await page.evaluate(() => previewPlayer.value('speed', 70)), 84);
+        // A pill dragged by its diamond moves down its shelf, the order is kept, and the press that dragged it opens nothing.
+        const weapons = await page.evaluate(() => preview.ui.getValue('inventory.sections').find(s => s.id === 'weapons').items.map(item => item.id));
+        const first = await page.evaluate(pillOf, weapons[0]), second = await page.evaluate(pillOf, weapons[1]);
+        const grip = await page.locator(`[data-ui="pause.inventory"] [data-ui-item="${first}.pill_node"]`).boundingBox();
+        const below = await page.locator(`[data-ui="pause.inventory"] [data-ui-item="${second}"]`).boundingBox();
+        const gx = grip.x + grip.width / 2, gy = grip.y + grip.height / 2;
+        await page.mouse.move(gx, gy); await page.mouse.down();
+        await page.mouse.move(gx, gy + 12, { steps: 3 }); await page.mouse.move(gx, below.y + below.height * 0.8, { steps: 10 }); await page.mouse.up();
+        await page.waitForFunction(([a, b]) => { const ids = preview.ui.getValue('inventory.sections').find(s => s.id === 'weapons').items.map(item => item.id); return ids[0] === b && ids[1] === a; }, [weapons[0], weapons[1]], { timeout: 10000 });
+        assert.deepEqual(await page.evaluate(() => preview.saves.capture().sections['inventory.order']?.data?.slice(0, 2) ?? null), [weapons[1], weapons[0]]);
+        assert.equal(await page.evaluate(() => preview.ui.getValue('inventory.sections').some(s => s.items.some(item => item.open))), false);
+        await page.keyboard.press('Escape'); await until(() => !preview.ui.isOpen('pause.inventory'));
+        assert.match(await page.evaluate(() => document.querySelector('[data-ui-item="effects.0"]').textContent), /NEON RUSH ACTIVE · 2h 00m/);
+        // What she wears goes in the save too.
+        await page.evaluate(() => { preview.ui.setValue('wardrobe.outfit', 'outfit_gold'); preview.ui.setValue('wardrobe.wig', 'wig_ponytail_black'); });
+        await page.click('[data-ui="pause"] [data-ui-item="save"]'); await until(() => preview.ui.isOpen('pause.save'));
+        assert.deepEqual(await page.evaluate(() => preview.ui.getValue('saves.write_slots').map(s => s.label)), ['New Save']);
+        await page.click('[data-ui="pause.save"] [data-ui-item="slots.0.pick"]');
+        await until(() => preview.ui.getValue('saves.slots').length === 1 && !preview.ui.isOpen('pause.save'));
+        const kept = await page.evaluate(() => ({ clock: preview.time.time_of_day, slot: preview.ui.getValue('saves.slots')[0] }));
+        assert.match(kept.slot.label, /^Save 1 · Silver Queen Apartments · 70 PP$/);
+        await page.keyboard.press('Escape'); await until(() => !preview.paused);
+        await page.evaluate(() => { preview.time.setTime({ hour: (preview.time.hour + 5) % 24 }); previewPlayer.spend(70); previewPlayer.status.clear('player');
+            preview.ui.setValue('wardrobe.outfit', 'none'); preview.ui.setValue('wardrobe.wig', 'none'); });
+        await go('sdc');
+        await page.evaluate(() => preview.ui.open('pause.saves')); await until(() => preview.ui.isOpen('pause.saves'));
+        await page.click('[data-ui="pause.saves"] [data-ui-item="slots.0.pick"]');
+        await until(() => preview.active_level?.level_id === 'apt_949' && !preview.ui.isOpen('pause.saves'));
+        const loaded = await state();
+        assert.ok(Math.abs(loaded.at[0] - inside.at[0]) < 2 && Math.abs(loaded.at[1] - inside.at[1]) < 2, `back where she was saved (${loaded.at})`);
+        const gap = await page.evaluate(() => preview.time.time_of_day) - kept.clock;
+        assert.ok(gap >= 0 && gap < 600, `and at the hour she was saved (${gap} s on)`);
+        assert.deepEqual(await page.evaluate(() => [previewPlayer.money, previewPlayer.status.has('player', 'status:neon_rush')]), [70, true], 'with her money and her drink');
+        assert.deepEqual(await page.evaluate(() => ['outfit', 'wig'].map(k => preview.ui.getValue('wardrobe.' + k))), ['outfit_gold', 'wig_ponytail_black'], 'and dressed as she was');
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('the touch HUD moves and aims independently, and only an armed sniper release fires', { skip: !chromium && 'Playwright is not installed', timeout: 90000 }, async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'preview-touch-')), out = join(dir, 'preview.html');
+    execFileSync(process.execPath, [join(root, 'tools/build-preview.mjs'), '--out', out]);
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        await page.goto(pathToFileURL(out).href + '?nomenu');
+        const aim = page.locator('[data-ui-item="touch_aim"]'), move = page.locator('[data-ui-item="touch_move"]');
+        await aim.waitFor({ timeout: 30000 });
+        const cdp = await page.context().newCDPSession(page);
+        const touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+        const a = await aim.boundingBox(), m = await move.boundingBox();
+        const right = { id: 2, x: Math.round(a.x + a.width / 2), y: Math.round(a.y + a.height / 2) };
+        const left = { id: 1, x: Math.round(m.x + m.width / 2), y: Math.round(m.y + m.height / 2) };
+        const walked = { ...left, x: left.x + 38 }, aimed = { ...right, y: right.y - 33 }, armed = { ...right, y: right.y - 73 };
+        const button = id => page.locator(`[data-ui="hud"] [data-ui-item="${id}"]`);
+        await button('pause_button').tap();
+        await page.locator('[data-ui="pause"] [data-ui-item="inventory"]').tap();
+        // A tap on the rifle's pill opens its diamond; the action equips it, and again takes it off.
+        const rifle = await page.evaluate(pillOf, 'items:sniper_sara');
+        const equip = async () => { await page.locator(`[data-ui="pause.inventory"] [data-ui-item="${rifle}"]`).tap(); await page.locator(`[data-ui="pause.inventory"] [data-ui-item="${rifle}.pill_menu.pill_equip"]`).tap(); };
+        await equip();
+        await page.waitForFunction(() => previewPlayer.inventory.equipped('weapon') === 'items:sniper_sara');
+        // The pill shows it as worn at the UI's next poll, not in the same frame.
+        await page.waitForFunction(id => document.querySelector(`[data-ui="pause.inventory"] [data-ui-item="${id}"]`)?.classList.contains('is-active'), rifle);
+        await equip();
+        await page.waitForFunction(() => previewPlayer.inventory.equipped('weapon') === null);
+        await equip();
+        await page.waitForFunction(() => previewPlayer.inventory.equipped('weapon') === 'items:sniper_sara');
+        await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+        await page.waitForFunction(() => !preview.paused && preview.basement.elements.getEntities().some(e => e.template_id === 'weapons:sniper_sara'));
+        await button('touch_sneak').tap();
+        await page.waitForFunction(() => previewMoves.sneaking);
+        await button('touch_sneak').tap();
+        await page.waitForFunction(() => !previewMoves.sneaking);
+        await button('touch_night_vision').tap();
+        await page.waitForFunction(() => preview.ui.getValue('night_vision'));
+        await button('touch_night_vision').tap();
+        await page.waitForFunction(() => !preview.ui.getValue('night_vision'));
+        await page.evaluate(() => {
+            window.previewFlashes = 0;
+            preview.basement.physics.on('entityRegistered', ({ entity }) => {
+                if (entity.template_id === 'weapons:flash') window.previewFlashes++;
+            });
+        });
+        await page.waitForFunction(() => preview.basement.elements.getEntities().some(e => e.template_id === 'weapons:sniper_sara'));
+        await touch('touchStart', [left, right]);
+        await touch('touchMove', [walked, aimed]);
+        await page.waitForFunction(() => {
+            const controls = preview.basement.controls;
+            return controls.direction('move')[0] > .3 && controls.direction('aim')[1] < -.2;
+        });
+        await page.waitForFunction(() => previewPlayer.entity.motor.intent?.speed === 175);
+        assert.equal(await aim.getAttribute('data-stick-state'), 'aiming');
+        await touch('touchMove', [walked, armed]);
+        assert.equal(await aim.getAttribute('data-stick-state'), 'armed');
+        await touch('touchCancel', []);
+        assert.equal(await aim.getAttribute('data-stick-state'), 'idle');
+        assert.equal(await page.evaluate(() => window.previewFlashes), 0);
+
+        await touch('touchStart', [right]);
+        await touch('touchMove', [armed]);
+        await touch('touchEnd', []);
+        await page.waitForFunction(() => window.previewFlashes === 1);
+        await page.evaluate(() => {
+            const physics = preview.basement.physics;
+            physics.isPlacementClear = () => false;
+        });
+        // Holding the paw's holster button arms a quick draw, as classic's did.
+        const holsterBox = await button('touch_holster').boundingBox();
+        const holsterAt = { id: 3, x: Math.round(holsterBox.x + holsterBox.width / 2), y: Math.round(holsterBox.y + holsterBox.height / 2) };
+        await touch('touchStart', [holsterAt]); await page.waitForTimeout(800); await touch('touchEnd', []);
+        await page.waitForFunction(() => document.querySelector('[data-ui="hud"] [data-ui-item="touch_holster"]')?.textContent === 'QUICK');
+        await page.waitForFunction(() => previewSights.quick.armed);
+        await touch('touchStart', [right]);
+        await touch('touchMove', [armed]);
+        await touch('touchEnd', []);
+        await page.waitForFunction(() => window.previewFlashes === 2);
+        await page.waitForFunction(() => {
+            const { elements, physics } = preview.basement;
+            const rifle = elements.getEntities().find(entity => entity.template_id === 'weapons:sniper_sara');
+            return rifle && previewSights.quick.phase === 'ready' && physics.getAttachmentState(rifle)?.rig_anchor === 'back';
+        });
+        await page.evaluate(() => preview.ui.open('pause'));
+        await aim.waitFor({ state: 'hidden' });
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
+
+test('Classic shot effects use the traveled path and keep distinct trail signatures', () => {
+    const shot = {
+        points: [[0, 0], [100, 0], [325, 0], [350, 0]],
+        color: '#ffd700', core: '#fffaff', trail_color: '#b48cff',
+        streak_length: 25, remaining: .1, age: .1, lifetime: .7, seed: 4
+    };
+    const sniper = shotSteps({ ...shot, style: { fade: .1, long_tail: 300 } });
+    assert.deepEqual(sniper[0].points[0], [50, 0]);
+    assert.ok(sniper.every(step => step.points.at(-1)[0] === 350));
+
+    const crackle = { fade: .1, flicker: .045, amplitude: 2.4, passes: 1 };
+    const first = shotSteps({ ...shot, style: crackle });
+    const next = shotSteps({ ...shot, style: crackle, age: .145 });
+    assert.notDeepEqual(first, next, 'electrical trail changes at the flicker cadence');
+    assert.ok(shotSteps({ ...shot, style: { ...crackle, passes: 2 } }).length > first.length);
+
+    const wisp = shotSteps({ ...shot, remaining: 0,
+        puffs: [{ at: [325, 0], born: 0, phase: 0 }],
+        style: { fade: .065, sample_interval: .033333, lifetime: .833333, dust: '#ffd76a' }
+    });
+    assert.deepEqual(wisp.map(step => step.shape), ['glow', 'rectangle']);
+    assert.ok(wisp.every(step => step.x < 350 && step.alpha > 0), 'dust lingers behind the ended streak');
+});
+
+test('every weapon rides on the body, is drawn into its hold in the hand, and goes back where it came from', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { physicsSystem } = await import('../src/engine/basement/physics/index.mjs');
+    const { createEngineRegistry } = await import('../src/engine/directory/index.mjs');
+    const { humanoid } = await import('../src/engine/penthouse/index.mjs');
+    const { carrier } = await import('../src/engine/penthouse/index.mjs');
+    const { handlingOf } = await import('./preview/weapons.mjs');
+    const lib = name => JSON.parse(readFileSync(join(root, 'src/game/data/libraries', name + '.json'), 'utf8'));
+    const libraries = [lib('wardrobe'), lib('weapons')], ids = libraries[1].resources.catalog.entries;
+    for (const id of ids) {
+        const registry = createEngineRegistry({ libraries }), physics = new physicsSystem({ asset_library: registry });
+        const person = new humanoid(physics, { template: 'wardrobe:preview_walker', position: [0, 0], rotation: 0 });
+        for (const clip of registry.getResource('wardrobe:preview_combat_clips').clips) person.rig.addClip(clip);
+        const data = registry.getTemplate('weapons:' + id).data, weapons = registry.getResource('weapons:carry').places[data.holster].hands.map(() => physics.elements.createEntity({ template: 'weapons:' + id }));
+        const carried = new carrier(physics, person, { kit: 'weapons:carry' }).equip(weapons, handlingOf(data));
+        const step = () => { person.updateState(); physics.updateState(1 / 60); return carried.update(1 / 60); };
+        const where = () => weapons.map(w => physics.getAttachmentState(w).rig_anchor);
+        assert.deepEqual(where(), carried.place.spots.map(s => s.rig_anchor), `${id} starts on the body (${carried.place.name})`);
+        carried.draw(); const seen = new Set(); let gap = Infinity;
+        for (let i = 0; i < 90; i++) {
+            const before = weapons.map(w => [...w.position]), stage = step(); seen.add(stage);
+            if (stage === 'drawing' && gap === Infinity) gap = Math.max(...weapons.map((w, k) => Math.hypot(w.position[0] - before[k][0], w.position[1] - before[k][1])));
+        }
+        assert.equal(carried.stage, 'drawn', `${id} is drawn within a second and a half`);
+        assert.ok(['reaching', 'drawing'].every(stage => seen.has(stage)), `${id} is reached for, then drawn`);
+        assert.deepEqual(where(), carried.place.hands.map(h => 'hand_' + h), `${id} is in the hand`);
+        assert.ok(gap < 3, `${id} goes from the body to the hand where the hand is (it moved ${gap.toFixed(2)} px as it was taken)`);
+        assert.equal(person.rig.getClock('carry_hold').clip_id, data.hold_clip, `${id} is held in ${data.hold_clip}`);
+        assert.equal(person.stance, data.stance, `${id} stands in ${data.stance}`);
+        carried.stow(); for (let i = 0; i < 90; i++) step();
+        assert.equal(carried.stage, 'holstered', `${id} is put away`);
+        assert.deepEqual(where(), carried.place.spots.map(s => s.rig_anchor), `${id} is back on the body`);
+        assert.equal(person.rig.getClock('carry_hold'), null, `${id} put away leaves the arms to the walk`);
+        assert.equal(person.stance, null, `${id} put away lets the legs stand as they like`);
+    }
+});
+
+test('a drawn weapon stands the legs in its stance, a strike turns the hips with it, a rifle shot kicks and a pistol shot does not', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { physicsSystem } = await import('../src/engine/basement/physics/index.mjs');
+    const { createEngineRegistry } = await import('../src/engine/directory/index.mjs');
+    const { humanoid } = await import('../src/engine/penthouse/index.mjs');
+    const { previewWeapons } = await import('./preview/weapons.mjs');
+    const lib = name => JSON.parse(readFileSync(join(root, 'src/game/data/libraries', name + '.json'), 'utf8'));
+    const { audioSystem } = await import('../src/engine/basement/audio/index.mjs');
+    const libraries = [lib('wardrobe'), lib('weapons'), lib('sounds')];
+    for (const id of ['none', 'golden_retribution', 'blood_pact', 'rifle_rb98', 'pistol_fpx']) {
+        const registry = createEngineRegistry({ libraries }), physics = new physicsSystem({ asset_library: registry });
+        const person = new humanoid(physics, { template: 'wardrobe:preview_walker', position: [0, 0], rotation: 0 });
+        const input = { aim: false, fire: false };
+        const controls = { direction: name => name === 'aim' && input.aim ? [1, 0] : [0, 0], justActivated: name => name === 'preview_fire' && input.fire, active: name => (name === 'preview_fire' || name === 'aim_fire') && input.fire, gamepad: { isActive: () => input.fire } };
+        const audio = new audioSystem({ source: registry });
+        const engine = { audio, basement: { physics, controls, audio }, ui: { on: () => () => {}, getValue: () => id }, createEntity: packet => physics.elements.createEntity(packet) };
+        const weapons = previewWeapons(engine, registry, person), context = { defer() {}, engine };
+        weapons.attach(context);
+        const layers = new Set();
+        const step = () => { weapons.beforePhysics(context, 1 / 60); person.updateState(); physics.updateState(1 / 60); weapons.afterPhysics(context, 1 / 60); for (const layer of ['carry_body', 'carry_kick']) if (person.rig.getClock(layer)) layers.add(layer); };
+        const data = id === 'none' ? {} : registry.getTemplate('weapons:' + id).data, gun = !(id === 'none' || /slash|strike/.test(data.effect));
+        input.aim = gun; for (let i = 0; i < 90; i++) step();   // drawn (a gun by aiming at once, a melee weapon at its first strike)
+        input.fire = true; let attacking = false; for (let i = 0; i < 40; i++) { step(); attacking ||= weapons.attacking; }
+        input.fire = false; for (let i = 0; i < 30; i++) step();
+        assert.equal(person.stance, id === 'none' ? 'stance_boxing' : data.stance, `${id} stands in its stance`);
+        assert.ok(attacking, `${id} counts as attacking (walking slower) while it strikes or shoots`);
+        if (gun) assert.ok(audio.backend.played().some(p => p.sound.steps[0].wave === 'square'), `${id}'s shot is heard`);
+        assert.equal(layers.has('carry_body'), !gun, `${id} ${gun ? 'shoots without' : 'strikes with'} its hips`);
+        assert.equal(layers.has('carry_kick'), Boolean(data.kick), `${id} ${data.kick ? 'kicks' : 'does not kick'}`);
+        for (let i = 0; i < 90; i++) step();
+        assert.equal(person.rig.getClock('carry_body') ?? person.rig.getClock('carry_kick'), null, `${id}: the hips and the kick end with the strike and the shot`);
+    }
+});
+
+test('a gun carried at the ready swings with her steps while she walks, and holds steady standing, aiming or in a blade', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { audioSystem } = await import('../src/engine/basement/audio/index.mjs');
+    const { physicsSystem } = await import('../src/engine/basement/physics/index.mjs');
+    const { createEngineRegistry } = await import('../src/engine/directory/index.mjs');
+    const { humanoid } = await import('../src/engine/penthouse/index.mjs');
+    const { previewWeapons } = await import('./preview/weapons.mjs');
+    const lib = name => JSON.parse(readFileSync(join(root, 'src/game/data/libraries', name + '.json'), 'utf8'));
+    for (const id of ['rifle_rb98', 'maiden_kukri']) {
+        const registry = createEngineRegistry({ libraries: [lib('wardrobe'), lib('weapons'), lib('sounds')] }), physics = new physicsSystem({ asset_library: registry });
+        const person = new humanoid(physics, { template: 'wardrobe:preview_walker', position: [0, 0], rotation: 0 });
+        const input = { aim: false };
+        const controls = { direction: name => name === 'aim' && input.aim ? [1, 0] : [0, 0], justActivated: () => false, active: () => false, gamepad: { isActive: () => false } };
+        const audio = new audioSystem({ source: registry });
+        const engine = { audio, basement: { physics, controls, audio }, ui: { on: () => () => {}, getValue: () => id }, createEntity: packet => physics.elements.createEntity(packet) };
+        const weapons = previewWeapons(engine, registry, person), context = { defer() {}, engine };
+        weapons.attach(context);
+        const swaying = (n, move) => { let most = 0; for (let i = 0; i < n; i++) { weapons.beforePhysics(context, 1 / 60); person.entity.motor.setMovement(move, { speed: 70, face_movement: !input.aim }); person.updateState(); physics.updateState(1 / 60); weapons.afterPhysics(context, 1 / 60); most = Math.max(most, person.rig.getState().layers.carry_sway?.weight ?? 0); } return most; };
+        assert.equal(swaying(90, [0, 0]), 0, `${id} standing holds steady`);
+        const walking = swaying(90, [1, 0]);
+        if (id === 'maiden_kukri') { assert.equal(walking, 0, 'a blade keeps its guard'); continue; }
+        assert.ok(walking > .5, `${id} swings walking (${walking.toFixed(2)})`);
+        assert.deepEqual(person.rig.getState().layer_order.slice(-2), ['carry_hold', 'carry_sway'], 'the swing is added over the hold');
+        input.aim = true; swaying(20, [1, 0]);
+        assert.equal(swaying(30, [1, 0]), 0, `${id} aimed holds steady`);
+    }
+});
+
+// Outside fullscreen a phone browser's bars cover the screen's foot: the game's box is shorter than the window. Every menu
+// must fit that box, in portrait and on its side, with its way out on screen and taking the tap.
+test('every menu fits the visible box on a phone with its browser bars showing', { skip: !chromium && 'Playwright is not installed', timeout: 240000 }, async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'preview-')), out = join(dir, 'preview.html');
+    execFileSync(process.execPath, [join(root, 'tools/build-preview.mjs'), '--check', '--out', out]);
+    const browser = await chromium.launch();
+    const EXITS = { main: 'exit', 'main.story': 'story_back', pause: 'quit', 'pause.settings': 'back', 'pause.saves': 'back', 'pause.save': 'back', 'pause.inventory': 'back', gauntlet: 'close' };
+    try {
+        for (const [width, height, visible] of [[390, 844, 664], [844, 390, 300], [900, 415, 415]]) {
+            const page = await browser.newPage({ viewport: { width, height }, isMobile: true, hasTouch: true });
+            await page.goto(pathToFileURL(out).href);
+            await page.waitForFunction(() => window.preview?.running && preview.ui.isOpen('main'), null, { timeout: 60000 });
+            await page.addStyleTag({ content: `#stage { height: ${visible}px !important; max-height: ${visible}px !important; }` });
+            for (const [screen, exit] of Object.entries(EXITS)) {
+                // Its way out takes the focus, as keys or a pad would bring it there: a list that scrolls must show it.
+                await page.evaluate(([screen, exit]) => {
+                    const ui = preview.ui; for (const id of [...ui.stack].reverse()) if (id !== 'hud') ui.close(id);
+                    if (screen.startsWith('pause.')) ui.open('pause'); if (screen === 'main.story') ui.open('main'); ui.open(screen); ui.focus(exit, screen);
+                }, [screen, exit]);
+                await page.waitForTimeout(900);
+                const where = await page.evaluate(([screen, exit, visible]) => {
+                    const box = el => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
+                    const item = document.querySelector(`[data-ui="${screen}"] [data-ui-item="${exit}"]`), title = document.querySelector(`[data-ui="${screen}"] .pm-title, [data-ui="${screen}"] .mm-title`);
+                    const b = box(item), hit = document.elementFromPoint(b.x, b.y);
+                    return { on: b.top >= 0 && b.bottom <= visible + .5, tapped: !!hit && item.contains(hit), title: title ? title.getBoundingClientRect().top >= -.5 : true };
+                }, [screen, exit, visible]);
+                assert.deepEqual(where, { on: true, tapped: true, title: true }, `${screen} at ${width}x${visible}`);
+            }
+            await page.close();
+        }
+    } finally { await browser.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('profiler categories add each operation once, including the remainder of Looks', () => {
+    const rows = profilerRows([
+        { name: 'rendering.looks', self_ms: .25 },
+        { name: 'rendering.looks.components', self_ms: 2 },
+        { name: 'rendering.looks.artwork', self_ms: .75 },
+        { name: 'rendering.backend', self_ms: 1 },
+        { name: 'systems.street.walk.beforePhysics', self_ms: 3.5 },
+        { name: 'physics.step', self_ms: 1 }
+    ]);
+    assert.deepEqual(rows.map(r => [r.label, r.text]), [['Rendering', '4.00'], ['Systems', '3.50'], ['Physics', '1.00']]);
+    const [looks, backend] = rows[0].children;
+    assert.equal(looks.text, '3.00');
+    assert.equal(looks.value, .75);
+    assert.deepEqual(looks.children.filter(r => r.text !== '—').map(r => r.label), ['Component assembly', 'Entity artwork', 'Other looks']);
+    assert.equal(looks.children.find(r => r.label === 'Cloth & meshes').text, '—');
+    assert.equal(backend.text, '1.00');
+    const [rendering] = profilerRows([
+        { name: 'rendering.backend', self_ms: 1 },
+        { name: 'rendering.backend.effect_bloom', self_ms: 3 },
+        { name: 'rendering.level.layer', self_ms: 2 },
+        { name: 'rendering.level', self_ms: .5 },
+        { name: 'rendering.lighting', self_ms: 1 }
+    ]);
+    assert.equal(rendering.text, '7.50');
+    assert.deepEqual(rendering.children.map(r => r.text), ['4.00', '2.50', '1.00']);
+    assert.equal(rendering.children[0].children[0].label, 'FX bloom');
+    assert.equal(rendering.children[1].children[0].label, 'Light layer & tiles');
+    assert.equal(rows[1].children[0].group, 'before physics');
+    assert.equal(rows[1].children[0].label, 'Street.walk');
+    assert.deepEqual(profilerRows([]), []);
+});
+
+test('the HUD profiler folds, drags and stays reachable after a reload and a resize', { skip: !chromium, timeout: 120000 }, async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'profiler-')), out = join(dir, 'preview.html');
+    execFileSync(process.execPath, [join(root, 'tools/build-preview.mjs'), '--check', '--out', out]);
+    const browser = await chromium.launch(), errors = [];
+    try {
+        const page = await browser.newPage({ viewport: { width: 920, height: 620 }, hasTouch: true });
+        page.on('pageerror', e => errors.push(e.message));
+        // A stable origin for local storage, with the built page served entirely in memory.
+        await page.route('http://localhost/preview.html*', route => route.fulfill({ path: out, contentType: 'text/html' }));
+        await page.goto('http://localhost/preview.html?nomenu');
+        await page.waitForFunction(() => window.preview?.running);
+        const panel = page.locator('[data-ui-item="profile_panel"]'), fold = panel.locator('[data-ui-item="profile_fold"]');
+        assert.equal(await panel.isVisible(), false);
+        await page.keyboard.press('Escape');
+        await page.locator('[data-ui="pause"] [data-ui-item="settings"]').first().click();
+        const cache = page.locator('[data-ui="pause.settings"] [data-ui-item="picture_cache"]');
+        const limit = () => page.evaluate(() => preview.basement.render.getPictureStatistics().max_bytes / 1048576);
+        const automatic = await limit();
+        assert.equal(await page.evaluate(() => preview.ui.getValue('options.picture_cache')), 'auto');
+        assert.deepEqual(await page.evaluate(() => [preview.ui.getValue('options.zoom'), preview.basement.camera.getView().zoom, document.querySelector('#zoom').textContent]), [1, 1, '1×']);
+        for (const size of [64, 96, 192]) {
+            await cache.click();
+            assert.equal(await limit(), size);
+        }
+        await page.locator('[data-ui="pause.settings"] [data-ui-item="profiler"]').click();
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(() => !preview.ui.isOpen('pause.settings'));
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(() => !preview.paused);
+        await fold.click();
+        await panel.locator('.ui-chart-row').first().waitFor();
+        assert.equal(await page.evaluate(() => preview.ui.stack.at(-1)), 'hud');
+        const toggle = id => panel.locator(`details[data-row="${id}"] > summary`);
+        await toggle('cache').tap();
+        await panel.getByText('Evictions / frame', { exact: true }).waitFor();
+        await panel.getByText('MiB of 192', { exact: true }).waitFor();
+        assert.match(await panel.locator('[data-row="cache.idle"] .ui-chart-value').textContent(), /^\d+\.\d$/);
+        assert.match(await panel.locator('[data-row="cache.memory"] .ui-chart-value').textContent(), /^\d+\.\d$/);
+        await toggle('cache').tap();
+        const component = panel.getByText('Component assembly', { exact: true });
+        await toggle('rendering').click();
+        for (const [category, operation] of [['backend', 'soften'], ['level', 'layer']]) {
+            const task = panel.locator(`[data-row="rendering.${category}.${operation}"]`);
+            await toggle(category).click();
+            await task.waitFor();
+            assert.notEqual(await task.locator('.ui-chart-value').textContent(), '—');
+            await toggle(category).click();
+            await task.waitFor({ state: 'hidden' });
+        }
+        await toggle('looks').tap();
+        await component.waitFor();
+        await panel.getByText('Draw submission', { exact: true }).waitFor();
+        // A refresh can change every rank. Folding a parent leaves its child's choice alone.
+        const before = await page.evaluate(() => preview.ui.getValue('timings.rows'));
+        await page.waitForFunction(rows => JSON.stringify(preview.ui.getValue('timings.rows')) !== JSON.stringify(rows), before);
+        assert.ok(await component.isVisible());
+        await toggle('rendering').click();
+        await component.waitFor({ state: 'hidden' });
+        await toggle('rendering').click();
+        await component.waitFor();
+        await toggle('looks').click();
+        await component.waitFor({ state: 'hidden' });
+        assert.ok(await toggle('looks').isVisible());
+        await toggle('rendering').click();
+        const grip = panel.locator('[data-ui-item="profile_grip"]'), from = await grip.boundingBox();
+        await page.mouse.move(from.x + 22, from.y + 12);
+        await page.mouse.down();
+        await page.mouse.move(from.x + 422, from.y + 12, { steps: 4 });
+        await page.mouse.up();
+        const moved = await panel.boundingBox();
+        assert.ok(moved.x > 350);
+        await fold.tap();
+        await panel.locator('.dp-details').waitFor({ state: 'hidden' });
+        await page.reload();
+        await panel.waitFor();
+        assert.equal(await limit(), 192);
+        await page.evaluate(() => preview.ui.setValue('options.picture_cache', 'auto'));
+        assert.equal(await limit(), automatic);
+        const compact = await panel.boundingBox();
+        assert.equal(compact.x, moved.x);
+        assert.ok(compact.height < moved.height);
+        await page.setViewportSize({ width: 380, height: 650 });
+        await page.waitForFunction(() => document.querySelector('.dev-prof').getBoundingClientRect().right <= 380);
+        // Check phone taps before sending the low-level drag events below.
+        await fold.tap();
+        await toggle('rendering').tap();
+        await toggle('looks').tap();
+        await component.waitFor();
+        assert.ok(await panel.locator('.dp-rows').evaluate(el => el.scrollWidth <= el.clientWidth));
+        await toggle('looks').tap();
+        await component.waitFor({ state: 'hidden' });
+        await toggle('rendering').tap();
+        await toggle('looks').waitFor({ state: 'hidden' });
+        await fold.tap();
+        await panel.locator('.dp-details').waitFor({ state: 'hidden' });
+        const touch = await page.context().newCDPSession(page), at = await grip.boundingBox();
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at.x + 24, y: at.y + 12 }] });
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 38, y: 80 }] });
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await page.waitForFunction(() => document.querySelector('.dev-prof').getBoundingClientRect().left < 25);
+        // Dropped where the finger let go: the position is kept, and the panel has stopped moving before the next tap.
+        await page.waitForFunction(() => (preview.ui.getValue('profiler_position')?.[0] ?? 99) < 25);
+        await page.waitForFunction(() => new Promise(done => { const a = document.querySelector('.dev-prof').getBoundingClientRect();
+            requestAnimationFrame(() => requestAnimationFrame(() => { const b = document.querySelector('.dev-prof').getBoundingClientRect(); done(a.left === b.left && a.top === b.top); })); }));
+        // The fold still opens the panel in full after the drag. (A click: GitHub's headless Chromium does not turn a
+        // synthetic tap made right after a synthetic touch drag into a click; the tap itself is checked above.)
+        await fold.click();
+        await page.waitForFunction(() => preview.ui.getValue('options.profiler') === 'full');
+        await panel.locator('.ui-chart-row').first().waitFor();
+        await toggle('rendering').click();
+        await toggle('looks').waitFor();
+        await page.evaluate(() => { preview.ui.setValue('options.profiler', 'off'); });
+        await panel.waitFor({ state: 'hidden' });
+        assert.equal(await page.evaluate(() => preview.basement.profiler.enabled), false);
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('Zib keeps its header in view and the final fare reachable in a long list', { skip: !chromium, timeout: 90000 }, async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ hasTouch: true });
+        await page.route('http://localhost/zib?nomenu', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.goto('http://localhost/zib?nomenu#sdc');
+        await page.waitForFunction(() => window.preview?.active_level?.level_id === 'sdc');
+        await page.evaluate(() => {
+            const ui = preview.ui;
+            for (const id of [...ui.stack].reverse()) if (id !== 'hud') ui.close(id);
+            ui.open('phone');
+            ui.open('phone.zib');
+            const rides = ui.getValue('rides');
+            ui.setValue('rides', { ...rides, stops: Array.from({ length: 70 }, (_, i) => ({
+                id: 'stop' + i, label: 'Destination ' + i + ' with a very long name', cost: '1234 PP'
+            })) });
+        });
+        for (const [width, height] of [[844, 300], [320, 540]]) {
+            await page.setViewportSize({ width, height });
+            await page.waitForTimeout(600);
+            const result = await page.locator('.zb-stops').evaluate(list => {
+                const header = document.querySelector('.zb-head');
+                list.scrollTop = 0;
+                const top = header.getBoundingClientRect().top;
+                list.scrollTop = list.scrollHeight;
+                const box = list.lastElementChild.getBoundingClientRect();
+                return list.scrollTop > 0 && list.scrollWidth <= list.clientWidth + 1 &&
+                    box.bottom <= list.getBoundingClientRect().bottom + 1 && box.top >= list.getBoundingClientRect().top &&
+                    top >= 0 && header.getBoundingClientRect().top === top;
+            });
+            assert.ok(result, width + ' × ' + height);
+        }
+    } finally { await browser.close(); }
+});
+
+test('Grum\'s talk opens his menu, an arena\'s waves start with their readout, and its way out lands her by him', { skip: !chromium, timeout: 150000 }, async () => {
+    const browser = await chromium.launch(), errors = [];
+    try {
+        const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+        page.on('pageerror', e => errors.push(e.message));
+        await page.route('http://localhost/gauntlet?nomenu', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.goto('http://localhost/gauntlet?nomenu#sdc');
+        await page.waitForFunction(() => window.preview?.running && preview.active_level?.level_id === 'sdc', null, { timeout: 60000 });
+        const her = () => page.evaluate(() => [...preview.basement.elements.getEntities({ kind: 'character' })[0].position]);
+        // Grum stands by the Scrapyard all day; his talk (scenes:grum_talk) ends on a choice, and Gauntlet opens his menu once it is over
+        await page.waitForFunction(() => !!previewPeople.find('grum_north'), null, { timeout: 10000 });   // (placed on the city's first step)
+        await page.evaluate(() => previewScenes.scenes.play('scenes:grum_talk', { data: { with: 'grum_north' } }));
+        await page.waitForFunction(() => { previewScenes.tap(); return preview.ui.getValue('scene.choices')?.length === 3; }, null, { polling: 250, timeout: 30000 });
+        assert.deepEqual(await page.evaluate(() => preview.ui.getValue('scene.choices').map(c => c.text)), ['Gauntlet', 'Boss replay', 'Leave']);
+        await page.evaluate(() => previewScenes.pick(0));
+        await page.waitForFunction(() => preview.ui.isOpen('gauntlet') && !preview.ui.isOpen('scene'), null, { timeout: 10000 });
+        await page.waitForTimeout(400);
+        const cards = await page.evaluate(() => [...document.querySelectorAll('[data-ui="gauntlet"] .gt-arena')].map(el => [el.querySelector('.gt-name').textContent, el.classList.contains('is-inactive')]));
+        assert.deepEqual(cards, [['The House of Death', false], ['The Demoness Palace', false], ['🔒 Sealed', true], ['🔒 Sealed', true]]);
+        assert.equal(await page.evaluate(() => preview.paused), true, 'his menu holds the game');
+        // The House of Death: she arrives, the first wave comes in after its countdown and the readout counts it
+        await page.locator('[data-ui="gauntlet"] .gt-arena').first().click();
+        await page.waitForFunction(() => preview.active_level?.level_id === 'house_of_death' && previewWaves.active && !preview.paused, null, { timeout: 60000 });
+        await page.waitForFunction(() => previewWaves.wave === 1 && previewWaves.remaining === 6, null, { timeout: 20000 });
+        await page.waitForFunction(() => { const el = document.querySelector('.wave-hud'); return el && !el.hidden && /Wave 1/i.test(el.textContent) && /6 left/i.test(el.textContent); }, null, { timeout: 5000 });
+        assert.ok(await page.evaluate(() => preview.scenes.flags.get('gauntlet.best.house_of_death') === 1), 'her best wave is kept');
+        // A save in the middle of the wave and a load put the run back as it was
+        const saved = await page.evaluate(() => JSON.stringify(previewWaves.state()));
+        assert.equal(JSON.parse(saved).run.members.length, 6);
+        // Out through the house's exit: the run ends and she comes out beside Grum
+        await page.evaluate(() => { const e = preview.basement.elements.getEntities({ kind: 'character' })[0]; preview.basement.physics.updateBody(e, { position: [900, 1485] }); });
+        await page.waitForTimeout(300);
+        await page.keyboard.press('e');
+        await page.waitForFunction(() => preview.active_level?.level_id === 'sdc' && !previewFlow.busy, null, { timeout: 60000 });
+        const at = await her();
+        assert.ok(Math.hypot(at[0] - 30660, at[1] - 26960) < 40, `beside Grum (${at})`);
+        assert.equal(await page.evaluate(() => previewWaves.active), false, 'leaving ended the run');
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
+
+test('Anavia\'s talk offers salvage once five bounties are done, its guards come in at the spot, and Story/Missions lists the job', { skip: !chromium, timeout: 150000 }, async () => {
+    const browser = await chromium.launch(), errors = [];
+    try {
+        const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+        page.on('pageerror', e => errors.push(e.message));
+        await page.route('http://localhost/missions?nomenu', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.goto('http://localhost/missions?nomenu#sdc');
+        await page.waitForFunction(() => window.preview?.running && preview.active_level?.level_id === 'sdc', null, { timeout: 60000 });
+        // Anavia stands outside Enni Cole; before five bounties her talk has no scrap topic and her card only says come back later
+        await page.waitForFunction(() => !!previewPeople.find('anavia'), null, { timeout: 10000 });
+        await page.evaluate(() => previewScenes.scenes.play('scenes:anavia_talk', { data: { with: 'anavia' } }));
+        await page.waitForFunction(() => { previewScenes.tap(); return preview.ui.getValue('scene.choices')?.length > 0; }, null, { polling: 250, timeout: 30000 });
+        assert.deepEqual(await page.evaluate(() => preview.ui.getValue('scene.choices').map(c => c.text)), ['Ask about work', 'Goodbye']);
+        await page.evaluate(() => previewScenes.pick(0));
+        await page.waitForFunction(() => { previewScenes.tap(); return preview.ui.isOpen('job.offer') && !preview.ui.isOpen('scene'); }, null, { polling: 250, timeout: 20000 });
+        assert.equal(await page.evaluate(() => preview.ui.getValue('contracts.offer.can')), false);
+        await page.locator('[data-ui="job.offer"] [data-ui-item="decline"]').click();
+        // (the card fades out before it opens again: wait until it is gone, so only the new one is there to tap)
+        await page.waitForFunction(() => !preview.ui.isOpen('job.offer') && !document.querySelector('[data-ui="job.offer"]'), null, { timeout: 5000 });
+        // five bounties in: her card has a job; taking it pins the spot and the HUD reads it
+        await page.evaluate(() => { preview.scenes.flags.set('missions.bounties', 5); previewMissions.open('jobs:salvage'); });
+        await page.waitForFunction(() => preview.ui.isOpen('job.offer') && preview.ui.getValue('contracts.offer.can') === true, null, { timeout: 5000 });
+        await page.locator('[data-ui="job.offer"] [data-ui-item="take"]:visible').click();
+        await page.waitForFunction(() => !!previewMissions.job && !preview.ui.isOpen('job.offer'), null, { timeout: 5000 });
+        const job = await page.evaluate(() => ({ at: previewMissions.job.at, n: previewMissions.job.targets.length, title: previewMissions.job.title }));
+        assert.equal(await page.evaluate(() => previewGuidance.pin?.label), job.title);
+        await page.waitForFunction(() => { const el = document.querySelector('.job-hud'); return el && getComputedStyle(el).display !== 'none' && /Head to the site/.test(el.textContent); }, null, { timeout: 5000 });
+        // at the spot the guards come in
+        const before = await page.evaluate(() => previewEnemies.forces.list().length);
+        await page.evaluate(([x, y]) => { const e = preview.basement.elements.getEntities({ kind: 'character' })[0]; preview.basement.physics.updateBody(e, { position: [x, y + 400] }); }, job.at);
+        await page.waitForFunction(([b, n]) => previewEnemies.forces.list().length >= b + n && previewMissions.job.phase === 'fight', [before, job.n], { timeout: 30000 });
+        // Pause → Story/Missions lists the story's mission and the job on
+        await page.evaluate(() => preview.ui.open('pause.story'));
+        await page.waitForTimeout(500);
+        const text = await page.evaluate(() => document.querySelector('[data-ui="pause.story"]').textContent);
+        assert.match(text, /Old Contacts/); assert.match(text, new RegExp(job.title.replace(/[·]/g, '.')));
+        assert.match(text, /Clear the hostiles/);
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});

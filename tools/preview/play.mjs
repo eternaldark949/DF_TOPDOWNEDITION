@@ -1,0 +1,687 @@
+import { rideService } from '../../src/game/mechanics/rides.mjs';
+import { waveEncounter, readGauntlet } from '../../src/game/mechanics/waves.mjs';
+// THE ENGINE PREVIEW: explore the native maps, try combat presentation, and search lost property.
+// It is built into one page by tools/build-preview.mjs, which hands it every library as `libraries`.
+import { gameEngine } from '../../src/engine/game-engine.mjs';
+import { readComponents } from '../../src/engine/basement/physics/index.mjs';
+import { mapLevel } from '../../src/engine/lobby/runtime/map-level.mjs';
+import { travelSystem } from '../../src/engine/lobby/runtime/travel-system.mjs';
+import { createEngineRegistry, mapDefinition, doorKindsOf, screensOf, fontsOf, screenStylesOf, filmGrainOf } from '../../src/engine/directory/index.mjs';
+import { previewProfiler } from './profiler.mjs';
+import { mountPreviewSticks } from './sticks.mjs';
+import { previewWeapons, weaponChoices } from './weapons.mjs';
+import { previewEnemies } from './enemies.mjs';
+import { previewMoves } from './moves.mjs';
+import { previewTakedowns } from './takedowns.mjs';
+import { previewFinisher } from './finisher.mjs';
+import { previewSights } from './sights.mjs';
+import { combatMarks } from '../../src/game/mechanics/marks.mjs';
+import { gunfire as makeGunfire } from '../../src/game/mechanics/gunfire.mjs';
+import { stealth as makeStealth } from '../../src/game/mechanics/stealth.mjs';
+import { noise as makeNoise } from '../../src/game/mechanics/noise.mjs';
+import { impactFeedback } from '../../src/game/mechanics/impact-feedback.mjs';
+import { impactHaptics } from './haptics.mjs';
+import { hazardField } from '../../src/game/mechanics/hazards.mjs';
+import { lostProperty, checkLostProperty } from './lost-property.mjs';
+import { webStorage, memoryStorage } from '../../src/engine/basement/saves/index.mjs';
+import { objectPacket } from '../../src/engine/penthouse/index.mjs';
+import { previewWardrobe } from './wardrobe.mjs';
+import { mountMap } from './map.mjs';
+import { mountMenu } from './menu.mjs';
+import { mountAppLaunch } from './app-launch.mjs';
+import { mapGuidance } from '../../src/game/mechanics/map-guidance.mjs';
+import { webAudioBackend } from '../../src/engine/basement/audio/index.mjs';
+import { playerState } from '../../src/game/mechanics/player-state.mjs';
+import { gameFlow } from '../../src/game/mechanics/game-flow.mjs';
+import { driving } from '../../src/game/mechanics/driving.mjs';
+import { landmarkView } from '../../src/game/mechanics/landmark-view.mjs';
+import { cars } from '../../src/game/mechanics/cars.mjs';
+import { carShop } from '../../src/game/mechanics/car-shop.mjs';
+import { garage as herGarage } from '../../src/game/mechanics/garage.mjs';
+import { carMe } from '../../src/game/mechanics/car-me.mjs';
+import { carPicture } from './car-picture.mjs';
+import { objectPicture } from './object-picture.mjs';
+import { store } from '../../src/game/mechanics/store.mjs';
+import { deliveries } from '../../src/game/mechanics/deliveries.mjs';
+import { missions } from '../../src/game/mechanics/missions.mjs';
+import { tyreSpray } from '../../src/game/mechanics/spray.mjs';
+import { carWheels } from '../../src/game/mechanics/wheels.mjs';
+import { previewCrew } from './crew.mjs';
+import { augments } from '../../src/game/mechanics/augments.mjs';
+import { resonance } from '../../src/game/mechanics/resonance.mjs';
+import { dancing, danceFloor } from '../../src/game/mechanics/dancing.mjs';
+import { people } from '../../src/game/mechanics/people.mjs';
+import { castRecord, makePerson } from '../../src/game/mechanics/person.mjs';
+import { crowds } from '../../src/game/mechanics/crowds.mjs';
+import { sceneStage } from '../../src/game/mechanics/scenes.mjs';
+import { readStreetWardrobe, streetLook, dressPerson } from '../../src/game/mechanics/street-wear.mjs';
+
+const KEYMAP = {
+    move_left: ['a', 'ArrowLeft'], move_right: ['d', 'ArrowRight'], move_up: ['w', 'ArrowUp'], move_down: ['s', 'ArrowDown'],
+    preview_fire: ['f'], preview_spawn: ['g'], preview_heavy: ['b'], preview_hazard: ['j'], preview_drone: ['n'], preview_wardens: ['m'], preview_hunters: ['k'],
+    sneak: ['c', 'gamepadLStickButton', 'touchSneak'], flit: ['q', 'gamepadLBumper', 'touchFlit'], booster: ['r', 'gamepadDLeft', 'touchBooster'],
+    holster: ['h', 'gamepadX'], touch_holster: ['touchHolster'], night_vision: ['v', 'gamepadDRight', 'touchNightVision'], scope: ['x'],
+    quick_draw: ['z', 'gamepadRStickButton'], aim_fire: ['touchAimFire', 'gamepadRTrigger'],
+    interact: ['e', 'Enter', 'space', 'gamepadA', 'gamepadY', 'touchInteract'],
+    // at the wheel (driving.mjs): Space is the handbrake, as classic's was, and E, Enter or USE gets her out
+    handbrake: ['space', 'gamepadLTrigger', 'touchHandbrake'], exit_car: ['e', 'Enter', 'gamepadA', 'gamepadY', 'touchInteract'],
+    // Y (or DANCE on touch) opens the dance picker; U dances the next move
+    dance: ['y', 'touchDance'], dance_next: ['u'],
+    run: ['Shift', 'gamepadRBumper'], pause: ['Escape', 'gamepadStart'], phone: ['p', 'gamepadBack'], zoom_in: ['=', '+', 'gamepadDUp'], zoom_out: ['-', '_', 'gamepadDDown']
+};
+const ZOOMS = [.5, .7, 1, 1.4, 2, 2.8];
+
+/** Boots the preview on the page's `#view` canvas with the game's `libraries`; `hud` is the page's controls (see main.mjs). */
+export async function bootPreview({ libraries, hud }) {
+    const registry = createEngineRegistry({ libraries });
+    const maps = libraries.filter(l => l.resources?.map?.kind === 'map').map(l => ({ id: l.library_id, label: l.resources.map.label ?? l.library_id, streets: !!l.resources.map.streets }));
+    // Street people beyond `near` world units, at the zoom or under, are drawn as shared sprites of their pose (`look.pose_picture`).
+    const SPRITES = { near: 220, zoom: .8 };
+    const storage = pageStorage();
+    const engine = new gameEngine({
+        asset_library: registry, time: registry.getResource('time:city_clock'), weather: registry.getResource('weather:city_weather'),
+        controls: { keymap: KEYMAP, vectors: {
+            move: { gamepad: 'left', touch: 'move', dead_zone: .15 },
+            touch_move: { touch: 'move', dead_zone: .15 },
+            aim: { gamepad: 'right', touch: 'aim', dead_zone: .08 }
+        } },
+        camera: { zoom: 1 },
+        // Past the distance where street people are drawn as sprites of their pose, their hair and hems rest (carried whole).
+        animation: { detail: { radius: SPRITES.near, zoom: SPRITES.zoom } },
+        // Saves go to the page's own storage, under a prefix of their own (a page that cannot keep any keeps them in memory).
+        saves: { storage, prefix: 'dfab.preview.saves' },
+        // Each backend draws on a fresh canvas (a canvas keeps the first kind of context it gives): it takes the old one's place.
+        render: { create_surface: () => { const old = document.getElementById('view'), next = old.cloneNode(false); old.replaceWith(next); return next; } }
+    });
+    const { physics, camera, render, controls } = engine.basement;
+    // The sound: Web Audio, the page's own sound files (the build put them in as base64), woken by the first gesture.
+    const files = JSON.parse(document.getElementById('preview-audio')?.textContent || '{}');
+    const bytes = name => { const text = files[name]; if (!text) return null; const raw = atob(text), out = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i); return out.buffer; };
+    try {
+        engine.audio.setBackend(new webAudioBackend({ load: bytes }));
+        const wake = () => engine.audio.wake();
+        for (const type of ['pointerdown', 'keydown', 'touchend']) addEventListener(type, wake, { capture: true, passive: true });
+        document.addEventListener('visibilitychange', () => document.hidden ? engine.audio.backend.suspend?.() : wake());
+    } catch (error) { console.warn('No sound on this page', error); }
+    await render.setRenderer('canvas');
+    // Frames start from the page's own colour (shell.html's --bg) rather than see-through: it looks the same, and an
+    // opaque frame spares the night's grade two copies of the whole screen each frame.
+    render.setBackground('#07060b');
+    const stage = document.getElementById('stage'), visible = window.visualViewport;
+    let auto_ratio = 2;
+    const fit = () => {
+        // The screen's pixels a CSS pixel, up to the Resolution setting's cap: classic drew one a CSS pixel; a high-DPI
+        // screen at 2 draws four times the pixels, and every layer and screen effect costs that much more.
+        // Auto (the default) starts at Sharp and steps down while the frames run slow (monitorFrames, below).
+        const wanted = engine.ui.getValue('options.resolution') ?? 'auto';
+        const { width, height } = stage.getBoundingClientRect(), pixel_ratio = Math.min(devicePixelRatio || 1, wanted === 'auto' ? auto_ratio : wanted);
+        // The menus sit over the same box as the game: outside fullscreen a phone's browser bars cover the foot of the
+        // screen, and a menu sized to the whole screen would put its Back under them.
+        const overlay = engine.ui.root, box = stage.getBoundingClientRect();
+        if (overlay && !stage.contains(overlay)) Object.assign(overlay.style, { top: `${box.top}px`, left: `${box.left}px`, width: `${box.width}px`, height: `${box.height}px`, right: 'auto', bottom: 'auto' });
+        const old = camera.viewport;
+        if (width >= 1 && height >= 1 && (width !== old.width || height !== old.height || pixel_ratio !== old.pixel_ratio)) {
+            render.resize({ width, height, pixel_ratio });
+        }
+    };
+    const fitVisible = () => {
+        if (visible) {
+            stage.style.left = `${visible.offsetLeft}px`;
+            stage.style.top = `${visible.offsetTop}px`;
+            stage.style.maxWidth = `${visible.width}px`;
+            stage.style.maxHeight = `${visible.height}px`;
+        }
+        fit();
+    };
+    new ResizeObserver(fit).observe(stage);
+    addEventListener('resize', fitVisible);
+    visible?.addEventListener('resize', fitVisible);
+    visible?.addEventListener('scroll', fitVisible);
+    document.addEventListener('fullscreenchange', fitVisible);
+    fitVisible();
+    // Auto resolution: once a second it reads how fast frames came (the Lobby's clock), and while they run under
+    // 27 a second it steps down a rung (Sharp 2, Balanced 1.5, Classic 1, then 0.75); while they run over 50 it steps
+    // back up, but not to a rung that ran slow in the last half minute. A page timer: it reads the clock, moves nothing.
+    const RUNGS = [2, 1.5, 1, .75], slow_at = new Map();
+    let frames = 0, since = performance.now(), slow = 0, fast = 0, last_frame = engine.lobby.clock.last_frame_time;
+    const monitorFrames = () => {
+        const clock = engine.lobby.clock, now = performance.now();
+        if (clock.last_frame_time !== last_frame) {
+            frames++;
+            updateProfiler(clock.frame_ms, now);
+        }
+        last_frame = clock.last_frame_time;
+        if (now - since >= 1000) {
+            const fps = frames * 1000 / (now - since); frames = 0; since = now;
+            const top = Math.min(devicePixelRatio || 1, 2), rungs = RUNGS.filter(r => r <= top || r === RUNGS.at(-1)), at = Math.max(0, rungs.findIndex(r => r <= auto_ratio));
+            const watching = engine.ui.getValue('options.resolution') === 'auto' && engine.running && !engine.paused && !document.hidden;
+            slow = watching && fps < 27 ? slow + 1 : 0; fast = watching && fps > 50 ? fast + 1 : 0;
+            if (slow >= 2 && at < rungs.length - 1) { slow_at.set(rungs[at], now); auto_ratio = rungs[at + 1]; slow = 0; fit(); }
+            else if (fast >= 4 && at > 0 && now - (slow_at.get(rungs[at - 1]) ?? -Infinity) > 30000) { auto_ratio = rungs[at - 1]; fast = 0; fit(); }
+        }
+        requestAnimationFrame(monitorFrames);
+    };
+
+    // The person who walks: the engine's humanoid, kept across every map.
+    // She is the cast's player record (people:settings names it), made the way everyone is (person.mjs).
+    const people_settings = registry.getResource('people:settings'), template = people_settings.template;
+    const her = castRecord(registry, people_settings.player);
+    const person = makePerson(engine, { template, name: 'walker', record: her });
+    const base_parts = registry.resolveTemplate(template).components;
+    engine.retainEntity(person.entity);
+    let zoom = ZOOMS.indexOf(1), place = '';
+    const ATTACK_WALK = .6;   // striking or shooting, it walks this much slower: a shorter, steadier step
+    const WALK = 70;   // px/s: a 1.4 m/s walk; the touch stick pushed all the way jogs 2.5 times as fast (175 px/s)
+    const TOUCH_PACE = 2.5;   // a sprint (moves.mjs, Shift or the stick held at its rim) runs at twice that: 350 px/s
+    let sticks = null;   // the touch sticks (sticks.mjs): mounted once the HUD is open
+
+    // The screens: the game's main menu, pause menu and its pages and HUD, all data (src/game/data/libraries/screens.json).
+    // The preview hands them live values by name and hears what they set and ask for.
+    const ui = engine.ui;
+    const choices = weaponChoices(registry);
+    const screens = screensOf(registry);
+    const settings = screens.find(screen => screen.name === 'pause.settings');
+    // The settings' rows, wherever in the page they sit (its body list scrolls between the title and Back).
+    const rowsOf = items => items.flatMap(item => [item, ...rowsOf(item.items ?? [])]), panel = rowsOf(settings.items);
+    panel.find(item => item.id === 'preview_weapon').choices = choices;
+    // Keep the device preference outside game saves. Only accept choices the menu offers.
+    const cacheKey = 'dfab.preview.picture_cache';
+    const cacheChoices = panel.find(item => item.id === 'picture_cache').choices.map(choice => choice.value);
+    const applyCache = value => render.setPictureLimit(value === 'auto' ? null : value * 1048576);
+    let pictureCache = 'auto';
+    try {
+        const saved = storage.read(cacheKey);
+        pictureCache = cacheChoices.find(value => String(value) === saved) ?? 'auto';
+    } catch { /* storage may be unavailable */ }
+    applyCache(pictureCache);
+    // The wardrobe (wardrobe.mjs): the phone's NEU.ME app and the settings' pickers, both from the cosmetics data.
+    const wardrobe = previewWardrobe({ registry, ui, person, own_look: { skin: person.entity.get('look').values.skin }, saves: engine.saves })
+    globalThis.previewWardrobe = wardrobe;   // (for the preview's tests and the console);
+    for (const category of ['outfit', 'wig', 'skin']) panel.find(item => item.id === 'wardrobe_' + category).choices = wardrobe.choices(category);
+    ui.define(screens); ui.addStyles(screenStylesOf(registry)); ui.addFonts(fontsOf(registry)).catch(error => console.warn('A font did not load', error));
+    const menu = mountMenu({ engine, screens });   // the freelancer menu's frame: its sidebars and the inventory's Filter
+    const titled = word => word ? word[0].toUpperCase() + word.slice(1) : '';
+    const saves = engine.saves;
+    const travel = new travelSystem({ get_travellers: () => [person.entity] });
+    // Her health, money, what she carries and the effects on her (the game's player state, kept in every save).
+    const player = playerState({ engine, entity: person.entity });
+    const guidance = mapGuidance({ engine, maps, traveller: () => ({ body: person.entity }) });
+    // Hostiles near her, by the spatial grid: within `reach` px, alive and not on her side (her augments' radar and aim assist).
+    const hostilesNear = (at, reach) => physics.queryEntitiesInBounds({ bounds: { left: at[0] - reach, top: at[1] - reach, right: at[0] + reach, bottom: at[1] + reach }, include_groups: 2, bounds_type: 'collision', sort_by: 'none' })
+        .filter(e => e !== person.entity && e.get('health') > 0 && !e.get('dead') && e.get('team') !== undefined && e.get('team') !== (person.entity.get('team') ?? 'player') && Math.hypot(e.position[0] - at[0], e.position[1] - at[1]) <= reach);
+    // the radar's dots (Echo Pulse): looked for a few times a second, not every frame
+    let radarAt = -1, radarDots = null;
+    const radar = () => {
+        const reach = player.value('radar', 0); if (!(reach > 0)) return null;
+        const now = performance.now(); if (now - radarAt > 250) { radarAt = now; radarDots = hostilesNear(person.entity.position, reach).map(e => [...e.position]); }
+        return radarDots;
+    };
+    mountMap({ engine, guidance, player: person.entity, menu, radar });
+    mountAppLaunch(ui, registry.getResource('screens:app_launch'));   // phone apps open out of their icons, as classic's did
+    globalThis.previewGuidance = guidance;
+    const loot = lostProperty({ engine, walker: person.entity, wallet: player, canInteract: () => !travel.exit?.available && !drive?.driving && !drive?.near(), reach: range => player.value('search_reach', range) });
+    // Her augments (augments.mjs): Dr. Yin's clinic sells them (talk to her), the pause menu's Augments fits them.
+    globalThis.previewAugments = augments({ engine, player, notify: words => loot.notify(words) });
+    // Neural Lock (an augment's `aim_assist`, radians): a round bends toward the hostile nearest its line within classic's 350 px and 60° each side
+    const ASSIST_RANGE = 350, ASSIST_CONE = Math.PI / 3;
+    const aimAssist = (from, angle) => {
+        const most = player.value('aim_assist', 0); if (!(most > 0)) return angle;
+        let best = null, bestOff = Infinity;
+        for (const e of hostilesNear(from, ASSIST_RANGE)) {
+            const to = Math.atan2(e.position[1] - from[1], e.position[0] - from[0]), off = Math.atan2(Math.sin(to - angle), Math.cos(to - angle));
+            const miss = Math.abs(Math.sin(off)) * Math.hypot(e.position[0] - from[0], e.position[1] - from[1]);
+            if (Math.abs(off) <= ASSIST_CONE && miss < bestOff) { best = off; bestOff = miss; }
+        }
+        return best === null ? angle : angle + Math.max(-most, Math.min(most, best));
+    };
+    globalThis.previewPlayer = player;   // (for the preview's tests and the console)
+    globalThis.previewWeather = engine.weather;   // (for the preview's tests and the console: its cover, setCover)
+    ui.provide('place', () => place).provide('clock', () => engine.time.text()).provide('weather', () => titled(engine.weather.state));
+    ui.setValue('loot', { prompt: '', notice: '' });
+    const grain = filmGrainOf(registry);   // the game's film grain, on by default as classic's was; the settings switch it
+    ui.setValue('options', { sound: true, music_volume: .7, footsteps: true, crowds: 'low', time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 'auto', picture_cache: pictureCache, dev_bar: true, film_grain: !!grain, finisher: 'full', sound_rings: 'mirage' });
+    const updateProfiler = previewProfiler(engine);
+    requestAnimationFrame(monitorFrames);
+    ui.setGrain(grain);
+    engine.audio.setLevel('music', .7);
+    const equippedWeapon = () => player.inventory.equipped('weapon');
+    const syncWeapon = () => ui.setValue('preview_weapon', equippedWeapon()?.slice('items:'.length) ?? 'none');
+    syncWeapon();
+    player.inventory.on('change', change => {
+        if (change.restored || change.slot === 'weapon' || (change.count === 0 && change.id === `items:${ui.getValue('preview_weapon')}`)) syncWeapon();
+    });
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    const feedback = impactFeedback({
+        listener: person.entity, camera, profile: registry.getResource('combat:impact_feedback'),
+        rumble: impactHaptics(controls.gamepad), reducedMotion: () => motion.matches
+    });
+    // Every shot's flash, its light for a moment, and her spent brass (gunfire.mjs); how well she is seen by the light where
+    // she stands, and HIDDEN on the HUD in the dark (stealth.mjs); what gives her away, and the rings that show it (noise.mjs:
+    // her shots, steps, flits, punches and takedowns are heard by the enemies near; theirs reach her as ember rings).
+    const shots = makeGunfire({ engine });
+    const seen = makeStealth({ engine, entity: person.entity });
+    let foes = null;
+    const sound = makeNoise({ engine, her: () => person.entity, hear: (at, reach) => foes?.forces.hear(at, { radius: reach }), setting: () => ui.getValue('options.sound_rings') ?? 'mirage' });
+    shots.on('shot', ({ at }) => { if (Math.hypot(at[0] - person.entity.position[0], at[1] - person.entity.position[1]) < 300) seen.refresh(); });
+    globalThis.previewStealth = { gunfire: shots, stealth: seen, noise: sound };
+    // at the wheel she shoots out of her window (driving.mjs): aiming leans her out, held inside her side's arc, and a shot waits until she is out
+    const weapons = previewWeapons(engine, registry, person, { onShot: feedback.recoil, rate: () => player.value('fire_cooldown', 1), assist: aimAssist,
+        gunfire: shots, heard: (at, reach) => sound.emit(at, reach),
+        firstShot: since => since <= player.value('quick_draw_window', 0) ? 1 + player.value('quick_draw', 0) : 1,
+        blocked: aiming => !!drive?.driving && !aiming && !drive.leaning,
+        steer: direction => drive?.driving ? drive.aimFrom(direction) : direction,
+        holdFire: () => !!drive?.driving && !drive.ready });
+    // Her driving (driving.mjs): E or USE beside a car gets her in, the stick or keys drive, Space or HAND BRAKE locks the rear.
+    // Every car under one id (cars.mjs): her own is the car with her `own_car` id, on its map like the rest.
+    const fleet = cars({ engine }); globalThis.previewCars = fleet;
+    // Her garage (garage.mjs): her Blackmark and the cars she buys, parked in the motor court's guest bays (each map's
+    // definition gets its bought cars as placements).
+    const myCars = herGarage({ engine }); globalThis.previewGarage = myCars;
+    const drive = driving({ engine, entity: person.entity, agents: () => engine.active_level?.agents ?? null, cars: fleet, tune: (property, base) => player.value(property, base) });
+    // Near a big landmark the camera draws back so it and its sign fit (each building's `camera_out`).
+    const landmarks = landmarkView({ engine, entity: person.entity }); let landmarkZoom = 1;
+    globalThis.previewDriving = drive;
+    // On a wet road every moving car's rear tyres throw spray, drawn under the cars (spray.mjs).
+    globalThis.previewSpray = tyreSpray({ engine });
+    // The wheels each car steers with turn with its steering, and a sliding car smokes from its driven wheels (wheels.mjs).
+    globalThis.previewWheels = carWheels({ engine });
+    // A crash shakes the view (unless motion is reduced) and buzzes the pad or the phone, as classic's crunch did.
+    const crashBuzz = impactHaptics(controls.gamepad);
+    const rides = rideService({ engine, drive, player, guidance, notify: words => loot.notify(words) });
+    globalThis.previewRides = rides;
+    drive.on('crash', ({ shake }) => { if (!motion.matches) camera.shake({ amplitude: shake, duration: .25 }); crashBuzz(60 + shake * 10, Math.min(1, shake / 12)); });
+    ui.on('drive', () => { if (!engine.paused && !busy) drive.driving ? drive.exit() : talkTo() || drive.enter(); });
+    engine.registerSystem('preview_weapons', weapons);
+    // Her dances and the club's dancers (dancing.mjs): DANCE (Y) opens the picker, a move starts on the beat, the same
+    // move again or walking stops it; a map's dance floor fills with dancers on the same beat.
+    const dances = dancing({ engine });
+    dances.player(person);
+    danceFloor({ engine, dances });
+    globalThis.previewDances = dances;
+    // The people (people.mjs): each map's named people stand at their posts and walk back when shoved off them. USE beside
+    // someone who talks turns them to her (the scenes will start the conversation; until then their name is shown).
+    const folk = people({ engine, dances });
+    globalThis.previewPeople = folk;
+    // A venue's crowd (crowds.mjs): the club's, the café's and the lobby's guests and staff, as many as the Crowds setting asks.
+    globalThis.previewCrowds = crowds({ engine, folk, setting: () => engine.ui.getValue('options.crowds') ?? 'low' });
+    folk.on('talk', ({ actor }) => {
+        actor.face(person.entity).lookAt(person.entity);
+        if (actor.record.scene && story.scenes.has(actor.record.scene)) story.scenes.play(actor.record.scene, { data: { with: actor.id } });
+        else if (actor.record.opens) ui.open(actor.record.opens); else loot.notify(actor.record.name.toUpperCase());
+    });
+    // The story's scenes (scenes.mjs): the engine's scene player with the game's verbs. Pause → Scenes plays any of them;
+    // while one plays the scene has her controls and the camera.
+    const story = sceneStage({ engine, folk, her: person, travel: id => go(id), zoom: () => ZOOMS[zoom] });
+    globalThis.previewScenes = story;
+    // A scene has the whole screen: the preview's bar steps aside while one plays.
+    engine.scenes.on('started', () => document.body.classList.add('in-scene'));
+    for (const event of ['ended', 'stopped']) engine.scenes.on(event, () => document.body.classList.remove('in-scene'));
+    // Torque Auto (car-shop.mjs): talking to Torque opens his shop, where her cars' paint, headlights and underglow
+    // are tried on free and paid for on Apply; a car wears them wherever it stands (cars.mjs keeps them by its id).
+    // The shop shows the car itself in what is picked (car-picture.mjs), and its + swatches open the colour picker.
+    // Its showroom sells cars into her garage (garage.mjs), parked in the motor court's guest bays.
+    const drawCar = carPicture(registry);
+    globalThis.previewShop = carShop({ engine, cars: fleet, wallet: player, garage: myCars, notify: words => loot.notify(words), picture: drawCar });
+    // The phone's Car.ME (car-me.mjs): her cars with their spec sheets; Summon brings one round to her in the city.
+    globalThis.previewCarMe = carMe({ engine, garage: myCars, cars: fleet, her: person.entity, picture: drawCar, notify: words => loot.notify(words),
+        driving: () => drive.driving && drive.car ? fleet.idOf(drive.car) : null });
+    // Enni Cole's store (store.mjs): talking to Concierge Lux opens it; its departments sell the furniture library's
+    // couches, beds and nightstand, each shown as the world draws it (object-picture.mjs). What she buys is kept (saved).
+    globalThis.previewStore = store({ engine, wallet: player, notify: words => loot.notify(words), picture: objectPicture(registry) });
+    // Neural Systems' counter (store.mjs again): Prisma sells the cosmetics, as classic's counter did; what she buys is
+    // kept by the wardrobe (wardrobe.mjs), so NEU.ME lists it and the save keeps it.
+    globalThis.previewNeuralStore = store({ engine, wallet: player, shop: 'shops:neural_systems', keeper: wardrobe.keeper, notify: words => loot.notify(words), picture: id => wardrobe.picture(id) });
+    // Amber Delivery (deliveries.mjs): Barista Ren hands her a box, the drop-off is an apartment door in the city, and a
+    // resident steps out to take it from her hand; five runs in, the Amber app on her phone has orders any time.
+    let contracts = null;   // (bounties and salvage, below: one job at a time across them and Amber's)
+    const amber = deliveries({ engine, wallet: player, guidance, folk, her: person.entity, driving: () => !!drive.driving, busy: () => !!contracts?.job, notify: words => loot.notify(words) });
+    drive.on('crash', ({ strength }) => amber.knock(strength));
+    globalThis.previewAmber = amber;
+    const talkTo = () => { const who = folk.talkable(person.entity); if (who) folk.talk(who); return !!who; };
+    drive.on('entered', () => { dances.stop(person, { fade: 0 }); dances.open(false); });
+    ui.on('dance', ({ data }) => { if (data?.id && !engine.paused && !drive.driving) { dances.toggle(person, data.id); } });
+    // Who fights back (enemies.mjs): G brings a ganger in, N a drone (lancer, grappler, seer in turn), M the Sanctum's three wardens, K a hunter (then an alpha, the Demoness and Lilitu's duel), `?enemies=N` brings N on every map. She is on her own team;
+    // down, she gets up again at full health a moment later and the fight is cleared.
+    person.entity.set('team', 'player'); person.entity.set('blood', 'wine');   // (Stella's own: deep wine)
+    combatMarks({ engine });
+    // Boss hazards (hazards.mjs): J lays the next one round her, to try them; their smoke hides her from the enemies.
+    const hazards = hazardField({ engine });
+    engine.registerSystem('impact_feedback', {
+        attach(context) {
+            context.defer(engine.damage.on('hit', feedback.hit));
+            context.defer(hazards.on('burst', ({ hazard }) => feedback.burst(hazard.at)));
+            context.defer(physics.on('projectileHit', ({ projectile, target_body, world_point, sensor_only }) => {
+                const target = physics.elements.getEntityForBody(target_body);
+                if (!sensor_only && projectile?.get?.('damage') > 0 && !Number.isFinite(target?.get('health'))) feedback.surface(world_point);
+            }));
+        },
+        afterPhysics(_context, seconds) { feedback.updateState(seconds / engine.time_scale); },
+        gameplayPaused: feedback.clear,
+        levelLeaving: feedback.clear
+    });
+    foes = previewEnemies(engine, registry, { target: () => person.entity, hazards, blocks_sight: (a, b) => hazards.blocksSight(a, b) });
+    // their shots flash at their guns too, and reach her as ember rings
+    // Bounties and salvage jobs (missions.mjs): Ask about work in the Bartender's talk at Moon City offers a bounty, Anavia's
+    // outside Enni Cole a salvage job once five bounties are done; the mark or the guards come in as she nears the pinned
+    // spot, a salvage job's crate once they are down. One job at a time, Amber's included. Pause → Story/Missions lists it.
+    contracts = missions({ engine, forces: foes.forces, wallet: player, guidance, her: person.entity, driving: () => !!drive.driving, busy: () => !!amber.job,
+        place: at => engine.basement.physics.findClearPlacement({ body: person.entity, from: at, to: at, query_unmounted: true }), notify: words => loot.notify(words),
+        others: () => {
+            const j = amber.job; if (!j) return [];
+            const H = ui.getValue('amber.hud') ?? {};
+            return [{ source: 'amber', kind: 'Delivery', title: H.title ?? 'Delivery', step: H.step ?? '', place: j.address, pay: `${j.pay} PP`, drop: () => amber.drop(),
+                pin: () => { guidance.setPin(registry.getResource('jobs:amber').map, j.door, j.address); loot.notify(`PINNED · ${j.address.toUpperCase()}`); } }];
+        } });
+    story.on('job_offer', ({ data }) => { if (data?.contract) contracts.open(data.contract); });
+    globalThis.previewMissions = contracts;
+    foes.forces.on('shot', ({ enemy, gun, position, angle, elevation }) => {
+        shots.shot(gun, { at: position, rotation: angle, elevation });
+        sound.emit(position, gun.noise ?? registry.getResource('combat:sound_rings').enemy_shot, { theirs: true, source: enemy });
+    });
+    const HAZARD_TRIES = ['sigil', 'censer', 'hymn', 'rite'], ELITES = [null, null, 'armored', null, null, 'swift', null, null, 'warded'];
+    let hazardTry = 0, brought = 0, drones = 0;
+    const DRONES = ['lancer', 'grappler', 'seer'], HUNTERS = ['enemies:hunter', 'enemies:hunter_alpha', 'enemies:demoness', 'enemies:lilitu'];
+    let hunters = 0;
+    function tryHazard() {
+        const id = HAZARD_TRIES[hazardTry++ % HAZARD_TRIES.length], [x, y] = person.entity.position, a = person.entity.rotation;
+        if (id === 'censer') hazards.lay('combat:censer', [x + Math.cos(a) * 40, y + Math.sin(a) * 40], { from: [x + Math.cos(a) * 320, y + Math.sin(a) * 320] });
+        else if (id === 'hymn') hazards.lay('combat:hymn', [x + Math.cos(a) * 300, y + Math.sin(a) * 300]);
+        else hazards.lay('combat:' + id, [x, y]);
+    }
+    // Her moves (moves.mjs): C sneaks, Q flits, R takes a booster, Shift (or the move stick held at its rim) sprints; a flit is heard by the enemies near it.
+    // Her crew (crew.mjs): Pause → Team Management recruits and dismisses them, `?crew=all` (or `?crew=victoria,yenna`) brings them in.
+    // They follow her, fight beside her, ride in her car's free seats and shoot out of its windows.
+    const team = previewCrew(engine, registry, { leader: () => person.entity, drive, aura: () => player.value('crew_aura', 1) });
+    team.on('shot', ({ gun, position, angle, elevation }) => { if (position) shots.shot(gun, { at: position, rotation: angle, elevation }); });
+    globalThis.previewCrew = team;
+    // (one list kept and its rows updated in place: a new list each frame would rebuild the rows under a finger)
+    const crewRows = team.members().map(m => ({ id: m.id, label: m.label }));
+    ui.provide('crew', () => {
+        const now = team.members();
+        for (const row of crewRows) { const m = now.find(x => x.id === row.id);
+            Object.assign(row, { recruited: m.recruited, status: m.downed ? 'Down' : m.recruited ? `${Math.round(m.health)} HP` : 'At home', action: m.recruited ? 'DISMISS' : 'RECRUIT' }); }
+        return { members: crewRows };
+    });
+    ui.on('crew_toggle', ({ data }) => { const m = team.members().find(x => x.id === data?.id); if (m) m.recruited ? team.dismiss(m.id) : team.recruit(m.id); });
+    team.on('left_behind', () => loot.notify('Vehicle full. Some followers left behind.'));
+    team.on('downed', ({ member }) => loot.notify(`${member.M.name.toUpperCase()} IS DOWN! Return to Silver Queen Apartments to recover.`));
+    team.on('recovered', ({ member }) => loot.notify(`${member.M.name.toUpperCase()} HAS RECOVERED.`));
+    team.on('stim', ({ member }) => loot.notify(`${member.M.name}: Still breathing.`));
+    const crewAsked = new URLSearchParams(location.search).get('crew');
+    if (crewAsked) for (const id of crewAsked === 'all' ? team.members().map(m => m.id) : crewAsked.split(',')) if (team.members().some(m => m.id === id)) team.recruit(id);
+    const moves = previewMoves(engine, { entity: person.entity, player, noise: (at, radius) => sound.emit(at, radius), notify: words => loot.notify(words) });
+    globalThis.previewMoves = moves;
+    // her Resonance (resonance.mjs): kills pay it, Dr. Yin's tuning screen settles it, its ranks are status effects on her
+    globalThis.previewResonance = resonance({ engine, entity: person.entity, player, moves, notify: words => loot.notify(words) });
+    // Golden Retribution's haymakers and slams (knuckles.mjs), and executions from behind (executions.mjs): F does both.
+    const takedowns = previewTakedowns(engine, { entity: person.entity, forces: foes.forces, weapons, noise: (at, radius) => sound.emit(at, radius), notify: words => loot.notify(words) });
+    globalThis.previewTakedowns = takedowns;
+    // The finisher (finisher.mjs): a boss's death or a stylish kill of hers slows time while the camera goes to the body, then to her.
+    globalThis.previewFinisher = previewFinisher(engine, { entity: person.entity, forces: foes.forces, moves, weapons });
+    // Her sights (sights.mjs, quick-draw.mjs): V night vision, X a sniper's scope, Z a quick draw (F its release).
+    const sights = previewSights(engine, { entity: person.entity, weapons, notify: words => loot.notify(words) });
+    globalThis.previewSights = sights;
+    ui.provide('weapon_controls', () => ({
+        holster: weapons.hands.items.length > 0, stowed: weapons.hands.stage === 'holstered',
+        // classic's holster button: HOLSTER, DRAW while put away, QUICK while a quick draw is armed or recovering
+        holster_label: sights.quick.armed ? 'QUICK' : weapons.hands.stage === 'holstered' ? 'DRAW' : 'HOLSTER',
+        gun: weapons.gun, sniper: weapons.sniper, quick_draw: sights.quick.armed
+    }));
+    globalThis.previewEnemies = { ...foes, hazards, tryHazard, bringHere: (distance, id, options) => foes.bring(person.entity, distance, id, options) };   // (for the preview's tests and the console)
+    const crowd = Math.min(12, Number(new URLSearchParams(location.search).get('enemies')) || 0);
+    // The Gauntlet (waves.mjs): Grum North by the Scrapyard talks (scenes:grum_talk), his menu (`gauntlet`) sends her to an
+    // arena, whose waves start on arrival; its exit lands her back by him. Its readout is the HUD's `waves.hud`, its run
+    // is kept in the save (`gauntlet`), its best waves are story flags. Death or leaving ends a run.
+    const waves = waveEncounter({ forces: foes.forces, player, notify: words => loot.notify(words), flags: engine.scenes.flags,
+        earn: (n, tags) => globalThis.previewResonance?.earn(n, tags),
+        place: at => engine.basement.physics.findClearPlacement({ body: person.entity, from: at, to: at, query_unmounted: true }) });
+    globalThis.previewWaves = waves;
+    const encounters = registry.listResources({ kind: 'wave_encounter' });
+    const arenaOf = id => registry.getResource(id).map ?? id.slice(id.indexOf(':') + 1), keyOf = id => id.slice(id.indexOf(':') + 1);
+    const gauntlet = readGauntlet(registry.getResource('waves:gauntlet'), 'waves:gauntlet');
+    let asked = null;   // the encounter Grum sent her to: it starts when its map is the one entered
+    /** The encounter to run on entering `level`: the one she was sent to, else one that starts on entry there. */
+    function encounterOn(level) {
+        const id = asked && arenaOf(asked) === level ? asked : encounters.find(e => arenaOf(e) === level && registry.getResource(e).start !== 'asked') ?? null;
+        asked = null; return id;
+    }
+    async function startEncounter(id) {
+        if (!encounters.includes(id) || busy) return false;
+        asked = id;
+        const ok = await go(arenaOf(id));
+        if (!ok) asked = null;
+        return ok;
+    }
+    ui.provide('waves', () => ({ hud: waves.view() }));
+    waves.on('wave', () => { if (!motion.matches) camera.shake({ amplitude: 8, duration: .3 }); });
+    // Grum's menu: one card per arena, its best wave; sealed ones greyed (one list kept, its rows updated in place)
+    const arenaRows = gauntlet.arenas.map((a, i) => ({ id: a.encounter ?? `sealed_${i}`, blurb: a.blurb }));
+    ui.provide('gauntlet', () => {
+        gauntlet.arenas.forEach((a, i) => {
+            const best = a.locked ? 0 : waves.best(keyOf(a.encounter));
+            Object.assign(arenaRows[i], { open: !a.locked, label: (a.locked ? '🔒 ' : '') + a.label, best: a.locked ? '' : best ? `BEST: WAVE ${best}` : 'UNPLAYED' });
+        });
+        return { arenas: arenaRows };
+    });
+    story.on('gauntlet_menu', () => ui.open('gauntlet'));
+    story.on('boss_replay', ({ data }) => { if (data?.encounter) startEncounter(data.encounter); });
+    ui.on('gauntlet_start', ({ data }) => { if (!encounters.includes(data?.id)) return; ui.close('gauntlet'); startEncounter(data.id); });
+    let bringOnEntry = 0, downFor = null;
+    engine.damage.on('death', ({ target }) => { if (target === person.entity) { waves.end(); downFor = 0; loot.notify('DOWN'); } });
+    ui.on('set', ({ path, value }) => {
+        if (path === 'options.time_speed') engine.time.setSpeed(value);
+        if (path === 'options.sound') engine.audio.setLevel('master', value ? 1 : 0);
+        if (path === 'options.music_volume') engine.audio.setLevel('music', value);
+        if (path === 'options.film_grain') ui.setGrain(value ? grain : null);
+        if (path === 'options.weather' && engine.weather.state !== value) engine.weather.set(value, 'normal');
+        if (path === 'options.zoom' && ZOOMS[zoom] !== value) setZoom(ZOOMS.indexOf(value));
+        if (path === 'options.renderer' && render.renderer_id !== value) switchRenderer(value).then(id => hud.rendered(id), error => { hud.error(error); ui.setValue('options.renderer', render.renderer_id); });
+        if (path === 'options.resolution') fit();
+        if (path === 'options.picture_cache' && cacheChoices.includes(value)) {
+            applyCache(value);
+            try { storage.write(cacheKey, String(value)); } catch { /* keep the live choice */ }
+        }
+        if (path === 'options.dev_bar') document.body.classList.toggle('no-bar', !value);
+    });
+    // What a save keeps besides the engine's clock and weather, her state and where she is (game-flow.mjs): the lost property searched.
+    saves.section('crew', { capture: () => team.state(), check: state => team.check(state), restore: state => team.restore(state), reset: () => team.restore(null) });
+    saves.section('lost_property', { capture: () => loot.state(), check: checkLostProperty, restore: state => loot.restore(state), reset: () => loot.restore(null) });
+    // a run saved in an arena goes on where it stood (the map has loaded by now); a fight Grum started (the Sanctum's replay) too
+    saves.section('gauntlet', { capture: () => waves.state(), check: state => state === null || typeof state === 'object',
+        restore: state => {
+            const run = state?.run, id = run && encounters.find(e => keyOf(e) === run.id);
+            if (id && !waves.active && arenaOf(id) === engine.active_level?.level_id) waves.enter(registry.getResource(id), keyOf(id));
+            waves.restore(state);
+        },
+        reset: () => {} });   // (a save from before runs were kept, made in an arena, keeps the fresh run its map started, as classic's did)
+    // A load or a new game moves the clock and the weather: the settings show what they are now.
+    const showWorld = () => { ui.setValue('options.time_speed', engine.time.state().speed); ui.setValue('options.weather', engine.weather.state); };
+    saves.on('loaded', showWorld); saves.on('new_game', showWorld);
+    ui.on('search_lost_property', () => { if (!engine.paused && !busy) loot.search(); });
+    ui.on('use_item', ({ data }) => {
+        const id = data?.id;
+        if (!id || !player.inventory.has(id)) return;
+        const item = player.inventory.item(id);
+        if (item.slot) player.toggleEquipment(id);
+        else if (player.use(id)) loot.notify(item.name.toUpperCase());
+    });
+    player.on('status_ended', ({ effect }) => { if (effect.ends) loot.notify(effect.ends); });
+    // The title screen, New Game, the save cards and the autosave (the game's flow); maps load through the page's fade.
+    const flow = gameFlow({ engine, entity: person.entity, maps: maps.map(map => map.id), travel: (level, snapshot) => go(level, snapshot),
+        notify: words => loot.notify(words), label: () => `${place || engine.active_level?.level_id} · ${player.money} PP` });
+    globalThis.previewFlow = flow;
+
+    class mapPlace extends mapLevel {
+        mapDefinition({ assets }) {
+            const definition = mapDefinition(assets, `${this.level_id}:map`);
+            definition.placements = [...(definition.placements ?? []), ...myCars.placements(this.level_id)];
+            return { definition, map_options: { door_kinds: doorKindsOf(assets), make_object: (record, at, overrides) => objectPacket(assets, record, at, overrides) } };
+        }
+        // The footsteps setting quiets every step.
+        footstepVolume(context, entity) { return ui.getValue('options.footsteps') === false ? 0 : super.footstepVolume(context, entity); }
+        // Only the walker streams the map and stands on its exits.
+        mapFocuses() { return [{ position: person.entity.position, velocity: person.entity.linear_velocity }]; }
+        exitFocuses() { return drive.driving ? [] : [person.entity]; }   // (no door is taken at the wheel)
+        // The city's people are humanoids (a rig to animate each step); its cars are plain entities of their templates.
+        makeAgent(context, name, profile, pose) {
+            if (profile.template !== 'engine:humanoid') return super.makeAgent(context, name, profile, pose);
+            const pick = profile.looks?.[Math.floor(Math.random() * profile.looks.length)] ?? {};
+            // dressed from the map's street wardrobe, when it has one, on the walker's body (its skeleton carries hair and hats)
+            const id = `${this.level_id}:street_wardrobe`, street = registry.listResources({ kind: 'street_wardrobe' }).includes(id) ? readStreetWardrobe(registry.getResource(id)) : null;
+            const someone = makePerson(engine, { template: street ? 'wardrobe:preview_walker' : 'engine:humanoid', at: pose.position, face: pose.rotation, name,
+                record: { values: pick }, look: { pose_picture: { radius: 80, ...SPRITES } },
+                dress: street ? body => dressPerson(body, streetLook(street), registry.getResource('cosmetics:catalog').items) : null });
+            return { entity: someone.entity, updateState: () => someone.updateState(), remove: () => someone.remove() };
+        }
+        enter(context, prepared) {
+            super.enter(context, prepared);
+            const [w, h] = this.definition.size, top = this.definition.camera_bounds?.top ?? 0;
+            camera.setBounds({ left: 0, top, right: w, bottom: h });
+            camera.follow(person.entity, { smoothing: .12 });
+            place = this.definition.label ?? this.level_id;
+            hud.arrived(this.level_id, place);
+            const encounter = encounterOn(this.level_id);
+            waves.enter(encounter ? registry.getResource(encounter) : null, encounter ? keyOf(encounter) : null);
+            bringOnEntry = crowd;
+        }
+    }
+    for (const { id } of maps) engine.registerLevel(id, mapPlace);
+
+    engine.registerSystem('travel', travel);
+    engine.registerSystem('lost_property', loot);
+    travel.onExitChanged(exit => hud.exit(exit));
+    // Each step: walk where the stick or keys say, turn round toward the way you walk (at the body's own turn speed), animate, take an exit when asked.
+    engine.registerSystem('walker', {
+        beforePhysics(context) {
+            if (controls.justActivated('preview_spawn')) foes.bring(person.entity, 260, 'enemies:ganger', { elite: ELITES[brought++ % ELITES.length] });
+            if (controls.justActivated('preview_heavy')) foes.bring(person.entity, 300, 'enemies:gatling_gunner');
+            if (controls.justActivated('preview_hazard')) tryHazard();
+            if (controls.justActivated('preview_wardens')) ['vesper', 'matins', 'compline'].forEach((variant, slot) => foes.bring(person.entity, 300 + slot * 40, 'enemies:warden', { variant, slot }));
+            if (controls.justActivated('preview_hunters')) foes.bring(person.entity, 300, HUNTERS[hunters++ % HUNTERS.length]);
+            if (controls.justActivated('preview_drone')) foes.bring(person.entity, 240, 'enemies:drone', { variant: DRONES[drones++ % DRONES.length] });
+            for (; bringOnEntry > 0; bringOnEntry--) foes.bring(person.entity, 220 + 60 * bringOnEntry);
+            // While a scene plays she walks where it sends her (her motor), not by the stick.
+            if (story.holdsControls) { if (dances.of(person)) dances.stop(person); person.updateState(); return; }
+            if (drive.driving) {
+                moves.sprint(false);
+                // At the wheel: a stick points where the car should go; keys are pedals and wheel (driving.mjs).
+                const move = controls.direction('move'), keys = [controls.axis('move_left', 'move_right'), controls.axis('move_up', 'move_down')];
+                if (rides.active && (Math.hypot(...move) > .2 || controls.active('handbrake'))) rides.takeWheel();
+                if (!rides.active) drive.drive({ move, analog: !keys[0] && !keys[1], handbrake: controls.active('handbrake') });
+                if (controls.justActivated('exit_car') && !busy) drive.exit();
+                if (controls.justActivated('zoom_in')) setZoom(zoom + 1);
+                if (controls.justActivated('zoom_out')) setZoom(zoom - 1);
+                return;
+            }
+            const [x, y] = downFor === null ? controls.direction('move') : [0, 0];
+            const [touchX, touchY] = controls.direction('touch_move');
+            const onWheel = (x !== 0 || y !== 0) && x === touchX && y === touchY;
+            if (downFor === null) {
+                if (controls.justActivated('sneak')) moves.sneak();
+                if (controls.justActivated('flit')) moves.flit(x || y ? Math.atan2(y, x) : person.entity.rotation);
+                if (controls.justActivated('booster')) moves.booster();
+            }
+            const aim = weapons.aimDirection(), aiming = aim.some(Boolean);
+            // Dancing: DANCE (Y) opens and shuts the picker, U dances the next move. Walking, aiming or a strike ends a
+            // dance: she dances where she stands.
+            if (controls.justActivated('dance')) dances.open();
+            if (controls.justActivated('dance_next')) {
+                const list = dances.moves, at = list.findIndex(move => move.id === dances.of(person));
+                dances.start(person, list[(at + 1) % list.length].id);
+            }
+            if (dances.of(person) && (x || y || aiming || weapons.attacking || downFor !== null)) dances.stop(person);
+            const motor = person.entity.motor;
+            // a sprint while she is moving and neither aiming nor striking: Shift, or the move stick held at its rim
+            moves.sprint((x || y) && downFor === null && !aiming && !weapons.attacking && (controls.active('run') || (onWheel && sticks?.sprinting())));
+            const fast = moves.sprinting ? 1 : onWheel ? TOUCH_PACE : 1;
+            motor.setMovement([x, y], { speed: player.value('speed', WALK) * fast * moves.pace() * (weapons.attacking ? ATTACK_WALK : 1), face_movement: !aiming, turn_speed: person.turn_speed });
+            if (aiming) motor.lookInDirection(aim, { turn_speed: 60 });
+            else if (motor.facing) motor.clearFacing();
+            person.updateState();
+            if (controls.justActivated('interact') && !busy) {
+                if (travel.exit?.available) go();
+                else if (!drive.driving && talkTo()) { /* (a conversation) */ }
+                else if (!drive.enter()) loot.search();
+            }
+            if (controls.justActivated('zoom_in')) setZoom(zoom + 1);
+            if (controls.justActivated('zoom_out')) setZoom(zoom - 1);
+        },
+        // An exit's doorway may open onto the map's edge: the walker stays on the map.
+        afterPhysics(context, seconds) {
+            waves.update(seconds);
+            if (downFor !== null && (downFor += seconds) > 1.5) { downFor = null; foes.forces.clear(); engine.damage.revive(person.entity); }
+            // The camera leads a moving car and draws back a little at speed; on foot it is hers again. A scene's camera is the scene's.
+            if (story.holdsControls) { following = null; return; }
+            const car = drive.car, view = drive.view();
+            if (car) camera.follow(car, { offset: view.lead, smoothing: .12, snap: false });
+            else if (following !== person.entity) camera.follow(person.entity, { smoothing: .12, snap: false });
+            following = car ?? person.entity;
+            const out = landmarks.update(seconds, (car ?? person.entity).position), easing = out !== landmarkZoom; landmarkZoom = out;
+            if ((car || view.zoom < .9999 || out < 1 || easing) && Math.abs(camera.getView().zoom - ZOOMS[zoom] * view.zoom * out) > 1e-4 && !ui.isOpen('phone.neume')) camera.setView({ zoom: ZOOMS[zoom] * view.zoom * out });
+            const level = context.engine.active_level, size = level?.definition?.size; if (!size) return;
+            const body = car ?? person.entity, [x, y] = body.position, r = car ? 120 : 12, cx = Math.min(Math.max(x, r), size[0] - r), cy = Math.min(Math.max(y, r), size[1] - r);
+            if (cx !== x || cy !== y) physics.updateBody(body, { position: [cx, cy] });
+        }
+    });
+    // The dressing room's stage is the world: while NEU.ME is open (the game paused) the camera comes in on the walker and
+    // stands her in the middle of the largest stretch of screen the phone leaves free; closing it gives the view back.
+    const HER_SIZE = 40;   // world units across her, shoulders and hair, as the top-down view shows her
+    ui.on('open', ({ screen }) => {
+        if (screen !== 'phone.neume') return;
+        const frame = ui.root?.querySelector('[data-ui="phone.neume"] [data-ui-item="frame"]'); if (!frame) return;
+        const { width: W, height: H } = camera.viewport, l = frame.offsetLeft, t = frame.offsetTop, r = l + frame.offsetWidth, b = t + frame.offsetHeight;
+        const [x0, y0, x1, y1] = [[0, 0, l, H], [r, 0, W, H], [0, 0, W, t], [0, b, W, H]].sort((p, q) => (q[2] - q[0]) * (q[3] - q[1]) - (p[2] - p[0]) * (p[3] - p[1]))[0];
+        const k = Math.max(ZOOMS[zoom], Math.min(6, Math.min(x1 - x0, y1 - y0) * .45 / HER_SIZE));
+        const [px, py] = person.entity.position, sx = (x0 + x1) / 2, sy = (y0 + y1) / 2;
+        camera.setView({ position: [px - (sx - W / 2) / k, py - (sy - H / 2) / k], zoom: k });
+    });
+    ui.on('close', ({ screen }) => { if (screen === 'phone.neume') camera.setView({ zoom: ZOOMS[zoom] }); });
+    const setZoom = k => { zoom = Math.max(0, Math.min(ZOOMS.length - 1, k)); camera.setView({ zoom: ZOOMS[zoom] }); hud.zoomed(ZOOMS[zoom]); if (ui.getValue('options.zoom') !== ZOOMS[zoom]) ui.setValue('options.zoom', ZOOMS[zoom]); };
+
+    // A backend that cannot start (no WebGL 2) leaves the old one drawing: its canvas goes back on the page.
+    async function switchRenderer(id) { const old = document.getElementById('view'); try { await render.setRenderer(id); } catch (error) { document.getElementById('view').replaceWith(old); throw error; } fit(); return render.renderer_id; }
+
+    let busy = null, following = null;
+    const go = async (target, snapshot = null) => {
+        if (busy) return busy;
+        busy = (async () => {
+            hud.fade(true); await new Promise(r => setTimeout(r, 180));
+            try {
+                if (target) await engine.loadLevel(target, { travellers: [person.entity.entity_id] });
+                else await travel.travel();
+                if (snapshot) saves.restore(snapshot);
+                landmarks.reset(); landmarkZoom = 1; camera.setView({ position: person.entity.position, zoom: ZOOMS[zoom] });
+                return true;
+            } catch (error) { hud.error(error); return false; }
+            finally { hud.fade(false); }
+        })();
+        try { return await busy; } finally { busy = null; }
+    };
+
+    hud.setup({
+        maps, zoom_now: ZOOMS[zoom],
+        pick: id => go(id),
+        take: () => travel.exit?.available && go(),
+        setTime: hhmm => engine.time.setTime({ time: hhmm }),
+        setSpeed: k => { engine.time.setSpeed(k); ui.setValue('options.time_speed', k); },
+        setWeather: (state, intensity) => { engine.weather.set(state, intensity); ui.setValue('options.weather', state); },
+        zoom: d => setZoom(zoom + d),
+        clock: () => engine.time.text(),
+        weather: () => ({ state: engine.weather.state, intensity: engine.weather.intensity }),
+        where: () => person.entity.position,
+        renderer: async id => { const now = await switchRenderer(id); ui.setValue('options.renderer', now); return now; }
+    });
+    const start = decodeURIComponent(location.hash.slice(1)) || new URLSearchParams(location.search).get('map') || registry.getResource('player:start').map;   // (#sdc or ?map=sdc opens on that map; else where a new game wakes)
+    await go(maps.some(m => m.id === start) ? start : maps[0].id);
+    ui.open('hud');
+    sticks = mountPreviewSticks(ui, controls, weapons, { flit: angle => !drive.driving && downFor === null && moves.flit(angle) });
+    if (!new URLSearchParams(location.search).has('nomenu')) ui.open('main');   // (?nomenu goes straight to walking)
+    engine.start();
+    return engine;
+}
+
+/** The page's localStorage, or memory where the page may not keep any (a private window, a file page that refuses it). */
+function pageStorage() {
+    try { const probe = '__dfab_probe__'; localStorage.setItem(probe, '1'); localStorage.removeItem(probe); return webStorage(localStorage); }
+    catch { return memoryStorage(); }
+}

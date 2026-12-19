@@ -1,0 +1,87 @@
+// The Sanctum's wardens on the engine with the game's own data: they kneel until woken, then stagger their first
+// bursts after a long telegraph and only fire with a line on her; Vesper's censer, Matins' hymn and Compline's hook
+// come after a wind-up; the hook drags her and a flit breaks it; a fallen warden makes the others fire faster; the
+// one left alone circle-strafes.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { gameEngine } from '../../../engine/game-engine.mjs';
+import { createEngineRegistry } from '../../../engine/directory/index.mjs';
+import { gameLevel } from '../../../engine/lobby/runtime/game-level.mjs';
+import { enemyForces } from '../enemies.mjs';
+import { hazardField } from '../hazards.mjs';
+
+const read = name => JSON.parse(readFileSync(new URL(`../../data/libraries/${name}.json`, import.meta.url), 'utf8'));
+async function arena(at = [0, 0]) {
+    const registry = createEngineRegistry({ libraries: ['enemies', 'weapons', 'sounds', 'time', 'combat'].map(read) });
+    const engine = new gameEngine({ asset_library: registry, time: registry.getResource('time:city_clock'), schedule_frame: null, ui: false });
+    engine.registerLevel('arena', class extends gameLevel {}); await engine.loadLevel('arena'); engine.start();
+    const her = engine.createEntity({ kind: 'character', position: at, data: { team: 'player', health: 1e5, max_health: 1e5 } }, { lifetime: 'session' });
+    const hazards = hazardField({ engine, random: () => .5 });
+    const forces = enemyForces({ engine, target: () => her, random: () => .5, hazards });
+    const told = [], shots = []; forces.on('warden', ({ enemy, event, move }) => told.push(`${enemy.variant}:${event}${move ? ':' + move : ''}`)); forces.on('shot', s => shots.push(s));
+    const run = (seconds, until = null) => { for (let i = 0; i < Math.round(seconds * 60); i++) { engine.updateState(); if (until?.()) return true; } return false; };
+    return { engine, registry, her, forces, hazards, run, told, shots };
+}
+const three = forces => ['vesper', 'matins', 'compline'].map((variant, slot) => forces.spawn('enemies:warden', [Math.cos(slot * 2.1) * 280, Math.sin(slot * 2.1) * 280], { variant, slot, dormant: true }));
+
+test('they kneel until woken, then telegraph and open fire one after another', async () => {
+    const { forces, run, shots, told, engine } = await arena(), wardens = three(forces);
+    run(2); assert.equal(shots.length, 0, 'dormant, they hold');
+    assert.ok(wardens.every(w => w.brain.state === 'dormant'));
+    let telegraphed = false; engine.registerSystem('watch', { afterPhysics() { if (wardens.some(w => w.brain.telegraph) && !shots.length) telegraphed = true; } });
+    forces.wake(.5);
+    assert.ok(run(4, () => shots.length > 0)); assert.ok(telegraphed, 'a burst starts after a telegraph');
+    assert.equal(told.filter(t => t.endsWith(':woke')).length, 3);
+    run(2);
+    const first = new Map(); for (const s of shots) if (!first.has(s.enemy.variant)) first.set(s.enemy.variant, shots.indexOf(s));
+    assert.deepEqual([...first.keys()], ['vesper', 'matins', 'compline'], 'staggered by their slots');
+    assert.ok(shots.every(s => s.round.get('damage') === 10));
+    engine.dispose();
+});
+
+test('behind a wall she is safe from the guns; Matins sings through it and reveals her, and they open on her', async () => {
+    const { engine, her, forces, run, shots, told } = await arena([0, 0]);
+    engine.createEntity({ kind: 'static', position: [120, 0], collision_shape: { shape_type: 'box', dimensions: [20, 900] } }, { lifetime: 'session' });
+    const matins = forces.spawn('enemies:warden', [300, 0], { variant: 'matins', rotation: Math.PI });
+    // (pinned in place: this is about the wall, not the walk round it)
+    engine.registerSystem('pin', { beforePhysics() { matins.entity.motor.suspendMovement(1); engine.basement.physics.updateBody(her, { position: [0, 0] }); } });
+    run(3); assert.equal(shots.length, 0, 'no line, no burst');
+    assert.ok(run(10, () => told.includes('matins:move:hymn')));
+    assert.ok(run(2, () => her.get('revealed')), 'the hymn found her');
+    assert.ok(run(2, () => shots.length > 0), 'revealed, it fires through her cover');
+    engine.dispose();
+});
+
+test("Vesper's censer lands where she stands, and Compline's hook drags her until a flit breaks it", async () => {
+    const { engine, her, forces, hazards, run, told } = await arena([0, 0]);
+    const laid = []; hazards.on('laid', ({ hazard }) => laid.push(hazard.id));
+    forces.spawn('enemies:warden', [300, 0], { variant: 'vesper', slot: 0 });
+    assert.ok(run(10, () => laid.includes('combat:censer')), told.join());
+    engine.dispose();
+
+    const second = await arena([0, 0]), caught = [];
+    second.hazards.on('caught', c => caught.push(c));
+    const compline = second.forces.spawn('enemies:warden', [300, 0], { variant: 'compline' });
+    assert.ok(second.run(12, () => caught.length > 0), second.told.join());
+    const was = Math.hypot(second.her.position[0] - compline.entity.position[0], second.her.position[1] - compline.entity.position[1]);
+    second.run(.25);
+    const now = Math.hypot(second.her.position[0] - compline.entity.position[0], second.her.position[1] - compline.entity.position[1]);
+    assert.ok(now < was - 30, `dragged: ${was.toFixed(0)} -> ${now.toFixed(0)}`);
+    second.her.set('dodging', true); second.run(.1); second.her.set('dodging', false);
+    assert.ok(second.hazards.list().every(h => h.state !== 'caught'), 'a flit broke the chain');
+    second.engine.dispose();
+});
+
+test('a fallen warden makes the others fire faster; the one left alone circles her', async () => {
+    const { engine, forces, run, told } = await arena(), wardens = three(forces);
+    forces.wake(0); run(.5);
+    engine.damage.damage(wardens[0].entity, { amount: 5000, grace: false });
+    assert.deepEqual(told.filter(t => t.endsWith('enraged')).sort(), ['compline:enraged', 'matins:enraged']);
+    engine.damage.damage(wardens[1].entity, { amount: 5000, grace: false });
+    assert.equal(wardens[2].brain.rage, 2);
+    run(2);
+    const start = [...wardens[2].entity.position]; run(2);
+    assert.ok(Math.hypot(wardens[2].entity.position[0] - start[0], wardens[2].entity.position[1] - start[1]) > 60, 'it keeps moving round her');
+    engine.dispose();
+});

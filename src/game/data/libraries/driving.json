@@ -1,0 +1,112 @@
+{
+ "library_id": "driving",
+ "description": "Her driving (classic's engine/cars.js and the VEHICLE_DRIVE chapter of its GAME_DB): how near a car she must be to get in, where she steps out, how a car handles with her at the wheel, how the stick and keys become wheel and pedals, how the camera leads a moving car, and her own car and where it waits. Read by src/game/mechanics/driving.mjs. `garage`: the cars she owns: her first (her own car, `blackmark`, a Lady Blackmark V1, never sold) and the bays of the Silver Queen's motor court (`map` sdc) where cars she buys are parked: the two guest bays either side of hers. Read by src/game/mechanics/garage.mjs.",
+ "resources": {
+  "drive": {
+   "kind": "driving",
+   "reach": 70,
+   "exit_gap": 24,
+   "handling": {
+    "max_speed": 1200,
+    "reverse_speed": 400,
+    "acceleration": 520,
+    "braking": 1300,
+    "max_steering": 0.6,
+    "steering_rate": 5,
+    "lateral_grip": 9,
+    "drag": 0.25,
+    "wheel_base_share": 0.66,
+    "tyre_model": "two_axle",
+    "front_grip": 1,
+    "rear_grip": 1,
+    "cornering_stiffness": 18,
+    "max_lateral_acceleration": 1600,
+    "load_transfer": 0.3,
+    "load_rate": 5,
+    "handbrake_braking": 0.2,
+    "handbrake_grip": 0.3,
+    "power_oversteer": 0.3,
+    "grip_lock": 1.5
+   },
+   "stick": {
+    "light_lock": 0.35,
+    "full_lock_push": 0.6,
+    "yaw_damp": 0.08,
+    "haul_back": 1.9,
+    "reverse_below": 30,
+    "reverse_lock": 0.6
+   },
+   "camera": {
+    "lead": 0.4,
+    "lead_ease": 0.7,
+    "wheel_zoom": 0.5,
+    "zoom_span": 0.25,
+    "zoom_floor": 0.75
+   },
+   "skids": {
+    "slide": 160,
+    "brake_speed": 450,
+    "handbrake_speed": 150,
+    "every": 0.08,
+    "width": 12,
+    "inset": 14,
+    "color": "rgba(14, 11, 16, 0.55)",
+    "seconds": 25
+   },
+   "crashes": {
+    "crunch_speed": 150,
+    "crunch_full": 900,
+    "crunch_gap": 0.15,
+    "shake_min": 2,
+    "shake_max": 12,
+    "shake_per_speed": 0.012,
+    "hit_speed": 360,
+    "damage_per_speed": 0.055,
+    "push_share": 0.5,
+    "grace": 0.33,
+    "knock_speed": 250,
+    "knock_seconds": 1.2,
+    "run_over_speed": 240,
+    "run_over_damage": 10,
+    "sound": "sounds:crunch"
+   },
+   "seating": {
+    "seats": 4,
+    "front_share": 0.35,
+    "rear_share": 0.4,
+    "side_share": 0.72,
+    "arc_degrees": 85,
+    "knee_degrees": 65,
+    "lean_rate": 11.9,
+    "ready_lean": 0.7,
+    "lean_out_share": 1
+   },
+   "own_car": "blackmark"
+  },
+  "garage": {
+   "kind": "garage",
+   "map": "sdc",
+   "first": {
+    "id": "blackmark",
+    "brand": "lady",
+    "model": "lady_blackmark_v1"
+   },
+   "bays": [
+    {
+     "at": [
+      1462,
+      1431.25
+     ],
+     "rotation": 3.1416
+    },
+    {
+     "at": [
+      1462,
+      1771.25
+     ],
+     "rotation": 3.1416
+    }
+   ]
+  }
+ }
+}

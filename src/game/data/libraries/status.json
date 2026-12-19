@@ -1,0 +1,62 @@
+{
+ "library_id": "status",
+ "description": "Status effects: timed changes to the player's properties, from the classic consumables' buffs. seconds are world-clock seconds (classic's durations were in-game minutes).",
+ "resources": {
+  "neon_rush": {
+   "kind": "status_effect",
+   "name": "Neon Rush",
+   "label": "NEON RUSH ACTIVE",
+   "color": "#00f3ff",
+   "icon": "🧋",
+   "seconds": 7200,
+   "stacking": "refresh",
+   "modifiers": [
+    {
+     "property": "speed",
+     "multiply": 1.2
+    },
+    {
+     "property": "flit_distance",
+     "multiply": 2
+    }
+   ],
+   "ends": "NEON RUSH EXPIRED"
+  },
+  "jean_charm": {
+   "kind": "status_effect",
+   "name": "Ms. Jean's Charm",
+   "label": null,
+   "color": null,
+   "icon": "🥤",
+   "seconds": 5400,
+   "stacking": "refresh",
+   "modifiers": [
+    {
+     "property": "detection_range",
+     "multiply": 0.6
+    }
+   ],
+   "ends": "MS. JEAN'S CHARM FADED"
+  },
+  "stellar_rush": {
+   "kind": "status_effect",
+   "name": "Stellar Rush",
+   "label": "STELLAR RUSH ACTIVE",
+   "color": "#FFD700",
+   "icon": "🍋",
+   "seconds": 28800,
+   "stacking": "refresh",
+   "modifiers": [
+    {
+     "property": "speed",
+     "multiply": 1.75
+    },
+    {
+     "property": "flit_cooldown",
+     "multiply": 0.3333333333333333
+    }
+   ],
+   "ends": "STELLAR RUSH EXPIRED — HP RESTORED"
+  }
+ }
+}

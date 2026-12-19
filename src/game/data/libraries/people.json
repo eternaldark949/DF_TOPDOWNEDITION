@@ -1,0 +1,1408 @@
+{
+ "library_id": "people",
+ "description": "The game's named people, classic's NPCs: who they are (cast, after classic's cast.json appearances, speaker colours and temperaments, their looks converted into the wardrobe's garments), their faces (classic's expressions.js), the rules that pick a line's mood (classic's inferMood) and how they keep their posts (classic's npc-posts.js). Read by src/game/mechanics/people.mjs; each map's placements are its own `people` resource.",
+ "resources": {
+  "settings": {
+   "kind": "people_settings",
+   "template": "wardrobe:preview_walker",
+   "drift": 7,
+   "settle": 0.7,
+   "retry": 2.5,
+   "walk": 60,
+   "run": 140,
+   "arrive": 4,
+   "turn_speed": 8,
+   "stuck": 3,
+   "talk_reach": 60,
+   "extra_pose_picture": {
+    "radius": 80,
+    "near": 220,
+    "zoom": 0.8,
+    "rate": 12
+   },
+   "player": "player"
+  },
+  "cast": {
+   "kind": "cast",
+   "people": {
+    "victoria": {
+     "name": "Victoria",
+     "colour": "#ff86c0",
+     "temperament": "smirk",
+     "crew": "victoria"
+    },
+    "yenna": {
+     "name": "Yenna",
+     "colour": "#7fb87f",
+     "temperament": "neutral",
+     "crew": "yenna"
+    },
+    "sabrina": {
+     "name": "Sabrina",
+     "colour": "#b98cff",
+     "temperament": "sultry",
+     "crew": "sabrina"
+    },
+    "max": {
+     "name": "Max",
+     "colour": "#6aa8ff",
+     "temperament": "smile",
+     "crew": "max"
+    },
+    "josh": {
+     "name": "Josh",
+     "colour": "#b4c0d0",
+     "temperament": "neutral",
+     "crew": "josh"
+    },
+    "torque": {
+     "name": "Torque",
+     "colour": "#e8972a",
+     "temperament": "neutral",
+     "talk": true,
+     "opens": "car_shop",
+     "body": "engine:body_male",
+     "skin": "#6b3a2a",
+     "wear": [
+      {
+       "garment": "wardrobe:tshirt",
+       "values": {
+        "top": "#ff6600",
+        "top_seam": "#ffa108"
+       }
+      },
+      {
+       "garment": "wardrobe:pants",
+       "values": {
+        "bottom": "#2a2a2a",
+        "bottom_seam": "#474747"
+       }
+      },
+      {
+       "garment": "wardrobe:shoes",
+       "values": {
+        "shoes": "#333"
+       }
+      },
+      {
+       "garment": "wardrobe:hair_short",
+       "values": {
+        "hair": "#1a1a1a",
+        "hair_sheen": "#515151",
+        "hair_tie": "#3f3f3f",
+        "hair_dark": "#090909",
+        "hair_shade": "#0e0e0e",
+        "hair_mid": "#4c4c4c",
+        "hair_deep": "#111111",
+        "hair_lift": "#616161",
+        "hair_shine": "#6a6a6a"
+       }
+      }
+     ]
+    },
+    "biggs": {
+     "name": "Biggs",
+     "colour": "#ff8800",
+     "temperament": "grin",
+     "body": "engine:body_male",
+     "skin": "#c9a87c",
+     "wear": [
+      {
+       "garment": "wardrobe:coat",
+       "values": {
+        "top": "#2a0a30",
+        "top_seam": "#471750",
+        "top_inner": "#19061d"
+       }
+      },
+      {
+       "garment": "wardrobe:pants",
+       "values": {
+        "bottom": "#1a0820",
+        "bottom_seam": "#2f1438"
+       }
+      },
+      {
+       "garment": "wardrobe:boots",
+       "values": {
+        "shoes": "#ff8800",
+        "shoes_sheen": "#ffa640"
+       }
+      },
+      {
+       "garment": "wardrobe:hair_afro",
+       "values": {
+        "hair": "#ff8800",
+        "hair_sheen": "#ffa53d",
+        "hair_tie": "#ff9b29",
+        "hair_dark": "#572e00",
+        "hair_shade": "#8a4900",
+        "hair_mid": "#ffa238",
+        "hair_deep": "#a85a00",
+        "hair_lift": "#ffad4f",
+        "hair_shine": "#ffb259"
+       }
+      }
+     ]
+    },
+    "barista_ren": {
+     "name": "Barista Ren",
+     "colour": "#cd853f",
+     "temperament": "smile",
+     "talk": true,
+     "opens": "amber.offer",
+     "body": "engine:body_female",
+     "skin": "#a0724a",
+     "wear": [
+      {
+       "garment": "wardrobe:tshirt",
+       "values": {
+        "top": "#654321",
+        "top_seam": "#a06c3a"
+       }
+      },
+      {
+       "garment": "wardrobe:pants",
+       "values": {
+        "bottom": "#222222",
+        "bottom_seam": "#3b3b3b"
+       }
+      },
+      {
+       "garment": "wardrobe:sneakers",
+       "values": {
+        "shoes": "#eeeeee"
+       }
+      },
+      {
+       "garment": "wardrobe:hair_ponytail",
+       "values": {
+        "hair": "#2a1500",
+        "hair_sheen": "#5d4d3d",
+        "hair_tie": "#4c3a29",
+        "hair_dark": "#0e0700",
+        "hair_shade": "#170b00",
+        "hair_mid": "#594838",
+        "hair_deep": "#1c0e00",
+        "hair_lift": "#6c5e4f",
+        "hair_shine": "#756759"
+       }
+      }
+     ]
+    },
+    "chef_koda": {
+     "name": "Chef Koda",
+     "colour": "#cccccc",
+     "temperament": "neutral",
+     "body": "engine:body_male",
+     "build": "engine:build_broad",
+     "skin": "#7a5236",
+     "wear": [
+      {
+       "garment": "wardrobe:tshirt",
+       "values": {
+        "top": "#f1ece2",
+        "top_seam": "#ffffff"
+       }
+      },
+      {
+       "garment": "wardrobe:pants",
+       "values": {
+        "bottom": "#2a2a30",
+        "bottom_seam": "#474750"
+       }
+      },
+      {
+       "garment": "wardrobe:sneakers",
+       "values": {
+        "shoes": "#2a2a2a"
+       }
+      },
+      {
+       "garment": "wardrobe:hair_short",
+       "values": {
+        "hair": "#1a120c",
+        "hair_sheen": "#514b46",
+        "hair_tie": "#3f3833",
+        "hair_dark": "#090604",
+        "hair_shade": "#0e0a06",
+        "hair_mid": "#4c4641",
+        "hair_deep": "#110c08",
+        "hair_lift": "#615b57",
+        "hair_shine": "#6a6561"
+       }
+      }
+     ]
+    },
+    "valentina": {
+     "name": "Valentina",
+     "colour": "#e8c27a",
+     "temperament": "neutral",
+     "body": "engine:body_female",
+     "build": "engine:build_slim",
+     "skin": "#dcc6ac",
+     "wear": [
+      {
+       "garment": "wardrobe:slip",
+       "values": {
+        "top": "#e8c27a",
+        "top_seam": "#ffffbf"
+       }
+      },
+      {
+       "garment": "wardrobe:slit_gown",
+       "values": {
+        "bottom": "#e8c27a"
+       }
+      },
+      {
+       "garment": "wardrobe:heels",
+       "values": {
+        "shoes": "#2a2418",
+        "shoes_sheen": "#5f5b52"
+       }
+      },
+      {
+       "garment": "wardrobe:hair_long",
+       "values": {
+        "hair": "#2a1a10",
+        "hair_sheen": "#5d5149",
+        "hair_tie": "#4c3f36",
+        "hair_dark": "#0e0905",
+        "hair_shade": "#170e09",
+        "hair_mid": "#594c45",
+        "hair_deep": "#1c110b",
+        "hair_lift": "#6c615a",
+        "hair_shine": "#756a64"
+       }
+      }
+     ]
+    },
+    "model_kira": {
+     "name": "Model Kira",
+     "colour": "#e8c27a",
+     "temperament": "neutral",
+     "body": "engine:body_female",
+     "build": "engine:build_slim",
+     "skin": "#dcc6ac",
+     "wear": [
+      {
+       "garment": "wardrobe:slip",
+       "values": {
+        "top": "#e8c27a",
+        "top_seam": "#ffffbf"
+       }
+      },
+      {
+       "garment": "wardrobe:slit_gown",
+       "values": {
+        "bottom": "#e8c27a"
+       }
+      },
+      {
+       "garment": "wardrobe:heels",
+       "values": {
+        "shoes": "#2a2418",
+        "shoes_sheen": "#5f5b52"
+       }
+      },
+      {
+       "garment": "wardrobe:hair_long",
+       "values": {
+        "hair": "#2a1a10",
+        "hair_sheen": "#5d5149",
+        "hair_tie": "#4c3f36",
+        "hair_dark": "#0e0905",
+        "hair_shade": "#170e09",
+        "hair_mid": "#594c45",
+        "hair_deep": "#1c110b",
+        "hair_lift": "#6c615a",
+        "hair_shine": "#756a64"
+       }
+      }
+     ]
+    },
+    "concierge_lux": {
+     "name": "Concierge Lux",
+     "colour": "#cccccc",
+     "temperament": "smile",
+     "talk": true,
+     "opens": "store",
+     "body": "engine:body_androgynous",
+     "build": "engine:build_slim",
+     "skin": "#c9a24a",
+     "android": true,
+     "wear": [
+      {
+       "garment": "wardrobe:coat",
+       "values": {
+        "top": "#2a2418",
+        "top_seam": "#e8c27a",
+        "top_inner": "#19160e"
+       }
+      },
+      {
+       "garment": "wardrobe:pants",
+       "values": {
+        "bottom": "#1a1a1a",
+        "bottom_seam": "#2f2f2f"
+       }
+      },
+      {
+       "garment": "wardrobe:loafers",
+       "values": {
+        "shoes": "#111111"
+       }
+      }
+     ]
+    },
+    "model_sienne": {
+     "name": "Model Sienne",
+     "colour": "#e8c27a",
+     "temperament": "neutral",
+     "body": "engine:body_female",
+     "build": "engine:build_slim",
+     "skin": "#8d5524",
+     "wear": [
+      {
+       "garment": "wardrobe:slip",
+       "values": {
+        "top": "#e8c27a",
+        "top_seam": "#ffffbf"
+       }
+      },
+      {
+       "garment": "wardrobe:slit_gown",
+       "values": {
+        "bottom": "#e8c27a"
+       }
+      },
+      {
+       "garment": "wardrobe:heels",
+       "values": {
+        "shoes": "#2a2418",
+        "shoes_sheen": "#5f5b52"
+       }
+      },
+      {
+       "garment": "wardrobe:hair_long",
+       "values": {
+        "hair": "#2a1a10",
+        "hair_sheen": "#5d5149",
+        "hair_tie": "#4c3f36",
+        "hair_dark": "#0e0905",
+        "hair_shade": "#170e09",
+        "hair_mid": "#594c45",
+        "hair_deep": "#1c110b",
+        "hair_lift": "#6c615a",
+        "hair_shine": "#756a64"
+       }
+      }
+     ]
+    },
+    "chef_amara": {
+     "name": "Chef Amara",
+     "colour": "#cccccc",
+     "temperament": "neutral",
+     "body": "engine:body_female",
+     "skin": "#8a5a3c",
+     "wear": [
+      {
+       "garment": "wardrobe:tshirt",
+       "values": {
+        "top": "#f4efe6",
+        "top_seam": "#ffffff"
+       }
+      },
+      {
+       "garment": "wardrobe:pants",
+       "values": {
+        "bottom": "#2a2228",
+        "bottom_seam": "#473b44"
+       }
+      },
+      {
+       "garment": "wardrobe:shoes",
+       "values": {
+        "shoes": "#2a2a2a"
+       }
+      },
+      {
+       "garment": "wardrobe:hair_braids",
+       "values": {
+        "hair": "#1a0f0a",
+        "hair_sheen": "#514945",
+        "hair_tie": "#3f3531",
+        "hair_dark": "#090503",
+        "hair_shade": "#0e0805",
+        "hair_mid": "#4c4440",
+        "hair_deep": "#110a07",
+        "hair_lift": "#615956",
+        "hair_shine": "#6a6360"
+       }
+      }
+     ]
+    },
+    "luvsh4d3": {
+     "name": "LUVSH4D3",
+     "colour": "#ff44bb",
+     "temperament": "sultry",
+     "body": "engine:body_female",
+     "build": "engine:build_curvy",
+     "skin": "#8a1a2a",
+     "android": true,
+     "wear": [
+      {
+       "garment": "wardrobe:hair_long",
+       "values": {
+        "hair": "#ff88cc",
+        "hair_sheen": "#ffa5d8",
+        "hair_tie": "#ff9bd4",
+        "hair_dark": "#572e45",
+        "hair_shade": "#8a496e",
+        "hair_mid": "#ffa2d7",
+        "hair_deep": "#a85a87",
+        "hair_lift": "#ffaddc",
+        "hair_shine": "#ffb2de"
+       }
+      }
+     ]
+    },
+    "guard_unit_alpha": {
+     "name": "Guard Unit Alpha",
+     "colour": "#cccccc",
+     "temperament": "neutral",
+     "body": "engine:body_male",
+     "build": "engine:build_broad",
+     "skin": "#c9a24a",
+     "android": true,
+     "wear": [
+      {
+       "garment": "wardrobe:coat",
+       "values": {
+        "top": "#2a2418",
+        "top_seam": "#e8c27a",
+        "top_inner": "#19160e"
+       }
+      },
+      {
+       "garment": "wardrobe:pants",
+       "values": {
+        "bottom": "#1a1614",
+        "bottom_seam": "#2f2926"
+       }
+      },
+      {
+       "garment": "wardrobe:boots",
+       "values": {
+        "shoes": "#111111",
+        "shoes_sheen": "#4c4c4c"
+       }
+      }
+     ]
+    },
+    "guard_unit_beta": {
+     "name": "Guard Unit Beta",
+     "colour": "#cccccc",
+     "temperament": "neutral",
+     "body": "engine:body_male",
+     "build": "engine:build_broad",
+     "skin": "#c9a24a",
+     "android": true,
+     "wear": [
+      {
+       "garment": "wardrobe:coat",
+       "values": {
+        "top": "#2a2418",
+        "top_seam": "#e8c27a",
+        "top_inner": "#19160e"
+       }
+      },
+      {
+       "garment": "wardrobe:pants",
+       "values": {
+        "bottom": "#1a1614",
+        "bottom_seam": "#2f2926"
+       }
+      },
+      {
+       "garment": "wardrobe:boots",
+       "values": {
+        "shoes": "#111111",
+        "shoes_sheen": "#4c4c4c"
+       }
+      }
+     ]
+    },
+    "dr_yin": {
+     "name": "Dr. Yin",
+     "colour": "#00f3ff",
+     "temperament": "neutral",
+     "talk": true,
+     "opens": "resonance_tuning",
+     "body": "engine:body_female",
+     "build": "engine:build_slim",
+     "skin": "#e8d0b8",
+     "wear": [
+      {
+       "garment": "wardrobe:coat",
+       "values": {
+        "top": "#eeeeee",
+        "top_seam": "#ffffff",
+        "top_inner": "#1a3a4a"
+       }
+      },
+      {
+       "garment": "wardrobe:pants",
+       "values": {
+        "bottom": "#1a3a4a",
+        "bottom_seam": "#2f5f77"
+       }
+      },
+      {
+       "garment": "wardrobe:loafers",
+       "values": {
+        "shoes": "#222222"
+       }
+      },
+      {
+       "garment": "wardrobe:hair_short",
+       "values": {
+        "hair": "#222222",
+        "hair_sheen": "#575757",
+        "hair_tie": "#454545",
+        "hair_dark": "#0c0c0c",
+        "hair_shade": "#121212",
+        "hair_mid": "#535353",
+        "hair_deep": "#161616",
+        "hair_lift": "#676767",
+        "hair_shine": "#6f6f6f"
+       }
+      }
+     ]
+    },
+    "bartender": {
+     "name": "Bartender",
+     "colour": "#ff2277",
+     "temperament": "smile",
+     "talk": true,
+     "scene": "scenes:bartender_talk",
+     "body": "engine:body_male",
+     "skin": "#c9a87c",
+     "wear": [
+      {
+       "garment": "wardrobe:coat",
+       "values": {
+        "top": "#1a0020",
+        "top_seam": "#8b0000",
+        "top_inner": "#f2f2f2"
+       }
+      },
+      {
+       "garment": "wardrobe:pants",
+       "values": {
+        "bottom": "#111111",
+        "bottom_seam": "#222222"
+       }
+      },
+      {
+       "garment": "wardrobe:loafers",
+       "values": {
+        "shoes": "#111111"
+       }
+      },
+      {
+       "garment": "wardrobe:hair_short",
+       "values": {
+        "hair": "#1a1a1a",
+        "hair_sheen": "#515151",
+        "hair_tie": "#3f3f3f",
+        "hair_dark": "#090909",
+        "hair_shade": "#0e0e0e",
+        "hair_mid": "#4c4c4c",
+        "hair_deep": "#111111",
+        "hair_lift": "#616161",
+        "hair_shine": "#6a6a6a"
+       }
+      }
+     ]
+    },
+    "mirabel": {
+     "name": "Mirabel",
+     "colour": "#e0667e",
+     "temperament": "smile",
+     "talk": true,
+     "body": "engine:body_female",
+     "skin": "#dcc6ac",
+     "wear": [
+      {
+       "garment": "wardrobe:coat",
+       "values": {
+        "top": "#4a0a10",
+        "top_seam": "#771720",
+        "top_inner": "#2c060a"
+       }
+      },
+      {
+       "garment": "wardrobe:skirt",
+       "values": {
+        "bottom": "#4a0a10"
+       }
+      },
+      {
+       "garment": "wardrobe:heels",
+       "values": {
+        "shoes": "#2a0508",
+        "shoes_sheen": "#5f4446"
+       }
+      },
+      {
+       "garment": "wardrobe:hair_long",
+       "values": {
+        "hair": "#1a0505",
+        "hair_sheen": "#514141",
+        "hair_tie": "#3f2d2d",
+        "hair_dark": "#090202",
+        "hair_shade": "#0e0303",
+        "hair_mid": "#4c3c3c",
+        "hair_deep": "#110303",
+        "hair_lift": "#615252",
+        "hair_shine": "#6a5c5c"
+       }
+      },
+      {
+       "garment": "wardrobe:wide_brim",
+       "values": {
+        "hat": "#590e18",
+        "hat_crown": "#70121e",
+        "hat_edge": "#1a0505"
+       }
+      }
+     ]
+    },
+    "scarlet": {
+     "name": "Scarlet",
+     "colour": "#ff2a4a",
+     "temperament": "neutral",
+     "body": "engine:body_female",
+     "build": "engine:build_curvy",
+     "skin": "#b0383f",
+     "wear": [
+      {
+       "garment": "wardrobe:sports_bra",
+       "values": {
+        "top": "#1a0006",
+        "top_seam": "#2f0811"
+       }
+      },
+      {
+       "garment": "wardrobe:skirt",
+       "values": {
+        "bottom": "#1a0006"
+       }
+      },
+      {
+       "garment": "wardrobe:thigh_heels",
+       "values": {
+        "shoes": "#1a0006"
+       }
+      },
+      {
+       "garment": "wardrobe:hair_demon_dancer",
+       "values": {
+        "hair": "#120206",
+        "hair_sheen": "#4b3f42",
+        "hair_tie": "#382a2e",
+        "hair_dark": "#060102",
+        "hair_shade": "#0a0103",
+        "hair_mid": "#463a3d",
+        "hair_deep": "#0c0104",
+        "hair_lift": "#5b5053",
+        "hair_shine": "#655b5d"
+       }
+      }
+     ]
+    },
+    "crimson": {
+     "name": "Crimson",
+     "colour": "#ff2a4a",
+     "temperament": "neutral",
+     "body": "engine:body_female",
+     "build": "engine:build_curvy",
+     "skin": "#b0383f",
+     "wear": [
+      {
+       "garment": "wardrobe:sports_bra",
+       "values": {
+        "top": "#1a0006",
+        "top_seam": "#2f0811"
+       }
+      },
+      {
+       "garment": "wardrobe:skirt",
+       "values": {
+        "bottom": "#1a0006"
+       }
+      },
+      {
+       "garment": "wardrobe:thigh_heels",
+       "values": {
+        "shoes": "#1a0006"
+       }
+      },
+      {
+       "garment": "wardrobe:hair_demon_dancer",
+       "values": {
+        "hair": "#120206",
+        "hair_sheen": "#4b3f42",
+        "hair_tie": "#382a2e",
+        "hair_dark": "#060102",
+        "hair_shade": "#0a0103",
+        "hair_mid": "#463a3d",
+        "hair_deep": "#0c0104",
+        "hair_lift": "#5b5053",
+        "hair_shine": "#655b5d"
+       }
+      }
+     ]
+    },
+    "ruby": {
+     "name": "Ruby",
+     "colour": "#ff2a4a",
+     "temperament": "neutral",
+     "body": "engine:body_female",
+     "build": "engine:build_curvy",
+     "skin": "#b0383f",
+     "wear": [
+      {
+       "garment": "wardrobe:sports_bra",
+       "values": {
+        "top": "#1a0006",
+        "top_seam": "#2f0811"
+       }
+      },
+      {
+       "garment": "wardrobe:skirt",
+       "values": {
+        "bottom": "#1a0006"
+       }
+      },
+      {
+       "garment": "wardrobe:thigh_heels",
+       "values": {
+        "shoes": "#1a0006"
+       }
+      },
+      {
+       "garment": "wardrobe:hair_demon_dancer",
+       "values": {
+        "hair": "#120206",
+        "hair_sheen": "#4b3f42",
+        "hair_tie": "#382a2e",
+        "hair_dark": "#060102",
+        "hair_shade": "#0a0103",
+        "hair_mid": "#463a3d",
+        "hair_deep": "#0c0104",
+        "hair_lift": "#5b5053",
+        "hair_shine": "#655b5d"
+       }
+      }
+     ]
+    },
+    "prisma": {
+     "name": "Prisma",
+     "colour": "#b06aff",
+     "temperament": "neutral",
+     "talk": true,
+     "opens": "neural_store",
+     "body": "engine:body_female",
+     "skin": "#c8b8d0",
+     "wear": [
+      {
+       "garment": "wardrobe:sports_bra",
+       "values": {
+        "top": "#aaccff",
+        "top_seam": "#ffffff"
+       }
+      },
+      {
+       "garment": "wardrobe:skirt",
+       "values": {
+        "bottom": "#8888cc"
+       }
+      },
+      {
+       "garment": "wardrobe:heels",
+       "values": {
+        "shoes": "#ddeeff",
+        "shoes_sheen": "#e6f2ff"
+       }
+      },
+      {
+       "garment": "wardrobe:hair_braids",
+       "values": {
+        "hair": "#e0e8ff",
+        "hair_sheen": "#e7eeff",
+        "hair_tie": "#e5ecff",
+        "hair_dark": "#4c4f57",
+        "hair_shade": "#797d8a",
+        "hair_mid": "#e7edff",
+        "hair_deep": "#9499a8",
+        "hair_lift": "#eaefff",
+        "hair_shine": "#ebf0ff"
+       }
+      }
+     ]
+    },
+    "anavia": {
+     "name": "Anavia",
+     "colour": "#66ccaa",
+     "temperament": "sultry",
+     "talk": true,
+     "scene": "scenes:anavia_talk",
+     "body": "engine:body_female",
+     "skin": "#c68e63",
+     "wear": [
+      {
+       "garment": "wardrobe:sports_bra",
+       "values": {
+        "top": "#CCCCFF",
+        "top_seam": "#ffffff"
+       }
+      },
+      {
+       "garment": "wardrobe:skirt",
+       "values": {
+        "bottom": "#CCCCFF"
+       }
+      },
+      {
+       "garment": "wardrobe:heels",
+       "values": {
+        "shoes": "#FFD700",
+        "shoes_sheen": "#ffe140"
+       }
+      },
+      {
+       "garment": "wardrobe:crimson_train",
+       "values": {
+        "train": "#CCCCFF"
+       }
+      },
+      {
+       "garment": "wardrobe:hair_curls",
+       "values": {
+        "hair": "#0a0505",
+        "hair_sheen": "#454141",
+        "hair_tie": "#312d2d",
+        "hair_dark": "#030202",
+        "hair_shade": "#050303",
+        "hair_mid": "#403c3c",
+        "hair_deep": "#070303",
+        "hair_lift": "#565252",
+        "hair_shine": "#605c5c"
+       }
+      }
+     ]
+    },
+    "ms_jean": {
+     "name": "Ms. Jean",
+     "colour": "#ffd700",
+     "temperament": "smile",
+     "body": "engine:body_female",
+     "skin": "#8d5524",
+     "wear": [
+      {
+       "garment": "wardrobe:sports_bra",
+       "values": {
+        "top": "#aa0000",
+        "top_seam": "#ff0808"
+       }
+      },
+      {
+       "garment": "wardrobe:skirt",
+       "values": {
+        "bottom": "#aa0000"
+       }
+      },
+      {
+       "garment": "wardrobe:heels",
+       "values": {
+        "shoes": "#440000",
+        "shoes_sheen": "#734040"
+       }
+      },
+      {
+       "garment": "wardrobe:crimson_train",
+       "values": {
+        "train": "#880000"
+       }
+      },
+      {
+       "garment": "wardrobe:hair_long",
+       "values": {
+        "hair": "#111",
+        "hair_sheen": "#4a4a4a",
+        "hair_tie": "#373737",
+        "hair_dark": "#060606",
+        "hair_shade": "#090909",
+        "hair_mid": "#454545",
+        "hair_deep": "#0b0b0b",
+        "hair_lift": "#5b5b5b",
+        "hair_shine": "#646464"
+       }
+      }
+     ]
+    },
+    "grum_north": {
+     "name": "Grum North",
+     "colour": "#aa5533",
+     "temperament": "neutral",
+     "talk": true,
+     "scene": "scenes:grum_talk",
+     "body": "engine:body_male",
+     "skin": "#8a7565",
+     "wear": [
+      {
+       "garment": "wardrobe:coat",
+       "values": {
+        "top": "#2a1a1a",
+        "top_seam": "#472f2f",
+        "top_inner": "#191010"
+       }
+      },
+      {
+       "garment": "wardrobe:pants",
+       "values": {
+        "bottom": "#1a1a1a",
+        "bottom_seam": "#2f2f2f"
+       }
+      },
+      {
+       "garment": "wardrobe:boots",
+       "values": {
+        "shoes": "#3a2020",
+        "shoes_sheen": "#6b5858"
+       }
+      },
+      {
+       "garment": "wardrobe:hair_short",
+       "values": {
+        "hair": "#7a7a7a",
+        "hair_sheen": "#9a9a9a",
+        "hair_tie": "#8f8f8f",
+        "hair_dark": "#292929",
+        "hair_shade": "#424242",
+        "hair_mid": "#979797",
+        "hair_deep": "#515151",
+        "hair_lift": "#a3a3a3",
+        "hair_shine": "#a9a9a9"
+       }
+      }
+     ]
+    },
+    "747": {
+     "name": "747",
+     "colour": "#b9a6ff",
+     "temperament": "neutral",
+     "body": "engine:body_male",
+     "build": "engine:build_athletic",
+     "skin": "#c68e63",
+     "wear": [
+      {
+       "garment": "wardrobe:pants",
+       "values": {
+        "bottom": "#0c0a10",
+        "bottom_seam": "#1a1720"
+       }
+      },
+      {
+       "garment": "wardrobe:boots",
+       "values": {
+        "shoes": "#0a0a0a",
+        "shoes_sheen": "#474747"
+       }
+      },
+      {
+       "garment": "wardrobe:hair_short",
+       "values": {
+        "hair": "#0a0505",
+        "hair_sheen": "#454141",
+        "hair_tie": "#312d2d",
+        "hair_dark": "#030202",
+        "hair_shade": "#050303",
+        "hair_mid": "#403c3c",
+        "hair_deep": "#070303",
+        "hair_lift": "#565252",
+        "hair_shine": "#605c5c"
+       }
+      }
+     ]
+    },
+    "949": {
+     "name": "949",
+     "colour": "#e8c27a",
+     "temperament": "neutral",
+     "body": "engine:body_female",
+     "skin": "#c68e63",
+     "wear": [
+      {
+       "garment": "wardrobe:hair_curls",
+       "values": {
+        "hair": "#0a0505",
+        "hair_sheen": "#454141",
+        "hair_tie": "#312d2d",
+        "hair_dark": "#030202",
+        "hair_shade": "#050303",
+        "hair_mid": "#403c3c",
+        "hair_deep": "#070303",
+        "hair_lift": "#565252",
+        "hair_shine": "#605c5c"
+       }
+      }
+     ]
+    },
+    "keeper": {
+     "name": "The Keeper",
+     "colour": "#d4485a",
+     "temperament": "neutral",
+     "body": "engine:body_female",
+     "skin": "#c9a488",
+     "wear": [
+      {
+       "garment": "wardrobe:coat",
+       "values": {
+        "top": "#8a1224",
+        "top_seam": "#a8283a",
+        "top_inner": "#5a0a18"
+       }
+      },
+      {
+       "garment": "wardrobe:skirt",
+       "values": {
+        "bottom": "#5a0a18"
+       }
+      },
+      {
+       "garment": "wardrobe:heels",
+       "values": {
+        "shoes": "#2a0a10",
+        "shoes_sheen": "#5f4448"
+       }
+      },
+      {
+       "garment": "wardrobe:hair_ponytail",
+       "values": {
+        "hair": "#b9b2c4",
+        "hair_sheen": "#d6d0de",
+        "hair_tie": "#8f889a",
+        "hair_dark": "#5e5866",
+        "hair_shade": "#6f6978",
+        "hair_mid": "#cfc9d8",
+        "hair_deep": "#78727f",
+        "hair_lift": "#e0dbe6",
+        "hair_shine": "#ebe7f0"
+       }
+      }
+     ]
+    },
+    "traveler": {
+     "name": "The Traveller",
+     "colour": "#c9b48a",
+     "temperament": "neutral",
+     "body": "engine:body_male",
+     "skin": "#b98a66",
+     "wear": [
+      {
+       "garment": "wardrobe:coat",
+       "values": {
+        "top": "#3b2f27",
+        "top_seam": "#574638",
+        "top_inner": "#231c17"
+       }
+      },
+      {
+       "garment": "wardrobe:pants",
+       "values": {
+        "bottom": "#231c17",
+        "bottom_seam": "#3a2f27"
+       }
+      },
+      {
+       "garment": "wardrobe:boots",
+       "values": {
+        "shoes": "#1c1410",
+        "shoes_sheen": "#4a3f38"
+       }
+      },
+      {
+       "garment": "wardrobe:hair_short",
+       "values": {
+        "hair": "#2a1d14",
+        "hair_sheen": "#5d4d3d",
+        "hair_tie": "#4c3a29",
+        "hair_dark": "#0e0700",
+        "hair_shade": "#170b00",
+        "hair_mid": "#594838",
+        "hair_deep": "#1c0e00",
+        "hair_lift": "#6c5e4f",
+        "hair_shine": "#756759"
+       }
+      }
+     ]
+    },
+    "player": {
+     "name": "Her",
+     "colour": "#6b3fa0",
+     "temperament": "neutral",
+     "talk": false,
+     "values": {
+      "shirt": "#6b3fa0",
+      "hair": "#1d1520"
+     }
+    }
+   }
+  },
+  "expressions": {
+   "kind": "expressions",
+   "moods": {
+    "neutral": {},
+    "smile": {
+     "brow": {
+      "lift": 0.15
+     },
+     "lids": {
+      "bottom": 0.25
+     },
+     "mouth": {
+      "curve": 0.8,
+      "width": 0.08
+     },
+     "blush": 0.15
+    },
+    "grin": {
+     "brow": {
+      "lift": 0.25
+     },
+     "lids": {
+      "bottom": 0.35
+     },
+     "mouth": {
+      "curve": 1,
+      "open": 0.35,
+      "width": 0.18
+     },
+     "blush": 0.2
+    },
+    "laugh": {
+     "brow": {
+      "lift": 0.35,
+      "tilt": 0.3
+     },
+     "lids": {
+      "top": 0.55,
+      "bottom": 0.45
+     },
+     "mouth": {
+      "curve": 1,
+      "open": 0.8,
+      "width": 0.2
+     },
+     "blush": 0.3
+    },
+    "smirk": {
+     "brow": {
+      "lift": -0.1,
+      "tilt": -0.2,
+      "raise": 0.5
+     },
+     "lids": {
+      "top": 0.2
+     },
+     "gaze": {
+      "x": 0.25
+     },
+     "mouth": {
+      "curve": 0.2,
+      "smirk": 0.9
+     }
+    },
+    "sultry": {
+     "brow": {
+      "lift": -0.15,
+      "arch": 0.3
+     },
+     "lids": {
+      "top": 0.42,
+      "bottom": 0.1
+     },
+     "gaze": {
+      "x": 0.3
+     },
+     "mouth": {
+      "curve": 0.35,
+      "smirk": 0.25,
+      "open": 0.08
+     },
+     "blush": 0.45
+    },
+    "surprised": {
+     "brow": {
+      "lift": 1,
+      "arch": 0.5
+     },
+     "mouth": {
+      "open": 0.6,
+      "width": -0.3
+     }
+    },
+    "curious": {
+     "brow": {
+      "lift": 0.1,
+      "raise": 0.9
+     },
+     "gaze": {
+      "y": -0.2
+     },
+     "mouth": {
+      "curve": 0.1,
+      "smirk": 0.3
+     }
+    },
+    "worried": {
+     "brow": {
+      "lift": 0.2,
+      "tilt": 1
+     },
+     "lids": {
+      "top": 0.1
+     },
+     "gaze": {
+      "y": 0.3
+     },
+     "mouth": {
+      "curve": -0.35,
+      "width": -0.1
+     }
+    },
+    "sad": {
+     "brow": {
+      "lift": -0.1,
+      "tilt": 0.8
+     },
+     "lids": {
+      "top": 0.35
+     },
+     "gaze": {
+      "y": 0.6
+     },
+     "mouth": {
+      "curve": -0.7
+     }
+    },
+    "angry": {
+     "brow": {
+      "lift": -0.35,
+      "tilt": -1
+     },
+     "lids": {
+      "top": 0.25,
+      "bottom": 0.2
+     },
+     "mouth": {
+      "curve": -0.5,
+      "width": -0.1
+     }
+    },
+    "annoyed": {
+     "brow": {
+      "lift": -0.2,
+      "tilt": -0.4
+     },
+     "lids": {
+      "top": 0.4
+     },
+     "gaze": {
+      "x": 0.5
+     },
+     "mouth": {
+      "curve": -0.25,
+      "smirk": -0.3
+     }
+    },
+    "sleepy": {
+     "brow": {
+      "lift": -0.1
+     },
+     "lids": {
+      "top": 0.7
+     },
+     "mouth": {
+      "curve": 0.05,
+      "open": 0.1
+     }
+    },
+    "crying": {
+     "brow": {
+      "lift": 0.1,
+      "tilt": 1
+     },
+     "lids": {
+      "top": 0.85,
+      "bottom": 0.2
+     },
+     "mouth": {
+      "curve": -0.9,
+      "open": 0.25
+     },
+     "blush": 0.35
+    }
+   }
+  },
+  "moods": {
+   "kind": "mood_rules",
+   "rules": [
+    {
+     "words": [
+      "haha",
+      "hahaha",
+      "hahahaha",
+      "heh",
+      "hah",
+      "lol"
+     ],
+     "mood": "grin"
+    },
+    {
+     "ends": "!",
+     "has": "?",
+     "mood": "surprised"
+    },
+    {
+     "ends": "!",
+     "mood": "smile"
+    },
+    {
+     "ends": "?",
+     "mood": "curious"
+    },
+    {
+     "starts": "...",
+     "mood": "worried"
+    },
+    {
+     "ends": [
+      "...",
+      "…"
+     ],
+     "mood": "worried"
+    },
+    {
+     "max_words": 2,
+     "ends": ".",
+     "mood": "smirk"
+    }
+   ]
+  }
+ }
+}
