@@ -778,10 +778,12 @@ test('Anavia\'s talk offers salvage once five bounties are done, its guards come
         await page.waitForFunction(() => { previewScenes.tap(); return preview.ui.isOpen('job.offer') && !preview.ui.isOpen('scene'); }, null, { polling: 250, timeout: 20000 });
         assert.equal(await page.evaluate(() => preview.ui.getValue('contracts.offer.can')), false);
         await page.locator('[data-ui="job.offer"] [data-ui-item="decline"]').click();
+        // (the card fades out before it opens again: wait until it is gone, so only the new one is there to tap)
+        await page.waitForFunction(() => !preview.ui.isOpen('job.offer') && !document.querySelector('[data-ui="job.offer"]'), null, { timeout: 5000 });
         // five bounties in: her card has a job; taking it pins the spot and the HUD reads it
         await page.evaluate(() => { preview.scenes.flags.set('missions.bounties', 5); previewMissions.open('jobs:salvage'); });
         await page.waitForFunction(() => preview.ui.isOpen('job.offer') && preview.ui.getValue('contracts.offer.can') === true, null, { timeout: 5000 });
-        await page.locator('[data-ui="job.offer"] [data-ui-item="take"]').click();
+        await page.locator('[data-ui="job.offer"] [data-ui-item="take"]:visible').click();
         await page.waitForFunction(() => !!previewMissions.job && !preview.ui.isOpen('job.offer'), null, { timeout: 5000 });
         const job = await page.evaluate(() => ({ at: previewMissions.job.at, n: previewMissions.job.targets.length, title: previewMissions.job.title }));
         assert.equal(await page.evaluate(() => previewGuidance.pin?.label), job.title);
