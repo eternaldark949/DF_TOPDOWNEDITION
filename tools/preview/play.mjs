@@ -1,3 +1,4 @@
+import { colourGrade } from './grade.mjs';
 import { rideService } from '../../src/game/mechanics/rides.mjs';
 import { waveEncounter, readGauntlet } from '../../src/game/mechanics/waves.mjs';
 // THE ENGINE PREVIEW: explore the native maps, try combat presentation, and search lost property.
@@ -240,6 +241,8 @@ export async function bootPreview({ libraries, hud }) {
     ui.setValue('loot', { prompt: '', notice: '' });
     const grain = filmGrainOf(registry);   // the game's film grain, on by default as classic's was; the settings switch it
     ui.setValue('options', { sound: true, music_volume: .7, footsteps: true, crowds: 'low', time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 'auto', picture_cache: pictureCache, dev_bar: true, film_grain: !!grain, finisher: 'full', sound_rings: 'mirage' });
+    engine.registerSystem('colour_grade', colourGrade({ ui, render, storage, registry, time: engine.time,
+        screen: screens.find(s => s.name === 'colour_grade') }));
     const updateProfiler = previewProfiler(engine);
     requestAnimationFrame(monitorFrames);
     ui.setGrain(grain);

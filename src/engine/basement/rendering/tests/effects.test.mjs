@@ -49,6 +49,8 @@ test('the render system keeps its stacks between frames, reads presets from the 
  render.setEffects([{type:'grade',saturation:0}],{slot:'sight'});
  assert.deepEqual(render.getEffects().frame.map(e=>e.type),['grade','vignette','grade']);
  render.setEffects([{type:'vignette'}]);assert.deepEqual(render.getEffects().frame.map(e=>e.type),['vignette','grade'],'the main slot replaced, the sight kept');
+ render.setEffects([],{keep_slot:true});assert.deepEqual(render.getEffects().frame.map(e=>e.type),['grade']);
+ render.setEffects([{type:'vignette'}]);assert.deepEqual(render.getEffects().frame.map(e=>e.type),['vignette','grade'],'bypassing a stack preserves its reserved position');
  render.setEffects(null,{slot:'sight'});assert.deepEqual(render.getEffects().frame.map(e=>e.type),['vignette']);
  assert.throws(()=>render.setEffects(null,{slot:''}));
  render.setLayerEffects(4,null);render.setEffects(null);assert.deepEqual(render.getEffects(),{frame:[],layers:{}});render.dispose();
