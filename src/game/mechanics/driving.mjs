@@ -99,14 +99,14 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
     /** Sits `person` in `car`'s seat `index`, out of sight. */
     function sit(car, person, index) {
         const seat = seatsOf(car)[index];
-        car.attach(person, { at: seatPose(seat, size(car), car.rotation, null, 0, S).at });
+        car.attach(person, { at: car.get('saddle') ?? seatPose(seat, size(car), car.rotation, null, 0, S).at });
         person.motor?.setMovement?.([0, 0]);
         show(person, false);
         riders.set(person, { index, lean: 0, target: 0, angle: null, previous: null, limited: false });
     }
     /** Lays each rider where their lean puts them: sat out of sight, or out of the window, turned the way they aim. */
     function poseRiders(seconds) {
-        const car = state.car; if (!car || !riders.size) return;
+        const car = state.car; if (!car || !riders.size || car.get('saddle')) return;
         const seats = seatsOf(car), half = size(car), k = 1 - Math.exp(-S.lean_rate * seconds);
         for (const [person, r] of riders) {
             if (person.destroyed) { riders.delete(person); continue; }
@@ -158,8 +158,9 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
     /** Into `car` (the nearest by default): true when she got in. */
     function enter(car = near(), { passenger = false } = {}) {
         if (state.car || !car || car.destroyed || !car.motor) return false;
+        if (passenger && seatsOf(car).length < 2) return false;
         const taken = !!agents()?.release(car);
-        const [hl] = size(car), H = D.handling;
+        const [hl] = size(car), H = { ...D.handling, ...car.get('handling') };
         const { wheel_base_share, ...motor } = H;
         // (her augments can tune the car she gets into: `car_top_speed` and `car_acceleration` scale its handling)
         car.motor.assembleVehicle({ ...motor, max_speed: tune('car_top_speed', motor.max_speed), acceleration: tune('car_acceleration', motor.acceleration), wheel_base: 2 * hl * wheel_base_share });
@@ -233,13 +234,14 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
         const level = Math.max(slide > K.slide ? Math.min(1, (slide - K.slide) / K.slide + .4) : 0,
             inputs.handbrake > 0 && speed > K.handbrake_speed ? .8 : 0, inputs.brake > .8 && speed > K.brake_speed ? .7 : 0);
         if (!level) { state.skid = null; return; }
-        const [hl, hw] = size(car), x = -hl * D.handling.wheel_base_share, y = hw - K.inset;
+        const [hl, hw] = size(car), x = -hl * (car.get('handling')?.wheel_base_share ?? D.handling.wheel_base_share);
+        const y = car.get('single_track') ? 0 : hw - K.inset;
         const wheels = [car.toWorld([x, -y]), car.toWorld([x, y])];
         if (!state.skid) { state.skid = { wheels, t: 0 }; return; }
         if ((state.skid.t += seconds) < K.every) return;
         const from = state.skid.wheels, mid = [(from[0][0] + wheels[1][0]) / 2, (from[0][1] + wheels[1][1]) / 2];
         const line = (a, b) => ({ shape: 'line', points: [[a[0] - mid[0], a[1] - mid[1]], [b[0] - mid[0], b[1] - mid[1]]], stroke: K.color, line_width: K.width, alpha: level });
-        engine.decals?.add({ position: mid, steps: [line(from[0], wheels[0]), line(from[1], wheels[1])], seconds: K.seconds });
+        engine.decals?.add({ position: mid, steps: y ? [line(from[0], wheels[0]), line(from[1], wheels[1])] : [line(from[0], wheels[0])], seconds: K.seconds });
         state.skid = { wheels, t: 0 };
     }
     /** A contact that began this step: her car meeting something, or a car meeting her on foot. */
@@ -309,6 +311,7 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
          */
         aimFrom(direction) {
             if (!state.car) return direction;
+            if (state.car.get('saddle')) return [0, 0];
             const aiming = Math.hypot(direction[0], direction[1]) > 1e-6;
             const { angle } = lean(entity, aiming ? Math.atan2(direction[1], direction[0]) : null, { soft: true });
             return aiming ? [Math.cos(angle), Math.sin(angle)] : [0, 0];
@@ -316,7 +319,7 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
         /** A crew member's aim from their seat: world `angle` or null to sit back; `{ready, angle, limited}`. */
         aimCrew(person, angle) { return person === entity ? { ready: false, angle, limited: false } : lean(person, angle); },
         /** Whether world `angle` is inside the arc of `person`'s seat. */
-        canShoot(person, angle) { const r = riders.get(person); return !!(r && state.car && inArc(seatsOf(state.car)[r.index], state.car.rotation, angle, S)); },
+        canShoot(person, angle) { const r = riders.get(person); return !!(r && state.car && !state.car.get('saddle') && inArc(seatsOf(state.car)[r.index], state.car.rotation, angle, S)); },
         /** Who sits in her car besides her. */
         get crew() { return [...riders.keys()].filter(person => person !== entity); },
         /** At the wheel, leaning out (or on the way out or back in). */

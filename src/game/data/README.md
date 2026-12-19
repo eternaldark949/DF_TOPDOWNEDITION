@@ -554,10 +554,15 @@ are the source; edit them, not the classic data.
   so a car is hit at its rounded nose and tail, not at a box's corners (`driving` reads a car's half length and width from it);
   every car's lights are parts in `resources` (`headlight_beam` and `headlight_lamp` in `$headlight`, each type's own colour in its look
   values, the headlamps' glow too; `underglow`, an `area` light the size of the car plus a margin, in `$underglow` at `$underglow_strength`
-  and `$underglow_glow`, which the base `car` sets to 0, so no car has one until it is styled); `car_style` (`kind: car_style`) says how
+  and `$underglow_glow`, which the base `car` sets to 0 unless a template or style supplies one); `car_style` (`kind: car_style`) says how
   a car's own style (cars.mjs `restyle`) becomes look values: `paint_hi` and `paint_lo` shaded `shade.hi` lighter and `shade.lo` darker
   from its paint, and an underglow lit at `underglow_strength` 0.85 with `underglow_glow` 0.9;
-  Every car's wheels are parts of their own (`wheel_fl`, `wheel_fr`, `wheel_rl`, `wheel_rr`, each at its tyre's middle; the `tyres`
+  The Vesper 01 (`traffic:vesper_01`) parks east of the Silver Queen door at [1020, 2490]. It inherits
+  `traffic:car`. Its front wheel and bars use the two steering slots, and the `chain` drivetrain drives one rear wheel.
+  `data.single_track` centers spray and skid marks. `data.handling` overrides individual drive settings before augments.
+  Its single seat uses `data.saddle` (local rider position) and helmeted layers shown while `driver` is set.
+  Saddle riders keep their hands on the bars and cannot lean out to shoot.
+  Four-wheel cars' wheels are parts of their own (`wheel_fl`, `wheel_fr`, `wheel_rl`, `wheel_rr`, each at its tyre's middle; the `tyres`
   component keeps the shadow; project tool `wheel_parts.py` split them): `traffic:car` gives every car `data.steers` (the front pair, share 1)
   and `data.drivetrain` (`{use: traffic:rwd}`); the `fwd`, `rwd` and `awd` parts list the wheels each drives (`drives`), and a car picks
   one (my picks: the sedan FWD; the suv, Apex and Bastion AWD; the rest RWD). `steered_wheels` (`step` 0.08 rad, `reach` 300) and

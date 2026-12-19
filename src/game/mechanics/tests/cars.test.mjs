@@ -36,7 +36,7 @@ async function city() {
 test('every car type is a traffic:car: what all cars share is written once', () => {
     const registry = createEngineRegistry({ libraries: [read('traffic')] }), templates = read('traffic').templates;
     const types = Object.keys(templates).filter(id => id !== 'car' && registry.resolveTemplate(`traffic:${id}`).kind === 'vehicle');
-    assert.deepEqual(types.sort(), ['lady_blackmark', 'luxure_bastion', 'luxure_sovereign', 'luxure_vandal', 'sedan', 'sports', 'suv', 'zenxera_apex', 'zenxera_bolt', 'zenxera_stratos']);
+    assert.deepEqual(types.sort(), ['lady_blackmark', 'luxure_bastion', 'luxure_sovereign', 'luxure_vandal', 'sedan', 'sports', 'suv', 'vesper_01', 'zenxera_apex', 'zenxera_bolt', 'zenxera_stratos']);
     for (const id of types) assert.equal(templates[id].extends, 'traffic:car', `${id} is a car`);
     for (const id of types) assert.deepEqual([registry.resolveTemplate(`traffic:${id}`).look.layer, registry.resolveTemplate(`traffic:${id}`).look.lean, registry.resolveTemplate(`traffic:${id}`).look.solid_body], [1, .6, true], `${id} takes the car's look`);
 });
@@ -115,4 +115,26 @@ test('every car type lights with its look: headlights from $headlight, underglow
         assert.match(t.look.values.headlight, /^#[0-9a-f]{6}$/);
         assert.equal(t.look.values.underglow_strength, 0);
     }
+});
+
+test('Vesper 01 has one saddle, takes the wheel and releases its rider', async () => {
+    const { engine, her, drive, run } = await city();
+    const bike = engine.createEntity({ template: 'traffic:vesper_01', position: [her.position[0] + 50, her.position[1]] });
+    run(.1);
+    assert.equal(drive.near(), bike);
+    assert.equal(drive.enter(bike, { passenger: true }), false);
+    assert.ok(drive.enter());
+    run(.1);
+    assert.equal(bike.get('driver'), 'player');
+    assert.deepEqual(bike.toLocal(her.position), [-14, 0]);
+    assert.equal(drive.board(engine.createEntity({ kind: 'character', position: [100, 100] })), -1);
+    assert.deepEqual(drive.aimFrom([0, 1]), [0, 0]);
+    run(.5, { move: [0, -1] });
+    assert.ok(bike.motor.getSpeed() > 250);
+    run(.2, { move: [1, -1] });
+    assert.ok(Math.abs(bike.rotation) > .01);
+    assert.ok(drive.exit());
+    assert.equal(bike.get('driver'), null);
+    assert.equal(drive.driving, false);
+    engine.dispose();
 });
