@@ -799,11 +799,11 @@ test('gangers hurt her and knock her back in the city and in the House of Death\
         await page.waitForFunction(() => window.preview?.running && preview.active_level?.level_id === 'sdc', null, { timeout: 60000 });
         // what happens to her: the shots at her, the hits on her, how far they pushed her
         await page.evaluate(() => {
-            const her = preview.basement.elements.getEntities({ kind: 'character' })[0];
-            window.hurtLog = { shots: 0, hits: 0, furthest: 0, from: null };
+            const her = previewPlayer.entity;   // (her, not whichever character was listed first)
+            window.hurtLog = { shots: 0, hits: 0, furthest: 0, from: null, knock: 0 };
             previewEnemies.forces.on('shot', () => hurtLog.shots++);
-            preview.damage.on('hit', ({ target }) => { if (target === her) { hurtLog.hits++; hurtLog.from ??= [...her.position]; } });
-            preview.registerSystem('hurt_watch', { afterPhysics() { if (hurtLog.from) hurtLog.furthest = Math.max(hurtLog.furthest, Math.hypot(her.position[0] - hurtLog.from[0], her.position[1] - hurtLog.from[1])); } });
+            preview.damage.on('hit', packet => { if (packet.target === her) { hurtLog.hits++; hurtLog.from ??= [...her.position]; hurtLog.seen ??= { kind: packet.kind, amount: packet.amount, push: packet.push, direction: packet.direction, by: packet.from?.template_id ?? null, poise: her.get('poise') ?? 0, mass: her.mass, motor: her.motor?.constructor?.name, knock: her.motor.getKnock?.() }; } });
+            preview.registerSystem('hurt_watch', { afterPhysics() { hurtLog.knock = Math.max(hurtLog.knock, Math.hypot(...her.motor.getKnock())); if (hurtLog.from) hurtLog.furthest = Math.max(hurtLog.furthest, Math.hypot(her.position[0] - hurtLog.from[0], her.position[1] - hurtLog.from[1])); } });
         });
         const health = () => page.evaluate(() => previewPlayer.health);
         assert.equal(await health(), 100);
@@ -812,7 +812,8 @@ test('gangers hurt her and knock her back in the city and in the House of Death\
         await page.waitForTimeout(800);   // (the knock carries her on a moment after the hit)
         const city = await page.evaluate(() => ({ health: previewPlayer.health, ...hurtLog }));
         assert.ok(city.health < 100, `a ganger's rounds take her health in the city (${JSON.stringify(city)})`);
-        assert.ok(city.furthest > 8, `and knock her back (${city.furthest.toFixed(1)})`);
+        // (how far depends on what stands behind her where she is: a knock against a wall ends there, so its speed is what is checked)
+        assert.ok(city.knock > 60 && city.furthest > 2, `and knock her back (${city.knock.toFixed(0)} units a second, ${city.furthest.toFixed(1)} moved, ${city.hits} hits, first ${JSON.stringify(city.seen)}, page errors ${JSON.stringify(errors.slice(0, 3))})`);
         // shot dead, a ganger falls and lies on its back, a ghost, with its gun on the floor beside it
         const fall = await page.evaluate(async () => {
             const e = previewEnemies.forces.list().find(x => x.brain.state !== 'dead');
@@ -820,10 +821,10 @@ test('gangers hurt her and knock her back in the city and in the House of Death\
             await new Promise(done => setTimeout(done, 1500));
             const joints = Object.values(preview.basement.physics.rigs.getPose(e.entity, { world_space: true }).joints);
             const guns = preview.basement.elements.getEntities().filter(g => g.template_id === e.weapon && !g.parent && !g.destroyed);
-            return { listed: previewEnemies.forces.list().includes(e), ghost: e.entity.body.getState().ghost, tallest: Math.max(...joints.map(j => j.height ?? 0)), near: guns.some(g => Math.hypot(g.position[0] - e.entity.position[0], g.position[1] - e.entity.position[1]) < 40) };
+            return { state: e.brain.state, dead_for: +e.dead_for.toFixed(2), dead: e.entity.get('dead'), listed: previewEnemies.forces.list().includes(e), ghost: e.entity.body.getState().ghost, tallest: Math.max(...joints.map(j => j.height ?? 0)), near: guns.some(g => Math.hypot(g.position[0] - e.entity.position[0], g.position[1] - e.entity.position[1]) < 40) };
         });
-        assert.deepEqual(fall, { listed: true, ghost: true, tallest: fall.tallest, near: true });
-        assert.ok(fall.tallest < 15, `lying down (${fall.tallest})`);
+        assert.deepEqual(fall, { state: fall.state, dead_for: fall.dead_for, dead: fall.dead, listed: true, ghost: true, tallest: fall.tallest, near: true });
+        assert.ok(fall.tallest < 15, `lying down (${JSON.stringify(fall)}, page errors ${JSON.stringify(errors.slice(0, 3))})`);
         // The House of Death through Grum's menu: the first wave hurts her too
         await page.waitForFunction(() => !!previewPeople.find('grum_north'), null, { timeout: 10000 });
         await page.evaluate(() => { previewEnemies.forces.clear(); previewPlayer.setHealth(100); previewScenes.scenes.play('scenes:grum_talk', { data: { with: 'grum_north' } }); });
@@ -845,7 +846,7 @@ test('gangers hurt her and knock her back in the city and in the House of Death\
             previewEnemies.forces.on('shot', ({ round, position }) => { if (hurtLog.rounds.length < 4) hurtLog.rounds.push({ at: position.map(Math.round), elevation: round.world_elevation, span: round.body.getState().height_span ?? null }); });
         });
         await page.waitForFunction(() => previewPlayer.health < 100, null, { timeout: 45000 }).catch(() => {});
-        const house = await page.evaluate(() => { const her = preview.basement.elements.getEntities({ kind: 'character' })[0]; return { health: previewPlayer.health, shots: hurtLog.shots, hits: hurtLog.hits, struck: hurtLog.struck, rounds: hurtLog.rounds,
+        const house = await page.evaluate(() => { const her = previewPlayer.entity; return { health: previewPlayer.health, shots: hurtLog.shots, hits: hurtLog.hits, struck: hurtLog.struck, rounds: hurtLog.rounds,
             her: { at: her.position.map(Math.round), elevation: her.world_elevation, span: her.body.getState().height_span ?? null, team: her.get('team'), dead: her.get('dead') ?? false }, members: previewEnemies.forces.list().map(e => [e.brain.state, e.entity.position.map(Math.round), e.entity.world_elevation]) }; });
         assert.ok(house.health < 100, `the House of Death's gangers take her health (${JSON.stringify(house)})`);
         assert.deepEqual(errors, []);
