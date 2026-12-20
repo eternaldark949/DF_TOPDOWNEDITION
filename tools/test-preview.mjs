@@ -789,10 +789,10 @@ test('gangers hurt her and knock her back in the city and in the House of Death\
         // what happens to her: the shots at her, the hits on her, how far they pushed her
         await page.evaluate(() => {
             const her = preview.basement.elements.getEntities({ kind: 'character' })[0];
-            window.hurtLog = { shots: 0, hits: 0, furthest: 0, from: null };
+            window.hurtLog = { shots: 0, hits: 0, furthest: 0, from: null, knock: 0 };
             previewEnemies.forces.on('shot', () => hurtLog.shots++);
             preview.damage.on('hit', ({ target }) => { if (target === her) { hurtLog.hits++; hurtLog.from ??= [...her.position]; } });
-            preview.registerSystem('hurt_watch', { afterPhysics() { if (hurtLog.from) hurtLog.furthest = Math.max(hurtLog.furthest, Math.hypot(her.position[0] - hurtLog.from[0], her.position[1] - hurtLog.from[1])); } });
+            preview.registerSystem('hurt_watch', { afterPhysics() { hurtLog.knock = Math.max(hurtLog.knock, Math.hypot(...her.motor.getKnock())); if (hurtLog.from) hurtLog.furthest = Math.max(hurtLog.furthest, Math.hypot(her.position[0] - hurtLog.from[0], her.position[1] - hurtLog.from[1])); } });
         });
         const health = () => page.evaluate(() => previewPlayer.health);
         assert.equal(await health(), 100);
@@ -801,7 +801,8 @@ test('gangers hurt her and knock her back in the city and in the House of Death\
         await page.waitForTimeout(800);   // (the knock carries her on a moment after the hit)
         const city = await page.evaluate(() => ({ health: previewPlayer.health, ...hurtLog }));
         assert.ok(city.health < 100, `a ganger's rounds take her health in the city (${JSON.stringify(city)})`);
-        assert.ok(city.furthest > 8, `and knock her back (${city.furthest.toFixed(1)})`);
+        // (how far depends on what stands behind her where she is: a knock against a wall ends there, so its speed is what is checked)
+        assert.ok(city.knock > 60 && city.furthest > 2, `and knock her back (${city.knock.toFixed(0)} units a second, ${city.furthest.toFixed(1)} moved)`);
         // shot dead, a ganger falls and lies on its back, a ghost, with its gun on the floor beside it
         const fall = await page.evaluate(async () => {
             const e = previewEnemies.forces.list().find(x => x.brain.state !== 'dead');
