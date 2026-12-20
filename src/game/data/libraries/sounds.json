@@ -366,6 +366,35 @@
     }
    ]
   },
+  "car_door": {
+   "kind": "sound",
+   "reach": 500,
+   "vary": 0.1,
+   "steps": [
+    {"shape": "noise", "color": "white", "filter": ["bandpass", 2600, 3], "amp": 0.12, "attack": 0.002, "decay": 0.02},
+    {"shape": "noise", "color": "pink", "filter": ["lowpass", 380], "amp": 0.26, "attack": 0.003, "decay": 0.09, "at": 0.012},
+    {"shape": "tone", "wave": "sine", "from": 95, "to": 55, "glide": 0.12, "amp": 0.14, "attack": 0.003, "decay": 0.14, "at": 0.012}
+   ]
+  },
+  "engine_start": {
+   "kind": "sound",
+   "reach": 700,
+   "voices": 3,
+   "vary": 0.08,
+   "steps": [
+    {"shape": "tone", "wave": "sawtooth", "from": 150, "to": 175, "glide": 0.08, "amp": 0.05, "attack": 0.01, "decay": 0.09, "filter": ["lowpass", 900]},
+    {"shape": "noise", "color": "pink", "filter": ["lowpass", 600], "amp": 0.08, "attack": 0.01, "decay": 0.08},
+    {"shape": "tone", "wave": "sawtooth", "from": 150, "to": 175, "glide": 0.08, "amp": 0.05, "attack": 0.01, "decay": 0.09, "filter": ["lowpass", 900], "at": 0.13},
+    {"shape": "noise", "color": "pink", "filter": ["lowpass", 600], "amp": 0.08, "attack": 0.01, "decay": 0.08, "at": 0.13},
+    {"shape": "tone", "wave": "sawtooth", "from": 155, "to": 180, "glide": 0.08, "amp": 0.05, "attack": 0.01, "decay": 0.09, "filter": ["lowpass", 900], "at": 0.26},
+    {"shape": "noise", "color": "pink", "filter": ["lowpass", 600], "amp": 0.08, "attack": 0.01, "decay": 0.08, "at": 0.26},
+    {"shape": "tone", "wave": "sawtooth", "from": 160, "to": 185, "glide": 0.08, "amp": 0.05, "attack": 0.01, "decay": 0.09, "filter": ["lowpass", 900], "at": 0.39},
+    {"shape": "noise", "color": "pink", "filter": ["lowpass", 600], "amp": 0.08, "attack": 0.01, "decay": 0.08, "at": 0.39},
+    {"shape": "tone", "wave": "sawtooth", "from": 55, "to": 115, "glide": 0.25, "amp": 0.12, "attack": 0.02, "decay": 0.45, "filter": ["lowpass", 700], "at": 0.55},
+    {"shape": "noise", "color": "brown", "filter": ["lowpass", 400], "amp": 0.15, "attack": 0.02, "decay": 0.4, "at": 0.55},
+    {"shape": "tone", "wave": "sawtooth", "from": 110, "to": 70, "glide": 0.4, "amp": 0.06, "attack": 0.05, "decay": 0.5, "filter": ["lowpass", 500], "at": 0.85}
+   ]
+  },
   "floor_hard": {
    "kind": "sound",
    "reach": 520,

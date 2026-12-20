@@ -35,6 +35,7 @@ import { webAudioBackend } from '../../src/engine/basement/audio/index.mjs';
 import { playerState } from '../../src/game/mechanics/player-state.mjs';
 import { gameFlow } from '../../src/game/mechanics/game-flow.mjs';
 import { driving } from '../../src/game/mechanics/driving.mjs';
+import { engines as carEngines } from '../../src/game/mechanics/engines.mjs';
 import { landmarkView } from '../../src/game/mechanics/landmark-view.mjs';
 import { cars } from '../../src/game/mechanics/cars.mjs';
 import { carShop } from '../../src/game/mechanics/car-shop.mjs';
@@ -276,7 +277,8 @@ export async function bootPreview({ libraries, hud }) {
         blocked: aiming => !!drive?.driving && (!!drive.car.get('saddle') || (!aiming && !drive.leaning)),
         steer: direction => drive?.driving ? drive.aimFrom(direction) : direction,
         holdFire: () => !!drive?.driving && !drive.ready });
-    // Her driving (driving.mjs): E or USE beside a car gets her in, the stick or keys drive, Space or HAND BRAKE locks the rear.
+    // Her driving (driving.mjs): E or USE beside a car walks her to its nearer front door and gets her in, the stick or keys
+    // drive, Space or HAND BRAKE locks the rear. A parked car's engine is off until she starts it (engines.mjs).
     // Every car under one id (cars.mjs): her own is the car with her `own_car` id, on its map like the rest.
     const fleet = cars({ engine }); globalThis.previewCars = fleet;
     // Her garage (garage.mjs): her Blackmark and the cars she buys, parked in the motor court's guest bays (each map's
@@ -284,7 +286,8 @@ export async function bootPreview({ libraries, hud }) {
     const myCars = herGarage({ engine }); globalThis.previewGarage = myCars;
     // The wheels each car steers with turn with its steering, and a sliding car smokes from its driven wheels (wheels.mjs).
     globalThis.previewWheels = carWheels({ engine });
-    const drive = driving({ engine, entity: person.entity, person, agents: () => engine.active_level?.agents ?? null, cars: fleet, tune: (property, base) => player.value(property, base) });
+    const motors = globalThis.previewEngines = carEngines({ engine });
+    const drive = driving({ engine, entity: person.entity, person, agents: () => engine.active_level?.agents ?? null, cars: fleet, engines: motors, tune: (property, base) => player.value(property, base) });
     // Near a big landmark the camera draws back so it and its sign fit (each building's `camera_out`).
     const landmarks = landmarkView({ engine, entity: person.entity }); let landmarkZoom = 1;
     globalThis.previewDriving = drive;
@@ -295,7 +298,7 @@ export async function bootPreview({ libraries, hud }) {
     const rides = rideService({ engine, drive, player, guidance, notify: words => loot.notify(words) });
     globalThis.previewRides = rides;
     drive.on('crash', ({ shake }) => { if (!motion.matches) camera.shake({ amplitude: shake, duration: .25 }); crashBuzz(60 + shake * 10, Math.min(1, shake / 12)); });
-    ui.on('drive', () => { if (!engine.paused && !busy) drive.driving ? drive.exit() : talkTo() || drive.enter(); });
+    ui.on('drive', () => { if (!engine.paused && !busy) drive.driving ? drive.exit() : talkTo() || drive.approaching || drive.approach(); });
     engine.registerSystem('preview_weapons', weapons);
     // Her dances and the club's dancers (dancing.mjs): DANCE (Y) opens the picker, a move starts on the beat, the same
     // move again or walking stops it; a map's dance floor fills with dancers on the same beat.
@@ -573,7 +576,7 @@ export async function bootPreview({ libraries, hud }) {
             if (controls.justActivated('preview_drone')) foes.bring(person.entity, 240, 'enemies:drone', { variant: DRONES[drones++ % DRONES.length] });
             for (; bringOnEntry > 0; bringOnEntry--) foes.bring(person.entity, 220 + 60 * bringOnEntry);
             // While a scene plays she walks where it sends her (her motor), not by the stick.
-            if (story.holdsControls) { if (dances.of(person)) dances.stop(person); person.updateState(); return; }
+            if (story.holdsControls) { drive.cancel(); if (dances.of(person)) dances.stop(person); person.updateState(); return; }
             if (drive.driving) {
                 moves.sprint(false);
                 // At the wheel: a stick points where the car should go; keys are pedals and wheel (driving.mjs).
@@ -590,6 +593,17 @@ export async function bootPreview({ libraries, hud }) {
             const [x, y] = downFor === null ? controls.direction('move') : [0, 0];
             const [touchX, touchY] = controls.direction('touch_move');
             const onWheel = (x !== 0 || y !== 0) && x === touchX && y === touchY;
+            // On her way to a car's door she walks there herself; the stick, a move or an aim stops the walk.
+            if (drive.approaching) {
+                const asked = x || y || downFor !== null || weapons.attacking || weapons.aimDirection().some(Boolean) || ['sneak', 'flit', 'booster', 'dance'].some(a => controls.justActivated(a));
+                if (!asked) {
+                    moves.sprint(false); person.updateState();
+                    if (controls.justActivated('zoom_in')) setZoom(zoom + 1);
+                    if (controls.justActivated('zoom_out')) setZoom(zoom - 1);
+                    return;
+                }
+                drive.cancel();
+            }
             if (downFor === null) {
                 if (controls.justActivated('sneak')) moves.sneak();
                 if (controls.justActivated('flit')) moves.flit(x || y ? Math.atan2(y, x) : person.entity.rotation);
@@ -615,7 +629,7 @@ export async function bootPreview({ libraries, hud }) {
             if (controls.justActivated('interact') && !busy) {
                 if (travel.exit?.available) go();
                 else if (!drive.driving && talkTo()) { /* (a conversation) */ }
-                else if (!drive.enter()) loot.search();
+                else if (!drive.approach()) loot.search();
             }
             if (controls.justActivated('zoom_in')) setZoom(zoom + 1);
             if (controls.justActivated('zoom_out')) setZoom(zoom - 1);

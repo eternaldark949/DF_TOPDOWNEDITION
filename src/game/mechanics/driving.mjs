@@ -2,9 +2,17 @@
 // engine/cars.js and TrafficVehicle.driverInput (traffic/traffic-vehicle.js). A `driving` record (`driving:drive`)
 // holds the numbers.
 //
-//   in    E (or USE) beside a car's body, within `reach`: she takes the driver's seat (mounted on the car, so she
-//         rides it and its physics carries her), out of sight until seating is drawn. A car off the street leaves
-//         the traffic for good (the street life's `release`); every car she drives handles by `handling`.
+//   in    E (or USE) beside a car's body, within `reach`: she walks to its nearer front door (`approach`, the record's
+//         `doors`) and gets in there, taking the driver's seat (mounted on the car, so she rides it and its physics
+//         carries her), out of sight until seating is drawn. A car off the street leaves the traffic for good (the
+//         street life's `release`); every car she drives handles by `handling`. `enter` puts her in at once.
+//   doors the front door that gets her driving sooner: the driver's (left), or the passenger's, where she slides across
+//         (`slide_seconds`, counted as walk before choosing); round the nose or the tail when she is on the far side,
+//         and never a door that is blocked. Any move of the stick stops the walk (`cancel`). Stuck on the way, or slower
+//         than `give_up_seconds`, she gets in anyway while still beside the car. A bike's saddle has a side each way and
+//         no slide. A car door closes behind her (`door_sound`), getting in and out.
+//   engine a parked car's engine is off (engines.mjs): getting in starts it, and the car moves once it runs (the slide
+//         and the start-up overlap). Getting out leaves it running a while.
 //   wheel the stick points where the car should go, as classic's touch stick did: its push along the car is the
 //         pedal, its angle off the nose the wheel, eased as the car's turn builds; hauled back while rolling it is
 //         the brake, straight. Keys are pedals and wheel: up the throttle, down the brake and then reverse once
@@ -24,6 +32,7 @@
 
 import { saddlePose } from './riding.mjs';
 import { seatLayout, seatAim, seatPose, inArc } from './seats.mjs';
+import { readEngine } from './engines.mjs';
 
 const number = (value, where, min = 0) => { if (!(Number.isFinite(value) && value >= min)) throw new TypeError(`${where} is a number >= ${min}`); return value; };
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -39,7 +48,8 @@ export function readDriving(record, where = 'driving') {
         camera: ['lead', 'lead_ease', 'wheel_zoom', 'zoom_span', 'zoom_floor'],
         skids: ['slide', 'brake_speed', 'handbrake_speed', 'every', 'width', 'inset', 'seconds'],
         seating: ['seats', 'front_share', 'rear_share', 'side_share', 'arc_degrees', 'knee_degrees', 'lean_rate', 'ready_lean', 'lean_out_share'],
-        crashes: ['crunch_speed', 'crunch_full', 'crunch_gap', 'shake_min', 'shake_max', 'shake_per_speed', 'hit_speed', 'damage_per_speed', 'push_share', 'grace', 'knock_speed', 'knock_seconds', 'run_over_speed', 'run_over_damage']
+        crashes: ['crunch_speed', 'crunch_full', 'crunch_gap', 'shake_min', 'shake_max', 'shake_per_speed', 'hit_speed', 'damage_per_speed', 'push_share', 'grace', 'knock_speed', 'knock_seconds', 'run_over_speed', 'run_over_damage'],
+        doors: ['walk_speed', 'door_gap', 'corner_gap', 'arrive', 'stuck_seconds', 'give_up_seconds', 'slide_seconds']
     };
     for (const [group, names] of Object.entries(fields)) {
         if (!record[group]) throw new TypeError(`${where}.${group} is missing`);
@@ -47,6 +57,8 @@ export function readDriving(record, where = 'driving') {
     }
     if (typeof record.skids.color !== 'string') throw new TypeError(`${where}.skids.color is a colour`);
     if (typeof record.crashes.sound !== 'string') throw new TypeError(`${where}.crashes.sound names a sound`);
+    if (typeof record.doors.door_sound !== 'string') throw new TypeError(`${where}.doors.door_sound names a sound`);
+    readEngine(record.engine, `${where}.engine`);
     if (record.own_car !== undefined && typeof record.own_car !== 'string') throw new TypeError(`${where}.own_car is her car's id`);
     return record;
 }
@@ -55,16 +67,18 @@ export function readDriving(record, where = 'driving') {
  * Her driving on `engine`, for the player `entity`. `agents()` is the street life of the map she is on, or null (a car
  * taken off its street is released from it); `cars` (cars.mjs) finds her own car by its id. Registers the system
  * `driving` (the camera's lead, the drive ended when a map is left) and the UI value `driving` (`{at_wheel, on_foot, use_label, prompt}`).
- * Returns `{near(), enter(car), exit(), drive(input), view(), car, own_car, driving, on}`; `on` hears `entered`
- * (`{car, taken}`), `exited` (`{car}`), `exit_blocked` (`{car}`), `crash` (`{car, with, strength, at, shake}`: a knock hard
- * enough to crunch, `shake` the camera's in logical pixels), `hit` and `knocked` (`{car, target, strength}`).
+ * `engines` (engines.mjs) starts a car's engine as she gets in and keeps it running a while after; without it every
+ * car runs. Returns `{near(), approach(car), cancel(), enter(car), exit(), drive(input), view(), car, own_car, driving,
+ * approaching, holding, on}`; `on` hears `approaching` (`{car, seat, side}`), `entered` (`{car, taken}`), `exited`
+ * (`{car}`), `exit_blocked` (`{car}`), `crash` (`{car, with, strength, at, shake}`: a knock hard enough to crunch,
+ * `shake` the camera's in logical pixels), `hit` and `knocked` (`{car, target, strength}`).
  */
-export function driving({ engine, entity, person = null, record = 'driving:drive', agents = () => null, cars = null, tune = (property, base) => base }) {
+export function driving({ engine, entity, person = null, record = 'driving:drive', agents = () => null, cars = null, engines = null, tune = (property, base) => base }) {
     const D = readDriving(engine.directory.assets.getResource(record), record), physics = engine.basement.physics;
     let saddle = null, stick = D.stick, analogSteering = false;
     const listeners = new Map();
     const emit = (event, packet) => { for (const fn of [...(listeners.get(event) ?? [])]) fn(packet); };
-    const state = { car: null, lead: [0, 0], zoom: 1, near: null, skid: null, crunch: 0, hits: new Map(), clock: 0 };
+    const state = { car: null, lead: [0, 0], zoom: 1, near: null, skid: null, crunch: 0, hits: new Map(), clock: 0, approach: null, slide: 0 };
     const S = D.seating, riders = new Map();   // (who sits in her car: {seat, lean, target, angle, previous, limited}; she is seat 0)
 
     /** A car's half length and half width, as it stands (how far its collision shape reaches along and across it, already at its scale). */
@@ -157,10 +171,92 @@ export function driving({ engine, entity, person = null, record = 'driving:drive
         return points;
     }
 
-    /** Into `car` (the nearest by default): true when she got in. */
-    function enter(car = near(), { passenger = false } = {}) {
+    // --- walking to a door ---
+    const G = D.doors;
+    /** Where the straight line from `a` to `b` (a car's local frame) crosses its body grown by her radius. */
+    function cuts([ax, ay], [bx, by], X, Y) {
+        let t0 = 0, t1 = 1; const dx = bx - ax, dy = by - ay;
+        for (const [p, q] of [[-dx, ax + X], [dx, X - ax], [-dy, ay + Y], [dy, Y - ay]]) {
+            if (Math.abs(p) < 1e-9) { if (q < 0) return false; continue; }
+            const r = q / p; if (p < 0) t0 = Math.max(t0, r); else t1 = Math.min(t1, r);
+            if (t0 > t1) return false;
+        }
+        return t1 - t0 > 1e-6;
+    }
+    const radius = () => { const s = entity.collision_shape; return s?.radius ?? 12; };
+    const clear = (car, local) => physics.isPlacementClear(entity.body, car.toWorld(local), { include_ghosts: false });
+    /** Her way round `car` to the door at local `door` on `side`: `{via, length}` (corners to pass, in its frame), or null when the way is blocked. */
+    function route(car, from, door, side) {
+        const [hl, hw] = size(car), r = radius() + 2, X = hl + r, Y = hw + r, cx = hl + G.corner_gap, cy = hw + G.corner_gap;
+        const through = points => { let n = 0; for (let i = 1; i < points.length; i++) n += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]); return n; };
+        if (!cuts(from, door, X, Y)) return { via: [], length: through([from, door]) };
+        let best = null;
+        for (const end of [1, -1]) {
+            const near = [end * cx, side * cy], far = [end * cx, -side * cy];
+            const via = from[1] * side > 0 || !cuts(from, near, X, Y) ? [near] : [far, near];
+            if (via.some(p => !clear(car, p)) || cuts(from, via[0], X, Y)) continue;
+            const length = through([from, ...via, door]);
+            if (!best || length < best.length) best = { via, length };
+        }
+        return best;
+    }
+    /** The front door that gets her driving sooner: `{seat, side, door, via, cost}`, or null when none is reachable. */
+    function pickDoor(car) {
+        const seats = seatsOf(car), [, hw] = size(car), from = car.toLocal(entity.position), saddled = !!car.get('saddle'), y = hw + G.door_gap;
+        const doors = saddled || seats.length < 2 ? [{ seat: 0, side: -1 }, ...(saddled ? [{ seat: 0, side: 1 }] : [])] : [{ seat: 0, side: -1 }, { seat: 1, side: 1 }];
+        let best = null;
+        for (const { seat, side } of doors) {
+            const door = [seats[seat].at[0], side * y]; if (!clear(car, door)) continue;
+            const way = route(car, from, door, side); if (!way) continue;
+            // (the slide across counts as walk: the passenger's door wins only when it gets her driving sooner)
+            const cost = way.length + (seat === 1 ? G.slide_seconds * G.walk_speed : 0);
+            if (!best || cost < best.cost) best = { seat, side, door, via: way.via, cost };
+        }
+        return best;
+    }
+    /** Walks her to `car`'s nearer front door (the nearest car by default) and gets her in there: true when she set off or got in. */
+    function approach(car = near()) {
+        if (state.car || state.approach || !car || car.destroyed || !car.motor) return false;
+        const pick = pickDoor(car);
+        if (!pick) return enter(car);   // (every door blocked: in at once, as before the walk)
+        const at = car.toWorld(pick.door);
+        if (!pick.via.length && Math.hypot(at[0] - entity.position[0], at[1] - entity.position[1]) <= G.arrive) return enter(car, { slide: pick.seat === 1 });
+        state.approach = { car, ...pick, t: 0, best: Infinity, still: 0 };
+        state.near = null;
+        emit('approaching', { car, seat: pick.seat, side: pick.side });
+        return true;
+    }
+    /** Stops a walk to a door (the stick moved, a scene took her); true when one was on. */
+    function cancel() {
+        if (!state.approach) return false;
+        state.approach = null; entity.motor?.cancelMovement?.(); entity.motor?.setMovement?.([0, 0]);
+        return true;
+    }
+    /** One step of the walk: toward the next corner, then the door; in at the door, or beside the car when stuck. */
+    function walk(seconds) {
+        const a = state.approach; if (!a) return;
+        const car = a.car;
+        if (state.car || car.destroyed || !car.motor || gap(car) > D.reach * 3) { cancel(); return; }
+        const her = entity.position, far = p => { const w = car.toWorld(p); return Math.hypot(w[0] - her[0], w[1] - her[1]); };
+        while (a.via.length && far(a.via[0]) <= G.arrive + 4) { a.via.shift(); a.best = Infinity; }
+        const target = a.via[0] ?? a.door, distance = far(target);
+        a.t += seconds;
+        if (distance < a.best - 1) { a.best = distance; a.still = 0; } else a.still += seconds;
+        const there = !a.via.length && distance <= G.arrive;
+        if (there || a.still > G.stuck_seconds || a.t > G.give_up_seconds) {
+            const beside = gap(car) <= D.reach;
+            cancel();
+            if (there || beside) enter(car, { slide: a.seat === 1 });
+            return;
+        }
+        entity.motor?.moveTo(car.toWorld(target), { speed: G.walk_speed, direct: true, arrival_distance: 1, face_movement: true, ...(person?.turn_speed ? { turn_speed: person.turn_speed } : {}) });
+    }
+
+    /** Into `car` (the nearest by default): true when she got in. `slide`: in by the passenger's door, across to the wheel. */
+    function enter(car = near(), { passenger = false, slide = false } = {}) {
         if (state.car || !car || car.destroyed || !car.motor) return false;
         if (passenger && seatsOf(car).length < 2) return false;
+        if (state.approach) cancel();
         stick = { ...D.stick, ...car.get('stick') };
         analogSteering = false;
         const taken = !!agents()?.release(car);
@@ -174,10 +270,15 @@ export function driving({ engine, entity, person = null, record = 'driving:drive
         sit(car, entity, passenger ? 1 : 0);
         car.set('driver', passenger ? 'service' : 'player');
         state.car = car; state.near = null; state.skid = null;
+        state.slide = slide && !passenger && !car.get('saddle') && seatsOf(car).length > 1 ? G.slide_seconds : 0;
+        if (!car.get('saddle')) engine.audio?.playSound(G.door_sound, { at: car.position });
+        if (!passenger) engines?.start(car);
         emit('entered', { car, taken });
         if (person && car.get('riding')) saddle = saddlePose(person, car);
         return true;
     }
+    /** Whether the car waits on her: still sliding across, or its engine still starting. */
+    const holding = () => !!state.car && (state.slide > 0 || (!!engines && state.car.get('driver') === 'player' && !engines.running(state.car)));
     /** Out of the car beside it: true when she got out (false while every side is blocked). */
     function exit({ force = false } = {}) {
         const car = state.car; if (!car) return false;
@@ -189,7 +290,9 @@ export function driving({ engine, entity, person = null, record = 'driving:drive
         // nobody at the wheel: it rolls on and comes to a stop where it is
         car.motor.realignSteering(); car.motor.accelerateVehicle(0); car.motor.setHandbrake(0); car.motor.brakeVehicle(.25);
         car.set('driver', null);
-        state.car = null; state.skid = null;
+        state.car = null; state.skid = null; state.slide = 0;
+        if (!car.get('saddle')) engine.audio?.playSound(G.door_sound, { at: car.position });
+        engines?.leave(car);
         emit('exited', { car });
         return true;
     }
@@ -200,6 +303,8 @@ export function driving({ engine, entity, person = null, record = 'driving:drive
      */
     function drive({ move = [0, 0], analog = false, handbrake = false } = {}) {
         const car = state.car; if (!car) return;
+        // (sliding across or the engine still starting: the car does not move for her yet)
+        if (holding()) { car.motor.accelerateVehicle(0); car.motor.brakeVehicle(0); car.motor.setHandbrake(0); return; }
         const S = stick, motor = car.motor, speed = motor.getSpeed(), rolling = speed > S.reverse_below, [ix, iy] = move;
         let gas = 0, turn = 0;
         if (analog) {
@@ -307,17 +412,20 @@ export function driving({ engine, entity, person = null, record = 'driving:drive
     engine.registerSystem('driving', {
         attach(context) { context.defer(physics.on('contactBegin', contact)); },
         levelLeaving() {
+            cancel();
             if (state.car && !exit({ force: true })) { saddle?.stop(); saddle = null; for (const person of riders.keys()) show(person, true); riders.clear(); state.car = null; }
-            state.lead = [0, 0]; state.zoom = 1;
+            state.lead = [0, 0]; state.zoom = 1; state.slide = 0;
         },
+        beforePhysics(context, seconds) { walk(seconds); },
         afterPhysics(context, seconds) {
+            if (state.slide > 0) state.slide = Math.max(0, state.slide - seconds);
             state.clock += seconds; skids(seconds); poseRiders(seconds); saddle?.step(seconds);
             for (const [who, t] of state.hits) if (state.clock - t > 2 || who.destroyed) state.hits.delete(who);
             const car = state.car, C = D.camera, k = 1 - Math.exp(-seconds / Math.max(1e-3, C.lead_ease));
             const v = car ? car.linear_velocity : [0, 0], speed = car ? Math.abs(car.motor.getSpeed()) : 0;
             state.lead = state.lead.map((value, i) => value + (v[i] * C.lead - value) * k);
             state.zoom += ((car ? C.wheel_zoom * Math.max(C.zoom_floor, 1 - C.zoom_span * speed / D.handling.max_speed) : 1) - state.zoom) * k;
-            if (!car) state.near = near();
+            if (!car) state.near = state.approach ? null : near();
         }
     });
     engine.ui?.provide('driving', () => ({ at_wheel: !!state.car, on_foot: !state.car, use_label: state.car ? 'EXIT' : 'USE',
@@ -325,7 +433,11 @@ export function driving({ engine, entity, person = null, record = 'driving:drive
 
     const her = () => riders.get(entity);
     return {
-        near, enter, exit, drive, view, board, alight,
+        near, approach, cancel, enter, exit, drive, view, board, alight,
+        /** Walking to a car's door. */
+        get approaching() { return !!state.approach; },
+        /** At the wheel but not driving yet: sliding across, or the engine starting. */
+        get holding() { return holding(); },
         /**
          * Her aim at the wheel: a stick or keys' `direction` [x, y] (zero to sit back). She leans out of her window to
          * shoot; the answer is the direction she can shoot along, held inside her side's arc ([0, 0] while she sits).
