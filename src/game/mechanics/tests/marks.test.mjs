@@ -49,3 +49,21 @@ test('a round into a wall leaves a pock at its foot, and a puff of dust', async 
     run(90); assert.equal(dust().count, 0);
     engine.dispose();
 });
+
+test('hurt under half her health she leaves a trail of her blood as she moves, thicker under a fifth, and a drop now and then standing', async () => {
+    const registry = createEngineRegistry({ libraries: ['combat', 'weapons', 'time'].map(read) });
+    const engine = new gameEngine({ asset_library: registry, time: registry.getResource('time:city_clock'), schedule_frame: null, ui: false });
+    engine.registerLevel('arena', class extends gameLevel {}); await engine.loadLevel('arena'); engine.start();
+    const her = engine.createEntity({ kind: 'character', position: [0, 0], data: { health: 100, max_health: 100, blood: 'wine' } });
+    combatMarks({ engine, random: () => .5, bleeder: () => her });
+    const walk = (units, steps = 60) => { for (let i = 0; i < steps; i++) { engine.basement.physics.updateBody(her, { position: [her.position[0] + units / steps, 0] }); engine.updateState(); } };
+    walk(140); assert.equal(engine.decals.count, 0, 'unhurt: no trail');
+    her.set('health', 40); walk(140); const half = engine.decals.count;
+    assert.ok(half >= 9 && half <= 10, `one drop every 14 units (${half})`);
+    her.set('health', 15); walk(140); assert.ok(engine.decals.count - half >= 18, `thicker badly hurt (${engine.decals.count - half})`);
+    const was = engine.decals.count; for (let i = 0; i < 180; i++) engine.updateState();
+    assert.ok(engine.decals.count - was >= 2 && engine.decals.count - was <= 3, `standing, a drop a second (${engine.decals.count - was})`);
+    const [drop] = engine.basement.elements.getEntities().filter(e => e.get('components')?.[0]?.name === 'mark');
+    assert.ok(fills(drop).every(f => f.startsWith('rgba(70, 10, 26')), 'her own wine');
+    engine.dispose();
+});

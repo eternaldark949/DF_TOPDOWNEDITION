@@ -4,6 +4,9 @@
 // at its foot where it struck, chips scattered out from it, and kicks up a puff of dust (classic's createImpactDust:
 // charcoal motes thrown back out of the wall, drifting and fading in about a second), the record's `dust` particle
 // system. Every mark is an engine decal and fades as classic's did. Classic left no holes; they are new.
+// Hurt, she bleeds a trail (classic's update.js "blood trail"): under `trail.below` of her health a drop of her own
+// blood every `every` units she moves (and one every `still_every` s standing), under `badly` every `badly_every`
+// (`badly_still_every` s); the drops last `seconds`.
 
 const rgba = (rgb, a) => `rgba(${rgb}, ${+a.toFixed(3)})`;
 const between = (random, [a, b]) => a + random() * (b - a);
@@ -14,12 +17,13 @@ export function readMarks(record, where = 'combat_marks') {
     if (!record.blood?.red) throw new TypeError(`${where}.blood needs a red kind`);
     for (const [name, kind] of Object.entries(record.blood)) for (const field of ['drop', 'decal']) if (!/^\d+, \d+, \d+$/.test(kind[field] ?? '')) throw new TypeError(`${where}.blood.${name}.${field} is "r, g, b"`);
     for (const group of ['splash', 'drip', 'hole']) if (!record[group]) throw new TypeError(`${where}.${group} is missing`);
+    if (record.trail !== undefined) for (const name of ['below', 'badly', 'every', 'badly_every', 'still_every', 'badly_still_every', 'seconds']) if (!(record.trail[name] > 0)) throw new TypeError(`${where}.trail.${name} is a number above 0`);
     if (record.dust !== undefined && !(typeof record.dust?.system === 'string' && Number.isInteger(record.dust.count) && record.dust.count >= 0)) throw new TypeError(`${where}.dust is {system, count}`);
     return record;
 }
 
-/** Leaves the marks of every hit on `engine` (through `engine.decals`), from the `marks` record. Returns `{stop}`. */
-export function combatMarks({ engine, marks = 'combat:marks', random = Math.random }) {
+/** Leaves the marks of every hit on `engine` (through `engine.decals`), from the `marks` record, and `bleeder()`'s trail (her entity, or null). Returns `{stop}`. */
+export function combatMarks({ engine, marks = 'combat:marks', random = Math.random, bleeder = () => null }) {
     const m = readMarks(engine.directory.assets.getResource(marks), marks), physics = engine.basement.physics, decals = engine.decals;
     const life = { seconds: m.seconds, fade_start: m.fade_start };
     const bloodOf = target => { const name = target.get('blood') ?? 'red'; return name === 'none' ? null : m.blood[name] ?? m.blood.red; };
@@ -75,7 +79,21 @@ export function combatMarks({ engine, marks = 'combat:marks', random = Math.rand
             hole(event);
         })
     ];
+    // her trail: drops by the distance she moves, and now and then as she stands
+    const trail = { from: null, walked: 0, still: 0 };
+    function bleed(seconds) {
+        const T = m.trail, her = bleeder?.(); if (!T || !her || her.destroyed || her.get('dead')) { trail.from = null; return; }
+        const hp = her.get('health'), max = her.get('max_health');
+        const at = [...her.position], moved = trail.from ? Math.hypot(at[0] - trail.from[0], at[1] - trail.from[1]) : 0; trail.from = at;
+        if (!(hp > 0 && max > 0) || hp >= max * T.below || moved > 200) { trail.walked = 0; trail.still = 0; return; }   // (a jump: a door, a map)
+        const badly = hp < max * T.badly, every = badly ? T.badly_every : T.every, still = badly ? T.badly_still_every : T.still_every;
+        trail.walked += moved; trail.still = moved > .5 ? 0 : trail.still + seconds;
+        if (trail.walked < every && trail.still < still) return;
+        trail.walked = 0; trail.still = 0;
+        const B = bloodOf(her); if (!B) return;
+        decals.add({ position: [at[0] + (random() - .5) * 6, at[1] + (random() - .5) * 6], steps: [spot(0, 0, between(random, T.size), rgba(B.decal, .45 + random() * .4))], seconds: T.seconds, fade_start: m.fade_start });
+    }
     // (the dust's particle system goes with the map it was made on)
-    engine.registerSystem('combat_marks_dust', { levelLeaving() { if (dust !== null) physics.removeParticleSystem(dust); dust = null; } });
+    engine.registerSystem('combat_marks_dust', { afterPhysics(_context, seconds) { bleed(seconds); }, levelLeaving() { trail.from = null; if (dust !== null) physics.removeParticleSystem(dust); dust = null; } });
     return { stop() { for (const stop of stops) stop(); if (dust !== null) physics.removeParticleSystem(dust); dust = null; } };
 }

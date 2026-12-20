@@ -15,6 +15,7 @@
    },
    "splash": {"distance": [6, 12], "size": [2.5, 4], "per_damage": 0.1, "droplets": [2, 4], "spread": 0.6, "splatter_chance": 0.4},
    "drip": {"spread": 8, "size": [1.6, 3]},
+   "trail": {"below": 0.5, "badly": 0.2, "every": 14, "badly_every": 6, "still_every": 3, "badly_still_every": 1, "size": [1.8, 3], "seconds": 12},
    "hole": {"radius": 1.8, "color": "14, 10, 16", "rim": "200, 190, 200", "debris": 4, "debris_spread": 8, "debris_color": "60, 54, 64", "seconds": 20},
    "dust": {"system": "combat:impact_dust", "count": 16}
   },

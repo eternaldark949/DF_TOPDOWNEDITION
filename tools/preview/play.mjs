@@ -356,7 +356,7 @@ export async function bootPreview({ libraries, hud }) {
     // Who fights back (enemies.mjs): G brings a ganger in, N a drone (lancer, grappler, seer in turn), M the Sanctum's three wardens, K a hunter (then an alpha, the Demoness and Lilitu's duel), `?enemies=N` brings N on every map. She is on her own team;
     // down, she gets up again at full health a moment later and the fight is cleared.
     person.entity.set('team', 'player'); person.entity.set('blood', 'wine');   // (Stella's own: deep wine)
-    combatMarks({ engine });
+    combatMarks({ engine, bleeder: () => person.entity });   // (hurt, she leaves a trail of her blood)
     // Boss hazards (hazards.mjs): J lays the next one round her, to try them; their smoke hides her from the enemies.
     const hazards = hazardField({ engine });
     engine.registerSystem('impact_feedback', {
