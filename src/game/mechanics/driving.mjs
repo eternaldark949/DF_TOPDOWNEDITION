@@ -22,6 +22,7 @@
 //         seats.mjs), turned the way she aims inside her side's arc, and shoots once she is far enough out. The crew
 //         take the other seats (`board`) and lean out the same way (`aimCrew`); they get out with her.
 
+import { saddlePose } from './riding.mjs';
 import { seatLayout, seatAim, seatPose, inArc } from './seats.mjs';
 
 const number = (value, where, min = 0) => { if (!(Number.isFinite(value) && value >= min)) throw new TypeError(`${where} is a number >= ${min}`); return value; };
@@ -34,7 +35,7 @@ export function readDriving(record, where = 'driving') {
     number(record.reach, `${where}.reach`); number(record.exit_gap, `${where}.exit_gap`);
     const fields = {
         handling: ['max_speed', 'reverse_speed', 'acceleration', 'braking', 'max_steering', 'steering_rate', 'lateral_grip', 'drag', 'wheel_base_share', 'grip_lock'],
-        stick: ['light_lock', 'full_lock_push', 'yaw_damp', 'haul_back', 'reverse_below', 'reverse_lock'],
+        stick: ['center_gain', 'turn_rate', 'return_rate', 'fast_return_rate', 'light_lock', 'full_lock_push', 'yaw_damp', 'haul_back', 'reverse_below', 'reverse_lock'],
         camera: ['lead', 'lead_ease', 'wheel_zoom', 'zoom_span', 'zoom_floor'],
         skids: ['slide', 'brake_speed', 'handbrake_speed', 'every', 'width', 'inset', 'seconds'],
         seating: ['seats', 'front_share', 'rear_share', 'side_share', 'arc_degrees', 'knee_degrees', 'lean_rate', 'ready_lean', 'lean_out_share'],
@@ -58,8 +59,9 @@ export function readDriving(record, where = 'driving') {
  * (`{car, taken}`), `exited` (`{car}`), `exit_blocked` (`{car}`), `crash` (`{car, with, strength, at, shake}`: a knock hard
  * enough to crunch, `shake` the camera's in logical pixels), `hit` and `knocked` (`{car, target, strength}`).
  */
-export function driving({ engine, entity, record = 'driving:drive', agents = () => null, cars = null, tune = (property, base) => base }) {
+export function driving({ engine, entity, person = null, record = 'driving:drive', agents = () => null, cars = null, tune = (property, base) => base }) {
     const D = readDriving(engine.directory.assets.getResource(record), record), physics = engine.basement.physics;
+    let saddle = null, stick = D.stick, analogSteering = false;
     const listeners = new Map();
     const emit = (event, packet) => { for (const fn of [...(listeners.get(event) ?? [])]) fn(packet); };
     const state = { car: null, lead: [0, 0], zoom: 1, near: null, skid: null, crunch: 0, hits: new Map(), clock: 0 };
@@ -99,14 +101,14 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
     /** Sits `person` in `car`'s seat `index`, out of sight. */
     function sit(car, person, index) {
         const seat = seatsOf(car)[index];
-        car.attach(person, { at: seatPose(seat, size(car), car.rotation, null, 0, S).at });
+        car.attach(person, { at: car.get('saddle') ?? seatPose(seat, size(car), car.rotation, null, 0, S).at });
         person.motor?.setMovement?.([0, 0]);
-        show(person, false);
+        if (!car.get('saddle')) show(person, false);
         riders.set(person, { index, lean: 0, target: 0, angle: null, previous: null, limited: false });
     }
     /** Lays each rider where their lean puts them: sat out of sight, or out of the window, turned the way they aim. */
     function poseRiders(seconds) {
-        const car = state.car; if (!car || !riders.size) return;
+        const car = state.car; if (!car || !riders.size || car.get('saddle')) return;
         const seats = seatsOf(car), half = size(car), k = 1 - Math.exp(-S.lean_rate * seconds);
         for (const [person, r] of riders) {
             if (person.destroyed) { riders.delete(person); continue; }
@@ -158,8 +160,11 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
     /** Into `car` (the nearest by default): true when she got in. */
     function enter(car = near(), { passenger = false } = {}) {
         if (state.car || !car || car.destroyed || !car.motor) return false;
+        if (passenger && seatsOf(car).length < 2) return false;
+        stick = { ...D.stick, ...car.get('stick') };
+        analogSteering = false;
         const taken = !!agents()?.release(car);
-        const [hl] = size(car), H = D.handling;
+        const [hl] = size(car), H = { ...D.handling, ...car.get('handling') };
         const { wheel_base_share, ...motor } = H;
         // (her augments can tune the car she gets into: `car_top_speed` and `car_acceleration` scale its handling)
         car.motor.assembleVehicle({ ...motor, max_speed: tune('car_top_speed', motor.max_speed), acceleration: tune('car_acceleration', motor.acceleration), wheel_base: 2 * hl * wheel_base_share });
@@ -170,13 +175,15 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
         car.set('driver', passenger ? 'service' : 'player');
         state.car = car; state.near = null; state.skid = null;
         emit('entered', { car, taken });
+        if (person && car.get('riding')) saddle = saddlePose(person, car);
         return true;
     }
     /** Out of the car beside it: true when she got out (false while every side is blocked). */
     function exit({ force = false } = {}) {
         const car = state.car; if (!car) return false;
         if (!car.detach(entity, { exit_points: doors(car, seatsOf(car)[riders.get(entity).index], force), inherit_velocity: false })) { emit('exit_blocked', { car }); return false; }
-        riders.delete(entity); show(entity, true);
+        saddle?.stop(); saddle = null;
+        riders.delete(entity); if (!car.get('saddle')) show(entity, true);
         // her crew get out with her (a crew member boxed in stays put until the next try)
         for (const person of [...riders.keys()]) alight(person, { force });
         // nobody at the wheel: it rolls on and comes to a stop where it is
@@ -193,20 +200,25 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
      */
     function drive({ move = [0, 0], analog = false, handbrake = false } = {}) {
         const car = state.car; if (!car) return;
-        const S = D.stick, motor = car.motor, speed = motor.getSpeed(), rolling = speed > S.reverse_below, [ix, iy] = move;
+        const S = stick, motor = car.motor, speed = motor.getSpeed(), rolling = speed > S.reverse_below, [ix, iy] = move;
         let gas = 0, turn = 0;
         if (analog) {
             const a = car.rotation, push = Math.hypot(ix, iy);
             gas = ix * Math.cos(a) + iy * Math.sin(a);
-            if (push > .1) {
+            if (push > 0) {
                 // Backing up, the stick points where the tail should go and the wheel works the other way round. (Classic
                 // steered the nose at it: a stick behind the car sat by the ±180° seam, and the wheel flicked lock to
                 // lock as it crossed, a reversing car fishtailing across the street.)
                 const back = gas < 0 && !rolling, off = wrap(Math.atan2(iy, ix) - a - (back ? Math.PI : 0));
                 if (!(rolling && Math.abs(off) > S.haul_back)) {   // (hauled back while rolling: the brake, not a spin)
-                    const lock = S.light_lock + (1 - S.light_lock) * Math.min(1, push / S.full_lock_push);
-                    turn = clamp((back ? -1 : 1) * (clamp(off * 2, -1, 1) * lock - (car.angular_velocity ?? 0) * S.yaw_damp), -1, 1);
-                    if (Math.abs(turn) < .1 && Math.abs(off) < .05) turn = 0;
+                    // Controls already removed the radial dead zone. Classic's curve softens
+                    // light pushes. Fade in the initial lock so leaving the dead zone cannot jerk the wheel.
+                    const reach = .3 * push + .7 * push ** 2.2;
+                    const lock = S.light_lock * Math.min(1, push / .15) + (1 - S.light_lock) * Math.min(1, reach / S.full_lock_push);
+                    const error = clamp(off * 2, -1, 1);
+                    const request = error * (S.center_gain + (1 - S.center_gain) * Math.abs(error));
+                    const damped = request * lock - (car.angular_velocity ?? 0) * S.yaw_damp;
+                    turn = Math.abs(damped) < .1 && Math.abs(off) < .05 ? 0 : clamp(back ? -damped : damped, -1, 1);
                 }
             }
         } else {
@@ -218,7 +230,17 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
         else if (gas < 0 && rolling) { motor.accelerateVehicle(0); motor.brakeVehicle(Math.min(1, -gas)); }
         else if (gas < 0) { motor.brakeVehicle(0); motor.reverseVehicle(Math.min(1, -gas)); }
         else { motor.accelerateVehicle(0); motor.brakeVehicle(0); }
-        motor.steerVehicle(speed < 0 ? turn * S.reverse_lock : turn);   // (backing up, classic's wheel turned 0.6 as far)
+        if (speed < 0) turn *= S.reverse_lock;
+        // A released keyboard also reports a zero vector. Only ease out a stick turn.
+        if (!analog || ix || iy) analogSteering = analog;
+        if (analogSteering) {
+            // Start at the physical wheel, so taking over from AutoDrive never replays old stick input.
+            const wheel = motor.lock > 0 ? clamp(motor.steering / motor.lock, -1, 1) : 0;
+            const unwind = S.return_rate + (S.fast_return_rate - S.return_rate) * Math.min(1, Math.abs(speed) / D.handling.max_speed);
+            const rate = turn * wheel < 0 ? S.turn_rate * 1.6 : Math.abs(turn) > Math.abs(wheel) ? S.turn_rate : unwind;
+            if (Math.abs(turn - wheel) > .006) turn = wheel + (turn - wheel) * (1 - Math.exp(-rate * physics.config.fixed_step));
+        }
+        motor.steerVehicle(turn);
         motor.setHandbrake(handbrake ? 1 : 0);
     }
 
@@ -233,13 +255,14 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
         const level = Math.max(slide > K.slide ? Math.min(1, (slide - K.slide) / K.slide + .4) : 0,
             inputs.handbrake > 0 && speed > K.handbrake_speed ? .8 : 0, inputs.brake > .8 && speed > K.brake_speed ? .7 : 0);
         if (!level) { state.skid = null; return; }
-        const [hl, hw] = size(car), x = -hl * D.handling.wheel_base_share, y = hw - K.inset;
+        const [hl, hw] = size(car), x = -hl * (car.get('handling')?.wheel_base_share ?? D.handling.wheel_base_share);
+        const y = car.get('single_track') ? 0 : hw - K.inset;
         const wheels = [car.toWorld([x, -y]), car.toWorld([x, y])];
         if (!state.skid) { state.skid = { wheels, t: 0 }; return; }
         if ((state.skid.t += seconds) < K.every) return;
         const from = state.skid.wheels, mid = [(from[0][0] + wheels[1][0]) / 2, (from[0][1] + wheels[1][1]) / 2];
         const line = (a, b) => ({ shape: 'line', points: [[a[0] - mid[0], a[1] - mid[1]], [b[0] - mid[0], b[1] - mid[1]]], stroke: K.color, line_width: K.width, alpha: level });
-        engine.decals?.add({ position: mid, steps: [line(from[0], wheels[0]), line(from[1], wheels[1])], seconds: K.seconds });
+        engine.decals?.add({ position: mid, steps: y ? [line(from[0], wheels[0]), line(from[1], wheels[1])] : [line(from[0], wheels[0])], seconds: K.seconds });
         state.skid = { wheels, t: 0 };
     }
     /** A contact that began this step: her car meeting something, or a car meeting her on foot. */
@@ -284,11 +307,11 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
     engine.registerSystem('driving', {
         attach(context) { context.defer(physics.on('contactBegin', contact)); },
         levelLeaving() {
-            if (state.car && !exit({ force: true })) { for (const person of riders.keys()) show(person, true); riders.clear(); state.car = null; }
+            if (state.car && !exit({ force: true })) { saddle?.stop(); saddle = null; for (const person of riders.keys()) show(person, true); riders.clear(); state.car = null; }
             state.lead = [0, 0]; state.zoom = 1;
         },
         afterPhysics(context, seconds) {
-            state.clock += seconds; skids(seconds); poseRiders(seconds);
+            state.clock += seconds; skids(seconds); poseRiders(seconds); saddle?.step(seconds);
             for (const [who, t] of state.hits) if (state.clock - t > 2 || who.destroyed) state.hits.delete(who);
             const car = state.car, C = D.camera, k = 1 - Math.exp(-seconds / Math.max(1e-3, C.lead_ease));
             const v = car ? car.linear_velocity : [0, 0], speed = car ? Math.abs(car.motor.getSpeed()) : 0;
@@ -309,6 +332,7 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
          */
         aimFrom(direction) {
             if (!state.car) return direction;
+            if (state.car.get('saddle')) return [0, 0];
             const aiming = Math.hypot(direction[0], direction[1]) > 1e-6;
             const { angle } = lean(entity, aiming ? Math.atan2(direction[1], direction[0]) : null, { soft: true });
             return aiming ? [Math.cos(angle), Math.sin(angle)] : [0, 0];
@@ -316,7 +340,7 @@ export function driving({ engine, entity, record = 'driving:drive', agents = () 
         /** A crew member's aim from their seat: world `angle` or null to sit back; `{ready, angle, limited}`. */
         aimCrew(person, angle) { return person === entity ? { ready: false, angle, limited: false } : lean(person, angle); },
         /** Whether world `angle` is inside the arc of `person`'s seat. */
-        canShoot(person, angle) { const r = riders.get(person); return !!(r && state.car && inArc(seatsOf(state.car)[r.index], state.car.rotation, angle, S)); },
+        canShoot(person, angle) { const r = riders.get(person); return !!(r && state.car && !state.car.get('saddle') && inArc(seatsOf(state.car)[r.index], state.car.rotation, angle, S)); },
         /** Who sits in her car besides her. */
         get crew() { return [...riders.keys()].filter(person => person !== entity); },
         /** At the wheel, leaning out (or on the way out or back in). */
