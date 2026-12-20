@@ -62,8 +62,31 @@ test('hurt under half her health she leaves a trail of her blood as she moves, t
     assert.ok(half >= 9 && half <= 10, `one drop every 14 units (${half})`);
     her.set('health', 15); walk(140); assert.ok(engine.decals.count - half >= 18, `thicker badly hurt (${engine.decals.count - half})`);
     const was = engine.decals.count; for (let i = 0; i < 180; i++) engine.updateState();
-    assert.ok(engine.decals.count - was >= 2 && engine.decals.count - was <= 3, `standing, a drop a second (${engine.decals.count - was})`);
+    assert.ok(engine.decals.count - was >= 2 && engine.decals.count - was <= 4, `standing, a drop a second (and the last of the walk, looked at every tenth of a second) (${engine.decals.count - was})`);
     const [drop] = engine.basement.elements.getEntities().filter(e => e.get('components')?.[0]?.name === 'mark');
     assert.ok(fills(drop).every(f => f.startsWith('rgba(70, 10, 26')), 'her own wine');
+    engine.dispose();
+});
+
+test('every hurt humanoid in view drips its own blood, spaced along the way it runs; a body with no rig (a drone) drips nothing', async () => {
+    const { readdirSync } = await import('node:fs');
+    const { makePerson } = await import('../person.mjs');
+    const libraries = readdirSync(new URL('../../data/libraries/', import.meta.url)).filter(f => f.endsWith('.json')).map(f => read(f.replace('.json', '')));
+    const registry = createEngineRegistry({ libraries });
+    const engine = new gameEngine({ asset_library: registry, time: registry.getResource('time:city_clock'), schedule_frame: null, ui: false });
+    engine.registerLevel('arena', class extends gameLevel {}); await engine.loadLevel('arena'); engine.start();
+    combatMarks({ engine, random: () => .5 });
+    const ganger = makePerson(engine, { at: [0, 0] }).entity;
+    for (const [k, v] of Object.entries({ health: 6, max_health: 40, blood: 'red' })) ganger.set(k, v);
+    const drone = engine.createEntity({ kind: 'character', position: [0, 80], data: { health: 5, max_health: 110, blood: 'oil' } });
+    engine.basement.camera.setView?.({ position: [0, 0] });
+    const drops = () => engine.basement.elements.getEntities().filter(e => e.get('components')?.[0]?.name === 'mark');
+    for (let i = 0; i < 60; i++) { engine.basement.physics.updateBody(ganger, { position: [ganger.position[0] + 3, 0] }); engine.basement.physics.updateBody(drone, { position: [drone.position[0] + 3, 80] }); engine.updateState(); }
+    const mine = drops();
+    assert.ok(mine.length >= 25, `badly hurt, a drop every 6 of the 180 run (${mine.length})`);
+    assert.ok(mine.every(d => Math.abs(d.position[1]) < 4), 'all along the ganger, none from the drone');
+    assert.ok(mine.every(d => d.get('components')[0].layers[0].steps.every(s => s.fill.startsWith('rgba(110, 6, 8'))), 'its own red');
+    const xs = mine.map(d => d.position[0]).sort((a, b) => a - b);
+    assert.ok(xs.slice(1).every((x, i) => x - xs[i] < 12), 'spaced along the way, not heaped');
     engine.dispose();
 });
