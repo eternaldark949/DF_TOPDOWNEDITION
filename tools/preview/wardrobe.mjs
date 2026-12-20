@@ -10,8 +10,10 @@ const COLOUR = /^(#|rgb|hsl)/;
 
 export function previewWardrobe({ registry, ui, person, own_look, saves = null, shop = 'Neural Systems' }) {
     const catalog = registry.getResource('cosmetics:catalog').items, garments = new Set(registry.listResources({ kind: 'garment' }));
-    const ready = item => !!item.look || !!item.wear?.length && item.wear.every(({ garment }) => garments.has(garment));
+    const ready = item => item.held?.object === 'glass' || !!item.look || !!item.wear?.length && item.wear.every(({ garment }) => garments.has(garment));
     const tabs = registry.listResources({ kind: 'cosmetic_tabs' }).flatMap(id => registry.getResource(id).tabs);
+    const pours = tabs.find(tab => tab.category === 'accessory')?.pours ?? {};
+    let pour = 'champagne';
     const pieces = new Map(tabs.map(tab => [tab.category, Object.entries(catalog).filter(([, item]) => item.category === tab.category && ready(item)).map(([id]) => id)]));
     const shown = tabs.filter(tab => pieces.get(tab.category).length);
     const tabOf = new Map(tabs.map(tab => [tab.category, tab]));
@@ -38,6 +40,11 @@ export function previewWardrobe({ registry, ui, person, own_look, saves = null, 
         const tab = tabOf.get(category) ?? shown[0]; if (!tab) return;
         const cards = (tab.none ? [{ id: '', category: tab.category, name: tab.none, swatch: 'transparent', on: false }] : [])
             .concat(mine(tab.category).map(id => ({ id, category: tab.category, name: catalog[id].name, swatch: swatch(catalog[id]), on: false })));
+        if (tab.pours) {
+            for (const card of cards) if (card.id) card.swatch = '#bfe8ff';
+            for (const [id, drink] of Object.entries(pours))
+                cards.push({ id, category: 'pour', name: drink.name, swatch: drink.liquid, on: false });
+        }
         ui.setValue('wardrobe.cards', cards);
         ui.setValue('wardrobe.note', mine(tab.category).length ? tab.note ?? '' : `None owned yet. Find ${tab.label.toLowerCase()} at ${shop}.`);
         if (ui.getValue('wardrobe.tab') !== tab.category) ui.setValue('wardrobe.tab', tab.category);
@@ -46,7 +53,7 @@ export function previewWardrobe({ registry, ui, person, own_look, saves = null, 
     function mark() {
         const tab = ui.getValue('wardrobe.tab');
         for (const entry of tabEntries) { entry.on = entry.category === tab; entry.worn = worn.get(entry.category).length > 0; }
-        for (const card of ui.getValue('wardrobe.cards') ?? []) card.on = card.id ? worn.get(card.category).includes(card.id) : !worn.get(card.category).length;
+        for (const card of ui.getValue('wardrobe.cards') ?? []) card.on = card.category === 'pour' ? card.id === pour && worn.get('accessory').length > 0 : card.id ? worn.get(card.category).includes(card.id) : !worn.get(card.category).length;
         ui.setValue('wardrobe.look', shown.flatMap(tab => worn.get(tab.category).map(id => catalog[id].name)).join(' · ') || 'Her own look');
         // The settings' pickers read one piece per tab: wardrobe.<category>, 'none' for nothing.
         for (const tab of tabs) if (!tab.many) { const v = worn.get(tab.category)[0] ?? 'none'; if (ui.getValue('wardrobe.' + tab.category) !== v) ui.setValue('wardrobe.' + tab.category, v); }
@@ -97,18 +104,23 @@ export function previewWardrobe({ registry, ui, person, own_look, saves = null, 
     saves?.section('player.wardrobe', {
         version: 2,
         migrations: { 1: worn_then => ({ owned: [...starting(), ...Object.values(worn_then ?? {}).flat()], worn: worn_then }) },   // before buying, all she wore was hers
-        capture: () => ({ owned: [...owned], worn: Object.fromEntries([...worn].map(([category, list]) => [category, [...list]])) }),
+        capture: () => ({ pour, owned: [...owned], worn: Object.fromEntries([...worn].map(([category, list]) => [category, [...list]])) }),
         check: data => {
             if (!data || !ids(data.owned) || !data.worn || typeof data.worn !== 'object' || Array.isArray(data.worn) || !Object.values(data.worn).every(ids))
                 throw new TypeError('player.wardrobe: is {owned: [catalog ids], worn: {category: [catalog ids]}}');
         },
-        restore: data => { owned.clear(); for (const id of [...starting(), ...data.owned]) if (catalog[id]) owned.add(id); dressIn(data.worn); openTab(ui.getValue('wardrobe.tab')); },
-        reset: () => { owned.clear(); for (const id of starting()) owned.add(id); dressIn({}); openTab(ui.getValue('wardrobe.tab')); }
+        restore: data => { pour = Object.hasOwn(pours, data.pour) ? data.pour : 'champagne'; owned.clear(); for (const id of [...starting(), ...data.owned]) if (catalog[id]) owned.add(id); dressIn(data.worn); openTab(ui.getValue('wardrobe.tab')); },
+        reset: () => { pour = 'champagne'; owned.clear(); for (const id of starting()) owned.add(id); dressIn({}); openTab(ui.getValue('wardrobe.tab')); }
     });
 
     ui.setValue('wardrobe', { available: true, tabs: tabEntries, cards: [], note: '', look: '', sequenced: false, tab: shown[0]?.category ?? '' });
     openTab(shown[0]?.category);
-    ui.on('wardrobe_wear', ({ data }) => { if (!data.id || owned.has(data.id)) wear(data.category, data.id); });   // NEU.ME wears only what she owns
+    ui.on('wardrobe_wear', ({ data }) => {
+        if (data.category === 'pour' && Object.hasOwn(pours, data.id)) {
+            pour = data.id;
+            wear('accessory', worn.get('accessory')[0] ?? 'acc_glass');
+        } else if (!data.id || owned.has(data.id)) wear(data.category, data.id);
+    });   // NEU.ME wears only what she owns
     ui.on('set', ({ path, value }) => {
         if (path === 'wardrobe.tab' && !(ui.getValue('wardrobe.cards') ?? []).some(card => card.category === value)) openTab(value);
         // A settings picker: one piece of a one-piece tab.
@@ -117,6 +129,8 @@ export function previewWardrobe({ registry, ui, person, own_look, saves = null, 
     });
 
     return {
+        get drink() { return worn.get('accessory')?.length ? pours[pour] : null; },
+        get mirrored() { return worn.get('accessory')?.[0] === 'acc_mirror_glass'; },
         /** The settings picker's choices for a one-piece tab: its none, then each ready piece. */
         choices(category) { const tab = tabOf.get(category); return [{ value: 'none', text: tab?.none ?? 'None' }, ...(pieces.get(category) ?? []).map(id => ({ value: id, text: catalog[id].name }))]; },
         /** Whether she owns `id`. */

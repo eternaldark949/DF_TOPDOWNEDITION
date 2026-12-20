@@ -99,3 +99,8 @@ Direct distance still determines pay. Accepting a cached offer can extend its ET
 from the pickup location. A job accepted indoors uses a provisional estimate
 until the first city step. The recalculation can only increase the quoted time.
 Saved runs keep their elapsed time and whether a city estimate is pending.
+
+Amber exposes the resident entity as `recipient` during a 0.65 second pass, `progress` from 0 to 1,
+and `deliveredTo` as they walk home. Moving out of reach or entering a car interrupts the pass.
+Payment follows completion. Only the job survives a save or map change, so a partial pass restarts.
+The preview's held-items.mjs poses the arms and moves the parcel between hand anchors.

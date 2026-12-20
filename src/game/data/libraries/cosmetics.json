@@ -11,7 +11,75 @@
     {"category": "legwear", "label": "Legs", "many": true, "note": "Tap to put on or take off. Wear as many as you like."},
     {"category": "hat", "label": "Hat", "none": "None"},
     {"category": "jewelry", "label": "Jewelry", "many": true, "note": "Tap to put on or take off. Wear as many as you like."},
-    {"category": "accessory", "label": "In hand", "none": "None"},
+    {"category": "accessory", "label": "In hand", "none": "None", "pours": {
+     "champagne": {
+          "name": "Champagne",
+          "glass": "flute",
+          "rim": 3.2,
+          "liquid": "#f2d57e",
+          "bubbles": true
+     },
+     "rose": {
+          "name": "Rosé",
+          "glass": "wine",
+          "rim": 4.2,
+          "liquid": "#f19ab0"
+     },
+     "red_wine": {
+          "name": "Bellafore",
+          "glass": "wine",
+          "rim": 4.4,
+          "liquid": "#6a0c20",
+          "note": "Bella's finest, the classic red."
+     },
+     "white_wine": {
+          "name": "White Wine",
+          "glass": "wine",
+          "rim": 4.4,
+          "liquid": "#eadf98"
+     },
+     "martini": {
+          "name": "Martini",
+          "glass": "martini",
+          "rim": 5,
+          "liquid": "#e3efe9",
+          "garnish": "olive"
+     },
+     "whiskey": {
+          "name": "Whiskey",
+          "glass": "tumbler",
+          "rim": 4,
+          "liquid": "#b5641a",
+          "ice": true
+     },
+     "neon": {
+          "name": "Neon Cocktail",
+          "glass": "coupe",
+          "rim": 4.6,
+          "liquid": "#17dcff",
+          "liquid2": "#ff2bd6",
+          "glow": true,
+          "garnish": "citrus"
+     },
+     "cream_soda": {
+          "name": "Ms. Jean Cream Soda",
+          "glass": "soda",
+          "rim": 3.8,
+          "liquid": "#f4b0c4",
+          "bubbles": true,
+          "foam": true,
+          "straw": "#d4447c"
+     },
+     "stellar_lemonade": {
+          "name": "Stellar Lemonade",
+          "glass": "tumbler",
+          "rim": 4,
+          "liquid": "#f3dc6a",
+          "ice": true,
+          "garnish": "citrus",
+          "note": "JJ's."
+     }
+}},
     {"category": "vocal", "label": "Voice"}
    ]
   },
