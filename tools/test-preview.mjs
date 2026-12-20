@@ -508,7 +508,7 @@ test('every menu fits the visible box on a phone with its browser bars showing',
     const dir = mkdtempSync(join(tmpdir(), 'preview-')), out = join(dir, 'preview.html');
     execFileSync(process.execPath, [join(root, 'tools/build-preview.mjs'), '--check', '--out', out]);
     const browser = await chromium.launch();
-    const EXITS = { main: 'exit', 'main.story': 'story_back', pause: 'quit', 'pause.settings': 'back', 'pause.saves': 'back', 'pause.save': 'back', 'pause.inventory': 'back', gauntlet: 'close' };
+    const EXITS = { main: 'exit', 'main.story': 'story_back', pause: 'quit', 'pause.settings': 'back', 'pause.saves': 'back', 'pause.save': 'back', 'pause.inventory': 'back', gauntlet: 'close', colour_grade: 'close' };
     try {
         for (const [width, height, visible] of [[390, 844, 664], [844, 390, 300], [900, 415, 415]]) {
             const page = await browser.newPage({ viewport: { width, height }, isMobile: true, hasTouch: true });
@@ -786,6 +786,7 @@ test('Anavia\'s talk offers salvage once five bounties are done, its guards come
         await page.locator('[data-ui="job.offer"] [data-ui-item="take"]:visible').click();
         await page.waitForFunction(() => !!previewMissions.job && !preview.ui.isOpen('job.offer'), null, { timeout: 5000 });
         const job = await page.evaluate(() => ({ at: previewMissions.job.at, n: previewMissions.job.targets.length, title: previewMissions.job.title }));
+        await page.waitForFunction(title => previewGuidance.pin?.label === title, job.title, { timeout: 5000 });
         assert.equal(await page.evaluate(() => previewGuidance.pin?.label), job.title);
         await page.waitForFunction(() => { const el = document.querySelector('.job-hud'); return el && getComputedStyle(el).display !== 'none' && /Head to the site/.test(el.textContent); }, null, { timeout: 5000 });
         // at the spot the guards come in
@@ -793,6 +794,7 @@ test('Anavia\'s talk offers salvage once five bounties are done, its guards come
         await page.evaluate(([x, y]) => { const e = preview.basement.elements.getEntities({ kind: 'character' })[0]; preview.basement.physics.updateBody(e, { position: [x, y + 400] }); }, job.at);
         await page.waitForFunction(([b, n]) => previewEnemies.forces.list().length >= b + n && previewMissions.job.phase === 'fight', [before, job.n], { timeout: 30000 });
         // Pause → Story/Missions lists the story's mission and the job on
+        await page.waitForFunction(() => /Clear the hostiles/.test(document.querySelector(".job-hud")?.textContent), null, { timeout: 5000 });
         await page.evaluate(() => preview.ui.open('pause.story'));
         await page.waitForTimeout(500);
         const text = await page.evaluate(() => document.querySelector('[data-ui="pause.story"]').textContent);
@@ -821,4 +823,82 @@ test('wet lamp reflections follow visible bulbs under the cars only on wet night
     assert.ok(packets.every(p => p.layer < -1 && p.blend === 'add'));
     assert.equal(packets[0].matrix[4] + packets[0].material.fill.from[0], 15);
     assert.ok(packets[0].matrix[5] + packets[0].material.fill.from[1] > 22);
+});
+
+test('colour grades compare, reset, round-trip through JSON and survive reload', { skip: !chromium, timeout: 90000 }, async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
+        await page.route('http://localhost/grade?nomenu', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.goto('http://localhost/grade?nomenu#apt_949');
+        await page.waitForFunction(() => window.preview?.running);
+        await page.evaluate(() => preview.ui.open('pause'));
+        await page.locator('[data-ui="pause"] [data-ui-item="colour_grade"]').click();
+        const item = id => page.locator('.cg [data-ui-item="' + id + '"]');
+        const frame = () => page.evaluate(() => preview.basement.render.getEffects().frame);
+        const grade = () => page.evaluate(() => preview.ui.getValue('grade'));
+        const baseline = await frame();
+        await item('neon_dream').click();
+        assert.equal((await grade()).saturate, 140);
+        assert.notDeepEqual(await frame(), baseline);
+        await item('before').click();
+        assert.deepEqual(await frame(), baseline);
+        await item('after').click();
+        await page.setViewportSize({ width: 390, height: 664 });
+        const track = await item('temp').locator('.ui-track').boundingBox();
+        await page.mouse.click(track.x + track.width * .7, track.y + 1);
+        const custom = await grade();
+        assert.ok(Math.abs(custom.temp - 40) <= 2);
+        const download = page.waitForEvent('download');
+        await item('export').click();
+        const file = await (await download).path();
+        await item('none').click();
+        assert.deepEqual(await frame(), baseline);
+        const chooser = page.waitForEvent('filechooser');
+        await item('import').click();
+        await (await chooser).setFiles(file);
+        await page.waitForFunction(() => preview.ui.getValue('grade_status') === 'Grade imported');
+        assert.deepEqual(await grade(), custom);
+        await page.reload();
+        await page.waitForFunction(() => window.preview?.running);
+        assert.deepEqual(await grade(), custom);
+    } finally { await browser.close(); }
+});
+
+test('Auto grades follow the clock with separate Day, Night and legacy Manual values', { skip: !chromium, timeout: 120000 }, async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
+        await page.route('http://localhost/cycle?nomenu', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.addInitScript(() => {
+            const key = 'dfab.preview.colour_grade';
+            if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ values: { saturate: 83 } }));
+        });
+        await page.goto('http://localhost/cycle?nomenu#apt_949');
+        const open = () => page.evaluate(() => { preview.ui.open('pause'); preview.ui.open('colour_grade'); });
+        const click = id => page.locator('.cg [data-ui-item="' + id + '"]').click();
+        const saturation = () => page.evaluate(() => preview.basement.render.getEffects().frame[0].saturation);
+        await page.waitForFunction(() => window.preview?.running);
+        assert.equal(await saturation(), .83);
+        await open();
+        await click('night'); assert.equal(await saturation(), 1.23);
+        await click('ember_drive'); assert.equal(await saturation(), 1.28);
+        await click('day'); await click('neon_dream');
+        assert.equal(await saturation(), 1.4);
+        await click('night'); await click('amber_night');
+        assert.equal(await saturation(), 1.1);
+        await page.evaluate(() => { preview.ui.close('colour_grade'); preview.ui.close('pause'); preview.time.setSpeed(0); });
+        for (const [hour, expected] of [[12, 1.4], [19, 1.19], [22, 1.1], [6, 1.25]]) {
+            await page.evaluate(hour => { preview.time.setTime({ hour, minute: 0, second: 0 }); }, hour);
+            await page.waitForFunction(value => Math.abs(preview.basement.render.getEffects().frame[0].saturation - value) < .0001, expected);
+        }
+        await page.reload();
+        await page.waitForFunction(() => window.preview?.running);
+        assert.equal(await page.evaluate(() => preview.ui.getValue('grading').auto), true);
+        await open();
+        for (const [id, expected] of [['day', 1.4], ['night', 1.1], ['manual', .83]]) {
+            await click(id);
+            assert.equal(await saturation(), expected);
+        }
+    } finally { await browser.close(); }
 });

@@ -651,9 +651,9 @@ export class renderSystem {
      * Post effects on the whole picture. Each `slot` holds its own stack (a map's night in 'main', a game's night vision in
      * one of its own), and the frame takes them all, in the order the slots were first set; null empties a slot.
      */
-    setEffects(effects,{amount=1,slot='main'}={}){
+    setEffects(effects,{amount=1,slot='main',keep_slot=false}={}){
         this.#live();if(typeof slot!=='string'||!slot)throw new TypeError('An effects slot is a name');
-        const stack=effectsAt(this.#stack(effects),amount);if(stack.length)this.#slots.set(slot,stack);else this.#slots.delete(slot);
+        const stack=effectsAt(this.#stack(effects),amount);if(stack.length||keep_slot)this.#slots.set(slot,stack);else this.#slots.delete(slot);
         this.#effects=Object.freeze([...this.#slots.values()].flat());return this;
     }
     /** Effects on one packet layer number alone, drawn as a pass of its own (null removes them). */
