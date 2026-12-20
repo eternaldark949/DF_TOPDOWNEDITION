@@ -15,7 +15,7 @@ async function arena(at = [200, 0]) {
     const registry = createEngineRegistry({ libraries: ['enemies', 'weapons', 'sounds', 'time', 'combat'].map(read) });
     const engine = new gameEngine({ asset_library: registry, time: registry.getResource('time:city_clock'), schedule_frame: null, ui: false });
     engine.registerLevel('arena', class extends gameLevel {}); await engine.loadLevel('arena'); engine.start();
-    const her = engine.createEntity({ kind: 'character', position: at, data: { team: 'player', health: 1e5, max_health: 1e5 } }, { lifetime: 'session' });
+    const her = engine.createEntity({ template: 'engine:character', position: at, data: { team: 'player', health: 1e5, max_health: 1e5 } }, { lifetime: 'session' });
     const hazards = hazardField({ engine, random: () => .5 });
     const forces = enemyForces({ engine, target: () => her, random: () => .5, hazards });
     const told = [], shots = []; forces.on('hunter', ({ event }) => told.push(event)); forces.on('shot', s => shots.push(s));

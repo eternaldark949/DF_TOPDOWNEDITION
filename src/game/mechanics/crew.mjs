@@ -20,6 +20,7 @@
 // a dressed humanoid with the gun in hand.
 
 import { BODY_GROUP } from '../../engine/basement/physics/index.mjs';
+import { knockbackOf, shotPush } from './knockback.mjs';
 
 const number = (value, where, min = 0) => { if (!(Number.isFinite(value) && value >= min)) throw new TypeError(`${where} is a number >= ${min}`); return value; };
 const angleTo = (from, to) => Math.atan2(to[1] - from[1], to[0] - from[0]);
@@ -52,7 +53,7 @@ export function readCrew(record, where = 'crew') {
 
 /** A plain body: a character circle. The preview hands a dressed humanoid instead. */
 function plainBody(engine, R, at, rotation) {
-    const entity = engine.createEntity({ kind: 'character', position: at, rotation, collision_shape: { shape_type: 'circle', radius: R.health.radius } });
+    const entity = engine.createEntity({ template: 'engine:character', position: at, rotation, collision_shape: { shape_type: 'circle', radius: R.health.radius } });   // (a person's body and mass)
     return { entity, remove: () => entity.destroy() };
 }
 
@@ -64,7 +65,7 @@ function plainBody(engine, R, at, rotation) {
  */
 export function crew({ engine, leader, drive = null, record = 'crew:crew', makeBody = null, random = Math.random, aura = () => 1 }) {
     const R = readCrew(engine.directory.assets.getResource(record), record), physics = engine.basement.physics, registry = engine.directory.assets;
-    const F = R.follow, G = R.fight, H = R.health;
+    const F = R.follow, G = R.fight, H = R.health, knock = knockbackOf(engine.directory.assets);
     const listeners = new Map();
     const emit = (event, packet) => { for (const fn of [...(listeners.get(event) ?? [])]) fn(packet); };
     const fresh = id => ({ id, M: R.members[id], recruited: false, downed: false, health: H.health, stims: H.stims });
@@ -115,8 +116,8 @@ export function crew({ engine, leader, drive = null, record = 'crew:crew', makeB
         const position = m.body.muzzle?.() ?? [m.entity.position[0] + direction[0] * (H.radius + 6), m.entity.position[1] + direction[1] * (H.radius + 6)];
         engine.audio?.playSound(gun.shot_sound ?? 'sounds:shoot', { at: position });
         let round = null;
-        if (gun.projectile) round = engine.createEntity({ template: gun.projectile, position, rotation: fired, owner_id: m.entity.entity_id, direction, look: { values: { color: gun.color, core: gun.core } },
-            data: { damage: gun.damage ?? 0, team: R.team, ...(gun.damage_kind ? { damage_kind: gun.damage_kind } : {}) } });
+        if (gun.projectile) round = engine.createEntity({ template: gun.projectile, position, elevation: m.body.muzzleElevation?.() ?? 0, rotation: fired, owner_id: m.entity.entity_id, direction, look: { values: { color: gun.color, core: gun.core } },
+            data: { damage: gun.damage ?? 0, push: shotPush(knock, gun, gun.damage ?? 0), team: R.team, ...(gun.damage_kind ? { damage_kind: gun.damage_kind } : {}) } });
         m.body.fired?.(round);
         // a burst: `burst` shots `burst_gap` apart, then a rest of the weapon's interval times the burst
         if (--m.burst_left > 0) m.cooldown = m.M.burst_gap;

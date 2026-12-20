@@ -352,7 +352,7 @@ The calls are `drawRectangle`, `drawCircle`, `drawEllipse`, `drawCapsule`, `draw
 
 **Materials and textures.** A step's `material` names a material record, so many drawings share one substance. A material holds paint fields (`fill`, `stroke`, `line_width`, `alpha`, `blend`, `shadow`, `blur`, …) and an optional `surface` (`friction`, `restitution`, `hit_sound`, `hit_effect`, `footstep`); any other field is refused. A step's own paint wins over its material's. **Glowing shapes.** `emits` on a step or a material marks a shape that glows and lights what is round it: `true`, or `{strength = 1, reach = 96, color, height = 0}` (`EMITS`; reach and height in world units, `color` '#rrggbb' defaulting to the step's fill, then its stroke, then white). A step's `emits` wins over its material's, and `false` turns its material's off. Drawing ignores it. `drawingEmitters(steps, {at, rotation, scale, values, materials, elevation})` lists a drawing's glowing shapes in world space (`{outline, open, width, bounds, color, strength, reach, height}`), the one list the light grid and reflections read; `readEmits(emits)` gives the one form or throws. A texture is a fill: `{ "type": "pattern", "image": "bricks", "repeat": "repeat" }` repeats a registered image and moves with its object.
 
-**Looks.** An entity whose `drawing` asset names a drawing is drawn by the engine every frame at its own position and rotation; nothing else is needed. Its `look` property (`{values, scale, layer, depth, visible, halo}`) says what the drawing reads and where it sits, and `halo: true` (or `{color, strength, radius}`) gives it a soft glow round its outline that reads by day and by night (her lavender halo), so `entity.set('look', {...})` changes how it looks and `entity.setAsset('drawing', id)` swaps its art.
+**Looks.** An entity whose `drawing` asset names a drawing is drawn by the engine every frame at its own position and rotation; nothing else is needed. Its `look` property (`{values, scale, layer, depth, visible, halo, opacity}`) says what the drawing reads and where it sits (`opacity`, 0 to 1, fades the whole look, its parts and its pose picture alike; 0 draws nothing), and `halo: true` (or `{color, strength, radius}`) gives it a soft glow round its outline that reads by day and by night (her lavender halo), so `entity.set('look', {...})` changes how it looks and `entity.setAsset('drawing', id)` swaps its art.
 
 | Call | What it does |
 |---|---|
@@ -540,7 +540,7 @@ A map level plays its map's `audio` section for you (see [Map levels](#map-level
 ### Damage
 
 `engine.damage` is the one way health is lost. Any object with a `health` property can be hit; its `armor`,
-`resist`, `poise`, `team` and `hit_grace` properties say how it takes it. A projectile with a `damage` property deals it on
+`resist`, `poise`, `team` and `hit_grace` properties say how it takes it (a hit's `push` knocks a character through its motor's `knock`: carried beside its walking and easing off, not braked away). A projectile with a `damage` property deals it on
 contact. Hits and deaths are `hit` and `death` events on the object (`entity.on('hit')`) and on the system
 (`engine.damage.on('death')`). Wounds (`afflict`) tick on the game's clock; the Lobby steps it after physics. A
 guard (`engine.damage.guard(fn)`) sees each hit before it lands and can stop it (a `blocked` event): a ward, a shield. An adjuster (`engine.damage.adjust(fn)`) returns a multiplier
@@ -815,7 +815,7 @@ One call makes anything: `engine.createObject(record, at)`. A record is a templa
 |---|---|
 | `kind` | What it is to physics: `prop`, `static`, `character`, `vehicle`, `trigger`, … |
 | `assets.drawing` | Its look: a drawing resource, drawn every frame |
-| `look` | `{values, scale, layer, depth, visible, halo}`, kept as the object's `look` property |
+| `look` | `{values, scale, layer, depth, visible, halo, opacity}`, kept as the object's `look` property |
 | `bounds` | Collision bounds fitted from the drawing's solid steps: `circle`, `box`, `capsule`, `hull`, or `parts`: a box round each component's layer, so a building collides as its wings and the lamps before it, not one box over its forecourt (the `engine:building` default) |
 | `collision_shape` | An exact shape; it always wins over `bounds` |
 | `assets.material` | A material whose `surface` sets the body's friction and restitution |

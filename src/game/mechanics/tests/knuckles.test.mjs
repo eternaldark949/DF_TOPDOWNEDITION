@@ -16,7 +16,7 @@ async function arena(at = [0, 0]) {
     const registry = createEngineRegistry({ libraries: ['enemies', 'weapons', 'sounds', 'time', 'combat'].map(read) });
     const engine = new gameEngine({ asset_library: registry, time: registry.getResource('time:city_clock'), schedule_frame: null, ui: false });
     engine.registerLevel('arena', class extends gameLevel {}); await engine.loadLevel('arena'); engine.start();
-    const her = engine.createEntity({ kind: 'character', position: at, collision_shape: { shape_type: 'circle', radius: 12 }, data: { team: 'player', health: 100, max_health: 100 } }, { lifetime: 'session' });
+    const her = engine.createEntity({ template: 'engine:character', position: at, collision_shape: { shape_type: 'circle', radius: 12 }, data: { team: 'player', health: 100, max_health: 100 } }, { lifetime: 'session' });
     const forces = enemyForces({ engine, target: () => her, random: () => .5 });
     const heard = [];
     const noise = (spot, radius) => { heard.push(radius); forces.hear(spot, { radius }); };
@@ -58,6 +58,7 @@ test('every third punch is a haymaker: it staggers a ganger, losing its shot; th
 
 test('a boss is staggered less, and not again within its resist; a haymaker into a wall slams', async () => {
     const { engine, her, forces, fists, run, weapon, hold } = await arena([0, 0]);
+    her.set('poise', 1);   // (her ground held against Lilitu's bolts, which would knock her out of reach)
     const lilitu = forces.spawn('enemies:lilitu', [40, 0], { rotation: Math.PI });
     hold(lilitu, [40, 0], Math.PI);
     const staggers = []; fists.on('stagger', p => staggers.push(p.boss));

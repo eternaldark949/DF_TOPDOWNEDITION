@@ -9,6 +9,8 @@ import { enemyForces } from '../../src/game/mechanics/enemies.mjs';
 import { handlingOf } from './weapons.mjs';
 
 const KIT = 'weapons:carry';
+const DROP = [[-12, 22], [-12, -22]];   // where a fallen body's guns land, in its own frame (beside its right hand, then its left)
+const SETTLE = .7;   // seconds a fallen body may still slide from the killing hit: its guns follow it till then
 const TELEGRAPH_LENGTH = 260;   // world units the aim line reaches at its fullest
 const HIT_SOUNDS = { shot: 'sounds:crunch', blunt: 'sounds:crunch', cut: 'sounds:cut' };
 
@@ -28,15 +30,42 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
         const items = registry.getResource(KIT).places[data.holster].hands.map(() => engine.createEntity({ template: weapon }));
         hands.equip(items, handlingOf(data));
         const line = engine.createEntity({ template: 'engine:decoration', position: at, look: { layer: 4 } });
-        let dead = false, drawn = false;
+        let dead = false, drawn = false, dropped = [], faded = 0;
+        // a fallen body's guns on the floor beside it, in its own frame
+        const layDown = () => {
+            const scale = kind.body_scale ?? 1, [x, y] = person.entity.position, f = person.entity.rotation, c = Math.cos(f), s = Math.sin(f);
+            dropped.forEach((item, i) => {
+                if (item.destroyed) return;
+                const [fx, fy] = DROP[i % DROP.length];
+                physics.updateBody(item, { position: [x + (fx * c - fy * s) * scale, y + (fx * s + fy * c) * scale], rotation: f + 2.2 + i * .7, elevation: 0 });
+            });
+        };
         return {
             entity: person.entity, turn_speed: person.turn_speed ?? 8,
             muzzle: () => items[0].toWorld(data.muzzle),
             muzzleElevation: () => items[0].world_elevation ?? 0,
             fired: () => hands.fired(),
-            die() { dead = true; hands.aim(false); line.set('components', readComponents([])); },
+            // falling (classic's corpses): it turns to face where the killing hit came from, its gun drops beside its right
+            // hand and it goes down on its back (`die_back`: a jolt from the hit, the knees go, the arms fly out); then it
+            // lies there, fading as the forces say (`enemy.fading`), its gun with it
+            die(packet) {
+                dead = true; hands.aim(false); line.set('components', readComponents([]));
+                const d = packet?.direction, facing = d ? Math.atan2(-d[1], -d[0]) : person.entity.rotation;
+                person.entity.motor?.clearFacing?.();
+                physics.updateBody(person.entity, { rotation: facing });
+                dropped = hands.unequip(); hands.clear();
+                layDown();
+                person.perform('die_back', { fade: .06 });
+            },
             updateState(seconds, enemy) {
-                if (dead) { person.updateState(); return; }
+                if (dead) {
+                    person.updateState();
+                    if ((enemy?.dead_for ?? 0) < SETTLE) layDown();   // (the gun stays beside the body while the hit slides it)
+                    // (its look and its gun's are set only when the fade has moved)
+                    const fade = +(1 - (enemy?.fading ?? 0)).toFixed(2);
+                    if (fade !== 1 - faded) { faded = 1 - fade; for (const e of [person.entity, ...dropped]) if (!e.destroyed) e.set('look', { ...e.get('look'), opacity: fade }); }
+                    return;
+                }
                 const fighting = enemy.brain.state === 'alert' || enemy.brain.state === 'suppressing' || enemy.brain.state === 'fighting';
                 // (a body the map has not streamed in yet has its gun's attachment still pending: it draws once that lands)
                 if (fighting && (hands.stage === 'holstered' || hands.stage === 'stowing') && physics.getAttachmentState(items[0])) hands.draw();
@@ -83,7 +112,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
     // A drone (drones.mjs): a black armoured bell with a violet eye at its front, cable tendrils trailing under it and
     // two jointed arms ending in lances. It hangs `lift` over its shadow, drawn larger and fainter while it is still high; the lances
     // light up for a dive; a line shows each move's wind-up, its tether and its beam.
-    const VIOLET = '#a469ff';
+    const VIOLET = '#a469ff', BOLT_HEIGHT = 40;   // (a drone's bolts fly at a person's chest, where they meet whoever they are aimed at)
     const shellOf = lift => readComponents([{ name: 'drone', layers: [{ layer: 0, height: lift, thickness: 4, solid: false, steps: [
         ...[-1, 1].flatMap(side => [
             { shape: 'line', points: [[2, side * 14], [14, side * 22], [30, side * 12]], stroke: '#2a2833', line_width: 3.2, alpha: '$shell' },
@@ -106,6 +135,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
         return {
             entity, turn_speed: 7,
             muzzle: () => { const f = kind.drone.shell.eye_forward; return [entity.position[0] + Math.cos(entity.rotation) * f, entity.position[1] + Math.sin(entity.rotation) * f]; },
+            muzzleElevation: () => BOLT_HEIGHT,
             die() { dead = .001; line.set('components', readComponents([])); },
             updateState(seconds, enemy) {
                 const b = enemy.brain, alt = dead ? 0 : b.altitude;
@@ -113,7 +143,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
                 // (look values are set only when they have moved: a still drone redraws nothing)
                 const t = b.telegraph, diving = b.state === 'dive', eye = dead ? 0 : Math.min(1, .65 + (t ? .35 * t.share : 0) + (b.eye_hit < .15 ? .35 : 0));
                 const values = { shell: dead ? Math.max(0, 1 - dead / 1.5) : Math.min(1, 1.1 - alt * .75), eye: +eye.toFixed(2), lance: diving || b.state === 'recover' ? .9 : t?.kind === 'lance' ? +(.3 + .6 * t.share).toFixed(2) : 0 };
-                const shadow = { shadow: +(kind.radius * (.45 + .55 * (1 - alt))).toFixed(1), shade: +(.25 + .75 * (1 - alt)).toFixed(2) };
+                const shadow = { shadow: +(kind.radius * (.45 + .55 * (1 - alt))).toFixed(1), shade: +((.25 + .75 * (1 - alt)) * (dead ? Math.max(0, 1 - dead / 1.5) : 1)).toFixed(2) };   // (a fallen drone's shadow goes with its shell)
                 const key = JSON.stringify([values, shadow]);
                 if (key !== last) { last = key; looks(shell, values); looks(entity, shadow); const look = shell.get('look'); shell.set('look', { ...look, scale: +(1 + alt * .9).toFixed(2) }); }
                 // the wind-up, the tether and the beam

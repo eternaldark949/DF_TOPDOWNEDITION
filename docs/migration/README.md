@@ -239,7 +239,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/engine/boss-hazards.js` | 244 | gameplay | `partly` | src/game/mechanics/hazards.mjs (combat:* hazard records); burn through basement/combat | Sigil, fire, smoke, censer, hymn, rite and Compline's hook ported; the duel's dimming and the boss loot are still classic. |
 | `classic/engine/noise.js` | 194 | ai | `partly` | awareness / hearing (room exposure can drive it) |  |
 | `classic/world/map-edge.js` | 189 | maps | `partly` | map boundary + render |  |
-| `classic/engine/finisher.js` | 207 | gameplay | `partly` | src/game/mechanics/finisher.mjs (combat:finisher) over engine.slowTime; the camera and glitter in tools/preview/finisher.mjs | When a finisher is earned, its slow beats, the cut and the setting are ported. Her gun's twirl, the capture prompt, the wave reason (the gauntlet) and the lying corpses are still classic. |
+| `classic/engine/finisher.js` | 207 | gameplay | `partly` | src/game/mechanics/finisher.mjs (combat:finisher) over engine.slowTime; the camera and glitter in tools/preview/finisher.mjs | When a finisher is earned, its slow beats, the cut and the setting are ported. The lying corpses are ported too (enemies.mjs and combat:knockback's corpse, the die_back clip: they fall, lie 12 s with their gun beside them and fade). Her gun's twirl, the capture prompt and the wave reason (the gauntlet) are still classic. |
 | `classic/engine/reflections.js` | 1258 | rendering | `to_build` | Basement lighting/reflection pass |  |
 | `classic/engine/street-mist.js` | 135 | art | `art` | map/effect appearance producers |  |
 | `classic/engine/shopfront-light.js` | 135 | art | `art` | map/effect appearance producers |  |

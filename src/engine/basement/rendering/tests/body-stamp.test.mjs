@@ -125,3 +125,12 @@ test('coplanar floors share a tile only when adjacent in paint order',async()=>{
  assert.equal(shown().length,2,'the inlay stays between them');
  view.setView({zoom:.25});assert.ok(shown().some(p=>p.picture.bounds[2]>512));
 });
+
+test('a look\'s opacity fades every packet it submits, and at 0 it is not drawn',async()=>{
+ const drawn=await scene({still:false});const c=car(drawn.world);
+ const mine=()=>drawn.frame().filter(p=>p.solid?.body===c.entity_id);
+ const full=mine();assert.ok(full.length&&full.every(p=>(p.opacity??1)===1));
+ c.set('look',{...c.get('look'),opacity:.4});const faded=mine();
+ assert.equal(faded.length,full.length);assert.ok(faded.every(p=>Math.abs(p.opacity-.4)<1e-9),faded.map(p=>p.opacity).join());
+ c.set('look',{...c.get('look'),opacity:0});assert.equal(mine().length,0);
+});

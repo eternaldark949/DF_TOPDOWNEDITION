@@ -27,7 +27,7 @@
 ,
   "gatling_gunner": {
    "extends": "ganger",
-   "label": "Gatling Gunner",
+   "label": "Gatling Gunner", "poise": 0.8,
    "health": 200,
    "hit_grace": 0.166667,
    "radius": 20,
@@ -43,7 +43,7 @@
   },
   "drone": {
    "kind": "enemy",
-   "label": "Drone",
+   "label": "Drone", "poise": 0.5,
    "brain": "drone",
    "team": "hostile",
    "health": 110,
@@ -70,7 +70,7 @@
   },
   "warden": {
    "kind": "enemy",
-   "label": "Warden",
+   "label": "Warden", "poise": 0.9,
    "brain": "warden",
    "boss": true,
    "team": "hostile",
@@ -101,14 +101,14 @@
   "bounty_mark": {"extends": "ganger", "label": "Bounty mark", "health": 200, "vision": {"range": 450}},
   "salvage_guard": {"extends": "ganger", "label": "Salvage guard", "health": 150, "vision": {"range": 350}},
   "hunter_alpha": {"extends": "hunter", "label": "Hunter Alpha", "health": 133, "speeds": {"wander": 25.2, "chase": 126, "back_off": 75.6}, "hunter": {"dashes": 2, "dash_every": 3, "claw": 18}, "looks": [{"shirt": "#3a0a14", "trousers": "#1a0d12", "shoes": "#0a0a0a", "hair": "#0a0a0a"}]},
-  "demoness": {"extends": "hunter", "boss": true, "label": "The Demoness", "health": 1000, "vision": {"range": 640}, "speeds": {"wander": 25.2, "search": 121.8, "chase": 126, "back_off": 75.6}, "gun": {"telegraph": 0.5}, "hunter": {"dashes": 2, "dash_every": 2.5, "claw": 22, "claw_reach": 50}, "looks": [{"shirt": "#5a0614", "trousers": "#5a0614", "shoes": "#140205", "hair": "#0a0204", "skin": "#e8c9c0"}], "no_execute": true, "whip": {"damage": 18, "near": 55, "far": 120, "every": 1.25, "first": 1, "search_near": 160, "search_far": 460}},
+  "demoness": {"extends": "hunter", "boss": true, "label": "The Demoness", "poise": 0.8, "health": 1000, "vision": {"range": 640}, "speeds": {"wander": 25.2, "search": 121.8, "chase": 126, "back_off": 75.6}, "gun": {"telegraph": 0.5}, "hunter": {"dashes": 2, "dash_every": 2.5, "claw": 22, "claw_reach": 50}, "looks": [{"shirt": "#5a0614", "trousers": "#5a0614", "shoes": "#140205", "hair": "#0a0204", "skin": "#e8c9c0"}], "no_execute": true, "whip": {"damage": 18, "near": 55, "far": 120, "every": 1.25, "first": 1, "search_near": 160, "search_far": 460}},
   "lilitu": {"extends": "demoness", "label": "Lilitu, the Demoness", "health": 3000, "duel": {"p2": 0.66, "p3": 0.33, "sigil": "combat:sigil", "sigil_every": [4.5, 3.8, 3.2], "sigils": [1, 2, 3], "sigil_spread": 95, "sigil_reach": 700, "heard": 6, "bolt_weapon": "weapons:ember_bolt", "bolt_every": 2.8, "bolt_tell": 0.35, "bolt_fan": 3, "bolt_spread": 0.17, "bolt_near": 140, "bolt_far": 560, "step_every": 7, "step_tell": 0.4, "step_behind": 46, "step_near": 90, "step_far": 520, "step_claw": 1.2, "gale_every": 8, "gale_tell": 0.5, "gale_reach": 170, "gale_spread": 0.75, "gale_push": 420, "gale_hit": 12, "guard_break": 1.2, "mirror": "enemies:lilitu_mirror", "mirror_every": 16, "mirror_spread": 80, "rite": "combat:rite", "rite_every": 20, "dash_every_3": 1.583333, "whip_twice": 0.16, "quicker_3": 0.75, "first": {"sigil": 2, "bolt": 1.5, "step": 4, "gale": 3, "mirror": 2, "rite": 1}}},
   "lilitu_mirror": {"extends": "demoness", "boss": false, "label": "Blood Mirror", "health": 1, "hunter": {"claw": 6}, "looks": [{"shirt": "#5a0614", "trousers": "#5a0614", "shoes": "#140205", "hair": "#2a0508", "skin": "#e8c9c0"}], "whip": {"damage": 5}, "expires": 9},
   "elites": {
    "kind": "enemy_elites",
    "ward_arc": 1.05,
    "marks": {
-    "armored": {"label": "ARMORED", "color": "rgb(180, 196, 214)", "resist": {"bleed": 0.5, "burn": 0.5}},
+    "armored": {"label": "ARMORED", "color": "rgb(180, 196, 214)", "resist": {"bleed": 0.5, "burn": 0.5}, "poise": 0.8},
     "swift": {"label": "SWIFT", "color": "rgb(110, 230, 255)", "speed": 1.3},
     "warded": {"label": "WARDED", "color": "rgb(255, 214, 110)", "ward": 0.6}
    }

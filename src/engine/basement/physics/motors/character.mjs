@@ -11,10 +11,38 @@ const sameRequest=(prior,mode,target,options)=>prior?.mode===mode&&(prior.target
 export class characterMotor {
     constructor(body, config = {}) {
         this.body = body;
-        this.config = { max_speed: 180, acceleration: 900, braking: 1200, arrival_distance: 2, physical_turning: false, turn_speed: 12, turn_acceleration: 80, ...clone(config) };
-        for (const k of ['max_speed', 'acceleration', 'braking', 'arrival_distance', 'turn_speed', 'turn_acceleration']) number(this.config[k], k, 0);
+        this.config = { max_speed: 180, acceleration: 900, braking: 1200, arrival_distance: 2, physical_turning: false, turn_speed: 12, turn_acceleration: 80, knock_damping: 6.3, knock_max_speed: 2400, ...clone(config) };
+        for (const k of ['max_speed', 'acceleration', 'braking', 'arrival_distance', 'turn_speed', 'turn_acceleration', 'knock_damping', 'knock_max_speed']) number(this.config[k], k, 0);
         if (typeof this.config.physical_turning !== 'boolean') throw new TypeError('physical_turning must be boolean');
         this.suspended_for = 0; this.intent = null; this.path = null; this.replan = 0; this.facing = null;
+        this.knocked = [0, 0]; this.carried = [0, 0];   // (a knock's velocity still to carry, and what of it the body moved with last step)
+    }
+    /**
+     * A knock: `velocity` (units a second) the body is carried along beside its own walking, easing off by
+     * `knock_damping` a second (a hit's shove, which the motor's own steering would otherwise brake away at once).
+     * Knocks add up to `knock_max_speed`; a wall or a stop that takes the carried speed off ends it.
+     */
+    knock(velocity) {
+        const v = vector(velocity);
+        return this._request(() => { const k = add(this.knocked, v), n = length(k), cap = this.config.knock_max_speed; this.knocked = n > cap ? scale(k, cap / n) : k; });
+    }
+    /** The knock's velocity still to carry: `[x, y]`. */
+    getKnock() { return [...this.knocked]; }
+    /** Takes last step's carried knock off the body's velocity (less what a wall or a stop already took), and ends a knock that was stopped. */
+    #unknock(r) {
+        const n = length(this.carried); if (!(n > EPS)) return;
+        const u = scale(this.carried, 1 / n), along = r.velocity[0] * u[0] + r.velocity[1] * u[1], kept = Math.max(0, Math.min(n, along));
+        if (kept) changeVelocity(r, scale(u, -kept * massProperties(r).mass));
+        if (kept < n * .5) this.knocked = [0, 0];
+        this.carried = [0, 0];
+    }
+    /** Puts this step's knock on the body's velocity and eases it off. */
+    #carry(r, dt) {
+        const n = length(this.knocked); if (!(n > EPS)) return;
+        if (r.parent_mount || n < 6) { this.knocked = [0, 0]; return; }
+        this.carried = [...this.knocked];
+        changeVelocity(r, scale(this.carried, massProperties(r).mass));
+        this.knocked = scale(this.knocked, Math.exp(-this.config.knock_damping * dt));
     }
     _request(fn) { const r = bodyRecord(this.body); r.world._mutate(() => { r.sleeping = false; r.sleep_time = 0; fn(); }); return this; }
     setMovement(direction, options = {}) { const v = direction===undefined?bodyRecord(this.body).world.resolveAim(this.body,{angle:options.angle}).direction:vector(direction); if (options.speed !== undefined) number(options.speed, 'speed', 0); if(options.acceleration!==undefined)number(options.acceleration,'acceleration',0);if(options.turn_speed!==undefined)number(options.turn_speed,'turn_speed',0); return this._request(() => { this.intent = { ...clone(options), mode: 'direction', direction: v }; this.path = null; }); }
@@ -66,7 +94,8 @@ export class characterMotor {
         }
         return this;
     }
-    stopMovement() { return this._request(() => { this.intent = null; this.path = null; if (!bodyRecord(this.body).parent_mount) this.body.stopMovement(); }); }
+    /** Stops its own walking (a knock it is carried by goes on). */
+    stopMovement() { return this._request(() => { this.intent = null; this.path = null; const r = bodyRecord(this.body); if (!r.parent_mount) { this.body.stopMovement(); if (length(this.carried) > EPS) changeVelocity(r, scale(this.carried, massProperties(r).mass)); } }); }
     cancelMovement() {if(!this.intent&&!this.path&&bodyRecord(this.body).world._canReuseMotorRequest())return this;return this._request(() => { this.intent = null; this.path = null; }); }
     suspendMovement(seconds) { number(seconds, 'seconds', 0); return this._request(() => { this.suspended_for = seconds; }); }
     evadeBody(threat, { distance = 50, speed = this.config.max_speed * 2, min_distance = 4, teleport = false } = {}) {
@@ -87,8 +116,13 @@ export class characterMotor {
     }
     getMovementState(result = {}) { return Object.assign(result, { mode: this.intent?.mode ?? 'idle', suspended_for: this.suspended_for, has_path: !!this.path, speed: length(bodyRecord(this.body).velocity) }); }
     _update(dt) {
+        const r = bodyRecord(this.body);
+        this.#unknock(r);
+        try { this.#steer(r, dt); } finally { this.#carry(r, dt); }
+    }
+    #steer(r, dt) {
         if (this.suspended_for > 0) { this.suspended_for = Math.max(0, this.suspended_for - dt); return; }
-        const r = bodyRecord(this.body), world = r.world, intent = this.intent;
+        const world = r.world, intent = this.intent;
         let desired = [0, 0], target = null, heading = null;
         const braking = this.config.braking * r.config.mass / massProperties(r).mass;
         if (intent) {

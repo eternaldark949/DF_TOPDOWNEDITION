@@ -7,6 +7,7 @@ import { carrier } from '../../src/engine/penthouse/index.mjs';
 import { shotSteps } from './shot-effects.mjs';
 import { meleeTrace, updateMeleeTrace } from './melee-effects.mjs';
 import { meleeStrike } from '../../src/game/mechanics/melee.mjs';
+import { knockbackOf, shotPush } from '../../src/game/mechanics/knockback.mjs';
 
 const CATALOG = 'weapons:catalog';
 const KIT = 'weapons:carry';
@@ -42,7 +43,7 @@ export function handlingOf(data) {
 export function previewWeapons(engine, registry, person, { onShot, blocked = () => false, steer = direction => direction, holdFire = () => false, rate = () => 1, assist = (from, angle) => angle, firstShot = () => 1, gunfire = null, heard = null } = {}) {
     const { physics, controls } = engine.basement;
     const { ui } = engine;
-    const walker = person.entity, rig = physics.rigs.getRig(walker);
+    const walker = person.entity, rig = physics.rigs.getRig(walker), knock = knockbackOf(registry);
     for (const clip of registry.getResource('wardrobe:preview_combat_clips').clips) rig.addClip(clip);
     const hands = new carrier(physics, person, { kit: KIT });
     const places = registry.getResource(KIT).places;
@@ -164,10 +165,11 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
         gunfire?.shot(held.data, { at: position, rotation, elevation, casing: true });
         if (held.get('noise')) heard?.(position, held.get('noise'));
         if (!projectile) return;
+        const damage = held.get('damage', 0) * (drawn.fresh ? firstShot(drawn.since) : 1);
         const round = engine.createEntity({
             template: projectile, position, rotation, elevation, look,
             owner_id: walker.entity_id, direction: [Math.cos(rotation), Math.sin(rotation)],
-            data: { damage: held.get('damage', 0) * (drawn.fresh ? firstShot(drawn.since) : 1), team: walker.get('team') ?? 'player' }
+            data: { damage, push: shotPush(knock, held.data, damage), team: walker.get('team') ?? 'player' }
         });
         drawn.fresh = false;
         const trace = engine.createEntity({ template: 'engine:decoration', position, elevation, look: { layer: 4 } });

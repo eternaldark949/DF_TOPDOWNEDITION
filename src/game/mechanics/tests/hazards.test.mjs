@@ -14,7 +14,7 @@ async function arena() {
     const engine = new gameEngine({ asset_library: registry, time: registry.getResource('time:city_clock'), schedule_frame: null, ui: false });
     engine.registerLevel('arena', class extends gameLevel {}); await engine.loadLevel('arena'); engine.start();
     const field = hazardField({ engine, random: () => .5 });
-    const body = (at, data = {}) => engine.createEntity({ kind: 'character', position: at, data: { health: 100, max_health: 100, team: 'player', ...data } });
+    const body = (at, data = {}) => engine.createEntity({ template: 'engine:character', position: at, data: { health: 100, max_health: 100, team: 'player', ...data } });
     return { engine, registry, field, body, run: s => { for (let i = 0; i < Math.round(s * 60); i++) engine.updateState(); } };
 }
 
