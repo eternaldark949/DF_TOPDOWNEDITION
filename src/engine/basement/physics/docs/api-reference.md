@@ -110,10 +110,11 @@ Body mutators return the handle. Commands from event callbacks are queued, so a 
 | `teleportToward(target, {stop_distance=0,min_distance=0,...options}={})` | Resolve a target-relative landing, require a clear swept path and checked placement; return the motor or null. Mounted sources and insufficient travel reject. |
 | `dashTo(position, options={})` | Direct swept motion, speed defaults to 3× max speed. |
 | `teleportTo(position, options={})` | Clear endpoint search by default; exact placement if requested. Returns controller or `null`. |
-| `stopMovement()`, `cancelMovement()` | Stop intention and motion; or cancel intention and brake naturally. |
+| `stopMovement()`, `cancelMovement()` | Stop intention and motion (a knock still being carried goes on); or cancel intention and brake naturally. |
+| `knock(velocity)`, `getKnock()` | A knock (a hit's shove): `velocity` (units/s) the body is carried along beside its own walking, easing off by `knock_damping` a second (default 6.3, classic's 0.9 a tick), added up to `knock_max_speed` (default 2400); a wall or other stop that takes the carried speed off ends it, and under 6 units/s it stops. Its own steering never brakes it away. `getKnock()` is the velocity still to carry. The damage system knocks a character it shoves (`push` over its mass). |
 | `getMovementState(result={})` | `{ mode, has_path, speed }`. |
 
-Character `movement` defaults: `max_speed:180`, `acceleration:900`, `braking:1200`, `arrival_distance:2`. Acceleration/braking are units/s². Most character commands return the controller. `followTarget` and `fleeTarget` accept a body/element or fixed vector. Removing a movement target cancels the intention and emits `movementBlocked` with `missing_target`; removing a facing target cancels facing.
+Character `movement` defaults: `max_speed:180`, `acceleration:900`, `braking:1200`, `arrival_distance:2`, `knock_damping:6.3`, `knock_max_speed:2400`. Acceleration/braking are units/s². Most character commands return the controller. `followTarget` and `fleeTarget` accept a body/element or fixed vector. Removing a movement target cancels the intention and emits `movementBlocked` with `missing_target`; removing a facing target cancels facing.
 
 ## Vehicle/path interface
 

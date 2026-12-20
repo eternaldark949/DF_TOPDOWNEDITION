@@ -20,6 +20,7 @@ import { droneBrain, readDrone } from './drones.mjs';
 import { readWarden, wardenBrain } from './wardens.mjs';
 import { ENEMY_STATES, FALLBACK_SPEED, gunnerBrain } from './gunner.mjs';
 import { hunterBrain, readHunter } from './hunters.mjs';
+import { knockbackOf, shotPush } from './knockback.mjs';
 
 export { ENEMY_STATES, gunnerBrain };
 
@@ -36,6 +37,7 @@ export function readEnemy(record, where = 'enemy') {
     if (!BRAINS.includes(record.brain)) throw new TypeError(`${where}.brain: the brains are ${BRAINS.map(b => `'${b}'`).join(', ')}`);
     if (typeof record.team !== 'string' || !record.team) throw new TypeError(`${where}.team is a name`);
     positive(record.health, `${where}.health`); positive(record.radius, `${where}.radius`); atLeast0(record.hit_grace ?? 0, `${where}.hit_grace`);
+    if (record.poise !== undefined && !(record.poise >= 0 && record.poise <= 1)) throw new TypeError(`${where}.poise is between 0 and 1`);
     if (record.blood !== undefined && typeof record.blood !== 'string') throw new TypeError(`${where}.blood names a blood kind`);
     if (typeof record.weapon !== 'string') throw new TypeError(`${where}.weapon is a weapon template id`);
     for (const flag of ['boss', 'boss_when_last', 'no_execute']) if (record[flag] !== undefined && typeof record[flag] !== 'boolean') throw new TypeError(`${where}.${flag} is true or false`);
@@ -73,7 +75,7 @@ const wrap = a => { a = (a + Math.PI) % TAU; return (a < 0 ? a + TAU : a) - Math
 
 /** A plain body: a character circle of the record's radius. The preview hands a humanoid instead. */
 function plainBody(engine, kind, at, rotation) {
-    const entity = engine.createEntity({ kind: 'character', position: at, rotation, collision_shape: { shape_type: 'circle', radius: kind.radius } });
+    const entity = engine.createEntity({ template: 'engine:character', position: at, rotation, collision_shape: { shape_type: 'circle', radius: kind.radius } });   // (a person's body and mass)
     return { entity, remove: () => entity.destroy() };
 }
 
@@ -89,7 +91,7 @@ function plainBody(engine, kind, at, rotation) {
  * `gale`, `mirror`, `rite`; `vanished`: a mirror decoy's time ran out). `hazards` (a hazardField) is where the wardens lay their moves.
  */
 export function enemyForces({ engine, target, makeBody = null, random = Math.random, corpse_seconds = 1.5, blocks_sight = null, elites = 'enemies:elites', hazards = null }) {
-    const physics = engine.basement.physics, registry = engine.directory.assets, damage = engine.damage;
+    const physics = engine.basement.physics, registry = engine.directory.assets, damage = engine.damage, knock = knockbackOf(engine);
     const enemies = new Set(), listeners = new Map();
     const emit = (event, packet) => { for (const fn of [...(listeners.get(event) ?? [])]) fn(packet); };
     const focus = typeof target === 'function' ? target : () => target;
@@ -134,10 +136,11 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
         const values = chosen && kind.variants[chosen].look ? { ...(look ?? {}), ...kind.variants[chosen].look } : look;
         const body = (makeBody ?? ((k, a, r) => plainBody(engine, k, a, r)))(kind, at, rotation, values, weapon_id, chosen);
         const entity = body.entity;
-        for (const [name, value] of Object.entries({ team: kind.team, max_health: health ?? kind.health, health: health ?? kind.health, hit_grace: kind.hit_grace ?? 0, blood: kind.blood ?? 'red', enemy: id })) entity.set(name, value);
+        for (const [name, value] of Object.entries({ team: kind.team, max_health: health ?? kind.health, health: health ?? kind.health, hit_grace: kind.hit_grace ?? 0, blood: kind.blood ?? 'red', enemy: id, poise: kind.poise ?? 0 })) entity.set(name, value);
         if (mark) {
             entity.set('elite', elite);
             if (mark.resist) entity.set('resist', { ...(entity.get('resist') ?? {}), ...mark.resist });   // armored: burns and bleeds do half
+            if (mark.poise !== undefined) entity.set('poise', Math.max(entity.get('poise') ?? 0, mark.poise));   // armored: shrugs off shoves
             if (mark.ward) { entity.set('ward', Math.round((health ?? kind.health) * mark.ward)); entity.set('ward_max', Math.round((health ?? kind.health) * mark.ward)); entity.set('ward_arc', eliteKinds.ward_arc); }
         }
         // its mark: a ring at its feet in the elite's colour, as classic drew it
@@ -183,7 +186,7 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
         if (!gun.projectile) return null;
         const round = engine.createEntity({
             template: gun.projectile, position, rotation: fired, owner_id: entity.entity_id, direction, look: { values: { color: gun.color, core: gun.core } },
-            data: { damage: (gun.damage ?? 0) * enemy.damage_scale, team: enemy.kind.team, ...(gun.damage_kind ? { damage_kind: gun.damage_kind } : {}) }
+            data: { damage: (gun.damage ?? 0) * enemy.damage_scale, push: shotPush(knock, gun, (gun.damage ?? 0) * enemy.damage_scale), team: enemy.kind.team, ...(gun.damage_kind ? { damage_kind: gun.damage_kind } : {}) }
         });
         body.fired?.(round, { angle: fired, at });
         emit('shot', { enemy, round, position, angle: fired, at, gun, elevation: body.muzzleElevation?.() ?? 0 });

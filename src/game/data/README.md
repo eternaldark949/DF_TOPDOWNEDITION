@@ -270,7 +270,7 @@ are the source; edit them, not the classic data.
   they fit any body. The preview walker is `engine:body_female` (its template's `body` asset).
 - `libraries/weapons.json`: the classic's twelve weapons, each a `drawing` and a template (`weapons:<id>`) whose `data` has
   its label, fire interval, muzzle, effect, trail and hold (its family), and how the engine's `carrier` handles it: `hold_clip` (the clip it is held in drawn, over the joints the clip moves: `pistol_hold`, `rifle_hold`, `sniper_hold`, the Gatling Gunner's `gatling_hold`, the blades' `slash_guard` and `heavy_slash_guard`, the knuckles' `knuckle_guard`, a boxing guard: body turned, left fist forward at chin height, right fist at the chin), `aim_clip` (the guns: the clip it is aimed in), `hold_fade` and `aim_fade` (the snipers: 0.2 s into the hold, 0.25 s into the aim; 0.12 s when left out), `sway` (true for the guns: carried at the ready while walking it swings with the steps), `strike_ease` (the knuckles: 0.06 s, a punch easing in from the guard and back), `combo` (optional: the punches thrown in turn, each `{clip, hand, trail}`, `hand` `l` or `r` for the fist the trail follows and `trail` `hook` for the wider one, starting over after `combo_reset` s without one; the knuckles throw the unarmed jab, jab, cross, hook and uppercut), `stance` (the clip its legs stand in while it is in hand, through the humanoid's `stand`: `stance_pistol` for the pistols, Golden Child and the EMP Blaster, `stance_braced` for the Gatling Gunner, `stance_rifle`, `stance_sniper`, `stance_blade` for the kukri and Blood Pact, `stance_boxing` for the knuckles), `kick` (optional, px: how far a shot rocks the body back, the `shot_kick` clip at `kick / 3` of its weight; the rifle 1.2, the SR-86 2.2, the Sara 2.6, the Gatling Gunner 0.6, none for the pistols), and `holster`: where it is carried, a place in `carry`
-  (`kind: carry`, which also names the strikes' lower-body suffix `_hips`, the `shot_kick` clip, full at 3 px, and the walk's `carry_sway`, full at 110 px/s, fading over 0.2 s and off for 0.3 s after a shot). Each place (`hip_r`: the pistols, Golden Child and the EMP Blaster in a holster on the right hip;
+  (`kind: carry`, which also names the strikes' lower-body suffix `_hips`, the `shot_kick` clip, full at 3 px (every gun kicks, as classic's did: a gun's `kick`, the FP-X 1.4, Golden Child and the EMP Blaster 0.8, Anavia's pistol and the gangers' 0.6, the rifle 1.2, the snipers 2.2 and 2.6, the Gatlings 0.6; a gun's optional `push` overrides the shove its rounds carry, see `knockback`), and the walk's `carry_sway`, full at 110 px/s, fading over 0.2 s and off for 0.3 s after a shot). Each place (`hip_r`: the pistols, Golden Child and the EMP Blaster in a holster on the right hip;
   `back`: the rifle, the snipers, the Gatling Gunner and Blood Pact slung across the back, drawn over the right shoulder;
   `hip_l`: the kukri sheathed on the side of the left hip, its blade straight back, drawn across the body; `belt`: the knuckles, one at each hip)
   gives `hands` (which hand takes each piece, `r` or `l`), `spots` (one per hand: `attach` options on the person, a rig
@@ -292,7 +292,7 @@ are the source; edit them, not the classic data.
 - `libraries/enemies.json`: the enemies (`kind: enemy`, read by `src/game/mechanics/enemies.mjs`), after classic's
   `game-db/enemies.json` kinds and its ganger code; `bounty_mark` and `salvage_guard` (a bounty's mark, health 200 and vision 450, and a salvage job's
   guard, 150 and 350, classic's; each job rolls its own health) extend `ganger`. `ganger`: brain `gunner`, team `hostile`, `health` 40, `hit_grace`
-  1/3 s (classic's 20 invincible frames), `radius` 15, `weapon` `weapons:pistol_ganger`; `vision` (`range` 320, `fov` π/2.5,
+  1/3 s (classic's 20 invincible frames), `radius` 15, `weapon` `weapons:pistol_ganger` (optional `poise`, 0 to 1, the share of a shove it stands against: the Gatling Gunner and the Demoness 0.8, the wardens 0.9, the drones 0.5; an elite mark's `poise`, armored 0.8, raises it); `vision` (`range` 320, `fov` π/2.5,
   `personal_space` 50 where it senses her unless she comes from behind, `touch` 32 where a bump gives her away); `speeds`
   (px/s: `wander` 21, `search` 63, `chase` 105, `back_off` 63, classic's 0.5, 1.5, 2.5 and 1.5 px a frame scaled to the
   walker's pace); `ranges` (`close_in` 150 it closes to, `back_off` 80 it backs away inside, `arrive` 40, `wander` 200
@@ -398,6 +398,13 @@ are the source; edit them, not the classic data.
   made up higher than classic's 0.04 and 0.09, which tinted a band that also bent the picture under it; that bend
   is not drawn). `steps` is how far her steps carry by her shoes (`heels` 90, `boots` 70, soft shoes 45, classic's)
   and `step_shoe` the shoes she wears when she says none.
+  `knockback` (`kind: knockback`, read by `src/game/mechanics/knockback.mjs`): every round carries a shove (`push`, an
+  impulse) of `per_damage` 240 times its damage, unless its gun names its own `push`; the engine knocks a character by it
+  over its mass (a person's 15) less its `poise`, easing off as classic's knockback did (0.9 a tick). So a ganger's round
+  slides her back about 24, her FP-X a ganger about 90 and a sniper's shot one about 250 (classic's, from damage times 0.3,
+  was 30 to 300). Made up: the one number for every gun (classic had three formulas, by who was hit). Its `corpse` block
+  is the fallen (enemies.mjs): they lie `lie` 12 s, fade over `fade` 1.5 s, at most `most` 24 at once, slid back `slide`
+  9 along the killing hit (`slide_heavy` 14 from a hit of `heavy_damage` 60 or more), as classic's corpses.
   `impact_feedback` (`kind: impact_feedback`, read by `src/game/mechanics/impact-feedback.mjs`, made up as classic had
   none): one strength from 0 to 1 drives the camera's shake and the controller's rumble. Full strength shakes `amplitude`
   11 logical pixels, for `min_seconds` 0.07 to `max_seconds` 0.24 as the strength grows. A hit on her is full strength.

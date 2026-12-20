@@ -72,7 +72,8 @@ export function knuckles({ engine, entity, forces = null, noise = null, punch_no
     function land(weapon, { facing = entity.rotation, haymaker = false } = {}) {
         const k = weapon.knuckles ? readKnuckles(weapon.knuckles, 'weapon.knuckles') : null;
         const push = (weapon.push ?? 40) * (haymaker && k ? k.haymaker_push : 1);
-        const hits = meleeStrike(engine, entity, { ...weapon, push }, { facing, multiplier: haymaker ? weapon.haymaker ?? 1 : 1 });
+        // (a haymaker's shove is driven below, as a slam: the hit itself knocks nothing, or it would shove twice)
+        const hits = meleeStrike(engine, entity, { ...weapon, push: haymaker && k ? 0 : push }, { facing, multiplier: haymaker ? weapon.haymaker ?? 1 : 1 });
         if (!haymaker || !k) return hits;
         for (const hit of hits) {
             if (hit.killed) continue;

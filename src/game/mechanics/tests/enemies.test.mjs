@@ -11,10 +11,10 @@ import { meleeStrike } from '../melee.mjs';
 
 const read = name => JSON.parse(readFileSync(new URL(`../../data/libraries/${name}.json`, import.meta.url), 'utf8'));
 async function arena(at = [200, 0]) {
-    const registry = createEngineRegistry({ libraries: ['enemies', 'weapons', 'sounds', 'time'].map(read) });
+    const registry = createEngineRegistry({ libraries: ['enemies', 'weapons', 'sounds', 'time', 'combat'].map(read) });
     const engine = new gameEngine({ asset_library: registry, time: registry.getResource('time:city_clock'), schedule_frame: null, ui: false });
     engine.registerLevel('arena', class extends gameLevel {}); await engine.loadLevel('arena'); engine.start();
-    const her = engine.createEntity({ kind: 'character', position: at, data: { team: 'player', health: 100, max_health: 100 } }, { lifetime: 'session' });
+    const her = engine.createEntity({ template: 'engine:character', position: at, data: { team: 'player', health: 100, max_health: 100 } }, { lifetime: 'session' });
     const forces = enemyForces({ engine, target: () => her, random: () => .5 });
     const run = seconds => { for (let i = 0; i < Math.round(seconds * 60); i++) engine.updateState(); };
     return { engine, registry, her, forces, run };
@@ -36,6 +36,21 @@ test('a ganger that sees her turns, telegraphs, and its rounds take her health',
     assert.ok(telegraphed, 'the first shot comes after a telegraph');
     assert.ok(shots.length >= 3 && shots.every(s => s.round.get('damage') === 10 && s.round.get('team') === 'hostile'));
     assert.ok(her.get('health') < 100, 'the rounds landed');
+    engine.dispose();
+});
+
+test('its rounds knock her back along their flight, harder the more they hurt; a Gatling Gunner stands against shoves', async () => {
+    const { engine, her, forces, run } = await arena([200, 0]);
+    forces.spawn('enemies:ganger', [0, 0], { rotation: 0 });
+    let furthest = 200; engine.registerSystem('watch_knock', { afterPhysics() { furthest = Math.max(furthest, her.position[0]); } });
+    const hits = []; engine.damage.on('hit', h => { if (h.target === her) hits.push(h); });
+    run(4);
+    assert.ok(hits.length >= 2, `hit (${hits.length})`);
+    assert.ok(furthest - 200 > 15 * hits.length * .6, `knocked back about 24 a hit (${(furthest - 200).toFixed(1)} for ${hits.length})`);
+    const gunner = forces.spawn('enemies:gatling_gunner', [0, 800], { rotation: 0 }), ganger = forces.spawn('enemies:ganger', [400, 800], { rotation: 0 });
+    for (const e of [gunner, ganger]) engine.damage.damage(e.entity, { amount: 10, direction: [0, 1], push: 2400, grace: false });
+    const speed = e => Math.hypot(...e.entity.motor.getKnock());
+    assert.ok(Math.abs(speed(ganger) - 2400 / ganger.entity.mass) < 1e-6 && Math.abs(speed(gunner) - .2 * speed(ganger)) < 1e-6, 'poise .8 takes four fifths of the shove');
     engine.dispose();
 });
 

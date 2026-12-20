@@ -53,6 +53,24 @@ test('a hit pushes along its direction, and the target hears it with the next st
     assert.deepEqual(heard, [3]);
 });
 
+test('a shove knocks a character beside its walking: its stop does not end it, it eases off, and a wall ends it', () => {
+    const { physics, damage } = world(), target = body(physics, [0, 0]);
+    target.motor.setMovement([0, 1], { speed: 60 });
+    damage.damage(target, { amount: 1, direction: [1, 0], push: 300 * target.mass });
+    step(physics, damage, 2); target.motor.stopMovement(); step(physics, damage, 60);
+    assert.ok(target.position[0] > 30 && target.position[0] < 60, `knocked about 300 / 6.3 units along +x (${target.position[0]})`);
+    assert.deepEqual(target.motor.getKnock(), [0, 0], 'eased off within a second');
+    // poise takes its share; a wall in the way stops the knock
+    const firm = body(physics, [0, 200], { poise: 1 });
+    damage.damage(firm, { amount: 1, direction: [1, 0], push: 300 * firm.mass }); step(physics, damage, 30);
+    assert.ok(Math.abs(firm.position[0]) < 1e-6, 'all poise: not knocked');
+    physics.createEntity({ kind: 'static', position: [30, 400], collision_shape: { shape_type: 'box', dimensions: [10, 100] } });
+    const walled = body(physics, [0, 400]);
+    damage.damage(walled, { amount: 1, direction: [1, 0], push: 2000 * walled.mass }); step(physics, damage, 30);
+    assert.ok(walled.position[0] < 25, `stopped by the wall (${walled.position[0]})`);
+    assert.deepEqual(walled.motor.getKnock(), [0, 0], 'the wall ended the knock');
+});
+
 test('a projectile that carries damage deals it to what it hits, as its owner\'s, and not to its own team', () => {
     const { physics, damage } = world();
     const shooter = body(physics, [0, 0], { team: 'player' }), target = body(physics, [120, 0], { team: 'hostile' }), deaths = [];
