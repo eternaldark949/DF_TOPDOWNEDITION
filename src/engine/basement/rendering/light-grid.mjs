@@ -5,6 +5,7 @@
 // emitter (a car's underglow, a glowing character) re-bakes the regions it reaches as it moves on, and
 // keeps a small live light of its own on top. Nothing here knows which map it is: the map's
 // `light_grid` settings say the cell size (16 or 32, with per-region overrides) and how strong it is.
+import {identifyLight} from './light-fade.mjs';
 import {bakeLightGrid,patchLightGrid,readLightGrid,lightGroupOf} from './lighting.mjs';
 import {drawingEmitters,facadeEmitters,drawingOutline} from './looks.mjs';
 
@@ -197,12 +198,12 @@ export class lightGridSystem{
     sample(x,y){const g=this.#grids.get(`${Math.floor(x/this.#size)},${Math.floor(y/this.#size)}`);return g?g.sample(x,y):[0,0,0];}
     liveLights({radius=.5,glow=.35,intensity=.2,view=null}={}){
         const out=[];
-        for(const m of this.#movers.values())for(const e of m.emitters){
+        for(const [id,m] of this.#movers)for(const [index,e] of m.emitters.entries()){
             if(e.group&&this.#groupsOff.has(e.group))continue;
             const [l,t,r,b]=e.bounds,x=(l+r)/2,y=(t+b)/2,size=Math.max(8,e.reach*radius);
             // Keep a glow reaching in from outside, even when the mover itself is off screen.
             if(view&&(x+size<view.left||x-size>view.right||y+size<view.top||y-size>view.bottom))continue;
-            out.push({position:[x,y],radius:size,color:e.color,glow:glow*Math.min(1,e.strength),intensity:intensity*Math.min(1,e.strength)});
+            out.push(identifyLight({position:[x,y],radius:size,color:e.color,glow:glow*Math.min(1,e.strength),intensity:intensity*Math.min(1,e.strength)},`grid:${id}:${index}`));
         }
         return out;
     }

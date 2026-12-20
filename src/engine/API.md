@@ -866,3 +866,15 @@ ids lower the priority of a turn. Supply a unit-interval random source for tests
 each span at its lane speed limit capped by the supplied vehicle speed in world
 units per second. Each signal adds `signal_wait` seconds (default zero).
 This is a planning estimate and does not sample live queues.
+
+### Vehicle brake state
+
+After physics, `vehicle.motor.braking` reports whether the last motor step applied the brake or handbrake, including path-following controls. It starts false. Path followers hold the brake while the target speed is within 0.5 world units per second of zero and release it when the route permits acceleration.
+
+### Night light transitions
+
+`drawNight({fade_seconds})` eases live light intensity and glow when the camera or zoom changes
+which lights qualify under `max_lights`. The default is zero. Map levels use 0.2 seconds of play
+time from `drawLooks`. Fading lamps can briefly exceed the off-screen limit. A reversal continues
+from the current phase. Still tiles and source changes such as braking remain immediate.
+For additional lights passed directly, reuse the same light object across frames for continuity.

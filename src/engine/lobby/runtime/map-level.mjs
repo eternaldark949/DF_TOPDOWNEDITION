@@ -214,7 +214,7 @@ export class mapLevel extends gameLevel {
             while (lod > 0 && zoom > [.74, .54][lod - 1]) lod--;
             this.light_lod = lod;
             render.drawNight({ tint: this.night.tint, scale: this.night.scale, soft: this.night.soft, glare: this.night.glare,
-                grade: this.night.grade, amount, grids, lights, areas, margin, blend, phase, max_lights: bands[lod] });
+                grade: this.night.grade, amount, grids, lights, areas, margin, blend, phase, max_lights: bands[lod], fade_seconds: .2 });
         }
         // Then the particles over everything, the map's weather and anything else's, day or night.
         phase?.('rendering.level.particles');

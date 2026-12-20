@@ -62,6 +62,19 @@ export function carWheels({ engine, wheels = 'traffic:steered_wheels', smoke = '
         turned.set(car, angle);
         for (const [name, share] of list) car.getComponent(name)?.rotateTo(angle * share);
     }
+    const runningLights = new WeakMap();
+    function brakeLights(car) {
+        const lamps = car.get('brake_lights');
+        if (!lamps || !car.motor) return;
+        // Exiting leaves a small stopping force on a parked car. Only show it while rolling.
+        const on = car.motor.braking && (!!car.get('driver') || !!car.motor.path_controller.path || Math.abs(car.motor.getSpeed()) > 1);
+        const saved = runningLights.get(car);
+        if (on === !!saved) return;
+        const look = car.get('look'), values = look.values;
+        if (on) runningLights.set(car, Object.fromEntries(Object.keys(lamps).map(key => [key, values[key]])));
+        else runningLights.delete(car);
+        car.set('look', { ...look, values: { ...values, ...(on ? lamps : saved) } });
+    }
     function puff(car, seconds) {
         const v = car.linear_velocity, f = [Math.cos(car.rotation), Math.sin(car.rotation)];
         const along = v[0] * f[0] + v[1] * f[1], slide = Math.abs(car.motor?.axles?.rear_slip ?? (-v[0] * f[1] + v[1] * f[0]));
@@ -81,7 +94,7 @@ export function carWheels({ engine, wheels = 'traffic:steered_wheels', smoke = '
         physics.queryEntitiesInBounds({ bounds, include_groups: VEHICLE, bounds_type: 'collision', sort_by: 'none' }, found);
         for (const { entity: car } of found) {
             if (!car || car.destroyed || car.kind !== 'vehicle') continue;
-            turn(car); puff(car, seconds);
+            brakeLights(car); turn(car); puff(car, seconds);
         }
         found.length = 0;
     }

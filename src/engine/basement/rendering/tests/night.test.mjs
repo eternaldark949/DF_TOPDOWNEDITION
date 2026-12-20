@@ -362,3 +362,27 @@ test('frozen steps glow the same wherever they stand: worked out once at the ori
   a.forEach((e,i)=>{assert.equal(e.color,b[i].color);near(e.height,b[i].height);near(e.reach,b[i].reach);e.bounds.forEach((v,k)=>near(v,b[i].bounds[k]));e.outline.forEach((p,k)=>{near(p[0],b[i].outline[k][0]);near(p[1],b[i].outline[k][1]);});});
  }
 });
+
+test('camera culling fades a vehicle lamp both ways, reversing mid-fade without changing the source', async()=>{
+ const camera=new cameraSystem({viewport:{width:100,height:100}});
+ const world=new physicsSystem(),render=new renderSystem({physics_system:world,camera});
+ world.elements.createEntity({kind:'vehicle',position:[95,50],data:{lights:[{radius:60,color:'#f00',intensity:.8,glow:.6}]}});
+ render.registerRenderer('record',recordingRenderer);await render.setRenderer('record',{surface:null});
+ function sample(x,time){
+  camera.setView({position:[x,50]});
+  render.beginFrame();render.setLightClock({time});
+  render.drawNight({tint:'#001',max_lights:0,fade_seconds:.2});
+  assert.equal(render.visibleLights()[0].glow,.6);
+  render.endFrame();
+  const lamps=render.getFrameSnapshot().passes.flatMap(p=>p.packets).filter(p=>p.picture?.key.includes(':stamp:'));
+  return lamps.map(p=>p.opacity);
+ }
+ assert.deepEqual(sample(50,0),[.8,.6]);
+ assert.deepEqual(sample(40,.1),[.4,.3]);
+ assert.deepEqual(sample(40,.1),[.4,.3]);
+ near(sample(50,.15)[1],.6*.84375,'reverse');
+ assert.deepEqual(sample(40,.36),[]);
+ near(sample(50,.46)[0],.4,'fade in');
+ assert.deepEqual(sample(50,.58),[.8,.6]);
+ render.dispose();
+});

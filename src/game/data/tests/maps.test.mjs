@@ -8,7 +8,7 @@ import { agentSystem } from '../../../engine/basement/agents/index.mjs';
 import { mapInstance, streetNetwork } from '../../../engine/basement/maps/index.mjs';
 import { renderSystem, cameraSystem, recordingRenderer } from '../../../engine/basement/rendering/index.mjs';
 import { createEngineRegistry, mapDefinition, doorKindsOf } from '../../../engine/directory/index.mjs';
-import { objectPacket } from '../../../engine/penthouse/index.mjs';
+import { createObject, objectPacket } from '../../../engine/penthouse/index.mjs';
 
 const read = url => JSON.parse(readFileSync(url, 'utf8'));
 const folder = name => readdirSync(new URL(`../${name}/`, import.meta.url)).filter(f => f.endsWith('.json')).map(f => read(new URL(`../${name}/${f}`, import.meta.url)));
@@ -124,4 +124,24 @@ test('Enni Cole’s Emporium has two runs of twelve departments around the class
             assert.deepEqual(display.collision_shape.dimensions, [40, 360]);
         }
     }
+});
+
+test('Moon City keeps a clear approach from the carpet to the nightclub transition', () => {
+    const p = world(), city = mapDefinition(p.elements.asset_library, 'sdc:map');
+    const door = city.triggers.find(t => t.authored_id === 'moon_city_door');
+    assert.equal(door.data.target, 'moon_city_nightclub');
+    const { at } = city.placements.find(o => o.object === 'landmarks:moon_city');
+    const club = createObject(p.elements, 'landmarks:moon_city', at);
+    const x = door.x + door.w / 2 - at[0], y = door.y + door.h / 2 - at[1];
+    const blocked = (dx, dy) => p.overlapShape({
+        collision_shape: { shape_type: 'circle', radius: 20 },
+        position: [at[0] + dx, at[1] + dy]
+    }).length > 0;
+    assert.equal(club.collision_shape.shape_type, 'compound');
+    for (let dy = y; dy <= 1250; dy += 10) assert.ok(!blocked(x, dy), 'the carpet stays open');
+    assert.ok(blocked(0, 620), 'entrance behind the mat');
+    assert.ok(blocked(-890, -490), 'inside the hall');
+    assert.ok(!blocked(-940, -560), 'the chamfer is walkable');
+    assert.ok(blocked(685, 5), 'inside the VIP wing');
+    assert.ok(!blocked(685, 340), 'the terrace curves away from the street');
 });

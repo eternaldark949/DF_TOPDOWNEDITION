@@ -64,3 +64,7 @@ Inside a copied package directory, run `node --test tests/*.test.mjs`, `node exa
 `snapToLane` hit and returns a connected trip with points, lane spans and length
 for `agents.driveRoute`, or null if no through route is available. Recent lane
 ids lower the priority of a turn. Supply a unit-interval random source for tests.
+
+### Vehicle brake state
+
+After physics, `vehicle.motor.braking` reports whether the last motor step applied the brake or handbrake, including path-following controls. It starts false. Path followers hold the brake while the target speed is within 0.5 world units per second of zero and release it when the route permits acceleration.

@@ -12,6 +12,7 @@ import {drawLook,drawComponents,componentCovers,carriedLookSolid,entityLeaningVi
 import {heightView} from './height.mjs';
 import {occlusionOrder} from './depth.mjs';
 import {createLightLayerParts,entityLights,reach,lightGroupOf,groundLightPackets} from './lighting.mjs';
+import {lightFade} from './light-fade.mjs';
 import {GLARE,glarePackets,readGlare} from './glare.mjs';
 import {particlePackets,particleLayer} from './particles.mjs';
 // A distant figure's sprites (`look.pose_picture`): frames a clip cycle, facings round, world units a patch of the screen,
@@ -49,6 +50,7 @@ export class renderSystem {
     #pictureLimit=null;
     #poses=new Map();#outfits=new WeakMap();#outfitSerial=0;
     #createSurface=null;#lean=null;#still=true;#floorBuilds=new WeakMap();#bodies=new Map();#bodySerial=0;#bodyBuilds=0;#textures=new Map();#texturesWanted=[];#textureChain=Promise.resolve();#world;#camera;#frame=new renderFrame();#renderers=new Map();#resources=new Map();#backend=null;#backendId=null;#surface=null;
+    #nightFade=null;
     #background='transparent';#effects=Object.freeze([]);#slots=new Map();#layerEffects=new Map();#collecting=false;#busy=false;#disposed=false;#generation=0;#last=null;#surfaceListeners=new Set();#frameListeners=new Set();#requirements=[];#visible=[];#over=[];#halos=new Map();#haloMemo=null;#lightsMemo=null;#clock={time:0,beat:null};#groupsOff=new Set();#shadows=null;#shadowCache=new WeakMap();
     constructor({physics_system,camera,create_surface=null}={}){if(create_surface!==null&&typeof create_surface!=='function')throw new TypeError('create_surface makes a surface for a renderer id');this.#createSurface=create_surface;if(!physics_system?.queryEntitiesInBounds||!camera?.getView)throw new TypeError('renderSystem requires native world and camera');this.#world=physics_system;this.#camera=camera;}
     get renderer_id(){return this.#backendId;}
@@ -519,7 +521,7 @@ export class renderSystem {
      * and the glare are laid at that strength, so a dusk can deepen into the night (0 draws nothing). Returns how
      * many lights it drew.
      */
-    drawNight({tint,lights=[],grids=[],areas=[],cuts=[],carried=true,scale=.5,soft=0,tile_size,margin=64,key='night',blend=1,glare=null,grade=null,amount=1,max_lights=Infinity,phase=null}={}){
+    drawNight({tint,lights=[],grids=[],areas=[],cuts=[],carried=true,scale=.5,soft=0,tile_size,margin=64,key='night',blend=1,glare=null,grade=null,amount=1,max_lights=Infinity,fade_seconds=0,phase=null}={}){
         this.#live();if(!this.#collecting)throw new Error('Draw the night inside an open render frame');
         if(!(max_lights>=0))throw new RangeError('max_lights is how many live lights the night draws, 0 or more');
         if(!(amount>=0&&amount<=1))throw new RangeError('Night amount is 0 to 1');if(amount<.001)return 0;
@@ -531,11 +533,19 @@ export class renderSystem {
         // A light whose source is on screen always shines, whatever the zoom. Of the live lights off screen that only
         // throw their glow in, at most `max_lights`, nearest the middle of the view first (classic lit its 40, 18 or 10
         // nearest lamps by zoom); a still light is in the light tiles already and costs nothing more, so it is always kept.
+        const cut=new Set();
         if(all.length>max_lights){
             const [cx,cy]=[(view.left+view.right)/2,(view.top+view.bottom)/2],d=l=>(l.position[0]-cx)**2+(l.position[1]-cy)**2;
             const shown=l=>{const [x,y]=l.position;return x>=view.left&&x<=view.right&&y>=view.top&&y<=view.bottom;};
             const off=all.filter(l=>l.still!==true&&!shown(l)).sort((a,b)=>d(a)-d(b));
-            if(off.length>max_lights){const cut=new Set(off.slice(max_lights));all=all.filter(l=>!cut.has(l));}
+            for(const light of off.slice(max_lights))cut.add(light);
+        }
+        if(fade_seconds>0){
+            if(this.#nightFade?.key!==key)this.#nightFade={key,fade:new lightFade()};
+            all=this.#nightFade.fade.apply(all,cut,this.#clock.time,fade_seconds);
+        }else{
+            this.#nightFade=null;
+            if(cut.size)all=all.filter(l=>!cut.has(l));
         }
         phase?.('rendering.level.occlusion');
         const over=this.nightOver();

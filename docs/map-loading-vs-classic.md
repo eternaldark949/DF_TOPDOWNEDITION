@@ -176,3 +176,10 @@ pass. The streaks follow weather wetness wherever cars go, including off-road. T
 against individual paving materials. In a local Node sample of 12 bulbs (median of nine batches of
 200 frames), preparing packets took about 0.04 ms per wet frame with cached gradients and 1.33 ms
 when rebuilt. This excludes drawing and spatial queries. No simulation step was added.
+
+## Night light transitions
+
+The off-screen limit selects targets. A lamp losing its place can still draw for 0.2 seconds as it fades.
+The renderer keeps only the preceding frame's candidate phases. No new map query or simulation step runs.
+In Node, applying the fade to 200 live lights with 100 alternating every 15 frames took about 0.034 ms
+per frame (median of nine batches of 1,000 frames). This excludes sorting, shadow work and drawing.

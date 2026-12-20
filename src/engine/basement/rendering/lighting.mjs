@@ -4,6 +4,7 @@
 // light's cut (its reach, shadowed by an optional visibility polygon), then each light's colour, added.
 // Draw it over the finished scene at the dark's strength (a layer pass in the frame, which every backend draws).
 import {artScene,rect,polygon,circle,ellipse,radial,linear,rgba} from './art.mjs';
+import {identifyLight} from './light-fade.mjs';
 import {viewAhead} from './camera.mjs';
 import {inverse} from './values.mjs';
 import {flattenGeometry,pathBounds} from './paths.mjs';
@@ -127,7 +128,10 @@ export function entityLights(body,{pose=null,view=null,clock=null}={}){
     const read=v=>typeof v==='string'&&v.startsWith('$')?values[v.slice(1)]??null:v;
     // (a light whose strength reads 0 from its look, with no glow, is off: a car with no underglow carries none)
     const lit=l=>!(typeof l.intensity==='string'&&!(read(l.intensity)>0)&&!(read(l.glow??0)>0));
-    return list.filter(lit).map((l,i)=>{
+    const lights=[];
+    for(const [index,l] of list.entries()){
+        if(!lit(l))continue;
+        const i=lights.length;
         const {position=[0,0],rotation=0,polygon,animation,shadows,look,soft,...rest}=l,[x,y]=position;
         const height=(rest.height??0)+elevation;let ground=[at[0]+x*c-y*s,at[1]+x*s+y*c];
         // (an animated light: its strength, colour, turn or place at this moment of the clock, before it leans)
@@ -148,8 +152,11 @@ export function entityLights(body,{pose=null,view=null,clock=null}={}){
         // (a glow stop's colour may be a "$name" look value too, and a third number its alpha: [offset, colour, alpha])
         if(out.glow_stops?.some(([,col,al])=>al!==undefined||(typeof col==='string'&&col.startsWith('$'))))out.glow_stops=out.glow_stops.map(([o,col,al])=>{const v=read(col)??'#ffffff';return [o,al===undefined?v:rgba(v,al)];});
         if(out.color===null)delete out.color;if(out.intensity===null)delete out.intensity;if(out.glow===null)delete out.glow;if(out.radius===null)out.radius=0;
-        validLight(out,i);return out;
-    });
+        validLight(out,i);
+        if(body.entity_id!==undefined&&out.still!==true)identifyLight(out,`entity:${body.entity_id}:${index}`);
+        lights.push(out);
+    }
+    return lights;
 }
 /**
  * The light layer's packets.

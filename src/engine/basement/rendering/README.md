@@ -614,3 +614,11 @@ For one-pixel softening on Canvas layers of at least 65,536 pixels, the layer is
 `render.getPictureStatistics()` returns an immutable snapshot from the renderer's `picture_statistics` getter. Canvas `pictureCache.statistics` gives the same fields. `pictures`, `bytes`, `layer_bytes` and `max_bytes` describe resident storage and its cap. `hits`, `builds`, `prepared` (included in builds), `evictions` and `fallbacks` reset each frame. Only displayed hits count. The preview’s Picture cache hits row shows hits divided by displayed requests across up to 30 samples. Its children show current memory and counts per frame, separate from the timing totals.
 
 Both backends implement `setPictureLimit(bytes)` and `getIdlePictureBytes(frames)`. Canvas delegates to `pictureCache.setLimit(bytes)` and `pictureCache.idleBytes(frames)`. The limit is a positive whole number of bytes. Raising it preserves existing pictures and allocates on demand. Lowering it immediately releases excess surfaces or textures in the usual eviction order. Passing null restores the constructor's original limit. Idle memory is sampled on request using a positive whole frame count. A never-displayed preload ages from its last preparation request. Idle pictures can be useful again after a camera turn.
+
+### Night light transitions
+
+`drawNight({fade_seconds})` eases live light intensity and glow when the camera or zoom changes
+which lights qualify under `max_lights`. The default is zero. Map levels use 0.2 seconds of play
+time from `drawLooks`. Fading lamps can briefly exceed the off-screen limit. A reversal continues
+from the current phase. Still tiles and source changes such as braking remain immediate.
+For additional lights passed directly, reuse the same light object across frames for continuity.

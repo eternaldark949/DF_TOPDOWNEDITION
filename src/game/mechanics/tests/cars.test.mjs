@@ -113,7 +113,9 @@ test('every car type lights with its look: headlights from $headlight, underglow
         assert.equal(t.lights.filter(l => l.color === '$headlight').length, 4, `${type}: four headlight lights`);
         const rear = t.lights.filter(l => l.color === '#ff163c');
         assert.equal(rear.length, 2, type);
-        assert.ok(rear.every(l => l.position[0] < 0 && l.reflect > 0 && l.glow > 0 && l.intensity === 0));
+        assert.equal(t.look.values.rear_glow, .39);
+        assert.equal(t.look.values.rear_intensity, 0);
+        assert.ok(rear.every(l => l.position[0] < 0 && l.reflect > 0 && l.glow === '$rear_glow' && l.intensity === '$rear_intensity'));
         assert.equal(t.lights.filter(l => l.color === '$underglow').length, 1, `${type}: one underglow`);
         assert.match(t.look.values.headlight, /^#[0-9a-f]{6}$/);
         assert.equal(t.look.values.underglow_strength, 0);
@@ -139,5 +141,62 @@ test('Vesper 01 has one saddle, takes the wheel and releases its rider', async (
     assert.ok(drive.exit());
     assert.equal(bike.get('driver'), null);
     assert.equal(drive.driving, false);
+    engine.dispose();
+});
+
+test('braking brightens both lamps and release restores the original glow without changing the paint', async () => {
+    const { carWheels } = await import('../wheels.mjs');
+    const { entityLights } = await import('../../../engine/basement/rendering/index.mjs');
+    const { engine, drive, run } = await city();
+    carWheels({ engine });
+    run(.1);
+    const car = drive.own_car;
+    engine.basement.camera.setView({ position: car.position });
+    const glow = () => entityLights(car).filter(l => l.color === '#ff163c').map(l => l.glow);
+    const original = car.get('look').values;
+    assert.deepEqual(glow(), [.39, .39]);
+    assert.ok(drive.enter(car));
+    run(.3, { move: [0, -1] });
+    assert.deepEqual(glow(), [.39, .39]);
+    run(1 / 60, { move: [0, 1] });
+    assert.deepEqual(glow(), [1, 1]);
+    run(.1, {});
+    assert.deepEqual(car.get('look').values, original);
+    run(.1, { handbrake: true });
+    assert.deepEqual(glow(), [1, 1]);
+    assert.ok(drive.exit());
+    run(2);
+    assert.deepEqual(glow(), [.39, .39]);
+    engine.dispose();
+});
+
+test('a signal queue holds its brake lights until each car can move', async () => {
+    const { carWheels } = await import('../wheels.mjs');
+    const { engine, run } = await city();
+    carWheels({ engine });
+    const traffic = engine.basement.physics.traffic;
+    engine.basement.camera.setView({ position: [1300, 1050], viewport: { width: 2000, height: 1000 } });
+    const pair = [1100, 740].map(x => engine.createObject('traffic:sedan', [x, 1050]));
+    traffic.registerRoute('queue', { points: [[600, 1050], [3000, 1050]], speed_limit: 200,
+        stops: [{ distance: 1100, signal_id: 'light', clearance_distance: 100 }] });
+    traffic.setSignal('light', 'stop');
+    for (const car of pair) traffic.addVehicle(car, { route_id: 'queue', following_distance: 40 });
+    run(6);
+    for (let i = 0; i < 60; i++) {
+        run(1 / 60);
+        for (const car of pair) {
+            assert.ok(Math.abs(car.motor.getSpeed()) < 1);
+            assert.equal(car.get('look').values.rear_glow, 1);
+        }
+    }
+    traffic.setSignal('light', 'go');
+    run(1 / 60);
+    assert.equal(pair[0].get('look').values.rear_glow, .39);
+    assert.equal(pair[1].get('look').values.rear_glow, 1, 'the follower still has to wait');
+    run(1);
+    for (const car of pair) {
+        assert.ok(car.motor.getSpeed() > 0);
+        assert.equal(car.get('look').values.rear_glow, .39);
+    }
     engine.dispose();
 });

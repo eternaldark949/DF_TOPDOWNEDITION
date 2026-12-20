@@ -82,7 +82,10 @@ export class pathMotor {
         const safe = !ahead ? max : Math.sqrt(2 * braking * Math.max(0, clearance.distance - (this.options.following_distance ?? 4)));
         const end = this.index === this.path.length - 1 ? Math.sqrt(2 * braking * Math.max(0, length(target) - 2)) : max;
         const desired = Math.min(r.world.traffic.getSpeedCap(this.body), max * Math.max(0.15, 1 - Math.abs(error) / Math.PI), safe, end, this.#cornering(r.position, max, braking, stop + cfg.wheel_base * 2));
-        return { steer, throttle: speed < desired - 0.5 ? 1 : 0, brake: speed > desired + 0.5 ? 1 : 0 };
+        // Hold the brake at a stop until the route permits acceleration again.
+        const tolerance = 0.5;
+        return { steer, throttle: speed < desired - tolerance ? 1 : 0,
+            brake: desired <= tolerance || speed > desired + tolerance ? 1 : 0 };
     }
 }
 
@@ -90,6 +93,7 @@ export class vehicleMotor {
     constructor(body, template = {}) {
         this.body = body; this.path_controller = new pathMotor(body);
         this.surface = { grip: 1, wetness: 0 }; this.axles = { load: 0, front_slip: 0, rear_slip: 0 };
+        this.braking = false;
         this.inputs = { throttle: 0, brake: 0, steer: 0, handbrake: 0 }; this.steering = 0; this.lock = 0;
         this._configure(template);
     }
@@ -121,6 +125,8 @@ export class vehicleMotor {
         const r = bodyRecord(this.body), c = this.config, input = { ...this.inputs, ...this.path_controller._controls(this) };
         const f = [Math.cos(r.rotation), Math.sin(r.rotation)], side = [-f[1], f[0]];
         let speed = dot(r.velocity, f), lateral = dot(r.velocity, side);
+        // Report the applied controls, including the path controller and handbrake.
+        this.braking = input.brake > 0 || input.handbrake > 0;
         const top = input.throttle < 0 ? c.reverse_speed : c.max_speed;
         // Propulsion does not clamp away collision impulses above top speed.
         if (Math.abs(speed) < top || speed * input.throttle < 0) speed += input.throttle * c.acceleration * dt;
