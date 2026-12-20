@@ -112,7 +112,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
     // A drone (drones.mjs): a black armoured bell with a violet eye at its front, cable tendrils trailing under it and
     // two jointed arms ending in lances. It hangs `lift` over its shadow, drawn larger and fainter while it is still high; the lances
     // light up for a dive; a line shows each move's wind-up, its tether and its beam.
-    const VIOLET = '#a469ff';
+    const VIOLET = '#a469ff', BOLT_HEIGHT = 40;   // (a drone's bolts fly at a person's chest, where they meet whoever they are aimed at)
     const shellOf = lift => readComponents([{ name: 'drone', layers: [{ layer: 0, height: lift, thickness: 4, solid: false, steps: [
         ...[-1, 1].flatMap(side => [
             { shape: 'line', points: [[2, side * 14], [14, side * 22], [30, side * 12]], stroke: '#2a2833', line_width: 3.2, alpha: '$shell' },
@@ -135,6 +135,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
         return {
             entity, turn_speed: 7,
             muzzle: () => { const f = kind.drone.shell.eye_forward; return [entity.position[0] + Math.cos(entity.rotation) * f, entity.position[1] + Math.sin(entity.rotation) * f]; },
+            muzzleElevation: () => BOLT_HEIGHT,
             die() { dead = .001; line.set('components', readComponents([])); },
             updateState(seconds, enemy) {
                 const b = enemy.brain, alt = dead ? 0 : b.altitude;

@@ -116,7 +116,7 @@ export function crew({ engine, leader, drive = null, record = 'crew:crew', makeB
         const position = m.body.muzzle?.() ?? [m.entity.position[0] + direction[0] * (H.radius + 6), m.entity.position[1] + direction[1] * (H.radius + 6)];
         engine.audio?.playSound(gun.shot_sound ?? 'sounds:shoot', { at: position });
         let round = null;
-        if (gun.projectile) round = engine.createEntity({ template: gun.projectile, position, rotation: fired, owner_id: m.entity.entity_id, direction, look: { values: { color: gun.color, core: gun.core } },
+        if (gun.projectile) round = engine.createEntity({ template: gun.projectile, position, elevation: m.body.muzzleElevation?.() ?? 0, rotation: fired, owner_id: m.entity.entity_id, direction, look: { values: { color: gun.color, core: gun.core } },
             data: { damage: gun.damage ?? 0, push: shotPush(knock, gun, gun.damage ?? 0), team: R.team, ...(gun.damage_kind ? { damage_kind: gun.damage_kind } : {}) } });
         m.body.fired?.(round);
         // a burst: `burst` shots `burst_gap` apart, then a rest of the weapon's interval times the burst

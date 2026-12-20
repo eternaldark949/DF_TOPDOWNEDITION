@@ -129,3 +129,21 @@ test('elites: armored halves bleeds, swift is quicker, a warded one turns shots 
     assert.throws(() => forces.spawn('enemies:ganger', [0, 0], { elite: 'golden' }), /elite/);
     engine.dispose();
 });
+
+test('its rounds fly at its muzzle\'s height, so they meet a body that stands above the floor (her in heels)', async () => {
+    const registry = createEngineRegistry({ libraries: ['enemies', 'weapons', 'sounds', 'time', 'combat'].map(read) });
+    const engine = new gameEngine({ asset_library: registry, time: registry.getResource('time:city_clock'), schedule_frame: null, ui: false });
+    engine.registerLevel('arena', class extends gameLevel {}); await engine.loadLevel('arena'); engine.start();
+    const her = engine.createEntity({ template: 'engine:character', position: [200, 0], height_span: [1.7, 87.5], data: { team: 'player', health: 100, max_health: 100 } }, { lifetime: 'session' });
+    const makeBody = (kind, at, rotation) => {
+        const entity = engine.createEntity({ template: 'engine:character', position: at, rotation, collision_shape: { shape_type: 'circle', radius: kind.radius } });
+        return { entity, muzzleElevation: () => 52, remove: () => entity.destroy() };
+    };
+    const forces = enemyForces({ engine, target: () => her, random: () => .5, makeBody }), rounds = [];
+    forces.on('shot', s => rounds.push(s.round.world_elevation));
+    forces.spawn('enemies:ganger', [0, 0], { rotation: 0 });
+    for (let i = 0; i < 240; i++) engine.updateState();
+    assert.ok(rounds.length >= 2 && rounds.every(z => z === 52), `at the muzzle (${rounds})`);
+    assert.ok(her.get('health') < 100, 'they landed');
+    engine.dispose();
+});

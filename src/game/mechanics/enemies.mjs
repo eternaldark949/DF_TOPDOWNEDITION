@@ -192,8 +192,9 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
         const position = body.muzzle?.() ?? [entity.position[0] + direction[0] * (enemy.kind.radius + 6), entity.position[1] + direction[1] * (enemy.kind.radius + 6)];
         engine.audio?.playSound(gun.shot_sound ?? 'sounds:shoot', { at: position });
         if (!gun.projectile) return null;
+        // (the round flies at the muzzle's height: one at the floor's would pass under anyone whose body starts above it, her in heels)
         const round = engine.createEntity({
-            template: gun.projectile, position, rotation: fired, owner_id: entity.entity_id, direction, look: { values: { color: gun.color, core: gun.core } },
+            template: gun.projectile, position, elevation: body.muzzleElevation?.() ?? 0, rotation: fired, owner_id: entity.entity_id, direction, look: { values: { color: gun.color, core: gun.core } },
             data: { damage: (gun.damage ?? 0) * enemy.damage_scale, push: shotPush(knock, gun, (gun.damage ?? 0) * enemy.damage_scale), team: enemy.kind.team, ...(gun.damage_kind ? { damage_kind: gun.damage_kind } : {}) }
         });
         body.fired?.(round, { angle: fired, at });
