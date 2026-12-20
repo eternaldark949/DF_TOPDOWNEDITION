@@ -521,7 +521,13 @@ test('every menu fits the visible box on a phone with its browser bars showing',
                     const ui = preview.ui; for (const id of [...ui.stack].reverse()) if (id !== 'hud') ui.close(id);
                     if (screen.startsWith('pause.')) ui.open('pause'); if (screen === 'main.story') ui.open('main'); ui.open(screen); ui.focus(exit, screen);
                 }, [screen, exit]);
-                await page.waitForTimeout(900);
+                // Closing and reopening main briefly leaves two copies with the same item IDs.
+                // Measure after the outgoing screen is gone and the incoming transition has finished.
+                await page.waitForFunction(screen => {
+                    const active = document.querySelector(`[data-ui="${screen}"]:not(.ui-leaving)`);
+                    return active && !document.querySelector('.ui-leaving') &&
+                        active.getAnimations().every(a => a.playState !== 'running' || a.effect.getTiming().iterations === Infinity);
+                }, screen, { timeout: 10000 });
                 const where = await page.evaluate(([screen, exit, visible]) => {
                     const box = el => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
                     const item = document.querySelector(`[data-ui="${screen}"] [data-ui-item="${exit}"]`), title = document.querySelector(`[data-ui="${screen}"] .pm-title, [data-ui="${screen}"] .mm-title`);
