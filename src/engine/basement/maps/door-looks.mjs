@@ -1,0 +1,74 @@
+// ===== LV0 BASEMENT =====
+// DOOR LOOKS: how a map's doors show, as data. A map's `door_look` (true, or fields over the defaults) has the
+// builder draw every door: each leaf carries its own look, so it is drawn wherever its body is (a hinged leaf
+// swung open, a sliding pane in its track), and each door's frame (a sliding door's track, an arch's jambs,
+// threshold and keystone) is one still decoration at its opening. `door_look: false` leaves doors undrawn.
+
+/**
+ * A door look's fields and their defaults (the classic's indoor doors).
+ * - hinge_color, slide_color: a leaf's colour when its door gives no `color` of its own (a dark wood panel, a glass pane).
+ * - thickness: how thick a hinged leaf is drawn (world units), whatever its opening's depth.
+ * - shadow, shadow_offset: the shade a hinged leaf throws, that far down and along it; sheen: a light line along it;
+ *   outline, outline_width: its edge; handle, handle_at: a brass handle on both faces, that far along it; pin, pin_radius:
+ *   its hinge pin.
+ * - track: the lines a sliding door runs in, either side of its opening, twice its length.
+ * - threshold, inlay, jamb, jamb_light, keystone: an arch: the stone under it, its brass inlay, the two jambs (lit along
+ *   one edge) and a keystone mark at its head.
+ * - layer: the looks' layer. People and furniture stand on layer 0, so a door at 0 lies under whoever walks through it.
+ */
+export const DOOR_LOOK = Object.freeze({ hinge_color: '#4a3a30', slide_color: 'rgba(150, 200, 220, 0.25)', thickness: 6,
+    shadow: 'rgba(0, 0, 0, 0.3)', shadow_offset: 2, sheen: 'rgba(255, 220, 190, 0.12)', outline: 'rgba(0, 0, 0, 0.35)', outline_width: .8,
+    handle: '#c9a46a', handle_at: .82, pin: '#8a7048', pin_radius: 2.4, track: 'rgba(255, 255, 255, 0.08)',
+    threshold: 'rgba(0, 0, 0, 0.22)', inlay: 'rgba(201, 164, 106, 0.35)', jamb: '#2a2230', jamb_light: 'rgba(255, 230, 200, 0.10)', keystone: '#c9a46a', layer: 0 });
+const NUMBERS = { thickness: [.5, 100], shadow_offset: [0, 50], outline_width: [0, 20], handle_at: [0, 1], pin_radius: [0, 50], layer: [-1e6, 1e6] };
+const paint = value => typeof value === 'string' && value.length > 0;
+/** A door look checked and filled in from the defaults (true is the defaults, false or null none). Unknown fields are refused. */
+export function readDoorLook(look, where = 'door_look') {
+    if (look === false || look === null) return null;
+    if (look === true || look === undefined) return DOOR_LOOK;
+    if (!look || typeof look !== 'object' || Array.isArray(look)) throw new TypeError(`${where} is true, false or {${Object.keys(DOOR_LOOK).join(', ')}}`);
+    const out = { ...DOOR_LOOK };
+    for (const [key, value] of Object.entries(look)) {
+        if (!Object.hasOwn(DOOR_LOOK, key)) throw new TypeError(`Unknown ${where} field: ${key} (one of ${Object.keys(DOOR_LOOK).join(', ')})`);
+        if (Object.hasOwn(NUMBERS, key)) { const [lo, hi] = NUMBERS[key]; if (!(Number.isFinite(value) && value >= lo && value <= hi)) throw new RangeError(`${where}.${key} is a number from ${lo} to ${hi}`); }
+        else if (!paint(value)) throw new TypeError(`${where}.${key} is a colour`);
+        out[key] = value;
+    }
+    return Object.freeze(out);
+}
+const flat = (name, steps) => ({ name, layers: [{ layer: 0, height: 0, thickness: 0, solid: false, steps }] });
+const rect = (x, y, width, height, fill) => ({ shape: 'rectangle', x, y, width, height, fill });
+
+/**
+ * One leaf's look, as a component in the leaf's own frame (its body's origin: a hinged leaf's pin, a sliding leaf's
+ * centre). `shape` is the leaf's collision box ({dimensions, local_position}), `hinged` whether it swings, `color` the
+ * door's own colour or null. A hinged leaf is a panel from its pin out along the box with its shadow, sheen, outline,
+ * handles and pin; a sliding leaf is a pane filling its box.
+ */
+export function leafComponent(look, { shape, hinged, color = null }) {
+    const [lx, ly] = shape.local_position ?? [0, 0], [w, h] = shape.dimensions;
+    if (!hinged) return flat('door_leaf', [rect(lx - w / 2, ly - h / 2, w, h, color ?? look.slide_color)]);
+    // (the box runs out from the pin along its longer side: the leaf is twice the box's offset long)
+    const length = 2 * Math.hypot(lx, ly), t = look.thickness, s = look.shadow_offset, rotation = Math.atan2(ly, lx);
+    const steps = [rect(s, -t / 2 + s, Math.max(0, length - s), t, look.shadow), rect(0, -t / 2, length, t, color ?? look.hinge_color),
+        rect(3, -t / 2 + 1, Math.max(0, length - 6), 1.2, look.sheen)];
+    if (look.outline_width > 0) steps.push({ shape: 'rectangle', x: 0, y: -t / 2, width: length, height: t, fill: null, stroke: look.outline, line_width: look.outline_width });
+    steps.push(rect(length * look.handle_at, -t / 2 - 2, 5, 2, look.handle), rect(length * look.handle_at, t / 2, 5, 2, look.handle));
+    if (look.pin_radius > 0) steps.push({ shape: 'circle', x: 0, y: 0, radius: look.pin_radius, fill: look.pin });
+    return flat('door_leaf', [{ shape: 'group', x: 0, y: 0, rotation, steps }]);
+}
+
+/**
+ * A door's frame, as a component in its opening's own frame (centred, +x along the opening), or null when it has
+ * none: an arch (no leaves) gets its threshold, inlay, jambs and keystone; a door with a sliding leaf its track.
+ */
+export function frameComponent(look, { opening, arch, sliding }) {
+    const { length: len, across: th } = opening, steps = [];
+    if (arch) {
+        steps.push(rect(-len / 2, -th / 2, len, th, look.threshold), rect(-len / 2 + 4, -.5, Math.max(0, len - 8), 1, look.inlay));
+        for (const sx of [-1, 1]) steps.push(rect(sx * len / 2 - 5, -th / 2 - 3, 10, th + 6, look.jamb), rect(sx * len / 2 - 5, -th / 2 - 3, 10, 1.5, look.jamb_light));
+        steps.push({ shape: 'polygon', points: [[0, -th / 2 - 4], [3, -th / 2], [0, -th / 2 + 2], [-3, -th / 2]], fill: look.keystone });
+    } else if (sliding) steps.push(rect(-len, -th / 2 - 1, 2 * len, 1, look.track), rect(-len, th / 2, 2 * len, 1, look.track));
+    if (!steps.length) return null;
+    return { name: 'door_frame', layers: [{ layer: 0, height: 0, thickness: 0, solid: false, steps: [{ shape: 'group', x: 0, y: 0, rotation: opening.rotation, steps }] }] };
+}
