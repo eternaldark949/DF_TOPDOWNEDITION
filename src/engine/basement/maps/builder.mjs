@@ -3,7 +3,7 @@ import { rowPlacements } from './rows.mjs';
 import { layoutGeometry } from '../physics/index.mjs';
 import { resolveDoorKinds, doorKind, doorLeaves, doorOpening, leafIds } from './doors.mjs';
 import { markerComponent, readMarker } from './markers.mjs';
-import { readDoorLook, leafComponent, frameComponent } from './door-looks.mjs';
+import { readDoorLook, leafComponent, frameComponents } from './door-looks.mjs';
 export { DOOR_KINDS, HINGE, validateDoorKind } from './doors.mjs';
 
 /**
@@ -225,7 +225,7 @@ export function buildMapPackets(definition, { templates = {}, decorate = null, p
     // `openings` lists every door, arches included, with its kind name, opening and leaf ids.
     // With a `door_look` (door-looks.mjs; the classic's indoor doors unless the map says `door_look: false`), each leaf
     // carries its look, drawn wherever its body is, and a door with a frame to show (an arch, a sliding door's track)
-    // gets one still decoration at its opening, `<door id>_frame`. A door's own `color` paints its leaves.
+    // gets still decorations at its opening: `<door id>_frame` on the floor, and an arch's `<door id>_jambs` when its doors stand. A door's own `color` paints its leaves.
     const door_look = readDoorLook(definition.door_look);
     const openings = doors.map((d, index) => {
         const key = `door_${index}`, door_kind = doorKind(kinds, d, key), leaves = doorLeaves(d, key, door_kind, kind_of('door', d.template));
@@ -233,9 +233,10 @@ export function buildMapPackets(definition, { templates = {}, decorate = null, p
             if (door_look) { packet.components = [leafComponent(door_look, { shape: packet.collision_shape, hinged: !!packet.data.hinged, color: d.color ?? null })]; packet.data.look = { layer: door_look.layer }; }
             push('doors', index, d, packet, joints);
         }
-        const opening = doorOpening(d), frame = door_look && frameComponent(door_look, { opening, arch: !leaves.length, sliding: door_kind.leaves.some(leaf => leaf.motion === 'slide') });
-        if (frame) push('door_frames', index, d, { kind: 'decoration', position: [...opening.position], render_shape: { shape_type: 'circle', radius: opening.length + opening.across + 10 }, components: [frame],
-            data: { role: 'door_frame', authored_id: `${key}_frame`, door_key: key, look: { layer: door_look.layer } } });
+        const opening = doorOpening(d), frame = door_look ? frameComponents(door_look, { opening, arch: !leaves.length, sliding: door_kind.leaves.some(leaf => leaf.motion === 'slide') }) : {};
+        for (const [part, suffix, layer] of [['ground', 'frame', door_look?.ground_layer], ['standing', 'jambs', door_look?.layer]]) if (frame[part])
+            push('door_frames', index, d, { kind: 'decoration', position: [...opening.position], render_shape: { shape_type: 'circle', radius: opening.length + opening.across + 10 }, components: [frame[part]],
+                data: { role: 'door_frame', authored_id: `${key}_${suffix}`, door_key: key, look: { layer } } });
         return { door_key: key, index, type: d.type ?? 'plain', opening, leaf_ids: leafIds(key, door_kind) };
     });
 

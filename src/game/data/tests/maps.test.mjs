@@ -150,6 +150,7 @@ test('every door shows: each hinged or sliding door has the classic\'s colour, a
     for (const m of maps) {
         const map = m.resources.map, doors = map.doors ?? [], theirs = classic.rooms?.[m.library_id]?.doors ?? [];
         assert.notEqual(map.door_look, false, `${m.library_id} draws its doors`);
+        if (doors.length) assert.ok(map.door_look?.height > 0 && map.door_look.layer === map.wall_look.layer, `${m.library_id}'s doors stand up with its walls, sorted with them`);
         for (const d of doors) {
             if (d.type === 'arch') continue;
             const source = theirs.find(c => c.x === d.x && c.y === d.y && c.w === d.w && c.h === d.h);

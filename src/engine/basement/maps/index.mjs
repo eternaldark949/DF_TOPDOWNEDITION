@@ -3,6 +3,6 @@ export { buildMapPackets, declaredLight, LIGHT_SHADOWS, LIGHT_ANIMATIONS, LIGHT_
 export { mapInstance, mapSystem } from './system.mjs';
 export { roomGraph } from './rooms.mjs';
 export { MARKER, readMarker, markerComponent } from './markers.mjs';
-export { DOOR_LOOK, readDoorLook, leafComponent, frameComponent } from './door-looks.mjs';
+export { DOOR_LOOK, readDoorLook, leafComponent, frameComponents } from './door-looks.mjs';
 export { ROW, readRow, rowPlacements } from './rows.mjs';
 export { STREETS, streetNetwork } from './streets.mjs';

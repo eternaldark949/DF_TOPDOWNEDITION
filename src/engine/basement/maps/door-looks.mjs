@@ -14,13 +14,20 @@
  * - track: the lines a sliding door runs in, either side of its opening, twice its length.
  * - threshold, inlay, jamb, jamb_light, keystone: an arch: the stone under it, its brass inlay, the two jambs (lit along
  *   one edge) and a keystone mark at its head.
- * - layer: the looks' layer. People and furniture stand on layer 0, so a door at 0 lies under whoever walks through it.
+ * - height: how tall a leaf stands (world units): 0 lies it flat on the floor, as the classic drew it; taller, it stands
+ *   up and its faces show when the height view leans, as walls do (its faces in its own colour, shaded by the light).
+ *   A standing leaf throws no painted shadow: its faces show its depth. jamb_height: how tall an arch's jambs stand
+ *   (null: as tall as `height`).
+ * - layer: the leaves' look layer (and a standing arch's jambs'); ground_layer: the look layer of what lies on the floor
+ *   (an arch's threshold, inlay and keystone, a sliding door's track). People and furniture stand on layer 0, so a flat
+ *   door at 0 lies under whoever walks through it; a standing door goes on its walls' layer, to be sorted with them.
  */
 export const DOOR_LOOK = Object.freeze({ hinge_color: '#4a3a30', slide_color: 'rgba(150, 200, 220, 0.25)', thickness: 6,
     shadow: 'rgba(0, 0, 0, 0.3)', shadow_offset: 2, sheen: 'rgba(255, 220, 190, 0.12)', outline: 'rgba(0, 0, 0, 0.35)', outline_width: .8,
     handle: '#c9a46a', handle_at: .82, pin: '#8a7048', pin_radius: 2.4, track: 'rgba(255, 255, 255, 0.08)',
-    threshold: 'rgba(0, 0, 0, 0.22)', inlay: 'rgba(201, 164, 106, 0.35)', jamb: '#2a2230', jamb_light: 'rgba(255, 230, 200, 0.10)', keystone: '#c9a46a', layer: 0 });
-const NUMBERS = { thickness: [.5, 100], shadow_offset: [0, 50], outline_width: [0, 20], handle_at: [0, 1], pin_radius: [0, 50], layer: [-1e6, 1e6] };
+    threshold: 'rgba(0, 0, 0, 0.22)', inlay: 'rgba(201, 164, 106, 0.35)', jamb: '#2a2230', jamb_light: 'rgba(255, 230, 200, 0.10)', keystone: '#c9a46a',
+    height: 0, jamb_height: null, layer: 0, ground_layer: -1 });
+const NUMBERS = { thickness: [.5, 100], shadow_offset: [0, 50], outline_width: [0, 20], handle_at: [0, 1], pin_radius: [0, 50], height: [0, 10000], jamb_height: [0, 10000], layer: [-1e6, 1e6], ground_layer: [-1e6, 1e6] };
 const paint = value => typeof value === 'string' && value.length > 0;
 /** A door look checked and filled in from the defaults (true is the defaults, false or null none). Unknown fields are refused. */
 export function readDoorLook(look, where = 'door_look') {
@@ -30,6 +37,7 @@ export function readDoorLook(look, where = 'door_look') {
     const out = { ...DOOR_LOOK };
     for (const [key, value] of Object.entries(look)) {
         if (!Object.hasOwn(DOOR_LOOK, key)) throw new TypeError(`Unknown ${where} field: ${key} (one of ${Object.keys(DOOR_LOOK).join(', ')})`);
+        if (key === 'jamb_height' && value === null) { out[key] = null; continue; }
         if (Object.hasOwn(NUMBERS, key)) { const [lo, hi] = NUMBERS[key]; if (!(Number.isFinite(value) && value >= lo && value <= hi)) throw new RangeError(`${where}.${key} is a number from ${lo} to ${hi}`); }
         else if (!paint(value)) throw new TypeError(`${where}.${key} is a colour`);
         out[key] = value;
@@ -37,38 +45,42 @@ export function readDoorLook(look, where = 'door_look') {
     return Object.freeze(out);
 }
 const flat = (name, steps) => ({ name, layers: [{ layer: 0, height: 0, thickness: 0, solid: false, steps }] });
+// A part standing `height` tall, its faces in `sides` (flat when height is 0).
+const standing = (name, steps, height, sides) => height > 0 ? { name, layers: [{ layer: 0, height: 0, thickness: height, solid: false, sides, steps }] } : flat(name, steps);
 const rect = (x, y, width, height, fill) => ({ shape: 'rectangle', x, y, width, height, fill });
 
 /**
  * One leaf's look, as a component in the leaf's own frame (its body's origin: a hinged leaf's pin, a sliding leaf's
  * centre). `shape` is the leaf's collision box ({dimensions, local_position}), `hinged` whether it swings, `color` the
  * door's own colour or null. A hinged leaf is a panel from its pin out along the box with its shadow, sheen, outline,
- * handles and pin; a sliding leaf is a pane filling its box.
+ * handles and pin; a sliding leaf is a pane filling its box. With the look's `height` either stands that tall.
  */
 export function leafComponent(look, { shape, hinged, color = null }) {
     const [lx, ly] = shape.local_position ?? [0, 0], [w, h] = shape.dimensions;
-    if (!hinged) return flat('door_leaf', [rect(lx - w / 2, ly - h / 2, w, h, color ?? look.slide_color)]);
+    if (!hinged) { const fill = color ?? look.slide_color; return standing('door_leaf', [rect(lx - w / 2, ly - h / 2, w, h, fill)], look.height, fill); }
     // (the box runs out from the pin along its longer side: the leaf is twice the box's offset long)
-    const length = 2 * Math.hypot(lx, ly), t = look.thickness, s = look.shadow_offset, rotation = Math.atan2(ly, lx);
-    const steps = [rect(s, -t / 2 + s, Math.max(0, length - s), t, look.shadow), rect(0, -t / 2, length, t, color ?? look.hinge_color),
+    const length = 2 * Math.hypot(lx, ly), t = look.thickness, s = look.shadow_offset, rotation = Math.atan2(ly, lx), fill = color ?? look.hinge_color;
+    const steps = [...(look.height > 0 ? [] : [rect(s, -t / 2 + s, Math.max(0, length - s), t, look.shadow)]), rect(0, -t / 2, length, t, fill),
         rect(3, -t / 2 + 1, Math.max(0, length - 6), 1.2, look.sheen)];
     if (look.outline_width > 0) steps.push({ shape: 'rectangle', x: 0, y: -t / 2, width: length, height: t, fill: null, stroke: look.outline, line_width: look.outline_width });
     steps.push(rect(length * look.handle_at, -t / 2 - 2, 5, 2, look.handle), rect(length * look.handle_at, t / 2, 5, 2, look.handle));
     if (look.pin_radius > 0) steps.push({ shape: 'circle', x: 0, y: 0, radius: look.pin_radius, fill: look.pin });
-    return flat('door_leaf', [{ shape: 'group', x: 0, y: 0, rotation, steps }]);
+    return standing('door_leaf', [{ shape: 'group', x: 0, y: 0, rotation, steps }], look.height, fill);
 }
 
 /**
- * A door's frame, as a component in its opening's own frame (centred, +x along the opening), or null when it has
- * none: an arch (no leaves) gets its threshold, inlay, jambs and keystone; a door with a sliding leaf its track.
+ * A door's frame, in its opening's own frame (centred, +x along the opening): `{ground, standing}`, each a component or
+ * null. `ground` lies on the floor (an arch's threshold, inlay and keystone, a sliding door's track); `standing` is an
+ * arch's two jambs when the look stands its doors up (flat, they are part of `ground`).
  */
-export function frameComponent(look, { opening, arch, sliding }) {
-    const { length: len, across: th } = opening, steps = [];
+export function frameComponents(look, { opening, arch, sliding }) {
+    const { length: len, across: th } = opening, ground = [], jambs = [], turn = steps => [{ shape: 'group', x: 0, y: 0, rotation: opening.rotation, steps }];
+    const jamb_height = look.jamb_height ?? look.height;
     if (arch) {
-        steps.push(rect(-len / 2, -th / 2, len, th, look.threshold), rect(-len / 2 + 4, -.5, Math.max(0, len - 8), 1, look.inlay));
-        for (const sx of [-1, 1]) steps.push(rect(sx * len / 2 - 5, -th / 2 - 3, 10, th + 6, look.jamb), rect(sx * len / 2 - 5, -th / 2 - 3, 10, 1.5, look.jamb_light));
-        steps.push({ shape: 'polygon', points: [[0, -th / 2 - 4], [3, -th / 2], [0, -th / 2 + 2], [-3, -th / 2]], fill: look.keystone });
-    } else if (sliding) steps.push(rect(-len, -th / 2 - 1, 2 * len, 1, look.track), rect(-len, th / 2, 2 * len, 1, look.track));
-    if (!steps.length) return null;
-    return { name: 'door_frame', layers: [{ layer: 0, height: 0, thickness: 0, solid: false, steps: [{ shape: 'group', x: 0, y: 0, rotation: opening.rotation, steps }] }] };
+        ground.push(rect(-len / 2, -th / 2, len, th, look.threshold), rect(-len / 2 + 4, -.5, Math.max(0, len - 8), 1, look.inlay));
+        for (const sx of [-1, 1]) jambs.push(rect(sx * len / 2 - 5, -th / 2 - 3, 10, th + 6, look.jamb), rect(sx * len / 2 - 5, -th / 2 - 3, 10, 1.5, look.jamb_light));
+        ground.push({ shape: 'polygon', points: [[0, -th / 2 - 4], [3, -th / 2], [0, -th / 2 + 2], [-3, -th / 2]], fill: look.keystone });
+        if (!(jamb_height > 0)) ground.splice(2, 0, ...jambs.splice(0));
+    } else if (sliding) ground.push(rect(-len, -th / 2 - 1, 2 * len, 1, look.track), rect(-len, th / 2, 2 * len, 1, look.track));
+    return { ground: ground.length ? flat('door_frame', turn(ground)) : null, standing: jambs.length ? standing('door_jambs', turn(jambs), jamb_height, look.jamb) : null };
 }
