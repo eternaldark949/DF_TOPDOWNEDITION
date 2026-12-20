@@ -77,7 +77,19 @@ test('a hit from behind alerts it; a blade cuts, bleeds and breaks its aim; the 
     assert.equal(meleeStrike(engine, her, registry.getTemplate('weapons:maiden_kukri').data).length, 0, 'inside its grace');
     run(3.5);
     assert.equal(deaths.length, 1, 'the bleed finished it');
-    run(2); assert.equal(forces.list().length, 0); assert.ok(ganger.entity.destroyed);
+    // the body lies (a ghost: walked over, shot past), fades after 12 s over 1.5 s, then is gone
+    run(2); assert.equal(forces.list().length, 1); assert.ok(!ganger.entity.destroyed && ganger.entity.body.getState().ghost, 'it lies there');
+    assert.equal(ganger.fading, 0);
+    run(12.75 - ganger.dead_for); assert.ok(ganger.fading > .4 && ganger.fading < .6, `fading (${ganger.fading})`);
+    run(1); assert.equal(forces.list().length, 0); assert.ok(ganger.entity.destroyed);
+    engine.dispose();
+});
+
+test('at most 24 lie at once: the oldest goes first', async () => {
+    const { engine, forces, run } = await arena([5000, 5000]);
+    const fallen = Array.from({ length: 26 }, (_, i) => forces.spawn('enemies:ganger', [i * 60, 0], { rotation: 0 }));
+    for (const e of fallen) { engine.damage.damage(e.entity, { amount: 100, grace: false }); run(.02); }
+    assert.equal(forces.list().length, 24); assert.ok(fallen[0].entity.destroyed && fallen[1].entity.destroyed && !fallen[2].entity.destroyed);
     engine.dispose();
 });
 

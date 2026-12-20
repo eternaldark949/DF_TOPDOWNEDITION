@@ -2,8 +2,7 @@
 // back along its flight, harder the more it hurts). A round carries a `push` (an impulse: the engine's damage system
 // knocks a character by it over its mass, less its `poise`), `per_damage` times its damage unless its gun names its own
 // `push`. The numbers are a `knockback` record (`combat:knockback`); its `corpse` block says how the fallen lie
-// (enemies.mjs: `lie` s on the floor, `fade` s to go, at most `most`, slid back `slide` along the killing hit, or
-// `slide_heavy` from a hit of `heavy_damage` or more).
+// (enemies.mjs: `lie` s on the floor, `fade` s to go, at most `most` at once; the killing hit's own knock slides them).
 
 const number = (value, where) => { if (!(Number.isFinite(value) && value >= 0)) throw new TypeError(`${where} is a number >= 0`); return value; };
 
@@ -12,7 +11,7 @@ export function readKnockback(record, where = 'knockback') {
     if (!record || record.kind !== 'knockback') throw new TypeError(`${where} is not a knockback record`);
     number(record.per_damage, `${where}.per_damage`);
     if (!record.corpse) throw new TypeError(`${where}.corpse is missing`);
-    for (const name of ['lie', 'fade', 'most', 'slide', 'slide_heavy', 'heavy_damage']) number(record.corpse[name], `${where}.corpse.${name}`);
+    for (const name of ['lie', 'fade', 'most']) number(record.corpse[name], `${where}.corpse.${name}`);
     return record;
 }
 

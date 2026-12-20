@@ -186,14 +186,16 @@ export class renderSystem {
         for(const {entity} of visible){
             if(!entity)continue;
             if(!grounded&&entity.get('emission')?.ground!==undefined)grounded=true;
-            const look=entity.get('look',{}),layer=look.layer??0,depth=look.depth??0;let drew=false;
+            const look=entity.get('look',{}),layer=look.layer??0,depth=look.depth??0,fade=look.opacity??1;let drew=false;
+            if(!(fade>0))continue;   // (`opacity` 0..1 fades the whole look: a body going)
             const halo=look.halo?(profiler?profiler.measure('rendering.looks.effects',()=>this.#haloOf(look.halo)):this.#haloOf(look.halo)):null,ring=halo?this.#halos.get(halo.key)??this.#halos.set(halo.key,{effect:halo.effect,packets:[]}).get(halo.key):null;
             const put=packet=>{
                 const m=packet.material;
                 const ready=profiler&&(m?.fill?.texture!==undefined||m?.stroke?.texture!==undefined)
                     ?profiler.measure('rendering.looks.materials',()=>this.#textured(packet)):this.#textured(packet);
-                this.#frame.submit(ready);
-                if(ring)ring.packets.push(ready);
+                const shown=fade<1?{...ready,opacity:(ready.opacity??1)*Math.min(1,fade)}:ready;
+                this.#frame.submit(shown);
+                if(ring)ring.packets.push(shown);
             };
             if(entity.assets?.drawing){
                 const scene=new artScene();

@@ -84,14 +84,17 @@ function plainBody(engine, kind, at, rotation) {
  * The game's enemies on `engine`, fighting `target()` (the player's entity). Registers the system `enemies`, which
  * runs every brain before physics and each body after it, and clears them when the level is left. `makeBody(kind,
  * at, rotation, look, weapon, variant)` makes a body (`{entity, remove, updateState?(seconds, enemy), muzzle?(), fired?(round)}`);
- * by default a character circle. Returns its calls: `spawn(id, at, {rotation, weapon, elite, variant, slot, dormant, health})`, `list()`, `hear(at,
+ * by default a character circle. A fallen one lies a while (`enemy.fading`, 0 to 1, as it goes: the body fades by it), a ghost on the floor. Returns its calls: `spawn(id, at, {rotation, weapon, elite, variant, slot, dormant, health})`, `list()`, `hear(at,
  * {radius, strength})`, `clear()`, `on('spawned' | 'shot' | 'state' | 'death' | 'vanished' | 'hunter' | 'drone' | 'warden', fn)` (`drone`: `{enemy, event, ...}`,
  * a drone's `landed`, `lance`, `impaled`, `grapple`, `grappled`, `broke_free`, `beam` or `rose`; `warden`: a warden's
  * `woke`, `move` or `enraged`; `hunter`: a hunter's `dash`, `claw`, `whip`, and Lilitu's `phase`, `sigils`, `bolts`, `step`,
  * `gale`, `mirror`, `rite`; `vanished`: a mirror decoy's time ran out). `hazards` (a hazardField) is where the wardens lay their moves.
  */
-export function enemyForces({ engine, target, makeBody = null, random = Math.random, corpse_seconds = 1.5, blocks_sight = null, elites = 'enemies:elites', hazards = null }) {
+export function enemyForces({ engine, target, makeBody = null, random = Math.random, corpse_seconds = null, blocks_sight = null, elites = 'enemies:elites', hazards = null }) {
     const physics = engine.basement.physics, registry = engine.directory.assets, damage = engine.damage, knock = knockbackOf(engine);
+    // the fallen lie `lie` s, then fade over `fade` s (the knockback record's `corpse`), at most `most` at once; `corpse_seconds` given: gone after that, unfaded
+    const C = corpse_seconds === null ? knock?.corpse ?? null : null;
+    const lie = corpse_seconds ?? C?.lie ?? 1.5, fadeFor = C?.fade ?? 0, most = C?.most ?? Infinity;
     const enemies = new Set(), listeners = new Map();
     const emit = (event, packet) => { for (const fn of [...(listeners.get(event) ?? [])]) fn(packet); };
     const focus = typeof target === 'function' ? target : () => target;
@@ -148,7 +151,7 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
             components: readComponents([{ name: 'elite', layers: [{ layer: 0, height: 0, thickness: 1, solid: false, steps: [{ shape: 'ellipse', x: 0, y: 0, radius_x: kind.radius + 6, radius_y: kind.radius + 6, stroke: mark.color, line_width: 1.6, alpha: .8 }] }] }]) }) : null;
         if (ring) entity.attach(ring);
         const round = gun.projectile ? registry.getTemplate(gun.projectile) : null;
-        const enemy = { id, kind, body, entity, damage_scale, weapon: weapon_id, gun, elite, ring, dead_for: 0, brain: null, stops: [] };
+        const enemy = { id, kind, body, entity, damage_scale, weapon: weapon_id, gun, elite, ring, dead_for: 0, fading: 0, brain: null, stops: [] };
         const fire = (angle, options) => shoot(enemy, angle, options);
         enemy.variant = chosen;
         if (kind.brain === 'warden') {
@@ -170,7 +173,12 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
         }));
         enemy.stops.push(damage.on('death', packet => {
             if (packet.target !== entity) return;
-            enemy.brain.die(); body.die?.(packet); emit('death', { enemy, ...packet });
+            enemy.brain.die();
+            // a body on the floor: walked over and shot past, as classic's corpses (the oldest goes when there are too many)
+            try { entity.updateBody({ ghost: true }); } catch { /* a body that cannot be a ghost stays solid */ }
+            const fallen = [...enemies].filter(e => e !== enemy && e.brain.state === 'dead').sort((a, b) => b.dead_for - a.dead_for);
+            while (fallen.length >= most) remove(fallen.shift());
+            body.die?.(packet); emit('death', { enemy, ...packet });
         }));
         enemies.add(enemy);
         emit('spawned', { enemy });
@@ -215,7 +223,11 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
                 // (a Blood Mirror decoy whose time is up: gone, as classic's puff of crimson)
                 if (enemy.brain.expired) { emit('vanished', { enemy }); remove(enemy); continue; }
                 enemy.body.updateState?.(seconds, enemy);
-                if (enemy.brain.state === 'dead' && (enemy.dead_for += seconds) >= corpse_seconds) remove(enemy);
+                if (enemy.brain.state === 'dead') {
+                    enemy.dead_for += seconds;
+                    enemy.fading = fadeFor > 0 ? Math.min(1, Math.max(0, (enemy.dead_for - lie) / fadeFor)) : 0;
+                    if (enemy.dead_for >= lie + fadeFor) remove(enemy);
+                }
             }
         },
         levelLeaving() { clear(); }
