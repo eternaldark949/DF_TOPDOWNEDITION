@@ -166,3 +166,13 @@ Each map was built in Node with the same setup as `src/game/data/tests/maps.test
 timed with `performance.now()`. For streaming, `map.setFocus([{position, velocity}], {budget_ms: 3})` was called
 600 times (10 s at 60 steps), moving the position east from the spawn each call. These are desktop timings without
 drawing, so compare them with each other, not with a phone.
+
+## Wet vehicle lights
+
+The preview reuses the renderer's visible lights before the night layer. It skips reflection work
+in daylight or on dry ground. Lamp gradients are cached by bulb appearance and placed at each
+interpolated position below the vehicle. This avoids another search of the map or a full reflection
+pass. The streaks follow weather wetness wherever cars go, including off-road. They do not mask
+against individual paving materials. In a local Node sample of 12 bulbs (median of nine batches of
+200 frames), preparing packets took about 0.04 ms per wet frame with cached gradients and 1.33 ms
+when rebuilt. This excludes drawing and spatial queries. No simulation step was added.

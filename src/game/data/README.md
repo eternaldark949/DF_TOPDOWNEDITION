@@ -63,7 +63,10 @@ are the source; edit them, not the classic data.
 - Street lamps (`city:street_lamp*`): each lamp's pool is classic's: its cut a hot middle falling off fast
   (`LAMP_POOL_HOLE`), its colour the lamp's hot white at the middle, its glass colour out to a quarter of the reach and gone
   by two thirds, at .42, so the dark comes back between lamps. A glow stop may name a look value (`"$lamp_glass"`) and
-  give its alpha third (`[0.1, "$lamp_glass", 0.85]`). The city's night (`sdc`) has classic's bloom after its grade.
+  give its alpha third (`[0.1, "$lamp_glass", 0.85]`). The city's night (`sdc`) blooms bright sources after grading (threshold 0.57, strength 1.05, radius 10).
+  Cars use paired headlight and rear lamp parts. The rear lamps have glow but zero light intensity to avoid revealing a stealth target.
+  Their `reflect` weight and the headlight lamp's weight drive the wet ground streaks in `tools/preview/wet-lamps.mjs`.
+  They follow tyre spray wetness and night amount. The beam and underglow do not cast duplicate streaks.
 - Lamp-lit interiors: every interior the classic lit with lamps or soft lights (all but `ethereal_plane`) has `switches.lighting`,
   its classic dark as its `night` (the classic's tint at its ambient darkness: `22, 10, 48` at .95 unless the map set its own,
   so `demoness_palace` is a deep wine at .88 and `neural_sys_interior` a navy at .5) and the classic's lamps and soft lights as

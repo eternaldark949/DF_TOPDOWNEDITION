@@ -801,3 +801,24 @@ test('Anavia\'s talk offers salvage once five bounties are done, its guards come
         assert.deepEqual(errors, []);
     } finally { await browser.close(); }
 });
+
+test('wet lamp reflections follow visible bulbs under the cars only on wet nights', async () => {
+    const { wetLamps } = await import('./preview/wet-lamps.mjs');
+    const lamp = { position: [15, 22], color: '#ff163c', radius: 82, height: 9, intensity: 0, glow: .39, reflect: .85 };
+    const render = {
+        getVisibleBounds: () => ({ left: 0, right: 100, top: 0, bottom: 100 }),
+        visibleLights(blend) {
+            assert.equal(blend, .25);
+            return [lamp, { ...lamp, position: [200, 10] }, { ...lamp, reflect: 0 }];
+        }
+    };
+    const packets = [], frame = { submit: packet => packets.push(packet) };
+    wetLamps(null, frame, .25, 0, 1);
+    wetLamps(null, frame, .25, 1, 0);
+    assert.equal(packets.length, 0);
+    wetLamps(render, frame, .25, 1, 1);
+    assert.equal(packets.length, 4, 'one bulb casts scatter, streak, head and core');
+    assert.ok(packets.every(p => p.layer < -1 && p.blend === 'add'));
+    assert.equal(packets[0].matrix[4] + packets[0].material.fill.from[0], 15);
+    assert.ok(packets[0].matrix[5] + packets[0].material.fill.from[1] > 22);
+});

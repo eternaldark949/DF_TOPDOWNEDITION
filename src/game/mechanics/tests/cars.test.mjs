@@ -85,24 +85,24 @@ test("a car's own paint, headlights and underglow are kept by its id, worn where
     engine.updateState();
     const { entityLights } = await import('../../../engine/basement/rendering/index.mjs');
     const mine = drive.own_car;
-    assert.deepEqual(fleet.styleOf('blackmark'), { paint: '#17151b', headlight: '#ffeac7', underglow: null });
-    assert.equal(entityLights(mine).length, 4, 'no underglow: only her four headlights');
+    assert.deepEqual(fleet.styleOf('blackmark'), { paint: '#17151b', headlight: '#ffbd72', underglow: null });
+    assert.equal(entityLights(mine).length, 6, 'no underglow: four front lights and two rear lamps');
     fleet.restyle('blackmark', { paint: '#8b0000', headlight: '#00f3ff', underglow: '#ff00aa' });
     const values = fleet.lookOf(mine);
     assert.equal(values.paint, '#8b0000');
     assert.ok(values.paint_hi > '#8b0000' && values.paint_lo < '#8b0000', 'shaded lighter and darker from her paint');
     const lights = entityLights(mine);
-    assert.equal(lights.length, 5, 'her headlights and her underglow');
+    assert.equal(lights.length, 7, 'front and rear lamps and her underglow');
     assert.deepEqual(lights.slice(0, 4).map(l => l.color), Array(4).fill('#00f3ff'), 'the beams and lamps take her headlight colour');
-    assert.equal(lights[4].color, '#ff00aa'); assert.ok(lights[4].intensity > 0 && lights[4].glow > 0);
+    assert.equal(lights[6].color, '#ff00aa'); assert.ok(lights[6].intensity > 0 && lights[6].glow > 0);
     // Saved with the game, and put back on the car as it was made when a new game starts.
     const saved = engine.saves.capture();
     fleet.restyle('blackmark', { underglow: null });
-    assert.equal(entityLights(mine).length, 4, 'underglow taken off');
+    assert.equal(entityLights(mine).length, 6, 'underglow taken off');
     engine.saves.restore(saved);
     assert.equal(fleet.styleOf('blackmark').underglow, '#ff00aa');
     engine.saves.newGame();
-    assert.deepEqual(fleet.styleOf('blackmark'), { paint: '#17151b', headlight: '#ffeac7', underglow: null });
+    assert.deepEqual(fleet.styleOf('blackmark'), { paint: '#17151b', headlight: '#ffbd72', underglow: null });
     assert.throws(() => fleet.restyle('blackmark', { paint: 'red' }), /colour/);
 });
 
@@ -111,6 +111,9 @@ test('every car type lights with its look: headlights from $headlight, underglow
     for (const type of ['sedan', 'suv', 'sports', 'lady_blackmark']) {
         const t = registry.resolveTemplate(`traffic:${type}`);
         assert.equal(t.lights.filter(l => l.color === '$headlight').length, 4, `${type}: four headlight lights`);
+        const rear = t.lights.filter(l => l.color === '#ff163c');
+        assert.equal(rear.length, 2, type);
+        assert.ok(rear.every(l => l.position[0] < 0 && l.reflect > 0 && l.glow > 0 && l.intensity === 0));
         assert.equal(t.lights.filter(l => l.color === '$underglow').length, 1, `${type}: one underglow`);
         assert.match(t.look.values.headlight, /^#[0-9a-f]{6}$/);
         assert.equal(t.look.values.underglow_strength, 0);

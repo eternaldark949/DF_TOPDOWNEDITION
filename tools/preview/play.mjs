@@ -45,6 +45,7 @@ import { store } from '../../src/game/mechanics/store.mjs';
 import { deliveries } from '../../src/game/mechanics/deliveries.mjs';
 import { missions } from '../../src/game/mechanics/missions.mjs';
 import { tyreSpray } from '../../src/game/mechanics/spray.mjs';
+import { wetLamps } from './wet-lamps.mjs';
 import { carWheels } from '../../src/game/mechanics/wheels.mjs';
 import { previewCrew } from './crew.mjs';
 import { augments } from '../../src/game/mechanics/augments.mjs';
@@ -282,7 +283,7 @@ export async function bootPreview({ libraries, hud }) {
     const landmarks = landmarkView({ engine, entity: person.entity }); let landmarkZoom = 1;
     globalThis.previewDriving = drive;
     // On a wet road every moving car's rear tyres throw spray, drawn under the cars (spray.mjs).
-    globalThis.previewSpray = tyreSpray({ engine });
+    const spray = globalThis.previewSpray = tyreSpray({ engine });
     // The wheels each car steers with turn with its steering, and a sliding car smokes from its driven wheels (wheels.mjs).
     globalThis.previewWheels = carWheels({ engine });
     // A crash shakes the view (unless motion is reduced) and buzzes the pad or the phone, as classic's crunch did.
@@ -512,6 +513,13 @@ export async function bootPreview({ libraries, hud }) {
     globalThis.previewFlow = flow;
 
     class mapPlace extends mapLevel {
+        render(context, blend, frame) {
+            if (this.night_on && this.weathered) {
+                const dark = (this.day_night ? this.night_amount : 1) * this.night_scale;
+                wetLamps(context.basement.render, frame, blend, spray.wetness(), dark);
+            }
+            super.render(context, blend, frame);
+        }
         mapDefinition({ assets }) {
             const definition = mapDefinition(assets, `${this.level_id}:map`);
             definition.placements = [...(definition.placements ?? []), ...myCars.placements(this.level_id)];
