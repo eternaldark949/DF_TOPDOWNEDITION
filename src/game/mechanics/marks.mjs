@@ -4,9 +4,11 @@
 // at its foot where it struck, chips scattered out from it, and kicks up a puff of dust (classic's createImpactDust:
 // charcoal motes thrown back out of the wall, drifting and fading in about a second), the record's `dust` particle
 // system. Every mark is an engine decal and fades as classic's did. Classic left no holes; they are new.
-// Hurt, she bleeds a trail (classic's update.js "blood trail"): under `trail.below` of her health a drop of her own
-// blood every `every` units she moves (and one every `still_every` s standing), under `badly` every `badly_every`
-// (`badly_still_every` s); the drops last `seconds`.
+// Hurt, every humanoid bleeds a trail (classic's update.js "blood trail", which was hers alone): under `trail.below` of
+// its health a drop of its own blood every `every` units it moves (and one every `still_every` s standing), under
+// `badly` every `badly_every` (`badly_still_every` s); the drops last `seconds`. A body with no rig (a drone) leaves none.
+
+import { BODY_GROUP } from '../../engine/basement/physics/index.mjs';
 
 const rgba = (rgb, a) => `rgba(${rgb}, ${+a.toFixed(3)})`;
 const between = (random, [a, b]) => a + random() * (b - a);
@@ -22,7 +24,7 @@ export function readMarks(record, where = 'combat_marks') {
     return record;
 }
 
-/** Leaves the marks of every hit on `engine` (through `engine.decals`), from the `marks` record, and `bleeder()`'s trail (her entity, or null). Returns `{stop}`. */
+/** Leaves the marks of every hit on `engine` (through `engine.decals`), from the `marks` record, the trails of every hurt humanoid in view, and `bleeder()`'s (her entity, or null), wherever she is. Returns `{stop}`. */
 export function combatMarks({ engine, marks = 'combat:marks', random = Math.random, bleeder = () => null }) {
     const m = readMarks(engine.directory.assets.getResource(marks), marks), physics = engine.basement.physics, decals = engine.decals;
     const life = { seconds: m.seconds, fade_start: m.fade_start };
@@ -79,21 +81,40 @@ export function combatMarks({ engine, marks = 'combat:marks', random = Math.rand
             hole(event);
         })
     ];
-    // her trail: drops by the distance she moves, and now and then as she stands
-    const trail = { from: null, walked: 0, still: 0 };
-    function bleed(seconds) {
-        const T = m.trail, her = bleeder?.(); if (!T || !her || her.destroyed || her.get('dead')) { trail.from = null; return; }
-        const hp = her.get('health'), max = her.get('max_health');
-        const at = [...her.position], moved = trail.from ? Math.hypot(at[0] - trail.from[0], at[1] - trail.from[1]) : 0; trail.from = at;
-        if (!(hp > 0 && max > 0) || hp >= max * T.below || moved > 200) { trail.walked = 0; trail.still = 0; return; }   // (a jump: a door, a map)
+    // the trails: every hurt humanoid in view (a body with a rig and health, bleeding a kind that is not `none`) and
+    // `bleeder()` drop their own blood by the distance they move, and now and then as they stand. Who is in view is the
+    // spatial grid's answer, looked for every `LOOK` s; each one's walk so far is kept on its own (forgotten with it).
+    const LOOK = .1;
+    let walks = new WeakMap();
+    let since = LOOK;
+    function bleedOne(body, seconds) {
+        const T = m.trail;
+        let w = walks.get(body); if (!w) walks.set(body, w = { from: null, walked: 0, still: 0 });
+        const hp = body.get('health'), max = body.get('max_health'), from = w.from;
+        const at = [...body.position], moved = from ? Math.hypot(at[0] - from[0], at[1] - from[1]) : 0; w.from = at;
+        if (!(hp > 0 && max > 0) || body.get('dead') || hp >= max * T.below || moved > 200) { w.walked = 0; w.still = 0; return; }   // (a jump: a door, a map)
         const badly = hp < max * T.badly, every = badly ? T.badly_every : T.every, still = badly ? T.badly_still_every : T.still_every;
-        trail.walked += moved; trail.still = moved > .5 ? 0 : trail.still + seconds;
-        if (trail.walked < every && trail.still < still) return;
-        trail.walked = 0; trail.still = 0;
-        const B = bloodOf(her); if (!B) return;
-        decals.add({ position: [at[0] + (random() - .5) * 6, at[1] + (random() - .5) * 6], steps: [spot(0, 0, between(random, T.size), rgba(B.decal, .45 + random() * .4))], seconds: T.seconds, fade_start: m.fade_start });
+        const B = bloodOf(body); if (!B) return;
+        const drop = p => decals.add({ position: [p[0] + (random() - .5) * 6, p[1] + (random() - .5) * 6], steps: [spot(0, 0, between(random, T.size), rgba(B.decal, .45 + random() * .4))], seconds: T.seconds, fade_start: m.fade_start });
+        // a drop every `every` along the way walked since the last look (so a run leaves them spaced, not heaped)
+        for (let d = every - w.walked; d <= moved; d += every) { const k = d / moved; drop([from[0] + (at[0] - from[0]) * k, from[1] + (at[1] - from[1]) * k]); w.walked -= every; }
+        w.walked += moved;
+        w.still = moved > .5 ? 0 : w.still + seconds;
+        if (w.still >= still) { w.still = 0; drop(at); }
+    }
+    function bleed(seconds) {
+        if (!m.trail) return;
+        since += seconds; if (since < LOOK) return;
+        const dt = since; since = 0;
+        const bodies = new Set(), her = bleeder?.();
+        if (her && !her.destroyed) bodies.add(her);
+        const view = engine.basement.camera?.getVisibleBounds?.({ margin: 64 });
+        if (view) for (const hit of physics.queryEntitiesInBounds({ bounds: view, bounds_type: 'collision', include_groups: BODY_GROUP.CHARACTER, sort_by: 'none' })) {
+            const e = hit.entity; if (e && !e.destroyed && Number.isFinite(e.get('health')) && physics.rigs.getRig(e)) bodies.add(e);
+        }
+        for (const body of bodies) bleedOne(body, dt);
     }
     // (the dust's particle system goes with the map it was made on)
-    engine.registerSystem('combat_marks_dust', { afterPhysics(_context, seconds) { bleed(seconds); }, levelLeaving() { trail.from = null; if (dust !== null) physics.removeParticleSystem(dust); dust = null; } });
+    engine.registerSystem('combat_marks_dust', { afterPhysics(_context, seconds) { bleed(seconds); }, levelLeaving() { walks = new WeakMap(); if (dust !== null) physics.removeParticleSystem(dust); dust = null; } });
     return { stop() { for (const stop of stops) stop(); if (dust !== null) physics.removeParticleSystem(dust); dust = null; } };
 }
