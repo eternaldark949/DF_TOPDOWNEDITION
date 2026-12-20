@@ -106,7 +106,7 @@ test('a blade\'s cut leaves streaks across the hit, a blow a burst of spikes; bo
     engine.damage.damage(foe, { amount: 16, kind: 'blunt', direction: [0, 1], grace: false });
     const blow = marks().find(e => e !== cut), spikes = blow.get('components')[0].layers[0].steps.filter(s => s.shape === 'polygon');
     assert.ok(spikes.length >= 5 && Math.abs(blow.rotation - Math.PI / 2) < 1e-9, `a burst of spikes along the blow (${spikes.length})`);
-    const born = engine.basement.physics.readParticleSystems().filter(p => p.look?.color === 'rgb(150, 10, 14)');
+    const born = engine.basement.physics.readParticleSystems().filter(p => p.look?.color === '#960a0e');
     assert.equal(born.length, 1, 'the spray, one system for red blood');
     engine.dispose();
 });

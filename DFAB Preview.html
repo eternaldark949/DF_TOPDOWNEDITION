@@ -29570,6 +29570,8 @@ const { BODY_GROUP, readComponents } = __req("src/engine/basement/physics/index.
 
 const rgba = (rgb, a) => `rgba(${rgb}, ${+a.toFixed(3)})`;
 const between = (random, [a, b]) => a + random() * (b - a);
+// ("r, g, b" as "#rrggbb": a particle system's colour is hex)
+const hex = rgb => '#' + rgb.split(',').map(c => Math.round(+c).toString(16).padStart(2, '0')).join('');
 
 /** Checks a `combat_marks` record and returns it. */
 function readMarks(record, where = 'combat_marks') {
@@ -29647,7 +29649,7 @@ function combatMarks({ engine, marks = 'combat:marks', random = Math.random, ble
         let system = sprays.get(B);
         if (system === undefined) {
             const base = engine.directory.assets.getResource(S.system);
-            sprays.set(B, system = physics.createParticleSystem({ ...base, look: { ...base.look, color: `rgb(${B.drop})` } }));
+            sprays.set(B, system = physics.createParticleSystem({ ...base, look: { ...base.look, color: hex(B.drop) } }));
         }
         const melee = kind === 'cut' || kind === 'blunt' ? S.melee : 1;
         const count = Math.round(Math.min(S.count[1], S.count[0] + amount * S.per_damage) * melee);
