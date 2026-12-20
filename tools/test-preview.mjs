@@ -791,7 +791,7 @@ test('gangers hurt her and knock her back in the city and in the House of Death\
             const her = previewPlayer.entity;   // (her, not whichever character was listed first)
             window.hurtLog = { shots: 0, hits: 0, furthest: 0, from: null, knock: 0 };
             previewEnemies.forces.on('shot', () => hurtLog.shots++);
-            preview.damage.on('hit', ({ target }) => { if (target === her) { hurtLog.hits++; hurtLog.from ??= [...her.position]; } });
+            preview.damage.on('hit', packet => { if (packet.target === her) { hurtLog.hits++; hurtLog.from ??= [...her.position]; hurtLog.seen ??= { kind: packet.kind, amount: packet.amount, push: packet.push, direction: packet.direction, by: packet.from?.template_id ?? null, poise: her.get('poise') ?? 0, mass: her.mass, motor: her.motor?.constructor?.name, knock: her.motor.getKnock?.() }; } });
             preview.registerSystem('hurt_watch', { afterPhysics() { hurtLog.knock = Math.max(hurtLog.knock, Math.hypot(...her.motor.getKnock())); if (hurtLog.from) hurtLog.furthest = Math.max(hurtLog.furthest, Math.hypot(her.position[0] - hurtLog.from[0], her.position[1] - hurtLog.from[1])); } });
         });
         const health = () => page.evaluate(() => previewPlayer.health);
@@ -802,7 +802,7 @@ test('gangers hurt her and knock her back in the city and in the House of Death\
         const city = await page.evaluate(() => ({ health: previewPlayer.health, ...hurtLog }));
         assert.ok(city.health < 100, `a ganger's rounds take her health in the city (${JSON.stringify(city)})`);
         // (how far depends on what stands behind her where she is: a knock against a wall ends there, so its speed is what is checked)
-        assert.ok(city.knock > 60 && city.furthest > 2, `and knock her back (${city.knock.toFixed(0)} units a second, ${city.furthest.toFixed(1)} moved, ${city.hits} hits)`);
+        assert.ok(city.knock > 60 && city.furthest > 2, `and knock her back (${city.knock.toFixed(0)} units a second, ${city.furthest.toFixed(1)} moved, ${city.hits} hits, first ${JSON.stringify(city.seen)})`);
         // shot dead, a ganger falls and lies on its back, a ghost, with its gun on the floor beside it
         const fall = await page.evaluate(async () => {
             const e = previewEnemies.forces.list().find(x => x.brain.state !== 'dead');
