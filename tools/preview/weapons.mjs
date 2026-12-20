@@ -43,7 +43,7 @@ export function handlingOf(data) {
 export function previewWeapons(engine, registry, person, { onShot, blocked = () => false, steer = direction => direction, holdFire = () => false, rate = () => 1, assist = (from, angle) => angle, firstShot = () => 1, gunfire = null, heard = null } = {}) {
     const { physics, controls } = engine.basement;
     const { ui } = engine;
-    const walker = person.entity, rig = physics.rigs.getRig(walker), knock = knockbackOf(engine);
+    const walker = person.entity, rig = physics.rigs.getRig(walker), knock = knockbackOf(registry);
     for (const clip of registry.getResource('wardrobe:preview_combat_clips').clips) rig.addClip(clip);
     const hands = new carrier(physics, person, { kit: KIT });
     const places = registry.getResource(KIT).places;

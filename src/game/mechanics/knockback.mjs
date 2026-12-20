@@ -15,9 +15,8 @@ export function readKnockback(record, where = 'knockback') {
     return record;
 }
 
-/** The knockback record on `engine` (`combat:knockback`), or null when its data has none. */
-export function knockbackOf(engine, id = 'combat:knockback') {
-    const assets = engine.directory.assets;
+/** The knockback record in `assets` (the registry: `combat:knockback`), or null when its data has none. */
+export function knockbackOf(assets, id = 'combat:knockback') {
     return assets.listResources({ kind: 'knockback' }).includes(id) ? readKnockback(assets.getResource(id), id) : null;
 }
 

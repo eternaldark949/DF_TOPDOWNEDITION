@@ -1236,7 +1236,7 @@
   "area": "gameplay",
   "status": "partly",
   "target": "src/game/mechanics/finisher.mjs (combat:finisher) over engine.slowTime; the camera and glitter in tools/preview/finisher.mjs",
-  "note": "When a finisher is earned, its slow beats, the cut and the setting are ported. Her gun's twirl, the capture prompt, the wave reason (the gauntlet) and the lying corpses are still classic."
+  "note": "When a finisher is earned, its slow beats, the cut and the setting are ported. The lying corpses are ported too (enemies.mjs and combat:knockback's corpse, the die_back clip: they fall, lie 12 s with their gun beside them and fade). Her gun's twirl, the capture prompt and the wave reason (the gauntlet) are still classic."
  },
  {
   "file": "classic/engine/reflections.js",

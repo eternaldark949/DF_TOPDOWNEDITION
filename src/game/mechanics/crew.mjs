@@ -65,7 +65,7 @@ function plainBody(engine, R, at, rotation) {
  */
 export function crew({ engine, leader, drive = null, record = 'crew:crew', makeBody = null, random = Math.random, aura = () => 1 }) {
     const R = readCrew(engine.directory.assets.getResource(record), record), physics = engine.basement.physics, registry = engine.directory.assets;
-    const F = R.follow, G = R.fight, H = R.health, knock = knockbackOf(engine);
+    const F = R.follow, G = R.fight, H = R.health, knock = knockbackOf(engine.directory.assets);
     const listeners = new Map();
     const emit = (event, packet) => { for (const fn of [...(listeners.get(event) ?? [])]) fn(packet); };
     const fresh = id => ({ id, M: R.members[id], recruited: false, downed: false, health: H.health, stims: H.stims });

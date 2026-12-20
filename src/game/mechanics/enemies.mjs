@@ -91,7 +91,7 @@ function plainBody(engine, kind, at, rotation) {
  * `gale`, `mirror`, `rite`; `vanished`: a mirror decoy's time ran out). `hazards` (a hazardField) is where the wardens lay their moves.
  */
 export function enemyForces({ engine, target, makeBody = null, random = Math.random, corpse_seconds = null, blocks_sight = null, elites = 'enemies:elites', hazards = null }) {
-    const physics = engine.basement.physics, registry = engine.directory.assets, damage = engine.damage, knock = knockbackOf(engine);
+    const physics = engine.basement.physics, registry = engine.directory.assets, damage = engine.damage, knock = knockbackOf(registry);
     // the fallen lie `lie` s, then fade over `fade` s (the knockback record's `corpse`), at most `most` at once; `corpse_seconds` given: gone after that, unfaded
     const C = corpse_seconds === null ? knock?.corpse ?? null : null;
     const lie = corpse_seconds ?? C?.lie ?? 1.5, fadeFor = C?.fade ?? 0, most = C?.most ?? Infinity;

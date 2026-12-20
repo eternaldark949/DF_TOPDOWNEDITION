@@ -451,7 +451,7 @@ test('every weapon rides on the body, is drawn into its hold in the hand, and go
     }
 });
 
-test('a drawn weapon stands the legs in its stance, a strike turns the hips with it, a rifle shot kicks and a pistol shot does not', async () => {
+test('a drawn weapon stands the legs in its stance, a strike turns the hips with it, and every gun kicks when it fires, rifle and pistol alike', async () => {
     const { readFileSync } = await import('node:fs');
     const { physicsSystem } = await import('../src/engine/basement/physics/index.mjs');
     const { createEngineRegistry } = await import('../src/engine/directory/index.mjs');
@@ -774,6 +774,57 @@ test('Grum\'s talk opens his menu, an arena\'s waves start with their readout, a
         const at = await her();
         assert.ok(Math.hypot(at[0] - 30660, at[1] - 26960) < 40, `beside Grum (${at})`);
         assert.equal(await page.evaluate(() => previewWaves.active), false, 'leaving ended the run');
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
+
+test('gangers hurt her and knock her back in the city and in the House of Death\'s waves, and the fallen lie there with their guns', { skip: !chromium, timeout: 180000 }, async () => {
+    const browser = await chromium.launch(), errors = [];
+    try {
+        const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+        page.on('pageerror', e => errors.push(e.message));
+        await page.route('http://localhost/hurt?nomenu', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.goto('http://localhost/hurt?nomenu#sdc');
+        await page.waitForFunction(() => window.preview?.running && preview.active_level?.level_id === 'sdc', null, { timeout: 60000 });
+        // what happens to her: the shots at her, the hits on her, how far they pushed her
+        await page.evaluate(() => {
+            const her = preview.basement.elements.getEntities({ kind: 'character' })[0];
+            window.hurtLog = { shots: 0, hits: 0, furthest: 0, from: null };
+            previewEnemies.forces.on('shot', () => hurtLog.shots++);
+            preview.damage.on('hit', ({ target }) => { if (target === her) { hurtLog.hits++; hurtLog.from ??= [...her.position]; } });
+            preview.registerSystem('hurt_watch', { afterPhysics() { if (hurtLog.from) hurtLog.furthest = Math.max(hurtLog.furthest, Math.hypot(her.position[0] - hurtLog.from[0], her.position[1] - hurtLog.from[1])); } });
+        });
+        const health = () => page.evaluate(() => previewPlayer.health);
+        assert.equal(await health(), 100);
+        await page.evaluate(() => previewEnemies.bringHere(220, 'enemies:ganger'));
+        await page.waitForFunction(() => previewPlayer.health < 100, null, { timeout: 30000 }).catch(() => {});
+        const city = await page.evaluate(() => ({ health: previewPlayer.health, ...hurtLog }));
+        assert.ok(city.health < 100, `a ganger's rounds take her health in the city (${JSON.stringify(city)})`);
+        assert.ok(city.furthest > 8, `and knock her back (${city.furthest.toFixed(1)})`);
+        // shot dead, a ganger falls and lies on its back, a ghost, with its gun on the floor beside it
+        const fall = await page.evaluate(async () => {
+            const e = previewEnemies.forces.list().find(x => x.brain.state !== 'dead');
+            preview.damage.damage(e.entity, { amount: 1000, direction: [1, 0], grace: false });
+            await new Promise(done => setTimeout(done, 1500));
+            const joints = Object.values(preview.basement.physics.rigs.getPose(e.entity, { world_space: true }).joints);
+            const guns = preview.basement.elements.getEntities().filter(g => g.template_id === e.weapon && !g.parent && !g.destroyed);
+            return { listed: previewEnemies.forces.list().includes(e), ghost: e.entity.body.getState().ghost, tallest: Math.max(...joints.map(j => j.height ?? 0)), near: guns.some(g => Math.hypot(g.position[0] - e.entity.position[0], g.position[1] - e.entity.position[1]) < 40) };
+        });
+        assert.deepEqual(fall, { listed: true, ghost: true, tallest: fall.tallest, near: true });
+        assert.ok(fall.tallest < 15, `lying down (${fall.tallest})`);
+        // The House of Death through Grum's menu: the first wave hurts her too
+        await page.waitForFunction(() => !!previewPeople.find('grum_north'), null, { timeout: 10000 });
+        await page.evaluate(() => { previewEnemies.forces.clear(); previewPlayer.setHealth(100); previewScenes.scenes.play('scenes:grum_talk', { data: { with: 'grum_north' } }); });
+        await page.waitForFunction(() => { previewScenes.tap(); return preview.ui.getValue('scene.choices')?.length === 3; }, null, { polling: 250, timeout: 30000 });
+        await page.evaluate(() => previewScenes.pick(0));
+        await page.waitForFunction(() => preview.ui.isOpen('gauntlet') && !preview.ui.isOpen('scene'), null, { timeout: 10000 });
+        await page.waitForTimeout(400);
+        await page.locator('[data-ui="gauntlet"] .gt-arena').first().click();
+        await page.waitForFunction(() => preview.active_level?.level_id === 'house_of_death' && previewWaves.active && previewWaves.wave === 1 && !preview.paused, null, { timeout: 60000 });
+        await page.evaluate(() => { hurtLog.shots = 0; hurtLog.hits = 0; previewPlayer.setHealth(100); });
+        await page.waitForFunction(() => previewPlayer.health < 100, null, { timeout: 45000 }).catch(() => {});
+        const house = await page.evaluate(() => ({ health: previewPlayer.health, shots: hurtLog.shots, hits: hurtLog.hits, members: previewEnemies.forces.list().map(e => e.brain.state) }));
+        assert.ok(house.health < 100, `the House of Death's gangers take her health (${JSON.stringify(house)})`);
         assert.deepEqual(errors, []);
     } finally { await browser.close(); }
 });
