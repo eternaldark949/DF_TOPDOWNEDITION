@@ -28478,12 +28478,17 @@ function previewEnemies(engine, registry, { target, blocks_sight = null, hazards
         const items = registry.getResource(KIT).places[data.holster].hands.map(() => engine.createEntity({ template: weapon }));
         hands.equip(items, handlingOf(data));
         const line = engine.createEntity({ template: 'engine:decoration', position: at, look: { layer: 4 } });
-        let dead = false, drawn = false, dropped = [], faded = 0;
-        // a fallen body's guns on the floor beside it, in its own frame
+        let dead = false, drawn = false, dropped = [], faded = 0, laid = 0;
+        // a fallen body's guns on the floor beside it, in its own frame (a gun still coming out of the hand, its
+        // attachment yet to let go, is laid down on a later frame: a body still held may not be moved)
         const layDown = () => {
             const scale = kind.body_scale ?? 1, [x, y] = person.entity.position, f = person.entity.rotation, c = Math.cos(f), s = Math.sin(f);
+            laid = 0;
             dropped.forEach((item, i) => {
-                if (item.destroyed) return;
+                if (item.destroyed) { laid++; return; }
+                const held = physics.getAttachmentState(item);
+                if (held) { if (!held.pending && !held.detaching && item.parent) item.detach(); return; }   // (a hand-over that landed after the fall: let go now)
+                laid++;
                 const [fx, fy] = DROP[i % DROP.length];
                 physics.updateBody(item, { position: [x + (fx * c - fy * s) * scale, y + (fx * s + fy * c) * scale], rotation: f + 2.2 + i * .7, elevation: 0 });
             });
@@ -28508,7 +28513,7 @@ function previewEnemies(engine, registry, { target, blocks_sight = null, hazards
             updateState(seconds, enemy) {
                 if (dead) {
                     person.updateState();
-                    if ((enemy?.dead_for ?? 0) < SETTLE) layDown();   // (the gun stays beside the body while the hit slides it)
+                    if ((enemy?.dead_for ?? 0) < SETTLE || laid < dropped.length) layDown();   // (the gun stays beside the body while the hit slides it, and lands once let go)
                     // (its look and its gun's are set only when the fade has moved)
                     const fade = +(1 - (enemy?.fading ?? 0)).toFixed(2);
                     if (fade !== 1 - faded) { faded = 1 - fade; for (const e of [person.entity, ...dropped]) if (!e.destroyed) e.set('look', { ...e.get('look'), opacity: fade }); }
