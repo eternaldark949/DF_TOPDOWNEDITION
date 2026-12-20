@@ -27,6 +27,17 @@ test('impact haptics use the phone without a rumble-capable controller and cance
 
 const root = join(fileURLToPath(import.meta.url), '../..');
 let chromium = null; try { ({ chromium } = createRequire(import.meta.url)('playwright')); } catch {}
+// A key press on a menu, pressed again until `until` holds (up to four times): a press that waits through a frame longer than
+// the controls' queue_wait_time (0.8 s, as a loaded CI runner can take while a menu opens) is dropped, so the step would never come.
+const pressUntil = async (page, key, until, arg) => {
+    for (let i = 0; i < 4; i++) { await page.keyboard.press(key); try { await page.waitForFunction(until, arg, { timeout: 4000 }); return; } catch {} }
+    await page.waitForFunction(until, arg, { timeout: 1000 });
+};
+// One step down a screen's menu: ArrowDown until its focused item is another.
+const stepDown = async (page, screen) => {
+    const was = await page.evaluate(s => document.querySelector(`[data-ui="${s}"] .is-focus`)?.dataset.uiItem ?? null, screen);
+    await pressUntil(page, 'ArrowDown', ([s, w]) => (document.querySelector(`[data-ui="${s}"] .is-focus`)?.dataset.uiItem ?? null) !== w, [screen, was]);
+};
 // The inventory pill that holds an item, by the id its parts carry (run in the page: shelf, then place on the shelf).
 const pillOf = id => { for (const [i, shelf] of preview.ui.getValue('inventory.sections').entries()) { const j = shelf.items.findIndex(item => item.id === id); if (j >= 0) return `inventory_sections.${i}.inventory_items.${j}`; } return null; };
 
@@ -83,10 +94,10 @@ test('the preview boots, loads every map and travels between the apartment and t
         await page.keyboard.press('Escape'); await page.waitForFunction(() => preview.ui.isOpen('pause'));
         assert.deepEqual(await screens(), { stack: ['hud', 'pause'], paused: true, input: 'menu' });
         assert.equal(await page.evaluate(() => document.querySelector('[data-ui-item="mini_map"] canvas')?.getBoundingClientRect().width), 0, 'the minimap is the HUD\'s alone: it does not spread over the pause menu');
-        for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+        for (let i = 0; i < 8; i++) await stepDown(page, 'pause'); await pressUntil(page, 'Enter', () => preview.ui.isOpen('pause.settings'));
         await page.waitForFunction(() => preview.ui.isOpen('pause.settings'));
         const sky = await page.evaluate(() => preview.weather.state);
-        await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');   // Weather: one choice on
+        await stepDown(page, 'pause.settings'); await pressUntil(page, 'ArrowRight', sky => preview.weather.state !== sky, sky);   // Weather: one choice on
         await page.waitForFunction(sky => preview.weather.state !== sky, sky);
         // The wardrobe's pickers list the cosmetics whose garments are built: a click steps to the next one.
         const outfit = page.locator('[data-ui="pause.settings"] [data-ui-item="wardrobe_outfit"]'), hair = page.locator('[data-ui="pause.settings"] [data-ui-item="wardrobe_wig"]');

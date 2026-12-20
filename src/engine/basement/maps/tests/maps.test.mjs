@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { physicsSystem, BODY_GROUP } from '../../physics/index.mjs';
-import { buildMapPackets, declaredLight, mapInstance, mapSystem, MARKER, markerComponent, readMarker, rowPlacements } from '../index.mjs';
+import { buildMapPackets, declaredLight, mapInstance, mapSystem, MARKER, markerComponent, readMarker, rowPlacements, DOOR_LOOK, readDoorLook } from '../index.mjs';
 
 const room = {
     map_id: 'test_room', kind: 'interior', size: [400, 300], boundary: { thickness: 20 }, spawn: [50, 50],
@@ -19,7 +19,7 @@ test('the builder cuts door openings, rings the boundary and gives stable ids', 
     const walls = entries.filter(e => e.section === 'walls');
     assert.equal(walls.length, 2 + 4, 'the wall is split around the door, plus four boundary walls');
     assert.ok(walls.every(w => w.source.x + w.source.w <= 178 || w.source.x >= 222 || w.source.y !== 150));
-    assert.deepEqual(entries.map(e => e.packet.data.authored_id).filter(Boolean), ['wall_0', 'wall_1', 'wall_2', 'wall_3', 'wall_4', 'wall_5', 'prop_0', 'prop_1', 'lamp_0', 'exit_0', 'door_0', 'door_0_right', 'curtain_0']);
+    assert.deepEqual(entries.map(e => e.packet.data.authored_id).filter(Boolean), ['wall_0', 'wall_1', 'wall_2', 'wall_3', 'wall_4', 'wall_5', 'prop_0', 'prop_1', 'lamp_0', 'exit_0', 'door_0', 'door_0_right', 'door_0_frame', 'curtain_0']);
     const [crate, sofa] = entries.filter(e => e.section === 'placements').map(e => e.packet);
     assert.deepEqual(crate.position, [55, 50]); assert.deepEqual(crate.collision_shape.dimensions, [30, 20]);
     assert.equal(crate.data.movable, false); assert.equal(sofa.data.movable, true); assert.equal(sofa.data.prop_type, 'sofa');
@@ -309,7 +309,7 @@ test('door kinds are data: a double door is two hinged leaves, and a game may ad
 });
 
 test('a mirrored door hangs on its far end, and the built-in kinds build as before', () => {
-    const one = d => buildMapPackets({ doors: [d] }).entries.map(e => e.packet);
+    const one = d => buildMapPackets({ doors: [d] }).entries.filter(e => e.section === 'doors').map(e => e.packet);
     const [right] = one({ x: 0, y: 0, w: 40, h: 10, orientation: 'H', type: 'hinged', hingeSide: 'right' });
     assert.deepEqual(right.position, [40, 5]); assert.deepEqual(right.collision_shape.local_position, [-20, 0]);
     const sliding = one({ x: 0, y: 0, w: 40, h: 10, orientation: 'H', type: 'sliding' });
@@ -318,6 +318,27 @@ test('a mirrored door hangs on its far end, and the built-in kinds build as befo
     assert.deepEqual(sliding.map(p => p.data.open_position), [[-15, 5], [55, 5]]);
     assert.deepEqual(one({ x: 0, y: 0, w: 10, h: 40, orientation: 'V' })[0].data.open_position, [5, 60], 'no type is plain');
     assert.equal(one({ x: 0, y: 0, w: 40, h: 10, orientation: 'H', type: 'arch' }).length, 0);
+});
+test('doors are drawn from their leaves: a hinged panel from its pin, sliding panes and their track, an arch\'s jambs', () => {
+    const doors = [{ x: 0, y: 0, w: 40, h: 10, orientation: 'H', type: 'hinged', hingeSide: 'right', color: '#5d3a1a' }, { x: 100, y: 0, w: 10, h: 60, orientation: 'V', type: 'sliding' }, { x: 200, y: 0, w: 80, h: 20, orientation: 'H', type: 'arch' }];
+    const { entries } = buildMapPackets({ doors }), by = id => entries.find(e => e.packet.data.authored_id === id).packet;
+    const hinge = by('door_0'), panel = hinge.components[0].layers[0].steps[0];
+    assert.equal(panel.shape, 'group'); assert.equal(panel.rotation, Math.PI, 'a right-hung leaf runs back from its pin');
+    assert.ok(panel.steps.some(s => s.fill === '#5d3a1a' && s.width === 40 && s.height === DOOR_LOOK.thickness), 'the door\'s own colour, the leaf\'s length, the classic thickness');
+    assert.ok(panel.steps.some(s => s.shape === 'circle' && s.fill === DOOR_LOOK.pin), 'its hinge pin');
+    assert.deepEqual(hinge.data.look, { layer: 0 });
+    const pane = by('door_1').components[0].layers[0].steps[0];
+    assert.deepEqual([pane.width, pane.height, pane.fill], [10, 28, DOOR_LOOK.slide_color], 'a pane fills its leaf');
+    assert.equal(by('door_1_frame').components[0].layers[0].steps[0].steps.length, 2, 'a sliding door has its track');
+    assert.equal(by('door_2_frame').data.role, 'door_frame'); assert.deepEqual(by('door_2_frame').position, [240, 10]);
+    assert.ok(by('door_2_frame').components[0].layers[0].steps[0].steps.some(s => s.fill === DOOR_LOOK.keystone), 'an arch has its keystone');
+    assert.equal(entries.some(e => e.packet.data.authored_id === 'door_0_frame'), false, 'a hinged door has no frame to show');
+    const plain = buildMapPackets({ doors, door_look: false }).entries;
+    assert.ok(plain.every(e => !e.packet.components) && !plain.some(e => e.section === 'door_frames'), 'door_look: false draws none');
+    const red = buildMapPackets({ doors, door_look: { hinge_color: '#ff0000' } }).entries.find(e => e.packet.data.authored_id === 'door_0').packet;
+    assert.ok(red.components[0].layers[0].steps[0].steps.some(s => s.fill === '#5d3a1a'), 'the door\'s own colour wins over the look\'s');
+    assert.throws(() => readDoorLook({ hinge_colour: '#fff' }), /Unknown door_look field/);
+    assert.throws(() => readDoorLook({ thickness: -1 }), /thickness/);
 });
 test('getDoors lists every door with its opening and live leaves, arches included', () => {
     const physics = new physicsSystem(), map = new mapInstance(physics, { map_id: 'd', size: [400, 300], doors: [

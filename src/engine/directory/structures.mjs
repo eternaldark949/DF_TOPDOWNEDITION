@@ -12,7 +12,7 @@
 // map_layout     { map_id?, props: [placement], ...any other per-map lists (copied as data) }
 //                placement = { type, x, y, ...fields }: fields override the type's defaults, and a
 //                field set to null removes that default.
-// map            { size: [w, h], setting?: 'interior'|'exterior', spawn?, floors?, wall_look?, walls?, placements?, rooms?, doors?, switches?, light_grid?, agents?: {settings?, profiles}, height_view?: {eye, lean = 1}, night?: {tint, scale, effects, glare}, particles?: [{system, area?: 'view' | [x, y, w, h], at?, margin?}], markers?: {role: marker}, rows?: [{block | rect, side, objects | pick, ...}], keep_clear?: [{x, y, w, h}], ... }
+// map            { size: [w, h], setting?: 'interior'|'exterior', spawn?, floors?, wall_look?, walls?, placements?, rooms?, doors? (each with an optional `color` for its leaves), door_look? (true | false | fields over the classic's indoor doors), switches?, light_grid?, agents?: {settings?, profiles}, height_view?: {eye, lean = 1}, night?: {tint, scale, effects, glare}, particles?: [{system, area?: 'view' | [x, y, w, h], at?, margin?}], markers?: {role: marker}, rows?: [{block | rect, side, objects | pick, ...}], keep_clear?: [{x, y, w, h}], ... }
 //                A whole map as data: the Basement map builder's definition, found by its id like any
 //                resource. `setting` is the builder's `kind` (the resource's own `kind` is 'map'). Fields
 //                the builder does not read (a label, landmarks, windows) are the game's, kept as data.
@@ -64,7 +64,7 @@ import { DRAWING, MATERIAL, readWeatherCover, readEmits, readReflect, readLightG
 import { readParticleSystem } from '../basement/physics/index.mjs';
 import { readWorldClock } from '../basement/timers/index.mjs';
 import { readWorldWeather } from '../basement/weather/index.mjs';
-import { readMarker, readRow } from '../basement/maps/index.mjs';
+import { readMarker, readRow, readDoorLook } from '../basement/maps/index.mjs';
 import { readAgents } from '../basement/agents/index.mjs';
 import { readScreen, readGrain } from '../basement/ui/index.mjs';
 import { readScene } from '../basement/scenes/index.mjs';
@@ -328,6 +328,8 @@ export function validateMap(map, where = 'map') {
         map.rows.forEach((row, i) => { try { readRow(row, `rows[${i}]`); } catch (error) { fail(where, error.message); } });
     }
     if (map.keep_clear !== undefined && !(Array.isArray(map.keep_clear) && map.keep_clear.every(r => plain(r) && ['x', 'y', 'w', 'h'].every(k => Number.isFinite(r[k]))))) fail(where, 'keep_clear is a list of {x, y, w, h}: where rows lay no building');
+    if (map.door_look !== undefined) { try { readDoorLook(map.door_look, 'door_look'); } catch (error) { fail(where, error.message); } }
+    if (map.doors !== undefined) map.doors.forEach((d, i) => { if (d.color !== undefined && !(typeof d.color === 'string' && d.color)) fail(where, `doors[${i}].color is a colour`); });
     if (map.markers !== undefined) {
         if (!plain(map.markers)) fail(where, 'markers is {role: marker | true | false}');
         for (const [role, m] of Object.entries(map.markers)) if (m !== false && m !== null) { try { readMarker(m, `markers.${role}`); } catch (error) { fail(where, error.message); } }
