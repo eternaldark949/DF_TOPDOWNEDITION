@@ -3,6 +3,7 @@ import { rowPlacements } from './rows.mjs';
 import { layoutGeometry } from '../physics/index.mjs';
 import { resolveDoorKinds, doorKind, doorLeaves, doorOpening, leafIds } from './doors.mjs';
 import { markerComponent, readMarker } from './markers.mjs';
+import { readDoorLook, leafComponent, frameComponent } from './door-looks.mjs';
 export { DOOR_KINDS, HINGE, validateDoorKind } from './doors.mjs';
 
 /**
@@ -124,7 +125,7 @@ export const DEFAULT_KINDS = Object.freeze({ wall: { kind: 'static' }, prop: { k
 /**
  * Returns `{ entries, spawn }`. Each entry is `{ section, index, source, packet }`, in build order:
  * floors, walls (cut by door openings), boundary, placements, lights, triggers, rooms (one entry per
- * rectangle), doors (a sliding door is two leaves, an arch none), cloths. `decorate(packet, entry)` may add game data; it must not change ids or roles.
+ * rectangle), doors (a sliding door is two leaves, an arch none), door_frames (an arch's, a sliding door's track), cloths. `decorate(packet, entry)` may add game data; it must not change ids or roles.
  * `make_object(record, at, overrides)` makes the packet of a placement that names a catalog `object` (the
  * Penthouse's `objectPacket` on the world's data); a map with such placements needs it.
  */
@@ -222,10 +223,20 @@ export function buildMapPackets(definition, { templates = {}, decorate = null, p
     // Doors. Each door's `type` names a door kind (default 'plain'): data saying what its leaves are and
     // how each moves. See doors.mjs. `door_kinds` adds kinds or replaces built-in ones.
     // `openings` lists every door, arches included, with its kind name, opening and leaf ids.
+    // With a `door_look` (door-looks.mjs; the classic's indoor doors unless the map says `door_look: false`), each leaf
+    // carries its look, drawn wherever its body is, and a door with a frame to show (an arch, a sliding door's track)
+    // gets one still decoration at its opening, `<door id>_frame`. A door's own `color` paints its leaves.
+    const door_look = readDoorLook(definition.door_look);
     const openings = doors.map((d, index) => {
-        const key = `door_${index}`, door_kind = doorKind(kinds, d, key);
-        for (const { packet, joints } of doorLeaves(d, key, door_kind, kind_of('door', d.template))) push('doors', index, d, packet, joints);
-        return { door_key: key, index, type: d.type ?? 'plain', opening: doorOpening(d), leaf_ids: leafIds(key, door_kind) };
+        const key = `door_${index}`, door_kind = doorKind(kinds, d, key), leaves = doorLeaves(d, key, door_kind, kind_of('door', d.template));
+        for (const { packet, joints } of leaves) {
+            if (door_look) { packet.components = [leafComponent(door_look, { shape: packet.collision_shape, hinged: !!packet.data.hinged, color: d.color ?? null })]; packet.data.look = { layer: door_look.layer }; }
+            push('doors', index, d, packet, joints);
+        }
+        const opening = doorOpening(d), frame = door_look && frameComponent(door_look, { opening, arch: !leaves.length, sliding: door_kind.leaves.some(leaf => leaf.motion === 'slide') });
+        if (frame) push('door_frames', index, d, { kind: 'decoration', position: [...opening.position], render_shape: { shape_type: 'circle', radius: opening.length + opening.across + 10 }, components: [frame],
+            data: { role: 'door_frame', authored_id: `${key}_frame`, door_key: key, look: { layer: door_look.layer } } });
+        return { door_key: key, index, type: d.type ?? 'plain', opening, leaf_ids: leafIds(key, door_kind) };
     });
 
     // Cloths: a hanging strip mesh anchored at its top edge (curtains, banners, laundry).

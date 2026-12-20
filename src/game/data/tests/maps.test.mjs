@@ -145,3 +145,17 @@ test('Moon City keeps a clear approach from the carpet to the nightclub transiti
     assert.ok(blocked(685, 5), 'inside the VIP wing');
     assert.ok(!blocked(685, 340), 'the terrace curves away from the street');
 });
+
+test('every door shows: each hinged or sliding door has the classic\'s colour, and every map draws its doors', () => {
+    for (const m of maps) {
+        const map = m.resources.map, doors = map.doors ?? [], theirs = classic.rooms?.[m.library_id]?.doors ?? [];
+        assert.notEqual(map.door_look, false, `${m.library_id} draws its doors`);
+        for (const d of doors) {
+            if (d.type === 'arch') continue;
+            const source = theirs.find(c => c.x === d.x && c.y === d.y && c.w === d.w && c.h === d.h);
+            assert.equal(d.color, source?.color, `${m.library_id}'s door at ${d.x}, ${d.y} is the classic's colour`);
+        }
+        const p = world(), built = build(p, `${m.library_id}:map`);
+        for (const leaf of [...built.entities('door'), ...built.entities('door_panel')]) assert.ok(leaf.components?.length, `${m.library_id}'s ${leaf.data.authored_id} has its look`);
+    }
+});
