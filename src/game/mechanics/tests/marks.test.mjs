@@ -90,3 +90,23 @@ test('every hurt humanoid in view drips its own blood, spaced along the way it r
     assert.ok(xs.slice(1).every((x, i) => x - xs[i] < 12), 'spaced along the way, not heaped');
     engine.dispose();
 });
+
+test('a blade\'s cut leaves streaks across the hit, a blow a burst of spikes; both throw blood through the air and flash on the body', async () => {
+    const { engine, run } = await arena();
+    const foe = engine.createEntity({ template: 'engine:character', position: [0, 0], data: { health: 500, max_health: 500, blood: 'red' } });
+    const marks = () => engine.basement.elements.getEntities().filter(e => e.get('components')?.[0]?.name === 'mark');
+    const flashes = () => engine.basement.elements.getEntities().filter(e => e.get('components')?.[0]?.name === 'flash');
+    engine.damage.damage(foe, { amount: 28, kind: 'cut', direction: [1, 0], grace: false });
+    const [cut] = marks(), cutSteps = cut.get('components')[0].layers[0].steps;
+    assert.ok(Math.abs(cut.rotation - Math.PI / 2) < 1e-9, 'laid across the hit, along the swing');
+    assert.ok(cutSteps.filter(s => s.shape === 'polygon').length >= 1 && cutSteps.some(s => s.shape === 'ellipse'), 'streaks and cast-off drops');
+    assert.ok(cutSteps.filter(s => s.shape === 'polygon').every(s => Math.max(...s.points.map(p => Math.abs(p[0]))) > 3 * Math.max(...s.points.map(p => Math.abs(p[1])))), 'long and thin');
+    assert.equal(flashes().length, 1, 'a flash on the body');
+    run(12); assert.equal(flashes().length, 0, 'gone in a moment');
+    engine.damage.damage(foe, { amount: 16, kind: 'blunt', direction: [0, 1], grace: false });
+    const blow = marks().find(e => e !== cut), spikes = blow.get('components')[0].layers[0].steps.filter(s => s.shape === 'polygon');
+    assert.ok(spikes.length >= 5 && Math.abs(blow.rotation - Math.PI / 2) < 1e-9, `a burst of spikes along the blow (${spikes.length})`);
+    const born = engine.basement.physics.readParticleSystems().filter(p => p.look?.color === '#960a0e');
+    assert.equal(born.length, 1, 'the spray, one system for red blood');
+    engine.dispose();
+});
