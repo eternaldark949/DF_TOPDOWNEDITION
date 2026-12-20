@@ -117,6 +117,7 @@ export function deliveries({ engine, wallet, guidance = null, folk = null, her, 
     const doorsOf = () => doors ??= deliveryDoors(map, registry).map(d => ({ ...d, address: streetAddress(map, d.at) }));
     const listeners = new Map(), emit = (name, e) => { for (const fn of listeners.get(name) ?? []) fn(e); };
     let S = fresh(), job = null, pending = null, text = 0, board = [], boardAge = Infinity, pingIn = null, fresh_order = false, later = [];
+    let pass = 0, needsDress = false;
     let unlocking = false, resident = null, leaving = null, hinted = false, warned = false, steer = 0, repin = false;
     const pick = list => list[Math.floor(random() * list.length) % list.length];
     const onMap = () => engine.active_level?.level_id === J.map || engine.active_level?.map?.map_id === J.map;
@@ -246,17 +247,23 @@ export function deliveries({ engine, wallet, guidance = null, folk = null, her, 
     }
 
     // ── the resident at the door ─────────────────────────────────────
-    function sendHome() {
+    function sendHome(door = job?.door, received = false) {
+        pass = 0;
         if (!resident) return;
         const r = resident; resident = null;
-        try { r.goTo(job?.door ?? r.entity.position); } catch { /* gone with its map */ }
-        leaving = { actor: r, left: J.meet.leave_after };
+        try { r.goTo(door ?? r.entity.position); } catch { /* gone with its map */ }
+        if (leaving) folk.dismiss(leaving.actor);
+        leaving = { received, actor: r, left: J.meet.leave_after };
     }
     function meet(seconds) {
         const at = her.position, d = dist(at, job.door), car = driving();
         if (!resident && folk && d < J.meet.appear) {
-            try { resident = folk.extra(job.door, { face: job.face, name: 'Resident', dress }); } catch { resident = null; }
+            resident = folk.extra(job.door, { face: job.face, name: 'Resident' });
+            needsDress = true;
+            // Cloth needs the new body committed to physics before dressing it.
+            return;
         }
+        if (resident && needsDress) { dress?.(resident.body); needsDress = false; }
         if (car && d < J.meet.hint && !hinted) { hinted = true; notify('STEP OUT AND WALK THE PACKAGE TO THE DOOR.'); }
         if (resident && (steer -= seconds) <= 0) {
             steer = .4;
@@ -266,7 +273,17 @@ export function deliveries({ engine, wallet, guidance = null, folk = null, her, 
             else resident.face?.(her);
         }
         const near = resident ? dist(at, resident.entity.position) < J.meet.hand : d < J.meet.hand + 30;
-        if (!car && near) { const r = resident; finish(); if (r) { resident = r; sendHome(); } }
+        if (car || !near || her.get?.('dead')) { pass = 0; return; }
+        // A door without an actor still accepts a delivery. A live recipient must stay in reach.
+        if (resident) {
+            resident.face(her);
+            const delta = Math.atan2(resident.entity.position[1] - at[1], resident.entity.position[0] - at[0]) - her.rotation;
+            her.rotateTo(her.rotation + Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, seconds * 14));
+            pass = Math.min(1, pass + seconds / .65);
+            if (pass < 1) return;
+        }
+        sendHome(job.door, true);
+        finish();
     }
 
     // ── the values the screens read ──────────────────────────────────
@@ -319,8 +336,8 @@ export function deliveries({ engine, wallet, guidance = null, folk = null, her, 
             if (!plain(state) || !['runs', 'ren_runs', 'tips', 'earned'].every(k => Number.isFinite(state[k])) || !Array.isArray(state.stars)) throw new TypeError('Invalid Amber Delivery state');
             if (state.job !== null && !(plain(state.job) && Array.isArray(state.job.door) && typeof state.job.address === 'string')) throw new TypeError('Invalid Amber Delivery job');
         },
-        restore: state => { const { job: j, ...rest } = state; S = { ...fresh(), ...rest, stars: [...rest.stars] }; job = j ? moved({ ...j }) : null; pending = null; text = 0; board = []; resident = null; show(); },
-        reset: () => { S = fresh(); job = null; pending = null; text = 0; board = []; resident = null; show(); }
+        restore: state => { const { job: j, ...rest } = state; S = { ...fresh(), ...rest, stars: [...rest.stars] }; job = j ? moved({ ...j }) : null; pending = null; text = 0; board = []; resident = leaving = null; pass = 0; show(); },
+        reset: () => { S = fresh(); job = null; pending = null; text = 0; board = []; resident = leaving = null; pass = 0; show(); }
     });
     if (ui) {
         ui.on('open', ({ screen }) => {
@@ -357,11 +374,14 @@ export function deliveries({ engine, wallet, guidance = null, folk = null, her, 
             else if (S.unlocked && S.online && onMap() && pingIn !== null && (pingIn -= seconds) <= 0) ping();
             if ((shown -= seconds) <= 0) { shown = .25; show(); }
         },
-        levelLeaving() { resident = null; leaving = null; }
+        levelLeaving() { resident = null; leaving = null; pass = 0; }
     });
     if (job === null) show();
     return {
         offer, take: takeOffer, decline, board: refreshBoard, order, online, buyPremium, knock, drop, doors: doorsOf,
+        get recipient() { return pass ? resident?.entity : null; },
+        get progress() { return pass; },
+        get deliveredTo() { return leaving?.received ? leaving.actor.entity : null; },
         get job() { return job; }, get pending() { return pending; },
         state: () => ({ ...S, stars: [...S.stars], job: keep(job) }),
         on(name, fn) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(fn); return () => listeners.get(name).delete(fn); }

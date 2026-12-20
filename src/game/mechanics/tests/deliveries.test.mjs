@@ -12,16 +12,16 @@ const libraries = [...folder('../../data/libraries/'), ...folder('../../data/map
 const registry = createEngineRegistry({ libraries });
 
 /** The job on an engine standing in the city (or `where`), its system stepped by hand. */
-function setUp({ where = 'sdc', seed = 7, roads = null } = {}) {
+function setUp({ where = 'sdc', seed = 7, roads = null, folk = null } = {}) {
     let a = seed; const random = () => { a = (a * 16807) % 2147483647; return a / 2147483647; };
     const real = new gameEngine({ asset_library: registry, schedule_frame: null, ui: false });
     let system = null, level = { level_id: where, agents: roads && { travelSeconds: route => route.length / 100 } };
     const engine = { directory: real.directory, saves: real.saves, ui: null, get active_level() { return level; }, registerSystem: (id, s) => { system = s; },
         basement: roads && { physics: { navigation: { roads } } } };
     const wallet = { money: 0, earn(n) { this.money += n; }, spend(n) { this.money -= n; } };
-    const her = { position: [0, 0] }, said = [];
+    const her = { position: [0, 0], rotation: 0, rotateTo(angle) { this.rotation = angle; } }, said = [];
     let car = false;
-    const job = deliveries({ engine, wallet, her, driving: () => car, notify: words => said.push(words), random });
+    const job = deliveries({ engine, wallet, her, folk, dress() {}, driving: () => car, notify: words => said.push(words), random });
     const step = (seconds = .1, times = 1) => { for (let i = 0; i < times; i++) system.afterPhysics(null, seconds); };
     return { job, her, wallet, said, step, drive: on => { car = on; }, go: id => { level = { level_id: id }; } };
 }
@@ -159,4 +159,31 @@ test('one job at a time: while a bounty or salvage job is on, Ren has nothing to
     other = false;
     assert.ok(job.offer() && job.take());
     assert.ok(system);
+});
+
+test('the parcel changes hands once, only after an uninterrupted pass on foot', () => {
+    let home, gone;
+    const actor = { entity: { position: [] }, face() {}, goTo(at) { home = at; } };
+    const folk = { extra(at) { actor.entity.position = [...at]; return actor; }, dismiss(a) { gone = a; } };
+    const { job, her, wallet, step, drive } = setUp({ folk });
+    job.offer(); job.take();
+    const { door, pay } = job.job;
+    her.position = [door[0] + 50, door[1]];
+    step(.1, 4);
+    assert.equal(job.recipient, actor.entity);
+    assert.ok(job.progress > 0 && job.progress < 1);
+    drive(true); step();
+    assert.equal(job.progress, 0);
+    drive(false); step(.1, 5);
+    assert.equal(wallet.money, 0);
+    her.position[0] += 120; step();
+    assert.equal(job.progress, 0);
+    her.position[0] -= 120; step(.1, 7);
+    assert.equal(job.deliveredTo, actor.entity);
+    assert.deepEqual(home, door);
+    assert.equal(job.job, null);
+    step(1, 5);
+    assert.equal(gone, actor);
+    assert.equal(job.deliveredTo, null);
+    assert.equal(wallet.money, pay);
 });

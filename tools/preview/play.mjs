@@ -45,6 +45,7 @@ import { carMe } from '../../src/game/mechanics/car-me.mjs';
 import { carPicture } from './car-picture.mjs';
 import { objectPicture } from './object-picture.mjs';
 import { store } from '../../src/game/mechanics/store.mjs';
+import { heldItems } from './held-items.mjs';
 import { deliveries } from '../../src/game/mechanics/deliveries.mjs';
 import { missions } from '../../src/game/mechanics/missions.mjs';
 import { tyreSpray } from '../../src/game/mechanics/spray.mjs';
@@ -275,7 +276,7 @@ export async function bootPreview({ libraries, hud }) {
     const weapons = previewWeapons(engine, registry, person, { onShot: feedback.recoil, rate: () => player.value('fire_cooldown', 1), assist: aimAssist,
         gunfire: shots, heard: (at, reach) => sound.emit(at, reach),
         firstShot: since => since <= player.value('quick_draw_window', 0) ? 1 + player.value('quick_draw', 0) : 1,
-        blocked: aiming => !!drive?.driving && (!!drive.car.get('saddle') || (!aiming && !drive.leaning)),
+        blocked: aiming => amber.progress > 0 || (!!drive?.driving && (!!drive.car.get('saddle') || (!aiming && !drive.leaning))),
         steer: direction => drive?.driving ? drive.aimFrom(direction) : direction,
         holdFire: () => !!drive?.driving && !drive.ready });
     // Her driving (driving.mjs): E or USE beside a car walks her to its nearer front door and gets her in, the stick or keys
@@ -348,6 +349,7 @@ export async function bootPreview({ libraries, hud }) {
     const amber = deliveries({ engine, wallet: player, guidance, folk, her: person.entity, driving: () => !!drive.driving, busy: () => !!contracts?.job, notify: words => loot.notify(words) });
     drive.on('crash', ({ strength }) => amber.knock(strength));
     globalThis.previewAmber = amber;
+    heldItems(engine, person.entity, wardrobe, amber, weapons, () => !!drive.driving);
     const talkTo = () => { const who = folk.talkable(person.entity); if (who) folk.talk(who); return !!who; };
     drive.on('entered', () => { dances.stop(person, { fade: 0 }); dances.open(false); });
     ui.on('dance', ({ data }) => { if (data?.id && !engine.paused && !drive.driving) { dances.toggle(person, data.id); } });

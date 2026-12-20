@@ -443,7 +443,8 @@ are the source; edit them, not the classic data.
   `wear` (a list of `{ garment, values, details? }`, each put on with `humanoid.wear(garment, {values})`; `details` keeps the
   classic's fabric, finish, hem and length words for when garments have materials, and a shoe's `finish` is also
   written into its values (see the thigh heels above); a piece classic coloured by a named material, such as `silver_sequin`, takes that material's colour, fabric and finish from classic's `materials` list), `look` (a skin: `{ skin }`,
-  set with `setLook`), `voice` (`{ caption_color }`, for the audio service) or `held` (`{ object, hand, values }`). Beside the catalog, `wardrobe` (`kind: cosmetic_tabs`) lists the phone wardrobe's tabs, each `{ category, label, none?, many?, note? }`:
+  set with `setLook`), `voice` (`{ caption_color }`, for the audio service) or `held` (`{ object, hand, values }`). Beside the catalog, `wardrobe` (`kind: cosmetic_tabs`) lists the phone wardrobe's tabs, each `{ category, label, none?, many?, note?, pours? }`:
+  The accessory tab’s `pours` map holds the nine classic glass recipes (name, glass, rim, liquid and optional garnish, ice, foam, bubbles, glow, straw and second colour). NEU.ME saves the selected key as `player.wardrobe.pour`, defaulting to champagne.
   `none` names the card that wears nothing from the tab (a one-piece tab without it always has one on), `many` lets pieces layer (two pieces
   sharing a slot still swap), `note` is the line under its cards. The order is the order pieces go on, so a later tab's garment takes a
   slot from an earlier one's (thigh highs over an outfit's shoes). A tab shows only once a piece in it is ready; an item may carry a `swatch` (CSS paint) for its card,
