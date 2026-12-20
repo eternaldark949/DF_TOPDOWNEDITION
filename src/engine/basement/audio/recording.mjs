@@ -5,7 +5,7 @@
 
 export class recordingAudio {
     id = 'recording';
-    /** Everything asked of it, in order: `{op: 'play' | 'level' | 'room' | 'music' | 'music_level' | 'music_cutoff' | 'stop', ...}`. */
+    /** Everything asked of it, in order: `{op: 'play' | 'hold' | 'level' | 'room' | 'music' | 'music_level' | 'music_cutoff' | 'stop', ...}`. */
     log = [];
     #now; #levels = {}; #room = null;
     /** `now()` is the clock its sounds are timed on, in seconds (default: one that stands at 0, moved by `advance`). */
@@ -20,6 +20,14 @@ export class recordingAudio {
         this.log.push(voice);
         return { stop: () => { voice.stopped = true; } };
     }
+    /** A held hum (audioSystem.holdSound): its entry in the log keeps what it was last set to (`level`, `pitch`, ...) and whether it was stopped. */
+    hold(hum, options) {
+        const entry = { op: 'hold', hum, ...options, stopped: false };
+        this.log.push(entry);
+        return { set: values => { Object.assign(entry, values); }, stop: () => { entry.stopped = true; }, entry };
+    }
+    /** The hums held now (not stopped). */
+    holding() { return this.log.filter(e => e.op === 'hold' && !e.stopped); }
     music(track) {
         const entry = { op: 'music', track, level: 0, cutoff: null, stopped: false, started: this.now() };
         this.log.push(entry);

@@ -83,6 +83,48 @@ export function readSound(record, where = 'sound') {
     return Object.freeze({ ...out, steps, length: out.length ?? (loops ? Infinity : Math.max(...steps.map(stepLength))) });
 }
 
+/**
+ * A hum's fields and their defaults: a sound held for as long as it is wanted (a motor, a machine, the wind), whose
+ * pitch, level and brightness change while it plays (audioSystem.holdSound).
+ * - channel, volume, reach, dry: as a sound's.
+ * - root: its pitch in Hz at `pitch` 1; every voice sounds at a ratio of it.
+ * - filter: [type, Hz, Q?, gain?] over the whole bank (null for none).
+ * - glide: seconds a change of pitch or brightness takes to settle (about a third of the way in `glide`).
+ * - swell / fade: seconds it takes to come in when it starts, and to die away when it stops.
+ * - voices: what it is made of, each `{wave, ratio, amp, detune? (cents), wobble? [Hz, cents] (a slow chorus on the
+ *   pitch), filter? [type, Hz, Q?], open? (Hz the filter opens by at `open` 1), from? (0..1: silent until `lift`
+ *   reaches it, then rising to `amp` at `lift` 1)}`.
+ */
+export const HUM = Object.freeze({ channel: 'sfx', root: 60, volume: 1, reach: 600, dry: false, filter: null, glide: .12, swell: .2, fade: .27, voices: Object.freeze([]) });
+const HUM_VOICE = ['wave', 'ratio', 'amp', 'detune', 'wobble', 'filter', 'open', 'from'];
+/** A hum record checked and filled in from HUM's defaults. Unknown fields are refused. */
+export function readHum(record, where = 'hum') {
+    if (!plain(record)) fail(where, `a hum is {${Object.keys(HUM).join(', ')}}`);
+    const { kind, ...fields } = record;
+    only(fields, Object.keys(HUM), where);
+    const out = { ...HUM, ...fields };
+    if (!CHANNELS.includes(out.channel)) fail(where, `channel is one of ${CHANNELS.join(', ')}`);
+    if (!number(out.root, 1, 24000) || !number(out.volume, 0, 4) || !number(out.reach, 1, 1e6) || typeof out.dry !== 'boolean') fail(where, 'root is Hz, volume 0..4, reach world units and dry true or false');
+    if (!number(out.glide, 0, 10) || !number(out.swell, 0, 10) || !number(out.fade, 0, 10)) fail(where, 'glide, swell and fade are seconds (0..10)');
+    const filter = out.filter === null ? null : readFilter(out.filter, `${where}.filter`);
+    if (!Array.isArray(out.voices) || !out.voices.length || out.voices.length > 16) fail(where, 'a hum has 1..16 voices');
+    const voices = Object.freeze(out.voices.map((v, i) => {
+        const at = `${where}.voices[${i}]`;
+        if (!plain(v)) fail(at, `a voice is {${HUM_VOICE.join(', ')}}`);
+        only(v, HUM_VOICE, at);
+        if (!WAVES.includes(v.wave)) fail(at, `wave is one of ${WAVES.join(', ')}`);
+        if (!number(v.ratio, .01, 64) || !number(v.amp, 0, 4)) fail(at, 'ratio is .01..64 of the root and amp 0..4');
+        const voice = { detune: 0, wobble: null, filter: null, open: 0, from: null, ...v };
+        if (!number(voice.detune, -1200, 1200) || !number(voice.open, 0, 24000) || (voice.from !== null && !number(voice.from, 0, .999))) fail(at, 'detune is cents, open Hz and from 0..0.999');
+        if (voice.wobble !== null && !(Array.isArray(voice.wobble) && voice.wobble.length === 2 && number(voice.wobble[0], .001, 40) && number(voice.wobble[1], 0, 1200))) fail(at, 'wobble is [Hz, cents]');
+        if (voice.filter !== null) voice.filter = readFilter(voice.filter, `${at}.filter`);
+        return Object.freeze(voice);
+    }));
+    return Object.freeze({ ...out, filter, voices });
+}
+/** How loud a hum's voice is at `lift` (0..1): its amp, or, with a `from`, nothing until `lift` reaches it, then rising to its amp at 1. */
+export const humVoiceLevel = (voice, lift) => voice.from === null ? voice.amp : voice.amp * Math.min(1, Math.max(0, (lift - voice.from) / (1 - voice.from)));
+
 /** A reverb record checked and filled in from REVERB's defaults. */
 export function readReverb(record, where = 'reverb') {
     if (!plain(record)) fail(where, `a reverb is {${Object.keys(REVERB).join(', ')}}`);

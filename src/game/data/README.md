@@ -573,7 +573,9 @@ are the source; edit them, not the classic data.
   of the car's speed) are read by wheels.mjs; `tyre_smoke_puffs` is the smoke: soft pale dots that grow to 62 across and fade over 1.4 to
   2.4 s, drifting back and with the wind, lit by the lamps they pass.
   `car_brands` (`kind: car_brands`, read by garage.mjs) is classic's three makers (vehicles.json): each brand's `name`, the `paints`
-  its cars come in (the first is how a new one is delivered), its `headlight` and `underglow` (`null`: none; Gelfash's), and its
+  its cars come in (the first is how a new one is delivered), its `headlight` and `underglow` (`null`: none; Gelfash's), its engine's
+  `hum` (a `hum` record in sounds.json, read by engine-sounds.mjs: classic's ENGINE_HUM per brand as data, `hum_lady`, `hum_zenxera`
+  and `hum_gelfash`, and a new `hum_luxure`, lower, darker and smoother, with a soft sub-octave and a slow shimmer), and its
   `tier` (classic's: Ultra luxury, Mid luxury, Economy), and `models` by id, each `{name, type, spec}` (the car type that draws it, and
   classic's spec sheet out of 100, against the record's `spec_labels`: top speed, traction, acceleration, toughness, lighting): Lady's Blackmark V1 (`lady_blackmark`), Zenxera's Stratos, Apex and
   Bolt, Gelfash's Commuter, Ranger and Sprint (sedan, suv, sports). Each model has its own layered drawing from classic's: Zenxera's jewel-cut `zenxera_stratos` (prism wedge),
@@ -767,6 +769,13 @@ are the source; edit them, not the classic data.
   `engine` (read by `src/game/mechanics/engines.mjs`): a parked car (a map placement) starts with its engine off and
   its lights out; getting in cranks it for `start_seconds` 0.7 with `start_sound` (`sounds:engine_start`, a starter's
   four chugs and the catch), and left running it stops after `keep_running_seconds` 45.
+  `engine_sound` (read by `src/game/mechanics/engine-sounds.mjs`, classic's AudioSystem.engine): a car's `hum` is its own,
+  its brand's (`car_brands`), else this `hum` (`sounds:hum_gelfash`). Its pitch rises by `pitch_rise` 1.1 of its root at
+  top speed (a car's own top speed, else `top_speed` 1200), its filters open with the throttle (or `open_speed` 0.6 of
+  the speed; a car gaining `throttle_rise` 400 a second counts as full throttle), its whine comes in past half speed,
+  and it is as loud as `level` `base` 0.72 plus `speed` 0.18 and `throttle` 0.1. At the wheel hers plays beside the ear at
+  `cabin.volume` 1; on the street the `street.cars` 4 nearest running cars within `street.range` 700 hum where they
+  are, at `street.volume` 1.
 
 
 ### Distant street outfits

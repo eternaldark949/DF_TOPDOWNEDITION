@@ -10,6 +10,8 @@
 // A sound's steps become oscillators and noise bursts through gain envelopes, and files decoded once through the
 // loader it is handed; each voice goes through its own lowpass (the muffle) and panner into its channel.
 
+import { humVoiceLevel } from './records.mjs';
+
 const NOISE_SECONDS = 3;
 /** How much of each channel's wet input reaches the reverb. */
 const SENDS = { dialogue: .6, music: .5, sfx: 1 };
@@ -131,6 +133,53 @@ export class webAudioBackend {
             for (const s of sources) { try { s.stop(now + fade + .05); } catch { /* already stopped */ } }
             out = null;
         } };
+    }
+    /**
+     * Holds a hum record (readHum) in its channel until stopped: each voice an oscillator at its ratio of the pitch,
+     * through its own filter and gain, the bank through the hum's filter, then the voice's level, muffle and pan.
+     * `{channel, dry, level, pan, cutoff, pitch, open, lift, swell}`; returns `{set(values, glide), stop(fade)}`.
+     */
+    hold(hum, { channel = hum.channel, dry = hum.dry, level = 1, pan = 0, cutoff = 18000, pitch = hum.root, open = 0, lift = 0, swell = hum.swell }) {
+        const ctx = this.context, ch = this.#channels[channel] ?? this.#channels.sfx, t = ctx.currentTime;
+        const out = gainNode(ctx, 0, null), muffle = filterNode(ctx, ['lowpass', cutoff, .7]);
+        let tail = muffle; out.connect(muffle);
+        const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+        if (panner) { panner.pan.value = Math.max(-1, Math.min(1, pan)); tail.connect(panner); tail = panner; }
+        tail.connect(dry ? ch.dry : ch.wet);
+        const bank = hum.filter ? filterNode(ctx, hum.filter) : null; if (bank) bank.connect(out);
+        const into = bank ?? out, sources = [];
+        const voices = hum.voices.map(v => {
+            const o = ctx.createOscillator(), g = gainNode(ctx, humVoiceLevel(v, lift), null);
+            o.type = v.wave; o.frequency.value = pitch * v.ratio; o.detune.value = v.detune;
+            let f = null;
+            if (v.filter) { f = filterNode(ctx, v.filter); f.frequency.value = v.filter[1] + v.open * open; o.connect(f); f.connect(g); } else o.connect(g);
+            g.connect(into);
+            if (v.wobble) { const lfo = ctx.createOscillator(), depth = gainNode(ctx, v.wobble[1], o.detune); lfo.frequency.value = v.wobble[0]; lfo.connect(depth); lfo.start(t); sources.push(lfo); }
+            o.start(t); sources.push(o); this.#count(o);
+            return { v, o, g, f };
+        });
+        const glideTo = (param, value, glide) => { const now = ctx.currentTime; param.cancelScheduledValues(now); param.setValueAtTime(param.value, now); glide > 0 ? param.setTargetAtTime(value, now, glide / 3) : param.setValueAtTime(value, now); };
+        glideTo(out.gain, level, swell);
+        let live = true;
+        return {
+            set: ({ level: l, pan: p, cutoff: c, pitch: hz, open: op, lift: li }, glide = hum.glide) => {
+                if (!live) return;
+                if (l !== undefined) glideTo(out.gain, l, glide);
+                if (c !== undefined) glideTo(muffle.frequency, c, glide);
+                if (p !== undefined && panner) glideTo(panner.pan, Math.max(-1, Math.min(1, p)), glide);
+                for (const { v, o, g, f } of voices) {
+                    if (hz !== undefined) glideTo(o.frequency, hz * v.ratio, glide);
+                    if (li !== undefined && v.from !== null) glideTo(g.gain, humVoiceLevel(v, li), glide);
+                    if (op !== undefined && f && v.open) glideTo(f.frequency, v.filter[1] + v.open * op, glide);
+                }
+            },
+            stop: (fade = hum.fade) => {
+                if (!live) return; live = false;
+                const now = ctx.currentTime;
+                out.gain.cancelScheduledValues(now); out.gain.setValueAtTime(out.gain.value, now); out.gain.setTargetAtTime(0, now, Math.max(.005, fade / 3));
+                for (const s of sources) { try { s.stop(now + fade * 2 + .05); } catch { /* already stopped */ } }
+            }
+        };
     }
     #count(source) {
         const S = this.#stats; S.voices++; if (S.voices > S.peak) S.peak = S.voices;

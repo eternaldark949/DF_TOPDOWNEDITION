@@ -33,6 +33,7 @@
 import { saddlePose } from './riding.mjs';
 import { seatLayout, seatAim, seatPose, inArc } from './seats.mjs';
 import { readEngine } from './engines.mjs';
+import { readEngineSound } from './engine-sounds.mjs';
 
 const number = (value, where, min = 0) => { if (!(Number.isFinite(value) && value >= min)) throw new TypeError(`${where} is a number >= ${min}`); return value; };
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -59,6 +60,7 @@ export function readDriving(record, where = 'driving') {
     if (typeof record.crashes.sound !== 'string') throw new TypeError(`${where}.crashes.sound names a sound`);
     if (typeof record.doors.door_sound !== 'string') throw new TypeError(`${where}.doors.door_sound names a sound`);
     readEngine(record.engine, `${where}.engine`);
+    readEngineSound(record.engine_sound, `${where}.engine_sound`);
     if (record.own_car !== undefined && typeof record.own_car !== 'string') throw new TypeError(`${where}.own_car is her car's id`);
     return record;
 }
