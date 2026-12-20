@@ -36,6 +36,7 @@ import { playerState } from '../../src/game/mechanics/player-state.mjs';
 import { gameFlow } from '../../src/game/mechanics/game-flow.mjs';
 import { driving } from '../../src/game/mechanics/driving.mjs';
 import { engines as carEngines } from '../../src/game/mechanics/engines.mjs';
+import { engineSounds } from '../../src/game/mechanics/engine-sounds.mjs';
 import { landmarkView } from '../../src/game/mechanics/landmark-view.mjs';
 import { cars } from '../../src/game/mechanics/cars.mjs';
 import { carShop } from '../../src/game/mechanics/car-shop.mjs';
@@ -291,6 +292,8 @@ export async function bootPreview({ libraries, hud }) {
     // Near a big landmark the camera draws back so it and its sign fit (each building's `camera_out`).
     const landmarks = landmarkView({ engine, entity: person.entity }); let landmarkZoom = 1;
     globalThis.previewDriving = drive;
+    // Every running car hums (engine-sounds.mjs): hers beside the ear at the wheel, the nearest on the street where they are.
+    globalThis.previewEngineSounds = engineSounds({ engine, her: person.entity, drive, engines: motors });
     // On a wet road every moving car's rear tyres throw spray, drawn under the cars (spray.mjs).
     const spray = globalThis.previewSpray = tyreSpray({ engine });
     // A crash shakes the view (unless motion is reduced) and buzzes the pad or the phone, as classic's crunch did.

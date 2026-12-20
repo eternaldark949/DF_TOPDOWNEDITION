@@ -20,6 +20,7 @@ export function readCarBrands(record, where = 'car_brands') {
         if (!Array.isArray(brand.paints) || !brand.paints.every(c => COLOUR.test(c))) throw new TypeError(`${at}.paints are '#rrggbb' colours`);
         if (!COLOUR.test(brand.headlight ?? '')) throw new TypeError(`${at}.headlight is a '#rrggbb' colour`);
         if (brand.underglow !== null && !COLOUR.test(brand.underglow ?? '')) throw new TypeError(`${at}.underglow is a '#rrggbb' colour or null`);
+        if (brand.hum !== undefined && typeof brand.hum !== 'string') throw new TypeError(`${at}.hum names the brand's engine hum`);
         for (const [model, m] of Object.entries(brand.models ?? {})) if (typeof m.name !== 'string' || typeof m.type !== 'string') throw new TypeError(`${at}.models.${model} is {name, type}`);
     }
     return record;

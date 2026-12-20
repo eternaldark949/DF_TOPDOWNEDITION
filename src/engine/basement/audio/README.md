@@ -31,6 +31,12 @@ A sound is a list of steps, as a drawing is a list of shapes: nobody writes Web 
 | `vary` | 0 | How much each play's pitch and level wander (0..0.5) |
 | `dry` | false | Beside the ear, out of the room's reverb |
 
+A **hum** (`kind: hum`, `readHum`) is a sound held for as long as it is wanted, a motor, a machine or the wind, whose
+pitch, level and brightness change while it plays: `{channel, root (Hz), volume, reach, dry, filter? (over the whole
+bank), glide, swell, fade (s), voices}`, each voice `{wave, ratio (of the pitch), amp, detune? (cents), wobble? [Hz,
+cents], filter? [type, Hz, Q?], open? (Hz its filter opens by at open 1), from? (0..1: silent until the lift reaches
+it, full at lift 1)}`.
+
 A **reverb** is `{decay (s), predelay (ms), damp (Hz), wet, echo? (s), feedback?, echo_level?}`. A **footstep table** is
 `{floors: {<floor>: {sound, soft?}}, shoes?: {<shoe>: sound}, shoe?, volume?}`: each floor's own sound, and the shoe's
 through it as far as `soft` lets it (carpet hushes a heel). A **map's audio** (`readMapAudio`) is
@@ -43,6 +49,7 @@ through it as far as `soft` lets it (carpet hushes a heel). A **map's audio** (`
 | Call | What it does |
 | --- | --- |
 | `playSound(sound, {at, volume, pan, rate, muffle})` | Plays a sound (record or resource id). `at` places it: heard from the listener, quieter with distance, to its side, muffled by the hearing. Returns the voice (`stop(fade)`) or null (out of reach, or all its voices ringing) |
+| `holdSound(hum, {at, volume, pitch, open, lift, muffle, dry})` | Holds a hum (record or resource id) until stopped. `pitch` is a share of its root, `open` (0..1) opens its voices' filters, `lift` (0..1) brings in voices that start `from` a lift. Placed (`at`), it is heard from the listener as a placed sound is, again each frame as the listener moves, and silent past its reach while still held. It swells in, sinks under a pause, and moves to a new backend. Returns `{set(changes), stop(fade?), playing}`; `set` glides to any of the same fields. `held` counts them |
 | `listen(position)` | Where the ears are |
 | `setHearing(fn)` | `fn(at)` → how muffled a point is (0..1): a map level asks its rooms and doors |
 | `setRoom(reverb, {fade})` | The room's reverb (record, id or null) |

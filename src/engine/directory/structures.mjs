@@ -72,7 +72,7 @@ import { readComponents } from '../basement/physics/index.mjs';
 import { readItem } from '../basement/inventory/index.mjs';
 import { readStatusEffect } from '../basement/status/index.mjs';
 import { readLengths } from '../basement/units/index.mjs';
-import { readSound, readReverb, readFootsteps, readMapAudio } from '../basement/audio/index.mjs';
+import { readSound, readReverb, readHum, readFootsteps, readMapAudio } from '../basement/audio/index.mjs';
 
 export const STRUCTURES = Object.freeze({
     prop_catalog: 'A catalog of prop types and the families they are presets of: { types: { <type>: { defaults, movable?, blocks_light?, light? } }, families?: { <family>: { look: { <field>: { kind, default } } } } }.',
@@ -473,7 +473,7 @@ export function validateBodyBuild(build, where = 'body_build') {
     }
     return build;
 }
-const VALIDATORS = { scene: (r, w) => { const { kind, ...scene } = r; readScene(scene, w); return r; }, item: validateItem, status_effect: validateStatusEffect, sound: (r, w) => (readSound(r, w), r), reverb: (r, w) => (readReverb(r, w), r), footsteps: (r, w) => (readFootsteps(r, w), r), body: validateBody, body_build: validateBodyBuild, garment: validateGarment, font: validateFont, screen_style: validateScreenStyle, film_grain: validateFilmGrain, screen: validateScreen, world_clock: validateWorldClock, world_weather: validateWorldWeather, weather_cover: (r, w) => { try { readWeatherCover(r, w); } catch (error) { fail(w, error.message); } return r; }, drawing: validateDrawing, material: validateMaterial, texture: validateTexture, prop_catalog: validatePropCatalog, skeleton: validateSkeleton, clip_set: validateClipSet, carry: validateCarry, locomotion: validateLocomotion, door_kind: validateDoorKind, effects: validateEffectsPreset, particle_system: validateParticleSystem, map: validateMap };
+const VALIDATORS = { scene: (r, w) => { const { kind, ...scene } = r; readScene(scene, w); return r; }, item: validateItem, status_effect: validateStatusEffect, sound: (r, w) => (readSound(r, w), r), hum: (r, w) => (readHum(r, w), r), reverb: (r, w) => (readReverb(r, w), r), footsteps: (r, w) => (readFootsteps(r, w), r), body: validateBody, body_build: validateBodyBuild, garment: validateGarment, font: validateFont, screen_style: validateScreenStyle, film_grain: validateFilmGrain, screen: validateScreen, world_clock: validateWorldClock, world_weather: validateWorldWeather, weather_cover: (r, w) => { try { readWeatherCover(r, w); } catch (error) { fail(w, error.message); } return r; }, drawing: validateDrawing, material: validateMaterial, texture: validateTexture, prop_catalog: validatePropCatalog, skeleton: validateSkeleton, clip_set: validateClipSet, carry: validateCarry, locomotion: validateLocomotion, door_kind: validateDoorKind, effects: validateEffectsPreset, particle_system: validateParticleSystem, map: validateMap };
 /** Validates every resource of a library whose kind has a structure here; other kinds pass through. Returns the library. */
 export function validateLibrary(library, { skip = null } = {}) {
     for (const [id, resource] of Object.entries(library?.resources ?? {})) if (!skip?.(resource)) VALIDATORS[resource?.kind]?.(resource, `${library.library_id}:${id}`);

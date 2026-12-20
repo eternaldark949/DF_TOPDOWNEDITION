@@ -100,6 +100,16 @@
     "keep_running_seconds": 45,
     "start_sound": "sounds:engine_start"
    },
+   "engine_sound": {
+    "hum": "sounds:hum_gelfash",
+    "pitch_rise": 1.1,
+    "open_speed": 0.6,
+    "top_speed": 1200,
+    "throttle_rise": 400,
+    "level": {"base": 0.72, "speed": 0.18, "throttle": 0.1},
+    "cabin": {"volume": 1},
+    "street": {"volume": 1, "range": 700, "cars": 4}
+   },
    "own_car": "blackmark"
   },
   "garage": {

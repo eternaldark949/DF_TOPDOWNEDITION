@@ -3,7 +3,7 @@
 // the dial under dialogue, rooms, the music and its mix by area and room, floors underfoot.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { audioSystem, recordingAudio, readSound, readReverb, readFootsteps, readMapAudio, hearAt, musicMix, floorAt, OPEN_CUTOFF } from '../index.mjs';
+import { audioSystem, recordingAudio, readSound, readReverb, readHum, humVoiceLevel, readFootsteps, readMapAudio, hearAt, musicMix, floorAt, OPEN_CUTOFF } from '../index.mjs';
 
 const SHOT = { kind: 'sound', voices: 2, reach: 500, steps: [{ shape: 'tone', wave: 'square', from: 800, to: 100, amp: .1, decay: .15 }] };
 const LINE = { kind: 'sound', channel: 'dialogue', length: 2, steps: [{ shape: 'file', file: 'hello' }] };
@@ -94,4 +94,45 @@ test('the floor underfoot: an area first, then the room\'s, then the map\'s', ()
     assert.equal(floorAt(audio, [5, 5], 'bath'), 'carpet');
     assert.equal(floorAt(audio, [50, 5], 'bath'), 'marble');
     assert.equal(floorAt(audio, [50, 5], null), 'wood');
+});
+
+const HUM_RECORD = { kind: 'hum', root: 50, reach: 400, volume: .5, filter: ['lowpass', 2600], voices: [
+    { wave: 'sine', ratio: 1, amp: .5, detune: -4 }, { wave: 'sine', ratio: 2, amp: .3, wobble: [.23, 5] },
+    { wave: 'sawtooth', ratio: 3, amp: .07, filter: ['lowpass', 250, .8], open: 1250 }, { wave: 'sine', ratio: 8, amp: .06, from: .5 }] };
+
+test('a hum is data: its voices, their filters, wobble and lift are read and checked', () => {
+    const hum = readHum(HUM_RECORD);
+    assert.equal(hum.voices[0].from, null); assert.equal(hum.swell, .2);
+    assert.equal(humVoiceLevel(hum.voices[3], .25), 0, 'a voice from half lift is silent below it');
+    assert.ok(Math.abs(humVoiceLevel(hum.voices[3], .75) - .03) < 1e-9, 'and comes in above it');
+    assert.equal(humVoiceLevel(hum.voices[0], 0), .5);
+    assert.throws(() => readHum({ voices: [] }), /voices/);
+    assert.throws(() => readHum({ voices: [{ wave: 'sine', ratio: 1, amp: 1, wobble: [1] }] }), /wobble/);
+    assert.throws(() => readHum({ voices: HUM_RECORD.voices, loudness: 1 }), /unknown field/);
+});
+
+test('a held hum plays until stopped: placed, it is heard from the listener as it moves; it sinks under a pause', () => {
+    const backend = new recordingAudio(), audio = new audioSystem({ source: { getResource: id => id === 'sounds:hum' ? HUM_RECORD : null }, backend });
+    audio.listen([0, 0]);
+    const motor = audio.holdSound('sounds:hum', { at: [100, 0], pitch: 1.5, lift: .75 });
+    const [entry] = backend.holding();
+    assert.ok(entry && Math.abs(entry.level - .5 * .75) < 1e-9 && entry.pan > 0, 'a quarter of its reach away, to the right');
+    assert.equal(entry.pitch, 75, 'pitch is a share of its root');
+    motor.set({ at: [400, 0] });
+    assert.ok(entry.level < .002, 'past its reach it is silent, still held');
+    assert.ok(motor.playing && audio.held === 1);
+    motor.set({ at: [0, 0] }); audio.listen([200, 0]); audio.updateState();
+    assert.ok(Math.abs(entry.level - .5 * .5) < 1e-9 && entry.pan < 0, 'heard again from where the listener now stands');
+    audio.updateState({ paused: true });
+    assert.equal(entry.level, 0, 'quiet under a pause');
+    audio.updateState({ paused: false });
+    assert.ok(entry.level > 0);
+    const before = backend.log.length; motor.set({ pitch: 1.5 }); assert.equal(backend.log.length, before, 'nothing logged for a set');
+    motor.stop();
+    assert.ok(entry.stopped && !motor.playing && audio.held === 0);
+    const cabin = audio.holdSound(HUM_RECORD, { dry: true });
+    assert.equal(backend.holding().at(-1).dry, true, 'unplaced and dry: beside the ear');
+    const fresh = new recordingAudio(); audio.setBackend(fresh);
+    assert.equal(fresh.holding().length, 1, 'a new backend takes over what is held');
+    cabin.stop(); assert.equal(fresh.holding().length, 0);
 });

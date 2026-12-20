@@ -530,6 +530,7 @@ engine.audio.setLevel('music', .7);
 | Call | What it does |
 | --- | --- |
 | `audio.playSound(sound, {at, volume, pan, rate, muffle})` | Plays a `sound` record or its id; null when out of reach or its voices are all ringing |
+| `audio.holdSound(hum, {at, volume, pitch, open, lift, muffle, dry})` | Holds a `hum` record or its id (a motor, a machine) until `stop(fade?)`; `set({at, volume, pitch, open, lift})` glides it while it plays. Placed, it is heard from the listener as it moves |
 | `audio.listen(position)` / `audio.setHearing(fn)` | Where the ears are; how muffled a point is (a map level sets both) |
 | `audio.setRoom(reverb)` / `audio.music(spec)` | The room's reverb; the music `{track, level, cutoff, bpm}` |
 | `audio.setLevel(name, v)` / `audio.duck(on)` / `audio.musicBeat()` | Levels (`master`, `dialogue`, `music`, `sfx`), the music lowered, the track's beat |

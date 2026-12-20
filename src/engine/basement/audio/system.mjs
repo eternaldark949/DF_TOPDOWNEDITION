@@ -13,7 +13,9 @@
 //   audio.playSound('sounds:shot', { at: muzzle });
 //   audio.setRoom('sounds:hall');
 //   audio.music({ track: 'swig', level: .55, cutoff: 900 });
-import { CHANNELS, readSound, readReverb } from './records.mjs';
+//   const motor = audio.holdSound('sounds:hum', { at: car.position });   // held until stopped:
+//   motor.set({ at: car.position, pitch: 1.4, open: .6 }); motor.stop();
+import { CHANNELS, readSound, readReverb, readHum } from './records.mjs';
 import { hearAt, OPEN_CUTOFF } from './mix.mjs';
 import { recordingAudio } from './recording.mjs';
 
@@ -24,7 +26,7 @@ const PAUSED_MUSIC = .3, MUSIC_KEEP = 4, MUSIC_FADE = .8;
 
 export class audioSystem {
     #backend; #source; #levels; #duck; #ducked = false; #listener = [0, 0]; #hearing = null; #room = undefined;
-    #voices = new Map(); #dialogue = []; #music = null; #fading = []; #paused = false; #seed = 987654321; #sounds = new Map();
+    #voices = new Map(); #dialogue = []; #music = null; #fading = []; #paused = false; #seed = 987654321; #sounds = new Map(); #hums = new Map(); #held = new Set();
     #stats = { played: 0, capped: 0, unknown: 0 };
 
     /**
@@ -47,11 +49,13 @@ export class audioSystem {
         const music = this.#music;
         this.#music?.handle.stop(0); for (const f of this.#fading) f.handle.stop(0); this.#fading = [];
         this.#backend?.dispose?.();
+        for (const h of this.#held) h.handle = null;
         this.#backend = backend; this.#voices.clear(); this.#dialogue = [];
         for (const name of LEVEL_NAMES) backend.setLevel(name, this.#effective(name), 0);
         if (this.#room !== undefined) backend.setRoom(this.#room, 0);
         this.#music = null;
         if (music) this.music(music.spec);
+        for (const h of this.#held) this.#hold(h, 0);
         return backend;
     }
     /** The Directory's data source the named sounds come from. */
@@ -102,6 +106,12 @@ export class audioSystem {
         if (!record) { record = readSound(this.#resource(sound, 'sound'), sound); this.#sounds.set(sound, record); }
         return record;
     }
+    #hum(hum) {
+        if (typeof hum !== 'string') return readHum(hum);
+        let record = this.#hums.get(hum);
+        if (!record) { record = readHum(this.#resource(hum, 'hum'), hum); this.#hums.set(hum, record); }
+        return record;
+    }
     #random() { this.#seed = (this.#seed * 16807) % 2147483647; return this.#seed / 2147483647; }
 
     /**
@@ -128,6 +138,49 @@ export class audioSystem {
         if (record.channel === 'dialogue') { this.#dialogue.push(now + record.length); this.#updateDuck(); }
         this.#stats.played++;
         return this.#backend.play(record, { channel: record.channel, volume: gain, pan: side, rate, cutoff, dry: record.dry });
+    }
+
+    /**
+     * Holds a hum (a hum record or its resource id) until it is stopped: a motor, a machine, the wind. `at` places it
+     * (heard from the listener as a placed sound is, and silent past its reach, though it keeps its place); `volume`
+     * scales it, `pitch` is a share of its root (1 its root), `open` (0..1) opens its voices' filters, `lift` (0..1)
+     * brings in its voices that start `from` a lift, `dry` (true or false) overrides the record's. It swells in, and
+     * sinks under a pause. Returns `{set(changes), stop(fade?), playing}`: `set` takes any of `at`, `volume`, `pitch`,
+     * `open`, `lift` and `muffle`, and glides there; `stop` lets it die away over the record's `fade`.
+     */
+    holdSound(hum, { at = null, volume = 1, pitch = 1, open = 0, lift = 0, muffle = null, dry = null } = {}) {
+        const record = this.#hum(hum), h = { record, dry: dry ?? record.dry, state: { at: at ? [at[0], at[1]] : null, volume, pitch, open, lift, muffle }, handle: null, sent: null };
+        this.#held.add(h);
+        this.#hold(h, record.swell);
+        const system = this;
+        return {
+            set(changes = {}) {
+                if (!system.#held.has(h)) return this;
+                const { at: where, ...rest } = changes;
+                if (where !== undefined) h.state.at = where ? [where[0], where[1]] : null;
+                Object.assign(h.state, rest);
+                system.#hold(h, record.glide);
+                return this;
+            },
+            stop(fade = record.fade) { if (!system.#held.delete(h)) return; h.handle?.stop(fade); h.handle = null; },
+            get playing() { return system.#held.has(h); }
+        };
+    }
+    /** How many hums are held. */
+    get held() { return this.#held.size; }
+    /** Hears a held hum from the listener now and hands what changed to its voice on the backend (made the first time). */
+    #hold(h, glide) {
+        const { record, state } = h;
+        let gain = record.volume * state.volume * (this.#paused ? 0 : 1), pan = 0, cutoff = OPEN_CUTOFF;
+        if (state.at) { const heard = hearAt(state.at, this.#listener, { reach: record.reach, muffle: state.muffle ?? this.#hearing?.(state.at) ?? 0 }); gain *= heard.gain; pan = heard.pan; cutoff = heard.cutoff; }
+        else if (state.muffle) cutoff = hearAt(this.#listener, this.#listener, { muffle: state.muffle }).cutoff;
+        const want = { level: gain, pan, cutoff, pitch: record.root * state.pitch, open: Math.min(1, Math.max(0, state.open)), lift: Math.min(1, Math.max(0, state.lift)) };
+        if (!h.handle) { h.handle = this.#backend.hold?.(record, { channel: record.channel, dry: h.dry, ...want, swell: glide }) ?? null; h.sent = want; return; }
+        // (only what moved: a hum held still, heard from a listener standing still, costs nothing)
+        const was = h.sent, moved = Math.abs(want.level - was.level) > .002 || Math.abs(want.pan - was.pan) > .01 || Math.abs(want.cutoff - was.cutoff) > 20
+            || Math.abs(want.pitch - was.pitch) > .05 || Math.abs(want.open - was.open) > .01 || Math.abs(want.lift - was.lift) > .01;
+        if (!moved) return;
+        h.handle.set(want, glide); h.sent = want;
     }
 
     /**
@@ -171,7 +224,8 @@ export class audioSystem {
     updateState({ paused = false } = {}) {
         const now = this.#backend.now();
         if (this.#dialogue.length && this.#dialogue.some(end => end <= now)) { this.#dialogue = this.#dialogue.filter(end => end > now); this.#updateDuck(); }
-        if (paused !== this.#paused) { this.#paused = paused; this.#applyMusic(now); }
+        if (paused !== this.#paused) { this.#paused = paused; this.#applyMusic(now); for (const h of this.#held) this.#hold(h, .1); }
+        else for (const h of this.#held) if (h.state.at) this.#hold(h, .05);   // (the listener moves: placed hums are heard again)
         const m = this.#music;
         if (m && m.level <= .002 && now - m.quiet_since > MUSIC_KEEP) { m.handle.stop(0); this.#music = null; }
         this.#fading = this.#fading.filter(f => { if (f.until > now) return true; f.handle.stop(0); return false; });
@@ -180,5 +234,5 @@ export class audioSystem {
     }
     /** What it has done: sounds played, refused by their voice cap, and asked for by a name nobody knows. */
     getStatistics() { return { ...this.#stats, ...(this.#backend.getStatistics?.() ?? {}) }; }
-    dispose() { this.#music?.handle.stop(0); for (const f of this.#fading) f.handle.stop(0); this.#music = null; this.#fading = []; this.#backend.dispose?.(); }
+    dispose() { for (const h of this.#held) h.handle?.stop(0); this.#held.clear(); this.#music?.handle.stop(0); for (const f of this.#fading) f.handle.stop(0); this.#music = null; this.#fading = []; this.#backend.dispose?.(); }
 }
