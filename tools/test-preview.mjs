@@ -154,7 +154,7 @@ test('the preview boots, loads every map and travels between the apartment and t
         // It opens out of its icon behind its launch screen (classic's app-launch), which then gives way to the app.
         await page.waitForFunction(() => document.querySelector('.app-splash')?.style.getPropertyValue('--acc') === '#ff4fe0');
         await page.waitForFunction(() => !document.querySelector('.app-splash'));
-        assert.deepEqual(await page.evaluate(() => preview.ui.getValue('wardrobe.tabs').map(t => t.category)), ['outfit', 'wig', 'skin', 'legwear', 'hat', 'jewelry'], 'the tabs with something ready to wear, in the data\'s order');
+        assert.deepEqual(await page.evaluate(() => preview.ui.getValue('wardrobe.tabs').map(t => t.category)), ['outfit', 'wig', 'skin', 'legwear', 'hat', 'jewelry', 'accessory'], 'the tabs with something ready to wear, in the data\'s order');
         const gold = await page.evaluate(() => preview.ui.getValue('wardrobe.cards').findIndex(c => c.id === 'outfit_gold'));
         await page.click(`[data-ui="phone.neume"] [data-ui-item="cards.${gold}"]`);
         await page.waitForFunction(() => preview.basement.physics.elements.getEntities({ kind: 'character' })[0].get('look').values.top === '#daa520');
@@ -166,6 +166,14 @@ test('the preview boots, loads every map and travels between the apartment and t
         assert.equal(await page.evaluate(() => preview.ui.getValue('wardrobe.cards').filter(c => c.on).length), 2, 'legwear layers: bands and tights at once');
         await page.click('[data-ui="phone.neume"] [data-ui-item="cards.0"]');
         assert.deepEqual(await page.evaluate(() => preview.ui.getValue('wardrobe.cards').filter(c => c.on).map(c => c.id)), ['leg_hose_stripe'], 'a tap takes one off');
+        await page.click('[data-ui="phone.neume"] [data-ui-item="tabs.6"]');
+        await page.waitForFunction(() => preview.ui.getValue('wardrobe.cards')[0]?.category === 'accessory');
+        const pours = await page.evaluate(() => preview.ui.getValue('wardrobe.cards').filter(c => c.category === 'pour').map(c => c.id));
+        assert.equal(pours.length, 9);
+        await page.locator('.nm-card').filter({ hasText: 'Neon Cocktail' }).click();
+        assert.equal(await page.evaluate(() => previewWardrobe.drink?.name), 'Neon Cocktail');
+        await page.click('[data-ui="phone.neume"] [data-ui-item="cards.0"]');
+        assert.equal(await page.evaluate(() => previewWardrobe.drink), null);
         await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForFunction(() => !preview.ui.isOpen('phone') && !preview.paused);
         // Every map from the picker.
         const maps = await page.evaluate(async () => {
@@ -252,7 +260,10 @@ test('the preview boots, loads every map and travels between the apartment and t
         // A pill dragged by its diamond moves down its shelf, the order is kept, and the press that dragged it opens nothing.
         const weapons = await page.evaluate(() => preview.ui.getValue('inventory.sections').find(s => s.id === 'weapons').items.map(item => item.id));
         const first = await page.evaluate(pillOf, weapons[0]), second = await page.evaluate(pillOf, weapons[1]);
-        const grip = await page.locator(`[data-ui="pause.inventory"] [data-ui-item="${first}.pill_node"]`).boundingBox();
+        // Consuming the tea rebuilds the shelf. Wait for its new grip before measuring.
+        const handle = page.locator(`[data-ui="pause.inventory"] [data-ui-item="${first}.pill_node"]`);
+        await handle.waitFor({ state: 'visible' });
+        const grip = await handle.boundingBox();
         const below = await page.locator(`[data-ui="pause.inventory"] [data-ui-item="${second}"]`).boundingBox();
         const gx = grip.x + grip.width / 2, gy = grip.y + grip.height / 2;
         await page.mouse.move(gx, gy); await page.mouse.down();
