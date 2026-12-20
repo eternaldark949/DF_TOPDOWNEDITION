@@ -758,6 +758,15 @@ are the source; edit them, not the classic data.
   `side_share` 0.72 of the half width; each seat shoots out of its own side up to `arc_degrees` 85 either way of square,
   a stick past `knee_degrees` 65 easing into the arc's end; aiming leans one out at `lean_rate` 11.9 a second (classic's
   0.18 a tick) to `lean_out_share` 1 of the half width (the car's side), and a shot waits until `ready_lean` 0.7.
+  `doors` (read by driving.mjs's `approach`): she walks to a car's front door at `walk_speed` 175 a second (her jog,
+  the touch stick's full push), to a spot `door_gap` 24 out from its side level with the seat, rounding the nose or
+  the tail `corner_gap` 30 out when she is on the far side, and gets in within `arrive` 8 of it; making no headway for
+  `stuck_seconds` 0.5, or still walking after `give_up_seconds` 3, she gets in anyway while within `reach`, and stops
+  otherwise. In by the passenger's door she slides across for `slide_seconds` 0.45 before the car answers; that time,
+  as walk, decides which door is nearer. `door_sound` (`sounds:car_door`) closes behind her, in and out (not on a bike).
+  `engine` (read by `src/game/mechanics/engines.mjs`): a parked car (a map placement) starts with its engine off and
+  its lights out; getting in cranks it for `start_seconds` 0.7 with `start_sound` (`sounds:engine_start`, a starter's
+  four chugs and the catch), and left running it stops after `keep_running_seconds` 45.
 
 
 ### Distant street outfits

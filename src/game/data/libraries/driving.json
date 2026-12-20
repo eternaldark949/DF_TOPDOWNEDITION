@@ -85,6 +85,21 @@
     "ready_lean": 0.7,
     "lean_out_share": 1
    },
+   "doors": {
+    "walk_speed": 175,
+    "door_gap": 24,
+    "corner_gap": 30,
+    "arrive": 8,
+    "stuck_seconds": 0.5,
+    "give_up_seconds": 3,
+    "slide_seconds": 0.45,
+    "door_sound": "sounds:car_door"
+   },
+   "engine": {
+    "start_seconds": 0.7,
+    "keep_running_seconds": 45,
+    "start_sound": "sounds:engine_start"
+   },
    "own_car": "blackmark"
   },
   "garage": {

@@ -258,3 +258,121 @@ test('a key tap retains direct steering and releases even when the idle stick ta
     assert.equal(car.motor.inputs.steer, 0);
     engine.dispose();
 });
+
+// --- walking to a door, sliding across, and the engine ---
+import { engines as carEngines } from '../engines.mjs';
+const DOORS = read('driving').resources.drive.doors, ENGINE = read('driving').resources.drive.engine;
+async function walkLot({ at = [0, -110], parked = false, engines = false, walls = [] } = {}) {
+    const registry = createEngineRegistry({ libraries: ['traffic', 'driving', 'sounds'].map(read) });
+    const engine = new gameEngine({ asset_library: registry, schedule_frame: null, ui: false });
+    engine.registerLevel('lot', class extends gameLevel {});
+    await engine.loadLevel('lot'); engine.start();
+    const motors = engines ? carEngines({ engine }) : null;
+    const her = engine.createEntity({ kind: 'character', position: at, collision_shape: { shape_type: 'circle', radius: 12 } }, { lifetime: 'session' });
+    for (const [x, y, w, h] of walls) engine.createEntity({ kind: 'static', position: [x, y], collision_shape: { shape_type: 'box', dimensions: [w, h] } }, { lifetime: 'session' });
+    const drive = driving({ engine, entity: her, engines: motors, agents: () => ({ release: car => car }) });
+    const car = engine.createEntity({ template: 'traffic:sedan', position: [0, 0], rotation: 0, ...(parked ? { data: { authored_id: 'prop_1' } } : {}) });
+    engine.updateState();
+    // (steps until she is in, or `seconds` run out; the least gap between her and the car's body on the way)
+    const walk = (seconds = 4) => {
+        let closest = Infinity;
+        for (let i = 0; i < seconds * 60 && !drive.driving; i++) {
+            engine.updateState();
+            if (!drive.driving) { const [x, y] = car.toLocal(her.position); closest = Math.min(closest, Math.max(Math.abs(x) - 110, Math.abs(y) - 46)); }
+        }
+        return closest;
+    };
+    const run = (seconds, input) => { for (let i = 0; i < Math.round(seconds * 60); i++) { if (input) drive.drive(input); engine.updateState(); } };
+    return { engine, her, car, drive, motors, walk, run };
+}
+
+test('the record\'s doors and engine are checked', () => {
+    const { doors, engine, ...rest } = read('driving').resources.drive;
+    assert.throws(() => readDriving({ ...rest, engine }), /doors/);
+    assert.throws(() => readDriving({ ...rest, doors }), /engine/);
+});
+
+test('beside the driver\'s side she walks to the driver\'s door and gets in, driving at once', async () => {
+    const { engine, her, car, drive, walk } = await walkLot({ at: [70, -110] });
+    const heard = []; drive.on('approaching', e => heard.push(e));
+    assert.ok(drive.approach(car));
+    assert.ok(drive.approaching && !drive.driving, 'she walks first');
+    assert.equal(heard[0].seat, 0);
+    walk();
+    assert.ok(drive.driving && her.parent === car, 'in');
+    assert.ok(!drive.holding, 'no slide from the driver\'s door');
+    engine.dispose();
+});
+
+test('on the passenger\'s side she takes the passenger\'s door and slides across before the car moves', async () => {
+    const { engine, car, drive, walk, run } = await walkLot({ at: [20, 110] });
+    const heard = []; drive.on('approaching', e => heard.push(e));
+    drive.approach(car);
+    assert.equal(heard[0].seat, 1, 'the near door');
+    walk();
+    assert.ok(drive.driving && drive.holding, 'sliding across');
+    run(DOORS.slide_seconds * .5, { move: [0, -1] });
+    assert.ok(Math.abs(car.motor.getSpeed()) < 1, 'the car waits while she slides');
+    run(DOORS.slide_seconds, { move: [0, -1] });
+    assert.ok(!drive.holding && car.motor.getSpeed() > 20, `then it drives (${car.motor.getSpeed()})`);
+    engine.dispose();
+});
+
+test('from the far side she walks round an end, never through the car; a blocked door is passed over', async () => {
+    {
+        // (ahead of the nose, nearer the passenger's side, with that side walled off: round to the driver's door)
+        const { engine, car, drive, walk } = await walkLot({ at: [150, 30], walls: [[0, 80, 260, 20]] });
+        const heard = []; drive.on('approaching', e => heard.push(e));
+        drive.approach(car);
+        assert.equal(heard[0].seat, 0, 'the passenger\'s door is blocked');
+        const closest = walk(5);
+        assert.ok(drive.driving, 'in');
+        assert.ok(closest > 0, `she kept clear of the body (${closest})`);
+        engine.dispose();
+    }
+    {
+        const { engine, car, drive, walk } = await walkLot({ at: [-60, 100], walls: [[0, -90, 260, 20]] });
+        drive.approach(car); walk(5);
+        assert.ok(drive.driving && drive.holding, 'the driver\'s side walled: in by the passenger\'s door, sliding across');
+        engine.dispose();
+    }
+});
+
+test('a move of the stick stops the walk', async () => {
+    const { engine, her, car, drive, run } = await walkLot({ at: [70, -110] });
+    drive.approach(car); run(.2);
+    assert.ok(drive.cancel() && !drive.approaching);
+    const was = [...her.position]; run(.5);
+    assert.ok(!drive.driving && Math.hypot(her.position[0] - was[0], her.position[1] - was[1]) < 20, 'she stays out, where she stopped');
+    engine.dispose();
+});
+
+test('a parked car stands dark with its engine off; getting in starts it and the lights come on; left, it runs a while', async () => {
+    const { engine, car, drive, motors, run } = await walkLot({ at: [0, -100], parked: true, engines: true });
+    assert.equal(motors.state(car), 'off');
+    assert.equal(car.get('lights').length, 0, 'no beams, lamps or underglow');
+    assert.ok(drive.enter(car));
+    assert.equal(motors.state(car), 'starting');
+    assert.ok(drive.holding, 'the engine is starting');
+    run(ENGINE.start_seconds * .6, { move: [0, -1] });
+    assert.ok(Math.abs(car.motor.getSpeed()) < 1, 'nothing moves until it runs');
+    run(ENGINE.start_seconds, { move: [0, -1] });
+    assert.ok(motors.running(car) && !drive.holding && car.get('lights').length > 0, 'running, lights on');
+    assert.ok(car.motor.getSpeed() > 20, 'and it drives');
+    run(2, { move: [0, 1] }); run(1);
+    assert.ok(drive.exit());
+    run(1); assert.ok(motors.running(car), 'left running');
+    assert.ok(drive.enter(car) && !drive.holding, 'back in before it stops: no start-up');
+    drive.exit(); run(ENGINE.keep_running_seconds + 1);
+    assert.equal(motors.state(car), 'off', 'then it stops');
+    assert.equal(car.get('lights').length, 0);
+    engine.dispose();
+});
+
+test('a car out of the street\'s traffic comes running: no start-up', async () => {
+    const { engine, car, drive, motors } = await walkLot({ engines: true });
+    assert.ok(motors.running(car) && car.get('lights').length > 0);
+    drive.enter(car);
+    assert.ok(!drive.holding);
+    engine.dispose();
+});
