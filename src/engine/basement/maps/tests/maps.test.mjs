@@ -337,6 +337,15 @@ test('doors are drawn from their leaves: a hinged panel from its pin, sliding pa
     assert.ok(plain.every(e => !e.packet.components) && !plain.some(e => e.section === 'door_frames'), 'door_look: false draws none');
     const red = buildMapPackets({ doors, door_look: { hinge_color: '#ff0000' } }).entries.find(e => e.packet.data.authored_id === 'door_0').packet;
     assert.ok(red.components[0].layers[0].steps[0].steps.some(s => s.fill === '#5d3a1a'), 'the door\'s own colour wins over the look\'s');
+    const tall = buildMapPackets({ doors, door_look: { height: 100, jamb_height: 120, layer: 10 } }).entries, of = id => tall.find(e => e.packet.data.authored_id === id).packet;
+    const leaf = of('door_0').components[0].layers[0];
+    assert.deepEqual([leaf.thickness, leaf.sides, of('door_0').data.look.layer], [100, '#5d3a1a', 10], 'a standing leaf rises 100 with faces in its own colour, on the walls\' layer');
+    assert.ok(!leaf.steps[0].steps.some(s => s.fill === DOOR_LOOK.shadow), 'a standing leaf throws no painted shadow');
+    assert.equal(of('door_1').components[0].layers[0].sides, DOOR_LOOK.slide_color, 'a pane stands in its glass');
+    assert.deepEqual([of('door_2_jambs').components[0].layers[0].thickness, of('door_2_jambs').data.look.layer], [120, 10], 'an arch\'s jambs stand as tall as the walls');
+    assert.equal(of('door_2_frame').data.look.layer, DOOR_LOOK.ground_layer, 'its threshold lies on the floor, under whoever walks over it');
+    assert.equal(by('door_2_frame').components[0].layers[0].steps[0].steps.filter(s => s.fill === DOOR_LOOK.jamb).length, 2, 'flat, the jambs lie with the threshold');
+    assert.equal(entries.some(e => e.packet.data.authored_id === 'door_2_jambs'), false);
     assert.throws(() => readDoorLook({ hinge_colour: '#fff' }), /Unknown door_look field/);
     assert.throws(() => readDoorLook({ thickness: -1 }), /thickness/);
 });
