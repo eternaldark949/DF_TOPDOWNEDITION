@@ -798,6 +798,7 @@ test('gangers hurt her and knock her back in the city and in the House of Death\
         assert.equal(await health(), 100);
         await page.evaluate(() => previewEnemies.bringHere(220, 'enemies:ganger'));
         await page.waitForFunction(() => previewPlayer.health < 100, null, { timeout: 30000 }).catch(() => {});
+        await page.waitForTimeout(800);   // (the knock carries her on a moment after the hit)
         const city = await page.evaluate(() => ({ health: previewPlayer.health, ...hurtLog }));
         assert.ok(city.health < 100, `a ganger's rounds take her health in the city (${JSON.stringify(city)})`);
         assert.ok(city.furthest > 8, `and knock her back (${city.furthest.toFixed(1)})`);
