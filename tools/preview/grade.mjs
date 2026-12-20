@@ -15,7 +15,7 @@ export function colourGrade({ ui, render, storage, registry, time, screen }) {
         const preset = presets.find(p => p.key === key);
         return { key, values: { ...preset.values } };
     };
-    const looks = { manual: profile('none'), day: profile('amber_night'), night: profile('neon_dream') };
+    const looks = { manual: profile('none'), day: profile('amber_night'), night: profile('violet_rain') };
     let target = 'manual', preview = 'live', lastDark = -1;
     const status = message => ui.setValue('grade_status', message);
     const current = () => looks[target];

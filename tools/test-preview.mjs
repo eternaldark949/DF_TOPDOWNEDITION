@@ -860,6 +860,8 @@ test('Auto grades follow the clock with separate Day, Night and legacy Manual va
         await page.waitForFunction(() => window.preview?.running);
         assert.equal(await saturation(), .83);
         await open();
+        await click('night'); assert.equal(await saturation(), 1.23);
+        await click('ember_drive'); assert.equal(await saturation(), 1.28);
         await click('day'); await click('neon_dream');
         assert.equal(await saturation(), 1.4);
         await click('night'); await click('amber_night');

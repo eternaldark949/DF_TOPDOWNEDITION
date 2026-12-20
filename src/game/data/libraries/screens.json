@@ -909,6 +909,32 @@
       "tint": 48,
       "vignette": 45
      }
+    },
+    {
+     "key": "violet_rain",
+     "name": "Violet Rain",
+     "values": {
+      "exposure": 8,
+      "brightness": 105,
+      "contrast": 112,
+      "saturate": 123,
+      "temp": -16,
+      "tint": 64,
+      "vignette": 34
+     }
+    },
+    {
+     "key": "ember_drive",
+     "name": "Ember Drive",
+     "values": {
+      "exposure": 6,
+      "brightness": 102,
+      "contrast": 116,
+      "saturate": 128,
+      "temp": 83,
+      "tint": 32,
+      "vignette": 48
+     }
     }
    ]
   },
@@ -1116,6 +1142,30 @@
             "event": "grade_preset",
             "data": {
              "key": "neon_dream"
+            }
+           }
+          },
+          {
+           "id": "violet_rain",
+           "type": "button",
+           "text": "Violet Rain",
+           "active": "{grading.violet_rain}",
+           "on_click": {
+            "event": "grade_preset",
+            "data": {
+             "key": "violet_rain"
+            }
+           }
+          },
+          {
+           "id": "ember_drive",
+           "type": "button",
+           "text": "Ember Drive",
+           "active": "{grading.ember_drive}",
+           "on_click": {
+            "event": "grade_preset",
+            "data": {
+             "key": "ember_drive"
             }
            }
           }
