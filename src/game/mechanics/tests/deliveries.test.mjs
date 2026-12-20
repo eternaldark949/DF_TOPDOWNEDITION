@@ -37,6 +37,38 @@ test('the job record checks, and every apartment in the city has a door on its s
     for (const [id, t] of Object.entries(street)) assert.equal(Array.isArray(t.data.delivery_door), ['Apartments', 'Lofts'].includes(t.data.label), id);
 });
 
+test('every door on offer is inside the city and fronts a street, so its job can be pinned (221 Harbor St, Dec 20)', () => {
+    const map = registry.getResource('sdc:map'), doors = deliveryDoors(map, registry);
+    const [w, h] = map.size, roads = map.streets.roads.filter(r => Math.min(r.w, r.h) <= 1000);
+    const off = at => Math.min(...roads.map(r => Math.hypot(Math.max(r.x - at[0], 0, at[0] - r.x - r.w), Math.max(r.y - at[1], 0, at[1] - r.y - r.h))));
+    for (const d of doors) {
+        assert.ok(d.at[0] >= 0 && d.at[1] >= 0 && d.at[0] <= w && d.at[1] <= h, `${streetAddress(map, d.at)} at ${d.at} is inside the map`);
+        assert.ok(off(d.at) < 250, `${streetAddress(map, d.at)} is ${Math.round(off(d.at))} from its street`);
+    }
+    const addresses = doors.map(d => streetAddress(map, d.at));
+    assert.equal(new Set(addresses).size, addresses.length, 'no two doors share an address');
+    // the buildings on the city's outer edge that face off the map are not offered
+    assert.ok(!addresses.includes('221 Harbor St'));
+});
+
+test('taking a job pins its door; a saved run to a door off the map moves to the nearest door and is pinned', () => {
+    const real = new gameEngine({ asset_library: registry, schedule_frame: null, ui: false });
+    let system = null; const pins = [];
+    const guidance = { pin: null, setPin(map, at, label) { const ok = at[0] >= 0 && at[1] >= 0 && at[0] <= 33000 && at[1] <= 33000; if (ok) { this.pin = { map, at, label }; pins.push(label); } return ok; }, clearPin() { this.pin = null; }, exits: () => [] };
+    const engine = { directory: real.directory, saves: real.saves, ui: null, active_level: { level_id: 'sdc' }, registerSystem: (id, s) => { system = s; } };
+    const job = deliveries({ engine, wallet: { money: 0, earn() {}, spend() {} }, guidance, her: { position: [16500, 16500] }, notify() {} });
+    for (let i = 0; i < 30; i++) { assert.ok(job.offer() && job.take()); assert.equal(guidance.pin?.label, job.job.address); job.drop(); }
+    const saved = real.saves.capture();
+    saved.sections['jobs.amber'].data.job = { source: 'amber', express: false, door: [28970, 33003], face: Math.PI / 2, kind: 'Apartments', address: '221 Harbor St',
+        metres: 900, pay: 120, eta: 200, awaiting_city: false, elapsed: 12, box: 100 };
+    guidance.pin = null; real.saves.restore(saved);
+    assert.notEqual(job.job.address, '221 Harbor St');
+    assert.ok(job.doors().some(d => d.address === job.job.address), 'a door that is offered');
+    assert.equal(job.job.pay, 120, 'the same run');
+    system.afterPhysics(null, .1);
+    assert.equal(guidance.pin?.label, job.job.address, 'pinned');
+});
+
 test('Ren\'s job pays by the distance; the resident takes it only from her hand, not from the car', () => {
     const { job, her, wallet, said, step, drive } = setUp();
     const offer = job.offer();

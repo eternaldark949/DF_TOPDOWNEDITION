@@ -33284,7 +33284,13 @@ function readDeliveryJob(record, where = 'delivery_job') {
     return record;
 }
 
-/** Every door on `map` (a map definition) whose building's template has `data.delivery_door`: `{at, face, kind}`. */
+const inside = (at, size) => !Array.isArray(size) || (at[0] >= 0 && at[1] >= 0 && at[0] <= size[0] && at[1] <= size[1]);
+
+/**
+ * Every door on `map` (a map definition) whose building's template has `data.delivery_door`: `{at, face, kind}`. A door
+ * outside the map is left out: a building on the city's outer edge that faces off the map fronts no street, and a pin
+ * there (map-guidance.mjs) is refused, so its job showed no pin and no way to the door (`221 Harbor St`, Dec 20).
+ */
 function deliveryDoors(map, registry) {
     const out = [], known = new Map();
     for (const p of [...(map.placements ?? []), ...rowPlacements(map)]) {
@@ -33292,8 +33298,8 @@ function deliveryDoors(map, registry) {
         if (!known.has(p.object)) known.set(p.object, registry.hasTemplate(p.object) ? registry.resolveTemplate(p.object).data ?? {} : {});
         const data = known.get(p.object), door = data.delivery_door;
         if (!Array.isArray(door)) continue;
-        const r = p.rotation ?? 0, c = Math.cos(r), s = Math.sin(r);
-        out.push({ at: [p.at[0] + door[0] * c - door[1] * s, p.at[1] + door[0] * s + door[1] * c], face: r + Math.PI / 2, kind: data.label ?? 'Apartments' });
+        const r = p.rotation ?? 0, c = Math.cos(r), s = Math.sin(r), at = [p.at[0] + door[0] * c - door[1] * s, p.at[1] + door[0] * s + door[1] * c];
+        if (inside(at, map.size)) out.push({ at, face: r + Math.PI / 2, kind: data.label ?? 'Apartments' });
     }
     return out;
 }
@@ -33349,7 +33355,7 @@ function deliveries({ engine, wallet, guidance = null, folk = null, her, driving
     const doorsOf = () => doors ??= deliveryDoors(map, registry).map(d => ({ ...d, address: streetAddress(map, d.at) }));
     const listeners = new Map(), emit = (name, e) => { for (const fn of listeners.get(name) ?? []) fn(e); };
     let S = fresh(), job = null, pending = null, text = 0, board = [], boardAge = Infinity, pingIn = null, fresh_order = false, later = [];
-    let unlocking = false, resident = null, leaving = null, hinted = false, warned = false, steer = 0;
+    let unlocking = false, resident = null, leaving = null, hinted = false, warned = false, steer = 0, repin = false;
     const pick = list => list[Math.floor(random() * list.length) % list.length];
     const onMap = () => engine.active_level?.level_id === J.map || engine.active_level?.map?.map_id === J.map;
     const giver = J.giver ?? 'Amber';
@@ -33536,6 +33542,14 @@ function deliveries({ engine, wallet, guidance = null, folk = null, her, driving
     }
 
     // ── the save, the screens' events and the clock ──────────────────
+    /** A saved run to a door that is no longer offered (off the map's edge) goes to the nearest door that is, and is pinned. */
+    function moved(j) {
+        if (doorsOf().some(d => dist(d.at, j.door) < 1)) return j;
+        const near = doorsOf().reduce((a, d) => (!a || dist(d.at, j.door) < dist(a.at, j.door) ? d : a), null);
+        if (!near) return j;
+        repin = true;
+        return { ...j, door: [...near.at], face: near.face, kind: near.kind, address: near.address };
+    }
     const keep = j => j && { source: j.source, express: j.express, door: j.door, face: j.face, kind: j.kind, address: j.address, metres: j.metres, pay: j.pay, eta: j.eta, awaiting_city: !!j.awaiting_city, elapsed: j.elapsed, box: j.box };
     engine.saves?.section('jobs.amber', {
         capture: () => ({ ...S, stars: [...S.stars], job: keep(job) }),
@@ -33543,7 +33557,7 @@ function deliveries({ engine, wallet, guidance = null, folk = null, her, driving
             if (!plain(state) || !['runs', 'ren_runs', 'tips', 'earned'].every(k => Number.isFinite(state[k])) || !Array.isArray(state.stars)) throw new TypeError('Invalid Amber Delivery state');
             if (state.job !== null && !(plain(state.job) && Array.isArray(state.job.door) && typeof state.job.address === 'string')) throw new TypeError('Invalid Amber Delivery job');
         },
-        restore: state => { const { job: j, ...rest } = state; S = { ...fresh(), ...rest, stars: [...rest.stars] }; job = j ? { ...j } : null; pending = null; text = 0; board = []; resident = null; show(); },
+        restore: state => { const { job: j, ...rest } = state; S = { ...fresh(), ...rest, stars: [...rest.stars] }; job = j ? moved({ ...j }) : null; pending = null; text = 0; board = []; resident = null; show(); },
         reset: () => { S = fresh(); job = null; pending = null; text = 0; board = []; resident = null; show(); }
     });
     if (ui) {
@@ -33575,6 +33589,8 @@ function deliveries({ engine, wallet, guidance = null, folk = null, her, driving
                 job.eta = Math.max(job.eta, estimate(from(), job.door, job.express));
                 job.awaiting_city = false;
             }
+            // after a restore that moved the run's door: the map's own section restores its (missing) pin too, so pin it here
+            if (repin) { repin = false; if (job) guidance?.setPin(J.map, job.door, job.address); }
             if (job) { job.elapsed += seconds; if (onMap()) meet(seconds); }
             else if (S.unlocked && S.online && onMap() && pingIn !== null && (pingIn -= seconds) <= 0) ping();
             if ((shown -= seconds) <= 0) { shown = .25; show(); }
