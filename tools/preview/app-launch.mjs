@@ -42,7 +42,7 @@ export function mountAppLaunch(ui, record) {
         return el?.querySelector(':scope > .ph-frame') ?? el;
     };
 
-    function splash({ item, rect, glyph, name }, screen) {
+    function splash({ item, rect, name }, screen) {
         const frame = frameOf(screen);
         if (!frame || !ui.stack.includes(screen)) return;
         ui.root.querySelectorAll('.app-splash').forEach(el => el.remove());
@@ -50,10 +50,11 @@ export function mountAppLaunch(ui, record) {
         if (!box.width || !box.height) return;
         const doc = ui.root.ownerDocument, make = (cls, text = '') => { const el = doc.createElement('div'); el.className = cls; el.textContent = text; return el; };
         const sp = make('app-splash');
+        sp.dataset.app = item;
         sp.setAttribute('aria-hidden', 'true');
         sp.style.setProperty('--acc', launch.accents[item]);
         Object.assign(sp.style, { left: `${box.left - root.left}px`, top: `${box.top - root.top}px`, width: `${box.width}px`, height: `${box.height}px` });
-        sp.append(make('as-tile', glyph), make('as-name', name), make('as-line'));
+        sp.append(make('as-tile'), make('as-name', name), make('as-line'));
         ui.root.append(sp);
         // From the icon's tile to the frame: a clip that opens out of it, the splash rising a touch as it does.
         const t = rect.top - box.top, l = rect.left - box.left, b = box.bottom - rect.bottom, r = box.right - rect.right;
@@ -100,7 +101,7 @@ export function mountAppLaunch(ui, record) {
         if (screen !== 'phone' || !launch.accents[item]) return;
         const app = ui.root.querySelector(`[data-ui="phone"] [data-ui-item="${CSS.escape(item)}"]`), icon = app?.querySelector('.ph-icon');
         if (!icon) return;
-        tap = { item, at: performance.now(), rect: icon.getBoundingClientRect(), glyph: icon.textContent, name: app.querySelector('.ph-app-name')?.textContent ?? '' };
+        tap = { item, at: performance.now(), rect: icon.getBoundingClientRect(), name: app.querySelector('.ph-app-name')?.textContent ?? '' };
         if (!still()) press(icon);
     });
     ui.on('open', ({ screen }) => {
