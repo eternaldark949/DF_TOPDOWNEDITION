@@ -822,9 +822,20 @@ test('gangers hurt her and knock her back in the city and in the House of Death\
         await page.waitForTimeout(400);
         await page.locator('[data-ui="gauntlet"] .gt-arena').first().click();
         await page.waitForFunction(() => preview.active_level?.level_id === 'house_of_death' && previewWaves.active && previewWaves.wave === 1 && !preview.paused, null, { timeout: 60000 });
-        await page.evaluate(() => { hurtLog.shots = 0; hurtLog.hits = 0; previewPlayer.setHealth(100); });
+        await page.evaluate(() => {
+            hurtLog.shots = 0; hurtLog.hits = 0; hurtLog.struck = {}; hurtLog.rounds = []; previewPlayer.setHealth(100);
+            // (what the enemies' rounds strike, and where they fly, should they miss her)
+            const physics = preview.basement.physics;
+            physics.on('projectileHit', ({ projectile, target_body }) => {
+                if (projectile?.get?.('team') !== 'hostile') return;
+                const t = physics.elements.getEntityForBody(target_body), key = t ? `${t.kind}:${t.template_id ?? t.name ?? '?'}` : 'none';
+                hurtLog.struck[key] = (hurtLog.struck[key] ?? 0) + 1;
+            });
+            previewEnemies.forces.on('shot', ({ round, position }) => { if (hurtLog.rounds.length < 4) hurtLog.rounds.push({ at: position.map(Math.round), elevation: round.world_elevation, span: round.body.getState().height_span ?? null }); });
+        });
         await page.waitForFunction(() => previewPlayer.health < 100, null, { timeout: 45000 }).catch(() => {});
-        const house = await page.evaluate(() => ({ health: previewPlayer.health, shots: hurtLog.shots, hits: hurtLog.hits, members: previewEnemies.forces.list().map(e => e.brain.state) }));
+        const house = await page.evaluate(() => { const her = preview.basement.elements.getEntities({ kind: 'character' })[0]; return { health: previewPlayer.health, shots: hurtLog.shots, hits: hurtLog.hits, struck: hurtLog.struck, rounds: hurtLog.rounds,
+            her: { at: her.position.map(Math.round), elevation: her.world_elevation, span: her.body.getState().height_span ?? null, team: her.get('team'), dead: her.get('dead') ?? false }, members: previewEnemies.forces.list().map(e => [e.brain.state, e.entity.position.map(Math.round), e.entity.world_elevation]) }; });
         assert.ok(house.health < 100, `the House of Death's gangers take her health (${JSON.stringify(house)})`);
         assert.deepEqual(errors, []);
     } finally { await browser.close(); }
