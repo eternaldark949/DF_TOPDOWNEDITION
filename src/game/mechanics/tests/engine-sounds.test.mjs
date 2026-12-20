@@ -48,9 +48,10 @@ test('at the wheel she hears her car beside the ear; it rises with speed; out, i
     drive.enter(car); run(.1);
     const [cabin] = held();
     assert.ok(cabin.dry && held().length === 1, 'hers, beside the ear');
-    const idle = cabin.pitch;
+    const idle = cabin.pitch, quiet = cabin.level;
     run(2, { move: [0, -1] });
     assert.ok(cabin.pitch > idle * 1.3, `it rises with speed (${idle} → ${cabin.pitch})`);
+    assert.ok(quiet < cabin.level * .7, `idling it is quieter (${quiet} against ${cabin.level})`);
     run(3, { move: [0, 1] }); run(1);
     drive.exit(); run(.1);
     assert.ok(cabin.stopped, 'out of the car, the cabin hum goes');

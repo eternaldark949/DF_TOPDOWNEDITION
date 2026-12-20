@@ -106,7 +106,7 @@
     "open_speed": 0.6,
     "top_speed": 1200,
     "throttle_rise": 400,
-    "level": {"base": 0.72, "speed": 0.18, "throttle": 0.1},
+    "level": {"base": 0.45, "speed": 0.45, "throttle": 0.1},
     "cabin": {"volume": 1},
     "street": {"volume": 1, "range": 700, "cars": 4}
    },
