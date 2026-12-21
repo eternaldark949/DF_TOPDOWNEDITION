@@ -184,6 +184,21 @@ The renderer keeps only the preceding frame's candidate phases. No new map query
 In Node, applying the fade to 200 live lights with 100 alternating every 15 frames took about 0.034 ms
 per frame (median of nine batches of 1,000 frames). This excludes sorting, shadow work and drawing.
 
+## Wall trim, windows and pictures indoors (2026-12-21)
+
+Classic drew its indoor windows (`IndoorWindow` in `reference/classic/world/rooms.js`) as flat strips on the wall line,
+with a cone of daylight thrown into the room. Here a map's walls carry a facade like a city building's: `wall_look.facade`
+lays trim along every wall, and `wall_panels` hang windows and pictures at set spots (`spots` on a facade panel). Nothing
+new is made at load: the builder adds the panels to the wall pieces it already makes, and where each spot falls along its
+wall is worked out once per wall and kept with the wall's bays. The apartment's eight full-height wall windows use `wall_panels`. The veranda railing replaces the other two classic window sites.
+The light they threw into the room is not ported yet.
+
+What it costs, in Node on the apartment (a 1400 × 860 view panning across the living room, 200 frames after 40 to warm):
+building the looks on the recording backend (no pictures, so every wall's faces are rebuilt each frame) went from about
+11 to 13 ms a frame to about 14 to 17 ms; the whole frame on the Canvas backend (napi canvas) stayed within its noise,
+17 to 21 ms either way. The leaning walls are rebuilt as the camera moves, so their art is too; a painting shorter on
+screen than its `detail` (6 px) is drawn as its plain frame.
+
 ### Veranda wall profiles
 The map builder expands each profile after cutting openings. The apartment keeps its three existing
 outer wall bodies, with the rails, posts, panes and lighting as layers of those bodies. The spacing

@@ -12,7 +12,7 @@
 // map_layout     { map_id?, props: [placement], ...any other per-map lists (copied as data) }
 //                placement = { type, x, y, ...fields }: fields override the type's defaults, and a
 //                field set to null removes that default.
-// map            { size: [w, h], setting?: 'interior'|'exterior', spawn?, floors?, wall_look?, walls?, placements?, rooms?, doors? (each with an optional `color` for its leaves), door_look? (true | false | fields over the classic's indoor doors), switches?, light_grid?, agents?: {settings?, profiles}, height_view?: {eye, lean = 1}, night?: {tint, scale, effects, glare}, particles?: [{system, area?: 'view' | [x, y, w, h], at?, margin?}], markers?: {role: marker}, rows?: [{block | rect, side, objects | pick, ...}], keep_clear?: [{x, y, w, h}], ... }
+// map            { size: [w, h], setting?: 'interior'|'exterior', spawn?, floors?, wall_look? (with facade? and panels?), walls?, wall_panels? ([{x, y, w, h, panels}]), placements?, rooms?, doors? (each with an optional `color` for its leaves), door_look? (true | false | fields over the classic's indoor doors), switches?, light_grid?, agents?: {settings?, profiles}, height_view?: {eye, lean = 1}, night?: {tint, scale, effects, glare}, particles?: [{system, area?: 'view' | [x, y, w, h], at?, margin?}], markers?: {role: marker}, rows?: [{block | rect, side, objects | pick, ...}], keep_clear?: [{x, y, w, h}], ... }
 //                A whole map as data: the Basement map builder's definition, found by its id like any
 //                resource. `setting` is the builder's `kind` (the resource's own `kind` is 'map'). Fields
 //                the builder does not read (a label, landmarks, windows) are the game's, kept as data.
@@ -77,7 +77,7 @@ import { readSound, readReverb, readHum, readFootsteps, readMapAudio } from '../
 export const STRUCTURES = Object.freeze({
     prop_catalog: 'A catalog of prop types and the families they are presets of: { types: { <type>: { defaults, movable?, blocks_light?, light? } }, families?: { <family>: { look: { <field>: { kind, default } } } } }.',
     map_layout: 'A map\'s placements over a prop catalog: { props: [{ type, x, y, ...fields }], ... }.',
-    map: 'A whole map as data, the map builder\'s definition: { size: [w, h], setting?: "interior" | "exterior", spawn?, floors? (drawing steps in map space), wall_look?, walls?, wall_openings?, placements?, lights?, triggers?, rooms?, doors?, room_links?, cloths?, regions?, audio? ({ reverb?, rooms?, floor?, floors?, footsteps?, music? }: its sound, played by the map level), ...game data }. Built with mapDefinition(registry, id).',
+    map: 'A whole map as data, the map builder\'s definition: { size: [w, h], setting?: "interior" | "exterior", spawn?, floors? (drawing steps in map space), wall_look? ({ material, sides?, height?, layer?, facade?, panels? }), walls?, wall_openings?, wall_panels? ([{ x, y, w, h, panels }]: windows and pictures on the walls), placements?, lights?, triggers?, rooms?, doors?, room_links?, cloths?, regions?, audio? ({ reverb?, rooms?, floor?, floors?, footsteps?, music? }: its sound, played by the map level), ...game data }. Built with mapDefinition(registry, id).',
     skeleton: 'A rig hierarchy: { rig_id, joints: [{ name, parent?, position?, rotation?, scale?, limits? }], anchors? }.',
     clip_set: 'Animation clips for one skeleton: { clips: [{ clip_id, duration, tracks, markers? }] }.',
     locomotion: 'Which clips stand and walk: { idle, walk, feet (the foot joints: the walk is measured from them so they never slide) or stride (px per cycle, a fixed clock), moving_speed (px/s), plant (optional: legs, one joint chain per foot, hip first; a planted foot is held where it came down while the body walks or turns over it, and a standing foot steps again past step_reach px or step_turn rad) }.',
@@ -306,7 +306,7 @@ export function validateMaterial(material, where = 'material') {
     }
     return material;
 }
-const MAP_LISTS = ['floors', 'walls', 'wall_openings', 'placements', 'lights', 'triggers', 'doors', 'room_links', 'cloths'];
+const MAP_LISTS = ['floors', 'walls', 'wall_openings', 'wall_panels', 'placements', 'lights', 'triggers', 'doors', 'room_links', 'cloths'];
 const point = v => Array.isArray(v) && v.length === 2 && v.every(Number.isFinite);
 /** Throws unless `map` is a map: a positive size, its sections the right shapes, a floor step a drawing step. Returns it. */
 export function validateMap(map, where = 'map') {
@@ -316,7 +316,13 @@ export function validateMap(map, where = 'map') {
     if (map.spawn !== undefined && map.spawn !== null && !point(map.spawn)) fail(where, 'spawn is [x, y]');
     for (const key of MAP_LISTS) if (map[key] !== undefined && !(Array.isArray(map[key]) && map[key].every(plain))) fail(where, `${key} is a list of objects`);
     if (map.rooms !== undefined && !(plain(map.rooms) && Object.values(map.rooms).every(plain))) fail(where, 'rooms are { id: room }');
-    if (map.wall_look !== undefined && !(plain(map.wall_look) && typeof map.wall_look.material === 'string')) fail(where, 'wall_look is { material, sides?, height?, layer? }');
+    if (map.wall_look !== undefined && !(plain(map.wall_look) && typeof map.wall_look.material === 'string')) fail(where, 'wall_look is { material, sides?, height?, layer?, facade?, panels? }');
+    if (map.wall_look?.facade !== undefined && !plain(map.wall_look.facade)) fail(where, 'wall_look.facade is a facade, { bands?, bays?, panels?, ... }, laid on every wall\'s faces');
+    if (map.wall_look?.panels !== undefined && !(plain(map.wall_look.panels) && Object.values(map.wall_look.panels).every(plain))) fail(where, 'wall_look.panels are { name: facade panel }: what wall_panels hang');
+    (map.wall_panels ?? []).forEach((p, i) => {
+        if (!['x', 'y', 'w', 'h'].every(k => Number.isFinite(p[k])) || !(p.w > 0 && p.h > 0)) fail(`${where}.wall_panels[${i}]`, 'is {x, y, w, h, panels}: the rectangle across the wall where it hangs');
+        if (!(Array.isArray(p.panels) && p.panels.length && p.panels.every(q => (typeof q === 'string' && plain(map.wall_look?.panels?.[q])) || plain(q)))) fail(`${where}.wall_panels[${i}]`, 'panels are a list of facade panels or names of wall_look.panels');
+    });
     if (map.switches !== undefined && !(plain(map.switches) && Object.values(map.switches).every(v => typeof v === 'boolean'))) fail(where, 'switches are { system: true | false }');
     if (map.height_view !== undefined && !(plain(map.height_view) && Object.keys(map.height_view).every(k => k === 'eye' || k === 'lean') && Number.isFinite(map.height_view.eye) && map.height_view.eye > 0 && (map.height_view.lean === undefined || (Number.isFinite(map.height_view.lean) && map.height_view.lean >= 0)))) fail(where, 'height_view is { eye: world units above the ground (> 0), lean: how far walls lean (>= 0, default 1) }');
     if (map.audio !== undefined) { try { readMapAudio(map.audio); } catch (error) { fail(where, error.message); } }
