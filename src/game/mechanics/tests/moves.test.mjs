@@ -82,6 +82,8 @@ test('a booster heals 50 from a supply of four, not when she is whole', async ()
     assert.equal(moves.booster(), 50); assert.equal(her.get('health'), 70); assert.equal(moves.boosters, 3);
     for (let i = 0; i < 3; i++) { her.set('health', 10); moves.booster(); }
     her.set('health', 10); assert.equal(moves.booster(), 0, 'none left');
+    assert.equal(moves.addBooster(), true); assert.equal(moves.boosters, 1);
     moves.refill(); assert.equal(moves.boosters, 4);
+    assert.equal(moves.addBooster(), false); assert.equal(moves.boosters, 4);
     engine.dispose();
 });

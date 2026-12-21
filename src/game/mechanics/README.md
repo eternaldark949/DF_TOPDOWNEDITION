@@ -104,3 +104,17 @@ Amber exposes the resident entity as `recipient` during a 0.65 second pass, `pro
 and `deliveredTo` as they walk home. Moving out of reach or entering a car interrupts the pass.
 Payment follows completion. Only the job survives a save or map change, so a partial pass restarts.
 The preview's held-items.mjs poses the arms and moves the parcel between hand anchors.
+
+### Combat effects
+`combat-effects.mjs` listens to physical projectile hits for door reactions and to the enemy
+forces' death event for collectible pickups. A sliding leaf recoils visually across its track
+while its normal opening motion continues. A hinged leaf receives the impulse at the hit point.
+Neither response changes the normal damage or character knockback path.
+
+Pickups are nonblocking sensors found through the physics grid. They draw 16 units above the floor
+to remain visible over a fallen body. `moves.addBooster()` returns false at capacity, leaving
+the stim available. Money, scrap and boosters use their existing player save sections.
+
+Stealth Grey defaults on and follows visibility through a separate grade slot. It eases 5% of
+the remaining difference per classic tick, clears during story scenes and leaves the player's
+colour presets alone. The preview keeps the toggle on the device.

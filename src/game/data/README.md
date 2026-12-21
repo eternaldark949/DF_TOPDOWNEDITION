@@ -848,3 +848,14 @@ The shared `traffic:car` template names temporary look values in `data.brake_lig
 In `maps/apt_949.json`, the three outer walls share the `smoked_glass` profile. Its 70-unit spacing fits
 20 panels along the front and three on each return. The returns skip the front corner posts, and the right
 return reverses the offsets so the warm strip faces the deck. The wall boxes still handle collision.
+
+### Door hits and enemy pickups
+In `libraries/combat.json`, `door_strike` gives the capped damage × speed per classic tick, impulse
+multiplier, hearing distance and sound IDs for hinged and sliding leaves. The impulse multiplier
+3.6 converts classic's 0.005 at 60 Hz for the engine's default 12-mass leaf. The physics solver
+uses the contact point and each leaf's inertia.
+
+`drops.items` uses ascending exclusive `below` thresholds on one uniform roll. The remaining
+probability gives nothing. Each row has a drawing in `steps`, and an amount for PP or inclusive
+min/max for scrap. A stim restores one booster. `exclude` lists enemies that give no roll.
+`reach` is measured from the walker. The `magnet` effect triples that distance.
