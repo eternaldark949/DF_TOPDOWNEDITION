@@ -43,7 +43,10 @@ button.on { background: var(--accent); border-color: var(--accent); color: #fff;
 #loading { position: fixed; inset: 0; display: grid; place-items: center; font-family: Cinzel, serif; font-size: 20px; letter-spacing: .1em; color: var(--dim); }
 #stage > .bar, #stage > #prompt, #stage > #help, #stage > #fade, #stage > #err, #stage > #loading { position: absolute; }
 /* The touch sticks are supplied by the native HUD. */
-body.touch #help { display: none; }
+body.touch #help, body.touch #prompt.show:not(.locked) { display: none; }
+body.touch .bar { zoom: max(.62, var(--hud-scale)); top: max(6px, env(safe-area-inset-top)); flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+body.touch .bar .chip { flex: none; }
+body.touch .bar .chip:has(#where) { display: none; }
 body.no-bar .bar, body.no-bar #help, body.in-scene .bar, body.in-scene #help, body.in-scene #prompt { display: none; }
 @media (max-width: 640px) { .chip { padding: 5px 7px; } .hide-sm { display: none; } }
 </style>

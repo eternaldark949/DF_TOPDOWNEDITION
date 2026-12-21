@@ -1,3 +1,4 @@
+import { stations } from '../../src/game/mechanics/stations.mjs';
 import { doorStrikes, stealthGrey, combatDrops } from '../../src/game/mechanics/combat-effects.mjs';
 import { colourGrade } from './grade.mjs';
 import { rideService } from '../../src/game/mechanics/rides.mjs';
@@ -582,6 +583,45 @@ export async function bootPreview({ libraries, hud }) {
     engine.registerSystem('travel', travel);
     engine.registerSystem('lost_property', loot);
     travel.onExitChanged(exit => hud.exit(exit));
+    // Mirror the walker input priority. Reuse the car and search results already published by their systems.
+    let cabinetPicture;
+    const cabinets = stations({ engine, player, moves, team, missions: contracts,
+        picture: object => (cabinetPicture ??= objectPicture(registry, { front: true, width: 480, height: 480 }))(object),
+        notify: words => loot.notify(words) });
+    const touchHud = document.body.classList.contains('touch');
+    const dock = { kind: '', label: '', icon: '', caption: '' };
+    ui.provide('interaction', dock);
+    function showAction(kind = '', label = '') {
+        cabinets.show(kind);
+        if (dock.kind === kind && dock.label === label) return;
+        dock.kind = kind;
+        dock.label = label;
+        // Keep the last artwork for the exit transition. The live label controls visibility and input.
+        if (!label) return;
+        dock.icon = kind;
+        const split = label.indexOf(' ');
+        dock.caption = split < 0 ? label : label.slice(0, split) + '\n' + label.slice(split + 1).replace(/^· /, '');
+    }
+    ui.on('use_station', () => {
+        if (!engine.paused && !busy && !drive.driving && !story.holdsControls && downFor === null && !travel.exit?.available) cabinets.use(cabinets.nearby());
+    });
+    function updateAction() {
+        if (busy || story.holdsControls || downFor !== null) return showAction();
+        if (drive.driving) return showAction('alight', 'Exit vehicle');
+        if (travel.exit?.available) {
+            const { label, target } = travel.exit;
+            return showAction(/^(leave|exit|return)\b/i.test(label) ? 'leave' : 'enter', label || 'Go to ' + target);
+        }
+        const station = cabinets.nearby()?.get('station');
+        if (station) return showAction(station, cabinets.label(station));
+        if (!touchHud) return showAction();
+        const who = folk.talkable(person.entity);
+        if (who) return showAction('talk', 'Talk · ' + who.record.name);
+        const car = ui.getValue('driving.prompt');
+        if (car) return showAction('drive', car);
+        const search = ui.getValue('loot.prompt');
+        return search ? showAction('search', search) : showAction();
+    }
     // Each step: walk where the stick or keys say, turn round toward the way you walk (at the body's own turn speed), animate, take an exit when asked.
     engine.registerSystem('walker', {
         beforePhysics(context) {
@@ -644,7 +684,9 @@ export async function bootPreview({ libraries, hud }) {
             else if (motor.facing) motor.clearFacing();
             person.updateState();
             if (controls.justActivated('interact') && !busy) {
+                const station = cabinets.nearby();
                 if (travel.exit?.available) go();
+                else if (station) cabinets.use(station);
                 else if (!drive.driving && talkTo()) { /* (a conversation) */ }
                 else if (!drive.approach()) loot.search();
             }
@@ -653,6 +695,7 @@ export async function bootPreview({ libraries, hud }) {
         },
         // An exit's doorway may open onto the map's edge: the walker stays on the map.
         afterPhysics(context, seconds) {
+            updateAction();
             waves.update(seconds);
             if (downFor !== null && (downFor += seconds) > 1.5) { downFor = null; foes.forces.clear(); engine.damage.revive(person.entity); }
             // The camera leads a moving car and draws back a little at speed; on foot it is hers again. A scene's camera is the scene's.

@@ -329,6 +329,14 @@ test('the touch HUD moves and aims independently, and only an armed sniper relea
         const left = { id: 1, x: Math.round(m.x + m.width / 2), y: Math.round(m.y + m.height / 2) };
         const walked = { ...left, x: left.x + 38 }, aimed = { ...right, y: right.y - 33 }, armed = { ...right, y: right.y - 73 };
         const button = id => page.locator(`[data-ui="hud"] [data-ui-item="${id}"]`);
+        const action = button('touch_use');
+        await action.waitFor({ state: 'hidden' });
+        await page.setViewportSize({ width: 844, height: 390 });
+        await page.waitForFunction(() => document.querySelector('[data-ui-item="touch_aim"]').getBoundingClientRect().left > 500);
+        const land = await aim.boundingBox(), cx = land.x + land.width / 2, cy = land.y + land.height / 2;
+        assert.ok(844 - cx >= 145 && 390 - cy >= 110, 'thumb clearance at right and bottom');
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.waitForFunction(() => document.querySelector('[data-ui-item="touch_aim"]').getBoundingClientRect().top > 500);
         await button('pause_button').tap();
         await page.locator('[data-ui="pause"] [data-ui-item="inventory"]').tap();
         // A tap on the rifle's pill opens its diamond; the action equips it, and again takes it off.
@@ -367,6 +375,10 @@ test('the touch HUD moves and aims independently, and only an armed sniper relea
         });
         await page.waitForFunction(() => previewPlayer.entity.motor.intent?.speed === 175);
         assert.equal(await aim.getAttribute('data-stick-state'), 'aiming');
+        for (const [dx, dy] of [[74, 0], [52, 52], [0, 74]]) {
+            await touch('touchMove', [walked, { ...right, x: right.x + dx, y: right.y + dy }]);
+            assert.equal(await aim.getAttribute('data-stick-state'), 'armed');
+        }
         await touch('touchMove', [walked, armed]);
         assert.equal(await aim.getAttribute('data-stick-state'), 'armed');
         await touch('touchCancel', []);
@@ -396,6 +408,14 @@ test('the touch HUD moves and aims independently, and only an armed sniper relea
             const rifle = elements.getEntities().find(entity => entity.template_id === 'weapons:sniper_sara');
             return rifle && previewSights.quick.phase === 'ready' && physics.getAttachmentState(rifle)?.rig_anchor === 'back';
         });
+        await page.evaluate(() => {
+            const b = preview.active_level.getExits()[0].bounds;
+            preview.basement.physics.updateBody(previewPlayer.entity, { position: [(b.left + b.right) / 2, (b.top + b.bottom) / 2] });
+        });
+        await action.waitFor();
+        assert.equal(await action.textContent(), 'Exit\nto City');
+        assert.match(await action.getAttribute('class'), /action-leave/);
+        assert.match(await action.evaluate(el => getComputedStyle(el, '::before').maskImage), /image\/svg/);
         await page.evaluate(() => preview.ui.open('pause'));
         await aim.waitFor({ state: 'hidden' });
         assert.deepEqual(errors, []);
@@ -1018,5 +1038,87 @@ test('Auto grades follow the clock with separate Day, Night and legacy Manual va
             await click(id);
             assert.equal(await saturation(), expected);
         }
+    } finally { await browser.close(); }
+});
+
+test('touch HUD slides on visibility changes and glitches only the target on swaps', { skip: !chromium, timeout: 90000 }, async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 880, height: 430 }, isMobile: true, hasTouch: true });
+        await page.goto(pathToFileURL(join(root, 'DFAB Preview.html')).href + '?nomenu#apt_949');
+        await page.locator('[data-ui-item="touch_aim"]').waitFor();
+        const dock = page.locator('[data-ui-item="touch_use"]');
+        await dock.evaluate(button => {
+            window.motionLog = [];
+            button.addEventListener('transitionrun', e => motionLog.push(e.propertyName));
+            button.addEventListener('animationstart', e => motionLog.push(e.animationName));
+        });
+        const move = async x => page.evaluate(x => {
+            window.motionLog = [];
+            preview.basement.physics.updateBody(previewPlayer.entity, { position: [x, 589] });
+        }, x);
+        await move(202);
+        await page.waitForFunction(() => motionLog.includes('translate') && motionLog.includes('opacity'));
+        await dock.evaluate(button => Promise.all(button.getAnimations().map(a => a.finished)).then(() => true));
+        await move(305);
+        await page.waitForFunction(() => motionLog.includes('paw-target-in') && motionLog.includes('paw-target-out'));
+        assert.equal(await page.evaluate(() => motionLog.includes('translate')), false);
+        assert.equal(await dock.locator('.paw-target').textContent(), 'Stims');
+        await move(485);
+        await page.waitForFunction(() => motionLog.includes('translate') && motionLog.includes('opacity'));
+        assert.equal(await dock.evaluate(button => getComputedStyle(button).pointerEvents), 'none');
+        await dock.waitFor({ state: 'hidden' });
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await move(202);
+        await dock.waitFor();
+        await move(305);
+        await page.locator('[data-ui-item="touch_use"].action-refill').waitFor();
+        assert.equal(await dock.evaluate(button => button.getAnimations({ subtree: true }).length), 0);
+    } finally { await browser.close(); }
+});
+
+test('touch cabinets sell a drink once and restore health and stims', { skip: !chromium, timeout: 90000 }, async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        await page.goto(pathToFileURL(join(root, 'DFAB Preview.html')).href + '?nomenu#apt_949');
+        await page.locator('[data-ui-item="touch_aim"]').waitFor();
+        const visit = async kind => {
+            await page.evaluate(kind => {
+                const station = preview.basement.elements.getEntities({ kind: 'prop' }).find(e => e.get('station') === kind);
+                const [x, y] = station.position;
+                preview.basement.physics.updateBody(previewPlayer.entity, { position: [x, y + 49] });
+            }, kind);
+            await page.locator('[data-ui-item="touch_use"].action-' + kind).tap();
+        };
+        await visit('vend');
+        await page.locator('[data-ui-item="bubble_tea"]').waitFor();
+        const cabinet = page.locator('[data-ui="minispree"] [data-ui-item="cabinet"]');
+        await cabinet.waitFor();
+        await cabinet.evaluate(img => img.decode());
+        assert.ok(await cabinet.evaluate(img => img.naturalWidth >= 480));
+        assert.equal(await page.locator('[data-ui-item="stellar_lemonade"]').isVisible(), false);
+        await page.locator('[data-ui-item="bubble_tea"]').tap();
+        await page.waitForFunction(() => !preview.ui.isOpen('minispree'));
+        assert.equal(await page.evaluate(() => previewPlayer.money), 70);
+        assert.equal(await page.evaluate(() => previewPlayer.value('speed', 100)), 120);
+        await page.evaluate(() => preview.scenes.flags.set('missions.bounties', 5));
+        await visit('vend');
+        await page.locator('[data-ui-item="stellar_lemonade"]').tap();
+        await page.getByText('Not enough Personics').waitFor();
+        assert.equal(await page.evaluate(() => previewPlayer.money), 70);
+        await page.locator('[data-ui="minispree"] [data-ui-item="close"]').tap();
+        const full = await page.evaluate(() => {
+            const count = previewMoves.boosters;
+            previewPlayer.setHealth(40);
+            previewMoves.booster();
+            return count;
+        });
+        assert.equal(await page.evaluate(() => previewMoves.boosters), full - 1);
+        await visit('refill');
+        await page.waitForFunction(count => previewMoves.boosters === count && previewPlayer.health === previewPlayer.max_health, full);
+        assert.deepEqual(errors, []);
     } finally { await browser.close(); }
 });

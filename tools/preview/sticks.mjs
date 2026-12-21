@@ -9,15 +9,37 @@ const TRAVEL = 60, RIM = .95, HOLD = .3, KEEP = .8;
 export const DRIVE_DEAD_ZONE = 7 / TRAVEL;
 const RING_IN = 82, RING_OUT = 65, RING_WINDOW = 120, RING_TRAVEL = 24, RING_SPEED = .5;
 
+// The HUD writes the whole caption as text. Split out just the second line on a live target
+// change, keeping the button, touch capture and accessible text in place.
+function watchAction(button) {
+    let previous = '';
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    const changes = new MutationObserver(() => {
+        const caption = button.textContent;
+        const split = caption.indexOf('\n');
+        const target = !button.hidden && split >= 0 ? caption.slice(split + 1) : '';
+        const old = previous;
+        previous = target;
+        if (!old || !target || old === target || motion.matches) return;
+        const line = document.createElement('span');
+        line.className = 'paw-target';
+        line.dataset.previous = old;
+        line.textContent = target;
+        button.replaceChildren(caption.slice(0, split + 1), line);
+    });
+    changes.observe(button, { childList: true, attributes: true, attributeFilter: ['hidden'] });
+}
+
 /** Mounts the HUD's sticks and buttons. `flit(angle)` flits her (true when she went). Returns `{ sprinting() }`. */
 export function mountPreviewSticks(ui, controls, weapons, { flit = () => false } = {}) {
     const item = id => ui.root.querySelector('[data-ui="hud"] [data-ui-item="' + id + '"]');
-    // classic's cat's paw round the fire stick, and its action dock's Use above it
+    // classic's cat's paw round the fire stick, and the contextual action above it
     controls.touch.buttons([
         [item('touch_use'), 'touchInteract'], [item('touch_flit'), 'touchFlit'], [item('touch_sneak'), 'touchSneak'],
         [item('touch_booster'), 'touchBooster'], [item('touch_holster'), 'touchHolster'], [item('touch_night_vision'), 'touchNightVision'],
         [item('touch_handbrake'), 'touchHandbrake'], [item('touch_dance'), 'touchDance']
     ]);
+    watchAction(item('touch_use'));
     const aim = item('touch_aim');
     const face = state => { aim.dataset.stickState = state; };
     const ring = item('touch_flit_ring'), now = e => Number.isFinite(e?.timeStamp) && e.timeStamp > 0 ? e.timeStamp : performance.now();

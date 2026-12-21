@@ -6,7 +6,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { physicsSystem } from '../../../engine/basement/physics/index.mjs';
 import { agentSystem } from '../../../engine/basement/agents/index.mjs';
 import { mapInstance, streetNetwork } from '../../../engine/basement/maps/index.mjs';
-import { renderSystem, cameraSystem, recordingRenderer } from '../../../engine/basement/rendering/index.mjs';
+import { lightAt, renderSystem, cameraSystem, recordingRenderer } from '../../../engine/basement/rendering/index.mjs';
 import { createEngineRegistry, mapDefinition, doorKindsOf } from '../../../engine/directory/index.mjs';
 import { createObject, objectPacket } from '../../../engine/penthouse/index.mjs';
 
@@ -194,4 +194,38 @@ test('city entrance pads clear their landmarks and line up with the ride stops',
                 position: [x, y + dy] }).length, 0, id + ' has a walkable path from the cab');
         }
     }
+});
+
+test('station cabinets have clear footprints and leave the street clear', () => {
+    const p = world(), counts = {};
+    for (const { library_id: id, resources: { map: def } } of maps) {
+        const placements = def.placements?.filter(o => o.object?.startsWith('stations:')) ?? [];
+        if (!placements.length) continue;
+        const map = build(p, id + ':map');
+        if (id === 'sdc') map.setFocus(placements.map(o => o.at), { radius: 220, keep: 300, budget_ms: 10000 });
+        const cabinets = map.entities('prop').filter(e => e.get('station'));
+        assert.equal(cabinets.length, placements.length);
+        counts[id] = cabinets.length;
+        for (const e of cabinets) {
+            const b = p.getBodyBounds(e);
+            if (e.get('station') === 'vend') {
+                const prefix = e.get('authored_id') + '_light_';
+                const beams = map.entities('lamp').filter(l => l.get('authored_id').startsWith(prefix))
+                    .map(l => ({ ...l.get('emission'), position: l.position }));
+                assert.equal(beams.length, 3, id);
+                const x = e.position[0];
+                for (const light of beams) {
+                    assert.equal(light.shape, 'beam');
+                    assert.equal(light.position[1], b.bottom);
+                    assert.ok(lightAt([light.position[0], b.bottom + 12], [light]) > 0);
+                }
+                assert.equal(lightAt([x, b.top - 12], beams), 0);
+            }
+            const hits = p.queryEntitiesInBounds({ bounds: b, bounds_type: 'collision' }).map(hit => hit.entity).filter(o => o && o !== e && o.kind !== 'trigger' && o.get('role') !== 'lamp');
+            assert.deepEqual(hits.map(o => o.get('object') ?? o.kind), [], id + ' cabinet at ' + e.position);
+            if (id === 'sdc') assert.ok(def.pavements.some(r => b.left >= r.x && b.top >= r.y && b.right <= r.x + r.w && b.bottom + 70 <= r.y + r.h));
+        }
+        map.destroy();
+    }
+    assert.deepEqual(counts, { apt_949: 2, auto_shop: 1, cozy_cafe_interior: 1, enni_cole_interior: 1, hotel_lobby: 1, medbay_sw: 1, sdc: 20 });
 });

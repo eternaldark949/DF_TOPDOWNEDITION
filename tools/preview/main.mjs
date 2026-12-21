@@ -16,6 +16,14 @@ async function readLibraries() {
 }
 const touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (touch) document.body.classList.add('touch');
+// Classic sizes the landscape HUD against a 548px-high screen. Keep the drag distances in CSS pixels.
+function fitHud() {
+    const { clientWidth: w, clientHeight: h } = $('stage');
+    const scale = w > h ? Math.max(.4, Math.min(1, h / 548)) : 1;
+    document.body.style.setProperty('--hud-scale', scale.toFixed(3));
+}
+new ResizeObserver(fitHud).observe($('stage'));
+fitHud();
 let api = null, exit = null;
 
 const hud = {

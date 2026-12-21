@@ -193,3 +193,20 @@ calculation runs at map build time. Drawing the additional layers still costs ti
 Classic draws the entrance glow over the ground. In the city the landmark paving has positive
 thickness, so changing the order of flat markers alone left the cafe mat obscured. The marker's
 height now clears that paving. It uses the same three layers and existing trigger body.
+
+### Vending and refill cabinets
+
+The ten outdoor pairs are regular streamed object placements on existing pavements.
+Each has a static collision box and a detailed front panel. Each vending cabinet streams three directional lights with its region. The top
+repeats the brand and product bays because the front narrows near the camera centre.
+The street cabinets leave at least 70 units of pavement in front of their bounds.
+Interaction uses a 48-unit collision-bounds query in the spatial grid. A Chromium
+sample beside the lobby cabinet took about 0.01 ms per lookup (median of 11 batches
+of 1,000, including a second bounds read since removed). This excludes drawing.
+
+A front under 52 projected pixels tall uses simplified shelf and stock shapes. The full
+front covers them above that threshold and in the shop. With one cabinet 180 units
+from the camera, eye height 600, a horizontal pan in the recording renderer produced
+206 packets at about 2.0 ms per frame, versus 208 at about 2.2 ms before the glass
+work (median of seven batches of 70 frames after warm-up, excluding rasterization
+and night lighting). The fully detailed view costs more.

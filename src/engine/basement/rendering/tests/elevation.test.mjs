@@ -314,3 +314,27 @@ test('a still thing keeps its parts between frames, and draws them again when it
  thing.set('lit',true);
  assert.equal(drawComponents(thing,source,1,{view:view([60,-20])}).some(p=>p.component==='lamp'),true,'a layer shown when its flag is set comes back');
 });
+
+test('glass highlights move across the pane with the camera while the frame stays fixed',async()=>{
+ const {world,render}=fixture();
+ render.registerRenderer('recording',recordingRenderer);
+ await render.setRenderer('recording',{surface:null});
+ render.setStillPictures(false);render.setHeightView({eye:900});
+ const panel=(fill,glint_travel)=>({width:10,glint_travel,steps:[{shape:'rectangle',x:-2,y:2,width:4,height:12,fill}]});
+ const facade={bays:{width:80},panels:[panel('#123',0),panel('#abc',6)]};
+ const e=world.elements.createEntity({kind:'static',position:[50,200],components:[{name:'glass',layers:[{
+  layer:0,height:0,thickness:40,solid:false,sides:'#777',facade,steps:[{shape:'rectangle',x:-40,y:-20,width:80,height:40,fill:'#a33'}]
+ }]}]});
+ const offset=x=>{
+  world.updateBody(e,{position:[x,200]});world.updateState(1/60);
+  render.beginFrame();render.drawLooks();render.endFrame();
+  const packets=render.getFrameSnapshot().passes.flatMap(p=>p.packets);
+  const at=fill=>packets.find(p=>p.material?.fill===fill).geometry.commands[0][1];
+  return at('#abc')-at('#123');
+ };
+ near(offset(50),0,'centred');
+ const left=offset(0),right=offset(100);
+ assert.ok(left>0&&left<6&&right<0);
+ near(left,-right,'the two viewing angles mirror each other');
+ render.dispose();
+});

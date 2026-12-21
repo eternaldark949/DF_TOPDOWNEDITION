@@ -225,6 +225,14 @@ export function crew({ engine, leader, drive = null, record = 'crew:crew', makeB
         recruit(id) { const m = members.get(id); if (!m) throw new TypeError(`No crew member ${id}`); if (m.recruited) return false; m.recruited = true; emit('recruited', { member: m }); return true; },
         /** Out of her crew, and off the map. */
         dismiss(id) { const m = members.get(id); if (!m?.recruited) return false; m.recruited = false; despawn(m); return true; },
+        /** Restore active recruits at a stim station. Downed recruits recover at home. */
+        refill() {
+            for (const m of members.values()) if (m.recruited && !m.downed) {
+                m.stims = H.stims;
+                m.health = H.health;
+                m.entity?.set('health', H.health);
+            }
+        },
         members: () => [...members.values()].map(view),
         /** The member whose body is `entity`, or null. */
         of: entity => { const m = byEntity.get(entity); return m ? view(m) : null; },

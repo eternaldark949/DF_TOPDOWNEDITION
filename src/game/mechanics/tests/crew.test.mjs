@@ -74,11 +74,15 @@ test('they heal: a stim when low, then slowly out of a fight', async () => {
     const { engine, team, run, body } = await field();
     const stims = []; team.on('stim', s => stims.push(s.member.id));
     team.recruit('max'); run(.2);
+    const full = team.of(body('max')).stims;
     body('max').set('health', 20); run(.1);
     assert.deepEqual(stims, ['max']);
     const after = body('max').get('health'); assert.ok(after >= 70, `a stim (${after})`);
     run(5);
     assert.ok(body('max').get('health') > after, 'healing near her');
+    team.refill();
+    assert.equal(team.of(body('max')).stims, full);
+    assert.equal(body('max').get('health'), 100);
     engine.dispose();
 });
 

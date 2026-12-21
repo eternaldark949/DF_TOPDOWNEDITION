@@ -1,0 +1,64 @@
+// The map cabinets use the same stock, wallet and active effects as her inventory.
+export function stations({ engine, player, moves, team, missions, picture, notify }) {
+    const { physics } = engine.basement, { ui } = engine;
+    const stock = ['items:bubble_tea', 'items:jean_soda', 'items:stellar_lemonade'];
+    const labels = { vend: 'Buy · minispree', refill: 'Refill · Stims' };
+    const pictures = new Map();
+    const menu = { cabinet: '', prompt: '', balance: '', note: '', stellar: false };
+    const stellarUnlocked = () => missions.count('missions.bounties') >= 5;
+    for (const id of stock) {
+        const item = player.inventory.item(id);
+        menu[id.split(':')[1]] = item.name + '   ·   ' + item.price + ' PP\n' + item.description;
+    }
+    ui.provide('stations', menu);
+
+    // Use the nearest point on the physical cabinet, including its ends.
+    function nearby() {
+        const her = player.entity;
+        let best = null, reach = 48;
+        const [x, y] = her.position;
+        const bounds = { left: x - reach, top: y - reach, right: x + reach, bottom: y + reach };
+        for (const { entity: e, bounds: b } of physics.queryEntitiesInBounds({ bounds, bounds_type: 'collision', sort_by: 'none' })) {
+            if (!e?.get('station')) continue;
+            const gap = Math.hypot(Math.max(0, b.left - x, x - b.right), Math.max(0, b.top - y, y - b.bottom));
+            if (gap <= reach) { reach = gap; best = e; }
+        }
+        return best;
+    }
+
+    function use(station) {
+        const kind = station?.get('station');
+        if (kind === 'refill') {
+            player.setHealth(player.max_health);
+            moves.refill();
+            team.refill();
+            notify('Stims refilled · Vitals restored');
+        } else if (kind === 'vend') {
+            const object = station.get('object');
+            if (!pictures.has(object)) pictures.set(object, picture(object));
+            menu.cabinet = pictures.get(object);
+            menu.stellar = stellarUnlocked();
+            menu.balance = player.money + ' PP';
+            menu.note = 'Choose a drink to use now';
+            ui.open('minispree');
+        }
+    }
+    ui.on('vend_drink', ({ data }) => {
+        const id = data?.id;
+        if (!ui.isOpen('minispree') || !stock.includes(id)) return;
+        if (id === 'items:stellar_lemonade' && !stellarUnlocked()) return;
+        const item = player.inventory.item(id);
+        if (!player.buy(id)) {
+            menu.note = player.money < item.price ? 'Not enough Personics' : 'Drink stack full';
+            return;
+        }
+        player.use(id);
+        ui.close('minispree');
+        notify(item.name + ' · ' + item.description);
+    });
+    return {
+        nearby, use,
+        show(kind) { menu.prompt = labels[kind] ?? ''; },
+        label: kind => labels[kind]
+    };
+}

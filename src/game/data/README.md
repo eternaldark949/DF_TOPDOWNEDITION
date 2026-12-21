@@ -481,8 +481,13 @@ are the source; edit them, not the classic data.
   `assets/images/film-grain.png`, one CSS pixel a grain pixel, jumped through classic's twelve `offsets` in 0.84 s), switched by the settings' Film Grain toggle (`options.film_grain`). The Color Grade drawer in Pause and Settings uses `grade_presets` and seven sliders. `tools/preview/grade.mjs` stores the grade on the device, separately from saves. Manual retains the fixed grade, including older preferences. Auto starts with Amber Night for Day and Violet Rain for Night. Ember Drive is a warmer alternative. Auto blends all seven Day and Night values using the world clock’s darkness. Opening Auto selects the stronger profile for editing (Night at a tie). Day and Night enable Auto and preview that profile in isolation. Editing, Reset, Export and Import affect only the selected profile. Original bypasses grading. Graded or closing the drawer restores the live result. The settings' Finisher slider (`options.finisher`: Full, Subtle, Off) is read by `src/game/mechanics/finisher.mjs`. The pause menu's Inventory equips and unequips a weapon (the
   item's `active` is `{item.equipped}`), its Map opens `pause.map` and the phone's UMaps (classic's 🗺️ on a gold-edged tile, before NEU.ME, as classic ordered them) `phone.maps` (both `map-ui.json`). The HUD has the
   `mini_map` panel (a small circle, top left, its edge pointing to an off-map waypoint) and, on touch, `touch_abilities`: classic's cat's paw, round buttons arced about the fire stick at
-  classic's offsets from its centre (the booster's ✚ and count above it, night vision's 👁️ up and in, flit's ⚡ beside it,
-  HOLSTER out to the right, SNEAK the outer toe) and its action dock's USE above them (EXIT at the wheel, `{driving.use_label}`); the paw dims while she aims, as
+  classic's offsets from its centre (booster vial and count above it, night vision up and in, flit beside it,
+  HOLSTER out to the right, SNEAK the outer toe) and a contextual action above them. The touch dock reads `{interaction.label}` for visibility, `{interaction.caption}` for its two lines and `{interaction.kind}` for the icon from the preview.
+  It hides without a target. SVG masks distinguish leaving a car, entering or leaving a map, vending or refilling, talking, driving and searching, in input priority order.
+  The eight surrounding controls use custom SVG masks. They and the action button render at 80% with a transparent extension for the original touch area.
+  The contextual button slides 12px from the right on entry and fades back out to the right with input disabled. Switching targets in range crossfades only the target line with a brief color split. Reduced motion skips both effects.
+  Landscape HUD scale follows screen height / 548 up to 1. Fire moves 80 px inward in landscape. Its centre stays at least 112 px above the bottom
+  so the 74 px drag fits along with thumb clearance. Portrait uses a 180 px bottom inset. The paw dims while she aims, as
   classic's did. At the wheel (`{driving.at_wheel}`) flit, sneak and holster go (the aim stick stays: she aims out of her window) and classic's HAND BRAKE
   takes flit's place (`touch_handbrake`, the `touchHandbrake` input). Round the move stick's base is classic's flit ring (`touch_flit_ring`, filled by `{moves.attunement_share}`, dim until `{moves.flit_ready}`, gone at the wheel): a fast flick out past it flits, and the stick held at its rim sprints, its knob glowing gold while `{moves.sprinting}` (`tools/preview/sticks.mjs`); `drive_prompt` ("Drive · Your car") shows beside a
   car she could get into and raises `drive`. Holster reads `{weapon_controls.holster_label}` (HOLSTER, DRAW, or QUICK while a quick draw is armed). Pause's Augments opens `pause.augments` (her bought augments, `{augments.owned}`, each row's button fitting or removing it) and talking to Dr. Yin (`people:cast` `dr_yin`, `opens`) opens `resonance_tuning` (her level and the three trees from `{resonance.rows}`, each node RAISE, RESET for 200 PP, and AUGMENTS ▶ to `augment_clinic`; opening it tunes her unsettled Resonance; rows are the part `screens:resonance_row`), the menu sidebar's Skills opens `pause.skills` (the same trees, no RAISE) and its Augments `pause.augments`; `augment_clinic` (all nine, `{augments.catalog}`: BUY with its price, then FIT or REMOVE; the rows are the part `screens:augment_row`). Pause's Team Management opens `pause.team`, her crew from the UI value `crew.members` (`{id, label, status, action, recruited}`), each row the member and a RECRUIT or DISMISS button raising `crew_toggle` (`{id}`). Pause items whose systems are not built yet (DLC, manual)
@@ -872,3 +877,14 @@ the building wall.
 
 City entrance pads fade to deep violet over 0.25 seconds and back to lavender over 0.4 seconds.
 The travel prompt responds immediately. Other maps retain their instant colour changes.
+
+### Street and indoor stations
+
+`stations.json` supplies static cabinet templates. `stations:double_nights` inherits `stations:minispree`
+and changes its case, rim and wordmark plate. The `station` value in template data selects `vend` or `refill`.
+Each south-facing minispree has three map beams at the glass edge (local y = 22).
+Cold, hot and ambient use separate colours and fan outward. The lobby beams stop before the wall.
+The stim station keeps a circular pool. The street pairs fit along the inside edge
+of broad pavements, leaving walking room between them and the kerb.
+The shop uses the south-facing panels for its head-on picture and reads the inventory item prices and descriptions. Its third button uses `stations.stellar`,
+unlocked at five completed bounties. The desktop prompt uses E and the touch HUD uses the same actions.

@@ -21,12 +21,18 @@ function stepsBox(steps, box = [Infinity, Infinity, -Infinity, -Infinity], dx = 
 }
 
 /** Returns `object => data URL`: `object` a template id. `width` and `height` are the picture's size in CSS pixels. */
-export function objectPicture(registry, { width = 120, height = 80 } = {}) {
+export function objectPicture(registry, { width = 120, height = 80, front = false } = {}) {
     const canvas = document.createElement('canvas');
     canvas.width = width * PIXEL_RATIO; canvas.height = height * PIXEL_RATIO;
     const ctx = canvas.getContext('2d');
     return object => {
-        const t = registry.resolveTemplate(object);
+        let t = registry.resolveTemplate(object);
+        // The full face of a single-bay cabinet, using the same panels and finish as its leaned sides.
+        if (front) {
+            const steps = t.components.flatMap(c => c.layers.flatMap(l => (l.facade?.panels ?? [])
+                .filter(p => p.faces?.includes('south')).flatMap(p => p.lit_steps ?? p.steps ?? [])));
+            t = { ...t, components: [{ name: 'front', layers: [{ layer: 0, height: 0, solid: false, steps }] }] };
+        }
         const floor = (t.components ?? []).flatMap(c => (c.layers ?? []).filter(l => l.layer === -1).flatMap(l => l.steps));
         let [x0, y0, x1, y1] = stepsBox(floor.length ? floor : (t.components ?? []).flatMap(c => (c.layers ?? []).flatMap(l => l.steps)));
         if (!Number.isFinite(x0)) [x0, y0, x1, y1] = [-50, -50, 50, 50];

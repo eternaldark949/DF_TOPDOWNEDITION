@@ -701,7 +701,7 @@ function readFacade(facade,values,h,v,H){
     return {
         storeys:{base,height,count},seed:facade.seed??0,top:H,
         bays:{width:Math.max(1e-6,(bays.width??H/v)*h),margin:near0(bays.margin)*h},
-        panels:(facade.panels??[]).map(read).map(p=>({...p,shapes:p.steps?panelShapes(p.steps,values,h,v):null,lit_shapes:p.lit_steps?panelShapes(p.lit_steps,values,h,v):null,width:p.width*h,height:up(p.height),at:up(p.at??0),line_width:p.line_width??1,bars:p.bars??0,bar_width:(p.bar_width??1)*h,lit:p.lit??0,storeys:p.storeys??null,detail:p.detail??0,plain:!!(p.fill||p.lit_fill)})),
+        panels:(facade.panels??[]).map(read).map(p=>({...p,shapes:p.steps?panelShapes(p.steps,values,h,v):null,lit_shapes:p.lit_steps?panelShapes(p.lit_steps,values,h,v):null,width:p.width*h,height:up(p.height),at:up(p.at??0),line_width:p.line_width??1,bars:p.bars??0,bar_width:(p.bar_width??1)*h,lit:p.lit??0,storeys:p.storeys??null,detail:p.detail??0,glint_travel:(p.glint_travel??0)*h,plain:!!(p.fill||p.lit_fill)})),
         piers:(facade.piers??[]).map(read).map(p=>({...p,width:p.width*h,from:from(p.from,0),to:from(p.to,H),edge_width:(p.edge_width??1)*h})),
         bands:(facade.bands??[]).map(read).map(b=>({...b,from:from(b.from,0),to:from(b.to,H)}))
     };
@@ -785,9 +785,19 @@ function paintFacade(scene,view,pts,plan,art,i,len,z0,face,screen){
         const b0=Math.max(W.closed?-1:0,Math.floor((v0-W.margin)/W.bay)-1),b1=Math.min(W.closed?W.count+1:W.count,Math.ceil((v1-W.margin)/W.bay)+1);
         art.piers.forEach((pier,k)=>{if(!onFace(pier,W))return;for(let b=Math.max(b0,0);b<=Math.min(b1,W.count);b++){if(W.closed&&b===W.count)continue;const s=W.margin+b*W.bay;spans(f,s-pier.width/2,s+pier.width/2,(a,c)=>{piece(get(`p${k}`),f,a,c,pier.from,pier.to);if(pier.edge)piece(get(`e${k}`),f,a,a+pier.edge_width,pier.from,pier.to);});}});
         for(let b=Math.max(b0,0);b<Math.min(b1,W.count);b++){
-            const mid=W.margin+(b+.5)*W.bay;
+            const centre=W.margin+(b+.5)*W.bay;
             art.panels.forEach((panel,k)=>{
                 if(!onFace(panel,W)||!inBays(panel,b,W))return;
+                // For a glass highlight only, slide its artwork by the signed viewing angle.
+                // Stay on the centre facet and inside this bay, even at grazing angles.
+                let mid=centre;
+                if(panel.glint_travel){
+                    if(centre<F.s0||centre>=F.s1)return;
+                    const [x,y]=pts[f],q=pts[(f+1)%n],L=F.s1-F.s0;
+                    const along=((cx-x)*(q[0]-x)+(cy-y)*(q[1]-y))/L-(centre-F.s0);
+                    const travel=Math.min(panel.glint_travel,Math.max(0,(W.bay-panel.width)/2),centre-F.s0,F.s1-centre);
+                    mid+=travel*along/Math.hypot(along,face[f].d,1);
+                }
                 for(let r=0;r<storeys.count;r++){
                     if(panel.storeys&&!panel.storeys.includes(r)&&!panel.storeys.includes(r-storeys.count))continue;
                     // drawn as its steps when it stands at least `detail` px tall on screen; smaller, as the plain panel if it has one
