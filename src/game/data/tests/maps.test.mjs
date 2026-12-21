@@ -57,6 +57,19 @@ test('the apartment draws from its files: floors textured and anchored to the ma
     render.dispose();
 });
 
+test('the apartment hangs every classic window on its walls, with its paintings and its trim', () => {
+    const p = world(), definition = mapDefinition(p.elements.asset_library, 'apt_949:map'), map = build(p, 'apt_949:map');
+    const windows = classic.rooms.apt_949.windows, hung = definition.wall_panels;
+    for (const w of windows) assert.ok(hung.some(h => h.x === w.x && h.y === w.y && h.w === w.w && h.h === w.h && h.panels.includes('window_glass')), `the window at ${w.x}, ${w.y}`);
+    assert.equal(definition.windows, undefined, 'the classic list is the wall panels now, not kept twice');
+    const layers = map.entities('wall').map(e => e.components[0].layers[0]);
+    assert.ok(layers.every(l => l.facade?.bands?.length), 'trim along every wall');
+    const panels = layers.flatMap(l => l.facade.panels ?? []);
+    assert.ok(panels.filter(q => q.lit === 1).length >= windows.length * 2, 'every window\'s glass, lit at night');
+    assert.equal(panels.filter(q => q.steps).length, 4, 'four paintings, each on one wall');
+    map.destroy();
+});
+
 test('city pedestrians queue, enter only on walk and clear busy crossings without repeated reversals', () => {
     // Isolate the foot traffic around the city junction for a minute at 30 Hz.
     // (Seed-sensitive: before the trip-before-making change seeds 47, 59 and 67 failed it and 7 passed; after it 7, 11, 29, 31, 59 and 61 fail and 43 passes. The edge cases are an older crosswalk issue, noted in the agents README.)

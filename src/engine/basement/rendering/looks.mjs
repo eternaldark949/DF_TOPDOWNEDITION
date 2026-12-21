@@ -701,7 +701,7 @@ function readFacade(facade,values,h,v,H){
     return {
         storeys:{base,height,count},seed:facade.seed??0,top:H,
         bays:{width:Math.max(1e-6,(bays.width??H/v)*h),margin:near0(bays.margin)*h},
-        panels:(facade.panels??[]).map(read).map(p=>({...p,shapes:p.steps?panelShapes(p.steps,values,h,v):null,lit_shapes:p.lit_steps?panelShapes(p.lit_steps,values,h,v):null,width:p.width*h,height:up(p.height),at:up(p.at??0),line_width:p.line_width??1,bars:p.bars??0,bar_width:(p.bar_width??1)*h,lit:p.lit??0,storeys:p.storeys??null,detail:p.detail??0,plain:!!(p.fill||p.lit_fill)})),
+        panels:(facade.panels??[]).map(read).map(p=>({...p,shapes:p.steps?panelShapes(p.steps,values,h,v):null,lit_shapes:p.lit_steps?panelShapes(p.lit_steps,values,h,v):null,width:p.width*h,height:up(p.height),at:up(p.at??0),line_width:p.line_width??1,bars:p.bars??0,bar_width:(p.bar_width??1)*h,lit:p.lit??0,storeys:p.storeys??null,detail:p.detail??0,plain:!!(p.fill||p.lit_fill),spots:p.spots??null})),
         piers:(facade.piers??[]).map(read).map(p=>({...p,width:p.width*h,from:from(p.from,0),to:from(p.to,H),edge_width:(p.edge_width??1)*h})),
         bands:(facade.bands??[]).map(read).map(b=>({...b,from:from(b.from,0),to:from(b.to,H)}))
     };
@@ -713,7 +713,7 @@ function readFacade(facade,values,h,v,H){
 const PLANS=new WeakMap();
 function facadePlan(loop,where,pts,art){
     let byPlace=PLANS.get(loop);if(!byPlace)PLANS.set(loop,byPlace=new Map());
-    const key=`${where}|${art.bays.width},${art.bays.margin}`;let plan=byPlace.get(key);
+    const key=`${where}|${art.bays.width},${art.bays.margin}|${spotKey(art)}`;let plan=byPlace.get(key);
     if(!plan){if(byPlace.size>256)byPlace.clear();byPlace.set(key,plan=planWalls(pts,art,loop));}return plan;
 }
 function planWalls(pts,art,loop=pts){
@@ -729,7 +729,36 @@ function planWalls(pts,art,loop=pts){
         const {width,margin}=art.bays,m=closed?0:Math.min(margin,s/2),span=s-2*m,count=span>=width*.6?Math.max(1,Math.round(span/width)):0;
         const [x,y]=pts[a];walls.push({facets:list,length:s,closed,margin:m,bay:count?span/count:0,count,key:Math.round(x)*73856093^Math.round(y)*19349663,facing:closed?null:facingOf(loop[a],loop[b])});
     });
+    hangSpots(art,loop,pts,len,facet,walls);
     return {facet,walls};
+}
+// What decides where a facade's spotted panels hang: their spots, in order.
+const SPOT_KEYS=new WeakMap();
+function spotKey(art){let k=SPOT_KEYS.get(art);if(k===undefined)SPOT_KEYS.set(art,k=art.panels.map(p=>p.spots?JSON.stringify(p.spots):'').join(';'));return k;}
+/**
+ * Hangs each panel with `spots` on its walls: a spot (in the thing's own frame) goes on the nearest wall its `faces`
+ * allow, at the foot of the spot along it (on every wall as near, so a window midway through a thin wall shows on
+ * both its faces). Each wall keeps its spots, {k: the panel, j: the spot, s: where along it}, in `W.spots`.
+ */
+function hangSpots(art,loop,pts,len,facet,walls){
+    for(const W of walls)W.spots=[];
+    art.panels.forEach((panel,k)=>{
+        if(!panel.spots)return;
+        panel.spots.forEach(([x,y],j)=>{
+            let best=Infinity;const found=[];
+            walls.forEach(W=>{
+                if(!onFace(panel,W))return;
+                for(const f of W.facets){
+                    const a=loop[f],b=loop[(f+1)%loop.length],ex=b[0]-a[0],ey=b[1]-a[1],L2=ex*ex+ey*ey;if(!(L2>0))continue;
+                    const t=((x-a[0])*ex+(y-a[1])*ey)/L2;if(t<-1e-6||t>1+1e-6)continue;
+                    const d=Math.hypot(a[0]+ex*t-x,a[1]+ey*t-y),F=facet[f];
+                    found.push({W,d,s:F.s0+Math.max(0,Math.min(1,t))*len[f]});best=Math.min(best,d);
+                }
+            });
+            const tie=1e-6*Math.max(1,best);
+            for(const {W,d,s} of found)if(d<=best+tie&&!W.spots.some(q=>q.k===k&&q.j===j))W.spots.push({k,j,s});
+        });
+    });
 }
 // Which way a wall from a to b faces in its thing's own frame (y runs south): the outward side of a loop with a positive area.
 const facingOf=(a,b)=>{const ex=b[0]-a[0],ey=b[1]-a[1],nx=ey,ny=-ex;return Math.abs(nx)>=Math.abs(ny)?(nx>0?'east':'west'):(ny>0?'south':'north');};
@@ -780,50 +809,54 @@ function paintFacade(scene,view,pts,plan,art,i,len,z0,face,screen){
             const pad=W.bay||0;v0=Math.max(F.s0,F.s0+L*t0-pad);v1=Math.min(F.s1,F.s0+L*t1+pad);
         }
         art.bands.forEach((band,k)=>{if(onFace(band,W))piece(get(`b${k}`),f,v0,v1,band.from,band.to);});
-        if(!W.count)continue;
-        // the bays this facet meets
-        const b0=Math.max(W.closed?-1:0,Math.floor((v0-W.margin)/W.bay)-1),b1=Math.min(W.closed?W.count+1:W.count,Math.ceil((v1-W.margin)/W.bay)+1);
-        art.piers.forEach((pier,k)=>{if(!onFace(pier,W))return;for(let b=Math.max(b0,0);b<=Math.min(b1,W.count);b++){if(W.closed&&b===W.count)continue;const s=W.margin+b*W.bay;spans(f,s-pier.width/2,s+pier.width/2,(a,c)=>{piece(get(`p${k}`),f,a,c,pier.from,pier.to);if(pier.edge)piece(get(`e${k}`),f,a,a+pier.edge_width,pier.from,pier.to);});}});
-        for(let b=Math.max(b0,0);b<Math.min(b1,W.count);b++){
-            const mid=W.margin+(b+.5)*W.bay;
-            art.panels.forEach((panel,k)=>{
-                if(!onFace(panel,W)||!inBays(panel,b,W))return;
-                for(let r=0;r<storeys.count;r++){
-                    if(panel.storeys&&!panel.storeys.includes(r)&&!panel.storeys.includes(r-storeys.count))continue;
-                    // drawn as its steps when it stands at least `detail` px tall on screen; smaller, as the plain panel if it has one
-                    const small=panel.shapes&&zoom&&(()=>{const za=storeys.base+r*storeys.height+panel.at,H=panel.height??storeys.height-panel.at;return (kOf(za+H)-kOf(za))*face[f].d*zoom<Math.max(SLIVER*3,panel.detail);})();
-                    if(panel.shapes&&small&&!panel.plain)continue;
-                    if(panel.shapes&&!small){
-                        // drawn whole, once, from the facet its middle stands on; x runs left to right as seen from outside
-                        const at=W.closed?((mid%W.length)+W.length)%W.length:mid;if(at<F.s0||at>=F.s1||at<v0-W.bay||at>v1+W.bay)continue;
-                        const za=storeys.base+r*storeys.height+panel.at,H=panel.height??storeys.height-panel.at;
-                        // a lit one (as many as `lit` says, the same every frame) is drawn as its `lit_steps`, with the lit panels
-                        const lit=panel.lit_shapes&&panel.lit>0&&hash(W.key,b,r,k,art.seed)<panel.lit,shapes=lit?panel.lit_shapes:panel.shapes,tag=lit?'u':'x';
-                        // a panel wholly on one flat facet: each point straight from the facet's line and its height's scale (no search along the wall)
-                        const fast=!W.closed&&at-panel.width/2>=F.s0&&at+panel.width/2<=F.s1;let fx=0,fy=0,ux=0,uy=0;
-                        if(fast){const p=pts[f],q=pts[(f+1)%n],L=(F.s1-F.s0)||1;ux=(q[0]-p[0])/L;uy=(q[1]-p[1])/L;fx=p[0]+ux*(at-F.s0);fy=p[1]+uy*(at-F.s0);}
-                        shapes.forEach((sh,j)=>{
-                            // text: an affine map from the panel's frame onto the face, exact on the panel's own facet
-                            // (it leans with the wall; text running past a corner is not bent round it)
-                            if(sh.text!==undefined){
-                                const p=pts[f],q=pts[(f+1)%n],L=(F.s1-F.s0)||1,u=at,on=(s,z)=>{const t=(s-F.s0)/L;return view.scaled(p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t,kOf(z));};
-                                const O=on(u-sh.x,za+H-sh.y),X=on(u-sh.x-sh.h,za+H-sh.y),Y=on(u-sh.x,za+H-sh.y-sh.v);
-                                get(`${lit?'T':'t'}${k}.${j}`).push([X[0]-O[0],X[1]-O[1],Y[0]-O[0],Y[1]-O[1],O[0],O[1]]);return;
-                            }
-                            const path=sh.points.map(fast?([x,y],q)=>{const k=view.k(z0+za+H-y),wx=fx-x*ux,wy=fy-x*uy;return [q?'line':'move',cx+(wx-cx)*k,cy+(wy-cy)*k];}:([x,y],q)=>{const [X,Y]=onWall(W,mid-x,za+H-y);return [q?'line':'move',X,Y];});if(!sh.open)path.push(['close']);
-                            if(sh.fill)get(`${tag}${k}.${j}`).push(...path);if(sh.stroke)get(`${lit?'v':'y'}${k}.${j}`).push(...path);
-                        });
-                        continue;
-                    }
-                    const za=storeys.base+r*storeys.height+panel.at,zb=za+(panel.height??storeys.height-panel.at),on=panel.lit>0&&panel.lit_fill&&hash(W.key,b,r,k,art.seed)<panel.lit;
-                    spans(f,mid-panel.width/2,mid+panel.width/2,(a,c)=>{
-                        piece(get(on?`l${k}`:`w${k}`),f,a,c,za,zb);
-                        if(panel.stroke)piece(get(`s${k}`),f,a,c,za,zb);
-                        for(let q=1;q<=panel.bars;q++){const x=mid-panel.width/2+panel.width*q/(panel.bars+1);if(x>=a&&x<=c)piece(get(`r${k}`),f,x-panel.bar_width/2,x+panel.bar_width/2,za,zb);}
+        // one panel in place on facet f: in bay b, or at a spot (b is then its own number past the bays)
+        const hang=(panel,k,b,mid)=>{
+            for(let r=0;r<storeys.count;r++){
+                if(panel.storeys&&!panel.storeys.includes(r)&&!panel.storeys.includes(r-storeys.count))continue;
+                // drawn as its steps when it stands at least `detail` px tall on screen; smaller, as the plain panel if it has one
+                const small=panel.shapes&&zoom&&(()=>{const za=storeys.base+r*storeys.height+panel.at,H=panel.height??storeys.height-panel.at;return (kOf(za+H)-kOf(za))*face[f].d*zoom<Math.max(SLIVER*3,panel.detail);})();
+                if(panel.shapes&&small&&!panel.plain)continue;
+                if(panel.shapes&&!small){
+                    // drawn whole, once, from the facet its middle stands on; x runs left to right as seen from outside
+                    const at=W.closed?((mid%W.length)+W.length)%W.length:mid;const pad=Math.max(W.bay,panel.width);if(at<F.s0||at>=F.s1||at<v0-pad||at>v1+pad)continue;
+                    const za=storeys.base+r*storeys.height+panel.at,H=panel.height??storeys.height-panel.at;
+                    // a lit one (as many as `lit` says, the same every frame) is drawn as its `lit_steps`, with the lit panels
+                    const lit=panel.lit_shapes&&panel.lit>0&&hash(W.key,b,r,k,art.seed)<panel.lit,shapes=lit?panel.lit_shapes:panel.shapes,tag=lit?'u':'x';
+                    // a panel wholly on one flat facet: each point straight from the facet's line and its height's scale (no search along the wall)
+                    const fast=!W.closed&&at-panel.width/2>=F.s0&&at+panel.width/2<=F.s1;let fx=0,fy=0,ux=0,uy=0;
+                    if(fast){const p=pts[f],q=pts[(f+1)%n],L=(F.s1-F.s0)||1;ux=(q[0]-p[0])/L;uy=(q[1]-p[1])/L;fx=p[0]+ux*(at-F.s0);fy=p[1]+uy*(at-F.s0);}
+                    shapes.forEach((sh,j)=>{
+                        // text: an affine map from the panel's frame onto the face, exact on the panel's own facet
+                        // (it leans with the wall; text running past a corner is not bent round it)
+                        if(sh.text!==undefined){
+                            const p=pts[f],q=pts[(f+1)%n],L=(F.s1-F.s0)||1,u=at,on=(s,z)=>{const t=(s-F.s0)/L;return view.scaled(p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t,kOf(z));};
+                            const O=on(u-sh.x,za+H-sh.y),X=on(u-sh.x-sh.h,za+H-sh.y),Y=on(u-sh.x,za+H-sh.y-sh.v);
+                            get(`${lit?'T':'t'}${k}.${j}`).push([X[0]-O[0],X[1]-O[1],Y[0]-O[0],Y[1]-O[1],O[0],O[1]]);return;
+                        }
+                        const path=sh.points.map(fast?([x,y],q)=>{const k=view.k(z0+za+H-y),wx=fx-x*ux,wy=fy-x*uy;return [q?'line':'move',cx+(wx-cx)*k,cy+(wy-cy)*k];}:([x,y],q)=>{const [X,Y]=onWall(W,mid-x,za+H-y);return [q?'line':'move',X,Y];});if(!sh.open)path.push(['close']);
+                        if(sh.fill)get(`${tag}${k}.${j}`).push(...path);if(sh.stroke)get(`${lit?'v':'y'}${k}.${j}`).push(...path);
                     });
+                    continue;
                 }
-            });
+                const za=storeys.base+r*storeys.height+panel.at,zb=za+(panel.height??storeys.height-panel.at),on=panel.lit>0&&panel.lit_fill&&hash(W.key,b,r,k,art.seed)<panel.lit;
+                spans(f,mid-panel.width/2,mid+panel.width/2,(a,c)=>{
+                    piece(get(on?`l${k}`:`w${k}`),f,a,c,za,zb);
+                    if(panel.stroke)piece(get(`s${k}`),f,a,c,za,zb);
+                    for(let q=1;q<=panel.bars;q++){const x=mid-panel.width/2+panel.width*q/(panel.bars+1);if(x>=a&&x<=c)piece(get(`r${k}`),f,x-panel.bar_width/2,x+panel.bar_width/2,za,zb);}
+                });
+            }
+        };
+        if(W.count){
+            // the bays this facet meets
+            const b0=Math.max(W.closed?-1:0,Math.floor((v0-W.margin)/W.bay)-1),b1=Math.min(W.closed?W.count+1:W.count,Math.ceil((v1-W.margin)/W.bay)+1);
+            art.piers.forEach((pier,k)=>{if(!onFace(pier,W))return;for(let b=Math.max(b0,0);b<=Math.min(b1,W.count);b++){if(W.closed&&b===W.count)continue;const s=W.margin+b*W.bay;spans(f,s-pier.width/2,s+pier.width/2,(a,c)=>{piece(get(`p${k}`),f,a,c,pier.from,pier.to);if(pier.edge)piece(get(`e${k}`),f,a,a+pier.edge_width,pier.from,pier.to);});}});
+            for(let b=Math.max(b0,0);b<Math.min(b1,W.count);b++){
+                const mid=W.margin+(b+.5)*W.bay;
+                art.panels.forEach((panel,k)=>{if(!panel.spots&&onFace(panel,W)&&inBays(panel,b,W))hang(panel,k,b,mid);});
+            }
         }
+        // the panels hung at spots, each where its spot falls along this wall (all of the wall's, as a long panel crosses facets)
+        for(const q of W.spots??[]){const panel=art.panels[q.k];if(q.s+panel.width/2>=v0-(W.bay||0)&&q.s-panel.width/2<=v1+(W.bay||0))hang(panel,q.k,W.count+1+q.j,q.s);}
     }
     const fill=(key,paint,into=scene)=>{const p=paths.get(key);if(p&&p.length&&paint)into.fill(p,paint);};
     // a panel's text, once for each place it stands (each matrix maps the panel's frame onto the face)

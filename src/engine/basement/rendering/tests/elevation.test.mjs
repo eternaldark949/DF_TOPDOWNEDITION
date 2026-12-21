@@ -166,6 +166,25 @@ test('a facade wraps round a curve: a round tower is one wall, its bays laid all
  render.dispose();
 });
 
+test('a facade panel hangs at its spots: on the nearest wall, on both faces of a wall it is midway through',async()=>{
+ const draw=async(spots,camera=[200,400])=>{
+  const world=new physicsSystem(),render=new renderSystem({physics_system:world,camera:new cameraSystem({position:camera,viewport:{width:800,height:800}})});
+  render.registerRenderer('recording',recordingRenderer);await render.setRenderer('recording',{surface:null});render.setStillPictures(false);render.setHeightView({eye:600});
+  // a thin wall along x, 400 long and 10 thick, its middle at (200, 200)
+  world.elements.createEntity({kind:'static',position:[200,200],components:[{name:'w',layers:[{layer:0,height:0,thickness:120,solid:false,sides:'#777',
+   facade:{panels:[{width:60,height:40,at:30,fill:'#123',spots}]},steps:[{shape:'rectangle',x:-200,y:-5,width:400,height:10,fill:'#333'}]}]}]});world.updateState(1/60);
+  render.beginFrame();render.drawLooks();render.endFrame();const packets=render.getFrameSnapshot().passes.flatMap(p=>p.packets).filter(p=>p.material?.fill==='#123');render.dispose();
+  return packets.flatMap(p=>p.geometry.commands.filter(c=>c[0]!=='close').map(c=>[c[1],c[2]]));
+ };
+ // seen from the south, the south face shows: the panel stands over x 80..140 (its spot at x -90 from the middle)
+ const south=await draw([[-90,0]]);assert.ok(south.length>0,'the panel is drawn');
+ const xs=south.map(p=>p[0]);assert.ok(Math.min(...xs)>60&&Math.max(...xs)<160,`centred on its spot: ${Math.min(...xs)}..${Math.max(...xs)}`);
+ assert.ok((await draw([[-90,-4]])).length===0,'a spot nearer the north face hangs there alone, unseen from the south');
+ assert.ok((await draw([[-90,-4]],[200,0])).length>0,'and seen from the north it shows');
+ assert.ok((await draw([[-90,0]],[200,0])).length>0,'midway through the wall it is on the north face too');
+ assert.ok((await draw([[300,0]])).length===0,'a spot past the wall\'s ends hangs on no long face');
+});
+
 test('a facade is checked: it needs sides, and its fields are known',()=>{
  const make=layer=>()=>readLayer({layer:0,thickness:10,steps:[],...layer});
  assert.throws(make({facade:{bays:{width:10}}}),/give it sides/);
@@ -173,6 +192,8 @@ test('a facade is checked: it needs sides, and its fields are known',()=>{
  assert.throws(make({sides:'#777',facade:{panels:[{height:3}]}}),/needs a width/);
  assert.throws(make({sides:'#777',facade:{panels:[{width:3,lit:2}]}}),/lit/);
  assert.throws(make({sides:'#777',facade:{panels:[{width:3,storeys:[.5]}]}}),/storeys/);
+ assert.throws(make({sides:'#777',facade:{panels:[{width:3,spots:[[0]]}]}}),/spots/);
+ assert.throws(make({sides:'#777',facade:{panels:[{width:3,spots:[[0,0]],bays:[0]}]}}),/spots or in bays/);
  assert.equal(make({sides:'#777',facade:{storeys:{height:13},bays:{width:40},panels:[{width:19,fill:'$glass',lit:'$lit'}]}})().facade.bays.width,40);
 });
 

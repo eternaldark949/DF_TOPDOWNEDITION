@@ -466,3 +466,23 @@ test('a map\'s rows line a street with buildings, each turned to face it, picked
     assert.throws(() => rowPlacements({ blocks, rows: [{ block: 'b', side: 'up', objects: [apt] }] }), /side/);
     assert.throws(() => rowPlacements({ blocks, rows: [{ block: 'b', objects: [{ object: 'x', width: 10 }] }] }), /depth/);
 });
+
+test('walls carry the look\'s trim and the map\'s wall panels: a window on both faces, a picture on its own side', () => {
+    const look = { material: '#333', sides: '#555', height: 120, facade: { bands: [{ from: 40, to: 42, fill: '#c9a46a' }] },
+        panels: { glass: { at: 20, height: 80, fill: '#123', bar_spacing: 50 }, picture: { width: 30, height: 20, at: 50, fill: '#a80' } } };
+    const map = { kind: 'interior', size: [400, 300], boundary: false, wall_look: look,
+        walls: [{ x: 0, y: 150, w: 400, h: 10 }], doors: [{ x: 180, y: 150, w: 40, h: 10, orientation: 'H', type: 'sliding' }],
+        wall_panels: [{ x: 20, y: 150, w: 150, h: 10, panels: ['glass'] }, { x: 300, y: 153, w: 40, h: 10, panels: ['picture'] }] };
+    const wallsOf = m => buildMapPackets(m).entries.filter(e => e.section === 'walls').map(e => e.packet), walls = wallsOf(map), facades = walls.map(w => w.components[0].layers[0].facade);
+    assert.equal(walls.length, 2, 'the door cuts the wall in two');
+    assert.deepEqual(facades.map(f => f.bands), [look.facade.bands, look.facade.bands], 'the trim runs along every wall');
+    const [glass] = facades[0].panels;
+    assert.equal(glass.width, 150, 'a window with no width is as long as its opening');
+    assert.equal(glass.bars, 2, 'a mullion about every bar_spacing');
+    assert.deepEqual(glass.spots, [[95 - 89, 0]], 'hung midway through the wall: both its faces');
+    const [picture] = facades[1].panels;
+    assert.equal(picture.width, 30, 'a picture keeps its own width');
+    assert.deepEqual(picture.spots, [[320 - 311, 3]], 'off to the south side of the wall: that face alone');
+    assert.throws(() => buildMapPackets({ ...map, wall_panels: [{ x: 20, y: 150, w: 50, h: 10, panels: ['mirror'] }] }), /mirror: not one of the wall look's panels/);
+    assert.equal(wallsOf({ ...map, wall_look: { material: '#333', height: 120 }, wall_panels: [] })[0].components[0].layers[0].facade, undefined, 'no look, no facade');
+});
