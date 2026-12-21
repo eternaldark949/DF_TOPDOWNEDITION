@@ -433,6 +433,8 @@ test('a map\'s markers draw its triggers of a role on the floor, fitted to each,
     assert.equal(steps[11].width, 60); assert.equal(steps[11].x, -30, 'fitted to the trigger, in its frame'); assert.ok(steps[10].emits, 'the fill shines at night'); assert.ok(steps[0].width > steps[9].width && steps[0].fill.endsWith(', 0.0442)'), 'the outer glow rings widest and faint');
     assert.equal(steps[17].text, 'Exit'); assert.equal(steps[17].baseline, 'top', 'outdoors the label is below');
     assert.equal(built('interior')[0].components[0].layers[1].steps[17].baseline, 'bottom', 'indoors above');
+    assert.ok(markerComponent({ height: 3 }, 100, 60).layers.every(layer => layer.height === 3));
+    assert.ok(markerComponent(true, 100, 60).layers.every(layer => layer.height === 0));
     assert.equal(readMarker(true), MARKER); assert.throws(() => readMarker({ shimmer: 1 }), /Unknown marker field/); assert.throws(() => readMarker({ color: 'blue' }), /color/);
     assert.throws(() => buildMapPackets({ size: [10, 10], markers: { transition: { corner: -1 } } }), /corner/);
     assert.equal(markerComponent({ pulse_low: 1, active_pulse_low: 1 }, 10, 10).layers[1].pulse, undefined, 'pulse_low 1 holds it steady');
@@ -485,4 +487,24 @@ test('walls carry the look\'s trim and the map\'s wall panels: a window on both 
     assert.deepEqual(picture.spots, [[320 - 311, 3]], 'off to the south side of the wall: that face alone');
     assert.throws(() => buildMapPackets({ ...map, wall_panels: [{ x: 20, y: 150, w: 50, h: 10, panels: ['mirror'] }] }), /mirror: not one of the wall look's panels/);
     assert.equal(wallsOf({ ...map, wall_look: { material: '#333', height: 120 }, wall_panels: [] })[0].components[0].layers[0].facade, undefined, 'no look, no facade');
+});
+
+test('wall profiles fit each cut span without moving the collision boxes', () => {
+    const wall = { ...room.walls[0], profile: 'rail' };
+    const rail = { spacing: 80, parts: [
+        { kind: 'strip', width: 4, height: 40, thickness: 2, fill: '#abc' },
+        { kind: 'post', width: 4, height: 0, thickness: 40, fill: '#456' },
+        { kind: 'panel', width: 2, height: 0, thickness: 40, gap: 4, fill: '#def' }
+    ] };
+    const packets = definition => buildMapPackets(definition).entries.filter(e => e.section === 'walls').map(e => e.packet);
+    const definition = { ...room, walls: [wall], wall_profiles: { rail } };
+    const plain = packets(room), drawn = packets(definition);
+    assert.deepEqual(drawn.map(p => p.collision_shape), plain.map(p => p.collision_shape));
+    for (const p of drawn.slice(0, 2)) {
+        const [strip, posts, panels] = p.components[0].layers;
+        assert.equal(strip.steps[0].width, 178);
+        assert.deepEqual(posts.steps.map(s => s.x), [-86, -2, 82]);
+        assert.deepEqual(panels.steps.map(s => s.width), [80, 80]);
+    }
+    assert.throws(() => packets({ ...definition, wall_profiles: {} }), /wall profile/);
 });

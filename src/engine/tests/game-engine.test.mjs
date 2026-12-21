@@ -538,3 +538,37 @@ test('a frame of several steps runs afterPhysics each step and afterSteps once, 
     seen.length = 0; const resume = e.lobby.pause('test'); clock.accumulator = clock.loop_config.STEP_MS * 2.5; clock.runEngine(); resume();
     assert.deepEqual(seen, []);
 });
+
+test('exit colour fades independently of travel and reverses at the current mix', async () => {
+    const { mapLevel } = await import('../lobby/runtime/map-level.mjs');
+    class Entry extends mapLevel {
+        mapDefinition() {
+            return { definition: { map_id: 'entry', size: [300, 300],
+                markers: { exit: { fade_in: .25, fade_out: .4 } },
+                triggers: [{ role: 'exit', x: 50, y: 50, w: 100, h: 60, data: { target: 'street' } }] } };
+        }
+    }
+    const e = runtime();
+    e.registerLevel('entry', Entry);
+    await e.loadLevel('entry');
+    const level = e.active_level, mat = level.getExits()[0].entity;
+    const walker = e.basement.physics.createEntity({ kind: 'character', position: [100, 80] });
+    const check = (inside, seconds, expected) => {
+        e.basement.physics.updateBody(walker, { position: [100, inside ? 80 : 180] });
+        level.followExits({ basement: e.basement }, seconds);
+        const { marker_rest, marker_active } = mat.get('look').values;
+        assert.equal(mat.get('occupied'), inside);
+        assert.equal(marker_rest + marker_active, 1);
+        assert.ok(Math.abs(marker_active - expected) < 1e-8);
+        assert.equal(!!mat.get('marker_full'), expected === 1);
+        assert.equal(!!mat.get('marker_lit'), expected > 0);
+    };
+    check(true, .125, .5);
+    check(false, .1, .25);
+    check(true, .1875, 1);
+    check(false, .4, 0);
+    check(true, .25, 1);
+    check(false, .2, .5);
+    check(false, .2, 0);
+    e.dispose();
+});

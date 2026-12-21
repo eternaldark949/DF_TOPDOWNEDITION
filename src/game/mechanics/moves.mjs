@@ -125,6 +125,7 @@ export function playerMoves({ engine, entity, player = null, moves = 'player:mov
 
     return {
         sneak, sprint, flit, booster, refill, pace,
+        addBooster() { if (state.boosters >= most()) return false; state.boosters++; return true; },
         get sneaking() { return state.sneaking; },
         get sprinting() { return state.sprinting; },
         get attunement() { return state.attunement; },

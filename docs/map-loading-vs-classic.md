@@ -198,3 +198,13 @@ building the looks on the recording backend (no pictures, so every wall's faces 
 11 to 13 ms a frame to about 14 to 17 ms; the whole frame on the Canvas backend (napi canvas) stayed within its noise,
 17 to 21 ms either way. The leaning walls are rebuilt as the camera moves, so their art is too; a painting shorter on
 screen than its `detail` (6 px) is drawn as its plain frame.
+
+### Veranda wall profiles
+The map builder expands each profile after cutting openings. The apartment keeps its three existing
+outer wall bodies, with the rails, posts, panes and lighting as layers of those bodies. The spacing
+calculation runs at map build time. Drawing the additional layers still costs time as the camera moves.
+
+### City entrances
+Classic draws the entrance glow over the ground. In the city the landmark paving has positive
+thickness, so changing the order of flat markers alone left the cafe mat obscured. The marker's
+height now clears that paving. It uses the same three layers and existing trigger body.

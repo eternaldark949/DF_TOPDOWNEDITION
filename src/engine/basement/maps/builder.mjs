@@ -118,6 +118,36 @@ function floorPoints(step, i) {
     throw new TypeError(`Map floor ${i} is a rectangle, circle, ellipse, polygon, curve, line, capsule, text or group`);
 }
 export const MAP_KINDS = Object.freeze(['interior', 'exterior']);
+// Build a profile along each remaining span after the door cuts. Only the drawing changes.
+function wallLayers(rect, profile) {
+    const vertical = rect.h > rect.w, length = Math.max(rect.w, rect.h), inset = Math.min(rect.w, rect.h) / 2;
+    if (!Array.isArray(profile?.parts) || !(finite(profile.spacing, 'wall spacing') > 0)) throw new TypeError('Invalid wall profile');
+    const span = length - 2 * inset, count = Math.max(1, Math.round(span / profile.spacing)), pitch = span / count;
+    const layers = [];
+    for (const part of profile.parts) {
+        const { width, height, thickness, fill, sides = fill, cover = false, offset = 0, emits } = part;
+        const steps = [];
+        const across = (rect.reverse ? -offset : offset) - width / 2;
+        const add = (start, size) => {
+            if (size <= 0) return;
+            const along = start - length / 2;
+            const step = { shape: 'rectangle', x: vertical ? across : along, y: vertical ? along : across,
+                width: vertical ? width : size, height: vertical ? size : width, fill };
+            if (emits) step.emits = { ...emits, color: fill };
+            steps.push(step);
+        };
+        if (part.kind === 'post') {
+            for (let i = rect.skip_start ? 1 : 0; i <= count; i++) add(inset + pitch * i - width / 2, width);
+        } else if (part.kind === 'panel') {
+            const gap = part.gap ?? 0;
+            for (let i = 0; i < count; i++) add(inset + pitch * i + gap / 2, pitch - gap);
+        } else if (part.kind === 'strip') add(0, length);
+        else throw new TypeError('Unknown wall profile part');
+        if (steps.length) layers.push({ layer: layers.length, height, thickness, cover, solid: false, sides, steps });
+    }
+    return layers;
+}
+
 /** Without a template, each section uses one of the engine's own entity types. */
 export const DEFAULT_KINDS = Object.freeze({ wall: { kind: 'static' }, prop: { kind: 'prop', physics_type: 'static' }, light: { kind: 'decoration' },
     trigger: { kind: 'trigger', ghost: true }, floor: { kind: 'decoration' }, room: { kind: 'trigger', ghost: true, collision_mask: 0 }, door: { kind: 'prop', physics_type: 'kinematic' }, cloth: { kind: 'decoration' } });
@@ -195,7 +225,10 @@ export function buildMapPackets(definition, { templates = {}, decorate = null, p
     [...walls, ...ring].forEach((r, i) => {
         const packet = { ...kind_of('wall'), ...box(r.x, r.y, r.w, r.h), data: { role: 'wall', authored_id: `wall_${i}` } };
         const material = r.material ?? wall_look?.material;
-        if (material) {
+        if (r.profile !== undefined) {
+            packet.components = [{ name: 'wall', layers: wallLayers(r, definition.wall_profiles?.[r.profile]) }];
+            packet.data.look = { layer: wall_look?.layer ?? 0 };
+        } else if (material) {
             const sides = r.sides ?? wall_look?.sides ?? material, height = r.height ?? wall_look?.height ?? 0;
             const facade = i < walls.length ? wallFacade(r, wall_look, wall_panels) : wall_look?.facade ?? null;
             packet.components = [{ name: 'wall', layers: [{ layer: 0, height: 0, thickness: finite(height, 'wall height'), solid: false, sides: { material: sides }, ...(facade ? { facade } : {}), steps: [{ shape: 'rectangle', x: -r.w / 2, y: -r.h / 2, width: r.w, height: r.h, material }] }] }];
@@ -240,7 +273,14 @@ export function buildMapPackets(definition, { templates = {}, decorate = null, p
     (definition.triggers ?? []).forEach((r, i) => {
         const role = r.role ?? 'trigger', packet = { ...kind_of('trigger', r.template), ...box(r.x, r.y, r.w, r.h), data: { role, ...(r.authored_id ? { authored_id: r.authored_id } : {}), ...r.data } };
         const marker = markers[role];
-        if (marker && !r.data?.quiet) { packet.components = [markerComponent(marker, r.w, r.h, { label: r.data?.label ?? null, side: kind === 'interior' ? 'above' : 'below' })]; packet.data.look = { layer: marker.layer }; }
+        if (marker && !r.data?.quiet) {
+            packet.components = [markerComponent(marker, r.w, r.h, { label: r.data?.label ?? null, side: kind === 'interior' ? 'above' : 'below' })];
+            packet.data.look = { layer: marker.layer };
+            if (marker.fade_in || marker.fade_out) {
+                packet.data.marker_fade = { enter: marker.fade_in, leave: marker.fade_out };
+                packet.data.look.values = { marker_rest: 1, marker_active: 0 };
+            }
+        }
         push('triggers', i, r, packet);
     });
 

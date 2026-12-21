@@ -2,6 +2,12 @@
  "library_id": "combat",
  "description": "How fighting marks the world (classic's combat-fx.js and DecalSystem, reference/classic/engine/combat-fx.js and world/particles-decals.js): blood by kind, and the holes rounds leave. Colours are \"r, g, b\". Read by src/game/mechanics/marks.mjs; the hazards (classic's boss-hazards.js and GAME_DB.enemies.hazards) by src/game/mechanics/hazards.mjs.",
  "resources": {
+  "door_strike": {"kind": "door_strike", "cap": 3000, "impulse": 3.6, "noise": 220, "wood": "sounds:door_thud", "glass": "sounds:door_tink"},
+  "drops": {"kind": "combat_drops", "exclude": ["enemies:lilitu_mirror"], "reach": 35, "magnet": "augments:scrap_magnet_fitted", "items": [
+   {"id": "pp", "below": 0.4, "amount": 20, "steps": [{"shape": "circle", "x": 0, "y": 0, "radius": 5, "fill": "#ffd700", "emits": {"strength": 0.8, "reach": 12, "color": "#ffd700"}}]},
+   {"id": "items:scrap", "below": 0.7, "min": 2, "max": 3, "steps": [{"shape": "rectangle", "x": -6, "y": -6, "width": 12, "height": 12, "fill": "#aaa", "stroke": "#555", "line_width": 1}]},
+   {"id": "stim", "below": 0.9, "steps": [{"shape": "rectangle", "x": -4, "y": -4, "width": 8, "height": 8, "fill": "#00ff00", "emits": {"strength": 0.8, "reach": 12, "color": "#00ff00"}}, {"shape": "rectangle", "x": -1, "y": -3, "width": 2, "height": 6, "fill": "#fff"}, {"shape": "rectangle", "x": -3, "y": -1, "width": 6, "height": 2, "fill": "#fff"}]}
+  ]},
   "impact_feedback": {"kind": "impact_feedback", "amplitude": 11, "min_seconds": 0.07, "max_seconds": 0.24, "recoil": 0.28, "surface": 0.34, "nearby_hit": 0.52, "burst": 0.78, "damage_for_full_hit": 35, "reach": 320, "burst_reach": 600},
   "marks": {
    "kind": "combat_marks",

@@ -1601,6 +1601,9 @@
          "on_click": {"open": "colour_grade"}
         },
         {
+         "id": "stealth_grey", "type": "toggle", "text": "Stealth Grey", "class": "set-row", "value": "{options.stealth_grey}"
+        },
+        {
          "id": "film_grain",
          "type": "toggle",
          "text": "Film Grain",

@@ -1,3 +1,4 @@
+import { doorStrikes, stealthGrey, combatDrops } from '../../src/game/mechanics/combat-effects.mjs';
 import { colourGrade } from './grade.mjs';
 import { rideService } from '../../src/game/mechanics/rides.mjs';
 import { waveEncounter, readGauntlet } from '../../src/game/mechanics/waves.mjs';
@@ -245,7 +246,10 @@ export async function bootPreview({ libraries, hud }) {
     ui.provide('place', () => place).provide('clock', () => engine.time.text()).provide('weather', () => titled(engine.weather.state));
     ui.setValue('loot', { prompt: '', notice: '' });
     const grain = filmGrainOf(registry);   // the game's film grain, on by default as classic's was; the settings switch it
-    ui.setValue('options', { sound: true, music_volume: .7, footsteps: true, crowds: 'low', time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 'auto', picture_cache: pictureCache, dev_bar: true, film_grain: !!grain, finisher: 'full', sound_rings: 'mirage' });
+    const greyKey = 'dfab.preview.stealth_grey';
+    let grey = true;
+    try { grey = storage.read(greyKey) !== 'off'; } catch { /* storage unavailable */ }
+    ui.setValue('options', { stealth_grey: grey, sound: true, music_volume: .7, footsteps: true, crowds: 'low', time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 'auto', picture_cache: pictureCache, dev_bar: true, film_grain: !!grain, finisher: 'full', sound_rings: 'mirage' });
     engine.registerSystem('colour_grade', colourGrade({ ui, render, storage, registry, time: engine.time,
         screen: screens.find(s => s.name === 'colour_grade') }));
     const updateProfiler = previewProfiler(engine);
@@ -358,6 +362,7 @@ export async function bootPreview({ libraries, hud }) {
     person.entity.set('team', 'player'); person.entity.set('blood', 'wine');   // (Stella's own: deep wine)
     combatMarks({ engine, bleeder: () => person.entity });   // (hurt, she and every humanoid in view leave a trail of their blood)
     // Boss hazards (hazards.mjs): J lays the next one round her, to try them; their smoke hides her from the enemies.
+    engine.registerSystem('door_strikes', doorStrikes({ physics, audio: engine.audio, noise: sound, profile: registry.getResource('combat:door_strike') }));
     const hazards = hazardField({ engine });
     engine.registerSystem('impact_feedback', {
         attach(context) {
@@ -427,6 +432,10 @@ export async function bootPreview({ libraries, hud }) {
     // her Resonance (resonance.mjs): kills pay it, Dr. Yin's tuning screen settles it, its ranks are status effects on her
     globalThis.previewResonance = resonance({ engine, entity: person.entity, player, moves, notify: words => loot.notify(words) });
     // Golden Retribution's haymakers and slams (knuckles.mjs), and executions from behind (executions.mjs): F does both.
+    engine.registerSystem('combat_drops', combatDrops({ physics, forces: foes.forces, player, walker: person.entity, moves,
+        notify: words => loot.notify(words), profile: registry.getResource('combat:drops') }));
+    engine.registerSystem('stealth_grey', stealthGrey({ render, visibility: () => seen.visibility,
+        enabled: () => ui.getValue('options.stealth_grey'), inScene: () => story.holdsControls }));
     const takedowns = previewTakedowns(engine, { entity: person.entity, forces: foes.forces, weapons, noise: (at, radius) => sound.emit(at, radius), notify: words => loot.notify(words) });
     globalThis.previewTakedowns = takedowns;
     // The finisher (finisher.mjs): a boss's death or a stylish kill of hers slows time while the camera goes to the body, then to her.
@@ -485,6 +494,9 @@ export async function bootPreview({ libraries, hud }) {
         if (path === 'options.time_speed') engine.time.setSpeed(value);
         if (path === 'options.sound') engine.audio.setLevel('master', value ? 1 : 0);
         if (path === 'options.music_volume') engine.audio.setLevel('music', value);
+        if (path === 'options.stealth_grey') {
+            try { storage.write(greyKey, value ? 'on' : 'off'); } catch { /* keep the live choice */ }
+        }
         if (path === 'options.film_grain') ui.setGrain(value ? grain : null);
         if (path === 'options.weather' && engine.weather.state !== value) engine.weather.set(value, 'normal');
         if (path === 'options.zoom' && ZOOMS[zoom] !== value) setZoom(ZOOMS.indexOf(value));
