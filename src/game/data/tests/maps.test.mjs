@@ -86,7 +86,9 @@ test('the apartment hangs every classic window on its full-height walls, with it
     assert.ok(layers.every(l => l.facade?.bands?.length), 'trim along every full-height wall');
     const panels = layers.flatMap(l => l.facade.panels ?? []);
     assert.ok(panels.filter(q => q.lit === 1).length >= windows.length * 2, 'every window\'s glass, lit at night');
-    assert.equal(panels.filter(q => q.steps).length, 4, 'four paintings, each on one wall');
+    const paintings = panels.filter(q => q.steps);
+    assert.equal(paintings.length, 4, 'four paintings, each on one wall');
+    assert.ok(paintings.every(q => q.lit === 1 && q.lit_steps?.length > q.steps.length), 'each under its own lamp, lit at night');
     map.destroy();
 });
 
