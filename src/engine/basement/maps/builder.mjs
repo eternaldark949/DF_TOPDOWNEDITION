@@ -242,7 +242,14 @@ export function buildMapPackets(definition, { templates = {}, decorate = null, p
     (definition.triggers ?? []).forEach((r, i) => {
         const role = r.role ?? 'trigger', packet = { ...kind_of('trigger', r.template), ...box(r.x, r.y, r.w, r.h), data: { role, ...(r.authored_id ? { authored_id: r.authored_id } : {}), ...r.data } };
         const marker = markers[role];
-        if (marker && !r.data?.quiet) { packet.components = [markerComponent(marker, r.w, r.h, { label: r.data?.label ?? null, side: kind === 'interior' ? 'above' : 'below' })]; packet.data.look = { layer: marker.layer }; }
+        if (marker && !r.data?.quiet) {
+            packet.components = [markerComponent(marker, r.w, r.h, { label: r.data?.label ?? null, side: kind === 'interior' ? 'above' : 'below' })];
+            packet.data.look = { layer: marker.layer };
+            if (marker.fade_in || marker.fade_out) {
+                packet.data.marker_fade = { enter: marker.fade_in, leave: marker.fade_out };
+                packet.data.look.values = { marker_rest: 1, marker_active: 0 };
+            }
+        }
         push('triggers', i, r, packet);
     });
 

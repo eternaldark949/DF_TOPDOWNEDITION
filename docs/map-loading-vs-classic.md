@@ -188,3 +188,8 @@ per frame (median of nine batches of 1,000 frames). This excludes sorting, shado
 The map builder expands each profile after cutting openings. The apartment keeps its three existing
 outer wall bodies, with the rails, posts, panes and lighting as layers of those bodies. The spacing
 calculation runs at map build time. Drawing the additional layers still costs time as the camera moves.
+
+### City entrances
+Classic draws the entrance glow over the ground. In the city the landmark paving has positive
+thickness, so changing the order of flat markers alone left the cafe mat obscured. The marker's
+height now clears that paving. It uses the same three layers and existing trigger body.

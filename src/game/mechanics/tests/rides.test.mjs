@@ -80,7 +80,7 @@ test('a complete Silver Queen ride arrives without skipping', async () => {
     }
     assert.equal(drive.driving, false);
     assert.equal(player.money, 15);
-    assert.deepEqual(player.entity.position, [818.75, 2405.25]);
+    assert.deepEqual(player.entity.position, [867.5, 2495]);
 });
 
 test('the long trip to the Scrapyard crosses the city under traffic control', async () => {

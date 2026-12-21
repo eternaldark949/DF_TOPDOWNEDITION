@@ -113,7 +113,7 @@ export class mapLevel extends gameLevel {
         return { focus: focus ? [focus[0], focus[1]] : null, view: b ? [b.left, b.top, b.right, b.bottom] : null };
     }
     // Every step: what follows the walk itself (an exit stepped into, a footstep heard).
-    afterPhysics(context, seconds) { this.followExits(context); this.followSound(context); }
+    afterPhysics(context, seconds) { this.followExits(context, seconds); this.followSound(context); }
     // Once a frame, however many steps it took: the weather, the view and the clock followed, the map streamed round
     // its focuses, the light grid's movers placed and its regions baked, the streets filled. Each budget is a frame's.
     afterSteps(context, steps) {
@@ -309,10 +309,23 @@ export class mapLevel extends gameLevel {
      */
     exitFocuses(context) { return context.basement.physics.elements.getEntities({ kind: 'character' }).filter(e => e.active !== false && !e.destroyed); }
     /** Sets each exit's `occupied` property (only when it changes): true while one of exitFocuses stands in it. */
-    followExits(context) {
+    followExits(context, seconds = 0) {
         const exits = this.getExits(); if (!exits.length) return;
         const on = new Set(); for (const body of this.exitFocuses(context)) { const exit = this.exitAt(body, exits); if (exit) on.add(exit.entity); }
-        for (const { entity } of exits) { const now = on.has(entity); if (!!entity.get('occupied') !== now) entity.set('occupied', now); }
+        for (const { entity } of exits) {
+            const now = on.has(entity);
+            if (!!entity.get('occupied') !== now) entity.set('occupied', now);
+            const fade = entity.get('marker_fade');
+            if (!fade) continue;
+            const look = entity.get('look'), current = look.values.marker_active;
+            const target = now ? 1 : 0, duration = now ? fade.enter : fade.leave;
+            if (current === target) continue;
+            const distance = duration ? seconds / duration : 1;
+            const next = Math.abs(target - current) <= distance + 1e-9 ? target : current + (now ? distance : -distance);
+            entity.set('look', { ...look, values: { ...look.values, marker_rest: 1 - next, marker_active: next } });
+            if ((current === 1) !== (next === 1)) entity.set('marker_full', next === 1);
+            if ((current > 0) !== (next > 0)) entity.set('marker_lit', next > 0);
+        }
     }
     /** Every exit: `{entity, target, label, auto, arrive, bounds}`. `arrive` (the trigger's `data.arrive`, `[x, y]` or
      * `[x, y, angle]`) is where on the target map someone taking it arrives, for an exit with no way back there. */

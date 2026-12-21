@@ -433,6 +433,8 @@ test('a map\'s markers draw its triggers of a role on the floor, fitted to each,
     assert.equal(steps[11].width, 60); assert.equal(steps[11].x, -30, 'fitted to the trigger, in its frame'); assert.ok(steps[10].emits, 'the fill shines at night'); assert.ok(steps[0].width > steps[9].width && steps[0].fill.endsWith(', 0.0442)'), 'the outer glow rings widest and faint');
     assert.equal(steps[17].text, 'Exit'); assert.equal(steps[17].baseline, 'top', 'outdoors the label is below');
     assert.equal(built('interior')[0].components[0].layers[1].steps[17].baseline, 'bottom', 'indoors above');
+    assert.ok(markerComponent({ height: 3 }, 100, 60).layers.every(layer => layer.height === 3));
+    assert.ok(markerComponent(true, 100, 60).layers.every(layer => layer.height === 0));
     assert.equal(readMarker(true), MARKER); assert.throws(() => readMarker({ shimmer: 1 }), /Unknown marker field/); assert.throws(() => readMarker({ color: 'blue' }), /color/);
     assert.throws(() => buildMapPackets({ size: [10, 10], markers: { transition: { corner: -1 } } }), /corner/);
     assert.equal(markerComponent({ pulse_low: 1, active_pulse_low: 1 }, 10, 10).layers[1].pulse, undefined, 'pulse_low 1 holds it steady');

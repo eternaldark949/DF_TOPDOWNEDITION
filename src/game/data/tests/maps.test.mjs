@@ -173,3 +173,25 @@ test('every door shows: each hinged or sliding door has the classic\'s colour, a
         for (const leaf of [...built.entities('door'), ...built.entities('door_panel')]) assert.ok(leaf.components?.length, `${m.library_id}'s ${leaf.data.authored_id} has its look`);
     }
 });
+
+test('city entrance pads clear their landmarks and line up with the ride stops', () => {
+    const p = world(), city = mapDefinition(p.elements.asset_library, 'sdc:map');
+    const stops = p.elements.asset_library.getResource('rides:zib').stops;
+    const doors = city.triggers.filter(t => t.role === 'transition');
+    assert.equal(doors.length, 7);
+    assert.ok(city.markers.transition.height > 1.6, 'the marker clears the raised paving');
+    for (const door of doors) {
+        const id = door.authored_id;
+        const name = id.replace(/_door$/, '');
+        const building = city.placements.find(o => o.object === 'landmarks:' + name);
+        createObject(p.elements, building.object, building.at);
+        assert.deepEqual([door.w, door.h], [100, 60], id);
+        const x = door.x + door.w / 2, y = door.y + door.h / 2;
+        const stop = stops.find(s => s.id === id);
+        assert.deepEqual(stop.at, [x, door.y + door.h + 55], id);
+        for (let dy = 0; dy <= stop.at[1] - y; dy += 5) {
+            assert.equal(p.overlapShape({ collision_shape: { shape_type: 'circle', radius: 20 },
+                position: [x, y + dy] }).length, 0, id + ' has a walkable path from the cab');
+        }
+    }
+});
