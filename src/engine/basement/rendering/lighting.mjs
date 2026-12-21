@@ -147,6 +147,7 @@ export function entityLights(body,{pose=null,view=null,clock=null}={}){
             if(live.color){const was=out.color;out.color=live.color;if(out.glow_stops)out.glow_stops=out.glow_stops.map(([o,col])=>[o,col===was?live.color:col]);}}
         // (what casts its shadow, for renderSystem.setLightShadows: its `shadows` and where it stands on the ground, before any lean)
         if(shadows!==undefined&&shadows!==null){out.shadows=shadows;out.origin=ground;out.at_height=height;}
+        out.base=ground;   // (where it stands on the ground, before any lean: which walls' faces turn toward it, for a night's wall_light)
         // (a "$name" colour, strength, glow or reach is read from its look: a muzzle flash's light as big as its gun's flash)
         for(const k of ['color','intensity','glow','radius'])if(out[k]!==undefined)out[k]=read(out[k]);
         // (a glow stop's colour may be a "$name" look value too, and a third number its alpha: [offset, colour, alpha])
@@ -181,7 +182,7 @@ export function entityLights(body,{pose=null,view=null,clock=null}={}){
  *           nearer cover hides a farther shine as the scene does (renderSystem.nightOver() gives them after
  *           drawLooks). createLightLayerParts takes it too.
  */
-export function createLightLayer({bounds,tint,areas=[],lights=[],cuts=[],over=[]},{scene=new artScene()}={}){
+export function createLightLayer({bounds,tint,areas=[],lights=[],cuts=[],over=[],wall_light=0},{scene=new artScene()}={}){
     const {left,top,right,bottom}=bounds??{};for(const v of [left,top,right,bottom])finite(v,'bounds');
     if(typeof tint!=='string'||!tint)throw new TypeError('The light layer needs a tint colour');
     scene.fill(rect(left,top,right-left,bottom-top),tint);
@@ -189,7 +190,7 @@ export function createLightLayer({bounds,tint,areas=[],lights=[],cuts=[],over=[]
     const shapes=lights.map(validLight);
     lights.forEach((l,i)=>cut(scene,l,shapes[i]));
     lights.forEach((l,i)=>glow(scene,l,shapes[i]));
-    return [...scene.finish(),...extraCuts(cuts),...nightOver(over,tint,lights.map((l,i)=>[l,shapes[i],reach(l,shapes[i])]))];
+    return [...scene.finish(),...extraCuts(cuts),...nightOver(over,tint,lights.map((l,i)=>[l,shapes[i],reach(l,shapes[i])]),wall_light)];
 }
 /**
  * The same layer, split so what holds still between frames is painted once. Lights marked `still: true`
@@ -214,7 +215,7 @@ export function createLightLayer({bounds,tint,areas=[],lights=[],cuts=[],over=[]
  * tile, the areas over it and every still light that reaches it; a light's `polygon` is known by its array, so give a new array when the shadow changes.
  * `key` prefixes the pictures' keys.
  */
-export function createLightLayerParts({extent,tint,areas=[],lights=[],grids=[],cuts:more=[],over=[],key='light',tile_size=null,view=null,ahead=0,waiting=[],phase=null}){
+export function createLightLayerParts({extent,tint,areas=[],lights=[],grids=[],cuts:more=[],over=[],key='light',tile_size=null,view=null,ahead=0,waiting=[],wall_light=0,phase=null}){
     const {left,top,right,bottom}=extent??{};for(const v of [left,top,right,bottom])finite(v,'extent');
     if(typeof tint!=='string'||!tint)throw new TypeError('The light layer needs a tint colour');
     const all=lights.map(l=>{const shape=validLight(l);return [l,shape,reach(l,shape),l.still?digests(l):null];});
@@ -252,7 +253,7 @@ export function createLightLayerParts({extent,tint,areas=[],lights=[],grids=[],c
     }
     const plain=new artScene();plain.fill(rect(left,top,right-left,bottom-top),tint);
     phase?.('rendering.level.surface_lights');
-    const surfaces=nightOver(over,tint,all);
+    const surfaces=nightOver(over,tint,all,wall_light);
     phase?.('rendering.level.layer');
     return [...plain.finish(),...darks,...cutStamps,...cuts.finish(),...extraCuts(more),...glows,...colourStamps,...colour.finish(),...surfaces,...aloft.finish(),...ready];
 }
@@ -373,13 +374,14 @@ const extraCuts=list=>list.map(p=>({...p,blend:'destination-out'}));
 // What stands over the light, in the order it is drawn: a cover lays the plain dark back (the layer cleared
 // there, then the dark alone), a shine is cut out of it, and a veil (a low part over glowing ground: a car on a lit
 // stop bar) lays the dark back only where it covers a shine drawn before it (see renderSystem.nightOver).
-const nightOver=(list,tint,lights)=>{
+const nightOver=(list,tint,lights,wall_light=0)=>{
     const shines=[];
     const elevated=lights.filter(([light])=>light.height>0&&light.over!==true);
-    return list.flatMap(({packet:p,over,height})=>{
+    const lamps=wall_light>0?lights.filter(([light,shape])=>light.over!==true&&light.ground===undefined&&shape==='point'):[],faced=[];
+    const out=list.flatMap(({packet:p,over,height,faces})=>{
         // (one depth for all: the frame sorts a pass by depth, and these keep the order they come in)
         if(over==='shine'){shines.push(p);return [{...p,blend:'destination-out',layer:0,depth:0}];}
-        if(over==='cover')return [{...p,blend:'destination-out',layer:0,depth:0},{...p,material:{...p.material,fill:tint,stroke:null},blend:'normal',layer:0,depth:0},...surfaceLights(p,height,elevated)];
+        if(over==='cover'){if(faces&&lamps.length)faced.push(...faces);return [{...p,blend:'destination-out',layer:0,depth:0},{...p,material:{...p.material,fill:tint,stroke:null},blend:'normal',layer:0,depth:0},...surfaceLights(p,height,elevated)];}
         if(over==='veil'){
             const box=packetBox(p);if(!box)return [];
             // each shine under it painted again in the dark, inside the veil's outline
@@ -388,7 +390,44 @@ const nightOver=(list,tint,lights)=>{
         }
         throw new TypeError('A light layer `over` entry is {packet, over: "cover" | "shine" | "veil"}');
     });
+    // (the lamps on the faces come after every cover, all of a lamp's faces in one clip: a few packets a lamp, not one a face)
+    return lamps.length?[...out,...faceLights(faced,lamps,wall_light)]:out;
 };
+/**
+ * A night's `wall_light` (0..1): the cover laid the dark back over a walled part, and each lamp (a point light) puts
+ * that share of its light back on the faces turned toward it, within its reach, each clipped to its face. Its light is
+ * centred where the lamp leans to (its own height), so a lamp on the floor lights the foot of a wall and fades up it, and
+ * a lamp at head height lights the wall round that height and further along. Whether a face is turned toward a lamp is
+ * asked on the ground (`base`: where the lamp stands before it leans), and a face turned half away takes half as much,
+ * so a lamp lights its own side of a wall and not the room behind it. Its shadow outline is not used: a leaning face
+ * stands past the wall's line, where the lamp's outline on the floor ends.
+ */
+function faceLights(faces,lamps,share){
+    if(!faces.length||!lamps.length)return [];
+    const out=[],boxes=faces.map(({quad})=>{const xs=quad.map(q=>q[0]),ys=quad.map(q=>q[1]);return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];});
+    for(const [l,shape,r] of lamps){
+        const [px,py]=l.base??l.position,R=l.radius??0,steps=new Map();
+        faces.forEach((face,i)=>{
+            const box=boxes[i];if(!(r[0]<box[2]&&r[2]>box[0]&&r[1]<box[3]&&r[3]>box[1]))return;
+            const [ax,ay]=face.from,[bx,by]=face.to,[nx,ny]=face.normal,ex=bx-ax,ey=by-ay,L2=ex*ex+ey*ey;if(!(L2>0))return;
+            const t=Math.max(0,Math.min(1,((px-ax)*ex+(py-ay)*ey)/L2)),dx=px-(ax+ex*t),dy=py-(ay+ey*t),d=Math.hypot(dx,dy);
+            // turned toward it (the lamp on its outward side) and within its reach; how squarely, in halves
+            const facing=d>1e-6?(dx*nx+dy*ny)/d:0;if(facing<=.05||d>=R)return;
+            const q=facing>.5?1:.5;let path=steps.get(q);if(!path)steps.set(q,path=[]);
+            face.quad.forEach(([x,y],j)=>path.push([j?'line':'move',x,y]));path.push(['close']);
+        });
+        // the faces themselves filled with the lamp's own falloff (no clip: a fill as big as the faces, not the lamp's whole reach),
+        // and its colour too where it is strong enough to see (a faint glow costs a fill and shows nothing on a wall)
+        const [x,y]=l.position,cutStops=(l.cut??LIGHT_CUT).map(([o,a])=>[o,white(a)]),glowStops=l.glow_stops??[[0,l.color],[1,'rgba(0,0,0,0)']];
+        for(const [q,path] of steps){
+            const k=share*q,strength=Math.min(1,l.intensity??1)*k,colour=Math.min(1,l.glow??0)*k;
+            out.push(...paintFaces(path,radial([x,y],l.inner_radius??0,[x,y],R,cutStops),'destination-out',strength));
+            if(colour>=.03&&l.color)out.push(...paintFaces(path,radial([x,y],0,[x,y],R,glowStops),'add',colour));
+        }
+    }
+    return out;
+}
+const paintFaces=(path,paint,blend,opacity)=>{const scene=new artScene();scene.enter({},{blend,opacity});scene.fill(path,paint);scene.leave();return scene.finish().map(p=>({...p,layer:0,depth:0}));};
 // The cover removes ground lighting. Put back only the lights above that surface, clipped to its silhouette.
 function surfaceLights(packet,height,lights){
     if(height===undefined||!lights.length)return [];
