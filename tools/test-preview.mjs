@@ -274,8 +274,10 @@ test('the preview boots, loads every map and travels between the apartment and t
         // Consuming the tea rebuilds the shelf. Wait for its new grip before measuring.
         const handle = page.locator(`[data-ui="pause.inventory"] [data-ui-item="${first}.pill_node"]`);
         await handle.waitFor({ state: 'visible' });
-        const grip = await handle.boundingBox();
-        const below = await page.locator(`[data-ui="pause.inventory"] [data-ui-item="${second}"]`).boundingBox();
+        // (a box is null until the rebuilt row has laid out: ask again until both are there)
+        const boxOf = async locator => { for (let i = 0; i < 40; i++) { const box = await locator.boundingBox(); if (box) return box; await page.waitForTimeout(50); } return locator.boundingBox(); };
+        const grip = await boxOf(handle);
+        const below = await boxOf(page.locator(`[data-ui="pause.inventory"] [data-ui-item="${second}"]`));
         const gx = grip.x + grip.width / 2, gy = grip.y + grip.height / 2;
         await page.mouse.move(gx, gy); await page.mouse.down();
         await page.mouse.move(gx, gy + 12, { steps: 3 }); await page.mouse.move(gx, below.y + below.height * 0.8, { steps: 10 }); await page.mouse.up();
@@ -526,6 +528,30 @@ test('a gun carried at the ready swings with her steps while she walks, and hold
 
 // Outside fullscreen a phone browser's bars cover the screen's foot: the game's box is shorter than the window. Every menu
 // must fit that box, in portrait and on its side, with its way out on screen and taking the tap.
+test('a ganger shot dead by a round (its death inside the hit) falls with its gun let go and laid beside it, nothing thrown', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { gameEngine } = await import('../src/engine/game-engine.mjs');
+    const { createEngineRegistry } = await import('../src/engine/directory/index.mjs');
+    const { gameLevel } = await import('../src/engine/lobby/runtime/game-level.mjs');
+    const { previewEnemies } = await import('./preview/enemies.mjs');
+    const lib = name => JSON.parse(readFileSync(join(root, 'src/game/data/libraries', name + '.json'), 'utf8'));
+    const registry = createEngineRegistry({ libraries: ['enemies', 'weapons', 'sounds', 'time', 'combat', 'wardrobe'].map(lib) });
+    const engine = new gameEngine({ asset_library: registry, time: registry.getResource('time:city_clock'), schedule_frame: null, ui: false });
+    engine.registerLevel('arena', class extends gameLevel {}); await engine.loadLevel('arena'); engine.start();
+    const her = engine.createEntity({ template: 'engine:character', position: [200, 0], data: { team: 'player', health: 1e6, max_health: 1e6 } }, { lifetime: 'session' });
+    const { forces } = previewEnemies(engine, registry, { target: () => her });
+    const ganger = forces.spawn('enemies:ganger', [0, 0], { rotation: 0 });
+    const run = seconds => { for (let i = 0; i < Math.round(seconds * 60); i++) engine.updateState(); };
+    run(3);   // (it has seen her: its gun is drawn, in its hand)
+    // (a round's hit is dealt while the physics hands out its events: the gun's letting go waits for the step to commit)
+    engine.createEntity({ template: ganger.gun.projectile, position: [ganger.entity.position[0] + 40, ganger.entity.position[1]], elevation: 30, rotation: Math.PI, owner_id: her.entity_id, direction: [-1, 0], data: { damage: 5000, team: 'player' } });
+    run(2);
+    assert.equal(ganger.brain.state, 'dead', 'the round killed it');
+    const guns = engine.basement.elements.getEntities().filter(e => e.template_id === ganger.weapon && !e.destroyed);
+    assert.ok(guns.length && guns.every(g => !engine.basement.physics.getAttachmentState(g) && Math.hypot(g.position[0] - ganger.entity.position[0], g.position[1] - ganger.entity.position[1]) < 40), 'its gun is let go and lies beside it');
+    engine.dispose();
+});
+
 test('every menu fits the visible box on a phone with its browser bars showing', { skip: !chromium && 'Playwright is not installed', timeout: 240000 }, async () => {
     const dir = mkdtempSync(join(tmpdir(), 'preview-')), out = join(dir, 'preview.html');
     execFileSync(process.execPath, [join(root, 'tools/build-preview.mjs'), '--check', '--out', out]);
