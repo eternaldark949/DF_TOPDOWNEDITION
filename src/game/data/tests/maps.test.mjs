@@ -70,13 +70,20 @@ test('the apartment draws from its files: floors textured and anchored to the ma
     render.dispose();
 });
 
-test('the apartment hangs every classic window on its walls, with its paintings and its trim', () => {
+test('the apartment hangs every classic window on its full-height walls, with its paintings and its trim', () => {
     const p = world(), definition = mapDefinition(p.elements.asset_library, 'apt_949:map'), map = build(p, 'apt_949:map');
-    const windows = classic.rooms.apt_949.windows, hung = definition.wall_panels;
+    // The two classic windows at y=0 shared the outer edge now occupied by the glass railing.
+    const windows = classic.rooms.apt_949.windows.filter(w => w.y !== 0), hung = definition.wall_panels;
+    assert.equal(windows.length, 8);
+    assert.equal(hung.filter(h => h.panels.includes('window_glass')).length, windows.length);
     for (const w of windows) assert.ok(hung.some(h => h.x === w.x && h.y === w.y && h.w === w.w && h.h === w.h && h.panels.includes('window_glass')), `the window at ${w.x}, ${w.y}`);
     assert.equal(definition.windows, undefined, 'the classic list is the wall panels now, not kept twice');
-    const layers = map.entities('wall').map(e => e.components[0].layers[0]);
-    assert.ok(layers.every(l => l.facade?.bands?.length), 'trim along every wall');
+    const walls = map.entities('wall').map(e => e.components[0].layers);
+    const rails = walls.filter(parts => parts.length > 1);
+    assert.equal(rails.length, 3, 'only the three veranda edges use railing profiles');
+    assert.ok(rails.every(parts => parts.every(l => !l.facade)), 'no plaster trim on the glass rails');
+    const layers = walls.filter(parts => parts.length === 1).map(parts => parts[0]);
+    assert.ok(layers.every(l => l.facade?.bands?.length), 'trim along every full-height wall');
     const panels = layers.flatMap(l => l.facade.panels ?? []);
     assert.ok(panels.filter(q => q.lit === 1).length >= windows.length * 2, 'every window\'s glass, lit at night');
     assert.equal(panels.filter(q => q.steps).length, 4, 'four paintings, each on one wall');

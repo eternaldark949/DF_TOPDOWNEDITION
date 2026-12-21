@@ -190,8 +190,8 @@ Classic drew its indoor windows (`IndoorWindow` in `reference/classic/world/room
 with a cone of daylight thrown into the room. Here a map's walls carry a facade like a city building's: `wall_look.facade`
 lays trim along every wall, and `wall_panels` hang windows and pictures at set spots (`spots` on a facade panel). Nothing
 new is made at load: the builder adds the panels to the wall pieces it already makes, and where each spot falls along its
-wall is worked out once per wall and kept with the wall's bays. The apartment's ten classic windows are `wall_panels` now;
-the light they threw into the room is not ported yet.
+wall is worked out once per wall and kept with the wall's bays. The apartment's eight full-height wall windows use `wall_panels`. The veranda railing replaces the other two classic window sites.
+The light they threw into the room is not ported yet.
 
 What it costs, in Node on the apartment (a 1400 × 860 view panning across the living room, 200 frames after 40 to warm):
 building the looks on the recording backend (no pictures, so every wall's faces are rebuilt each frame) went from about
