@@ -4,8 +4,8 @@ export function stations({ engine, player, moves, team, missions, picture, notif
     const stock = ['items:bubble_tea', 'items:jean_soda', 'items:stellar_lemonade'];
     const labels = { vend: 'Buy · minispree', refill: 'Refill · Stims' };
     const pictures = new Map();
-    const menu = { cabinet: '', prompt: '', balance: '', note: '', stellar: false };
-    const stellarUnlocked = () => missions.count('missions.bounties') >= 5;
+    const menu = { cabinet: '', prompt: '', balance: '', note: '' };
+    const unlocked = item => !item.vend_bounties || missions.count('missions.bounties') >= item.vend_bounties;
     for (const id of stock) {
         const item = player.inventory.item(id);
         menu[id.split(':')[1]] = item.name + '   ·   ' + item.price + ' PP\n' + item.description;
@@ -37,7 +37,7 @@ export function stations({ engine, player, moves, team, missions, picture, notif
             const object = station.get('object');
             if (!pictures.has(object)) pictures.set(object, picture(object));
             menu.cabinet = pictures.get(object);
-            menu.stellar = stellarUnlocked();
+            for (const id of stock) menu[id.split(':')[1] + '_available'] = unlocked(player.inventory.item(id));
             menu.balance = player.money + ' PP';
             menu.note = 'Choose a drink to use now';
             ui.open('minispree');
@@ -46,8 +46,8 @@ export function stations({ engine, player, moves, team, missions, picture, notif
     ui.on('vend_drink', ({ data }) => {
         const id = data?.id;
         if (!ui.isOpen('minispree') || !stock.includes(id)) return;
-        if (id === 'items:stellar_lemonade' && !stellarUnlocked()) return;
         const item = player.inventory.item(id);
+        if (!unlocked(item)) return;
         if (!player.buy(id)) {
             menu.note = player.money < item.price ? 'Not enough Personics' : 'Drink stack full';
             return;

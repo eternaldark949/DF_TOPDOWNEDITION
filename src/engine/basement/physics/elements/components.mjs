@@ -23,7 +23,7 @@ const SWITCH = /^!?[a-z_][a-z0-9_]*$/i;
 const FACADE = Object.freeze({
     facade: ['storeys', 'bays', 'panels', 'piers', 'bands', 'seed'],
     storeys: 'from height count'.split(' '), bays: ['width', 'margin'],
-    panels: ['width', 'height', 'at', 'fill', 'stroke', 'line_width', 'bars', 'bar_width', 'bar_fill', 'lit', 'lit_fill', 'emits', 'storeys', 'steps', 'lit_steps', 'detail', 'glint_travel', 'faces', 'bays'],
+    panels: ['width', 'height', 'at', 'fill', 'stroke', 'line_width', 'bars', 'bar_width', 'bar_fill', 'lit', 'lit_fill', 'emits', 'storeys', 'steps', 'lit_steps', 'detail', 'glint_travel', 'faces', 'bays', 'spots'],
     piers: 'width from to fill edge edge_width faces'.split(' '), bands: 'from to fill lit faces'.split(' ')
 });
 const SAFE = value => typeof value === 'string' && value && !['__proto__', 'prototype', 'constructor'].includes(value);
@@ -76,7 +76,7 @@ function readFacade(facade, where) {
             for (const field of ['fill', 'stroke', 'bar_fill', 'lit_fill', 'edge']) if (!paint(item[field])) throw new TypeError(`${it}'s ${field} is a paint: a colour, a gradient or a "$look" value`);
             if (key !== 'bands') num(item.width, `${key}[${i}] width`, 1e-6);
             if (key !== 'bands' && item.width === undefined) throw new TypeError(`${it} needs a width`);
-            for (const field of ['height', 'line_width', 'bar_width', 'edge_width', 'detail', 'glint_travel']) num(item[field], `${key}[${i}] ${field}`, 0);
+            for (const field of ['height', 'line_width', 'bar_width', 'edge_width', 'detail']) num(item[field], `${key}[${i}] ${field}`, 0);
             for (const field of 'at from to bars'.split(' ')) num(item[field], `${key}[${i}] ${field}`);
             if (key !== 'bands' && item.lit !== undefined && !lookOr(item.lit, x => Number.isFinite(x) && x >= 0 && x <= 1)) throw new TypeError(`${it}'s lit is the share of them lit, 0..1`);
             if (key === 'bands' && item.lit !== undefined && typeof item.lit !== 'boolean') throw new TypeError(`${it}'s lit is true or false: a lit band (a lamp line under a ledge) is painted over the shading and shines at night`);
@@ -85,6 +85,8 @@ function readFacade(facade, where) {
             if (item.steps !== undefined && !(Array.isArray(item.steps) && item.steps.every(plain))) throw new TypeError(`${it}'s steps are a drawing (a list of steps) in the panel's frame: x across from its middle, y down from its top`);
             if (item.faces !== undefined && !(Array.isArray(item.faces) && item.faces.length && item.faces.every(f => ['north', 'south', 'east', 'west'].includes(f)))) throw new TypeError(`${it}'s faces are the walls it is laid on, in its thing's own frame: some of 'north', 'south', 'east', 'west' (south is +y, the way a front usually faces)`);
             if (key === 'panels' && item.bays !== undefined && !(Array.isArray(item.bays) && item.bays.every(Number.isInteger))) throw new TypeError(`${it}'s bays are a list of bay numbers along each wall (from 0; -1 is the last)`);
+            if (key === 'panels' && item.spots !== undefined && !(Array.isArray(item.spots) && item.spots.length && item.spots.every(q => Array.isArray(q) && q.length === 2 && q.every(Number.isFinite)))) throw new TypeError(`${it}'s spots are where it hangs, [[x, y], ...] in its thing's own frame: one on the nearest wall to each (on both faces of a wall it is midway through), not in bays`);
+            if (key === 'panels' && item.spots !== undefined && item.bays !== undefined) throw new TypeError(`${it} hangs at its spots or in bays, not both`);
             if (item.storeys !== undefined && !(Array.isArray(item.storeys) && item.storeys.every(Number.isInteger))) throw new TypeError(`${it}'s storeys are a list of storey numbers (from 0 at the bottom; -1 is the top one)`);
         });
     }

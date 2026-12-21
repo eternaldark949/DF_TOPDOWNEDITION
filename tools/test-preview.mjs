@@ -91,7 +91,7 @@ test('the preview boots, loads every map and travels between the apartment and t
         await page.waitForFunction(() => !preview.ui.isOpen('scene') && !previewFlow.busy && preview.active_level?.level_id === 'apt_949', null, { timeout: 30000 });
         assert.deepEqual(await screens(), { stack: ['hud'], paused: false, input: 'gameplay' });
         // Escape pauses into the pause menu. Settings comes after Save, Load, Inventory, Map, Team Management, Augments and Scenes.
-        await page.keyboard.press('Escape'); await page.waitForFunction(() => preview.ui.isOpen('pause'));
+        await pressUntil(page, 'Escape', () => preview.ui.isOpen('pause'));
         assert.deepEqual(await screens(), { stack: ['hud', 'pause'], paused: true, input: 'menu' });
         assert.equal(await page.evaluate(() => document.querySelector('[data-ui-item="mini_map"] canvas')?.getBoundingClientRect().width), 0, 'the minimap is the HUD\'s alone: it does not spread over the pause menu');
         for (let i = 0; i < 8; i++) await stepDown(page, 'pause'); await pressUntil(page, 'Enter', () => preview.ui.isOpen('pause.settings'));

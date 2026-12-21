@@ -5200,7 +5200,7 @@
        "id": "stellar_lemonade",
        "type": "button",
        "class": "ms-drink ms-stellar_lemonade",
-       "visible": "{stations.stellar}",
+       "visible": "{stations.stellar_lemonade_available}",
        "text": "{stations.stellar_lemonade}",
        "on_click": {
         "event": "vend_drink",

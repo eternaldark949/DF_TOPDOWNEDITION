@@ -159,6 +159,35 @@ export const DEFAULT_KINDS = Object.freeze({ wall: { kind: 'static' }, prop: { k
  * `make_object(record, at, overrides)` makes the packet of a placement that names a catalog `object` (the
  * Penthouse's `objectPacket` on the world's data); a map with such placements needs it.
  */
+/**
+ * The facade on one wall piece `r` ({x, y, w, h}, after the doors are cut out): the look's `facade` (bands, bays and
+ * panels on every wall) and a panel for each of the map's `wall_panels` that crosses the piece, hung at the spot where it
+ * does. A wall panel is {x, y, w, h, panels: [name | panel]}: each name is one of the look's `panels`, each panel a facade
+ * panel. A panel with no `width` is as wide as the stretch of the rectangle along the piece (a window the length of its
+ * opening), and one with `bar_spacing` has a bar (a mullion) about that far apart. The rectangle's middle across the piece
+ * picks the face: midway through the wall it shows on both faces (a window), off to one side on that side alone (a
+ * picture on the room's side). Null when there is nothing to lay.
+ */
+export function wallFacade(r, look, wall_panels = []) {
+    const base = look?.facade ?? null, named = look?.panels ?? {}, along = r.w >= r.h ? 0 : 1, hung = [];
+    const lo = [r.x, r.y], hi = [r.x + r.w, r.y + r.h], mid = [r.x + r.w / 2, r.y + r.h / 2];
+    wall_panels.forEach((p, i) => {
+        const a = [p.x, p.y], b = [p.x + p.w, p.y + p.h];
+        if (!(Math.min(b[0], hi[0]) > Math.max(a[0], lo[0]) && Math.min(b[1], hi[1]) > Math.max(a[1], lo[1]))) return;
+        const from = Math.max(a[along], lo[along]), to = Math.min(b[along], hi[along]), spot = [0, 0];
+        spot[along] = (from + to) / 2 - mid[along]; spot[1 - along] = (a[1 - along] + b[1 - along]) / 2 - mid[1 - along];
+        for (const [j, ref] of (p.panels ?? []).entries()) {
+            const panel = typeof ref === 'string' ? named[ref] : ref;
+            if (!panel || typeof panel !== 'object') throw new TypeError(`Map wall_panels[${i}].panels[${j}] is ${typeof ref === 'string' ? `${ref}: not one of the wall look's panels` : 'a panel or the name of one of the wall look\'s panels'}`);
+            const { bar_spacing, ...rest } = panel, width = rest.width ?? to - from;
+            if (bar_spacing !== undefined && !(Number.isFinite(bar_spacing) && bar_spacing > 0)) throw new TypeError(`Map wall panel ${ref}'s bar_spacing is a length (> 0)`);
+            hung.push({ ...rest, width, ...(bar_spacing ? { bars: Math.max(0, Math.round(width / bar_spacing) - 1) } : {}), spots: [spot] });
+        }
+    });
+    if (!hung.length) return base;
+    return { ...(base ?? {}), panels: [...(base?.panels ?? []), ...hung] };
+}
+
 export function buildMapPackets(definition, { templates = {}, decorate = null, prop_types = {}, door_kinds = {}, make_object = null } = {}) {
     const kinds = resolveDoorKinds(door_kinds);
     const kind = definition.kind ?? 'interior';
@@ -185,13 +214,14 @@ export function buildMapPackets(definition, { templates = {}, decorate = null, p
     });
 
     // Walls, with every door (and any extra opening) cut out, then the boundary ring. With `wall_look`
-    // ({material, sides, height, layer}), or a wall's own `material` / `sides` / `height`, a wall is drawn: its
-    // top in `material`, its faces in `sides` when heights lean. The look never changes what a wall stops.
+    // ({material, sides, height, layer, facade, panels}), or a wall's own `material` / `sides` / `height`, a wall is
+    // drawn: its top in `material`, its faces in `sides` when heights lean, and on its faces the look's `facade` (trim
+    // along every wall) and the map's `wall_panels` that cross it (wallFacade). The look never changes what a wall stops.
     const walls = layoutGeometry.cutWallOpenings(definition.walls ?? [], [...doors, ...(definition.wall_openings ?? [])]);
     const thickness = definition.boundary === false ? 0 : definition.boundary?.thickness ?? 0;
     const ring = thickness > 0 ? [{ x: -thickness, y: -thickness, w: width + 2 * thickness, h: thickness }, { x: -thickness, y: height, w: width + 2 * thickness, h: thickness },
         { x: -thickness, y: 0, w: thickness, h: height }, { x: width, y: 0, w: thickness, h: height }] : [];
-    const wall_look = definition.wall_look ?? null;
+    const wall_look = definition.wall_look ?? null, wall_panels = definition.wall_panels ?? [];
     [...walls, ...ring].forEach((r, i) => {
         const packet = { ...kind_of('wall'), ...box(r.x, r.y, r.w, r.h), data: { role: 'wall', authored_id: `wall_${i}` } };
         const material = r.material ?? wall_look?.material;
@@ -200,7 +230,8 @@ export function buildMapPackets(definition, { templates = {}, decorate = null, p
             packet.data.look = { layer: wall_look?.layer ?? 0 };
         } else if (material) {
             const sides = r.sides ?? wall_look?.sides ?? material, height = r.height ?? wall_look?.height ?? 0;
-            packet.components = [{ name: 'wall', layers: [{ layer: 0, height: 0, thickness: finite(height, 'wall height'), solid: false, sides: { material: sides }, steps: [{ shape: 'rectangle', x: -r.w / 2, y: -r.h / 2, width: r.w, height: r.h, material }] }] }];
+            const facade = i < walls.length ? wallFacade(r, wall_look, wall_panels) : wall_look?.facade ?? null;
+            packet.components = [{ name: 'wall', layers: [{ layer: 0, height: 0, thickness: finite(height, 'wall height'), solid: false, sides: { material: sides }, ...(facade ? { facade } : {}), steps: [{ shape: 'rectangle', x: -r.w / 2, y: -r.h / 2, width: r.w, height: r.h, material }] }] }];
             packet.data.look = { layer: wall_look?.layer ?? 0 };
         }
         push('walls', i, r, packet);

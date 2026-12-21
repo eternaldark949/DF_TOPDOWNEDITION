@@ -95,6 +95,7 @@
    "status": "status:jean_charm"
   },
   "stellar_lemonade": {
+   "vend_bounties": 5,
    "kind": "item",
    "name": "Stellar Lemonade",
    "description": "Speed blazing, shield up, HP halved.",
