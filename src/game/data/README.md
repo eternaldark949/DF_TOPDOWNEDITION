@@ -843,3 +843,8 @@ cruising speed is `speed` in units per second. A passenger pays `base` plus
 ### Vehicle lighting
 
 The shared `traffic:car` template names temporary look values in `data.brake_lights`. The wheels system applies them during braking and restores each model’s original rear lens colours, glow and intensity on release.
+
+### Veranda
+In `maps/apt_949.json`, the three outer walls share the `smoked_glass` profile. Its 70-unit spacing fits
+20 panels along the front and three on each return. The returns skip the front corner posts, and the right
+return reverses the offsets so the warm strip faces the deck. The wall boxes still handle collision.

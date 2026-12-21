@@ -466,3 +466,23 @@ test('a map\'s rows line a street with buildings, each turned to face it, picked
     assert.throws(() => rowPlacements({ blocks, rows: [{ block: 'b', side: 'up', objects: [apt] }] }), /side/);
     assert.throws(() => rowPlacements({ blocks, rows: [{ block: 'b', objects: [{ object: 'x', width: 10 }] }] }), /depth/);
 });
+
+test('wall profiles fit each cut span without moving the collision boxes', () => {
+    const wall = { ...room.walls[0], profile: 'rail' };
+    const rail = { spacing: 80, parts: [
+        { kind: 'strip', width: 4, height: 40, thickness: 2, fill: '#abc' },
+        { kind: 'post', width: 4, height: 0, thickness: 40, fill: '#456' },
+        { kind: 'panel', width: 2, height: 0, thickness: 40, gap: 4, fill: '#def' }
+    ] };
+    const packets = definition => buildMapPackets(definition).entries.filter(e => e.section === 'walls').map(e => e.packet);
+    const definition = { ...room, walls: [wall], wall_profiles: { rail } };
+    const plain = packets(room), drawn = packets(definition);
+    assert.deepEqual(drawn.map(p => p.collision_shape), plain.map(p => p.collision_shape));
+    for (const p of drawn.slice(0, 2)) {
+        const [strip, posts, panels] = p.components[0].layers;
+        assert.equal(strip.steps[0].width, 178);
+        assert.deepEqual(posts.steps.map(s => s.x), [-86, -2, 82]);
+        assert.deepEqual(panels.steps.map(s => s.width), [80, 80]);
+    }
+    assert.throws(() => packets({ ...definition, wall_profiles: {} }), /wall profile/);
+});

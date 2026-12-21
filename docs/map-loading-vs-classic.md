@@ -183,3 +183,8 @@ The off-screen limit selects targets. A lamp losing its place can still draw for
 The renderer keeps only the preceding frame's candidate phases. No new map query or simulation step runs.
 In Node, applying the fade to 200 live lights with 100 alternating every 15 frames took about 0.034 ms
 per frame (median of nine batches of 1,000 frames). This excludes sorting, shadow work and drawing.
+
+### Veranda wall profiles
+The map builder expands each profile after cutting openings. The apartment keeps its three existing
+outer wall bodies, with the rails, posts, panes and lighting as layers of those bodies. The spacing
+calculation runs at map build time. Drawing the additional layers still costs time as the camera moves.

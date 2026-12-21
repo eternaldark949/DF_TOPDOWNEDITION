@@ -45,7 +45,20 @@ test('the apartment draws from its files: floors textured and anchored to the ma
     const p = world(), map = build(p, 'apt_949:map');
     const cart = map.entities('prop').find(e => e.get('object') === 'examples:bar_cart');
     assert.deepEqual(cart.position, [619, 781]); assert.equal(cart.get('behaviour'), 'refill_drink', 'a placed object is the catalog record');
-    assert.ok(map.entities('wall').every(w => w.components[0].layers[0].thickness === 120), 'walls 2.4 m tall');
+    const walls = map.packets().filter(packet => packet.data.role === 'wall');
+    const rails = walls.filter(w => w.components[0].layers.some(l => l.steps[0].fill === '#ffbc70'));
+    assert.deepEqual(rails.map(w => [w.position, w.collision_shape.dimensions]), [
+        [[700, 4], [1400, 8]], [[4, 100], [8, 200]], [[1396, 100], [8, 200]]
+    ]);
+    for (const wall of walls) {
+        const layers = wall.components[0].layers;
+        if (!rails.includes(wall)) assert.equal(layers[0].thickness, 120);
+        else {
+            assert.ok(layers.some(l => l.steps[0].emits?.color === '#ffbc70'));
+            assert.ok(layers.some(l => l.sides === 'rgba(42,76,105,.56)' && !l.cover));
+            assert.ok(layers.every(l => !l.solid));
+        }
+    }
     const camera = new cameraSystem({ position: [700, 450], viewport: { width: 1400, height: 900 } }), render = new renderSystem({ physics_system: p, camera });
     render.registerRenderer('recording', recordingRenderer); await render.setRenderer('recording', { surface: null }); render.setStillPictures(false);   // (these read each shape's packets)
     p.updateState(1 / 60);
