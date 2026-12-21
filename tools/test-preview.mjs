@@ -274,8 +274,10 @@ test('the preview boots, loads every map and travels between the apartment and t
         // Consuming the tea rebuilds the shelf. Wait for its new grip before measuring.
         const handle = page.locator(`[data-ui="pause.inventory"] [data-ui-item="${first}.pill_node"]`);
         await handle.waitFor({ state: 'visible' });
-        const grip = await handle.boundingBox();
-        const below = await page.locator(`[data-ui="pause.inventory"] [data-ui-item="${second}"]`).boundingBox();
+        // (a box is null until the rebuilt row has laid out: ask again until both are there)
+        const boxOf = async locator => { for (let i = 0; i < 40; i++) { const box = await locator.boundingBox(); if (box) return box; await page.waitForTimeout(50); } return locator.boundingBox(); };
+        const grip = await boxOf(handle);
+        const below = await boxOf(page.locator(`[data-ui="pause.inventory"] [data-ui-item="${second}"]`));
         const gx = grip.x + grip.width / 2, gy = grip.y + grip.height / 2;
         await page.mouse.move(gx, gy); await page.mouse.down();
         await page.mouse.move(gx, gy + 12, { steps: 3 }); await page.mouse.move(gx, below.y + below.height * 0.8, { steps: 10 }); await page.mouse.up();
