@@ -1321,6 +1321,41 @@ test('the Clothing Dyer, made at the workbench, stands in her bedroom and dyes t
     } finally { await browser.close(); }
 });
 
+test('what she owns stands on a map a save is restored onto: Car.ME brings a bought car round, and her dyer is home', { skip: !chromium, timeout: 120000 }, async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 844, height: 390 } });
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        const open = async map => {   // (a fresh page: the map is built first, the save restored onto it after)
+            await page.goto('about:blank');
+            await page.goto(pathToFileURL(join(root, 'DFAB Preview.html')).href + '?nomenu#' + map);
+            await page.waitForFunction(id => globalThis.preview?.running && preview.active_level?.level_id === id, map, { timeout: 60000 });
+        };
+        await open('sdc');
+        const bought = await page.evaluate(() => {
+            const id = previewGarage.buy('gelfash', 'gelfash_sprint').id, came = !!previewCarMe.summon(id);
+            previewPlayer.inventory.add('items:scrap', 1000); previewCrafting.craft('clothing_dyer'); previewCrafting.craft('clothing_dyer');
+            globalThis.kept = preview.saves.capture();
+            return { id, came, kept };
+        });
+        assert.equal(bought.came, true, 'bought with the city loaded, it comes');
+        await open('sdc');
+        const restored = await page.evaluate(({ id, kept }) => {
+            preview.saves.restore(kept);
+            const car = previewCarMe.summon(id), near = car && Math.hypot(car.position[0] - previewPlayer.entity.position[0], car.position[1] - previewPlayer.entity.position[1]);
+            const count = () => preview.basement.physics.elements.getEntities({ kind: 'vehicle' }).filter(c => c.get('car_id') === id).length;
+            const one = count(); previewGarage.sell(id);
+            return { near, one, sold: count() };
+        }, bought);
+        assert.ok(restored.near > 0 && restored.near < 260, 'a restored car comes to her side');
+        assert.deepEqual([restored.one, restored.sold], [1, 0], 'one of it, and none once sold');
+        await open('apt_949');
+        assert.equal(await page.evaluate(kept => { preview.saves.restore(kept); return !!preview.active_level.map.entity('clothing_dyer'); }, bought.kept), true, 'her dyer stands');
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
+
 test('touch cabinets sell a drink once and restore health and stims', { skip: !chromium, timeout: 90000 }, async () => {
     const browser = await chromium.launch();
     try {

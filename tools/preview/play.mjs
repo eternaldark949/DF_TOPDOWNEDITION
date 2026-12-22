@@ -375,11 +375,12 @@ export async function bootPreview({ libraries, hud }) {
     globalThis.previewDyer = clothingDyer({ engine, player, wardrobe, notify: words => loot.notify(words) });
     const dyerStation = () => ({ object: dyeRules.station.object, at: [...dyeRules.station.at], authored_id: 'clothing_dyer' });
     const hasDyer = () => !!engine.scenes.flags.get(dyeRules.flag, false);
-    bench.on('crafted', ({ recipe }) => {   // (made while she is at home: it stands there at once)
-        if (recipe.flag !== dyeRules.flag || engine.active_level?.level_id !== dyeRules.station.map) return;
-        const { object, at, authored_id } = dyerStation();
-        engine.createEntity(objectPacket(registry, object, at, { data: { role: 'prop', authored_id, object, home_position: [...at], home_rotation: 0 } }));
-    });
+    const standDyer = () => {   // (made while she is at home, or in a save restored once her home is built: it stands there at once)
+        const { map } = engine.active_level ?? {}, { authored_id } = dyerStation();
+        if (!map || engine.active_level.level_id !== dyeRules.station.map || map.has(authored_id) === hasDyer()) return;
+        if (hasDyer()) map.place(dyerStation()); else map.remove(authored_id);
+    };
+    bench.on('crafted', standDyer);
     // Amber Delivery (deliveries.mjs): Barista Ren hands her a box, the drop-off is an apartment door in the city, and a
     // resident steps out to take it from her hand; five runs in, the Amber app on her phone has orders any time.
     let contracts = null;   // (bounties and salvage, below: one job at a time across them and Amber's)
@@ -578,6 +579,7 @@ export async function bootPreview({ libraries, hud }) {
     // A load or a new game moves the clock and the weather: the settings show what they are now.
     const showWorld = () => { ui.setValue('options.time_speed', engine.time.state().speed); ui.setValue('options.weather', engine.weather.state); };
     saves.on('loaded', showWorld); saves.on('new_game', showWorld);
+    saves.on('loaded', standDyer); saves.on('new_game', standDyer);
     ui.on('search_lost_property', () => { if (!engine.paused && !busy) loot.search(); });
     ui.on('use_item', ({ data }) => {
         const id = data?.id;

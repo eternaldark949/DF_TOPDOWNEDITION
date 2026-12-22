@@ -159,6 +159,23 @@ test('move puts an entry somewhere else, built or not: called round to a far foc
     assert.throws(() => map.move('prop_0', { position: [NaN, 0] }), /finite/);
 });
 
+test('place adds an entry to the loaded map, streamed and moved like the rest, and remove takes it off for good', () => {
+    const lot = { map_id: 'lot', kind: 'exterior', size: [6000, 6000], regions: { size: 1000, radius: 400, keep: 400 }, spawn: [100, 100] };
+    const physics = new physicsSystem(), map = new mapInstance(physics, lot);
+    const car = { authored_id: 'hers', type: 'car', x: 90, y: 90, width: 20, height: 20, role: 'vehicle' };
+    assert.equal(map.has('hers'), false);
+    assert.deepEqual([...map.place(car).position], [100, 100], 'in reach, it stands there at once');
+    assert.ok(map.has('hers')); assert.equal(map.entities('vehicle').length, 1);
+    assert.throws(() => map.place(car), /Duplicate/); assert.throws(() => map.place({ ...car, authored_id: undefined }), /authored_id/);
+    assert.equal(map.place({ ...car, authored_id: 'far', x: 4490, y: 4490 }), null, 'out of reach, it waits');
+    map.setFocus([4500, 4500], { budget_ms: Infinity });
+    assert.ok(map.entity('far')); assert.equal(map.entity('hers'), null, 'and streams like the rest');
+    assert.deepEqual([...map.move('hers', { position: [4600, 4500] }).position], [4600, 4500], 'and is called round');
+    assert.equal(map.remove('hers'), true); assert.equal(map.has('hers'), false); assert.equal(map.entities('vehicle').length, 1);
+    assert.equal(map.remove('hers'), false);
+    map.setFocus([100, 100], { budget_ms: Infinity }); assert.equal(map.entity('hers'), null, 'gone for good');
+});
+
 test('a mapSystem holds one map per world and releases the previous one', () => {
     const physics = new physicsSystem(), maps = new mapSystem(physics);
     const a = maps.load(room);
