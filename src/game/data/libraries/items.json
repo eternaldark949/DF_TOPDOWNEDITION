@@ -74,6 +74,58 @@
    "category": "weapon",
    "slot": "weapon"
   },
+  "golden_child": {
+   "kind": "item",
+   "name": "Golden Child",
+   "description": "Golden orbs that stick to enemies and burn away. Attrition warfare.",
+   "icon": "✦",
+   "category": "weapon",
+   "slot": "weapon"
+  },
+  "golden_retribution": {
+   "kind": "item",
+   "name": "Golden Retribution",
+   "description": "A gilded pair of brass knuckles. Fast jabs that can crit; every third punch is a haymaker that staggers, and drives them into walls.",
+   "icon": "✊",
+   "category": "weapon",
+   "slot": "weapon"
+  },
+  "laser_sight": {
+   "kind": "item",
+   "name": "Laser Sight",
+   "description": "Projects a faint red targeting beam from her gun while it is drawn.",
+   "icon": "⊕",
+   "category": "attachment",
+   "slot": "attachment_laser_sight",
+   "attachment": {"laser": {"reach": 300, "color": "255, 40, 50", "width": 0.8, "alpha": 0.55}}
+  },
+  "blood_muzzle": {
+   "kind": "item",
+   "name": "Bloodthirsty Muzzle",
+   "description": "A crimson muzzle brake that drinks the shot. Every bullet hits 75% harder.",
+   "icon": "♆",
+   "category": "attachment",
+   "slot": "attachment_blood_muzzle",
+   "attachment": {"gun_damage": 1.75}
+  },
+  "crimson_edge": {
+   "kind": "item",
+   "name": "Crimson Edge",
+   "description": "A blood-red whetted edge. Blades cut 50% harder, and wounds bleed up to five deep.",
+   "icon": "❖",
+   "category": "attachment",
+   "slot": "attachment_crimson_edge",
+   "attachment": {"blade_damage": 1.5, "bleed_stacks": 5}
+  },
+  "vampiric_fists": {
+   "kind": "item",
+   "name": "Vampiric Fists",
+   "description": "Blood-garnet studs for the knuckles. Every punch she lands heals 15% of its damage; a haymaker heals 30% and leaves them bleeding.",
+   "icon": "❦",
+   "category": "attachment",
+   "slot": "attachment_vampiric_fists",
+   "attachment": {"lifesteal": 0.15, "haymaker_lifesteal": 0.3, "haymaker_bleed": {"dps": 5, "seconds": 3}}
+  },
   "bubble_tea": {
    "kind": "item",
    "name": "Bubble Tea",
@@ -128,6 +180,12 @@
    "categories": [
     "weapon"
    ]
+  },
+  "shelf_attachments": {
+   "kind": "inventory_filter",
+   "filter": "attachments",
+   "label": "Attachments",
+   "categories": ["attachment"]
   },
   "shelf_pets": {
    "kind": "inventory_filter",

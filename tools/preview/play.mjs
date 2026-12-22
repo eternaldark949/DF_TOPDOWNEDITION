@@ -65,6 +65,8 @@ import { sceneStage } from '../../src/game/mechanics/scenes.mjs';
 import { readStreetWardrobe, streetLook, dressPerson } from '../../src/game/mechanics/street-wear.mjs';
 import { hitFeedback } from '../../src/game/mechanics/hit-feedback.mjs';
 import { hitOverlay } from './hit-overlay.mjs';
+import { gear as herGear } from '../../src/game/mechanics/gear.mjs';
+import { crafting } from '../../src/game/mechanics/crafting.mjs';
 
 const KEYMAP = {
     move_left: ['a', 'ArrowLeft'], move_right: ['d', 'ArrowRight'], move_up: ['w', 'ArrowUp'], move_down: ['s', 'ArrowDown'],
@@ -292,7 +294,12 @@ export async function bootPreview({ libraries, hud }) {
         firstShot: since => since <= player.value('quick_draw_window', 0) ? 1 + player.value('quick_draw', 0) : 1,
         blocked: aiming => amber.progress > 0 || (!!drive?.driving && (!!drive.car.get('saddle') || (!aiming && !drive.leaning))),
         steer: direction => drive?.driving ? drive.aimFrom(direction) : direction,
-        holdFire: () => !!drive?.driving && !drive.ready });
+        holdFire: () => !!drive?.driving && !drive.ready,
+        strike: (data, how, land) => kit ? kit.strike(data, how, land) : land(data) });
+    // Her attachments (gear.mjs), made at the workbench: the muzzle's and the edge's harder hits, the edge's deeper
+    // bleeds, Vampiric Fists, the laser from her drawn gun; and Golden Child's orbs burning where they stick.
+    const kit = herGear({ engine, player, aim: () => weapons.gun && weapons.hands.inHand ? weapons.shot() : null });
+    globalThis.previewGear = kit;
     // Her driving (driving.mjs): E or USE beside a car walks her to its nearer front door and gets her in, the stick or keys
     // drive, Space or HAND BRAKE locks the rear. A parked car's engine is off until she starts it (engines.mjs).
     // Every car under one id (cars.mjs): her own is the car with her `own_car` id, on its map like the rest.
@@ -357,6 +364,9 @@ export async function bootPreview({ libraries, hud }) {
     // Neural Systems' counter (store.mjs again): Prisma sells the cosmetics, as classic's counter did; what she buys is
     // kept by the wardrobe (wardrobe.mjs), so NEU.ME lists it and the save keeps it.
     globalThis.previewNeuralStore = store({ engine, wallet: player, shop: 'shops:neural_systems', keeper: wardrobe.keeper, notify: words => loot.notify(words), picture: id => wardrobe.picture(id) });
+    // The workbench in her apartment (crafting.mjs): its station opens the screen; what it makes is paid in scrap.
+    const bench = crafting({ engine, player, wardrobe: wardrobe.keeper, notify: words => loot.notify(words) });
+    globalThis.previewCrafting = bench;
     // Amber Delivery (deliveries.mjs): Barista Ren hands her a box, the drop-off is an apartment door in the city, and a
     // resident steps out to take it from her hand; five runs in, the Amber app on her phone has orders any time.
     let contracts = null;   // (bounties and salvage, below: one job at a time across them and Amber's)
@@ -486,6 +496,7 @@ export async function bootPreview({ libraries, hud }) {
         earn: (n, tags) => globalThis.previewResonance?.earn(n, tags),
         place: at => engine.basement.physics.findClearPlacement({ body: person.entity, from: at, to: at, query_unmounted: true }) });
     globalThis.previewWaves = waves;
+    waves.on('cleared', ({ won }) => { if (won) bench.announce(won); });   // (Lilitu beaten alone: Golden Retribution's schematic)
     const encounters = registry.listResources({ kind: 'wave_encounter' });
     const arenaOf = id => registry.getResource(id).map ?? id.slice(id.indexOf(':') + 1), keyOf = id => id.slice(id.indexOf(':') + 1);
     const gauntlet = readGauntlet(registry.getResource('waves:gauntlet'), 'waves:gauntlet');
@@ -559,7 +570,8 @@ export async function bootPreview({ libraries, hud }) {
         const id = data?.id;
         if (!id || !player.inventory.has(id)) return;
         const item = player.inventory.item(id);
-        if (item.slot) player.toggleEquipment(id);
+        if (item.slot && player.full(id)) loot.notify(`ATTACHMENT SLOTS FULL · ${player.max_attachments} WORN`);
+        else if (item.slot) player.toggleEquipment(id);
         else if (player.use(id)) loot.notify(item.name.toUpperCase());
     });
     player.on('status_ended', ({ effect }) => { if (effect.ends) loot.notify(effect.ends); });

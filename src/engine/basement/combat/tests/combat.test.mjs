@@ -84,6 +84,28 @@ test('a projectile that carries damage deals it to what it hits, as its owner\'s
     assert.ok(target.get('dead')); assert.equal(deaths[0], shooter, 'killed by the shooter');
 });
 
+test('a round that carries a wound opens it on what it hits and does not kill', () => {
+    const { physics, damage } = world();
+    const shooter = body(physics, [0, 0], { team: 'player' }), target = body(physics, [120, 0], { team: 'hostile' });
+    physics.createEntity({ kind: 'projectile', position: [20, 0], direction: [1, 0], speed: 900, lifetime: 1, owner_id: shooter.entity_id, collision_shape: { shape_type: 'circle', radius: 1 },
+        data: { damage: 10, team: 'player', wound: { kind: 'burn', dps: 4, seconds: 2, stack: 4 } } });
+    step(physics, damage, 20);
+    const [burn] = damage.woundsOf(target);
+    assert.deepEqual([burn.kind, burn.dps, burn.stacks], ['burn', 4, 1]);
+});
+
+test('a wound that stacks deepens with each one while it ticks, up to its most, and runs again', () => {
+    const { physics, damage } = world(), target = body(physics, [0, 0], { max_health: 400, health: 400 });
+    for (let i = 0; i < 7; i++) damage.afflict(target, { kind: 'bleed', dps: 2, seconds: 3, stack: 5 });
+    assert.deepEqual(damage.woundsOf(target).map(w => [w.stacks, w.dps]), [[5, 10]], 'five deep at most, 2 a second each');
+    step(physics, damage, 60); assert.ok(Math.abs(target.get('health') - 390) < 1e-6, `a second at five deep: 10 (${target.get('health')})`);
+    damage.afflict(target, { kind: 'bleed', dps: 2, seconds: 3, stack: 5 });
+    assert.ok(Math.abs(damage.woundsOf(target)[0].left - 3) < 1e-6, 'another cut runs it again');
+    damage.afflict(target, { kind: 'bleed', dps: 1, seconds: 1 });
+    assert.equal(damage.woundsOf(target)[0].stacks, 5, 'a wound that does not stack leaves a deeper one be');
+    assert.throws(() => damage.afflict(target, { kind: 'bleed', dps: 1, seconds: 1, stack: 1.5 }));
+});
+
 test('a guard stops a hit before it lands, and says so', () => {
     const { physics, damage } = world(), target = body(physics, [0, 0]), heard = [];
     damage.on('blocked', p => heard.push(p.amount));

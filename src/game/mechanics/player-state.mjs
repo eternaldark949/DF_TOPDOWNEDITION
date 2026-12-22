@@ -8,6 +8,7 @@ import { inventory } from '../../engine/basement/inventory/index.mjs';
 import { statusSystem } from '../../engine/basement/status/index.mjs';
 
 const HOLDER = 'player';
+const ATTACHMENT = 'attachment';   // the item category worn as an attachment
 
 /**
  * A list for the UI that stays the same array while it holds the same entries: the UI rebuilds a list (and plays its
@@ -151,14 +152,28 @@ export function playerState({ engine, entity, start = 'player:start', money = 'i
             bag.add(item);
             return true;
         },
-        /** Toggles an owned item's equipment slot. Returns whether it is now equipped. */
+        /**
+         * Toggles an owned item's equipment slot. Returns whether it is now equipped. An attachment (an item of the
+         * `attachment` category, each in its own slot) goes on only while fewer than the start record's
+         * `max_attachments` (2, as classic's) are worn: `full(id)` says when it cannot.
+         */
         toggleEquipment(id) {
             if (!bag.has(id)) return false;
             const { slot } = bag.item(id);
             if (!slot) return false;
             if (bag.equipped(slot) === id) { bag.unequip(slot); return false; }
+            if (this.full(id)) return false;
             bag.equip(id);
             return true;
+        },
+        /** The attachments she wears (item ids), in slot order. */
+        attachments() { return Object.values(bag.slots()).filter(id => id && bag.item(id).category === ATTACHMENT); },
+        /** The most attachments she may wear at once. */
+        get max_attachments() { return begin.max_attachments ?? 2; },
+        /** Whether `id`, an attachment she does not wear, cannot go on because the most are worn already. */
+        full(id) {
+            const item = bag.item(id);
+            return item.category === ATTACHMENT && bag.equipped(item.slot) !== id && this.attachments().length >= this.max_attachments;
         },
         /** Uses one of `item`: it is taken and its status effect given. Returns the effect's entry, or null if she has none. */
         use(item) {

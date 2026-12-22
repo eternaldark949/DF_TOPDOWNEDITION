@@ -38,6 +38,22 @@ test('a new game starts as classic did: full health, 100 PP and the loadout', ()
     engine.dispose();
 });
 
+test('she wears two attachments at once, as classic did', () => {
+    const { engine, player } = boot();
+    for (const id of ['items:laser_sight', 'items:blood_muzzle', 'items:crimson_edge']) player.inventory.add(id);
+    assert.equal(player.max_attachments, 2);
+    assert.equal(player.toggleEquipment('items:laser_sight'), true);
+    assert.equal(player.toggleEquipment('items:blood_muzzle'), true);
+    assert.equal(player.full('items:crimson_edge'), true);
+    assert.equal(player.toggleEquipment('items:crimson_edge'), false, 'a third stays off');
+    assert.equal(player.full('items:laser_sight'), false, 'one worn can come off');
+    assert.deepEqual(player.attachments(), ['items:laser_sight', 'items:blood_muzzle']);
+    player.toggleEquipment('items:laser_sight');
+    assert.equal(player.toggleEquipment('items:crimson_edge'), true);
+    assert.equal(player.full('items:pistol_fpx'), false, 'a weapon is not an attachment');
+    engine.dispose();
+});
+
 test('money buys a drink, and the drink is a status effect that runs on the world clock and then ends', async () => {
     const { engine, player } = boot(), ended = [];
     player.on('status_ended', e => ended.push(e.id));

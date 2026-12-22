@@ -674,6 +674,9 @@ test('the HUD profiler folds, drags and stays reachable after a reload and a res
         await panel.locator('.ui-chart-row').first().waitFor();
         assert.equal(await page.evaluate(() => preview.ui.stack.at(-1)), 'hud');
         const toggle = id => panel.locator(`details[data-row="${id}"] > summary`);
+        // (a refresh re-ranks the rows, so a row can move between a pointer's press and its release and the press is
+        // lost: a row is flipped by one click on its summary, which the details open or close on wherever it stands)
+        const flip = id => toggle(id).evaluate(summary => summary.click());
         await toggle('cache').tap();
         await panel.getByText('Evictions / frame', { exact: true }).waitFor();
         await panel.getByText('MiB of 192', { exact: true }).waitFor();
@@ -681,30 +684,30 @@ test('the HUD profiler folds, drags and stays reachable after a reload and a res
         assert.match(await panel.locator('[data-row="cache.memory"] .ui-chart-value').textContent(), /^\d+\.\d$/);
         await toggle('cache').tap();
         const component = panel.getByText('Component assembly', { exact: true });
-        await toggle('rendering').click();
+        await flip('rendering');
         for (const [category, operation] of [['backend', 'soften'], ['level', 'layer']]) {
             const task = panel.locator(`[data-row="rendering.${category}.${operation}"]`);
-            await toggle(category).click();
+            await flip(category);
             await task.waitFor();
             assert.notEqual(await task.locator('.ui-chart-value').textContent(), '—');
-            await toggle(category).click();
+            await flip(category);
             await task.waitFor({ state: 'hidden' });
         }
-        await toggle('looks').tap();
+        await flip('looks');
         await component.waitFor();
         await panel.getByText('Draw submission', { exact: true }).waitFor();
         // A refresh can change every rank. Folding a parent leaves its child's choice alone.
         const before = await page.evaluate(() => preview.ui.getValue('timings.rows'));
         await page.waitForFunction(rows => JSON.stringify(preview.ui.getValue('timings.rows')) !== JSON.stringify(rows), before);
         assert.ok(await component.isVisible());
-        await toggle('rendering').click();
+        await flip('rendering');
         await component.waitFor({ state: 'hidden' });
-        await toggle('rendering').click();
+        await flip('rendering');
         await component.waitFor();
-        await toggle('looks').click();
+        await flip('looks');
         await component.waitFor({ state: 'hidden' });
         assert.ok(await toggle('looks').isVisible());
-        await toggle('rendering').click();
+        await flip('rendering');
         const grip = panel.locator('[data-ui-item="profile_grip"]'), from = await grip.boundingBox();
         await page.mouse.move(from.x + 22, from.y + 12);
         await page.mouse.down();
@@ -726,13 +729,13 @@ test('the HUD profiler folds, drags and stays reachable after a reload and a res
         await page.waitForFunction(() => document.querySelector('.dev-prof').getBoundingClientRect().right <= 380);
         // Check phone taps before sending the low-level drag events below.
         await fold.tap();
-        await toggle('rendering').tap();
-        await toggle('looks').tap();
+        await flip('rendering');
+        await flip('looks');
         await component.waitFor();
         assert.ok(await panel.locator('.dp-rows').evaluate(el => el.scrollWidth <= el.clientWidth));
-        await toggle('looks').tap();
+        await flip('looks');
         await component.waitFor({ state: 'hidden' });
-        await toggle('rendering').tap();
+        await flip('rendering');
         await toggle('looks').waitFor({ state: 'hidden' });
         await fold.tap();
         await panel.locator('.dp-details').waitFor({ state: 'hidden' });
@@ -750,7 +753,7 @@ test('the HUD profiler folds, drags and stays reachable after a reload and a res
         await fold.click();
         await page.waitForFunction(() => preview.ui.getValue('options.profiler') === 'full');
         await panel.locator('.ui-chart-row').first().waitFor();
-        await toggle('rendering').click();
+        await flip('rendering');
         await toggle('looks').waitFor();
         await page.evaluate(() => { preview.ui.setValue('options.profiler', 'off'); });
         await panel.waitFor({ state: 'hidden' });
@@ -1197,6 +1200,37 @@ test('touch HUD slides on visibility changes and glitches only the target on swa
         await move(305);
         await page.locator('[data-ui-item="touch_use"].action-refill').waitFor();
         assert.equal(await dock.evaluate(button => button.getAnimations({ subtree: true }).length), 0);
+    } finally { await browser.close(); }
+});
+
+test('the apartment\'s workbench opens its crafting screen, and Craft, then Sure?, makes the Laser Sight from scrap', { skip: !chromium, timeout: 90000 }, async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        await page.goto(pathToFileURL(join(root, 'DFAB Preview.html')).href + '?nomenu#apt_949');
+        await page.locator('[data-ui-item="touch_aim"]').waitFor();
+        await page.evaluate(() => {
+            previewPlayer.inventory.add('items:scrap', 400);
+            const bench = preview.basement.elements.getEntities({ kind: 'prop' }).find(e => e.get('station') === 'craft');
+            const [x, y] = bench.position;
+            preview.basement.physics.updateBody(previewPlayer.entity, { position: [x, y + 40] });
+        });
+        await page.locator('[data-ui-item="touch_use"].action-craft').tap();
+        const screen = page.locator('[data-ui="workbench"]');
+        await screen.getByText('400 scrap').waitFor();
+        await screen.getByText('Laser Sight').waitFor();
+        const make = screen.locator('[data-ui-item="recipes.0.recipe_make"]');
+        await make.tap();
+        await screen.getByText('Sure?').waitFor();
+        await make.tap();
+        await page.waitForFunction(() => previewPlayer.inventory.has('items:laser_sight'));
+        assert.equal(await page.evaluate(() => previewPlayer.inventory.count('items:scrap')), 250);
+        await screen.getByText('1 of 6 crafted').waitFor();
+        await screen.locator('[data-ui-item="close"]').tap();
+        await page.waitForFunction(() => !preview.ui.isOpen('workbench'));
+        assert.deepEqual(errors, []);
     } finally { await browser.close(); }
 });
 
