@@ -77,30 +77,39 @@ export class mapView {
     /** How much of the stretch is drawn, 0 to 1. */
     get progress() { return this.ready ? 1 : this.#todo ? (this.#todo.total - this.#todo.left.length) / (this.#todo.total + 1) : 0; }
     /**
-     * Builds the stretch's world and lists what it shows, all at once (a level calls it as it enters, behind the level
-     * change: it costs about what walking into that stretch of the map does). updateState calls it if no one has.
+     * Makes the stretch's world from the other map's data, with nothing in it built yet (a level calls it as it enters,
+     * behind the level change: making a map's world costs about what entering that map does). updateState calls it if
+     * no one has.
      */
     prepare() {
-        if (this.ready || this.#todo) return this;
-        const [x, y, w, h] = this.view.from, margin = MAP_VIEW.margin, middle = [x + w / 2, y + h / 2];
+        if (this.ready || this.#world) return this;
+        const [x, y, w, h] = this.view.from, margin = MAP_VIEW.margin;
         this.#world = new physicsSystem({ asset_library: this.#source });
-        // (built round nowhere first, then round the stretch alone)
+        // (built round nowhere: updateState builds the stretch's regions, a share at a time)
         this.#map = new mapInstance(this.#world, this.#definition, { ...this.#options, focus: [x - 1e6, y - 1e6] });
-        this.#map.setFocus([middle], { radius: Math.hypot(w, h) / 2 + margin, keep: 0, budget_ms: Infinity });
         const [ex, ey] = this.view.eye, half = Math.max(Math.abs(ex - x), Math.abs(x + w - ex), Math.abs(ey - y), Math.abs(y + h - ey)) + margin;
         this.#camera = new tileCamera({ position: this.view.eye, viewport: { width: 2 * half, height: 2 * half } });
         this.#camera.tile = { left: x - margin, top: y - margin, right: x + w + margin, bottom: y + h + margin };
         this.#render = new renderSystem({ physics_system: this.#world, camera: this.#camera }).setStillPictures(false);
         if (this.#definition.height_view) this.#render.setHeightView(this.#definition.height_view);
-        const left = this.#render.getVisibleEntities({ blend: 1 }).map(hit => hit.entity).filter(Boolean);
-        this.#todo = { left, total: left.length };
         return this;
     }
-    /** Draws its things' looks, a few at a time until `budget_ms` is spent. Returns whether it is ready. */
+    /**
+     * Builds the stretch's regions, then draws its things' looks a few at a time, until `budget_ms` is spent. Returns
+     * whether it is ready.
+     */
     updateState({ budget_ms = 4, now = () => performance.now() } = {}) {
         if (this.ready) return true;
         this.prepare();
         const t0 = now(), spent = () => now() - t0 >= budget_ms;
+        if (!this.#todo) {
+            const [x, y, w, h] = this.view.from;
+            const { pending } = this.#map.setFocus([[x + w / 2, y + h / 2]], { radius: Math.hypot(w, h) / 2 + MAP_VIEW.margin, keep: 0, budget_ms: Math.max(0, budget_ms - (now() - t0)), now });
+            if (pending) return false;
+            const left = this.#render.getVisibleEntities({ blend: 1 }).map(hit => hit.entity).filter(Boolean);
+            this.#todo = { left, total: left.length };
+            if (spent()) return false;
+        }
         // its things a few at a time: each drawn by day, and at night for what shines through the dark (lit windows)
         while (this.#todo.left.length) {
             const batch = this.#todo.left.splice(0, 1);

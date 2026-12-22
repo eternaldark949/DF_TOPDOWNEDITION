@@ -96,11 +96,12 @@ export class mapLevel extends gameLevel {
         if (this.agents) this.agents.populate(this.agentFocus(context));
         this.light_grid?.updateState({ budget_ms: Infinity });
         this.startSound(context, prepared.definition);
-        // Its views onto other maps: each one's world built now, behind the level change, its looks drawn a share a
-        // frame after (afterSteps), shown once drawn; one drawn on an earlier visit shows at once.
+        // Its views onto other maps: each one's world made now, behind the level change, its stretch built and its looks
+        // drawn a share a frame after (afterSteps), shown once drawn. A view is kept, drawn or not: one drawn on an earlier
+        // visit shows at once, and one left half drawn carries on where it was.
         const source = context.basement.physics.elements?.asset_library, kept = source ? viewsOf(source) : null;
         this.views = (prepared.views ?? []).map(({ key, drawn, view, definition, map_options }) => {
-            const shown = drawn?.ready ? drawn : new mapView({ view, definition, map_options, asset_library: source }).prepare();
+            const shown = drawn ?? new mapView({ view, definition, map_options, asset_library: source }).prepare();
             kept?.set(key, shown);
             return { key, view: shown, opacity: shown.ready ? 1 : 0 };
         });
@@ -358,7 +359,7 @@ export class mapLevel extends gameLevel {
     }
     /** How loud a walker's steps are (0 silent): its `step_volume` property (1 by default). A game's level may turn them all down (a footsteps setting). */
     footstepVolume(context, entity) { return entity.get('step_volume') ?? 1; }
-    leave(context) { for (const v of this.views ?? []) if (!v.view.ready) { v.view.dispose(); const source = context.basement.physics.elements?.asset_library; if (source) viewsOf(source).delete(v.key); } this.views = null; const audio = context.basement.audio; if (audio) { audio.setHearing(null); audio.music(null); audio.setRoom(null); } this.sound = null; this.footsteps = null; this.agents?.dispose(); this.agents = null; for (const name of this.light_groups ?? []) context.basement.render?.setLightGroup(name, true); this.light_groups = null; for (const p of this.particles ?? []) context.basement.physics.removeParticleSystem(p.id); this.particles = []; this.weathered = false; if (this.night_on) this.setNight(context, false); if (this.lighting) context.basement.render?.setLightShadows(null); this.lighting = false; this.night = null; if (this.map) { this.map.destroy(); memoryOf(context).set(this.level_id, this.map.saveState().memory); } this.map = null; this.light_grid = null; if (this.height_view) context.basement.render?.setHeightView(null); this.height_view = null; }
+    leave(context) { this.views = null; const audio = context.basement.audio; if (audio) { audio.setHearing(null); audio.music(null); audio.setRoom(null); } this.sound = null; this.footsteps = null; this.agents?.dispose(); this.agents = null; for (const name of this.light_groups ?? []) context.basement.render?.setLightGroup(name, true); this.light_groups = null; for (const p of this.particles ?? []) context.basement.physics.removeParticleSystem(p.id); this.particles = []; this.weathered = false; if (this.night_on) this.setNight(context, false); if (this.lighting) context.basement.render?.setLightShadows(null); this.lighting = false; this.night = null; if (this.map) { this.map.destroy(); memoryOf(context).set(this.level_id, this.map.saveState().memory); } this.map = null; this.light_grid = null; if (this.height_view) context.basement.render?.setHeightView(null); this.height_view = null; }
     /**
      * Who counts as standing on an exit (its `occupied` property, which a marker's look switches on): by default
      * every active character. A level overrides it for the player alone.

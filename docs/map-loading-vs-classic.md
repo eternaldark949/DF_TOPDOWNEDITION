@@ -210,8 +210,8 @@ data or assets show on that street, the veranda shows too. At night its street l
 slide), its lit windows shine, and the window stays as dark as the city's own night. What moves in the city (its traffic,
 people, signals) is not in the view, nor classic's look-out lean at the railing.
 
-What it costs, in Node: building the stretch's world takes about 1.2 seconds (behind the level change, first visit only:
-a drawn view is kept), and its looks about 0.9 seconds more spread over some 80 frames, the slowest share about 70 ms.
+What it costs, in Node: making the city's world takes about 1 second (behind the level change, first visit only:
+a view is kept), and building the stretch and drawing its looks about 1.1 seconds more spread over some 100 frames, the slowest share about 60 ms.
 Drawn, it adds about 7 ms a frame on the Canvas backend (napi canvas, software), 37 to 40 ms without it against 45 to 47
 with it, by day; about 8 ms at night with its 46 lamps in view.
 
