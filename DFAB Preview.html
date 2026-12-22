@@ -7548,6 +7548,7 @@ const { pathGeometry } = __req("src/engine/basement/physics/index.mjs");
 
 // The same road trip serves the passenger app and a driver handing over the wheel.
 const AHEAD = [200, 450, 700];   // how far on along a lane a cab may pull up when the place itself is taken
+const ALONG = [140, 280, -140, 420, -280, 560, 700, -420];   // and from the quoted place, once traffic has taken it
 const PICKUPS = 4;   // lanes near her a cab's way is tried from
 const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 function rideFare(record, from, to) {
@@ -7692,6 +7693,21 @@ function rideService({ engine, drive, player, notify, guidance = null, icon = ()
         car.motor.stopVehicle();
         return false;
     }
+    // The ways to try, best first: a cab's quoted one; the same way from a little on or back along its first lane, since the
+    // street has moved while she made up her mind; then whatever way there is.
+    function* ways(stop, taxi, starts, ends) {
+        const shown = taxi ? quote(stop)?.route : null;
+        if (shown) {
+            yield shown;
+            const { lane_id, from } = shown.spans[0], lane = roads.getLane(lane_id);
+            for (const on of ALONG) {
+                if (from + on < 0 || from + on > lane.length - 100) continue;
+                const route = roads.findRoute({ from: pathGeometry.pointOnPath(lane.points, from + on).position, to: stop.at, near_range: record.pickup, start_range: 5, max_candidates: 12, profile: 'car' });
+                if (route?.length >= 1) yield route;
+            }
+        }
+        yield* roadTrips(roads, starts, ends);
+    }
     function start(id, automatic = false) {
         const agents = here(), stop = destinations().find(s => s.id === id);
         if (trip || !agents || !stop) return false;
@@ -7700,9 +7716,7 @@ function rideService({ engine, drive, player, notify, guidance = null, icon = ()
         const ends = roads.snapToLane(stop.at, { near_range: id === 'map_pin' ? record.pickup * 2 : record.pickup }, []);
         if (!ends.length) return fail('No road near this stop');
         const starts = [...approaches(from, taxi)];
-        // A cab takes the way it was quoted on, where it can pull up there; else the first way there is.
-        const shown = taxi ? quote(stop)?.route : null;
-        for (const route of shown ? [shown, ...roadTrips(roads, starts, ends)] : roadTrips(roads, starts, ends)) {
+        for (const route of ways(stop, taxi, starts, ends)) {
             const car = taxi ? dispatch(route) : drive.car;
             if (!car) continue;
             const control = agents.driveRoute(car, route, { speed: record.speed });

@@ -93,7 +93,8 @@ draws `rides.view`: the stops, the way there and how far the cab has got; its bu
 it away to show the street, and the choice is remembered. The world runs on behind the
 phone, so a ride is watched live, and the app closes on arrival.
 A cab is quoted from where it can really pull up (one clear stretch on each of the nearest
-four lanes, quickest drive wins) and drives the way it was quoted. The maps' purple line
+four lanes, quickest drive wins) and drives the way it was quoted, a gap further along the lane if traffic has
+taken the spot meanwhile. The maps' purple line
 (`paintRoute` in tools/preview/map-art.mjs) is one stroke for UMaps, the pause menu's map,
 the minimap and Zib: no outline, fading in from her marker. A pin on a building's mark is
 led to the street before it.
