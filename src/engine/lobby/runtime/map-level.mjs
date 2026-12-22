@@ -1,6 +1,7 @@
 // ===== LV1 LOBBY =====
 import { gameLevel } from './game-level.mjs';
 import { mapInstance, streetNetwork } from '../../basement/maps/index.mjs';
+import { mapView } from '../../basement/views/index.mjs';
 import { agentSystem } from '../../basement/agents/index.mjs';
 import { aheadOf, viewAhead, lightGridSystem, readNight, nightAreas } from '../../basement/rendering/index.mjs';
 import { readParticleSystem } from '../../basement/physics/index.mjs';
@@ -16,6 +17,10 @@ import { readMapAudio, readFootsteps, musicMix, floorAt } from '../../basement/a
 // What each map remembers between visits, per world: the poses of what was moved (a car left on another street).
 const remembered = new WeakMap();
 const memoryOf = context => { const world = context.basement.physics; let maps = remembered.get(world); if (!maps) remembered.set(world, maps = new Map()); return maps; };
+// The views onto other maps (a map's `views`), kept once drawn, per data source: drawing one costs a walk into that
+// stretch of its map, so it is done once and every later visit shows it at once.
+const drawnViews = new WeakMap();
+const viewsOf = source => { let views = drawnViews.get(source); if (!views) drawnViews.set(source, views = new Map()); return views; };
 
 /** An exit's `data.arrive` as a pose: `[x, y]` (facing up the map) or `[x, y, angle]`; anything else is none. */
 function arrivePose(value) {
@@ -30,8 +35,19 @@ export class mapLevel extends gameLevel {
     async prepare(context, options = {}) {
         const { definition, map_options = {} } = await this.mapDefinition(context, options);
         if (!definition?.size) throw new TypeError('A map level needs a map definition with a size');
-        return { definition, map_options, arrival: options.arrival ?? null, travellers: [...(options.travellers ?? [])] };
+        // each view's map, as viewDefinition gives it (only for a view not drawn yet)
+        const views = [];
+        for (const view of definition.views ?? []) {
+            const key = JSON.stringify(view), drawn = context.assets ? viewsOf(context.assets).get(key) : null;
+            views.push(drawn ? { key, drawn } : { key, view, ...(await this.viewDefinition(context, view.map)) });
+        }
+        return { definition, map_options, views, arrival: options.arrival ?? null, travellers: [...(options.travellers ?? [])] };
     }
+    /**
+     * Returns `{definition, map_options}` for another map one of this map's `views` looks onto (its id), as
+     * mapDefinition does for this one. A level whose map has views gives it.
+     */
+    viewDefinition(context, map_id) { throw new Error(`${this.constructor.name} must give the definition of ${map_id}, which its map's views look onto`); }
     enter(context, prepared) {
         // (what was moved last visit stands where it was left)
         const memory = memoryOf(context).get(this.level_id);
@@ -80,7 +96,18 @@ export class mapLevel extends gameLevel {
         if (this.agents) this.agents.populate(this.agentFocus(context));
         this.light_grid?.updateState({ budget_ms: Infinity });
         this.startSound(context, prepared.definition);
+        // Its views onto other maps: each one's world made now, behind the level change, its stretch built and its looks
+        // drawn a share a frame after (afterSteps), shown once drawn. A view is kept, drawn or not: one drawn on an earlier
+        // visit shows at once, and one left half drawn carries on where it was.
+        const source = context.basement.physics.elements?.asset_library, kept = source ? viewsOf(source) : null;
+        this.views = (prepared.views ?? []).map(({ key, drawn, view, definition, map_options }) => {
+            const shown = drawn ?? new mapView({ view, definition, map_options, asset_library: source }).prepare();
+            kept?.set(key, shown);
+            return { key, view: shown, opacity: shown.ready ? 1 : 0 };
+        });
     }
+    /** Milliseconds a frame may spend drawing its views' looks until they are drawn. */
+    viewBudget(context) { return 4; }
     beforePhysics(context, seconds) { this.agents?.updateState(seconds, { ...this.agentFocus(context), refill: false }); }
     /**
      * The map's street life (`agents: {settings?, profiles: {name: profile}}`, see the Basement's AGENT_PROFILE), when
@@ -113,7 +140,7 @@ export class mapLevel extends gameLevel {
         return { focus: focus ? [focus[0], focus[1]] : null, view: b ? [b.left, b.top, b.right, b.bottom] : null };
     }
     // Every step: what follows the walk itself (an exit stepped into, a footstep heard).
-    afterPhysics(context, seconds) { this.followExits(context, seconds); this.followSound(context); }
+    afterPhysics(context, seconds) { this.followExits(context, seconds); this.followSound(context); for (const v of this.views ?? []) if (v.view.ready) v.view.step(seconds); }
     // Once a frame, however many steps it took: the weather, the view and the clock followed, the map streamed round
     // its focuses, the light grid's movers placed and its regions baked, the streets filled. Each budget is a frame's.
     afterSteps(context, steps) {
@@ -124,6 +151,7 @@ export class mapLevel extends gameLevel {
         // (on a map with a night, its movers only while the night shows: by day the grid is not drawn, and dusk brings them in again)
         if (this.light_grid) { if (this.night_on || !this.night) this.light_grid.setMovers(this.light_grid.moversOf(this.lightGridMovers(context))); this.light_grid.updateState({ budget_ms: this.lightGridBudget(context) * share }); }
         this.agents?.refill(this.agentFocus(context));
+        for (const v of this.views ?? []) if (!v.view.ready) v.view.updateState({ budget_ms: this.viewBudget(context) * share });
     }
     /** The light grid's tier options (`radius`: how far round a focus regions keep a baked grid). */
     lightGridOptions(context) { return {}; }
@@ -185,10 +213,29 @@ export class mapLevel extends gameLevel {
     render(context, blend, frame) {
         const { render, profiler } = context.basement;
         if (!render) return;
-        if (profiler?.recording) return profiler.phases(phase => this.#environment(context, render, blend, phase));
-        this.#environment(context, render, blend, null);
+        if (profiler?.recording) return profiler.phases(phase => this.#environment(context, render, blend, phase, frame));
+        this.#environment(context, render, blend, null, frame);
     }
-    #environment(context, render, blend, phase) {
+    /**
+     * Its views where the camera is now: each drawn one's look (under the map's looks) and its cars, fading in over half
+     * a second once drawn. Returns `{view, at, opacity}` for each shown, for the night.
+     */
+    #views(context, render, blend, frame) {
+        const shown = [], at = context.basement.camera?.getView?.(blend)?.position ?? null;
+        for (const v of this.views ?? []) {
+            if (!v.view.ready) continue;
+            // (by the clock, not by frames: a slow frame rate fades it in as soon)
+            const now = performance.now(); v.shown_at ??= v.opacity >= 1 ? now - 500 : now; v.opacity = Math.min(1, (now - v.shown_at) / 500);
+            const packet = v.view.picture(at, { part: 'day', resolve: packets => render.picturePackets(packets), opacity: v.opacity });
+            if (packet) frame?.submit(packet);
+            for (const car of v.view.cars(at, { resolve: packets => render.picturePackets(packets), opacity: v.opacity, blend })) frame?.submit(car);
+            shown.push({ view: v.view, at, opacity: v.opacity });
+        }
+        return shown;
+    }
+    #environment(context, render, blend, phase, frame) {
+        phase?.('rendering.level.views');
+        const views = this.#views(context, render, blend, frame);
         // Particles drawn among the looks (a car's tyre spray, under the cars) go before the night: the night is a pass
         // of its own, and what is submitted after it is drawn over the whole world.
         phase?.('rendering.level.particles');
@@ -202,9 +249,18 @@ export class mapLevel extends gameLevel {
             const view = camera ? viewAhead(camera.getVisibleBounds({ blend }), margin) : null;
             const amount = (this.day_night ? this.night_amount : 1) * Math.max(0, Math.min(1, this.night_scale ?? 1));
             if (this.light_grid) phase?.('rendering.level.grid');
-            const grids = this.light_grid?.grids(view) ?? [], lights = this.light_grid?.liveLights({ view }) ?? [];
+            const grids = this.light_grid?.grids(view) ?? []; let lights = this.light_grid?.liveLights({ view }) ?? [];
             phase?.('rendering.level.rooms');
             const areas = this.nightAreas(context);
+            // a view's lamps light this map's night, and its window is as dark as its own map's night (with the sky)
+            if (views.length) {
+                const time = context.lobby?.time, sky = time?.settings.phases.length ? time.darkness : 0;
+                lights = [...lights];
+                for (const { view, at, opacity } of views) {
+                    for (const l of view.lights(at, { blend })) lights.push(opacity < 1 ? { ...l, intensity: (l.intensity ?? 1) * opacity, glow: (l.glow ?? 0) * opacity } : l);
+                    const area = view.nightArea(this.night.tint, sky); if (area) areas.push(area);
+                }
+            }
             phase?.('rendering.level.night');
             // Live lights by zoom, as classic lit its nearest 40, 18 or 10 lamps: a band each way so a car cruising near a
             // threshold does not flicker lamps on and off. A map's `night.max_lights` ([near, mid, far]) overrides it.
@@ -215,6 +271,8 @@ export class mapLevel extends gameLevel {
             this.light_lod = lod;
             render.drawNight({ tint: this.night.tint, scale: this.night.scale, soft: this.night.soft, glare: this.night.glare,
                 grade: this.night.grade, amount, grids, lights, areas, margin, blend, phase, max_lights: bands[lod], fade_seconds: .2, wall_light: this.night.wall_light });
+            // what shines in its views through the dark (lit windows), over the night
+            for (const { view, at, opacity } of views) { const packet = view.picture(at, { part: 'night', resolve: packets => render.picturePackets(packets), opacity: opacity * amount }); if (packet && amount > .001) frame?.submit(packet); }
         }
         // Then the particles over everything, the map's weather and anything else's, day or night.
         phase?.('rendering.level.particles');
@@ -302,7 +360,7 @@ export class mapLevel extends gameLevel {
     }
     /** How loud a walker's steps are (0 silent): its `step_volume` property (1 by default). A game's level may turn them all down (a footsteps setting). */
     footstepVolume(context, entity) { return entity.get('step_volume') ?? 1; }
-    leave(context) { const audio = context.basement.audio; if (audio) { audio.setHearing(null); audio.music(null); audio.setRoom(null); } this.sound = null; this.footsteps = null; this.agents?.dispose(); this.agents = null; for (const name of this.light_groups ?? []) context.basement.render?.setLightGroup(name, true); this.light_groups = null; for (const p of this.particles ?? []) context.basement.physics.removeParticleSystem(p.id); this.particles = []; this.weathered = false; if (this.night_on) this.setNight(context, false); if (this.lighting) context.basement.render?.setLightShadows(null); this.lighting = false; this.night = null; if (this.map) { this.map.destroy(); memoryOf(context).set(this.level_id, this.map.saveState().memory); } this.map = null; this.light_grid = null; if (this.height_view) context.basement.render?.setHeightView(null); this.height_view = null; }
+    leave(context) { this.views = null; const audio = context.basement.audio; if (audio) { audio.setHearing(null); audio.music(null); audio.setRoom(null); } this.sound = null; this.footsteps = null; this.agents?.dispose(); this.agents = null; for (const name of this.light_groups ?? []) context.basement.render?.setLightGroup(name, true); this.light_groups = null; for (const p of this.particles ?? []) context.basement.physics.removeParticleSystem(p.id); this.particles = []; this.weathered = false; if (this.night_on) this.setNight(context, false); if (this.lighting) context.basement.render?.setLightShadows(null); this.lighting = false; this.night = null; if (this.map) { this.map.destroy(); memoryOf(context).set(this.level_id, this.map.saveState().memory); } this.map = null; this.light_grid = null; if (this.height_view) context.basement.render?.setHeightView(null); this.height_view = null; }
     /**
      * Who counts as standing on an exit (its `occupied` property, which a marker's look switches on): by default
      * every active character. A level overrides it for the player alone.

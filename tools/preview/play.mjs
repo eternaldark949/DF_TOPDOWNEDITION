@@ -250,7 +250,13 @@ export async function bootPreview({ libraries, hud }) {
     const greyKey = 'dfab.preview.stealth_grey';
     let grey = true;
     try { grey = storage.read(greyKey) !== 'off'; } catch { /* storage unavailable */ }
-    ui.setValue('options', { stealth_grey: grey, sound: true, music_volume: .7, footsteps: true, crowds: 'low', time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 'auto', picture_cache: pictureCache, dev_bar: true, film_grain: !!grain, finisher: 'full', sound_rings: 'mirage' });
+    // The camera's edge lock: on, the camera stays over the map (its size, the edges its `camera_bounds` moves); a map
+    // whose `camera_bounds` is false has none, and the settings' Camera Edge Lock takes it off every map. Kept between visits.
+    const edgesKey = 'dfab.preview.camera_edges';
+    let edges = true, mapEdges = null;
+    try { edges = storage.read(edgesKey) !== 'off'; } catch { /* storage unavailable */ }
+    const lockEdges = () => camera.setBounds(edges && mapEdges ? mapEdges : null);
+    ui.setValue('options', { stealth_grey: grey, camera_edges: edges, sound: true, music_volume: .7, footsteps: true, crowds: 'low', time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 'auto', picture_cache: pictureCache, dev_bar: true, film_grain: !!grain, finisher: 'full', sound_rings: 'mirage' });
     engine.registerSystem('colour_grade', colourGrade({ ui, render, storage, registry, time: engine.time,
         screen: screens.find(s => s.name === 'colour_grade') }));
     const updateProfiler = previewProfiler(engine);
@@ -498,6 +504,10 @@ export async function bootPreview({ libraries, hud }) {
         if (path === 'options.stealth_grey') {
             try { storage.write(greyKey, value ? 'on' : 'off'); } catch { /* keep the live choice */ }
         }
+        if (path === 'options.camera_edges') {
+            edges = !!value; lockEdges();
+            try { storage.write(edgesKey, value ? 'on' : 'off'); } catch { /* keep the live choice */ }
+        }
         if (path === 'options.film_grain') ui.setGrain(value ? grain : null);
         if (path === 'options.weather' && engine.weather.state !== value) engine.weather.set(value, 'normal');
         if (path === 'options.zoom' && ZOOMS[zoom] !== value) setZoom(ZOOMS.indexOf(value));
@@ -550,6 +560,10 @@ export async function bootPreview({ libraries, hud }) {
             definition.placements = [...(definition.placements ?? []), ...myCars.placements(this.level_id)];
             return { definition, map_options: { door_kinds: doorKindsOf(assets), make_object: (record, at, overrides) => objectPacket(assets, record, at, overrides) } };
         }
+        // A view onto another map (the city from the apartment's veranda) is that map as its data says, without the cars parked there.
+        viewDefinition({ assets }, id) {
+            return { definition: mapDefinition(assets, `${id}:map`), map_options: { door_kinds: doorKindsOf(assets), make_object: (record, at, overrides) => objectPacket(assets, record, at, overrides) } };
+        }
         // The footsteps setting quiets every step.
         footstepVolume(context, entity) { return ui.getValue('options.footsteps') === false ? 0 : super.footstepVolume(context, entity); }
         // Only the walker streams the map and stands on its exits.
@@ -568,8 +582,9 @@ export async function bootPreview({ libraries, hud }) {
         }
         enter(context, prepared) {
             super.enter(context, prepared);
-            const [w, h] = this.definition.size, top = this.definition.camera_bounds?.top ?? 0;
-            camera.setBounds({ left: 0, top, right: w, bottom: h });
+            const [w, h] = this.definition.size, moved = this.definition.camera_bounds;
+            mapEdges = moved === false ? null : { left: moved?.left ?? 0, top: moved?.top ?? 0, right: moved?.right ?? w, bottom: moved?.bottom ?? h };
+            lockEdges();
             camera.follow(person.entity, { smoothing: .12 });
             place = this.definition.label ?? this.level_id;
             hud.arrived(this.level_id, place);
