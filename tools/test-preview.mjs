@@ -931,8 +931,10 @@ test('blood glows white in night vision: a pool on the street reads dark by nigh
         const off = await read();
         await page.evaluate(() => previewSights.nv.toggle(true));
         const on = await read();
+        const seen = await page.evaluate(() => { const r = preview.basement.render; let passes = null; try { passes = r.getFrameSnapshot()?.passes?.map(p => ({ layer: !!p.layer, effects: p.layer?.effects?.map(e => e.type) ?? null, target: p.target_id, n: p.packets.length, layers: [...new Set(p.packets.map(k => k.layer))].filter(l => l < -30 || (l > 6 && l < 7)) })); } catch (e) { passes = String(e.message); }
+            return { layers: Object.keys(r.getEffects().layers), renderer: r.getStatistics().renderer_id, nv: previewSights.nv.intensity, passes }; });
         const lum = ([r, g, b]) => .2126 * r + .7152 * g + .0722 * b;
-        const said = `(at ${JSON.stringify(spots)}, off ${JSON.stringify(off)}, on ${JSON.stringify(on)}, errors ${JSON.stringify(errors.slice(0, 3))})`;
+        const said = `(seen ${JSON.stringify(seen)}, at ${JSON.stringify(spots)}, off ${JSON.stringify(off)}, on ${JSON.stringify(on)}, errors ${JSON.stringify(errors.slice(0, 3))})`;
         assert.ok(lum(off.blood) < 90 && off.blood[0] > off.blood[1], `by night without it the blood is dark red ${said}`);
         assert.ok(lum(on.blood) > 200 && lum(on.blood) > lum(on.street) + 40, `in night vision it glows near white, well over the street ${said}`);
         assert.deepEqual(errors, []);
