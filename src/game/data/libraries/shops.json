@@ -204,7 +204,8 @@
    "name": "Workbench",
    "screen": "workbench",
    "scrap": "items:scrap",
-   "hint": "Craft as many attachments as you like; two can be worn at once. Wear them from your Inventory.",
+   "catalog": "cosmetics:catalog",
+   "hint": "Craft as many attachments as you like; two can be worn at once. Wear them from your Inventory, and the Mirrored Glass from NEU.ME.",
    "kinds": [
     {
      "id": "attachment",
@@ -217,6 +218,12 @@
      "name": "Weapons",
      "role": "Weapon",
      "color": "#e8a688"
+    },
+    {
+     "id": "accessory",
+     "name": "Accessories",
+     "role": "Accessory",
+     "color": "#ffc248"
     }
    ],
    "recipes": [
@@ -230,6 +237,18 @@
      "description": "Projects a faint red targeting beam. Helps visualize aim direction.",
      "chips": [
       "Targeting beam"
+     ]
+    },
+    {
+     "id": "mirror_blade",
+     "kind": "attachment",
+     "item": "items:mirror_blade",
+     "name": "Mirror Blade",
+     "icon": "◈",
+     "scrap": 200,
+     "description": "Polish the edge to a mirror. Bullets your blade meets mid-cut fly back at the shooter.",
+     "chips": [
+      "Cuts deflect bullets"
      ]
     },
     {
@@ -300,6 +319,20 @@
       "Damage 16",
       "Every 3rd: haymaker ×2.5",
       "Staggers · wall slam"
+     ]
+    },
+    {
+     "id": "mirror_glass",
+     "kind": "accessory",
+     "cosmetic": "acc_mirror_glass",
+     "requires": "acc_glass",
+     "name": "Mirrored Glass",
+     "icon": "◎",
+     "scrap": 650,
+     "description": "Silver the Crystal Glass. All damage +35%, and it turns up to 90 damage of shots back before it recharges (3 s).",
+     "chips": [
+      "All damage ×1.35",
+      "Shield 90 · 3 s recharge"
      ]
     }
    ]

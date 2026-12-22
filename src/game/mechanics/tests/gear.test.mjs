@@ -10,13 +10,13 @@ import { playerState } from '../player-state.mjs';
 import { gear, readAttachment } from '../gear.mjs';
 
 const read = name => JSON.parse(readFileSync(new URL(`../../data/libraries/${name}.json`, import.meta.url), 'utf8'));
-async function arena({ aim = () => null } = {}) {
-    const registry = createEngineRegistry({ libraries: ['items', 'status', 'player', 'time', 'weapons'].map(read) });
+async function arena({ aim = () => null, ...options } = {}) {
+    const registry = createEngineRegistry({ libraries: ['items', 'status', 'player', 'time', 'weapons', 'combat'].map(read) });
     const engine = new gameEngine({ asset_library: registry, time: registry.getResource('time:city_clock'), schedule_frame: null, ui: false });
     engine.registerLevel('arena', class extends gameLevel {}); await engine.loadLevel('arena'); engine.start();
     const her = engine.createEntity({ template: 'engine:character', position: [0, 0], data: { team: 'player', health: 100, max_health: 100 } }, { lifetime: 'session' });
     const player = playerState({ engine, entity: her });
-    const kit = gear({ engine, player, aim });
+    const kit = gear({ engine, player, aim, ...options });
     const wear = (...ids) => { for (const id of ids) { player.inventory.add(`items:${id}`); assert.ok(player.toggleEquipment(`items:${id}`)); } };
     const run = seconds => { for (let i = 0; i < Math.round(seconds * 60); i++) engine.updateState(); };
     return { engine, registry, her, player, kit, wear, run };
@@ -26,7 +26,7 @@ const foe = (engine, at = [100, 0], health = 400) => engine.createEntity({ templ
 test('every attachment the data has reads, and a bad block says what is wrong', () => {
     const items = read('items').resources;
     const worn = Object.entries(items).filter(([, item]) => item.category === 'attachment');
-    assert.deepEqual(worn.map(([id]) => id), ['laser_sight', 'blood_muzzle', 'crimson_edge', 'vampiric_fists']);
+    assert.deepEqual(worn.map(([id]) => id), ['laser_sight', 'mirror_blade', 'blood_muzzle', 'crimson_edge', 'vampiric_fists']);
     for (const [id, item] of worn) readAttachment(item.attachment, id);
     assert.throws(() => readAttachment({ gun_damage: 0 }), /multiplier/);
     assert.throws(() => readAttachment({ lifesteal: 2 }), /share/);
@@ -103,5 +103,50 @@ test('Golden Child\'s rounds stick: an orb for each, burning as long as their wo
     assert.ok(ganger.get('health') < 2000 - 5 * 18, 'and they burn');
     run(2.5);
     assert.deepEqual(kit.orbs(), [], 'gone with the burn');
+    engine.dispose();
+});
+
+const shoot = (engine, from, to, data = {}) => {
+    const [dx, dy] = [to[0] - from.position[0], to[1] - from.position[1]], d = Math.hypot(dx, dy);
+    return engine.createEntity({ template: 'weapons:round', position: [from.position[0] + dx / d * 20, from.position[1] + dy / d * 20], rotation: Math.atan2(dy, dx), direction: [dx / d, dy / d],
+        owner_id: from.entity_id, look: { values: { color: '#ff3355', core: '#ffffff' } }, data: { damage: 40, team: 'hostile', ...data } });
+};
+
+test('the Mirrored Glass: all she deals is 35% harder, and its shield turns 90 of shots back at the shooter, then recharges', async () => {
+    let glass = false;
+    const said = [], turned = [];
+    const { engine, her, kit, run } = await arena({ mirrored: () => glass, notify: w => said.push(w) }), ganger = foe(engine, [200, 0]);
+    kit.on('deflected', e => turned.push(e.by));
+    assert.equal(engine.damage.damage(ganger, { amount: 20, kind: 'cut', from: her, grace: false }).amount, 20);
+    glass = true;
+    assert.equal(engine.damage.damage(ganger, { amount: 20, kind: 'cut', from: her, grace: false }).amount, 27);
+    const before = ganger.get('health');
+    shoot(engine, ganger, her.position); run(.8);
+    assert.deepEqual([her.get('health'), turned, kit.shield().charge], [100, ['glass'], 50], 'turned, 40 of its 90 spent');
+    assert.ok(ganger.get('health') < before - 40, `back at the ganger (${before} to ${ganger.get('health')})`);
+    shoot(engine, ganger, her.position); shoot(engine, ganger, [her.position[0], her.position[1] + 4]); run(.4);
+    assert.ok(kit.shield().spent && said.includes('MIRRORED GLASS — RECHARGING'), 'the shot that spends it is still turned');
+    assert.equal(her.get('health'), 100);
+    shoot(engine, ganger, her.position); run(.5);
+    assert.equal(her.get('health'), 60, 'spent, a shot reaches her');
+    run(3);
+    assert.deepEqual([kit.shield().spent, kit.shield().charge, said.at(-1)], [false, 90, 'MIRRORED GLASS — RESTORED']);
+    engine.dispose();
+});
+
+test('the Mirror Blade turns a round her cut meets back at whoever fired it; without a cut it lands', async () => {
+    let swing = null;
+    const turned = [];
+    const { engine, her, kit, wear, run } = await arena({ cut: () => swing }), ganger = foe(engine, [300, 0]);
+    kit.on('deflected', e => turned.push([e.by, e.shooter === ganger]));
+    wear('mirror_blade');
+    swing = { facing: 0, reach: 38, arc: 1.5 };
+    const round = shoot(engine, ganger, her.position); run(1.2);
+    assert.ok(round.destroyed);
+    assert.deepEqual([her.get('health'), turned], [100, [['blade', true]]]);
+    assert.ok(ganger.get('health') <= 400 - 40, 'it hits the ganger');
+    swing = { facing: Math.PI, reach: 38, arc: 1.5 };
+    shoot(engine, ganger, her.position); run(1);
+    assert.equal(her.get('health'), 60, 'a cut the other way meets nothing');
     engine.dispose();
 });

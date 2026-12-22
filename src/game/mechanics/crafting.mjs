@@ -4,7 +4,7 @@
 // recipes. A recipe makes one thing, once:
 //
 //   item       an item she carries (an attachment, a weapon): it goes in her inventory
-//   cosmetic   a wardrobe piece (the Mirrored Glass): she owns it, to wear from NEU.ME
+//   cosmetic   a wardrobe piece (the Mirrored Glass), by its id in the bench's `catalog`: she owns it, to wear from NEU.ME
 //   flag       a story flag set (furniture for the apartment, the Clothing Dyer)
 //
 // `scrap` is its price; `requires` a wardrobe piece she must own first (the Crystal Glass for the Mirrored Glass);
@@ -16,6 +16,7 @@
 //            sends `craft_kind` {id} and `craft_make` {id}. Craft asks once ("Sure?") and makes it on the second tap.
 
 const ID = /^[a-z0-9_]+:[a-z0-9_]+$/;
+const PIECE = /^[a-z0-9_]+$/;   // a piece's id in the wardrobe's catalog
 const GIVES = ['item', 'cosmetic', 'flag'];
 const text = (value, where) => { if (typeof value !== 'string' || !value) throw new TypeError(`${where} is text`); return value; };
 
@@ -42,9 +43,11 @@ export function readCrafting(record, where = 'crafting') {
         if (!kinds.has(r.kind)) throw new TypeError(`${at}.kind is one of the bench's kinds`);
         const gives = GIVES.filter(key => r[key] !== undefined);
         if (gives.length !== 1) throw new TypeError(`${at} makes one thing: an item, a cosmetic or a flag`);
-        if (gives[0] === 'flag' ? typeof r.flag !== 'string' || !r.flag : !ID.test(r[gives[0]])) throw new TypeError(`${at}.${gives[0]} names what it makes`);
+        const good = gives[0] === 'flag' ? typeof r.flag === 'string' && r.flag : gives[0] === 'item' ? ID.test(r.item) : PIECE.test(r.cosmetic);
+        if (!good) throw new TypeError(`${at}.${gives[0]} names what it makes`);
+        if (r.cosmetic !== undefined && !ID.test(record.catalog ?? '')) throw new TypeError(`${where}.catalog names the wardrobe's catalog, for ${at}.cosmetic`);
         if (!(Number.isInteger(r.scrap) && r.scrap > 0)) throw new TypeError(`${at}.scrap is a whole price above 0`);
-        if (r.requires !== undefined && !ID.test(r.requires)) throw new TypeError(`${at}.requires names a wardrobe piece`);
+        if (r.requires !== undefined && !(PIECE.test(r.requires) && ID.test(record.catalog ?? ''))) throw new TypeError(`${at}.requires names a piece of the bench's catalog`);
         if (r.unlock !== undefined) { text(r.unlock?.flag, `${at}.unlock.flag`); text(r.unlock.hint, `${at}.unlock.hint`); }
         if (r.chips !== undefined && !(Array.isArray(r.chips) && r.chips.every(c => typeof c === 'string' && c))) throw new TypeError(`${at}.chips lists short lines`);
     });
@@ -76,8 +79,8 @@ export function crafting({ engine, player, wardrobe = null, flags = engine.scene
         const r = recipe(id);
         if (r.unlock && !flags?.get(r.unlock.flag, false)) return r.unlock.hint;
         if (r.requires && !((wardrobe?.count(r.requires) ?? 0) > 0)) {
-            let name = r.requires.split(':')[1];
-            try { name = engine.directory.assets.getResource(r.requires).name ?? name; } catch { /* (its id, then) */ }
+            let name = r.requires;
+            try { name = engine.directory.assets.getResource(record.catalog).items?.[r.requires]?.name ?? name; } catch { /* (its id, then) */ }
             return `Needs the ${name}`;
         }
         return null;

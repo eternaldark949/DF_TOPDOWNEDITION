@@ -99,6 +99,15 @@
    "slot": "attachment_laser_sight",
    "attachment": {"laser": {"reach": 300, "color": "255, 40, 50", "width": 0.8, "alpha": 0.55}}
   },
+  "mirror_blade": {
+   "kind": "item",
+   "name": "Mirror Blade",
+   "description": "A mirror-polished edge. Bullets her blade meets mid-cut fly back at whoever fired them.",
+   "icon": "◈",
+   "category": "attachment",
+   "slot": "attachment_mirror_blade",
+   "attachment": {"mirror_blade": true}
+  },
   "blood_muzzle": {
    "kind": "item",
    "name": "Bloodthirsty Muzzle",

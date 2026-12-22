@@ -1227,7 +1227,7 @@ test('the apartment\'s workbench opens its crafting screen, and Craft, then Sure
         await make.tap();
         await page.waitForFunction(() => previewPlayer.inventory.has('items:laser_sight'));
         assert.equal(await page.evaluate(() => previewPlayer.inventory.count('items:scrap')), 250);
-        await screen.getByText('1 of 6 crafted').waitFor();
+        await screen.getByText('1 of 8 crafted').waitFor();
         await screen.locator('[data-ui-item="close"]').tap();
         await page.waitForFunction(() => !preview.ui.isOpen('workbench'));
         assert.deepEqual(errors, []);
