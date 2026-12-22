@@ -2699,8 +2699,8 @@ const { number, dot, sub, length, scale, clamp, angleDelta, clone, add, cross } 
 
 /** The share of its speed a car keeps through the tightest bend. */
 const CRAWL = 0.15;
-/** How far ahead along its path a car steers for, in seconds at its speed (never under two wheel bases). */
-const AIM_SECONDS = 0.6;
+/** How far ahead along its path a car steers for, in seconds at its speed, and at least this many wheel bases. */
+const AIM_SECONDS = 0.6, AIM_BASES = 1;
 
 const SENSE_CLEAR = 2;   // steps a clear sweep of the road ahead stands for
 const GRAZE = 0.3;     // how far ahead (the cosine off its heading) a body must lie to hold a car up
@@ -2765,9 +2765,12 @@ class pathMotor {
             this.index++;
         }
         const target = sub(this.path[this.index], r.position), facing = [Math.cos(r.rotation), Math.sin(r.rotation)], speed = Math.max(0, dot(r.velocity, facing));
-        const aim = sub(this.#aim(r.position, Math.max(cfg.wheel_base * 2, speed * AIM_SECONDS)), r.position);
+        const aim = sub(this.#aim(r.position, Math.max(cfg.wheel_base * AIM_BASES, speed * AIM_SECONDS)), r.position);
         const error = angleDelta(r.rotation, Math.atan2(aim[1], aim[0]));
-        const steer = clamp(error * 2, -1, 1), max = this.options.speed ?? cfg.max_speed;
+        // The wheel is set to the angle whose arc, from the way it faces now, runs through that point: so on a bend it drives
+        // the bend itself, neither inside it nor out.
+        const wheel = Math.cos(error) > 0 ? Math.atan(2 * cfg.wheel_base * Math.sin(error) / Math.max(length(aim), 1e-6)) : Math.sign(error) * cfg.max_steering;
+        const steer = clamp(wheel / (motor.lock || cfg.max_steering), -1, 1), max = this.options.speed ?? cfg.max_speed;
         const braking = cfg.braking * r.config.mass / massProperties(r).mass;
         const stop = speed * speed / (2 * braking) + cfg.wheel_base;
         const look = scale(facing, Math.max(stop, cfg.wheel_base * 2)), to = [r.position[0] + look[0], r.position[1] + look[1]];
@@ -4121,6 +4124,8 @@ const GIVE_WAY_MOVING = 20;
 const BACK_OFF = Object.freeze({ after: 1.5, reach: .6, further: .4, far: 1.8, speed: 70, seconds: 5, yields: 2.5, room: 12, least: 15, clear: 250, still: 8 });
 /** Headings closer than this (the cosine between them): the one ahead goes the same way, so it is a queue, and waited in. */
 const SAME_WAY = .9;
+/** How far along its lane a point `distance` along the route is, on `span`. */
+const alongLane = (span, distance) => span.from + (distance - span.start) * (span.length > 0 ? (span.to - span.from) / span.length : 1);
 const fronts = new WeakMap();
 /** How far a body's shape reaches ahead of its centre (along its heading): where its nose is. */
 const frontOf = shape => { let f = fronts.get(shape); if (f === undefined) fronts.set(shape, f = Math.max(0, shapeBounds(shape, [0, 0]).right)); return f; };
@@ -4173,16 +4178,17 @@ class trafficController {
             }
         }
         stops.sort((a, b) => a.distance - b.distance);
-        // Lane spans, in order, as the road network gives them (findRoute's `spans`): each covers [from, to] along its lane.
+        // Lane spans, in order, as the road network gives them (findRoute's `spans`): each covers [from, to] along its lane,
+        // over `length` of the route (as long as that, unless the driver's way over it is its own: a corner swung wide).
         const lanes = [];
         if (packet.lanes !== undefined) {
             if (packet.loop || !Array.isArray(packet.lanes) || !packet.lanes.length) throw new TypeError('Route lanes must be a nonempty list on a route that does not loop');
             let start = 0;
             for (const span of packet.lanes) {
                 if (typeof span?.lane_id !== 'string' || !span.lane_id) throw new TypeError('Route lane needs a lane_id');
-                const first = number(span.from, 'lane span start', 0), last = number(span.to, 'lane span end', first);
+                const first = number(span.from, 'lane span start', 0), last = number(span.to, 'lane span end', first), driven = number(span.length ?? last - first, 'lane span length', 0);
                 const limit = span.speed_limit === undefined ? undefined : number(span.speed_limit, 'lane span speed_limit', 0);
-                lanes.push(freeze({ lane_id: span.lane_id, from: first, to: last, start, ...(limit === undefined ? {} : { speed_limit: limit }) })); start += last - first;
+                lanes.push(freeze({ lane_id: span.lane_id, from: first, to: last, length: driven, start, ...(limit === undefined ? {} : { speed_limit: limit }) })); start += driven;
             }
         }
         const config = freeze({ points, stops, speed_limit: number(packet.speed_limit ?? 180, 'speed_limit', 0), loop: !!packet.loop, ...(lanes.length ? { lanes: freeze(lanes) } : {}) });
@@ -4191,14 +4197,14 @@ class trafficController {
     /** The lane span of `route` holding `distance` along it, from `index` on (spans are in route order). */
     #span(route, distance, index = 0) {
         const lanes = route.lanes; let i = Math.min(index, lanes.length - 1);
-        while (i < lanes.length - 1 && distance > lanes[i].start + lanes[i].to - lanes[i].from) i++;
+        while (i < lanes.length - 1 && distance > lanes[i].start + lanes[i].length) i++;
         return i;
     }
     /** True when a vehicle other than `id`, nearly still, stands within `reach` of the point `distance` along `route`. */
     #queued(route, distance, id, reach) {
         if (route.lanes.length) {
             // On the lanes: read who is filed on the lane at that point, near it.
-            const span = route.lanes[this.#span(route, distance)], along = span.from + distance - span.start;
+            const span = route.lanes[this.#span(route, distance)], along = alongLane(span, distance);
             for (const o of this.#occupancy.get(span.lane_id) ?? []) if (o.id !== id && Math.abs(o.along - along) <= reach + o.reach && o.speed < QUEUED_SPEED) return true;
             return false;
         }
@@ -4360,7 +4366,7 @@ class trafficController {
             d.span = this.#span(route, d.progress, d.span ?? 0);
             const span = route.lanes[d.span];
             let list = this.#occupancy.get(span.lane_id); if (!list) this.#occupancy.set(span.lane_id, list = []);
-            list.push({ id, along: span.from + d.progress - span.start, speed: Math.max(0, r.motor.getSpeed()), reach: shapeReach(r.shape) });
+            list.push({ id, along: alongLane(span, d.progress), speed: Math.max(0, r.motor.getSpeed()), reach: shapeReach(r.shape) });
             this.#onLanes.add(id);
         }
         for (const list of this.#occupancy.values()) list.sort((a, b) => a.along - b.along || a.id - b.id);
@@ -4368,11 +4374,11 @@ class trafficController {
     /** The nearest driver ahead of `d` on its own lanes within `look`: `{gap, other}` (centre to centre, along the route), or null. */
     #ahead(route, d, id, look) {
         for (let i = d.span; i < route.lanes.length; i++) {
-            const span = route.lanes[i], from = i === d.span ? span.from + d.progress - span.start : span.from;
+            const span = route.lanes[i], from = i === d.span ? alongLane(span, d.progress) : span.from;
             if (span.start - d.progress > look) break;
             for (const o of this.#occupancy.get(span.lane_id) ?? []) {
                 if (o.id === id || o.along < from || o.along > span.to) continue;
-                const gap = span.start + o.along - span.from - d.progress;
+                const gap = span.start + (o.along - span.from) * (span.to > span.from ? span.length / (span.to - span.from) : 1) - d.progress;
                 return gap <= look ? { gap, other: o } : null;
             }
         }
@@ -21114,6 +21120,17 @@ function arc(p0, d0, c, p2, d2, samples, step) {
     if (t2 - T > 1) out.push(b);
     return out;
 }
+/**
+ * The kerb a right turn goes round, for a driver to fit its own car to: `{from, to, headings: [in, out], kerb, radius, lanes:
+ * [{width, beside}, {width, beside}]}`: the turn's two ends and the ways through them, the corner where the two roads' kerbs meet, the radius of
+ * the turn's own arc, and for the lane in and the lane out its width and whether another lane the same way is beside it. Null when the kerbs never meet.
+ */
+function kerbCorner(a, b, p0, d0, p2, d2, c, roads) {
+    const edge = l => { const r = roads.find(x => x.id === l.road); return r.thickness / 2 - (l.k + .5) * r.lane_width; };
+    const kerb = meet(add(p0, mul(right(d0), edge(a))), d0, add(p2, mul(right(d2), edge(b))), d2); if (!kerb || !c) return null;
+    const T = Math.min(dot(sub(c, p0), d0), dot(sub(p2, c), d2)), half = Math.abs(angleDelta(heading(d0), heading(d2))) / 2;
+    return { from: [...p0], to: [...p2], headings: [d0, d2], kerb: round(kerb), radius: Math.max(0, Math.round(T / Math.tan(half))), lanes: [a, b].map(l => ({ width: roads.find(x => x.id === l.road).lane_width, beside: l.per_side > 1 })) };
+}
 /** The least distance between two polylines. */
 function apart(p, q) {
     const seg = (a, b, c) => { const d = sub(b, a), l = dot(d, d), t = l ? Math.max(0, Math.min(1, dot(sub(c, a), d) / l)) : 0; return len(sub(c, add(a, mul(d, t)))); };
@@ -21217,6 +21234,7 @@ function streetNetwork({ streets = null, pavements = [], crosswalks = [], size =
             const paired = pairs && quads.has((phase(a) + 2) % 4), signal_id = signalled ? `${j.id}/${phase(a)}${paired && kind === 'left' ? 'L' : ''}` : null;
             if (signal_id) used.add(signal_id);
             const t = { lane_id: `${a.lane_id}>${b.lane_id}`, from: a.to, to: b.from, points, all: [p0, ...points, p2], speed_limit: kind === 'straight' ? Math.min(a.speed_limit, b.speed_limit) : turn_speed, profiles: [S.car], kind: 'turn', turn: kind, junction: j.id, signal_id, stops: [] };
+            if (kind === 'right') { const corner = kerbCorner(a, b, p0, ha, p2, hb, c, roads); if (corner) t.corner = corner; }
             lanes.push(t); turns.push({ t, a, quad: phase(a), room: S.turn_room * Math.min(a.road ? roads.find(r => r.id === a.road)?.lane_width ?? S.lane_width : S.lane_width, b.road ? roads.find(r => r.id === b.road)?.lane_width ?? S.lane_width : S.lane_width) });
         }
         // Turns green at once that cross (or come out into one lane): a car waits at its line while one is on the other.
@@ -21758,6 +21776,110 @@ __from(__exports, __req("src/engine/basement/views/view.mjs"), [["MAP_VIEW","MAP
 __from(__exports, __req("src/engine/basement/views/traffic.mjs"), [["VIEW_TRAFFIC","VIEW_TRAFFIC"],["viewLanes","viewLanes"],["carKinds","carKinds"],["viewTraffic","viewTraffic"]]);
 
 };
+__defs["src/engine/basement/agents/corners.mjs"] = function (__exports, __req) {
+Object.defineProperties(__exports, { "cornerArc": { get: () => cornerArc, enumerable: true }, "fitCorners": { get: () => fitCorners, enumerable: true }, "CORNERS": { get: () => CORNERS, enumerable: true } });
+// ===== LV0 BASEMENT =====
+// CORNERS: how a driver takes a right turn in the car it has. A street network's turn is one line for every vehicle, the
+// widest arc between two lanes; where the kerb's corner comes close to them a wide car on that line would mount it, and a
+// long one cannot turn tight enough to go round it from the middle of its lane. So, as a driver does, it takes the
+// widest arc that keeps its side clear of the corner, and where its steering is not tight enough for that it first keeps
+// out toward the far side of its lane, turns, and comes back to the middle after. A car the line already fits keeps it.
+
+/** The settings and their defaults (units). */
+const CORNERS = Object.freeze({
+    room: 8,          // kept between a car's side and the kerb's corner
+    lock: 1.12,       // the tightest arc driven, over the car's own tightest (so the wheel has something left to correct with)
+    over: .16,        // how far over its lane's far line it may swing (a share of the lane's width) where another lane its way is beside it
+    keep: 12,         // and how far inside that line it keeps its side where the traffic beside it comes the other way (its nose and tail reach out as it turns)
+    ease: 1.15,       // how long it takes to move out and back, over the shortest its steering allows
+    step: .12         // the most the arc bends between two points (radians)
+});
+
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1]], add = (a, b) => [a[0] + b[0], a[1] + b[1]], mul = (a, k) => [a[0] * k, a[1] * k];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1], cross = (a, b) => a[0] * b[1] - a[1] * b[0], len = v => Math.hypot(v[0], v[1]), unit = v => mul(v, 1 / len(v));
+const right = d => [-d[1], d[0]];
+const measure = points => { const out = [0]; for (let i = 1; i < points.length; i++) out.push(out[i - 1] + len(sub(points[i], points[i - 1]))); return out; };
+function pointAt(points, cum, s) {
+    let i = 1; while (i < points.length - 1 && cum[i] < s) i++;
+    const t = Math.max(0, Math.min(1, (s - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1))); return add(points[i - 1], mul(sub(points[i], points[i - 1]), t));
+}
+const between = (points, cum, a, b) => [pointAt(points, cum, a), ...points.filter((_, i) => cum[i] > a + 1e-3 && cum[i] < b - 1e-3), pointAt(points, cum, b)];
+/** How far a way stays within a unit of the straight line through `from` along `way`, going `reach` along it from `s` (back when negative). */
+function straightFor(points, cum, s, reach, from, way) {
+    const step = Math.sign(reach) * 20; let d = 0;
+    while (Math.abs(d + step) <= Math.abs(reach) && Math.abs(cross(way, sub(pointAt(points, cum, s + d + step), from))) < 1) d += step;
+    return Math.abs(d);
+}
+
+/**
+ * The arc a car of `half` width and tightest turn `radius` takes from the line through `p0` along `d0` onto the one
+ * through `p2` along `d2`, round the kerb's corner `kerb` on its right, where the network's own arc has radius `wide`:
+ * keeping out from each line by `swing` ([before, after]) at most:
+ * `{centre, radius, out: [before, after]}` (how far it keeps out from each line), or null when the network's arc does.
+ */
+function cornerArc({ p0, d0, p2, d2, kerb, wide, half, radius, swing = [0, 0], room = CORNERS.room }) {
+    const n0 = right(d0), n2 = right(d2), den = cross(n0, n2); if (Math.abs(den) < 1e-3) return null;
+    // the centre `r - out` in from each line
+    const at = (r, out) => { const a = dot(p0, n0) + r - Math.min(out, swing[0]), b = dot(p2, n2) + r - Math.min(out, swing[1]); return [(a * n2[1] - b * n0[1]) / den, (b * n0[0] - a * n2[0]) / den]; };
+    const clear = (r, out) => r - half - len(sub(at(r, out), kerb)) >= room;
+    if (wide >= radius && clear(wide, 0)) return null;
+    let r = radius, out = 0;
+    if (clear(radius, 0)) { let hi = Math.max(wide, radius); if (clear(hi, 0)) r = hi; else for (let k = 0; k < 12; k++) { const mid = (r + hi) / 2; if (clear(mid, 0)) r = mid; else hi = mid; } }
+    else for (const most = Math.max(...swing); out < most && !clear(r, out);) out = Math.min(most, out + 1);
+    return { centre: at(r, out), radius: r, out: swing.map(s => Math.min(out, s)) };
+}
+
+/**
+ * A route's way (`points`, over its lane `spans`) as a car of `half` width and tightest turn `radius` drives it: its
+ * right turns round a kerb (`laneOf(id).corner`, the street network's) by `cornerArc`. Returns `{points, lengths}`, a length
+ * along the new way for each span.
+ */
+function fitCorners(points, spans, laneOf, { half, radius }) {
+    const cum = measure(points), marks = [0]; for (const s of spans) marks.push(marks.at(-1) + s.to - s.from);
+    const same = { points, lengths: spans.map(s => s.to - s.from) };
+    if (Math.abs(marks.at(-1) - cum.at(-1)) > 1) return same;   // (not a way along its spans)
+    const tight = radius * CORNERS.lock, windows = [];
+    spans.forEach((span, i) => {
+        const corner = laneOf(span.lane_id)?.corner;
+        if (!corner || !i || i === spans.length - 1 || span.from > 1) return;
+        const { from: p0, to: p2, headings: [d0, d2] } = corner;
+        const c = cornerArc({ p0, d0, p2, d2, kerb: corner.kerb, wide: corner.radius, half, radius: tight, swing: corner.lanes.map(({ width, beside }) => Math.max(0, width / 2 - half + (beside ? CORNERS.over * width : -CORNERS.keep))) });
+        if (!c) return;
+        const A = sub(c.centre, mul(right(d0), c.radius)), B = sub(c.centre, mul(right(d2), c.radius)), a = dot(sub(A, p0), d0), b = dot(sub(B, p2), d2);
+        // the straight there is before and after, half of a road between two corners for each
+        const before = straightFor(points, cum, marks[i], -(marks[i] - marks[i - 1]) * (i > 1 ? .5 : 1), p0, d0), after = straightFor(points, cum, marks[i + 1], (marks[i + 2] - marks[i + 1]) * (i < spans.length - 2 ? .5 : 1), p2, d2);
+        const ease = [Math.min(before + a, Math.sqrt(6 * c.out[0] * tight) * CORNERS.ease), Math.min(after - b, Math.sqrt(6 * c.out[1] * tight) * CORNERS.ease)];
+        if (ease[0] < 0 || ease[1] < 0) return;   // (no road to do it on)
+        const way = [], smooth = t => t * t * (3 - 2 * t), n0 = right(d0), n2 = right(d2);
+        // (from the turn's end at the latest: past it the network's own arc would lead the car off its line)
+        const out_at = a - ease[0], in_at = b + ease[1], start = Math.min(0, out_at), end = Math.max(0, in_at), eases = 8;
+        if (start < out_at) way.push([...p0]);
+        for (let k = 0; k < eases && ease[0] > 1; k++) way.push(add(add(p0, mul(d0, out_at + ease[0] * k / eases)), mul(n0, -c.out[0] * smooth(k / eases))));
+        const from = Math.atan2(-n0[1], -n0[0]), turn = Math.atan2(cross(d0, d2), dot(d0, d2)), count = Math.ceil(Math.abs(turn) / CORNERS.step);
+        for (let k = 0; k <= count; k++) { const h = from + turn * k / count; way.push(add(c.centre, [Math.cos(h) * c.radius, Math.sin(h) * c.radius])); }
+        for (let k = 1; k <= eases && ease[1] > 1; k++) way.push(add(add(p2, mul(d2, b + ease[1] * k / eases)), mul(n2, -c.out[1] * (1 - smooth(k / eases)))));
+        if (end > in_at) way.push([...p2]);
+        // where the new way crosses the turn's two ends (its lines on the road)
+        const w = measure(way), crossing = (p, d) => { for (let k = 1; k < way.length; k++) { const s = dot(sub(way[k - 1], p), d), e = dot(sub(way[k], p), d); if (s <= 0 && e > 0) return w[k - 1] + (w[k] - w[k - 1]) * -s / (e - s); } return null; };
+        const first = start === 0 ? 0 : crossing(p0, d0), last = end === 0 ? w.at(-1) : crossing(p2, d2);
+        if (first === null || last === null || !(last > first)) return;
+        windows.push({ i, from: marks[i] + start, to: marks[i + 1] + end, way, first, last });
+    });
+    if (!windows.length) return same;
+    const out = [], moved = [...marks]; let cursor = 0, walked = 0, next = 0;
+    const push = p => { const last = out.at(-1); if (!last || len(sub(p, last)) > 1e-3) { if (last) walked += len(sub(p, last)); out.push(p); } };
+    const keep = to => { const base = walked - cursor; for (; next < marks.length && marks[next] <= to + 1e-6; next++) moved[next] = base + marks[next]; for (const p of between(points, cum, cursor, to)) push(p); };
+    for (const w of windows) {
+        if (w.from < cursor) continue;
+        keep(w.from); const base = walked;
+        for (const p of w.way) push(p);
+        moved[w.i] = base + w.first; moved[w.i + 1] = base + w.last; next = Math.max(next, w.i + 2); cursor = w.to;
+    }
+    keep(cum.at(-1)); moved[marks.length - 1] = walked;
+    return { points: out, lengths: spans.map((_, i) => moved[i + 1] - moved[i]) };
+}
+
+};
 __defs["src/engine/basement/agents/agents.mjs"] = function (__exports, __req) {
 Object.defineProperties(__exports, { "routeTurns": { get: () => routeTurns, enumerable: true }, "readAgents": { get: () => readAgents, enumerable: true }, "agentSystem": { get: () => agentSystem, enumerable: true }, "AGENT_PROFILE": { get: () => AGENT_PROFILE, enumerable: true }, "AGENTS": { get: () => AGENTS, enumerable: true } });
 // ===== LV0 BASEMENT =====
@@ -21771,6 +21893,7 @@ Object.defineProperties(__exports, { "routeTurns": { get: () => routeTurns, enum
 // straight over their crossing (and a walk, every light red, once round where a crossing has none). Agents appear out of sight round the focus and
 // go once they are far behind it. It knows nothing of the game: the game makes each agent (`spawn`) and takes it
 // away (`remove`).
+const { fitCorners } = __req("src/engine/basement/agents/corners.mjs");
 
 /** An agent profile's fields and their defaults. */
 const AGENT_PROFILE = Object.freeze({
@@ -22350,9 +22473,11 @@ class agentSystem {
         };
     }
     #drivePlan(a, route) {
-        const traffic = this.#physics.traffic, points = [], stops = [];
-        for (const p of route.points) if (!points.length || dist(points.at(-1), p) > 1e-3) points.push(p);
-        if (points.length < 2) return false;
+        const traffic = this.#physics.traffic, plain = [], stops = [];
+        for (const p of route.points) if (!plain.length || dist(plain.at(-1), p) > 1e-3) plain.push(p);
+        if (plain.length < 2) return false;
+        // (its right turns as this car takes them, clear of the kerb: each span as long as the way it drives over it)
+        const motor = a.entity.motor?.config, { points, lengths } = fitCorners(plain, route.spans, id => this.#lanes.get(id), { half: halfWidth(a.entity.collision_shape), radius: motor ? motor.wheel_base / Math.tan(motor.max_steering) : 0 });
         let total = 0; for (let i = 1; i < points.length; i++) total += dist(points[i], points[i - 1]);
         const along = [0]; for (let i = 1; i < points.length; i++) along.push(along[i - 1] + dist(points[i], points[i - 1]));
         let start = 0;
@@ -22365,17 +22490,17 @@ class agentSystem {
             for (const s of lane?.stops ?? []) {
                 if (s.distance < span.from - 1e-6 || s.distance > span.to + 1e-6) continue;
                 if (s.signal_id && s.turn !== next) continue;   // (only the light for the way it turns)
-                stops.push({ ...(s.signal_id ? { signal_id: s.signal_id, conflict_id: `${s.turn}:${a.id}`, clearance_distance: s.clearance ?? 20, ...yields(s) } : { walkway_id: s.walkway_id }), distance: Math.min(total, Math.max(0, start + s.distance - span.from)) });
+                stops.push({ ...(s.signal_id ? { signal_id: s.signal_id, conflict_id: `${s.turn}:${a.id}`, clearance_distance: s.clearance ?? 20, ...yields(s) } : { walkway_id: s.walkway_id }), distance: Math.min(total, Math.max(0, start + (s.distance - span.from) * (span.to > span.from ? lengths[i] / (span.to - span.from) : 1))) });
             }
-            start += span.to - span.from;
+            start += lengths[i];
         });
         for (const stop of stops) if (stop.walkway_id) { const crosses = this.#crosses(points, along, stop, a); if (crosses) stop.crosses = crosses; }
         const last = a.route_id;   // (let go once it drives the new one)
-        a.route_id = traffic.registerRoute(`agents:${a.id}:${this.#stats.trips}`, { points, stops, speed_limit: a.speed, lanes: route.spans.map(span => { const limit = this.#lanes.get(base(span.lane_id))?.speed_limit; return limit > 0 ? { ...span, speed_limit: limit } : span; }) });
+        a.route_id = traffic.registerRoute(`agents:${a.id}:${this.#stats.trips}`, { points, stops, speed_limit: a.speed, lanes: route.spans.map((span, i) => { const limit = this.#lanes.get(base(span.lane_id))?.speed_limit; return { ...span, length: lengths[i], ...(limit > 0 ? { speed_limit: limit } : {}) }; }) });
         a.turns = routeTurns(points, this.settings.indicate); a.stops = stops;
         traffic.addVehicle(a.entity, { route_id: a.route_id, following_distance: a.profile.gap });
         if (last) traffic.releaseRoute(last);
-        a.to_go = { last_from: total - (route.spans.at(-1).to - route.spans.at(-1).from), total, out: this.#ends.has(base(route.spans.at(-1).lane_id)) };
+        a.to_go = { last_from: total - lengths.at(-1), total, out: this.#ends.has(base(route.spans.at(-1).lane_id)) };
         a.state = 'driving'; return true;
     }
     /**
@@ -22756,6 +22881,7 @@ class agentSystem {
 __defs["src/engine/basement/agents/index.mjs"] = function (__exports, __req) {
 Object.defineProperties(__exports, {  });
 // ===== LV0 BASEMENT =====
+__from(__exports, __req("src/engine/basement/agents/corners.mjs"), [["CORNERS","CORNERS"],["cornerArc","cornerArc"],["fitCorners","fitCorners"]]);
 __from(__exports, __req("src/engine/basement/agents/agents.mjs"), [["AGENTS","AGENTS"],["AGENT_PROFILE","AGENT_PROFILE"],["agentSystem","agentSystem"],["readAgents","readAgents"],["routeTurns","routeTurns"]]);
 
 };

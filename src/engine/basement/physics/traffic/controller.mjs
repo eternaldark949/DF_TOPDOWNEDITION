@@ -32,6 +32,8 @@ const GIVE_WAY_MOVING = 20;
 const BACK_OFF = Object.freeze({ after: 1.5, reach: .6, further: .4, far: 1.8, speed: 70, seconds: 5, yields: 2.5, room: 12, least: 15, clear: 250, still: 8 });
 /** Headings closer than this (the cosine between them): the one ahead goes the same way, so it is a queue, and waited in. */
 const SAME_WAY = .9;
+/** How far along its lane a point `distance` along the route is, on `span`. */
+const alongLane = (span, distance) => span.from + (distance - span.start) * (span.length > 0 ? (span.to - span.from) / span.length : 1);
 const fronts = new WeakMap();
 /** How far a body's shape reaches ahead of its centre (along its heading): where its nose is. */
 const frontOf = shape => { let f = fronts.get(shape); if (f === undefined) fronts.set(shape, f = Math.max(0, shapeBounds(shape, [0, 0]).right)); return f; };
@@ -84,16 +86,17 @@ export class trafficController {
             }
         }
         stops.sort((a, b) => a.distance - b.distance);
-        // Lane spans, in order, as the road network gives them (findRoute's `spans`): each covers [from, to] along its lane.
+        // Lane spans, in order, as the road network gives them (findRoute's `spans`): each covers [from, to] along its lane,
+        // over `length` of the route (as long as that, unless the driver's way over it is its own: a corner swung wide).
         const lanes = [];
         if (packet.lanes !== undefined) {
             if (packet.loop || !Array.isArray(packet.lanes) || !packet.lanes.length) throw new TypeError('Route lanes must be a nonempty list on a route that does not loop');
             let start = 0;
             for (const span of packet.lanes) {
                 if (typeof span?.lane_id !== 'string' || !span.lane_id) throw new TypeError('Route lane needs a lane_id');
-                const first = number(span.from, 'lane span start', 0), last = number(span.to, 'lane span end', first);
+                const first = number(span.from, 'lane span start', 0), last = number(span.to, 'lane span end', first), driven = number(span.length ?? last - first, 'lane span length', 0);
                 const limit = span.speed_limit === undefined ? undefined : number(span.speed_limit, 'lane span speed_limit', 0);
-                lanes.push(freeze({ lane_id: span.lane_id, from: first, to: last, start, ...(limit === undefined ? {} : { speed_limit: limit }) })); start += last - first;
+                lanes.push(freeze({ lane_id: span.lane_id, from: first, to: last, length: driven, start, ...(limit === undefined ? {} : { speed_limit: limit }) })); start += driven;
             }
         }
         const config = freeze({ points, stops, speed_limit: number(packet.speed_limit ?? 180, 'speed_limit', 0), loop: !!packet.loop, ...(lanes.length ? { lanes: freeze(lanes) } : {}) });
@@ -102,14 +105,14 @@ export class trafficController {
     /** The lane span of `route` holding `distance` along it, from `index` on (spans are in route order). */
     #span(route, distance, index = 0) {
         const lanes = route.lanes; let i = Math.min(index, lanes.length - 1);
-        while (i < lanes.length - 1 && distance > lanes[i].start + lanes[i].to - lanes[i].from) i++;
+        while (i < lanes.length - 1 && distance > lanes[i].start + lanes[i].length) i++;
         return i;
     }
     /** True when a vehicle other than `id`, nearly still, stands within `reach` of the point `distance` along `route`. */
     #queued(route, distance, id, reach) {
         if (route.lanes.length) {
             // On the lanes: read who is filed on the lane at that point, near it.
-            const span = route.lanes[this.#span(route, distance)], along = span.from + distance - span.start;
+            const span = route.lanes[this.#span(route, distance)], along = alongLane(span, distance);
             for (const o of this.#occupancy.get(span.lane_id) ?? []) if (o.id !== id && Math.abs(o.along - along) <= reach + o.reach && o.speed < QUEUED_SPEED) return true;
             return false;
         }
@@ -271,7 +274,7 @@ export class trafficController {
             d.span = this.#span(route, d.progress, d.span ?? 0);
             const span = route.lanes[d.span];
             let list = this.#occupancy.get(span.lane_id); if (!list) this.#occupancy.set(span.lane_id, list = []);
-            list.push({ id, along: span.from + d.progress - span.start, speed: Math.max(0, r.motor.getSpeed()), reach: shapeReach(r.shape) });
+            list.push({ id, along: alongLane(span, d.progress), speed: Math.max(0, r.motor.getSpeed()), reach: shapeReach(r.shape) });
             this.#onLanes.add(id);
         }
         for (const list of this.#occupancy.values()) list.sort((a, b) => a.along - b.along || a.id - b.id);
@@ -279,11 +282,11 @@ export class trafficController {
     /** The nearest driver ahead of `d` on its own lanes within `look`: `{gap, other}` (centre to centre, along the route), or null. */
     #ahead(route, d, id, look) {
         for (let i = d.span; i < route.lanes.length; i++) {
-            const span = route.lanes[i], from = i === d.span ? span.from + d.progress - span.start : span.from;
+            const span = route.lanes[i], from = i === d.span ? alongLane(span, d.progress) : span.from;
             if (span.start - d.progress > look) break;
             for (const o of this.#occupancy.get(span.lane_id) ?? []) {
                 if (o.id === id || o.along < from || o.along > span.to) continue;
-                const gap = span.start + o.along - span.from - d.progress;
+                const gap = span.start + (o.along - span.from) * (span.to > span.from ? span.length / (span.to - span.from) : 1) - d.progress;
                 return gap <= look ? { gap, other: o } : null;
             }
         }

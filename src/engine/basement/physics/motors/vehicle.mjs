@@ -5,8 +5,8 @@ import { number, dot, sub, length, scale, clamp, angleDelta, clone, add, cross }
 
 /** The share of its speed a car keeps through the tightest bend. */
 const CRAWL = 0.15;
-/** How far ahead along its path a car steers for, in seconds at its speed (never under two wheel bases). */
-const AIM_SECONDS = 0.6;
+/** How far ahead along its path a car steers for, in seconds at its speed, and at least this many wheel bases. */
+const AIM_SECONDS = 0.6, AIM_BASES = 1;
 
 const SENSE_CLEAR = 2;   // steps a clear sweep of the road ahead stands for
 const GRAZE = 0.3;     // how far ahead (the cosine off its heading) a body must lie to hold a car up
@@ -71,9 +71,12 @@ export class pathMotor {
             this.index++;
         }
         const target = sub(this.path[this.index], r.position), facing = [Math.cos(r.rotation), Math.sin(r.rotation)], speed = Math.max(0, dot(r.velocity, facing));
-        const aim = sub(this.#aim(r.position, Math.max(cfg.wheel_base * 2, speed * AIM_SECONDS)), r.position);
+        const aim = sub(this.#aim(r.position, Math.max(cfg.wheel_base * AIM_BASES, speed * AIM_SECONDS)), r.position);
         const error = angleDelta(r.rotation, Math.atan2(aim[1], aim[0]));
-        const steer = clamp(error * 2, -1, 1), max = this.options.speed ?? cfg.max_speed;
+        // The wheel is set to the angle whose arc, from the way it faces now, runs through that point: so on a bend it drives
+        // the bend itself, neither inside it nor out.
+        const wheel = Math.cos(error) > 0 ? Math.atan(2 * cfg.wheel_base * Math.sin(error) / Math.max(length(aim), 1e-6)) : Math.sign(error) * cfg.max_steering;
+        const steer = clamp(wheel / (motor.lock || cfg.max_steering), -1, 1), max = this.options.speed ?? cfg.max_speed;
         const braking = cfg.braking * r.config.mass / massProperties(r).mass;
         const stop = speed * speed / (2 * braking) + cfg.wheel_base;
         const look = scale(facing, Math.max(stop, cfg.wheel_base * 2)), to = [r.position[0] + look[0], r.position[1] + look[1]];
