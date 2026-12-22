@@ -899,7 +899,7 @@ test('gangers hurt her and knock her back in the city and in the House of Death\
     } finally { await browser.close(); }
 });
 
-test('night vision keeps blood dark: a pool on the street reads darker than the street beside it, not lit up', { skip: !chromium, timeout: 120000 }, async () => {
+test('blood glows white in night vision: a pool on the street reads dark by night and near white once night vision is on', { skip: !chromium, timeout: 120000 }, async () => {
     const browser = await chromium.launch(), errors = [];
     try {
         const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
@@ -907,11 +907,11 @@ test('night vision keeps blood dark: a pool on the street reads darker than the 
         await page.route('http://localhost/nv?nomenu', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
         await page.goto('http://localhost/nv?nomenu#sdc');
         await page.waitForFunction(() => window.preview?.running && preview.active_level?.level_id === 'sdc', null, { timeout: 60000 });
-        // a night, and a pool of red blood on the street a little way from her (as the trail's drops and the hit's splash draw it)
+        // a night, and a pool of red blood on the street a little way from her, on blood's own layer (as the trail's drops and the hit's splash draw it)
         const spots = await page.evaluate(() => {
             preview.time.setTime({ hour: 23, minute: 0, second: 0 });
             const her = previewPlayer.entity, at = [her.position[0] + 70, her.position[1]];
-            preview.decals.add({ position: at, steps: [{ shape: 'ellipse', x: 0, y: 0, radius_x: 14, radius_y: 14, fill: 'rgba(110, 6, 8, 0.8)' }], seconds: 600 });
+            preview.decals.add({ position: at, steps: [{ shape: 'ellipse', x: 0, y: 0, radius_x: 14, radius_y: 14, fill: 'rgba(110, 6, 8, 0.8)' }], seconds: 600, layer: preview.directory.assets.getResource('combat:marks').layer });
             const box = document.querySelector('canvas').getBoundingClientRect(), view = p => { const q = preview.basement.camera.worldToScreen(p); return [box.left + q[0], box.top + q[1]]; };
             return { blood: view(at), street: view([at[0], at[1] + 40]) };
         });
@@ -930,7 +930,9 @@ test('night vision keeps blood dark: a pool on the street reads darker than the 
         await page.evaluate(() => previewSights.nv.toggle(true));
         const on = await read();
         const lum = ([r, g, b]) => .2126 * r + .7152 * g + .0722 * b;
-        assert.ok(lum(on.blood) <= lum(on.street) + 4, `in night vision the blood is no brighter than the street (off ${JSON.stringify(off)}, on ${JSON.stringify(on)}, errors ${JSON.stringify(errors.slice(0, 3))})`);
+        const said = `(off ${JSON.stringify(off)}, on ${JSON.stringify(on)}, errors ${JSON.stringify(errors.slice(0, 3))})`;
+        assert.ok(lum(off.blood) < 90 && off.blood[0] > off.blood[1], `by night without it the blood is dark red ${said}`);
+        assert.ok(lum(on.blood) > 200 && lum(on.blood) > lum(on.street) + 40, `in night vision it glows near white, well over the street ${said}`);
         assert.deepEqual(errors, []);
     } finally { await browser.close(); }
 });

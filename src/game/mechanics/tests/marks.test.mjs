@@ -29,6 +29,7 @@ test('a hit sprays blood of its kind; none bleeds nothing; a bleed drips; the ma
     const [mark] = engine.basement.elements.getEntities().filter(e => e.get('components')?.[0]?.name === 'mark');
     assert.ok(fills(mark).every(f => f.startsWith('rgba(70, 10, 26') || f.startsWith('rgba(150, 40, 70')), 'wine');
     assert.ok(mark.position[0] > 5, 'along the hit');
+    assert.equal(mark.get('look').layer, -39, 'on blood\'s own layer (night vision lights it)');
     engine.damage.damage(her, { amount: 3, kind: 'bleed', grace: false }); assert.equal(engine.decals.count, 2);
     run(31 * 60); assert.equal(engine.decals.count, 0);
     engine.dispose();

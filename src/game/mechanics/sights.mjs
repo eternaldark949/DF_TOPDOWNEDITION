@@ -2,7 +2,8 @@
 //
 //   night vision  a toggle: the dark lifts and the picture goes grey, bright and hard, eased in and out
 //                 (a `night_vision` record). It is the map level's `night_scale` and the frame's effects in a slot
-//                 of their own ('night_vision'); the enemies are not told.
+//                 of their own ('night_vision'); the enemies are not told. Its `glow` lights look layers up on their
+//                 own as it comes in (a grade on each: blood glows white, made up: classic's blood just went grey).
 //   scope         with a sniper up to her eye: the world darkens but for a lane about her width along her line of
 //                 fire, out to where the shot would land; the lane sways, then steadies (the cue to take the shot);
 //                 the camera leans down the line; time eases down while her focus lasts, and her focus refills
@@ -16,7 +17,16 @@ function read(record, kind, fields, where) {
     for (const name of fields) number(record[name], `${where}.${name}`);
     return record;
 }
-export const readNightVision = (record, where = 'night_vision') => read(record, 'night_vision', ['ease', 'exposure', 'contrast', 'saturation'], where);
+export function readNightVision(record, where = 'night_vision') {
+    read(record, 'night_vision', ['ease', 'exposure', 'contrast', 'saturation'], where);
+    // (`glow`: look layers lit up in night vision, each graded on its own: blood, on its marks' layer and its spray's)
+    if (record.glow !== undefined) {
+        const g = record.glow;
+        if (!Array.isArray(g?.layers) || !g.layers.length || !g.layers.every(Number.isFinite)) throw new TypeError(`${where}.glow.layers is a list of look layers`);
+        for (const name of ['exposure', 'contrast', 'saturation']) number(g[name], `${where}.glow.${name}`);
+    }
+    return record;
+}
 export const readScope = (record, where = 'scope') => {
     read(record, 'scope', ['ease_in', 'ease_out', 'veil', 'width', 'range', 'lean', 'sway', 'steady', 'slow', 'focus', 'recharge', 'fade'], where);
     if (!(record.slow >= .05 && record.slow <= 1)) throw new TypeError(`${where}.slow is between 0.05 and 1`);
@@ -39,6 +49,11 @@ export function nightVision({ engine, level = () => engine.active_level, record 
         const at = level(); if (at && 'night_scale' in at) at.night_scale = 1 - k;
         if (Math.abs(k - laid) < .004 && !(k === 0 && laid !== 0) && !(k === 1 && laid !== 1)) return;
         render?.setEffects(k > 0 ? grade : null, { amount: k, slot: 'night_vision' }); laid = k;
+        // (the glowing layers' grade, eased in with the rest: none at all when it is off)
+        if (N.glow && render) {
+            const G = N.glow, lit = k > 0 ? [{ type: 'grade', exposure: G.exposure * k, contrast: 1 + (G.contrast - 1) * k, saturation: 1 + (G.saturation - 1) * k }] : null;
+            for (const layer of G.layers) render.setLayerEffects(layer, lit);
+        }
     }
     engine.registerSystem('night_vision', {
         afterPhysics(context, seconds) {

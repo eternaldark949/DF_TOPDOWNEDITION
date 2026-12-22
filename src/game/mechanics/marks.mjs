@@ -29,6 +29,7 @@ export function readMarks(record, where = 'combat_marks') {
     for (const group of ['splash', 'drip', 'hole', 'slash', 'impact']) if (!record[group]) throw new TypeError(`${where}.${group} is missing`);
     if (record.spray !== undefined && typeof record.spray?.system !== 'string') throw new TypeError(`${where}.spray.system names a particle system`);
     if (record.trail !== undefined) for (const name of ['below', 'badly', 'every', 'badly_every', 'still_every', 'badly_still_every', 'seconds']) if (!(record.trail[name] > 0)) throw new TypeError(`${where}.trail.${name} is a number above 0`);
+    if (record.layer !== undefined && !Number.isFinite(record.layer)) throw new TypeError(`${where}.layer is a look layer`);
     if (record.dust !== undefined && !(typeof record.dust?.system === 'string' && Number.isInteger(record.dust.count) && record.dust.count >= 0)) throw new TypeError(`${where}.dust is {system, count}`);
     return record;
 }
@@ -36,7 +37,8 @@ export function readMarks(record, where = 'combat_marks') {
 /** Leaves the marks of every hit on `engine` (through `engine.decals`), from the `marks` record, the trails of every hurt humanoid in view, and `bleeder()`'s (her entity, or null), wherever she is. Returns `{stop}`. */
 export function combatMarks({ engine, marks = 'combat:marks', random = Math.random, bleeder = () => null }) {
     const m = readMarks(engine.directory.assets.getResource(marks), marks), physics = engine.basement.physics, decals = engine.decals;
-    const life = { seconds: m.seconds, fade_start: m.fade_start };
+    // (blood's marks on a look layer of their own, `layer`, so night vision can light them alone)
+    const life = { seconds: m.seconds, fade_start: m.fade_start, ...(m.layer !== undefined ? { layer: m.layer } : {}) };
     const bloodOf = target => { const name = target.get('blood') ?? 'red'; return name === 'none' ? null : m.blood[name] ?? m.blood.red; };
     const spot = (x, y, r, color) => ({ shape: 'ellipse', x, y, radius_x: r, radius_y: r * (.75 + random() * .25), fill: color });
 
@@ -164,7 +166,7 @@ export function combatMarks({ engine, marks = 'combat:marks', random = Math.rand
         if (!(hp > 0 && max > 0) || body.get('dead') || hp >= max * T.below || moved > 200) { w.walked = 0; w.still = 0; return; }   // (a jump: a door, a map)
         const badly = hp < max * T.badly, every = badly ? T.badly_every : T.every, still = badly ? T.badly_still_every : T.still_every;
         const B = bloodOf(body); if (!B) return;
-        const drop = p => decals.add({ position: [p[0] + (random() - .5) * 6, p[1] + (random() - .5) * 6], steps: [spot(0, 0, between(random, T.size), rgba(B.decal, .45 + random() * .4))], seconds: T.seconds, fade_start: m.fade_start });
+        const drop = p => decals.add({ position: [p[0] + (random() - .5) * 6, p[1] + (random() - .5) * 6], steps: [spot(0, 0, between(random, T.size), rgba(B.decal, .45 + random() * .4))], seconds: T.seconds, fade_start: m.fade_start, ...(m.layer !== undefined ? { layer: m.layer } : {}) });
         // a drop every `every` along the way walked since the last look (so a run leaves them spaced, not heaped)
         for (let d = every - w.walked; d <= moved; d += every) { const k = d / moved; drop([from[0] + (at[0] - from[0]) * k, from[1] + (at[1] - from[1]) * k]); w.walked -= every; }
         w.walked += moved;
