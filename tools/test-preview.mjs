@@ -973,6 +973,11 @@ test('Anavia\'s talk offers salvage once five bounties are done, its guards come
         await page.waitForFunction(title => previewGuidance.pin?.label === title, job.title, { timeout: 5000 });
         assert.equal(await page.evaluate(() => previewGuidance.pin?.label), job.title);
         await page.waitForFunction(() => { const el = document.querySelector('.job-hud'); return el && getComputedStyle(el).display !== 'none' && /Head to the site/.test(el.textContent); }, null, { timeout: 5000 });
+        // the mission banner slides down naming the job, NEW, as classic's did, below the job's readout
+        await page.waitForFunction(() => { const el = document.querySelector('.mission-banner'); return el?.classList.contains('new') && el.classList.contains('active') && el.getBoundingClientRect().top >= 60; }, null, { timeout: 5000 });
+        const banner = await page.evaluate(() => { const el = document.querySelector('.mission-banner'), hud = document.querySelector('.job-hud');
+            return { text: el.textContent, below: el.getBoundingClientRect().top >= hud.getBoundingClientRect().bottom - 4, width: el.getBoundingClientRect().width }; });
+        assert.match(banner.text, /Salvage: .+New/); assert.ok(banner.below, 'clear of the job readout'); assert.ok(banner.width >= 900, 'across the screen');
         // at the spot the guards come in
         const before = await page.evaluate(() => previewEnemies.forces.list().length);
         await page.evaluate(([x, y]) => { const e = preview.basement.elements.getEntities({ kind: 'character' })[0]; preview.basement.physics.updateBody(e, { position: [x, y + 400] }); }, job.at);

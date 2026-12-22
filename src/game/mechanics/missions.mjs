@@ -14,6 +14,7 @@
 //              picked up on foot within its `reach`.
 //   the page   `story_part` records (story.json) give the story's missions as classic's page listed them (part, chapter,
 //              mission, intel, side content); the page also lists the job on and who hands work out.
+//   banner     a contract's `banner` names the job on the mission banner (mission-banners.mjs): `Hunt: {name}`, classic's.
 //   values     under `contracts` (`offer`, `hud`, `page`) and `story_page`; events `contract_take`, `contract_decline`,
 //              `contract_pin`, `contract_drop` (the first press asks, the second abandons). The save section
 //              `jobs.contracts` keeps the job on, its targets still standing and whether the crate waits.
@@ -29,7 +30,7 @@ const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 /** Checks a `contract` record and returns it. */
 export function readContract(record, where = 'contract') {
     if (!plain(record) || record.kind !== 'contract') throw new TypeError(`${where} is not a contract record`);
-    for (const k of ['map', 'giver', 'name', 'brand', 'icon', 'title', 'counts']) text(record[k], `${where}.${k}`);
+    for (const k of ['map', 'giver', 'name', 'brand', 'icon', 'title', 'banner', 'counts']) text(record[k], `${where}.${k}`);
     if (!record.title.includes('{name}')) throw new TypeError(`${where}.title says where the job's {name} goes`);
     lines(record.names, `${where}.names`);
     for (const k of ['near_metres', 'offset', 'appear']) if (!Number.isFinite(record[k])) throw new TypeError(`${where}.${k} is a number`);
@@ -87,7 +88,8 @@ const fill = (words, values) => words.replace(/\{(\w+)\}/g, (all, key) => key in
  * `driving()` whether she is at the wheel, `busy()` whether another job is on (Amber's), `place(at)` whether a body fits
  * there, `notify` says what happened, `flags` the story's flags (the counts are kept there; by default the scene
  * player's), `others()` the other jobs on (Amber's: `[{source, kind, title, step, place, pay, drop(), pin()}]`) for the page. Returns `{offer(id), open(id), take(), decline(), drop(), pin(), job, pending, state(), contracts, on}`; `on`
- * hears `taken`, `spawned`, `cleared`, `completed` and `dropped`.
+ * hears `taken`, `spawned`, `cleared`, `completed` and `dropped` (`taken`, `completed` and `dropped` carry `banner`, the job as the
+ * mission banner names it); `current()` is `{banner, map}` for the job on.
  */
 export function missions({ engine, forces, wallet, guidance = null, her, driving = () => false, busy = () => false, place = () => true, notify = () => {},
     flags = engine.scenes?.flags ?? null, others = () => [], records = null, story = null, random = Math.random }) {
@@ -116,6 +118,8 @@ export function missions({ engine, forces, wallet, guidance = null, her, driving
         return exit ? [...exit.at] : [...(registry.getResource(`${map}:map`).spawn ?? [0, 0])];
     }
     const locked = R => R.unlock !== null && count(R.unlock.flag) < R.unlock.at_least;
+    /** The mission banner's words for job `j` (its contract's `banner`, reading the job's `{name}` and `{address}`). */
+    const bannerOf = j => fill(C.get(j.contract).banner, j);
 
     /** A job of contract `id`: its spot, who stands there and what it pays (none while it is locked or no door is far enough). */
     function make(id) {
@@ -154,7 +158,7 @@ export function missions({ engine, forces, wallet, guidance = null, her, driving
         job = j; pending = null; asking = 0;
         guidance?.setPin(R.map, job.at, job.title);
         notify(`${R.lines.taken.toUpperCase()} · ${job.address.toUpperCase()}`);
-        emit('taken', { job }); show();
+        emit('taken', { job, banner: bannerOf(job) }); show();
         return true;
     }
     function pin(source = 'contract') {
@@ -172,7 +176,7 @@ export function missions({ engine, forces, wallet, guidance = null, her, driving
         notify(`${fill(R.lines.done, m).toUpperCase()} · +${m.money} PP · +${m.scrap} SCRAP`);
         // a count that opens another contract: its giver lets her know, a moment later (classic's two seconds)
         for (const other of C.values()) if (other.unlock?.flag === R.counts && n === other.unlock.at_least) later.push({ in: 2, run: () => notify(other.unlock.notice) });
-        emit('completed', { job: m, count: n }); show();
+        emit('completed', { job: m, count: n, banner: bannerOf(m) }); show();
     }
     /** Abandons a job on (`source` 'contract', or one of `others()`'s): the first call asks for 4 s, the second within them drops it. */
     function drop({ source = 'contract', confirm = false } = {}) {
@@ -183,7 +187,7 @@ export function missions({ engine, forces, wallet, guidance = null, her, driving
         const m = job, R = C.get(m.contract);
         unpin(); clearCrate(); live.clear(); job = null; asking = 0;   // (whoever came for it stays and fights: they are real)
         notify(`JOB ABANDONED · ${m.title.toUpperCase()}`);
-        emit('dropped', { job: m, contract: R }); show();
+        emit('dropped', { job: m, contract: R, banner: bannerOf(m) }); show();
         return true;
     }
 
@@ -304,6 +308,8 @@ export function missions({ engine, forces, wallet, guidance = null, her, driving
         offer, open, take, decline, drop, pin,
         get job() { return job; }, get pending() { return pending; }, get contracts() { return [...C.keys()]; },
         count: name => count(name),
+        /** The job on as the mission banner names it, and the map it is on: `{banner, map}`, or null. */
+        current: () => job && { banner: bannerOf(job), map: C.get(job.contract).map },
         state: () => ({ job: keep(job) }),
         on(name, fn) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(fn); return () => listeners.get(name).delete(fn); }
     };
