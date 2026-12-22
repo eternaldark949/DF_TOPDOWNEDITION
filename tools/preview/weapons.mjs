@@ -40,8 +40,10 @@ export function handlingOf(data) {
 // `rate()` scales the time between shots and strikes (an augment's `fire_cooldown`); `assist(from, angle)` is the angle a
 // round leaves at (an augment's `aim_assist` bends it toward a hostile in her line of fire); `firstShot(seconds)` multiplies
 // the damage of the first round after a draw, by how long the gun has been out (a resonance's `quick_draw`).
+// `strike(data, {haymaker}, land)` lands a melee strike: it calls `land(data)` with the weapon as her gear makes it
+// (gear.mjs: a blade's wound stacking, Vampiric Fists hearing her punches).
 // `gunfire` (gunfire.mjs) makes each shot's flash and brass; `heard(at, reach)` is how far a shot carries (noise.mjs).
-export function previewWeapons(engine, registry, person, { onShot, blocked = () => false, steer = direction => direction, holdFire = () => false, rate = () => 1, assist = (from, angle) => angle, firstShot = () => 1, gunfire = null, heard = null } = {}) {
+export function previewWeapons(engine, registry, person, { onShot, blocked = () => false, steer = direction => direction, holdFire = () => false, rate = () => 1, assist = (from, angle) => angle, firstShot = () => 1, gunfire = null, heard = null, strike = (data, how, land) => land(data) } = {}) {
     const { physics, controls } = engine.basement;
     const { ui } = engine;
     const walker = person.entity, rig = physics.rigs.getRig(walker), knock = knockbackOf(registry);
@@ -172,7 +174,9 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
         const round = engine.createEntity({
             template: projectile, position, rotation, elevation, look,
             owner_id: walker.entity_id, direction: [Math.cos(rotation), Math.sin(rotation)],
+            // (a gun whose rounds burn on where they strike, Golden Child, gives each its `wound` and `sticks`)
             data: { damage, push: shotPush(knock, held.data, damage), team: walker.get('team') ?? 'player',
+                ...(held.data.wound ? { wound: held.data.wound } : {}), ...(held.data.sticks ? { sticks: true } : {}),
                 ...(CRIT && Math.random() < (held.get('crit_chance', null) ?? CRIT.chance) ? { crit: CRIT.multiplier } : {}) }
         });
         drawn.fresh = false;
@@ -291,9 +295,9 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
         afterPhysics(context, seconds) {
             sincePunch += seconds;
             if (landing && (landing.left -= seconds) <= 0) {
-                const facing = facingNow();
-                if (fists) fists.land(landing.weapon, { facing, haymaker: landing.haymaker });
-                else meleeStrike(engine, walker, landing.weapon, { facing, multiplier: landing.haymaker ? landing.weapon.haymaker ?? 1 : 1 });
+                const facing = facingNow(), { haymaker } = landing;
+                strike(landing.weapon, { haymaker }, weapon => fists ? fists.land(weapon, { facing, haymaker })
+                    : meleeStrike(engine, walker, weapon, { facing, multiplier: haymaker ? weapon.haymaker ?? 1 : 1 }));
                 landing = null;
             }
             const direction = aimDirection(), aiming = direction.some(Boolean);

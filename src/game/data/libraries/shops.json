@@ -1,6 +1,6 @@
 {
  "library_id": "shops",
- "description": "The city's shops as data. `torque_auto` is Torque Auto (classic's auto shop, engine/shops-menus.js and the auto_shop table of its GAME_DB): what a change to a car's paint, headlights or underglow costs, the swatches offered, the cars it sells (`car_prices`, PP per model of `traffic:car_brands`: classic's prices) and `sell_rate`, the share of the price paid back for a car sold. Read by src/game/mechanics/car-shop.mjs; Torque at the counter opens it (people.json `opens`). `enni_cole` is Enni Cole's store (a `store` record, src/game/mechanics/store.mjs): its departments (`id`, `name`, an optional `hint`) each list `offers`, `{object, name, price}`, the catalog record sold (furniture.json) and its PP; Concierge Lux opens it. Its prices are new, not classic's (classic's Enni Cole sold nothing).",
+ "description": "The city's shops as data. `torque_auto` is Torque Auto (classic's auto shop, engine/shops-menus.js and the auto_shop table of its GAME_DB): what a change to a car's paint, headlights or underglow costs, the swatches offered, the cars it sells (`car_prices`, PP per model of `traffic:car_brands`: classic's prices) and `sell_rate`, the share of the price paid back for a car sold. Read by src/game/mechanics/car-shop.mjs; Torque at the counter opens it (people.json `opens`). `enni_cole` is Enni Cole's store (a `store` record, src/game/mechanics/store.mjs): its departments (`id`, `name`, an optional `hint`) each list `offers`, `{object, name, price}`, the catalog record sold (furniture.json) and its PP; Concierge Lux opens it. Its prices are new, not classic's (classic's Enni Cole sold nothing). `workbench` is the crafting table in her apartment (a `crafting` record, src/game/mechanics/crafting.mjs; classic's SCHEMATICS, story/missions.js): the gear it makes from scrap, by kind, each recipe once; the workbench station (stations.json) opens it.",
  "resources": {
   "torque_auto": {
    "kind": "car_shop",
@@ -196,6 +196,111 @@
       "catalog": "cosmetics:catalog",
       "category": "jewelry"
      }
+    }
+   ]
+  },
+  "workbench": {
+   "kind": "crafting",
+   "name": "Workbench",
+   "screen": "workbench",
+   "scrap": "items:scrap",
+   "hint": "Craft as many attachments as you like; two can be worn at once. Wear them from your Inventory.",
+   "kinds": [
+    {
+     "id": "attachment",
+     "name": "Attachments",
+     "role": "Attachment",
+     "color": "#cab0fa"
+    },
+    {
+     "id": "weapon",
+     "name": "Weapons",
+     "role": "Weapon",
+     "color": "#e8a688"
+    }
+   ],
+   "recipes": [
+    {
+     "id": "laser_sight",
+     "kind": "attachment",
+     "item": "items:laser_sight",
+     "name": "Laser Sight",
+     "icon": "⊕",
+     "scrap": 150,
+     "description": "Projects a faint red targeting beam. Helps visualize aim direction.",
+     "chips": [
+      "Targeting beam"
+     ]
+    },
+    {
+     "id": "blood_muzzle",
+     "kind": "attachment",
+     "item": "items:blood_muzzle",
+     "name": "Bloodthirsty Muzzle",
+     "icon": "♆",
+     "scrap": 275,
+     "description": "A crimson muzzle brake. Every bullet hits 75% harder.",
+     "chips": [
+      "Bullets ×1.75"
+     ]
+    },
+    {
+     "id": "crimson_edge",
+     "kind": "attachment",
+     "item": "items:crimson_edge",
+     "name": "Crimson Edge",
+     "icon": "❖",
+     "scrap": 300,
+     "description": "Whet the blade blood-red. Cuts land 50% harder and wounds bleed up to five deep.",
+     "chips": [
+      "Blades ×1.5",
+      "Bleeds 5 deep"
+     ]
+    },
+    {
+     "id": "vampiric_fists",
+     "kind": "attachment",
+     "item": "items:vampiric_fists",
+     "name": "Vampiric Fists",
+     "icon": "❦",
+     "scrap": 350,
+     "description": "Set blood-garnets in the knuckles. Every punch you land heals 15% of its damage; a haymaker heals 30% and opens a bleed. Bare fists or brass.",
+     "chips": [
+      "Punches heal 15%",
+      "Haymaker 30% · bleed"
+     ]
+    },
+    {
+     "id": "golden_child",
+     "kind": "weapon",
+     "item": "items:golden_child",
+     "name": "Golden Child",
+     "icon": "✦",
+     "scrap": 500,
+     "description": "Golden orbs that stick to enemies and burn away. Attrition warfare.",
+     "chips": [
+      "Damage 18",
+      "Sticks to targets",
+      "Burn 48/s × 2 s, up to 4"
+     ]
+    },
+    {
+     "id": "golden_retribution",
+     "kind": "weapon",
+     "item": "items:golden_retribution",
+     "name": "Golden Retribution",
+     "icon": "✊",
+     "scrap": 400,
+     "unlock": {
+      "flag": "gauntlet.lilitu_alone",
+      "hint": "Defeat Lilitu alone in the palace"
+     },
+     "description": "Gild a pair of brass knuckles. Fast jabs that can crit; every third punch is a haymaker that staggers, and drives them into walls.",
+     "chips": [
+      "Damage 16",
+      "Every 3rd: haymaker ×2.5",
+      "Staggers · wall slam"
+     ]
     }
    ]
   }

@@ -34,6 +34,7 @@ export function readWaveEncounter(record, where = 'wave_encounter') {
         if (g.members) g.members.forEach((m, k) => point(m.at, `${at}.members[${k}].at`));
         if (g.call !== undefined && !(Array.isArray(g.call) && g.call.length === 2 && g.call.every(s => typeof s === 'string'))) throw new TypeError(`${at}.call is [one, many]`);
         if (g.chip !== undefined && !(typeof g.chip === 'string' || (Array.isArray(g.chip) && g.chip.length === 2))) throw new TypeError(`${at}.chip is a name or [one, many]`);
+        if (g.won !== undefined && !(typeof g.won === 'string' && g.won && g.alone)) throw new TypeError(`${at}.won is a story flag, on a group that comes alone`);
     });
     return record;
 }
@@ -92,10 +93,10 @@ export function waveCall(record, plan, wave) {
  * inventory (`earn(n)`, `inventory.add(id, n)`, `entity`), `notify(words)`, `earn(n, tags)` her Resonance (optional),
  * `flags` the story's flags (optional: the best waves are kept there). Returns `{enter(record, id), end(), update(seconds),
  * view(), state(), restore(state), best(id), wave, kills, remaining, active, id, on}`; `on` hears `wave` ({wave}),
- * `cleared` ({wave, pay}) and `ended` ({id, wave, kills}).
+ * `cleared` ({wave, pay, won}: `won` the flag a lone group's win counted in, or null) and `ended` ({id, wave, kills}).
  */
 export function waveEncounter({ forces, place, player, notify, earn = null, flags = null, random = Math.random }) {
-    let record = null, id = null, wave = 0, delay = 0, pending = [], stall = 0, kills = 0, retry = 0, size = 0, secured = null, summary = null;
+    let record = null, id = null, wave = 0, delay = 0, pending = [], stall = 0, kills = 0, retry = 0, size = 0, secured = null, summary = null, won = null;
     const members = new Map();                         // enemy → its group's index
     const listeners = new Map(), emit = (name, e) => { for (const fn of listeners.get(name) ?? []) fn(e); };
     const bests = new Map();                           // (with no story flags to keep them)
@@ -136,9 +137,15 @@ export function waveEncounter({ forces, place, player, notify, earn = null, flag
         const angle = random() * Math.PI * 2, [x, y] = player.entity.position;
         enemy.brain.hear([x + Math.cos(angle) * error, y + Math.sin(angle) * error]);
     }
+    // (a wave of one group that comes alone, as Lilitu's duel, counts its wins in its `won` flag once cleared)
+    function lone(indices) {
+        const groups = new Set(indices), only = groups.size === 1 ? record.groups[[...groups][0]] : null;
+        return only?.alone && only.won ? only.won : null;
+    }
     function startWave() {
         pending = wavePlan(record, ++wave, random);
         size = pending.length; secured = null;
+        won = lone(pending.map(p => p.group));
         recordBest(id, wave);
         notify(waveCall(record, pending, wave));
         stall = retry = 0;
@@ -151,7 +158,8 @@ export function waveEncounter({ forces, place, player, notify, earn = null, flag
         if (pay.resonance) earn?.(pay.resonance, ['wave']);
         secured = [pay.money ? `+${pay.money} PP` : null, pay.scrap ? `+${pay.scrap} scrap` : null].filter(Boolean);
         if (secured.length) notify(`WAVE ${wave} CLEARED — ${secured.join(', ').toUpperCase()}`);
-        emit('cleared', { wave, pay });
+        if (won) flags?.set(won, (Number(flags.get(won, 0)) || 0) + 1);
+        emit('cleared', { wave, pay, won });
     }
     function update(seconds) {
         if (summary && (summary.left -= seconds) <= 0) summary = null;
@@ -258,6 +266,7 @@ export function waveEncounter({ forces, place, player, notify, earn = null, flag
             lead(enemy, record.lead_error);    // (they come looking round where she is, as at a wave's start)
         }
         if (!wave && !delay) delay = record.initial_delay;
+        won = lone([...pending.map(p => p.group), ...members.values()]);
         return true;
     }
 

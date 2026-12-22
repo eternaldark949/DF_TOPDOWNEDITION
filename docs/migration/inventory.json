@@ -1047,7 +1047,7 @@
   "area": "story",
   "status": "partly",
   "target": "src/game/mechanics/deliveries.mjs, missions.mjs",
-  "note": "Deliveries rewritten as src/game/mechanics/deliveries.mjs (Amber Delivery); bounties and salvage as src/game/mechanics/missions.mjs (contract records in jobs.json, the Story/Missions page). The crew's texts about a job (phoneSystem.crewBanter, jobText), a marker over the bounty's mark and the crafting schematics at its end still to do."
+  "note": "Deliveries rewritten as src/game/mechanics/deliveries.mjs (Amber Delivery); bounties and salvage as src/game/mechanics/missions.mjs (contract records in jobs.json, the Story/Missions page). The crafting schematics (SCHEMATICS) are the workbench (shops.json `workbench`, src/game/mechanics/crafting.mjs): six of nine so far; the Mirror Blade, the Mirrored Glass and the Clothing Dyer still to do. The crew's texts about a job (phoneSystem.crewBanter, jobText) and a marker over the bounty's mark still to do."
  },
  {
   "file": "classic/story/dialogue-bonding.js",
@@ -1313,7 +1313,7 @@
   "area": "gameplay",
   "status": "partly",
   "target": "src/game/mechanics/knuckles.mjs (the knuckles block in weapons:golden_retribution); the look in tools/preview/takedowns.mjs",
-  "note": "Haymakers (every third punch, the stagger, a boss's resist), the wall slam and the step in are ported. Flit-Strike's haymaker and Vampiric Fists wait for the Resonance and the attachments; the gold afterimages are the preview's melee trails."
+  "note": "Haymakers (every third punch, the stagger, a boss's resist), the wall slam and the step in are ported. Vampiric Fists are src/game/mechanics/gear.mjs (made at the workbench). Flit-Strike's haymaker waits for the Resonance; the gold afterimages are the preview's melee trails."
  },
  {
   "file": "classic/engine/pools.js",

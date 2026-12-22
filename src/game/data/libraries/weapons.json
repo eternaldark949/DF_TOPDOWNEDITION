@@ -634,7 +634,9 @@
     "streak_length": 9.0,
     "projectile": "weapons:round",
     "trail": "weapons:trail_wisp",
-    "core": "#fff5dc"
+    "core": "#fff5dc",
+    "wound": {"kind": "burn", "dps": 48, "seconds": 2, "stack": 4},
+    "sticks": true
    }
   },
   "maiden_kukri": {

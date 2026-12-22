@@ -151,3 +151,24 @@ test('the Sanctum\'s replay: the three wardens at their places, one wave, no pay
     assert.equal(money, 0);
     assert.equal(said.at(-1), 'REPLAY OVER — 3 KILLS');
 });
+
+test('Lilitu\'s duel, a wave she comes to alone, counts a win in its flag once it is cleared, saved run or not', () => {
+    const lilitu = palace.groups.find(g => g.enemy === 'enemies:lilitu');
+    assert.equal(lilitu.won, 'gauntlet.lilitu_alone');
+    const duel = { ...palace, groups: [{ ...lilitu, from: 1, only_every: undefined }] };
+    const { forces, spawned, kill } = fakeForces(), flags = flagsOf(), cleared = [];
+    const player = { entity: { position: [900, 1320] }, earn() {}, inventory: { add() {} } };
+    const run = waveEncounter({ forces, player, flags, place: () => true, notify() {}, random: () => .5 });
+    run.on('cleared', e => cleared.push(e.won));
+    run.enter(duel, 'duel');
+    run.update(1.6);
+    const saved = JSON.parse(JSON.stringify(run.state()));
+    kill(spawned[0]); run.update(.1);
+    assert.deepEqual([cleared, flags.get('gauntlet.lilitu_alone')], [['gauntlet.lilitu_alone'], 1]);
+    // a load mid-duel still counts it
+    const after = fakeForces(), run2 = waveEncounter({ forces: after.forces, player, flags, place: () => true, notify() {}, random: () => .5 });
+    run2.enter(duel, 'duel'); run2.restore(saved);
+    after.kill(after.spawned[0]); run2.update(.1);
+    assert.equal(flags.get('gauntlet.lilitu_alone'), 2);
+    assert.throws(() => readWaveEncounter({ ...palace, groups: [{ ...palace.groups[0], won: 'x' }] }), /comes alone/);
+});

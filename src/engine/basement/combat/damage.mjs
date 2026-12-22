@@ -3,7 +3,7 @@
 // object's own properties say how it takes it (its `armor`, what it `resist`s, how long a `hit_grace` keeps it from
 // being hit twice by one swing, its `team`), and a hit is told as a `hit` event (and a `death` one when it ends it),
 // heard on the object itself (`entity.on('hit')`) and here (`damage.on('hit')`). A projectile that carries `damage`
-// deals it on contact. Wounds that bleed or burn tick on the game's clock. It decides nothing about who fights whom
+// deals it on contact (and opens its `wound`, if it carries one). Wounds that bleed or burn tick on the game's clock. It decides nothing about who fights whom
 // or what a hit looks like: that is the game's, through the events. The Lobby steps it after physics.
 //
 //   entity.set('max_health', 40); entity.set('health', 40); entity.set('team', 'hostile');
@@ -103,19 +103,30 @@ export class damageSystem {
         }
         return { amount: dealt, health, killed };
     }
-    /** A wound that hurts `target` by `dps` a second for `seconds`, ticking every `tick` s; the same `kind` again keeps the worse of the two. */
-    afflict(target, { kind = 'bleed', dps, seconds, from = null, tick = WOUND_TICK } = {}) {
+    /**
+     * A wound that hurts `target` by `dps` a second for `seconds`, ticking every `tick` s; the same `kind` again keeps
+     * the worse of the two. With `stack` above 1 (the most it stacks) the same kind again, while it still ticks, adds
+     * a stack instead, up to `stack`: it then hurts by its `dps` (the higher of the two) for each stack, and runs its
+     * `seconds` again (classic's bleed stacks: a blade's cuts open a wound deeper each time).
+     */
+    afflict(target, { kind = 'bleed', dps, seconds, from = null, tick = WOUND_TICK, stack = 1 } = {}) {
         if (!(dps > 0 && seconds > 0 && tick > 0)) throw new TypeError('A wound has dps, seconds and tick above 0');
+        if (!(Number.isInteger(stack) && stack >= 1)) throw new TypeError('A wound\'s stack is a whole number >= 1');
         if (!this.alive(target)) return false;
         let wounds = this.#wounds.get(target.entity_id); if (!wounds) this.#wounds.set(target.entity_id, wounds = new Map());
         const old = wounds.get(kind);
+        if (old && stack > 1) {
+            old.stacks = Math.min(Math.max(stack, old.most), old.stacks + 1); old.most = Math.max(stack, old.most);
+            old.base = Math.max(old.base, dps); old.dps = old.base * old.stacks; old.left = Math.max(old.left, seconds); old.from = from ?? old.from;
+            return true;
+        }
         if (old && old.dps * old.left >= dps * seconds) return true;
         // (a fresh wound over an old one keeps the old one's tick, so a fire stood in ticks on rather than starting over each step)
-        wounds.set(kind, { target, kind, dps, left: seconds, from, tick, next: old ? Math.min(old.next, tick) : tick });
+        wounds.set(kind, { target, kind, dps, base: dps, stacks: 1, most: stack, left: seconds, from, tick, next: old ? Math.min(old.next, tick) : tick });
         return true;
     }
-    /** The wounds on `target`: `[{kind, dps, left}]`. */
-    woundsOf(target) { return [...(this.#wounds.get(target.entity_id)?.values() ?? [])].map(({ kind, dps, left }) => ({ kind, dps, left })); }
+    /** The wounds on `target`: `[{kind, dps, left, stacks}]`. */
+    woundsOf(target) { return [...(this.#wounds.get(target.entity_id)?.values() ?? [])].map(({ kind, dps, left, stacks }) => ({ kind, dps, left, stacks })); }
     /** Ends `target`'s wounds (of one `kind`, or all). */
     cure(target, kind = null) { const w = this.#wounds.get(target.entity_id); if (!w) return; if (kind) w.delete(kind); else this.#wounds.delete(target.entity_id); }
     /** Gives back up to `amount` health, never past `max_health`. Returns what it gave. */
@@ -136,7 +147,10 @@ export class damageSystem {
         // (a shot is told apart from its owner's team by its own `team`, so a dead shooter's bullets still know their side)
         const team = projectile.get('team');
         if (!this.friendly_fire && team !== undefined && team === target.get('team')) return;
-        this.damage(target, { amount, kind: projectile.get('damage_kind') ?? 'shot', from: from ?? null, at: world_point, direction, push: projectile.get('push') ?? 0, grace: false, crit: projectile.get('crit') ?? 1 });
+        const hit = this.damage(target, { amount, kind: projectile.get('damage_kind') ?? 'shot', from: from ?? null, at: world_point, direction, push: projectile.get('push') ?? 0, grace: false, crit: projectile.get('crit') ?? 1 });
+        // (a round that leaves a wound, as Golden Child's orbs burn on where they stick, opens it on a target it did not kill)
+        const wound = projectile.get('wound');
+        if (hit && !hit.killed && wound) this.afflict(target, { ...wound, from: from ?? null });
     }
 
     /** Each step after physics: grace runs out and wounds tick. */

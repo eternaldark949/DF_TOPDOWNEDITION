@@ -396,7 +396,8 @@
       ]
      ],
      "chip": "Lilitu",
-     "alone": "LILITU HUNTS YOU ALONE"
+     "alone": "LILITU HUNTS YOU ALONE",
+     "won": "gauntlet.lilitu_alone"
     }
    ]
   },

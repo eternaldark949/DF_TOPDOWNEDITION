@@ -251,7 +251,7 @@ test('station cabinets have clear footprints and leave the street clear', () => 
         }
         map.destroy();
     }
-    assert.deepEqual(counts, { apt_949: 2, auto_shop: 1, cozy_cafe_interior: 1, enni_cole_interior: 1, hotel_lobby: 1, medbay_sw: 1, sdc: 20 });
+    assert.deepEqual(counts, { apt_949: 3, auto_shop: 1, cozy_cafe_interior: 1, enni_cole_interior: 1, hotel_lobby: 1, medbay_sw: 1, sdc: 20 });
 });
 
 test('the apartment\'s veranda looks out onto the city\'s own street, drawn from the city\'s data', () => {

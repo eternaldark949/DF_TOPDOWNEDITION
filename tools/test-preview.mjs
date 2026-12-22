@@ -1200,6 +1200,37 @@ test('touch HUD slides on visibility changes and glitches only the target on swa
     } finally { await browser.close(); }
 });
 
+test('the apartment\'s workbench opens its crafting screen, and Craft, then Sure?, makes the Laser Sight from scrap', { skip: !chromium, timeout: 90000 }, async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        await page.goto(pathToFileURL(join(root, 'DFAB Preview.html')).href + '?nomenu#apt_949');
+        await page.locator('[data-ui-item="touch_aim"]').waitFor();
+        await page.evaluate(() => {
+            previewPlayer.inventory.add('items:scrap', 400);
+            const bench = preview.basement.elements.getEntities({ kind: 'prop' }).find(e => e.get('station') === 'craft');
+            const [x, y] = bench.position;
+            preview.basement.physics.updateBody(previewPlayer.entity, { position: [x, y + 40] });
+        });
+        await page.locator('[data-ui-item="touch_use"].action-craft').tap();
+        const screen = page.locator('[data-ui="workbench"]');
+        await screen.getByText('400 scrap').waitFor();
+        await screen.getByText('Laser Sight').waitFor();
+        const make = screen.locator('[data-ui-item="recipes.0.recipe_make"]');
+        await make.tap();
+        await screen.getByText('Sure?').waitFor();
+        await make.tap();
+        await page.waitForFunction(() => previewPlayer.inventory.has('items:laser_sight'));
+        assert.equal(await page.evaluate(() => previewPlayer.inventory.count('items:scrap')), 250);
+        await screen.getByText('1 of 6 crafted').waitFor();
+        await screen.locator('[data-ui-item="close"]').tap();
+        await page.waitForFunction(() => !preview.ui.isOpen('workbench'));
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
+
 test('touch cabinets sell a drink once and restore health and stims', { skip: !chromium, timeout: 90000 }, async () => {
     const browser = await chromium.launch();
     try {

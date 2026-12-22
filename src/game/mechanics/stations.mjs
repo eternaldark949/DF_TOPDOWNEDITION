@@ -1,8 +1,8 @@
 // The map cabinets use the same stock, wallet and active effects as her inventory.
-export function stations({ engine, player, moves, team, missions, picture, notify }) {
+export function stations({ engine, player, moves, team, missions, picture, notify, bench = 'workbench' }) {
     const { physics } = engine.basement, { ui } = engine;
     const stock = ['items:bubble_tea', 'items:jean_soda', 'items:stellar_lemonade'];
-    const labels = { vend: 'Buy · minispree', refill: 'Refill · Stims' };
+    const labels = { vend: 'Buy · minispree', refill: 'Refill · Stims', craft: 'Craft · Workbench' };
     const pictures = new Map();
     const menu = { cabinet: '', prompt: '', balance: '', note: '' };
     const unlocked = item => !item.vend_bounties || missions.count('missions.bounties') >= item.vend_bounties;
@@ -41,7 +41,7 @@ export function stations({ engine, player, moves, team, missions, picture, notif
             menu.balance = player.money + ' PP';
             menu.note = 'Choose a drink to use now';
             ui.open('minispree');
-        }
+        } else if (kind === 'craft') ui.open(bench);   // (the workbench: crafting.mjs fills its screen as it opens)
     }
     ui.on('vend_drink', ({ data }) => {
         const id = data?.id;

@@ -43,6 +43,7 @@
     ]
    ],
    "equipped": {},
+   "max_attachments": 2,
    "regen": {
     "after": 10,
     "every": 1,
