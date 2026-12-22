@@ -907,15 +907,20 @@ test('blood glows white in night vision: a pool on the street reads dark by nigh
         await page.route('http://localhost/nv?nomenu', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
         await page.goto('http://localhost/nv?nomenu#sdc');
         await page.waitForFunction(() => window.preview?.running && preview.active_level?.level_id === 'sdc', null, { timeout: 60000 });
-        // a night, and a pool of red blood on the street a little way from her, on blood's own layer (as the trail's drops and the hit's splash draw it)
+        // a night, and a pool of red blood on the street a little way from her
         const spots = await page.evaluate(() => {
             preview.time.setTime({ hour: 23, minute: 0, second: 0 });
+            // (someone takes a hit beside her and is gone: its blood stays on the street, as the marks lay it)
             const her = previewPlayer.entity, at = [her.position[0] + 70, her.position[1]];
-            preview.decals.add({ position: at, steps: [{ shape: 'ellipse', x: 0, y: 0, radius_x: 14, radius_y: 14, fill: 'rgba(110, 6, 8, 0.8)' }, { shape: 'ellipse', x: 0, y: 0, radius_x: 30, radius_y: 30, fill: 'rgba(110, 6, 8, 0.8)' }], seconds: 600, layer: preview.directory.assets.getResource('combat:marks').layer });
+            const marked = new Set(preview.basement.elements.getEntities().filter(e => e.get('components')?.[0]?.name === 'mark'));
+            const hurt = preview.createEntity({ template: 'engine:character', position: at, data: { health: 1e6, max_health: 1e6, blood: 'red' } });
+            preview.damage.damage(hurt, { amount: 60, direction: [0, -1], grace: false });
+            hurt.destroy();
+            const mark = preview.basement.elements.getEntities().find(e => e.get('components')?.[0]?.name === 'mark' && !marked.has(e));
             // (the game's canvas is the biggest on the page; the camera says where a world point falls on it)
             const canvas = [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0];
             const box = canvas.getBoundingClientRect(), view = p => preview.basement.camera.worldToClient(p, box);
-            return { blood: view(at), street: view([at[0], at[1] + 60]) };
+            return { blood: view(mark.position), street: view([mark.position[0] + 60, mark.position[1]]) };
         });
         // the brightness (0..255) of a few pixels round a point on the screen
         const read = async () => {
@@ -931,12 +936,11 @@ test('blood glows white in night vision: a pool on the street reads dark by nigh
         const off = await read();
         await page.evaluate(() => previewSights.nv.toggle(true));
         const on = await read();
-        const seen = await page.evaluate(() => { const r = preview.basement.render; let passes = null; try { passes = r.getFrameSnapshot()?.passes?.map(p => ({ layer: !!p.layer, effects: p.layer?.effects?.map(e => e.type) ?? null, target: p.target_id, n: p.packets.length, layers: [...new Set(p.packets.map(k => k.layer))].filter(l => l < -30 || (l > 6 && l < 7)) })); } catch (e) { passes = String(e.message); }
-            return { layers: Object.keys(r.getEffects().layers), renderer: r.getStatistics().renderer_id, nv: previewSights.nv.intensity, passes }; });
+        const seen = await page.evaluate(() => ({ renderer: preview.basement.render.getStatistics().renderer_id, nv: previewSights.nv.intensity }));
         const lum = ([r, g, b]) => .2126 * r + .7152 * g + .0722 * b;
         const said = `(seen ${JSON.stringify(seen)}, at ${JSON.stringify(spots)}, off ${JSON.stringify(off)}, on ${JSON.stringify(on)}, errors ${JSON.stringify(errors.slice(0, 3))})`;
         assert.ok(lum(off.blood) < 90 && off.blood[0] > off.blood[1], `by night without it the blood is dark red ${said}`);
-        assert.ok(lum(on.blood) > 200 && lum(on.blood) > lum(on.street) + 40, `in night vision it glows near white, well over the street ${said}`);
+        assert.ok(lum(on.blood) > 180 && lum(on.blood) > lum(on.street) + 60, `in night vision it glows near white, well over the street ${said}`);
         assert.deepEqual(errors, []);
     } finally { await browser.close(); }
 });

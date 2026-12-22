@@ -8,14 +8,14 @@ import { gameLevel } from '../../../engine/lobby/runtime/game-level.mjs';
 import { combatMarks, readMarks } from '../marks.mjs';
 
 const read = name => JSON.parse(readFileSync(new URL(`../../data/libraries/${name}.json`, import.meta.url), 'utf8'));
-async function arena() {
+async function arena(options = {}) {
     const registry = createEngineRegistry({ libraries: ['combat', 'weapons', 'time'].map(read) });
     const engine = new gameEngine({ asset_library: registry, time: registry.getResource('time:city_clock'), schedule_frame: null, ui: false });
     engine.registerLevel('arena', class extends gameLevel {}); await engine.loadLevel('arena'); engine.start();
-    combatMarks({ engine, random: () => .5 });
+    combatMarks({ engine, random: () => .5, ...options });
     return { engine, registry, run: n => { for (let i = 0; i < n; i++) engine.updateState(); } };
 }
-const fills = entity => entity.get('components')[0].layers[0].steps.map(s => s.fill);
+const fills = entity => entity.get('components')[0].layers[0].steps.filter(s => s.shape !== 'group').map(s => s.fill);   // (the blood, not its glow)
 
 test('the record reads', () => { readMarks(read('combat').resources.marks); assert.throws(() => readMarks({ kind: 'combat_marks', blood: {} }), /red/); });
 
@@ -29,7 +29,6 @@ test('a hit sprays blood of its kind; none bleeds nothing; a bleed drips; the ma
     const [mark] = engine.basement.elements.getEntities().filter(e => e.get('components')?.[0]?.name === 'mark');
     assert.ok(fills(mark).every(f => f.startsWith('rgba(70, 10, 26') || f.startsWith('rgba(150, 40, 70')), 'wine');
     assert.ok(mark.position[0] > 5, 'along the hit');
-    assert.equal(mark.get('look').layer, -39, 'on blood\'s own layer (night vision lights it)');
     engine.damage.damage(her, { amount: 3, kind: 'bleed', grace: false }); assert.equal(engine.decals.count, 2);
     run(31 * 60); assert.equal(engine.decals.count, 0);
     engine.dispose();
@@ -86,7 +85,7 @@ test('every hurt humanoid in view drips its own blood, spaced along the way it r
     const mine = drops();
     assert.ok(mine.length >= 25, `badly hurt, a drop every 6 of the 180 run (${mine.length})`);
     assert.ok(mine.every(d => Math.abs(d.position[1]) < 4), 'all along the ganger, none from the drone');
-    assert.ok(mine.every(d => d.get('components')[0].layers[0].steps.every(s => s.fill.startsWith('rgba(110, 6, 8'))), 'its own red');
+    assert.ok(mine.every(d => d.get('components')[0].layers[0].steps.filter(s => s.shape !== 'group').every(s => s.fill.startsWith('rgba(110, 6, 8'))), 'its own red');
     const xs = mine.map(d => d.position[0]).sort((a, b) => a - b);
     assert.ok(xs.slice(1).every((x, i) => x - xs[i] < 12), 'spaced along the way, not heaped');
     engine.dispose();
@@ -109,5 +108,27 @@ test('a blade\'s cut leaves streaks across the hit, a blow a burst of spikes; bo
     assert.ok(spikes.length >= 5 && Math.abs(blow.rotation - Math.PI / 2) < 1e-9, `a burst of spikes along the blow (${spikes.length})`);
     const born = engine.basement.physics.readParticleSystems().filter(p => p.look?.color === '#960a0e');
     assert.equal(born.length, 1, 'the spray, one system for red blood');
+    engine.dispose();
+});
+
+test('in night vision blood glows white: every mark of it carries a white copy that its look value glow fades in, and the spray flies white', async () => {
+    let k = 0;
+    const { engine, run } = await arena({ glow: () => k });
+    const foe = engine.createEntity({ template: 'engine:character', position: [0, 0], data: { health: 500, max_health: 500, blood: 'red' } });
+    const mine = () => engine.basement.elements.getEntities().filter(e => e.get('components')?.[0]?.name === 'mark');
+    engine.damage.damage(foe, { amount: 20, direction: [1, 0], grace: false });
+    const [mark] = mine(), steps = mark.get('components')[0].layers[0].steps, glow = steps.find(s => s.shape === 'group');
+    const inner = glow.steps[0];
+    assert.equal(inner.alpha, '$glow', 'faded in by the look value glow');
+    assert.ok(inner.steps.every(s => s.fill.startsWith('rgba(255, 255, 255,')), 'white');
+    assert.ok(inner.steps.some(s => s.blur > 0), 'with a soft copy round it');
+    assert.equal(mark.get('look').values.glow, 0, 'dark while night vision is off');
+    k = 1; run(.1);
+    assert.ok(mine().every(e => e.get('look').values.glow === 1), 'lit when it is on');
+    engine.damage.damage(foe, { amount: 20, direction: [1, 0], grace: false });
+    assert.ok(mine().every(e => e.get('look').values.glow === 1), 'and a new mark is born lit');
+    assert.ok(engine.basement.physics.readParticleSystems().some(p => p.look?.color === '#ffffff'), 'the spray flies white');
+    k = 0; run(.1);
+    assert.ok(mine().every(e => e.get('look').values.glow === 0), 'and goes dark with it');
     engine.dispose();
 });

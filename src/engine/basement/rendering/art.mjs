@@ -148,11 +148,16 @@ export class artScene{
     }
     #step(step,values,materials){
         const {shape,material,solid,emits,reflect,mesh,shoulder,...fields}=step??{};
-        if(shape==='group'){const {steps,x=0,y=0,rotation=0,scale=1,clip}=fields;if(clip===undefined)return this.draw(steps,{at:[x,y],rotation,scale,values,materials});
-            // clipped: the group's steps paint only inside the clip shape's outline (in the group's own frame)
-            this.enter({position:[x,y],rotation,scale:typeof scale==='number'?[scale,scale]:scale});
-            try{const outline=new artScene();outline.matrix=this.matrix;outline.#step(readValues(clip,values),values,materials);for(const packet of outline.packets)if(packet.type==='shape')this.clips.push({geometry:packet.geometry,matrix:packet.matrix,rule:'nonzero'});this.draw(steps,{values,materials});}finally{this.leave();}
-            return this;}
+        if(shape==='group'){const {steps,x=0,y=0,rotation=0,scale=1,clip,alpha=1,blend}=fields;
+            // (a group's alpha and blend are its steps': each step's own alpha is a share of the group's)
+            if(!(Number.isFinite(alpha)&&alpha>=0&&alpha<=1))throw new TypeError('A group\'s alpha is 0 to 1');
+            if(alpha===0)return this;   // (a group faded out draws nothing)
+            return this.#styled(alpha,blend,()=>{
+                if(clip===undefined)return this.draw(steps,{at:[x,y],rotation,scale,values,materials});
+                // clipped: the group's steps paint only inside the clip shape's outline (in the group's own frame)
+                this.enter({position:[x,y],rotation,scale:typeof scale==='number'?[scale,scale]:scale});
+                try{const outline=new artScene();outline.matrix=this.matrix;outline.#step(readValues(clip,values),values,materials);for(const packet of outline.packets)if(packet.type==='shape')this.clips.push({geometry:packet.geometry,matrix:packet.matrix,rule:'nonzero'});this.draw(steps,{values,materials});}finally{this.leave();}
+            });}
         const call=DRAWING[shape];if(!call)throw new TypeError(`Unknown drawing shape: ${shape} (one of ${Object.keys(DRAWING).join(', ')}, group)`);
         if(solid!==undefined&&typeof solid!=='boolean')throw new TypeError('solid is true or false');
         if(emits!==undefined)readEmits(emits);

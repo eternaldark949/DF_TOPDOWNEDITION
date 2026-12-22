@@ -32,12 +32,8 @@ test('night vision eases the dark away and greys the picture, and back', async (
     assert.equal(nv.intensity, 1); assert.equal(engine.active_level.night_scale, 0, 'the dark lifted');
     const grade = engine.basement.render?.getEffects().frame.find(e => e.type === 'grade');
     if (engine.basement.render) assert.equal(grade.saturation, 0);
-    // blood glows white in it: its marks' layer and its spray's are graded bright and grey on their own
-    const layers = () => engine.basement.render.getEffects().layers;
-    for (const layer of [-39, 6.5]) assert.deepEqual(layers()[layer]?.map(e => [e.type, e.exposure, e.saturation]), [['grade', 5, 0]], `layer ${layer} glows`);
     nv.toggle(); run(2);
     assert.equal(nv.intensity, 0); assert.equal(engine.active_level.night_scale, 1);
-    assert.deepEqual(layers(), {}, 'the glow goes with it');
     engine.dispose();
 });
 

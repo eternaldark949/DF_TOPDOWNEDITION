@@ -130,3 +130,14 @@ test('a scene told the light in its own frame shades a shoulder from it (a pictu
     const s=new artScene();s.light=[1,0];s.draw([{shape:'rectangle',x:-10,y:-5,width:20,height:10,fill:'#222',shoulder:{inset:2}}]);
     const {from,to}=accepted(s.finish())[1].material.fill;assert.ok(to[0]>from[0]&&Math.abs(to[1]-from[1])<1e-9,'lit from -x, shaded toward +x');
 });
+
+test('a group\'s alpha is a share of every step in it, times each step\'s own, and its blend is theirs; at 0 it draws nothing', () => {
+    const scene=new artScene().draw([
+        {shape:'circle',radius:2,fill:'#fff',alpha:.5},
+        {shape:'group',alpha:'$k',blend:'add',steps:[{shape:'circle',radius:2,fill:'#fff',alpha:.5},{shape:'group',alpha:.5,steps:[{shape:'circle',radius:1,fill:'#fff'}]}]},
+        {shape:'circle',radius:3,fill:'#fff'}
+    ],{values:{k:.4}});
+    assert.deepEqual(accepted(scene.finish()).map(p=>[+p.opacity.toFixed(3),p.blend]),[[.5,'normal'],[.2,'add'],[.2,'add'],[1,'normal']]);
+    assert.equal(new artScene().draw([{shape:'group',alpha:0,steps:[{shape:'circle',radius:2,fill:'#fff'}]}]).finish().length,0,'a group at alpha 0 draws nothing');
+    assert.throws(()=>new artScene().draw([{shape:'group',alpha:2,steps:[]}]),/alpha is 0 to 1/);
+});

@@ -21,7 +21,8 @@ export class decalSystem {
 
     /**
      * Leaves a mark at `position` (turned `rotation`, raised to `elevation`) drawn with `steps` (drawing steps in
-     * its own space; a step's alpha is the fade, so put any see-through in its colours), on look `layer`. It lasts
+     * its own space; a step's alpha is the fade, so put any see-through in its colours, or in a group's own steps, whose
+     * alpha is a share of the group's), on look `layer`. It lasts
      * `seconds` and fades from `fade_start` of that. Returns its entity.
      */
     add({ position, rotation = 0, elevation = 0, layer = DECALS.layer, steps, seconds = DECALS.seconds, fade_start = DECALS.fade_start }) {

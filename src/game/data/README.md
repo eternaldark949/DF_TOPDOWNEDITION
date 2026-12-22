@@ -381,7 +381,9 @@ are the source; edit them, not the classic data.
   under), fading in its last tenth; at most 60 of a gun's, the oldest giving way (`full: oldest`).
 - `libraries/combat.json`: `marks` (`kind: combat_marks`, read by `src/game/mechanics/marks.mjs`), how fighting marks the
   world, after classic's combat-fx and DecalSystem: marks last `seconds` 30 and fade from `fade_start` 0.7 of that;
-  blood's marks lie on look `layer` -39 (one of their own, under everything standing, so night vision can light them);
+  in night vision blood glows (`glow`, made up: classic's went grey): every mark of it carries a copy in `color`
+  "255, 255, 255", crisp and blurred by `soft` 2 at `soft_alpha` 0.55, faded in with night vision, and the spray flies
+  in `spray` #ffffff;
   `blood` kinds as classic's BLOOD_KINDS, each `{drop, decal, sheen?}` in "r, g, b" (`red`, `ink`, `oil`, and `wine`,
   Stella's); `splash` (a hit's pool lands `distance` 6 to 12 along the hit, `size` 2.5 plus `per_damage` 0.1 of the damage
   up to 4 more, `droplets` 2 to 4 trailing within `spread` 0.6 rad, a second splatter at `splatter_chance` 0.4); `drip`
@@ -437,9 +439,6 @@ are the source; edit them, not the classic data.
   `night_vision` (`kind: night_vision`, read by `src/game/mechanics/sights.mjs`, classic's night vision): it eases in and
   out at `ease` 5 a second (classic's 0.08 a frame), lifts the map's dark entirely at full, and greys the picture with a
   grade of `exposure` 0.485 stops (classic's brightness 1.4), `contrast` 1.2 and `saturation` 0 (classic's grayscale).
-  Its `glow` (made up: classic's blood just went grey) lights look `layers` up on their own as it comes in, each graded
-  `exposure` 5 stops, `contrast` 1.5, `saturation` 0: blood's marks (-39, the marks' `layer`) and its spray (6.5, the
-  `blood_spray` system's look layer) glow white.
   `scope` (`kind: scope`, the same file, classic's scope.js SCOPE): eased in at `ease_in` 7 and out at `ease_out` 9 a
   second; a `veil` of 0.55 in `veil_color` 10, 6, 20 but for a lane `width` 30 px out to `range` 950 or the first wall
   or prop; the camera leans `lean` 0.3 of the half view down the line; the lane sways `sway` 0.014 rad until it has
