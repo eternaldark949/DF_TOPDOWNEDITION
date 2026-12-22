@@ -21,6 +21,17 @@ const WALKWAY_MOVING = 10;
 const GIVE_WAY_LEAD = 3;
 /** Slower than this (units a second), one coming the other way is waiting at its line, and is not given way to. */
 const GIVE_WAY_MOVING = 20;
+/**
+ * A driver whose way is open but who has stood pinned against another vehicle for `after` seconds backs straight off it
+ * by `reach` of its wheel base at `speed`, then tries its way again (classic's own: 1.5 s, then 0.75 s in reverse). It
+ * keeps `room` to whatever is behind it, and stays put with less than `least` to back into. Once back it stands `yields`
+ * seconds, so the other goes first (both rolling on at once only meet again). Each further try in one hold-up backs
+ * `further` of its wheel base more, up to `far` of it, and one that has since driven `clear` on starts afresh. Slower
+ * than `still` it is standing.
+ */
+const BACK_OFF = Object.freeze({ after: 1.5, reach: .6, further: .4, far: 1.8, speed: 70, seconds: 5, yields: 2.5, room: 12, least: 15, clear: 250, still: 8 });
+/** Headings closer than this (the cosine between them): the one ahead goes the same way, so it is a queue, and waited in. */
+const SAME_WAY = .9;
 const fronts = new WeakMap();
 /** How far a body's shape reaches ahead of its centre (along its heading): where its nose is. */
 const frontOf = shape => { let f = fronts.get(shape); if (f === undefined) fronts.set(shape, f = Math.max(0, shapeBounds(shape, [0, 0]).right)); return f; };
@@ -208,7 +219,36 @@ export class trafficController {
     getSpeedCap(body) { return this.#drivers.get(this.world._record(referenceBody(body)).id)?.speed_cap ?? Infinity; }
     getState(vehicle) {
         const d = this.#drivers.get(this.world._record(referenceBody(vehicle)).id);
-        return d ? { ...clone(d.config), progress: d.progress, speed_cap: d.speed_cap, finished: d.finished, suspended: !!d.suspended, body_id: d.body.body_id } : null;
+        return d ? { ...clone(d.config), progress: d.progress, speed_cap: d.speed_cap, finished: d.finished, suspended: !!d.suspended, backing: !!d.backing, body_id: d.body.body_id } : null;
+    }
+    /** The speed `body` is backing off at, or 0 (its path motor asks). */
+    _backing(body) { return this.#drivers.get(body.body_id)?.backing ? BACK_OFF.speed : 0; }
+    /** How far `r` can back straight up before it meets anything, up to `reach` (what it is pinned against, before it, aside). */
+    #roomBehind(r, reach, ignore = []) {
+        const to = add(r.position, scale([Math.cos(r.rotation), Math.sin(r.rotation)], -reach));
+        return this.world.getPathClearance({ body: r.handle, from: r.position, to, from_rotation: r.rotation, ignore_body: [r.handle, ...ignore], include_ghosts: false }).distance;
+    }
+    /** Backs a driver off a vehicle it is pinned against, a stretch at a time, so both can try their way again (BACK_OFF). */
+    #backOff(d, r, seconds) {
+        if (d.backing) {
+            const b = d.backing; b.seconds -= seconds;
+            const left = b.reach - length(sub(r.position, b.from)), blocker = this.world.fetchBody(b.body_id);
+            if (left <= 0 || b.seconds <= 0 || this.#roomBehind(r, BACK_OFF.room, blocker ? [blocker] : []) < BACK_OFF.room - 1) { d.backing = null; d.yields = BACK_OFF.yields; }
+            return;
+        }
+        if (d.yields > 0) { d.yields -= seconds; d.speed_cap = 0; d.pinned = 0; return; }
+        if (d.tries && d.progress - d.tried_at > BACK_OFF.clear) d.tries = 0;
+        const held = r.motor.path_controller.held_by;
+        if (held === null || d.speed_cap < BACK_OFF.still || Math.abs(r.motor.getSpeed()) > BACK_OFF.still) { d.pinned = 0; return; }
+        const blocker = this.world.fetchBody(held), other = blocker && this.world._record(blocker);
+        // Only another vehicle across its way, and not while that one backs off itself: one of a pair moves at a time.
+        if (!(other?.motor instanceof vehicleMotor) || Math.cos(other.rotation - r.rotation) > SAME_WAY || this.#drivers.get(held)?.backing) { d.pinned = 0; return; }
+        d.pinned = (d.pinned ?? 0) + seconds;
+        if (d.pinned < BACK_OFF.after) return;
+        const reach = r.motor.config.wheel_base * Math.min(BACK_OFF.far, BACK_OFF.reach + BACK_OFF.further * (d.tries ?? 0)), room = this.#roomBehind(r, reach + BACK_OFF.room, [blocker]) - BACK_OFF.room;
+        if (room < BACK_OFF.least) { d.pinned -= .5; return; }   // (someone behind it: looked at again in half a second)
+        d.backing = { from: [...r.position], reach: Math.min(reach, room), seconds: BACK_OFF.seconds, body_id: held };
+        d.pinned = 0; d.tries = (d.tries ?? 0) + 1; d.tried_at = d.progress;
     }
     /** Must a car wait: another car on a turn in `box`, or one coming along an `oncoming` lane that will be at its line within `GIVE_WAY_LEAD` seconds? */
     #giveWay({ box, oncoming }, id) {
@@ -251,7 +291,7 @@ export class trafficController {
     }
     /** Lane positions of the drivers on lane routes, nearest the lane's start first: `[{body_id, along, speed}]`. */
     getLaneOccupancy(lane_id) { return (this.#occupancy.get(lane_id) ?? []).map(o => ({ body_id: o.id, along: o.along, speed: o.speed })); }
-    _update() {
+    _update(seconds = this.world.config.fixed_step) {
         this.#fileOnLanes();
         // Stable order makes an unreserved crossing deterministic. No pairwise driver scan.
         for (const [id, d] of this.#drivers) {
@@ -348,6 +388,7 @@ export class trafficController {
                 const distance = Math.max(0, speed * contact.seconds - d.config.following_distance);
                 d.speed_cap = Math.min(d.speed_cap, Math.sqrt(2 * braking * distance));
             }
+            if (motor.path_controller.path) this.#backOff(d, r, seconds);
             if (!motor.path_controller.path) {
                 if (route.config.loop) {
                     // A loop must be authored closed; teleporting between endpoints is never implied.

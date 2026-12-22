@@ -65,6 +65,14 @@ loop each step: sense (its lane ahead, the light it meets, the crosswalk), decid
   layers' `shown_when` read. A bar and a strip lie along their own x from the value `left` to `right`.
 - **Round the focus.** Agents appear out of sight between `near` and `far` from the focus, and go once they are further
   than `gone`. A new agent's first trip is found before it is made, so none is made only to be taken away for want of a route. (Known: in the city, some random seeds still let a walker stand inside a crosswalk without being on its walkway for a moment, before and after this; the city crossing test runs a seed where it does not.) A trip ends somewhere between `trip[0]` and `trip[1]` away and still round the focus, then the next one starts.
+  A car's trip ends part way along a block, and from 500 units before its end it looks for the next, so it drives on
+  without stopping. When it finds none it goes wherever the roads lead (`roads.cruiseRoute`). A lane that only leads out
+  (off the map's edge, or a dead end) is driven to its end.
+- **A car never goes while it can be seen.** One at its way's end with nowhere to go stands and looks again each second,
+  and is taken away only once it is 200 units outside `view`. So is one that has stood 15 seconds with its way open (a
+  knot that backing off, below, did not undo); `getStatistics().cleared` counts those. With no `view` given, nothing counts as seen.
+- **Pinned cars back off.** Two cars that meet across each other's way back off and try again, one at a time: the
+  traffic controller does it for every driver (see `trafficController` in the physics API reference).
 
 It knows nothing of the game: the game makes each agent (`spawn`) and takes it away (`remove`), and makes the lights'
 looks (`place`).
@@ -88,7 +96,7 @@ agents.getSignal('X/0');                               // 'go' | 'stop' (what th
 agents.getLight('X/0');                                // 'go' | 'amber' | 'stop' (what it shows)
 agents.getWalk('cross4');                              // 'walk' | 'flash' | 'wait'
 agents.agents;                                         // [{name, entity, state: 'driving' | 'walking' | 'waiting'}]
-agents.getStatistics();                                // {made, reused, gone, released, trips, diversions, no_route, ms, agents, spares, by_profile}
+agents.getStatistics();                                // {made, reused, gone, released, trips, diversions, no_route, cleared, ms, agents, spares, by_profile}
 agents.release(entity);                                // hands one over (a car taken off the street): out of traffic, never removed; its handle, or null
 agents.dispose();                                      // every agent away, the lanes and lights cleared
 readAgents(record);                                    // a map's agents record checked (the Directory does, on load)

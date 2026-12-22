@@ -352,7 +352,8 @@ Every world owns `physics.traffic`, a `trafficController`; it owns route/signal/
 - `addVehicle(vehicle,{route_id,following_distance=8,prediction_seconds=2,arrival_distance=3})`: attach the existing official vehicle motor to an itinerary.
 - `setSignal(signal_id,'stop'|'go')`: signal policy supplied by the game; uninitialized signals stop traffic.
 - `getSpeedCap(body)`: engine-consumed cap; infinity for unattached vehicles.
-- `getState(vehicle)`: detached driver configuration, progress, speed cap and completion state, or null.
+- `getState(vehicle)`: detached driver configuration, progress, speed cap, completion state and `backing` (true while it backs off), or null.
+- **Backing off.** A driver whose way is open but who has stood 1.5 seconds against another vehicle across its way backs straight off it, by 0.6 of its wheel base at 70 units a second, and tries again. Once back it stands 2.5 seconds so the other goes first. Each further try in one hold-up backs 0.4 of the wheel base more (1.8 at most), until it has driven 250 units on. It sweeps the way behind it first and keeps 12 units clear, never backs off a vehicle facing its own way (that is a queue), and never while the other one is backing. It is part of the driver's saved state.
 - `removeVehicle(vehicle_or_body_id)`: release route ownership and crossing/passing reservations. Destroying a body and manual driving inputs also release them.
 - `requestPassingRoute(vehicle,{route_id,reservation_id?,...driver_options})`: validate an authored alternative/merge itinerary through shape clearance queries and reserve its passing resource. Returns false when blocked; accepted event-time requests recheck when committed. This does not invent an overtaking lane or predict every future driver's decisions.
 
