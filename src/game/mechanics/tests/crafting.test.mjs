@@ -20,12 +20,12 @@ function bench() {
     return { engine, player, table, said, story, owned };
 }
 
-test('the workbench record reads: eight recipes, each makes a real item or wardrobe piece, and a bad recipe says what is wrong', () => {
+test('the workbench record reads: nine recipes, each makes a real item, wardrobe piece or flag, and a bad recipe says what is wrong', () => {
     const record = readCrafting(read('shops').resources.workbench);
-    assert.deepEqual(record.recipes.map(r => [r.id, r.scrap]), [['laser_sight', 150], ['mirror_blade', 200], ['blood_muzzle', 275], ['crimson_edge', 300], ['vampiric_fists', 350], ['golden_child', 500], ['golden_retribution', 400], ['mirror_glass', 650]], "classic's prices");
+    assert.deepEqual(record.recipes.map(r => [r.id, r.scrap]), [['laser_sight', 150], ['mirror_blade', 200], ['blood_muzzle', 275], ['crimson_edge', 300], ['vampiric_fists', 350], ['golden_child', 500], ['golden_retribution', 400], ['mirror_glass', 650], ['clothing_dyer', 1000]], "classic's prices");
     const items = read('items').resources, pieces = read('cosmetics').resources.catalog.items;
-    for (const r of record.recipes) if (r.item) assert.equal(items[r.item.split(':')[1]]?.kind, 'item', r.id); else assert.ok(pieces[r.cosmetic]?.crafted, r.id);
-    assert.ok(pieces[record.recipes.at(-1).requires], 'the Crystal Glass first');
+    for (const r of record.recipes) if (r.item) assert.equal(items[r.item.split(':')[1]]?.kind, 'item', r.id); else if (r.cosmetic) assert.ok(pieces[r.cosmetic]?.crafted, r.id); else assert.equal(r.flag, 'home.clothing_dyer');
+    assert.ok(pieces[record.recipes.at(-2).requires], 'the Crystal Glass first');
     const bad = recipe => ({ ...record, recipes: [{ ...record.recipes[0], ...recipe }] });
     assert.throws(() => readCrafting(bad({ kind: 'pets' })), /kinds/);
     assert.throws(() => readCrafting(bad({ flag: 'x' })), /one thing/);
@@ -69,13 +69,13 @@ test('the screen shows the kind\'s recipes: status, cost, whether it can be made
     player.inventory.add('items:scrap', 300);
     table.open();
     let v = engine.ui.getValue('craft');
-    assert.deepEqual([v.name, v.scrap_text, v.made_text, v.worn_text], ['Workbench', '300 scrap', '0 of 8 crafted', 'Attachments 0 / 2 worn']);
-    assert.deepEqual(v.kinds.map(k => [k.text, k.on]), [['Attachments 0/5', true], ['Weapons 0/2', false], ['Accessories 0/1', false]]);
+    assert.deepEqual([v.name, v.scrap_text, v.made_text, v.worn_text], ['Workbench', '300 scrap', '0 of 9 crafted', 'Attachments 0 / 2 worn']);
+    assert.deepEqual(v.kinds.map(k => [k.text, k.on]), [['Attachments 0/5', true], ['Weapons 0/2', false], ['Accessories 0/1', false], ['For the Apartment 0/1', false]]);
     assert.deepEqual(v.recipes.map(r => [r.id, r.status, r.can, r.state]), [['laser_sight', 'Attachment', true, 'ready'], ['mirror_blade', 'Attachment', true, 'ready'], ['blood_muzzle', 'Attachment', true, 'ready'], ['crimson_edge', 'Attachment', true, 'ready'], ['vampiric_fists', 'Attachment', false, 'short']]);
     assert.equal(v.recipes[2].chips_text, 'Bullets ×1.75');
     table.craft('laser_sight'); table.craft('laser_sight');
     v = engine.ui.getValue('craft');
-    assert.deepEqual([v.recipes[0].status, v.recipes[0].button, v.recipes[0].cost_text, v.made_text, v.scrap_text], ['Crafted', 'Crafted', '', '1 of 8 crafted', '150 scrap']);
+    assert.deepEqual([v.recipes[0].status, v.recipes[0].button, v.recipes[0].cost_text, v.made_text, v.scrap_text], ['Crafted', 'Crafted', '', '1 of 9 crafted', '150 scrap']);
     table.kind('weapon');
     v = engine.ui.getValue('craft');
     assert.deepEqual(v.recipes.map(r => [r.id, r.status]), [['golden_child', 'Weapon'], ['golden_retribution', 'Defeat Lilitu alone in the palace']]);
@@ -92,5 +92,14 @@ test('the Mirrored Glass needs the Crystal Glass first, and goes into her wardro
     assert.ok(owned.has('acc_mirror_glass'));
     assert.equal(player.inventory.count('items:scrap'), 50);
     assert.equal(table.owned('mirror_glass'), true);
+    engine.dispose();
+});
+
+test('the Clothing Dyer is a story flag: made once, for the apartment', () => {
+    const { engine, player, table, story } = bench(), made = [];
+    table.on('crafted', ({ recipe }) => made.push(recipe.id));
+    player.inventory.add('items:scrap', 1000);
+    table.craft('clothing_dyer'); assert.equal(table.craft('clothing_dyer'), true);
+    assert.deepEqual([story.get('home.clothing_dyer'), table.owned('clothing_dyer'), made, player.inventory.count('items:scrap')], [true, true, ['clothing_dyer'], 0]);
     engine.dispose();
 });

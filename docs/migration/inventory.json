@@ -1047,7 +1047,7 @@
   "area": "story",
   "status": "partly",
   "target": "src/game/mechanics/deliveries.mjs, missions.mjs",
-  "note": "Deliveries rewritten as src/game/mechanics/deliveries.mjs (Amber Delivery); bounties and salvage as src/game/mechanics/missions.mjs (contract records in jobs.json, the Story/Missions page). The crafting schematics (SCHEMATICS) are the workbench (shops.json `workbench`, src/game/mechanics/crafting.mjs): eight of nine so far, with the Mirror Blade and the Mirrored Glass in src/game/mechanics/gear.mjs; the Clothing Dyer still to do. The crew's texts about a job (phoneSystem.crewBanter, jobText) and a marker over the bounty's mark still to do."
+  "note": "Deliveries rewritten as src/game/mechanics/deliveries.mjs (Amber Delivery); bounties and salvage as src/game/mechanics/missions.mjs (contract records in jobs.json, the Story/Missions page). The crafting schematics (SCHEMATICS) are the workbench (shops.json `workbench`, src/game/mechanics/crafting.mjs): all nine, with the Mirror Blade and the Mirrored Glass in src/game/mechanics/gear.mjs and the Clothing Dyer in src/game/mechanics/dyer.mjs. The crew's texts about a job (phoneSystem.crewBanter, jobText) and a marker over the bounty's mark still to do."
  },
  {
   "file": "classic/story/dialogue-bonding.js",
@@ -1304,9 +1304,9 @@
  {
   "file": "classic/engine/dyer.js",
   "area": "gameplay",
-  "status": "game_logic",
-  "target": "a runtime system",
-  "note": "Classic GameEngine mixin; review"
+  "status": "replaced",
+  "target": "gameplay",
+  "note": "The Clothing Dyer is src/game/mechanics/dyer.mjs (shops.json `clothing_dyer`, the workbench's ninth recipe): its station in her bedroom, the dye screen, the fee a piece, classic's palette, dyes kept per outfit by the preview's wardrobe. Classic's custom colour picker and its overhead preview canvas are left out: the dye is shown on her as she stands."
  },
  {
   "file": "classic/engine/knuckles.js",

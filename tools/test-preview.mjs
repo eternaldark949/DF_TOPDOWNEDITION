@@ -1227,9 +1227,43 @@ test('the apartment\'s workbench opens its crafting screen, and Craft, then Sure
         await make.tap();
         await page.waitForFunction(() => previewPlayer.inventory.has('items:laser_sight'));
         assert.equal(await page.evaluate(() => previewPlayer.inventory.count('items:scrap')), 250);
-        await screen.getByText('1 of 8 crafted').waitFor();
+        await screen.getByText('1 of 9 crafted').waitFor();
         await screen.locator('[data-ui-item="close"]').tap();
         await page.waitForFunction(() => !preview.ui.isOpen('workbench'));
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
+
+test('the Clothing Dyer, made at the workbench, stands in her bedroom and dyes the top of her outfit for 20 scrap', { skip: !chromium, timeout: 90000 }, async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        await page.goto(pathToFileURL(join(root, 'DFAB Preview.html')).href + '?nomenu#apt_949');
+        await page.locator('[data-ui-item="touch_aim"]').waitFor();
+        const made = await page.evaluate(() => {
+            previewPlayer.inventory.add('items:scrap', 1020);
+            previewCrafting.craft('clothing_dyer');
+            return previewCrafting.craft('clothing_dyer');
+        });
+        assert.equal(made, true);
+        await page.evaluate(() => {
+            const station = preview.basement.elements.getEntities({ kind: 'prop' }).find(e => e.get('station') === 'dye');
+            const [x, y] = station.position;
+            preview.basement.physics.updateBody(previewPlayer.entity, { position: [x, y + 38] });
+        });
+        await page.locator('[data-ui-item="touch_use"].action-dye').tap();
+        const screen = page.locator('[data-ui="dyer"]');
+        await screen.getByText('20 scrap a piece').waitFor();
+        await screen.locator('[data-ui-item="palette.15"]').tap();   // (Violet)
+        await screen.getByText('Dye 1 · 20 scrap').waitFor();
+        await screen.locator('[data-ui-item="apply"]').tap();
+        await page.waitForFunction(() => previewWardrobe.dyes(previewWardrobe.outfit())?.top === '#8a2be2');
+        assert.equal(await page.evaluate(() => previewPlayer.inventory.count('items:scrap')), 0);
+        await screen.getByText('1 piece dyed').waitFor();
+        await screen.locator('[data-ui-item="close"]').tap();
+        await page.waitForFunction(() => !preview.ui.isOpen('dyer'));
         assert.deepEqual(errors, []);
     } finally { await browser.close(); }
 });
