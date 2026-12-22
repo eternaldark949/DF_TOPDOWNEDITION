@@ -971,7 +971,8 @@ test('the veranda looks out onto the city: its street drawn once from the city\'
         await page.goto('http://localhost/view?nomenu#apt_949');
         await page.waitForFunction(() => window.preview?.running && preview.active_level?.level_id === 'apt_949');
         await page.waitForFunction(() => preview.active_level.views?.[0]?.view.ready, null, { timeout: 90000 });
-        await page.waitForTimeout(800);   // (faded in)
+        await page.waitForFunction(() => preview.active_level.views[0].opacity === 1, null, { timeout: 30000 });   // (faded in)
+        await page.waitForTimeout(100);
         const shown = await page.evaluate(() => {
             const pictures = preview.basement.render.getFrameSnapshot().passes.flatMap(pass => pass.packets).filter(p => p.type === 'picture' && p.picture.key.startsWith('map_view:'));
             return { pictures: pictures.map(p => [p.picture.key.split(':').slice(2).join(':'), p.layer, p.opacity]), matrix: pictures[0]?.picture.matrix };

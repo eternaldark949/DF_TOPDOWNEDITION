@@ -26792,7 +26792,8 @@ class mapLevel extends gameLevel {
         const shown = [], at = context.basement.camera?.getView?.(blend)?.position ?? null;
         for (const v of this.views ?? []) {
             if (!v.view.ready) continue;
-            v.opacity = Math.min(1, v.opacity + 1 / 30);
+            // (by the clock, not by frames: a slow frame rate fades it in as soon)
+            const now = performance.now(); v.shown_at ??= v.opacity >= 1 ? now - 500 : now; v.opacity = Math.min(1, (now - v.shown_at) / 500);
             const packet = v.view.picture(at, { part: 'day', resolve: packets => render.picturePackets(packets), opacity: v.opacity });
             if (packet) frame?.submit(packet);
             shown.push({ view: v.view, at, opacity: v.opacity });
