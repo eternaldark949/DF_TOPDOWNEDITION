@@ -106,6 +106,8 @@ function kerbCorner(a, b, p0, d0, p2, d2, c, roads) {
     const T = Math.min(dot(sub(c, p0), d0), dot(sub(p2, c), d2)), half = Math.abs(angleDelta(heading(d0), heading(d2))) / 2;
     return { from: [...p0], to: [...p2], headings: [d0, d2], kerb: round(kerb), radius: Math.max(0, Math.round(T / Math.tan(half))), lanes: [a, b].map(l => ({ width: roads.find(x => x.id === l.road).lane_width, beside: l.per_side > 1 })) };
 }
+/** A polyline's length. */
+const spread = p => p.slice(1).reduce((s, q, i) => s + Math.hypot(q[0] - p[i][0], q[1] - p[i][1]), 0);
 /** The least distance between two polylines. */
 function apart(p, q) {
     const seg = (a, b, c) => { const d = sub(b, a), l = dot(d, d), t = l ? Math.max(0, Math.min(1, dot(sub(c, a), d) / l)) : 0; return len(sub(c, add(a, mul(d, t)))); };
@@ -210,7 +212,7 @@ export function streetNetwork({ streets = null, pavements = [], crosswalks = [],
             if (signal_id) used.add(signal_id);
             const t = { lane_id: `${a.lane_id}>${b.lane_id}`, from: a.to, to: b.from, points, all: [p0, ...points, p2], speed_limit: kind === 'straight' ? Math.min(a.speed_limit, b.speed_limit) : turn_speed, profiles: [S.car], kind: 'turn', turn: kind, junction: j.id, signal_id, stops: [] };
             if (kind === 'right') { const corner = kerbCorner(a, b, p0, ha, p2, hb, c, roads); if (corner) t.corner = corner; }
-            lanes.push(t); turns.push({ t, a, quad: phase(a), room: S.turn_room * Math.min(a.road ? roads.find(r => r.id === a.road)?.lane_width ?? S.lane_width : S.lane_width, b.road ? roads.find(r => r.id === b.road)?.lane_width ?? S.lane_width : S.lane_width) });
+            lanes.push(t); turns.push({ t, a, b, quad: phase(a), room: S.turn_room * Math.min(a.road ? roads.find(r => r.id === a.road)?.lane_width ?? S.lane_width : S.lane_width, b.road ? roads.find(r => r.id === b.road)?.lane_width ?? S.lane_width : S.lane_width) });
         }
         // Turns green at once that cross (or come out into one lane): a car waits at its line while one is on the other.
         // A left turn also gives way to cars coming the other way into one it crosses.
@@ -226,6 +228,9 @@ export function streetNetwork({ streets = null, pavements = [], crosswalks = [],
         if (signalled) for (const u of turns) for (const v of turns) {
             if (u === v || u.a === v.a || phase_of.get(u.t.signal_id) !== phase_of.get(v.t.signal_id)) continue;
             if (u.t.to !== v.t.to && apart(u.t.all, v.t.all) >= Math.min(u.room, v.room)) continue;
+            // (two lanes of one way in go on their green side by side: where one changes lanes into the other's way, one falls
+            // in behind the other as they go, the one that keeps its lane first)
+            if (u.a.arm === v.a.arm) { const shift = x => Math.abs(x.t.turn === 'straight' ? x.a.k - x.b.k : 0); (u.t.merges ??= []).push({ lane_id: v.t.lane_id, length: spread(v.t.all), from: v.a.lane_id, from_length: spread(v.a.all), first: Math.sign(shift(u) - shift(v)) }); continue; }
             (u.t.box ??= []).push(v.t.lane_id);
         }
         // On a way in of one lane, a left turn may also go on its way's straight-on green, in a gap: while no car is on a
