@@ -151,6 +151,9 @@ closer than this many lane widths cross), `left_head` 24, and the lane profiles 
 | `mapInstance.setFocus(focuses, {radius, keep, budget_ms, lead})` / `.addTier(name, {radius, keep, load, release, every})` / `.loaded_regions` / `.region_size` | Streaming (see above). `setFocus` returns `{loaded, unloaded, pending}`. |
 | `streetNetwork(map, settings)` / `STREETS` | The map's streets as one navigation network (see Streets). |
 | `mapInstance.reconnect()` / `.saveState()` / `.loadState(state)` / `.getStatistics()` / `.destroy()` | Lifecycle. |
+## Map views
+
+A map's window onto another map (its `views`) is drawn by the Basement's [views](../views/README.md) package.
 
 ## Game data
 

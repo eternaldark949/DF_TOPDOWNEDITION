@@ -571,6 +571,10 @@ export async function bootPreview({ libraries, hud }) {
             definition.placements = [...(definition.placements ?? []), ...myCars.placements(this.level_id)];
             return { definition, map_options: { door_kinds: doorKindsOf(assets), make_object: (record, at, overrides) => objectPacket(assets, record, at, overrides) } };
         }
+        // A view onto another map (the city from the apartment's veranda) is that map as its data says, without the cars parked there.
+        viewDefinition({ assets }, id) {
+            return { definition: mapDefinition(assets, `${id}:map`), map_options: { door_kinds: doorKindsOf(assets), make_object: (record, at, overrides) => objectPacket(assets, record, at, overrides) } };
+        }
         // The footsteps setting quiets every step.
         footstepVolume(context, entity) { return ui.getValue('options.footsteps') === false ? 0 : super.footstepVolume(context, entity); }
         // Only the walker streams the map and stands on its exits.

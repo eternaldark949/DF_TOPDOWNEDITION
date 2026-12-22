@@ -968,6 +968,25 @@ test('wet lamp reflections follow visible bulbs under the cars only on wet night
     assert.ok(packets[0].matrix[5] + packets[0].material.fill.from[1] > 22);
 });
 
+test('the veranda looks out onto the city: its street drawn once from the city\'s data, sliding with the camera', { skip: !chromium, timeout: 120000 }, async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
+        await page.route('http://localhost/view?nomenu', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.goto('http://localhost/view?nomenu#apt_949');
+        await page.waitForFunction(() => window.preview?.running && preview.active_level?.level_id === 'apt_949');
+        await page.waitForFunction(() => preview.active_level.views?.[0]?.view.ready, null, { timeout: 90000 });
+        await page.waitForFunction(() => preview.active_level.views[0].opacity === 1, null, { timeout: 30000 });   // (faded in)
+        await page.waitForTimeout(100);
+        const shown = await page.evaluate(() => {
+            const pictures = preview.basement.render.getFrameSnapshot().passes.flatMap(pass => pass.packets).filter(p => p.type === 'picture' && p.picture.key.startsWith('map_view:'));
+            return { pictures: pictures.map(p => [p.picture.key.split(':').slice(2).join(':'), p.layer, p.opacity]), matrix: pictures[0]?.picture.matrix };
+        });
+        assert.deepEqual(shown.pictures.filter(([key]) => key === 'sdc:day').map(([, layer, opacity]) => [layer, opacity]), [[-100, 1]], 'the city\'s street, under the apartment');
+        assert.ok(Math.abs(shown.matrix[0] + .3) < 1e-9, 'turned half round, at 0.3');
+    } finally { await browser.close(); }
+});
+
 test('the camera edge lock holds the camera over the map, and the settings switch takes it off and keeps the choice', { skip: !chromium, timeout: 90000 }, async () => {
     const browser = await chromium.launch();
     try {

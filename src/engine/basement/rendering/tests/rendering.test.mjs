@@ -1,7 +1,7 @@
 // ===== LV0 BASEMENT =====
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cameraSystem,renderSystem,renderFrame,canvasRenderer,pictureCache} from '../index.mjs';
+import {cameraSystem,renderSystem,renderFrame,canvasRenderer,pictureCache,orderLooks} from '../index.mjs';
 import {retainPath} from '../packets.mjs';
 import {physicsSystem} from '../../physics/index.mjs';
 
@@ -640,4 +640,21 @@ test('the chosen limit follows renderer switches and auto restores each original
  render.setPictureLimit(null);assert.equal(render.getPictureStatistics().max_bytes,8192);
  assert.equal(render.getIdlePictureBytes(),0);
  render.dispose();
+});
+
+test('collectLooks keeps what drawLooks would draw, in a frame\'s order, its texture paints left for whoever shows it',()=>{
+ const texture={kind:'texture',size:[4,4],base:'#222',steps:[{shape:'rectangle',width:4,height:4,fill:'#123'}]};
+ const world=new physicsSystem({asset_library:{getResource:()=>texture,resolveTemplate:(id,p)=>structuredClone(p)}});
+ const camera=view(),render=new renderSystem({physics_system:world,camera});
+ const made=[[40,'#fff',0],[60,{type:'pattern',texture:'art:cloth'},0],[50,'#f00',-5]].map(([x,fill,layer])=>world.elements.createEntity({kind:'static',position:[x,50],look:{layer},components:[
+  {name:'hat',layers:[{height:0,thickness:0,layer:0,steps:[{shape:'circle',radius:5,fill}]}]}
+ ]}));
+ assert.throws(()=>render.drawLooks(),/open render frame/,'drawing needs a frame');
+ const {packets,over}=render.collectLooks(1,{});
+ assert.deepEqual(packets.map(p=>p.material.fill),['#f00','#fff',{type:'pattern',texture:'art:cloth'}],'lowest layer first, the texture left as it is');
+ assert.deepEqual(over,[]);
+ assert.deepEqual(render.collectLooks(1,{only:[made[0]]}).packets.map(p=>p.material.fill),['#fff'],'only the things asked for');
+ assert.deepEqual(orderLooks([...render.collectLooks(1,{only:[made[1]]}).packets,...render.collectLooks(1,{only:[made[2]]}).packets]).map(p=>p.layer),[-5,0],'shares put back in order');
+ assert.equal(render.picturePackets(packets)[2].material.fill,'#222','resolved: the texture\'s base colour until it is painted');
+ render.beginFrame();assert.throws(()=>render.collectLooks(),/between frames/);render.abortFrame();
 });

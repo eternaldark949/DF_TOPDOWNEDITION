@@ -199,6 +199,24 @@ building the looks on the recording backend (no pictures, so every wall's faces 
 17 to 21 ms either way. The leaning walls are rebuilt as the camera moves, so their art is too; a painting shorter on
 screen than its `detail` (6 px) is drawn as its plain frame.
 
+### The city below the veranda (2026-12-22)
+
+Classic's `CityView` (`reference/classic/buildings/city-view.js`) built its own small city past the railing from the
+hub's kit (generic buildings, ground painters, lamps, trees, cars), drawn at half size, baked once and slid by a parallax
+of 0.35. Here the veranda looks out onto the city itself: the apartment's `views` record names a stretch of `sdc` (Hotel Dr.
+and its junction below the Silver Queen), and the map level builds that stretch from the city's own data in a world of its
+own as it enters, draws its looks a share a frame, keeps them as one picture and lets the world go. So whatever the city's
+data or assets show on that street, the veranda shows too. The city's own kinds of car drive Hotel Dr. and West Ave both
+ways, as classic's did: kept apart, stopping for the junction's lights, coming round again out of sight. At night its
+street lamps and the cars' lights light the dark (stamped, since they slide), its lit windows shine, and the window stays
+as dark as the city's own night. Not in the view yet: classic's people on the pavements, its signal heads and rooftop
+beacons, and its look-out lean at the railing.
+
+What it costs, in Node: making the city's world takes about 1 second (behind the level change, first visit only:
+a view is kept), and building the stretch, drawing its looks and its 8 kinds of car about 1.8 seconds more spread over
+some 160 frames, the slowest share about 65 ms. Drawn, it adds about 12 ms a frame on the Canvas backend (napi canvas,
+software) with some 19 cars in view, and moving the cars and placing their lights about 0.1 ms.
+
 ### Veranda wall profiles
 The map builder expands each profile after cutting openings. The apartment keeps its three existing
 outer wall bodies, with the rails, posts, panes and lighting as layers of those bodies. The spacing
