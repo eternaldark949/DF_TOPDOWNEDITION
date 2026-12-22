@@ -77,18 +77,18 @@ export function rideService({ engine, drive, player, notify, guidance = null, ic
         const fare = stop ? fareTo(stop) : 0, q = stop && quote(stop);
         revision++;
         ui.setValue('rides', {
-            balance: player.money + ' PP', note: message, map: map_open && city, map_label: map_open ? 'Hide map' : 'Map', in_city: city,
+            balance: player.money + ' PP', note: message, map: map_open && city, in_city: city,
             title: !city ? 'Service available in the city' : taxi ? 'Where to?' : 'Drive me to',
             idle: city && !trip && !stop, away: !city, confirm: !!stop, active: !!trip, passenger: !!trip?.taxi,
-            leave: trip?.taxi ? 'Get out here, pay ' + Math.round(trip.share * trip.fare) + ' PP' : 'Take the wheel',
+            leave: trip?.taxi ? 'Get out · ' + Math.round(trip.share * trip.fare) + ' PP' : 'Take the wheel',
             stops: !city || trip || stop ? [] : listed().map(s => {
                 const cost = fareTo(s), short = cost - player.money;
                 return { id: s.id, label: s.label, about: [s.what, timeTo(s)].filter(Boolean).join(' · '), icon: icon(s.mark), open: short <= 0,
                     cost: !taxi ? '' : short > 0 ? short + ' PP short' : cost + ' PP' };
             }),
-            trip: stop ? { id: stop.id, name: stop.label, what: stop.what ?? '', road: q ? Math.round(q.length / 50) + ' m, about ' + tripTime(q.seconds) : 'No road found',
-                    fare: taxi ? fare + ' PP' : 'Free', left: player.money - fare + ' PP', paid: taxi, go: taxi ? 'Call Zib for ' + fare + ' PP' : 'Start AutoDrive' }
-                : trip ? { id: trip.stop.id, name: trip.stop.label, share: trip.share, time: trip.seconds ? tripTime(trip.seconds * (1 - trip.share)) : Math.round(100 * trip.share) + '%' } : {}
+            trip: stop ? { id: stop.id, name: stop.label, what: stop.what ?? '', icon: icon(stop.mark), road: q ? Math.round(q.length / 50) + ' m · ' + tripTime(q.seconds) : 'No road found',
+                    fare: taxi ? fare + ' PP' : 'Free', left: player.money - fare + ' PP', paid: taxi, go: taxi ? 'Call Zib · ' + fare + ' PP' : 'Start AutoDrive' }
+                : trip ? { id: trip.stop.id, name: trip.stop.label, what: trip.stop.what ?? '', icon: icon(trip.stop.mark), share: trip.share, time: trip.seconds ? tripTime(trip.seconds * (1 - trip.share)) : Math.round(100 * trip.share) + '%' } : {}
         });
     }
     function pick(id) {
