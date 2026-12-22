@@ -1471,6 +1471,9 @@
          ]
         },
         {
+         "id": "camera_edges", "type": "toggle", "text": "Camera Edge Lock", "class": "set-row", "value": "{options.camera_edges}"
+        },
+        {
          "id": "renderer",
          "type": "slider",
          "text": "Renderer",
