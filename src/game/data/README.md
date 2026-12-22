@@ -898,8 +898,20 @@ centre, the stealth word stepping down beneath it) reads the UI value `waves.hud
 `id`, display `label` and sidewalk position `at` in map units. Both AutoDrive
 and Zib look up reachable lanes nearby. The search range is `pickup` and the
 cruising speed is `speed` in units per second. A passenger pays `base` plus
-`rate` per straight-line unit, rounded to whole personics. The phone screen is
-`phone.zib` in screens.json.
+`rate` per straight-line unit, rounded to whole personics. A stop's `what` is the
+word or two under its name, and `mark` the `map_mark` it wears (`clinics` for
+`map_ui:mark_clinics`). `signal_wait` is the seconds a trip's time allows for each
+light on the way. The phone screen is `phone.zib` in screens.json; the phone itself
+does not pause the game, but `phone.neume` does (its dressing room holds the camera).
+
+### The motif
+
+`motif` in screens.json is a `screen_style`: ETERNAL's look as classes any screen may use. `mo-script` is a script title and
+`mo-rule` the hairline under it; `mo-caps`, `mo-fine` and `mo-gold` are the small wide capitals, the line beneath and money;
+`mo-bar` is the bar of light behind whatever is focused (`mo-lit` keeps it on, `mo-bar-gold` and `mo-bar-rose` colour it for
+going ahead and for trouble); `mo-stitch` is the stitched capsule for a thing you hold (`mo-pale` for its lilac form), ended
+by a `mo-diamond`. A screen's own CSS only places them. `phone.zib` is the first built from it. On the HUD, Personics and
+Resonance are set at the clock's size or near it, so they read at a glance.
 
 ### Vehicle lighting
 

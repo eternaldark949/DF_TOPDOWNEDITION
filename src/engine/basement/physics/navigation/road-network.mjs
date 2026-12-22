@@ -135,7 +135,7 @@ export class roadNetwork {
      * Fastest lane route between two positions (or node ids). Both ends snap to
      * the nearest usable lanes; the result is a polyline ready for followPath.
      */
-    findRoute({ from, to, profile = 'car', near_range = 200, max_candidates = 4 } = {}) {
+    findRoute({ from, to, profile = 'car', near_range = 200, start_range = near_range, max_candidates = 4 } = {}) {
         this.#stats.route_requests++;
         number(max_candidates, 'max_candidates', 1, 16);
         const ends = (value, start) => {
@@ -143,7 +143,7 @@ export class roadNetwork {
                 const node = this.#nodes.get(value); if (!node) throw new TypeError(`Unknown road node: ${value}`);
                 return [{ node_id: value, position: node.position }];
             }
-            const snaps = this.snapToLane(value, { profile, near_range }, []);
+            const snaps = this.snapToLane(value, { profile, near_range: start ? start_range : near_range }, []);
             return snaps.slice(0, max_candidates).map(s => ({ ...s, start }));
         };
         const starts = ends(from, true), goals = ends(to, false);
