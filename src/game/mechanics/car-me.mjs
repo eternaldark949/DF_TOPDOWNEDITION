@@ -53,7 +53,7 @@ export function carMe({ engine, garage, cars, her, driving = () => null, notify 
         if (driving() === id) { notify('YOU ARE DRIVING IT.'); return null; }
         const map = engine.active_level.map, physics = engine.basement.physics, [x, y] = her.position, r = her.rotation ?? 0;
         let entity = cars.find(id) ?? map.move(id, { position: [x, y], rotation: r });
-        if (!entity) { notify('NO ROAD OUT HERE TO BRING IT TO.'); return null; }
+        if (!entity) { notify('YOUR CAR CANNOT BE FOUND.'); return null; }
         // (the first side of her a sweep of the car's own shape reaches clear of everything)
         let landing = null;
         for (const side of [Math.PI / 2, -Math.PI / 2, Math.PI, 0]) {

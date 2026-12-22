@@ -39,30 +39,17 @@ const moved = (entity, packet) => Math.hypot(entity.position[0] - packet.positio
  * baked light, navigation) joins through `addTier`, each tier with its own radius.
  */
 export class mapInstance {
-    #physics; #entries; #openings; #byId = new Map(); #byRole = new Map(); #bySection = new Map(); #regions = new Map(); #memory = new Map(); #region_size; #tiers = new Map(); #inRange = null; #queue = []; #area = [0, 0]; #areaKeys = null; #bounds = new Map();
+    #physics; #entries; #openings; #byId = new Map(); #byRole = new Map(); #bySection = new Map(); #regions = new Map(); #memory = new Map(); #region_size; #tiers = new Map(); #inRange = null; #queue = []; #area = [0, 0]; #areaKeys = null; #bounds = new Map(); #options; #order = 0;
     #stats = { region_loads: 0, region_unloads: 0, created: 0, destroyed: 0 };
     constructor(physics, definition, options = {}) {
-        this.#physics = physics; this.map_id = definition.map_id ?? null;
+        this.#physics = physics; this.map_id = definition.map_id ?? null; this.#options = options;
         const built = buildMapPackets(definition, options);
         shareParts(built.entries);
         this.kind = built.kind; this.spawn = built.spawn; this.#entries = built.entries; this.#openings = built.openings;
         const regions = definition.regions ?? {}, size = regions.size ?? 1024;
         if (!(size > 0)) throw new TypeError('Map region size must be positive');
         this.#region_size = size;
-        this.#entries.forEach((entry, order) => {
-            const id = entry.packet.data?.authored_id;
-            if (id !== undefined) { if (this.#byId.has(id)) throw new Error(`Duplicate map id: ${id}`); }
-            entry.id = id ?? null; entry.entity = null; entry.order = order;
-            const pose = id !== undefined ? options.memory?.[id] : null;
-            if (pose) this.#memory.set(id, { position: [...pose.position], rotation: pose.rotation ?? 0 });
-            entry.region = extentOf(entry.packet) <= size ? this.#regionKey(pose?.position ?? entry.packet.position) : null;
-            if (entry.region !== null) { if (!this.#regions.has(entry.region)) this.#regions.set(entry.region, []); this.#regions.get(entry.region).push(entry); }
-            if (id !== undefined) this.#byId.set(id, entry);
-            // Sorted once by role and section, so a lookup walks only its own entries.
-            for (const [index, key] of [[this.#byRole, entry.packet.data?.role], [this.#bySection, entry.section]]) {
-                let list = index.get(key); if (!list) index.set(key, list = []); list.push(entry);
-            }
-        });
+        for (const entry of this.#entries) this.#enter(entry);
         for (const entry of this.#entries) if (entry.region === null) this.#create(entry);
         // The entities tier: the bodies themselves, the one tier every map has.
         this.#tiers.set('entities', { radius: regions.radius ?? 4096, keep: regions.keep ?? size, loaded: new Set(),
@@ -72,6 +59,21 @@ export class mapInstance {
         this.setFocus(options.focus ?? this.spawn ?? [w / 2, h / 2], { budget_ms: Infinity });
         /** Rooms, their links and who is in which (an empty graph when the map has no rooms). */
         this.rooms = new roomGraph(physics, this, definition, built.door_kinds);
+    }
+    /** Takes an entry in: under its id, its region (where it was left, if it was moved), its role and its section. */
+    #enter(entry) {
+        const id = entry.packet.data?.authored_id;
+        if (id !== undefined) { if (this.#byId.has(id)) throw new Error(`Duplicate map id: ${id}`); }
+        entry.id = id ?? null; entry.entity = null; entry.order = this.#order++;
+        const pose = id !== undefined ? this.#options.memory?.[id] : null;
+        if (pose) this.#memory.set(id, { position: [...pose.position], rotation: pose.rotation ?? 0 });
+        entry.region = extentOf(entry.packet) <= this.#region_size ? this.#regionKey(pose?.position ?? entry.packet.position) : null;
+        if (entry.region !== null) { if (!this.#regions.has(entry.region)) this.#regions.set(entry.region, []); this.#regions.get(entry.region).push(entry); }
+        if (id !== undefined) this.#byId.set(id, entry);
+        // Sorted once by role and section, so a lookup walks only its own entries.
+        for (const [index, key] of [[this.#byRole, entry.packet.data?.role], [this.#bySection, entry.section]]) {
+            let list = index.get(key); if (!list) index.set(key, list = []); list.push(entry);
+        }
     }
     #regionKey([x, y]) { return `${Math.floor(x / this.#region_size)},${Math.floor(y / this.#region_size)}`; }
     // A region's bounds, worked out once per key: setFocus measures every region every step, and parsing the key each time cost more than the measuring.
@@ -129,6 +131,32 @@ export class mapInstance {
         if (entry.region === null || loaded.has(entry.region)) this.#create(entry);
         else if (this.#inRange?.(entry.region)) { loaded.add(entry.region); this.#build(this.#regions.get(entry.region)); }   // (a region in reach not built yet: all of it, as a focus would)
         return this.entity(authored_id);
+    }
+    /**
+     * Adds a placement (as the definition's `placements` are written, with an `authored_id`) to the loaded map: from then on
+     * it is one of the map's own, streamed, moved, remembered and saved like the rest. It is built at once when its region
+     * is loaded. Returns its live entity, or null while its region is not loaded. An id the map has already is an error.
+     */
+    place(placement) {
+        if (typeof placement?.authored_id !== 'string' || !placement.authored_id) throw new TypeError('place needs a placement with an authored_id');
+        if (this.#byId.has(placement.authored_id)) throw new Error(`Duplicate map id: ${placement.authored_id}`);
+        const [entry] = buildMapPackets({ map_id: this.map_id, kind: this.kind, placements: [placement] }, this.#options).entries;
+        this.#entries.push(entry); this.#enter(entry);
+        if (entry.region === null || this.#tiers.get('entities').loaded.has(entry.region)) this.#create(entry);
+        else if (this.#inRange?.(entry.region)) { this.#tiers.get('entities').loaded.add(entry.region); this.#build(this.#regions.get(entry.region)); }
+        return this.entity(placement.authored_id);
+    }
+    /** Whether the map has an entry with this authored id, built or not. */
+    has(authored_id) { return this.#byId.has(authored_id); }
+    /** Takes the entry with this authored id off the map for good, its entity and its remembered place with it. Returns whether it was there. */
+    remove(authored_id) {
+        const entry = this.#byId.get(authored_id); if (!entry) return false;
+        const drop = (index, key) => { const list = index.get(key), at = list?.indexOf(entry) ?? -1; if (at >= 0) list.splice(at, 1); };
+        if (entry.entity && !entry.entity.destroyed) { entry.entity.destroy(); this.#stats.destroyed++; }
+        entry.entity = null; this.#entries.splice(this.#entries.indexOf(entry), 1); this.#byId.delete(authored_id); this.#memory.delete(authored_id);
+        if (entry.region !== null) drop(this.#regions, entry.region);
+        drop(this.#byRole, entry.packet.data?.role); drop(this.#bySection, entry.section);
+        return true;
     }
     /**
      * Live entities with this data role ('wall', 'prop', 'lamp', 'door', ...), in build order; with

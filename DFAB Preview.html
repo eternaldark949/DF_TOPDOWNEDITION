@@ -20760,30 +20760,17 @@ const moved = (entity, packet) => Math.hypot(entity.position[0] - packet.positio
  * baked light, navigation) joins through `addTier`, each tier with its own radius.
  */
 class mapInstance {
-    #physics; #entries; #openings; #byId = new Map(); #byRole = new Map(); #bySection = new Map(); #regions = new Map(); #memory = new Map(); #region_size; #tiers = new Map(); #inRange = null; #queue = []; #area = [0, 0]; #areaKeys = null; #bounds = new Map();
+    #physics; #entries; #openings; #byId = new Map(); #byRole = new Map(); #bySection = new Map(); #regions = new Map(); #memory = new Map(); #region_size; #tiers = new Map(); #inRange = null; #queue = []; #area = [0, 0]; #areaKeys = null; #bounds = new Map(); #options; #order = 0;
     #stats = { region_loads: 0, region_unloads: 0, created: 0, destroyed: 0 };
     constructor(physics, definition, options = {}) {
-        this.#physics = physics; this.map_id = definition.map_id ?? null;
+        this.#physics = physics; this.map_id = definition.map_id ?? null; this.#options = options;
         const built = buildMapPackets(definition, options);
         shareParts(built.entries);
         this.kind = built.kind; this.spawn = built.spawn; this.#entries = built.entries; this.#openings = built.openings;
         const regions = definition.regions ?? {}, size = regions.size ?? 1024;
         if (!(size > 0)) throw new TypeError('Map region size must be positive');
         this.#region_size = size;
-        this.#entries.forEach((entry, order) => {
-            const id = entry.packet.data?.authored_id;
-            if (id !== undefined) { if (this.#byId.has(id)) throw new Error(`Duplicate map id: ${id}`); }
-            entry.id = id ?? null; entry.entity = null; entry.order = order;
-            const pose = id !== undefined ? options.memory?.[id] : null;
-            if (pose) this.#memory.set(id, { position: [...pose.position], rotation: pose.rotation ?? 0 });
-            entry.region = extentOf(entry.packet) <= size ? this.#regionKey(pose?.position ?? entry.packet.position) : null;
-            if (entry.region !== null) { if (!this.#regions.has(entry.region)) this.#regions.set(entry.region, []); this.#regions.get(entry.region).push(entry); }
-            if (id !== undefined) this.#byId.set(id, entry);
-            // Sorted once by role and section, so a lookup walks only its own entries.
-            for (const [index, key] of [[this.#byRole, entry.packet.data?.role], [this.#bySection, entry.section]]) {
-                let list = index.get(key); if (!list) index.set(key, list = []); list.push(entry);
-            }
-        });
+        for (const entry of this.#entries) this.#enter(entry);
         for (const entry of this.#entries) if (entry.region === null) this.#create(entry);
         // The entities tier: the bodies themselves, the one tier every map has.
         this.#tiers.set('entities', { radius: regions.radius ?? 4096, keep: regions.keep ?? size, loaded: new Set(),
@@ -20793,6 +20780,21 @@ class mapInstance {
         this.setFocus(options.focus ?? this.spawn ?? [w / 2, h / 2], { budget_ms: Infinity });
         /** Rooms, their links and who is in which (an empty graph when the map has no rooms). */
         this.rooms = new roomGraph(physics, this, definition, built.door_kinds);
+    }
+    /** Takes an entry in: under its id, its region (where it was left, if it was moved), its role and its section. */
+    #enter(entry) {
+        const id = entry.packet.data?.authored_id;
+        if (id !== undefined) { if (this.#byId.has(id)) throw new Error(`Duplicate map id: ${id}`); }
+        entry.id = id ?? null; entry.entity = null; entry.order = this.#order++;
+        const pose = id !== undefined ? this.#options.memory?.[id] : null;
+        if (pose) this.#memory.set(id, { position: [...pose.position], rotation: pose.rotation ?? 0 });
+        entry.region = extentOf(entry.packet) <= this.#region_size ? this.#regionKey(pose?.position ?? entry.packet.position) : null;
+        if (entry.region !== null) { if (!this.#regions.has(entry.region)) this.#regions.set(entry.region, []); this.#regions.get(entry.region).push(entry); }
+        if (id !== undefined) this.#byId.set(id, entry);
+        // Sorted once by role and section, so a lookup walks only its own entries.
+        for (const [index, key] of [[this.#byRole, entry.packet.data?.role], [this.#bySection, entry.section]]) {
+            let list = index.get(key); if (!list) index.set(key, list = []); list.push(entry);
+        }
     }
     #regionKey([x, y]) { return `${Math.floor(x / this.#region_size)},${Math.floor(y / this.#region_size)}`; }
     // A region's bounds, worked out once per key: setFocus measures every region every step, and parsing the key each time cost more than the measuring.
@@ -20850,6 +20852,32 @@ class mapInstance {
         if (entry.region === null || loaded.has(entry.region)) this.#create(entry);
         else if (this.#inRange?.(entry.region)) { loaded.add(entry.region); this.#build(this.#regions.get(entry.region)); }   // (a region in reach not built yet: all of it, as a focus would)
         return this.entity(authored_id);
+    }
+    /**
+     * Adds a placement (as the definition's `placements` are written, with an `authored_id`) to the loaded map: from then on
+     * it is one of the map's own, streamed, moved, remembered and saved like the rest. It is built at once when its region
+     * is loaded. Returns its live entity, or null while its region is not loaded. An id the map has already is an error.
+     */
+    place(placement) {
+        if (typeof placement?.authored_id !== 'string' || !placement.authored_id) throw new TypeError('place needs a placement with an authored_id');
+        if (this.#byId.has(placement.authored_id)) throw new Error(`Duplicate map id: ${placement.authored_id}`);
+        const [entry] = buildMapPackets({ map_id: this.map_id, kind: this.kind, placements: [placement] }, this.#options).entries;
+        this.#entries.push(entry); this.#enter(entry);
+        if (entry.region === null || this.#tiers.get('entities').loaded.has(entry.region)) this.#create(entry);
+        else if (this.#inRange?.(entry.region)) { this.#tiers.get('entities').loaded.add(entry.region); this.#build(this.#regions.get(entry.region)); }
+        return this.entity(placement.authored_id);
+    }
+    /** Whether the map has an entry with this authored id, built or not. */
+    has(authored_id) { return this.#byId.has(authored_id); }
+    /** Takes the entry with this authored id off the map for good, its entity and its remembered place with it. Returns whether it was there. */
+    remove(authored_id) {
+        const entry = this.#byId.get(authored_id); if (!entry) return false;
+        const drop = (index, key) => { const list = index.get(key), at = list?.indexOf(entry) ?? -1; if (at >= 0) list.splice(at, 1); };
+        if (entry.entity && !entry.entity.destroyed) { entry.entity.destroy(); this.#stats.destroyed++; }
+        entry.entity = null; this.#entries.splice(this.#entries.indexOf(entry), 1); this.#byId.delete(authored_id); this.#memory.delete(authored_id);
+        if (entry.region !== null) drop(this.#regions, entry.region);
+        drop(this.#byRole, entry.packet.data?.role); drop(this.#bySection, entry.section);
+        return true;
     }
     /**
      * Live entities with this data role ('wall', 'prop', 'lamp', 'door', ...), in build order; with
@@ -34931,6 +34959,8 @@ Object.defineProperties(__exports, { "readCarBrands": { get: () => readCarBrands
 //             one more placement of that map, under its own permanent id, so it streams, is driven off and waits
 //             where it was left like her first car (cars.mjs, basement/maps). There is room for as many cars as
 //             bays, plus her first: `room` says how many more.
+//             The city already loaded keeps up with the list (`map.place`, `map.remove`): a save is restored after its
+//             map is built, and its cars are parked then.
 //   first     her first car is never sold; it is a placement in the map's own data.
 
 const COLOUR = /^#[0-9a-f]{6}$/i;
@@ -34968,9 +34998,20 @@ function garage({ engine, record = 'driving:garage', brands = 'traffic:car_brand
     const registry = engine.directory.assets, G = readGarage(registry.getResource(record), record), B = readCarBrands(registry.getResource(brands), brands).brands;
     const modelOf = ({ brand, model }) => { const m = B[brand]?.models?.[model]; if (!m) throw new TypeError(`garage: no ${brand} ${model} in ${brands}`); return { ...m, brand: B[brand].name }; };
     modelOf(G.first);
-    let bought = [], serial = 0;
+    let bought = [], serial = 0, standing = new Map();   // (standing: the model of each car bought, by id, as of the last change)
     const listeners = new Set();
-    const changed = () => { for (const fn of [...listeners]) fn({ cars: owned() }); };
+    function placements(map_id) {
+        if (map_id !== G.map && map_id !== `${G.map}:map`) return [];
+        return bought.map(car => { const { at, rotation = 0 } = G.bays[car.bay], m = modelOf(car);
+            return { object: m.type, authored_id: car.id, at: [...at], rotation, data: { car_id: car.id, permanent: true, label: `Your ${m.brand} ${m.name}` } }; });
+    }
+    // (the loaded city keeps up: a car bought there, or a save restored once the city is built, is parked at once; one sold or not in the save goes)
+    function park() {
+        const level = engine.active_level, map = level?.map; if (!map || (level.level_id !== G.map && map.map_id !== G.map)) return;
+        for (const [id, type] of standing) if (!bought.some(car => car.id === id && modelOf(car).type === type)) map.remove(id);   // (another save's car can have the same id)
+        for (const p of placements(G.map)) if (!map.has(p.authored_id)) map.place(p);
+    }
+    const changed = () => { park(); standing = new Map(bought.map(car => [car.id, modelOf(car).type])); for (const fn of [...listeners]) fn({ cars: owned() }); };
     const entry = (car, first = false) => { const m = modelOf(car); return { id: car.id, brand: car.brand, model: car.model, type: m.type, name: `${m.brand} ${m.name}`, first, bay: first ? null : car.bay }; };
     const owned = () => [entry(G.first, true), ...bought.map(car => entry(car))];
     const freeBay = () => G.bays.findIndex((_, i) => !bought.some(car => car.bay === i));
@@ -35009,11 +35050,7 @@ function garage({ engine, record = 'driving:garage', brands = 'traffic:car_brand
             bought.splice(at, 1); changed(); return true;
         },
         /** Placements for the cars she bought that are parked on `map_id` (its map's library id), to add to its definition. */
-        placements(map_id) {
-            if (map_id !== G.map && map_id !== `${G.map}:map`) return [];
-            return bought.map(car => { const { at, rotation = 0 } = G.bays[car.bay], m = modelOf(car);
-                return { object: m.type, authored_id: car.id, at: [...at], rotation, data: { car_id: car.id, permanent: true, label: `Your ${m.brand} ${m.name}` } }; });
-        },
+        placements,
         on(event, fn) { if (event !== 'change') throw new TypeError('garage hears change'); listeners.add(fn); return () => listeners.delete(fn); }
     };
 }
@@ -35076,7 +35113,7 @@ function carMe({ engine, garage, cars, her, driving = () => null, notify = () =>
         if (driving() === id) { notify('YOU ARE DRIVING IT.'); return null; }
         const map = engine.active_level.map, physics = engine.basement.physics, [x, y] = her.position, r = her.rotation ?? 0;
         let entity = cars.find(id) ?? map.move(id, { position: [x, y], rotation: r });
-        if (!entity) { notify('NO ROAD OUT HERE TO BRING IT TO.'); return null; }
+        if (!entity) { notify('YOUR CAR CANNOT BE FOUND.'); return null; }
         // (the first side of her a sweep of the car's own shape reaches clear of everything)
         let landing = null;
         for (const side of [Math.PI / 2, -Math.PI / 2, Math.PI, 0]) {
@@ -39396,11 +39433,12 @@ async function bootPreview({ libraries, hud }) {
     globalThis.previewDyer = clothingDyer({ engine, player, wardrobe, notify: words => loot.notify(words) });
     const dyerStation = () => ({ object: dyeRules.station.object, at: [...dyeRules.station.at], authored_id: 'clothing_dyer' });
     const hasDyer = () => !!engine.scenes.flags.get(dyeRules.flag, false);
-    bench.on('crafted', ({ recipe }) => {   // (made while she is at home: it stands there at once)
-        if (recipe.flag !== dyeRules.flag || engine.active_level?.level_id !== dyeRules.station.map) return;
-        const { object, at, authored_id } = dyerStation();
-        engine.createEntity(objectPacket(registry, object, at, { data: { role: 'prop', authored_id, object, home_position: [...at], home_rotation: 0 } }));
-    });
+    const standDyer = () => {   // (made while she is at home, or in a save restored once her home is built: it stands there at once)
+        const { map } = engine.active_level ?? {}, { authored_id } = dyerStation();
+        if (!map || engine.active_level.level_id !== dyeRules.station.map || map.has(authored_id) === hasDyer()) return;
+        if (hasDyer()) map.place(dyerStation()); else map.remove(authored_id);
+    };
+    bench.on('crafted', standDyer);
     // Amber Delivery (deliveries.mjs): Barista Ren hands her a box, the drop-off is an apartment door in the city, and a
     // resident steps out to take it from her hand; five runs in, the Amber app on her phone has orders any time.
     let contracts = null;   // (bounties and salvage, below: one job at a time across them and Amber's)
@@ -39599,6 +39637,7 @@ async function bootPreview({ libraries, hud }) {
     // A load or a new game moves the clock and the weather: the settings show what they are now.
     const showWorld = () => { ui.setValue('options.time_speed', engine.time.state().speed); ui.setValue('options.weather', engine.weather.state); };
     saves.on('loaded', showWorld); saves.on('new_game', showWorld);
+    saves.on('loaded', standDyer); saves.on('new_game', standDyer);
     ui.on('search_lost_property', () => { if (!engine.paused && !busy) loot.search(); });
     ui.on('use_item', ({ data }) => {
         const id = data?.id;
