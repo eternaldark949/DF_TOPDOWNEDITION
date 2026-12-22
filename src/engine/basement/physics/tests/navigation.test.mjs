@@ -179,3 +179,12 @@ test('field configuration and profiles are validated and survive saves', () => {
     const copy = new physicsSystem(); copy.loadPhysicsState(p.savePhysicsState());
     assert.equal(copy.navigation.field.cell_size, 4); assert.equal(copy.navigation.getProfile('bus').near_range, 50);
 });
+
+test('a route may be held to start just where it is asked, while its end takes any lane near', () => {
+    const world = new physicsSystem(), roads = world.navigation.roads;
+    for (const [id, x, y] of [['a', 0, 0], ['b', 1000, 0], ['c', 0, 100], ['d', 1000, 100]]) roads.addNode(id, { position: [x, y] });
+    roads.addLane('near', { from: 'a', to: 'b' }); roads.addLane('far', { from: 'c', to: 'd' });
+    assert.deepEqual(roads.findRoute({ from: [100, 0], to: [900, 100], near_range: 150 }).lanes.length, 1, 'either lane will do');
+    assert.deepEqual(roads.findRoute({ from: [100, 0], to: [900, 100], near_range: 150, start_range: 5 }).lanes, ['near']);
+    assert.equal(roads.findRoute({ from: [100, 50], to: [900, 100], near_range: 150, start_range: 5 }), null, 'no lane just there');
+});

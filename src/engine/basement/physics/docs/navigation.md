@@ -115,7 +115,7 @@ Constructor options come from `new physicsSystem({ navigation: { field: {...}, m
 | `getLane(lane_id)` / `getNode(node_id)` | Detached copies, or `null`. |
 | `snapToLane(position, {profile='car', near_range=200}, results?)` | Nearest permitted open lane `{lane, along, position, distance}`; with `results`, all of them sorted by distance. |
 | `cruiseRoute(start, {profile, recent, random})` | Plans an open-ended drive from a lane snap. Returns one connected leg with points, spans and length, or null without a through route. Recent lane ids are less likely to be picked. |
-| `findRoute({from, to, profile, near_range, max_candidates})` | As `navigationSystem.findRoute`, without profile lookup. |
+| `findRoute({from, to, profile, near_range, start_range?, max_candidates})` | As `navigationSystem.findRoute`, without profile lookup. `start_range` (default `near_range`) is how far from `from` a lane may start the route: small, when it must start just there while its end may be any lane round `to`. |
 | `getStatistics()` / `revision` | Requests, cache hits, searches, snaps, sizes. |
 
 ## Performance

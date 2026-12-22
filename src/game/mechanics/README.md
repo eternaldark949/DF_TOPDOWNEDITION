@@ -92,6 +92,11 @@ she cannot pay for says how many PP short she is. The app's map (tools/preview/z
 draws `rides.view`: the stops, the way there and how far the cab has got; its button folds
 it away to show the street, and the choice is remembered. The world runs on behind the
 phone, so a ride is watched live, and the app closes on arrival.
+A cab is quoted from where it can really pull up (one clear stretch on each of the nearest
+four lanes, quickest drive wins) and drives the way it was quoted. The maps' purple line
+(`paintRoute` in tools/preview/map-art.mjs) is one stroke for UMaps, the pause menu's map,
+the minimap and Zib: no outline, fading in from her marker. A pin on a building's mark is
+led to the street before it.
 The phone can skip a passenger ride, end it early or return control of a personal
 car. Steering also cancels AutoDrive. The service reserves the full fare at
 booking and refunds unused distance on early exit or the full fare if blocked.

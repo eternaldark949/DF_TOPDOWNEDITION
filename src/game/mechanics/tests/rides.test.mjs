@@ -209,3 +209,9 @@ test('picking a stop quotes it and pays nothing; what she cannot afford cannot b
 test('a trip time is said to the nearest five seconds', () => {
     assert.deepEqual([2, 47, 58, 60, 81, 118].map(tripTime), ['5 s', '45 s', '1 min', '1 min', '1 min 20 s', '2 min']);
 });
+
+test('the cab drives the way it was quoted on', async () => {
+    const { player, rides } = await city(); player.money = 2000;
+    assert.ok(rides.pick('cozy_cafe_door')); const shown = rides.view.route;
+    assert.ok(rides.start('cozy_cafe_door')); assert.deepEqual(rides.view.route, shown);
+});

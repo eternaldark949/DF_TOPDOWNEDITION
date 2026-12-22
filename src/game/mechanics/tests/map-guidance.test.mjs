@@ -61,10 +61,10 @@ test('on a street map a far pin the roads cannot reach is a bearing, without a f
     engine.guidance.levelEntered(null, { level_id: 'city' });
     guidance.setPin('city', [8000, 8000]);
     engine.guidance.afterPhysics(null, 1);
-    assert.deepEqual(trace, ['roads']);
+    assert.deepEqual(trace, ['roads', 'roads'], 'asked close by, then a building\'s depth further');
     assert.equal(guidance.guide.status, 'bearing');
     assert.ok(guidance.guide.approximate);
     guidance.setPin('city', [400, 300]);
     engine.guidance.afterPhysics(null, 1);
-    assert.deepEqual(trace, ['roads', 'field'], 'a near pin still gets the field\'s route');
+    assert.deepEqual(trace, ['roads', 'roads', 'field'], 'a near pin still gets the field\'s route');
 });

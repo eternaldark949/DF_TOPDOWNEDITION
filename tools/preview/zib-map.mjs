@@ -1,19 +1,74 @@
-// The Zib app's map: the city's own streets (map-art.mjs, as the minimap draws them), its stops as the map's marks, and
-// the way there, gold where the cab has been. It draws only when
+// The Zib app's map: the city's own streets and buildings in polished gold on plum, its stops as jewels cut to the map's
+// marks, and the way there, gold where the cab has been. It draws only when
 // something on it moved.
-import { PALETTE, line, paintChart } from './map-art.mjs';
-import { markIcon, markSvg, symbol } from './map.mjs';
+import { PALETTE, cityPlan, line, paintRoute } from './map-art.mjs';
+import { MARK_SHAPES, path2d, symbol } from './map.mjs';
 
 const PIN = { shape: 'pin', color: PALETTE.gold, glyph: [{ d: 'M16 12 A4 4 0 1 1 8 12 A4 4 0 1 1 16 12 Z', fill: true }] };   // (her own pin)
 const TAP = 26;         // CSS px round a mark's middle that a tap picks it
 const PAD = [30, 44, 30, 26];   // left, top, right, bottom: room for the marks, which stand up from their place
 const markOf = (registry, name) => name === 'pin' || !name ? PIN : registry.getResource('map_ui:mark_' + name);
 
+// ---- jewels: a mark as a cut stone in a gold setting, lit from the upper left ----
+const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+const blend = (hex, to, k) => 'rgb(' + rgb(hex).map((v, i) => Math.round(v + (to[i] - v) * k)).join() + ')';
+const stone = color => [[0, blend(color, [255, 255, 255], .45)], [.42, blend(color, [20, 4, 42], .3)], [1, blend(color, [14, 3, 30], .8)]];
+const SETTING = [[0, '#fff6d2'], [.35, '#e9b454'], [.65, '#8c5a1f'], [1, '#ffe3a1']];
+const SHINE = { pin: 'M10 17 A10.5 10.5 0 0 1 30 17 Q20 12 10 17 Z', diamond: 'M20 7 L31 18 Q20 13 9 18 Z', badge: 'M10.500 18 A9.800 9.800 0 0 1 29.500 18 Q20 13.500 10.500 18 Z' };
+const shapeOf = mark => mark.shape in SHINE ? mark.shape : 'pin';
+function jewel(ctx, mark, [x, y], height) {
+    const name = shapeOf(mark), shape = MARK_SHAPES[name], k = height / 48, [gx, gy, gs] = shape.glyph, ramp = (stops, ...box) => { const g = ctx.createLinearGradient(...box); for (const [at, color] of stops) g.addColorStop(at, color); return g; };
+    ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.translate(-shape.anchor[0], -shape.anchor[1]);
+    ctx.shadowColor = 'rgba(3, 0, 10, .85)'; ctx.shadowBlur = 7 * k * (globalThis.devicePixelRatio || 1); ctx.shadowOffsetY = 3 * k;
+    ctx.fillStyle = ramp(stone(mark.color), 10, 4, 28, 40); ctx.fill(path2d(shape.d));
+    ctx.shadowColor = 'transparent';
+    ctx.strokeStyle = ramp(SETTING, 6, 4, 34, 42); ctx.lineWidth = 2.2; ctx.stroke(path2d(shape.d));
+    ctx.save(); ctx.translate(gx - 12 * gs, gy - 12 * gs); ctx.scale(gs, gs); ctx.fillStyle = ctx.strokeStyle = '#fffaf0'; ctx.lineCap = ctx.lineJoin = 'round';
+    for (const step of mark.glyph) { if (step.fill) ctx.fill(path2d(step.d)); if (step.stroke) { ctx.lineWidth = step.stroke; ctx.stroke(path2d(step.d)); } }
+    ctx.restore();
+    ctx.fillStyle = 'rgba(255, 255, 255, .3)'; ctx.fill(path2d(SHINE[name]));
+    ctx.restore();
+}
+function jewelSvg(mark) {
+    const name = shapeOf(mark), shape = MARK_SHAPES[name], [gx, gy, gs] = shape.glyph, ramp = (id, stops) => `<linearGradient id="${id}" x1=".1" y1="0" x2=".9" y2="1">${stops.map(([at, color]) => `<stop offset="${at}" stop-color="${color}"/>`).join('')}</linearGradient>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 48"><defs>${ramp('s', stone(mark.color))}${ramp('g', SETTING)}</defs><path d="${shape.d}" fill="url(#s)" stroke="url(#g)" stroke-width="2.2"/>` +
+        `<g transform="translate(${gx - 12 * gs} ${gy - 12 * gs}) scale(${gs})" stroke-linecap="round" stroke-linejoin="round">${mark.glyph.map(step => `<path d="${step.d}" fill="${step.fill ? '#fffaf0' : 'none'}"${step.stroke ? ` stroke="#fffaf0" stroke-width="${step.stroke}"` : ''}/>`).join('')}</g><path d="${SHINE[name]}" fill="#fff" fill-opacity=".3"/></svg>`;
+}
+
+// ---- the city: plum velvet, its blocks and roofs barely raised, its streets inlaid in gold ----
+const METAL = [[0, '#fff3cc'], [.18, '#f2be5e'], [.36, '#a8692a'], [.52, '#ffe2a0'], [.7, '#d2933c'], [.86, '#fff0c4'], [1, '#b9782f']];
+const OUT_OF_TOWN = 30000;   // (map units a road at the map's edge is drawn on, out of the picture)
+function paintCity(ctx, map, assets, { w, h, k, origin }) {
+    const plan = cityPlan(map, assets), px = 1 / k, velvet = ctx.createRadialGradient(w * .32, h * .3, 0, w * .4, h * .45, Math.max(w, h) * .8);
+    velvet.addColorStop(0, '#2c1150'); velvet.addColorStop(.5, '#170829'); velvet.addColorStop(1, '#07030f');
+    ctx.fillStyle = velvet; ctx.fillRect(0, 0, w, h);
+    ctx.save(); ctx.translate(...origin); ctx.scale(k, k);
+    ctx.fillStyle = 'rgba(150, 96, 230, .10)'; ctx.fill(plan.blocks);
+    ctx.fillStyle = 'rgba(60, 190, 150, .09)'; ctx.fill(plan.parks);
+    ctx.fillStyle = 'rgba(190, 140, 255, .13)'; ctx.fill(plan.roofs);
+    ctx.fillStyle = 'rgba(255, 205, 120, .34)'; ctx.fill(plan.crowns);
+    const metal = ctx.createLinearGradient(0, 0, map.size[0], map.size[1] * .8); for (const [at, color] of METAL) metal.addColorStop(at, color);
+    // Side streets first, then the boulevards over them.
+    const out = (p, q) => { const d = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1, edge = p.some((v, i) => v <= 0 || v >= map.size[i]); return edge ? p.map((v, i) => v + (p[i] - q[i]) / d * OUT_OF_TOWN) : p; };
+    const roads = map.streets.roads.filter(r => r.stops?.length > 1).map(r => { const pts = r.stops.map(p => p.slice(0, 2)), path = new Path2D(); line(path, [out(pts[0], pts[1]), ...pts.slice(1, -1), out(pts.at(-1), pts.at(-2))]); return { path, main: r.lanes > 2 }; });
+    ctx.lineJoin = ctx.lineCap = 'round';
+    for (const main of [false, true]) {
+        const these = roads.filter(r => r.main === main), each = (color, width, alpha = 1) => { ctx.strokeStyle = color; ctx.lineWidth = width * px; ctx.globalAlpha = alpha; for (const r of these) ctx.stroke(r.path); ctx.globalAlpha = 1; };
+        each('rgba(255, 150, 40, .10)', main ? 18 : 9); each('rgba(255, 175, 80, .16)', main ? 10 : 5);
+        each('#12061f', main ? 5.4 : 2.8);
+        each(metal, main ? 3.6 : 1.7, main ? 1 : .85);
+        if (main) each('rgba(60, 24, 92, .9)', 1);
+    }
+    ctx.restore();
+    const edge = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .35, w / 2, h / 2, Math.hypot(w, h) * .56);
+    edge.addColorStop(0, 'rgba(5, 1, 12, 0)'); edge.addColorStop(1, 'rgba(5, 1, 12, .7)'); ctx.fillStyle = edge; ctx.fillRect(0, 0, w, h);
+}
+
 /** `icon(mark)` for the ride list: the mark's picture as an image address. */
 export function rideIcons(registry) {
     const made = new Map();
     return name => {
-        if (!made.has(name)) made.set(name, 'data:image/svg+xml,' + encodeURIComponent(markSvg(markOf(registry, name)).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')));
+        if (!made.has(name)) made.set(name, 'data:image/svg+xml,' + encodeURIComponent(jewelSvg(markOf(registry, name))));
         return made.get(name);
     };
 }
@@ -55,9 +110,8 @@ export function mountZibMap({ engine, guidance, rides, player }) {
         const to = p => p.map((v, i) => v * k + origin[i]);
         if (city !== painted) {
             streets.width = canvas.width = Math.round(w * dpr); streets.height = canvas.height = Math.round(h * dpr);
-            const c = streets.getContext('2d'); c.scale(dpr, dpr); c.fillStyle = PALETTE.base; c.fillRect(0, 0, w, h);
-            c.translate(...origin); c.scale(k, k);
-            paintChart(c, map, [], { assets, unit: 1 / k, compact: true });
+            const c = streets.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+            paintCity(c, map, assets, { w, h, k, origin });
             painted = city;
         }
         const ctx = canvas.getContext('2d');
@@ -66,23 +120,28 @@ export function mountZibMap({ engine, guidance, rides, player }) {
         const target = view.stops.find(s => s.id === view.chosen);
         // The rest of the city steps back once she has somewhere to go.
         if (target) {
-            ctx.fillStyle = 'rgba(10, 4, 20, .5)'; ctx.fillRect(0, 0, w, h);
+            ctx.fillStyle = 'rgba(8, 2, 18, .26)'; ctx.fillRect(0, 0, w, h);
             const [x, y] = to(target.at), glow = ctx.createRadialGradient(x, y, 0, x, y, 110);
             glow.addColorStop(0, 'rgba(139, 61, 255, .55)'); glow.addColorStop(1, 'rgba(74, 26, 138, 0)');
             ctx.fillStyle = glow; ctx.fillRect(0, 0, w, h);
         }
-        const way = (points, color, width) => { ctx.beginPath(); line(ctx, points.map(to)); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(); };
         if (view.route?.length > 1) {
-            way(view.route, PALETTE.base, 10); way(view.route, '#9a55f5', 6);
-            if (view.riding && view.share > 0) { const past = travelled(view.route, view.share); way(past, '#ffb525', 6); way(past, '#fff5ac', 2.2); }
+            const points = view.route.map(to), her = to(player.position);
+            // What is left of the way is the maps' purple line; what the cab has driven is polished gold.
+            paintRoute(ctx, points, her, 6);
+            if (view.riding && view.share > 0) {
+                const past = travelled(view.route, view.share).map(to), gold = ctx.createLinearGradient(...past[0], ...past.at(-1));
+                gold.addColorStop(0, 'rgba(255, 190, 80, .25)'); gold.addColorStop(.6, '#f2b84e'); gold.addColorStop(1, '#fff0bd');
+                ctx.beginPath(); line(ctx, past); ctx.strokeStyle = gold; ctx.lineWidth = 6; ctx.stroke();
+            }
         }
         for (const stop of view.stops) {
             if (stop === target) continue;
             ctx.globalAlpha = target ? .45 : stop.short ? .4 : 1;
-            markIcon(ctx, markOf(assets, stop.mark), to(stop.at));
+            jewel(ctx, markOf(assets, stop.mark), to(stop.at), 32);
         }
         ctx.globalAlpha = 1;
-        if (target) markIcon(ctx, markOf(assets, target.mark), to(target.at), 46);
+        if (target) jewel(ctx, markOf(assets, target.mark), to(target.at), 50);
         symbol(ctx, 'you', to(player.position), player.rotation, 1.2);
         drawn = key;
     }

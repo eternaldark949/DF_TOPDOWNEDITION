@@ -1,6 +1,8 @@
 import { pathGeometry } from '../../engine/basement/physics/index.mjs';
 
 // The same road trip serves the passenger app and a driver handing over the wheel.
+const AHEAD = [200, 450, 700];   // how far on along a lane a cab may pull up when the place itself is taken
+const PICKUPS = 4;   // lanes near her a cab's way is tried from
 const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 export function rideFare(record, from, to) {
     return Math.round(record.base + distance(from, to) * record.rate);
@@ -30,6 +32,7 @@ export function rideService({ engine, drive, player, notify, guidance = null, ic
     const origin = () => (drive.car ?? player.entity).position;
     const screen = 'phone.zib';
     let trip = null, chosen = null, revision = 0, shown = 0;
+    let kerbs = null;
     const quotes = new Map();   // (each stop's drive from here, worked out once each time the app opens)
 
     const pin = () => guidance?.pin?.map === record.map ? guidance.pin : null;
@@ -37,13 +40,32 @@ export function rideService({ engine, drive, player, notify, guidance = null, ic
         const target = pin();
         return target ? [{ ...target, id: 'map_pin', label: target.label, what: 'Your pin', mark: 'pin' }, ...record.stops] : record.stops;
     }
-    // The quickest drive to a stop from here: `{points, length, seconds}`, or null. One search from every lane near.
+    // Where a cab can pull up for her now: the first clear stretch of each lane near, looked for once each time the app opens.
+    function pickups() {
+        if (kerbs) return kerbs;
+        const shape = engine.directory.assets.resolveTemplate(engine.active_level.definition.agents.profiles[record.profile].template).collision_shape, lanes = new Set(); kerbs = [];
+        for (const at of approaches(origin(), true)) {
+            const lane = roads.snapToLane(at, { near_range: 5 }); if (!lane || lanes.has(lane.lane.lane_id)) continue;   // (one a lane: some lead only out of town)
+            const { rotation } = pathGeometry.pointOnPath(lane.lane.points, lane.along);
+            if (physics.findClearPlacement({ from: at, to: at, rotation, collision_shape: shape, query_unmounted: true })) { kerbs.push(at); lanes.add(lane.lane.lane_id); }
+            if (kerbs.length === PICKUPS) break;
+        }
+        return kerbs;
+    }
+    // The quickest drive to a stop from here, `{route, points, length, seconds}`, or null: a cab's from where it can pull
+    // up, her own car's from the lanes near it.
     function quote(stop) {
         if (quotes.has(stop.id)) return quotes.get(stop.id);
-        const agents = here(), route = agents ? roads.findRoute({ from: origin(), to: stop.at, near_range: record.pickup, max_candidates: 12, profile: 'car' }) : null;
-        const found = route ? { points: route.points, length: route.length, seconds: agents.travelSeconds(route, { speed: record.speed, signal_wait: record.signal_wait }) } : null;
+        const agents = here(); let found = null;
+        for (const from of !agents ? [] : drive.car ? [origin()] : pickups()) {
+            const route = roads.findRoute({ from, to: stop.at, near_range: record.pickup, start_range: drive.car ? record.pickup : 5, max_candidates: 12, profile: 'car' });
+            if (!route || route.length < 1) continue;
+            const seconds = agents.travelSeconds(route, { speed: record.speed, signal_wait: record.signal_wait });
+            if (!found || seconds < found.seconds) found = { route, points: route.points, length: route.length, seconds };
+        }
         quotes.set(stop.id, found); return found;
     }
+    const forget = () => { quotes.clear(); kerbs = null; };
     const fareTo = stop => drive.car ? 0 : rideFare(record, origin(), stop.at);
     const timeTo = stop => { const q = quote(stop); return q ? tripTime(q.seconds) : ''; };
     // The nearest stop first; her own pin before them all.
@@ -89,14 +111,12 @@ export function rideService({ engine, drive, player, notify, guidance = null, ic
         car.destroy();
         return null;
     }
-    // A caller standing in the lane may occupy the pickup itself. Try the next car length too.
+    // A caller standing in the lane may occupy the pickup itself. Try the next few car lengths too.
     function* approaches(from, taxi) {
         const nearby = roads.snapToLane(from, { near_range: taxi ? record.pickup : 400 }, []);
         for (const point of nearby.slice(0, 12)) {
             yield point.position;
-            if (taxi && point.along + 200 < point.lane.length) {
-                yield pathGeometry.pointOnPath(point.lane.points, point.along + 200).position;
-            }
+            for (const on of taxi ? AHEAD : []) if (point.along + on < point.lane.length) yield pathGeometry.pointOnPath(point.lane.points, point.along + on).position;
         }
     }
     function automatic(previous = null) {
@@ -134,7 +154,9 @@ export function rideService({ engine, drive, player, notify, guidance = null, ic
         const ends = roads.snapToLane(stop.at, { near_range: id === 'map_pin' ? record.pickup * 2 : record.pickup }, []);
         if (!ends.length) return fail('No road near this stop');
         const starts = [...approaches(from, taxi)];
-        for (const route of roadTrips(roads, starts, ends)) {
+        // A cab takes the way it was quoted on, where it can pull up there; else the first way there is.
+        const shown = taxi ? quote(stop)?.route : null;
+        for (const route of shown ? [shown, ...roadTrips(roads, starts, ends)] : roadTrips(roads, starts, ends)) {
             const car = taxi ? dispatch(route) : drive.car;
             if (!car) continue;
             const control = agents.driveRoute(car, route, { speed: record.speed });
@@ -196,8 +218,8 @@ export function rideService({ engine, drive, player, notify, guidance = null, ic
             if (ui.isOpen(screen) && (shown += seconds) >= .25) { shown = 0; show(); }
         }
     });
-    ui.on('open', ({ screen: name }) => { if (name === screen) { quotes.clear(); chosen = null; show(); } });
-    ui.on('close', ({ screen: name }) => { if (name === screen) { quotes.clear(); chosen = null; } });
+    ui.on('open', ({ screen: name }) => { if (name === screen) { forget(); chosen = null; show(); } });
+    ui.on('close', ({ screen: name }) => { if (name === screen) { forget(); chosen = null; } });
     ui.on('ride_pick', ({ data }) => pick(data?.id));
     // Back from the fare to the list, and from the list out of the app.
     ui.on('ride_back', () => { if (chosen) { chosen = null; show(); } else ui.close(screen); });
