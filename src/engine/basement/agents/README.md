@@ -12,6 +12,16 @@ loop each step: sense (its lane ahead, the light it meets, the crosswalk), decid
   also go in a gap on the straight-on green, its stop's `gap`), and only when the road past has room and the crosswalk
   just past is clear, so nobody blocks the box. It drives at its profile's `speed`
   or each lane's `speed_limit`, whichever is lower, slowing ahead of a slower lane or turn.
+- **Merging.** Side by side on a green, a car changing lanes over the junction falls in behind the one that keeps its own lane,
+  easing off as it drives, and waits at its line only when it must; after 2 seconds there it goes ahead of the next that can
+  still stop. A car let into a turn counts as on it from then, so two on turns that cross never both set off; one kept at its
+  line 3 seconds on its own green goes before the next on the turns that cross its own; and a left turn in a gap waits for a
+  car standing at its line to go over its way as well as for one coming.
+- **New cars** are made with room for whoever is coming to stop behind them, and spares wait off the map apart.
+- **Right turns.** A car takes a right turn round the kerb as its own size and steering allow (`fitCorners`, `CORNERS`): on the
+  network's arc where that clears the corner, else on a tighter one, and where its wheels do not turn far enough for that
+  it keeps out toward the far side of its lane first and comes back after, as a driver does. Beside a lane going its way
+  it may go a little over the line; beside oncoming traffic it keeps inside it. The lengths of its spans follow.
 - **Turn signals.** A car's way is read for its turns (`routeTurns`: where it bends more than `indicate.angle` degrees
   within `indicate.within` units), and from `indicate.ahead` units before each turn to its end the car has `turning_left`
   or `turning_right` set, which its look's layers' `shown_when` read (with a blinking `pulse`, a sweeping signal).
@@ -80,7 +90,7 @@ looks (`place`).
 ## API
 
 ```js
-import { agentSystem, readAgents, routeTurns, AGENTS, AGENT_PROFILE } from './index.mjs';
+import { agentSystem, readAgents, routeTurns, fitCorners, cornerArc, AGENTS, AGENT_PROFILE, CORNERS } from './index.mjs';
 const agents = new agentSystem(physics, {
     network: streetNetwork(map),                       // lanes into physics.navigation.roads
     profiles: { cars: { network: 'car', count: 12, speed: 170 }, people: { network: 'foot', count: 24, speed: 60 } },
@@ -100,6 +110,7 @@ agents.getStatistics();                                // {made, reused, gone, r
 agents.release(entity);                                // hands one over (a car taken off the street): out of traffic, never removed; its handle, or null
 agents.dispose();                                      // every agent away, the lanes and lights cleared
 readAgents(record);                                    // a map's agents record checked (the Directory does, on load)
+fitCorners(points, spans, id => lane, { half, radius });  // {points, lengths}: a route's way with its right turns fitted to a car
 routeTurns(points, { ahead, within, angle });          // [{from, to, side: 'left' | 'right'}] along a way: where a car signals
 ```
 

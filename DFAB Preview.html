@@ -2699,8 +2699,8 @@ const { number, dot, sub, length, scale, clamp, angleDelta, clone, add, cross } 
 
 /** The share of its speed a car keeps through the tightest bend. */
 const CRAWL = 0.15;
-/** How far ahead along its path a car steers for, in seconds at its speed (never under two wheel bases). */
-const AIM_SECONDS = 0.6;
+/** How far ahead along its path a car steers for, in seconds at its speed, and at least this many wheel bases. */
+const AIM_SECONDS = 0.6, AIM_BASES = 1;
 
 const SENSE_CLEAR = 2;   // steps a clear sweep of the road ahead stands for
 const GRAZE = 0.3;     // how far ahead (the cosine off its heading) a body must lie to hold a car up
@@ -2765,9 +2765,12 @@ class pathMotor {
             this.index++;
         }
         const target = sub(this.path[this.index], r.position), facing = [Math.cos(r.rotation), Math.sin(r.rotation)], speed = Math.max(0, dot(r.velocity, facing));
-        const aim = sub(this.#aim(r.position, Math.max(cfg.wheel_base * 2, speed * AIM_SECONDS)), r.position);
+        const aim = sub(this.#aim(r.position, Math.max(cfg.wheel_base * AIM_BASES, speed * AIM_SECONDS)), r.position);
         const error = angleDelta(r.rotation, Math.atan2(aim[1], aim[0]));
-        const steer = clamp(error * 2, -1, 1), max = this.options.speed ?? cfg.max_speed;
+        // The wheel is set to the angle whose arc, from the way it faces now, runs through that point: so on a bend it drives
+        // the bend itself, neither inside it nor out.
+        const wheel = Math.cos(error) > 0 ? Math.atan(2 * cfg.wheel_base * Math.sin(error) / Math.max(length(aim), 1e-6)) : Math.sign(error) * cfg.max_steering;
+        const steer = clamp(wheel / (motor.lock || cfg.max_steering), -1, 1), max = this.options.speed ?? cfg.max_speed;
         const braking = cfg.braking * r.config.mass / massProperties(r).mass;
         const stop = speed * speed / (2 * braking) + cfg.wheel_base;
         const look = scale(facing, Math.max(stop, cfg.wheel_base * 2)), to = [r.position[0] + look[0], r.position[1] + look[1]];
@@ -4098,6 +4101,12 @@ const { vehicleMotor } = __req("src/engine/basement/physics/motors/vehicle.mjs")
 const PREDICTION_PACE = 240;
 /** Below this speed a vehicle past a crossing is queued there, and a driver waits rather than follow it in. */
 const QUEUED_SPEED = 30;
+/** A car standing with its nose this near its line is waiting there to go (units). */
+const AT_LINE = 90;
+/** A car changing lanes over a junction lets those keeping theirs go first this long (seconds), then goes ahead of the next. */
+const MERGE_PATIENCE = 2;
+/** A car kept at its line this long on its own green by cars on turns that cross its own goes before the next of them (seconds). */
+const BOX_PATIENCE = 3;
 /** Room left for a body turning while it closes (its course is not quite straight). */
 const REACH_SLACK = 20;
 /** A walker heading for the stretch of a walkway a car crosses holds the car while it will be there within this many seconds. */
@@ -4121,6 +4130,8 @@ const GIVE_WAY_MOVING = 20;
 const BACK_OFF = Object.freeze({ after: 1.5, reach: .6, further: .4, far: 1.8, speed: 70, seconds: 5, yields: 2.5, room: 12, least: 15, clear: 250, still: 8 });
 /** Headings closer than this (the cosine between them): the one ahead goes the same way, so it is a queue, and waited in. */
 const SAME_WAY = .9;
+/** How far along its lane a point `distance` along the route is, on `span`. */
+const alongLane = (span, distance) => span.from + (distance - span.start) * (span.length > 0 ? (span.to - span.from) / span.length : 1);
 const fronts = new WeakMap();
 /** How far a body's shape reaches ahead of its centre (along its heading): where its nose is. */
 const frontOf = shape => { let f = fronts.get(shape); if (f === undefined) fronts.set(shape, f = Math.max(0, shapeBounds(shape, [0, 0]).right)); return f; };
@@ -4135,7 +4146,7 @@ const frontOf = shape => { let f = fronts.get(shape); if (f === undefined) front
  * predict against what the world's index finds near them.
  */
 class trafficController {
-    #routes = new Map(); #drivers = new Map(); #signals = new Map(); #reservations = new Map(); #occupancy = new Map(); #onLanes = new Set(); #walkways = new Map();
+    #routes = new Map(); #drivers = new Map(); #signals = new Map(); #reservations = new Map(); #occupancy = new Map(); #onLanes = new Set(); #taken = new Map(); #waited = new Map(); #walkways = new Map();
     constructor(world) {
         if (!world || typeof world._mutate !== 'function') throw new TypeError('Controller requires its physicsSystem owner');
         if (world.traffic) throw new Error('The world already owns its traffic controller');
@@ -4161,6 +4172,7 @@ class trafficController {
             if (!stop.signal_id && !stop.conflict_id && !stop.walkway_id) throw new TypeError('Stop needs a signal_id, conflict_id or walkway_id');
             for (const key of ['signal_id', 'conflict_id', 'walkway_id']) if (stop[key] !== undefined && (typeof stop[key] !== 'string' || !stop[key])) throw new TypeError(`Invalid ${key}`);
             if (stop.box !== undefined && (!stop.signal_id || !Array.isArray(stop.box) || stop.box.some(id => typeof id !== 'string'))) throw new TypeError('A stop\'s box is the lane ids of the turns that cross its own, on a light\'s stop');
+            if (stop.takes !== undefined && (!stop.conflict_id || typeof stop.takes !== 'string')) throw new TypeError('A stop\'s takes is the lane id of the turn past it, with a conflict_id');
             if (stop.gap !== undefined) {
                 const g = stop.gap;
                 if (!stop.signal_id || typeof g?.signal_id !== 'string' || !Array.isArray(g.box ?? []) || (g.box ?? []).some(id => typeof id !== 'string') || !Array.isArray(g.oncoming ?? []) || (g.oncoming ?? []).some(o => typeof o?.lane_id !== 'string' || !(o.length > 0))) throw new TypeError('A stop\'s gap is {signal_id, box: [lane_id], oncoming: [{lane_id, length}]}, the other green it may go on, giving way, on a light\'s stop');
@@ -4173,16 +4185,18 @@ class trafficController {
             }
         }
         stops.sort((a, b) => a.distance - b.distance);
-        // Lane spans, in order, as the road network gives them (findRoute's `spans`): each covers [from, to] along its lane.
+        // Lane spans, in order, as the road network gives them (findRoute's `spans`): each covers [from, to] along its lane,
+        // over `length` of the route (as long as that, unless the driver's way over it is its own: a corner swung wide).
         const lanes = [];
         if (packet.lanes !== undefined) {
             if (packet.loop || !Array.isArray(packet.lanes) || !packet.lanes.length) throw new TypeError('Route lanes must be a nonempty list on a route that does not loop');
             let start = 0;
             for (const span of packet.lanes) {
                 if (typeof span?.lane_id !== 'string' || !span.lane_id) throw new TypeError('Route lane needs a lane_id');
-                const first = number(span.from, 'lane span start', 0), last = number(span.to, 'lane span end', first);
+                const first = number(span.from, 'lane span start', 0), last = number(span.to, 'lane span end', first), driven = number(span.length ?? last - first, 'lane span length', 0);
                 const limit = span.speed_limit === undefined ? undefined : number(span.speed_limit, 'lane span speed_limit', 0);
-                lanes.push(freeze({ lane_id: span.lane_id, from: first, to: last, start, ...(limit === undefined ? {} : { speed_limit: limit }) })); start += last - first;
+                const merges = span.merges?.map(m => { if (typeof m?.lane_id !== 'string' || typeof m.from !== 'string') throw new TypeError('A lane span\'s merge needs its lane_id and its way in'); return { lane_id: m.lane_id, length: number(m.length, 'merge length', 0), from: m.from, from_length: number(m.from_length, 'merge from_length', 0), first: Math.sign(m.first ?? 0) }; });
+                lanes.push(freeze({ lane_id: span.lane_id, from: first, to: last, length: driven, start, ...(limit === undefined ? {} : { speed_limit: limit }), ...(merges?.length ? { merges } : {}) })); start += driven;
             }
         }
         const config = freeze({ points, stops, speed_limit: number(packet.speed_limit ?? 180, 'speed_limit', 0), loop: !!packet.loop, ...(lanes.length ? { lanes: freeze(lanes) } : {}) });
@@ -4191,14 +4205,14 @@ class trafficController {
     /** The lane span of `route` holding `distance` along it, from `index` on (spans are in route order). */
     #span(route, distance, index = 0) {
         const lanes = route.lanes; let i = Math.min(index, lanes.length - 1);
-        while (i < lanes.length - 1 && distance > lanes[i].start + lanes[i].to - lanes[i].from) i++;
+        while (i < lanes.length - 1 && distance > lanes[i].start + lanes[i].length) i++;
         return i;
     }
     /** True when a vehicle other than `id`, nearly still, stands within `reach` of the point `distance` along `route`. */
     #queued(route, distance, id, reach) {
         if (route.lanes.length) {
             // On the lanes: read who is filed on the lane at that point, near it.
-            const span = route.lanes[this.#span(route, distance)], along = span.from + distance - span.start;
+            const span = route.lanes[this.#span(route, distance)], along = alongLane(span, distance);
             for (const o of this.#occupancy.get(span.lane_id) ?? []) if (o.id !== id && Math.abs(o.along - along) <= reach + o.reach && o.speed < QUEUED_SPEED) return true;
             return false;
         }
@@ -4340,10 +4354,16 @@ class trafficController {
         d.pinned = 0; d.tries = (d.tries ?? 0) + 1; d.tried_at = d.progress;
     }
     /** Must a car wait: another car on a turn in `box`, or one coming along an `oncoming` lane that will be at its line within `GIVE_WAY_LEAD` seconds? */
-    #giveWay({ box, oncoming }, id) {
-        for (const lane_id of box ?? []) for (const o of this.#occupancy.get(lane_id) ?? []) if (o.id !== id) return true;
+    #giveWay({ box, oncoming }, id, waited = 0) {
+        for (const lane_id of box ?? []) {
+            for (const o of this.#occupancy.get(lane_id) ?? []) if (o.id !== id) return true;
+            for (const other of this.#taken.get(lane_id) ?? []) if (other !== id) return true;   // (let in, and on its way to it)
+            for (const o of this.#waited.get(lane_id) ?? []) if (o.id !== id && (o.seconds > waited || (o.seconds === waited && o.id < id))) return true;   // (at its line longer than this one: it goes first)
+        }
         for (const { lane_id, length } of oncoming ?? []) for (const o of this.#occupancy.get(lane_id) ?? []) {
-            if (o.id === id || o.speed < GIVE_WAY_MOVING) continue;
+            if (o.id === id) continue;
+            // (one waiting at its line to go over this one's way has been there first; one waiting for anything else is not coming)
+            if (o.speed < GIVE_WAY_MOVING) { if (box?.includes(o.next) && length - o.along - o.reach < AT_LINE) return true; continue; }
             if (Math.max(0, length - o.along - o.reach) / o.speed < GIVE_WAY_LEAD) return true;
         }
         return false;
@@ -4351,8 +4371,10 @@ class trafficController {
     /** Files every driver on a lane route under its lane and how far along, nearest the lane's start first. */
     #fileOnLanes() {
         for (const list of this.#occupancy.values()) list.length = 0;
-        this.#onLanes.clear();
+        this.#onLanes.clear(); this.#taken.clear(); this.#waited.clear();
         for (const [id, d] of this.#drivers) {
+            if (d.takes) { if (this.#reservations.get(d.takes.conflict_id) === id) this.#take(d.takes.lane_id, id); else d.takes = null; }
+            if (d.waits?.seconds > BOX_PATIENCE) { let on = this.#waited.get(d.waits.lane_id); if (!on) this.#waited.set(d.waits.lane_id, on = []); on.push({ id, seconds: d.waits.seconds }); }
             const route = this.#routes.get(d.config.route_id); if (!route?.lanes.length || d.finished || d.suspended || !this.world.fetchBody(id)) continue;
             const r = this.world._record(d.body); let s = route.segments[d.segment];
             while (d.segment < route.segments.length - 1 && dot(sub(r.position, s.from), s.direction) >= s.length) s = route.segments[++d.segment];
@@ -4360,7 +4382,9 @@ class trafficController {
             d.span = this.#span(route, d.progress, d.span ?? 0);
             const span = route.lanes[d.span];
             let list = this.#occupancy.get(span.lane_id); if (!list) this.#occupancy.set(span.lane_id, list = []);
-            list.push({ id, along: span.from + d.progress - span.start, speed: Math.max(0, r.motor.getSpeed()), reach: shapeReach(r.shape) });
+            const speed = Math.max(0, r.motor.getSpeed()), along = alongLane(span, d.progress), braking = r.motor.config.braking * r.config.mass / massProperties(r).mass;
+            // (where it goes next, whether it can still stop on this lane, and whether it has waited long enough to merge first)
+            list.push({ id, along, speed, reach: shapeReach(r.shape), next: route.lanes[d.span + 1]?.lane_id ?? null, holds: span.to - along - frontOf(r.shape) >= speed * speed / (2 * braking), claims: (d.merging ?? 0) > MERGE_PATIENCE });
             this.#onLanes.add(id);
         }
         for (const list of this.#occupancy.values()) list.sort((a, b) => a.along - b.along || a.id - b.id);
@@ -4368,15 +4392,47 @@ class trafficController {
     /** The nearest driver ahead of `d` on its own lanes within `look`: `{gap, other}` (centre to centre, along the route), or null. */
     #ahead(route, d, id, look) {
         for (let i = d.span; i < route.lanes.length; i++) {
-            const span = route.lanes[i], from = i === d.span ? span.from + d.progress - span.start : span.from;
+            const span = route.lanes[i], from = i === d.span ? alongLane(span, d.progress) : span.from;
             if (span.start - d.progress > look) break;
             for (const o of this.#occupancy.get(span.lane_id) ?? []) {
                 if (o.id === id || o.along < from || o.along > span.to) continue;
-                const gap = span.start + o.along - span.from - d.progress;
+                const gap = span.start + (o.along - span.from) * (span.to > span.from ? span.length / (span.to - span.from) : 1) - d.progress;
                 return gap <= look ? { gap, other: o } : null;
             }
         }
         return null;
+    }
+    /** Is `d` the first car on the lane it is on? */
+    #leads(route, d, id) { return !route.lanes.length || this.#occupancy.get(route.lanes[d.span].lane_id)?.at(-1)?.id === id; }
+    /** Files `id` as on its way onto a turn it has been let into. */
+    #take(lane_id, id) { let on = this.#taken.get(lane_id); if (!on) this.#taken.set(lane_id, on = new Set()); on.add(id); }
+    /**
+     * Two lanes of one way in side by side, one changing into the other's way over the junction (a span's `merges`): how
+     * much room `d` has behind the car it falls in behind, or Infinity. One clear ahead goes first; side by side, the one
+     * that keeps its lane does (`first`), unless the other has waited `MERGE_PATIENCE` and this one can still stop.
+     */
+    #mergeRoom(route, d, id, reach, look, braking) {
+        let least = Infinity;
+        for (let i = d.span; i < route.lanes.length; i++) {
+            const span = route.lanes[i]; if (span.start - d.progress > look) break;
+            if (!span.merges) continue;
+            const left = span.start + span.length - d.progress, me = (this.#occupancy.get(route.lanes[d.span].lane_id) ?? []).find(o => o.id === id), coming = i > d.span;
+            for (const m of span.merges) for (const [lane_id, length, before] of [[m.lane_id, m.length, false], [m.from, m.length + m.from_length, true]]) for (const o of this.#occupancy.get(lane_id) ?? []) {
+                if (o.id === id || (before && o.next !== m.lane_id)) continue;
+                const lead = left - (length - o.along), clear = reach + o.reach;
+                if (lead > look + clear || lead <= -clear) continue;
+                if (lead < clear) {
+                    let first = m.first || Math.sign(lead) || Math.sign(id - o.id);   // (1: the other goes first)
+                    if (m.first > 0 && me?.claims && before && o.holds) first = -1;
+                    if (m.first < 0 && o.claims && coming && me?.holds) first = 1;
+                    if (first < 0) continue;
+                }
+                const room = lead - clear - d.config.following_distance + o.speed * o.speed / (2 * braking);
+                // (still short of the junction, it may come up to its line)
+                least = Math.min(least, coming ? Math.max(room, span.start - d.progress - frontOf(this.world._record(d.body).shape) - d.config.following_distance) : room);
+            }
+        }
+        return least;
     }
     /** Lane positions of the drivers on lane routes, nearest the lane's start first: `[{body_id, along, speed}]`. */
     getLaneOccupancy(lane_id) { return (this.#occupancy.get(lane_id) ?? []).map(o => ({ body_id: o.id, along: o.along, speed: o.speed })); }
@@ -4430,7 +4486,11 @@ class trafficController {
                 const committed = owner === id && remaining <= speed * speed / (2 * braking) + frontOf(r.shape);
                 let admitted = (signal_ok || committed) && (!stop.conflict_id || owner === undefined || owner === id) && (!stop.walkway_id || committed || !this.walkwayBlocked(stop.walkway_id, stop.crosses));
                 // Not into a turn while a car is on one that crosses it, nor (giving way) ahead of a car coming the other way.
-                if (admitted && !committed && owner !== id && (in_gap ? this.#giveWay(stop.gap, id) : stop.box && this.#giveWay(stop, id))) admitted = false;
+                if (admitted && !committed && (owner !== id || (stop.takes && !d.takes)) && (in_gap ? this.#giveWay(stop.gap, id) : stop.box && this.#giveWay(stop, id, d.waits?.seconds))) {
+                    admitted = false;
+                    // (on its own green with only the others in its way: how long, so a steady stream of them lets it in)
+                    if (stop.takes && own && speed < QUEUED_SPEED && remaining < AT_LINE + frontOf(r.shape)) { if (d.waits?.lane_id !== stop.takes) d.waits = { lane_id: stop.takes, seconds: 0 }; d.waits.seconds += seconds; }
+                } else if (d.waits && own && !admitted) d.waits = null;   // (held by something else: it holds nobody up)
                 // A crossing is taken only when the walkways inside it and just past it are clear, so no car waits in the box for walkers.
                 if (admitted && stop.conflict_id && owner !== id) for (let j = k + 1; j < stops.length; j++) {
                     const next = stops[j]; if (next.distance > stop.distance + stop.clearance_distance) break;
@@ -4438,7 +4498,11 @@ class trafficController {
                 }
                 // Don't block the box: a car only takes a crossing when the road past it has room for it.
                 if (admitted && stop.conflict_id && owner !== id && this.#queued(route, stop.distance + stop.clearance_distance, id, motor.config.wheel_base)) admitted = false;
-                if (admitted && stop.conflict_id && remaining <= horizon) this.#reservations.set(stop.conflict_id, id);
+                if (admitted && stop.conflict_id && remaining <= horizon) {
+                    this.#reservations.set(stop.conflict_id, id);
+                    // (only the first in its lane: one queued behind another would hold up those its leader waits for)
+                    if (stop.takes && !d.takes && this.#leads(route, d, id)) { d.waits = null; d.takes = { conflict_id: stop.conflict_id, lane_id: stop.takes }; this.#take(stop.takes, id); }
+                }
                 // One that must wait gives the crossing back, so it never holds a junction it is not in.
                 if (!admitted && owner === id) this.#reservations.delete(stop.conflict_id);
                 if (!admitted) { d.speed_cap = Math.min(d.speed_cap, Math.sqrt(2 * braking * Math.max(0, remaining - frontOf(r.shape) - d.config.following_distance))); break; }
@@ -4455,6 +4519,13 @@ class trafficController {
                     const room = next.gap - shapeReach(r.shape) - next.other.reach - d.config.following_distance + next.other.speed * next.other.speed / (2 * braking);
                     d.speed_cap = Math.min(d.speed_cap, Math.sqrt(2 * braking * Math.max(0, room)));
                 }
+                const merge = this.#mergeRoom(route, d, id, shapeReach(r.shape), look, braking);
+                if (merge < Infinity) {
+                    const cap = Math.sqrt(2 * braking * Math.max(0, merge));
+                    // (held at its line by the merge alone: that is the wait that earns it its turn)
+                    d.merging = cap < d.speed_cap && speed < QUEUED_SPEED ? (d.merging ?? 0) + seconds : d.speed_cap < QUEUED_SPEED ? 0 : d.merging ?? 0;
+                    d.speed_cap = Math.min(d.speed_cap, cap);
+                } else d.merging = 0;
             }
             // A driver off the lanes predicts the moving bodies the shared spatial grid finds near it. One on the
             // lanes needs no search: it follows the others on the lanes above, meets them only at reserved
@@ -4489,7 +4560,7 @@ class trafficController {
             }
         }
     }
-    _clear() { this.#walkways.clear(); this.#drivers.clear(); this.#reservations.clear(); this.#routes.clear(); this.#signals.clear(); this.#occupancy.clear(); this.#onLanes.clear(); }
+    _clear() { this.#walkways.clear(); this.#drivers.clear(); this.#reservations.clear(); this.#routes.clear(); this.#signals.clear(); this.#occupancy.clear(); this.#onLanes.clear(); this.#taken.clear(); this.#waited.clear(); }
     _saveState() { return { routes: [...this.#routes].map(([id, r]) => [id, clone(r.config)]), signals: [...this.#signals], reservations: [...this.#reservations], walkways: [...this.#walkways].map(([id, on]) => [id, [...on]]), drivers: [...this.#drivers].map(([id, d]) => [id, { ...clone(d), body: undefined }]) }; }
     _loadState(packet) {
         if (!packet) return;
@@ -21114,6 +21185,19 @@ function arc(p0, d0, c, p2, d2, samples, step) {
     if (t2 - T > 1) out.push(b);
     return out;
 }
+/**
+ * The kerb a right turn goes round, for a driver to fit its own car to: `{from, to, headings: [in, out], kerb, radius, lanes:
+ * [{width, beside}, {width, beside}]}`: the turn's two ends and the ways through them, the corner where the two roads' kerbs meet, the radius of
+ * the turn's own arc, and for the lane in and the lane out its width and whether another lane the same way is beside it. Null when the kerbs never meet.
+ */
+function kerbCorner(a, b, p0, d0, p2, d2, c, roads) {
+    const edge = l => { const r = roads.find(x => x.id === l.road); return r.thickness / 2 - (l.k + .5) * r.lane_width; };
+    const kerb = meet(add(p0, mul(right(d0), edge(a))), d0, add(p2, mul(right(d2), edge(b))), d2); if (!kerb || !c) return null;
+    const T = Math.min(dot(sub(c, p0), d0), dot(sub(p2, c), d2)), half = Math.abs(angleDelta(heading(d0), heading(d2))) / 2;
+    return { from: [...p0], to: [...p2], headings: [d0, d2], kerb: round(kerb), radius: Math.max(0, Math.round(T / Math.tan(half))), lanes: [a, b].map(l => ({ width: roads.find(x => x.id === l.road).lane_width, beside: l.per_side > 1 })) };
+}
+/** A polyline's length. */
+const spread = p => p.slice(1).reduce((s, q, i) => s + Math.hypot(q[0] - p[i][0], q[1] - p[i][1]), 0);
 /** The least distance between two polylines. */
 function apart(p, q) {
     const seg = (a, b, c) => { const d = sub(b, a), l = dot(d, d), t = l ? Math.max(0, Math.min(1, dot(sub(c, a), d) / l)) : 0; return len(sub(c, add(a, mul(d, t)))); };
@@ -21217,7 +21301,8 @@ function streetNetwork({ streets = null, pavements = [], crosswalks = [], size =
             const paired = pairs && quads.has((phase(a) + 2) % 4), signal_id = signalled ? `${j.id}/${phase(a)}${paired && kind === 'left' ? 'L' : ''}` : null;
             if (signal_id) used.add(signal_id);
             const t = { lane_id: `${a.lane_id}>${b.lane_id}`, from: a.to, to: b.from, points, all: [p0, ...points, p2], speed_limit: kind === 'straight' ? Math.min(a.speed_limit, b.speed_limit) : turn_speed, profiles: [S.car], kind: 'turn', turn: kind, junction: j.id, signal_id, stops: [] };
-            lanes.push(t); turns.push({ t, a, quad: phase(a), room: S.turn_room * Math.min(a.road ? roads.find(r => r.id === a.road)?.lane_width ?? S.lane_width : S.lane_width, b.road ? roads.find(r => r.id === b.road)?.lane_width ?? S.lane_width : S.lane_width) });
+            if (kind === 'right') { const corner = kerbCorner(a, b, p0, ha, p2, hb, c, roads); if (corner) t.corner = corner; }
+            lanes.push(t); turns.push({ t, a, b, quad: phase(a), room: S.turn_room * Math.min(a.road ? roads.find(r => r.id === a.road)?.lane_width ?? S.lane_width : S.lane_width, b.road ? roads.find(r => r.id === b.road)?.lane_width ?? S.lane_width : S.lane_width) });
         }
         // Turns green at once that cross (or come out into one lane): a car waits at its line while one is on the other.
         // A left turn also gives way to cars coming the other way into one it crosses.
@@ -21233,6 +21318,9 @@ function streetNetwork({ streets = null, pavements = [], crosswalks = [], size =
         if (signalled) for (const u of turns) for (const v of turns) {
             if (u === v || u.a === v.a || phase_of.get(u.t.signal_id) !== phase_of.get(v.t.signal_id)) continue;
             if (u.t.to !== v.t.to && apart(u.t.all, v.t.all) >= Math.min(u.room, v.room)) continue;
+            // (two lanes of one way in go on their green side by side: where one changes lanes into the other's way, one falls
+            // in behind the other as they go, the one that keeps its lane first)
+            if (u.a.arm === v.a.arm) { const shift = x => Math.abs(x.t.turn === 'straight' ? x.a.k - x.b.k : 0); (u.t.merges ??= []).push({ lane_id: v.t.lane_id, length: spread(v.t.all), from: v.a.lane_id, from_length: spread(v.a.all), first: Math.sign(shift(u) - shift(v)) }); continue; }
             (u.t.box ??= []).push(v.t.lane_id);
         }
         // On a way in of one lane, a left turn may also go on its way's straight-on green, in a gap: while no car is on a
@@ -21758,6 +21846,110 @@ __from(__exports, __req("src/engine/basement/views/view.mjs"), [["MAP_VIEW","MAP
 __from(__exports, __req("src/engine/basement/views/traffic.mjs"), [["VIEW_TRAFFIC","VIEW_TRAFFIC"],["viewLanes","viewLanes"],["carKinds","carKinds"],["viewTraffic","viewTraffic"]]);
 
 };
+__defs["src/engine/basement/agents/corners.mjs"] = function (__exports, __req) {
+Object.defineProperties(__exports, { "cornerArc": { get: () => cornerArc, enumerable: true }, "fitCorners": { get: () => fitCorners, enumerable: true }, "CORNERS": { get: () => CORNERS, enumerable: true } });
+// ===== LV0 BASEMENT =====
+// CORNERS: how a driver takes a right turn in the car it has. A street network's turn is one line for every vehicle, the
+// widest arc between two lanes; where the kerb's corner comes close to them a wide car on that line would mount it, and a
+// long one cannot turn tight enough to go round it from the middle of its lane. So, as a driver does, it takes the
+// widest arc that keeps its side clear of the corner, and where its steering is not tight enough for that it first keeps
+// out toward the far side of its lane, turns, and comes back to the middle after. A car the line already fits keeps it.
+
+/** The settings and their defaults (units). */
+const CORNERS = Object.freeze({
+    room: 8,          // kept between a car's side and the kerb's corner
+    lock: 1.12,       // the tightest arc driven, over the car's own tightest (so the wheel has something left to correct with)
+    over: .16,        // how far over its lane's far line it may swing (a share of the lane's width) where another lane its way is beside it
+    keep: 12,         // and how far inside that line it keeps its side where the traffic beside it comes the other way (its nose and tail reach out as it turns)
+    ease: 1.15,       // how long it takes to move out and back, over the shortest its steering allows
+    step: .12         // the most the arc bends between two points (radians)
+});
+
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1]], add = (a, b) => [a[0] + b[0], a[1] + b[1]], mul = (a, k) => [a[0] * k, a[1] * k];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1], cross = (a, b) => a[0] * b[1] - a[1] * b[0], len = v => Math.hypot(v[0], v[1]), unit = v => mul(v, 1 / len(v));
+const right = d => [-d[1], d[0]];
+const measure = points => { const out = [0]; for (let i = 1; i < points.length; i++) out.push(out[i - 1] + len(sub(points[i], points[i - 1]))); return out; };
+function pointAt(points, cum, s) {
+    let i = 1; while (i < points.length - 1 && cum[i] < s) i++;
+    const t = Math.max(0, Math.min(1, (s - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1))); return add(points[i - 1], mul(sub(points[i], points[i - 1]), t));
+}
+const between = (points, cum, a, b) => [pointAt(points, cum, a), ...points.filter((_, i) => cum[i] > a + 1e-3 && cum[i] < b - 1e-3), pointAt(points, cum, b)];
+/** How far a way stays within a unit of the straight line through `from` along `way`, going `reach` along it from `s` (back when negative). */
+function straightFor(points, cum, s, reach, from, way) {
+    const step = Math.sign(reach) * 20; let d = 0;
+    while (Math.abs(d + step) <= Math.abs(reach) && Math.abs(cross(way, sub(pointAt(points, cum, s + d + step), from))) < 1) d += step;
+    return Math.abs(d);
+}
+
+/**
+ * The arc a car of `half` width and tightest turn `radius` takes from the line through `p0` along `d0` onto the one
+ * through `p2` along `d2`, round the kerb's corner `kerb` on its right, where the network's own arc has radius `wide`:
+ * keeping out from each line by `swing` ([before, after]) at most:
+ * `{centre, radius, out: [before, after]}` (how far it keeps out from each line), or null when the network's arc does.
+ */
+function cornerArc({ p0, d0, p2, d2, kerb, wide, half, radius, swing = [0, 0], room = CORNERS.room }) {
+    const n0 = right(d0), n2 = right(d2), den = cross(n0, n2); if (Math.abs(den) < 1e-3) return null;
+    // the centre `r - out` in from each line
+    const at = (r, out) => { const a = dot(p0, n0) + r - Math.min(out, swing[0]), b = dot(p2, n2) + r - Math.min(out, swing[1]); return [(a * n2[1] - b * n0[1]) / den, (b * n0[0] - a * n2[0]) / den]; };
+    const clear = (r, out) => r - half - len(sub(at(r, out), kerb)) >= room;
+    if (wide >= radius && clear(wide, 0)) return null;
+    let r = radius, out = 0;
+    if (clear(radius, 0)) { let hi = Math.max(wide, radius); if (clear(hi, 0)) r = hi; else for (let k = 0; k < 12; k++) { const mid = (r + hi) / 2; if (clear(mid, 0)) r = mid; else hi = mid; } }
+    else for (const most = Math.max(...swing); out < most && !clear(r, out);) out = Math.min(most, out + 1);
+    return { centre: at(r, out), radius: r, out: swing.map(s => Math.min(out, s)) };
+}
+
+/**
+ * A route's way (`points`, over its lane `spans`) as a car of `half` width and tightest turn `radius` drives it: its
+ * right turns round a kerb (`laneOf(id).corner`, the street network's) by `cornerArc`. Returns `{points, lengths}`, a length
+ * along the new way for each span.
+ */
+function fitCorners(points, spans, laneOf, { half, radius }) {
+    const cum = measure(points), marks = [0]; for (const s of spans) marks.push(marks.at(-1) + s.to - s.from);
+    const same = { points, lengths: spans.map(s => s.to - s.from) };
+    if (Math.abs(marks.at(-1) - cum.at(-1)) > 1) return same;   // (not a way along its spans)
+    const tight = radius * CORNERS.lock, windows = [];
+    spans.forEach((span, i) => {
+        const corner = laneOf(span.lane_id)?.corner;
+        if (!corner || !i || i === spans.length - 1 || span.from > 1) return;
+        const { from: p0, to: p2, headings: [d0, d2] } = corner;
+        const c = cornerArc({ p0, d0, p2, d2, kerb: corner.kerb, wide: corner.radius, half, radius: tight, swing: corner.lanes.map(({ width, beside }) => Math.max(0, width / 2 - half + (beside ? CORNERS.over * width : -CORNERS.keep))) });
+        if (!c) return;
+        const A = sub(c.centre, mul(right(d0), c.radius)), B = sub(c.centre, mul(right(d2), c.radius)), a = dot(sub(A, p0), d0), b = dot(sub(B, p2), d2);
+        // the straight there is before and after, half of a road between two corners for each
+        const before = straightFor(points, cum, marks[i], -(marks[i] - marks[i - 1]) * (i > 1 ? .5 : 1), p0, d0), after = straightFor(points, cum, marks[i + 1], (marks[i + 2] - marks[i + 1]) * (i < spans.length - 2 ? .5 : 1), p2, d2);
+        const ease = [Math.min(before + a, Math.sqrt(6 * c.out[0] * tight) * CORNERS.ease), Math.min(after - b, Math.sqrt(6 * c.out[1] * tight) * CORNERS.ease)];
+        if (ease[0] < 0 || ease[1] < 0) return;   // (no road to do it on)
+        const way = [], smooth = t => t * t * (3 - 2 * t), n0 = right(d0), n2 = right(d2);
+        // (from the turn's end at the latest: past it the network's own arc would lead the car off its line)
+        const out_at = a - ease[0], in_at = b + ease[1], start = Math.min(0, out_at), end = Math.max(0, in_at), eases = 8;
+        if (start < out_at) way.push([...p0]);
+        for (let k = 0; k < eases && ease[0] > 1; k++) way.push(add(add(p0, mul(d0, out_at + ease[0] * k / eases)), mul(n0, -c.out[0] * smooth(k / eases))));
+        const from = Math.atan2(-n0[1], -n0[0]), turn = Math.atan2(cross(d0, d2), dot(d0, d2)), count = Math.ceil(Math.abs(turn) / CORNERS.step);
+        for (let k = 0; k <= count; k++) { const h = from + turn * k / count; way.push(add(c.centre, [Math.cos(h) * c.radius, Math.sin(h) * c.radius])); }
+        for (let k = 1; k <= eases && ease[1] > 1; k++) way.push(add(add(p2, mul(d2, b + ease[1] * k / eases)), mul(n2, -c.out[1] * (1 - smooth(k / eases)))));
+        if (end > in_at) way.push([...p2]);
+        // where the new way crosses the turn's two ends (its lines on the road)
+        const w = measure(way), crossing = (p, d) => { for (let k = 1; k < way.length; k++) { const s = dot(sub(way[k - 1], p), d), e = dot(sub(way[k], p), d); if (s <= 0 && e > 0) return w[k - 1] + (w[k] - w[k - 1]) * -s / (e - s); } return null; };
+        const first = start === 0 ? 0 : crossing(p0, d0), last = end === 0 ? w.at(-1) : crossing(p2, d2);
+        if (first === null || last === null || !(last > first)) return;
+        windows.push({ i, from: marks[i] + start, to: marks[i + 1] + end, way, first, last });
+    });
+    if (!windows.length) return same;
+    const out = [], moved = [...marks]; let cursor = 0, walked = 0, next = 0;
+    const push = p => { const last = out.at(-1); if (!last || len(sub(p, last)) > 1e-3) { if (last) walked += len(sub(p, last)); out.push(p); } };
+    const keep = to => { const base = walked - cursor; for (; next < marks.length && marks[next] <= to + 1e-6; next++) moved[next] = base + marks[next]; for (const p of between(points, cum, cursor, to)) push(p); };
+    for (const w of windows) {
+        if (w.from < cursor) continue;
+        keep(w.from); const base = walked;
+        for (const p of w.way) push(p);
+        moved[w.i] = base + w.first; moved[w.i + 1] = base + w.last; next = Math.max(next, w.i + 2); cursor = w.to;
+    }
+    keep(cum.at(-1)); moved[marks.length - 1] = walked;
+    return { points: out, lengths: spans.map((_, i) => moved[i + 1] - moved[i]) };
+}
+
+};
 __defs["src/engine/basement/agents/agents.mjs"] = function (__exports, __req) {
 Object.defineProperties(__exports, { "routeTurns": { get: () => routeTurns, enumerable: true }, "readAgents": { get: () => readAgents, enumerable: true }, "agentSystem": { get: () => agentSystem, enumerable: true }, "AGENT_PROFILE": { get: () => AGENT_PROFILE, enumerable: true }, "AGENTS": { get: () => AGENTS, enumerable: true } });
 // ===== LV0 BASEMENT =====
@@ -21771,6 +21963,7 @@ Object.defineProperties(__exports, { "routeTurns": { get: () => routeTurns, enum
 // straight over their crossing (and a walk, every light red, once round where a crossing has none). Agents appear out of sight round the focus and
 // go once they are far behind it. It knows nothing of the game: the game makes each agent (`spawn`) and takes it
 // away (`remove`).
+const { fitCorners } = __req("src/engine/basement/agents/corners.mjs");
 
 /** An agent profile's fields and their defaults. */
 const AGENT_PROFILE = Object.freeze({
@@ -21875,6 +22068,12 @@ const WAITING = 5;                     // a car slower than this is waiting
 const base = id => id.endsWith(':reverse') ? id.slice(0, -8) : id;
 const STRETCH_STEP = 4;                // units between the points along a car's way looked at to find the stretch of a crosswalk it covers
 const STRETCH_REACH = [300, 400];      // how far before and after its stop a car's way is looked along for the crosswalk
+const SPARES_APART = 600;              // spares wait off the map this far apart, so none touches the next (units)
+/** How far `car` goes before it could stop for a car made standing at `p`: 0 when `p` is not ahead of it. */
+function stoppingFor(car, p) {
+    const v = Math.max(0, car.motor?.getSpeed?.() ?? 0), dx = p[0] - car.position[0], dy = p[1] - car.position[1];
+    return dx * Math.cos(car.rotation) + dy * Math.sin(car.rotation) > 0 ? v * v / (2 * (car.motor?.config?.braking || 1)) : 0;
+}
 const STRETCH_ROOM = 8;                // kept either side of a car's body on the stretch of a crosswalk it crosses
 /** Is `p` inside the polygon `poly` ([[x, y]])? */
 const within = (p, poly) => { let w = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) w = !w; } return w; };
@@ -21896,7 +22095,7 @@ const halfWidth = shape => {
 class agentSystem {
     #physics; #net; #view = null; #ends = new Set(); #exits = new Map(); #spares = []; #lanes = new Map(); #crossing = new Map(); #signals = new Map(); #light = new Map(); #junctions; #junction = new Map(); #spawn; #remove; #placeLook;
     #kerbReach = 0; #carOn = new Map(); #flash = new Map(); #givesWay = new Map(); #want_cars = new Set(); #ways = new Map(); #want_on = new Set(); #want_at = new Set(); #looks_in = 0; #looking = new Set();
-    #walkway = new Map(); #line = new Map(); #boxes = []; #near = []; #hits = []; #outlines = new WeakMap(); #walker = new WeakMap(); #pool = new Map(); #agents = []; #time = 0; #serial = 0; #rand; #stats = { made: 0, reused: 0, gone: 0, released: 0, trips: 0, diversions: 0, no_route: 0, cleared: 0, ms: 0, refill_ms: 0 };
+    #walkway = new Map(); #line = new Map(); #boxes = []; #near = []; #hits = []; #outlines = new WeakMap(); #walker = new WeakMap(); #pool = new Map(); #agents = []; #time = 0; #serial = 0; #spared = 0; #rand; #stats = { made: 0, reused: 0, gone: 0, released: 0, trips: 0, diversions: 0, no_route: 0, cleared: 0, ms: 0, refill_ms: 0 };
     constructor(physics, { network, profiles = {}, spawn, remove = null, place = null, ...settings } = {}) {
         if (!physics?.navigation?.roads || !physics.traffic) throw new TypeError('agentSystem needs a physicsSystem with navigation and traffic');
         if (!network?.lanes) throw new TypeError('agentSystem needs a street network (streetNetwork)');
@@ -22204,7 +22403,7 @@ class agentSystem {
             const k = Math.floor(this.#rand() * (points.length - 1)), u = .1 + .8 * this.#rand(), a = points[k], b = points[k + 1];
             const p = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], d = dist(p, focus);
             if (d > far || (!anywhere && (d < near || inside(p, view, 80)))) continue;
-            if (this.#agents.some(o => dist(o.entity.position, p) < profile.spacing)) continue;
+            if (this.#agents.some(o => dist(o.entity.position, p) < profile.spacing + (o.car && profile.network === 'car' ? stoppingFor(o.entity, p) : 0))) continue;
             // (no car is made where the lights could not stop it: past its stop line, or too near it to stop)
             if (profile.network === 'car' && lane.to_junction && dist(p, points.at(-1)) < NOT_BY_LINE) continue;
             const reverse = lane.two_way && this.#rand() < .5;
@@ -22248,7 +22447,7 @@ class agentSystem {
         // Left far behind and whole: kept a moment, stopped, for the next of its profile to be moved ahead instead of made.
         if (keep && this.settings.spare > 0 && !a.entity.destroyed) {
             // (moved off the streets while it waits: a body left standing would still block a lane or a crosswalk)
-            a.handle.park?.(); this.#still(a.entity, { position: [-1e5 - 200 * this.#spares.length, -1e5], rotation: 0 });
+            a.handle.park?.(); this.#still(a.entity, { position: [-1e5 - SPARES_APART * (this.#spared++ % 512), -1e5], rotation: 0 });
             this.#spares.push({ name: a.name, handle: a.handle, entity: a.entity, until: this.#time + this.settings.spare });
             return;
         }
@@ -22350,32 +22549,34 @@ class agentSystem {
         };
     }
     #drivePlan(a, route) {
-        const traffic = this.#physics.traffic, points = [], stops = [];
-        for (const p of route.points) if (!points.length || dist(points.at(-1), p) > 1e-3) points.push(p);
-        if (points.length < 2) return false;
+        const traffic = this.#physics.traffic, plain = [], stops = [];
+        for (const p of route.points) if (!plain.length || dist(plain.at(-1), p) > 1e-3) plain.push(p);
+        if (plain.length < 2) return false;
+        // (its right turns as this car takes them, clear of the kerb: each span as long as the way it drives over it)
+        const motor = a.entity.motor?.config, { points, lengths } = fitCorners(plain, route.spans, id => this.#lanes.get(id), { half: halfWidth(a.entity.collision_shape), radius: motor ? motor.wheel_base / Math.tan(motor.max_steering) : 0 });
         let total = 0; for (let i = 1; i < points.length; i++) total += dist(points[i], points[i - 1]);
         const along = [0]; for (let i = 1; i < points.length; i++) along.push(along[i - 1] + dist(points[i], points[i - 1]));
         let start = 0;
         // A trip that starts on a turn at its line (the last one ended there) still waits for the turn's light.
         const first = route.spans[0], line = first && first.from < 1 ? this.#line.get(first.lane_id) : null;
-        const yields = s => ({ ...(s.box ? { box: s.box } : {}), ...(s.gap ? { gap: s.gap } : {}) });
+        const yields = s => ({ takes: s.turn, ...(s.box ? { box: s.box } : {}), ...(s.gap ? { gap: s.gap } : {}) });
         if (line) stops.push({ signal_id: line.signal_id, conflict_id: `${line.turn}:${a.id}`, clearance_distance: line.clearance ?? 20, ...yields(line), distance: 0 });
         route.spans.forEach((span, i) => {
             const lane = this.#lanes.get(span.lane_id), next = route.spans[i + 1]?.lane_id;
             for (const s of lane?.stops ?? []) {
                 if (s.distance < span.from - 1e-6 || s.distance > span.to + 1e-6) continue;
                 if (s.signal_id && s.turn !== next) continue;   // (only the light for the way it turns)
-                stops.push({ ...(s.signal_id ? { signal_id: s.signal_id, conflict_id: `${s.turn}:${a.id}`, clearance_distance: s.clearance ?? 20, ...yields(s) } : { walkway_id: s.walkway_id }), distance: Math.min(total, Math.max(0, start + s.distance - span.from)) });
+                stops.push({ ...(s.signal_id ? { signal_id: s.signal_id, conflict_id: `${s.turn}:${a.id}`, clearance_distance: s.clearance ?? 20, ...yields(s) } : { walkway_id: s.walkway_id }), distance: Math.min(total, Math.max(0, start + (s.distance - span.from) * (span.to > span.from ? lengths[i] / (span.to - span.from) : 1))) });
             }
-            start += span.to - span.from;
+            start += lengths[i];
         });
         for (const stop of stops) if (stop.walkway_id) { const crosses = this.#crosses(points, along, stop, a); if (crosses) stop.crosses = crosses; }
         const last = a.route_id;   // (let go once it drives the new one)
-        a.route_id = traffic.registerRoute(`agents:${a.id}:${this.#stats.trips}`, { points, stops, speed_limit: a.speed, lanes: route.spans.map(span => { const limit = this.#lanes.get(base(span.lane_id))?.speed_limit; return limit > 0 ? { ...span, speed_limit: limit } : span; }) });
+        a.route_id = traffic.registerRoute(`agents:${a.id}:${this.#stats.trips}`, { points, stops, speed_limit: a.speed, lanes: route.spans.map((span, i) => { const { speed_limit: limit, merges } = this.#lanes.get(base(span.lane_id)) ?? {}; return { ...span, length: lengths[i], ...(limit > 0 ? { speed_limit: limit } : {}), ...(merges ? { merges } : {}) }; }) });
         a.turns = routeTurns(points, this.settings.indicate); a.stops = stops;
         traffic.addVehicle(a.entity, { route_id: a.route_id, following_distance: a.profile.gap });
         if (last) traffic.releaseRoute(last);
-        a.to_go = { last_from: total - (route.spans.at(-1).to - route.spans.at(-1).from), total, out: this.#ends.has(base(route.spans.at(-1).lane_id)) };
+        a.to_go = { last_from: total - lengths.at(-1), total, out: this.#ends.has(base(route.spans.at(-1).lane_id)) };
         a.state = 'driving'; return true;
     }
     /**
@@ -22756,6 +22957,7 @@ class agentSystem {
 __defs["src/engine/basement/agents/index.mjs"] = function (__exports, __req) {
 Object.defineProperties(__exports, {  });
 // ===== LV0 BASEMENT =====
+__from(__exports, __req("src/engine/basement/agents/corners.mjs"), [["CORNERS","CORNERS"],["cornerArc","cornerArc"],["fitCorners","fitCorners"]]);
 __from(__exports, __req("src/engine/basement/agents/agents.mjs"), [["AGENTS","AGENTS"],["AGENT_PROFILE","AGENT_PROFILE"],["agentSystem","agentSystem"],["readAgents","readAgents"],["routeTurns","routeTurns"]]);
 
 };

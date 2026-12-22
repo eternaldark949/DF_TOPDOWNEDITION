@@ -98,14 +98,17 @@ junctions, crossings, signals}`, ready for `physics.navigation.roads` and the [a
 - **Turns.** Through a junction the lanes join by turns (`kind: 'turn'`, `turn: straight | right | left`, a curve through
   the junction and its crosswalks). A turn is the widest circular arc that meets both lanes, with a straight run first or
   last where one lane reaches the corner sooner, sampled every `turn_step` radians (at least `turn_samples` points), so a
-  car can follow it; it falls back to a smooth curve where no arc fits. Straight on keeps its lane, and a middle lane may also move into the lanes either side. A right turn goes
+  car can follow it; it falls back to a smooth curve where no arc fits. A right turn's `corner` says what it goes round (`{from, to, headings, kerb, radius, lanes: [{width, beside}, ...]}`: its ends, the corner where the kerbs meet, its arc's radius, and each lane's width and whether another lane the same way is beside it), for a driver to fit its own car to (agents/corners.mjs). Straight on keeps its lane, and a middle lane may also move into the lanes either side. A right turn goes
   from the kerb lane, a left from the inner lane, and nobody turns back or takes a turn sharper than `sharpest_turn`. With
   `left_lanes`, a way in of two lanes or more that has left turns keeps its inner lane for them: that lane only turns left,
   and the lane beside it may go straight on into the inner lane past the junction. Each turn is under its way in's light
   (`signal_id`), and `junctions[].phases` lists the lights in turn round the junction: a phase for each way in, or, with
   `opposite_together` where two ways in face each other, one phase for both their left turns (each way's own left light,
   `signal_id` ending in `L`) and then one for both their straight on and right turns. A left turn on its own green gives way
-  to a car already on a turn of the same green that crosses it (its stop's `box`). With `left_in_gap`, a left turn from a way
+  to a car already on a turn of the same green that crosses it (its stop's `box`). Two lanes of one way in are no reason to
+  hold either at its line: where one changes lanes into, or across, the other's way, both turns list the other in `merges`
+  (`[{lane_id, length, from, from_length, first}]`: the other turn and the lane into it, with their lengths, and `first`: 1
+  where the other goes first, -1 where this one does, 0 where whichever is ahead does; the one that keeps its lane does). With `left_in_gap`, a left turn from a way
   in of one lane may also go on its way's straight-on green in a gap (its stop's `gap`): while no car is on a turn that
   crosses it and none coming the other way is about to reach the junction; those turns in turn give way to a car on it.
 - **On foot.** Pavements run along their length and crosswalks across their road (`kind: 'pavement' | 'crossing'`, two-way,
