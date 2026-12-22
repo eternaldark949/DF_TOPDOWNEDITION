@@ -12,6 +12,8 @@ const SENSE_CLEAR = 2;   // steps a clear sweep of the road ahead stands for
 const GRAZE = 0.3;     // how far ahead (the cosine off its heading) a body must lie to hold a car up
 export class pathMotor {
     #seen = null;
+    /** The body standing in its way at a stop (its id), or null: what the traffic controller reads to tell a car that is pinned from one that waits. */
+    held_by = null;
     constructor(body) { this.body = body; this.path = null; this.index = 1; this.options = {}; }
     followPath(path, options = {}) {
         const points = path.points ?? path;
@@ -57,6 +59,9 @@ export class pathMotor {
     }
     _controls(motor) {
         if (!this.path) return null;
+        // Backing off something it is pinned against (the traffic controller says when, and for how far): straight back, slowly.
+        const back = bodyRecord(this.body).world.traffic._backing(this.body);
+        if (back) { this.held_by = null; this.#seen = null; return { steer: 0, throttle: motor.getSpeed() > -back ? -1 : 0, brake: motor.getSpeed() < -back * 1.2 ? 1 : 0 }; }
         const r = bodyRecord(this.body), cfg = motor.config, point = this.path[this.index], delta = sub(point, r.position), d = length(delta);
         // A point is reached within the arrival distance, or once the car is past it along the path's segment into
         // it: a car that misses a point by a hair drives on rather than circling back for it.
@@ -80,6 +85,7 @@ export class pathMotor {
         // the obstacle, square to its heading or behind it) is passed, not waited for.
         const ahead = !clearance.clear && dot(clearance.hit?.normal ?? facing, facing) > GRAZE;
         const safe = !ahead ? max : Math.sqrt(2 * braking * Math.max(0, clearance.distance - (this.options.following_distance ?? 4)));
+        this.held_by = ahead && safe < 1 ? clearance.hit?.body_id ?? null : null;
         const end = this.index === this.path.length - 1 ? Math.sqrt(2 * braking * Math.max(0, length(target) - 2)) : max;
         const desired = Math.min(r.world.traffic.getSpeedCap(this.body), max * Math.max(0.15, 1 - Math.abs(error) / Math.PI), safe, end, this.#cornering(r.position, max, braking, stop + cfg.wheel_base * 2));
         // Hold the brake at a stop until the route permits acceleration again.
