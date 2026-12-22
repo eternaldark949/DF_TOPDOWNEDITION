@@ -10,6 +10,8 @@
 // go once they are far behind it. It knows nothing of the game: the game makes each agent (`spawn`) and takes it
 // away (`remove`).
 
+import { fitCorners } from './corners.mjs';
+
 /** An agent profile's fields and their defaults. */
 export const AGENT_PROFILE = Object.freeze({
     network: 'car',          // the lane profile it uses: car agents drive (traffic), any other walks
@@ -588,9 +590,11 @@ export class agentSystem {
         };
     }
     #drivePlan(a, route) {
-        const traffic = this.#physics.traffic, points = [], stops = [];
-        for (const p of route.points) if (!points.length || dist(points.at(-1), p) > 1e-3) points.push(p);
-        if (points.length < 2) return false;
+        const traffic = this.#physics.traffic, plain = [], stops = [];
+        for (const p of route.points) if (!plain.length || dist(plain.at(-1), p) > 1e-3) plain.push(p);
+        if (plain.length < 2) return false;
+        // (its right turns as this car takes them, clear of the kerb: each span as long as the way it drives over it)
+        const motor = a.entity.motor?.config, { points, lengths } = fitCorners(plain, route.spans, id => this.#lanes.get(id), { half: halfWidth(a.entity.collision_shape), radius: motor ? motor.wheel_base / Math.tan(motor.max_steering) : 0 });
         let total = 0; for (let i = 1; i < points.length; i++) total += dist(points[i], points[i - 1]);
         const along = [0]; for (let i = 1; i < points.length; i++) along.push(along[i - 1] + dist(points[i], points[i - 1]));
         let start = 0;
@@ -603,17 +607,17 @@ export class agentSystem {
             for (const s of lane?.stops ?? []) {
                 if (s.distance < span.from - 1e-6 || s.distance > span.to + 1e-6) continue;
                 if (s.signal_id && s.turn !== next) continue;   // (only the light for the way it turns)
-                stops.push({ ...(s.signal_id ? { signal_id: s.signal_id, conflict_id: `${s.turn}:${a.id}`, clearance_distance: s.clearance ?? 20, ...yields(s) } : { walkway_id: s.walkway_id }), distance: Math.min(total, Math.max(0, start + s.distance - span.from)) });
+                stops.push({ ...(s.signal_id ? { signal_id: s.signal_id, conflict_id: `${s.turn}:${a.id}`, clearance_distance: s.clearance ?? 20, ...yields(s) } : { walkway_id: s.walkway_id }), distance: Math.min(total, Math.max(0, start + (s.distance - span.from) * (span.to > span.from ? lengths[i] / (span.to - span.from) : 1))) });
             }
-            start += span.to - span.from;
+            start += lengths[i];
         });
         for (const stop of stops) if (stop.walkway_id) { const crosses = this.#crosses(points, along, stop, a); if (crosses) stop.crosses = crosses; }
         const last = a.route_id;   // (let go once it drives the new one)
-        a.route_id = traffic.registerRoute(`agents:${a.id}:${this.#stats.trips}`, { points, stops, speed_limit: a.speed, lanes: route.spans.map(span => { const limit = this.#lanes.get(base(span.lane_id))?.speed_limit; return limit > 0 ? { ...span, speed_limit: limit } : span; }) });
+        a.route_id = traffic.registerRoute(`agents:${a.id}:${this.#stats.trips}`, { points, stops, speed_limit: a.speed, lanes: route.spans.map((span, i) => { const limit = this.#lanes.get(base(span.lane_id))?.speed_limit; return { ...span, length: lengths[i], ...(limit > 0 ? { speed_limit: limit } : {}) }; }) });
         a.turns = routeTurns(points, this.settings.indicate); a.stops = stops;
         traffic.addVehicle(a.entity, { route_id: a.route_id, following_distance: a.profile.gap });
         if (last) traffic.releaseRoute(last);
-        a.to_go = { last_from: total - (route.spans.at(-1).to - route.spans.at(-1).from), total, out: this.#ends.has(base(route.spans.at(-1).lane_id)) };
+        a.to_go = { last_from: total - lengths.at(-1), total, out: this.#ends.has(base(route.spans.at(-1).lane_id)) };
         a.state = 'driving'; return true;
     }
     /**

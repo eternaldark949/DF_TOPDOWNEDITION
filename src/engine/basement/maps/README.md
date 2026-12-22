@@ -98,7 +98,7 @@ junctions, crossings, signals}`, ready for `physics.navigation.roads` and the [a
 - **Turns.** Through a junction the lanes join by turns (`kind: 'turn'`, `turn: straight | right | left`, a curve through
   the junction and its crosswalks). A turn is the widest circular arc that meets both lanes, with a straight run first or
   last where one lane reaches the corner sooner, sampled every `turn_step` radians (at least `turn_samples` points), so a
-  car can follow it; it falls back to a smooth curve where no arc fits. Straight on keeps its lane, and a middle lane may also move into the lanes either side. A right turn goes
+  car can follow it; it falls back to a smooth curve where no arc fits. A right turn's `corner` says what it goes round (`{from, to, headings, kerb, radius, lanes: [{width, beside}, ...]}`: its ends, the corner where the kerbs meet, its arc's radius, and each lane's width and whether another lane the same way is beside it), for a driver to fit its own car to (agents/corners.mjs). Straight on keeps its lane, and a middle lane may also move into the lanes either side. A right turn goes
   from the kerb lane, a left from the inner lane, and nobody turns back or takes a turn sharper than `sharpest_turn`. With
   `left_lanes`, a way in of two lanes or more that has left turns keeps its inner lane for them: that lane only turns left,
   and the lane beside it may go straight on into the inner lane past the junction. Each turn is under its way in's light
