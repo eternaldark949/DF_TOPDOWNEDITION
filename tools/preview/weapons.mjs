@@ -7,6 +7,7 @@ import { carrier } from '../../src/engine/penthouse/index.mjs';
 import { shotSteps } from './shot-effects.mjs';
 import { meleeTrace, updateMeleeTrace } from './melee-effects.mjs';
 import { meleeStrike } from '../../src/game/mechanics/melee.mjs';
+import { critOf } from '../../src/game/mechanics/hit-feedback.mjs';
 import { knockbackOf, shotPush } from '../../src/game/mechanics/knockback.mjs';
 
 const CATALOG = 'weapons:catalog';
@@ -44,6 +45,8 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
     const { physics, controls } = engine.basement;
     const { ui } = engine;
     const walker = person.entity, rig = physics.rigs.getRig(walker), knock = knockbackOf(registry);
+    // (her shots crit as classic's did: the gun's `crit_chance`, or the hit feedback's, for its `multiplier` times the damage)
+    const CRIT = critOf(registry);
     for (const clip of registry.getResource('wardrobe:preview_combat_clips').clips) rig.addClip(clip);
     const hands = new carrier(physics, person, { kit: KIT });
     const places = registry.getResource(KIT).places;
@@ -169,7 +172,8 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
         const round = engine.createEntity({
             template: projectile, position, rotation, elevation, look,
             owner_id: walker.entity_id, direction: [Math.cos(rotation), Math.sin(rotation)],
-            data: { damage, push: shotPush(knock, held.data, damage), team: walker.get('team') ?? 'player' }
+            data: { damage, push: shotPush(knock, held.data, damage), team: walker.get('team') ?? 'player',
+                ...(CRIT && Math.random() < (held.get('crit_chance', null) ?? CRIT.chance) ? { crit: CRIT.multiplier } : {}) }
         });
         drawn.fresh = false;
         const trace = engine.createEntity({ template: 'engine:decoration', position, elevation, look: { layer: 4 } });

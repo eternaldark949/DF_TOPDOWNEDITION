@@ -1200,8 +1200,8 @@
   "file": "classic/engine/combat-fx.js",
   "area": "art",
   "status": "partly",
-  "target": "src/game/mechanics/marks.mjs (blood decals by kind); damage numbers, health bars and sprays still to port",
-  "note": "BLOOD_KINDS moved to src/game/data/libraries/combat.json."
+  "target": "src/game/mechanics/marks.mjs (blood decals by kind, sprays) and hit-feedback.mjs (damage numbers, health bars, the flinch, crit sparks)",
+  "note": "BLOOD_KINDS moved to src/game/data/libraries/combat.json. The hit numbers, bars, flinch and crits are ported (combat:hit_feedback); the Resonance earned on a kill is still classic."
  },
  {
   "file": "classic/engine/boss-intro.js",

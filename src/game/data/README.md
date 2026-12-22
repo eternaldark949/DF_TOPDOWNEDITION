@@ -411,11 +411,22 @@ are the source; edit them, not the classic data.
   was 30 to 300). Made up: the one number for every gun (classic had three formulas, by who was hit). Its `corpse` block
   is the fallen (enemies.mjs): they lie `lie` 12 s, fade over `fade` 1.5 s, at most `most` 24 at once (the oldest goes),
   as classic's corpses; the killing hit's knock slides them back. A humanoid falls through `die_back`, below.
+  `hit_feedback` (`kind: hit_feedback`, read by `src/game/mechanics/hit-feedback.mjs`, classic's combat-fx and the effects
+  system's `number`): `numbers` rise `rise` 30 a second and drift `drift` 14, `above` 16 over the target, living `life`
+  0.85 s (`crit_life` 1.1); hits within `gather` 0.15 s add up and pop bigger for `pop` 0.12 s, bleed and burn ticks within
+  `dot_gather` 0.6 s; sizes `[size, pop]` 11/4, a crit's 15/9, a tick's 8/1, plus a fifth of the damage up to 5; `colors`
+  as classic's (foe white, her `#ff5a6a`, crew amber, crit gold `#ffd23a`, bleed `#ff3a5c`, burn amber, black outlines).
+  `bars`: a foe's (`team` hostile, under `max_health` 5000) shows `show` 3 s after its last hit, fading the last `fade`
+  0.6 s, `width` 28 by `height` 3.5, `above` 30 (a boss's 56 by 4.5, its name over it), green over half, yellow over a
+  quarter, red under, on `#333333`. `flinch`: the `flinch_left` and `flinch_right` clips (wardrobe's combat clips: the torso
+  twists 0.32 and the hips 0.12 away from the blow, knocked back 1.6, over 0.18 s, classic's hit flinch) on rig layer
+  `hit_flinch`. `crit`: her shots crit at `chance` 0.1 (a gun's own `crit_chance` first) for `multiplier` 2, as classic's
+  did, and a crit throws `count` 10 of `sparks` (`crit_sparks`, gold streaks out of the hit).
   `impact_feedback` (`kind: impact_feedback`, read by `src/game/mechanics/impact-feedback.mjs`, made up as classic had
   none): one strength from 0 to 1 drives the camera's shake and the controller's rumble. Full strength shakes `amplitude`
   11 logical pixels, for `min_seconds` 0.07 to `max_seconds` 0.24 as the strength grows. A hit on her is full strength.
   Firing is `recoil` 0.28, scaled by the weapon's kick. A round striking a surface is `surface` 0.34, another's hit is
-  `nearby_hit` 0.52 at `damage_for_full_hit` 35 damage, and a hazard's burst is `burst` 0.78. All but her own hits and
+  `nearby_hit` 0.52 at `damage_for_full_hit` 35 damage, a crit near her at least `crit` 0.4, and a hazard's burst is `burst` 0.78. All but her own hits and
   recoil fade with the square of the distance, to nothing at `reach` 320 px (`burst_reach` 600 for bursts).
   The boss hazards, from classic's `GAME_DB.enemies.hazards` (`kind: hazard`, read by `src/game/mechanics/hazards.mjs`,
   each with a `color`): `sigil` (Lilitu's Ember Sigil: radius 58, arms in 1 s, hits 16 and burns 6 a second for 2 s,

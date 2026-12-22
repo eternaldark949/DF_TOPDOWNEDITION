@@ -46,3 +46,11 @@ test('reduced motion preserves vibration and clearing ends the active pulse', ()
     feedback.clear();
     assert.deepEqual(rumbles[1], { ms: 0, strength: 0 });
 });
+
+test('a crit near her shakes harder than the same hit without one', () => {
+    const plain = fixture(), crit = fixture();
+    plain.feedback.hit({ target: {}, amount: 5, kind: 'shot', at: [20, 0] }); plain.feedback.updateState(1 / 60);
+    crit.feedback.hit({ target: {}, amount: 5, kind: 'shot', at: [20, 0], crit: true }); crit.feedback.updateState(1 / 60);
+    assert.ok(crit.rumbles[0].strength > plain.rumbles[0].strength, `${crit.rumbles[0].strength} over ${plain.rumbles[0].strength}`);
+    assert.ok(crit.rumbles[0].strength >= profile.crit * (1 - 20 / profile.reach) ** 2 - 1e-9, 'at least the crit');
+});
