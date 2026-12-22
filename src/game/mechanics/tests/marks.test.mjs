@@ -111,24 +111,26 @@ test('a blade\'s cut leaves streaks across the hit, a blow a burst of spikes; bo
     engine.dispose();
 });
 
-test('in night vision blood glows white: every mark of it carries a white copy that its look value glow fades in, and the spray flies white', async () => {
+test('in night vision blood glows white: every mark of it has a white twin shown as night vision comes in, and the spray flies white', async () => {
     let k = 0;
     const { engine, run } = await arena({ glow: () => k });
     const foe = engine.createEntity({ template: 'engine:character', position: [0, 0], data: { health: 500, max_health: 500, blood: 'red' } });
-    const mine = () => engine.basement.elements.getEntities().filter(e => e.get('components')?.[0]?.name === 'mark');
+    const named = name => engine.basement.elements.getEntities().filter(e => e.get('components')?.[0]?.name === name);
     engine.damage.damage(foe, { amount: 20, direction: [1, 0], grace: false });
-    const [mark] = mine(), steps = mark.get('components')[0].layers[0].steps, glow = steps.find(s => s.shape === 'group');
-    const inner = glow.steps[0];
-    assert.equal(inner.alpha, '$glow', 'faded in by the look value glow');
-    assert.ok(inner.steps.every(s => s.fill.startsWith('rgba(255, 255, 255,')), 'white');
-    assert.ok(inner.steps.some(s => s.blur > 0), 'with a soft copy round it');
-    assert.equal(mark.get('look').values.glow, 0, 'dark while night vision is off');
-    k = 1; run(.1);
-    assert.ok(mine().every(e => e.get('look').values.glow === 1), 'lit when it is on');
-    engine.damage.damage(foe, { amount: 20, direction: [1, 0], grace: false });
-    assert.ok(mine().every(e => e.get('look').values.glow === 1), 'and a new mark is born lit');
+    const [mark] = named('mark'), [twin] = named('glow');
+    assert.deepEqual(twin.position, mark.position, 'over its mark');
+    assert.ok(twin.get('look').layer > mark.get('look').layer, 'drawn over it');
+    const steps = twin.get('components')[0].layers[0].steps;
+    assert.ok(steps.every(s => s.fill.startsWith('rgba(255, 255, 255,')), 'white');
+    assert.ok(steps.some(s => s.blur > 0), 'with a soft copy round it');
+    assert.equal(twin.get('look').opacity, 0, 'unseen while night vision is off');
+    k = 1; run(1);
+    assert.equal(twin.get('look').opacity, 1, 'shown when it is on');
+    engine.damage.damage(foe, { amount: 20, direction: [1, 0], grace: false }); run(1);
+    assert.ok(named('glow').length === 2 && named('glow').every(e => e.get('look').opacity === 1), 'and a new mark\'s twin is born shown');
     assert.ok(engine.basement.physics.readParticleSystems().some(p => p.look?.color === '#ffffff'), 'the spray flies white');
-    k = 0; run(.1);
-    assert.ok(mine().every(e => e.get('look').values.glow === 0), 'and goes dark with it');
+    k = 0; run(1);
+    assert.ok(named('glow').every(e => e.get('look').opacity === 0), 'and goes dark with it');
+    run(31 * 60); assert.equal(named('glow').length + named('mark').length, 0, 'a twin goes with its mark');
     engine.dispose();
 });

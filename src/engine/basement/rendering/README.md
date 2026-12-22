@@ -205,7 +205,7 @@ art.draw([
 | `drawText` | `text` | `text`, `x`, `y`, `size`, `family`, `weight`, `style`, `align`, `baseline` |
 | `drawGlow` | `glow` | `x`, `y`, `radius`, `color` ('#rrggbb' or 'r,g,b'), `core`, `alpha`, `blend` |
 | `drawGroundShadow` | `ground_shadow` | `x`, `y`, `radius_x`, `radius_y`, `strength` |
-| `draw(steps, {at, rotation, scale, values, materials})` | `group` | `x`, `y`, `rotation`, `scale`, `steps`, `clip` (one step, not a group: the group's steps paint only inside its outline, in the group's frame; a stocking's knit inside the leg), `alpha` (0 to 1, a share of every step's own; 0 draws nothing) and `blend` (its steps', unless one names its own) |
+| `draw(steps, {at, rotation, scale, values, materials})` | `group` | `x`, `y`, `rotation`, `scale`, `steps`, `clip` (one step, not a group: the group's steps paint only inside its outline, in the group's frame; a stocking's knit inside the leg) |
 
 Paint fields on any shape: `fill` and `stroke` (a colour or a `linear` / `radial` gradient; black fill when neither is given), `line_width`, `line_cap`, `line_join`, `dash`, `alpha` (0 to 1), `blend`, `shadow` (`{color, blur, offset}`), `blur` (a soft edge: the shape is drawn blurred by this spread, in screen units like a shadow's; `{spread: [along, across], angle}` streaks it along an angle in the drawing's frame, for motion). An unknown field is refused, so a typo never draws silently wrong. `DRAWING` lists every step shape and the call it is.
 
