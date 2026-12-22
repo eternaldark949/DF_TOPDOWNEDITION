@@ -248,6 +248,8 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
         get color() { return held?.get('color') ?? null; },
         /** A blade in hand (an execution's reach and its draw-cut). */
         get blade() { return !!bladeClip(); },
+        /** Her blade's cut while she swings it, `{facing, reach, arc}`, or null (the Mirror Blade turns rounds it meets). */
+        get cut() { return attack && held && bladeClip() ? { facing: facingNow(), reach: held.get('reach', 30), arc: held.get('arc', 1.2) } : null; },
         attach(context) {
             context.defer(ui.on('preview_fire', () => { requested = true; }));
             context.defer(physics.on('projectileHit', ({ body, world_point, sensor_only }) => {

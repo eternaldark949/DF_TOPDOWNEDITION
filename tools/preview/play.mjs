@@ -298,7 +298,9 @@ export async function bootPreview({ libraries, hud }) {
         strike: (data, how, land) => kit ? kit.strike(data, how, land) : land(data) });
     // Her attachments (gear.mjs), made at the workbench: the muzzle's and the edge's harder hits, the edge's deeper
     // bleeds, Vampiric Fists, the laser from her drawn gun; and Golden Child's orbs burning where they stick.
-    const kit = herGear({ engine, player, aim: () => weapons.gun && weapons.hands.inHand ? weapons.shot() : null });
+    // The Mirror Blade turns rounds her cut meets; the Mirrored Glass (NEU.ME's) turns shots, and all she deals is harder.
+    const kit = herGear({ engine, player, aim: () => weapons.gun && weapons.hands.inHand ? weapons.shot() : null, cut: () => weapons.cut,
+        mirrored: () => wardrobe.mirrored, driving: () => !!drive?.driving, notify: words => loot.notify(words) });
     globalThis.previewGear = kit;
     // Her driving (driving.mjs): E or USE beside a car walks her to its nearer front door and gets her in, the stick or keys
     // drive, Space or HAND BRAKE locks the rear. A parked car's engine is off until she starts it (engines.mjs).

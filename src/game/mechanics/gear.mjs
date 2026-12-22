@@ -10,9 +10,15 @@
 //   haymaker_lifesteal  a haymaker's share (30%), and `haymaker_bleed` `{dps, seconds}` the bleed it opens
 //   laser               `{reach, color "r, g, b", width, alpha}`: a faint beam from her drawn gun to the first wall
 //                       (the Laser Sight)
+//   mirror_blade        true: a hostile round her blade meets mid-cut flies back at whoever fired it (the Mirror
+//                       Blade), as classic's deflectShots turned it
 //
 // Two worn multiply; a stack depth is the deepest worn. Also here: the orbs a round that `sticks` leaves on what it
-// hits (Golden Child's), burning on it as long as its wound does, one orb a stack.
+// hits (Golden Child's), burning on it as long as its wound does, one orb a stack; and the Mirrored Glass, a wardrobe
+// piece (`mirrored()`), with the `mirror` record's `glass`: all she deals `damage` times as hard, and a shield of
+// `shield` that turns hostile shots back at their shooters until it is spent, refilling over `recharge` s once
+// `delay` s have passed since it last turned one (and at once when spent), with a silver ring round her as it does.
+// A turned round is a new round of hers in the mirror's `color`, along the way back.
 import { readComponents, BODY_GROUP } from '../../engine/basement/physics/index.mjs';
 
 const MULTIPLIERS = ['gun_damage', 'blade_damage'];
@@ -27,6 +33,7 @@ export function readAttachment(block, where = 'attachment') {
     if (block.bleed_stacks !== undefined && !(Number.isInteger(block.bleed_stacks) && block.bleed_stacks >= 1)) throw new TypeError(`${where}.bleed_stacks is a whole number >= 1`);
     const bleed = block.haymaker_bleed;
     if (bleed !== undefined && !(bleed && bleed.dps > 0 && bleed.seconds > 0)) throw new TypeError(`${where}.haymaker_bleed is {dps, seconds} above 0`);
+    if (block.mirror_blade !== undefined && block.mirror_blade !== true) throw new TypeError(`${where}.mirror_blade is true`);
     const laser = block.laser;
     if (laser !== undefined) {
         if (!laser || !(laser.reach > 0) || !(laser.width > 0) || !(laser.alpha > 0 && laser.alpha <= 1)) throw new TypeError(`${where}.laser is {reach, color, width, alpha}`);
@@ -35,15 +42,31 @@ export function readAttachment(block, where = 'attachment') {
     return block;
 }
 
+/** Checks the `mirror` record (the Mirror Blade's and the Mirrored Glass's numbers) and returns it. */
+export function readMirror(record, where = 'mirror') {
+    if (!record || record.kind !== 'mirror') throw new TypeError(`${where} is not a mirror record`);
+    const G = record.glass;
+    if (!G || !(G.damage > 0) || !(G.shield > 0) || !(G.recharge > 0) || !(G.delay >= 0)) throw new TypeError(`${where}.glass is {damage, shield, recharge, delay}`);
+    if (!(record.blade?.pad >= 0)) throw new TypeError(`${where}.blade.pad is a number >= 0`);
+    for (const name of ['color', 'core']) if (!/^#[0-9a-f]{6}$/i.test(record[name] ?? '')) throw new TypeError(`${where}.${name} is a hex colour`);
+    if (!(record.ring?.seconds > 0) || !/^\d{1,3}, ?\d{1,3}, ?\d{1,3}$/.test(record.ring?.color ?? '')) throw new TypeError(`${where}.ring is {seconds, color "r, g, b"}`);
+    return record;
+}
+
 /**
  * Her gear on `engine`: `player` her state (player-state.mjs: `attachments()`, `inventory`, `entity`). `aim()` is
- * where her drawn gun points (`{from, angle}`), or null with none drawn: the laser's. Registers the system `gear`.
- * Returns `{worn(), value(name), deepest(name), strike(data, {haymaker}, land), laser(), orbs(), stop()}`:
+ * where her drawn gun points (`{from, angle}`), or null with none drawn: the laser's. `cut()` is her blade's cut while
+ * she swings it (`{facing, reach, arc}`), or null: the Mirror Blade's. `mirrored()` whether she holds the Mirrored
+ * Glass, `driving()` whether she is at the wheel (where it turns nothing). `notify(words)` says when its shield is
+ * spent and back. Registers the system `gear`. Returns `{worn(), value(name), deepest(name), strike(data, {haymaker},
+ * land), laser(), orbs(), shield(), on('deflected', fn), stop()}`:
  * `strike` is how her melee lands: it calls `land(data)` with the weapon as her gear makes it (her blades' wounds
  * stacking), and hears the punches it lands (Vampiric Fists), a `haymaker` drinking deeper.
  */
-export function gear({ engine, player, aim = () => null }) {
+export function gear({ engine, player, aim = () => null, cut = () => null, mirrored = () => false, driving = () => false, notify = () => {}, record = 'combat:mirror', round = 'weapons:round' }) {
     const damage = engine.damage, physics = engine.basement.physics, her = () => player.entity;
+    const M = readMirror(engine.directory.assets.getResource(record), record);
+    const listeners = new Map(), emit = (event, packet) => { for (const fn of [...(listeners.get(event) ?? [])]) fn(packet); };
     const checked = new Map();
     const blockOf = id => {
         if (!checked.has(id)) { const item = player.inventory.item(id); checked.set(id, item.attachment ? readAttachment(item.attachment, `${id}.attachment`) : {}); }
@@ -54,11 +77,63 @@ export function gear({ engine, player, aim = () => null }) {
     const deepest = name => worn().reduce((n, b) => Math.max(n, b[name] ?? 0), 0);
     const first = name => worn().find(b => b[name] !== undefined)?.[name] ?? null;
 
-    // her rounds and her blades, harder (bleeds and burns tick as they were opened)
+    // her rounds and her blades, harder (bleeds and burns tick as they were opened); the Mirrored Glass, all she deals
     const stopAdjust = damage.adjust(({ from, target, kind }) => {
         if (from !== her() || target === her()) return 1;
-        return kind === 'shot' ? value('gun_damage') : kind === 'cut' ? value('blade_damage') : 1;
+        const glass = mirrored() ? M.glass.damage : 1;
+        return glass * (kind === 'shot' ? value('gun_damage') : kind === 'cut' ? value('blade_damage') : 1);
     });
+
+    // A turned round: a new one of hers where it was, back at whoever fired it (or the way it came), in silver.
+    function reflect({ at, elevation, template = round, damage: amount, push = 0, from = null, toward = null, look = null, by }) {
+        const shooter = from && !from.destroyed && damage.alive(from) ? from : null;
+        const angle = shooter ? Math.atan2(shooter.position[1] - at[1], shooter.position[0] - at[0]) : Math.atan2(toward[1], toward[0]);
+        const direction = [Math.cos(angle), Math.sin(angle)], start = [at[0] + direction[0] * 6, at[1] + direction[1] * 6];
+        const back = engine.createEntity({ template, position: start, elevation, rotation: angle, direction, owner_id: her().entity_id,
+            look: { values: { ...(look?.values ?? {}), color: M.color, core: M.core } },
+            data: { damage: amount, push, team: her().get('team') ?? 'player', deflected: by } });
+        emit('deflected', { by, at: [...at], round: back, shooter });
+        return back;
+    }
+    // The Mirrored Glass's shield: a hostile shot that would reach her is turned while it has charge.
+    const glass = { charge: M.glass.shield, spent: false, since: Infinity, flash: -Infinity };
+    const stopGuard = damage.guard(({ target, kind, from, at, amount, direction }) => {
+        if (target !== her() || kind !== 'shot' || !mirrored() || driving() || glass.spent || !from || from === her()) return false;
+        glass.charge -= amount; glass.since = 0; glass.flash = clock;
+        if (glass.charge <= 0) { glass.charge = 0; glass.spent = true; notify('MIRRORED GLASS — RECHARGING'); }
+        reflect({ at, elevation: (her().world_elevation ?? 0) + 30, damage: amount, from, toward: direction ? [-direction[0], -direction[1]] : [1, 0], by: 'glass' });
+        return true;
+    });
+    // The Mirror Blade: a hostile round that her cut meets, ahead of her within her blade's reach, is turned.
+    function deflectWithBlade() {
+        const swing = worn().some(b => b.mirror_blade) ? cut() : null;
+        if (!swing) return;
+        const [x, y] = her().position, team = her().get('team') ?? 'player', reach = swing.reach + 16 + M.blade.pad;
+        for (const p of physics.elements.getEntities({ kind: 'projectile' })) {
+            if (p.destroyed || !(p.get('damage') > 0) || p.get('team') === team || p.get('deflected')) continue;
+            const dx = p.position[0] - x, dy = p.position[1] - y, d = Math.hypot(dx, dy);
+            if (d > reach) continue;
+            let off = Math.abs(Math.atan2(dy, dx) - swing.facing) % (Math.PI * 2); if (off > Math.PI) off = Math.PI * 2 - off;
+            const v = p.linear_velocity ?? [0, 0];
+            if (off > swing.arc / 2 + .3 || v[0] * -dx + v[1] * -dy <= 0) continue;   // (ahead of her, in the cut's arc, coming at her)
+            const owner = p.motor?.config?.owner_id ?? null, from = owner !== null ? physics.elements.fetchEntity(owner) : null;
+            const speed = Math.hypot(v[0], v[1]) || 1;
+            reflect({ at: p.position, elevation: p.world_elevation ?? 0, template: p.template_id ?? round, damage: p.get('damage'), push: p.get('push') ?? 0, from,
+                toward: [-v[0] / speed, -v[1] / speed], look: p.get('look'), by: 'blade' });
+            p.destroy();
+        }
+    }
+    let ring = null;
+    function drawRing() {
+        const k = 1 - (clock - glass.flash) / M.ring.seconds;
+        if (k <= 0) { if (ring) { ring.set('components', readComponents([])); ring = null; } return; }
+        ring ??= engine.createEntity({ template: 'engine:decoration', position: her().position, elevation: (her().world_elevation ?? 0) + 18, render_shape: { shape_type: 'circle', radius: 40 }, look: { layer: 6 } });
+        physics.updateBody(ring, { position: her().position, rotation: 0 });
+        const r = 21 + (1 - k) * 6;
+        ring.set('components', readComponents([{ name: 'mirror_ring', layers: [{ layer: 0, solid: false, steps: [
+            { shape: 'ellipse', x: 0, y: 0, radius_x: r, radius_y: r, stroke: `rgba(${M.ring.color}, ${(.3 * k).toFixed(2)})`, line_width: 5 },
+            { shape: 'ellipse', x: 0, y: 0, radius_x: r, radius_y: r, stroke: `rgba(${M.ring.color}, ${(.7 * k).toFixed(2)})`, line_width: 2 }] }] }]));
+    }
     // her punches, while a strike of hers lands: Vampiric Fists drink
     let landing = null;
     const stopHits = damage.on('hit', ({ from, target, kind, amount, killed }) => {
@@ -130,11 +205,22 @@ export function gear({ engine, player, aim = () => null }) {
         stuck.clear();
         if (beam && !beam.destroyed) beam.destroy();
         beam = null; drawn = false;
+        if (ring && !ring.destroyed) ring.destroy();
+        ring = null; glass.flash = -Infinity;
     };
 
     engine.registerSystem('gear', {
+        // (before the rounds move: one her cut meets this step is turned before it reaches her)
+        beforePhysics() { deflectWithBlade(); },
         afterPhysics(context, seconds) {
             clock += seconds;
+            // the glass's shield refills: once spent, or `delay` s after it last turned a shot
+            glass.since += seconds;
+            if (mirrored() && (glass.spent || glass.since >= M.glass.delay) && glass.charge < M.glass.shield) {
+                glass.charge = Math.min(M.glass.shield, glass.charge + M.glass.shield / M.glass.recharge * seconds);
+                if (glass.spent && glass.charge >= M.glass.shield) { glass.spent = false; notify('MIRRORED GLASS — RESTORED'); }
+            }
+            drawRing();
             const line = laserLine();
             if (line) drawLaser(line);
             else if (drawn) { beam.set('components', readComponents([])); drawn = false; }
@@ -153,6 +239,10 @@ export function gear({ engine, player, aim = () => null }) {
         laser: laserLine,
         /** The orbs stuck now: `[{target, count}]`. */
         orbs: () => [...stuck.values()].map(s => ({ target: s.target, count: Math.min(s.offsets.length, damage.woundsOf(s.target).find(w => w.kind === 'burn')?.stacks ?? 0) })),
-        stop() { stopAdjust(); stopHits(); stopRounds?.(); clearAll(); }
+        /** The Mirrored Glass's shield: `{charge, most, spent}`. */
+        shield: () => ({ charge: glass.charge, most: M.glass.shield, spent: glass.spent }),
+        /** Hears `deflected` (`{by: 'blade' | 'glass', at, round, shooter}`). Returns the call that stops listening. */
+        on(event, fn) { if (!listeners.has(event)) listeners.set(event, new Set()); listeners.get(event).add(fn); return () => listeners.get(event).delete(fn); },
+        stop() { stopAdjust(); stopHits(); stopGuard(); stopRounds?.(); clearAll(); }
     };
 }
