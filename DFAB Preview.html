@@ -2706,6 +2706,8 @@ const SENSE_CLEAR = 2;   // steps a clear sweep of the road ahead stands for
 const GRAZE = 0.3;     // how far ahead (the cosine off its heading) a body must lie to hold a car up
 class pathMotor {
     #seen = null;
+    /** The body standing in its way at a stop (its id), or null: what the traffic controller reads to tell a car that is pinned from one that waits. */
+    held_by = null;
     constructor(body) { this.body = body; this.path = null; this.index = 1; this.options = {}; }
     followPath(path, options = {}) {
         const points = path.points ?? path;
@@ -2751,6 +2753,9 @@ class pathMotor {
     }
     _controls(motor) {
         if (!this.path) return null;
+        // Backing off something it is pinned against (the traffic controller says when, and for how far): straight back, slowly.
+        const back = bodyRecord(this.body).world.traffic._backing(this.body);
+        if (back) { this.held_by = null; this.#seen = null; return { steer: 0, throttle: motor.getSpeed() > -back ? -1 : 0, brake: motor.getSpeed() < -back * 1.2 ? 1 : 0 }; }
         const r = bodyRecord(this.body), cfg = motor.config, point = this.path[this.index], delta = sub(point, r.position), d = length(delta);
         // A point is reached within the arrival distance, or once the car is past it along the path's segment into
         // it: a car that misses a point by a hair drives on rather than circling back for it.
@@ -2774,6 +2779,7 @@ class pathMotor {
         // the obstacle, square to its heading or behind it) is passed, not waited for.
         const ahead = !clearance.clear && dot(clearance.hit?.normal ?? facing, facing) > GRAZE;
         const safe = !ahead ? max : Math.sqrt(2 * braking * Math.max(0, clearance.distance - (this.options.following_distance ?? 4)));
+        this.held_by = ahead && safe < 1 ? clearance.hit?.body_id ?? null : null;
         const end = this.index === this.path.length - 1 ? Math.sqrt(2 * braking * Math.max(0, length(target) - 2)) : max;
         const desired = Math.min(r.world.traffic.getSpeedCap(this.body), max * Math.max(0.15, 1 - Math.abs(error) / Math.PI), safe, end, this.#cornering(r.position, max, braking, stop + cfg.wheel_base * 2));
         // Hold the brake at a stop until the route permits acceleration again.
@@ -4104,6 +4110,17 @@ const WALKWAY_MOVING = 10;
 const GIVE_WAY_LEAD = 3;
 /** Slower than this (units a second), one coming the other way is waiting at its line, and is not given way to. */
 const GIVE_WAY_MOVING = 20;
+/**
+ * A driver whose way is open but who has stood pinned against another vehicle for `after` seconds backs straight off it
+ * by `reach` of its wheel base at `speed`, then tries its way again (classic's own: 1.5 s, then 0.75 s in reverse). It
+ * keeps `room` to whatever is behind it, and stays put with less than `least` to back into. Once back it stands `yields`
+ * seconds, so the other goes first (both rolling on at once only meet again). Each further try in one hold-up backs
+ * `further` of its wheel base more, up to `far` of it, and one that has since driven `clear` on starts afresh. Slower
+ * than `still` it is standing.
+ */
+const BACK_OFF = Object.freeze({ after: 1.5, reach: .6, further: .4, far: 1.8, speed: 70, seconds: 5, yields: 2.5, room: 12, least: 15, clear: 250, still: 8 });
+/** Headings closer than this (the cosine between them): the one ahead goes the same way, so it is a queue, and waited in. */
+const SAME_WAY = .9;
 const fronts = new WeakMap();
 /** How far a body's shape reaches ahead of its centre (along its heading): where its nose is. */
 const frontOf = shape => { let f = fronts.get(shape); if (f === undefined) fronts.set(shape, f = Math.max(0, shapeBounds(shape, [0, 0]).right)); return f; };
@@ -4291,7 +4308,36 @@ class trafficController {
     getSpeedCap(body) { return this.#drivers.get(this.world._record(referenceBody(body)).id)?.speed_cap ?? Infinity; }
     getState(vehicle) {
         const d = this.#drivers.get(this.world._record(referenceBody(vehicle)).id);
-        return d ? { ...clone(d.config), progress: d.progress, speed_cap: d.speed_cap, finished: d.finished, suspended: !!d.suspended, body_id: d.body.body_id } : null;
+        return d ? { ...clone(d.config), progress: d.progress, speed_cap: d.speed_cap, finished: d.finished, suspended: !!d.suspended, backing: !!d.backing, body_id: d.body.body_id } : null;
+    }
+    /** The speed `body` is backing off at, or 0 (its path motor asks). */
+    _backing(body) { return this.#drivers.get(body.body_id)?.backing ? BACK_OFF.speed : 0; }
+    /** How far `r` can back straight up before it meets anything, up to `reach` (what it is pinned against, before it, aside). */
+    #roomBehind(r, reach, ignore = []) {
+        const to = add(r.position, scale([Math.cos(r.rotation), Math.sin(r.rotation)], -reach));
+        return this.world.getPathClearance({ body: r.handle, from: r.position, to, from_rotation: r.rotation, ignore_body: [r.handle, ...ignore], include_ghosts: false }).distance;
+    }
+    /** Backs a driver off a vehicle it is pinned against, a stretch at a time, so both can try their way again (BACK_OFF). */
+    #backOff(d, r, seconds) {
+        if (d.backing) {
+            const b = d.backing; b.seconds -= seconds;
+            const left = b.reach - length(sub(r.position, b.from)), blocker = this.world.fetchBody(b.body_id);
+            if (left <= 0 || b.seconds <= 0 || this.#roomBehind(r, BACK_OFF.room, blocker ? [blocker] : []) < BACK_OFF.room - 1) { d.backing = null; d.yields = BACK_OFF.yields; }
+            return;
+        }
+        if (d.yields > 0) { d.yields -= seconds; d.speed_cap = 0; d.pinned = 0; return; }
+        if (d.tries && d.progress - d.tried_at > BACK_OFF.clear) d.tries = 0;
+        const held = r.motor.path_controller.held_by;
+        if (held === null || d.speed_cap < BACK_OFF.still || Math.abs(r.motor.getSpeed()) > BACK_OFF.still) { d.pinned = 0; return; }
+        const blocker = this.world.fetchBody(held), other = blocker && this.world._record(blocker);
+        // Only another vehicle across its way, and not while that one backs off itself: one of a pair moves at a time.
+        if (!(other?.motor instanceof vehicleMotor) || Math.cos(other.rotation - r.rotation) > SAME_WAY || this.#drivers.get(held)?.backing) { d.pinned = 0; return; }
+        d.pinned = (d.pinned ?? 0) + seconds;
+        if (d.pinned < BACK_OFF.after) return;
+        const reach = r.motor.config.wheel_base * Math.min(BACK_OFF.far, BACK_OFF.reach + BACK_OFF.further * (d.tries ?? 0)), room = this.#roomBehind(r, reach + BACK_OFF.room, [blocker]) - BACK_OFF.room;
+        if (room < BACK_OFF.least) { d.pinned -= .5; return; }   // (someone behind it: looked at again in half a second)
+        d.backing = { from: [...r.position], reach: Math.min(reach, room), seconds: BACK_OFF.seconds, body_id: held };
+        d.pinned = 0; d.tries = (d.tries ?? 0) + 1; d.tried_at = d.progress;
     }
     /** Must a car wait: another car on a turn in `box`, or one coming along an `oncoming` lane that will be at its line within `GIVE_WAY_LEAD` seconds? */
     #giveWay({ box, oncoming }, id) {
@@ -4334,7 +4380,7 @@ class trafficController {
     }
     /** Lane positions of the drivers on lane routes, nearest the lane's start first: `[{body_id, along, speed}]`. */
     getLaneOccupancy(lane_id) { return (this.#occupancy.get(lane_id) ?? []).map(o => ({ body_id: o.id, along: o.along, speed: o.speed })); }
-    _update() {
+    _update(seconds = this.world.config.fixed_step) {
         this.#fileOnLanes();
         // Stable order makes an unreserved crossing deterministic. No pairwise driver scan.
         for (const [id, d] of this.#drivers) {
@@ -4431,6 +4477,7 @@ class trafficController {
                 const distance = Math.max(0, speed * contact.seconds - d.config.following_distance);
                 d.speed_cap = Math.min(d.speed_cap, Math.sqrt(2 * braking * distance));
             }
+            if (motor.path_controller.path) this.#backOff(d, r, seconds);
             if (!motor.path_controller.path) {
                 if (route.config.loop) {
                     // A loop must be authored closed; teleporting between endpoints is never implied.
@@ -6889,8 +6936,8 @@ class physicsSystem {
                 r.previous_elevation=r.elevation;
             }
             this.#attachments._capturePrevious(step_seconds); this.rigs._capturePrevious();
-            if (this.#profiler?.recording) this.#profiler.measure('physics.traffic', () => this.traffic._update());
-            else this.traffic._update();
+            if (this.#profiler?.recording) this.#profiler.measure('physics.traffic', () => this.traffic._update(step_seconds));
+            else this.traffic._update(step_seconds);
             if (profiler) profiler.measure('physics.cloth_forces', () => this.#particles._beforeStep(step_seconds));
             else this.#particles._beforeStep(step_seconds);
             for (const r of moving) {
@@ -21700,6 +21747,10 @@ const KEEP = Object.freeze({ angle: 0, pace: 1 });
 const ASIDE = .5;     // the longest one standing in the way of someone coming off a crossing steps aside for (seconds), just far enough to be out of the way, and how long it then stands there once nobody more comes by
 const WANTED = 400;
 const CELL = 512;    // the grid (map units) the ways in to lights are kept in, to find the lights a car waits at   // how far before its light a car keeps that green on
+const NEXT_TRIP = 500;                 // how far before the end of its way a car looks for its next trip, so it drives on without stopping
+const TRY_AGAIN = 1;                   // seconds between a car's looks for a way on when it found none
+const FROZEN = 15;                     // seconds a car stands with its way open before it is taken away, out of sight only
+const UNSEEN = 200;                    // how far outside the view a car must be to be taken away (more than its length)
 const GIVE_WAY = 2;                    // seconds a car waits on a green for people on a crossing before nobody more starts across
 const LANDING = 60;                    // how far past a crossing's far end one coming off it still walks on through those standing
 const AVOID_FOR = 30;                  // seconds one who turned back from a crossing plans no trip over it
@@ -21728,9 +21779,9 @@ const halfWidth = shape => {
  * bottom]})` runs a step; `dispose()` takes every agent away and clears the lanes and lights.
  */
 class agentSystem {
-    #physics; #net; #spares = []; #lanes = new Map(); #crossing = new Map(); #signals = new Map(); #light = new Map(); #junctions; #junction = new Map(); #spawn; #remove; #placeLook;
+    #physics; #net; #view = null; #ends = new Set(); #exits = new Map(); #spares = []; #lanes = new Map(); #crossing = new Map(); #signals = new Map(); #light = new Map(); #junctions; #junction = new Map(); #spawn; #remove; #placeLook;
     #kerbReach = 0; #carOn = new Map(); #flash = new Map(); #givesWay = new Map(); #want_cars = new Set(); #ways = new Map(); #want_on = new Set(); #want_at = new Set(); #looks_in = 0; #looking = new Set();
-    #walkway = new Map(); #line = new Map(); #boxes = []; #near = []; #hits = []; #outlines = new WeakMap(); #walker = new WeakMap(); #pool = new Map(); #agents = []; #time = 0; #serial = 0; #rand; #stats = { made: 0, reused: 0, gone: 0, released: 0, trips: 0, diversions: 0, no_route: 0, ms: 0, refill_ms: 0 };
+    #walkway = new Map(); #line = new Map(); #boxes = []; #near = []; #hits = []; #outlines = new WeakMap(); #walker = new WeakMap(); #pool = new Map(); #agents = []; #time = 0; #serial = 0; #rand; #stats = { made: 0, reused: 0, gone: 0, released: 0, trips: 0, diversions: 0, no_route: 0, cleared: 0, ms: 0, refill_ms: 0 };
     constructor(physics, { network, profiles = {}, spawn, remove = null, place = null, ...settings } = {}) {
         if (!physics?.navigation?.roads || !physics.traffic) throw new TypeError('agentSystem needs a physicsSystem with navigation and traffic');
         if (!network?.lanes) throw new TypeError('agentSystem needs a street network (streetNetwork)');
@@ -21765,6 +21816,10 @@ class agentSystem {
             const a = nodes.get(l.from), b = nodes.get(l.to), points = [a, ...l.points, b];
             for (const p of l.profiles) { if (!this.#pool.has(p)) this.#pool.set(p, []); this.#pool.get(p).push({ lane: l, points }); }
         }
+        // The car lanes that only lead out of the network (a road off the map's edge, a dead end): a car on one drives to its end.
+        const cars = network.lanes.filter(l => l.profiles.includes('car'));
+        for (const l of cars) { if (!this.#exits.has(l.from)) this.#exits.set(l.from, []); this.#exits.get(l.from).push(l); }
+        for (let found = true; found;) { found = false; for (const l of cars) if (!this.#ends.has(l.lane_id) && !(this.#exits.get(l.to) ?? []).some(n => !this.#ends.has(n.lane_id))) { this.#ends.add(l.lane_id); found = true; } }
         // The lights: each junction's phases in turn (a green for each way in), each followed by the all-red clear;
         // junctions start at their own point of the round. Those on foot cross with the greens their crossing walks
         // with (`walks_with`: no car goes straight over it, and those turning across it give way), and the greens that
@@ -21983,7 +22038,7 @@ class agentSystem {
         }
     }
     updateState(seconds, { focus, view = null, refill = true } = {}) {
-        const t0 = performance.now();
+        const t0 = performance.now(); this.#view = view;
         this.#time += seconds; this.#carOn.clear(); this.#lights(seconds, focus);
         for (const [id, w] of this.#givesWay) if (w.seen < this.#time - seconds - 1e-9) this.#givesWay.delete(id);   // (no car waited on it last step)
         if (focus && !(this.#looks_in-- > 0)) { this.#looks_in = LOOKS_EVERY - 1; this.#placeLooks(focus); }
@@ -21993,11 +22048,11 @@ class agentSystem {
             const profiler = this.#physics.profiler;
             if (profiler?.recording) {
                 for (const a of this.#agents) {
-                    if (a.car) profiler.measure('agents.drive', () => this.#drive(a));
+                    if (a.car) profiler.measure('agents.drive', () => this.#drive(a, seconds, focus));
                     else profiler.measure('agents.walk', () => this.#walk(a, seconds));
                 }
             } else {
-                for (const a of this.#agents) a.car ? this.#drive(a) : this.#walk(a, seconds);
+                for (const a of this.#agents) a.car ? this.#drive(a, seconds, focus) : this.#walk(a, seconds);
             }
             if (refill) this.#refill(focus, view);
         }
@@ -22116,11 +22171,14 @@ class agentSystem {
         const avoid = !a.car && a.avoid && this.#time < a.avoid.until ? a.avoid.lane_id : null;
         let fallback = null;
         for (let tries = 0, searches = 0; tries < 60 && searches < (avoid ? 5 : 3); tries++) {
-            const { points } = pool[Math.floor(this.#rand() * pool.length)];
+            const { lane, points } = pool[Math.floor(this.#rand() * pool.length)];
             // A walker may finish a trip part way along a block. Keep endpoints as candidates
             // too, so short pavements can still satisfy the minimum trip distance.
             let q = points[Math.floor(this.#rand() * points.length)];
-            if (!a.car && tries < 40) {
+            // A car's ends part way along a block too, clear of the lights, with its next way to plan before it meets them; on
+            // a road that only leads out it goes all the way.
+            if (a.car && this.#ends.has(lane.lane_id)) q = points.at(-1);
+            else if (a.car || tries < 40) {
                 const k = Math.floor(this.#rand() * (points.length - 1)), u = .1 + .8 * this.#rand();
                 q = points[k].map((v, i) => v + (points[k + 1][i] - v) * u);
             }
@@ -22133,7 +22191,16 @@ class agentSystem {
             return route;
         }
         if (strict) return null;
-        return fallback;
+        return fallback ?? (a.car ? this.#wayOn(from) : null);
+    }
+    // A car's way on when no trip was found: wherever the roads lead from here, or out to the end of a road that only leads out.
+    #wayOn(from) {
+        const roads = this.#physics.navigation.roads, at = roads.snapToLane(from, { profile: 'car', near_range: 80 }); if (!at) return null;
+        const cruise = this.#ends.has(at.lane.lane_id) ? null : roads.cruiseRoute(at, { random: this.#rand }); if (cruise) return cruise;
+        let lane = this.#lanes.get(at.lane.lane_id);
+        for (let k = 0, next; k < 24 && (next = this.#exits.get(lane.to))?.length; k++) lane = next[Math.floor(this.#rand() * next.length)];
+        const route = roads.findRoute({ from, to: lane.to, profile: 'car', near_range: 80 });
+        return route?.length > 1 ? route : null;
     }
     // ---- cars: the trip is a traffic route along the lanes, its stops the lights and crosswalks it meets ----
     /** Free-flow travel at posted limits and the vehicle cap, plus expected waits at signals. */
@@ -22188,10 +22255,12 @@ class agentSystem {
             start += span.to - span.from;
         });
         for (const stop of stops) if (stop.walkway_id) { const crosses = this.#crosses(points, along, stop, a); if (crosses) stop.crosses = crosses; }
-        if (a.route_id) traffic.releaseRoute(a.route_id);
+        const last = a.route_id;   // (let go once it drives the new one)
         a.route_id = traffic.registerRoute(`agents:${a.id}:${this.#stats.trips}`, { points, stops, speed_limit: a.speed, lanes: route.spans.map(span => { const limit = this.#lanes.get(base(span.lane_id))?.speed_limit; return limit > 0 ? { ...span, speed_limit: limit } : span; }) });
         a.turns = routeTurns(points, this.settings.indicate); a.stops = stops;
         traffic.addVehicle(a.entity, { route_id: a.route_id, following_distance: a.profile.gap });
+        if (last) traffic.releaseRoute(last);
+        a.to_go = { last_from: total - (route.spans.at(-1).to - route.spans.at(-1).from), total, out: this.#ends.has(base(route.spans.at(-1).lane_id)) };
         a.state = 'driving'; return true;
     }
     /**
@@ -22217,14 +22286,27 @@ class agentSystem {
         const room = halfWidth(a.entity.collision_shape) + STRETCH_ROOM; lo -= room; hi += room;
         return [[at[0] + ux * lo, at[1] + uy * lo], [at[0] + ux * hi, at[1] + uy * hi]];
     }
-    #drive(a) {
+    #drive(a, seconds, focus) {
         const state = this.#physics.traffic.getState(a.entity);
         // Its turn signals: on from a little before each turn on its way to the turn's end.
         const turn = state && !state.finished ? a.turns?.find(t => state.progress >= t.from && state.progress <= t.to) : null;
         for (const side of ['left', 'right']) { const on = turn?.side === side, key = `turning_${side}`; if (!!a.entity.get?.(key) !== on) a.entity.set?.(key, on); }
-        if (state && !state.finished) { this.#waitsOn(a, state); return; }
-        // At the trip's end: on to another, or away.
-        if (!this.#trip(a, a.focus)) this.#take(a);
+        const out_of_sight = !this.#view || !inside(a.entity.position, this.#view, UNSEEN);
+        if (state && !state.finished) {
+            this.#waitsOn(a, state);
+            // Its next trip, on the last stretch of this one (a road that only leads out has none).
+            const { last_from, total, out } = a.to_go;
+            if (!out && state.progress >= last_from && total - state.progress < NEXT_TRIP && this.#time >= (a.look_at ?? 0)) { a.look_at = this.#time + TRY_AGAIN; this.#trip(a, focus); return; }
+            // Its way open and yet standing, for long: a knot backing off did not undo. It goes, where nobody sees it.
+            const speed = Math.abs(a.entity.motor?.getSpeed?.() ?? 0);
+            a.frozen = speed < WAITING && state.speed_cap > WAITING ? (a.frozen ?? 0) + seconds : speed > WAITING * 6 ? 0 : a.frozen ?? 0;
+            if (a.frozen > FROZEN && out_of_sight) { this.#stats.cleared++; this.#take(a); }
+            return;
+        }
+        // At its way's end: on to another, or away. It never goes while it can be seen: it stands and looks again.
+        a.state = 'waiting';
+        if (this.#time >= (a.look_at ?? 0)) { a.look_at = this.#time + TRY_AGAIN; if (this.#trip(a, focus)) return; }
+        if (out_of_sight) this.#take(a);
     }
     /**
      * A car waiting at its line on a green while people in its way are on a crossing it has to cross before it is out of the

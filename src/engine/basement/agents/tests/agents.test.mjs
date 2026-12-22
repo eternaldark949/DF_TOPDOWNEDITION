@@ -340,3 +340,31 @@ test('a car waits at a crosswalk only for the stretch of it its lane runs over',
     assert.ok(seen > 0, 'the cars have crosswalks on their way');
     agents.dispose();
 });
+
+test('a car is never taken away while it can be seen: with no trip to make it drives on, out of town if that is where its road goes', () => {
+    // The town's outer roads lead off its edge: a car that turns onto one has nowhere else to go.
+    const { physics, agents } = world({ cars: { network: 'car', count: 14, speed: 160 } }, { far: 1100, seed: 5 });
+    const focus = [2800, 1200], view = [2300, 900, 3300, 1500], seen = new Map(); let left = 0;
+    agents.populate({ focus });
+    for (let t = 0; t < 150; t += 1 / 30) {
+        agents.updateState(1 / 30, { focus, view }); physics.updateState(1 / 30);
+        const now = new Set(agents.agents.map(a => a.entity));
+        // (gone, or moved elsewhere to be the next one made: the same to whoever watches)
+        for (const [e, p] of seen) if (!now.has(e) || Math.hypot(e.position[0] - p[0], e.position[1] - p[1]) > 60) {
+            left++; seen.delete(e); assert.ok(p[0] < view[0] || p[0] > view[2] || p[1] < view[1] || p[1] > view[3], `one went in view at ${p.map(Math.round)}`);
+        }
+        for (const e of now) seen.set(e, [...e.position]);
+    }
+    assert.ok(left > 0, 'some did leave, out of sight');
+    agents.dispose();
+});
+
+test('a car looks for its next trip before this one ends, and lets the old route go', () => {
+    const { physics, agents } = world({ cars: { network: 'car', count: 4, speed: 160 } }, { trip: [400, 1200] });
+    let ended = 0; physics.on('trafficRouteCompleted', () => ended++);
+    agents.populate({ focus: [1600, 1600] });
+    for (let t = 0; t < 60; t += 1 / 30) { agents.updateState(1 / 30, { focus: [1600, 1600], view: [0, 0, 3200, 3200] }); physics.updateState(1 / 30); }
+    assert.ok(agents.getStatistics().trips > 8, 'trip after trip'); assert.ok(ended < agents.getStatistics().trips / 2, `few came to a stop at a trip's end (${ended} of ${agents.getStatistics().trips})`);
+    assert.ok(physics.traffic._saveState().routes.length <= agents.getStatistics().agents, 'no routes left behind');
+    agents.dispose();
+});
