@@ -938,6 +938,9 @@ test('blood glows white in night vision: a pool on the street reads dark by nigh
         // a night, and a pool of red blood on the street a little way from her
         const spots = await page.evaluate(() => {
             preview.time.setTime({ hour: 23, minute: 0, second: 0 });
+            // (a clear night with no film grain: the city starts in rain, whose streaks and the grain's noise cross the pool
+            // and the street at random and can hide how red a pool this dark reads)
+            preview.weather.set('clear', 'normal'); preview.ui.setGrain(null);
             // (someone takes a hit beside her and is gone: its blood stays on the street, as the marks lay it)
             const her = previewPlayer.entity, at = [her.position[0] + 70, her.position[1]];
             const marked = new Set(preview.basement.elements.getEntities().filter(e => e.get('components')?.[0]?.name === 'mark'));
@@ -965,6 +968,7 @@ test('blood glows white in night vision: a pool on the street reads dark by nigh
                 return { bright: Math.round(Math.max(...pool.map(lum))), red: Math.max(...pool.map(([r, gr]) => r - gr)), street: Math.round(street.map(lum).reduce((a, b) => a + b, 0) / street.length), street_red: Math.max(...street.map(([r, gr]) => r - gr)) };
             }, { shot, at });
         };
+        await page.waitForTimeout(6500);   // (the rain fades out over the weather's 6 s)
         const off = await read();
         await page.evaluate(() => previewSights.nv.toggle(true));
         const on = await read();
