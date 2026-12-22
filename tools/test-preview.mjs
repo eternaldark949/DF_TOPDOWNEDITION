@@ -998,9 +998,10 @@ test("the action button offers classic's Execute at an unaware back, and a press
             const her = previewPlayer.entity, [x, y] = her.position;
             her.set('sneaking', true);
             const foe = previewEnemies.forces.spawn('enemies:ganger', [x + 36, y], { rotation: 0 });
-            await new Promise(done => setTimeout(done, 300));
-            const button = document.querySelector('[data-ui="hud"] [data-ui-item="touch_use"]');
-            return { id: foe.id, kind: preview.ui.getValue('interaction.kind'), caption: preview.ui.getValue('interaction.caption'), execute: !!button?.classList.contains('action-execute') };
+            // (its look is drawn the frame after its value changes, and a slow machine's frames are long: watched for, not timed)
+            const seen = () => { const button = document.querySelector('[data-ui="hud"] [data-ui-item="touch_use"]'); return { id: foe.id, kind: preview.ui.getValue('interaction.kind'), caption: preview.ui.getValue('interaction.caption'), execute: !!button?.classList.contains('action-execute') }; };
+            for (const until = performance.now() + 5000; performance.now() < until && !(seen().kind === 'execute' && seen().execute);) await new Promise(requestAnimationFrame);
+            return seen();
         });
         assert.equal(offered.kind, 'execute', `the button offers Execute (${JSON.stringify(offered)})`);
         assert.ok(offered.execute && /^Execute/.test(offered.caption), JSON.stringify(offered));
