@@ -951,6 +951,31 @@ test("enemies wear classic's looks: a ganger in pink over maroon, a hooded hunte
     } finally { await browser.close(); }
 });
 
+test("the action button offers classic's Execute at an unaware back, and a press takes them", { skip: !chromium, timeout: 120000 }, async () => {
+    const browser = await chromium.launch(), errors = [];
+    try {
+        const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+        page.on('pageerror', e => errors.push(e.message));
+        await page.route('http://localhost/execute?nomenu', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.goto('http://localhost/execute?nomenu#sdc');
+        await page.waitForFunction(() => window.preview?.running && preview.active_level?.level_id === 'sdc', null, { timeout: 60000 });
+        // a ganger facing away from her, an arm's length ahead of her, as she sneaks up
+        const offered = await page.evaluate(async () => {
+            const her = previewPlayer.entity, [x, y] = her.position;
+            her.set('sneaking', true);
+            const foe = previewEnemies.forces.spawn('enemies:ganger', [x + 36, y], { rotation: 0 });
+            await new Promise(done => setTimeout(done, 300));
+            const button = document.querySelector('[data-ui="hud"] [data-ui-item="touch_use"]');
+            return { id: foe.id, kind: preview.ui.getValue('interaction.kind'), caption: preview.ui.getValue('interaction.caption'), execute: !!button?.classList.contains('action-execute') };
+        });
+        assert.equal(offered.kind, 'execute', `the button offers Execute (${JSON.stringify(offered)})`);
+        assert.ok(offered.execute && /^Execute/.test(offered.caption), JSON.stringify(offered));
+        await page.keyboard.press('e');
+        await page.waitForFunction(() => previewEnemies.forces.list().every(e => e.brain.state === 'dead' || !preview.damage.alive(e.entity)), null, { timeout: 5000 });
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
+
 test('blood glows white in night vision: a pool on the street reads dark by night and near white once night vision is on', { skip: !chromium, timeout: 120000 }, async () => {
     const browser = await chromium.launch(), errors = [];
     try {

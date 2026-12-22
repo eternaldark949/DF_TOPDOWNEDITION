@@ -100,9 +100,12 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
     }
 
     const facingNow = () => { const aim = aimDirection(); return aim.some(Boolean) ? Math.atan2(aim[1], aim[0]) : walker.rotation; };
-    // from behind, quietly, a press takes them (executions.mjs): a strike to the neck, or a blade's draw-cut
-    function tryExecution() {
-        if (!takes || (held && !melee())) return false;
+    // from behind, quietly, a press takes them (executions.mjs): a strike to the neck, or a blade's draw-cut. The
+    // attack key takes them only with no gun in hand (with one it shoots); the action button (classic's Execute
+    // prompt) takes them whatever she holds, a gun's strike to the neck made with it in hand
+    const executable = (any = false) => takes && (any || !held || melee()) ? takes.target({ blade: !!bladeClip() }) : null;
+    function tryExecution(any = false) {
+        if (!executable(any)) return false;
         const blade = bladeClip(), target = takes.target({ blade: !!blade });
         if (!target || !takes.execute(target, { blade: !!blade })) return false;
         attack = blade ? blade + '_right' : 'unarmed_cross';
@@ -227,6 +230,10 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
         releaseShot(direction) { released = direction; },
         /** The game's knuckles and executions to fight with (knuckles.mjs, executions.mjs). */
         fight(with_fists, with_takes) { fists = with_fists; takes = with_takes; },
+        /** Whoever the action button could take right now (classic's Execute prompt), and whether a blade's draw-cut would: `{target, blade}` or null. */
+        executable() { const target = executable(true); return target ? { target, blade: !!bladeClip() } : null; },
+        /** Takes them from behind (the action button's Execute): true when it began. */
+        execute() { return tryExecution(true); },
         /** The game's quick draw (quick-draw.mjs) on this weapon: its draw, shot and holster are these hands'. */
         quickDrawWith(make) {
             quick = make({ draw: angle => { physics.updateBody(walker, { rotation: angle }); hands.draw(); },

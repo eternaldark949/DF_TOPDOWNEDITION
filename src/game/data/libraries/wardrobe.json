@@ -4150,6 +4150,18 @@
     "bangles": "#e8c27a"
    }
   },
+  "ember_eyes": {
+   "kind": "garment", "slot": "eyes",
+   "components": [
+    {"name": "eyes", "joint": "head", "layers": [{"layer": 0, "height": "13 cm", "thickness": "2 cm", "steps": [
+          {"shape": "ellipse", "x": 5, "y": -2.6, "radius_x": 2.6, "radius_y": 2.6, "fill": "rgba(255,90,40,0.22)"},
+          {"shape": "ellipse", "x": 5, "y": -2.6, "radius_x": 1.1, "radius_y": 1.1, "fill": "$eyes", "emits": {"strength": 0.5, "reach": 8, "color": "#ff5a28"}},
+          {"shape": "ellipse", "x": 5, "y": 2.6, "radius_x": 2.6, "radius_y": 2.6, "fill": "rgba(255,90,40,0.22)"},
+          {"shape": "ellipse", "x": 5, "y": 2.6, "radius_x": 1.1, "radius_y": 1.1, "fill": "$eyes", "emits": {"strength": 0.5, "reach": 8, "color": "#ff5a28"}}
+        ]}]}
+   ],
+   "values": {"eyes": "#ffb070"}
+  },
   "demon_horns": {
    "kind": "garment", "slot": "horns",
    "components": [

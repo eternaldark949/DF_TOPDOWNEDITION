@@ -669,6 +669,9 @@ export async function bootPreview({ libraries, hud }) {
     function updateAction() {
         if (busy || story.holdsControls || downFor !== null) return showAction();
         if (drive.driving) return showAction('alight', 'Exit vehicle');
+        // classic's Execute prompt: an unaware back in reach comes before anything else to use
+        const take = weapons.executable();
+        if (take) return showAction('execute', take.blade ? 'Execute Blade' : 'Execute Quietly');
         if (travel.exit?.available) {
             const { label, target } = travel.exit;
             return showAction(/^(leave|exit|return)\b/i.test(label) ? 'leave' : 'enter', label || 'Go to ' + target);
@@ -746,7 +749,8 @@ export async function bootPreview({ libraries, hud }) {
             person.updateState();
             if (controls.justActivated('interact') && !busy) {
                 const station = cabinets.nearby();
-                if (travel.exit?.available) go();
+                if (dock.kind === 'execute' && weapons.execute()) { /* (taken from behind) */ }
+                else if (travel.exit?.available) go();
                 else if (station) cabinets.use(station);
                 else if (!drive.driving && talkTo()) { /* (a conversation) */ }
                 else if (!drive.approach()) loot.search();

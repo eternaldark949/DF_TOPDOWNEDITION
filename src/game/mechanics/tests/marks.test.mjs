@@ -68,6 +68,23 @@ test('hurt under half her health she leaves a trail of her blood as she moves, t
     engine.dispose();
 });
 
+test('a body that stops and falls under a fifth of its health keeps bleeding where it stands: its trail never asks for a drop at no place', async () => {
+    const registry = createEngineRegistry({ libraries: ['combat', 'weapons', 'time'].map(read) });
+    const engine = new gameEngine({ asset_library: registry, time: registry.getResource('time:city_clock'), schedule_frame: null, ui: false });
+    engine.registerLevel('arena', class extends gameLevel {}); await engine.loadLevel('arena'); engine.start();
+    const her = engine.createEntity({ kind: 'character', position: [0, 0], data: { health: 40, max_health: 100, blood: 'red' } });
+    combatMarks({ engine, random: () => .5, bleeder: () => her });
+    // walked 13 units at half health (a drop every 14: none yet), then stands and is hit under a fifth (a drop every 6)
+    for (let i = 0; i < 6; i++) engine.updateState();
+    for (let i = 0; i < 26; i++) { engine.basement.physics.updateBody(her, { position: [her.position[0] + .5, 0] }); engine.updateState(); }
+    for (let i = 0; i < 6; i++) engine.updateState();
+    her.set('health', 15);
+    assert.doesNotThrow(() => { for (let i = 0; i < 120; i++) engine.updateState(); });
+    const drops = engine.basement.elements.getEntities().filter(e => e.get('components')?.[0]?.name === 'mark');
+    assert.ok(drops.length >= 1 && drops.every(d => d.position.every(Number.isFinite)), `drops where she stands (${drops.map(d => d.position)})`);
+    engine.dispose();
+});
+
 test('every hurt humanoid in view drips its own blood, spaced along the way it runs; a body with no rig (a drone) drips nothing', async () => {
     const { readdirSync } = await import('node:fs');
     const { makePerson } = await import('../person.mjs');
