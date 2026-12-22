@@ -89,6 +89,7 @@ test('the apartment hangs every classic window on its full-height walls, with it
     const paintings = panels.filter(q => q.steps);
     assert.equal(paintings.length, 4, 'four paintings, each on one wall');
     assert.ok(paintings.every(q => q.lit === 1 && q.lit_steps?.length > q.steps.length), 'each under its own lamp, lit at night');
+    assert.ok(definition.night.wall_light > 0, 'its lamps light the walls and doors that face them');
     map.destroy();
 });
 

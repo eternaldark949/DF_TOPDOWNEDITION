@@ -202,7 +202,7 @@ export function componentSteps(components,source,{solid_only=false}={}){
  * camera, parts at one height draw farthest from the camera first, and a component set on the entity above
  * its base (a bottle on a tray) draws whole from that base, so a near bottle covers the foot of a far one.
  */
-export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=null,view=null,mirror=null,pictures=false,screen=null,shines=false,covers=null,time=0,weather=null,profiler=null}={}){
+export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=null,view=null,mirror=null,pictures=false,screen=null,shines=false,covers=null,faces=false,time=0,weather=null,profiler=null}={}){
     if(!Number.isFinite(time))throw new TypeError('time is the seconds of play a pulsing layer follows');
     if(view!==null&&!(view instanceof heightView))throw new TypeError('A height view is a heightView or null');
     if(mirror!==null&&!(Number.isFinite(mirror)&&mirror>=0))throw new TypeError('A mirror is how far a reflection falls per unit of height, 0 or more');
@@ -217,7 +217,7 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
     const amounts=weather?coverAmounts(weather.cover):null,laid=amounts&&mirror===null?{amounts,cover:coverResolver(source)}:null,tops=laid?weatherTops(weather.tops,amounts):null;
     // A thing with no bones, no pulse and no live mesh draws the same parts while nothing they are drawn from has
     // changed (where it stands, its look, the view and the screen, the night and the weather): those are kept.
-    const kept=mirror===null&&steady(components,source)?keptParts(entity,components,source,look,pose,view,screen,pictures,shines,covers,amounts,weather?.tops):null;
+    const kept=mirror===null&&steady(components,source)?keptParts(entity,components,source,look,pose,view,screen,pictures,shines,covers===null?null:`${covers}${faces?'f':''}`,amounts,weather?.tops):null;
     if(kept?.parts)return kept.parts;
     for(const {component:c,layer,order} of listLayers(components)){
         if(layer.shown_when&&!shownNow(entity,layer.shown_when))continue;
@@ -268,7 +268,7 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
         const rigid=fills&&look.solid_body===true;
         let sides=[],top=key;
         const low=layer.cover===true&&!(z1>covers);
-        let cover=null,solid=null,whole_solid=null;
+        let cover=null,solid=null,whole_solid=null,lit_faces=null;
         const project=()=>{
             if(view&&layer.sides&&z1>z0){sides=drawSides(steps,place,values,sidesPaint(layer.sides,values,materials),view,z0,z1,{...layer.sides,facade:layer.facade,scale:layer.thickness>0?(z1-z0)/layer.thickness:1,screen,shines,slope:layer.slope??null,solid:rigid?(solid??=bodySolid(steps,values,place,view,z0,z1,fills,entity.entity_id??entity)):fills});if(whole({c}))for(const packet of sides)packet.depth=0;else top=key+z1-z0;}
             // with `covers` (a height), a walled part whose top stands over it gives its silhouette too: where the night comes back over the light on the ground
@@ -276,6 +276,8 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
             if(covers!==null&&view&&layer.sides&&layer.cover!==false&&(z1>covers||low)&&!c.joint&&!lean){
                 const mask=()=>coverOf(steps,place,values,layer.sides.follow??'shapes',view,z0,z1);
                 cover=profiler?profiler.measure('rendering.looks.effects',mask):mask();
+                // with `faces`, the faces the camera sees too, each with the way it faces, so the night can light those a lamp faces
+                if(faces&&cover&&!low)lit_faces=faceQuads(steps,place,values,layer.sides.follow??'shapes',view,z0,z1);
             }
             if(rigid){solid??=bodySolid(steps,values,place,view,z0,z1,fills,entity.entity_id??entity);whole_solid=cover?solid:null;return;}
             solid=view&&!layer.slope?(c.joint
@@ -308,7 +310,7 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
             const art=profiler?profiler.measure('rendering.looks.artwork',()=>stillArt(steps,values,paint,place.rotation,laid&&covered(steps,materials,values)?laid:null))
                 :stillArt(steps,values,materials,place.rotation,laid&&covered(steps,materials,values)?laid:null);
             if(art){const m=placeMatrix(place),matrix=view?compose(tilt??view.plane(view.k(z1)),m):m;
-                return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),cover_solid:whole_solid,solid,packets:[],tops:on_top,picture:{key:art.key,bounds:art.bounds,matrix,build:art.build}};}
+                return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),faces:lit_faces,cover_solid:whole_solid,solid,packets:[],tops:on_top,picture:{key:art.key,bounds:art.bounds,matrix,build:art.build}};}
         }
         // A top drawn as shapes (too big for a picture: a floor, a lawn) is the same art wherever the camera stands, only
         // scaled in the plane of its top: its shapes are kept while it holds still, and only that plane is laid over them.
@@ -318,9 +320,9 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
             const plane=view?view.plane(view.k(z1)):null;
             // with pictures, a big busy one (a block's ground, a roof) is stamped as tiles where the screen shows it, as the classic baked its ground
             const floor=pictures&&plane&&!(shines&&glowing(steps,materials,values))?floorOf(own):null;
-            if(floor)return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),cover_solid:whole_solid,solid,packets:[],tops:on_top,floor:{...floor,matrix:plane,k:view.k(z1)}};
+            if(floor)return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),faces:lit_faces,cover_solid:whole_solid,solid,packets:[],tops:on_top,floor:{...floor,matrix:plane,k:view.k(z1)}};
             const packets=plane?own.map(packet=>({...packet,matrix:compose(plane,packet.matrix)})):own;
-            return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),cover_solid:whole_solid,solid,packets,tops:on_top};
+            return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),faces:lit_faces,cover_solid:whole_solid,solid,packets,tops:on_top};
         }
         if(view)scene.enter({matrix:tilt??view.plane(view.k(z1))});
         else if(mirror!==null)scene.enter({matrix:fallen(below,mirror,z1)});
@@ -329,7 +331,7 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
         else scene.draw(steps,{...place,values,materials});
         if(view||mirror!==null)scene.leave();
         if(layer.pulse)scene.leave();
-        return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),cover_solid:whole_solid,solid,packets:scene.finish(),tops:on_top};
+        return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),faces:lit_faces,cover_solid:whole_solid,solid,packets:scene.finish(),tops:on_top};
     }).filter(Boolean);
     if(kept)kept.keep(drawn);
     return drawn;
@@ -555,6 +557,28 @@ export function componentCovers(entity,source,view,{blend=1,above=24,paint='#fff
     return out;
 }
 // One walled layer's silhouette, leaning: its top and every wall from base to top, as one fill packet (or null).
+/**
+ * The faces of a walled part that the camera sees, for the night to light (drawNight's `wall_light`): each
+ * {quad (its four corners where it is drawn, leaning, wound one way), from and to (its foot along the ground, in the world),
+ * normal (the way it faces, outward), z0, z1}. Mirrored placements keep their faces outward.
+ */
+function faceQuads(steps,{at,rotation,scale},values,follow,view,z0,z1){
+    const [sx,sy]=typeof scale==='number'?[scale,scale]:scale,cr=Math.cos(rotation),sr=Math.sin(rotation),flip=sx*sy<0;
+    const place=([u,v])=>{const px=u*sx,py=v*sy;return [at[0]+px*cr-py*sr,at[1]+px*sr+py*cr];};
+    const k0=view.k(z0),k1=view.k(z1),out=[];
+    for(const loop of sideLoops(steps,values,follow)){
+        const pts=loop.map(place),n=pts.length;
+        for(let i=0;i<n;i++){
+            const a=pts[i],b=pts[(i+1)%n],ex=b[0]-a[0],ey=b[1]-a[1],L=Math.hypot(ex,ey);if(!(L>1e-6))continue;
+            let nx=ey/L,ny=-ex/L;if(flip){nx=-nx;ny=-ny;}
+            if(!view.sees({x1:a[0],y1:a[1],x2:b[0],y2:b[1],nx,ny}))continue;
+            let quad=[view.scaled(a[0],a[1],k0),view.scaled(b[0],b[1],k0),view.scaled(b[0],b[1],k1),view.scaled(a[0],a[1],k1)];
+            if(signedArea(quad)<0)quad=quad.reverse();   // (all wound one way, so faces joined in one path fill as one)
+            out.push({quad,from:a,to:b,normal:[nx,ny],z0,z1});
+        }
+    }
+    return out.length?out:null;
+}
 function coverOf(steps,{at,rotation,scale},values,follow,view,z0,z1,paint='#ffffff'){
     const [sx,sy]=typeof scale==='number'?[scale,scale]:scale,cr=Math.cos(rotation),sr=Math.sin(rotation);
     const place=([u,v])=>{const px=u*sx,py=v*sy;return [at[0]+px*cr-py*sr,at[1]+px*sr+py*cr];};

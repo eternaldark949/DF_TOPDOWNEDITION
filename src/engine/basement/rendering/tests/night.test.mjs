@@ -3,7 +3,7 @@
 // and what stands over the light on the ground (covers) or shines through the dark (shines).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {nightAreas,cameraSystem,renderSystem,recordingRenderer,drawComponents,pulseAt,entityLights,facadeEmitters,entityEmitters,entityBlockers,componentCovers,heightView,createLightLayer,createLightLayerParts} from '../index.mjs';
+import {nightAreas,readNight,cameraSystem,renderSystem,recordingRenderer,drawComponents,pulseAt,entityLights,facadeEmitters,entityEmitters,entityBlockers,componentCovers,heightView,createLightLayer,createLightLayerParts} from '../index.mjs';
 import {physicsSystem} from '../../physics/index.mjs';
 
 const near=(a,b,why='',e=1e-6)=>assert.ok(Math.abs(a-b)<e,`${why} ${a} != ${b}`);
@@ -124,6 +124,42 @@ test('only lights above a cover relight its silhouette',()=>{
     assert.ok(relit.every(p=>p.clips.some(c=>c.geometry===packet.geometry)));
     assert.equal(relit[1].material.fill.stops[0][1],high.color);
  }
+});
+
+test('with wall_light, a lamp lights the faces of a cover turned toward it, and not those turned away',()=>{
+ const bounds={left:0,top:0,right:200,bottom:200},tint='rgba(0,0,10,.9)';
+ const packet={type:'shape',geometry:{type:'path',commands:[['move',90,0],['line',110,0],['line',110,200],['line',90,200],['close']]},material:{fill:'#fff'}};
+ // a wall along x = 100, its west face looking -x and its east face +x, each a quad where it leans
+ const west={quad:[[90,0],[90,200],[95,200],[95,0]],from:[95,200],to:[95,0],normal:[-1,0],z0:0,z1:120};
+ const east={quad:[[105,0],[105,200],[110,200],[110,0]],from:[105,0],to:[105,200],normal:[1,0],z0:0,z1:120};
+ const lamp={position:[40,100],base:[40,100],radius:120,color:'#fa8',glow:.5,intensity:1,still:true};
+ const over=[{packet,over:'cover',height:120,faces:[west,east]}];
+ const after=parts=>parts.slice(parts.findLastIndex(p=>p.material?.fill===tint)+1);
+ for(const make of [o=>createLightLayer({bounds,tint,over,lights:[lamp],...o}),o=>createLightLayerParts({extent:bounds,tint,over,lights:[lamp],tile_size:64,...o})]){
+  assert.equal(after(make({})).length,0,'without wall_light the cover keeps the dark (the lamp stands below its top)');
+  const lit=after(make({wall_light:.5}));
+  assert.deepEqual(lit.map(p=>p.blend),['destination-out','add'],'the lamp\'s cut and its colour, on the faces');
+  const xs=lit[0].geometry.commands.filter(c=>c[0]!=='close').map(c=>c[1]);
+  assert.ok(Math.max(...xs)<=95,'only the west face, which looks toward the lamp');
+  near(lit[0].opacity,.5,'its share');
+ }
+ const far={...lamp,position:[-300,100],base:[-300,100]};
+ assert.equal(after(createLightLayer({bounds,tint,over,lights:[far],wall_light:1})).length,0,'out of its reach');
+});
+
+test('drawLooks gives the faces a cover shows when the night asks for them',async()=>{
+ const run=async faces=>{const {world,render}=fixture();render.registerRenderer('recording',recordingRenderer);await render.setRenderer('recording',{surface:null});render.setHeightView({eye:600});
+  world.elements.createEntity({kind:'static',position:[50,150],components:[{name:'w',layers:[{layer:0,height:0,thickness:120,solid:false,sides:'#777',steps:[{shape:'rectangle',x:-100,y:-4,width:200,height:8,fill:'#333'}]}]}]});world.updateState(1/60);
+  render.beginFrame();render.drawLooks(1,{covers:24,faces});render.endFrame();const over=render.nightOver();render.dispose();return over.filter(o=>o.over==='cover');};
+ assert.equal((await run(false))[0].faces,undefined,'not asked: none');
+ const [cover]=await run(true);
+ assert.ok(cover.faces.length>=1,'the face the camera sees');
+ assert.ok(cover.faces.every(f=>f.quad.length===4&&f.normal[1]===-1),'the north face, which looks toward the camera above it');
+});
+
+test('a night\'s wall_light is a share, 0 to 1, off by default',()=>{
+ assert.equal(readNight({}).wall_light,0);assert.equal(readNight({wall_light:.6}).wall_light,.6);
+ assert.throws(()=>readNight({wall_light:2}),/wall_light/);
 });
 
 test('a part the screen cannot show at all is not drawn, leaning from its base to its top',()=>{
