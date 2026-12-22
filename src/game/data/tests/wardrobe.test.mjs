@@ -57,8 +57,8 @@ test('each cosmetic says what it does: garments to wear, a skin, a voice or some
     assert.equal(Object.values(items).filter(item => item.category === 'skin').length, 23);
 });
 
-test('the built garments are the Sorcerer\'s, the Glam Goddess\'s, the tops, the bottoms, the shoes, the legwear, the wigs, the hats, the jewelry and the train, and the Sorcerer converts to exactly its port\'s colours', () => {
-    assert.deepEqual(registry.listResources({ kind: 'garment' }).sort(), ['wardrobe:hair_ponytail', 'wardrobe:heels', 'wardrobe:pencil_skirt', 'wardrobe:ruffle_gown', 'wardrobe:ruffle_top', 'wardrobe:sleeved_crop', ...PORTED.map(id => 'wardrobe:' + id)].sort());
+test('the built garments are the Sorcerer\'s, the Glam Goddess\'s, the tops, the bottoms, the shoes, the legwear, the wigs, the hats, the jewelry and the train, the Demoness\'s horns and wings, and the Sorcerer converts to exactly its port\'s colours', () => {
+    assert.deepEqual(registry.listResources({ kind: 'garment' }).sort(), ['wardrobe:demon_horns', 'wardrobe:demon_wings', 'wardrobe:hair_ponytail', 'wardrobe:heels', 'wardrobe:pencil_skirt', 'wardrobe:ruffle_gown', 'wardrobe:ruffle_top', 'wardrobe:sleeved_crop', ...PORTED.map(id => 'wardrobe:' + id)].sort());
     // every outfit, all the legwear, every wig, hat and piece of jewelry
     assert.deepEqual(Object.entries(items).filter(([, item]) => item.wear && ready(item)).map(([id]) => id).sort(), [
         'leg_hose_argyle', 'leg_hose_deco', 'leg_hose_heart_lace', 'leg_hose_heart_net', 'leg_hose_net_stripe', 'leg_hose_pointelle',

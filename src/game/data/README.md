@@ -267,7 +267,10 @@ are the source; edit them, not the classic data.
   `hoops` (`earrings`, under the head, seen edge-on from above), `sunglasses` (`glasses`, over the hair, under a hat),
   `necklace` (`necklace`, on the torso round where the head sits, its drop at the front) and `bangles` (`wrists`, two
   bands round each forearm near the hand, the far half shaded). Their stones and glints (the tiara's stone, the drop, a
-  glint on each hoop and bangle, the lenses' shine) `emit` a small glow, so they shine through the night. `crimson_train`
+  glint on each hoop and bangle, the lenses' shine) `emit` a small glow, so they shine through the night. The Demoness's
+  `demon_horns` (slot `horns`: two black horns sweeping back from the brow, gilt tips that glow, classic's path) and
+  `demon_wings` (slot `wings`, on the torso under the body: classic's two bat wings with gilt ribs, held still at their
+  rest angle where classic flapped them). `crimson_train`
   (slot `train`): classic's five chains dragging from the back of the hips, a `cloth` of 25 points (each chain 4 segments
   where classic had 6, so it costs about 0.4 ms a step; it `collide`s, so it piles against walls), drawn through it in
   `$train` under classic's washes, with a seam down the second and fourth chain, over the skirt's waist as classic laid it.
@@ -308,7 +311,7 @@ are the source; edit them, not the classic data.
   of aim line before each shot, `suppress_interval` 0.25 s firing at the last place seen); `suspicion` (per second:
   `close` 300 up close, `sight` 150 at most in plain sight, `drain` 30, `search_drain` 6 while searching, `give_up` 60 once
   it has looked; seconds: `hold` 2 before it drains, `bump_hold` 3 after a bump or a noise, `suppress` 1.5 of suppressing,
-  `look` 0.75 looking round); `looks` (humanoid look values, one picked at random: the gang's hot pink over maroon); `blood` (a kind in `combat:marks`, `red`).
+  `look` 0.75 looking round); `looks` (humanoid look values, one picked at random: the gang's hot pink over maroon, on one of classic's nine crowd skins); `dress` (what it wears, read by `src/game/mechanics/enemy-wear.mjs`: classic's ROLE_LOOKS.ganger, a man or a woman of a random build and 0.94 to 1.06 her height, in a pink `tshirt`, `track_jacket` or `coat` over maroon `pants`, `cargo` or `joggers` with pink trim, black `boots` or `sneakers`; hair on 85% (short, afro, braids, a ponytail, curls, long on women), black or pink; a pink `cap` or `beanie` on a quarter, `sunglasses` on a quarter, gold `hoops` or a `necklace` on a quarter; classic's dreadlocks wait for a garment; the Gatling Gunner's `dress` is null, classic's plain look); `blood` (a kind in `combat:marks`, `red`).
   `gatling_gunner` (classic's `kinds.gatling_gunner`): health 200, radius 20, `hit_grace` 1/6 s, `steady` (melee does not
   break its aim), `weapon` `weapons:gatling_gunner`, `gun.burst` 10 shots 0.1 s apart (classic's 6 frames) after a 0.2 s
   telegraph, then `interval` 3.5 s to reload (210 frames); `boss_when_last` (the last one standing is a boss to the
@@ -357,8 +360,13 @@ are the source; edit them, not the classic data.
   hit, a `sidestep` of 90 at `sidestep_chance` 0.5 once its dash is `sidestep_ready` (0.67 s cooled), resting
   `sidestep_rest` 2 s; a dash is a `noise` heard 220 round; a `claw` within `claw_reach` (plus its radius) every
   `claw_every` 0.75 s. `hunter`: health 70, `vision.range` 520, speeds 1.12 of the ganger's (classic's 2.8 and its 2.4
-  hunt speed), one dash every 3.83 s, a claw of 14 within 44, in black and crimson (the looks made up: classic's hunter
-  art is not in the reference). `hunter_alpha`: health 133 (1.9 times), chase 126, two dashes every 3 s, a claw of 18.
+  hunt speed), one dash every 3.83 s, a claw of 14 within 44, dressed as classic's Hunter.makeLook (main's
+  src/entities/hunters.js): a man or a woman, athletic or slim, 0.98 to 1.04 her height, on one of four dark skins, in a
+  near-black `coat` with a crimson lining, `leggings`, `boots` and its `hood_up`, bleeding `ink`. `hunter_alpha`: health
+  133 (1.9 times), chase 126, two dashes every 3 s, a claw of 18, broad and 1.08 tall in a crimson coat and hood. The
+  Demoness (`demoness`, and so `lilitu` and her Blood Mirrors) wears classic's Demoness.look(): crimson skin, a curvy
+  body 1.14 tall, `hair_demon_dancer`, `demon_horns`, `demon_wings`, a black `sleeved_crop` and `long_skirt`, a
+  `crimson_train` in dark wine and black `heels`; a Blood Mirror looks just like her, as classic's decoys did from above.
   `demoness` (the gauntlet's Demoness, health 1000 as classic's base): 640 sight, chase 126, search 121.8, two dashes
   every 2.5 s, a claw of 22 within 50, a 0.5 s telegraph, `boss` (a haymaker staggers it less; it cannot be executed), `no_execute`, and a `whip` (`damage` 18 at `near` 55 to
   `far` 120 with a clear line, every 1.25 s, the first after 1 s; lost, she dashes to what she heard `search_near` 160 to

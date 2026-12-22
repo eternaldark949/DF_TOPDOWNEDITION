@@ -927,6 +927,30 @@ test('a hit on a ganger pops its number and its bar over the map, drawn on the o
     } finally { await browser.close(); }
 });
 
+test("enemies wear classic's looks: a ganger in pink over maroon, a hooded hunter, Lilitu's horns, wings and gown", { skip: !chromium, timeout: 120000 }, async () => {
+    const browser = await chromium.launch(), errors = [];
+    try {
+        const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+        page.on('pageerror', e => errors.push(e.message));
+        await page.route('http://localhost/dress?nomenu', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.goto('http://localhost/dress?nomenu#sdc');
+        await page.waitForFunction(() => window.preview?.running && preview.active_level?.level_id === 'sdc', null, { timeout: 60000 });
+        const worn = await page.evaluate(async () => {
+            const out = {};
+            for (const [n, id] of [[0, 'ganger'], [1, 'hunter'], [2, 'lilitu']]) previewEnemies.bringHere(180 + n * 40, `enemies:${id}`);
+            await new Promise(done => setTimeout(done, 600));   // (drawn a few frames in their garments)
+            for (const foe of previewEnemies.forces.list()) out[foe.id.split(':')[1]] = { wearing: foe.body.wearing, skin: foe.entity.get('look').values.skin, top: foe.entity.get('look').values.top };
+            return out;
+        });
+        assert.equal(worn.ganger?.top, '#ff0055', `the gang's pink (${JSON.stringify(worn)})`);
+        assert.equal(worn.hunter?.wearing.hat, 'wardrobe:hood_up', 'a hunter has its hood up');
+        assert.equal(worn.lilitu?.skin, '#8a0707', 'crimson skin');
+        for (const [slot, garment] of Object.entries({ horns: 'wardrobe:demon_horns', wings: 'wardrobe:demon_wings', hair: 'wardrobe:hair_demon_dancer', train: 'wardrobe:crimson_train' }))
+            assert.equal(worn.lilitu.wearing[slot], garment, `Lilitu wears ${garment}`);
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
+
 test('blood glows white in night vision: a pool on the street reads dark by night and near white once night vision is on', { skip: !chromium, timeout: 120000 }, async () => {
     const browser = await chromium.launch(), errors = [];
     try {

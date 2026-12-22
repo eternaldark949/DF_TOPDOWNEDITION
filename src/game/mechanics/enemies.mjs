@@ -21,6 +21,7 @@ import { readWarden, wardenBrain } from './wardens.mjs';
 import { ENEMY_STATES, FALLBACK_SPEED, gunnerBrain } from './gunner.mjs';
 import { hunterBrain, readHunter } from './hunters.mjs';
 import { knockbackOf, shotPush } from './knockback.mjs';
+import { readEnemyDress } from './enemy-wear.mjs';
 
 export { ENEMY_STATES, gunnerBrain };
 
@@ -31,7 +32,7 @@ const TAU = Math.PI * 2;
 const positive = (value, where) => { if (!(Number.isFinite(value) && value > 0)) throw new TypeError(`${where} is a number above 0`); return value; };
 const atLeast0 = (value, where) => { if (!(Number.isFinite(value) && value >= 0)) throw new TypeError(`${where} is a number >= 0`); return value; };
 
-/** Checks an `enemy` record and returns it: `{brain, team, health, radius, weapon, vision, speeds, ranges, gun, suspicion, looks?}`. */
+/** Checks an `enemy` record and returns it: `{brain, team, health, radius, weapon, vision, speeds, ranges, gun, suspicion, looks?, dress?}`. */
 export function readEnemy(record, where = 'enemy') {
     if (!record || record.kind !== 'enemy') throw new TypeError(`${where} is not an enemy record`);
     if (!BRAINS.includes(record.brain)) throw new TypeError(`${where}.brain: the brains are ${BRAINS.map(b => `'${b}'`).join(', ')}`);
@@ -54,6 +55,7 @@ export function readEnemy(record, where = 'enemy') {
     if (record.gun?.burst !== undefined) { positive(record.gun.burst.count, `${where}.gun.burst.count`); positive(record.gun.burst.gap, `${where}.gun.burst.gap`); }
     if (record.brain === 'hunter') readHunter(record, where);
     if (record.looks !== undefined && !(Array.isArray(record.looks) && record.looks.every(l => l && typeof l === 'object'))) throw new TypeError(`${where}.looks is a list of look values`);
+    if (record.dress != null) readEnemyDress(record.dress, `${where}.dress`);   // what it wears (enemy-wear.mjs); null: none
     return record;
 }
 
