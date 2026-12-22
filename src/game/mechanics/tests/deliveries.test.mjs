@@ -125,7 +125,12 @@ test('a board of app orders searches no roads at once: their road quotes follow,
 
 test('app orders are picked up in the city only, and a dropped job clears', () => {
     const { job, said, go } = setUp();
-    assert.ok(job.offer()); job.take(); assert.ok(job.drop()); assert.equal(job.job, null);
+    const banners = []; for (const e of ['taken', 'dropped']) job.on(e, ({ banner }) => banners.push([e, banner]));
+    assert.ok(job.offer()); job.take();
+    const address = job.job.address;
+    assert.deepEqual(job.current(), { banner: `Deliver to: ${address}`, map: 'sdc' });
+    assert.ok(job.drop()); assert.equal(job.job, null); assert.equal(job.current(), null);
+    assert.deepEqual(banners, [['taken', `Deliver to: ${address}`], ['dropped', `Deliver to: ${address}`]], 'a dropped run fails on the mission banner');
     go('cozy_cafe_interior');
     assert.ok(job.offer(), 'Ren offers inside the café');
     assert.ok(job.take());

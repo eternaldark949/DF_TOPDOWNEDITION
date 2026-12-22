@@ -17,6 +17,7 @@
 //             Online, a new order pings her phone every `ping_seconds` while she is free. Premium costs
 //             `premium.cost` once and lifts tips by `tip.premium`. Between runs before the app, Ren texts another
 //             job (the HUD's card for `text_seconds`), handed to her by the courier.
+//   banner    the record's `banner` names the run on the mission banner (mission-banners.mjs): classic's `Deliver to:`.
 //   values    under `amber` for the screens; events `amber_take`, `amber_decline`, `amber_text`, `amber_order` {i},
 //             `amber_online`, `amber_premium`, `amber_way`, `amber_drop`. The save section `jobs.amber` keeps her
 //             numbers, the app and the run she is on.
@@ -43,6 +44,7 @@ export function readDeliveryJob(record, where = 'delivery_job') {
     const L = record.lines;
     for (const k of ['offer', 'again', 'app', 'thanks', 'late']) if (!(Array.isArray(L?.[k]) && L[k].length && L[k].every(s => typeof s === 'string'))) throw new TypeError(`${where}.lines.${k} is a list of lines`);
     for (const k of ['busy', 'rattle']) if (typeof L[k] !== 'string') throw new TypeError(`${where}.lines.${k} is a line`);
+    if (typeof record.banner !== 'string' || !record.banner.includes('{address}')) throw new TypeError(`${where}.banner is the mission banner's words, with the drop-off's {address}`);
     return record;
 }
 
@@ -105,10 +107,13 @@ const stars = n => '★'.repeat(n) + '☆'.repeat(5 - n);
  * `folk` the people (people.mjs, for the resident), `her` her entity, `driving()` whether she is at the wheel, `notify`
  * says what happened, `dress(body)` dresses a resident (by default from the job map's street wardrobe), `busy()` whether
  * another job is on (a bounty or salvage job, missions.mjs: one job at a time, as classic). Returns `{offer, take, decline, board, order, online, buyPremium,
- * knock, drop, state, job, on}`; `on` hears `taken`, `delivered`, `unlocked` and `ping`.
+ * knock, drop, state, job, current, on}`; `on` hears `taken`, `delivered`, `dropped`, `unlocked` and `ping` (`taken`, `delivered`
+ * and `dropped` carry `banner`, the record's `banner` for the run: the mission banner's words); `current()` is `{banner, map}`
+ * for the run on.
  */
 export function deliveries({ engine, wallet, guidance = null, folk = null, her, driving = () => false, busy = () => false, notify = () => {}, dress = null, record = 'jobs:amber', random = Math.random }) {
     const registry = engine.directory.assets, J = readDeliveryJob(registry.getResource(record), record), ui = engine.ui;
+    const bannerOf = j => J.banner.replace(/\{address\}/g, j.address);
     const map = registry.getResource(`${J.map}:map`);
     // a resident is dressed like the city's people on foot (its street wardrobe), unless the caller dresses them
     const wear = `${J.map}:street_wardrobe`, street = registry.listResources?.({ kind: 'street_wardrobe' }).includes(wear) ? readStreetWardrobe(registry.getResource(wear)) : null;
@@ -150,7 +155,7 @@ export function deliveries({ engine, wallet, guidance = null, folk = null, her, 
         if (!offer || job || busy()) return false;
         job = { ...offer, eta: Math.max(offer.eta, estimate(from(), offer.door, offer.express)), awaiting_city: !onMap(), elapsed: 0, box: 100 }; pending = null; text = 0; hinted = false; warned = false;
         guidance?.setPin(J.map, job.door, job.address);
-        emit('taken', { job }); show();
+        emit('taken', { job, banner: bannerOf(job) }); show();
         return true;
     }
     function finish() {
@@ -169,7 +174,7 @@ export function deliveries({ engine, wallet, guidance = null, folk = null, her, 
         const said = m.box < J.box.rattle_below ? J.lines.rattle : m.elapsed > m.eta * 1.5 ? pick(J.lines.late) : pick(J.lines.thanks);
         notify(tip ? `DELIVERED · +${m.pay} PP · TIP +${tip.tip} PP · ${stars(tip.stars)}` : `DELIVERED · +${m.pay} PP`);
         later.push({ in: 1.8, run: () => notify(`“${said}”`) });
-        emit('delivered', { job: m, tip });
+        emit('delivered', { job: m, tip, banner: bannerOf(m) });
         if (app) { boardAge = Infinity; schedulePing(); }
         else if (!S.unlocked && S.ren_runs >= J.unlock_after) {
             if (unlocking) return show();
@@ -187,7 +192,8 @@ export function deliveries({ engine, wallet, guidance = null, folk = null, her, 
         if (!job) return false;
         if (guidance?.pin && guidance.pin.label === job.address) guidance.clearPin();
         notify(`JOB DROPPED · ${job.address.toUpperCase()}`);
-        job = null; sendHome(); show(); return true;
+        const m = job;
+        job = null; sendHome(); emit('dropped', { job: m, banner: bannerOf(m) }); show(); return true;
     }
     function knock(strength) {
         if (!job || !driving() || !(strength >= J.box.from_speed)) return;
@@ -383,6 +389,8 @@ export function deliveries({ engine, wallet, guidance = null, folk = null, her, 
         get progress() { return pass; },
         get deliveredTo() { return leaving?.received ? leaving.actor.entity : null; },
         get job() { return job; }, get pending() { return pending; },
+        /** The run on as the mission banner names it, and the map it is on: `{banner, map}`, or null. */
+        current: () => job && { banner: bannerOf(job), map: J.map },
         state: () => ({ ...S, stars: [...S.stars], job: keep(job) }),
         on(name, fn) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(fn); return () => listeners.get(name).delete(fn); }
     };
