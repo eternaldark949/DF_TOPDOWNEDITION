@@ -1,6 +1,6 @@
 {
  "library_id": "shops",
- "description": "The city's shops as data. `torque_auto` is Torque Auto (classic's auto shop, engine/shops-menus.js and the auto_shop table of its GAME_DB): what a change to a car's paint, headlights or underglow costs, the swatches offered, the cars it sells (`car_prices`, PP per model of `traffic:car_brands`: classic's prices) and `sell_rate`, the share of the price paid back for a car sold. Read by src/game/mechanics/car-shop.mjs; Torque at the counter opens it (people.json `opens`). `enni_cole` is Enni Cole's store (a `store` record, src/game/mechanics/store.mjs): its departments (`id`, `name`, an optional `hint`) each list `offers`, `{object, name, price}`, the catalog record sold (furniture.json) and its PP; Concierge Lux opens it. Its prices are new, not classic's (classic's Enni Cole sold nothing). `workbench` is the crafting table in her apartment (a `crafting` record, src/game/mechanics/crafting.mjs; classic's SCHEMATICS, story/missions.js): the gear it makes from scrap, by kind, each recipe once; the workbench station (stations.json) opens it.",
+ "description": "The city's shops as data. `torque_auto` is Torque Auto (classic's auto shop, engine/shops-menus.js and the auto_shop table of its GAME_DB): what a change to a car's paint, headlights or underglow costs, the swatches offered, the cars it sells (`car_prices`, PP per model of `traffic:car_brands`: classic's prices) and `sell_rate`, the share of the price paid back for a car sold. Read by src/game/mechanics/car-shop.mjs; Torque at the counter opens it (people.json `opens`). `enni_cole` is Enni Cole's store (a `store` record, src/game/mechanics/store.mjs): its departments (`id`, `name`, an optional `hint`) each list `offers`, `{object, name, price}`, the catalog record sold (furniture.json) and its PP; Concierge Lux opens it. Its prices are new, not classic's (classic's Enni Cole sold nothing). `workbench` is the crafting table in her apartment (a `crafting` record, src/game/mechanics/crafting.mjs; classic's SCHEMATICS, story/missions.js): the gear it makes from scrap, by kind, each recipe once; the workbench station (stations.json) opens it. `clothing_dyer` (`kind: dyer`, read by src/game/mechanics/dyer.mjs; classic's engine/dyer.js and its shops.json dyer) is the Clothing Dyer the workbench makes: its fee a piece, palette, the outfit colours it dyes and where it stands in her bedroom.",
  "resources": {
   "torque_auto": {
    "kind": "car_shop",
@@ -224,6 +224,12 @@
      "name": "Accessories",
      "role": "Accessory",
      "color": "#ffc248"
+    },
+    {
+     "id": "home",
+     "name": "For the Apartment",
+     "role": "Furniture",
+     "color": "#f19ab0"
     }
    ],
    "recipes": [
@@ -334,7 +340,160 @@
       "All damage ×1.35",
       "Shield 90 · 3 s recharge"
      ]
+    },
+    {
+     "id": "clothing_dyer",
+     "kind": "home",
+     "flag": "home.clothing_dyer",
+     "name": "Clothing Dyer",
+     "icon": "✿",
+     "scrap": 1000,
+     "description": "Vats, a steamer and a rack of swatches for the bedroom. Recolour any outfit you own, piece by piece.",
+     "chips": [
+      "Recolour outfits",
+      "20 scrap a piece"
+     ]
     }
+   ]
+  },
+  "clothing_dyer": {
+   "kind": "dyer",
+   "name": "Clothing Dyer",
+   "screen": "dyer",
+   "scrap": "items:scrap",
+   "fee": 20,
+   "hint": "Pick a piece, then a colour. She wears it as she'll look; nothing is dyed until you press Dye. Back to its own colours is free.",
+   "flag": "home.clothing_dyer",
+   "station": {
+    "map": "apt_949",
+    "object": "stations:dyer",
+    "at": [
+     1205,
+     229
+    ]
+   },
+   "keys": [
+    "top",
+    "top_trim",
+    "top_inner",
+    "bottom",
+    "bottom_trim",
+    "bottom_accent",
+    "bottom_stripe",
+    "shoes"
+   ],
+   "labels": {
+    "top": "Top",
+    "top_trim": "Top trim",
+    "top_inner": "Top lining",
+    "bottom": "Bottom",
+    "bottom_trim": "Bottom trim",
+    "bottom_accent": "Bottom accent",
+    "bottom_stripe": "Bottom stripe",
+    "shoes": "Shoes"
+   },
+   "companions": [
+    "seam",
+    "sheen",
+    "shade"
+   ],
+   "palette": [
+    [
+     "#0c0c0e",
+     "Onyx"
+    ],
+    [
+     "#3a3a44",
+     "Slate"
+    ],
+    [
+     "#c9ccd8",
+     "Silver"
+    ],
+    [
+     "#f6f3ee",
+     "Pearl"
+    ],
+    [
+     "#efe6dc",
+     "Cream"
+    ],
+    [
+     "#e8c27a",
+     "Gold"
+    ],
+    [
+     "#cc7722",
+     "Amber"
+    ],
+    [
+     "#8b4a2b",
+     "Rust"
+    ],
+    [
+     "#4a2e22",
+     "Cocoa"
+    ],
+    [
+     "#6a0c20",
+     "Bordeaux"
+    ],
+    [
+     "#dc143c",
+     "Crimson"
+    ],
+    [
+     "#ff6f61",
+     "Coral"
+    ],
+    [
+     "#f19ab0",
+     "Rose"
+    ],
+    [
+     "#f3d6e4",
+     "Blush"
+    ],
+    [
+     "#e000c8",
+     "Magenta"
+    ],
+    [
+     "#8a2be2",
+     "Violet"
+    ],
+    [
+     "#b9a8e6",
+     "Lavender"
+    ],
+    [
+     "#ccccff",
+     "Periwinkle"
+    ],
+    [
+     "#1a1440",
+     "Midnight"
+    ],
+    [
+     "#2a5cff",
+     "Cobalt"
+    ],
+    [
+     "#17dcff",
+     "Neon Cyan"
+    ],
+    [
+     "#00b39b",
+     "Teal"
+    ],
+    [
+     "#9be8c0",
+     "Mint"
+    ],
+    [
+     "#2f5a3e",
+     "Emerald"
+    ]
    ]
   }
  }

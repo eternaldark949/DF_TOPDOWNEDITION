@@ -58,12 +58,13 @@ export function readCrafting(record, where = 'crafting') {
  * The bench `bench` (a `crafting` record id) on `engine`'s UI. `player` is her state (player-state.mjs: `inventory`,
  * `attachments()`, `max_attachments`); `wardrobe` her clothes (`{count(id), add(id)}`: the wardrobe's keeper), for a
  * cosmetic; `flags` the story's flags (`get`, `set`), for a flag or an unlock; `notify(words)` says what happened.
- * Returns `{open(), kind(id), recipes(kind), owned(id), needs(id), craft(id), announce(flag), made(), state()}`.
+ * Returns `{open(), kind(id), recipes(kind), owned(id), needs(id), craft(id), announce(flag), made(), state(), on('crafted', fn)}`.
  */
 export function crafting({ engine, player, wardrobe = null, flags = engine.scenes?.flags ?? null, notify = () => {}, bench = 'shops:workbench' }) {
     const ui = engine.ui, record = readCrafting(engine.directory.assets.getResource(bench), bench);
     const bag = player.inventory, scrap = () => bag.count(record.scrap);
     let now = record.kinds[0].id, asking = null, open_ = false;
+    const listeners = new Map(), emit = (event, packet) => { for (const fn of [...(listeners.get(event) ?? [])]) fn(packet); };
     const recipe = id => { const r = record.recipes.find(x => x.id === id); if (!r) throw new TypeError(`crafting: ${record.name} has no recipe ${id}`); return r; };
     for (const r of record.recipes) if (r.item) bag.item(r.item);   // (every item it makes is a real one)
 
@@ -132,6 +133,7 @@ export function crafting({ engine, player, wardrobe = null, flags = engine.scene
         }
         notify(`CRAFTED: ${r.name.toUpperCase()}`);
         show();
+        emit('crafted', { recipe: r });
         return true;
     }
     /** A story `flag` changed (Lilitu beaten alone): the first time it unlocks a recipe, she is told. */
@@ -146,5 +148,7 @@ export function crafting({ engine, player, wardrobe = null, flags = engine.scene
         ui.on('craft_make', ({ data }) => { if (open_ && data?.id) craft(data.id); });
         bag.on?.('change', () => show());
     }
-    return { open, kind, recipes, owned, needs, craft, announce, made, state: () => ({ kind: now, asking }), get screen() { return record.screen; } };
+    return { open, kind, recipes, owned, needs, craft, announce, made, state: () => ({ kind: now, asking }), get screen() { return record.screen; },
+        /** Hears `crafted` (`{recipe}`) once a recipe is made. Returns the call that stops listening. */
+        on(event, fn) { if (!listeners.has(event)) listeners.set(event, new Set()); listeners.get(event).add(fn); return () => listeners.get(event).delete(fn); } };
 }

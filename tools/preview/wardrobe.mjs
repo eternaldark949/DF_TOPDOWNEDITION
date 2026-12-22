@@ -6,9 +6,13 @@
 // She owns the catalog's `default` pieces from the start and buys the rest at a store (store.mjs, Neural Systems as
 // classic had it), which keeps them here through `keeper`; NEU.ME lists only what she owns, as classic's did. The
 // settings' Preview Wardrobe tries anything on.
+import { dyedValues } from '../../src/game/mechanics/dyer.mjs';
+
 const COLOUR = /^(#|rgb|hsl)/;
 
-export function previewWardrobe({ registry, ui, person, own_look, saves = null, shop = 'Neural Systems' }) {
+// The Clothing Dyer's colours (dyer.mjs) are kept here per outfit and laid over its garments as she wears it;
+// `companions` are the dyer's (a seam that follows its colour).
+export function previewWardrobe({ registry, ui, person, own_look, saves = null, shop = 'Neural Systems', companions = [] }) {
     const catalog = registry.getResource('cosmetics:catalog').items, garments = new Set(registry.listResources({ kind: 'garment' }));
     const ready = item => item.held?.object === 'glass' || !!item.look || !!item.wear?.length && item.wear.every(({ garment }) => garments.has(garment));
     const tabs = registry.listResources({ kind: 'cosmetic_tabs' }).flatMap(id => registry.getResource(id).tabs);
@@ -20,6 +24,8 @@ export function previewWardrobe({ registry, ui, person, own_look, saves = null, 
     const worn = new Map(tabs.map(tab => [tab.category, []]));   // category → the ids worn, in the order put on
     const slotsOf = id => (catalog[id].wear ?? []).map(({ garment }) => registry.getResource(garment).slot);
     let applied = new Map(), skin = null, timer = null;
+    const dyes = new Map();   // outfit → {key: hex}, from the Clothing Dyer
+    let trial = null;         // {id, dyes}: colours the dyer shows on her before they are paid for
     const starting = () => Object.keys(catalog).filter(id => catalog[id].default);
     const owned = new Set(starting());
     const mine = category => pieces.get(category).filter(id => owned.has(id));
@@ -64,7 +70,11 @@ export function previewWardrobe({ registry, ui, person, own_look, saves = null, 
         const want = new Map(); let look = null;
         for (const tab of tabs) for (const id of worn.get(tab.category)) {
             const item = catalog[id];
-            for (const { garment, values = {} } of item.wear ?? []) want.set(registry.getResource(garment).slot, { garment, values, key: garment + JSON.stringify(values) });
+            const dyed = { ...dyes.get(id), ...(trial?.id === id ? trial.dyes : {}) };
+            for (const { garment, values: own = {} } of item.wear ?? []) {
+                const values = dyedValues(own, dyed, companions);
+                want.set(registry.getResource(garment).slot, { garment, values, key: garment + JSON.stringify(values) });
+            }
             if (item.look) look = { ...look, ...item.look };
         }
         for (const slot of applied.keys()) if (!want.has(slot)) person.takeOff(slot);
@@ -104,13 +114,19 @@ export function previewWardrobe({ registry, ui, person, own_look, saves = null, 
     saves?.section('player.wardrobe', {
         version: 2,
         migrations: { 1: worn_then => ({ owned: [...starting(), ...Object.values(worn_then ?? {}).flat()], worn: worn_then }) },   // before buying, all she wore was hers
-        capture: () => ({ pour, owned: [...owned], worn: Object.fromEntries([...worn].map(([category, list]) => [category, [...list]])) }),
+        capture: () => ({ pour, owned: [...owned], worn: Object.fromEntries([...worn].map(([category, list]) => [category, [...list]])), dyes: Object.fromEntries(dyes) }),
         check: data => {
             if (!data || !ids(data.owned) || !data.worn || typeof data.worn !== 'object' || Array.isArray(data.worn) || !Object.values(data.worn).every(ids))
                 throw new TypeError('player.wardrobe: is {owned: [catalog ids], worn: {category: [catalog ids]}}');
+            if (data.dyes !== undefined && (!data.dyes || typeof data.dyes !== 'object' || !Object.values(data.dyes).every(d => d && typeof d === 'object' && Object.values(d).every(hex => /^#[0-9a-f]{6}$/i.test(hex)))))
+                throw new TypeError('player.wardrobe: dyes is {outfit: {key: "#rrggbb"}}');
         },
-        restore: data => { pour = Object.hasOwn(pours, data.pour) ? data.pour : 'champagne'; owned.clear(); for (const id of [...starting(), ...data.owned]) if (catalog[id]) owned.add(id); dressIn(data.worn); openTab(ui.getValue('wardrobe.tab')); },
-        reset: () => { pour = 'champagne'; owned.clear(); for (const id of starting()) owned.add(id); dressIn({}); openTab(ui.getValue('wardrobe.tab')); }
+        restore: data => {
+            pour = Object.hasOwn(pours, data.pour) ? data.pour : 'champagne'; owned.clear(); for (const id of [...starting(), ...data.owned]) if (catalog[id]) owned.add(id);
+            dyes.clear(); trial = null; for (const [id, d] of Object.entries(data.dyes ?? {})) if (catalog[id] && Object.keys(d).length) dyes.set(id, { ...d });
+            dressIn(data.worn); openTab(ui.getValue('wardrobe.tab'));
+        },
+        reset: () => { pour = 'champagne'; owned.clear(); for (const id of starting()) owned.add(id); dyes.clear(); trial = null; dressIn({}); openTab(ui.getValue('wardrobe.tab')); }
     });
 
     ui.setValue('wardrobe', { available: true, tabs: tabEntries, cards: [], note: '', look: '', sequenced: false, tab: shown[0]?.category ?? '' });
@@ -131,6 +147,19 @@ export function previewWardrobe({ registry, ui, person, own_look, saves = null, 
     return {
         get drink() { return worn.get('accessory')?.length ? pours[pour] : null; },
         get mirrored() { return worn.get('accessory')?.[0] === 'acc_mirror_glass'; },
+        // What the Clothing Dyer (dyer.mjs) asks of her clothes.
+        /** The outfits she owns: `[{id, name, item}]`. */
+        outfits: () => mine('outfit').map(id => ({ id, name: catalog[id].name, item: catalog[id] })),
+        /** The outfit she wears, or null. */
+        outfit: () => worn.get('outfit')?.[0] ?? null,
+        /** Puts on the outfit `id`, one she owns. */
+        wearOutfit(id) { if (owned.has(id) && catalog[id]?.category === 'outfit') wear('outfit', id); },
+        /** The dyes on the outfit `id` (`{key: hex}`), or null. */
+        dyes: id => dyes.get(id) ?? null,
+        /** Dyes the outfit `id` (`{}` puts it back in its own colours). */
+        setDyes(id, d) { if (Object.keys(d ?? {}).length) dyes.set(id, { ...d }); else dyes.delete(id); apply(); },
+        /** Shows `d` on the outfit `id` before they are paid for; null stops. */
+        tryOn(id, d) { trial = d ? { id, dyes: { ...d } } : null; apply(); },
         /** The settings picker's choices for a one-piece tab: its none, then each ready piece. */
         choices(category) { const tab = tabOf.get(category); return [{ value: 'none', text: tab?.none ?? 'None' }, ...(pieces.get(category) ?? []).map(id => ({ value: id, text: catalog[id].name }))]; },
         /** Whether she owns `id`. */

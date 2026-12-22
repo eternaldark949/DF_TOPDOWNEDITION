@@ -1,6 +1,6 @@
 {
   "library_id": "stations",
-  "description": "Counter-lit vending and medical cabinets, and her workbench. The Double Nights finish shares the street cabinet geometry.",
+  "description": "Counter-lit vending and medical cabinets, her workbench, and the Clothing Dyer she crafts there for her bedroom. The Double Nights finish shares the street cabinet geometry.",
   "resources": {},
   "templates": {
     "minispree": {
@@ -1133,6 +1133,44 @@
               {"shape": "ellipse", "x": 1, "y": 3, "radius_x": 1.2, "radius_y": 1.2, "fill": "#ff8c46"},
               {"shape": "glow", "x": 5.4, "y": 0.9, "radius": 22, "color": "180, 130, 255", "alpha": 0.3},
               {"shape": "glow", "x": 1, "y": 3, "radius": 7, "color": "255, 150, 70", "alpha": 0.5}
+            ]}
+          ]
+        }
+      ]
+    },
+    "dyer": {
+      "kind": "prop",
+      "physics_type": "static",
+      "bounds": "box",
+      "look": {"layer": 1, "values": {"frame": "#3a2430", "vat_a": "#7a3fb0", "vat_b": "#2f9aa0", "vat_c": "#c2456e", "steel": "#b8bcc8"}},
+      "data": {"station": "dye"},
+      "components": [
+        {
+          "name": "dyer",
+          "layers": [
+            {"layer": -1, "height": 0, "thickness": "1 cm", "solid": false, "steps": [{"shape": "rectangle", "x": -31, "y": -17, "width": 62, "height": 34, "radius": 4, "fill": "rgba(0,0,0,0.40)", "blur": 4}]},
+            {"layer": 0, "height": 0, "thickness": "80 cm", "steps": [{"shape": "rectangle", "x": -29, "y": -15, "width": 58, "height": 30, "radius": 3, "fill": "$frame"}], "sides": "#24161e", "cover": false},
+            {"layer": 1, "height": "80 cm", "thickness": 0, "solid": false, "steps": [
+              {"shape": "rectangle", "x": -29, "y": -15, "width": 58, "height": 30, "radius": 3, "fill": "$frame", "stroke": "#1a0f15", "line_width": 1},
+              {"shape": "rectangle", "x": -27, "y": -13, "width": 54, "height": 5, "radius": 1.5, "fill": "#2a1a22"},
+              {"shape": "line", "points": [[-25, -10.5], [25, -10.5]], "stroke": "$steel", "line_width": 0.8},
+              {"shape": "rectangle", "x": -22, "y": -12.5, "width": 3, "height": 5, "fill": "#e8c27a"},
+              {"shape": "rectangle", "x": -17, "y": -12.5, "width": 3, "height": 5, "fill": "#f19ab0"},
+              {"shape": "rectangle", "x": -12, "y": -12.5, "width": 3, "height": 5, "fill": "#cab0fa"},
+              {"shape": "rectangle", "x": -7, "y": -12.5, "width": 3, "height": 5, "fill": "#6fd3c9"},
+              {"shape": "rectangle", "x": -2, "y": -12.5, "width": 3, "height": 5, "fill": "#0c0c0e"},
+              {"shape": "rectangle", "x": 3, "y": -12.5, "width": 3, "height": 5, "fill": "#f6f3ee"},
+              {"shape": "ellipse", "x": -17, "y": 4, "radius_x": 8, "radius_y": 8, "fill": "$steel"},
+              {"shape": "ellipse", "x": -17, "y": 4, "radius_x": 6.6, "radius_y": 6.6, "fill": "$vat_a"},
+              {"shape": "ellipse", "x": -18.5, "y": 2.5, "radius_x": 2.2, "radius_y": 1.4, "fill": "rgba(255,255,255,0.28)"},
+              {"shape": "ellipse", "x": -1, "y": 4, "radius_x": 7, "radius_y": 7, "fill": "$steel"},
+              {"shape": "ellipse", "x": -1, "y": 4, "radius_x": 5.7, "radius_y": 5.7, "fill": "$vat_b"},
+              {"shape": "ellipse", "x": -2.3, "y": 2.7, "radius_x": 1.9, "radius_y": 1.2, "fill": "rgba(255,255,255,0.28)"},
+              {"shape": "ellipse", "x": 13, "y": 5, "radius_x": 5.5, "radius_y": 5.5, "fill": "$steel"},
+              {"shape": "ellipse", "x": 13, "y": 5, "radius_x": 4.4, "radius_y": 4.4, "fill": "$vat_c"},
+              {"shape": "rectangle", "x": 21, "y": -8, "width": 6, "height": 19, "radius": 2, "fill": "#e9e6ee", "stroke": "#8a8496", "line_width": 0.6},
+              {"shape": "ellipse", "x": 24, "y": -5, "radius_x": 1.6, "radius_y": 1.6, "fill": "#ff8fb8"},
+              {"shape": "line", "points": [[24, 11], [18, 13], [10, 12]], "stroke": "#2a2a30", "line_width": 0.9}
             ]}
           ]
         }

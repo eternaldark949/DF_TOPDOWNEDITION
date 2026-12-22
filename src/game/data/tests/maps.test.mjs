@@ -254,6 +254,20 @@ test('station cabinets have clear footprints and leave the street clear', () => 
     assert.deepEqual(counts, { apt_949: 3, auto_shop: 1, cozy_cafe_interior: 1, enni_cole_interior: 1, hotel_lobby: 1, medbay_sw: 1, sdc: 20 });
 });
 
+test('the Clothing Dyer, once crafted, stands clear in her bedroom where classic put it', () => {
+    const p = world(), assets = p.elements.asset_library, rules = assets.getResource('shops:clothing_dyer');
+    const def = mapDefinition(assets, rules.station.map + ':map');
+    def.placements = [...def.placements, { object: rules.station.object, at: rules.station.at, authored_id: 'clothing_dyer' }];
+    const map = new mapInstance(p, def, { door_kinds: doorKindsOf(assets), make_object: (record, at, overrides) => objectPacket(assets, record, at, overrides) });
+    const dyer = map.entities('prop').find(e => e.get('station') === 'dye');
+    assert.ok(dyer);
+    const b = p.getBodyBounds(dyer), at = classic.dyer_station;
+    assert.deepEqual([dyer.position, b.right - b.left, b.bottom - b.top].map(v => Array.isArray(v) ? v : Math.round(v)), [[at.x + at.width / 2, at.y + at.height / 2], 58, 30]);
+    const hits = p.queryEntitiesInBounds({ bounds: b, bounds_type: 'collision' }).map(hit => hit.entity).filter(o => o && o !== dyer && o.kind !== 'trigger' && o.get('role') !== 'lamp');
+    assert.deepEqual(hits.map(o => o.get('object') ?? o.kind), []);
+    map.destroy();
+});
+
 test('the apartment\'s veranda looks out onto the city\'s own street, drawn from the city\'s data', () => {
     const p = world(), assets = p.elements.asset_library, apartment = mapDefinition(assets, 'apt_949:map');
     assert.equal(apartment.views.length, 1); const [record] = apartment.views;

@@ -691,7 +691,14 @@ are the source; edit them, not the classic data.
   first, its hint on the card). Classic's eight gear schematics and prices: the Laser Sight 150, the Mirror Blade 200,
   the Bloodthirsty Muzzle 275, the Crimson Edge 300, Vampiric Fists 350, Golden Child 500, Golden Retribution 400
   (unlocked by beating Lilitu alone in the palace: `gauntlet.lilitu_alone`) and the Mirrored Glass 650 (an Accessory,
-  gold, made from the Crystal Glass she owns). Classic's Clothing Dyer comes next.
+  gold, made from the Crystal Glass she owns), and the Clothing Dyer 1000 (For the Apartment, rose: the story flag
+  `home.clothing_dyer`). `clothing_dyer` (`kind: dyer`, read by `src/game/mechanics/dyer.mjs`, classic's engine/dyer.js)
+  is the dyer itself: `screen` (`dyer` in screens.json), `scrap`, `fee` (20 a piece dyed, classic's), `hint`, `flag`,
+  `station` (`{map, object, at}`: `stations:dyer` in her bedroom at classic's spot, [1205, 229]), the outfit colours it
+  dyes (`keys`, with their `labels`: the top, bottom and shoes and their trim, lining, accent and stripe, classic's
+  DYE_PARTS), the `companions` that follow a dyed colour (a `<key>_seam`, `_sheen` or `_shade` keeps the step it had
+  from its colour) and classic's 24-colour `palette`. Dyes are kept per outfit in the `player.wardrobe` save section
+  (`dyes`: `{outfit: {key: hex}}`).
 - Enni Cole’s Emporium has two runs of twelve 40 × 360 displays. Each department extends `furniture:emporium_aisle` and shares walnut framing, amber strips and lighting through the `aisle_*` parts. Stock panels face east and west. The overhead layer carries the department number, label and samples, including Bath & Body (08) and Books & Stationery (09). Both runs use the same department template.
 - `libraries/furniture.json`: furniture as data, each piece layers at their real heights recoloured by its look values. The couches
   (`velvet_sofa`, `velvet_settee`, `cream_sofa`, `channel_couch`, `sage_loveseat`, `patio_sofa`, `crescent_sofa`, the upgrades of the
@@ -919,13 +926,14 @@ The travel prompt responds immediately. Other maps retain their instant colour c
 ### Street and indoor stations
 
 `stations.json` supplies static cabinet templates. `stations:double_nights` inherits `stations:minispree`
-and changes its case, rim and wordmark plate. The `station` value in template data selects `vend` or `refill`.
+and changes its case, rim and wordmark plate. The `station` value in template data selects `vend`, `refill`, `craft` (the workbench) or `dye` (the Clothing Dyer).
 Each south-facing minispree has three map beams at the glass edge (local y = 22).
 Cold, hot and ambient use separate colours and fan outward. The lobby beams stop before the wall.
 The stim station keeps a circular pool. The street pairs fit along the inside edge
 of broad pavements, leaving walking room between them and the kerb.
 The shop uses the south-facing panels for its head-on picture and reads the inventory item prices and descriptions. Its third button uses `stations.stellar`,
 unlocked at five completed bounties. The desktop prompt uses E and the touch HUD uses the same actions.
+`stations:dyer` (station `dye`) is the Clothing Dyer: vats of violet, teal and rose dye, a steamer and a rack of swatches, 58 × 30, standing in her bedroom once the workbench makes it (the page adds it to the apartment's placements, and at once if she makes it at home); it opens the `dyer` screen.
 `stations:workbench` (station `craft`) is the crafting table in her apartment, at classic's spot (its `apt_craft`, 60 × 35
 at [750, 750], so centred at [780, 767]): a walnut top at 85 cm on dark sides, a pegboard of tools, a vise, a violet
 tablet, a parts tray, a copper coil and a soldering iron with a lit tip. Using it opens the `workbench` screen

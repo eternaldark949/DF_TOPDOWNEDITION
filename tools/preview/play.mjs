@@ -67,6 +67,7 @@ import { hitFeedback } from '../../src/game/mechanics/hit-feedback.mjs';
 import { hitOverlay } from './hit-overlay.mjs';
 import { gear as herGear } from '../../src/game/mechanics/gear.mjs';
 import { crafting } from '../../src/game/mechanics/crafting.mjs';
+import { dyer as clothingDyer, readDyer } from '../../src/game/mechanics/dyer.mjs';
 
 const KEYMAP = {
     move_left: ['a', 'ArrowLeft'], move_right: ['d', 'ArrowRight'], move_up: ['w', 'ArrowUp'], move_down: ['s', 'ArrowDown'],
@@ -208,7 +209,8 @@ export async function bootPreview({ libraries, hud }) {
     } catch { /* storage may be unavailable */ }
     applyCache(pictureCache);
     // The wardrobe (wardrobe.mjs): the phone's NEU.ME app and the settings' pickers, both from the cosmetics data.
-    const wardrobe = previewWardrobe({ registry, ui, person, own_look: { skin: person.entity.get('look').values.skin }, saves: engine.saves })
+    const dyeRules = readDyer(registry.getResource('shops:clothing_dyer'), 'shops:clothing_dyer');   // (the Clothing Dyer's: its colours follow onto seams)
+    const wardrobe = previewWardrobe({ registry, ui, person, own_look: { skin: person.entity.get('look').values.skin }, saves: engine.saves, companions: dyeRules.companions })
     globalThis.previewWardrobe = wardrobe;   // (for the preview's tests and the console);
     for (const category of ['outfit', 'wig', 'skin']) panel.find(item => item.id === 'wardrobe_' + category).choices = wardrobe.choices(category);
     ui.define(screens); ui.addStyles(screenStylesOf(registry)); ui.addFonts(fontsOf(registry)).catch(error => console.warn('A font did not load', error));
@@ -369,6 +371,15 @@ export async function bootPreview({ libraries, hud }) {
     // The workbench in her apartment (crafting.mjs): its station opens the screen; what it makes is paid in scrap.
     const bench = crafting({ engine, player, wardrobe: wardrobe.keeper, notify: words => loot.notify(words) });
     globalThis.previewCrafting = bench;
+    // The Clothing Dyer (dyer.mjs), once the workbench has made it: its station in her bedroom, its screen recolouring her outfits.
+    globalThis.previewDyer = clothingDyer({ engine, player, wardrobe, notify: words => loot.notify(words) });
+    const dyerStation = () => ({ object: dyeRules.station.object, at: [...dyeRules.station.at], authored_id: 'clothing_dyer' });
+    const hasDyer = () => !!engine.scenes.flags.get(dyeRules.flag, false);
+    bench.on('crafted', ({ recipe }) => {   // (made while she is at home: it stands there at once)
+        if (recipe.flag !== dyeRules.flag || engine.active_level?.level_id !== dyeRules.station.map) return;
+        const { object, at, authored_id } = dyerStation();
+        engine.createEntity(objectPacket(registry, object, at, { data: { role: 'prop', authored_id, object, home_position: [...at], home_rotation: 0 } }));
+    });
     // Amber Delivery (deliveries.mjs): Barista Ren hands her a box, the drop-off is an apartment door in the city, and a
     // resident steps out to take it from her hand; five runs in, the Amber app on her phone has orders any time.
     let contracts = null;   // (bounties and salvage, below: one job at a time across them and Amber's)
@@ -592,7 +603,7 @@ export async function bootPreview({ libraries, hud }) {
         }
         mapDefinition({ assets }) {
             const definition = mapDefinition(assets, `${this.level_id}:map`);
-            definition.placements = [...(definition.placements ?? []), ...myCars.placements(this.level_id)];
+            definition.placements = [...(definition.placements ?? []), ...myCars.placements(this.level_id), ...(this.level_id === dyeRules.station.map && hasDyer() ? [dyerStation()] : [])];
             return { definition, map_options: { door_kinds: doorKindsOf(assets), make_object: (record, at, overrides) => objectPacket(assets, record, at, overrides) } };
         }
         // A view onto another map (the city from the apartment's veranda) is that map as its data says, without the cars parked there.

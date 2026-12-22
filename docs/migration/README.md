@@ -21,11 +21,11 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 
 | Status | Files | Lines | Meaning |
 |---|---:|---:|---|
-| `replaced` | 27 | 11,392 | A Basement/Directory replacement exists. Switch the remaining callers, then delete. |
+| `replaced` | 28 | 11,561 | A Basement/Directory replacement exists. Switch the remaining callers, then delete. |
 | `partly` | 80 | 31,878 | Part of it has a new home; the rest still needs porting. |
 | `to_build` | 7 | 6,661 | No new home yet. The Basement or Directory service must be built first. |
 | `art` | 52 | 20,761 | Drawing code. Convert to appearance producers that submit render packets. |
-| `game_logic` | 44 | 17,273 | Game rules or UI that stay, but must run on the new runtime and native entities. |
+| `game_logic` | 43 | 17,104 | Game rules or UI that stay, but must run on the new runtime and native entities. |
 | `glue` | 6 | 3,420 | Classic engine wiring. Goes away when the new runtime boots the game. |
 | `data` | 15 | 408 | Data. Stays; native code reads the same files. |
 | `native` | 0 | 0 | Already the new engine. |
@@ -212,7 +212,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/gameplay/abilities/legacy-ability-launch.js` | 13 | gameplay | `glue` | ability-system.mjs | Classic launch shim. |
 | `classic/ui/action-dock.js` | 59 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
 | `classic/world/bokeh.js` | 93 | effects | `art` | render packets |  |
-| `classic/story/missions.js` | 559 | story | `partly` | src/game/mechanics/deliveries.mjs, missions.mjs | Deliveries rewritten as src/game/mechanics/deliveries.mjs (Amber Delivery); bounties and salvage as src/game/mechanics/missions.mjs (contract records in jobs.json, the Story/Missions page). The crafting schematics (SCHEMATICS) are the workbench (shops.json `workbench`, src/game/mechanics/crafting.mjs): eight of nine so far, with the Mirror Blade and the Mirrored Glass in src/game/mechanics/gear.mjs; the Clothing Dyer still to do. The crew's texts about a job (phoneSystem.crewBanter, jobText) and a marker over the bounty's mark still to do. |
+| `classic/story/missions.js` | 559 | story | `partly` | src/game/mechanics/deliveries.mjs, missions.mjs | Deliveries rewritten as src/game/mechanics/deliveries.mjs (Amber Delivery); bounties and salvage as src/game/mechanics/missions.mjs (contract records in jobs.json, the Story/Missions page). The crafting schematics (SCHEMATICS) are the workbench (shops.json `workbench`, src/game/mechanics/crafting.mjs): all nine, with the Mirror Blade and the Mirrored Glass in src/game/mechanics/gear.mjs and the Clothing Dyer in src/game/mechanics/dyer.mjs. The crew's texts about a job (phoneSystem.crewBanter, jobText) and a marker over the bounty's mark still to do. |
 | `classic/story/dialogue-bonding.js` | 330 | story | `game_logic` | story logic on the new runtime |  |
 | `classic/story/npc-dialogue.js` | 201 | story | `game_logic` | story logic on the new runtime | Grum North's talk is scenes:grum_talk (its buttons as a choice, its menu and boss replay as scene events). |
 | `classic/story/scene-vision.js` | 173 | story | `game_logic` | story logic on the new runtime |  |
@@ -249,7 +249,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/engine/executions.js` | 105 | gameplay | `partly` | src/game/mechanics/executions.mjs (combat:execution); the cue in tools/preview/takedowns.mjs | Who can be taken, the step in, the one blow, the heal and the noise are ported. The Resonance it earns and the health bar's pulse are still classic. |
 | `classic/engine/sneak.js` | 39 | gameplay | `partly` | src/game/mechanics/moves.mjs (player:moves; playerMoves.sneak) | Her sneak is ported: slower, quieter steps, harder to see. The crew's half (crouching with her, holding fire on the unaware) and what ends a sneak (driving, scenes, furniture) are still classic. |
 | `classic/engine/spills.js` | 123 | art | `art` | map/effect appearance producers |  |
-| `classic/engine/dyer.js` | 169 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
+| `classic/engine/dyer.js` | 169 | gameplay | `replaced` | gameplay | The Clothing Dyer is src/game/mechanics/dyer.mjs (shops.json `clothing_dyer`, the workbench's ninth recipe): its station in her bedroom, the dye screen, the fee a piece, classic's palette, dyes kept per outfit by the preview's wardrobe. Classic's custom colour picker and its overhead preview canvas are left out: the dye is shown on her as she stands. |
 | `classic/engine/knuckles.js` | 150 | gameplay | `partly` | src/game/mechanics/knuckles.mjs (the knuckles block in weapons:golden_retribution); the look in tools/preview/takedowns.mjs | Haymakers (every third punch, the stagger, a boss's resist), the wall slam and the step in are ported. Vampiric Fists are src/game/mechanics/gear.mjs (made at the workbench). Flit-Strike's haymaker waits for the Resonance; the gold afterimages are the preview's melee trails. |
 | `classic/engine/pools.js` | 161 | art | `art` | map/effect appearance producers |  |
 | `classic/ui/dev-overlay.js` | 396 | tools | `game_logic` | dev overlay |  |
