@@ -64,6 +64,7 @@ import { castRecord, makePerson } from '../../src/game/mechanics/person.mjs';
 import { crowds } from '../../src/game/mechanics/crowds.mjs';
 import { sceneStage } from '../../src/game/mechanics/scenes.mjs';
 import { readStreetWardrobe, streetLook, dressPerson } from '../../src/game/mechanics/street-wear.mjs';
+import { nightHeat } from '../../src/game/mechanics/night-heat.mjs';
 import { hitFeedback } from '../../src/game/mechanics/hit-feedback.mjs';
 import { hitOverlay } from './hit-overlay.mjs';
 import { gear as herGear } from '../../src/game/mechanics/gear.mjs';
@@ -419,6 +420,8 @@ export async function bootPreview({ libraries, hud }) {
         levelLeaving: feedback.clear
     });
     foes = previewEnemies(engine, registry, { target: () => person.entity, hazards, blocks_sight: (a, b) => hazards.blocksSight(a, b) });
+    // in night vision the hostiles burn white-hot, as classic drew them (night-heat.mjs); civilians and the crew do not
+    globalThis.previewHeat = nightHeat({ engine, forces: foes.forces, intensity: () => sights?.nv.intensity ?? 0 });
     // What a hit says on screen (hit-feedback.mjs, classic's combat-fx): numbers off every hit, a foe's bar once it is
     // hit (a boss's with its name), the flinch, a crit's gold number and sparks; drawn over the map by hit-overlay.mjs.
     const hits = hitFeedback({ engine, her: () => person.entity, boss: entity => {

@@ -22,10 +22,10 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | Status | Files | Lines | Meaning |
 |---|---:|---:|---|
 | `replaced` | 28 | 11,561 | A Basement/Directory replacement exists. Switch the remaining callers, then delete. |
-| `partly` | 80 | 31,878 | Part of it has a new home; the rest still needs porting. |
+| `partly` | 81 | 32,024 | Part of it has a new home; the rest still needs porting. |
 | `to_build` | 7 | 6,661 | No new home yet. The Basement or Directory service must be built first. |
 | `art` | 52 | 20,761 | Drawing code. Convert to appearance producers that submit render packets. |
-| `game_logic` | 43 | 17,104 | Game rules or UI that stay, but must run on the new runtime and native entities. |
+| `game_logic` | 42 | 16,958 | Game rules or UI that stay, but must run on the new runtime and native entities. |
 | `glue` | 6 | 3,420 | Classic engine wiring. Goes away when the new runtime boots the game. |
 | `data` | 15 | 408 | Data. Stays; native code reads the same files. |
 | `native` | 0 | 0 | Already the new engine. |
@@ -204,7 +204,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/ui/face-cache.js` | 123 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
 | `classic/ui/comms.js` | 87 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
 | `classic/ui/crowd-impostors.js` | 451 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
-| `classic/ui/silhouette-fx.js` | 146 | ui | `game_logic` | UI layer (needs a Basement UI/HUD service) |  |
+| `classic/ui/silhouette-fx.js` | 146 | ui | `partly` | src/game/mechanics/night-heat.mjs (combat:night_heat) on the render system's look heat and halo | The heat (hostiles burning white-hot in night vision, with their bloom) is ported. Her lavender glow after the darkness is still classic (the render system's look halo can draw it). |
 | `classic/world/city-layout.js` | 1615 | maps | `to_build` | exterior map generator writing map data | Random block fill must become seeded data for the exterior map system. |
 | `classic/world/scrapyard.js` | 107 | maps | `partly` | map data |  |
 | `classic/world/billboards.js` | 143 | entities | `partly` | Directory billboard templates + packets |  |
