@@ -1197,7 +1197,9 @@ test('colour grades compare, reset, round-trip through JSON and survive reload',
         assert.deepEqual(await frame(), baseline);
         await item('after').click();
         await page.setViewportSize({ width: 390, height: 664 });
-        const track = await item('temp').locator('.ui-track').boundingBox();
+        // (the panel is laid out again a few frames after the resize: click the track once it stands still)
+        const slot = item('temp').locator('.ui-track'); let track = null;
+        for (let still = 0; still < 5;) { const box = await slot.boundingBox(); still = track && box && box.x === track.x && box.y === track.y && box.width === track.width ? still + 1 : 0; track = box; await page.waitForTimeout(100); }
         await page.mouse.click(track.x + track.width * .7, track.y + 1);
         const custom = await grade();
         assert.ok(Math.abs(custom.temp - 40) <= 2);
