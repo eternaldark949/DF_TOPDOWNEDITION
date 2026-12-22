@@ -207,8 +207,11 @@ export function combatMarks({ engine, marks = 'combat:marks', random = Math.rand
         const badly = hp < max * T.badly, every = badly ? T.badly_every : T.every, still = badly ? T.badly_still_every : T.still_every;
         const B = bloodOf(body); if (!B) return;
         const drop = p => bloodMark({ position: [p[0] + (random() - .5) * 6, p[1] + (random() - .5) * 6], steps: [spot(0, 0, between(random, T.size), rgba(B.decal, .45 + random() * .4))], seconds: T.seconds, fade_start: m.fade_start });
-        // a drop every `every` along the way walked since the last look (so a run leaves them spaced, not heaped)
-        for (let d = every - w.walked; d <= moved; d += every) { const k = d / moved; drop([from[0] + (at[0] - from[0]) * k, from[1] + (at[1] - from[1]) * k]); w.walked -= every; }
+        // a drop every `every` along the way walked since the last look (so a run leaves them spaced, not heaped). What
+        // is owed is less than `every`: a body hurt worse spaces its drops closer (6 for 14), and the way it had walked
+        // toward the wider spacing is not owed twice; standing, it walked nowhere, so no drop is asked of the way
+        w.walked = Math.min(w.walked, every);
+        if (moved > 0) for (let d = every - w.walked; d <= moved; d += every) { const k = d / moved; drop([from[0] + (at[0] - from[0]) * k, from[1] + (at[1] - from[1]) * k]); w.walked -= every; }
         w.walked += moved;
         w.still = moved > .5 ? 0 : w.still + seconds;
         if (w.still >= still) { w.still = 0; drop(at); }

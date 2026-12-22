@@ -270,7 +270,8 @@ are the source; edit them, not the classic data.
   glint on each hoop and bangle, the lenses' shine) `emit` a small glow, so they shine through the night. The Demoness's
   `demon_horns` (slot `horns`: two black horns sweeping back from the brow, gilt tips that glow, classic's path) and
   `demon_wings` (slot `wings`, on the torso under the body: classic's two bat wings with gilt ribs, held still at their
-  rest angle where classic flapped them). `crimson_train`
+  rest angle where classic flapped them); the hunters' `ember_eyes` (slot `eyes`: two ember dots at the front of the
+  head, each in a soft halo, glowing `#ff5a28`). `crimson_train`
   (slot `train`): classic's five chains dragging from the back of the hips, a `cloth` of 25 points (each chain 4 segments
   where classic had 6, so it costs about 0.4 ms a step; it `collide`s, so it piles against walls), drawn through it in
   `$train` under classic's washes, with a seam down the second and fourth chain, over the skirt's waist as classic laid it.
@@ -362,11 +363,13 @@ are the source; edit them, not the classic data.
   `claw_every` 0.75 s. `hunter`: health 70, `vision.range` 520, speeds 1.12 of the ganger's (classic's 2.8 and its 2.4
   hunt speed), one dash every 3.83 s, a claw of 14 within 44, dressed as classic's Hunter.makeLook (main's
   src/entities/hunters.js): a man or a woman, athletic or slim, 0.98 to 1.04 her height, on one of four dark skins, in a
-  near-black `coat` with a crimson lining, `leggings`, `boots` and its `hood_up`, bleeding `ink`. `hunter_alpha`: health
+  near-black `coat` with a crimson lining, `leggings`, `boots` and its `hood_up`, its `ember_eyes` burning (classic's
+  palace-art.js drew them over the dark, night vision's tell), bleeding `ink`. `hunter_alpha`: health
   133 (1.9 times), chase 126, two dashes every 3 s, a claw of 18, broad and 1.08 tall in a crimson coat and hood. The
   Demoness (`demoness`, and so `lilitu` and her Blood Mirrors) wears classic's Demoness.look(): crimson skin, a curvy
   body 1.14 tall, `hair_demon_dancer`, `demon_horns`, `demon_wings`, a black `sleeved_crop` and `long_skirt`, a
-  `crimson_train` in dark wine and black `heels`; a Blood Mirror looks just like her, as classic's decoys did from above.
+  `crimson_train` in dark wine, black `heels` and the ember eyes; a Blood Mirror looks just like her but for the eyes,
+  which are dead (classic: only she has her eyes).
   `demoness` (the gauntlet's Demoness, health 1000 as classic's base): 640 sight, chase 126, search 121.8, two dashes
   every 2.5 s, a claw of 22 within 50, a 0.5 s telegraph, `boss` (a haymaker staggers it less; it cannot be executed), `no_execute`, and a `whip` (`damage` 18 at `near` 55 to
   `far` 120 with a clear line, every 1.25 s, the first after 1 s; lost, she dashes to what she heard `search_near` 160 to

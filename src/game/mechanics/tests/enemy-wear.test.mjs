@@ -60,17 +60,19 @@ test("gangers vary as classic's did: always pink over maroon, and hair, caps, sh
     assert.equal(new Set(looks.map(l => l.body)).size, 2);
 });
 
-test('the Demoness wears horns, wings, her gown and train on a tall, curvy body, and the body made wears them', () => {
+test('the hunters\' eyes burn ember, as classic drew them over the dark; the Demoness wears horns, wings, her gown and train on a tall, curvy body, and the body made wears them', () => {
     const { dress } = enemy('lilitu'), look = enemyDress(dress, dice(3));
     assert.equal(look.body, 'engine:body_female'); assert.equal(look.build, 'engine:build_curvy'); assert.equal(look.height, 1.14);
-    assert.deepEqual(look.wear.map(w => w.garment).sort(), ['wardrobe:crimson_train', 'wardrobe:demon_horns', 'wardrobe:demon_wings', 'wardrobe:hair_demon_dancer', 'wardrobe:heels', 'wardrobe:long_skirt', 'wardrobe:sleeved_crop']);
+    assert.deepEqual(look.wear.map(w => w.garment).sort(), ['wardrobe:crimson_train', 'wardrobe:demon_horns', 'wardrobe:demon_wings', 'wardrobe:ember_eyes', 'wardrobe:hair_demon_dancer', 'wardrobe:heels', 'wardrobe:long_skirt', 'wardrobe:sleeved_crop']);
     assert.equal(enemy('lilitu').looks[0].skin, '#8a0707', 'crimson skin');
     const engine = new gameEngine({ asset_library: registry, schedule_frame: null, ui: false });
     const her = makePerson(engine, { template: 'wardrobe:preview_walker', record: { values: enemy('lilitu').looks[0], ...look } });
-    assert.deepEqual(Object.keys(her.wearing).sort(), ['bottom', 'hair', 'horns', 'shoes', 'top', 'train', 'wings']);
+    assert.deepEqual(Object.keys(her.wearing).sort(), ['bottom', 'eyes', 'hair', 'horns', 'shoes', 'top', 'train', 'wings']);
     assert.deepEqual(her.body, { body: 'engine:body_female', build: 'engine:build_curvy' });
     const hunter = enemyDress(enemy('hunter').dress, dice(5));
-    assert.deepEqual(hunter.wear.map(w => w.garment), ['wardrobe:coat', 'wardrobe:leggings', 'wardrobe:boots', 'wardrobe:hood_up']);
+    assert.deepEqual(hunter.wear.map(w => w.garment), ['wardrobe:coat', 'wardrobe:leggings', 'wardrobe:boots', 'wardrobe:hood_up', 'wardrobe:ember_eyes']);
+    assert.ok(!enemyDress(enemy('lilitu_mirror').dress, dice(5)).wear.some(w => w.garment === 'wardrobe:ember_eyes'), "a Blood Mirror's eyes are dead: only she has her ember eyes");
+    assert.ok(!enemyDress(enemy('ganger').dress, dice(5)).wear.some(w => w.garment === 'wardrobe:ember_eyes'), 'gangers have no ember eyes');
 });
 
 test('every enemy look draws: each dressed body, in each of its garments, horns and wings included', () => {
@@ -81,7 +83,7 @@ test('every enemy look draws: each dressed body, in each of its garments, horns 
         engine.updateState(1 / 60);
         const pose = physics.rigs.getPose(body.entity, { world_space: true }).joints;
         const drawn = drawComponents(body.entity, registry, 1, { joints: name => pose[name] });   // (a colour it lacks throws)
-        for (const name of id === 'lilitu' ? ['horns', 'wings'] : []) assert.ok(drawn.some(part => part.component === name && part.packets.length), `${id} draws its ${name}`);
+        for (const name of id === 'lilitu' ? ['horns', 'wings', 'eyes'] : id === 'ganger' ? [] : ['eyes']) assert.ok(drawn.some(part => part.component === name && part.packets.length), `${id} draws its ${name}`);
         body.remove();
     }
 });
