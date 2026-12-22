@@ -890,6 +890,9 @@ test('gangers hurt her and knock her back in the city and in the House of Death\
         });
         const health = () => page.evaluate(() => previewPlayer.health);
         assert.equal(await health(), 100);
+        // (by day, so the dark does not hide her, and on open ground off the street she starts in, where a car stopping between the two takes the rounds)
+        await page.evaluate(() => { preview.time.setTime({ time: '12:00' }); preview.basement.physics.updateBody(previewPlayer.entity, { position: [3700, 1440] }); });
+        await page.waitForTimeout(500);
         await page.evaluate(() => previewEnemies.bringHere(220, 'enemies:ganger'));
         await page.waitForFunction(() => previewPlayer.health < 100, null, { timeout: 30000 }).catch(() => {});
         await page.waitForTimeout(800);   // (the knock carries her on a moment after the hit)
@@ -901,7 +904,7 @@ test('gangers hurt her and knock her back in the city and in the House of Death\
         const fall = await page.evaluate(async () => {
             const e = previewEnemies.forces.list().find(x => x.brain.state !== 'dead');
             preview.damage.damage(e.entity, { amount: 1000, direction: [1, 0], grace: false });
-            await new Promise(done => setTimeout(done, 1500));
+            for (const until = performance.now() + 30000; e.dead_for < 1.4 && performance.now() < until;) await new Promise(done => setTimeout(done, 100));   // (the game's seconds: a slow machine's run behind the clock's)
             const joints = Object.values(preview.basement.physics.rigs.getPose(e.entity, { world_space: true }).joints);
             const guns = preview.basement.elements.getEntities().filter(g => g.template_id === e.weapon && !g.parent && !g.destroyed);
             return { state: e.brain.state, dead_for: +e.dead_for.toFixed(2), dead: e.entity.get('dead'), listed: previewEnemies.forces.list().includes(e), ghost: e.entity.body.getState().ghost, tallest: Math.max(...joints.map(j => j.height ?? 0)), near: guns.some(g => Math.hypot(g.position[0] - e.entity.position[0], g.position[1] - e.entity.position[1]) < 40) };
