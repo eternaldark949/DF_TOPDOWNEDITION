@@ -368,7 +368,8 @@ export async function bootPreview({ libraries, hud }) {
     // Who fights back (enemies.mjs): G brings a ganger in, N a drone (lancer, grappler, seer in turn), M the Sanctum's three wardens, K a hunter (then an alpha, the Demoness and Lilitu's duel), `?enemies=N` brings N on every map. She is on her own team;
     // down, she gets up again at full health a moment later and the fight is cleared.
     person.entity.set('team', 'player'); person.entity.set('blood', 'wine');   // (Stella's own: deep wine)
-    combatMarks({ engine, bleeder: () => person.entity });   // (hurt, she and every humanoid in view leave a trail of their blood)
+    let sights = null;   // (made below: night vision makes the blood glow)
+    combatMarks({ engine, bleeder: () => person.entity, glow: () => sights?.nv.intensity ?? 0 });   // (hurt, she and every humanoid in view leave a trail of their blood)
     // Boss hazards (hazards.mjs): J lays the next one round her, to try them; their smoke hides her from the enemies.
     engine.registerSystem('door_strikes', doorStrikes({ physics, audio: engine.audio, noise: sound, profile: registry.getResource('combat:door_strike') }));
     const hazards = hazardField({ engine });
@@ -459,7 +460,7 @@ export async function bootPreview({ libraries, hud }) {
     // The finisher (finisher.mjs): a boss's death or a stylish kill of hers slows time while the camera goes to the body, then to her.
     globalThis.previewFinisher = previewFinisher(engine, { entity: person.entity, forces: foes.forces, moves, weapons });
     // Her sights (sights.mjs, quick-draw.mjs): V night vision, X a sniper's scope, Z a quick draw (F its release).
-    const sights = previewSights(engine, { entity: person.entity, weapons, notify: words => loot.notify(words) });
+    sights = previewSights(engine, { entity: person.entity, weapons, notify: words => loot.notify(words) });
     globalThis.previewSights = sights;
     ui.provide('weapon_controls', () => ({
         holster: weapons.hands.items.length > 0, stowed: weapons.hands.stage === 'holstered',

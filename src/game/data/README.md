@@ -387,6 +387,9 @@ are the source; edit them, not the classic data.
   under), fading in its last tenth; at most 60 of a gun's, the oldest giving way (`full: oldest`).
 - `libraries/combat.json`: `marks` (`kind: combat_marks`, read by `src/game/mechanics/marks.mjs`), how fighting marks the
   world, after classic's combat-fx and DecalSystem: marks last `seconds` 30 and fade from `fade_start` 0.7 of that;
+  in night vision blood glows (`glow`, made up: classic's went grey): every mark of it has a twin over it in `color`
+  "255, 255, 255", crisp and blurred by `soft` 2 at `soft_alpha` 0.55, faded in with night vision, and the spray flies
+  in `spray` #ffffff;
   `blood` kinds as classic's BLOOD_KINDS, each `{drop, decal, sheen?}` in "r, g, b" (`red`, `ink`, `oil`, and `wine`,
   Stella's); `splash` (a hit's pool lands `distance` 6 to 12 along the hit, `size` 2.5 plus `per_damage` 0.1 of the damage
   up to 4 more, `droplets` 2 to 4 trailing within `spread` 0.6 rad, a second splatter at `splatter_chance` 0.4); `drip`

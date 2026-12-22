@@ -899,6 +899,57 @@ test('gangers hurt her and knock her back in the city and in the House of Death\
     } finally { await browser.close(); }
 });
 
+test('blood glows white in night vision: a pool on the street reads dark by night and near white once night vision is on', { skip: !chromium, timeout: 120000 }, async () => {
+    const browser = await chromium.launch(), errors = [];
+    try {
+        const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+        page.on('pageerror', e => errors.push(e.message));
+        await page.route('http://localhost/nv?nomenu', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.goto('http://localhost/nv?nomenu#sdc');
+        await page.waitForFunction(() => window.preview?.running && preview.active_level?.level_id === 'sdc', null, { timeout: 60000 });
+        // a night, and a pool of red blood on the street a little way from her
+        const spots = await page.evaluate(() => {
+            preview.time.setTime({ hour: 23, minute: 0, second: 0 });
+            // (someone takes a hit beside her and is gone: its blood stays on the street, as the marks lay it)
+            const her = previewPlayer.entity, at = [her.position[0] + 70, her.position[1]];
+            const marked = new Set(preview.basement.elements.getEntities().filter(e => e.get('components')?.[0]?.name === 'mark'));
+            const hurt = preview.createEntity({ template: 'engine:character', position: at, data: { health: 1e6, max_health: 1e6, blood: 'red' } });
+            preview.damage.damage(hurt, { amount: 60, direction: [0, -1], grace: false });
+            hurt.destroy();
+            const mark = preview.basement.elements.getEntities().find(e => e.get('components')?.[0]?.name === 'mark' && !marked.has(e));
+            return { blood: [...mark.position], street: [mark.position[0] + 60, mark.position[1]] };
+        });
+        // round the pool, its brightest pixel and its reddest; beside it, the street's mean (where the camera puts them now)
+        const read = async () => {
+            await page.waitForTimeout(1500);
+            const at = await page.evaluate(spots => {
+                const canvas = [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0];
+                const box = canvas.getBoundingClientRect();
+                return { blood: preview.basement.camera.worldToClient(spots.blood, box), street: preview.basement.camera.worldToClient(spots.street, box) };
+            }, spots);
+            const shot = (await page.screenshot()).toString('base64');
+            return page.evaluate(async ({ shot, at }) => {
+                const img = new Image(); img.src = 'data:image/png;base64,' + shot; await img.decode();
+                const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+                const box = ([x, y]) => [...g.getImageData(Math.round(x) - 6, Math.round(y) - 6, 13, 13).data];
+                const px = d => { const out = []; for (let i = 0; i < d.length; i += 4) out.push([d[i], d[i + 1], d[i + 2]]); return out; };
+                const lum = ([r, gr, b]) => .2126 * r + .7152 * gr + .0722 * b;
+                const pool = px(box(at.blood)), street = px(box(at.street));
+                return { bright: Math.round(Math.max(...pool.map(lum))), red: Math.max(...pool.map(([r, gr]) => r - gr)), street: Math.round(street.map(lum).reduce((a, b) => a + b, 0) / street.length), street_red: Math.max(...street.map(([r, gr]) => r - gr)) };
+            }, { shot, at });
+        };
+        const off = await read();
+        await page.evaluate(() => previewSights.nv.toggle(true));
+        const on = await read();
+        const seen = await page.evaluate(() => { const twins = preview.basement.elements.getEntities().filter(e => e.get('components')?.[0]?.name === 'glow');
+            return { renderer: preview.basement.render.getStatistics().renderer_id, nv: previewSights.nv.intensity, twins: twins.length, shown: Math.max(0, ...twins.map(t => t.get('look').opacity ?? 1)) }; });
+        const said = `(seen ${JSON.stringify(seen)}, at ${JSON.stringify(spots)}, off ${JSON.stringify(off)}, on ${JSON.stringify(on)}, errors ${JSON.stringify(errors.slice(0, 3))})`;
+        assert.ok(off.red > off.street_red && off.bright < 120, `by night without it the blood is dark red ${said}`);
+        assert.ok(on.bright > 180 && on.bright > on.street + 60, `in night vision it glows near white, well over the street ${said}`);
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
+
 test('Anavia\'s talk offers salvage once five bounties are done, its guards come in at the spot, and Story/Missions lists the job', { skip: !chromium, timeout: 150000 }, async () => {
     const browser = await chromium.launch(), errors = [];
     try {

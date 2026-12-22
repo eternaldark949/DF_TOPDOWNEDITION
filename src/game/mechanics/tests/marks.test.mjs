@@ -8,14 +8,14 @@ import { gameLevel } from '../../../engine/lobby/runtime/game-level.mjs';
 import { combatMarks, readMarks } from '../marks.mjs';
 
 const read = name => JSON.parse(readFileSync(new URL(`../../data/libraries/${name}.json`, import.meta.url), 'utf8'));
-async function arena() {
+async function arena(options = {}) {
     const registry = createEngineRegistry({ libraries: ['combat', 'weapons', 'time'].map(read) });
     const engine = new gameEngine({ asset_library: registry, time: registry.getResource('time:city_clock'), schedule_frame: null, ui: false });
     engine.registerLevel('arena', class extends gameLevel {}); await engine.loadLevel('arena'); engine.start();
-    combatMarks({ engine, random: () => .5 });
+    combatMarks({ engine, random: () => .5, ...options });
     return { engine, registry, run: n => { for (let i = 0; i < n; i++) engine.updateState(); } };
 }
-const fills = entity => entity.get('components')[0].layers[0].steps.map(s => s.fill);
+const fills = entity => entity.get('components')[0].layers[0].steps.filter(s => s.shape !== 'group').map(s => s.fill);   // (the blood, not its glow)
 
 test('the record reads', () => { readMarks(read('combat').resources.marks); assert.throws(() => readMarks({ kind: 'combat_marks', blood: {} }), /red/); });
 
@@ -85,7 +85,7 @@ test('every hurt humanoid in view drips its own blood, spaced along the way it r
     const mine = drops();
     assert.ok(mine.length >= 25, `badly hurt, a drop every 6 of the 180 run (${mine.length})`);
     assert.ok(mine.every(d => Math.abs(d.position[1]) < 4), 'all along the ganger, none from the drone');
-    assert.ok(mine.every(d => d.get('components')[0].layers[0].steps.every(s => s.fill.startsWith('rgba(110, 6, 8'))), 'its own red');
+    assert.ok(mine.every(d => d.get('components')[0].layers[0].steps.filter(s => s.shape !== 'group').every(s => s.fill.startsWith('rgba(110, 6, 8'))), 'its own red');
     const xs = mine.map(d => d.position[0]).sort((a, b) => a - b);
     assert.ok(xs.slice(1).every((x, i) => x - xs[i] < 12), 'spaced along the way, not heaped');
     engine.dispose();
@@ -108,5 +108,29 @@ test('a blade\'s cut leaves streaks across the hit, a blow a burst of spikes; bo
     assert.ok(spikes.length >= 5 && Math.abs(blow.rotation - Math.PI / 2) < 1e-9, `a burst of spikes along the blow (${spikes.length})`);
     const born = engine.basement.physics.readParticleSystems().filter(p => p.look?.color === '#960a0e');
     assert.equal(born.length, 1, 'the spray, one system for red blood');
+    engine.dispose();
+});
+
+test('in night vision blood glows white: every mark of it has a white twin shown as night vision comes in, and the spray flies white', async () => {
+    let k = 0;
+    const { engine, run } = await arena({ glow: () => k });
+    const foe = engine.createEntity({ template: 'engine:character', position: [0, 0], data: { health: 500, max_health: 500, blood: 'red' } });
+    const named = name => engine.basement.elements.getEntities().filter(e => e.get('components')?.[0]?.name === name);
+    engine.damage.damage(foe, { amount: 20, direction: [1, 0], grace: false });
+    const [mark] = named('mark'), [twin] = named('glow');
+    assert.deepEqual(twin.position, mark.position, 'over its mark');
+    assert.ok(twin.get('look').layer > mark.get('look').layer, 'drawn over it');
+    const steps = twin.get('components')[0].layers[0].steps;
+    assert.ok(steps.every(s => s.fill.startsWith('rgba(255, 255, 255,')), 'white');
+    assert.ok(steps.some(s => s.blur > 0), 'with a soft copy round it');
+    assert.equal(twin.get('look').opacity, 0, 'unseen while night vision is off');
+    k = 1; run(1);
+    assert.equal(twin.get('look').opacity, 1, 'shown when it is on');
+    engine.damage.damage(foe, { amount: 20, direction: [1, 0], grace: false }); run(1);
+    assert.ok(named('glow').length === 2 && named('glow').every(e => e.get('look').opacity === 1), 'and a new mark\'s twin is born shown');
+    assert.ok(engine.basement.physics.readParticleSystems().some(p => p.look?.color === '#ffffff'), 'the spray flies white');
+    k = 0; run(1);
+    assert.ok(named('glow').every(e => e.get('look').opacity === 0), 'and goes dark with it');
+    run(31 * 60); assert.equal(named('glow').length + named('mark').length, 0, 'a twin goes with its mark');
     engine.dispose();
 });
