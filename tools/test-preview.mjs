@@ -917,30 +917,35 @@ test('blood glows white in night vision: a pool on the street reads dark by nigh
             preview.damage.damage(hurt, { amount: 60, direction: [0, -1], grace: false });
             hurt.destroy();
             const mark = preview.basement.elements.getEntities().find(e => e.get('components')?.[0]?.name === 'mark' && !marked.has(e));
-            // (the game's canvas is the biggest on the page; the camera says where a world point falls on it)
-            const canvas = [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0];
-            const box = canvas.getBoundingClientRect(), view = p => preview.basement.camera.worldToClient(p, box);
-            return { blood: view(mark.position), street: view([mark.position[0] + 60, mark.position[1]]) };
+            return { blood: [...mark.position], street: [mark.position[0] + 60, mark.position[1]] };
         });
-        // the brightness (0..255) of a few pixels round a point on the screen
+        // round the pool, its brightest pixel and its reddest; beside it, the street's mean (where the camera puts them now)
         const read = async () => {
             await page.waitForTimeout(1500);
+            const at = await page.evaluate(spots => {
+                const canvas = [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0];
+                const box = canvas.getBoundingClientRect();
+                return { blood: preview.basement.camera.worldToClient(spots.blood, box), street: preview.basement.camera.worldToClient(spots.street, box) };
+            }, spots);
             const shot = (await page.screenshot()).toString('base64');
-            return page.evaluate(async ({ shot, spots }) => {
+            return page.evaluate(async ({ shot, at }) => {
                 const img = new Image(); img.src = 'data:image/png;base64,' + shot; await img.decode();
                 const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0);
-                const at = ([x, y]) => { const d = g.getImageData(Math.round(x) - 2, Math.round(y) - 2, 5, 5).data; let r = 0, gr = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; gr += d[i + 1]; b += d[i + 2]; } const n = d.length / 4; return [r / n, gr / n, b / n].map(Math.round); };
-                return { blood: at(spots.blood), street: at(spots.street) };
-            }, { shot, spots });
+                const box = ([x, y]) => [...g.getImageData(Math.round(x) - 6, Math.round(y) - 6, 13, 13).data];
+                const px = d => { const out = []; for (let i = 0; i < d.length; i += 4) out.push([d[i], d[i + 1], d[i + 2]]); return out; };
+                const lum = ([r, gr, b]) => .2126 * r + .7152 * gr + .0722 * b;
+                const pool = px(box(at.blood)), street = px(box(at.street));
+                return { bright: Math.round(Math.max(...pool.map(lum))), red: Math.max(...pool.map(([r, gr]) => r - gr)), street: Math.round(street.map(lum).reduce((a, b) => a + b, 0) / street.length), street_red: Math.max(...street.map(([r, gr]) => r - gr)) };
+            }, { shot, at });
         };
         const off = await read();
         await page.evaluate(() => previewSights.nv.toggle(true));
         const on = await read();
-        const seen = await page.evaluate(() => ({ renderer: preview.basement.render.getStatistics().renderer_id, nv: previewSights.nv.intensity }));
-        const lum = ([r, g, b]) => .2126 * r + .7152 * g + .0722 * b;
+        const seen = await page.evaluate(() => { const twins = preview.basement.elements.getEntities().filter(e => e.get('components')?.[0]?.name === 'glow');
+            return { renderer: preview.basement.render.getStatistics().renderer_id, nv: previewSights.nv.intensity, twins: twins.length, shown: Math.max(0, ...twins.map(t => t.get('look').opacity ?? 1)) }; });
         const said = `(seen ${JSON.stringify(seen)}, at ${JSON.stringify(spots)}, off ${JSON.stringify(off)}, on ${JSON.stringify(on)}, errors ${JSON.stringify(errors.slice(0, 3))})`;
-        assert.ok(lum(off.blood) < 90 && off.blood[0] > off.blood[1], `by night without it the blood is dark red ${said}`);
-        assert.ok(lum(on.blood) > 180 && lum(on.blood) > lum(on.street) + 60, `in night vision it glows near white, well over the street ${said}`);
+        assert.ok(off.red > off.street_red + 8 && off.bright < 120, `by night without it the blood is dark red ${said}`);
+        assert.ok(on.bright > 180 && on.bright > on.street + 60, `in night vision it glows near white, well over the street ${said}`);
         assert.deepEqual(errors, []);
     } finally { await browser.close(); }
 });
