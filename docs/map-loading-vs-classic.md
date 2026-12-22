@@ -206,14 +206,16 @@ hub's kit (generic buildings, ground painters, lamps, trees, cars), drawn at hal
 of 0.35. Here the veranda looks out onto the city itself: the apartment's `views` record names a stretch of `sdc` (Hotel Dr.
 and its junction below the Silver Queen), and the map level builds that stretch from the city's own data in a world of its
 own as it enters, draws its looks a share a frame, keeps them as one picture and lets the world go. So whatever the city's
-data or assets show on that street, the veranda shows too. At night its street lamps light the dark (stamped, since they
-slide), its lit windows shine, and the window stays as dark as the city's own night. What moves in the city (its traffic,
-people, signals) is not in the view, nor classic's look-out lean at the railing.
+data or assets show on that street, the veranda shows too. The city's own kinds of car drive Hotel Dr. and West Ave both
+ways, as classic's did: kept apart, stopping for the junction's lights, coming round again out of sight. At night its
+street lamps and the cars' lights light the dark (stamped, since they slide), its lit windows shine, and the window stays
+as dark as the city's own night. Not in the view yet: classic's people on the pavements, its signal heads and rooftop
+beacons, and its look-out lean at the railing.
 
 What it costs, in Node: making the city's world takes about 1 second (behind the level change, first visit only:
-a view is kept), and building the stretch and drawing its looks about 1.1 seconds more spread over some 100 frames, the slowest share about 60 ms.
-Drawn, it adds about 7 ms a frame on the Canvas backend (napi canvas, software), 37 to 40 ms without it against 45 to 47
-with it, by day; about 8 ms at night with its 46 lamps in view.
+a view is kept), and building the stretch, drawing its looks and its 8 kinds of car about 1.8 seconds more spread over
+some 160 frames, the slowest share about 65 ms. Drawn, it adds about 12 ms a frame on the Canvas backend (napi canvas,
+software) with some 19 cars in view, and moving the cars and placing their lights about 0.1 ms.
 
 ### Veranda wall profiles
 The map builder expands each profile after cutting openings. The apartment keeps its three existing

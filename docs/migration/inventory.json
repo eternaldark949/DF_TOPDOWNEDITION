@@ -683,7 +683,7 @@
   "area": "rendering",
   "status": "partly",
   "target": "basement/maps (mapView: another map's stretch through a window, drawn once from its own data) + map `views`",
-  "note": "The street below the apartment's veranda is the city's own, drawn once and slid by parallax; its lamps and lit windows show at night. Left: the classic's moving traffic, people, signals and beacons, and the look-out lean at the edge."
+  "note": "The street below the apartment's veranda is the city's own, drawn once and slid by parallax, the city's cars driving it and stopping for its lights; its lamps and lit windows show at night. Left: the classic's people on the pavements, signal heads and beacons, and the look-out lean at the edge."
  },
  {
   "file": "classic/buildings/registry-v3.js",

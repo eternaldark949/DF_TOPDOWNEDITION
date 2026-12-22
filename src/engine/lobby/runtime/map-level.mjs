@@ -140,7 +140,7 @@ export class mapLevel extends gameLevel {
         return { focus: focus ? [focus[0], focus[1]] : null, view: b ? [b.left, b.top, b.right, b.bottom] : null };
     }
     // Every step: what follows the walk itself (an exit stepped into, a footstep heard).
-    afterPhysics(context, seconds) { this.followExits(context, seconds); this.followSound(context); }
+    afterPhysics(context, seconds) { this.followExits(context, seconds); this.followSound(context); for (const v of this.views ?? []) if (v.view.ready) v.view.step(seconds); }
     // Once a frame, however many steps it took: the weather, the view and the clock followed, the map streamed round
     // its focuses, the light grid's movers placed and its regions baked, the streets filled. Each budget is a frame's.
     afterSteps(context, steps) {
@@ -217,8 +217,8 @@ export class mapLevel extends gameLevel {
         this.#environment(context, render, blend, null, frame);
     }
     /**
-     * Its views where the camera is now: each drawn one's look (under the map's looks), fading in over half a second
-     * once drawn. Returns `{view, at, opacity}` for each shown, for the night.
+     * Its views where the camera is now: each drawn one's look (under the map's looks) and its cars, fading in over half
+     * a second once drawn. Returns `{view, at, opacity}` for each shown, for the night.
      */
     #views(context, render, blend, frame) {
         const shown = [], at = context.basement.camera?.getView?.(blend)?.position ?? null;
@@ -228,6 +228,7 @@ export class mapLevel extends gameLevel {
             const now = performance.now(); v.shown_at ??= v.opacity >= 1 ? now - 500 : now; v.opacity = Math.min(1, (now - v.shown_at) / 500);
             const packet = v.view.picture(at, { part: 'day', resolve: packets => render.picturePackets(packets), opacity: v.opacity });
             if (packet) frame?.submit(packet);
+            for (const car of v.view.cars(at, { resolve: packets => render.picturePackets(packets), opacity: v.opacity, blend })) frame?.submit(car);
             shown.push({ view: v.view, at, opacity: v.opacity });
         }
         return shown;
@@ -256,7 +257,7 @@ export class mapLevel extends gameLevel {
                 const time = context.lobby?.time, sky = time?.settings.phases.length ? time.darkness : 0;
                 lights = [...lights];
                 for (const { view, at, opacity } of views) {
-                    for (const l of view.lights(at)) lights.push(opacity < 1 ? { ...l, intensity: (l.intensity ?? 1) * opacity, glow: (l.glow ?? 0) * opacity } : l);
+                    for (const l of view.lights(at, { blend })) lights.push(opacity < 1 ? { ...l, intensity: (l.intensity ?? 1) * opacity, glow: (l.glow ?? 0) * opacity } : l);
                     const area = view.nightArea(this.night.tint, sky); if (area) areas.push(area);
                 }
             }

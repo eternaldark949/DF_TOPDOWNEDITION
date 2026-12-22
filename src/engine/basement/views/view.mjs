@@ -5,7 +5,8 @@
 // the other map's own, and changes whenever its data or its assets do. Building it costs about as much as walking
 // into that stretch of the map, so it is done a share at a time (updateState with a budget), by whoever steps it.
 import { physicsSystem } from '../physics/index.mjs';
-import { cameraSystem, renderSystem, readNight, orderLooks } from '../rendering/index.mjs';
+import { cameraSystem, renderSystem, readNight, orderLooks, entityLights } from '../rendering/index.mjs';
+import { viewLanes, carKinds, viewTraffic, VIEW_TRAFFIC } from './traffic.mjs';
 import { readColor } from '../rendering/colors.mjs';
 import { mapInstance } from '../maps/index.mjs';
 
@@ -29,10 +30,12 @@ const point = v => Array.isArray(v) && v.length === 2 && v.every(Number.isFinite
  *            as far below), clamped so it never slides past its edges
  *  layer     the look layer it is drawn in (default -100, under this map's floors)
  *  max_density  the most pixels a unit of the other map it is painted at (default 0.75: a stretch is big)
+ *  traffic   true (the default) drives the other map's cars along the streets it shows, in its street life's car looks
+ *            (its `agents` profiles on the car network); false leaves its streets still
  */
 export function readMapView(record, where = 'view') {
     const fail = text => { throw new TypeError(`${where}: ${text}`); };
-    if (!record || typeof record !== 'object' || Array.isArray(record)) fail('a view is { map, from, at, scale, window, eye?, turn?, parallax?, layer?, max_density? }');
+    if (!record || typeof record !== 'object' || Array.isArray(record)) fail('a view is { map, from, at, scale, window, eye?, turn?, parallax?, layer?, max_density?, traffic? }');
     if (typeof record.map !== 'string' || !record.map) fail('map is the id of the map seen');
     if (!rect(record.from)) fail('from is [x, y, w, h], the stretch of that map seen');
     if (!rect(record.window)) fail('window is [x, y, w, h], where in this map it shows');
@@ -44,8 +47,9 @@ export function readMapView(record, where = 'view') {
     if (!(parallax >= 0 && parallax <= 1)) fail('parallax is 0 to 1');
     if (!Number.isFinite(layer)) fail('layer is a look layer');
     if (!(Number.isFinite(max_density) && max_density > 0)) fail('max_density is pixels a unit, above 0');
+    if (record.traffic !== undefined && typeof record.traffic !== 'boolean') fail('traffic is true or false');
     const [x, y, w, h] = record.from, eye = record.eye ?? [x + w / 2, y + h / 2];
-    return Object.freeze({ map: record.map, from: [...record.from], window: [...record.window], at: [...record.at], eye: [...eye], scale: record.scale, turn, parallax, layer, max_density });
+    return Object.freeze({ map: record.map, from: [...record.from], window: [...record.window], at: [...record.at], eye: [...eye], scale: record.scale, turn, parallax, layer, max_density, traffic: record.traffic ?? true });
 }
 
 // Its camera draws one tile while standing at the eye: the walls lean from the eye, and only what the tile shows is drawn.
@@ -56,6 +60,9 @@ class tileCamera extends cameraSystem {
 }
 const LIGHT_SHAPES = new Set(['point']);
 const multiply = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
+const sub2 = (a, b) => [a[0] - b[0], a[1] - b[1]], add2 = (a, b) => [a[0] + b[0], a[1] + b[1]];
+// which of four ways a heading runs: 0 along +x, 1 along +y, 2 along -x, 3 along -y
+const headingKey = heading => ((Math.round(heading / (Math.PI / 2)) % 4) + 4) % 4;
 const apply = (m, [x, y]) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
 
 /**
@@ -68,7 +75,7 @@ const apply = (m, [x, y]) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + 
 export class mapView {
     static #count = 0;
     #definition; #options; #source; #world = null; #map = null; #camera = null; #render = null; #todo = null; #day = []; #shines = [];
-    day = []; shines = []; lights_kept = []; ready = false; serial = ++mapView.#count;
+    day = []; shines = []; lights_kept = []; ready = false; serial = ++mapView.#count; traffic = null; #sprites = new Map();
     constructor({ view, definition, map_options = {}, asset_library }) {
         this.view = readMapView(view); this.#definition = definition; this.#options = map_options; this.#source = asset_library;
         if (!definition?.size) throw new TypeError(`A view of ${this.view.map} needs that map's definition`);
@@ -107,20 +114,71 @@ export class mapView {
             const { pending } = this.#map.setFocus([[x + w / 2, y + h / 2]], { radius: Math.hypot(w, h) / 2 + MAP_VIEW.margin, keep: 0, budget_ms: Math.max(0, budget_ms - (now() - t0)), now });
             if (pending) return false;
             const left = this.#render.getVisibleEntities({ blend: 1 }).map(hit => hit.entity).filter(Boolean);
+            // then its traffic's cars, each kind drawn once for each way its lanes run
+            if (this.view.traffic) {
+                const r = VIEW_TRAFFIC.reach, lanes = viewLanes(this.#definition.streets, [x - r, y - r, x + w + r, y + h + r]), kinds = carKinds(this.#definition.agents);
+                if (lanes.length && kinds.length) {
+                    this.#lanes = lanes; this.#kinds = kinds;
+                    const ways = new Map(); for (const lane of lanes) { const k = headingKey(lane.heading); if (!ways.has(k)) ways.set(k, lane); }
+                    for (let i = 0; i < kinds.length; i++) for (const [k, lane] of ways) left.push(() => this.#drawCar(i, k, lane));
+                }
+            }
             this.#todo = { left, total: left.length };
             if (spent()) return false;
         }
         // its things a few at a time: each drawn by day, and at night for what shines through the dark (lit windows)
         while (this.#todo.left.length) {
+            if (typeof this.#todo.left[0] === 'function') { this.#todo.left.shift()(); if (spent()) return false; continue; }
             const batch = this.#todo.left.splice(0, 1);
             this.#day.push(...this.#render.collectLooks(1, { only: batch }).packets);
             if (this.night) for (const o of this.#render.collectLooks(1, { only: batch, covers: this.night.covers }).over) if (o.over === 'shine') this.#shines.push(o.packet);
             if (spent()) return false;
         }
         this.day = orderLooks(this.#day); this.shines = this.#shines; this.#day = []; this.#shines = [];
+        if (this.#lanes && this.#sprites.size) {
+            const drawn = [...new Set([...this.#sprites.keys()].map(key => Number(key.split(':')[0])))], kinds = drawn.map(i => this.#kinds[i]);
+            this.#carKinds = drawn; this.traffic = new viewTraffic({ lanes: this.#lanes, kinds, settings: this.#definition.agents?.settings?.signals ?? {} });
+        }
         if (this.night) this.lights_kept = this.#render.visibleLights(1, { margin: 0 }).filter(l => LIGHT_SHAPES.has(l.shape));
         this.dispose();
         return this.ready = true;
+    }
+    #lanes = null; #kinds = null; #carKinds = [];
+    // One kind of car drawn heading one way: made where a lane of that way runs through the stretch, drawn alone, its
+    // lights kept, and taken away again.
+    #drawCar(i, way, lane) {
+        const kind = this.#kinds[i], s = Math.min(lane.length - 1, Math.max(0, lane.length / 2)), at = [lane.a[0] + lane.u[0] * s, lane.a[1] + lane.u[1] * s];
+        const elements = this.#world.elements, look = this.#source?.resolveTemplate?.(kind.template)?.look;
+        let car;
+        try { car = elements.createEntity({ template: kind.template, position: at, rotation: way * Math.PI / 2, ...(look ? { look: { ...look, values: { ...look.values, ...kind.values } } } : {}) }); }
+        catch { return; }   // (a template this world cannot make draws no car)
+        const keep = this.#camera.tile, reach = 400;
+        this.#camera.tile = { left: at[0] - reach, top: at[1] - reach, right: at[0] + reach, bottom: at[1] + reach };
+        const packets = this.#render.collectLooks(1, { only: [car] }).packets;
+        const lights = entityLights(car, { view: this.#render.heightViewAt(1) }).filter(l => LIGHT_SHAPES.has(l.shape) && !l.ground)
+            .map(({ polygon, origin, shadows, at_height, ...l }) => ({ ...l, position: sub2(l.position, at), base: sub2(l.base ?? l.position, at) }));
+        this.#camera.tile = keep; car.destroy();
+        if (packets.length) this.#sprites.set(`${i}:${way}`, { packets, origin: at, lights });
+    }
+    /** Moves its traffic on by `seconds` (a level calls it each step). */
+    step(seconds) { this.traffic?.step(seconds); }
+    #cars(blend) {
+        const out = [];
+        for (const car of this.traffic?.where(blend) ?? []) { const i = this.#carKinds[car.kind], sprite = this.#sprites.get(`${i}:${headingKey(car.heading)}`); if (sprite) out.push({ ...car, i, sprite }); }
+        return out;
+    }
+    /**
+     * Picture packets for its cars where the camera is, between their last two steps (`blend`): each kind's look for
+     * the way it heads, at its place along its lane, cut to the window, just over the view's own look.
+     */
+    cars(camera, { resolve = packets => packets, opacity = 1, blend = 1 } = {}) {
+        if (!this.ready || !this.traffic) return [];
+        const m = this.matrix(camera), [wx, wy, ww, wh] = this.view.window, clips = [{ geometry: { type: 'rect', size: [ww, wh] }, transform: [1, 0, 0, 1, wx + ww / 2, wy + wh / 2] }];
+        return this.#cars(blend).map(({ i, heading, position, sprite }) => {
+            const [ox, oy] = sprite.origin, way = headingKey(heading);
+            return { type: 'picture', layer: this.view.layer, depth: .5, opacity, clips, picture: { key: `map_view:${this.serial}:car:${i}:${way}`, bounds: [ox - 300, oy - 300, 600, 600],
+                matrix: multiply(m, [1, 0, 0, 1, position[0] - ox, position[1] - oy]), eager: true, max_density: this.view.max_density, build: () => resolve(sprite.packets) } };
+        });
     }
     /**
      * The matrix that draws the other map's units in this one with the camera centred at `camera` ([x, y], this map's):
@@ -152,11 +210,11 @@ export class mapView {
             picture: { key: `map_view:${this.serial}:${this.view.map}:${part}`, bounds: this.view.from, matrix: this.matrix(camera), eager: true, max_density: this.view.max_density, build: () => resolve(packets) } };
     }
     /** The lights its lamps throw at night, where the camera is: in this map, as big as `scale` makes them, stamped (they slide). */
-    lights(camera) {
-        if (!this.ready || !this.lights_kept?.length) return [];
+    lights(camera, { blend = 1 } = {}) {
+        if (!this.ready) return [];
         const m = this.matrix(camera), k = this.view.scale, [wx, wy, ww, wh] = this.view.window;
-        const out = [];
-        for (const l of this.lights_kept) {
+        const out = [], moving = this.#cars(blend).flatMap(({ position, sprite }) => sprite.lights.map(l => ({ ...l, position: add2(l.position, position), base: add2(l.base, position) })));
+        for (const l of [...this.lights_kept, ...moving]) {
             const position = apply(m, l.position), base = apply(m, l.base ?? l.position);
             if (base[0] < wx || base[0] > wx + ww || base[1] < wy || base[1] > wy + wh) continue;
             const { polygon, origin, shadows, at_height, ...rest } = l;

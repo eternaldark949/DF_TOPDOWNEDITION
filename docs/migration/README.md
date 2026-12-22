@@ -160,7 +160,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/buildings/sky-craft.js` | 274 | buildings | `art` | compound statics + building appearance packets |  |
 | `classic/buildings/sky-layer.js` | 141 | rendering | `art` | render packets |  |
 | `classic/buildings/factories.js` | 235 | buildings | `art` | compound statics + building appearance packets |  |
-| `classic/buildings/city-view.js` | 370 | rendering | `partly` | basement/maps (mapView: another map's stretch through a window, drawn once from its own data) + map `views` | The street below the apartment's veranda is the city's own, drawn once and slid by parallax; its lamps and lit windows show at night. Left: the classic's moving traffic, people, signals and beacons, and the look-out lean at the edge. |
+| `classic/buildings/city-view.js` | 370 | rendering | `partly` | basement/maps (mapView: another map's stretch through a window, drawn once from its own data) + map `views` | The street below the apartment's veranda is the city's own, drawn once and slid by parallax, the city's cars driving it and stopping for its lights; its lamps and lit windows show at night. Left: the classic's people on the pavements, signal heads and beacons, and the look-out lean at the edge. |
 | `classic/buildings/registry-v3.js` | 656 | buildings | `partly` | compound statics + map exterior placements + render packets |  |
 | `classic/buildings/biggs-park.js` | 291 | buildings | `art` | compound statics + building appearance packets |  |
 | `classic/buildings/neural-systems.js` | 226 | buildings | `art` | compound statics + building appearance packets |  |

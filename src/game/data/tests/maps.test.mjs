@@ -265,6 +265,9 @@ test('the apartment\'s veranda looks out onto the city\'s own street, drawn from
     assert.ok(view.day.length > 1000, `the street, its buildings, trees and parked cars: ${view.day.length} packets`);
     assert.ok(view.shines.length > 100, 'lit windows across the street at night');
     assert.ok(view.lights([700, 0]).length > 20, 'and its street lamps');
+    assert.ok(view.traffic.lanes.length >= 4 && view.traffic.kinds.length > 1, 'cars of the city\'s own kinds, along Hotel Dr. and West Ave both ways');
+    const before = JSON.stringify(view.cars([700, 0]).map(c => c.picture.matrix)); for (let i = 0; i < 120; i++) view.step(1 / 60);
+    assert.notEqual(JSON.stringify(view.cars([700, 0]).map(c => c.picture.matrix)), before, 'and they drive');
     assert.equal(p.elements.getEntities({}).length, 0, 'nothing of the city is left in the apartment\'s world');
     assert.throws(() => validateMap({ ...apartment, views: [{ ...record, scale: -1 }] }), /scale is/);
 });
