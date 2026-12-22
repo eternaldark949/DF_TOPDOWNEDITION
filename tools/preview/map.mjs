@@ -51,7 +51,7 @@ function streetNames(ctx, streets, screen, w, h) {
     ctx.letterSpacing = '0px';
 }
 
-function symbol(ctx, kind, [x, y], angle = 0, scale = 1) {
+export function symbol(ctx, kind, [x, y], angle = 0, scale = 1) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(angle); ctx.scale(scale, scale);
     ctx.lineWidth = 1.6; ctx.lineJoin = 'round'; ctx.strokeStyle = PALETTE.cream;
     if (kind === 'you') {
@@ -91,7 +91,7 @@ const MARK_SHAPES = {
 const MARK_HEIGHT = 30;   // (CSS px a mark stands on the chart, its 48-unit box)
 const paths = new Map();
 const path2d = d => { let p = paths.get(d); if (!p) paths.set(d, p = new Path2D(d)); return p; };
-function markIcon(ctx, mark, [x, y], height = MARK_HEIGHT) {
+export function markIcon(ctx, mark, [x, y], height = MARK_HEIGHT) {
     const shape = MARK_SHAPES[mark.shape] ?? MARK_SHAPES.pin, k = height / 48, [gx, gy, gs] = shape.glyph;
     ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.translate(-shape.anchor[0], -shape.anchor[1]);
     ctx.shadowColor = mark.color; ctx.shadowBlur = 8 * k * (globalThis.devicePixelRatio || 1);
@@ -106,7 +106,7 @@ function markIcon(ctx, mark, [x, y], height = MARK_HEIGHT) {
     }
     ctx.restore();
 }
-function markSvg(mark) {
+export function markSvg(mark) {
     const shape = MARK_SHAPES[mark.shape] ?? MARK_SHAPES.pin, [gx, gy, gs] = shape.glyph;
     const glyph = mark.glyph.map(step => `<path d="${step.d}" fill="${step.fill ? mark.color : 'none'}"${step.stroke ? ` stroke="${mark.color}" stroke-width="${step.stroke}"` : ''}/>`).join('');
     return `<svg viewBox="0 0 40 48" aria-hidden="true"><path d="${shape.d}" fill="#14052a" stroke="${mark.color}" stroke-width="2"/>` +

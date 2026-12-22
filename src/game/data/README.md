@@ -898,8 +898,11 @@ centre, the stealth word stepping down beneath it) reads the UI value `waves.hud
 `id`, display `label` and sidewalk position `at` in map units. Both AutoDrive
 and Zib look up reachable lanes nearby. The search range is `pickup` and the
 cruising speed is `speed` in units per second. A passenger pays `base` plus
-`rate` per straight-line unit, rounded to whole personics. The phone screen is
-`phone.zib` in screens.json.
+`rate` per straight-line unit, rounded to whole personics. A stop's `what` is the
+word or two under its name, and `mark` the `map_mark` it wears (`clinics` for
+`map_ui:mark_clinics`). `signal_wait` is the seconds a trip's time allows for each
+light on the way. The phone screen is `phone.zib` in screens.json; the phone itself
+does not pause the game, but `phone.neume` does (its dressing room holds the camera).
 
 ### Vehicle lighting
 

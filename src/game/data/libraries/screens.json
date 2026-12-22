@@ -744,7 +744,9 @@
          "type": "button",
          "text": "Color Grade",
          "class": "pm-item",
-         "on_click": {"open": "colour_grade"}
+         "on_click": {
+          "open": "colour_grade"
+         }
         },
         {
          "id": "dlc",
@@ -1471,7 +1473,11 @@
          ]
         },
         {
-         "id": "camera_edges", "type": "toggle", "text": "Camera Edge Lock", "class": "set-row", "value": "{options.camera_edges}"
+         "id": "camera_edges",
+         "type": "toggle",
+         "text": "Camera Edge Lock",
+         "class": "set-row",
+         "value": "{options.camera_edges}"
         },
         {
          "id": "renderer",
@@ -1601,10 +1607,16 @@
          "type": "button",
          "text": "Color Grade",
          "class": "set-row",
-         "on_click": {"open": "colour_grade"}
+         "on_click": {
+          "open": "colour_grade"
+         }
         },
         {
-         "id": "stealth_grey", "type": "toggle", "text": "Stealth Grey", "class": "set-row", "value": "{options.stealth_grey}"
+         "id": "stealth_grey",
+         "type": "toggle",
+         "text": "Stealth Grey",
+         "class": "set-row",
+         "value": "{options.stealth_grey}"
         },
         {
          "id": "film_grain",
@@ -2500,7 +2512,6 @@
    "kind": "screen",
    "name": "phone",
    "modal": true,
-   "pauses_game": true,
    "controls": "menu",
    "open_with": "phone",
    "class": "ph-shade",
@@ -2758,6 +2769,7 @@
    "kind": "screen",
    "name": "phone.neume",
    "modal": true,
+   "pauses_game": true,
    "controls": "menu",
    "class": "nm-page",
    "layer": 2,
@@ -4831,7 +4843,17 @@
       }
      ]
     },
-    {"id": "station_prompt", "type": "button", "class": "loot-prompt station-prompt", "text": "E  \u00b7  {stations.prompt}", "visible": "{stations.prompt}", "focusable": false, "on_click": {"event": "use_station"}},
+    {
+     "id": "station_prompt",
+     "type": "button",
+     "class": "loot-prompt station-prompt",
+     "text": "E  ·  {stations.prompt}",
+     "visible": "{stations.prompt}",
+     "focusable": false,
+     "on_click": {
+      "event": "use_station"
+     }
+    },
     {
      "id": "loot_prompt",
      "type": "button",
@@ -4924,7 +4946,9 @@
        "visible": "{autodrive.visible}",
        "active": "{autodrive.engaged}",
        "text": "{autodrive.label}",
-       "on_click": {"event": "auto_drive"}
+       "on_click": {
+        "event": "auto_drive"
+       }
       },
       {
        "id": "touch_handbrake",
@@ -5104,8 +5128,16 @@
      "class": "hud-phone hud-auto",
      "visible": "{autodrive.visible}",
      "text": "{autodrive.label}",
-     "position": {"anchor": "bottom", "offset": [0, -22]},
-     "on_click": {"event": "auto_drive"}
+     "position": {
+      "anchor": "bottom",
+      "offset": [
+       0,
+       -22
+      ]
+     },
+     "on_click": {
+      "event": "auto_drive"
+     }
     },
     {
      "id": "phone_button",
@@ -5549,6 +5581,12 @@
    },
    "items": [
     {
+     "id": "map",
+     "type": "panel",
+     "class": "zb-map",
+     "visible": "{rides.map}"
+    },
+    {
      "id": "frame",
      "type": "panel",
      "class": "ph-frame zb-frame",
@@ -5565,7 +5603,7 @@
         "kind": "list",
         "direction": "row",
         "align": "centre",
-        "spacing": 8
+        "spacing": 6
        },
        "items": [
         {
@@ -5575,7 +5613,7 @@
          "text": "‹",
          "focusable": false,
          "on_click": {
-          "back": true
+          "event": "ride_back"
          }
         },
         {
@@ -5583,6 +5621,16 @@
          "type": "label",
          "text": "Zib",
          "class": "zb-brand"
+        },
+        {
+         "id": "fold",
+         "type": "button",
+         "class": "zb-fold",
+         "visible": "{rides.in_city}",
+         "text": "{rides.map_label}",
+         "on_click": {
+          "event": "ride_map"
+         }
         },
         {
          "id": "balance",
@@ -5593,17 +5641,25 @@
        ]
       },
       {
-       "id": "status",
+       "id": "note",
        "type": "label",
-       "text": "{rides.status}",
-       "class": "zb-status"
+       "visible": "{rides.note}",
+       "text": "{rides.note}",
+       "class": "zb-note"
       },
       {
-       "id": "destinations",
+       "id": "away",
+       "type": "label",
+       "visible": "{rides.away}",
+       "text": "{rides.title}",
+       "class": "zb-title"
+      },
+      {
+       "id": "where",
        "type": "label",
        "visible": "{rides.idle}",
-       "text": "Destinations",
-       "class": "zb-section"
+       "text": "{rides.title}",
+       "class": "zb-title"
       },
       {
        "id": "stops",
@@ -5611,80 +5667,257 @@
        "visible": "{rides.idle}",
        "layout": {
         "kind": "list",
-        "spacing": 5,
+        "spacing": 0,
         "align": "stretch"
        },
+       "from": "{rides.stops}",
+       "class": "zb-stops",
        "template": {
         "type": "panel",
         "focusable": true,
+        "enabled": "{item.open}",
         "layout": {
          "kind": "list",
          "direction": "row",
          "align": "centre",
-         "spacing": 8
+         "spacing": 10
         },
         "on_click": {
-         "event": "ride_start",
+         "event": "ride_pick",
          "data": {
           "id": "{item.id}"
          }
         },
+        "class": "zb-stop",
         "items": [
          {
           "id": "marker",
-          "type": "label",
-          "text": "",
+          "type": "image",
+          "src": "{item.icon}",
           "class": "zb-marker"
          },
          {
-          "id": "name",
-          "type": "label",
-          "text": "{item.label}",
-          "class": "zb-name"
+          "id": "words",
+          "type": "panel",
+          "class": "zb-words",
+          "layout": {
+           "kind": "list",
+           "spacing": 2
+          },
+          "items": [
+           {
+            "id": "name",
+            "type": "label",
+            "text": "{item.label}",
+            "class": "zb-name"
+           },
+           {
+            "id": "about",
+            "type": "label",
+            "text": "{item.about}",
+            "class": "zb-about"
+           }
+          ]
          },
          {
           "id": "cost",
           "type": "label",
           "text": "{item.cost}",
           "class": "zb-cost"
-         },
-         {
-          "id": "arrow",
-          "type": "label",
-          "text": "›",
-          "class": "zb-arrow"
          }
-        ],
-        "class": "zb-stop"
-       },
-       "from": "{rides.stops}",
-       "class": "zb-stops"
+        ]
+       }
       },
       {
-       "id": "skip",
-       "type": "button",
-       "visible": "{rides.passenger}",
-       "text": "Skip ride",
-       "on_click": {
-        "event": "ride_skip"
+       "id": "check",
+       "type": "panel",
+       "visible": "{rides.confirm}",
+       "class": "zb-page-body",
+       "layout": {
+        "kind": "list",
+        "align": "stretch"
        },
-       "class": "zb-action zb-skip"
+       "items": [
+        {
+         "id": "to",
+         "type": "label",
+         "text": "{rides.trip.name}",
+         "class": "zb-place"
+        },
+        {
+         "id": "to_what",
+         "type": "label",
+         "text": "{rides.trip.what}",
+         "class": "zb-dim"
+        },
+        {
+         "id": "facts",
+         "type": "panel",
+         "class": "zb-facts",
+         "layout": {
+          "kind": "list",
+          "spacing": 8,
+          "align": "stretch"
+         },
+         "items": [
+          {
+           "id": "road",
+           "type": "panel",
+           "class": "zb-fact",
+           "layout": {
+            "kind": "list",
+            "direction": "row",
+            "align": "centre"
+           },
+           "items": [
+            {
+             "id": "road_name",
+             "type": "label",
+             "text": "Trip",
+             "class": "zb-dim"
+            },
+            {
+             "id": "road_value",
+             "type": "label",
+             "text": "{rides.trip.road}",
+             "class": "zb-value "
+            }
+           ]
+          },
+          {
+           "id": "fare",
+           "type": "panel",
+           "class": "zb-fact",
+           "layout": {
+            "kind": "list",
+            "direction": "row",
+            "align": "centre"
+           },
+           "items": [
+            {
+             "id": "fare_name",
+             "type": "label",
+             "text": "Fare",
+             "class": "zb-dim"
+            },
+            {
+             "id": "fare_value",
+             "type": "label",
+             "text": "{rides.trip.fare}",
+             "class": "zb-value zb-gold"
+            }
+           ]
+          },
+          {
+           "id": "left",
+           "type": "panel",
+           "class": "zb-fact",
+           "layout": {
+            "kind": "list",
+            "direction": "row",
+            "align": "centre"
+           },
+           "visible": "{rides.trip.paid}",
+           "items": [
+            {
+             "id": "left_name",
+             "type": "label",
+             "text": "You'll have left",
+             "class": "zb-dim"
+            },
+            {
+             "id": "left_value",
+             "type": "label",
+             "text": "{rides.trip.left}",
+             "class": "zb-value "
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "id": "go",
+         "type": "button",
+         "text": "{rides.trip.go}",
+         "on_click": {
+          "event": "ride_start",
+          "data": {
+           "id": "{rides.trip.id}"
+          }
+         },
+         "class": "zb-action zb-go"
+        },
+        {
+         "id": "other",
+         "type": "button",
+         "text": "Pick somewhere else",
+         "on_click": {
+          "event": "ride_back"
+         },
+         "class": "zb-action zb-plain"
+        }
+       ]
       },
       {
-       "id": "leave",
-       "type": "button",
+       "id": "riding",
+       "type": "panel",
        "visible": "{rides.active}",
-       "text": "{rides.leave}",
-       "on_click": {
-        "event": "ride_end"
+       "class": "zb-page-body",
+       "layout": {
+        "kind": "list",
+        "align": "stretch"
        },
-       "class": "zb-action"
+       "items": [
+        {
+         "id": "on_way",
+         "type": "label",
+         "text": "On the way to",
+         "class": "zb-dim"
+        },
+        {
+         "id": "ride_to",
+         "type": "label",
+         "text": "{rides.trip.name}",
+         "class": "zb-place"
+        },
+        {
+         "id": "ride_time",
+         "type": "label",
+         "text": "{rides.trip.time}",
+         "class": "zb-time"
+        },
+        {
+         "id": "ride_bar",
+         "type": "bar",
+         "value": "{rides.trip.share}",
+         "class": "zb-bar"
+        },
+        {
+         "id": "skip",
+         "type": "button",
+         "visible": "{rides.passenger}",
+         "text": "Skip ride",
+         "on_click": {
+          "event": "ride_skip"
+         },
+         "class": "zb-action zb-skip"
+        },
+        {
+         "id": "leave",
+         "type": "button",
+         "text": "{rides.leave}",
+         "on_click": {
+          "event": "ride_end"
+         },
+         "class": "zb-action"
+        }
+       ]
       }
      ]
     }
    ],
    "css": [
-    ".ui-root .zb-page { align-items:flex-end; padding:0 max(6cqw, 16px); background:linear-gradient(90deg,transparent 40%,#0b051aa6); }\n.ui-root .ph-frame.zb-frame { width:min(360px,100%); height:min(640px,100% - 24px); padding:0 12px 12px; background:radial-gradient(120% 210px at 90% 0%,#130821,transparent),#020104; border:1px solid #735690; color:#fff4df; box-shadow:0 18px 60px #05010ccc; }\n@media(max-aspect-ratio:1/1) { .ui-root .zb-page { align-items:center; justify-content:center; padding:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom)); } }\n.ui-root .zb-head { flex:none; padding:14px 2px 10px; }\n.ui-root .zb-back { flex:none; width:40px; height:40px; padding:0; display:flex; align-items:center; justify-content:center; border-radius:50%; background:#ffffff0d; border:1px solid #ffffff35; color:#ffdb83; font:24px/1 var(--font-ui); }\n.ui-root .zb-brand { flex:1; font:italic 900 28px/1 var(--font-ui); letter-spacing:-1px; }\n.ui-root .zb-balance { color:#ecdfff; font:700 12px var(--font-tech); border-radius:16px; padding:6px 10px; background:#06030a80; }\n.ui-root .zb-stops { flex:1 1 0; min-height:0; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; touch-action:pan-y; scrollbar-width:thin; scrollbar-color:#9166ba transparent; padding:1px 4px 3px 0; }\n.ui-root .zb-stop { flex:none; min-height:50px; padding:8px 10px; border:1px solid #b890fd24; border-radius:11px; background:linear-gradient(105deg,#100a19,#08060d); cursor:pointer; touch-action:pan-y; }\n.ui-root .zb-stop:is(.is-hover,.is-focused,:focus-visible) { background:#472471; border-color:#ffd978; }\n.ui-root .zb-stop.is-pressed { background:#503176; }\n.ui-root .zb-name { flex:1 1 0; min-width:0; white-space:normal; overflow-wrap:anywhere; font:400 13px/1.35 var(--font-menu-body); }\n.ui-root .zb-cost { flex:none; color:#ffd978; white-space:nowrap; font:400 11px var(--font-menu-body); font-variant-numeric:tabular-nums; }\n.ui-root .zb-arrow { color:#b699d9; font:20px/1 var(--font-ui); }\n.ui-root .zb-action { flex:none; min-height:44px; padding:8px; margin:4px 0; color:white; border:1px solid #8055ac; border-radius:10px; background:#110a1c; }\n.ui-root .zb-frame .zb-action.zb-skip { background:linear-gradient(115deg,#451882,#6935b8); border-color:#d6a751; color:#ffe398; }\n.ui-root .zb-brand { color:#ffda79; text-shadow:0 0 16px #ffb63755; }\n.ui-root .zb-balance { color:#ffde91; border:1px solid #ffc96355; }\n.ui-root .zb-status { flex:none; border:1px solid #d9a84a99; border-radius:14px; background:linear-gradient(90deg,#050309 2%,#050309ed 23%,#05030999 43%,transparent 67%) right center / auto 100% no-repeat,url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22330%22%20height%3D%22134%22%3E%3Cdefs%3E%3Cpattern%20id%3D%22blocks%22%20width%3D%2274%22%20height%3D%2254%22%20patternUnits%3D%22userSpaceOnUse%22%20patternTransform%3D%22rotate%28-26%29%22%3E%3Cpath%20d%3D%22M0%200H74V54H0Z%20M24%200V54M51%200V31H74M0%2015H51M0%2038H24M36%2015V54M36%2043H74M63%200V31%22%20stroke%3D%22%23c89b48%22%20stroke-width%3D%22.8%22%20stroke-opacity%3D%22.68%22%20fill%3D%22none%22/%3E%3Cpath%20d%3D%22M0%200H74V54%22%20stroke%3D%22%23ffcf69%22%20stroke-width%3D%222%22%20fill%3D%22none%22/%3E%3C/pattern%3E%3CradialGradient%20id%3D%22light%22%3E%3Cstop%20stop-color%3D%22%239641ff%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23361058%22%20stop-opacity%3D%220%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect%20width%3D%22330%22%20height%3D%22134%22%20fill%3D%22%230c0710%22/%3E%3Ccircle%20cx%3D%22270%22%20cy%3D%2253%22%20r%3D%2294%22%20fill%3D%22url%28%23light%29%22/%3E%3Crect%20width%3D%22330%22%20height%3D%22134%22%20fill%3D%22url%28%23blocks%29%22/%3E%3Cg%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M78%20-5Q166%209%20176%2051T235%20104T345%2076%22%20stroke%3D%22%23cb974c%22%20stroke-width%3D%2212%22/%3E%3Cpath%20d%3D%22M78%20-5Q166%209%20176%2051T235%20104T345%2076%22%20stroke%3D%22%23381868%22%20stroke-width%3D%2210%22/%3E%3Cpath%20d%3D%22M136%20138L178%2075L340%20-4M207%20-5L275%20134M166%2020L330%2093M315%200L294%2074L330%20120%22%20stroke%3D%22%23dfae58%22%20stroke-width%3D%221.8%22/%3E%3Cpath%20id%3D%22route%22%20d%3D%22M165%20106L181%2081L217%2063L226%2081L279%2055%22%20stroke%3D%22%23190a23%22%20stroke-width%3D%227%22%20stroke-linejoin%3D%22round%22/%3E%3Cuse%20href%3D%22%23route%22%20style%3D%22opacity%3A.3%22%20transform%3D%22translate%280%202%29%22/%3E%3Cpath%20d%3D%22M165%20106L181%2081L217%2063L226%2081L279%2055%22%20stroke%3D%22%23ffb525%22%20stroke-width%3D%225%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M165%20106L181%2081L217%2063L226%2081L279%2055%22%20stroke%3D%22%23fff5ac%22%20stroke-width%3D%222.4%22%20stroke-linejoin%3D%22round%22/%3E%3C/g%3E%3Ccircle%20cx%3D%22165%22%20cy%3D%22106%22%20r%3D%2212%22%20fill%3D%22%23ffda6444%22/%3E%3Ccircle%20cx%3D%22165%22%20cy%3D%22106%22%20r%3D%226%22%20fill%3D%22%23321555%22%20stroke%3D%22%23ffe391%22%20stroke-width%3D%223%22/%3E%3Cpath%20d%3D%22M279%2056Q263%2039%20263%2030a16%2016%200%201%201%2032%200Q295%2039%20279%2056Z%22%20fill%3D%22%236523ad%22%20stroke%3D%22%23ffdf85%22%20stroke-width%3D%222%22/%3E%3Ccircle%20cx%3D%22279%22%20cy%3D%2230%22%20r%3D%226%22%20fill%3D%22%23ffdf85%22/%3E%3C/svg%3E\") right center / auto 100% no-repeat,#050309; padding:18px 46% 18px 14px; min-height:clamp(82px,20cqh,134px); max-height:36%; overflow-y:auto; white-space:normal; overflow-wrap:anywhere; font:800 22px/1.2 var(--font-ui); display:grid; align-content:safe center; text-shadow:0 2px 6px #090510; }\n.ui-root .zb-section { flex:none; padding:10px 3px 7px; font:700 11px/1.2 var(--font-tech); color:#efc979; text-transform:uppercase; letter-spacing:1.6px; }\n.ui-root .zb-marker { flex:none; width:30px; height:30px; border-radius:10px; background:#6935b84f; display:grid; place-items:center; }\n.ui-root .zb-marker::before { content:''; width:7px; height:7px; border:3px solid #eac575; border-radius:50% 50% 50% 0; transform:rotate(-45deg); margin-bottom:3px; }\n.ui-root .zb-cost:not(:empty) { background:#ffc05010; padding:5px 7px; border-radius:7px; }\n.ui-root .zb-action { font:400 14px var(--font-menu-body); }\n.ui-root .zb-action:is(.is-hover,.is-focused,:focus-visible), .ui-root .zb-back:is(.is-hover,.is-focused,:focus-visible) { box-shadow:inset 0 0 0 2px white; }\n.ui-root .zb-frame:has(.zb-stops[hidden]) { height:auto; max-height:calc(100% - 24px); }\n.ui-root .zb-status:has(~ .zb-action:not([hidden])) { margin-bottom:6px; }\n@container (max-height:450px) {\n .ui-root .zb-head { padding:5px 0; }\n .ui-root .zb-status { background-size:146px 100%,auto 100%,auto; min-height:58px; padding:8px 31% 8px 10px; font-size:15px; }\n .ui-root .zb-section { padding:6px 3px; }\n .ui-root .zb-stop { min-height:44px; padding:6px 8px; }\n}"
+    ".ui-root .zb-page { align-items:flex-end; justify-content:center; padding:0 max(3cqw, 12px); background:linear-gradient(90deg,transparent 40%,#0b051aa6); }\n.ui-root .zb-map { position:absolute; inset:0; background:#0a0414; }\n.ui-root .zb-map canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:manipulation; }\n.ui-root .ph-frame.zb-frame { position:relative; width:min(340px,100%); height:min(640px,100% - 24px); padding:0 14px 12px; background:#0d0717; border:1px solid #735690; border-radius:20px; color:#fff4df; box-shadow:0 18px 60px #05010ccc; }\n.ui-root .zb-head { flex:none; padding:8px 0 4px; }\n.ui-root .zb-back { flex:none; width:44px; height:44px; margin-left:-10px; padding:0; display:flex; align-items:center; justify-content:center; background:none; border:0; color:#ffdb83; font:28px/1 var(--font-ui); }\n.ui-root .zb-brand { flex:1; font:italic 900 26px/1 var(--font-ui); letter-spacing:-1px; color:#ffda79; }\n.ui-root .zb-fold { flex:none; display:flex; align-items:center; justify-content:center; height:36px; min-height:0; padding:0 10px; border:1px solid #735690; border-radius:10px; background:none; color:#d9c6f5; font:700 12px/1 var(--font-ui); white-space:nowrap; }\n.ui-root .zb-balance { flex:none; color:#ffde91; font:700 14px/1 var(--font-ui); font-variant-numeric:tabular-nums; }\n.ui-root .zb-note { flex:none; margin:2px 0 4px; padding:8px 10px; border-radius:10px; background:#4a1530; color:#ffe1d6; font:700 13px/1.35 var(--font-ui); white-space:normal; }\n.ui-root .zb-title { flex:none; padding:2px 0 8px; font:800 21px/1.2 var(--font-ui); white-space:normal; }\n.ui-root .zb-stops { flex:1 1 0; min-height:0; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; touch-action:pan-y; scrollbar-width:thin; scrollbar-color:#9166ba transparent; margin-right:-8px; padding-right:8px; }\n.ui-root .zb-stop { flex:none; min-height:52px; padding:5px 6px; border:0; border-top:1px solid #2b1c40; border-radius:0; background:none; cursor:pointer; touch-action:pan-y; }\n.ui-root .zb-stop:is(.is-hover,.is-focused,.is-focus,:focus-visible) { background:#2a1548; }\n.ui-root .zb-stop.is-pressed { background:#503176; }\n.ui-root .zb-stop.is-inactive { opacity:1; cursor:default; }\n.ui-root .zb-stop.is-inactive .zb-marker { opacity:.45; }\n.ui-root .zb-stop.is-inactive :is(.zb-name,.zb-cost) { color:#a996c4; }\n.ui-root .zb-marker { flex:none; width:28px; height:34px; object-fit:contain; }\n.ui-root .zb-words { flex:1 1 0; min-width:0; }\n.ui-root .zb-name { white-space:normal; overflow-wrap:anywhere; font:400 15px/1.25 var(--font-menu-body); }\n.ui-root .zb-about { color:#b9a8d4; font:500 12px/1.25 var(--font-ui); white-space:normal; }\n.ui-root .zb-cost { flex:none; color:#ffd978; white-space:nowrap; font:700 14px/1 var(--font-ui); font-variant-numeric:tabular-nums; }\n.ui-root .zb-page-body { flex:1 1 0; min-height:0; overflow-y:auto; }\n.ui-root .zb-place { flex:none; font:800 25px/1.15 var(--font-ui); white-space:normal; overflow-wrap:anywhere; }\n.ui-root .zb-dim { flex:none; color:#b9a8d4; font:500 14px/1.35 var(--font-ui); }\n.ui-root .zb-facts { flex:none; margin:12px 0; }\n.ui-root .zb-fact .zb-dim { flex:1; }\n.ui-root .zb-value { font:700 14px/1.3 var(--font-ui); text-align:right; }\n.ui-root .zb-gold, .ui-root .zb-time { color:#ffda79; }\n.ui-root .zb-time { flex:none; margin:12px 0 8px; font:800 32px/1 var(--font-ui); }\n.ui-root .zb-bar { flex:none; height:8px; border:0; border-radius:4px; background:#2b1c40; overflow:hidden; }\n.ui-root .zb-bar .ui-fill { background:#ffb525; }\n.ui-root .zb-action:not([hidden]) { display:flex; align-items:center; justify-content:center; text-align:center; }\n.ui-root .zb-action { flex:none; min-height:46px; padding:8px; margin:0 0 8px; color:#fff4df; border:1px solid #735690; border-radius:12px; background:none; font:700 14px/1.2 var(--font-ui); }\n.ui-root .zb-frame :is(.zb-go,.zb-skip) { margin-top:auto; min-height:50px; border:0; font:800 16px/1.2 var(--font-ui); }\n.ui-root .zb-frame .zb-go { background:#ffda79; color:#1a0d2b; }\n.ui-root .zb-frame .zb-skip { background:#6935b8; color:#fff4df; }\n.ui-root .zb-frame .zb-plain { margin:0; border:0; color:#d9c6f5; }\n.ui-root :is(.zb-action,.zb-back,.zb-fold):is(.is-hover,.is-focused,.is-focus,:focus-visible) { box-shadow:inset 0 0 0 2px #fff4df; }\n.ui-root .zb-page:has(.zb-map[hidden]) .ph-frame.zb-frame:has(.zb-stops[hidden]) { height:auto; max-height:calc(100% - 24px); }\n.ui-root .zb-page:has(.zb-map[hidden]) .zb-page-body { flex:none; }\n.ui-root .zb-page:has(.zb-map[hidden]) .zb-frame :is(.zb-go,.zb-skip) { margin-top:20px; }\n@media(max-aspect-ratio:1/1) {\n .ui-root .zb-page { align-items:center; justify-content:center; padding:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom)); }\n .ui-root .zb-page:has(.zb-map:not([hidden])) { justify-content:flex-end; }\n .ui-root .zb-page:has(.zb-map:not([hidden])) .ph-frame.zb-frame { width:100%; height:56%; }\n}\n@container (max-height:420px) {\n .ui-root .zb-head { padding:4px 0 0; }\n .ui-root .zb-title { padding-bottom:6px; font-size:19px; }\n .ui-root .zb-facts { margin:8px 0; }\n}"
    ]
   },
   "minispree": {
@@ -5696,7 +5929,13 @@
    "class": "ms-shop",
    "layer": 2,
    "items": [
-    { "id": "cabinet", "type": "image", "class": "ms-cabinet", "src": "{stations.cabinet}", "focusable": false },
+    {
+     "id": "cabinet",
+     "type": "image",
+     "class": "ms-cabinet",
+     "src": "{stations.cabinet}",
+     "focusable": false
+    },
     {
      "id": "frame",
      "type": "panel",

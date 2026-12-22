@@ -8,7 +8,7 @@ import { createEngineRegistry } from '../../../engine/directory/index.mjs';
 import { agentSystem } from '../../../engine/basement/agents/index.mjs';
 import { streetNetwork } from '../../../engine/basement/maps/index.mjs';
 import { driving } from '../driving.mjs';
-import { rideService } from '../rides.mjs';
+import { rideService, tripTime } from '../rides.mjs';
 
 async function city() {
     const read = name => JSON.parse(readFileSync(new URL('../../data/' + name + '.json', import.meta.url)));
@@ -195,4 +195,17 @@ for (const target of [[12500,6000], [26000,24000]]) test('Amber allows for signa
     assert.ok(ticks / 60 + 40 <= standard);
     assert.ok(Math.hypot(car.position[0] - door.at[0], car.position[1] - door.at[1]) < 1500);
     assert.ok(ticks / 60 + 30 <= express);
+});
+
+test('picking a stop quotes it and pays nothing; what she cannot afford cannot be picked', async () => {
+    const { player, rides, guidance } = await city();
+    assert.equal(rides.pick('scrapyard'), false); assert.equal(rides.view.chosen, null);
+    assert.ok(rides.view.stops.find(s => s.id === 'scrapyard').short && !rides.view.stops.find(s => s.id === 'silver_queen_door').short);
+    assert.ok(rides.pick('silver_queen_door'));
+    assert.equal(rides.view.chosen, 'silver_queen_door'); assert.ok(rides.view.route.length > 1); assert.equal(player.money, 100);
+    assert.ok(rides.start('silver_queen_door')); assert.equal(player.money, 15); assert.ok(rides.view.riding && rides.view.route.length > 1);
+});
+
+test('a trip time is said to the nearest five seconds', () => {
+    assert.deepEqual([2, 47, 58, 60, 81, 118].map(tripTime), ['5 s', '45 s', '1 min', '1 min', '1 min 20 s', '2 min']);
 });

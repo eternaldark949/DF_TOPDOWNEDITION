@@ -86,6 +86,12 @@ the Demoness's intro cinematic with her hunters held still, the per-wave speed r
 ### Zib and AutoDrive
 
 Open Zib on foot to select a fare, or in a car near a road to use free AutoDrive.
+A tap on a stop, in the list or on the map, quotes it: the drive, its time, the fare and
+what is left. Nothing is paid until she calls the cab (`pick(id)`, then `start(id)`). A stop
+she cannot pay for says how many PP short she is. The app's map (tools/preview/zib-map.mjs)
+draws `rides.view`: the stops, the way there and how far the cab has got; its button folds
+it away to show the street, and the choice is remembered. The world runs on behind the
+phone, so a ride is watched live, and the app closes on arrival.
 The phone can skip a passenger ride, end it early or return control of a personal
 car. Steering also cancels AutoDrive. The service reserves the full fare at
 booking and refunds unused distance on early exit or the full fare if blocked.

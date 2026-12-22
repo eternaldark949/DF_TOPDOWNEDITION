@@ -30,6 +30,7 @@ import { webStorage, memoryStorage } from '../../src/engine/basement/saves/index
 import { objectPacket } from '../../src/engine/penthouse/index.mjs';
 import { previewWardrobe } from './wardrobe.mjs';
 import { mountMap } from './map.mjs';
+import { mountZibMap, rideIcons } from './zib-map.mjs';
 import { mountMenu } from './menu.mjs';
 import { mountAppLaunch } from './app-launch.mjs';
 import { mapGuidance } from '../../src/game/mechanics/map-guidance.mjs';
@@ -255,6 +256,7 @@ export async function bootPreview({ libraries, hud }) {
     ui.setValue('loot', { prompt: '', notice: '' });
     const grain = filmGrainOf(registry);   // the game's film grain, on by default as classic's was; the settings switch it
     const greyKey = 'dfab.preview.stealth_grey';
+    const zibMapKey = 'dfab.preview.zib_map';
     let grey = true;
     try { grey = storage.read(greyKey) !== 'off'; } catch { /* storage unavailable */ }
     // The camera's edge lock: on, the camera stays over the map (its size, the edges its `camera_bounds` moves); a map
@@ -324,7 +326,11 @@ export async function bootPreview({ libraries, hud }) {
     const spray = globalThis.previewSpray = tyreSpray({ engine });
     // A crash shakes the view (unless motion is reduced) and buzzes the pad or the phone, as classic's crunch did.
     const crashBuzz = impactHaptics(controls.gamepad);
-    const rides = rideService({ engine, drive, player, guidance, notify: words => loot.notify(words) });
+    let zibMap = true;
+    try { zibMap = storage.read(zibMapKey) !== 'off'; } catch { /* storage unavailable */ }
+    const rides = rideService({ engine, drive, player, guidance, notify: words => loot.notify(words), icon: rideIcons(registry), map_open: zibMap });
+    ui.on('ride_map', () => { try { storage.write(zibMapKey, rides.map_open ? 'on' : 'off'); } catch { /* kept for this visit */ } });
+    mountZibMap({ engine, guidance, rides, player: person.entity });
     globalThis.previewRides = rides;
     drive.on('crash', ({ shake }) => { if (!motion.matches) camera.shake({ amplitude: shake, duration: .25 }); crashBuzz(60 + shake * 10, Math.min(1, shake / 12)); });
     ui.on('drive', () => { if (!engine.paused && !busy) drive.driving ? drive.exit() : talkTo() || drive.approaching || drive.approach(); });
@@ -776,7 +782,9 @@ export async function bootPreview({ libraries, hud }) {
             if (cx !== x || cy !== y) physics.updateBody(body, { position: [cx, cy] });
         }
     });
-    // The dressing room's stage is the world: while NEU.ME is open (the game paused) the camera comes in on the walker and
+    // The phone leaves the world running, so a scene may start while it is out: it goes away for one.
+    ui.on('open', ({ screen }) => { if (screen === 'scene' && ui.isOpen('phone')) ui.close('phone'); });
+    // The dressing room's stage is the world: while NEU.ME is open (it pauses the game itself) the camera comes in on the walker and
     // stands her in the middle of the largest stretch of screen the phone leaves free; closing it gives the view back.
     const HER_SIZE = 40;   // world units across her, shoulders and hair, as the top-down view shows her
     ui.on('open', ({ screen }) => {
