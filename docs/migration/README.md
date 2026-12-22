@@ -22,9 +22,9 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | Status | Files | Lines | Meaning |
 |---|---:|---:|---|
 | `replaced` | 27 | 11,392 | A Basement/Directory replacement exists. Switch the remaining callers, then delete. |
-| `partly` | 79 | 31,508 | Part of it has a new home; the rest still needs porting. |
+| `partly` | 80 | 31,878 | Part of it has a new home; the rest still needs porting. |
 | `to_build` | 7 | 6,661 | No new home yet. The Basement or Directory service must be built first. |
-| `art` | 53 | 21,131 | Drawing code. Convert to appearance producers that submit render packets. |
+| `art` | 52 | 20,761 | Drawing code. Convert to appearance producers that submit render packets. |
 | `game_logic` | 44 | 17,273 | Game rules or UI that stay, but must run on the new runtime and native entities. |
 | `glue` | 6 | 3,420 | Classic engine wiring. Goes away when the new runtime boots the game. |
 | `data` | 15 | 408 | Data. Stays; native code reads the same files. |
@@ -160,7 +160,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/buildings/sky-craft.js` | 274 | buildings | `art` | compound statics + building appearance packets |  |
 | `classic/buildings/sky-layer.js` | 141 | rendering | `art` | render packets |  |
 | `classic/buildings/factories.js` | 235 | buildings | `art` | compound statics + building appearance packets |  |
-| `classic/buildings/city-view.js` | 370 | rendering | `art` | render packets / baked layers |  |
+| `classic/buildings/city-view.js` | 370 | rendering | `partly` | basement/maps (mapView: another map's stretch through a window, drawn once from its own data) + map `views` | The street below the apartment's veranda is the city's own, drawn once and slid by parallax; its lamps and lit windows show at night. Left: the classic's moving traffic, people, signals and beacons, and the look-out lean at the edge. |
 | `classic/buildings/registry-v3.js` | 656 | buildings | `partly` | compound statics + map exterior placements + render packets |  |
 | `classic/buildings/biggs-park.js` | 291 | buildings | `art` | compound statics + building appearance packets |  |
 | `classic/buildings/neural-systems.js` | 226 | buildings | `art` | compound statics + building appearance packets |  |

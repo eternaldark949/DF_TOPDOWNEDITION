@@ -199,6 +199,22 @@ building the looks on the recording backend (no pictures, so every wall's faces 
 17 to 21 ms either way. The leaning walls are rebuilt as the camera moves, so their art is too; a painting shorter on
 screen than its `detail` (6 px) is drawn as its plain frame.
 
+### The city below the veranda (2026-12-22)
+
+Classic's `CityView` (`reference/classic/buildings/city-view.js`) built its own small city past the railing from the
+hub's kit (generic buildings, ground painters, lamps, trees, cars), drawn at half size, baked once and slid by a parallax
+of 0.35. Here the veranda looks out onto the city itself: the apartment's `views` record names a stretch of `sdc` (Hotel Dr.
+and its junction below the Silver Queen), and the map level builds that stretch from the city's own data in a world of its
+own as it enters, draws its looks a share a frame, keeps them as one picture and lets the world go. So whatever the city's
+data or assets show on that street, the veranda shows too. At night its street lamps light the dark (stamped, since they
+slide), its lit windows shine, and the window stays as dark as the city's own night. What moves in the city (its traffic,
+people, signals) is not in the view, nor classic's look-out lean at the railing.
+
+What it costs, in Node: building the stretch's world takes about 1.2 seconds (behind the level change, first visit only:
+a drawn view is kept), and its looks about 0.9 seconds more spread over some 80 frames, the slowest share about 70 ms.
+Drawn, it adds about 7 ms a frame on the Canvas backend (napi canvas, software), 37 to 40 ms without it against 45 to 47
+with it, by day; about 8 ms at night with its 46 lamps in view.
+
 ### Veranda wall profiles
 The map builder expands each profile after cutting openings. The apartment keeps its three existing
 outer wall bodies, with the rails, posts, panes and lighting as layers of those bodies. The spacing

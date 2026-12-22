@@ -12,7 +12,7 @@
 // map_layout     { map_id?, props: [placement], ...any other per-map lists (copied as data) }
 //                placement = { type, x, y, ...fields }: fields override the type's defaults, and a
 //                field set to null removes that default.
-// map            { size: [w, h], setting?: 'interior'|'exterior', spawn?, floors?, wall_look? (with facade? and panels?), walls?, wall_panels? ([{x, y, w, h, panels}]), placements?, rooms?, doors? (each with an optional `color` for its leaves), door_look? (true | false | fields over the classic's indoor doors), switches?, light_grid?, agents?: {settings?, profiles}, height_view?: {eye, lean = 1}, night?: {tint, scale, effects, glare}, particles?: [{system, area?: 'view' | [x, y, w, h], at?, margin?}], markers?: {role: marker}, rows?: [{block | rect, side, objects | pick, ...}], keep_clear?: [{x, y, w, h}], ... }
+// map            { size: [w, h], setting?: 'interior'|'exterior', spawn?, floors?, wall_look? (with facade? and panels?), walls?, wall_panels? ([{x, y, w, h, panels}]), placements?, rooms?, doors? (each with an optional `color` for its leaves), door_look? (true | false | fields over the classic's indoor doors), switches?, light_grid?, agents?: {settings?, profiles}, height_view?: {eye, lean = 1}, night?: {tint, scale, effects, glare}, particles?: [{system, area?: 'view' | [x, y, w, h], at?, margin?}], markers?: {role: marker}, rows?: [{block | rect, side, objects | pick, ...}], keep_clear?: [{x, y, w, h}], views?: [{map, from, eye?, at, scale, turn?, window, parallax?, layer?, max_density?}], ... }
 //                A whole map as data: the Basement map builder's definition, found by its id like any
 //                resource. `setting` is the builder's `kind` (the resource's own `kind` is 'map'). Fields
 //                the builder does not read (a label, landmarks, windows) are the game's, kept as data.
@@ -65,6 +65,7 @@ import { readParticleSystem } from '../basement/physics/index.mjs';
 import { readWorldClock } from '../basement/timers/index.mjs';
 import { readWorldWeather } from '../basement/weather/index.mjs';
 import { readMarker, readRow, readDoorLook } from '../basement/maps/index.mjs';
+import { readMapView } from '../basement/views/index.mjs';
 import { readAgents } from '../basement/agents/index.mjs';
 import { readScreen, readGrain } from '../basement/ui/index.mjs';
 import { readScene } from '../basement/scenes/index.mjs';
@@ -77,7 +78,7 @@ import { readSound, readReverb, readHum, readFootsteps, readMapAudio } from '../
 export const STRUCTURES = Object.freeze({
     prop_catalog: 'A catalog of prop types and the families they are presets of: { types: { <type>: { defaults, movable?, blocks_light?, light? } }, families?: { <family>: { look: { <field>: { kind, default } } } } }.',
     map_layout: 'A map\'s placements over a prop catalog: { props: [{ type, x, y, ...fields }], ... }.',
-    map: 'A whole map as data, the map builder\'s definition: { size: [w, h], setting?: "interior" | "exterior", spawn?, floors? (drawing steps in map space), wall_look? ({ material, sides?, height?, layer?, facade?, panels? }), walls?, wall_openings?, wall_panels? ([{ x, y, w, h, panels }]: windows and pictures on the walls), placements?, lights?, triggers?, rooms?, doors?, room_links?, cloths?, regions?, audio? ({ reverb?, rooms?, floor?, floors?, footsteps?, music? }: its sound, played by the map level), ...game data }. Built with mapDefinition(registry, id).',
+    map: 'A whole map as data, the map builder\'s definition: { size: [w, h], setting?: "interior" | "exterior", spawn?, floors? (drawing steps in map space), wall_look? ({ material, sides?, height?, layer?, facade?, panels? }), walls?, wall_openings?, wall_panels? ([{ x, y, w, h, panels }]: windows and pictures on the walls), placements?, lights?, triggers?, rooms?, doors?, room_links?, cloths?, regions?, audio? ({ reverb?, rooms?, floor?, floors?, footsteps?, music? }: its sound, played by the map level), views? (windows onto other maps: readMapView), ...game data }. Built with mapDefinition(registry, id).',
     skeleton: 'A rig hierarchy: { rig_id, joints: [{ name, parent?, position?, rotation?, scale?, limits? }], anchors? }.',
     clip_set: 'Animation clips for one skeleton: { clips: [{ clip_id, duration, tracks, markers? }] }.',
     locomotion: 'Which clips stand and walk: { idle, walk, feet (the foot joints: the walk is measured from them so they never slide) or stride (px per cycle, a fixed clock), moving_speed (px/s), plant (optional: legs, one joint chain per foot, hip first; a planted foot is held where it came down while the body walks or turns over it, and a standing foot steps again past step_reach px or step_turn rad) }.',
@@ -332,6 +333,10 @@ export function validateMap(map, where = 'map') {
     if (map.rows !== undefined) {
         if (!Array.isArray(map.rows)) fail(where, 'rows is a list of {block | rect, side, objects | pick, ...}');
         map.rows.forEach((row, i) => { try { readRow(row, `rows[${i}]`); } catch (error) { fail(where, error.message); } });
+    }
+    if (map.views !== undefined) {
+        if (!Array.isArray(map.views)) fail(where, 'views is a list of { map, from, at, scale, window, ... }: windows onto other maps');
+        map.views.forEach((view, i) => { try { readMapView(view, `views[${i}]`); } catch (error) { fail(where, error.message); } });
     }
     if (map.keep_clear !== undefined && !(Array.isArray(map.keep_clear) && map.keep_clear.every(r => plain(r) && ['x', 'y', 'w', 'h'].every(k => Number.isFinite(r[k]))))) fail(where, 'keep_clear is a list of {x, y, w, h}: where rows lay no building');
     if (map.door_look !== undefined) { try { readDoorLook(map.door_look, 'door_look'); } catch (error) { fail(where, error.message); } }

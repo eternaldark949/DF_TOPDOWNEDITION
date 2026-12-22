@@ -1,0 +1,172 @@
+// ===== LV0 BASEMENT =====
+// A MAP VIEW: a stretch of another map seen through a window of this one (a street below a balcony). The stretch is
+// built from that map's own data in a standalone world of its own that is never stepped,
+// drawn once into packets and let go; what is kept is data. So every look, building, tree, lamp and car it shows is
+// the other map's own, and changes whenever its data or its assets do. Building it costs about as much as walking
+// into that stretch of the map, so it is done a share at a time (updateState with a budget), by whoever steps it.
+import { physicsSystem } from '../physics/index.mjs';
+import { cameraSystem, renderSystem, readNight, orderLooks } from '../rendering/index.mjs';
+import { readColor } from '../rendering/colors.mjs';
+import { mapInstance } from '../maps/index.mjs';
+
+/** A view's defaults: drawn far under this map's looks, still, and painted no finer than 0.75 px a unit of the other map. */
+export const MAP_VIEW = Object.freeze({ turn: 0, parallax: 0, layer: -100, max_density: .75, margin: 160 });
+const rect = v => Array.isArray(v) && v.length === 4 && v.every(Number.isFinite) && v[2] > 0 && v[3] > 0;
+const point = v => Array.isArray(v) && v.length === 2 && v.every(Number.isFinite);
+
+/**
+ * Reads a view record, or throws:
+ *  map       the other map's id (whoever builds the view gives its definition)
+ *  from      [x, y, w, h], the stretch of the other map seen, in its units
+ *  eye       [x, y], where in the other map the viewer stands: the stretch's walls lean away from it, and it is the
+ *            point `at` places (default the middle of `from`)
+ *  at        [x, y], where the eye lands in this map
+ *  scale     this map's units for one of the other map's (a street seen from high up is small)
+ *  turn      degrees the stretch is turned by (180: what lay down the other map lies up this one), default 0
+ *  window    [x, y, w, h], where in this map it shows: it is cut to this, and at night it is as dark here as the
+ *            other map's own night is
+ *  parallax  0 to 1: how far the stretch follows the camera (0 stays put; 0.35 slides a third as fast, so it reads
+ *            as far below), clamped so it never slides past its edges
+ *  layer     the look layer it is drawn in (default -100, under this map's floors)
+ *  max_density  the most pixels a unit of the other map it is painted at (default 0.75: a stretch is big)
+ */
+export function readMapView(record, where = 'view') {
+    const fail = text => { throw new TypeError(`${where}: ${text}`); };
+    if (!record || typeof record !== 'object' || Array.isArray(record)) fail('a view is { map, from, at, scale, window, eye?, turn?, parallax?, layer?, max_density? }');
+    if (typeof record.map !== 'string' || !record.map) fail('map is the id of the map seen');
+    if (!rect(record.from)) fail('from is [x, y, w, h], the stretch of that map seen');
+    if (!rect(record.window)) fail('window is [x, y, w, h], where in this map it shows');
+    if (!point(record.at)) fail('at is [x, y], where its eye lands in this map');
+    if (record.eye !== undefined && !point(record.eye)) fail('eye is [x, y], where the viewer stands in that map');
+    if (!(Number.isFinite(record.scale) && record.scale > 0)) fail('scale is this map\'s units for one of that map\'s, above 0');
+    const { turn = MAP_VIEW.turn, parallax = MAP_VIEW.parallax, layer = MAP_VIEW.layer, max_density = MAP_VIEW.max_density } = record;
+    if (!Number.isFinite(turn)) fail('turn is degrees');
+    if (!(parallax >= 0 && parallax <= 1)) fail('parallax is 0 to 1');
+    if (!Number.isFinite(layer)) fail('layer is a look layer');
+    if (!(Number.isFinite(max_density) && max_density > 0)) fail('max_density is pixels a unit, above 0');
+    const [x, y, w, h] = record.from, eye = record.eye ?? [x + w / 2, y + h / 2];
+    return Object.freeze({ map: record.map, from: [...record.from], window: [...record.window], at: [...record.at], eye: [...eye], scale: record.scale, turn, parallax, layer, max_density });
+}
+
+// Its camera draws one tile while standing at the eye: the walls lean from the eye, and only what the tile shows is drawn.
+class tileCamera extends cameraSystem {
+    tile = null;
+    getView(blend = 1) { const v = super.getView(blend); return this.tile ? { ...v, bounds: this.tile } : v; }
+    getVisibleBounds({ blend = 1, margin = 0 } = {}) { if (!this.tile) return super.getVisibleBounds({ blend, margin }); const b = this.tile; return Object.freeze({ left: b.left - margin, top: b.top - margin, right: b.right + margin, bottom: b.bottom + margin }); }
+}
+const LIGHT_SHAPES = new Set(['point']);
+const multiply = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
+const apply = (m, [x, y]) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+
+/**
+ * One view, built a share at a time and then kept as data. `definition` is the other map's definition and
+ * `map_options` what its mapInstance takes (door kinds, how objects are made); `asset_library` is the data source both
+ * maps draw from. `updateState({budget_ms})` builds: first the stretch's regions, then its things' looks a few at a
+ * time (by day, and at night what shines through the dark), and lets the world go once the last is drawn. `ready` says
+ * it is done. Then `pictures(camera)` and `lights(camera)` give what to draw where the camera is.
+ */
+export class mapView {
+    static #count = 0;
+    #definition; #options; #source; #world = null; #map = null; #camera = null; #render = null; #todo = null; #day = []; #shines = [];
+    day = []; shines = []; lights_kept = []; ready = false; serial = ++mapView.#count;
+    constructor({ view, definition, map_options = {}, asset_library }) {
+        this.view = readMapView(view); this.#definition = definition; this.#options = map_options; this.#source = asset_library;
+        if (!definition?.size) throw new TypeError(`A view of ${this.view.map} needs that map's definition`);
+        this.night = definition.night ? readNight(definition.night) : null;
+    }
+    /** How much of the stretch is drawn, 0 to 1. */
+    get progress() { return this.ready ? 1 : this.#todo ? (this.#todo.total - this.#todo.left.length) / (this.#todo.total + 1) : 0; }
+    /**
+     * Builds the stretch's world and lists what it shows, all at once (a level calls it as it enters, behind the level
+     * change: it costs about what walking into that stretch of the map does). updateState calls it if no one has.
+     */
+    prepare() {
+        if (this.ready || this.#todo) return this;
+        const [x, y, w, h] = this.view.from, margin = MAP_VIEW.margin, middle = [x + w / 2, y + h / 2];
+        this.#world = new physicsSystem({ asset_library: this.#source });
+        // (built round nowhere first, then round the stretch alone)
+        this.#map = new mapInstance(this.#world, this.#definition, { ...this.#options, focus: [x - 1e6, y - 1e6] });
+        this.#map.setFocus([middle], { radius: Math.hypot(w, h) / 2 + margin, keep: 0, budget_ms: Infinity });
+        const [ex, ey] = this.view.eye, half = Math.max(Math.abs(ex - x), Math.abs(x + w - ex), Math.abs(ey - y), Math.abs(y + h - ey)) + margin;
+        this.#camera = new tileCamera({ position: this.view.eye, viewport: { width: 2 * half, height: 2 * half } });
+        this.#camera.tile = { left: x - margin, top: y - margin, right: x + w + margin, bottom: y + h + margin };
+        this.#render = new renderSystem({ physics_system: this.#world, camera: this.#camera }).setStillPictures(false);
+        if (this.#definition.height_view) this.#render.setHeightView(this.#definition.height_view);
+        const left = this.#render.getVisibleEntities({ blend: 1 }).map(hit => hit.entity).filter(Boolean);
+        this.#todo = { left, total: left.length };
+        return this;
+    }
+    /** Draws its things' looks, a few at a time until `budget_ms` is spent. Returns whether it is ready. */
+    updateState({ budget_ms = 4, now = () => performance.now() } = {}) {
+        if (this.ready) return true;
+        this.prepare();
+        const t0 = now(), spent = () => now() - t0 >= budget_ms;
+        // its things a few at a time: each drawn by day, and at night for what shines through the dark (lit windows)
+        while (this.#todo.left.length) {
+            const batch = this.#todo.left.splice(0, 1);
+            this.#day.push(...this.#render.collectLooks(1, { only: batch }).packets);
+            if (this.night) for (const o of this.#render.collectLooks(1, { only: batch, covers: this.night.covers }).over) if (o.over === 'shine') this.#shines.push(o.packet);
+            if (spent()) return false;
+        }
+        this.day = orderLooks(this.#day); this.shines = this.#shines; this.#day = []; this.#shines = [];
+        if (this.night) this.lights_kept = this.#render.visibleLights(1, { margin: 0 }).filter(l => LIGHT_SHAPES.has(l.shape));
+        this.dispose();
+        return this.ready = true;
+    }
+    /**
+     * The matrix that draws the other map's units in this one with the camera centred at `camera` ([x, y], this map's):
+     * the eye at `at`, turned and scaled, slid by `parallax` of the camera's way from `at`, no further than the stretch
+     * reaches past the window (or, where it is narrower than the window, no further than keeps it inside).
+     */
+    matrix(camera = this.view.at) {
+        const { at, eye, scale, turn, parallax, from, window } = this.view, a = turn * Math.PI / 180, c = Math.cos(a) * scale, s = Math.sin(a) * scale;
+        const base = multiply([c, s, -s, c, at[0], at[1]], [1, 0, 0, 1, -eye[0], -eye[1]]);
+        if (!parallax || !point(camera)) return base;
+        // how far the stretch can slide each way and still cover the window: its corners in this map, against the window's
+        const corners = [[from[0], from[1]], [from[0] + from[2], from[1]], [from[0], from[1] + from[3]], [from[0] + from[2], from[1] + from[3]]].map(p => apply(base, p));
+        const lo = [Math.min(...corners.map(p => p[0])), Math.min(...corners.map(p => p[1]))], hi = [Math.max(...corners.map(p => p[0])), Math.max(...corners.map(p => p[1]))];
+        // (a stretch wider than the window slides while it still covers it; a narrower one while it stays inside it)
+        const clamp = (v, i) => { const a = window[i] + window[i + 2] - hi[i], b = window[i] - lo[i]; return Math.max(Math.min(a, b), Math.min(Math.max(a, b), v)); };
+        const dx = clamp((camera[0] - at[0]) * parallax, 0), dy = clamp((camera[1] - at[1]) * parallax, 1);
+        return [base[0], base[1], base[2], base[3], base[4] + dx, base[5] + dy];
+    }
+    /**
+     * The picture packet of its `part` where the camera is: 'day', its looks (drawn under this map's at its `layer`), or
+     * 'night', what shines through the dark (drawn after the night). `resolve` turns its packets into what a picture
+     * builds (renderSystem.picturePackets). Cut to the window. Null until it is ready, or when it has nothing to draw.
+     */
+    picture(camera, { part = 'day', resolve = packets => packets, opacity = 1 } = {}) {
+        const packets = part === 'day' ? this.day : this.shines;
+        if (!this.ready || !packets.length) return null;
+        const [wx, wy, ww, wh] = this.view.window;
+        return { type: 'picture', layer: this.view.layer, opacity, clips: [{ geometry: { type: 'rect', size: [ww, wh] }, transform: [1, 0, 0, 1, wx + ww / 2, wy + wh / 2] }],
+            picture: { key: `map_view:${this.serial}:${this.view.map}:${part}`, bounds: this.view.from, matrix: this.matrix(camera), eager: true, max_density: this.view.max_density, build: () => resolve(packets) } };
+    }
+    /** The lights its lamps throw at night, where the camera is: in this map, as big as `scale` makes them, stamped (they slide). */
+    lights(camera) {
+        if (!this.ready || !this.lights_kept?.length) return [];
+        const m = this.matrix(camera), k = this.view.scale, [wx, wy, ww, wh] = this.view.window;
+        const out = [];
+        for (const l of this.lights_kept) {
+            const position = apply(m, l.position), base = apply(m, l.base ?? l.position);
+            if (base[0] < wx || base[0] > wx + ww || base[1] < wy || base[1] > wy + wh) continue;
+            const { polygon, origin, shadows, at_height, ...rest } = l;
+            out.push({ ...rest, position, base, radius: (l.radius ?? 0) * k, ...(l.inner_radius ? { inner_radius: l.inner_radius * k } : {}), still: 'stamp' });
+        }
+        return out;
+    }
+    /** How dark its window is at night: the other map's own night tint's alpha (0 with no night). */
+    get darkness() { return this.night ? readColor(this.night.tint)[3] : 0; }
+    /**
+     * Where this map's night (its `tint`) is thinned over the window, as nightAreas gives a room's: `{rects, cut}` so the
+     * window is as dark as the other map's own night with the sky that dark (`sky`, 0 to 1, the clock's darkness), or
+     * null where nothing is thinned. Cuts are kept to 1/64ths, as a room's are.
+     */
+    nightArea(tint, sky = 0) {
+        const dark = readColor(tint)[3]; if (!(dark > 0)) return null;
+        const cut = Math.round((1 - Math.min(1, Math.max(0, sky) * this.darkness / dark)) * 64) / 64, [x, y, w, h] = this.view.window;
+        return cut > 0 ? { rects: [{ x, y, w, h }], cut } : null;
+    }
+    /** Lets the world go now, built or not (leaving a map before its view is done). */
+    dispose() { this.#map?.destroy(); this.#world?.clearWorld(); this.#map = this.#world = this.#render = this.#camera = this.#todo = null; }
+}
