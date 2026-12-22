@@ -6,6 +6,7 @@ import { readComponents } from '../../src/engine/basement/physics/index.mjs';
 import { carrier } from '../../src/engine/penthouse/index.mjs';
 import { makePerson } from '../../src/game/mechanics/person.mjs';
 import { enemyForces } from '../../src/game/mechanics/enemies.mjs';
+import { enemyDress } from '../../src/game/mechanics/enemy-wear.mjs';
 import { handlingOf } from './weapons.mjs';
 
 const KIT = 'weapons:carry';
@@ -22,7 +23,11 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
         // warden: twice hers, in its variant's mantle and trim, steel where skin would be: its record's looks)
         if (kind.body === 'drone') return droneBody(kind, at, rotation);
         const guise = variant ? kind.variants?.[variant] ?? null : null;
-        const person = makePerson(engine, { at, face: rotation, name: 'enemy', record: { values: values ?? {} } });
+        // dressed as its record's `dress` says (classic's looks: enemy-wear.mjs), on the walker's body (its skeleton
+        // carries hair, hats and horns); a record with none keeps the plain humanoid in its look's colours
+        const dress = kind.dress ? enemyDress(kind.dress) : null;
+        const person = makePerson(engine, { template: dress ? 'wardrobe:preview_walker' : 'engine:humanoid', at, face: rotation, name: 'enemy',
+            record: { values: values ?? {}, ...(dress ?? {}) } });
         if (kind.body_scale) person.entity.scaleTo(kind.body_scale);
         const rig = physics.rigs.getRig(person.entity);
         for (const clip of clips) rig.addClip(clip);
@@ -47,6 +52,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
         };
         return {
             entity: person.entity, turn_speed: person.turn_speed ?? 8,
+            get wearing() { return person.wearing; },   // (slot to garment: what its dress put on it)
             muzzle: () => items[0].toWorld(data.muzzle),
             muzzleElevation: () => items[0].world_elevation ?? 0,
             fired: () => hands.fired(),
