@@ -17,12 +17,24 @@ export function line(path, points, close = false) {
     if (close) path.closePath();
 }
 
+/**
+ * The way there, on any map: one purple line with no edge to it, deep violet by her and paling toward the far end, and
+ * faded out where it leaves her marker. `points` and `from` (her marker) are on the canvas, in CSS px.
+ */
+export function paintRoute(ctx, points, from, width, fade = [9, 64]) {
+    const reach = Math.max(1, ...points.map(([x, y]) => Math.hypot(x - from[0], y - from[1]))), at = d => Math.min(1, d / reach);
+    const paint = ctx.createRadialGradient(...from, 0, ...from, reach), start = Math.min(.2, at(fade[0])), full = Math.min(.6, at(fade[1]));
+    for (const [stop, color] of [[0, 'rgba(118, 52, 255, 0)'], [start, 'rgba(118, 52, 255, 0)'], [full, 'rgb(128, 62, 255)'], [Math.max(full, .75), 'rgb(176, 104, 255)'], [1, 'rgb(222, 170, 255)']]) paint.addColorStop(stop, color);
+    ctx.save(); ctx.beginPath(); line(ctx, points);
+    ctx.lineJoin = ctx.lineCap = 'round'; ctx.lineWidth = width; ctx.strokeStyle = paint; ctx.stroke(); ctx.restore();
+}
+
 function disk(path, [x, y], radius) {
     path.moveTo(x + radius, y);
     path.arc(x, y, radius, 0, Math.PI * 2);
 }
 
-function cityPlan(map, assets) {
+export function cityPlan(map, assets) {
     const saved = plans.get(map);
     if (saved) return saved;
     const blocks = new Path2D(), parks = new Path2D(), stone = new Path2D(), roofs = new Path2D(), crowns = new Path2D();

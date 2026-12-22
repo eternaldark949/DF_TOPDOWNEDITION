@@ -10,14 +10,17 @@
    "rate": 0.025,
    "speed": 520,
    "pickup": 1600,
+   "signal_wait": 6,
    "stops": [
     {
      "id": "scrapyard",
-     "label": "Scrapyard · Gauntlet",
+     "label": "Scrapyard",
      "at": [
       30660,
       26912.5
-     ]
+     ],
+     "what": "The Gauntlet",
+     "mark": "missions"
     },
     {
      "id": "silver_queen_door",
@@ -25,7 +28,9 @@
      "at": [
       867.5,
       2495
-     ]
+     ],
+     "what": "Home",
+     "mark": "homebases"
     },
     {
      "id": "cozy_cafe_door",
@@ -33,7 +38,9 @@
      "at": [
       12225,
       5587.5
-     ]
+     ],
+     "what": "Coffee and food",
+     "mark": "restaurants"
     },
     {
      "id": "torque_auto_door",
@@ -41,7 +48,9 @@
      "at": [
       17587.5,
       5587.5
-     ]
+     ],
+     "what": "Cars",
+     "mark": "workshops"
     },
     {
      "id": "dr_yins_door",
@@ -49,7 +58,9 @@
      "at": [
       28950,
       9055
-     ]
+     ],
+     "what": "Clinic",
+     "mark": "clinics"
     },
     {
      "id": "moon_city_door",
@@ -57,7 +68,9 @@
      "at": [
       13437.5,
       14427.5
-     ]
+     ],
+     "what": "Nightclub",
+     "mark": "nightlife"
     },
     {
      "id": "enni_cole_door",
@@ -65,7 +78,9 @@
      "at": [
       16562.5,
       14740
-     ]
+     ],
+     "what": "Clothes",
+     "mark": "pawnshops"
     },
     {
      "id": "neural_systems_door",
@@ -73,7 +88,9 @@
      "at": [
       32100.0,
       8847.5
-     ]
+     ],
+     "what": "Tech",
+     "mark": "corporate"
     }
    ]
   }

@@ -64,6 +64,8 @@ export function mapGuidance({ engine, maps, traveller }) {
         const streets = !!definitions.get(current).streets, far = distance(from, at) > LOCAL;
         if (streets && (mode === 'car' || far)) {
             path = nav.roads.findRoute({ from, to: at, profile: mode, near_range: mode === 'car' ? 650 : 400 });
+            // (a place pinned by its mark is the middle of its building: the way there ends on the street before it)
+            path ??= nav.roads.findRoute({ from, to: at, profile: mode, near_range: 1300, start_range: mode === 'car' ? 650 : 400, max_candidates: 8 });
         }
         if (!path && mode === 'foot' && !(streets && far)) {
             const goal = distance(from, at) <= 2400 ? at : from.map((v, i) => v + (at[i] - v) * 2400 / distance(from, at));

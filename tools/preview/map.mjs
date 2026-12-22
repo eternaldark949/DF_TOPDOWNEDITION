@@ -1,6 +1,6 @@
 // The preview presents the game's map guidance in a Directory screen and a small HUD canvas.
 // Both views draw a schematic from the authored map and the same saved pin.
-import { PALETTE, line, paintChart } from './map-art.mjs';
+import { PALETTE, line, paintChart, paintRoute } from './map-art.mjs';
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -51,7 +51,7 @@ function streetNames(ctx, streets, screen, w, h) {
     ctx.letterSpacing = '0px';
 }
 
-function symbol(ctx, kind, [x, y], angle = 0, scale = 1) {
+export function symbol(ctx, kind, [x, y], angle = 0, scale = 1) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(angle); ctx.scale(scale, scale);
     ctx.lineWidth = 1.6; ctx.lineJoin = 'round'; ctx.strokeStyle = PALETTE.cream;
     if (kind === 'you') {
@@ -83,15 +83,15 @@ function symbol(ctx, kind, [x, y], angle = 0, scale = 1) {
 // The map's place marks (`map_mark` resources): a pin, diamond or badge in the mark's colour with its glyph, drawn on
 // a 40 x 48 box whose anchor is the pin's tip or the shape's centre. Glyphs are SVG path data on a 24 grid, so the
 // same record draws on the chart's canvas and as the Filter rows' SVG.
-const MARK_SHAPES = {
+export const MARK_SHAPES = {
     pin: { d: 'M20 46 C20 46 6 30 6 19 A14 14 0 1 1 34 19 C34 30 20 46 20 46 Z', anchor: [20, 46], glyph: [20, 19, .8] },
     diamond: { d: 'M20 4 L36 20 L20 36 L4 20 Z', anchor: [20, 20], glyph: [20, 20, .8] },
     badge: { d: 'M33 20 A13 13 0 1 1 7 20 A13 13 0 1 1 33 20 Z', anchor: [20, 20], glyph: [20, 20, .72] }
 };
 const MARK_HEIGHT = 30;   // (CSS px a mark stands on the chart, its 48-unit box)
 const paths = new Map();
-const path2d = d => { let p = paths.get(d); if (!p) paths.set(d, p = new Path2D(d)); return p; };
-function markIcon(ctx, mark, [x, y], height = MARK_HEIGHT) {
+export const path2d = d => { let p = paths.get(d); if (!p) paths.set(d, p = new Path2D(d)); return p; };
+export function markIcon(ctx, mark, [x, y], height = MARK_HEIGHT) {
     const shape = MARK_SHAPES[mark.shape] ?? MARK_SHAPES.pin, k = height / 48, [gx, gy, gs] = shape.glyph;
     ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.translate(-shape.anchor[0], -shape.anchor[1]);
     ctx.shadowColor = mark.color; ctx.shadowBlur = 8 * k * (globalThis.devicePixelRatio || 1);
@@ -106,7 +106,7 @@ function markIcon(ctx, mark, [x, y], height = MARK_HEIGHT) {
     }
     ctx.restore();
 }
-function markSvg(mark) {
+export function markSvg(mark) {
     const shape = MARK_SHAPES[mark.shape] ?? MARK_SHAPES.pin, [gx, gy, gs] = shape.glyph;
     const glyph = mark.glyph.map(step => `<path d="${step.d}" fill="${step.fill ? mark.color : 'none'}"${step.stroke ? ` stroke="${mark.color}" stroke-width="${step.stroke}"` : ''}/>`).join('');
     return `<svg viewBox="0 0 40 48" aria-hidden="true"><path d="${shape.d}" fill="#14052a" stroke="${mark.color}" stroke-width="2"/>` +
@@ -129,7 +129,7 @@ function edgePoint([x, y], w, h, pad) {
 export function mountMap({ engine, guidance, player, menu, radar = () => null }) {
     const { ui } = engine, { controls } = engine.basement;
     let full = null, mini = null, viewed = null, camera = null, state = null;
-    let drawnRevision = -1, dirty = true, lastStick = 0, guideLabel = '';
+    let drawnRevision = -1, drawnAt = '', dirty = true, lastStick = 0, guideLabel = '';
     // The golden map (the pause menu's) and the phone's UMaps: one chart, drawn in whichever is open.
     const mapScreens = new Set(['pause.map', 'phone.maps']);
     const node = (screen, id) => ui.root.querySelector(`[data-ui="${screen}"] [data-ui-item="${id}"]`);
@@ -191,9 +191,7 @@ export function mountMap({ engine, guidance, player, menu, radar = () => null })
 
         const here = id === guidance.current, guide = here ? guidance.guide : null, pin = guidance.pin;
         if (guide?.points.length > 1) {
-            trace(ctx, guide.points.map(screen));
-            ctx.strokeStyle = PALETTE.violet; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.stroke();
-            ctx.strokeStyle = PALETTE.route; ctx.lineWidth = 2; ctx.stroke();
+            paintRoute(ctx, guide.points.map(screen), screen(player.position), compact ? 3.5 : 5, compact ? [6, 26] : undefined);
             if (compact) {
                 const points = guide.points.map(screen);
                 for (let i = 1; i < points.length - 1; i++) {
@@ -366,9 +364,11 @@ export function mountMap({ engine, guidance, player, menu, radar = () => null })
                 if (state && stick.m) { camera.at = [camera.at[0] + stick.x * 220 * seconds / state.k, camera.at[1] + stick.y * 220 * seconds / state.k]; dirty = true; }
                 const map = guidance.map(viewed);
                 camera.at = camera.at.map((v, i) => clamp(v, 0, map.size[i]));
-                if (dirty || dims.resized || drawnRevision !== guidance.revision) {
+                // (the phone leaves the world running: her marker moves on it when she does, at her wheel or in a cab)
+                const at = player.position.map(v => Math.round(v * (state?.k ?? 1) * 2)).join();
+                if (dirty || dims.resized || drawnRevision !== guidance.revision || at !== drawnAt) {
                     state = draw(full, dims, viewed, camera, false);
-                    drawnRevision = guidance.revision; dirty = false;
+                    drawnRevision = guidance.revision; drawnAt = player.position.map(v => Math.round(v * state.k * 2)).join(); dirty = false;
                 }
             } else if (mini && ui.stack.at(-1) === 'hud') {
                 const dims = fit(mini);

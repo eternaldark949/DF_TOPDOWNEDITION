@@ -624,8 +624,8 @@ export class physicsSystem {
                 r.previous_elevation=r.elevation;
             }
             this.#attachments._capturePrevious(step_seconds); this.rigs._capturePrevious();
-            if (this.#profiler?.recording) this.#profiler.measure('physics.traffic', () => this.traffic._update());
-            else this.traffic._update();
+            if (this.#profiler?.recording) this.#profiler.measure('physics.traffic', () => this.traffic._update(step_seconds));
+            else this.traffic._update(step_seconds);
             if (profiler) profiler.measure('physics.cloth_forces', () => this.#particles._beforeStep(step_seconds));
             else this.#particles._beforeStep(step_seconds);
             for (const r of moving) {
