@@ -982,6 +982,30 @@ test('the veranda looks out onto the city: its street drawn once from the city\'
     } finally { await browser.close(); }
 });
 
+test('the camera edge lock holds the camera over the map, and the settings switch takes it off and keeps the choice', { skip: !chromium, timeout: 90000 }, async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
+        await page.route('http://localhost/edges?nomenu', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.goto('http://localhost/edges?nomenu#apt_949');
+        await page.waitForFunction(() => window.preview?.running);
+        // far off the map's top-left corner: held inside the map while the lock is on, left there while it is off
+        const far = () => page.evaluate(() => { const c = preview.basement.camera; c.setView({ position: [-5000, -5000] }); return c.getView().position; });
+        assert.equal(await page.evaluate(() => preview.ui.getValue('options.camera_edges')), true, 'on by default');
+        let [x, y] = await far();
+        assert.ok(x > -5000 && y > -5000, `held over the map: ${x}, ${y}`);
+        await page.evaluate(() => preview.ui.setValue('options.camera_edges', false));
+        [x, y] = await far();
+        assert.deepEqual([x, y], [-5000, -5000], 'off: the camera goes where it is put');
+        await page.reload();
+        await page.waitForFunction(() => window.preview?.running);
+        assert.equal(await page.evaluate(() => preview.ui.getValue('options.camera_edges')), false, 'the choice is kept');
+        await page.evaluate(() => preview.ui.setValue('options.camera_edges', true));
+        [x, y] = await far();
+        assert.ok(x > -5000 && y > -5000, 'on again');
+    } finally { await browser.close(); }
+});
+
 test('colour grades compare, reset, round-trip through JSON and survive reload', { skip: !chromium, timeout: 90000 }, async () => {
     const browser = await chromium.launch();
     try {
