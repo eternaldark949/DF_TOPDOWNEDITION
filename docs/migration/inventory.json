@@ -989,9 +989,9 @@
  {
   "file": "classic/ui/silhouette-fx.js",
   "area": "ui",
-  "status": "game_logic",
-  "target": "UI layer (needs a Basement UI/HUD service)",
-  "note": ""
+  "status": "partly",
+  "target": "src/game/mechanics/night-heat.mjs (combat:night_heat) on the render system's look heat and halo",
+  "note": "The heat (hostiles burning white-hot in night vision, with their bloom) is ported. Her lavender glow after the darkness is still classic (the render system's look halo can draw it)."
  },
  {
   "file": "classic/world/city-layout.js",

@@ -1014,6 +1014,48 @@ test("the action button offers classic's Execute at an unaware back, and a press
     } finally { await browser.close(); }
 });
 
+test('in night vision the hostiles burn white-hot: a hooded hunter reads dark by night and near white once night vision is on', { skip: !chromium, timeout: 120000 }, async () => {
+    const browser = await chromium.launch(), errors = [];
+    try {
+        const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+        page.on('pageerror', e => errors.push(e.message));
+        await page.route('http://localhost/heat?nomenu', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.goto('http://localhost/heat?nomenu#sdc');
+        await page.waitForFunction(() => window.preview?.running && preview.active_level?.level_id === 'sdc', null, { timeout: 60000 });
+        await page.evaluate(() => {
+            preview.time.setTime({ hour: 23, minute: 0, second: 0 });
+            preview.weather.set('clear', 'normal'); preview.ui.setGrain(null);
+            const her = previewPlayer.entity;
+            previewEnemies.forces.spawn('enemies:hunter', [her.position[0] + 90, her.position[1]], { rotation: 0 });
+        });
+        // the brightest pixel round the hunter's head, where the camera shows it now
+        const read = async () => {
+            await page.waitForTimeout(1500);
+            const at = await page.evaluate(() => {
+                const foe = previewEnemies.forces.list().find(e => e.id === 'enemies:hunter'), box = document.getElementById('view').getBoundingClientRect();
+                return preview.basement.camera.worldToClient(foe.entity.position, box);
+            });
+            const shot = (await page.screenshot()).toString('base64');
+            return page.evaluate(async ({ shot, at }) => {
+                const img = new Image(); img.src = 'data:image/png;base64,' + shot; await img.decode();
+                const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+                const d = g.getImageData(Math.round(at[0]) - 8, Math.round(at[1]) - 8, 17, 17).data;
+                let bright = 0; for (let i = 0; i < d.length; i += 4) bright = Math.max(bright, .2126 * d[i] + .7152 * d[i + 1] + .0722 * d[i + 2]);
+                return Math.round(bright);
+            }, { shot, at });
+        };
+        await page.waitForTimeout(6500);   // (the rain fades out over the weather's 6 s)
+        const off = await read();
+        await page.evaluate(() => previewSights.nv.toggle(true));
+        const on = await read();
+        const look = await page.evaluate(() => ({ level: previewHeat.level, heat: previewEnemies.forces.list().find(e => e.id === 'enemies:hunter').entity.get('look').heat }));
+        assert.equal(look.level, 1, JSON.stringify(look));
+        assert.equal(look.heat?.amount, .9, `drawn white-hot (${JSON.stringify(look)})`);
+        assert.ok(on > 200 && on > off + 60, `near white in night vision (${off} by night, ${on} in night vision)`);
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
+
 test('blood glows white in night vision: a pool on the street reads dark by night and near white once night vision is on', { skip: !chromium, timeout: 120000 }, async () => {
     const browser = await chromium.launch(), errors = [];
     try {

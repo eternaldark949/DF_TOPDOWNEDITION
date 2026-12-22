@@ -642,6 +642,27 @@ test('the chosen limit follows renderer switches and auto restores each original
  render.dispose();
 });
 
+test('a look\'s heat burns every colour it is drawn in toward its colour, alpha kept, gradients too, patterns as they are',()=>{
+    const world=new physicsSystem({asset_library:{getResource:()=>null,resolveTemplate:(id,p)=>structuredClone(p)}});
+    const render=new renderSystem({physics_system:world,camera:view()});
+    const steps=[{shape:'circle',radius:5,fill:'#000000',stroke:'rgba(0, 0, 0, 0.5)',line_width:1},
+        {shape:'circle',radius:3,fill:{type:'radial',from:[0,0],to:[0,0],inner_radius:0,outer_radius:3,stops:[[0,'#ff0000'],[1,'#000000']]}},
+        {shape:'circle',radius:2,fill:{type:'pattern',texture:'art:cloth'}}];
+    const body=world.elements.createEntity({kind:'static',position:[50,50],look:{heat:{color:'#ffffff',amount:.5}},components:[{name:'body',layers:[{height:0,thickness:0,layer:0,steps}]}]});
+    const [plain,ramp,pattern]=render.collectLooks(1,{}).packets.map(p=>p.material);
+    assert.equal(plain.fill,'rgba(128, 128, 128, 1)','black half way to white');
+    assert.equal(plain.stroke,'rgba(128, 128, 128, 0.5)','its alpha kept');
+    assert.deepEqual(ramp.fill.stops,[[0,'rgba(255, 128, 128, 1)'],[1,'rgba(128, 128, 128, 1)']]);
+    assert.deepEqual(pattern.fill,{type:'pattern',texture:'art:cloth'});
+    body.set('look',{heat:{color:'#ffffff',amount:0}});
+    assert.equal(render.collectLooks(1,{}).packets[0].material.fill,'#000000','none at 0');
+    body.set('look',{});
+    assert.equal(render.collectLooks(1,{}).packets[0].material.fill,'#000000','and none without');
+    body.set('look',{heat:{amount:2}});
+    assert.throws(()=>render.collectLooks(1,{}),/heat amount/);
+    render.dispose();
+});
+
 test('collectLooks keeps what drawLooks would draw, in a frame\'s order, its texture paints left for whoever shows it',()=>{
  const texture={kind:'texture',size:[4,4],base:'#222',steps:[{shape:'rectangle',width:4,height:4,fill:'#123'}]};
  const world=new physicsSystem({asset_library:{getResource:()=>texture,resolveTemplate:(id,p)=>structuredClone(p)}});

@@ -53,6 +53,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
         return {
             entity: person.entity, turn_speed: person.turn_speed ?? 8,
             get wearing() { return person.wearing; },   // (slot to garment: what its dress put on it)
+            heated: () => [person.entity, ...items],   // (in night vision it burns white-hot with its guns: night-heat.mjs)
             muzzle: () => items[0].toWorld(data.muzzle),
             muzzleElevation: () => items[0].world_elevation ?? 0,
             fired: () => hands.fired(),
@@ -145,6 +146,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
         const looks = (target, values) => { const look = target.get('look'); target.set('look', { ...look, values: { ...look.values, ...values } }); };
         return {
             entity, turn_speed: 7,
+            heated: () => [shell],   // (its shell burns white in night vision, not its shadow)
             muzzle: () => { const f = kind.drone.shell.eye_forward; return [entity.position[0] + Math.cos(entity.rotation) * f, entity.position[1] + Math.sin(entity.rotation) * f]; },
             muzzleElevation: () => BOLT_HEIGHT,
             die() { dead = .001; line.set('components', readComponents([])); },

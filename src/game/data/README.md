@@ -469,6 +469,10 @@ are the source; edit them, not the classic data.
   `night_vision` (`kind: night_vision`, read by `src/game/mechanics/sights.mjs`, classic's night vision): it eases in and
   out at `ease` 5 a second (classic's 0.08 a frame), lifts the map's dark entirely at full, and greys the picture with a
   grade of `exposure` 0.485 stops (classic's brightness 1.4), `contrast` 1.2 and `saturation` 0 (classic's grayscale).
+  `night_heat` (`kind: night_heat`, read by `src/game/mechanics/night-heat.mjs`, classic's silhouette-fx.js): in night
+  vision every living hostile, and what it holds, is drawn toward `color` #fffcf4 (classic's white-hot, a hair warm) by
+  `amount` 0.9 times night vision's strength, with a `halo` bloom round it (#fffcf4, `strength` 2.5, `radius` 6, for
+  classic's 10 px white blur) as strong, followed in `step`s of 0.05; civilians, her crew and the fallen are drawn plainly.
   `scope` (`kind: scope`, the same file, classic's scope.js SCOPE): eased in at `ease_in` 7 and out at `ease_out` 9 a
   second; a `veil` of 0.55 in `veil_color` 10, 6, 20 but for a lane `width` 30 px out to `range` 950 or the first wall
   or prop; the camera leans `lean` 0.3 of the half view down the line; the lane sways `sway` 0.014 rad until it has
