@@ -948,8 +948,7 @@ test('blood glows white in night vision: a pool on the street reads dark by nigh
         const read = async () => {
             await page.waitForTimeout(1500);
             const at = await page.evaluate(spots => {
-                const canvas = [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0];
-                const box = canvas.getBoundingClientRect();
+                const box = document.getElementById('view').getBoundingClientRect();   // (the map's own canvas)
                 return { blood: preview.basement.camera.worldToClient(spots.blood, box), street: preview.basement.camera.worldToClient(spots.street, box) };
             }, spots);
             const shot = (await page.screenshot()).toString('base64');
