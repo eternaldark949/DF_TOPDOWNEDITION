@@ -115,6 +115,12 @@ const WAITING = 5;                     // a car slower than this is waiting
 const base = id => id.endsWith(':reverse') ? id.slice(0, -8) : id;
 const STRETCH_STEP = 4;                // units between the points along a car's way looked at to find the stretch of a crosswalk it covers
 const STRETCH_REACH = [300, 400];      // how far before and after its stop a car's way is looked along for the crosswalk
+const SPARES_APART = 600;              // spares wait off the map this far apart, so none touches the next (units)
+/** How far `car` goes before it could stop for a car made standing at `p`: 0 when `p` is not ahead of it. */
+function stoppingFor(car, p) {
+    const v = Math.max(0, car.motor?.getSpeed?.() ?? 0), dx = p[0] - car.position[0], dy = p[1] - car.position[1];
+    return dx * Math.cos(car.rotation) + dy * Math.sin(car.rotation) > 0 ? v * v / (2 * (car.motor?.config?.braking || 1)) : 0;
+}
 const STRETCH_ROOM = 8;                // kept either side of a car's body on the stretch of a crosswalk it crosses
 /** Is `p` inside the polygon `poly` ([[x, y]])? */
 const within = (p, poly) => { let w = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) w = !w; } return w; };
@@ -136,7 +142,7 @@ const halfWidth = shape => {
 export class agentSystem {
     #physics; #net; #view = null; #ends = new Set(); #exits = new Map(); #spares = []; #lanes = new Map(); #crossing = new Map(); #signals = new Map(); #light = new Map(); #junctions; #junction = new Map(); #spawn; #remove; #placeLook;
     #kerbReach = 0; #carOn = new Map(); #flash = new Map(); #givesWay = new Map(); #want_cars = new Set(); #ways = new Map(); #want_on = new Set(); #want_at = new Set(); #looks_in = 0; #looking = new Set();
-    #walkway = new Map(); #line = new Map(); #boxes = []; #near = []; #hits = []; #outlines = new WeakMap(); #walker = new WeakMap(); #pool = new Map(); #agents = []; #time = 0; #serial = 0; #rand; #stats = { made: 0, reused: 0, gone: 0, released: 0, trips: 0, diversions: 0, no_route: 0, cleared: 0, ms: 0, refill_ms: 0 };
+    #walkway = new Map(); #line = new Map(); #boxes = []; #near = []; #hits = []; #outlines = new WeakMap(); #walker = new WeakMap(); #pool = new Map(); #agents = []; #time = 0; #serial = 0; #spared = 0; #rand; #stats = { made: 0, reused: 0, gone: 0, released: 0, trips: 0, diversions: 0, no_route: 0, cleared: 0, ms: 0, refill_ms: 0 };
     constructor(physics, { network, profiles = {}, spawn, remove = null, place = null, ...settings } = {}) {
         if (!physics?.navigation?.roads || !physics.traffic) throw new TypeError('agentSystem needs a physicsSystem with navigation and traffic');
         if (!network?.lanes) throw new TypeError('agentSystem needs a street network (streetNetwork)');
@@ -444,7 +450,7 @@ export class agentSystem {
             const k = Math.floor(this.#rand() * (points.length - 1)), u = .1 + .8 * this.#rand(), a = points[k], b = points[k + 1];
             const p = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], d = dist(p, focus);
             if (d > far || (!anywhere && (d < near || inside(p, view, 80)))) continue;
-            if (this.#agents.some(o => dist(o.entity.position, p) < profile.spacing)) continue;
+            if (this.#agents.some(o => dist(o.entity.position, p) < profile.spacing + (o.car && profile.network === 'car' ? stoppingFor(o.entity, p) : 0))) continue;
             // (no car is made where the lights could not stop it: past its stop line, or too near it to stop)
             if (profile.network === 'car' && lane.to_junction && dist(p, points.at(-1)) < NOT_BY_LINE) continue;
             const reverse = lane.two_way && this.#rand() < .5;
@@ -488,7 +494,7 @@ export class agentSystem {
         // Left far behind and whole: kept a moment, stopped, for the next of its profile to be moved ahead instead of made.
         if (keep && this.settings.spare > 0 && !a.entity.destroyed) {
             // (moved off the streets while it waits: a body left standing would still block a lane or a crosswalk)
-            a.handle.park?.(); this.#still(a.entity, { position: [-1e5 - 200 * this.#spares.length, -1e5], rotation: 0 });
+            a.handle.park?.(); this.#still(a.entity, { position: [-1e5 - SPARES_APART * (this.#spared++ % 512), -1e5], rotation: 0 });
             this.#spares.push({ name: a.name, handle: a.handle, entity: a.entity, until: this.#time + this.settings.spare });
             return;
         }
@@ -600,7 +606,7 @@ export class agentSystem {
         let start = 0;
         // A trip that starts on a turn at its line (the last one ended there) still waits for the turn's light.
         const first = route.spans[0], line = first && first.from < 1 ? this.#line.get(first.lane_id) : null;
-        const yields = s => ({ ...(s.box ? { box: s.box } : {}), ...(s.gap ? { gap: s.gap } : {}) });
+        const yields = s => ({ takes: s.turn, ...(s.box ? { box: s.box } : {}), ...(s.gap ? { gap: s.gap } : {}) });
         if (line) stops.push({ signal_id: line.signal_id, conflict_id: `${line.turn}:${a.id}`, clearance_distance: line.clearance ?? 20, ...yields(line), distance: 0 });
         route.spans.forEach((span, i) => {
             const lane = this.#lanes.get(span.lane_id), next = route.spans[i + 1]?.lane_id;
@@ -613,7 +619,7 @@ export class agentSystem {
         });
         for (const stop of stops) if (stop.walkway_id) { const crosses = this.#crosses(points, along, stop, a); if (crosses) stop.crosses = crosses; }
         const last = a.route_id;   // (let go once it drives the new one)
-        a.route_id = traffic.registerRoute(`agents:${a.id}:${this.#stats.trips}`, { points, stops, speed_limit: a.speed, lanes: route.spans.map((span, i) => { const limit = this.#lanes.get(base(span.lane_id))?.speed_limit; return { ...span, length: lengths[i], ...(limit > 0 ? { speed_limit: limit } : {}) }; }) });
+        a.route_id = traffic.registerRoute(`agents:${a.id}:${this.#stats.trips}`, { points, stops, speed_limit: a.speed, lanes: route.spans.map((span, i) => { const { speed_limit: limit, merges } = this.#lanes.get(base(span.lane_id)) ?? {}; return { ...span, length: lengths[i], ...(limit > 0 ? { speed_limit: limit } : {}), ...(merges ? { merges } : {}) }; }) });
         a.turns = routeTurns(points, this.settings.indicate); a.stops = stops;
         traffic.addVehicle(a.entity, { route_id: a.route_id, following_distance: a.profile.gap });
         if (last) traffic.releaseRoute(last);
