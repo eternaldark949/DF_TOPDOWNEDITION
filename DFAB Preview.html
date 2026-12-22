@@ -37816,7 +37816,7 @@ function hitOverlay(engine, feedback, { view = document.getElementById('view'), 
     const camera = engine.basement.camera;
     const canvas = document.createElement('canvas');
     canvas.id = 'hits'; canvas.setAttribute('aria-hidden', 'true');
-    Object.assign(canvas.style, { position: 'absolute', pointerEvents: 'none', left: '0', top: '0' });
+    Object.assign(canvas.style, { position: 'absolute', pointerEvents: 'none', left: '0', top: '0', display: 'none' });   // (shown while it has something to draw)
     view.insertAdjacentElement('afterend', canvas);
     const ctx = canvas.getContext('2d');
     let stopped = false, drawn = false;
@@ -37825,12 +37825,12 @@ function hitOverlay(engine, feedback, { view = document.getElementById('view'), 
         if (stopped) return;
         requestAnimationFrame(frame);
         const numbers = feedback.numbers(), bars = feedback.bars();
-        if (!numbers.length && !bars.length) { if (drawn) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); drawn = false; } return; }
+        if (!numbers.length && !bars.length) { if (drawn) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); canvas.style.display = 'none'; drawn = false; } return; }
         // (laid exactly over the map's canvas, at the screen's pixel ratio)
         const box = view.getBoundingClientRect(), host = view.offsetParent?.getBoundingClientRect() ?? { left: 0, top: 0 }, ratio = devicePixelRatio || 1;
         const w = Math.round(box.width * ratio), h = Math.round(box.height * ratio);
         if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-        Object.assign(canvas.style, { left: `${box.left - host.left}px`, top: `${box.top - host.top}px`, width: `${box.width}px`, height: `${box.height}px` });
+        Object.assign(canvas.style, { display: 'block', left: `${box.left - host.left}px`, top: `${box.top - host.top}px`, width: `${box.width}px`, height: `${box.height}px` });
         ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, w, h);
         const client = p => camera.worldToClient(p, box), origin = client([0, 0]), unit = Math.hypot(client([1, 0])[0] - origin[0], client([1, 0])[1] - origin[1]);
         ctx.setTransform(ratio, 0, 0, ratio, -box.left * ratio, -box.top * ratio);
