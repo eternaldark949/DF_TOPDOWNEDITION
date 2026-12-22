@@ -4869,6 +4869,45 @@
      }
     },
     {
+     "id": "mission_banner",
+     "type": "panel",
+     "class": "mission-banner {mission_banner.state} {mission_banner.active}",
+     "items": [
+      {
+       "id": "mission_banner_content",
+       "type": "panel",
+       "class": "mission-banner-content",
+       "items": [
+        {
+         "id": "mission_banner_text",
+         "type": "label",
+         "class": "mission-text",
+         "text": "{mission_banner.text}"
+        },
+        {
+         "id": "mission_banner_status",
+         "type": "panel",
+         "class": "mission-status",
+         "items": [
+          {
+           "id": "mission_banner_word",
+           "type": "label",
+           "class": "mission-status-text",
+           "text": "{mission_banner.status}"
+          },
+          {
+           "id": "mission_banner_spinner",
+           "type": "label",
+           "class": "mission-spinner",
+           "text": ""
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
      "id": "contract_job",
      "type": "panel",
      "class": "amb-hud job-hud",
@@ -4939,6 +4978,30 @@
     }
    ],
    "css": [
+    "/* The mission banner (mission-banners.mjs): classic's band of light across the top (styles/panels-phone.css), sliding down from above the screen; its state (new, progress, completed, failed) is its class. */",
+    ".ui-root .mission-banner { position: absolute; top: -100px; left: 0; width: 100%; height: 50px; display: flex; justify-content: center; align-items: center; z-index: 3; pointer-events: none; background: transparent; padding: 0; transition: top .8s cubic-bezier(.22, 1, .36, 1); }",
+    ".ui-root .mission-banner.active { top: max(15%, 72px); }",
+    ".ui-root:not([data-ui-top=hud]) .mission-banner { visibility: hidden; }",
+    ".mission-banner::before { content: ''; position: absolute; inset: 0; z-index: -1; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); -webkit-mask-image: linear-gradient(to right, transparent 0%, black 20%, black 80%, transparent 100%), linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%); mask-image: linear-gradient(to right, transparent 0%, black 20%, black 80%, transparent 100%), linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%); -webkit-mask-composite: source-in; mask-composite: intersect; }",
+    ".mission-banner::after { content: ''; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 80%; height: 150%; z-index: -2; opacity: .6; filter: blur(20px); }",
+    ".mission-banner.new::before { background-image: linear-gradient(in oklab 90deg, rgba(100,60,160,0) 0%, rgba(100,60,160,.9) 10%, white 30%, white 70%, rgba(100,60,160,.9) 90%, rgba(100,60,160,0) 100%); }",
+    ".mission-banner.new::after { background: radial-gradient(ellipse at center, rgba(164,105,255,.6) 0%, transparent 70%); }",
+    ".mission-banner:is(.progress,.completed)::before { background-image: linear-gradient(90deg, rgba(196,169,104,0) 0%, rgba(196,169,104,.9) 10%, white 30%, white 70%, rgba(196,169,104,.9) 90%, rgba(196,169,104,0) 100%); }",
+    ".mission-banner:is(.progress,.completed)::after { background: radial-gradient(ellipse at center, rgba(196,169,104,.8) 0%, transparent 70%); }",
+    ".mission-banner.failed::before { background-image: linear-gradient(90deg, rgba(180,60,80,0) 0%, rgba(180,60,80,.9) 10%, white 30%, white 70%, rgba(180,60,80,.9) 90%, rgba(180,60,80,0) 100%); }",
+    ".mission-banner.failed::after { background: radial-gradient(ellipse at center, rgba(255,0,80,.6) 0%, transparent 70%); }",
+    ".ui-root .mission-banner-content { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; background: none; }",
+    ".ui-root .mission-text { position: relative; z-index: 2; font: 800 calc(.8rem - 2px) var(--font-ui); letter-spacing: 0; text-transform: uppercase; white-space: nowrap; color: #1a0525; text-shadow: 0 1px 0 rgba(220,220,255,.5); }",
+    ".mission-banner:is(.progress,.completed) .mission-text { color: #2b1d0e; text-shadow: 0 1px 0 rgba(255,255,255,.5); }",
+    ".mission-banner.failed .mission-text { color: #4a0a0a; text-shadow: 0 1px 0 rgba(255,200,200,.5); }",
+    ".ui-root .mission-status { display: flex; flex-direction: row; align-items: center; gap: 6px; padding: 0; background: none; }",
+    ".ui-root .mission-status-text { font: 400 calc(.55rem - 2px) var(--font-ui); letter-spacing: 4px; text-transform: uppercase; opacity: .7; color: #2a1540; }",
+    ".mission-banner:is(.progress,.completed) .mission-status-text { color: #4a3510; }",
+    ".mission-banner.failed .mission-status-text { color: #5a1515; }",
+    ".ui-root .mission-spinner { display: block; width: 10px; height: 10px; min-width: 0; padding: 0; border-radius: 50%; border: 1.5px solid rgba(60,30,80,.3); border-top-color: rgba(60,30,80,.8); animation: mission-spin 1s linear infinite; }",
+    ".mission-banner:is(.progress,.completed) .mission-spinner { border-color: rgba(80,60,20,.3); border-top-color: rgba(80,60,20,.8); }",
+    ".mission-banner.failed .mission-spinner { border-color: rgba(100,20,20,.3); border-top-color: rgba(100,20,20,.8); }",
+    "@keyframes mission-spin { to { transform: rotate(360deg); } }",
     ".ui-root:not([data-ui-top=hud]) .dev-prof { display:none; }",
     ".ui-root .dev-prof { position:absolute; z-index:12; left:max(14px,env(safe-area-inset-left)); top:min(calc(124px + clamp(106px,16cqw,156px)),48cqh); width:min(260px,96cqw); max-height:min(50cqh,460px); padding:4px 10px; border:1px solid rgba(202,176,250,.35); border-radius:16px; color:#f1e8fe; background:linear-gradient(100deg,rgba(4,1,6,.89),rgba(22,6,46,.84)); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); box-shadow:0 4px 18px rgba(0,0,0,.4); font:12px/1.4 ui-monospace,Consolas,monospace; font-variant-numeric:tabular-nums; overflow:hidden; }",
     ".dev-prof .dp-head { flex:none; flex-direction:row; align-items:baseline; gap:4px; padding:6px 0; margin-right:30px; }",

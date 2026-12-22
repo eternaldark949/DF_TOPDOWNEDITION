@@ -1,12 +1,13 @@
 {
   "library_id": "jobs",
-  "description": "Work she is paid for, as data. `amber` is Amber Delivery (classic's story/missions.js deliveries and ui/amber-app.js): Barista Ren hands her a box in person, the drop-off is an apartment door in the city (any building whose template has `data.delivery_door`), a resident steps out to meet her and she walks it over; the pay is by the distance, a tip rides on time against the estimate and the box's condition. After `unlock_after` runs the Amber app opens on her phone: orders near her any time, online pings, and Amber Premium. Read by src/game/mechanics/deliveries.mjs. Distances are metres, times real seconds of play, money PP. `bounty` and `salvage` are `contract` records (classic's bounties and Anavia's salvage ops, story/missions.js), read by src/game/mechanics/missions.mjs: who hands them out, a spot before an apartment door on the map, who stands there, what it pays and whether a crate waits.",
+  "description": "Work she is paid for, as data. `amber` is Amber Delivery (classic's story/missions.js deliveries and ui/amber-app.js): Barista Ren hands her a box in person, the drop-off is an apartment door in the city (any building whose template has `data.delivery_door`), a resident steps out to meet her and she walks it over; the pay is by the distance, a tip rides on time against the estimate and the box's condition. After `unlock_after` runs the Amber app opens on her phone: orders near her any time, online pings, and Amber Premium. Read by src/game/mechanics/deliveries.mjs. Distances are metres, times real seconds of play, money PP. `bounty` and `salvage` are `contract` records (classic's bounties and Anavia's salvage ops, story/missions.js), read by src/game/mechanics/missions.mjs: who hands them out, a spot before an apartment door on the map, who stands there, what it pays and whether a crate waits. Each job's `banner` is its name on the mission banner (classic's HUNT:, SALVAGE: and DELIVER TO:). `banner` is the `mission_banner` record, read by src/game/mechanics/mission-banners.mjs: classic's band across the top of the screen, how long it stays (`seconds`, classic's 5; `gap` before the next comes in, mine) and the word under the name for each state (`new`, `progress`, `completed`, `failed`), the state also being the band's class in the HUD's CSS.",
   "resources": {
     "amber": {
       "kind": "delivery_job",
       "name": "Amber Delivery",
       "map": "sdc",
       "giver": "Barista Ren",
+      "banner": "Deliver to: {address}",
       "near_metres": 120,
       "pay": { "base": 70, "per_metre": 0.14, "spread": 25 },
       "express_pay": 1.5,
@@ -51,6 +52,7 @@
       "brand": "Moon City",
       "icon": "◎",
       "title": "Bounty · {name}",
+      "banner": "Hunt: {name}",
       "names": [
         "Shadow Fang",
         "Neon Viper",
@@ -127,6 +129,7 @@
       "brand": "Enni Cole",
       "icon": "⚙",
       "title": "Salvage · {name}",
+      "banner": "Salvage: {name}",
       "names": [
         "Dark Cache",
         "Buried Yield",
@@ -202,5 +205,13 @@
         "fight": "Clear the hostiles · {left} left",
         "crate": "Collect the scrap crate"
       }
+    },
+    "banner": {
+      "kind": "mission_banner",
+      "seconds": 5,
+      "gap": 0.35,
+      "return_delay": 0.8,
+      "states": { "new": "New", "progress": "In progress", "completed": "Completed", "failed": "Failed" }
     }
-  }}
+  }
+}

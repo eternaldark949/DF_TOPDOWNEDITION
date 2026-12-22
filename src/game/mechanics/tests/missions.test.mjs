@@ -53,6 +53,8 @@ test('the contract and story records check', () => {
 
 test('a bounty: its card, its pin, the mark coming in near the spot, the pay on the kill', () => {
     const { jobs, her, wallet, scrap, said, guidance, step, forces, spawned, real } = setUp();
+    const banners = []; for (const e of ['taken', 'completed']) jobs.on(e, ({ banner }) => banners.push([e, banner]));
+    assert.equal(jobs.current(), null);
     const offer = jobs.offer('jobs:bounty');
     assert.equal(offer.who, 'Bartender');
     const job = offer.job;
@@ -60,6 +62,7 @@ test('a bounty: its card, its pin, the mark coming in near the spot, the pay on 
     assert.ok(job.money >= 200 && job.money <= 399 && job.scrap >= 15 && job.scrap <= 25);
     assert.ok(jobs.take());
     assert.equal(guidance.pin.label, job.title);
+    assert.deepEqual(jobs.current(), { banner: `Hunt: ${job.name}`, map: 'sdc' }, 'the mission banner names the job as classic did');
     step();
     assert.equal(spawned.length, 0, 'not while she is far off');
     her.position = [job.at[0] + 900, job.at[1]]; step();
@@ -75,6 +78,7 @@ test('a bounty: its card, its pin, the mark coming in near the spot, the pay on 
     assert.equal(guidance.pin, null);
     assert.equal(real.scenes.flags.get('missions.bounties'), 1);
     assert.ok(said.some(s => /BOUNTY COLLECTED/.test(s)));
+    assert.deepEqual(banners, [['taken', `Hunt: ${job.name}`], ['completed', `Hunt: ${job.name}`]]);
 });
 
 test('salvage stays shut until five bounties; then Anavia lets her know and her job ends at the crate', () => {
@@ -135,6 +139,7 @@ test('one job at a time; leaving the map takes the guards away and brings back o
 
 test('abandoning asks once; the save keeps the job, those still standing and the crate waiting', () => {
     const { jobs, her, step, forces, spawned, real } = setUp();
+    let failed = null; jobs.on('dropped', ({ banner }) => { failed = banner; });
     real.scenes.flags.set('missions.bounties', 5);
     const job = jobs.offer('jobs:salvage').job; jobs.take();
     her.position = [...job.at]; step();
@@ -147,6 +152,7 @@ test('abandoning asks once; the save keeps the job, those still standing and the
     assert.ok(jobs.job);
     assert.ok(jobs.drop(), 'the second abandons');
     assert.equal(jobs.job, null);
+    assert.equal(failed, `Salvage: ${job.name}`, 'its banner shows it failed');
     // a load puts it back: only the guards still standing come in again
     real.saves.restore(JSON.parse(JSON.stringify(saved)));
     assert.equal(jobs.job.title, job.title);

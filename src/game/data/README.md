@@ -164,6 +164,12 @@ are the source; edit them, not the classic data.
   numbers: a bounty's mark 200 health, 200 to 399 PP and 15 to 25 scrap, its gun one of five; a salvage job's 3 to 5 guards of
   120 to 179 health, 50 to 100 PP and 30 to 50 scrap. Made up: `near_metres`, `offset`, `appear`, the rings and spreads, and the
   Bartender's two extra offer lines.
+  Each job record's `banner` is its name on the mission banner, classic's words: `Hunt: {name}`, `Salvage: {name}` and
+  Amber's `Deliver to: {address}`. `banner` (`kind: mission_banner`, checked by `readMissionBanner` and read by
+  `src/game/mechanics/mission-banners.mjs`) is classic's band across the top of the screen: `seconds` 5 on screen (classic's),
+  `gap` 0.35 before the next comes in after one goes out (mine), `return_delay` 0.8 before a job's banner shows in progress back
+  on its map (classic's), and `states`, the word under the name for `new`, `progress`, `completed` and `failed`. The state is
+  also the band's class: its colours are the HUD's CSS in `screens.json` (the `mission_banner` item).
 - `libraries/story.json` (library `story`): the story's parts as the pause menu's Story/Missions page lists them
   (`kind: story_part`, checked by `readStoryPart`, read by `missions.mjs`): `part`, `name`, `chapters: [{name, missions:
   [{name, desc, location, location_desc, target, time, side: [{name, desc}]}]}]`, from classic's game-db/story.json parts.

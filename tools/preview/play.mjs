@@ -50,6 +50,7 @@ import { store } from '../../src/game/mechanics/store.mjs';
 import { heldItems } from './held-items.mjs';
 import { deliveries } from '../../src/game/mechanics/deliveries.mjs';
 import { missions } from '../../src/game/mechanics/missions.mjs';
+import { missionBanner } from '../../src/game/mechanics/mission-banners.mjs';
 import { tyreSpray } from '../../src/game/mechanics/spray.mjs';
 import { wetLamps } from './wet-lamps.mjs';
 import { carWheels } from '../../src/game/mechanics/wheels.mjs';
@@ -393,6 +394,16 @@ export async function bootPreview({ libraries, hud }) {
         } });
     story.on('job_offer', ({ data }) => { if (data?.contract) contracts.open(data.contract); });
     globalThis.previewMissions = contracts;
+    // The mission banner (mission-banners.mjs): classic's band across the top naming the job, NEW when one is taken, COMPLETED
+    // when it pays, FAILED when it is abandoned, and IN PROGRESS a moment after she comes back to the map it is on.
+    const banner = missionBanner({ engine, ongoing: map => [contracts.current(), amber.current()].find(j => j?.map === map)?.banner ?? null });
+    for (const jobs of [contracts, amber]) {
+        jobs.on('taken', e => banner.show(e.banner, 'new'));
+        jobs.on('dropped', e => banner.show(e.banner, 'failed'));
+    }
+    contracts.on('completed', e => banner.show(e.banner, 'completed'));
+    amber.on('delivered', e => banner.show(e.banner, 'completed'));
+    globalThis.previewBanner = banner;
     foes.forces.on('shot', ({ enemy, gun, position, angle, elevation }) => {
         shots.shot(gun, { at: position, rotation: angle, elevation });
         sound.emit(position, gun.noise ?? registry.getResource('combat:sound_rings').enemy_shot, { theirs: true, source: enemy });
