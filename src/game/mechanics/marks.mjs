@@ -13,6 +13,8 @@
 // Hurt, every humanoid bleeds a trail (classic's update.js "blood trail", which was hers alone): under `trail.below` of
 // its health a drop of its own blood every `every` units it moves (and one every `still_every` s standing), under
 // `badly` every `badly_every` (`badly_still_every` s); the drops last `seconds`. A body with no rig (a drone) leaves none.
+// In night vision blood glows (made up: classic's just went grey): every mark of it has a twin in `glow.color`, crisp
+// and blurred `glow.soft`, shown as night vision comes in, and the spray flies in `glow.spray`.
 
 import { BODY_GROUP, readComponents } from '../../engine/basement/physics/index.mjs';
 
@@ -29,16 +31,54 @@ export function readMarks(record, where = 'combat_marks') {
     for (const group of ['splash', 'drip', 'hole', 'slash', 'impact']) if (!record[group]) throw new TypeError(`${where}.${group} is missing`);
     if (record.spray !== undefined && typeof record.spray?.system !== 'string') throw new TypeError(`${where}.spray.system names a particle system`);
     if (record.trail !== undefined) for (const name of ['below', 'badly', 'every', 'badly_every', 'still_every', 'badly_still_every', 'seconds']) if (!(record.trail[name] > 0)) throw new TypeError(`${where}.trail.${name} is a number above 0`);
+    if (record.glow !== undefined) {
+        const g = record.glow;
+        if (!/^\d+, \d+, \d+$/.test(g?.color ?? '')) throw new TypeError(`${where}.glow.color is "r, g, b"`);
+        if (!(g.soft >= 0 && g.soft_alpha >= 0 && g.soft_alpha <= 1)) throw new TypeError(`${where}.glow has soft >= 0 and soft_alpha 0..1`);
+        if (g.spray !== undefined && !/^#[0-9a-f]{6}$/i.test(g.spray)) throw new TypeError(`${where}.glow.spray is "#rrggbb"`);
+    }
     if (record.dust !== undefined && !(typeof record.dust?.system === 'string' && Number.isInteger(record.dust.count) && record.dust.count >= 0)) throw new TypeError(`${where}.dust is {system, count}`);
     return record;
 }
 
-/** Leaves the marks of every hit on `engine` (through `engine.decals`), from the `marks` record, the trails of every hurt humanoid in view, and `bleeder()`'s (her entity, or null), wherever she is. Returns `{stop}`. */
-export function combatMarks({ engine, marks = 'combat:marks', random = Math.random, bleeder = () => null }) {
+/** Leaves the marks of every hit on `engine` (through `engine.decals`), from the `marks` record, the trails of every hurt humanoid in view, and `bleeder()`'s (her entity, or null), wherever she is; blood glows by `glow()` (0..1: night vision's intensity). Returns `{stop}`. */
+export function combatMarks({ engine, marks = 'combat:marks', random = Math.random, bleeder = () => null, glow = () => 0 }) {
     const m = readMarks(engine.directory.assets.getResource(marks), marks), physics = engine.basement.physics, decals = engine.decals;
     const life = { seconds: m.seconds, fade_start: m.fade_start };
     const bloodOf = target => { const name = target.get('blood') ?? 'red'; return name === 'none' ? null : m.blood[name] ?? m.blood.red; };
     const spot = (x, y, r, color) => ({ shape: 'ellipse', x, y, radius_x: r, radius_y: r * (.75 + random() * .25), fill: color });
+    // blood's marks glow white in night vision (`glow`): each has a twin beside it, a copy of its shapes in the glow's
+    // colour, crisp and soft, on the look layer over it, as see-through as night vision is weak and the mark has faded
+    const G = m.glow ?? null, glowing = [];
+    let lit = 0, tidy = 0;
+    const recolor = paint => typeof paint === 'string' ? paint.replace(/rgba\(\d+, \d+, \d+,/, `rgba(${G.color},`) : paint;
+    const whiten = step => ({ ...step, ...(step.fill !== undefined ? { fill: recolor(step.fill) } : {}), ...(step.stroke !== undefined ? { stroke: recolor(step.stroke) } : {}) });
+    function bloodMark(mark) {
+        const entity = decals.add(mark);
+        if (!G) return entity;
+        const white = mark.steps.map(whiten), soft = white.map(step => ({ ...step, blur: G.soft, alpha: G.soft_alpha }));
+        const twin = physics.createEntity({ kind: 'decoration', physics_type: 'static', collision_group: 0, collision_mask: 0, query_mask: 0, collision_shape: { shape_type: 'circle', radius: 4 },
+            position: [...mark.position], rotation: mark.rotation ?? 0, elevation: mark.elevation ?? 0,
+            components: readComponents([{ name: 'glow', layers: [{ layer: 0, height: 0, thickness: 1, solid: false, steps: [...soft, ...white] }] }]),
+            look: { layer: (entity.get('look')?.layer ?? -40) + .5, opacity: lit } });
+        glowing.push({ mark: entity, twin, shown: lit });
+        return entity;
+    }
+    // (each step: a twin follows night vision and its mark's fade, and goes with its mark)
+    function shine(seconds) {
+        if (!G) return;
+        const k = Math.round(Math.min(1, Math.max(0, glow() || 0)) * 50) / 50, moved = k !== lit;
+        lit = k;
+        if (!moved && k === 0) { tidy += seconds; if (tidy >= 1) { tidy = 0; prune(); } return; }   // (unseen: the gone marks' twins go once a second)
+        for (let i = glowing.length - 1; i >= 0; i--) {
+            const g = glowing[i];
+            if (g.mark.destroyed || g.twin.destroyed) { if (!g.twin.destroyed) g.twin.destroy(); glowing.splice(i, 1); continue; }
+            const shown = Math.round(k * (g.mark.get('look')?.values?.fade ?? 1) * 50) / 50;
+            if (shown !== g.shown) { g.shown = shown; g.twin.set('look', { ...g.twin.get('look'), opacity: shown }); }
+        }
+    }
+    const prune = () => { for (let i = glowing.length - 1; i >= 0; i--) if (glowing[i].mark.destroyed) { if (!glowing[i].twin.destroyed) glowing[i].twin.destroy(); glowing.splice(i, 1); } };
+    const clearGlow = () => { for (const g of glowing.splice(0)) if (!g.twin.destroyed) g.twin.destroy(); };
 
     function splash(target, { at, direction, amount }) {
         const B = bloodOf(target); if (!B) return;
@@ -54,7 +94,7 @@ export function combatMarks({ engine, marks = 'combat:marks', random = Math.rand
         }
         if (random() < s.splatter_chance) steps.push(spot((random() - .5) * 12, (random() - .5) * 12, size * .6, rgba(B.decal, .3 + random() * .3)));
         if (B.sheen) steps.push(spot(-size * .25, -size * .25, size * .35, rgba(B.sheen, .25)));
-        decals.add({ position: centre, rotation: dir, steps, ...life });
+        bloodMark({ position: centre, rotation: dir, steps, ...life });
     }
     // a cut: streaks across the body, along the swing (across the hit), tapered, with cast-off drops flung on past them
     function slashMark(target, { direction, amount }) {
@@ -71,7 +111,7 @@ export function combatMarks({ engine, marks = 'combat:marks', random = Math.rand
         const flung = Math.round(between(random, c.castoff)), side = random() < .5 ? -1 : 1;
         for (let k = 0; k < flung; k++) { const r = length / 2 + between(random, c.castoff_reach) * (k + 1) / flung; steps.push(spot(side * r, (random() - .5) * 3, between(random, c.castoff_size), rgba(B.decal, .4 + random() * .4))); }
         if (B.sheen) steps.push({ shape: 'polygon', points: [[-length * .3, -.4], [length * .3, -.6], [length * .25, .2], [-length * .25, .3]], fill: rgba(B.sheen, .25) });
-        decals.add({ position: centre, rotation: dir + Math.PI / 2, steps, ...life });
+        bloodMark({ position: centre, rotation: dir + Math.PI / 2, steps, ...life });
     }
     // a blow: a burst of spikes from the hit, longest thrown away from it
     function impactMark(target, { direction, amount }) {
@@ -87,17 +127,19 @@ export function combatMarks({ engine, marks = 'combat:marks', random = Math.rand
             if (random() < .5) steps.push(spot(ca * (l + 2 + random() * 4), sa * (l + 2 + random() * 4), .7 + random() * .9, rgba(B.decal, .4 + random() * .4)));
         }
         if (B.sheen) steps.push(spot(-size * .25, -size * .25, size * .4, rgba(B.sheen, .25)));
-        decals.add({ position: centre, rotation: dir, steps, ...life });
+        bloodMark({ position: centre, rotation: dir, steps, ...life });
     }
     // blood through the air along the hit, in its own colour (one particle system for each kind of blood, made when first needed)
     const sprays = new Map();
     function spray(target, { direction, amount, kind }) {
         const S = m.spray, B = bloodOf(target); if (!S || !B || !direction) return;
         if (engine.basement.camera?.pointInView?.(target.position, { margin: 64 }) === false) return;
-        let system = sprays.get(B);
+        // (in night vision the spray is the glow's colour too: one system for each colour, made when first needed)
+        const color = G?.spray && lit >= .5 ? G.spray : hex(B.drop);
+        let system = sprays.get(color);
         if (system === undefined) {
             const base = engine.directory.assets.getResource(S.system);
-            sprays.set(B, system = physics.createParticleSystem({ ...base, look: { ...base.look, color: hex(B.drop) } }));
+            sprays.set(color, system = physics.createParticleSystem({ ...base, look: { ...base.look, color } }));
         }
         const melee = kind === 'cut' || kind === 'blunt' ? S.melee : 1;
         const count = Math.round(Math.min(S.count[1], S.count[0] + amount * S.per_damage) * melee);
@@ -117,7 +159,7 @@ export function combatMarks({ engine, marks = 'combat:marks', random = Math.rand
     function drip(target) {
         const B = bloodOf(target); if (!B) return;
         const [x, y] = target.position, r = m.drip.spread;
-        decals.add({ position: [x + (random() - .5) * r, y + (random() - .5) * r], steps: [spot(0, 0, between(random, m.drip.size), rgba(B.decal, .4 + random() * .4))], ...life });
+        bloodMark({ position: [x + (random() - .5) * r, y + (random() - .5) * r], steps: [spot(0, 0, between(random, m.drip.size), rgba(B.decal, .4 + random() * .4))], ...life });
     }
     function hole({ world_point, incoming_direction, normal }) {
         // (`incoming_direction` points back the way the round came: out of the wall, on the shooter's side)
@@ -164,7 +206,7 @@ export function combatMarks({ engine, marks = 'combat:marks', random = Math.rand
         if (!(hp > 0 && max > 0) || body.get('dead') || hp >= max * T.below || moved > 200) { w.walked = 0; w.still = 0; return; }   // (a jump: a door, a map)
         const badly = hp < max * T.badly, every = badly ? T.badly_every : T.every, still = badly ? T.badly_still_every : T.still_every;
         const B = bloodOf(body); if (!B) return;
-        const drop = p => decals.add({ position: [p[0] + (random() - .5) * 6, p[1] + (random() - .5) * 6], steps: [spot(0, 0, between(random, T.size), rgba(B.decal, .45 + random() * .4))], seconds: T.seconds, fade_start: m.fade_start });
+        const drop = p => bloodMark({ position: [p[0] + (random() - .5) * 6, p[1] + (random() - .5) * 6], steps: [spot(0, 0, between(random, T.size), rgba(B.decal, .45 + random() * .4))], seconds: T.seconds, fade_start: m.fade_start });
         // a drop every `every` along the way walked since the last look (so a run leaves them spaced, not heaped)
         for (let d = every - w.walked; d <= moved; d += every) { const k = d / moved; drop([from[0] + (at[0] - from[0]) * k, from[1] + (at[1] - from[1]) * k]); w.walked -= every; }
         w.walked += moved;
@@ -193,6 +235,6 @@ export function combatMarks({ engine, marks = 'combat:marks', random = Math.rand
             const look = f.entity.get('look'); f.entity.set('look', { ...look, values: { flash: +(1 - f.age / f.seconds).toFixed(2) } });
         }
     }
-    engine.registerSystem('combat_marks_dust', { afterPhysics(_context, seconds) { bleed(seconds); fade(seconds); }, levelLeaving() { walks = new WeakMap(); clearFlashes(); clearSprays(); if (dust !== null) physics.removeParticleSystem(dust); dust = null; } });
-    return { stop() { for (const stop of stops) stop(); clearFlashes(); clearSprays(); if (dust !== null) physics.removeParticleSystem(dust); dust = null; } };
+    engine.registerSystem('combat_marks_dust', { afterPhysics(_context, seconds) { shine(seconds); bleed(seconds); fade(seconds); }, levelLeaving() { walks = new WeakMap(); clearGlow(); clearFlashes(); clearSprays(); if (dust !== null) physics.removeParticleSystem(dust); dust = null; } });
+    return { stop() { for (const stop of stops) stop(); clearGlow(); clearFlashes(); clearSprays(); if (dust !== null) physics.removeParticleSystem(dust); dust = null; } };
 }
