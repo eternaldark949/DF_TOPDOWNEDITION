@@ -234,7 +234,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/engine/breach-fx.js` | 80 | art | `art` | map/effect appearance producers |  |
 | `classic/engine/quick-draw.js` | 89 | gameplay | `partly` | src/game/mechanics/quick-draw.mjs (combat:quick_draw); the preview's weapons draw and fire | Arming, the release, the draw and shot, the dropped release while recovering and the holster are ported. The holster button's labels and Resonance's quick-draw bonus are still classic. |
 | `classic/engine/player-fire.js` | 85 | gameplay | `partly` | weaponSystem / attackSystem |  |
-| `classic/engine/combat-fx.js` | 160 | art | `partly` | src/game/mechanics/marks.mjs (blood decals by kind); damage numbers, health bars and sprays still to port | BLOOD_KINDS moved to src/game/data/libraries/combat.json. |
+| `classic/engine/combat-fx.js` | 160 | art | `partly` | src/game/mechanics/marks.mjs (blood decals by kind, sprays) and hit-feedback.mjs (damage numbers, health bars, the flinch, crit sparks) | BLOOD_KINDS moved to src/game/data/libraries/combat.json. The hit numbers, bars, flinch and crits are ported (combat:hit_feedback); the Resonance earned on a kill is still classic. |
 | `classic/engine/boss-intro.js` | 139 | art | `art` | map/effect appearance producers |  |
 | `classic/engine/boss-hazards.js` | 244 | gameplay | `partly` | src/game/mechanics/hazards.mjs (combat:* hazard records); burn through basement/combat | Sigil, fire, smoke, censer, hymn, rite and Compline's hook ported; the duel's dimming and the boss loot are still classic. |
 | `classic/engine/noise.js` | 194 | ai | `partly` | awareness / hearing (room exposure can drive it) |  |

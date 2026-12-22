@@ -9,6 +9,9 @@ export function impactFeedback({ listener, camera, rumble, profile, reducedMotio
         [profile.recoil, profile.surface, profile.nearby_hit, profile.burst].some(value => value >= 1)) {
         throw new TypeError('Invalid impact feedback profile');
     }
+    if (profile.crit !== undefined && !(Number.isFinite(profile.crit) && profile.crit >= 0 && profile.crit < 1)) {
+        throw new TypeError('Invalid impact feedback profile: crit is 0 to under 1');
+    }
     let pending = 0, playing = 0, elapsed = 0, duration = 0;
 
     function impact(at, strength, reach = profile.reach) {
@@ -27,10 +30,12 @@ export function impactFeedback({ listener, camera, rumble, profile, reducedMotio
             // All firearms get a pulse, with extra weight from the weapon's existing kick setting.
             submit(profile.recoil * Math.min(1, .45 + .55 * kick / 3));
         },
-        hit({ target, amount, kind, at }) {
+        hit({ target, amount, kind, at, crit }) {
             if (!(amount > 0) || kind === 'burn' || kind === 'bleed') return;
             if (target === listener) submit(1);
             else impact(at, profile.nearby_hit * Math.min(1, amount / profile.damage_for_full_hit));
+            // (a crit near her: classic's small shake, the profile's `crit` at the least)
+            if (crit && profile.crit > 0 && target !== listener) impact(at, profile.crit);
         },
         surface(at) { impact(at, profile.surface); },
         burst(at) { impact(at, profile.burst, profile.burst_reach); },

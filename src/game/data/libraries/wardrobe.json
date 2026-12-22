@@ -615,6 +615,14 @@
      {"joint": "torso", "channel": "position", "keys": [{"time": 0, "value": [0, 0]}, {"time": 0.059, "value": [-0.6, 0]}, {"time": 0.147, "value": [3.5, 0]}, {"time": 0.217, "value": [3.5, 0]}, {"time": 0.32, "value": [0, 0]}]},
      {"joint": "torso", "channel": "height", "keys": [{"time": 0, "value": 0}, {"time": 0.059, "value": 0}, {"time": 0.147, "value": -1.4}, {"time": 0.217, "value": -1.4}, {"time": 0.32, "value": 0}]}
     ]},
+    {"clip_id": "flinch_right", "duration": 0.18, "loop": false, "tracks": [
+      {"joint": "torso", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.03, "value": 0.32}, {"time": 0.18, "value": 0}]},
+      {"joint": "pelvis", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.03, "value": 0.12}, {"time": 0.18, "value": 0}]},
+      {"joint": "torso", "channel": "position", "keys": [{"time": 0, "value": [0, 0]}, {"time": 0.03, "value": [-1.6, 0]}, {"time": 0.18, "value": [0, 0]}]}]},
+    {"clip_id": "flinch_left", "duration": 0.18, "loop": false, "tracks": [
+      {"joint": "torso", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.03, "value": -0.32}, {"time": 0.18, "value": 0}]},
+      {"joint": "pelvis", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.03, "value": -0.12}, {"time": 0.18, "value": 0}]},
+      {"joint": "torso", "channel": "position", "keys": [{"time": 0, "value": [0, 0]}, {"time": 0.03, "value": [-1.6, 0]}, {"time": 0.18, "value": [0, 0]}]}]},
     {"clip_id": "shot_kick", "duration": 0.3, "loop": false, "tracks": [
      {"joint": "torso", "channel": "position", "keys": [{"time": 0, "value": [0, 0]}, {"time": 0.035, "value": [-3, 0]}, {"time": 0.12, "value": [-1.6, 0]}, {"time": 0.3, "value": [0, 0]}]},
      {"joint": "torso", "channel": "rotation", "keys": [{"time": 0, "value": 0}, {"time": 0.035, "value": 0.05}, {"time": 0.3, "value": 0}]},

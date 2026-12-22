@@ -151,7 +151,7 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
             components: readComponents([{ name: 'elite', layers: [{ layer: 0, height: 0, thickness: 1, solid: false, steps: [{ shape: 'ellipse', x: 0, y: 0, radius_x: kind.radius + 6, radius_y: kind.radius + 6, stroke: mark.color, line_width: 1.6, alpha: .8 }] }] }]) }) : null;
         if (ring) entity.attach(ring);
         const round = gun.projectile ? registry.getTemplate(gun.projectile) : null;
-        const enemy = { id, kind, body, entity, damage_scale, weapon: weapon_id, gun, elite, ring, dead_for: 0, fading: 0, brain: null, stops: [] };
+        const enemy = { id, kind, variant: chosen, body, entity, damage_scale, weapon: weapon_id, gun, elite, ring, dead_for: 0, fading: 0, brain: null, stops: [] };
         const fire = (angle, options) => shoot(enemy, angle, options);
         enemy.variant = chosen;
         if (kind.brain === 'warden') {

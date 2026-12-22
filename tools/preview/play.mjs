@@ -63,6 +63,8 @@ import { castRecord, makePerson } from '../../src/game/mechanics/person.mjs';
 import { crowds } from '../../src/game/mechanics/crowds.mjs';
 import { sceneStage } from '../../src/game/mechanics/scenes.mjs';
 import { readStreetWardrobe, streetLook, dressPerson } from '../../src/game/mechanics/street-wear.mjs';
+import { hitFeedback } from '../../src/game/mechanics/hit-feedback.mjs';
+import { hitOverlay } from './hit-overlay.mjs';
 
 const KEYMAP = {
     move_left: ['a', 'ArrowLeft'], move_right: ['d', 'ArrowRight'], move_up: ['w', 'ArrowUp'], move_down: ['s', 'ArrowDown'],
@@ -387,6 +389,13 @@ export async function bootPreview({ libraries, hud }) {
         levelLeaving: feedback.clear
     });
     foes = previewEnemies(engine, registry, { target: () => person.entity, hazards, blocks_sight: (a, b) => hazards.blocksSight(a, b) });
+    // What a hit says on screen (hit-feedback.mjs, classic's combat-fx): numbers off every hit, a foe's bar once it is
+    // hit (a boss's with its name), the flinch, a crit's gold number and sparks; drawn over the map by hit-overlay.mjs.
+    const hits = hitFeedback({ engine, her: () => person.entity, boss: entity => {
+        const foe = foes?.forces.list().find(f => f.entity === entity); if (!foe?.kind.boss) return null;
+        return (foe.variant ? foe.kind.variants?.[foe.variant]?.name : null) ?? foe.kind.label ?? null;
+    } });
+    globalThis.previewHits = { feedback: hits, overlay: hitOverlay(engine, hits) };
     // their shots flash at their guns too, and reach her as ember rings
     // Bounties and salvage jobs (missions.mjs): Ask about work in the Bartender's talk at Moon City offers a bounty, Anavia's
     // outside Enni Cole a salvage job once five bounties are done; the mark or the guards come in as she nears the pinned

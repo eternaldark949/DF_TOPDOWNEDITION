@@ -899,6 +899,31 @@ test('gangers hurt her and knock her back in the city and in the House of Death\
     } finally { await browser.close(); }
 });
 
+test('a hit on a ganger pops its number and its bar over the map, drawn on the overlay above the night', { skip: !chromium, timeout: 120000 }, async () => {
+    const browser = await chromium.launch(), errors = [];
+    try {
+        const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+        page.on('pageerror', e => errors.push(e.message));
+        await page.route('http://localhost/hits?nomenu', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.goto('http://localhost/hits?nomenu#sdc');
+        await page.waitForFunction(() => window.preview?.running && preview.active_level?.level_id === 'sdc', null, { timeout: 60000 });
+        const seen = await page.evaluate(async () => {
+            preview.time.setTime({ hour: 23, minute: 0, second: 0 });
+            const foe = previewEnemies.bringHere(160, 'enemies:ganger');
+            await new Promise(done => setTimeout(done, 300));
+            const ganger = (foe ?? previewEnemies.forces.list()[0]).entity;
+            preview.damage.damage(ganger, { amount: 12, direction: [1, 0], grace: false });
+            await new Promise(done => setTimeout(done, 150));
+            const overlay = document.getElementById('hits'), data = overlay.getContext('2d').getImageData(0, 0, overlay.width, overlay.height).data;
+            let lit = 0; for (let i = 3; i < data.length; i += 4) if (data[i] > 0) lit++;
+            return { numbers: previewHits.feedback.numbers().map(n => n.text), bars: previewHits.feedback.bars().length, lit, over: getComputedStyle(overlay).pointerEvents };
+        });
+        assert.ok(seen.numbers.includes('12') && seen.bars === 1, `its number and its bar (${JSON.stringify(seen)})`);
+        assert.ok(seen.lit > 40 && seen.over === 'none', `drawn on the overlay, which lets presses through (${JSON.stringify(seen)})`);
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
+
 test('blood glows white in night vision: a pool on the street reads dark by night and near white once night vision is on', { skip: !chromium, timeout: 120000 }, async () => {
     const browser = await chromium.launch(), errors = [];
     try {
@@ -923,8 +948,7 @@ test('blood glows white in night vision: a pool on the street reads dark by nigh
         const read = async () => {
             await page.waitForTimeout(1500);
             const at = await page.evaluate(spots => {
-                const canvas = [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0];
-                const box = canvas.getBoundingClientRect();
+                const box = document.getElementById('view').getBoundingClientRect();   // (the map's own canvas)
                 return { blood: preview.basement.camera.worldToClient(spots.blood, box), street: preview.basement.camera.worldToClient(spots.street, box) };
             }, spots);
             const shot = (await page.screenshot()).toString('base64');
