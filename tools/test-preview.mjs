@@ -911,9 +911,11 @@ test('blood glows white in night vision: a pool on the street reads dark by nigh
         const spots = await page.evaluate(() => {
             preview.time.setTime({ hour: 23, minute: 0, second: 0 });
             const her = previewPlayer.entity, at = [her.position[0] + 70, her.position[1]];
-            preview.decals.add({ position: at, steps: [{ shape: 'ellipse', x: 0, y: 0, radius_x: 14, radius_y: 14, fill: 'rgba(110, 6, 8, 0.8)' }], seconds: 600, layer: preview.directory.assets.getResource('combat:marks').layer });
-            const box = document.querySelector('canvas').getBoundingClientRect(), view = p => { const q = preview.basement.camera.worldToScreen(p); return [box.left + q[0], box.top + q[1]]; };
-            return { blood: view(at), street: view([at[0], at[1] + 40]) };
+            preview.decals.add({ position: at, steps: [{ shape: 'ellipse', x: 0, y: 0, radius_x: 14, radius_y: 14, fill: 'rgba(110, 6, 8, 0.8)' }, { shape: 'ellipse', x: 0, y: 0, radius_x: 30, radius_y: 30, fill: 'rgba(110, 6, 8, 0.8)' }], seconds: 600, layer: preview.directory.assets.getResource('combat:marks').layer });
+            // (the game's canvas is the biggest on the page; the camera says where a world point falls on it)
+            const canvas = [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0];
+            const box = canvas.getBoundingClientRect(), view = p => preview.basement.camera.worldToClient(p, box);
+            return { blood: view(at), street: view([at[0], at[1] + 60]) };
         });
         // the brightness (0..255) of a few pixels round a point on the screen
         const read = async () => {
@@ -930,7 +932,7 @@ test('blood glows white in night vision: a pool on the street reads dark by nigh
         await page.evaluate(() => previewSights.nv.toggle(true));
         const on = await read();
         const lum = ([r, g, b]) => .2126 * r + .7152 * g + .0722 * b;
-        const said = `(off ${JSON.stringify(off)}, on ${JSON.stringify(on)}, errors ${JSON.stringify(errors.slice(0, 3))})`;
+        const said = `(at ${JSON.stringify(spots)}, off ${JSON.stringify(off)}, on ${JSON.stringify(on)}, errors ${JSON.stringify(errors.slice(0, 3))})`;
         assert.ok(lum(off.blood) < 90 && off.blood[0] > off.blood[1], `by night without it the blood is dark red ${said}`);
         assert.ok(lum(on.blood) > 200 && lum(on.blood) > lum(on.street) + 40, `in night vision it glows near white, well over the street ${said}`);
         assert.deepEqual(errors, []);
