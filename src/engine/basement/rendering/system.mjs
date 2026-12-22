@@ -10,7 +10,7 @@ import {color,finite,identifier,freezeData,CAPABILITIES} from './values.mjs';
 import {artScene} from './art.mjs';
 import {drawLook,drawComponents,componentCovers,carriedLookSolid,entityLeaningView,fallen,bodyFingerprint,bodyStamp,floorTiles,FLOOR_TILE,FLOOR_DENSITY} from './looks.mjs';
 import {heightView} from './height.mjs';
-import {occlusionOrder} from './depth.mjs';
+import {occlusionOrder,orderLooks} from './depth.mjs';
 import {createLightLayerParts,entityLights,reach,lightGroupOf,groundLightPackets} from './lighting.mjs';
 import {lightFade} from './light-fade.mjs';
 import {GLARE,glarePackets,readGlare} from './glare.mjs';
@@ -49,7 +49,7 @@ const methods=['initialize','resize','render','registerResource','releaseResourc
 export class renderSystem {
     #pictureLimit=null;
     #poses=new Map();#outfits=new WeakMap();#outfitSerial=0;
-    #createSurface=null;#lean=null;#still=true;#floorBuilds=new WeakMap();#bodies=new Map();#bodySerial=0;#bodyBuilds=0;#textures=new Map();#texturesWanted=[];#textureChain=Promise.resolve();#world;#camera;#frame=new renderFrame();#renderers=new Map();#resources=new Map();#backend=null;#backendId=null;#surface=null;
+    #createSurface=null;#sink=null;#only=null;#lean=null;#still=true;#floorBuilds=new WeakMap();#bodies=new Map();#bodySerial=0;#bodyBuilds=0;#textures=new Map();#texturesWanted=[];#textureChain=Promise.resolve();#world;#camera;#frame=new renderFrame();#renderers=new Map();#resources=new Map();#backend=null;#backendId=null;#surface=null;
     #nightFade=null;
     #background='transparent';#effects=Object.freeze([]);#slots=new Map();#layerEffects=new Map();#collecting=false;#busy=false;#disposed=false;#generation=0;#last=null;#surfaceListeners=new Set();#frameListeners=new Set();#requirements=[];#visible=[];#over=[];#halos=new Map();#haloMemo=null;#lightsMemo=null;#clock={time:0,beat:null};#groupsOff=new Set();#shadows=null;#shadowCache=new WeakMap();
     constructor({physics_system,camera,create_surface=null}={}){if(create_surface!==null&&typeof create_surface!=='function')throw new TypeError('create_surface makes a surface for a renderer id');this.#createSurface=create_surface;if(!physics_system?.queryEntitiesInBounds||!camera?.getView)throw new TypeError('renderSystem requires native world and camera');this.#world=physics_system;this.#camera=camera;}
@@ -184,17 +184,17 @@ export class renderSystem {
         const cover=weather?coverKey(coverAmounts(weather.cover)):'';
         const visible=profiler?profiler.measure('rendering.looks.visibility',()=>this.getVisibleEntities({blend},this.#visible)):this.getVisibleEntities({blend},this.#visible);
         for(const {entity} of visible){
-            if(!entity)continue;
+            if(!entity||(this.#only&&!this.#only.has(entity)))continue;
             if(!grounded&&entity.get('emission')?.ground!==undefined)grounded=true;
             const look=entity.get('look',{}),layer=look.layer??0,depth=look.depth??0,fade=look.opacity??1;let drew=false;
             if(!(fade>0))continue;   // (`opacity` 0..1 fades the whole look: a body going)
             const halo=look.halo?(profiler?profiler.measure('rendering.looks.effects',()=>this.#haloOf(look.halo)):this.#haloOf(look.halo)):null,ring=halo?this.#halos.get(halo.key)??this.#halos.set(halo.key,{effect:halo.effect,packets:[]}).get(halo.key):null;
             const put=packet=>{
                 const m=packet.material;
-                const ready=profiler&&(m?.fill?.texture!==undefined||m?.stroke?.texture!==undefined)
+                const ready=this.#sink?packet:profiler&&(m?.fill?.texture!==undefined||m?.stroke?.texture!==undefined)
                     ?profiler.measure('rendering.looks.materials',()=>this.#textured(packet)):this.#textured(packet);
                 const shown=fade<1?{...ready,opacity:(ready.opacity??1)*Math.min(1,fade)}:ready;
-                this.#frame.submit(shown);
+                if(this.#sink)this.#sink.push(shown);else this.#frame.submit(shown);
                 if(ring)ring.packets.push(shown);
             };
             if(entity.assets?.drawing){
@@ -246,11 +246,30 @@ export class renderSystem {
         }
         // (a ground light's colour on the floor at its layer, so whoever stands on it draws over it)
         if(grounded){
-            const ground=()=>{for(const l of this.groundLights(blend))for(const p of groundLightPackets([l]))this.#frame.submit({...p,layer:l.ground,depth:1e9});};
+            const ground=()=>{for(const l of this.groundLights(blend))for(const p of groundLightPackets([l])){const g={...p,layer:l.ground,depth:1e9};if(this.#sink)this.#sink.push(g);else this.#frame.submit(g);}};
             if(profiler)profiler.measure('rendering.looks.effects',ground);else ground();
         }
         return drawn;
     }
+    /**
+     * What drawLooks would draw, kept instead of drawn: `{packets, over}`, the packets in the order a frame draws them
+     * (by layer and depth, then what stands between the eye and another after it), their texture paints left as they
+     * are (`{type: 'pattern', texture, ...}`), and the night's over list (nightOver) for the same draw. It needs no
+     * renderer and no open frame: a world drawn somewhere else (another map seen through a window) is drawn this way,
+     * and the render system that shows it resolves the paints (picturePackets). `options` as drawLooks's, and `only`:
+     * the entities to draw, of those the camera shows (a share of a big draw at a time; orderLooks puts the shares together).
+     */
+    collectLooks(blend=1,options={}){
+        this.#live();if(this.#collecting)throw new Error('Collect looks between frames');
+        const {only=null,...draw}=options,sink=[];this.#sink=sink;this.#only=only?new Set(only):null;this.#collecting=true;
+        try{this.drawLooks(blend,draw);}finally{this.#sink=null;this.#only=null;this.#collecting=false;this.#lightsMemo=null;}
+        return {packets:orderLooks(sink),over:this.nightOver()};
+    }
+    /**
+     * Packets with their texture paints resolved, as a picture's build returns them: a paint naming a texture becomes
+     * its pattern, or its base colour until the texture is painted, and a picture of these packets is painted again then.
+     */
+    picturePackets(packets){return this.#picturePackets(packets);}
     /**
      * A rigid body can reuse its picture and night silhouettes while its look
      * and orientation hold. At low zoom only relative travel matters. Rebuild

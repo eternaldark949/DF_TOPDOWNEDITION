@@ -6,6 +6,7 @@ The mechanisms any game could use: physics, forces, joints, motors, rigs and ani
 - **Must never:** import another level or the game, contain a game name, read game globals, or advance itself. Each system exposes `updateState()` and the Lobby calls it.
 - **Timers:** the world's clock, [`timers/`](timers/README.md): the date and time of day, the day's phases and how dark each is, stepped by the Lobby.
 - **Weather:** the world's weather, [`weather/`](weather/README.md): named states and intensities as data, fading from one to the next, stepped by the Lobby.
+- **Views:** windows onto other maps, [`views/`](views/README.md): a stretch of another map built from its own data in a world of its own, drawn once and shown through a window of this one, sliding with the camera.
 - **Agents:** street life, [`agents/`](agents/README.md): cars and people on foot as one kind of agent on a map's street network, the junctions' lights, kept round a focus.
 - **Audio:** the sound service, [`audio/`](audio/README.md): channels into a master, sounds as data, placed sounds heard from a listener and muffled through walls, rooms' reverb, the music, footsteps tables.
 - **Combat:** health and hits, [`combat/`](combat/README.md): damage by kind through armor and resistances, teams, hit grace, wounds that tick, `hit` and `death` events; projectiles carrying `damage` deal it.

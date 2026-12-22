@@ -6,8 +6,9 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { physicsSystem } from '../../../engine/basement/physics/index.mjs';
 import { agentSystem } from '../../../engine/basement/agents/index.mjs';
 import { mapInstance, streetNetwork } from '../../../engine/basement/maps/index.mjs';
+import { mapView } from '../../../engine/basement/views/index.mjs';
 import { lightAt, renderSystem, cameraSystem, recordingRenderer } from '../../../engine/basement/rendering/index.mjs';
-import { createEngineRegistry, mapDefinition, doorKindsOf } from '../../../engine/directory/index.mjs';
+import { createEngineRegistry, mapDefinition, doorKindsOf, validateMap } from '../../../engine/directory/index.mjs';
 import { createObject, objectPacket } from '../../../engine/penthouse/index.mjs';
 
 const read = url => JSON.parse(readFileSync(url, 'utf8'));
@@ -251,4 +252,22 @@ test('station cabinets have clear footprints and leave the street clear', () => 
         map.destroy();
     }
     assert.deepEqual(counts, { apt_949: 2, auto_shop: 1, cozy_cafe_interior: 1, enni_cole_interior: 1, hotel_lobby: 1, medbay_sw: 1, sdc: 20 });
+});
+
+test('the apartment\'s veranda looks out onto the city\'s own street, drawn from the city\'s data', () => {
+    const p = world(), assets = p.elements.asset_library, apartment = mapDefinition(assets, 'apt_949:map');
+    assert.equal(apartment.views.length, 1); const [record] = apartment.views;
+    assert.equal(record.map, 'sdc'); assert.deepEqual(record.window, [0, apartment.camera_bounds.top, apartment.size[0], -apartment.camera_bounds.top], 'it fills what the camera sees past the railing');
+    const view = new mapView({ view: record, definition: mapDefinition(assets, 'sdc:map'), map_options: { door_kinds: doorKindsOf(assets), make_object: (r, at, o) => objectPacket(assets, r, at, o) }, asset_library: assets });
+    view.prepare(); let calls = 0; while (!view.updateState({ budget_ms: 50 })) calls++;
+    const fills = new Set(view.day.map(packet => packet.material?.fill?.texture).filter(Boolean));
+    assert.ok(fills.has('city:asphalt_grain') && fills.has('city:pavers_tile'), 'Hotel Dr. and its pavements, in the city\'s own materials');
+    assert.ok(view.day.length > 1000, `the street, its buildings, trees and parked cars: ${view.day.length} packets`);
+    assert.ok(view.shines.length > 100, 'lit windows across the street at night');
+    assert.ok(view.lights([700, 0]).length > 20, 'and its street lamps');
+    assert.ok(view.traffic.lanes.length >= 4 && view.traffic.kinds.length > 1, 'cars of the city\'s own kinds, along Hotel Dr. and West Ave both ways');
+    const before = JSON.stringify(view.cars([700, 0]).map(c => c.picture.matrix)); for (let i = 0; i < 120; i++) view.step(1 / 60);
+    assert.notEqual(JSON.stringify(view.cars([700, 0]).map(c => c.picture.matrix)), before, 'and they drive');
+    assert.equal(p.elements.getEntities({}).length, 0, 'nothing of the city is left in the apartment\'s world');
+    assert.throws(() => validateMap({ ...apartment, views: [{ ...record, scale: -1 }] }), /scale is/);
 });

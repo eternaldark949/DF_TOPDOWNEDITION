@@ -213,3 +213,12 @@ export function occlusionOrder(items,{solid=item=>item.solid??null,group=()=>0}=
     }
     return out;
 }
+
+/**
+ * Packets in the order a frame draws them (renderFrame.finish): by layer, then depth, then as given, then what stands
+ * between the eye and another after it (occlusionOrder). For packets kept to be drawn later, collectLooks's.
+ */
+export function orderLooks(packets){
+    const ordered=packets.map((p,i)=>({p,i})).sort((a,b)=>(a.p.layer??0)-(b.p.layer??0)||(a.p.depth??0)-(b.p.depth??0)||a.i-b.i).map(({p})=>p);
+    return ordered.some(p=>p.solid)?occlusionOrder(ordered,{group:p=>(p.space??'world')==='world'&&p.solid?.world?'world':p.layer??0}):ordered;
+}

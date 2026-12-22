@@ -572,3 +572,28 @@ test('exit colour fades independently of travel and reverses at the current mix'
     check(false, .2, 0);
     e.dispose();
 });
+
+test('a map level shows its views onto other maps: drawn a share a frame, kept for the next visit, even half drawn', async () => {
+    const street = { size: [2000, 1000], floors: [{ shape: 'rectangle', x: 0, y: 400, width: 2000, height: 200, fill: '#222' }], lights: [{ position: [1000, 500], radius: 200 }], night: { tint: 'rgba(10,8,30,0.7)' } };
+    const flat = { size: [800, 400], switches: { lighting: true }, views: [{ map: 'street', from: [500, 300, 1000, 400], eye: [1000, 380], at: [400, 0], scale: .5, turn: 180, window: [100, -150, 600, 150] }] };
+    const asked = [], { mapLevel } = await import('../lobby/runtime/map-level.mjs');
+    class Place extends mapLevel {
+        mapDefinition() { return { definition: this.level_id === 'flat' ? flat : street }; }
+        viewDefinition(context, id) { asked.push(id); return { definition: street }; }
+        viewBudget() { return .001; }
+    }
+    const e = runtime(); e.registerLevel('flat', Place).registerLevel('other', Place);
+    await e.loadLevel('flat'); e.start();
+    const first = e.active_level.views[0].view;
+    assert.equal(first.ready, false, 'not drawn on entry'); e.updateState(); e.render(1);
+    assert.ok(!e.basement.render.getFrameSnapshot().passes.flatMap(p => p.packets).some(p => p.type === 'picture'), 'nothing shown while it is drawn');
+    await e.loadLevel('other'); await e.loadLevel('flat');
+    assert.equal(e.active_level.views[0].view, first, 'the half-drawn view carries on'); assert.deepEqual(asked, ['street']);
+    for (let i = 0; i < 400 && !first.ready; i++) e.updateState();
+    assert.equal(first.ready, true);
+    e.render(1);
+    const [picture] = e.basement.render.getFrameSnapshot().passes.flatMap(p => p.packets).filter(p => p.type === 'picture' && p.picture.key.startsWith('map_view:'));
+    assert.ok(picture && picture.layer === -100, 'drawn under the map\'s looks'); assert.ok(picture.opacity < 1, 'fading in');
+    assert.ok(e.active_level.views[0].view.lights([400, 0]).length === 1);
+    e.dispose();
+});
