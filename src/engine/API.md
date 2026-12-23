@@ -295,7 +295,7 @@ A map is data: size, walls, placements, lights, triggers, rooms, doors and cloth
 |---|---|
 | `new mapSystem(physics)` | The map service for a world |
 | `maps.load(definition, options)` / `maps.unload()` | Builds a map's entities, or removes them |
-| `maps.setFocus(focuses, { radius })` / `maps.updateState()` | Streams regions in and out round the player |
+| `maps.setFocus(focuses, { radius })` / `maps.updateState()` | Streams regions in and out round the player; `updateState` moves the sliding doors and returns those that began to (`[{key, open, position}]`, or null) |
 | `maps.getDoors()` | The map's doors |
 | `map.move(id, { position, rotation })` | Puts an authored entry (a parked car) somewhere else, built or not |
 | `map.place(placement)`, `map.has(id)`, `map.remove(id)` | Adds a placement to the loaded map as one of its own, asks for one, or takes one off for good |
@@ -537,7 +537,7 @@ engine.audio.setLevel('music', .7);
 | `audio.setRoom(reverb)` / `audio.music(spec)` | The room's reverb; the music `{track, level, cutoff, bpm}` |
 | `audio.setLevel(name, v)` / `audio.duck(on)` / `audio.musicBeat()` | Levels (`master`, `dialogue`, `music`, `sfx`), the music lowered, the track's beat |
 
-A map level plays its map's `audio` section for you (see [Map levels](#map-levels)). Reference: [Audio README](basement/audio/README.md).
+A map level plays its map's `audio` section for you, its sliding doors' sounds (`doors: {sliding: {open, shut}}`) included (see [Map levels](#map-levels)). Reference: [Audio README](basement/audio/README.md).
 
 ### Damage
 

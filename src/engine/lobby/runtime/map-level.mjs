@@ -147,7 +147,7 @@ export class mapLevel extends gameLevel {
         this.followWeather(context); this.followView(context); this.followClock(context);
         // (a slow frame of several steps gets up to two steps' budget, so streaming keeps up with a fast car on a slow phone)
         const share = Math.min(steps, 2);
-        this.map.setFocus(this.mapFocuses(context), { budget_ms: this.mapStreamBudget(context) * share }); this.map.updateState(this.mapUpdateOptions(context));
+        this.map.setFocus(this.mapFocuses(context), { budget_ms: this.mapStreamBudget(context) * share }); this.doorSounds(context, this.map.updateState(this.mapUpdateOptions(context)));
         // (on a map with a night, its movers only while the night shows: by day the grid is not drawn, and dusk brings them in again)
         if (this.light_grid) { if (this.night_on || !this.night) this.light_grid.setMovers(this.light_grid.moversOf(this.lightGridMovers(context))); this.light_grid.updateState({ budget_ms: this.lightGridBudget(context) * share }); }
         this.agents?.refill(this.agentFocus(context));
@@ -315,7 +315,8 @@ export class mapLevel extends gameLevel {
      * The map's sound, from its `audio` section (readMapAudio): the room's reverb (a room's own, else the map's), its
      * music by area and by the room its speakers are in, heard through the doors between, sounds muffled through the
      * walls and doors between them and the listener, and the footsteps of anyone whose walk marks a step (`footstep_l`,
-     * `footstep_r`), from the floor underfoot and the shoes they wear (their `shoes` property). The listener is the first
+     * `footstep_r`), from the floor underfoot and the shoes they wear (their `shoes` property), and its sliding doors as
+     * they open and shut (`doors`, by door type). The listener is the first
      * map focus. A map with no `audio` is silent: no reverb, no music.
      */
     startSound(context, definition) {
@@ -323,6 +324,8 @@ export class mapLevel extends gameLevel {
         this.sound = definition.audio ? readMapAudio(definition.audio, `${this.level_id}.audio`) : null;
         const assets = context.basement.physics.elements?.asset_library;
         this.footsteps = this.sound?.footsteps ? readFootsteps(assets.getResource(this.sound.footsteps), this.sound.footsteps) : null;
+        // (by the ids the map builder gives its doors)
+        this.door_voices = new Map((definition.doors ?? []).flatMap((d, i) => { const sounds = this.sound?.doors[d.type ?? 'plain']; return sounds ? [[`door_${i}`, { sounds, rooms: d.rooms ?? [], voice: null }]] : []; }));
         this.listener_room = undefined; this.exposure = null;
         const rooms = this.map.rooms;
         // How muffled a point is from the listener: nothing between in the same room (or where either stands in no room),
@@ -348,6 +351,24 @@ export class mapLevel extends gameLevel {
         audio.music(musicMix(this.sound.music, { position, room: room?.id ?? null, outdoor: room?.type === 'outdoor',
             openness: target => { this.exposure ??= rooms.exposure(room.id); return this.exposure.get(target) ?? 0; } }));
     }
+    /**
+     * The doors that began to move this frame (`map.updateState`'s list), each heard from its opening. A door stands in
+     * both its rooms, so from either it is clear, and from another as muffled as the more open way to one of them. One
+     * that turns back part way drops the sound it was making.
+     */
+    doorSounds(context, moved) {
+        const audio = context.basement.audio; if (!moved || !audio) return;
+        for (const { key, open, position } of moved) {
+            const door = this.door_voices?.get(key); if (!door) continue;
+            const here = this.listener_room; let muffle = null;   // (null: as the hearing says, for a door that names no rooms)
+            if (door.rooms.length) {
+                if (!here || door.rooms.includes(here)) muffle = 0;
+                else { this.exposure ??= this.map.rooms.exposure(here); muffle = 1 - Math.max(...door.rooms.map(id => this.exposure.get(id) ?? 0)); }
+            }
+            door.voice?.stop?.(.06);
+            door.voice = audio.playSound(open ? door.sounds.open : door.sounds.shut, { at: position, muffle });
+        }
+    }
     /** A walker's step: the floor's sound, and the shoes' own through it as far as the floor lets them be heard. */
     footstep(context, { entity, name }) {
         if ((name !== 'footstep_l' && name !== 'footstep_r') || !entity || entity.destroyed) return;
@@ -360,7 +381,7 @@ export class mapLevel extends gameLevel {
     }
     /** How loud a walker's steps are (0 silent): its `step_volume` property (1 by default). A game's level may turn them all down (a footsteps setting). */
     footstepVolume(context, entity) { return entity.get('step_volume') ?? 1; }
-    leave(context) { this.views = null; const audio = context.basement.audio; if (audio) { audio.setHearing(null); audio.music(null); audio.setRoom(null); } this.sound = null; this.footsteps = null; this.agents?.dispose(); this.agents = null; for (const name of this.light_groups ?? []) context.basement.render?.setLightGroup(name, true); this.light_groups = null; for (const p of this.particles ?? []) context.basement.physics.removeParticleSystem(p.id); this.particles = []; this.weathered = false; if (this.night_on) this.setNight(context, false); if (this.lighting) context.basement.render?.setLightShadows(null); this.lighting = false; this.night = null; if (this.map) { this.map.destroy(); memoryOf(context).set(this.level_id, this.map.saveState().memory); } this.map = null; this.light_grid = null; if (this.height_view) context.basement.render?.setHeightView(null); this.height_view = null; }
+    leave(context) { this.views = null; const audio = context.basement.audio; if (audio) { audio.setHearing(null); audio.music(null); audio.setRoom(null); } this.sound = null; this.footsteps = null; this.door_voices = null; this.agents?.dispose(); this.agents = null; for (const name of this.light_groups ?? []) context.basement.render?.setLightGroup(name, true); this.light_groups = null; for (const p of this.particles ?? []) context.basement.physics.removeParticleSystem(p.id); this.particles = []; this.weathered = false; if (this.night_on) this.setNight(context, false); if (this.lighting) context.basement.render?.setLightShadows(null); this.lighting = false; this.night = null; if (this.map) { this.map.destroy(); memoryOf(context).set(this.level_id, this.map.saveState().memory); } this.map = null; this.light_grid = null; if (this.height_view) context.basement.render?.setHeightView(null); this.height_view = null; }
     /**
      * Who counts as standing on an exit (its `occupied` property, which a marker's look switches on): by default
      * every active character. A level overrides it for the player alone.

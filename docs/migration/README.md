@@ -111,7 +111,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/core/settings.js` | 489 | ui | `game_logic` | settings / ObjectPool | ObjectPool can go once native pools are used. |
 | `classic/story/story-db.js` | 191 | story | `game_logic` | story data and hooks |  |
 | `classic/story/captions.js` | 487 | ui | `game_logic` | UI layer |  |
-| `classic/directory/game-sound.js` | 645 | audio | `partly` | basement/audio + game/data/libraries/sounds.json + map audio (lobby map level) | The sfx recipes, foley, door sounds, footsteps, reverbs and music by map, area and room are data and play. Left: the ambience beds (rain, wind, city, fire, room tone), the car motor and tyres, splashes, door sounds on door motion. |
+| `classic/directory/game-sound.js` | 645 | audio | `partly` | basement/audio + game/data/libraries/sounds.json + map audio (lobby map level) | The sfx recipes, foley, door sounds, footsteps, reverbs and music by map, area and room are data and play. Left: the ambience beds (rain, wind, city, fire, room tone), the car motor and tyres, splashes, hinged doors' sounds as they swing. |
 | `classic/directory/game-controls.js` | 141 | controls | `partly` | basement/controls profiles |  |
 | `classic/world/weather.js` | 1331 | effects | `to_build` | Basement weather/effects on particles + rendering |  |
 | `classic/world/weather-response.js` | 104 | effects | `game_logic` | Directory weather policy |  |

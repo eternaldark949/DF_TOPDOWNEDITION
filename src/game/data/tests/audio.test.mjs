@@ -28,6 +28,9 @@ test('every map has its sound: a reverb, footsteps on floors the table knows, it
         const table = readFootsteps(registry.getResource(audio.footsteps));
         for (const floor of [audio.floor, ...audio.floors.map(f => f.floor), ...Object.values(audio.rooms).map(r => r.floor).filter(Boolean)]) assert.ok(table.floors[floor], `${id}: floor ${floor}`);
         for (const [room, r] of Object.entries(audio.rooms)) { assert.ok(map.rooms?.[room], `${id}: room ${room}`); if (r.reverb) assert.equal(registry.getResource(r.reverb)?.kind, 'reverb'); }
+        // (every map with doors that slide says what they sound like)
+        for (const type of new Set((map.doors ?? []).map(d => d.type ?? 'plain').filter(t => t === 'sliding' || t === 'plain'))) assert.ok(audio.doors[type], `${id}: its ${type} doors have sounds`);
+        for (const [type, d] of Object.entries(audio.doors)) for (const sound of [d.open, d.shut]) assert.equal(registry.getResource(sound)?.kind, 'sound', `${id}: ${type} door ${sound}`);
         for (const t of audio.music) { assert.ok(file(t.track), `${id}: ${t.track}`); if (t.room) assert.ok(map.rooms?.[t.room], `${id}: music room ${t.room}`); }
     }
     const tracks = new Set(maps.flatMap(m => m.resources.map.audio.music?.map(t => t.track) ?? []));

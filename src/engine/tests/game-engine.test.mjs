@@ -458,6 +458,31 @@ test('a map level plays its audio: the listener\'s room\'s reverb, its music thr
     e.dispose();
 });
 
+test('a map\'s sliding doors sound as they open and shut: clear from either room, muffled past a shut one, silent when no type is named', async () => {
+    const { mapLevel } = await import('../lobby/runtime/map-level.mjs');
+    const tone = from => ({ kind: 'sound', steps: [{ shape: 'tone', wave: 'sine', from, amp: .1, decay: .1 }] });
+    const library = { library_id: 'snd', resources: { open: tone(440), shut: tone(220) } };
+    const place = { map_id: 'flat', size: [600, 200], rooms: { a: { x: 0, y: 0, w: 200, h: 200 }, b: { x: 200, y: 0, w: 200, h: 200 }, c: { x: 400, y: 0, w: 200, h: 200 } },
+        doors: [{ x: 196, y: 80, w: 8, h: 40, orientation: 'V', type: 'sliding', rooms: ['a', 'b'] }, { x: 396, y: 80, w: 8, h: 40, orientation: 'V', rooms: ['b', 'c'] }],
+        audio: { doors: { sliding: { open: 'snd:open', shut: 'snd:shut' } } } };
+    class Place extends mapLevel { mapDefinition() { return { definition: place }; } mapFocuses() { return [walker.position]; } }
+    const e = new gameEngine({ asset_library: createEngineRegistry({ libraries: [library] }), schedule_frame: null });
+    e.registerLevel('flat', Place);
+    const walker = e.createEntity({ kind: 'character', position: [40, 100] }, { lifetime: 'session' });
+    await e.loadLevel('flat'); e.start(); e.updateState();
+    const backend = e.audio.backend, sounds = from => backend.played(from).map(p => [p.sound.steps[0].from, p.cutoff > 10000]);
+    assert.deepEqual(sounds(0), [], 'nobody near: still and silent');
+    walker.moveTo([150, 100]); e.updateState();
+    assert.deepEqual(sounds(0), [[440, true]], 'it opens once, clear');
+    let n = backend.log.length; e.updateState(); assert.deepEqual(sounds(n), [], 'and stays open in silence');
+    walker.moveTo([40, 100]); e.updateState(); assert.deepEqual(sounds(n), [[220, true]], 'and shuts');
+    n = backend.log.length; walker.moveTo([390, 100]); e.updateState(); assert.deepEqual(sounds(n), [], 'a plain door here names no sound');
+    walker.moveTo([500, 100]); for (let i = 0; i < 60; i++) e.updateState();
+    const other = e.createEntity({ kind: 'character', position: [150, 100] }); e.updateState();
+    assert.deepEqual(sounds(n), [[440, false]], 'from the room past a shut door it is muffled');
+    other.moveTo([40, 100]); e.dispose();
+});
+
 test('the engine keeps its world clock and weather in every save, and a new game puts back how they began', () => {
     const e = runtime({ time: { start: { time: '08:00' } }, weather: { states: { clear: {}, rain: {} } } });
     assert.equal(e.saves, e.basement.saves);

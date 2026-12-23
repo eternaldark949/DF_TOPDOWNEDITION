@@ -1005,6 +1005,31 @@ test('Neural Lock bends a shot toward a hostile and Echo Pulse puts it on the ra
     } finally { await browser.close(); }
 });
 
+test('sliding doors sound as they open for her and shut behind her, in each map\'s own voice', { skip: !chromium, timeout: 180000 }, async () => {
+    const browser = await chromium.launch(), errors = [];
+    try {
+        for (const [map, style] of Object.entries({ apt_949: 'glass', hotel_suite: 'soft', moon_city_nightclub: 'heavy', house_of_death: 'spirit' })) {
+            const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+            page.on('pageerror', e => errors.push(`${map}: ${e.message}`));
+            await page.route('http://localhost/doors?nomenu', route => route.fulfill({ path: process.env.PREVIEW_PAGE ?? join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+            await page.goto(`http://localhost/doors?nomenu#${map}`);
+            await page.waitForFunction(map => window.preview?.running && preview.active_level?.level_id === map && window.previewPlayer?.entity, map, { timeout: 60000 });
+            const heard = await page.evaluate(async () => {
+                const audio = preview.audio, play = audio.playSound, log = [], wait = ms => new Promise(done => setTimeout(done, ms));
+                const her = previewPlayer.entity, door = preview.active_level.definition.doors.find(d => d.type === 'sliding'), x = door.x + door.w / 2, y = door.y + door.h / 2;
+                // (this door's only: an enemy may walk through another)
+                audio.playSound = function (sound, options) { const voice = play.call(this, sound, options); if (String(sound).includes('slide_') && Math.hypot(options.at[0] - x, options.at[1] - y) < 1) log.push([sound, options.muffle, !!voice]); return voice; };
+                const away = d => door.orientation === 'H' ? [x, y + d] : [x + d, y];
+                her.moveTo(away(-160)); await wait(900); log.length = 0;
+                her.moveTo(away(-60)); await wait(900); her.moveTo(away(-160)); await wait(900);
+                return log;
+            });
+            assert.deepEqual(heard, [[`sounds:slide_${style}_open`, 0, true], [`sounds:slide_${style}_shut`, 0, true]], map);
+            await page.close();
+        }
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
 test('a hit on a ganger pops its number and its bar over the map, drawn on the overlay above the night', { skip: !chromium, timeout: 120000 }, async () => {
     const browser = await chromium.launch(), errors = [];
     try {

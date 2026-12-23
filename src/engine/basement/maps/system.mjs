@@ -234,22 +234,25 @@ export class mapInstance {
      * the map): opens each kinematic door while a body of `include_groups` is within its range, by a
      * timed move of all its sliding leaves (`near_range(door)` gives the range, default 90), then
      * updates room occupancy. Hinged leaves need nothing here: physics swings them and their spring
-     * closes them.
+     * closes them. Returns the doors that began to move, `[{key, open, position}]` (null when none did): `key` is the
+     * door's authored id, `open` which way it went, `position` its opening's centre.
      */
     updateState({ near_range = () => 90, duration = 0.35, easing = 'smooth', include_groups = BODY_GROUP.CHARACTER } = {}) {
-        const panels = new Map();
+        const panels = new Map(); let moved = null;
         for (const leaf of this.entities('door_panel')) panels.set(leaf.data.door_key, [...(panels.get(leaf.data.door_key) ?? []), leaf]);
         for (const door of this.entities('door')) {
             const sliding = [door, ...(panels.get(door.data.authored_id) ?? [])].filter(leaf => !leaf.data.hinged);
             if (!sliding.length) continue;
             const near = this.#physics.peruseNearbyEntities(door.data.trigger_position ?? door, { near_range: near_range(door), include_groups, include_ghosts: false }).length > 0;
             if (near === sliding[0].data.open) continue;
+            (moved ??= []).push({ key: door.data.authored_id, open: near, position: door.data.opening.position });
             for (const leaf of sliding) {
                 leaf.data.open = near;
                 this.#physics.motion.moveBodyTo(leaf, { position: near ? leaf.data.open_position : leaf.data.closed_position, rotation: near ? leaf.data.open_rotation : leaf.data.closed_rotation, duration, easing });
             }
         }
         this.rooms.updateState();
+        return moved;
     }
 
     /**
