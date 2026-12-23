@@ -571,6 +571,13 @@ are the source; edit them, not the classic data.
   the HUD's M button over `rise_seconds` 0.42 (its screen's own transition only fades the shade in, 0.26 s, classic's), and
   its home screen settles back from a touch larger over `settle_seconds` 0.26 when an app closes. Reduced motion skips them all. The game hands the screens `place`, `clock`,
   `weather`, `player`, `saves` and `wardrobe`, and hears `new_game`, `exit`, `save`, `load`, `wardrobe_wear` and the `options.*` and `wardrobe.*` they set.
+- `libraries/radio.json` (library `radio`): her music player. `stations` (`kind: radio`, read by `src/game/mechanics/radio.mjs`): `track`, what
+  it says is on, and `stations` in order, each `{id, name, logo, face, play}` (`logo` an SVG in `assets/images/stations`, 149 by 92, which the
+  build embeds; `face` and `play` CSS backgrounds). `player` is the HUD's part, `style` its look, with the fonts Lobster and Raleway.
+- `libraries/lists.json` (library `lists`): the lists overlay. `city` (`kind: city_lists`, read by `src/game/mechanics/city-lists.mjs`): the
+  street `map`, `rows` a list shows, `refresh` seconds, `captions`, the `activities` and the `work` (rows of `text` and one place: `object` a
+  template placed there, `exit` a map its doors lead to, or `cast` a person's post, on `map` when it is another; `contract`: shown once that is
+  unlocked) and `attractions`, the map filters whose marks are listed. `overlay` is the HUD's part, `style` its look and its two buttons'.
 - `libraries/map-ui.json` (library `map_ui`): `phone_maps`, the screen `phone.maps`, classic's phone app UMaps, opened
   from its icon and shown as a phone panel beside the phone as NEU.ME is: a gold-accented frame with the map's name, the
   chart opened on her (classic's "You are here"), the pin's detail line, zoom, recentre, pin the centre and clear the pin.
