@@ -125,7 +125,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/entities/prop-sprites.js` | 305 | art | `art` | prop appearance producers |  |
 | `classic/entities/vehicles-minigames.js` | 1389 | vehicles | `partly` | gameVehicle + vehicleMotor; minigame rules to gameplay | Bumper cars, Ferris wheel. |
 | `classic/entities/lamps.js` | 802 | entities | `partly` | Directory lamp templates + light shapes; art to packets |  |
-| `classic/entities/actors.js` | 1160 | entities | `replaced` | gameCharacter / player.mjs / projectiles | ActorEntity, PlayerEntity, ProjectileEntity, TriggerEntity. |
+| `classic/entities/actors.js` | 1160 | entities | `replaced` | gameCharacter / player.mjs / projectiles | ActorEntity, PlayerEntity, ProjectileEntity, TriggerEntity. ProjectileEntity.onHit: impact-bursts.mjs and round-push.mjs. |
 | `classic/entities/static-builders-profiler.js` | 510 | tools | `game_logic` | profiling |  |
 | `classic/entities/performance-bench.js` | 218 | tools | `game_logic` | benchmarks |  |
 | `classic/entities/street-objects.js` | 584 | entities | `partly` | Directory templates (signs, loot, pavement, foliage) |  |
@@ -230,7 +230,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/directory/effects-system.js` | 464 | effects | `partly` | particles + render packets |  |
 | `classic/engine/game-engine.js` | 309 | runtime | `glue` | engine/lobby/runtime/game-engine.mjs | The classic GameEngine and its mixins go when the new runtime boots the game. |
 | `classic/engine/events.js` | 252 | gameplay | `game_logic` | a runtime system | Classic GameEngine mixin; review |
-| `classic/engine/combat-effects.js` | 609 | effects | `partly` | combat presentation + particles |  |
+| `classic/engine/combat-effects.js` | 609 | effects | `partly` | combat presentation + particles | respawnPlayer: src/game/mechanics/downed.mjs (the medbay return, with OFFLINE and ONLINE). |
 | `classic/engine/breach-fx.js` | 80 | art | `art` | map/effect appearance producers |  |
 | `classic/engine/quick-draw.js` | 89 | gameplay | `partly` | src/game/mechanics/quick-draw.mjs (combat:quick_draw); the preview's weapons draw and fire | Arming, the release, the draw and shot, the dropped release while recovering and the holster are ported. The holster button's labels and Resonance's quick-draw bonus are still classic. |
 | `classic/engine/player-fire.js` | 85 | gameplay | `partly` | weaponSystem / attackSystem |  |

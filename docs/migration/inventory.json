@@ -438,7 +438,7 @@
   "area": "entities",
   "status": "replaced",
   "target": "gameCharacter / player.mjs / projectiles",
-  "note": "ActorEntity, PlayerEntity, ProjectileEntity, TriggerEntity."
+  "note": "ActorEntity, PlayerEntity, ProjectileEntity, TriggerEntity. ProjectileEntity.onHit: impact-bursts.mjs and round-push.mjs."
  },
  {
   "file": "classic/entities/static-builders-profiler.js",
@@ -1173,7 +1173,7 @@
   "area": "effects",
   "status": "partly",
   "target": "combat presentation + particles",
-  "note": ""
+  "note": "respawnPlayer: src/game/mechanics/downed.mjs (the medbay return, with OFFLINE and ONLINE)."
  },
  {
   "file": "classic/engine/breach-fx.js",

@@ -1124,6 +1124,29 @@ test("the Gatling Gunner's barrels glow molten as it fires, as classic's did, an
     } finally { await browser.close(); }
 });
 
+test("her death plays classic's return: she falls, OFFLINE on black, and she wakes at Dr. Yin's clinic with ONLINE on amber", { skip: !chromium, timeout: 120000 }, async () => {
+    const browser = await chromium.launch(), errors = [];
+    try {
+        const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+        page.on('pageerror', e => errors.push(e.message));
+        await page.route('http://localhost/down?nomenu', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.goto('http://localhost/down?nomenu#sdc');
+        await page.waitForFunction(() => window.preview?.running && preview.active_level?.level_id === 'sdc', null, { timeout: 60000 });
+        await page.evaluate(() => preview.damage.damage(previewPlayer.entity, { amount: 1000, grace: false }));
+        await page.waitForFunction(() => previewDowned.stage === 'offline', null, { timeout: 10000 });
+        await page.waitForFunction(() => document.querySelector('[data-ui-item="downed"]')?.classList.contains('stage-offline'), null, { timeout: 5000 });
+        const offline = await page.evaluate(() => [...document.querySelectorAll('[data-ui-item="downed_offline"] [data-ui-item]')].map(e => e.textContent));
+        assert.deepEqual(offline, ['OFF', 'LINE']);
+        await page.waitForFunction(() => previewDowned.stage === 'online', null, { timeout: 30000 });
+        const woke = await page.evaluate(() => ({ map: preview.active_level?.level_id, at: previewPlayer.entity.position.map(Math.round), health: previewPlayer.health, dead: previewPlayer.entity.get('dead') }));
+        assert.equal(woke.map, 'medbay_sw', JSON.stringify(woke));
+        assert.ok(Math.hypot(woke.at[0] - 212, woke.at[1] - 328) < 12, `beside the recovery bed (${woke.at})`);
+        assert.equal(woke.health, 100); assert.equal(woke.dead, false);
+        await page.waitForFunction(() => !previewDowned.active, null, { timeout: 10000 });
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
+
 test('blood glows white in night vision: a pool on the street reads dark by night and near white once night vision is on', { skip: !chromium, timeout: 120000 }, async () => {
     const browser = await chromium.launch(), errors = [];
     try {
