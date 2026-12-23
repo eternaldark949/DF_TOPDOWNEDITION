@@ -55,6 +55,8 @@ import { store } from '../../src/game/mechanics/store.mjs';
 import { heldItems } from './held-items.mjs';
 import { deliveries } from '../../src/game/mechanics/deliveries.mjs';
 import { missions } from '../../src/game/mechanics/missions.mjs';
+import { radio as musicPlayer } from '../../src/game/mechanics/radio.mjs';
+import { cityLists } from '../../src/game/mechanics/city-lists.mjs';
 import { missionBanner } from '../../src/game/mechanics/mission-banners.mjs';
 import { tyreSpray } from '../../src/game/mechanics/spray.mjs';
 import { wetLamps } from './wet-lamps.mjs';
@@ -90,6 +92,8 @@ const KEYMAP = {
     // Y (or DANCE on touch) opens the dance picker; U dances the next move
     dance: ['y', 'touchDance'], dance_next: ['u'],
     // her emotes (speech.mjs), in the order of their row over the dance picker
+    // the music player out or away, its next station; the lists overlay
+    radio: ['o'], radio_next: ['t'], lists: ['l'],
     emote_1: ['1'], emote_2: ['2'], emote_3: ['3'], emote_4: ['4'],
     run: ['Shift', 'gamepadRBumper'], pause: ['Escape', 'gamepadStart'], phone: ['p', 'gamepadBack'], zoom_in: ['=', '+', 'gamepadDUp'], zoom_out: ['-', '_', 'gamepadDDown']
 };
@@ -462,6 +466,10 @@ export async function bootPreview({ libraries, hud }) {
         } });
     story.on('job_offer', ({ data }) => { if (data?.contract) contracts.open(data.contract); });
     globalThis.previewMissions = contracts;
+    // Her music player (radio.mjs; a placeholder: the stations switch, their music comes later) and the lists overlay
+    // (city-lists.mjs): O and L or their HUD buttons put them out and away while the game runs on, T is the next station.
+    const player_radio = globalThis.previewRadio = musicPlayer({ engine });
+    const lists = globalThis.previewLists = cityLists({ engine, guidance, missions: contracts, her: person.entity, notify: words => loot.notify(words) });
     // The mission banner (mission-banners.mjs): classic's band across the top naming the job, NEW when one is taken, COMPLETED
     // when it pays, FAILED when it is abandoned, and IN PROGRESS a moment after she comes back to the map it is on.
     const banner = missionBanner({ engine, ongoing: map => [contracts.current(), amber.current()].find(j => j?.map === map)?.banner ?? null });
@@ -763,6 +771,11 @@ export async function bootPreview({ libraries, hud }) {
             if (controls.justActivated('preview_hunters')) foes.bring(person.entity, 300, HUNTERS[hunters++ % HUNTERS.length]);
             if (controls.justActivated('preview_drone')) foes.bring(person.entity, 240, 'enemies:drone', { variant: DRONES[drones++ % DRONES.length] });
             for (; bringOnEntry > 0; bringOnEntry--) foes.bring(person.entity, 220 + 60 * bringOnEntry);
+            if (!story.holdsControls) {
+                if (controls.justActivated('radio')) player_radio.toggle();
+                if (controls.justActivated('radio_next') && player_radio.open) player_radio.next();
+                if (controls.justActivated('lists')) lists.toggle();
+            }
             // While a scene plays she walks where it sends her (her motor), not by the stick.
             if (story.holdsControls) { drive.cancel(); if (dances.of(person)) dances.stop(person); person.updateState(); return; }
             if (drive.driving) {

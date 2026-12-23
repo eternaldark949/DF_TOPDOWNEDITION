@@ -1669,6 +1669,42 @@ test('speech bubbles: her emote from the dance picker is answered, drawn in the 
     } finally { await browser.close(); }
 });
 
+test('the music player and the lists come out over the running game: its stations switch, a row pins its place, she still walks, and both fit every screen', { skip: !chromium, timeout: 180000 }, async () => {
+    const browser = await chromium.launch(), url = pathToFileURL(join(root, 'DFAB Preview.html')).href + '?nomenu#sdc', errors = [];
+    const ready = async options => { const page = await browser.newPage(options); page.on('pageerror', e => errors.push(e.message)); await page.goto(url); await page.waitForFunction(() => globalThis.previewLists && globalThis.preview?.running && preview.active_level?.level_id === 'sdc' && preview.ui.isOpen('hud'), null, { timeout: 60000 }); return page; };
+    try {
+        const page = await ready({ viewport: { width: 1280, height: 720 } });
+        await pressUntil(page, 'o', () => previewRadio.open);
+        await page.click('[data-ui-item="radio_station"]'); assert.equal(await page.evaluate(() => previewRadio.station), 'mune');
+        await page.waitForFunction(() => { const i = document.querySelector('.rd-logo'); return i.src.startsWith('data:image/svg') && i.complete && i.naturalWidth > 0; });
+        await page.click('[data-ui-item="radio_play"]'); assert.equal(await page.evaluate(() => previewRadio.playing), true);
+        await pressUntil(page, 'l', () => previewLists.open);
+        await page.locator('.gl-attractions .gl-entry').nth(1).click();
+        const row = await page.evaluate(() => previewLists.rows('attractions')[1].text);
+        assert.equal(await page.evaluate(() => previewGuidance.pin?.label), row);
+        const from = await page.evaluate(() => [...preview.basement.elements.getEntities({ kind: 'character' })[0].position]);
+        await page.keyboard.down('d'); await page.waitForFunction(x => preview.basement.elements.getEntities({ kind: 'character' })[0].position[0] > x + 5, from[0]); await page.keyboard.up('d');
+        assert.deepEqual(await page.evaluate(() => [preview.paused, previewLists.open]), [false, true], 'the game runs on under the lists');
+        await page.click('[data-ui-item="lists_button"]'); await page.click('[data-ui-item="radio_away"]');
+        assert.deepEqual(await page.evaluate(() => [previewLists.open, previewRadio.open]), [false, false]);
+        await page.close();
+        for (const [width, height] of [[390, 844], [844, 390], [667, 375], [360, 640]]) {
+            const phone = await ready({ viewport: { width, height }, isMobile: true, hasTouch: true });
+            await phone.locator('[data-ui-item="radio_button"]').tap(); await phone.locator('.rd').waitFor();
+            const box = async s => phone.locator(s).evaluateAll(all => all.map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }));
+            const inside = ([l, t, r, b]) => l >= 0 && t >= 0 && r <= width + .5 && b <= height + .5;
+            assert.ok((await box('.rd')).every(inside), `the player fits ${width} by ${height}`);
+            await phone.locator('[data-ui-item="lists_button"]').tap(); await phone.locator('.gl-card').first().waitFor();
+            const cards = await box('.gl-card'); assert.equal(cards.length, 3);
+            assert.ok(cards.every(inside), `the lists fit ${width} by ${height}: ${JSON.stringify(cards)}`);
+            await phone.locator('.gl-attractions .gl-entry').first().tap(); await phone.waitForFunction(() => previewGuidance.pin);
+            await phone.locator('[data-ui-item="lists_button"]').tap(); assert.equal(await phone.evaluate(() => previewLists.open), false);
+            await phone.close();
+        }
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
+
 test('her weapon put away, the emote stick takes the fire stick\'s place: a short drag makes a face, a long one a dance, the middle nothing; drawn, the fire stick is back, and it stays away onto the next map', { skip: !chromium, timeout: 150000 }, async () => {
     const browser = await chromium.launch();
     try {
