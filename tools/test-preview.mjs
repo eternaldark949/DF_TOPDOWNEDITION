@@ -258,7 +258,7 @@ test('the preview boots, loads every map and travels between the apartment and t
         // slot's Load brings both back, and the main menu's Load lists it.
         // Her state: 100 PP and the loadout at the start; a bubble tea bought and drunk from the inventory page shows its
         // effect on the HUD and quickens her step.
-        assert.deepEqual(await page.evaluate(() => [previewPlayer.health, previewPlayer.money, previewPlayer.inventory.entries({ category: 'weapon' }).length]), [100, 100, 7]);
+        assert.deepEqual(await page.evaluate(() => [previewPlayer.health, previewPlayer.money, previewPlayer.inventory.entries({ category: 'weapon' }).length]), [100, 100, 8]);
         assert.ok(await page.evaluate(() => previewPlayer.buy('items:bubble_tea')));
         await page.evaluate(() => preview.ui.open('pause')); await until(() => preview.ui.isOpen('pause'));
         await page.click('[data-ui="pause"] [data-ui-item="inventory"]'); await until(() => preview.ui.isOpen('pause.inventory'));
