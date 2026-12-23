@@ -67,6 +67,8 @@ import { readStreetWardrobe, streetLook, dressPerson } from '../../src/game/mech
 import { nightHeat } from '../../src/game/mechanics/night-heat.mjs';
 import { hitFeedback } from '../../src/game/mechanics/hit-feedback.mjs';
 import { hitOverlay } from './hit-overlay.mjs';
+import { speech, readSpeechLooks } from '../../src/game/mechanics/speech.mjs';
+import { bubbleOverlay } from './bubble-overlay.mjs';
 import { gear as herGear } from '../../src/game/mechanics/gear.mjs';
 import { crafting } from '../../src/game/mechanics/crafting.mjs';
 import { dyer as clothingDyer, readDyer } from '../../src/game/mechanics/dyer.mjs';
@@ -82,6 +84,8 @@ const KEYMAP = {
     handbrake: ['space', 'gamepadLTrigger', 'touchHandbrake'], exit_car: ['e', 'Enter', 'gamepadA', 'gamepadY', 'touchInteract'],
     // Y (or DANCE on touch) opens the dance picker; U dances the next move
     dance: ['y', 'touchDance'], dance_next: ['u'],
+    // her emotes (speech.mjs), in the order of their row over the dance picker
+    emote_1: ['1'], emote_2: ['2'], emote_3: ['3'], emote_4: ['4'],
     run: ['Shift', 'gamepadRBumper'], pause: ['Escape', 'gamepadStart'], phone: ['p', 'gamepadBack'], zoom_in: ['=', '+', 'gamepadDUp'], zoom_out: ['-', '_', 'gamepadDDown']
 };
 const ZOOMS = [.5, .7, 1, 1.4, 2, 2.8];
@@ -266,7 +270,11 @@ export async function bootPreview({ libraries, hud }) {
     let edges = true, mapEdges = null;
     try { edges = storage.read(edgesKey) !== 'off'; } catch { /* storage unavailable */ }
     const lockEdges = () => camera.setBounds(edges && mapEdges ? mapEdges : null);
-    ui.setValue('options', { stealth_grey: grey, camera_edges: edges, sound: true, music_volume: .7, footsteps: true, crowds: 'low', time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 'auto', picture_cache: pictureCache, dev_bar: true, film_grain: !!grain, finisher: 'full', sound_rings: 'mirage' });
+    // How speech bubbles look (speech.mjs), or none; kept between visits.
+    const bubblesKey = 'dfab.preview.bubbles', bubbleLooks = readSpeechLooks(registry.getResource('speech:looks'), 'speech:looks');
+    let bubbles = bubbleLooks.default;
+    try { const kept = storage.read(bubblesKey); if (kept === 'off' || bubbleLooks.looks.some(l => l.id === kept)) bubbles = kept; } catch { /* storage unavailable */ }
+    ui.setValue('options', { bubbles, stealth_grey: grey, camera_edges: edges, sound: true, music_volume: .7, footsteps: true, crowds: 'low', time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 'auto', picture_cache: pictureCache, dev_bar: true, film_grain: !!grain, finisher: 'full', sound_rings: 'mirage' });
     engine.registerSystem('colour_grade', colourGrade({ ui, render, storage, registry, time: engine.time,
         screen: screens.find(s => s.name === 'colour_grade') }));
     const updateProfiler = previewProfiler(engine);
@@ -289,8 +297,8 @@ export async function bootPreview({ libraries, hud }) {
     // her shots, steps, flits, punches and takedowns are heard by the enemies near; theirs reach her as ember rings).
     const shots = makeGunfire({ engine });
     const seen = makeStealth({ engine, entity: person.entity });
-    let foes = null;
-    const sound = makeNoise({ engine, her: () => person.entity, hear: (at, reach) => foes?.forces.hear(at, { radius: reach }), setting: () => ui.getValue('options.sound_rings') ?? 'mirage' });
+    let foes = null, talk = null;
+    const sound = makeNoise({ engine, her: () => person.entity, hear: (at, reach) => { foes?.forces.hear(at, { radius: reach }); talk?.hear(at, reach); }, setting: () => ui.getValue('options.sound_rings') ?? 'mirage' });
     shots.on('shot', ({ at }) => { if (Math.hypot(at[0] - person.entity.position[0], at[1] - person.entity.position[1]) < 300) seen.refresh(); });
     globalThis.previewStealth = { gunfire: shots, stealth: seen, noise: sound };
     // at the wheel she shoots out of her window (driving.mjs): aiming leans her out, held inside her side's arc, and a shot waits until she is out
@@ -486,6 +494,18 @@ export async function bootPreview({ libraries, hud }) {
     team.on('downed', ({ member }) => loot.notify(`${member.M.name.toUpperCase()} IS DOWN! Return to Silver Queen Apartments to recover.`));
     team.on('recovered', ({ member }) => loot.notify(`${member.M.name.toUpperCase()} HAS RECOVERED.`));
     team.on('stim', ({ member }) => loot.notify(`${member.M.name}: Still breathing.`));
+    // What people say over their heads and her emotes (speech.mjs), drawn over the map by bubble-overlay.mjs in the look the
+    // settings' Bubbles picks. The emotes' row opens with the dance picker (Y or DANCE); 1 to 4 make them at once.
+    const cast = registry.getResource('people:cast').people;
+    talk = speech({ engine, her: () => person.entity, armed: () => weapons.hands.inHand, car: () => drive.driving ? drive.car : null,
+        quiet: () => story.holdsControls || ui.getValue('options.bubbles') === 'off', open: () => ui.getValue('dancing.open'),
+        who: entity => {
+            const id = team.of(entity)?.id ?? entity.get('cast_id'), c = cast[id];
+            return c ? { id, name: c.name, color: c.colour, quiet: !!folk.of(entity)?.owner } : null;
+        } });
+    drive.on('knocked', ({ target }) => talk.alarm(target, 'hit')); drive.on('hit', ({ target }) => talk.alarm(target, 'hit'));
+    ui.on('emote', ({ data }) => { if (data?.id && !engine.paused && !drive.driving) talk.emote(data.id); });
+    globalThis.previewSpeech = { talk, overlay: bubbleOverlay(engine, talk, bubbleLooks, { look: () => ui.getValue('options.bubbles') }) };
     const crewAsked = new URLSearchParams(location.search).get('crew');
     if (crewAsked) for (const id of crewAsked === 'all' ? team.members().map(m => m.id) : crewAsked.split(',')) if (team.members().some(m => m.id === id)) team.recruit(id);
     const moves = previewMoves(engine, { entity: person.entity, player, noise: (at, radius) => sound.emit(at, radius), notify: words => loot.notify(words) });
@@ -564,6 +584,9 @@ export async function bootPreview({ libraries, hud }) {
         if (path === 'options.camera_edges') {
             edges = !!value; lockEdges();
             try { storage.write(edgesKey, value ? 'on' : 'off'); } catch { /* keep the live choice */ }
+        }
+        if (path === 'options.bubbles') {
+            try { storage.write(bubblesKey, String(value)); } catch { /* keep the live choice */ }
         }
         if (path === 'options.film_grain') ui.setGrain(value ? grain : null);
         if (path === 'options.weather' && engine.weather.state !== value) engine.weather.set(value, 'normal');
@@ -751,6 +774,7 @@ export async function bootPreview({ libraries, hud }) {
                 const list = dances.moves, at = list.findIndex(move => move.id === dances.of(person));
                 dances.start(person, list[(at + 1) % list.length].id);
             }
+            talk.settings.emotes.forEach((e, i) => { if (controls.justActivated(`emote_${i + 1}`)) talk.emote(e.id); });
             if (dances.of(person) && (x || y || aiming || weapons.attacking || downFor !== null)) dances.stop(person);
             const motor = person.entity.motor;
             // a sprint while she is moving and neither aiming nor striking: Shift, or the move stick held at its rim

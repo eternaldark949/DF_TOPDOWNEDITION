@@ -1689,6 +1689,38 @@
          }
         },
         {
+         "type": "slider",
+         "class": "set-row",
+         "animations": {
+          "enter": {
+           "name": "slide_up",
+           "seconds": 0.3,
+           "stagger": 0.03
+          }
+         },
+         "id": "bubbles",
+         "text": "Bubbles",
+         "value": "{options.bubbles}",
+         "choices": [
+          {
+           "value": "stitched",
+           "text": "Stitched"
+          },
+          {
+           "value": "light",
+           "text": "Light Bar"
+          },
+          {
+           "value": "neon",
+           "text": "Wet Neon"
+          },
+          {
+           "value": "off",
+           "text": "Off"
+          }
+         ]
+        },
+        {
          "id": "audio_label",
          "type": "label",
          "class": "set-section",
@@ -5004,6 +5036,31 @@
      }
     },
     {
+     "id": "emote_picker",
+     "type": "list",
+     "class": "dance-picker emote-picker",
+     "from": "{speech.emotes}",
+     "visible": "{speech.open}",
+     "focusable": false,
+     "layout": {
+      "kind": "grid",
+      "columns": 4,
+      "spacing": 6
+     },
+     "template": {
+      "type": "button",
+      "class": "dance-move emote-face emote-{item.id}",
+      "text": "{item.label}",
+      "focusable": false,
+      "on_click": {
+       "event": "emote",
+       "data": {
+        "id": "{item.id}"
+       }
+      }
+     }
+    },
+    {
      "id": "touch_move",
      "type": "panel",
      "class": "df-move-zone",
@@ -5573,7 +5630,8 @@
     ".ui-root .amb-hud { max-width: min(62cqw, 360px); padding: 6px 12px 7px; border-radius: 12px; pointer-events: none; background: linear-gradient(180deg, rgba(28, 13, 6, 0.88), rgba(13, 6, 4, 0.88)); border: 1px solid rgba(255, 170, 70, 0.4); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5); }\n.ui-root .amb-hud-top { gap: 6px; }\n.ui-root .amb-hud-icon { font-size: 0.75rem; }\n.ui-root .amb-hud-title { flex: 1 1 auto; font: 700 0.5rem var(--font-ui); letter-spacing: 0.2em; text-transform: uppercase; color: #ffb347; }\n.ui-root .amb-hud-time { font: 700 0.6rem var(--font-ui); color: #ffe2b8; font-variant-numeric: tabular-nums; }\n.ui-root .amb-hud-time.is-active { color: #ff8a7a; }\n.ui-root .amb-hud-step { font: italic 600 0.8rem/1.15 'Cormorant Garamond', Georgia, serif; color: #fbe6c6; }\n/* a bounty or salvage job (missions.mjs): the same readout in Moon City's crimson */\n.ui-root .amb-hud.job-hud { background: linear-gradient(180deg, rgba(30, 6, 16, 0.9), rgba(12, 3, 8, 0.9)); border-color: rgba(255, 60, 110, 0.45); }\n.ui-root .job-hud .amb-hud-title { color: #ff6f9a; }\n.ui-root .job-hud .amb-hud-icon { color: #ffd06a; }\n.ui-root .amb-hud-text { min-height: 38px; padding: 6px 16px; border-radius: 99px; font: 700 0.58rem var(--font-ui); letter-spacing: 0.08em; color: #2a1206; background: linear-gradient(180deg, #ffc977, #e8912a); border: none; box-shadow: 0 4px 14px rgba(224, 131, 42, 0.45); }\n.ui-root:not([data-ui-top=\"hud\"]) :is(.amb-hud, .amb-hud-text) { display: none; }\n",
     "/* Dr. Yin's clinic pages (augment_clinic, resonance_tuning): the frame they share */\n.ui-root .yc-page { align-items: center; justify-content: center; padding: max(10px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom)); background: rgba(2, 6, 10, 0.6); }\n.ui-root .yc-frame { width: min(520px, 100%); max-height: 100%; padding: 10px 12px 8px; border-radius: 16px; border: 1px solid rgba(0, 243, 255, 0.4); overflow: hidden;\n  background: radial-gradient(ellipse 80% 40% at 50% 14%, rgba(0, 243, 255, 0.12), transparent 70%), linear-gradient(180deg, rgba(6, 14, 20, 0.96), rgba(3, 6, 10, 0.98)); box-shadow: 0 30px 60px rgba(0, 0, 0, 0.9); }\n.ui-root .yc-head { flex-shrink: 0; padding-bottom: 4px; }\n.ui-root .yc-back { width: 34px; height: 34px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 0.8rem; background: rgba(4, 10, 14, 0.6); color: #bff9ff; border: 1px solid rgba(0, 243, 255, 0.3); }\n.ui-root .yc-title { flex: 1 1 auto; font: 700 1.05rem/1 var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: #7ff8ff; text-shadow: 0 0 12px rgba(0, 243, 255, 0.4); }\n.ui-root .yc-balance { font: 600 0.7rem var(--font-ui); color: var(--gold); }\n.ui-root .yc-sub { flex-shrink: 0; padding: 0 2px 6px; font: 600 0.55rem var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: rgba(191, 249, 255, 0.7); }\n.ui-root .yc-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 2px 6px; scrollbar-width: thin; }",
     "/* The rows of Dr. Yin's pages and the menu's Augments and Skills pages */\n.ui-root :is(.yc-frame, .fl-aug) .aug-row { padding: 8px 10px; background: linear-gradient(90deg, rgba(20,6,26,.6), rgba(20,6,26,.15)); border-left: 2px solid var(--lavender); }\n.ui-root :is(.yc-frame, .fl-aug) .aug-icon { flex: none; width: 34px; text-align: center; font-size: 1.3rem; color: #00f3ff; }\n.ui-root :is(.yc-frame, .fl-aug) .aug-what { flex: 1; min-width: 0; }\n.ui-root :is(.yc-frame, .fl-aug) .aug-slot { font: 600 calc(.55rem - 1px) var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: rgba(185,174,196,.7); }\n.ui-root :is(.yc-frame, .fl-aug) .aug-name { font: 600 .72rem var(--font-ui); letter-spacing: 2px; color: #f2ecfa; }\n.ui-root :is(.yc-frame, .fl-aug) .aug-desc { font: 400 .62rem var(--font-ui); line-height: 1.3; color: rgba(230,223,240,.75); white-space: normal; }\n.ui-root :is(.yc-frame, .fl-aug) .aug-side { flex: none; width: 96px; align-items: stretch; }\n.ui-root :is(.yc-frame, .fl-aug) .aug-price { text-align: center; font: 600 .6rem var(--font-ui); letter-spacing: 1px; color: #e8c27a; }\n.ui-root :is(.yc-frame, .fl-aug) .aug-price.is-active { color: #00f3ff; }\n.ui-root :is(.yc-frame, .fl-aug) .aug-act { min-height: 34px; display: flex; align-items: center; justify-content: center; background: none !important; border: 1px solid rgba(185,174,196,.3); border-radius: 0; font: 600 calc(.62rem - 2px) var(--font-ui); letter-spacing: 2px; color: rgba(230,223,240,.9); }\n.ui-root :is(.yc-frame, .fl-aug) .aug-act.is-active { color: var(--lavender); border-color: rgba(202,176,250,.6); }\n.ui-root :is(.yc-frame, .fl-aug) .aug-act.is-focus { color: #fff; border-color: var(--lavender); }\n.ui-root :is(.yc-frame, .fl-aug) .aug-act:disabled, .ui-root :is(.yc-frame, .fl-aug) .aug-act.is-inactive { opacity: .4; }\n.ui-root :is(.yc-frame, .fl-aug) .aug-empty { padding: 12px; font: 400 .65rem var(--font-ui); color: rgba(230,223,240,.7); white-space: normal; }\n.ui-root .res-frame { width: min(560px, 100%); }\n.ui-root .res-row { border-left-color: var(--accent); }\n.ui-root .res-tree { flex: 1; padding-top: 4px; }\n.ui-root .res-tree-name { font: 700 .72rem var(--font-ui); letter-spacing: 4px; color: var(--accent); text-shadow: 0 0 10px var(--accent); }\n.ui-root .res-tree-blurb { font: italic 400 .62rem var(--font-ui); color: rgba(230,223,240,.65); white-space: normal; }\n.ui-root .res-pips { font-size: .6rem; letter-spacing: 2px; color: rgba(230,223,240,.35); }\n.ui-root .res-pips.is-active { color: var(--accent); }\n.ui-root .res-act { flex: none; width: 74px; }\n.ui-root .res-act.is-active { color: #fff; border-color: var(--accent); box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 40%, transparent); }\n.ui-root .res-meter { flex-shrink: 0; padding: 0 2px 6px; }\n.ui-root .res-level { font: 600 .58rem var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: #d9c8ff; white-space: nowrap; }\n.ui-root .res-bar { flex: 1; height: 6px; background: rgba(40,30,60,.8); color: #b89cff; }\n.ui-root .res-bar .ui-fill { background: linear-gradient(90deg, #6b4fc4, #b89cff); }\n.ui-root .res-points { font: 600 .58rem var(--font-ui); letter-spacing: 1px; color: rgba(230,223,240,.6); white-space: nowrap; }\n.ui-root .res-points.is-active { color: #e8c27a; }\n.ui-root .res-tabs { flex-shrink: 0; padding: 0 2px 6px; }\n.ui-root .res-tab { flex: 1; }\n.ui-root .res-unsettled { font: 600 .58rem var(--font-ui); letter-spacing: 1px; color: rgba(230,223,240,.45); white-space: nowrap; }\n.ui-root .res-unsettled.is-active { color: #d9c8ff; text-shadow: 0 0 8px #b89cff; }\n.ui-root .res-hint { padding: 0 2px 8px; font: italic 400 .62rem var(--font-ui); color: rgba(230,223,240,.6); white-space: normal; }",
-    "/* The wave readout (classic's #ui-wave, waves.mjs's view): top centre, the stealth word steps down beneath it */\n.ui-root .wave-hud { position: absolute; top: 12%; left: 50%; transform: translateX(-50%); z-index: 20; pointer-events: none; padding: 6px 16px 7px; border-radius: 999px;\n  background: linear-gradient(100deg, rgba(4, 1, 6, .62), rgba(22, 6, 46, .58)); border: 1px solid rgba(202, 176, 250, .32); }\n.ui-root .wave-hud .w-line { white-space: nowrap; font: 600 .72rem var(--font-ui); letter-spacing: 4px; text-transform: uppercase; }\n.ui-root .wave-hud .w-title { color: var(--cream); text-shadow: 0 0 8px rgba(255, 236, 200, .35); }\n.ui-root .wave-hud .w-sep { color: var(--gold); font-size: .5rem; text-shadow: 0 0 6px rgba(255, 194, 72, .8); }\n.ui-root .wave-hud .w-sub { color: var(--lavender-pale); }\n.ui-root .wave-hud .w-chip { font-size: .52rem; letter-spacing: 2px; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(208, 16, 28, .75); color: #ff8a92; }\n.ui-root .wave-hud .w-spoils { white-space: nowrap; font: 600 .5rem var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: rgba(202, 176, 250, .6); }\n.ui-root .wave-hud .w-tag { color: rgba(202, 176, 250, .45); }\n.ui-root .wave-hud .w-spoils.is-active { color: var(--gold); text-shadow: 0 0 6px rgba(255, 194, 72, .45); }\n.ui-root .wave-hud .w-spoils.is-active .w-tag { color: var(--cream); }\n.ui-root .wave-hud .w-bar { width: 100%; min-width: 120px; height: 2px; border-radius: 1px; background: rgba(202, 176, 250, .18); overflow: hidden; }\n.ui-root .wave-hud .w-bar .ui-fill { background: linear-gradient(90deg, var(--lavender), #fff); box-shadow: 0 0 6px rgba(241, 232, 254, .8); transition: width .35s ease; }\n.ui-root .wave-hud.is-active .w-bar { opacity: 0; }\n.ui-root:has(.wave-hud:not([hidden])) .hud-stealth { top: calc(12% + 56px); }\n"
+    "/* The wave readout (classic's #ui-wave, waves.mjs's view): top centre, the stealth word steps down beneath it */\n.ui-root .wave-hud { position: absolute; top: 12%; left: 50%; transform: translateX(-50%); z-index: 20; pointer-events: none; padding: 6px 16px 7px; border-radius: 999px;\n  background: linear-gradient(100deg, rgba(4, 1, 6, .62), rgba(22, 6, 46, .58)); border: 1px solid rgba(202, 176, 250, .32); }\n.ui-root .wave-hud .w-line { white-space: nowrap; font: 600 .72rem var(--font-ui); letter-spacing: 4px; text-transform: uppercase; }\n.ui-root .wave-hud .w-title { color: var(--cream); text-shadow: 0 0 8px rgba(255, 236, 200, .35); }\n.ui-root .wave-hud .w-sep { color: var(--gold); font-size: .5rem; text-shadow: 0 0 6px rgba(255, 194, 72, .8); }\n.ui-root .wave-hud .w-sub { color: var(--lavender-pale); }\n.ui-root .wave-hud .w-chip { font-size: .52rem; letter-spacing: 2px; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(208, 16, 28, .75); color: #ff8a92; }\n.ui-root .wave-hud .w-spoils { white-space: nowrap; font: 600 .5rem var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: rgba(202, 176, 250, .6); }\n.ui-root .wave-hud .w-tag { color: rgba(202, 176, 250, .45); }\n.ui-root .wave-hud .w-spoils.is-active { color: var(--gold); text-shadow: 0 0 6px rgba(255, 194, 72, .45); }\n.ui-root .wave-hud .w-spoils.is-active .w-tag { color: var(--cream); }\n.ui-root .wave-hud .w-bar { width: 100%; min-width: 120px; height: 2px; border-radius: 1px; background: rgba(202, 176, 250, .18); overflow: hidden; }\n.ui-root .wave-hud .w-bar .ui-fill { background: linear-gradient(90deg, var(--lavender), #fff); box-shadow: 0 0 6px rgba(241, 232, 254, .8); transition: width .35s ease; }\n.ui-root .wave-hud.is-active .w-bar { opacity: 0; }\n.ui-root:has(.wave-hud:not([hidden])) .hud-stealth { top: calc(12% + 56px); }\n",
+    "\n/* her emotes (speech.mjs): a row of drawn faces on top of the dance picker, opened with it */\n.ui-root .emote-picker { bottom: calc(var(--paw-b) + 340px); }\n.ui-root .emote-picker .ui-button.emote-face { justify-content: center; height: 44px; padding: 0; font-size: 0; background: rgba(255, 255, 255, 0.06) center / 26px 23px no-repeat; }\n.ui-root .emote-picker .ui-button.emote-smile { background-image: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='4 5 16 14' fill='none' stroke='%23ffe0a0' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.8 10.5q1.7-2.4 3.4 0M13.8 10.5q1.7-2.4 3.4 0M7.5 14q4.5 4.6 9 0'/%3E%3C/svg%3E\"); }\n.ui-root .emote-picker .ui-button.emote-zany { background-image: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='4 5 16 14' fill='none' stroke='%23ffe0a0' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.5 9.5a2 2 0 1 0 4 0a2 2 0 1 0-4 0M17.3 7.8l-3.2 1.7 3.2 1.7M7.5 14.3h9M11.7 14.3v1.9a2 2 0 0 0 4 0v-1.9'/%3E%3C/svg%3E\"); }\n.ui-root .emote-picker .ui-button.emote-cry { background-image: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='4 5 16 14' fill='none' stroke='%23ffe0a0' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.8 9.2q1.7 1.8 3.4 0M13.8 9.2q1.7 1.8 3.4 0M7.3 12.3v2.7M16.7 12.3v2.7M9.2 17.2q2.8-2.8 5.6 0'/%3E%3C/svg%3E\"); }\n.ui-root .emote-picker .ui-button.emote-frown { background-image: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='4 5 16 14' fill='none' stroke='%23ffe0a0' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.8 8.3l3.3 1.7M17.2 8.3l-3.3 1.7M8 16.3q4-3.6 8 0'/%3E%3C/svg%3E\"); }\n@media (max-height: 520px) { .ui-root .emote-picker { bottom: calc(max(10px, calc(env(safe-area-inset-bottom) + 6px)) + 190px); } }\n"
    ]
   },
   "phone_zib": {
