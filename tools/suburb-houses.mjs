@@ -146,7 +146,7 @@ function gableWindow(s) {
 const chimney = side => ({ name: 'chimney', at: [-side * 215, 0], layers: [
     { layer: 0, height: 425, thickness: 100, solid: false, steps: [rect(-26, -34, 52, 68, '$brick')], sides: '$brick', facade: { bays: { width: 17 }, bands: Array.from({ length: 15 }, (_, i) => ({ from: 6 + i * 6, to: 7 + i * 6, fill: '$mortar' })) } },
     { layer: 1, height: 525, thickness: 9, solid: false, steps: [rect(-31, -39, 62, 78, '#6f6960'), rect(-25, -33, 50, 66, '#57524b')], sides: '#5d574f' },
-    { layer: 2, height: 534, thickness: 16, solid: false, steps: [-15, 15].flatMap(y => [{ shape: 'circle', x: 0, y, radius: 12, fill: '#5a3a2c' }, { shape: 'circle', x: 0, y, radius: 8, fill: '#0c0908' }]), sides: '#4c3025' }] });
+    part('chimney_pots', { layer: 2, thickness: 16, solid: false, steps: [-15, 15].flatMap(y => [{ shape: 'circle', x: 0, y, radius: 12, fill: '#5a3a2c' }, { shape: 'circle', x: 0, y, radius: 8, fill: '#0c0908' }]), sides: '#4c3025' }, { height: 534 })] });
 const finial = (name, x, y, z) => ({ name, at: [x, y], layers: [
     { layer: 0, height: z, thickness: 34, solid: false, cover: false, steps: [{ shape: 'circle', x: 0, y: 0, radius: 2.6, fill: '$iron' }], sides: '$iron' },
     { layer: 1, height: z + 14, thickness: 6, solid: false, cover: false, steps: [{ shape: 'circle', x: 0, y: 0, radius: 5.5, fill: '$iron' }], sides: '$iron' }] });
@@ -265,6 +265,174 @@ function concreteTile() {
     return { kind: 'texture', size: [128, 128], base: '#55544f', values: { slab: '#55544f' }, steps };
 }
 
+// ===== ETERNAL's porch house =====
+// After ETERNAL's own 3D model (five screenshots, 23 December 2026): brick below and plaster above under a long black
+// roof, a porch right round the front with a lattice band, slim posts on a brick wall and a brick pediment over a red
+// door, wide windows blazing downstairs, one cold white window up, all on a grassy rise; and the red barn down the
+// road. `porch_house` is that house; `porch_house_tower` and `porch_house_narrow` are new shapes from the same parts.
+// (its draw order, as above: brick storey 0, porch roof 144, pediment 145-146, upper storey 191, attic, roof, tower)
+const PORCH_EAVE = 142, SPLIT = 191, UPPER = 300;
+const lines = (list, stroke, w) => list.map(points => line(points, stroke, w));
+
+// A wide window of three lights in a brick surround (180 by 100), and a square one of four panes upstairs (92 by 72)
+function wideWindow(kind) {
+    const w = 168, h = 98, l = -w / 2, out = [rect(l - 9, -10, w + 18, h + 20, '$sill'), rect(l - 3, -4, w + 6, h + 8, '$post')];
+    if (kind === 'boarded') { out.push(rect(l, 0, w, h, '#0d0f11')); for (const [y, a] of [[10, 4], [36, -5], [64, 3]]) out.push(poly([[l - 8, y + a], [w / 2 + 8, y - a], [w / 2 + 8, y - a + 14], [l - 8, y + a + 14]], y === 36 ? '#7a664e' : '#6a5742', { stroke: 'rgba(0,0,0,0.5)', line_width: 1 })); return out; }
+    if (kind === 'lit') out.push(rect(l, 0, w, h, '$blaze_lo'), rect(l + 6, h * .12, w - 12, h * .7, '$blaze_hi'), rect(l, 0, 13, h, 'rgba(210,110,20,0.35)'), rect(w / 2 - 13, 0, 13, h, 'rgba(210,110,20,0.35)'));
+    else out.push(rect(l, 0, w, h, '$glass'), poly([[l, 0], [l + 60, 0], [l, h * .7]], 'rgba(150,175,195,0.13)'), rect(l, 0, 12, h, 'rgba(200,196,182,0.10)'), rect(w / 2 - 12, 0, 12, h, 'rgba(200,196,182,0.10)'));
+    for (const x of [-w / 6, w / 6]) out.push(rect(x - 3, 0, 6, h, '$post'));
+    out.push(rect(l, h * .44, w, 4, '$post')); return out;
+}
+function squareWindow(kind) {
+    const w = 84, h = 72, l = -w / 2, [hi, lo] = { white: ['$cold_hi', '$cold_lo'], lit: ['$blaze_hi', '$blaze_lo'] }[kind] ?? [];
+    return [rect(l - 6, -6, w + 12, h + 12, '$sill'), rect(l - 10, h + 4, w + 20, 6, '$sill'),
+        ...(hi ? [rect(l, 0, w, h, lo), rect(l + 5, 5, w - 10, h - 10, hi)] : [rect(l, 0, w, h, '$glass'), poly([[l, 0], [w / 2 - 14, 0], [l, h * .7]], 'rgba(150,175,195,0.13)')]),
+        rect(-2, 0, 4, h, '$sash'), rect(l, h / 2 - 2, w, 4, '$sash')];
+}
+const wide = (id, over) => part('porch_wide_window', { width: 186, height: 98, at: 38, detail: 7, fill: '$glass', steps: wideWindow('dark') }, over);
+const square = over => part('porch_square_window', { width: 104, height: 72, at: 16, detail: 7, fill: '$glass', steps: squareWindow('dark') }, over);
+const wideWindows = () => [wide('', { spots: '$wide' }), wide('', { spots: '$wide_boarded', steps: wideWindow('boarded'), fill: '#6a5742' }),
+    wide('', { spots: '$wide_lit', lit_steps: wideWindow('lit'), lit_fill: '$blaze_hi', lit: 1, emits: { strength: .16, reach: 150, color: '#ffc765' } })];
+const squareWindows = () => [square({ spots: '$square' }), square({ spots: '$square_lit', lit_steps: squareWindow('lit'), lit_fill: '$blaze_hi', lit: 1, emits: { strength: .07, reach: 90, color: '#ffc765' } }),
+    square({ spots: '$square_white', lit_steps: squareWindow('white'), lit_fill: '$cold_hi', lit: 1, emits: { strength: .12, reach: 130, color: '#dfeaff' } })];
+// The red door: six panels, a white frame, its lamp by the top corner
+function redDoor(lit) {
+    const h = 116, face = lit ? '$door_glow' : '$door';
+    return [rect(-36, 0, 72, h, '$post'), rect(-28, 8, 56, h - 8, face), ...(lit ? [poly([[-28, 8], [28, 8], [28, 70]], 'rgba(255,225,190,0.35)')] : []),
+        ...[[-22, 14, 18, 30], [4, 14, 18, 30], [-22, 50, 18, 16], [4, 50, 18, 16], [-22, 72, 18, 36], [4, 72, 18, 36]].flatMap(([x, y, w, t]) => [rect(x, y, w, t, 'rgba(60,0,0,0.30)'), rect(x + 2, y + 2, w - 4, t - 4, face)]),
+        { shape: 'circle', x: 21, y: 66, radius: 2.8, fill: '#d8b46a' }, rect(30, 2, 7, 11, lit ? '#fff0c8' : '#3a352c')];
+}
+const masonry = (from, to, step = 7) => { const out = []; for (let z = from + step; z < to; z += step) out.push({ from: z, to: z + 1.1, fill: '$mortar' }); return out; };
+const quoins = to => [{ width: 16, from: 0, to, fill: 'rgba(0,0,0,0.16)' }];
+
+// The body, in two layers so the porch roof draws between them
+function porchBody({ hx, hy }) {
+    const box = [rect(-hx, -hy, hx * 2, hy * 2, '$roof_lo')];
+    return { name: 'house', at: [0, 0], layers: [
+        { layer: 0, height: 0, thickness: SPLIT, steps: box, sides: '$brick', facade: part('porch_brick_storey', { storeys: { from: 0, height: 150, count: 1 }, bands: [...masonry(0, 150), { from: 150, to: SPLIT, fill: '$plaster' }, { from: 147, to: 153, fill: '$sill' }] }, { bays: { width: hx * 2 }, piers: quoins(150),
+            panels: [...wideWindows(), part('porch_red_door', { width: 72, height: 116, at: 14, faces: ['south'], steps: redDoor(false), lit_steps: redDoor(true), lit: '$door_lit', emits: { strength: .1, reach: 110, color: '#ff6a55' } }, { spots: [['$door_x', hy]] })] }) },
+        { layer: 1, height: SPLIT, thickness: UPPER - SPLIT - 12, steps: box, sides: '$plaster', facade: part('porch_upper_storey', { storeys: { from: 0, height: UPPER - SPLIT - 12, count: 1 }, piers: quoins(UPPER - SPLIT - 12), bands: [{ from: 0, to: 3, fill: 'rgba(0,0,0,0.3)' }], panels: squareWindows() }, { bays: { width: hx * 2 } }) }] };
+}
+// A gabled roof with its ridge along x, over walls `run` deep; `turn` lays the ridge along y instead
+function gabled(name, { hx, hy, wall, pitch, over = 6, turn = false, side = '$plaster', seed = 3, window = null }) {
+    const rise = pitch * hy, base = wall - 12, X = hx + over, Y = hy + over, top = wall + rise + 6, at = hy + 6, h = top - pitch * at;
+    const walls = front => ({ name: `${name}_attic_${front ? 'front' : 'back'}`, at: [0, front ? hy : -hy], layers: [{ layer: 0, height: base, thickness: 12, slope: [0, front ? -pitch : pitch], steps: [rect(-hx, front ? -hy : 0, hx * 2, hy, '$roof_lo')], sides: side,
+        facade: { bays: { width: hy }, panels: ['east', 'west'].map(face => { const tall = (face === 'east') === front ? 'right' : 'left', art = lit => plainGable(hy, rise, 12, tall, window ? window(lit) : []);
+            return part(`${name}_gable_${tall}`, { width: hy, height: rise + 12, at: 0, steps: art(false), ...(window ? { lit_steps: art(true), lit: '$attic_lit' } : {}) }, { faces: [face], spots: [[face === 'east' ? hx : -hx, front ? -hy / 2 : hy / 2]] }); }) } }] });
+    const edge = [[[-X + 2, 0], [-X + 2, 1]], [[X - 2, 0], [X - 2, 1]]];
+    const slope = front => { const s = front ? 1 : -1, pts = [[-X, -s * at], [X, -s * at], [X, s * (Y - at)], [-X, s * (Y - at)]];
+        return plane(`${name}_roof_${front ? 'front' : 'back'}`, [0, s * at], h, [0, -s * pitch], pts, { shade: front ? .1 : -.05, marks: stains(seed + (front ? 0 : 9), 5, -hx + 30, front ? -at + 26 : 14, hx * 2 - 70, hy - 50),
+            trims: [...edge.map(([a]) => [[a[0], -s * at], [a[0], s * (Y - at)], 5, '$rake']), [[-X, s * (Y - at) - s * 2], [X, s * (Y - at) - s * 2], 4, '$rake'], ...(front ? [[[-X, -at + 2], [X, -at + 2], 6, '$ridge']] : [])] }); };
+    const cap = { name: `${name}_ridge`, at: [0, 0], layers: [{ layer: 0, height: top - 3, thickness: 6, solid: false, steps: [rect(-X, -3, X * 2, 6, '$ridge')], sides: '$ridge' }] };
+    const out = [walls(true), walls(false), slope(false), slope(true), cap];
+    return turn ? out.map(c => ({ ...c, at: [-c.at[1], c.at[0]], rotation: Math.PI / 2 })) : out;
+}
+// Half a gable's wall in plaster: only its rake, and what it holds
+function plainGable(run, rise, foot, tall, art) {
+    const s = tall === 'right' ? 1 : -1, X = u => s * (u - run / 2);
+    return [poly([[X(0), rise], [X(run), 0], [X(run), 9], [X(0), rise + 9]], '$rake'), ...art.map(([points, fill]) => poly(points.map(([x, y]) => [X(run) + (tall === 'right' ? -x : x), y]), fill))];
+}
+// The porch: its roof hipped round the corners it wraps, the lattice band, the posts on their brick wall, the pediment
+function wrapPorch({ hx, hy, depth, west, east, back, door = 0, slim = 58 }) {
+    const y1 = hy + depth, top = 193, s = (top - PORCH_EAVE - 2) / depth, out = [], reach = 1.09, xW = -hx - west, xE = hx + east, eave = PORCH_EAVE + 2, plus = 10;
+    const cx = (side, w) => w ? side * (hx + w * reach) : side * (hx + plus), edge = [-1, 1].map(k => cx(k, k < 0 ? west : east));
+    out.push(plane('porch_roof', [0, y1], eave, [0, -s], [[west ? -hx : edge[0], -depth], [east ? hx : edge[1], -depth], [edge[1], depth * (reach - 1)], [edge[0], depth * (reach - 1)]], { shade: .08, trims: [[[edge[0], depth * (reach - 1) - 2], [edge[1], depth * (reach - 1) - 2], 5, '$post']], marks: stains(21, 5, -hx, -depth + 16, hx * 2 - 60, depth - 40) }));
+    for (const [side, w] of [[-1, west], [1, east]]) if (w) { const slope = (top - eave) / w, o = side * w * (reach - 1);
+        out.push(plane(side < 0 ? 'porch_roof_west' : 'porch_roof_east', [side * (hx + w), 0], eave + .1, [-side * slope, 0], [[-side * w, back - 8], [-side * w, hy], [o, hy + depth * reach], [o, back - 8]], { across: true, shade: side < 0 ? -.03 : .12, trims: [[[o - side * 2, back - 8], [o - side * 2, hy + depth * reach], 4, '$rake'], [[-side * w, back - 6], [o, back - 6], 4, '$rake']] })); }
+    // the wall's runs: along the front either side of the steps, and back along each side
+    const gap = 62, runs = [], T = 14, x0 = west ? xW : -hx, x1 = east ? xE : hx;
+    runs.push(['front_west', x0 - T / 2, y1 - T / 2, door - gap - x0 + T / 2, T], ['front_east', door + gap, y1 - T / 2, x1 - door - gap + T / 2, T]);
+    for (const [name, x, w] of [['west', x0, west], ['east', x1, east]]) { const from = w ? back : hy; runs.push([name, x - T / 2, from, T, y1 - from]); if (w) runs.push([`${name}_end`, Math.min(x, x - Math.sign(x) * w), back - T / 2, w, T]); }
+    for (const [name, x, y, w, h] of runs) if (w > 1) out.push({ name: `porch_wall_${name}`, at: [x + w / 2, y + h / 2], layers: [
+        { layer: 0, height: 0, thickness: 38, steps: [rect(-w / 2, -h / 2, w, h, '$brick')], sides: '$brick', facade: { bays: { width: 400 }, bands: masonry(0, 38) } },
+        { layer: 1, height: 38, thickness: 6, steps: [rect(-w / 2 - 3, -h / 2 - 3, w + 6, h + 6, '$post')], sides: '$post' }] });
+    const slimPosts = [], thick = [];
+    const along = (ax, ay, bx, by) => { const L = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.round(L / slim)); for (let i = 1; i < n; i++) slimPosts.push([ax + (bx - ax) * i / n, ay + (by - ay) * i / n]); };
+    thick.push([x0, y1], [x1, y1], [door - gap - 7, y1], [door + gap + 7, y1]); along(x0, y1, door - gap - 7, y1); along(door + gap + 7, y1, x1, y1);
+    for (const [x, w] of [[x0, west], [x1, east]]) if (w) { thick.push([x, back]); along(x, y1, x, back); }
+    out.push({ name: 'porch_posts', at: [0, 0], layers: [
+        { layer: 0, height: 44, thickness: 20, solid: false, cover: false, steps: thick.map(([x, y]) => rect(x - 10, y - 10, 20, 20, '$post')), sides: '$post' },
+        { layer: 1, height: 44, thickness: 80, solid: false, cover: false, steps: [...slimPosts.map(([x, y]) => rect(x - 4, y - 4, 8, 8, '$post')), ...thick.map(([x, y]) => rect(x - 7, y - 7, 14, 14, '$post'))], sides: '$post' }] });
+    // the lattice band hangs under the eave, a thin frame round the porch's edge
+    const lattice = { width: 58, height: 20, at: 0, steps: [rect(-29, 0, 58, 3, '$post'), rect(-29, 17, 58, 3, '$post'), rect(-29, 0, 2.6, 20, '$post'), ...lines([0, 1, 2, 3].flatMap(i => [[[-27 + i * 14, 17], [-13 + i * 14, 3]], [[-27 + i * 14, 3], [-13 + i * 14, 17]]]), '$post', 1.7)], detail: 4, fill: '$lattice' };
+    const band = (name, x, y, w, h) => out.push({ name: `porch_band_${name}`, at: [x + w / 2, y + h / 2], layers: [{ layer: 0, height: 122, thickness: 20, solid: false, cover: false, steps: [rect(-w / 2, -h / 2, w, h, '$post')], sides: '$lattice', facade: { bays: { width: 58 }, panels: [part('porch_lattice', lattice, {})] } }] });
+    band('front', x0 - 4, y1 - 4, x1 - x0 + 8, 8); for (const [name, x, w] of [['west', x0, west], ['east', x1, east]]) { const from = w ? back : hy; band(name, x - 4, from, 8, y1 - from - 5); }
+    // the pediment: a small brick gable standing on the porch's edge over the steps
+    const half = 56, p = .72, ridge = 188, meet = z => y1 - (z - eave) / s, front = y1 + 8;
+    for (const k of [-1, 1]) {
+        out.push({ name: `pediment_${k < 0 ? 'west' : 'east'}`, at: [door + k * half, 0], layers: [{ layer: 0, height: 145, thickness: 1, solid: false, slope: [-k * p, 0], steps: [rect(k < 0 ? 0 : -half, meet(170), half, front - 4 - meet(170), '$roof_lo')], sides: '$sill',
+            facade: { bays: { width: half }, panels: [{ width: half, height: half * p, at: 0, faces: ['south'], spots: [[-k * half / 2, front - 4]], steps: [poly((k < 0 ? [[-half / 2 + 14, half * p - 5], [half / 2, half * p - 5], [half / 2, 10]] : [[half / 2 - 14, half * p - 5], [-half / 2, half * p - 5], [-half / 2, 10]]), '$plaster')] }] } }] });
+        out.push(plane(`pediment_roof_${k < 0 ? 'west' : 'east'}`, [door + k * 58, 0], ridge - p * 58, [-k * p, 0], [[-k * 58, meet(ridge)], [-k * 58, front + 5], [k * 8, front + 5], [k * 8, meet(ridge - p * 66)]], { across: true, shade: k < 0 ? -.04 : .14, trims: [[[-k * 58, front + 2], [k * 8, front + 2], 6, '$post']] }));
+    }
+    return out;
+}
+// A corner tower, eight-sided under a tall pointed roof
+function tower({ x, y, r, wall, rise }) {
+    const ring = R => Array.from({ length: 8 }, (_, i) => { const a = (i + .5) * Math.PI / 4; return [R * Math.cos(a), R * Math.sin(a)]; }), box = [poly(ring(r), '$roof_lo')], ap = r * Math.cos(Math.PI / 8), pane = kind => squareWindow(kind).map(q => ({ ...q, ...(q.points ? { points: q.points.map(([u, v]) => [u * .55, v]) } : { x: q.x * .55, width: q.width * .55 }) }));
+    const glass = { width: 56, height: 74, detail: 7, fill: '$glass', steps: pane('dark') }, bays = { width: r * .765 };
+    const lit = { lit_steps: pane('lit'), lit_fill: '$blaze_hi', emits: { strength: .06, reach: 90, color: '#ffc765' } };
+    const out = [{ name: 'tower', at: [x, y], layers: [
+        { layer: 0, height: 0, thickness: SPLIT, steps: box, sides: '$brick', facade: { use: 'porch_brick_storey', bays, panels: [part('tower_window', { ...glass, ...lit }, { at: 44, lit: '$tower_low' })] } },
+        { layer: 1, height: SPLIT, thickness: 125, solid: false, steps: box, sides: '$plaster', facade: { storeys: { from: 0, height: 125, count: 1 }, bays, bands: [{ from: 0, to: 3, fill: 'rgba(0,0,0,0.3)' }], panels: [part('tower_window', { ...glass, ...lit }, { at: 18, lit: '$tower_up' })] } },
+        { layer: 2, height: SPLIT + 125, thickness: wall - SPLIT - 125, solid: false, steps: box, sides: '$plaster', facade: { bays, bands: [{ from: 0, to: 5, fill: '$sill' }, { from: wall - SPLIT - 133, to: wall - SPLIT - 125, fill: '$sill' }], panels: [part('tower_slit', { width: 26, height: 44, at: 14, detail: 6, fill: '$glass', steps: [poly(arch(26, 44, 22), '$sill'), poly(arch(26, 44, 22, 4), '$glass')], lit_steps: [poly(arch(26, 44, 22), '$sill'), poly(arch(26, 44, 22, 4), '$cold_hi')], lit_fill: '$cold_hi' }, { lit: '$tower_top' })] } }] }];
+    const slope = rise / ap, over = 1.13, half = Math.tan(Math.PI / 8);
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, d = [Math.cos(a), Math.sin(a)], t = [-d[1], d[0]], pt = (u, v) => [d[0] * (u - ap) + t[0] * v, d[1] * (u - ap) + t[1] * v], R = ap * over;
+        const c = plane(`tower_roof_${i}`, [x + d[0] * ap, y + d[1] * ap], wall + 3, [-slope * d[0], -slope * d[1]], [pt(0, 0), pt(R, R * half), pt(R, -R * half)], { shade: .06 + .1 * (d[0] * .5 + d[1] * .7), trims: [[pt(R - 2, R * half), pt(R - 2, -R * half), 4, '$rake']] });
+        c.layers[0].steps[0].fill = { ...shingles(false), rotation: a - Math.PI / 2 }; out.push(c); }
+    out.push(finial('tower_finial', x, y, wall + rise)); return out;
+}
+const BLACK = { roof: '#201f24', roof_lo: '#151417', roof_hi: '#302e35', ridge: '#0a090b', rake: '#4a3d38' };
+const PORCH_LOOK = { ...BLACK, brick: '#5b2f26', mortar: 'rgba(18,9,8,0.5)', plaster: '#6e6964', sill: '#4a2820', sash: '#3a2620', post: '#cfc6bd', lattice: '#2c2a30', glass: '#14181c', iron: '#121315',
+    door: '#8e2a28', door_glow: '#e2483f', door_lit: 1, door_light: 1, door_shine: .55, window_light: 1, window_shine: .3, cold_light: .8, cold_shine: .35, blaze_hi: '#fff2b0', blaze_lo: '#ffc24a', cold_hi: '#c4dcff', cold_lo: '#86a8ee', attic_lit: 0, wide_lit: [], wide_boarded: [], square_lit: [], square_white: [], tower_low: 0, tower_up: 0, tower_top: 0 };
+function porchHouse(plan, extra, values) {
+    const { hx, hy, depth, door = 0 } = plan, y1 = hy + depth, look = { ...PORCH_LOOK, ...values };
+    return { extends: 'engine:building', blocks_light: true, data: { label: 'House' },
+        lights: [{ shape: 'point', position: [door + 8, hy + 40], radius: 340, color: '#ff7a58', intensity: '$door_light', glow: '$door_shine', height: 90 },
+            // what the porch roof hides from above: each blazing window's light thrown out over the grass, and the cold one's on the porch roof under it
+            ...values.wide_lit.map(([x]) => ({ shape: 'point', position: [x, y1 + 26], radius: 430, color: '#ffc25e', intensity: '$window_light', glow: '$window_shine', height: 80 })),
+            ...(values.square_white ?? []).map(([x]) => ({ shape: 'point', position: [x, hy + 34], radius: 150, color: '#8fb2ff', intensity: '$cold_light', glow: '$cold_shine', height: 240, over: true }))],
+        components: JSON.parse(JSON.stringify([porchBody(plan), ...gabled(plan.name, plan.roof), ...wrapPorch(plan), ...extra]).replaceAll('"$door_x"', String(door))),
+        look: { layer: 1, lean: 2, solid_body: true, values: look } };
+}
+const PORCHED = {
+    porch_house: porchHouse({ name: 'long', hx: 340, hy: 220, depth: 130, west: 112, east: 112, back: -70, roof: { hx: 340, hy: 220, wall: UPPER, pitch: .62 } }, [],
+        { wide: [[-190, 220], [190, 220], [-190, -220], [190, -220]], square: [[-215, 220], [215, 220], [-215, -220], [0, -220], [215, -220], [-340, 0], [340, 0]], wide_lit: [[-190, 220], [190, 220]], square_white: [[215, 220]] }),
+    porch_house_tower: porchHouse({ name: 'long', hx: 340, hy: 220, depth: 130, west: 0, east: 112, back: -70, door: 40, roof: { hx: 340, hy: 220, wall: UPPER, pitch: .62 } }, tower({ x: -318, y: 214, r: 108, wall: 400, rise: 170 }),
+        { wide: [[-105, 220], [205, 220], [-190, -220], [190, -220]], square: [[-85, 220], [215, 220], [-215, -220], [0, -220], [215, -220], [-340, -90], [340, 0]], wide_lit: [[205, 220]], square_white: [[-85, 220]], tower_low: .5, tower_up: .4 }),
+    porch_house_narrow: porchHouse({ name: 'narrow', hx: 215, hy: 270, depth: 120, west: 0, east: 0, back: 0, door: -95, roof: { hx: 270, hy: 215, wall: UPPER, pitch: 1.02, turn: true, seed: 6, window: lit => [[halfArch(60, 92, 50, 66), '$sill'], [halfArch(60, 92, 50, 66, 7), lit ? '$cold_hi' : '$glass'], [[[0, 72], [2, 72], [2, 158], [0, 158]], '$sash'], [[[0, 116], [23, 116], [23, 120], [0, 120]], '$sash']] } },
+        [{ name: 'chimney', at: [0, -150], layers: chimney(1).layers.map(l => ({ ...l, height: l.height + 70 })) }],   // astride the ridge
+        { wide: [[90, 270], [-100, -270], [100, -270]], square: [[-105, 270], [105, 270], [-100, -270], [100, -270], [-215, -110], [-215, 110], [215, -110], [215, 110]], wide_lit: [[90, 270]], square_lit: [[-215, 110]], attic_lit: 1 })
+};
+// The red barn down the road
+const barn = {
+    extends: 'engine:building', blocks_light: true, data: { label: 'Barn' }, lights: [{ shape: 'point', position: [0, 150], radius: 260, color: '#ff8a78', intensity: '$door_light', glow: '$door_shine', height: 120 }],
+    components: [{ name: 'barn', at: [0, 0], layers: [{ layer: 0, height: 0, thickness: 118, steps: [rect(-190, -120, 380, 240, '$roof_lo')], sides: '$boards', facade: { bays: { width: 19 }, piers: [{ width: 1.6, fill: 'rgba(0,0,0,0.35)' }], bands: [{ from: 0, to: 6, fill: 'rgba(0,0,0,0.35)' }],
+        panels: [{ width: 150, height: 100, at: 0, faces: ['south'], spots: [[0, 120]], steps: [rect(-75, 0, 150, 100, '$post'), rect(-69, 6, 66, 94, '$boards'), rect(3, 6, 66, 94, '$boards'), ...lines([[[-69, 6], [-3, 100]], [[-3, 6], [-69, 100]], [[3, 6], [69, 100]], [[69, 6], [3, 100]]], '$post', 5)] }] } }] },
+        ...gabled('barn', { hx: 190, hy: 120, wall: 130, pitch: .85, over: 20, side: '$gable', seed: 14 })],
+    look: { layer: 1, lean: 1.6, solid_body: true, values: { boards: '#8a3127', gable: '#8d7f88', post: '#cbbfb6', roof: '#4a3428', roof_lo: '#33241c', roof_hi: '#5d4434', ridge: '#241812', rake: '#5a4336', door_light: .7, door_shine: .4 } }
+};
+// The rise they stand on: grass gone gold, worn darker down its sides; the walk climbs it in brick steps
+function riseLot() {
+    const r = random(63), steps = [{ shape: 'rectangle', x: -640, y: -560, width: 1280, height: 1340, material: 'suburb:gold_lawn' }];
+    // its shape in light: a gold crown, a dark skirt where it falls away, the lawn again beyond
+    steps.push({ shape: 'circle', x: 0, y: 110, radius: 660, fill: { type: 'radial', from: [0, 110], inner_radius: 0, to: [0, 110], outer_radius: 660, stops: [[0, 'rgba(196,170,80,0.20)'], [0.5, 'rgba(180,150,64,0.12)'], [0.68, 'rgba(6,8,2,0.10)'], [0.86, 'rgba(6,8,2,0.38)'], [1, 'rgba(6,8,2,0)']] } });
+    for (let i = 0; i < 170; i++) { const x = -630 + r() * 1260, y = -540 + r() * 1310, h = 7 + r() * 10; if (Math.abs(x) < 80 && y > 330) continue; steps.push(line([[x - 4, y - h * .7], [x, y], [x + 1, y - h], [x + 1, y], [x + 6, y - h * .6]], r() < .5 ? '#6a6428' : '#4b5426', 1.2)); }
+    return steps;
+}
+const porchFloor = ({ hx, hy, depth, west, east, back, door = 0 }) => {
+    const y1 = hy + depth, L = -hx - west, R = hx + east, steps = [rect(L, hy, R - L, depth, '#5a3527')];
+    if (west) steps.push(rect(L, back, west, hy - back, '#5a3527')); if (east) steps.push(rect(hx, back, east, hy - back, '#5a3527'));
+    for (let y = hy + 12; y < y1; y += 12) steps.push(line([[L, y], [R, y]], 'rgba(0,0,0,0.32)', 1.3));
+    steps.push(rect(door - 30, hy + 10, 60, 28, '#2a1a18', { radius: 2 }));
+    for (let i = 0; i < 4; i++) steps.push(rect(door - 60 - i * 4, y1 + i * 14, 120 + i * 8, 14, i % 2 ? '#5b3026' : '#6b3a2e'), rect(door - 60 - i * 4, y1 + i * 14 + 12, 120 + i * 8, 2, 'rgba(0,0,0,0.45)'));
+    for (let y = y1 + 60; y < 750; y += 34) steps.push({ shape: 'rectangle', x: door - 30, y, width: 60, height: 30, material: 'suburb:concrete' }, rect(door - 30, y + 28, 60, 3, 'rgba(0,0,0,0.4)'));
+    return steps;
+};
+const ground = (name, steps) => ({ name, at: [0, 0], layers: [{ layer: 0, height: 0, thickness: 0, solid: false, cover: false, steps }] });
+const lotOf = plan => ({ kind: 'decoration', data: { label: 'House lot' }, look: { layer: -60 }, components: [part('rise', ground('ground', riseLot()), {}), ground('porch_floor', porchFloor(plan))] });
+const PORCH_LOTS = { porch_house_lot: lotOf({ hx: 340, hy: 220, depth: 130, west: 112, east: 112, back: -70 }), porch_house_tower_lot: lotOf({ hx: 340, hy: 220, depth: 130, west: 0, east: 112, back: -70, door: 40 }), porch_house_narrow_lot: lotOf({ hx: 215, hy: 270, depth: 120, west: 0, east: 0, back: 0, door: -95 }) };
+const PORCH_PAINT = [{}, { brick: '#3f2a33', sill: '#2f1f28', plaster: '#5c6070', post: '#a9a7b4', door: '#5a1c2a', door_glow: '#c23048' }, { brick: '#8a7d70', sill: '#5d5046', mortar: 'rgba(40,30,24,0.4)', plaster: '#8d7a55', post: '#ded6c4' }, { brick: '#2e2523', sill: '#1f1817', plaster: '#3d3a3a', post: '#8d857e' }];
+
 // What the two houses share is written once: each component alike on both is a `part` they use, placed by its own `at`
 // where they differ in that alone.
 function share(east, west) {
@@ -280,17 +448,51 @@ function share(east, west) {
 }
 const houses = share(house(1), house(-1));
 
+// Darklands' night, which its maps take as their `night`: warm near-black dark, the light a deep sodium orange (with
+// `city:street_lamp_lantern_orange` lamps), the dark lifted enough that she reads on the grass.
+const EMBER = { tint: 'rgba(20,12,12,0.68)', scale: .5, grade: { hue: '#a8501c', hue_amount: .22 }, glare: { reach: 58 },
+    effects: [{ type: 'grade', exposure: .6, contrast: 1.1, saturation: 1.15, tint: '#ff8a3a', tint_amount: .48 }, { type: 'vignette', strength: .55, radius: .45, softness: .65, color: '#080302' }] };
+
+// Writes once whatever records share: any object of theirs as big as COPY that two of them hold becomes a `part` both use
+// (the biggest first; a thing's own place, turn and name stay with it).
+const COPY = 120, OWN = ['at', 'rotation', 'name', 'spots'];
+function shareAll(records) {
+    const found = {}, text = v => JSON.stringify(tidy(v));
+    for (let n = 1; ; n++) {
+        const seen = new Map(), note = (value, id, path) => {
+            if (!value || typeof value !== 'object') return;
+            if (!Array.isArray(value) && path.length && !(value.use && Object.keys(value).every(k => k === 'use' || OWN.includes(k)))) {
+                const { at, rotation, name, spots, ...rest } = value, key = text(rest);
+                if (key.length >= COPY) { const w = seen.get(key) ?? { rest, name, ids: new Set(), holders: [] }; seen.set(key, w); w.ids.add(id); w.holders.push([id, path]); }
+            }
+            for (const [k, v] of Object.entries(value)) note(v, id, [...path, k]);
+        };
+        for (const [id, record] of Object.entries({ ...records, ...found })) note(record, id, []);
+        const copy = [...seen].filter(([, w]) => w.ids.size > 1).sort((a, b) => b[0].length - a[0].length)[0]; if (!copy) return found;
+        const [, { rest, name, holders }] = copy, id = `shared_${name ?? 'piece'}_${n}`;
+        for (const [owner, path] of holders) {
+            let at = records[owner] ?? found[owner]; for (const k of path.slice(0, -1)) at = at[k];
+            const last = path.at(-1), old = at[last]; at[last] = { use: id, ...Object.fromEntries(OWN.filter(k => old[k] !== undefined).map(k => [k, old[k]])) };
+        }
+        found[id] = { kind: 'part', ...structuredClone(rest) };
+    }
+}
+const porched = structuredClone({ ...PORCHED, ...PORCH_LOTS, barn }), shared = shareAll({ ...porched, ...PARTS, ...houses.parts });
+
 const library = {
     library_id: 'suburb',
     description: 'Darklands\' gated suburb: its houses at real size, written by tools/suburb-houses.mjs from classic\'s SuburbHouse. house has its garage on the east, house_west on the west; each stands on its lot (house_lot, house_lot_west), placed at the same spot. house_looks are the paint jobs, with which windows are lit, boarded or have a television on.',
     resources: {
         shingles: shingleTile(), lawn_grain: lawnTile(), concrete_grain: concreteTile(),
         concrete: { kind: 'material', fill: { type: 'pattern', texture: 'suburb:concrete_grain' }, surface: { footstep: 'stone' }, covers: ['weather:snow_paving', 'weather:puddles'] },
+        gold_lawn: { kind: 'material', fill: { type: 'pattern', texture: 'suburb:lawn_grain', values: { grass: '#34351a', blade: '#5b5a26', dry: '#7a6a2c' } }, surface: { footstep: 'grass' }, covers: ['weather:snow_ground'] },
         dead_lawn: { kind: 'material', fill: { type: 'pattern', texture: 'suburb:lawn_grain' }, surface: { footstep: 'grass' }, covers: ['weather:snow_ground'] },
         house_looks: { kind: 'part', looks: LOOKS.map(values => ({ values })) },
-        ...PARTS, ...houses.parts
+        porch_paint: { kind: 'part', looks: PORCH_PAINT.map(values => ({ values })) },
+        ember_night: { kind: 'part', ...EMBER },
+        ...PARTS, ...shared, ...houses.parts
     },
-    templates: { house: houses.east, house_west: houses.west, house_lot: lot(1), house_lot_west: lot(-1) }
+    templates: { house: houses.east, house_west: houses.west, house_lot: lot(1), house_lot_west: lot(-1), ...porched }
 };
 // one record a line, as the other libraries
 const block = o => Object.entries(tidy(o)).map(([k, v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',\n');
