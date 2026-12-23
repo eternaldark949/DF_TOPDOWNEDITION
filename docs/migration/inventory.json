@@ -340,7 +340,7 @@
   "area": "audio",
   "status": "partly",
   "target": "basement/audio + game/data/libraries/sounds.json + map audio (lobby map level)",
-  "note": "The sfx recipes, foley, door sounds, footsteps, reverbs and music by map, area and room are data and play. Left: the ambience beds (rain, wind, city, fire, room tone), the car motor and tyres, splashes, door sounds on door motion."
+  "note": "The sfx recipes, foley, door sounds, footsteps, reverbs and music by map, area and room are data and play. Left: the ambience beds (rain, wind, city, fire, room tone), the car motor and tyres, splashes, hinged doors' sounds as they swing."
  },
  {
   "file": "classic/directory/game-controls.js",

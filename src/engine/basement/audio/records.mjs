@@ -162,14 +162,15 @@ export function readFootsteps(record, where = 'footsteps') {
 const AREA = v => plain(v) && ['x', 'y', 'w', 'h'].every(k => Number.isFinite(v[k])) && v.w > 0 && v.h > 0;
 /**
  * A map's audio, its `audio` section: `{reverb?, rooms?: {<room>: {reverb?, floor?}}, floor?, floors?: [{x, y, w, h, floor}],
- * footsteps?, music?: [{track, room?, area?, fade?, volume?, lowpass?, bpm?, beat0?}]}`. Reverbs, the footstep table
- * and tracks are names the game's data knows (a resource id, a file). A track with no `area` plays over the whole map;
+ * footsteps?, doors?: {<door type>: {open, shut}}, music?: [{track, room?, area?, fade?, volume?, lowpass?, bpm?, beat0?}]}`.
+ * `doors` names the sounds the map's doors of each type (`sliding`, `plain`) make as they start to open and to shut.
+ * Reverbs, the footstep table, sounds and tracks are names the game's data knows (a resource id, a file). A track with no `area` plays over the whole map;
  * one with an `area` rises over `fade` world units as the listener comes up to it. A track's `room` is where its
  * speakers are: from anywhere else it is heard through the doors between.
  */
 export function readMapAudio(record, where = 'audio') {
-    if (!plain(record)) fail(where, 'a map\'s audio is {reverb?, rooms?, floor?, floors?, footsteps?, music?}');
-    only(record, ['reverb', 'rooms', 'floor', 'floors', 'footsteps', 'music'], where);
+    if (!plain(record)) fail(where, 'a map\'s audio is {reverb?, rooms?, floor?, floors?, footsteps?, doors?, music?}');
+    only(record, ['reverb', 'rooms', 'floor', 'floors', 'footsteps', 'doors', 'music'], where);
     const text = (v, w) => { if (v !== undefined && (typeof v !== 'string' || !v)) fail(w, 'is a name'); return v ?? null; };
     const rooms = record.rooms ?? {};
     if (!plain(rooms)) fail(where, 'rooms is {<room>: {reverb?, floor?}}');
@@ -177,6 +178,9 @@ export function readMapAudio(record, where = 'audio') {
     const floors = record.floors ?? [];
     if (!Array.isArray(floors)) fail(where, 'floors is [{x, y, w, h, floor}]');
     floors.forEach((f, i) => { if (!AREA(f) || typeof f.floor !== 'string') fail(`${where}.floors[${i}]`, 'is {x, y, w, h, floor}'); only(f, ['x', 'y', 'w', 'h', 'floor'], `${where}.floors[${i}]`); });
+    const doors = record.doors ?? {};
+    if (!plain(doors)) fail(where, 'doors is {<door type>: {open, shut}}');
+    for (const [type, d] of Object.entries(doors)) { if (!plain(d) || !['open', 'shut'].every(k => typeof d[k] === 'string' && d[k])) fail(`${where}.doors.${type}`, 'is {open, shut}, each a sound'); only(d, ['open', 'shut'], `${where}.doors.${type}`); }
     const music = record.music ?? [];
     if (!Array.isArray(music)) fail(where, 'music is a list of tracks');
     const tracks = music.map((m, i) => {
@@ -189,5 +193,5 @@ export function readMapAudio(record, where = 'audio') {
         return Object.freeze(out);
     });
     return Object.freeze({ reverb: text(record.reverb, `${where}.reverb`), rooms: Object.freeze(structuredClone(rooms)), floor: text(record.floor, `${where}.floor`),
-        floors: Object.freeze(floors.map(f => Object.freeze({ ...f }))), footsteps: text(record.footsteps, `${where}.footsteps`), music: Object.freeze(tracks) });
+        floors: Object.freeze(floors.map(f => Object.freeze({ ...f }))), footsteps: text(record.footsteps, `${where}.footsteps`), doors: Object.freeze(structuredClone(doors)), music: Object.freeze(tracks) });
 }
