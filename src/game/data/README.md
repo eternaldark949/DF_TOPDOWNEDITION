@@ -52,6 +52,7 @@ are the source; edit them, not the classic data.
   one: pearl and blush, mist, a bloom of translucent petals, drifting petals and sparkle, pearl walls. The apartment's bar cart is placed
   (`examples:bar_cart`, the engine's example library, until the game's furniture catalog exists). What moves (the
   hill's clouds and flowers, the road under the van, glows) is not floor art and is still to be built.
+- Moon City's walls take its lamps' light at night (`night.wall_light` 0.6, as the apartment's): the stress test for lamps on walls, with its 224 lights.
 - Moon City's light show (`moon_city_nightclub`'s lights `club_*`, written by `club_show.py`, kept with the project's tools):
   classic's club lights as animated map lights on the music's beat. The dance floor's 110 tiles (`club_tile_<i>_<j>`) are
   `show` lights round the floor's middle, a new pattern every 8 beats (ripple, wave, checker, pinwheel) in classic's
