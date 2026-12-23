@@ -40406,7 +40406,7 @@ async function bootPreview({ libraries, hud }) {
     const guidance = mapGuidance({ engine, maps, traveller: () => ({ body: person.entity }) });
     // Hostiles near her, by the spatial grid: within `reach` px, alive and not on her side (her augments' radar and aim assist).
     const hostilesNear = (at, reach) => physics.queryEntitiesInBounds({ bounds: { left: at[0] - reach, top: at[1] - reach, right: at[0] + reach, bottom: at[1] + reach }, include_groups: 2, bounds_type: 'collision', sort_by: 'none' })
-        .filter(e => e !== person.entity && e.get('health') > 0 && !e.get('dead') && e.get('team') !== undefined && e.get('team') !== (person.entity.get('team') ?? 'player') && Math.hypot(e.position[0] - at[0], e.position[1] - at[1]) <= reach);
+        .map(hit => hit.entity).filter(e => e && e !== person.entity && e.get('health') > 0 && !e.get('dead') && e.get('team') !== undefined && e.get('team') !== (person.entity.get('team') ?? 'player') && Math.hypot(e.position[0] - at[0], e.position[1] - at[1]) <= reach);
     // the radar's dots (Echo Pulse): looked for a few times a second, not every frame
     let radarAt = -1, radarDots = null;
     const radar = () => {
@@ -40432,6 +40432,7 @@ async function bootPreview({ libraries, hud }) {
         }
         return best === null ? angle : angle + Math.max(-most, Math.min(most, best));
     };
+    globalThis.previewAssist = { aim: aimAssist, radar };   // (for the preview's tests)
     globalThis.previewPlayer = player;   // (for the preview's tests and the console)
     globalThis.previewWeather = engine.weather;   // (for the preview's tests and the console: its cover, setCover)
     ui.provide('place', () => place).provide('clock', () => engine.time.text()).provide('weather', () => titled(engine.weather.state));
