@@ -1690,8 +1690,13 @@ test('speech bubbles: her emote from the dance picker is answered, drawn in the 
         const url = pathToFileURL(join(root, 'DFAB Preview.html')).href + '?nomenu&crew=max#moon_city_nightclub';
         await page.goto(url); await page.waitForFunction(() => globalThis.previewSpeech && globalThis.preview?.running && preview.active_level?.level_id === 'moon_city_nightclub', null, { timeout: 60000 });
         await page.waitForFunction(() => previewCrew.members().some(m => m.id === 'max' && m.entity));
-        await page.locator('[data-ui-item="touch_dance"]').tap(); await page.locator('.emote-smile').tap();
-        await page.waitForFunction(() => { const b = previewSpeech.talk.bubbles(); return b.some(x => x.emote === 'smile') && b.some(x => x.name === 'Max' && x.scale === 1); }, null, { timeout: 15000 });
+        // (both bubbles up at once is a moment: a slow runner can miss it, so she smiles again)
+        for (let tries = 3; ; ) {
+            if (!await page.locator('.emote-smile').isVisible()) await page.locator('[data-ui-item="touch_dance"]').tap();
+            await page.locator('.emote-smile').tap();
+            try { await page.waitForFunction(() => { const b = previewSpeech.talk.bubbles(); return b.some(x => x.emote === 'smile') && b.some(x => x.name === 'Max' && x.scale === 1); }, null, { timeout: 10000 }); break; }
+            catch (error) { if (!--tries) throw error; }
+        }
         await page.waitForSelector('#bubbles.bb-light .bb-named');
         const apart = await page.evaluate(() => { const [a, b] = ['.bb-her .bb-body', '.bb-named .bb-body'].map(s => document.querySelector(s)?.getBoundingClientRect()); return !a || a.bottom <= b.top || b.bottom <= a.top || a.right <= b.left || b.right <= a.left; });
         assert.ok(apart, 'the answer does not lie over her face');
