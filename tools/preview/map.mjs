@@ -4,10 +4,14 @@ import { PALETTE, line, paintChart, paintRoute } from './map-art.mjs';
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-// The minimap is round, so what is on it is what lies within its circle; the full map is a rectangle.
-const inside = ([x, y], w, h, pad = 0, round = false) => round
-    ? Math.hypot(x - w / 2, y - h / 2) <= Math.min(w, h) / 2 - pad
-    : x >= pad && y >= pad && x <= w - pad && y <= h - pad;
+// The minimap is a rounded square (its `mini-map` style in screens.json, whose corners are this much of its width), so
+// what is on it is what lies within that shape; the full map is a rectangle.
+const MINI_CORNER = .34;
+const inside = ([x, y], w, h, pad = 0, mini = false) => {
+    if (!mini) return x >= pad && y >= pad && x <= w - pad && y <= h - pad;
+    const r = Math.min(w, h) * MINI_CORNER, dx = Math.abs(x - w / 2) - w / 2 + r, dy = Math.abs(y - h / 2) - h / 2 + r;
+    return Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0) <= r - pad;
+};
 // The minimap is 69% of the width it had, and it keeps the scale it had: the world it shows shrinks with it, nearer
 // round her, so roads, walls and markers read at the same size instead of shrinking.
 const MINI_SPAN = { city: 5500 * .69, interior: 900 * .69 };   // (world units across the minimap)
@@ -121,8 +125,14 @@ function markHit(mark, at, point) {
 
 // Where an off-map target is pointed to: on the minimap's rim, in its direction.
 function edgePoint([x, y], w, h, pad) {
-    const dx = x - w / 2, dy = y - h / 2, factor = (Math.min(w, h) / 2 - pad) / Math.hypot(dx, dy);
-    return [w / 2 + dx * factor, h / 2 + dy * factor];
+    const dx = x - w / 2, dy = y - h / 2, far = Math.hypot(dx, dy), ux = Math.abs(dx) / far, uy = Math.abs(dy) / far;
+    const half = Math.min(w, h) / 2, corner = half * 2 * MINI_CORNER, core = half - corner;
+    let reach = (half - pad) / Math.max(ux, uy);   // (to the straight side it faces)
+    if (reach * Math.min(ux, uy) > core) {   // (past that side's end: to the corner's arc)
+        const along = core * (ux + uy);
+        reach = along + Math.sqrt(along * along - 2 * core * core + (corner - pad) ** 2);
+    }
+    return [w / 2 + dx / far * reach, h / 2 + dy / far * reach];
 }
 
 // `radar()`: the hostiles the mini map shows (an augment's `radar`, classic's Echo Pulse), as world points, or none.
