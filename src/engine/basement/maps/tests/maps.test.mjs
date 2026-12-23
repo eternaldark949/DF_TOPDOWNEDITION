@@ -443,7 +443,11 @@ test('a map\'s markers draw its triggers of a role on the floor, fitted to each,
     const [exit, lift, zone] = built('exterior');
     const [base, rest, active] = exit.components[0].layers, steps = rest.steps;
     assert.ok(base.steps[0].emits && base.shown_when === undefined, 'a steady fill lights the light grid');
-    assert.equal(rest.shown_when, '!occupied'); assert.equal(active.shown_when, 'occupied', 'someone on it swaps the mat for its deeper one');
+    assert.equal(rest.shown_when, '!marker_full'); assert.equal(active.shown_when, 'marker_lit', 'someone on it fades the mat to its deeper one');
+    assert.ok(rest.steps.every(s => s.alpha === '$marker_rest') && active.steps.every(s => s.alpha === '$marker_active'));
+    for (const kind of ['interior', 'exterior']) assert.deepEqual(built(kind)[0].data.marker_fade, { enter: MARKER.fade_in, leave: MARKER.fade_out }, `${kind} mats fade by default`);
+    const instant = markerComponent({ fade_in: 0, fade_out: 0 }, 60, 40).layers;
+    assert.equal(instant[1].shown_when, '!occupied'); assert.equal(instant[2].shown_when, 'occupied', 'no fade swaps the mats at once');
     assert.deepEqual(rest.pulse, { period: MARKER.pulse_period, low: MARKER.pulse_low }); assert.equal(active.steps[11].stroke.startsWith('rgba(154, 107, 255'), true, 'the active mat is the deeper purple');
     assert.equal(exit.data.look.layer, MARKER.layer); assert.equal(lift.components, undefined, 'a quiet exit is marked by its map\'s own art'); assert.equal(zone.components, undefined, 'a role without a marker shows nothing');
     assert.deepEqual(steps.map(s => s.shape), [...Array(10).fill('rectangle'), 'rectangle', 'rectangle', 'line', 'line', 'line', 'line', 'rectangle', 'text'], 'ten glow rings, fill, border, four corners, the label\'s plate and the label');

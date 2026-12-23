@@ -1008,8 +1008,9 @@ and Neural Systems, the interior exit's `data.arrive` puts the walker 20 units p
 facing the street. This avoids the automatic side choice when the canopy separates the pad from
 the building wall.
 
-City entrance pads fade to deep violet over 0.25 seconds and back to lavender over 0.4 seconds.
-The travel prompt responds immediately. Other maps retain their instant colour changes.
+Every map's entrance pads, indoors and out, fade to deep violet over 0.25 seconds and back to lavender
+over 0.4 seconds. The times are the marker's defaults (`MARKER` in the engine's `maps/markers.mjs`), so a map
+does not set its own. The travel prompt responds immediately.
 
 ### Street and indoor stations
 

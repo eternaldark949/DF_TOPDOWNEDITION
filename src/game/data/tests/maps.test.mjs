@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { physicsSystem } from '../../../engine/basement/physics/index.mjs';
 import { agentSystem } from '../../../engine/basement/agents/index.mjs';
-import { mapInstance, streetNetwork } from '../../../engine/basement/maps/index.mjs';
+import { MARKER, mapInstance, streetNetwork } from '../../../engine/basement/maps/index.mjs';
 import { mapView } from '../../../engine/basement/views/index.mjs';
 import { lightAt, renderSystem, cameraSystem, recordingRenderer } from '../../../engine/basement/rendering/index.mjs';
 import { createEngineRegistry, mapDefinition, doorKindsOf, validateMap } from '../../../engine/directory/index.mjs';
@@ -218,6 +218,25 @@ test('city entrance pads clear their landmarks and line up with the ride stops',
                 position: [x, y + dy] }).length, 0, id + ' has a walkable path from the cab');
         }
     }
+});
+
+test('every map\'s entrance pads fade alike, indoors and out: the times are the marker\'s own, set by no map', () => {
+    assert.ok(MARKER.fade_in > 0 && MARKER.fade_out > 0);
+    let pads = 0;
+    for (const { library_id: id, resources: { map: def } } of maps) {
+        for (const [role, marker] of Object.entries(def.markers ?? {})) for (const key of ['fade_in', 'fade_out'])
+            assert.ok(!Object.hasOwn(marker, key), `${id}'s ${role} marker leaves ${key} to the shared one`);
+        const exits = (def.triggers ?? []).filter(t => t.role === 'transition');
+        if (exits.length) assert.ok(def.markers?.transition, `${id} draws its exits`);
+        const map = build(world(), `${id}:map`), drawn = map.packets().filter(packet => packet.data.role === 'transition' && !packet.data.quiet);
+        assert.equal(drawn.length, exits.filter(t => !t.data?.quiet).length, id);
+        for (const { data } of drawn) {
+            assert.deepEqual(data.marker_fade, { enter: MARKER.fade_in, leave: MARKER.fade_out }, `${id}'s pad fades`);
+            assert.deepEqual(data.look.values, { marker_rest: 1, marker_active: 0 }, `${id}'s pad starts at rest`); pads++;
+        }
+        map.destroy();
+    }
+    assert.equal(pads, 24, 'the city\'s seven and the seventeen of the other maps');
 });
 
 test('station cabinets have clear footprints and leave the street clear', () => {
