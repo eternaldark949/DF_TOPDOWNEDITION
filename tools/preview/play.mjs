@@ -415,9 +415,9 @@ export async function bootPreview({ libraries, hud }) {
         attach(context) {
             context.defer(engine.damage.on('hit', feedback.hit));
             context.defer(hazards.on('burst', ({ hazard }) => feedback.burst(hazard.at)));
-            context.defer(physics.on('projectileHit', ({ projectile, target_body, world_point, sensor_only }) => {
-                const target = physics.elements.getEntityForBody(target_body);
-                if (!sensor_only && projectile?.get?.('damage') > 0 && !Number.isFinite(target?.get('health'))) feedback.surface(world_point);
+            // (every round that lands near her shakes as classic's did: by who fired it, or its own landing shake)
+            context.defer(physics.on('projectileHit', ({ projectile, world_point, sensor_only }) => {
+                if (!sensor_only && projectile?.get?.('damage') > 0) feedback.landing(world_point, { team: projectile.get('team') === (person.entity.get('team') ?? 'player') ? 'player' : 'hostile', shake: projectile.get('landing_shake') ?? null });
             }));
         },
         afterPhysics(_context, seconds) { feedback.updateState(seconds / engine.time_scale); },
