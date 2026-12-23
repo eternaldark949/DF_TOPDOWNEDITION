@@ -5306,6 +5306,48 @@
      ]
     },
     {
+     "id": "lists_button",
+     "type": "button",
+     "class": "hud-lists",
+     "text": "",
+     "focusable": false,
+     "active": "{lists.open}",
+     "position": {
+      "anchor": "top_right",
+      "offset": [
+       -20,
+       184
+      ]
+     },
+     "on_click": {
+      "event": "lists_toggle"
+     }
+    },
+    {
+     "id": "radio_button",
+     "type": "button",
+     "class": "hud-radio",
+     "text": "",
+     "focusable": false,
+     "active": "{radio.open}",
+     "position": {
+      "anchor": "top_right",
+      "offset": [
+       -68,
+       184
+      ]
+     },
+     "on_click": {
+      "event": "radio_toggle"
+     }
+    },
+    {
+     "use": "radio:player"
+    },
+    {
+     "use": "lists:overlay"
+    },
+    {
      "id": "wave",
      "type": "panel",
      "class": "wave-hud",

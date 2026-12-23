@@ -258,6 +258,16 @@ export function missions({ engine, forces, wallet, guidance = null, her, driving
         return { has: true, where: `Part ${part.part} · Chapter 1 · Mission 1`, part: part.name, chapter: chapter.name, name: m.name, desc: m.desc,
             location: m.location, location_desc: m.location_desc, target: m.target, time: `Est. ${m.time}`, side: sides };
     }
+    /** The job on as what is left to do, the current step first: `[{text, source, label}]` (`source` for `pin()`, `label` its pin's), or none. */
+    function steps() {
+        const out = [];
+        if (job) {
+            const R = C.get(job.contract), order = ['travel', 'fight', ...(R.crate ? ['crate'] : [])];
+            for (const phase of order.slice(order.indexOf(job.phase))) out.push({ text: fill(R.steps[phase], { ...job, left: left() }), source: 'contract', label: job.title });
+        }
+        for (const o of others()) out.push({ text: o.step, source: o.source, label: o.place });
+        return out;
+    }
     function show() {
         if (!ui) return;
         const p = pending, j = p?.job;
@@ -307,7 +317,9 @@ export function missions({ engine, forces, wallet, guidance = null, her, driving
     return {
         offer, open, take, decline, drop, pin,
         get job() { return job; }, get pending() { return pending; }, get contracts() { return [...C.keys()]; },
-        count: name => count(name),
+        count: name => count(name), steps,
+        /** Whether contract `id`'s giver has it to hand out yet. */
+        unlocked: id => !locked(C.get(id)),
         /** The job on as the mission banner names it, and the map it is on: `{banner, map}`, or null. */
         current: () => job && { banner: bannerOf(job), map: C.get(job.contract).map },
         state: () => ({ job: keep(job) }),

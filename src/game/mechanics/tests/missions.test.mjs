@@ -63,6 +63,7 @@ test('a bounty: its card, its pin, the mark coming in near the spot, the pay on 
     assert.ok(jobs.take());
     assert.equal(guidance.pin.label, job.title);
     assert.deepEqual(jobs.current(), { banner: `Hunt: ${job.name}`, map: 'sdc' }, 'the mission banner names the job as classic did');
+    assert.deepEqual(jobs.steps(), [`Find ${job.name} near ${job.address}`, `Take ${job.name} down`].map(text => ({ text, source: 'contract', label: job.title })), 'what is left to do, for the lists');
     step();
     assert.equal(spawned.length, 0, 'not while she is far off');
     her.position = [job.at[0] + 900, job.at[1]]; step();
@@ -83,6 +84,7 @@ test('a bounty: its card, its pin, the mark coming in near the spot, the pay on 
 
 test('salvage stays shut until five bounties; then Anavia lets her know and her job ends at the crate', () => {
     const { jobs, her, wallet, scrap, said, step, forces, spawned, made, drive } = setUp();
+    assert.deepEqual([jobs.unlocked('jobs:bounty'), jobs.unlocked('jobs:salvage')], [true, false]); assert.deepEqual(jobs.steps(), []);
     const shut = jobs.offer('jobs:salvage');
     assert.equal(shut.job, null); assert.match(shut.line, /Come back later/);
     jobs.decline();
@@ -100,6 +102,7 @@ test('salvage stays shut until five bounties; then Anavia lets her know and her 
     const guards = spawned.slice(5);
     assert.equal(guards.length, job.targets.length);
     for (const g of guards.slice(1)) forces.kill(g);
+    assert.deepEqual(jobs.steps().map(s => s.text), ['Clear the hostiles · 1 left', 'Collect the scrap crate']);
     assert.equal(jobs.job.phase, 'fight');
     forces.kill(guards[0]);
     assert.equal(jobs.job.phase, 'crate');
