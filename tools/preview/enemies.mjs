@@ -7,7 +7,7 @@ import { carrier } from '../../src/engine/penthouse/index.mjs';
 import { makePerson } from '../../src/game/mechanics/person.mjs';
 import { enemyForces } from '../../src/game/mechanics/enemies.mjs';
 import { enemyDress } from '../../src/game/mechanics/enemy-wear.mjs';
-import { barrelHeat, showHeat } from '../../src/game/mechanics/barrel-heat.mjs';
+import { barrelHeat, barrelSpin, showHeat } from '../../src/game/mechanics/barrel-heat.mjs';
 import { handlingOf } from './weapons.mjs';
 
 const KIT = 'weapons:carry';
@@ -39,9 +39,17 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
         const line = engine.createEntity({ template: 'engine:decoration', position: at, look: { layer: 4 } });
         let dead = false, drawn = false, dropped = [], faded = 0, laid = 0;
         // a gun with `barrel_heat` glows molten as it fires (classic's Gatling Gunner), and cools after, on the floor too
-        const barrels = data.barrel_heat ? barrelHeat(data.barrel_heat) : null;
+        // and with `barrel_spin` its barrels spin, winding up as it lines up a shot (its telegraph) and running down after
+        const barrels = data.barrel_heat ? barrelHeat(data.barrel_heat) : null, spin = data.barrel_spin ? barrelSpin(data.barrel_spin) : null;
         let sinceShot = Infinity;
-        const cool = seconds => { if (!barrels) return; sinceShot += seconds; barrels.update(seconds, sinceShot < FIRING); showHeat((dead ? dropped : items).filter(e => !e.destroyed), barrels.heat); };
+        const cool = (seconds, enemy) => {
+            if (!barrels && !spin) return;
+            sinceShot += seconds;
+            const firing = !dead && sinceShot < FIRING, tell = !dead && enemy?.brain?.telegraph ? enemy.brain.telegraph.share ?? 0 : 0;
+            barrels?.update(seconds, firing);
+            spin?.update(seconds, firing ? 1 : tell * tell * (3 - 2 * tell));
+            showHeat((dead ? dropped : items).filter(e => !e.destroyed), barrels?.heat ?? 0, spin?.turn ?? 0);
+        };
         // a fallen body's guns on the floor beside it, in its own frame (a gun still coming out of the hand, its
         // attachment yet to let go, is laid down on a later frame: a body still held may not be moved)
         const layDown = () => {
@@ -65,6 +73,8 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
             fired: () => { sinceShot = 0; hands.fired(); },
             /** How hot its gun's barrels are (0 to 1), or null for a gun without `barrel_heat`. */
             get heat() { return barrels ? barrels.heat : null; },
+            /** How fast its gun's barrels spin (radians a second), or null for a gun without `barrel_spin`. */
+            get spin() { return spin ? spin.speed : null; },
             /** Its guns: in hand, or on the floor beside it once it has fallen. */
             get guns() { return (dead ? dropped : items).filter(e => !e.destroyed); },
             // falling (classic's corpses): it turns to face where the killing hit came from, its gun drops beside its right
@@ -80,7 +90,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
                 person.perform('die_back', { fade: .06 });
             },
             updateState(seconds, enemy) {
-                cool(seconds);
+                cool(seconds, enemy);
                 if (dead) {
                     person.updateState();
                     if ((enemy?.dead_for ?? 0) < SETTLE || laid < dropped.length) layDown();   // (the gun stays beside the body while the hit slides it, and lands once let go)

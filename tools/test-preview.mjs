@@ -539,13 +539,16 @@ test('her gatling glows molten as it fires, overheats when full and never fires 
     for (let i = 0; i < 90; i++) step();
     assert.deepEqual(weapons.heat, { heat: 0, overheated: false });
     const barrel = () => weapons.hands.items[0].get('look').values;
-    assert.equal(barrel().heat_2, 0, 'cold, no glow');
+    assert.equal(barrel().heat_5_2, 0, 'cold, no glow'); assert.equal(weapons.spin, 0, 'still');
     input.fire = true;
     let frames = 0; while (!weapons.heat.overheated && frames < 600) { step(); frames++; }
     assert.ok(weapons.heat.overheated, 'held down, it overheats');
     const burst = shots;
     assert.ok(burst > 20, `a long burst first (${burst} shots in ${(frames / 60).toFixed(1)} s)`);
-    assert.ok(barrel().heat_2 > .8 && barrel().heat_glow > .2, `white-hot as it locks (${JSON.stringify(barrel())})`);
+    assert.ok(barrel().heat_5_2 > .8 && barrel().heat_glow > .2, `white-hot as it locks (${JSON.stringify(barrel())})`);
+    assert.ok(weapons.spin > 15, `its barrels spun up while it fired (${weapons.spin})`);
+    const turned = barrel().barrel_y_0; step(); step();
+    assert.ok(weapons.spin < 19.2, 'locked, they run down'); assert.notEqual(barrel().barrel_y_0, turned, 'and still turn as they slow');
     for (let i = 0; i < 120; i++) step();
     assert.equal(shots, burst, 'never fires while overheated, the trigger still held');
     assert.ok(weapons.heat.heat < 1 && weapons.heat.overheated, 'cooling, still locked');
@@ -1108,9 +1111,10 @@ test("the Gatling Gunner's barrels glow molten as it fires, as classic's did, an
         await page.waitForFunction(() => (previewEnemies.forces.list().find(e => e.id === 'enemies:gatling_gunner')?.body.heat ?? 0) > .4, null, { timeout: 30000 });
         const glow = await page.evaluate(() => {
             const foe = previewEnemies.forces.list().find(e => e.id === 'enemies:gatling_gunner');
-            return { heat: foe.body.heat, values: foe.body.guns.map(g => g.get('look').values) };
+            return { heat: foe.body.heat, spin: foe.body.spin, values: foe.body.guns.map(g => g.get('look').values) };
         });
-        assert.ok(glow.values.length > 0 && glow.values.every(v => v.heat_glow > 0 && v.heat_0 + v.heat_1 + v.heat_2 > 0), `its barrels drawn molten (${JSON.stringify(glow)})`);
+        assert.ok(glow.values.length > 0 && glow.values.every(v => v.heat_glow > 0 && Object.keys(v).some(k => /^heat_\d_\d$/.test(k) && v[k] > 0)), `its barrels drawn molten (${JSON.stringify(glow)})`);
+        assert.ok(glow.spin > 10, `its barrels spin as it fires (${glow.spin} rad/s)`);
         await page.evaluate(() => previewEnemies.forces.clear());
         // hers: equipped from the inventory, the meter shows in hand
         await page.evaluate(() => { previewPlayer.toggleEquipment('items:gatling'); });
