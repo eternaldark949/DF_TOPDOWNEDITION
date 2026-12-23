@@ -80,6 +80,7 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
     let fists = null, takes = null, onFired = null, quick = null;   // (quick: the game's quick draw, once armed it holds the gun)   // the game's knuckles and executions, once the preview has its enemies (fight)
 
     let toggle = false;
+    let away = false;   // she put it away herself (not the wheel or a swap): it stays so until she draws it, on the next map too
     const aimDirection = () => steer(released ?? controls.direction('aim'));
     const melee = () => held?.get('effect') === 'slash' || held?.get('effect') === 'strike';
     const bladeClip = () => held?.get('swing_trail') ? held.get('attack_clip', 'slash') : null;
@@ -88,17 +89,19 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
     function equip(id) {
         attack = null;
         activeTrace = null;
+        if (id === 'none' || selection !== 'none') away = false;   // (swapped in her hands, not brought onto a map)
         for (const item of hands.unequip()) item.destroy();
         if (rig.getClock(GUARD)) rig.stop(GUARD);
         held = null;
         if (id !== 'none') {
             const data = registry.getTemplate('weapons:' + id).data;
             // a new weapon starts where it is carried (a pair, one in each hand, where its place has two), and is drawn from there
+            // (one she had put away comes onto the next map put away)
             const items = places[data.holster].hands.map(() => engine.createEntity({ template: 'weapons:' + id }));
             held = items[0]; heldItems = items;
             if (data.overheat && !heats.has(id)) heats.set(id, overheat(data.overheat));
             if (data.barrel_spin && !spins.has(id)) spins.set(id, barrelSpin(data.barrel_spin));
-            hands.equip(items, handlingOf(data)).draw();
+            hands.equip(items, handlingOf(data)); if (!away) hands.draw();
         } else heldItems = [];
         selection = id;
         showGun();
@@ -253,7 +256,7 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
         quickDrawWith(make) {
             quick = make({ draw: angle => { physics.updateBody(walker, { rotation: angle }); hands.draw(); },
                 fire: angle => { if (held && !melee()) { fire(angle); cooldown = held.get('fire_interval', .25) * rate(); } },
-                holster: () => hands.stow(), wait: () => cooldown });
+                holster: () => { hands.stow(); away = true; }, wait: () => cooldown });
             return quick;
         },
         /** Her gun's heat when it overheats (the gatling): `{heat, overheated}` (0 to 1), or null for any other weapon. */
@@ -270,6 +273,8 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
         whenFired(fn) { onFired = fn; },
         /** Puts the weapon away, or draws it, at the next step (the holster key's press, for touch's tap). */
         toggleHolster() { toggle = true; },
+        /** She put her weapon away herself: her hands are free for her emotes (emote-wheel.mjs). */
+        get away() { return away && !!held && !hands.inHand; },
         /** The colour of what she holds (a finisher's glitter), or null. */
         get color() { return held?.get('color') ?? null; },
         /** A blade in hand (an execution's reach and its draw-cut). */
@@ -294,7 +299,7 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
                 if (stage !== 'holstered' && stage !== 'empty') hands.stow();
                 else equip(wanted);
             }
-            if (held && wanted === selection && (controls.justActivated('holster') || toggle)) stage === 'drawn' || stage === 'drawing' || stage === 'reaching' ? hands.stow() : hands.draw();
+            if (held && wanted === selection && (controls.justActivated('holster') || toggle)) { away = stage === 'drawn' || stage === 'drawing' || stage === 'reaching'; away ? hands.stow() : hands.draw(); }
             toggle = false;
             requested ||= controls.justActivated('preview_fire');
             const aiming = aimDirection().some(Boolean);
@@ -306,7 +311,7 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
                 requested = false; released = null; hands.aim(false);
                 return;
             }
-            if (held && wanted === selection && (aiming || attackHeld || requested) && (stage === 'holstered' || stage === 'releasing' || stage === 'stowing')) hands.draw();
+            if (held && wanted === selection && (aiming || attackHeld || requested) && (stage === 'holstered' || stage === 'releasing' || stage === 'stowing')) { away = false; hands.draw(); }
             hands.aim(aiming);
             if (!held) {
                 if (requested && attack) queuedPunch = true;

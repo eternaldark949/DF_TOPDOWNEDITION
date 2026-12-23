@@ -34,6 +34,7 @@ export function rideService({ engine, drive, player, notify, guidance = null, ic
     const screen = 'phone.zib';
     let trip = null, chosen = null, revision = 0, shown = 0;
     let kerbs = null;
+    let landing = null;   // the drop-off she is still to be set down at
     const quotes = new Map();   // (each stop's drive from here, worked out once each time the app opens)
 
     const pin = () => guidance?.pin?.map === record.map ? guidance.pin : null;
@@ -207,18 +208,29 @@ export function rideService({ engine, drive, player, notify, guidance = null, ic
             if (!drive.car && !t.car.destroyed) t.car.destroy();
             // A user pin can be inside scenery. Leave the passenger at the roadside on normal arrival.
             if (full && !drive.car && (mode === 'skip' || t.stop.id !== 'map_pin')) {
-                const at = t.stop.at, body = player.entity;
-                const landing = physics.findClearPlacement({ body, from: at, to: at, query_unmounted: true });
-                if (landing) body.body.setPosition(landing.position, { placement_mode: 'clear' });
+                landing = t.stop.at; setDown();
             }
             notify((mode === 'blocked' ? 'Road blocked · refunded' : full ? t.stop.label : 'Left Zib') + ' · ' + paid + ' PP');
         } else notify(full ? t.stop.label : 'AutoDrive off');
         return true;
     }
+    /**
+     * Sets her down at the drop-off once she is out of her seat. On a step with physics commands still waiting (a crash,
+     * a knock) her getting out waits with them, and a body still seated may not be moved: it is tried again after each
+     * step until she is out.
+     */
+    function setDown() {
+        const body = player.entity;
+        if (!landing || physics.getAttachmentState(body)) return;
+        const place = physics.findClearPlacement({ body, from: landing, to: landing, query_unmounted: true });
+        landing = null;
+        if (place) body.body.setPosition(place.position, { placement_mode: 'clear' });
+    }
     drive.on('exited', () => finish('early'));
     engine.registerSystem('rides', {
-        levelLeaving() { finish('early'); },
+        levelLeaving() { finish('early'); landing = null; },
         afterPhysics(context, seconds) {
+            setDown();
             if (!trip) return;
             if (trip.automatic && trip.target !== pin()) { automatic(); return; }
             const state = trip.control.state();
