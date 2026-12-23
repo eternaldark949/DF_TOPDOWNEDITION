@@ -1276,7 +1276,8 @@ test('blood glows white in night vision: a pool on the street reads dark by nigh
             }, { shot, at });
         };
         await page.waitForTimeout(6500);   // (the rain fades out over the weather's 6 s)
-        const off = await read();
+        // (the street is alive: a car or its lights crossing the pool or the patch beside it spoils a look, so look again once it has gone by)
+        let off = await read(); for (let i = 0; i < 4 && !(off.red > off.street_red && off.bright < 120); i++) off = await read();
         await page.evaluate(() => previewSights.nv.toggle(true));
         const on = await read();
         const seen = await page.evaluate(() => { const twins = preview.basement.elements.getEntities().filter(e => e.get('components')?.[0]?.name === 'glow');
