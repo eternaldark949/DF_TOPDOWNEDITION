@@ -19,6 +19,9 @@ import { previewTakedowns } from './takedowns.mjs';
 import { previewFinisher } from './finisher.mjs';
 import { previewSights } from './sights.mjs';
 import { combatMarks } from '../../src/game/mechanics/marks.mjs';
+import { impactBursts } from '../../src/game/mechanics/impact-bursts.mjs';
+import { roundPush } from '../../src/game/mechanics/round-push.mjs';
+import { downed } from '../../src/game/mechanics/downed.mjs';
 import { gunfire as makeGunfire } from '../../src/game/mechanics/gunfire.mjs';
 import { stealth as makeStealth } from '../../src/game/mechanics/stealth.mjs';
 import { noise as makeNoise } from '../../src/game/mechanics/noise.mjs';
@@ -403,6 +406,8 @@ export async function bootPreview({ libraries, hud }) {
     person.entity.set('team', 'player'); person.entity.set('blood', 'wine');   // (Stella's own: deep wine)
     let sights = null;   // (made below: night vision makes the blood glow)
     combatMarks({ engine, bleeder: () => person.entity, glow: () => sights?.nv.intensity ?? 0 });   // (hurt, she and every humanoid in view leave a trail of their blood)
+    globalThis.previewBursts = impactBursts({ engine });   // (classic's burst in the round's colour wherever a round lands)
+    roundPush({ engine });   // (classic's rounds shove the cars and loose things they hit)
     // Boss hazards (hazards.mjs): J lays the next one round her, to try them; their smoke hides her from the enemies.
     engine.registerSystem('door_strikes', doorStrikes({ physics, audio: engine.audio, noise: sound, profile: registry.getResource('combat:door_strike') }));
     const hazards = hazardField({ engine });
@@ -552,8 +557,21 @@ export async function bootPreview({ libraries, hud }) {
     story.on('gauntlet_menu', () => ui.open('gauntlet'));
     story.on('boss_replay', ({ data }) => { if (data?.encounter) startEncounter(data.encounter); });
     ui.on('gauntlet_start', ({ data }) => { if (!encounters.includes(data?.id)) return; ui.close('gauntlet'); startEncounter(data.id); });
-    let bringOnEntry = 0, downFor = null;
-    engine.damage.on('death', ({ target }) => { if (target === person.entity) { waves.end(); downFor = 0; loot.notify('DOWN'); } });
+    let bringOnEntry = 0;
+    // Her death (downed.mjs, classic's respawnPlayer): she falls, the screen goes to OFFLINE, she wakes at Dr. Yin's
+    // clinic with her health, stims and drinks' effects set back, and the screen lifts warm amber with ONLINE.
+    const fallen = downed({ engine, entity: person.entity,
+        fall: () => { waves.end(); weapons.hands.stow?.(); person.perform('die_back', { fade: .06 }); },
+        travel: async (map, at) => {
+            foes.forces.clear();
+            if (engine.active_level?.level_id !== map) await go(map);
+            if (at) { engine.basement.physics.updateBody(person.entity, { position: at, linear_velocity: [0, 0] }); camera.setView({ position: at }); }
+        },
+        wake: () => {
+            engine.damage.revive(person.entity); person.stopPerforming({ fade: 0 }); moves.refill();
+            for (const { id, left } of player.status.active('player')) if (Number.isFinite(left)) player.status.clear('player', id);
+        } });
+    globalThis.previewDowned = fallen;   // (for the preview's tests and the console)
     ui.on('set', ({ path, value }) => {
         if (path === 'options.time_speed') engine.time.setSpeed(value);
         if (path === 'options.sound') engine.audio.setLevel('master', value ? 1 : 0);
@@ -677,10 +695,10 @@ export async function bootPreview({ libraries, hud }) {
         dock.caption = split < 0 ? label : label.slice(0, split) + '\n' + label.slice(split + 1).replace(/^· /, '');
     }
     ui.on('use_station', () => {
-        if (!engine.paused && !busy && !drive.driving && !story.holdsControls && downFor === null && !travel.exit?.available) cabinets.use(cabinets.nearby());
+        if (!engine.paused && !busy && !drive.driving && !story.holdsControls && !fallen.active && !travel.exit?.available) cabinets.use(cabinets.nearby());
     });
     function updateAction() {
-        if (busy || story.holdsControls || downFor !== null) return showAction();
+        if (busy || story.holdsControls || fallen.active) return showAction();
         if (drive.driving) return showAction('alight', 'Exit vehicle');
         // classic's Execute prompt: an unaware back in reach comes before anything else to use
         const take = weapons.executable();
@@ -724,12 +742,12 @@ export async function bootPreview({ libraries, hud }) {
                 if (controls.justActivated('zoom_out')) setZoom(zoom - 1);
                 return;
             }
-            const [x, y] = downFor === null ? controls.direction('move') : [0, 0];
+            const [x, y] = !fallen.active ? controls.direction('move') : [0, 0];
             const [touchX, touchY] = controls.direction('touch_move');
             const onWheel = (x !== 0 || y !== 0) && x === touchX && y === touchY;
             // On her way to a car's door she walks there herself; the stick, a move or an aim stops the walk.
             if (drive.approaching) {
-                const asked = x || y || downFor !== null || weapons.attacking || weapons.aimDirection().some(Boolean) || ['sneak', 'flit', 'booster', 'dance'].some(a => controls.justActivated(a));
+                const asked = x || y || fallen.active || weapons.attacking || weapons.aimDirection().some(Boolean) || ['sneak', 'flit', 'booster', 'dance'].some(a => controls.justActivated(a));
                 if (!asked) {
                     moves.sprint(false); person.updateState();
                     if (controls.justActivated('zoom_in')) setZoom(zoom + 1);
@@ -738,7 +756,7 @@ export async function bootPreview({ libraries, hud }) {
                 }
                 drive.cancel();
             }
-            if (downFor === null) {
+            if (!fallen.active) {
                 if (controls.justActivated('sneak')) moves.sneak();
                 if (controls.justActivated('flit')) moves.flit(x || y ? Math.atan2(y, x) : person.entity.rotation);
                 if (controls.justActivated('booster')) moves.booster();
@@ -751,10 +769,10 @@ export async function bootPreview({ libraries, hud }) {
                 const list = dances.moves, at = list.findIndex(move => move.id === dances.of(person));
                 dances.start(person, list[(at + 1) % list.length].id);
             }
-            if (dances.of(person) && (x || y || aiming || weapons.attacking || downFor !== null)) dances.stop(person);
+            if (dances.of(person) && (x || y || aiming || weapons.attacking || fallen.active)) dances.stop(person);
             const motor = person.entity.motor;
             // a sprint while she is moving and neither aiming nor striking: Shift, or the move stick held at its rim
-            moves.sprint((x || y) && downFor === null && !aiming && !weapons.attacking && (controls.active('run') || (onWheel && sticks?.sprinting())));
+            moves.sprint((x || y) && !fallen.active && !aiming && !weapons.attacking && (controls.active('run') || (onWheel && sticks?.sprinting())));
             const fast = moves.sprinting ? 1 : onWheel ? TOUCH_PACE : 1;
             motor.setMovement([x, y], { speed: player.value('speed', WALK) * fast * moves.pace() * (weapons.attacking ? ATTACK_WALK : 1), face_movement: !aiming, turn_speed: person.turn_speed });
             if (aiming) motor.lookInDirection(aim, { turn_speed: 60 });
@@ -775,7 +793,6 @@ export async function bootPreview({ libraries, hud }) {
         afterPhysics(context, seconds) {
             updateAction();
             waves.update(seconds);
-            if (downFor !== null && (downFor += seconds) > 1.5) { downFor = null; foes.forces.clear(); engine.damage.revive(person.entity); }
             // The camera leads a moving car and draws back a little at speed; on foot it is hers again. A scene's camera is the scene's.
             if (story.holdsControls) { following = null; return; }
             const car = drive.car, view = drive.view();
@@ -842,7 +859,7 @@ export async function bootPreview({ libraries, hud }) {
     const start = decodeURIComponent(location.hash.slice(1)) || new URLSearchParams(location.search).get('map') || registry.getResource('player:start').map;   // (#sdc or ?map=sdc opens on that map; else where a new game wakes)
     await go(maps.some(m => m.id === start) ? start : maps[0].id);
     ui.open('hud');
-    sticks = mountPreviewSticks(ui, controls, weapons, { flit: angle => !drive.driving && downFor === null && moves.flit(angle) });
+    sticks = mountPreviewSticks(ui, controls, weapons, { flit: angle => !drive.driving && !fallen.active && moves.flit(angle) });
     if (!new URLSearchParams(location.search).has('nomenu')) ui.open('main');   // (?nomenu goes straight to walking)
     engine.start();
     return engine;
