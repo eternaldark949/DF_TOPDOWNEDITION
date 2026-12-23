@@ -279,9 +279,14 @@ are the source; edit them, not the classic data.
   numbers (`$torso`, `$pelvis`, the torso outline already shaped by the bust, the bust's `$bust_x`, `$bust_y`, `$bust_radius`, `$deltoid`, limb radii such as `$thigh` with `$thigh_belly`, and `$foot` to size shoes), so
   they fit any body. The preview walker is `engine:body_female` (its template's `body` asset).
 - `libraries/weapons.json`, the gatlings' molten barrels (`src/game/mechanics/barrel-heat.mjs`, classic's
-  gatling-gunner.js drawHeat): the `gatling_gunner` drawing ends in an orange glow, three strips over each of its six barrels
-  (classic's deep red, orange and white-hot gradients, added) and a white-hot tip, their alphas the look values `heat_0`,
-  `heat_1`, `heat_2`, `heat_glow` and `heat_tip` (0 in the templates: cold). The Gatling Gunner's gun has `barrel_heat`
+  gatling-gunner.js drawHeat and _drawBarrels): the `gatling_gunner` drawing's six barrels sit round a cylinder (radius 8)
+  at the look values `barrel_y_<n>` and its other `barrel_*` values (drawn back to front, the near ones lit brighter), so
+  they turn as classic's did; over them an orange glow, three strips over each barrel (classic's deep red, orange and
+  white-hot gradients with their glints, added) and a white-hot tip, their alphas `heat_<n>_<stage>`, `heat_glow`,
+  `heat_radius` and `heat_tip` (all from `gunValues(heat, turn)`; cold and unturned in `gatling_body`, the template all three gatlings extend). The Gatling Gunner's
+  gun and hers have `barrel_spin` `{speed 19.2, spin_up 43.2, spin_down 14.4}` (classic's `_barrelSpeed`: 0.32 rad a frame,
+  up 0.012 and down 0.004 a frame): the Gunner's wind up as it lines up a shot and spin while it fires, hers while the
+  trigger is held, both running down slowly after; the wardens' stay still (classic's personas did). The Gatling Gunner's gun has `barrel_heat`
   `{rise 1.11, cool 0.42}` a second (classic's 0.0185 and 0.007 a frame): it heats while it fires and cools after, in hand
   and on the floor once it falls (classic drew no heat on the dead: my call). Her own `gatling` (item `items:gatling`, in the
   catalog, her loadout and, by the player start's `grants`, every older save) is the same gun, faster (`fire_interval` 0.08,
