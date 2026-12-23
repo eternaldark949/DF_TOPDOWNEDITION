@@ -138,9 +138,10 @@ export class damageSystem {
     /** Brings a dead `target` back at `health` (default its max). */
     revive(target, health = target.get('max_health')) { target.set('dead', false); target.set('health', health); this.#grace.delete(target.entity_id); return target; }
 
-    #projectileHit({ projectile, target_body, world_point, incoming_direction, sensor_only }) {
+    #projectileHit({ projectile, target_body, world_point, incoming_direction, sensor_only, impact_scale = 1 }) {
         if (sensor_only || !projectile?.get) return;
-        const amount = projectile.get?.('damage'); if (!(amount > 0)) return;
+        // (a round that went through something on its way hits for what it kept: the physics' `impact_scale`)
+        const amount = projectile.get?.('damage') * (Number.isFinite(impact_scale) ? impact_scale : 1); if (!(amount > 0)) return;
         const target = this.#physics.elements.getEntityForBody(target_body); if (!target) return;
         const owner_id = projectile.motor?.config?.owner_id ?? null, from = owner_id !== null ? this.#physics.elements.fetchEntity(owner_id) : null;
         const direction = incoming_direction ? [-incoming_direction[0], -incoming_direction[1]] : null;

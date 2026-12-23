@@ -653,6 +653,7 @@
    "data": {
     "shake": 20,
     "landing_shake": 15,
+    "penetrating": {"count": 12, "door_loss": 0.5},
     "fire_interval": 1.166667,
     "damage": 100,
     "fire_on_release": true,
@@ -691,6 +692,7 @@
    "data": {
     "shake": 15,
     "landing_shake": 15,
+    "penetrating": {"count": 12, "door_loss": 0.5},
     "fire_interval": 0.833333,
     "damage": 65,
     "fire_on_release": true,

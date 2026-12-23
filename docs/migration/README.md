@@ -120,7 +120,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/world/rooms.js` | 1052 | maps | `partly` | basement/maps roomGraph | Rooms, links and occupancy are ported; windows, linens, lighting veil and drawing are not. |
 | `classic/world/maps.js` | 23 | maps | `partly` | Directory places.json + game-maps.mjs |  |
 | `classic/world/map-entities.js` | 75 | maps | `partly` | Directory props.json + maps/*.json + basement/maps | Now data-driven; remove when every map is native. |
-| `classic/directory/collision-system.js` | 343 | physics | `replaced` | basement/physics | Legacy collision routing. |
+| `classic/directory/collision-system.js` | 343 | physics | `replaced` | basement/physics | Legacy collision routing. Penetrating rounds: src/game/mechanics/penetration.mjs. |
 | `classic/entities/props-decor.js` | 2969 | entities | `partly` | Directory prop catalog + gameProp; art to render packets | StaticEntity/PropEntity classes and ~2,900 lines of prop art. |
 | `classic/entities/prop-sprites.js` | 305 | art | `art` | prop appearance producers |  |
 | `classic/entities/vehicles-minigames.js` | 1389 | vehicles | `partly` | gameVehicle + vehicleMotor; minigame rules to gameplay | Bumper cars, Ferris wheel. |

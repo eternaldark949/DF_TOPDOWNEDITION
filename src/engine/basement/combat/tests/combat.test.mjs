@@ -84,6 +84,17 @@ test('a projectile that carries damage deals it to what it hits, as its owner\'s
     assert.ok(target.get('dead')); assert.equal(deaths[0], shooter, 'killed by the shooter');
 });
 
+test('a round that went through something on its way hits for what it kept (its impact scale)', () => {
+    const { physics, damage } = world();
+    const shooter = body(physics, [0, 0], { team: 'player' }), first = body(physics, [80, 0], { team: 'hostile', max_health: 400, health: 400 }), second = body(physics, [160, 0], { team: 'hostile', max_health: 400, health: 400 });
+    const off = physics.onProjectileContact(() => ({ action: 'hit', penetration_loss: .5 }));
+    physics.createEntity({ kind: 'projectile', position: [20, 0], direction: [1, 0], speed: 900, lifetime: 1, owner_id: shooter.entity_id, collision_shape: { shape_type: 'circle', radius: 1 },
+        penetration_count: 3, data: { damage: 100, team: 'player' } });
+    step(physics, damage, 30); off();
+    assert.equal(first.get('health'), 300, 'the first takes it whole');
+    assert.equal(second.get('health'), 350, 'the second, behind it, half');
+});
+
 test('a round that carries a wound opens it on what it hits and does not kill', () => {
     const { physics, damage } = world();
     const shooter = body(physics, [0, 0], { team: 'player' }), target = body(physics, [120, 0], { team: 'hostile' });

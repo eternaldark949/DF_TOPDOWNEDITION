@@ -10,6 +10,7 @@ import { meleeStrike } from '../../src/game/mechanics/melee.mjs';
 import { critOf } from '../../src/game/mechanics/hit-feedback.mjs';
 import { knockbackOf, shotPush } from '../../src/game/mechanics/knockback.mjs';
 import { overheat, barrelSpin, showHeat } from '../../src/game/mechanics/barrel-heat.mjs';
+import { penetratingRound } from '../../src/game/mechanics/penetration.mjs';
 
 const CATALOG = 'weapons:catalog';
 const KIT = 'weapons:carry';
@@ -186,11 +187,13 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
         if (held.get('noise')) heard?.(position, held.get('noise'));
         if (!projectile) return;
         const damage = held.get('damage', 0) * (drawn.fresh ? firstShot(drawn.since) : 1);
+        // (Sara's and the SR-86's rounds go on through walls, doors and bodies: penetration.mjs)
+        const through = penetratingRound(held.data);
         const round = engine.createEntity({
-            template: projectile, position, rotation, elevation, look,
+            template: projectile, position, rotation, elevation, look, ...through.packet,
             owner_id: walker.entity_id, direction: [Math.cos(rotation), Math.sin(rotation)],
             // (a gun whose rounds burn on where they strike, Golden Child, gives each its `wound` and `sticks`)
-            data: { damage, push: shotPush(knock, held.data, damage), team: walker.get('team') ?? 'player', ...(held.data.landing_shake ? { landing_shake: held.data.landing_shake } : {}),
+            data: { damage, push: shotPush(knock, held.data, damage), team: walker.get('team') ?? 'player', ...(held.data.landing_shake ? { landing_shake: held.data.landing_shake } : {}), ...through.data,
                 ...(held.data.wound ? { wound: held.data.wound } : {}), ...(held.data.sticks ? { sticks: true } : {}),
                 ...(CRIT && Math.random() < (held.get('crit_chance', null) ?? CRIT.chance) ? { crit: CRIT.multiplier } : {}) }
         });
