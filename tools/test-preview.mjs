@@ -1030,6 +1030,42 @@ test('sliding doors sound as they open for her and shut behind her, in each map\
         assert.deepEqual(errors, []);
     } finally { await browser.close(); }
 });
+test('the lobby lift: its doors open, she walks in, then the fade; the suite lift brings her back, and a map picked on the way in wins', { skip: !chromium, timeout: 180000 }, async () => {
+    const browser = await chromium.launch(), errors = [];
+    try {
+        const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+        page.on('pageerror', e => errors.push(e.message));
+        await page.route('http://localhost/lift?nomenu', route => route.fulfill({ path: process.env.PREVIEW_PAGE ?? join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.goto('http://localhost/lift?nomenu#hotel_lobby');
+        const on = map => page.waitForFunction(map => window.preview?.running && preview.active_level?.level_id === map && window.previewPlayer?.entity && !document.getElementById('fade').classList.contains('on'), map, { timeout: 60000 });
+        // Stands her at `at`, takes the exit, and notes where she and the door were when the fade began, and what was heard.
+        const ride = async (at, door) => {
+            await page.evaluate(([at, door]) => {
+                previewPlayer.entity.moveTo(at); window.ridden = null; window.heard = [];
+                const audio = preview.audio, play = audio.playSound; if (!audio.noted) { audio.noted = true; audio.playSound = function (sound, options) { if (String(sound).includes('elevator_')) window.heard.push(sound); return play.call(this, sound, options); }; }
+                const fade = document.getElementById('fade'), watch = new MutationObserver(() => { if (!fade.classList.contains('on')) return; watch.disconnect();
+                    window.ridden = { at: [...previewPlayer.entity.position], open: preview.active_level.map.doorOpenness(door) }; });
+                watch.observe(fade, { attributes: true });
+            }, [at, door]);
+            await page.waitForFunction(() => !!preview.active_level.exitAt(previewPlayer.entity), null, { timeout: 10000 }); await page.waitForTimeout(200);
+            await page.evaluate(() => document.getElementById('prompt').onclick());
+            await page.waitForFunction(() => window.ridden, null, { timeout: 30000 });
+            return page.evaluate(() => ({ ...window.ridden, heard: window.heard[0] }));
+        };
+        await on('hotel_lobby');
+        const up = await ride([138, 480], 'door_0');
+        assert.ok(Math.hypot(up.at[0] - 38, up.at[1] - 450) < 14, `in the car when the fade begins (${up.at})`); assert.ok(up.open > .8, `its doors open (${up.open})`); assert.equal(up.heard, 'sounds:elevator_open');
+        await on('hotel_suite');
+        const down = await ride([115, 500], 'door_3');
+        assert.ok(Math.hypot(down.at[0] - 38, down.at[1] - 500) < 14, `in the suite's (${down.at})`);
+        await on('hotel_lobby');
+        await page.evaluate(() => previewPlayer.entity.moveTo([138, 480])); await page.waitForTimeout(300);
+        await page.evaluate(() => { document.getElementById('prompt').onclick(); }); await page.waitForFunction(() => previewBoarding.active, null, { timeout: 10000 });
+        await page.selectOption('#maps', 'medbay_sw'); await on('medbay_sw');
+        assert.equal(await page.evaluate(() => previewBoarding.active), false);
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
 test('a hit on a ganger pops its number and its bar over the map, drawn on the overlay above the night', { skip: !chromium, timeout: 120000 }, async () => {
     const browser = await chromium.launch(), errors = [];
     try {

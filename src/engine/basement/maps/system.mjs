@@ -39,7 +39,7 @@ const moved = (entity, packet) => Math.hypot(entity.position[0] - packet.positio
  * baked light, navigation) joins through `addTier`, each tier with its own radius.
  */
 export class mapInstance {
-    #physics; #entries; #openings; #byId = new Map(); #byRole = new Map(); #bySection = new Map(); #regions = new Map(); #memory = new Map(); #region_size; #tiers = new Map(); #inRange = null; #queue = []; #area = [0, 0]; #areaKeys = null; #bounds = new Map(); #options; #order = 0;
+    #physics; #entries; #openings; #byId = new Map(); #byRole = new Map(); #bySection = new Map(); #regions = new Map(); #memory = new Map(); #region_size; #tiers = new Map(); #inRange = null; #queue = []; #area = [0, 0]; #areaKeys = null; #bounds = new Map(); #options; #order = 0; #followers = null;
     #stats = { region_loads: 0, region_unloads: 0, created: 0, destroyed: 0 };
     constructor(physics, definition, options = {}) {
         this.#physics = physics; this.map_id = definition.map_id ?? null; this.#options = options;
@@ -174,6 +174,27 @@ export class mapInstance {
      * `leaves` holds each leaf's live entity (null while unloaded) in kind order. For artists and tools.
      */
     getDoors() { return this.#openings.map(({ leaf_ids, opening, ...door }) => ({ ...door, opening: structuredClone(opening), leaves: leaf_ids.map(id => this.entity(id)) })); }
+    /**
+     * Asks a door that opens when 'asked' (its kind's `opens`: a lift's) to open, or with `open: false` to shut; its leaves
+     * move from the next step. Returns whether there was such a door here to ask (loaded, by its authored id).
+     */
+    askDoor(door_key, open = true) {
+        const door = this.entity(door_key); if (door?.data.role !== 'door' || door.data.opens !== 'asked') return false;
+        door.data.asked = !!open; return true;
+    }
+    /** How far open a door stands: 0 shut, 1 wide open (its least open sliding leaf). An arch, or a door not loaded, is null. */
+    doorOpenness(door_key) {
+        const door = this.#openings.find(d => d.door_key === door_key), leaves = (door?.leaf_ids ?? []).map(id => this.entity(id)).filter(e => e && !e.data.hinged); if (!leaves.length) return null;
+        const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+        return Math.min(...leaves.map(({ position, data }) => Math.min(1, far(position, data.closed_position) / (far(data.open_position, data.closed_position) || 1))));
+    }
+    /** Whatever the map placed `with_door` this one takes how far open it stands as its look's `door_open` value (0 to 1), as it changes. */
+    #follow(door_key) {
+        if (!this.#followers) { this.#followers = new Map(); for (const { packet: { data } } of this.#entries) if (data?.with_door) this.#followers.set(data.with_door, [...(this.#followers.get(data.with_door) ?? []), data.authored_id]); }
+        const ids = this.#followers.get(door_key); if (!ids) return;
+        const open = Math.round((this.doorOpenness(door_key) ?? 0) * 100) / 100;
+        for (const id of ids) { const entity = this.entity(id), look = entity?.get('look'); if (look && look.values?.door_open !== open) entity.set('look', { ...look, values: { ...look.values, door_open: open } }); }
+    }
     /** Authored packets, for tools and tests. */
     packets() { return this.#entries.map(e => e.packet); }
 
@@ -233,7 +254,8 @@ export class mapInstance {
      * The map's work for one fixed step, called by the Lobby's runtime (through the level that owns
      * the map): opens each kinematic door while a body of `include_groups` is within its range, by a
      * timed move of all its sliding leaves (`near_range(door)` gives the range, default 90), then
-     * updates room occupancy. Hinged leaves need nothing here: physics swings them and their spring
+     * updates room occupancy. A door whose kind `opens` when 'asked' goes by `askDoor` instead of by who is near, and a
+     * kind's own `seconds` time its slide. Hinged leaves need nothing here: physics swings them and their spring
      * closes them. Returns the doors that began to move, `[{key, open, position}]` (null when none did): `key` is the
      * door's authored id, `open` which way it went, `position` its opening's centre.
      */
@@ -243,12 +265,13 @@ export class mapInstance {
         for (const door of this.entities('door')) {
             const sliding = [door, ...(panels.get(door.data.authored_id) ?? [])].filter(leaf => !leaf.data.hinged);
             if (!sliding.length) continue;
-            const near = this.#physics.peruseNearbyEntities(door.data.trigger_position ?? door, { near_range: near_range(door), include_groups, include_ghosts: false }).length > 0;
+            this.#follow(door.data.authored_id);
+            const near = door.data.opens === 'asked' ? !!door.data.asked : this.#physics.peruseNearbyEntities(door.data.trigger_position ?? door, { near_range: near_range(door), include_groups, include_ghosts: false }).length > 0;
             if (near === sliding[0].data.open) continue;
             (moved ??= []).push({ key: door.data.authored_id, open: near, position: door.data.opening.position });
             for (const leaf of sliding) {
                 leaf.data.open = near;
-                this.#physics.motion.moveBodyTo(leaf, { position: near ? leaf.data.open_position : leaf.data.closed_position, rotation: near ? leaf.data.open_rotation : leaf.data.closed_rotation, duration, easing });
+                this.#physics.motion.moveBodyTo(leaf, { position: near ? leaf.data.open_position : leaf.data.closed_position, rotation: near ? leaf.data.open_rotation : leaf.data.closed_rotation, duration: leaf.data.slide_seconds ?? duration, easing });
             }
         }
         this.rooms.updateState();

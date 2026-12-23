@@ -14,6 +14,9 @@
  * - track: the lines a sliding door runs in, either side of its opening, twice its length.
  * - threshold, inlay, jamb, jamb_light, keystone: an arch: the stone under it, its brass inlay, the two jambs (lit along
  *   one edge) and a keystone mark at its head.
+ * - lining, lining_width, lining_light, lining_glow: a sliding leaf's metal edging: its colour (null: none), how wide it runs
+ *   round the leaf's top, a lighter line along its middle, and how strongly it shines at night (0: not at all).
+ * - facade: what a standing sliding leaf wears on its faces (a layer facade: bands and panels, as walls have), or null.
  * - height: how tall a leaf stands (world units): 0 lies it flat on the floor, as the classic drew it; taller, it stands
  *   up and its faces show when the height view leans, as walls do (its faces in its own colour, shaded by the light).
  *   A standing leaf throws no painted shadow: its faces show its depth. jamb_height: how tall an arch's jambs stand
@@ -26,8 +29,9 @@ export const DOOR_LOOK = Object.freeze({ hinge_color: '#4a3a30', slide_color: 'r
     shadow: 'rgba(0, 0, 0, 0.3)', shadow_offset: 2, sheen: 'rgba(255, 220, 190, 0.12)', outline: 'rgba(0, 0, 0, 0.35)', outline_width: .8,
     handle: '#c9a46a', handle_at: .82, pin: '#8a7048', pin_radius: 2.4, track: 'rgba(255, 255, 255, 0.08)',
     threshold: 'rgba(0, 0, 0, 0.22)', inlay: 'rgba(201, 164, 106, 0.35)', jamb: '#2a2230', jamb_light: 'rgba(255, 230, 200, 0.10)', keystone: '#c9a46a',
+    lining: null, lining_width: 2, lining_light: 'rgba(255, 255, 255, 0.5)', lining_glow: 0, facade: null,
     height: 0, jamb_height: null, layer: 0, ground_layer: -1 });
-const NUMBERS = { thickness: [.5, 100], shadow_offset: [0, 50], outline_width: [0, 20], handle_at: [0, 1], pin_radius: [0, 50], height: [0, 10000], jamb_height: [0, 10000], layer: [-1e6, 1e6], ground_layer: [-1e6, 1e6] };
+const NUMBERS = { lining_width: [.1, 50], lining_glow: [0, 10], thickness: [.5, 100], shadow_offset: [0, 50], outline_width: [0, 20], handle_at: [0, 1], pin_radius: [0, 50], height: [0, 10000], jamb_height: [0, 10000], layer: [-1e6, 1e6], ground_layer: [-1e6, 1e6] };
 const paint = value => typeof value === 'string' && value.length > 0;
 /** A door look checked and filled in from the defaults (true is the defaults, false or null none). Unknown fields are refused. */
 export function readDoorLook(look, where = 'door_look') {
@@ -37,8 +41,9 @@ export function readDoorLook(look, where = 'door_look') {
     const out = { ...DOOR_LOOK };
     for (const [key, value] of Object.entries(look)) {
         if (!Object.hasOwn(DOOR_LOOK, key)) throw new TypeError(`Unknown ${where} field: ${key} (one of ${Object.keys(DOOR_LOOK).join(', ')})`);
-        if (key === 'jamb_height' && value === null) { out[key] = null; continue; }
+        if ((key === 'jamb_height' || key === 'lining' || key === 'facade') && value === null) { out[key] = null; continue; }
         if (Object.hasOwn(NUMBERS, key)) { const [lo, hi] = NUMBERS[key]; if (!(Number.isFinite(value) && value >= lo && value <= hi)) throw new RangeError(`${where}.${key} is a number from ${lo} to ${hi}`); }
+        else if (key === 'facade') { if (typeof value !== 'object' || Array.isArray(value)) throw new TypeError(`${where}.facade is a layer facade or null`); }
         else if (!paint(value)) throw new TypeError(`${where}.${key} is a colour`);
         out[key] = value;
     }
@@ -46,7 +51,7 @@ export function readDoorLook(look, where = 'door_look') {
 }
 const flat = (name, steps) => ({ name, layers: [{ layer: 0, height: 0, thickness: 0, solid: false, steps }] });
 // A part standing `height` tall, its faces in `sides` (flat when height is 0).
-const standing = (name, steps, height, sides) => height > 0 ? { name, layers: [{ layer: 0, height: 0, thickness: height, solid: false, sides, steps }] } : flat(name, steps);
+const standing = (name, steps, height, sides, facade = null) => height > 0 ? { name, layers: [{ layer: 0, height: 0, thickness: height, solid: false, sides, ...(facade ? { facade } : {}), steps }] } : flat(name, steps);
 const rect = (x, y, width, height, fill) => ({ shape: 'rectangle', x, y, width, height, fill });
 
 /**
@@ -57,7 +62,13 @@ const rect = (x, y, width, height, fill) => ({ shape: 'rectangle', x, y, width, 
  */
 export function leafComponent(look, { shape, hinged, color = null }) {
     const [lx, ly] = shape.local_position ?? [0, 0], [w, h] = shape.dimensions;
-    if (!hinged) { const fill = color ?? look.slide_color; return standing('door_leaf', [rect(lx - w / 2, ly - h / 2, w, h, fill)], look.height, fill); }
+    if (!hinged) {
+        const fill = color ?? look.slide_color, x = lx - w / 2, y = ly - h / 2, box = (inset, paint) => rect(x + inset, y + inset, w - 2 * inset, h - 2 * inset, paint);
+        const t = look.lining ? Math.min(look.lining_width, w / 2, h / 2) : 0;
+        const steps = t ? [{ ...box(0, look.lining), ...(look.lining_glow > 0 ? { emits: { strength: look.lining_glow, reach: 8, color: look.lining } } : {}) },
+            { ...box(t / 2, null), stroke: look.lining_light, line_width: t / 3 }, ...(w > 2 * t && h > 2 * t ? [box(t, fill)] : [])] : [box(0, fill)];
+        return standing('door_leaf', steps, look.height, fill, look.facade);
+    }
     // (the box runs out from the pin along its longer side: the leaf is twice the box's offset long)
     const length = 2 * Math.hypot(lx, ly), t = look.thickness, s = look.shadow_offset, rotation = Math.atan2(ly, lx), fill = color ?? look.hinge_color;
     const steps = [...(look.height > 0 ? [] : [rect(s, -t / 2 + s, Math.max(0, length - s), t, look.shadow)]), rect(0, -t / 2, length, t, fill),

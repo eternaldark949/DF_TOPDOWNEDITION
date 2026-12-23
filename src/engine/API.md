@@ -767,12 +767,13 @@ A map light or a prop's `light` may say `animation` (the map builder's `declared
 | Member | What it does |
 |---|---|
 | `mapDefinition({ assets }, options)` | Returns the map's definition (override this) |
-| `getExits()` / `exitAt(body)` | The map's exits, or the one a body stands in; an exit whose trigger data gives `arrive: [x, y]` (or `[x, y, angle]`) lands its travellers there on its target, for a map with no exit back to the one left |
+| `getExits()` / `exitAt(body)` | The map's exits, or the one a body stands in; an exit whose trigger data gives `arrive: [x, y]` (or `[x, y, angle]`) lands its travellers there on its target, for a map with no exit back to the one left; its `through` lists the doors it leads out by |
+| `map.askDoor(id, open = true)` / `map.doorOpenness(id)` | Opens or shuts a door whose kind `opens` when `'asked'` (a lift), and how far open a sliding door stands, 0 to 1 |
 | `mapFocuses(context)` | What the map streams round |
 
 ### Travel
 
-`travelSystem` moves the player and companions through an exit to another map: `await travel.travel(target)`, which defaults to the exit the player stands in. It is a system: register it with `engine.registerSystem`. `travel.onExitChanged(fn)` tells a prompt which exit the player stands in (null on stepping off, or leaving the map). An arriving party steps out of the exit leading back, away from whatever stands behind it: in from a map edge, or out of a door into the street. An exit with an `arrive` pose in its trigger data lands the party there instead (`loadLevel(id, {arrival: {from, at: {position, rotation}}})`).
+`travelSystem` moves the player and companions through an exit to another map: `await travel.travel(target)`, which defaults to the exit the player stands in. `{arrive}` after it gives the landing pose when the player has walked out of the exit since. It is a system: register it with `engine.registerSystem`. `travel.onExitChanged(fn)` tells a prompt which exit the player stands in (null on stepping off, or leaving the map). An arriving party steps out of the exit leading back, away from whatever stands behind it: in from a map edge, or out of a door into the street. An exit with an `arrive` pose in its trigger data lands the party there instead (`loadLevel(id, {arrival: {from, at: {position, rotation}}})`).
 
 ---
 

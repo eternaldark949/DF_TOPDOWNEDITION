@@ -29,7 +29,7 @@
 //                `r`, take its pieces; `spots` are attach options, one per hand), the clip the hands reach
 //                it in and how long reaching and drawing take; the suffix of a strike's lower-body clip, a
 //                shot's kick clip (full at `full` px) and the swing clip carried things take walking.
-// door_kind      { name, leaves: [{ from, to, motion: 'slide'|'hinge', travel?, pivot?, hinge?, side?, suffix? }] }
+// door_kind      { name, leaves: [{ from, to, motion: 'slide'|'hinge', travel?, pivot?, hinge?, side?, suffix? }], opens?: 'near'|'asked', seconds?, look? }
 //                The leaves that fill a door's opening, positions as [fraction of the opening, px]
 //                from its start. A map door names the kind in its `type`. The Basement map builder
 //                has the full rules and the built-in kinds (plain, sliding, hinged, arch).
@@ -83,7 +83,7 @@ export const STRUCTURES = Object.freeze({
     clip_set: 'Animation clips for one skeleton: { clips: [{ clip_id, duration, tracks, markers? }] }.',
     locomotion: 'Which clips stand and walk: { idle, walk, feet (the foot joints: the walk is measured from them so they never slide) or stride (px per cycle, a fixed clock), moving_speed (px/s), plant (optional: legs, one joint chain per foot, hip first; a planted foot is held where it came down while the body walks or turns over it, and a standing foot steps again past step_reach px or step_turn rad) }.',
     carry: 'How a person carries what it holds: { places: { <place>: { hands: ["r" | "l"], spots: [{ rig_anchor, at, rotation, elevation }], reach, reach_time, draw_time } }, strike_body? (suffix of a strike\'s lower-body clip), kick?: { clip, full (px) }, sway?: { clip, full_speed (px/s), fade (s), settle (s) } }.',
-    door_kind: 'The leaves that fill a door\'s opening: { name, leaves: [{ from, to, motion, travel?, pivot?, hinge?, suffix? }] }.',
+    door_kind: 'The leaves that fill a door\'s opening: { name, leaves: [{ from, to, motion, travel?, pivot?, hinge?, suffix? }], opens? ("near" | "asked"), seconds?, look? (door_look fields) }.',
     drawing: 'An object\'s art in its own space, back to front: { steps: [{ shape, material?, solid?, ...fields }] }; shape is a drawing shape or group ({ shape: "group", x?, y?, rotation?, scale?, steps, clip? }, clip one shape its steps paint inside). "$name" values are read from the object\'s look.',
     material: 'How a substance looks and behaves: { fill?, stroke?, line_width?, line_cap?, line_join?, dash?, alpha?, blend?, shadow?, surface?: { friction?, restitution?, hit_sound?, hit_effect?, footstep? }, emits?, reflect?: true | { strength? (0..1), wet?, plane? }, covers?: [weather_cover id] }; fill may be a colour, a gradient or a pattern { type: "pattern", image, repeat? }.',
     film_grain: 'Film grain over the game, under the UI: { amount (opacity, 0 to 1), size (CSS pixels a grain), fps (jumps a second, 0 still) }. Laid with ui.setGrain(filmGrainOf(registry)).',
@@ -255,6 +255,9 @@ export function validateDoorKind(data, where = 'door_kind') {
         if (leaf.motion === 'slide' ? !span(leaf.travel) : leaf.motion === 'hinge' ? !(leaf.pivot >= 0 && leaf.pivot <= 1) : true) fail(where, `leaf ${i}: slide needs travel, hinge needs a pivot 0..1`);
         if (i && !name(leaf.suffix)) fail(where, `leaf ${i} needs a suffix`);
     });
+    if (data.opens !== undefined && data.opens !== 'near' && data.opens !== 'asked') fail(where, 'opens is "near" or "asked"');
+    if (data.seconds !== undefined && !(Number.isFinite(data.seconds) && data.seconds > 0)) fail(where, 'seconds is a time over 0');
+    if (data.look !== undefined) { try { readDoorLook(data.look, 'look'); } catch (error) { fail(where, error.message); } }
     return data;
 }
 

@@ -23,6 +23,7 @@ import { impactBursts } from '../../src/game/mechanics/impact-bursts.mjs';
 import { roundPush } from '../../src/game/mechanics/round-push.mjs';
 import { penetration } from '../../src/game/mechanics/penetration.mjs';
 import { downed } from '../../src/game/mechanics/downed.mjs';
+import { boarding } from '../../src/game/mechanics/boarding.mjs';
 import { gunfire as makeGunfire } from '../../src/game/mechanics/gunfire.mjs';
 import { stealth as makeStealth } from '../../src/game/mechanics/stealth.mjs';
 import { noise as makeNoise } from '../../src/game/mechanics/noise.mjs';
@@ -601,8 +602,11 @@ export async function bootPreview({ libraries, hud }) {
     let bringOnEntry = 0;
     // Her death (downed.mjs, classic's respawnPlayer): she falls, the screen goes to OFFLINE, she wakes at Dr. Yin's
     // clinic with her health, stims and drinks' effects set back, and the screen lifts warm amber with ONLINE.
+    // An exit through doors (a lift): they open, she walks in, then the trip (boarding.mjs).
+    const boards = boarding({ engine, entity: person.entity, turn_speed: person.turn_speed });
+    globalThis.previewBoarding = boards;   // (for the preview's tests and the console)
     const fallen = downed({ engine, entity: person.entity,
-        fall: () => { waves.end(); weapons.hands.stow?.(); person.perform('die_back', { fade: .06 }); },
+        fall: () => { boards.cancel(); waves.end(); weapons.hands.stow?.(); person.perform('die_back', { fade: .06 }); },
         travel: async (map, at) => {
             foes.forces.clear();
             if (engine.active_level?.level_id !== map) await go(map);
@@ -763,7 +767,7 @@ export async function bootPreview({ libraries, hud }) {
     }
     // Each step: walk where the stick or keys say, turn round toward the way you walk (at the body's own turn speed), animate, take an exit when asked.
     engine.registerSystem('walker', {
-        beforePhysics(context) {
+        beforePhysics(context, seconds) {
             if (controls.justActivated('preview_spawn')) foes.bring(person.entity, 260, 'enemies:ganger', { elite: ELITES[brought++ % ELITES.length] });
             if (controls.justActivated('preview_heavy')) foes.bring(person.entity, 300, 'enemies:gatling_gunner');
             if (controls.justActivated('preview_hazard')) tryHazard();
@@ -777,7 +781,7 @@ export async function bootPreview({ libraries, hud }) {
                 if (controls.justActivated('lists')) lists.toggle();
             }
             // While a scene plays she walks where it sends her (her motor), not by the stick.
-            if (story.holdsControls) { drive.cancel(); if (dances.of(person)) dances.stop(person); person.updateState(); return; }
+            if (story.holdsControls) { drive.cancel(); boards.cancel(); if (dances.of(person)) dances.stop(person); person.updateState(); return; }
             if (drive.driving) {
                 moves.sprint(false);
                 // At the wheel: a stick points where the car should go; keys are pedals and wheel (driving.mjs).
@@ -791,6 +795,8 @@ export async function bootPreview({ libraries, hud }) {
                 if (controls.justActivated('zoom_out')) setZoom(zoom - 1);
                 return;
             }
+            // Stepping into a lift she walks herself in: nothing else moves her till she is there.
+            if (boards.active) { if (dances.of(person)) dances.stop(person); moves.sprint(false); boards.step(seconds); person.updateState(); return; }
             const [x, y] = !fallen.active ? controls.direction('move') : [0, 0];
             const [touchX, touchY] = controls.direction('touch_move');
             const onWheel = (x !== 0 || y !== 0) && x === touchX && y === touchY;
@@ -879,11 +885,16 @@ export async function bootPreview({ libraries, hud }) {
 
     let busy = null, following = null;
     const go = async (target, snapshot = null) => {
+        // (a load picked while she is still boarding a lift calls the ride off and goes ahead)
+        if (busy && target && boards.cancel()) await busy;
         if (busy) return busy;
         busy = (async () => {
+            const exit = target ? null : engine.active_level?.exitAt?.(person.entity) ?? null;
+            if (exit?.through.length) { hud.exit(null); if (!await boards.board(exit)) return false; }
             hud.fade(true); await new Promise(r => setTimeout(r, 180));
             try {
                 if (target) await engine.loadLevel(target, { travellers: [person.entity.entity_id] });
+                else if (exit) await travel.travel(exit.target, { arrive: exit.arrive });
                 else await travel.travel();
                 if (snapshot) saves.restore(snapshot);
                 landmarks.reset(); landmarkZoom = 1; camera.setView({ position: person.entity.position, zoom: ZOOMS[zoom] });
@@ -910,7 +921,7 @@ export async function bootPreview({ libraries, hud }) {
     const start = decodeURIComponent(location.hash.slice(1)) || new URLSearchParams(location.search).get('map') || registry.getResource('player:start').map;   // (#sdc or ?map=sdc opens on that map; else where a new game wakes)
     await go(maps.some(m => m.id === start) ? start : maps[0].id);
     ui.open('hud');
-    sticks = mountPreviewSticks(ui, controls, weapons, { flit: angle => !drive.driving && !fallen.active && moves.flit(angle) });
+    sticks = mountPreviewSticks(ui, controls, weapons, { flit: angle => !drive.driving && !fallen.active && !boards.active && moves.flit(angle) });
     globalThis.previewWheel = mountEmoteWheel(ui, controls, { wheel: registry.getResource('speech:wheel'), emotes: talk.settings.emotes, dances, person,
         pick: (of, id) => of === 'emotes' ? makeFace(id) : fallen.active || makeDance(id), faces: () => ui.getValue('options.bubbles') !== 'off' });
     if (!new URLSearchParams(location.search).has('nomenu')) ui.open('main');   // (?nomenu goes straight to walking)
