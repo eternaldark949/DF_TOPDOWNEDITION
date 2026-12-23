@@ -981,6 +981,30 @@ test('gangers hurt her and knock her back in the city and in the House of Death\
     } finally { await browser.close(); }
 });
 
+test('Neural Lock bends a shot toward a hostile and Echo Pulse puts it on the radar', { skip: !chromium, timeout: 120000 }, async () => {
+    const browser = await chromium.launch(), errors = [];
+    try {
+        const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+        page.on('pageerror', e => errors.push(e.message));
+        await page.route('http://localhost/assist?nomenu', route => route.fulfill({ path: process.env.PREVIEW_PAGE ?? join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.goto('http://localhost/assist?nomenu#sdc');
+        await page.waitForFunction(() => window.preview?.running && preview.active_level?.level_id === 'sdc' && window.previewEnemies, null, { timeout: 60000 });
+        const seen = await page.evaluate(async () => {
+            const her = previewPlayer.entity, foe = (previewEnemies.bringHere(160, 'enemies:ganger') ?? previewEnemies.forces.list()[0]).entity;
+            await new Promise(done => setTimeout(done, 300));
+            previewPlayer.earn?.(5000);
+            const bought = ['augments:auto_aim', 'augments:radar_ext'].map(id => previewAugments.buy(id) && previewAugments.fit(id));
+            await new Promise(done => setTimeout(done, 600));   // (the radar looks a few times a second)
+            const to = Math.atan2(foe.position[1] - her.position[1], foe.position[0] - her.position[0]), off = a => Math.abs(Math.atan2(Math.sin(a - to), Math.cos(a - to)));
+            return { bought, assist: previewPlayer.value('aim_assist', 0), radar: previewPlayer.value('radar', 0), before: off(to + .2), after: off(previewAssist.aim([...her.position], to + .2)), dots: previewAssist.radar()?.length ?? 0 };
+        });
+        assert.deepEqual(errors, []);
+        assert.deepEqual(seen.bought, [true, true], JSON.stringify(seen));
+        assert.ok(seen.after < seen.before - .1, `the shot bends toward the ganger (${JSON.stringify(seen)})`);
+        assert.ok(seen.dots > 0, `the radar shows the ganger (${JSON.stringify(seen)})`);
+    } finally { await browser.close(); }
+});
+
 test('a hit on a ganger pops its number and its bar over the map, drawn on the overlay above the night', { skip: !chromium, timeout: 120000 }, async () => {
     const browser = await chromium.launch(), errors = [];
     try {
