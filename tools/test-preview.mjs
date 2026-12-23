@@ -1595,3 +1595,27 @@ test('touch cabinets sell a drink once and restore health and stims', { skip: !c
         assert.deepEqual(errors, []);
     } finally { await browser.close(); }
 });
+
+test('speech bubbles: her emote from the dance picker is answered, drawn in the look the settings pick, stacked clear of hers; Off hides them and the choice is kept', { skip: !chromium, timeout: 120000 }, async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
+        const errors = []; page.on('pageerror', error => errors.push(error.message));
+        const url = pathToFileURL(join(root, 'DFAB Preview.html')).href + '?nomenu&crew=max#moon_city_nightclub';
+        await page.goto(url); await page.waitForFunction(() => globalThis.previewSpeech && globalThis.preview?.running && preview.active_level?.level_id === 'moon_city_nightclub', null, { timeout: 60000 });
+        await page.waitForFunction(() => previewCrew.members().some(m => m.id === 'max' && m.entity));
+        await page.locator('[data-ui-item="touch_dance"]').tap(); await page.locator('.emote-smile').tap();
+        await page.waitForFunction(() => { const b = previewSpeech.talk.bubbles(); return b.some(x => x.emote === 'smile') && b.some(x => x.name === 'Max' && x.scale === 1); }, null, { timeout: 15000 });
+        await page.waitForSelector('#bubbles.bb-light .bb-named');
+        const apart = await page.evaluate(() => { const [a, b] = ['.bb-her .bb-body', '.bb-named .bb-body'].map(s => document.querySelector(s)?.getBoundingClientRect()); return !a || a.bottom <= b.top || b.bottom <= a.top || a.right <= b.left || b.right <= a.left; });
+        assert.ok(apart, 'the answer does not lie over her face');
+        await page.evaluate(() => { preview.ui.open('pause'); preview.ui.open('pause.settings'); });
+        const next = page.locator('[data-ui-item="bubbles"]'); await next.scrollIntoViewIfNeeded();
+        for (const look of ['neon', 'off']) { await next.tap(); await page.waitForFunction(look => preview.ui.getValue('options.bubbles') === look, look); }
+        await page.evaluate(() => preview.ui.close('pause')); await page.waitForFunction(() => !document.querySelector('#bubbles .bb'));
+        assert.equal(await page.evaluate(() => previewSpeech.talk.emote('smile')), false, 'off is off');
+        await page.reload(); await page.waitForFunction(() => globalThis.previewSpeech && globalThis.preview?.running, null, { timeout: 60000 });
+        assert.equal(await page.evaluate(() => preview.ui.getValue('options.bubbles')), 'off', 'the choice is kept');
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});

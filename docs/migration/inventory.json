@@ -466,7 +466,7 @@
   "area": "entities",
   "status": "replaced",
   "target": "game/entities/npc.mjs",
-  "note": "The teammates' part (updateCombat, updateVehicleCombat, die as downed) is src/game/mechanics/crew.mjs: following in classic's formation, bursts at the nearest hostile they can see, regen, stims, the aura near her, downed until home, and firing from the car's windows. Left: eyeline tactics (walking to a spot with a clear shot), quips and bonding, hired companions, crouching with her when she sneaks."
+  "note": "The teammates' part (updateCombat, updateVehicleCombat, die as downed) is src/game/mechanics/crew.mjs: following in classic's formation, bursts at the nearest hostile they can see, regen, stims, the aura near her, downed until home, and firing from the car's windows. Left: eyeline tactics (walking to a spot with a clear shot), bonding (their first-tier answers to her emotes are speech.mjs), hired companions, crouching with her when she sneaks."
  },
  {
   "file": "classic/entities/pedestrians.js",

@@ -792,6 +792,17 @@ are the source; edit them, not the classic data.
   hold picks its `mood` (`words`: one of these words; `ends`, `starts`, `has`: text or a list of it; `max_words`). `settings`
   (`kind: people_settings`): the body `template`, posts (`drift` 7, `settle` 0.7 s, `retry` 2.5 s: classic's), `walk` 60 and `run` 140 a
   second, `arrive` 4, `turn_speed` 8, `stuck` 3 s (a walk that gains less than `arrive` in that long is blocked), `talk_reach` 60, `player` (the cast id that is her: `player`), and `extra_pose_picture` (optional, the renderer's `look.pose_picture` given to extras, a venue's crowd: `{radius: 80, near: 220, zoom: 0.8, rate: 12}`, as the street's walkers).
+- `libraries/speech.json` (library `speech`): speech bubbles. `speech` (`kind: speech`, read by `src/game/mechanics/speech.mjs`):
+  `lines` by what sets them off (`roaming`, `weapon`, `danger`, `bumped`, `near_miss`, `hit`) and by her emote; `answers`, the named
+  people's own answers to each emote (by cast id); her `emotes` (`id`, `label`, `path`: the face, an SVG path in the box 4 5 16 14).
+  Every word is classic's. `chance` is a line's chance a second (classic's per-step chances times 60), `danger_reach` 500,
+  `weapon_reach` 180, `emote.reach` 180 and its `answer` after 0.4 to 0.6 s, `read` (1.83 s and 0.033 a letter, 3.67 at most),
+  `cooldown` 8 to 12 s and `grace` 1.5 s are classic's too. `noise`: a noise of hers that carries `least` or more alarms people, `chance`
+  0.25 and up to `closer` 0.6 more the nearer. Made up: `most` 5 talking at once and none within `gap` (across, down) of another; `range`
+  520 and `every` 0.25 s, how the grid is asked; `near_miss`, her car at `speed` 260 or more passing within `reach` 80; `above`; `size`
+  (CSS pixels at zoom 1, growing with the zoom between `least` and `most`); `tones`; `alarmed`, the lines said in the danger look.
+  `looks` (`kind: speech_looks`): the `looks` the settings' Bubbles offers besides Off (`stitched`, `light`, `neon`), the `default`, and
+  their `css`: each look styles the same elements (`.bb`, `.bb-body`, `.bb-name`, `.bb-text`, `.bb-face`, `.bb-tail`) under `.bb-<look>`.
 - `libraries/emotes.json`: the people's emotes besides the dances, written by `tools/emote-clips.mjs` (edit the poses there and run it).
   `emotes` (`kind: emote_set`): `fade`, and `emotes`, each `{id, label, icon, kind, clip}`; `kind` is `once` (wave, nod, shrug, laugh,
   point, clap: played through, then they stand again) or `hold` (classic's `arms_crossed`, `hands_on_hips`, `lean` (lean_rail) and
