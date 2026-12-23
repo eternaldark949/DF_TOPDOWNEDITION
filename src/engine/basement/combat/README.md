@@ -24,7 +24,8 @@ entity.on('death', ({ kind, from }) => ...);
 | `dead` | Set when its health reaches 0; `revive` clears it |
 
 A projectile deals its `damage` property on contact (`damage_kind`, default `shot`; `push`; `crit`; a `wound` it opens on a target it does not kill; its own `team`,
-so a dead shooter's rounds still know their side). Shots never start or respect grace: classic's grace was for
+so a dead shooter's rounds still know their side), times the `impact_scale` the physics gives the contact (a round that went
+through something on its way, losing its `penetration_loss`, hits for what it kept). Shots never start or respect grace: classic's grace was for
 melee and bumps only.
 
 ## Calls

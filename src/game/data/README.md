@@ -279,6 +279,10 @@ are the source; edit them, not the classic data.
   A garment is named for its classic type (a wig is `hair_<type>`, hosiery `hose_<style>`). Garments draw on the body's
   numbers (`$torso`, `$pelvis`, the torso outline already shaped by the bust, the bust's `$bust_x`, `$bust_y`, `$bust_radius`, `$deltoid`, limb radii such as `$thigh` with `$thigh_belly`, and `$foot` to size shoes), so
   they fit any body. The preview walker is `engine:body_female` (its template's `body` asset).
+- `libraries/weapons.json`, penetrating rounds (`src/game/mechanics/penetration.mjs`, classic's collision-system.js
+  `penetrating`): Sara's and the SR-86's data have `penetrating` `{count 12, door_loss 0.5}`: a round goes on through up
+  to 12 walls, doors and bodies, each struck once, and a door takes half of what it has left (classic's `p.damage *=
+  0.5`); a wall or a body takes nothing. Classic's had no limit but its range.
 - `libraries/weapons.json`, the gatlings' molten barrels (`src/game/mechanics/barrel-heat.mjs`, classic's
   gatling-gunner.js drawHeat and _drawBarrels): the `gatling_gunner` drawing's six barrels sit round a cylinder (radius 8)
   at the look values `barrel_y_<n>` and its other `barrel_*` values (drawn back to front, the near ones lit brighter), so

@@ -648,6 +648,7 @@
     "layer": 5
    },
    "data": {
+    "penetrating": {"count": 12, "door_loss": 0.5},
     "fire_interval": 1.166667,
     "damage": 100,
     "fire_on_release": true,
@@ -684,6 +685,7 @@
     "layer": 5
    },
    "data": {
+    "penetrating": {"count": 12, "door_loss": 0.5},
     "fire_interval": 0.833333,
     "damage": 65,
     "fire_on_release": true,
