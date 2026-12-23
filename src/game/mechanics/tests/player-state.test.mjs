@@ -26,9 +26,9 @@ test('the libraries validate, and every item names an effect the data has', () =
 test('a new game starts as classic did: full health, 100 PP and the loadout', () => {
     const { engine, player } = boot();
     assert.deepEqual([player.health, player.max_health, player.money], [100, 100, 100]);
-    assert.deepEqual(player.inventory.entries({ category: 'weapon' }).map(e => e.id), ['items:pistol_fpx', 'items:sniper_sara', 'items:rifle_rb98', 'items:pistol_anavia', 'items:sniper_sr86', 'items:maiden_kukri', 'items:blood_pact']);
+    assert.deepEqual(player.inventory.entries({ category: 'weapon' }).map(e => e.id), ['items:pistol_fpx', 'items:sniper_sara', 'items:rifle_rb98', 'items:pistol_anavia', 'items:sniper_sr86', 'items:maiden_kukri', 'items:blood_pact', 'items:gatling']);
     const shown = engine.ui.getValue('player');
-    assert.deepEqual({ ...shown, items: shown.items.length }, { health: 100, max_health: 100, health_share: 1, money: 100, pp: 100, effects: [], items: 7 });
+    assert.deepEqual({ ...shown, items: shown.items.length }, { health: 100, max_health: 100, health_share: 1, money: 100, pp: 100, effects: [], items: 8 });
     assert.deepEqual(shown.items[0], { id: 'items:pistol_fpx', icon: '🔫', name: 'FP-X', category: 'weapon', description: 'The Freelancer experimental pistol. Packs quite a punch.', count: 1, count_text: '', note: ' · equip', equipped: false, usable: true, slot_item: true });
     assert.equal(player.toggleEquipment('items:pistol_fpx'), true);
     assert.equal(engine.ui.getValue('player').items[0].equipped, true);
@@ -82,6 +82,20 @@ test('a save keeps health, money, items and effects; New Game puts the start bac
     assert.ok(player.status.has('player', 'status:stellar_rush'));
     const bad = engine.saves.capture(); bad.sections['player.vitals'].data.health = 500; bad.sections['player.inventory'].data.items.push(['items:nothing', 1]);
     assert.throws(() => engine.saves.restore(bad), /player\.vitals/); assert.equal(player.health, 35, 'a bad save changes nothing');
+    engine.dispose();
+});
+
+test('a save from before her gatling is given it on load (the start record\'s grants), and keeps what it had', () => {
+    const { engine, player } = boot();
+    player.inventory.remove('items:gatling');
+    const old = engine.saves.capture();
+    assert.ok(!old.sections['player.inventory'].data.items.some(([id]) => id === 'items:gatling'));
+    engine.saves.newGame(); player.earn(5);
+    engine.saves.restore(old);
+    assert.equal(player.inventory.count('items:gatling'), 1);
+    assert.equal(player.money, 100);
+    engine.saves.restore(engine.saves.capture());
+    assert.equal(player.inventory.count('items:gatling'), 1, 'given once, not again on every load');
     engine.dispose();
 });
 

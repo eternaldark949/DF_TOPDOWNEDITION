@@ -522,7 +522,7 @@
   "area": "art",
   "status": "art",
   "target": "actor appearance packets",
-  "note": ""
+  "note": "drawHeat's molten barrels: src/game/mechanics/barrel-heat.mjs and the gatling_gunner drawing's heat steps (weapons.json)."
  },
  {
   "file": "classic/presentation/classic-actor-packets.js",

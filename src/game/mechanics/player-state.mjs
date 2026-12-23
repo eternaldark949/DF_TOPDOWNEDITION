@@ -67,7 +67,9 @@ export function playerState({ engine, entity, start = 'player:start', money = 'i
         check: data => { if (!data || !(Number.isFinite(data.max_health) && data.max_health > 0) || !(Number.isFinite(data.health) && data.health >= 0 && data.health <= data.max_health) || !(data.bonus === undefined || Number.isInteger(data.bonus))) throw new TypeError('player.vitals: is {health, max_health, bonus?}, 0 <= health <= max_health, bonus a whole number'); },
         restore: setVitals, reset: () => setVitals({ ...begin, bonus: 0 })
     });
-    saves.section('player.inventory', { capture: () => bag.state(), check: state => bag.check(state), restore: state => bag.restore(state), reset: () => bag.restore({ items: begin.items ?? [], equipped: begin.equipped ?? {} }) });
+    // a save made before something joined her loadout (`grants`: [[id, count]], as her gatling) is given it when it lacks it
+    const grant = () => { for (const [id, n] of begin.grants ?? []) if (!bag.has(id)) bag.add(id, n); };
+    saves.section('player.inventory', { capture: () => bag.state(), check: state => bag.check(state), restore: state => { bag.restore(state); grant(); }, reset: () => bag.restore({ items: begin.items ?? [], equipped: begin.equipped ?? {} }) });
     saves.section('player.status', { capture: () => status.state(HOLDER), check: state => status.check(state), restore: state => status.restore(HOLDER, state), reset: () => status.restore(HOLDER, []) });
 
     status.on('expired', ({ id }) => emit('status_ended', { id, effect: status.effect(id) }));

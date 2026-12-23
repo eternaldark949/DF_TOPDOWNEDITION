@@ -50,6 +50,14 @@
    "category": "weapon",
    "slot": "weapon"
   },
+  "gatling": {
+   "kind": "item",
+   "name": "Gatling",
+   "description": "The Gatling Gunner's rotary gun, hers now. Its barrels glow molten as it fires; let it overheat and it locks until it cools.",
+   "icon": "\ud83d\udd25",
+   "category": "weapon",
+   "slot": "weapon"
+  },
   "sniper_sr86": {
    "kind": "item",
    "name": "SR-86",
