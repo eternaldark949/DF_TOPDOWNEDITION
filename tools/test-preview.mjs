@@ -258,7 +258,7 @@ test('the preview boots, loads every map and travels between the apartment and t
         // slot's Load brings both back, and the main menu's Load lists it.
         // Her state: 100 PP and the loadout at the start; a bubble tea bought and drunk from the inventory page shows its
         // effect on the HUD and quickens her step.
-        assert.deepEqual(await page.evaluate(() => [previewPlayer.health, previewPlayer.money, previewPlayer.inventory.entries({ category: 'weapon' }).length]), [100, 100, 7]);
+        assert.deepEqual(await page.evaluate(() => [previewPlayer.health, previewPlayer.money, previewPlayer.inventory.entries({ category: 'weapon' }).length]), [100, 100, 8]);
         assert.ok(await page.evaluate(() => previewPlayer.buy('items:bubble_tea')));
         await page.evaluate(() => preview.ui.open('pause')); await until(() => preview.ui.isOpen('pause'));
         await page.click('[data-ui="pause"] [data-ui-item="inventory"]'); await until(() => preview.ui.isOpen('pause.inventory'));
@@ -516,6 +516,45 @@ test('a drawn weapon stands the legs in its stance, a strike turns the hips with
         for (let i = 0; i < 90; i++) step();
         assert.equal(person.rig.getClock('carry_body') ?? person.rig.getClock('carry_kick'), null, `${id}: the hips and the kick end with the strike and the shot`);
     }
+});
+
+test('her gatling glows molten as it fires, overheats when full and never fires then, and fires again only once it has cooled', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { physicsSystem } = await import('../src/engine/basement/physics/index.mjs');
+    const { createEngineRegistry } = await import('../src/engine/directory/index.mjs');
+    const { humanoid } = await import('../src/engine/penthouse/index.mjs');
+    const { previewWeapons } = await import('./preview/weapons.mjs');
+    const { audioSystem } = await import('../src/engine/basement/audio/index.mjs');
+    const lib = name => JSON.parse(readFileSync(join(root, 'src/game/data/libraries', name + '.json'), 'utf8'));
+    const registry = createEngineRegistry({ libraries: [lib('wardrobe'), lib('weapons'), lib('sounds')] }), physics = new physicsSystem({ asset_library: registry });
+    const person = new humanoid(physics, { template: 'wardrobe:preview_walker', position: [0, 0], rotation: 0 });
+    const input = { aim: true, fire: false };
+    const controls = { direction: name => name === 'aim' && input.aim ? [1, 0] : [0, 0], justActivated: () => false, active: name => (name === 'preview_fire' || name === 'aim_fire') && input.fire, gamepad: { isActive: () => input.fire } };
+    const audio = new audioSystem({ source: registry });
+    const engine = { audio, basement: { physics, controls, audio }, ui: { on: () => () => {}, getValue: () => 'gatling' }, createEntity: packet => physics.elements.createEntity(packet) };
+    let shots = 0;
+    const weapons = previewWeapons(engine, registry, person, { onShot: () => shots++ }), context = { defer() {}, engine };
+    weapons.attach(context);
+    const step = () => { weapons.beforePhysics(context, 1 / 60); person.updateState(); physics.updateState(1 / 60); weapons.afterPhysics(context, 1 / 60); };
+    for (let i = 0; i < 90; i++) step();
+    assert.deepEqual(weapons.heat, { heat: 0, overheated: false });
+    const barrel = () => weapons.hands.items[0].get('look').values;
+    assert.equal(barrel().heat_2, 0, 'cold, no glow');
+    input.fire = true;
+    let frames = 0; while (!weapons.heat.overheated && frames < 600) { step(); frames++; }
+    assert.ok(weapons.heat.overheated, 'held down, it overheats');
+    const burst = shots;
+    assert.ok(burst > 20, `a long burst first (${burst} shots in ${(frames / 60).toFixed(1)} s)`);
+    assert.ok(barrel().heat_2 > .8 && barrel().heat_glow > .2, `white-hot as it locks (${JSON.stringify(barrel())})`);
+    for (let i = 0; i < 120; i++) step();
+    assert.equal(shots, burst, 'never fires while overheated, the trigger still held');
+    assert.ok(weapons.heat.heat < 1 && weapons.heat.overheated, 'cooling, still locked');
+    frames = 0; while (weapons.heat.overheated && frames < 600) { step(); frames++; }
+    assert.ok(weapons.heat.heat <= .03 + 1e-9, `unlocked only once cooled all the way (its first shot back on: ${weapons.heat.heat})`);
+    for (let i = 0; i < 30; i++) step();
+    assert.ok(shots > burst, 'and fires again');
+    engine.ui.getValue = () => 'pistol_fpx'; for (let i = 0; i < 60; i++) step();
+    assert.equal(weapons.heat, null, 'another gun shows no meter');
 });
 
 test('a gun carried at the ready swings with her steps while she walks, and holds steady standing, aiming or in a blade', async () => {
@@ -1052,6 +1091,31 @@ test('in night vision the hostiles burn white-hot: a hooded hunter reads dark by
         assert.equal(look.level, 1, JSON.stringify(look));
         assert.equal(look.heat?.amount, .9, `drawn white-hot (${JSON.stringify(look)})`);
         assert.ok(on > 200 && on > off + 60, `near white in night vision (${off} by night, ${on} in night vision)`);
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
+
+test("the Gatling Gunner's barrels glow molten as it fires, as classic's did, and her own gatling shows its overheat meter in hand", { skip: !chromium, timeout: 120000 }, async () => {
+    const browser = await chromium.launch(), errors = [];
+    try {
+        const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+        page.on('pageerror', e => errors.push(e.message));
+        await page.route('http://localhost/gatling?nomenu', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.goto('http://localhost/gatling?nomenu#sdc');
+        await page.waitForFunction(() => window.preview?.running && preview.active_level?.level_id === 'sdc', null, { timeout: 60000 });
+        assert.equal(await page.evaluate(() => previewPlayer.inventory.count('items:gatling')), 1, 'in her inventory');
+        await page.evaluate(() => { preview.time.setTime({ hour: 13, minute: 0, second: 0 }); const her = previewPlayer.entity; previewEnemies.forces.spawn('enemies:gatling_gunner', [her.position[0] + 160, her.position[1]], { rotation: Math.PI }); });
+        await page.waitForFunction(() => (previewEnemies.forces.list().find(e => e.id === 'enemies:gatling_gunner')?.body.heat ?? 0) > .4, null, { timeout: 30000 });
+        const glow = await page.evaluate(() => {
+            const foe = previewEnemies.forces.list().find(e => e.id === 'enemies:gatling_gunner');
+            return { heat: foe.body.heat, values: foe.body.guns.map(g => g.get('look').values) };
+        });
+        assert.ok(glow.values.length > 0 && glow.values.every(v => v.heat_glow > 0 && v.heat_0 + v.heat_1 + v.heat_2 > 0), `its barrels drawn molten (${JSON.stringify(glow)})`);
+        await page.evaluate(() => previewEnemies.forces.clear());
+        // hers: equipped from the inventory, the meter shows in hand
+        await page.evaluate(() => { previewPlayer.toggleEquipment('items:gatling'); });
+        await page.waitForFunction(() => preview.ui.getValue('overheat')?.shown === true, null, { timeout: 20000 });
+        await page.waitForFunction(() => { const el = document.querySelector('[data-ui-item="overheat"]'); return el && !el.hidden; }, null, { timeout: 10000 });   // (the overheat meter on the HUD)
         assert.deepEqual(errors, []);
     } finally { await browser.close(); }
 });

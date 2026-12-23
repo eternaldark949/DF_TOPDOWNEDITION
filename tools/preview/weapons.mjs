@@ -9,6 +9,7 @@ import { meleeTrace, updateMeleeTrace } from './melee-effects.mjs';
 import { meleeStrike } from '../../src/game/mechanics/melee.mjs';
 import { critOf } from '../../src/game/mechanics/hit-feedback.mjs';
 import { knockbackOf, shotPush } from '../../src/game/mechanics/knockback.mjs';
+import { overheat, showHeat } from '../../src/game/mechanics/barrel-heat.mjs';
 
 const CATALOG = 'weapons:catalog';
 const KIT = 'weapons:carry';
@@ -61,6 +62,10 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
     let requested = false;
     let released = null;
     let cooldown = 0;
+    // a gun with `overheat` (her gatling) keeps its heat while it is put away or swapped out, and cools all the same
+    const heats = new Map();
+    let heldItems = [];
+    const heatOf = () => heats.get(selection) ?? null;
     let attack = null;
     let nextSide = 'left';
     let sincePunch = Infinity;
@@ -87,10 +92,12 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
             const data = registry.getTemplate('weapons:' + id).data;
             // a new weapon starts where it is carried (a pair, one in each hand, where its place has two), and is drawn from there
             const items = places[data.holster].hands.map(() => engine.createEntity({ template: 'weapons:' + id }));
-            held = items[0];
+            held = items[0]; heldItems = items;
+            if (data.overheat && !heats.has(id)) heats.set(id, overheat(data.overheat));
             hands.equip(items, handlingOf(data)).draw();
-        }
+        } else heldItems = [];
         selection = id;
+        if (heats.has(id)) showHeat(heldItems, heats.get(id).heat);
         cooldown = 0;
         nextSide = 'left';
         sincePunch = Infinity;
@@ -161,6 +168,8 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
 
     // (a quick draw fires along its release before the gun is up: from just ahead of her, that way)
     function fire(angle = null) {
+        // (overheated, or full, it will not fire: it waits until it has cooled)
+        if (heatOf() && !heatOf().shot()) return;
         const { muzzle, projectile, color, trail, core, trail_color, streak_length } = held.data;
         hands.fired();   // (its kick rocks the body back, as far as the weapon's `kick`)
         onFired?.();
@@ -241,6 +250,8 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
                 holster: () => hands.stow(), wait: () => cooldown });
             return quick;
         },
+        /** Her gun's heat when it overheats (the gatling): `{heat, overheated}` (0 to 1), or null for any other weapon. */
+        get heat() { const h = heatOf(); return h ? { heat: h.heat, overheated: h.overheated } : null; },
         /** A gun that fires rounds in hand (not a blade, not the knuckles): what a quick draw needs. */
         get gun() { return !!held && !melee(); },
         /** A sniper in hand, drawn: what the scope needs. */
@@ -311,6 +322,8 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
             }
             const direction = aimDirection(), aiming = direction.some(Boolean);
             cooldown = Math.max(0, cooldown - seconds);
+            for (const heat of heats.values()) heat.update(seconds);
+            if (heatOf()) showHeat(heldItems, heatOf().heat);
             // (how long the gun has been out: a gun put away waits for its next draw, and its first shot after it)
             if (hands.stage === 'holstered' || hands.stage === 'empty') drawn = { since: 0, fresh: true }; else drawn.since += seconds;
             // drawn, a gun points where it aims (or ahead), a melee weapon sits square in the fist; it turns there as it comes up
@@ -320,7 +333,7 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
             if (held && hands.inHand) {
                 const firing = aiming && controls.active('aim_fire') &&
                     (!firesOnRelease() || controls.gamepad.isActive('gamepadRTrigger'));
-                if (!melee() && hands.ready && !holdFire() && (requested || ((released || firing) && cooldown === 0))) {
+                if (!melee() && hands.ready && !holdFire() && (heatOf()?.ready ?? true) && (requested || ((released || firing) && cooldown === 0))) {
                     fire();
                     cooldown = held.get('fire_interval', .25) * rate();
                 }
@@ -344,7 +357,7 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
             attack = null;
             activeTrace = null;
             landing = null;
-            held = null;
+            held = null; heldItems = [];
             wanted = 'none';
             selection = 'none';
             requested = false;

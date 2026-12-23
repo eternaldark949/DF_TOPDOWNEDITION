@@ -7,9 +7,11 @@ import { carrier } from '../../src/engine/penthouse/index.mjs';
 import { makePerson } from '../../src/game/mechanics/person.mjs';
 import { enemyForces } from '../../src/game/mechanics/enemies.mjs';
 import { enemyDress } from '../../src/game/mechanics/enemy-wear.mjs';
+import { barrelHeat, showHeat } from '../../src/game/mechanics/barrel-heat.mjs';
 import { handlingOf } from './weapons.mjs';
 
 const KIT = 'weapons:carry';
+const FIRING = .35;   // seconds after a shot a gun with `barrel_heat` counts as still firing (the Gatling Gunner's, a shot every .2)
 const DROP = [[-12, 22], [-12, -22]];   // where a fallen body's guns land, in its own frame (beside its right hand, then its left)
 const SETTLE = .7;   // seconds a fallen body may still slide from the killing hit: its guns follow it till then
 const TELEGRAPH_LENGTH = 260;   // world units the aim line reaches at its fullest
@@ -36,6 +38,10 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
         hands.equip(items, handlingOf(data));
         const line = engine.createEntity({ template: 'engine:decoration', position: at, look: { layer: 4 } });
         let dead = false, drawn = false, dropped = [], faded = 0, laid = 0;
+        // a gun with `barrel_heat` glows molten as it fires (classic's Gatling Gunner), and cools after, on the floor too
+        const barrels = data.barrel_heat ? barrelHeat(data.barrel_heat) : null;
+        let sinceShot = Infinity;
+        const cool = seconds => { if (!barrels) return; sinceShot += seconds; barrels.update(seconds, sinceShot < FIRING); showHeat((dead ? dropped : items).filter(e => !e.destroyed), barrels.heat); };
         // a fallen body's guns on the floor beside it, in its own frame (a gun still coming out of the hand, its
         // attachment yet to let go, is laid down on a later frame: a body still held may not be moved)
         const layDown = () => {
@@ -56,7 +62,11 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
             heated: () => [person.entity, ...items],   // (in night vision it burns white-hot with its guns: night-heat.mjs)
             muzzle: () => items[0].toWorld(data.muzzle),
             muzzleElevation: () => items[0].world_elevation ?? 0,
-            fired: () => hands.fired(),
+            fired: () => { sinceShot = 0; hands.fired(); },
+            /** How hot its gun's barrels are (0 to 1), or null for a gun without `barrel_heat`. */
+            get heat() { return barrels ? barrels.heat : null; },
+            /** Its guns: in hand, or on the floor beside it once it has fallen. */
+            get guns() { return (dead ? dropped : items).filter(e => !e.destroyed); },
             // falling (classic's corpses): it turns to face where the killing hit came from, its gun drops beside its right
             // hand and it goes down on its back (`die_back`: a jolt from the hit, the knees go, the arms fly out); then it
             // lies there, fading as the forces say (`enemy.fading`), its gun with it
@@ -70,6 +80,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
                 person.perform('die_back', { fade: .06 });
             },
             updateState(seconds, enemy) {
+                cool(seconds);
                 if (dead) {
                     person.updateState();
                     if ((enemy?.dead_for ?? 0) < SETTLE || laid < dropped.length) layDown();   // (the gun stays beside the body while the hit slides it, and lands once let go)

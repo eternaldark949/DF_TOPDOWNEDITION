@@ -11,7 +11,27 @@
     {"shape":"rectangle","x":5,"y":0,"width":30,"height":3.2,"radius":0.3,"fill":{"type":"linear","from":[0,0],"to":[0,3.2],"stops":[[0,"#202024"],[0.1,"#969ba4"],[0.29,"#36363a"],[0.65,"#36363a"],[1,"#202024"]]}},
     {"shape":"rectangle","x":5,"y":3.1999999999999997,"width":30,"height":3.2,"radius":0.3,"fill":{"type":"linear","from":[0,3.1999999999999997],"to":[0,6.4],"stops":[[0,"#202024"],[0.1,"#969ba4"],[0.29,"#36363a"],[0.65,"#36363a"],[1,"#202024"]]}},
     {"shape":"rectangle","x":5,"y":6.4,"width":30,"height":3.2,"radius":0.3,"fill":{"type":"linear","from":[0,6.4],"to":[0,9.600000000000001],"stops":[[0,"#202024"],[0.1,"#969ba4"],[0.29,"#36363a"],[0.65,"#36363a"],[1,"#202024"]]}},
-    {"shape":"rectangle","x":25,"y":-10,"width":3,"height":20,"radius":0.5,"fill":{"type":"linear","from":[0,-10],"to":[0,10],"stops":[[0,"#202024"],[0.1,"#969ba4"],[0.29,"#36363a"],[0.65,"#36363a"],[1,"#202024"]]}}
+    {"shape":"rectangle","x":25,"y":-10,"width":3,"height":20,"radius":0.5,"fill":{"type":"linear","from":[0,-10],"to":[0,10],"stops":[[0,"#202024"],[0.1,"#969ba4"],[0.29,"#36363a"],[0.65,"#36363a"],[1,"#202024"]]}},
+    {"shape":"glow","x":25,"y":0,"radius":26,"color":"#ff5814","core":0,"alpha":"$heat_glow","blend":"add"},
+    {"shape":"rectangle","x":5,"y":-9.6,"width":30,"height":3.2,"radius":0.3,"fill":{"type":"linear","from":[5,0],"to":[35,0],"stops":[[0,"rgba(65,3,2,0)"],[0.22,"#631008"],[0.72,"#c72e0b"],[1,"#ee5415"]]},"alpha":"$heat_0","blend":"add"},
+    {"shape":"rectangle","x":5,"y":-6.4,"width":30,"height":3.2,"radius":0.3,"fill":{"type":"linear","from":[5,0],"to":[35,0],"stops":[[0,"rgba(65,3,2,0)"],[0.22,"#631008"],[0.72,"#c72e0b"],[1,"#ee5415"]]},"alpha":"$heat_0","blend":"add"},
+    {"shape":"rectangle","x":5,"y":-3.2,"width":30,"height":3.2,"radius":0.3,"fill":{"type":"linear","from":[5,0],"to":[35,0],"stops":[[0,"rgba(65,3,2,0)"],[0.22,"#631008"],[0.72,"#c72e0b"],[1,"#ee5415"]]},"alpha":"$heat_0","blend":"add"},
+    {"shape":"rectangle","x":5,"y":0.0,"width":30,"height":3.2,"radius":0.3,"fill":{"type":"linear","from":[5,0],"to":[35,0],"stops":[[0,"rgba(65,3,2,0)"],[0.22,"#631008"],[0.72,"#c72e0b"],[1,"#ee5415"]]},"alpha":"$heat_0","blend":"add"},
+    {"shape":"rectangle","x":5,"y":3.2,"width":30,"height":3.2,"radius":0.3,"fill":{"type":"linear","from":[5,0],"to":[35,0],"stops":[[0,"rgba(65,3,2,0)"],[0.22,"#631008"],[0.72,"#c72e0b"],[1,"#ee5415"]]},"alpha":"$heat_0","blend":"add"},
+    {"shape":"rectangle","x":5,"y":6.4,"width":30,"height":3.2,"radius":0.3,"fill":{"type":"linear","from":[5,0],"to":[35,0],"stops":[[0,"rgba(65,3,2,0)"],[0.22,"#631008"],[0.72,"#c72e0b"],[1,"#ee5415"]]},"alpha":"$heat_0","blend":"add"},
+    {"shape":"rectangle","x":5,"y":-9.6,"width":30,"height":3.2,"radius":0.3,"fill":{"type":"linear","from":[5,0],"to":[35,0],"stops":[[0,"rgba(90,14,3,0)"],[0.22,"#8e2108"],[0.72,"#ee6913"],[1,"#ffc34d"]]},"alpha":"$heat_1","blend":"add"},
+    {"shape":"rectangle","x":5,"y":-6.4,"width":30,"height":3.2,"radius":0.3,"fill":{"type":"linear","from":[5,0],"to":[35,0],"stops":[[0,"rgba(90,14,3,0)"],[0.22,"#8e2108"],[0.72,"#ee6913"],[1,"#ffc34d"]]},"alpha":"$heat_1","blend":"add"},
+    {"shape":"rectangle","x":5,"y":-3.2,"width":30,"height":3.2,"radius":0.3,"fill":{"type":"linear","from":[5,0],"to":[35,0],"stops":[[0,"rgba(90,14,3,0)"],[0.22,"#8e2108"],[0.72,"#ee6913"],[1,"#ffc34d"]]},"alpha":"$heat_1","blend":"add"},
+    {"shape":"rectangle","x":5,"y":0.0,"width":30,"height":3.2,"radius":0.3,"fill":{"type":"linear","from":[5,0],"to":[35,0],"stops":[[0,"rgba(90,14,3,0)"],[0.22,"#8e2108"],[0.72,"#ee6913"],[1,"#ffc34d"]]},"alpha":"$heat_1","blend":"add"},
+    {"shape":"rectangle","x":5,"y":3.2,"width":30,"height":3.2,"radius":0.3,"fill":{"type":"linear","from":[5,0],"to":[35,0],"stops":[[0,"rgba(90,14,3,0)"],[0.22,"#8e2108"],[0.72,"#ee6913"],[1,"#ffc34d"]]},"alpha":"$heat_1","blend":"add"},
+    {"shape":"rectangle","x":5,"y":6.4,"width":30,"height":3.2,"radius":0.3,"fill":{"type":"linear","from":[5,0],"to":[35,0],"stops":[[0,"rgba(90,14,3,0)"],[0.22,"#8e2108"],[0.72,"#ee6913"],[1,"#ffc34d"]]},"alpha":"$heat_1","blend":"add"},
+    {"shape":"rectangle","x":5,"y":-9.6,"width":30,"height":3.2,"radius":0.3,"fill":{"type":"linear","from":[5,0],"to":[35,0],"stops":[[0,"rgba(110,25,4,0)"],[0.22,"#ad420d"],[0.72,"#ffc245"],[1,"#fff1ba"]]},"alpha":"$heat_2","blend":"add"},
+    {"shape":"rectangle","x":5,"y":-6.4,"width":30,"height":3.2,"radius":0.3,"fill":{"type":"linear","from":[5,0],"to":[35,0],"stops":[[0,"rgba(110,25,4,0)"],[0.22,"#ad420d"],[0.72,"#ffc245"],[1,"#fff1ba"]]},"alpha":"$heat_2","blend":"add"},
+    {"shape":"rectangle","x":5,"y":-3.2,"width":30,"height":3.2,"radius":0.3,"fill":{"type":"linear","from":[5,0],"to":[35,0],"stops":[[0,"rgba(110,25,4,0)"],[0.22,"#ad420d"],[0.72,"#ffc245"],[1,"#fff1ba"]]},"alpha":"$heat_2","blend":"add"},
+    {"shape":"rectangle","x":5,"y":0.0,"width":30,"height":3.2,"radius":0.3,"fill":{"type":"linear","from":[5,0],"to":[35,0],"stops":[[0,"rgba(110,25,4,0)"],[0.22,"#ad420d"],[0.72,"#ffc245"],[1,"#fff1ba"]]},"alpha":"$heat_2","blend":"add"},
+    {"shape":"rectangle","x":5,"y":3.2,"width":30,"height":3.2,"radius":0.3,"fill":{"type":"linear","from":[5,0],"to":[35,0],"stops":[[0,"rgba(110,25,4,0)"],[0.22,"#ad420d"],[0.72,"#ffc245"],[1,"#fff1ba"]]},"alpha":"$heat_2","blend":"add"},
+    {"shape":"rectangle","x":5,"y":6.4,"width":30,"height":3.2,"radius":0.3,"fill":{"type":"linear","from":[5,0],"to":[35,0],"stops":[[0,"rgba(110,25,4,0)"],[0.22,"#ad420d"],[0.72,"#ffc245"],[1,"#fff1ba"]]},"alpha":"$heat_2","blend":"add"},
+    {"shape":"glow","x":34,"y":0,"radius":11,"color":"#ffca5b","core":0.1,"alpha":"$heat_tip","blend":"add"}
    ]
   },
   "pistol_fpx": {
@@ -299,7 +319,7 @@
   "gunfire": {"kind": "gunfire", "light_reach": 272},
   "catalog": {
    "kind": "weapon_catalog",
-   "entries": ["gatling_gunner","pistol_fpx","pistol_anavia","pistol_ganger","rifle_rb98","sniper_sara","sniper_sr86","golden_child","maiden_kukri","blood_pact","empg","golden_retribution"]
+   "entries": ["gatling_gunner","gatling","pistol_fpx","pistol_anavia","pistol_ganger","rifle_rb98","sniper_sara","sniper_sr86","golden_child","maiden_kukri","blood_pact","empg","golden_retribution"]
   },
   "carry": {
    "kind": "carry",
@@ -321,9 +341,11 @@
     "drawing": "gatling_gunner"
    },
    "look": {
-    "layer": 5
+    "layer": 5,
+    "values": {"heat_0": 0, "heat_1": 0, "heat_2": 0, "heat_glow": 0, "heat_tip": 0}
    },
    "data": {
+    "barrel_heat": {"rise": 1.11, "cool": 0.42},
     "fire_interval": 0.2,
     "damage": 8,
     "label": "Gatling Gunner",
@@ -345,6 +367,54 @@
     "projectile": "weapons:round",
     "trail": "weapons:trail_tracer",
     "core": "#fff5dc"
+   }
+  },
+  "gatling": {
+   "extends": "engine:decoration",
+   "assets": {
+    "drawing": "gatling_gunner"
+   },
+   "look": {
+    "layer": 5,
+    "values": {
+     "heat_0": 0,
+     "heat_1": 0,
+     "heat_2": 0,
+     "heat_glow": 0,
+     "heat_tip": 0
+    }
+   },
+   "data": {
+    "fire_interval": 0.08,
+    "damage": 7,
+    "label": "Gatling",
+    "holster": "back",
+    "hold_clip": "gatling_hold",
+    "aim_clip": "gatling_aim",
+    "sway": true,
+    "stance": "stance_braced",
+    "kick": 0.6,
+    "muzzle": [
+     35,
+     0
+    ],
+    "effect_scale": 0.294118,
+    "noise": 800,
+    "casing": "weapons:casing_gatling_gunner",
+    "casing_back": 8,
+    "effect": "flash",
+    "color": "#ffbd79",
+    "trail_color": "#ffbd79",
+    "streak_length": 12.0,
+    "projectile": "weapons:round",
+    "trail": "weapons:trail_tracer",
+    "core": "#fff5dc",
+    "overheat": {
+     "per_shot": 0.03,
+     "cool": 0.45,
+     "delay": 0.25,
+     "resume": 0
+    }
    }
   },
   "pistol_fpx": {
@@ -447,7 +517,8 @@
     "drawing": "gatling_gunner"
    },
    "look": {
-    "layer": 5
+    "layer": 5,
+    "values": {"heat_0": 0, "heat_1": 0, "heat_2": 0, "heat_glow": 0, "heat_tip": 0}
    },
    "data": {
     "fire_interval": 0.2,

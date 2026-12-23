@@ -510,6 +510,8 @@ export async function bootPreview({ libraries, hud }) {
         holster_label: sights.quick.armed ? 'QUICK' : weapons.hands.stage === 'holstered' ? 'DRAW' : 'HOLSTER',
         gun: weapons.gun, sniper: weapons.sniper, quick_draw: sights.quick.armed
     }));
+    // her gatling's overheat meter (barrel-heat.mjs): shown while it is in hand, red and locked once it overheats
+    ui.provide('overheat', () => { const h = weapons.heat; return { shown: !!h, share: h?.heat ?? 0, state: h?.overheated ? 'locked' : (h?.heat ?? 0) > .7 ? 'hot' : 'warm' }; });
     globalThis.previewEnemies = { ...foes, hazards, tryHazard, bringHere: (distance, id, options) => foes.bring(person.entity, distance, id, options) };   // (for the preview's tests and the console)
     const crowd = Math.min(12, Number(new URLSearchParams(location.search).get('enemies')) || 0);
     // The Gauntlet (waves.mjs): Grum North by the Scrapyard talks (scenes:grum_talk), his menu (`gauntlet`) sends her to an

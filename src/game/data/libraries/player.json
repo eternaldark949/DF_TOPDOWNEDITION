@@ -40,8 +40,13 @@
     [
      "items:blood_pact",
      1
+    ],
+    [
+     "items:gatling",
+     1
     ]
    ],
+   "grants": [["items:gatling", 1]],
    "equipped": {},
    "max_attachments": 2,
    "regen": {
