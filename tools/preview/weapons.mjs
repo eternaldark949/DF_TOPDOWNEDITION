@@ -179,7 +179,7 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
         const quickShot = angle !== null;
         const position = quickShot ? [walker.position[0] + Math.cos(angle) * 20, walker.position[1] + Math.sin(angle) * 20] : held.toWorld(muzzle);
         const rotation = assist(position, quickShot ? angle : held.rotation), elevation = held.world_elevation;
-        if (projectile) onShot?.(held.get('kick', 0));
+        if (projectile) onShot?.(held.get('shake', null));   // (its shake as it fires: classic's per-gun recoil)
         engine.audio.playSound(held.get('shot_sound', 'sounds:shoot'), { at: position });
         const look = { values: { color, core } };
         gunfire?.shot(held.data, { at: position, rotation, elevation, casing: true });
@@ -190,7 +190,7 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
             template: projectile, position, rotation, elevation, look,
             owner_id: walker.entity_id, direction: [Math.cos(rotation), Math.sin(rotation)],
             // (a gun whose rounds burn on where they strike, Golden Child, gives each its `wound` and `sticks`)
-            data: { damage, push: shotPush(knock, held.data, damage), team: walker.get('team') ?? 'player',
+            data: { damage, push: shotPush(knock, held.data, damage), team: walker.get('team') ?? 'player', ...(held.data.landing_shake ? { landing_shake: held.data.landing_shake } : {}),
                 ...(held.data.wound ? { wound: held.data.wound } : {}), ...(held.data.sticks ? { sticks: true } : {}),
                 ...(CRIT && Math.random() < (held.get('crit_chance', null) ?? CRIT.chance) ? { crit: CRIT.multiplier } : {}) }
         });

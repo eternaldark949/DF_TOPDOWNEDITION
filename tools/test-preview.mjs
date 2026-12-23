@@ -1059,7 +1059,8 @@ test("the action button offers classic's Execute at an unaware back, and a press
 test('in night vision the hostiles burn white-hot: a hooded hunter reads dark by night and near white once night vision is on', { skip: !chromium, timeout: 120000 }, async () => {
     const browser = await chromium.launch(), errors = [];
     try {
-        const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+        // (reduced motion: a round landing anywhere near her shakes the camera, which would move the spot read off the screenshot)
+        const page = await browser.newPage({ viewport: { width: 960, height: 600 }, reducedMotion: 'reduce' });
         page.on('pageerror', e => errors.push(e.message));
         await page.route('http://localhost/heat?nomenu', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
         await page.goto('http://localhost/heat?nomenu#sdc');
@@ -1150,7 +1151,8 @@ test("her death plays classic's return: she falls, OFFLINE on black, and she wak
 test('blood glows white in night vision: a pool on the street reads dark by night and near white once night vision is on', { skip: !chromium, timeout: 120000 }, async () => {
     const browser = await chromium.launch(), errors = [];
     try {
-        const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+        // (reduced motion: a round landing anywhere near her shakes the camera, which would move the spot read off the screenshot)
+        const page = await browser.newPage({ viewport: { width: 960, height: 600 }, reducedMotion: 'reduce' });
         page.on('pageerror', e => errors.push(e.message));
         await page.route('http://localhost/nv?nomenu', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
         await page.goto('http://localhost/nv?nomenu#sdc');

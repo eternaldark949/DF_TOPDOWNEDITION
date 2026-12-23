@@ -16,7 +16,7 @@
     "colors": {"back": "#333333", "high": "#00ff00", "mid": "#ffff00", "low": "#ff0000", "name": "#ffd8c8"}},
    "flinch": {"left": "flinch_left", "right": "flinch_right", "layer": "hit_flinch"},
    "crit": {"chance": 0.1, "multiplier": 2, "sparks": "combat:crit_sparks", "count": 10}},
-  "impact_feedback": {"kind": "impact_feedback", "amplitude": 11, "min_seconds": 0.07, "max_seconds": 0.24, "recoil": 0.28, "surface": 0.34, "nearby_hit": 0.52, "burst": 0.78, "damage_for_full_hit": 35, "reach": 320, "burst_reach": 600, "crit": 0.4},
+  "impact_feedback": {"kind": "impact_feedback", "amplitude": 20, "min_seconds": 0.2, "max_seconds": 0.58, "fire": 5, "landing": {"player": 4, "hostile": 8}, "landing_reach": 800, "hurt": 8, "crit": 3, "burst": 12, "burst_reach": 600},
   "marks": {
    "kind": "combat_marks",
    "seconds": 30,
