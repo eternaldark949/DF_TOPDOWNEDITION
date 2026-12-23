@@ -367,6 +367,29 @@
     ".bb-neon .bb-face { width:2.5em; height:2.2em; stroke:#ffe9b4; overflow:visible; filter:drop-shadow(0 0 .12em #ffb02e) drop-shadow(0 0 .45em #ff9d1f); }",
     ".bb-neon .bb-mirror { display:block; stroke:#ffb02e; filter:none; scale:1 -1; margin:-.3em 0 -.9em; -webkit-mask-image:linear-gradient(transparent 35%,rgba(0,0,0,.5)); mask-image:linear-gradient(transparent 35%,rgba(0,0,0,.5)); }"
    ]
+  },
+  "wheel": {
+   "kind": "emote_wheel",
+   "dead": 34,
+   "reach": 60,
+   "rings": [
+    {
+     "of": "emotes",
+     "radius": 77,
+     "angles": [
+      90,
+      132,
+      182,
+      44
+     ]
+    },
+    {
+     "of": "dances",
+     "radius": 138,
+     "from": 52,
+     "to": 196
+    }
+   ]
   }
  }
 }

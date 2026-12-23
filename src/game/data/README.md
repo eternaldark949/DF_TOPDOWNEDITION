@@ -681,7 +681,7 @@ are the source; edit them, not the classic data.
 - `libraries/dances.json` (library `dances`): the dances, made big to read from above. `moves` (`kind: dance_moves`, read by
   `src/game/mechanics/dancing.mjs`): `tempo` (120 bpm, classic's relaxed no-music tempo: the dancers' own beat when no
   track with a `bpm` plays), `fade` (0.25 s into a move) and `stop_fade` (0.3 s out of one), and `moves`, each
-  `{id, label, icon, clip}`: `hip_wiggle`, `twirl`, `fist_pump`, `fist_shake`, `raise_roof`, `disco_point`, `shimmy` and
+  `{id, label, icon, clip, path}` (`path`: its picture on the emote wheel, an SVG path in the box 0 0 24 24): `hip_wiggle`, `twirl`, `fist_pump`, `fist_shake`, `raise_roof`, `disco_point`, `shimmy` and
   `side_kick`, in the order the DANCE picker lists them. `clips` (`kind: clip_set`): their clips, `dance_<id>`, each a
   loop whose second is one beat (2 beats a loop, the twirl 4), written by `tools/dance-clips.mjs` from the poses in it
   (edit the poses there and run it; it keeps `moves` as it is). They move the arms out wide and only half way up (an
@@ -803,6 +803,10 @@ are the source; edit them, not the classic data.
   (CSS pixels at zoom 1, growing with the zoom between `least` and `most`); `tones`; `alarmed`, the lines said in the danger look.
   `looks` (`kind: speech_looks`): the `looks` the settings' Bubbles offers besides Off (`stitched`, `light`, `neon`), the `default`, and
   their `css`: each look styles the same elements (`.bb`, `.bb-body`, `.bb-name`, `.bb-text`, `.bb-face`, `.bb-tail`) under `.bb-<look>`.
+  `wheel` (`kind: emote_wheel`, read by `src/game/mechanics/emote-wheel.mjs`): her emote stick's slots, in px and degrees (90 straight up).
+  `rings`, each `{of: 'emotes' or 'dances', radius}` with `from` and `to` (its entries spread evenly between) or `angles` (one each):
+  the faces at 77 where classic had them round the paw, the dances outside them at 138; `dead` 34 and `reach` 60, how near the middle
+  and how far off a slot picks nothing.
 - `libraries/emotes.json`: the people's emotes besides the dances, written by `tools/emote-clips.mjs` (edit the poses there and run it).
   `emotes` (`kind: emote_set`): `fade`, and `emotes`, each `{id, label, icon, kind, clip}`; `kind` is `once` (wave, nod, shrug, laugh,
   point, clap: played through, then they stand again) or `hold` (classic's `arms_crossed`, `hands_on_hips`, `lean` (lean_rail) and

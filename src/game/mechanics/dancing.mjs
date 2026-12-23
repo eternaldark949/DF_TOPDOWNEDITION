@@ -22,7 +22,7 @@ export function readDances(record, where = 'dance_moves') {
     if (!Array.isArray(record.moves) || !record.moves.length) throw new TypeError(`${where}.moves lists the dances`);
     const ids = new Set();
     for (const [i, move] of record.moves.entries()) {
-        for (const key of ['id', 'label', 'icon', 'clip']) text(move[key], `${where}.moves[${i}].${key}`);
+        for (const key of ['id', 'label', 'icon', 'clip', 'path']) text(move[key], `${where}.moves[${i}].${key}`);
         if (ids.has(move.id)) throw new TypeError(`${where}.moves has ${move.id} twice`);
         ids.add(move.id);
     }
@@ -47,7 +47,7 @@ export function readDanceFloor(record, moves, where = 'dance_floor') {
  * The dances on `engine`. Registers the system `dancing` (each dancer kept on the beat before physics) and provides
  * the UI value `dancing` for the player's picker: `{moves: [{id, label, icon, on}], on, open}` once `player(person)`
  * names her. Returns `{moves, start(person, id, {beat_offset}), stop(person, {fade}), toggle(person, id), of(person),
- * beat(), bpm(), player(person), open(on?), on}`; `on` hears `start` and `stop` (`{person, id}`).
+ * beat(), bpm(), player(person), open(on?), open_now, on}`; `on` hears `start` and `stop` (`{person, id}`).
  */
 export function dancing({ engine, moves = 'dances:moves', clips = 'dances:clips' }) {
     const assets = engine.directory.assets, M = readDances(assets.getResource(moves), moves), C = assets.getResource(clips).clips;
@@ -112,6 +112,8 @@ export function dancing({ engine, moves = 'dances:moves', clips = 'dances:clips'
         player(person) { her = person; },
         /** Opens or closes the player's picker (toggles with no argument); returns whether it is open. */
         open(on = !open) { open = !!on; return open; },
+        /** Whether the player's picker is open. */
+        get open_now() { return open; },
         get dancers() { return [...dancers.keys()]; },
         on(event, fn) { if (!listeners.has(event)) listeners.set(event, new Set()); listeners.get(event).add(fn); return () => listeners.get(event).delete(fn); }
     };

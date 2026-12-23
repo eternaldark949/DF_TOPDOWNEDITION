@@ -45,6 +45,23 @@ test('Zib finds the inbound lanes to the Scrapyard and settles a skip once', asy
     assert.deepEqual(player.entity.position, [30660, 26912.5]);
 });
 
+// (Dec 22: a knock in the same step left her getting out waiting its turn, and the drop-off moved her while still seated)
+test('a drop-off on a step with commands still waiting sets her down once she is out', async () => {
+    const { engine, drive, player, rides, actions } = await city(), { physics } = engine.basement;
+    assert.ok(rides.start('silver_queen_door'));
+    const car = drive.car, busy = [0, 1].map(i => engine.createEntity({ kind: 'character', position: [5000 + i * 400, 5000], collision_shape: { shape_type: 'circle', radius: 12 } }));
+    physics.on('contactBegin', () => physics.updateBody(busy[1], { linear_velocity: [1, 0] }));   // (queued: events run after the step's commands)
+    let done = false;
+    engine.registerSystem('test_skip', { afterPhysics() { if (!done && physics._canReuseMotorRequest() === false) { done = true; actions.ride_skip(); assert.ok(physics.getAttachmentState(player.entity), 'still in her seat'); } } });
+    for (let i = 0; i < 30; i++) engine.updateState();
+    busy[0].moveTo([5380, 5000]);
+    for (let i = 0; i < 5; i++) engine.updateState();
+    assert.ok(done, 'the step was busy');
+    assert.equal(drive.driving, false); assert.equal(car.destroyed, true); assert.equal(player.money, 15);
+    assert.equal(physics.getAttachmentState(player.entity), null);
+    assert.deepEqual(player.entity.position, [867.5, 2495]);
+});
+
 test('leaving early refunds unused distance and AutoDrive leaves the driver in control', async () => {
     const { engine, drive, player, rides, actions } = await city();
     assert.ok(rides.start('silver_queen_door'));

@@ -73,6 +73,7 @@ import { hitFeedback } from '../../src/game/mechanics/hit-feedback.mjs';
 import { hitOverlay } from './hit-overlay.mjs';
 import { speech, readSpeechLooks } from '../../src/game/mechanics/speech.mjs';
 import { bubbleOverlay } from './bubble-overlay.mjs';
+import { mountEmoteWheel } from './emote-wheel.mjs';
 import { gear as herGear } from '../../src/game/mechanics/gear.mjs';
 import { crafting } from '../../src/game/mechanics/crafting.mjs';
 import { dyer as clothingDyer, readDyer } from '../../src/game/mechanics/dyer.mjs';
@@ -348,6 +349,7 @@ export async function bootPreview({ libraries, hud }) {
     drive.on('crash', ({ shake }) => { if (!motion.matches) camera.shake({ amplitude: shake, duration: .25 }); crashBuzz(60 + shake * 10, Math.min(1, shake / 12)); });
     ui.on('drive', () => { if (!engine.paused && !busy) drive.driving ? drive.exit() : talkTo() || drive.approaching || drive.approach(); });
     engine.registerSystem('preview_weapons', weapons);
+    globalThis.previewWeapons = weapons;   // (for the preview's tests and the console)
     // Her dances and the club's dancers (dancing.mjs): DANCE (Y) opens the picker, a move starts on the beat, the same
     // move again or walking stops it; a map's dance floor fills with dancers on the same beat.
     const dances = dancing({ engine });
@@ -409,7 +411,8 @@ export async function bootPreview({ libraries, hud }) {
     heldItems(engine, person.entity, wardrobe, amber, weapons, () => !!drive.driving);
     const talkTo = () => { const who = folk.talkable(person.entity); if (who) folk.talk(who); return !!who; };
     drive.on('entered', () => { dances.stop(person, { fade: 0 }); dances.open(false); });
-    ui.on('dance', ({ data }) => { if (data?.id && !engine.paused && !drive.driving) { dances.toggle(person, data.id); } });
+    const makeDance = id => { if (id && !engine.paused && !drive.driving) dances.toggle(person, id); };
+    ui.on('dance', ({ data }) => makeDance(data?.id));
     // Who fights back (enemies.mjs): G brings a ganger in, N a drone (lancer, grappler, seer in turn), M the Sanctum's three wardens, K a hunter (then an alpha, the Demoness and Lilitu's duel), `?enemies=N` brings N on every map. She is on her own team;
     // down, she gets up again at full health a moment later and the fight is cleared.
     person.entity.set('team', 'player'); person.entity.set('blood', 'wine');   // (Stella's own: deep wine)
@@ -502,7 +505,8 @@ export async function bootPreview({ libraries, hud }) {
     team.on('recovered', ({ member }) => loot.notify(`${member.M.name.toUpperCase()} HAS RECOVERED.`));
     team.on('stim', ({ member }) => loot.notify(`${member.M.name}: Still breathing.`));
     // What people say over their heads and her emotes (speech.mjs), drawn over the map by bubble-overlay.mjs in the look the
-    // settings' Bubbles picks. The emotes' row opens with the dance picker (Y or DANCE); 1 to 4 make them at once.
+    // settings' Bubbles picks. With her weapon put away the emote stick makes them and her dances (emote-wheel.mjs); their
+    // row opens with the dance picker too (Y or DANCE); 1 to 4 make them at once.
     const cast = registry.getResource('people:cast').people;
     talk = speech({ engine, her: () => person.entity, armed: () => weapons.hands.inHand, car: () => drive.driving ? drive.car : null,
         quiet: () => story.holdsControls || ui.getValue('options.bubbles') === 'off', open: () => ui.getValue('dancing.open'),
@@ -511,7 +515,8 @@ export async function bootPreview({ libraries, hud }) {
             return c ? { id, name: c.name, color: c.colour, quiet: !!folk.of(entity)?.owner } : null;
         } });
     drive.on('knocked', ({ target }) => talk.alarm(target, 'hit')); drive.on('hit', ({ target }) => talk.alarm(target, 'hit'));
-    ui.on('emote', ({ data }) => { if (data?.id && !engine.paused && !drive.driving && !fallen.active) talk.emote(data.id); });
+    const makeFace = id => { if (id && !engine.paused && !drive.driving && !fallen.active) talk.emote(id); };
+    ui.on('emote', ({ data }) => makeFace(data?.id));
     globalThis.previewSpeech = { talk, overlay: bubbleOverlay(engine, talk, bubbleLooks, { look: () => ui.getValue('options.bubbles') }) };
     const crewAsked = new URLSearchParams(location.search).get('crew');
     if (crewAsked) for (const id of crewAsked === 'all' ? team.members().map(m => m.id) : crewAsked.split(',')) if (team.members().some(m => m.id === id)) team.recruit(id);
@@ -531,11 +536,16 @@ export async function bootPreview({ libraries, hud }) {
     // Her sights (sights.mjs, quick-draw.mjs): V night vision, X a sniper's scope, Z a quick draw (F its release).
     sights = previewSights(engine, { entity: person.entity, weapons, notify: words => loot.notify(words) });
     globalThis.previewSights = sights;
+    const emoting = () => weapons.away && !drive.driving && !sights.quick.armed && !fallen.active;
     ui.provide('weapon_controls', () => ({
         holster: weapons.hands.items.length > 0, stowed: weapons.hands.stage === 'holstered',
         // classic's holster button: HOLSTER, DRAW while put away, QUICK while a quick draw is armed or recovering
         holster_label: sights.quick.armed ? 'QUICK' : weapons.hands.stage === 'holstered' ? 'DRAW' : 'HOLSTER',
-        gun: weapons.gun, sniper: weapons.sniper, quick_draw: sights.quick.armed
+        gun: weapons.gun, sniper: weapons.sniper, quick_draw: sights.quick.armed,
+        // her emote stick takes the fire stick's place while her weapon is put away (classic's, emote-wheel.mjs)
+        emotes: emoting(), fire: !emoting(),
+        // (the wheel has her dances, so DANCE is on the paw while it is not, or to shut its picker)
+        dance: !drive.driving && (!emoting() || dances.open_now)
     }));
     // her gatling's overheat meter (barrel-heat.mjs): shown while it is in hand, red and locked once it overheats
     ui.provide('overheat', () => { const h = weapons.heat; return { shown: !!h, share: h?.heat ?? 0, state: h?.overheated ? 'locked' : (h?.heat ?? 0) > .7 ? 'hot' : 'warm' }; });
@@ -829,7 +839,8 @@ export async function bootPreview({ libraries, hud }) {
             if ((car || view.zoom < .9999 || out < 1 || easing) && Math.abs(camera.getView().zoom - ZOOMS[zoom] * view.zoom * out) > 1e-4 && !ui.isOpen('phone.neume')) camera.setView({ zoom: ZOOMS[zoom] * view.zoom * out });
             const level = context.engine.active_level, size = level?.definition?.size; if (!size) return;
             const body = car ?? person.entity, [x, y] = body.position, r = car ? 120 : 12, cx = Math.min(Math.max(x, r), size[0] - r), cy = Math.min(Math.max(y, r), size[1] - r);
-            if (cx !== x || cy !== y) physics.updateBody(body, { position: [cx, cy] });
+            // (still getting out of a car, she cannot be moved yet: the next step sees to it)
+            if ((cx !== x || cy !== y) && !physics.getAttachmentState(body)) physics.updateBody(body, { position: [cx, cy] });
         }
     });
     // The phone leaves the world running, so a scene may start while it is out: it goes away for one.
@@ -886,6 +897,8 @@ export async function bootPreview({ libraries, hud }) {
     await go(maps.some(m => m.id === start) ? start : maps[0].id);
     ui.open('hud');
     sticks = mountPreviewSticks(ui, controls, weapons, { flit: angle => !drive.driving && !fallen.active && moves.flit(angle) });
+    globalThis.previewWheel = mountEmoteWheel(ui, controls, { wheel: registry.getResource('speech:wheel'), emotes: talk.settings.emotes, dances, person,
+        pick: (of, id) => of === 'emotes' ? makeFace(id) : fallen.active || makeDance(id), faces: () => ui.getValue('options.bubbles') !== 'off' });
     if (!new URLSearchParams(location.search).has('nomenu')) ui.open('main');   // (?nomenu goes straight to walking)
     engine.start();
     return engine;

@@ -1619,3 +1619,38 @@ test('speech bubbles: her emote from the dance picker is answered, drawn in the 
         assert.deepEqual(errors, []);
     } finally { await browser.close(); }
 });
+
+test('her weapon put away, the emote stick takes the fire stick\'s place: a short drag makes a face, a long one a dance, the middle nothing; drawn, the fire stick is back, and it stays away onto the next map', { skip: !chromium, timeout: 150000 }, async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
+        const errors = []; page.on('pageerror', error => errors.push(error.message));
+        await page.goto(pathToFileURL(join(root, 'DFAB Preview.html')).href + '?nomenu#moon_city_nightclub');
+        await page.waitForFunction(() => globalThis.previewWheel && preview.running && preview.active_level?.level_id === 'moon_city_nightclub', null, { timeout: 60000 });
+        const item = id => page.locator(`[data-ui="hud"] [data-ui-item="${id}"]`), cdp = await page.context().newCDPSession(page);
+        const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ id: 1, x, y }] });
+        const holster = async () => { const b = await item('touch_holster').boundingBox(); await touch('touchStart', b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(150); await touch('touchEnd'); };
+        await page.evaluate(() => preview.ui.setValue('preview_weapon', 'pistol_fpx'));
+        await page.waitForFunction(() => previewWeapons.hands.inHand);
+        await item('touch_aim').waitFor(); await item('touch_emote').waitFor({ state: 'hidden' });
+        await holster();
+        await item('touch_emote').waitFor(); await item('touch_aim').waitFor({ state: 'hidden' }); await item('touch_dance').waitFor({ state: 'hidden' });
+        const box = await item('touch_emote').boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
+        const drag = async ([dx, dy]) => { await touch('touchStart', x, y); await touch('touchMove', x + dx, y + dy); await page.waitForTimeout(60); const name = await page.locator('.emote-name').textContent(); await touch('touchEnd'); return name; };
+        const at = id => page.evaluate(id => previewWheel.slots.find(s => s.id === id).at, id);
+        const inside = await page.evaluate(() => [...document.querySelectorAll('.emote-slot')].every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }));
+        assert.ok(inside, 'the whole wheel is on the screen');
+        assert.equal(await drag([12, 0]), ''); assert.equal(await page.evaluate(() => previewSpeech.talk.bubbles().some(b => b.emote)), false, 'let go in the middle');
+        assert.equal(await drag(await at('zany')), 'Zany');
+        await page.waitForFunction(() => previewSpeech.talk.bubbles().some(b => b.emote === 'zany'));
+        const twirl = await at('twirl'), dancing = () => page.evaluate(() => preview.ui.getValue('dancing.moves').find(m => m.on)?.id ?? null);
+        assert.equal(await drag(twirl), 'Twirl'); assert.equal(await dancing(), 'twirl');
+        assert.equal(await drag(twirl), 'Stop · Twirl'); assert.equal(await dancing(), null);
+        // put away by her, it stays away on the next map, until she draws it
+        await page.evaluate(() => preview.loadLevel('apt_949', { travellers: [previewPlayer.entity.entity_id] }));
+        await page.waitForFunction(() => preview.active_level?.level_id === 'apt_949' && previewWeapons.hands.stage === 'holstered');
+        await page.waitForTimeout(500); await item('touch_emote').waitFor();
+        await holster(); await item('touch_aim').waitFor(); await page.waitForFunction(() => previewWeapons.hands.inHand);
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
