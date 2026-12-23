@@ -403,7 +403,7 @@
   "area": "physics",
   "status": "replaced",
   "target": "basement/physics",
-  "note": "Legacy collision routing."
+  "note": "Legacy collision routing. Penetrating rounds: src/game/mechanics/penetration.mjs."
  },
  {
   "file": "classic/entities/props-decor.js",

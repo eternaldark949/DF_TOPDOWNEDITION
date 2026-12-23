@@ -21,6 +21,7 @@ import { previewSights } from './sights.mjs';
 import { combatMarks } from '../../src/game/mechanics/marks.mjs';
 import { impactBursts } from '../../src/game/mechanics/impact-bursts.mjs';
 import { roundPush } from '../../src/game/mechanics/round-push.mjs';
+import { penetration } from '../../src/game/mechanics/penetration.mjs';
 import { downed } from '../../src/game/mechanics/downed.mjs';
 import { gunfire as makeGunfire } from '../../src/game/mechanics/gunfire.mjs';
 import { stealth as makeStealth } from '../../src/game/mechanics/stealth.mjs';
@@ -408,6 +409,7 @@ export async function bootPreview({ libraries, hud }) {
     combatMarks({ engine, bleeder: () => person.entity, glow: () => sights?.nv.intensity ?? 0 });   // (hurt, she and every humanoid in view leave a trail of their blood)
     globalThis.previewBursts = impactBursts({ engine });   // (classic's burst in the round's colour wherever a round lands)
     roundPush({ engine });   // (classic's rounds shove the cars and loose things they hit)
+    penetration({ engine });   // (classic's penetrating rounds, Sara's and the SR-86's, go on through walls, doors and bodies)
     // Boss hazards (hazards.mjs): J lays the next one round her, to try them; their smoke hides her from the enemies.
     engine.registerSystem('door_strikes', doorStrikes({ physics, audio: engine.audio, noise: sound, profile: registry.getResource('combat:door_strike') }));
     const hazards = hazardField({ engine });
