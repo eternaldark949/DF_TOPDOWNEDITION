@@ -7,6 +7,7 @@ import {renderFrame} from './frame.mjs';
 import {geometry,material,requirements,retainPath} from './packets.mjs';
 import {effect,effectStack,effectsAt,effectNeeds,effectTargets} from './effects.mjs';
 import {color,finite,identifier,freezeData,CAPABILITIES} from './values.mjs';
+import {readColor} from './colors.mjs';
 import {artScene} from './art.mjs';
 import {drawLook,drawComponents,componentCovers,carriedLookSolid,entityLeaningView,fallen,bodyFingerprint,bodyStamp,floorTiles,FLOOR_TILE,FLOOR_DENSITY} from './looks.mjs';
 import {heightView} from './height.mjs';
@@ -24,6 +25,32 @@ const OVER_ALL=1e9;   // the layer of what is drawn over everything in its pass 
 const PICK_STEPS=Object.freeze([1,.75,.5,.25,0]);   // top first: what the camera sees of a tall thing is its top
 const multiplyMatrix=(a,b)=>[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];
 const BODY_DRIFT=.75,BODY_BUILDS=4,BODY_KEPT=256;   // a stamped body: how far (world units) its top or foot may stand off before it is made again, how many are made a frame, how many are kept
+
+// A look's `heat` ({color, amount}: a body burning white-hot in night vision) turns every colour it is drawn in toward
+// `color` by `amount` (0 to 1), its alpha kept; a gradient's stops turn too, a pattern stays as it is. Mixed colours
+// are kept by setting, so a frame of hot bodies reads each colour once.
+const HEAT_MEMO=new Map();
+function readHeat(heat){
+    if(!heat||typeof heat!=='object'||Array.isArray(heat))throw new TypeError('A look\'s heat is {color, amount}');
+    const amount=heat.amount??1;if(!(Number.isFinite(amount)&&amount>=0&&amount<=1))throw new TypeError('A look\'s heat amount is from 0 to 1');
+    const key=`${heat.color??'#ffffff'}|${amount}`;let out=HEAT_MEMO.get(key);
+    if(!out){const [r,g,b]=readColor(heat.color??'#ffffff');if(HEAT_MEMO.size>64)HEAT_MEMO.clear();HEAT_MEMO.set(key,out={rgb:[r,g,b],amount,mixed:new Map()});}
+    return out;
+}
+function heatColor(text,heat){
+    let out=heat.mixed.get(text);if(out!==undefined)return out;
+    const [r,g,b,a]=readColor(text),k=heat.amount,mix=(c,i)=>Math.round((c+(heat.rgb[i]-c)*k)*255);
+    out=`rgba(${mix(r,0)}, ${mix(g,1)}, ${mix(b,2)}, ${+a.toFixed(4)})`;if(heat.mixed.size>2048)heat.mixed.clear();heat.mixed.set(text,out);return out;
+}
+function heatPaint(paint,heat){
+    if(typeof paint==='string')return heatColor(paint,heat);
+    if(paint&&(paint.type==='linear'||paint.type==='radial')&&Array.isArray(paint.stops))return {...paint,stops:paint.stops.map(([at,c])=>[at,typeof c==='string'?heatColor(c,heat):c])};
+    return paint;
+}
+function heated(packet,heat){
+    const m=packet.material;if(!m||heat.amount<=0)return packet;
+    return {...packet,material:{...m,...(m.fill!==undefined?{fill:heatPaint(m.fill,heat)}:{}),...(m.stroke!=null?{stroke:heatPaint(m.stroke,heat)}:{})}};
+}
 
 function normalizeResource(description){
     if(!description||typeof description!=='object')throw new TypeError('A data resource descriptor is required');
@@ -188,9 +215,10 @@ export class renderSystem {
             if(!grounded&&entity.get('emission')?.ground!==undefined)grounded=true;
             const look=entity.get('look',{}),layer=look.layer??0,depth=look.depth??0,fade=look.opacity??1;let drew=false;
             if(!(fade>0))continue;   // (`opacity` 0..1 fades the whole look: a body going)
+            const heat=look.heat?readHeat(look.heat):null;
             const halo=look.halo?(profiler?profiler.measure('rendering.looks.effects',()=>this.#haloOf(look.halo)):this.#haloOf(look.halo)):null,ring=halo?this.#halos.get(halo.key)??this.#halos.set(halo.key,{effect:halo.effect,packets:[]}).get(halo.key):null;
-            const put=packet=>{
-                const m=packet.material;
+            const put=from=>{
+                const packet=heat&&from.type!=='picture'?heated(from,heat):from,m=packet.material;
                 const ready=this.#sink?packet:profiler&&(m?.fill?.texture!==undefined||m?.stroke?.texture!==undefined)
                     ?profiler.measure('rendering.looks.materials',()=>this.#textured(packet)):this.#textured(packet);
                 const shown=fade<1?{...ready,opacity:(ready.opacity??1)*Math.min(1,fade)}:ready;
@@ -209,7 +237,7 @@ export class renderSystem {
             }
             if(entity.has('components')){
                 let pose;const rigs=this.#world.rigs,joints=name=>{pose??=rigs?.getRig(entity)?rigs.getPose(entity,{blend,world_space:true}):null;return pose?.joints[name]??null;};
-                const pictures=this.#still&&!!this.#backend?.capabilities.includes('picture'),screen=view?(shown??=this.#camera.getView(blend)):null;
+                const pictures=!heat&&this.#still&&!!this.#backend?.capabilities.includes('picture'),screen=view?(shown??=this.#camera.getView(blend)):null;
                 const night=covers!==null&&view,lit=!this.#groupsOff.size||this.lightGroupOn(lightGroupOf(entity));
                 const meshes=this.#meshes(entity,blend);
                 const detail=look.pose_picture;
