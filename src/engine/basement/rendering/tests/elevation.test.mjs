@@ -3,7 +3,7 @@
 // bone is drawn shorter but no thinner, and a pick leans like the drawing.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cameraSystem,renderSystem,recordingRenderer,heightView,fitBounds,drawComponents,foreshorten,drawingOutline,limb} from '../index.mjs';
+import {cameraSystem,renderSystem,recordingRenderer,heightView,fitBounds,drawComponents,foreshorten,drawingOutline,limb,facadeEmitters} from '../index.mjs';
 import {physicsSystem,readLayer} from '../../physics/index.mjs';
 
 const near=(a,b,why='')=>assert.ok(Math.abs(a-b)<1e-6,`${why} ${a} != ${b}`);
@@ -183,6 +183,14 @@ test('a facade panel hangs at its spots: on the nearest wall, on both faces of a
  assert.ok((await draw([[-90,-4]],[200,0])).length>0,'and seen from the north it shows');
  assert.ok((await draw([[-90,0]],[200,0])).length>0,'midway through the wall it is on the north face too');
  assert.ok((await draw([[300,0]])).length===0,'a spot past the wall\'s ends hangs on no long face');
+});
+
+test('a panel\'s spots may be a look value, and its lit windows light the street from their own spots',()=>{
+ const facade={bays:{width:100},panels:[{width:60,height:40,at:30,fill:'#123',lit:1,lit_fill:'#fc8',spots:'$lit',emits:{strength:1,reach:50}}]};
+ assert.equal(readLayer({layer:0,thickness:120,steps:[],sides:'#777',facade}).facade.panels[0].spots,'$lit');
+ const steps=[{shape:'rectangle',x:-200,y:-100,width:400,height:200,fill:'#333'}],glows=lit=>facadeEmitters(steps,facade,{},{lit},0,120).map(g=>[(g.outline[0][0]+g.outline[1][0])/2,g.outline[0][1]].map(Math.round));
+ assert.deepEqual(glows([[-90,100],[60,100]]),[[-90,102],[60,102]],'one glow at each spot, and none in the bays');
+ assert.deepEqual(glows([]),[],'a look that lights none');
 });
 
 test('a facade is checked: it needs sides, and its fields are known',()=>{

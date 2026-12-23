@@ -167,7 +167,7 @@ These have no Basement or Directory home yet, so the scripts that need them cann
 | `classic/buildings/torque-auto.js` | 237 | buildings | `art` | compound statics + building appearance packets |  |
 | `classic/buildings/dr-yins.js` | 190 | buildings | `art` | compound statics + building appearance packets |  |
 | `classic/buildings/warehouse-hall.js` | 146 | buildings | `art` | compound statics + building appearance packets |  |
-| `classic/buildings/suburb-house.js` | 280 | buildings | `art` | compound statics + building appearance packets |  |
+| `classic/buildings/suburb-house.js` | 280 | buildings | `art` | compound statics + building appearance packets | Rebuilt as data at real size: `suburb:house`, `house_west` and their lots (`tools/suburb-houses.mjs`), waiting for a Darklands map. |
 | `classic/buildings/ashgrove.js` | 418 | buildings | `art` | compound statics + building appearance packets |  |
 | `classic/buildings/enni-cole.js` | 381 | buildings | `art` | compound statics + building appearance packets |  |
 | `classic/buildings/silver-queen-deco.js` | 674 | buildings | `art` | compound statics + building appearance packets |  |

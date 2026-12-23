@@ -138,6 +138,15 @@ are the source; edit them, not the classic data.
   Their look `lean` is 1.6, as the classic leaned its street buildings harder than the city so their fronts read from the road.
   The apartment houses' `data.delivery_door` (`[x, y]` in the building's own frame, before its front door on the pavement)
   makes each a drop-off for Amber Delivery (`jobs.json`); no shop has one.
+- `libraries/suburb.json`: the houses of Darklands' gated suburb, after classic's draft `SuburbHouse`, written by
+  `tools/suburb-houses.mjs` (run it after a change there; never edit the file by hand) and waiting for their map. `house`
+  (garage on the east) and `house_west` stand at real size: 12 by 8.4 m with two 2.8 m storeys, the ridge 9.2 m up, a front
+  door 2.1 m high, a 6 by 6.6 m garage and a porch 2.5 m deep she can walk onto between its posts. Clapboard on brick, white
+  trim, black shutters, and (new) a steep gable with a pointed window over the door, a pointed fanlight and iron finials. Each stands on its lot,
+  `house_lot` or `house_lot_west`, 22 by 23.6 m, placed at the same spot and turn: grass gone long, the cracked drive, the walk,
+  the porch's boards. `house_looks` are eight houses in classic's four paints (ash, sage, blue, cream): look values name
+  the windows by where they hang (`[x, y]` in the house's frame) as `lit_low`, `lit_up`, `tv_up` (a television's blue),
+  `boarded_low` and `boarded_up`, with `attic_lit`, `fanlight` and `porch_light` 0 to 1. Look `lean` is 1.6, as the city's houses.
 - `libraries/jobs.json`: work she is paid for. `amber` (`kind: delivery_job`, checked by `readDeliveryJob` and read by
   `src/game/mechanics/deliveries.mjs`) is Amber Delivery, after classic's deliveries and its driver app: `map` (where the doors are),
   `giver` (who hands the jobs out, Barista Ren), `near_metres` (the least distance to a drop-off), `pay` (`base` 70 + `per_metre`

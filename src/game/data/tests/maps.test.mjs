@@ -304,3 +304,22 @@ test('the apartment\'s veranda looks out onto the city\'s own street, drawn from
     assert.equal(p.elements.getEntities({}).length, 0, 'nothing of the city is left in the apartment\'s world');
     assert.throws(() => validateMap({ ...apartment, views: [{ ...record, scale: -1 }] }), /scale is/);
 });
+
+test('the suburb\'s houses stand at real size, in every paint job, and she can walk up to their doors', () => {
+    const p = world(), { house_looks } = libraries.find(l => l.library_id === 'suburb').resources, METRE = 50;
+    for (const [id, side] of [['house', 1], ['house_west', -1]]) {
+        const house = createObject(p.elements, `suburb:${id}`, [side * 5000, 0]), lot = createObject(p.elements, `suburb:${id === 'house' ? 'house_lot' : 'house_lot_west'}`, [side * 5000, 0]), values = house.get('look').values;
+        assert.ok(house.height > 9 * METRE && house.height < 12 * METRE, `${id}: ${house.height / METRE} m to its chimney`);
+        assert.equal(lot.kind, 'decoration', `${id}'s lot is only drawn`);
+        // up the walk, through the porch, to the mat; the house, its garage and its posts stop her
+        const hits = (x, y) => house.collision_shape.children.some(b => Math.abs(b.local_position[0] - x) < b.dimensions[0] / 2 + 12 && Math.abs(b.local_position[1] - y) < b.dimensions[1] / 2 + 12);
+        for (let y = 640; y >= 230; y -= 10) assert.ok(!hits(0, y), `${id}: the way to the door is clear at ${y}`);
+        for (const [x, y, what] of [[0, 190, 'the front wall'], [side * 450, 100, 'the garage'], [-160, 325, 'a porch post']]) assert.ok(hits(x, y), `${id}: ${what} stops her`);
+        // every window a paint job lights, boards or watches television in is one the house has
+        const known = new Set([...values.windows_low, ...house.getComponent('house').getLayer(0).facade.panels.flatMap(q => Array.isArray(q.spots) ? q.spots : [])].map(String));
+        for (const { values: look } of house_looks.looks) {
+            for (const key of ['lit_low', 'boarded_low', 'lit_up', 'boarded_up', 'tv_up']) for (const spot of look[key] ?? []) assert.ok(known.has(String(spot)), `${key} ${spot}`);
+            for (const key of ['siding', 'trim', 'shutter', 'door', 'roof', 'roof_lo', 'roof_hi', 'ridge']) assert.match(look[key], /^#[0-9a-f]{6}$/);
+        }
+    }
+});
