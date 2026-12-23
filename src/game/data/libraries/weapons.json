@@ -466,6 +466,7 @@
     "layer": 5
    },
    "data": {
+    "shake": 10,
     "fire_interval": 0.366667,
     "damage": 35,
     "label": "FP-X",
@@ -498,6 +499,7 @@
     "layer": 5
    },
    "data": {
+    "shake": 3,
     "fire_interval": 0.066667,
     "damage": 8,
     "label": "Anavia",
@@ -615,6 +617,7 @@
     "layer": 5
    },
    "data": {
+    "shake": 4,
     "fire_interval": 0.1,
     "damage": 12,
     "label": "RB-98",
@@ -648,6 +651,8 @@
     "layer": 5
    },
    "data": {
+    "shake": 20,
+    "landing_shake": 15,
     "fire_interval": 1.166667,
     "damage": 100,
     "fire_on_release": true,
@@ -684,6 +689,8 @@
     "layer": 5
    },
    "data": {
+    "shake": 15,
+    "landing_shake": 15,
     "fire_interval": 0.833333,
     "damage": 65,
     "fire_on_release": true,
@@ -720,6 +727,7 @@
     "layer": 5
    },
    "data": {
+    "shake": 6,
     "fire_interval": 0.633333,
     "damage": 18,
     "label": "Golden Child",
