@@ -7,7 +7,7 @@ import { physicsSystem } from '../../../engine/basement/physics/index.mjs';
 import { agentSystem } from '../../../engine/basement/agents/index.mjs';
 import { MARKER, mapInstance, streetNetwork } from '../../../engine/basement/maps/index.mjs';
 import { mapView } from '../../../engine/basement/views/index.mjs';
-import { lightAt, renderSystem, cameraSystem, recordingRenderer } from '../../../engine/basement/rendering/index.mjs';
+import { lightAt, readNight, renderSystem, cameraSystem, recordingRenderer } from '../../../engine/basement/rendering/index.mjs';
 import { createEngineRegistry, mapDefinition, doorKindsOf, validateMap } from '../../../engine/directory/index.mjs';
 import { createObject, objectPacket } from '../../../engine/penthouse/index.mjs';
 
@@ -322,4 +322,22 @@ test('the suburb\'s houses stand at real size, in every paint job, and she can w
             for (const key of ['siding', 'trim', 'shutter', 'door', 'roof', 'roof_lo', 'roof_hi', 'ridge']) assert.match(look[key], /^#[0-9a-f]{6}$/);
         }
     }
+});
+
+test('ETERNAL\'s porch house and its variants stand at real size, and she can walk up the steps to each red door', () => {
+    const p = world(), HIP = 12;
+    for (const [n, [id, door, y1, wall]] of [['porch_house', 0, 350, [-300, 350]], ['porch_house_tower', 40, 350, [-318, 214]], ['porch_house_narrow', -95, 390, [150, 390]]].entries()) {
+        const house = createObject(p.elements, `suburb:${id}`, [n * 3000, 0]), lot = createObject(p.elements, `suburb:${id}_lot`, [n * 3000, 0]);
+        const hits = (x, y) => house.collision_shape.children.some(b => Math.abs(b.local_position[0] - x) < b.dimensions[0] / 2 + HIP && Math.abs(b.local_position[1] - y) < b.dimensions[1] / 2 + HIP);
+        assert.ok(house.height > 8 * 50 && house.height < 13 * 50, `${id}: ${house.height / 50} m high`); assert.equal(lot.kind, 'decoration');
+        for (let y = 760; y >= y1 - 100; y -= 10) assert.ok(!hits(door, y), `${id}: the way to the door is clear at ${y}`);
+        assert.ok(hits(door, y1 - 140), `${id}: the door's wall`); assert.ok(hits(...wall), `${id}: its porch wall or tower stops her`);
+        for (const { values } of p.elements.asset_library.getResource('suburb:porch_paint').looks) for (const v of Object.values(values)) assert.match(v, /^(#[0-9a-f]{6}|rgba\(.+\))$/);
+    }
+    assert.ok(createObject(p.elements, 'suburb:barn', [9000, 0]).height > 200);
+});
+
+test('Darklands\' ember night is a night any map may take', () => {
+    const { kind, ...night } = world().elements.asset_library.getResource('suburb:ember_night');
+    assert.doesNotThrow(() => readNight(night)); assert.equal(kind, 'part');
 });

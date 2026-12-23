@@ -147,6 +147,16 @@ are the source; edit them, not the classic data.
   the porch's boards. `house_looks` are eight houses in classic's four paints (ash, sage, blue, cream): look values name
   the windows by where they hang (`[x, y]` in the house's frame) as `lit_low`, `lit_up`, `tv_up` (a television's blue),
   `boarded_low` and `boarded_up`, with `attic_lit`, `fanlight` and `porch_light` 0 to 1. Look `lean` is 1.6, as the city's houses.
+  `porch_house` is ETERNAL's own house, after their 3D model: a brick storey under a plaster one, a long near-black roof, a
+  porch round the front and both sides (lattice band, slim posts on a brick wall, a brick pediment), a red door, wide windows
+  blazing below and one cold white one above. `porch_house_tower` (an eight-sided corner tower, the porch wrapping one side)
+  and `porch_house_narrow` (its gable to the street, a tall attic window) are new shapes from the same parts, and `barn` is the
+  red one from the same scene. `porch_paint` holds four paints (theirs, plum, pale, soot). The porch roof hides the lit front
+  from above, so their `lights` throw it out: a warm pool on the grass before each window in `wide_lit` as built (`window_light`),
+  the door's red (`door_light`), the cold window's on the porch roof (`cold_light`), each 0 to 1 in the look, as are `door_lit`,
+  `tower_low`, `tower_up`, `tower_top` and `attic_lit`; darken a house by its windows' lists and its lights together. Each stands
+  on its `<id>_lot`, 25.6 by 26.8 m, a grass rise drawn in light (the ground is flat). `ember_night` is Darklands' night, which a
+  map takes as `"night": {"use": "suburb:ember_night"}` with `city:street_lamp_lantern_orange` lamps.
 - `libraries/jobs.json`: work she is paid for. `amber` (`kind: delivery_job`, checked by `readDeliveryJob` and read by
   `src/game/mechanics/deliveries.mjs`) is Amber Delivery, after classic's deliveries and its driver app: `map` (where the doors are),
   `giver` (who hands the jobs out, Barista Ren), `near_metres` (the least distance to a drop-off), `pay` (`base` 70 + `per_metre`
