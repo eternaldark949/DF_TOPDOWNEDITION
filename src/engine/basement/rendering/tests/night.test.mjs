@@ -145,6 +145,13 @@ test('with wall_light, a lamp lights the faces of a cover turned toward it, and 
  }
  const far={...lamp,position:[-300,100],base:[-300,100]};
  assert.equal(after(createLightLayer({bounds,tint,over,lights:[far],wall_light:1})).length,0,'out of its reach');
+ // the west face is 55 from this lamp, at the very edge of its light (its cut falls to nothing at its reach of 56): too faint to show
+ const faint={...lamp,position:[40,100],base:[40,100],radius:56};
+ assert.equal(after(createLightLayer({bounds,tint,over,lights:[faint],wall_light:1})).length,0,'too faint on the face to fill');
+ // a lamp far along a long wall finds its faces however far the wall runs (faces are looked up by where they lie)
+ const long={quad:[[90,-2000],[90,2000],[95,2000],[95,-2000]],from:[95,2000],to:[95,-2000],normal:[-1,0],z0:0,z1:120};
+ const lit=after(createLightLayer({bounds,tint,over:[{packet,over:'cover',height:120,faces:[long]}],lights:[{...lamp,position:[40,1500],base:[40,1500]}],wall_light:.5}));
+ assert.equal(lit.length,2,'lit at its far end');
 });
 
 test('drawLooks gives the faces a cover shows when the night asks for them',async()=>{

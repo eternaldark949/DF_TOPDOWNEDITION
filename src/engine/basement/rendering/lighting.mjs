@@ -402,20 +402,33 @@ const nightOver=(list,tint,lights,wall_light=0)=>{
  * so a lamp lights its own side of a wall and not the room behind it. Its shadow outline is not used: a leaning face
  * stands past the wall's line, where the lamp's outline on the floor ends.
  */
+// Faces binned by where they lie, so a lamp asks only about the faces within its reach (a club's hundred lamps and
+// thousands of faces were a hundred thousand box tests a frame).
+const FACE_CELL=256;
+function faceGrid(faces){
+    const cells=new Map(),boxes=faces.map(({quad})=>{let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity;for(const [x,y] of quad){if(x<l)l=x;if(x>r)r=x;if(y<t)t=y;if(y>b)b=y;}return [l,t,r,b];});
+    boxes.forEach(([l,t,r,b],i)=>{for(let cx=Math.floor(l/FACE_CELL);cx<=Math.floor(r/FACE_CELL);cx++)for(let cy=Math.floor(t/FACE_CELL);cy<=Math.floor(b/FACE_CELL);cy++){const k=cx+','+cy;let list=cells.get(k);if(!list)cells.set(k,list=[]);list.push(i);}});
+    return {boxes,near:r=>{const out=new Set();for(let cx=Math.floor(r[0]/FACE_CELL);cx<=Math.floor(r[2]/FACE_CELL);cx++)for(let cy=Math.floor(r[1]/FACE_CELL);cy<=Math.floor(r[3]/FACE_CELL);cy++)for(const i of cells.get(cx+','+cy)??[])out.add(i);return out;}};
+}
+/** The least light a lamp puts on a face for the face to be lit at all: less shows nothing on a wall and costs a fill. */
+export const FACE_LIGHT_LEAST=.02;
 function faceLights(faces,lamps,share){
     if(!faces.length||!lamps.length)return [];
-    const out=[],boxes=faces.map(({quad})=>{const xs=quad.map(q=>q[0]),ys=quad.map(q=>q[1]);return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];});
+    const out=[],{boxes,near}=faceGrid(faces);
     for(const [l,shape,r] of lamps){
-        const [px,py]=l.base??l.position,R=l.radius??0,steps=new Map();
-        faces.forEach((face,i)=>{
-            const box=boxes[i];if(!(r[0]<box[2]&&r[2]>box[0]&&r[1]<box[3]&&r[3]>box[1]))return;
-            const [ax,ay]=face.from,[bx,by]=face.to,[nx,ny]=face.normal,ex=bx-ax,ey=by-ay,L2=ex*ex+ey*ey;if(!(L2>0))return;
+        const [px,py]=l.base??l.position,R=l.radius??0,steps=new Map(),cut=l.cut??LIGHT_CUT,most=Math.min(1,l.intensity??1)*share;
+        if(!(most>=FACE_LIGHT_LEAST)||!(R>0))continue;
+        for(const i of near(r)){
+            const box=boxes[i],face=faces[i];if(!(r[0]<box[2]&&r[2]>box[0]&&r[1]<box[3]&&r[3]>box[1]))continue;
+            const [ax,ay]=face.from,[bx,by]=face.to,[nx,ny]=face.normal,ex=bx-ax,ey=by-ay,L2=ex*ex+ey*ey;if(!(L2>0))continue;
             const t=Math.max(0,Math.min(1,((px-ax)*ex+(py-ay)*ey)/L2)),dx=px-(ax+ex*t),dy=py-(ay+ey*t),d=Math.hypot(dx,dy);
-            // turned toward it (the lamp on its outward side) and within its reach; how squarely, in halves
-            const facing=d>1e-6?(dx*nx+dy*ny)/d:0;if(facing<=.05||d>=R)return;
-            const q=facing>.5?1:.5;let path=steps.get(q);if(!path)steps.set(q,path=[]);
+            // turned toward it (the lamp on its outward side) and within its reach; how squarely, in halves; and lit
+            // enough at its nearest point to show
+            const facing=d>1e-6?(dx*nx+dy*ny)/d:0;if(facing<=.05||d>=R)continue;
+            const q=facing>.5?1:.5;if(most*q*cutAt(cut,d/R)<FACE_LIGHT_LEAST)continue;
+            let path=steps.get(q);if(!path)steps.set(q,path=[]);
             face.quad.forEach(([x,y],j)=>path.push([j?'line':'move',x,y]));path.push(['close']);
-        });
+        }
         // the faces themselves filled with the lamp's own falloff (no clip: a fill as big as the faces, not the lamp's whole reach),
         // and its colour too where it is strong enough to see (a faint glow costs a fill and shows nothing on a wall)
         const [x,y]=l.position,cutStops=(l.cut??LIGHT_CUT).map(([o,a])=>[o,white(a)]),glowStops=l.glow_stops??[[0,l.color],[1,'rgba(0,0,0,0)']];
