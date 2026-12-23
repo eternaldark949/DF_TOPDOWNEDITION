@@ -19,7 +19,7 @@ const BASE_CSS = `
 .ui-screen.ui-leaving, .ui-screen.ui-leaving * { pointer-events: none !important; }
 .ui-button, .ui-toggle, .ui-slider, .ui-input, .ui-focusable { pointer-events: auto; cursor: pointer; }
 .ui-button { padding: 10px 22px; background: rgba(255,255,255,.08); border-radius: 6px; text-align: center; }
-.ui-button.is-focus, .ui-toggle.is-focus, .ui-slider.is-focus { background: rgba(255,255,255,.22); }
+.ui-button.is-focus, .ui-toggle.is-focus, .ui-slider.is-focus { background-color: rgba(255,255,255,.22); }
 .ui-button.is-inactive, .ui-toggle.is-inactive, .ui-slider.is-inactive { opacity: .4; cursor: default; }
 .ui-toggle, .ui-slider { display: flex; justify-content: space-between; gap: 18px; padding: 8px 14px; border-radius: 6px; }
 .ui-track { display: block; position: relative; height: 4px; width: 100%; background: rgba(255,255,255,.18); border-radius: 2px; }

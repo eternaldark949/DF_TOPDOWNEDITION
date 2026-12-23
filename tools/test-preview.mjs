@@ -1438,6 +1438,25 @@ test('what she owns stands on a map a save is restored onto: Car.ME brings a bou
     } finally { await browser.close(); }
 });
 
+test('Car.ME\'s Summon looks as it works: gold while it has focus in the city, faded at home', { skip: !chromium, timeout: 120000 }, async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 844, height: 390 } });
+        const errors = []; page.on('pageerror', error => errors.push(error.message));
+        for (const [map, ready] of [['sdc', true], ['apt_949', false]]) {
+            await page.goto('about:blank');
+            await page.goto(pathToFileURL(join(root, 'DFAB Preview.html')).href + '?nomenu#' + map);
+            await page.waitForFunction(id => globalThis.preview?.running && preview.active_level?.level_id === id, map, { timeout: 60000 });
+            await page.evaluate(() => preview.ui.open('phone.carme'));
+            const button = page.locator('.cm-summon'); await button.waitFor();
+            await page.waitForFunction(ready => document.querySelector('.cm-summon').classList.contains(ready ? 'is-focus' : 'is-inactive'), ready, { timeout: 10000 });
+            const look = await button.evaluate(el => { const s = getComputedStyle(el); return { gold: s.backgroundImage.includes('gradient'), faded: Number(s.opacity) < 1 }; });
+            assert.deepEqual(look, { gold: true, faded: !ready }, map);
+        }
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
+
 test('touch cabinets sell a drink once and restore health and stims', { skip: !chromium, timeout: 90000 }, async () => {
     const browser = await chromium.launch();
     try {
