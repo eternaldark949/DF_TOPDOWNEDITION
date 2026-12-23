@@ -137,6 +137,23 @@ test('a garment with a cloth trails it behind the body: it drags on a walk, swin
     assert.equal(p.findCloth(person.entity, 'train'), null); assert.equal(p.getStatistics().constraints, 0);
 });
 
+test('a person dressed while the world hands out its events (a death in a hit, the next to come in) wears its cloths too, on its joints as well, and grows with them', () => {
+    // made in a contact's handler, the body joins the world only once the events are handed out: its cloth waits for it
+    const p = world();
+    p.createBody({ position: [0, 0], collision_shape: { shape_type: 'circle', radius: 5 } });
+    p.createBody({ position: [4, 0], collision_shape: { shape_type: 'circle', radius: 5 } });
+    let made = null, error = null;
+    p.on('contactBegin', () => { if (made || error) return; try { made = new humanoid(p, { position: [100, 0] }).wear('closet:train').wear('closet:locks').wear('closet:scarf'); made.entity.scaleTo(1.5); } catch (e) { error = e; } });
+    p.updateState();
+    assert.equal(error, null, `dressed in the handler (${error?.message})`);
+    assert.ok(made, 'a contact was handed out');
+    steps(p, made, 2);
+    assert.notEqual(p.findCloth(made.entity, 'train'), null, 'its train is a cloth it carries');
+    assert.notEqual(p.findCloth(made.entity, 'locks'), null, 'and its hair, a cloth on its head joint');
+    walk(p, made, 60, 70);
+    assert.ok(behind(p, made, 2)[0] < -20, 'and trails behind it on a walk');
+});
+
 test('a train that collides piles against a wall it backs up to, and grows with its person', () => {
     const p = world(), garment = p.elements.asset_library.getResource('closet:train');
     const person = new humanoid(p, { position: [0, -60], rotation: -Math.PI / 2 }).wear('closet:walled_train'), id = p.findCloth(person.entity, 'train');

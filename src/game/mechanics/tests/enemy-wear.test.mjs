@@ -87,3 +87,23 @@ test('every enemy look draws: each dressed body, in each of its garments, horns 
         body.remove();
     }
 });
+
+test('a wave brought in on a step when something was struck comes dressed, hair and all', async () => {
+    // (a hit in the step changes a body, so a body made after it joins the world only once the step's changes are
+    // in: a ganger's hair, a cloth on its head, waits for it rather than asking for a body not there yet)
+    const { gameLevel } = await import('../../../engine/lobby/runtime/game-level.mjs');
+    const engine = new gameEngine({ asset_library: registry, schedule_frame: null, ui: false });
+    engine.registerLevel('arena', class extends gameLevel {}); await engine.loadLevel('arena'); engine.start();
+    const physics = engine.basement.physics;
+    const a = engine.createEntity({ kind: 'character', position: [500, 500], collision_shape: { shape_type: 'circle', radius: 8 } });
+    engine.createEntity({ kind: 'character', position: [506, 500], collision_shape: { shape_type: 'circle', radius: 8 } });
+    let struck = false; const made = [];
+    physics.on('contactBegin', () => { struck = true; physics.updateBody(a, { linear_velocity: [1, 0] }); });
+    const ganger = enemy('ganger'), hair = { ...ganger.dress, wear: [...ganger.dress.wear.filter(s => s.share === undefined), { garments: ['wardrobe:hair_short'] }] };
+    engine.registerSystem('wave', { afterPhysics() { if (struck && made.length < 3) made.push(makePerson(engine, { template: 'wardrobe:preview_walker', at: [made.length * 40, 0], record: { values: ganger.looks[0], ...enemyDress(hair, dice(made.length + 1)) } })); } });
+    assert.doesNotThrow(() => { for (let i = 0; i < 30; i++) engine.updateState(); });
+    assert.equal(made.length, 3);
+    for (const m of made) assert.notEqual(physics.findCloth(m.entity, 'hair'), null, 'its hair a cloth on its head');
+    assert.ok(made.every(m => m.wearing.hair === 'wardrobe:hair_short'), 'each wears its hair');
+    engine.dispose();
+});

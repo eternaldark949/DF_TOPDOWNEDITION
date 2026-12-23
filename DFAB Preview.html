@@ -5153,7 +5153,7 @@ class particlePhysics {
         if (joint !== null && (typeof joint !== 'string' || !owner)) throw new TypeError('A cloth on a joint names a joint of its owner\'s rig');
         const local_points = clone(points), bodies = [], constraints = [], id = this.next_id++;
         // On a joint its points are in that joint's frame (its pose and size this step); otherwise in its owner's.
-        const frame = owner ? [...this._jointFrame({ owner_id: owner.id, joint }), ...owner.position] : null, at = p => frame ? place(frame, p, owner.rotation) : p;
+        const frame = owner ? [...this._jointFrame({ owner_id: owner.id, joint }, null, false, owner), ...owner.position] : null, at = p => frame ? place(frame, p, owner.rotation) : p;
         if (rest && !owner) throw new TypeError('A cloth rests on its owner: rest needs an owner');
         // A cloth that collides with nothing is plain numbers: its points and threads are moved here, by the same sums
         // the world would use for a free body and a distance joint, but none of them is a body in the world's grid,
@@ -5236,15 +5236,15 @@ class particlePhysics {
      * cloth at the new size, its rest points, where its points lie round the owner now, its threads' lengths and
      * its particles' radius all scaled by the change (x along the owner's facing, y across it).
      */
-    _rescale(owner_id, previous, next) {
+    _rescale(owner_id, previous, next, record = null) {
         const ids = this.owner_cloths.get(owner_id); if (!ids?.size) return;
-        const kx = next[0] / previous[0], ky = next[1] / previous[1], k = (kx + ky) / 2, owner = this.world._record(owner_id);
+        const kx = next[0] / previous[0], ky = next[1] / previous[1], k = (kx + ky) / 2, owner = record ?? this.world._record(owner_id);
         const local = p => rotate(sub(p, owner.position), -owner.rotation), world = p => add(owner.position, rotate(p, owner.rotation));
         this.world._mutate(() => {
             for (const id of ids) {
                 const c = this.cloths.get(id); this.#wake(c); const index = new Map(c.bodies.map((b, i) => [b.body_id, i]));
                 if (c.joint === undefined) c.local_points = c.local_points.map(([x, y]) => [x * kx, y * ky]);
-                const frame = c.joint === undefined ? null : [...this._jointFrame(c, next), 0, 0], rest = p => frame ? place(frame, p, 0) : p;
+                const frame = c.joint === undefined ? null : [...this._jointFrame(c, next, false, owner), 0, 0], rest = p => frame ? place(frame, p, 0) : p;
                 if (c.pts) {
                     const { x, p, threads, lengths } = c.pts;
                     for (let i = 0; i < c.local_points.length; i++) { const [lx, ly] = local([x[2 * i], x[2 * i + 1]]), [wx, wy] = world([lx * kx, ly * ky]); x[2 * i] = p[2 * i] = wx; x[2 * i + 1] = p[2 * i + 1] = wy; }
@@ -5313,9 +5313,11 @@ class particlePhysics {
      * Where a cloth's points lie on its owner: [a, b, c, d] taking a point of its frame into its owner's (unturned)
      * frame: its joint's pose in the owner's rig at the owner's size, or none for a cloth on the owner itself.
      */
-    _jointFrame(c, scale = null, posed = false) {
+    _jointFrame(c, scale = null, posed = false, owner = null) {
         if (c.joint === undefined || c.joint === null) return [1, 0, 0, 1, 0, 0];
-        const rig = this.world.rigs.getRig(this.world._record(c.owner_id).handle);
+        // (`owner`, its record, when it is at hand: a body made while the world hands out its events joins the world
+        // only after them, so its id finds nothing yet, though the body it is and its rig are already there)
+        const rig = this.world.rigs.getRig((owner ?? this.world._record(c.owner_id)).handle);
         if (!rig) throw new TypeError(`A cloth on joint ${c.joint} needs a rig on its owner`);
         const m = (posed ? rig._posedJoint(c.joint) : rig.getJoint(c.joint)).matrix, [sx, sy] = scale ?? this.world.elements.fetchEntity(c.owner_id)?.world_scale ?? [1, 1];
         return [m[0] * sx, m[1] * sy, m[2] * sx, m[3] * sy, m[4] * sx, m[5] * sy];
@@ -7231,7 +7233,7 @@ class physicsSystem {
     getClothPoints(cloth, blend = 1, result) { return this.#particles.getClothPoints(cloth, blend, result); }
     findCloth(owner, name) { return this.#particles.findCloth(owner, name); }
     isClothResting(cloth) { return this.#particles.isClothResting(cloth); }
-    _rescaleCloths(body, previous, next) { return this.#particles._rescale(this._record(body).id, previous, next); }
+    _rescaleCloths(body, previous, next) { const r = this._record(body); return this.#particles._rescale(r.id, previous, next, r); }
     removeCloth(cloth) { return this.#particles.removeCloth(cloth); }
     createChain(packet) { return this.#particles.createChain(packet); }
     setChainAnchors(chain, positions) { return this.#particles.setChainAnchors(chain, positions); }
