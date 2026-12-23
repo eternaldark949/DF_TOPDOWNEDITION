@@ -1,5 +1,6 @@
 // ===== LV0 BASEMENT =====
 import { BODY_GROUP } from '../physics/index.mjs';
+import { readDoorLook } from './door-looks.mjs';
 
 /**
  * DOOR KINDS: a door is an opening in a wall plus the leaves that fill it, and a kind is data that
@@ -14,6 +15,10 @@ import { BODY_GROUP } from '../physics/index.mjs';
  *              `hinge` overriding HINGE
  *   side       which side of the door this leaf is on (-1 or 1); defaults to -1 for the first leaf, 1 after
  *   suffix     the leaf's id suffix; the first leaf takes the door's id, later ones `<id>_<suffix>`
+ * A kind may also say, for its sliding leaves and for how it shows:
+ *   opens      'near' (default): as someone comes near; 'asked': only while asked to (`map.askDoor`), as a lift's
+ *   seconds    how long a slide takes (default: the map's own)
+ *   look       door look fields (door-looks.mjs) laid over the map's `door_look`, for this kind's doors alone
  * A door with `hingeSide: 'right'` mirrors its kind end to end. An arch has no leaves: it is only
  * the opening, which still cuts the wall and links its rooms.
  */
@@ -39,6 +44,9 @@ const HINGE_FIELDS = Object.keys(HINGE);
 /** Throws unless `kind` is a door kind (see above). Returns it. */
 export function validateDoorKind(kind, name = 'door kind') {
     if (!kind || !Array.isArray(kind.leaves)) throw new TypeError(`${name} requires a leaves list`);
+    if (kind.opens !== undefined && kind.opens !== 'near' && kind.opens !== 'asked') throw new TypeError(`${name}: opens is 'near' or 'asked'`);
+    if (kind.seconds !== undefined && !(Number.isFinite(kind.seconds) && kind.seconds > 0)) throw new RangeError(`${name}: seconds is a time over 0`);
+    if (kind.look !== undefined) readDoorLook(kind.look, `${name}.look`);
     const suffixes = new Set();
     kind.leaves.forEach((leaf, i) => {
         pair(leaf.from, 'from'); pair(leaf.to, 'to');
@@ -97,6 +105,7 @@ export function doorLeaves(d, key, kind, base) {
         const data = { role: i ? 'door_panel' : 'door', authored_id: leafIds(key, kind)[i], opening: doorOpening(d),
             ...(single ? {} : { door_key: key, panel_version: 2, panel_side: leaf.side ?? (i ? 1 : -1), trigger_position }),
             ...(single || hinge ? { hinged: hinge } : {}),
+            ...(kind.opens === 'asked' ? { opens: 'asked', asked: false } : {}), ...(kind.seconds ? { slide_seconds: kind.seconds } : {}),
             closed_position: position, open_position: hinge ? position : [position[0] + along(travel)[0], position[1] + along(travel)[1]],
             closed_rotation: 0, open_rotation: hinge ? Math.PI / 2 : 0, open: false };
         const packet = { ...base, position,

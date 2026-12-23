@@ -297,9 +297,11 @@ export function buildMapPackets(definition, { templates = {}, decorate = null, p
     // With a `door_look` (door-looks.mjs; the classic's indoor doors unless the map says `door_look: false`), each leaf
     // carries its look, drawn wherever its body is, and a door with a frame to show (an arch, a sliding door's track)
     // gets still decorations at its opening: `<door id>_frame` on the floor, and an arch's `<door id>_jambs` when its doors stand. A door's own `color` paints its leaves.
-    const door_look = readDoorLook(definition.door_look);
+    // A kind with a `look` lays it over the map's for its own doors.
+    const map_door_look = readDoorLook(definition.door_look);
     const openings = doors.map((d, index) => {
         const key = `door_${index}`, door_kind = doorKind(kinds, d, key), leaves = doorLeaves(d, key, door_kind, kind_of('door', d.template));
+        const door_look = map_door_look && door_kind.look ? readDoorLook({ ...map_door_look, ...door_kind.look }) : map_door_look;
         for (const { packet, joints } of leaves) {
             if (door_look) { packet.components = [leafComponent(door_look, { shape: packet.collision_shape, hinged: !!packet.data.hinged, color: d.color ?? null })]; packet.data.look = { layer: door_look.layer }; }
             push('doors', index, d, packet, joints);

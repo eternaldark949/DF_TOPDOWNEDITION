@@ -406,12 +406,13 @@ export class mapLevel extends gameLevel {
             if ((current > 0) !== (next > 0)) entity.set('marker_lit', next > 0);
         }
     }
-    /** Every exit: `{entity, target, label, auto, arrive, bounds}`. `arrive` (the trigger's `data.arrive`, `[x, y]` or
+    /** Every exit: `{entity, target, label, auto, arrive, through, bounds}`. `through` (the trigger's `data.through`) lists the
+     * authored ids of the doors it leads out by (a bank of lifts), or is empty. `arrive` (the trigger's `data.arrive`, `[x, y]` or
      * `[x, y, angle]`) is where on the target map someone taking it arrives, for an exit with no way back there. */
     getExits() {
         if (!this.map) return [];
         return this.map.entities(undefined, { section: 'triggers' }).filter(e => typeof e.data?.target === 'string').map(entity => {
-            const b = entity.physics_system.getBodyBounds(entity); return { entity, target: entity.data.target, label: entity.data.label ?? null, auto: !!entity.data.auto, arrive: arrivePose(entity.data.arrive), bounds: b };
+            const b = entity.physics_system.getBodyBounds(entity); return { entity, target: entity.data.target, label: entity.data.label ?? null, auto: !!entity.data.auto, arrive: arrivePose(entity.data.arrive), through: entity.data.through ?? [], bounds: b };
         });
     }
     /** The exit a body stands in, or null. */

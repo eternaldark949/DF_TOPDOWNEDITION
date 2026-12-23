@@ -31,17 +31,18 @@ export class travelSystem {
     /** Calls `listener(exit | null)` whenever the exit under the leader changes. Returns an unsubscribe function. */
     onExitChanged(listener) { if (typeof listener !== 'function') throw new TypeError('Listener must be a function'); this.#listeners.add(listener); return () => this.#listeners.delete(listener); }
     /**
-     * Loads `target` (default: the offered exit's), carrying the travellers. Resolves to the new level;
+     * Loads `target` (default: the offered exit's), carrying the travellers. `arrive` is where the leader lands there
+     * (default: the pose of the exit offered, if that leads to `target`; give it when the leader has since walked out of it). Resolves to the new level;
      * rejects if there is no exit to take or the load fails (the runtime then has the old level unloaded
      * only if entry itself failed, as loadLevel documents).
      */
-    async travel(target = this.exit?.available ? this.exit.target : null) {
+    async travel(target = this.exit?.available ? this.exit.target : null, { arrive = this.exit?.target === target ? this.exit.arrive ?? null : null } = {}) {
         const context = this.#context;
         if (!context) throw new Error('travelSystem is detached');
         if (this.#pending) return this.#pending;
         if (typeof target !== 'string') throw new Error('There is no exit to take here');
         const from = context.engine.active_level?.level_id ?? null, travellers = this.#travellers().map(e => e.entity_id);
-        const at = this.exit?.target === target ? this.exit.arrive ?? null : null;
+        const at = arrive;
         this.#pending = context.engine.loadLevel(target, { arrival: at ? { from, at } : { from }, travellers });
         try { const level = await this.#pending; this.previous_level = from; return level; }
         finally { this.#pending = null; }

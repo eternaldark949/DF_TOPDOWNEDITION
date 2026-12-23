@@ -325,6 +325,26 @@ test('door kinds are data: a double door is two hinged leaves, and a game may ad
     assert.ok(map.rooms.openness('north', 'south') > 0);
 });
 
+test('a door kind that opens when asked ignores who is near, slides in its own time and wears its own look', () => {
+    const lift = { opens: 'asked', seconds: .5, look: { slide_color: '#0b090d', lining: '#e8c27a', height: 100, facade: { bands: [{ from: 0, to: 3, fill: '#e8c27a' }] } },
+        leaves: [{ from: [0, 0], to: [.5, 0], motion: 'slide', travel: [-.5, 0] }, { from: [.5, 0], to: [1, 0], motion: 'slide', travel: [.5, 0], suffix: 'right' }] };
+    const hall = { map_id: 'lift', size: [400, 300], doors: [{ x: 160, y: 150, w: 80, h: 10, orientation: 'H', type: 'lift' }, { x: 20, y: 150, w: 40, h: 10, orientation: 'H', type: 'plain' }], placements: [{ authored_id: 'car', x: 180, y: 170, width: 40, height: 40, data: { with_door: 'door_0', look: { values: { door_open: 0 } } } }] };
+    const load = kind => buildMapPackets(hall, { door_kinds: { lift: { ...lift, ...kind } } });
+    assert.throws(() => load({ opens: 'never' }), /opens/); assert.throws(() => load({ seconds: 0 }), /seconds/); assert.throws(() => load({ look: { lining: 4 } }), /lining/); assert.throws(() => load({ look: { bell: 1 } }), /Unknown/);
+    const leaves = load({}).entries.filter(e => e.section === 'doors').map(e => e.packet.components[0].layers[0]);
+    assert.equal(leaves[0].steps[0].fill, '#e8c27a', 'edged in its lining'); assert.ok(leaves[0].facade); assert.equal(leaves[0].thickness, 100);
+    assert.equal(leaves[2].facade, undefined, "another kind keeps the map's look"); assert.equal(leaves[2].thickness, 0);
+    const physics = new physicsSystem(), map = new mapInstance(physics, hall, { door_kinds: { lift } });
+    physics.elements.createEntity({ kind: 'character', position: [200, 120], collision_shape: { shape_type: 'circle', radius: 8 } });
+    const run = steps => { let moved = 0; for (let i = 0; i < steps; i++) { moved += map.updateState()?.length ?? 0; physics.updateState(); } return moved; };
+    assert.equal(run(30), 0); assert.equal(map.doorOpenness('door_0'), 0, 'someone beside it does not open it');
+    assert.equal(map.askDoor('door_1'), false, 'a door that opens by itself is not asked'); assert.equal(map.askDoor('nowhere'), false);
+    assert.equal(map.askDoor('door_0'), true); assert.equal(run(15), 1);
+    assert.ok(map.doorOpenness('door_0') > .2 && map.doorOpenness('door_0') < .8, 'half way at half its time'); run(20); assert.equal(map.doorOpenness('door_0'), 1);
+    assert.equal(map.entity('car').get('look').values.door_open, 1, 'what is placed with the door knows how far open it is');
+    map.askDoor('door_0', false); assert.equal(run(40), 1); assert.equal(map.doorOpenness('door_0'), 0);
+});
+
 test('a mirrored door hangs on its far end, and the built-in kinds build as before', () => {
     const one = d => buildMapPackets({ doors: [d] }).entries.filter(e => e.section === 'doors').map(e => e.packet);
     const [right] = one({ x: 0, y: 0, w: 40, h: 10, orientation: 'H', type: 'hinged', hingeSide: 'right' });
