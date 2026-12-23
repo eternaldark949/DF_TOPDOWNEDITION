@@ -43,6 +43,7 @@ test('the nearest lift opens, she waits for it, steps in and faces out; the othe
             if (stepped_in_at === null && boards.stage === 'inside') stepped_in_at = map.doorOpenness(door);
             for (const other of ['door_0', 'door_1', 'door_2', 'door_3']) if (other !== door) assert.equal(map.doorOpenness(other), 0, `${other} stays shut`);
         }
+        assert.equal(map.doorOpenness(door), 0, 'the door shut on her before the trip began');
         assert.equal(boarded, true); assert.ok(stepped_in_at >= .7, `the door stood open first (${stepped_in_at})`);
         assert.ok(Math.hypot(her.position[0] - inside[0], her.position[1] - inside[1]) <= 6, `she is in the car (${her.position})`);
         assert.equal(boards.active, false);
@@ -68,7 +69,16 @@ test('someone standing in the doorway never keeps her from leaving', async () =>
     engine.createEntity({ kind: 'prop', physics_type: 'static', position: [104, 450], collision_shape: { shape_type: 'box', dimensions: [30, 90] } });
     let boarded = null; boards.board(level.exitAt(her)).then(value => { boarded = value; });
     let steps = 0; for (; steps < 400 && boarded === null; steps++) { engine.updateState(); await null; }
-    assert.equal(boarded, true); assert.ok(steps < 260, `within the time she gives it (${steps} steps)`);
+    assert.equal(boarded, true); assert.ok(steps < 320, `within the time she gives it (${steps} steps)`);
+    engine.dispose();
+});
+
+test('getting off, the nearest lift leading back stands open and shuts behind her', async () => {
+    const { engine, boards, map } = await lobby([165, 450]);
+    assert.equal(boards.arrived('sdc'), false, 'the street door is no lift');
+    assert.equal(boards.arrived('hotel_suite'), true); assert.equal(map.doorOpenness('door_0'), 1);
+    for (let i = 0; i < 90; i++) engine.updateState();
+    assert.equal(map.doorOpenness('door_0'), 0);
     engine.dispose();
 });
 

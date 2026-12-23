@@ -1054,11 +1054,12 @@ test('the lobby lift: its doors open, she walks in, then the fade; the suite lif
         };
         await on('hotel_lobby');
         const up = await ride([138, 480], 'door_0');
-        assert.ok(Math.hypot(up.at[0] - 38, up.at[1] - 450) < 14, `in the car when the fade begins (${up.at})`); assert.ok(up.open > .8, `its doors open (${up.open})`); assert.equal(up.heard, 'sounds:elevator_open');
+        assert.ok(Math.hypot(up.at[0] - 38, up.at[1] - 450) < 14, `in the car when the fade begins (${up.at})`); assert.equal(up.open, 0, 'its doors shut on her'); assert.equal(up.heard, 'sounds:elevator_open');
         await on('hotel_suite');
         const down = await ride([115, 500], 'door_3');
         assert.ok(Math.hypot(down.at[0] - 38, down.at[1] - 500) < 14, `in the suite's (${down.at})`);
         await on('hotel_lobby');
+        await page.waitForFunction(() => [0, 1, 2, 3].every(i => preview.active_level.map.doorOpenness(`door_${i}`) === 0), null, { timeout: 15000 });   // (back again, every door is shut)
         await page.evaluate(() => previewPlayer.entity.moveTo([138, 480])); await page.waitForTimeout(300);
         await page.evaluate(() => { document.getElementById('prompt').onclick(); }); await page.waitForFunction(() => previewBoarding.active, null, { timeout: 10000 });
         await page.selectOption('#maps', 'medbay_sw'); await on('medbay_sw');

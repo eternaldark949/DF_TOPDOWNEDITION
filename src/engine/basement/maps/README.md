@@ -181,7 +181,7 @@ A kind may also say, beside its `leaves`:
 
 | Kind field | Meaning |
 |---|---|
-| `opens` | `'near'` (default): its sliding leaves open while someone is near. `'asked'`: only while asked, by `map.askDoor(door_key, open = true)` (a lift). `map.doorOpenness(door_key)` is how far a sliding door stands open, 0 to 1. |
+| `opens` | `'near'` (default): its sliding leaves open while someone is near. `'asked'`: only while asked, by `map.askDoor(door_key, open = true, {at_once})` (a lift; `at_once` puts its leaves there without a slide). A sliding leaf is never remembered where it was left: a map come back to finds its doors shut. `map.doorOpenness(door_key)` is how far a sliding door stands open, 0 to 1. |
 | (a placement) | One placed with `data.with_door: 'door_0'` takes how far open that sliding door stands as its look's `door_open` value (0 to 1): a lift's car, dark till its doors part. |
 | `seconds` | How long its slide takes (default: `updateState`'s `duration`). |
 | `look` | `door_look` fields laid over the map's, for this kind's doors alone. |
