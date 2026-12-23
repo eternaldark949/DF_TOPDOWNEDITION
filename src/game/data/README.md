@@ -458,12 +458,14 @@ are the source; edit them, not the classic data.
   twists 0.32 and the hips 0.12 away from the blow, knocked back 1.6, over 0.18 s, classic's hit flinch) on rig layer
   `hit_flinch`. `crit`: her shots crit at `chance` 0.1 (a gun's own `crit_chance` first) for `multiplier` 2, as classic's
   did, and a crit throws `count` 10 of `sparks` (`crit_sparks`, gold streaks out of the hit).
-  `impact_feedback` (`kind: impact_feedback`, read by `src/game/mechanics/impact-feedback.mjs`, made up as classic had
-  none): one strength from 0 to 1 drives the camera's shake and the controller's rumble. Full strength shakes `amplitude`
-  11 logical pixels, for `min_seconds` 0.07 to `max_seconds` 0.24 as the strength grows. A hit on her is full strength.
-  Firing is `recoil` 0.28, scaled by the weapon's kick. A round striking a surface is `surface` 0.34, another's hit is
-  `nearby_hit` 0.52 at `damage_for_full_hit` 35 damage, a crit near her at least `crit` 0.4, and a hazard's burst is `burst` 0.78. All but her own hits and
-  recoil fade with the square of the distance, to nothing at `reach` 320 px (`burst_reach` 600 for bursts).
+  `impact_feedback` (`kind: impact_feedback`, read by `src/game/mechanics/impact-feedback.mjs`, classic's triggerShake
+  sizes in px): one strength drives the camera's shake and the controller's or phone's vibration, a full one `amplitude`
+  20 px (classic's biggest), for `min_seconds` 0.2 to `max_seconds` 0.58 as it grows (classic's 0.9 a frame decay). Her
+  gun shakes as it fires by its own `shake` (weapons.json: classic's recoil, FP-X 10, Sara 20, RB-98 4, Anavia's pistol 3,
+  SR-86 15, Golden Child 6), `fire` 5 for a gun with none. Every round that lands shakes by who fired it (`landing`: hers
+  4, a hostile's 8) or its own `landing_shake` (the snipers' 15), times 1 − its distance over `landing_reach` 800, as
+  classic's onHit did. A blow on her that is not a round is `hurt` 8, a crit near her `crit` 3 fading the same way, a
+  hazard's burst `burst` 12 within `burst_reach` 600. The strongest pulse plays.
   The boss hazards, from classic's `GAME_DB.enemies.hazards` (`kind: hazard`, read by `src/game/mechanics/hazards.mjs`,
   each with a `color`): `sigil` (Lilitu's Ember Sigil: radius 58, arms in 1 s, hits 16 and burns 6 a second for 2 s,
   then `fire` at 46), `fire` (46 for 1.6 s, burning 8 a second), `censer` (Vesper's thurible, `thrown`, lands in 0.9 s
