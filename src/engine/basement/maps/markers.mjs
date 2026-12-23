@@ -15,7 +15,8 @@
  *   label_color; label_side: 'below' or 'above' the rectangle (by default below outdoors, above indoors); label_plate,
  *   label_plate_color: a dark plate behind it at that strength, so it reads over a busy floor (0: none).
  * - emits: how much the fill glows (lights the light grid, shines at night), or null; layer: the look's layer.
- * - fade_in, fade_out: seconds for a full occupancy change. Zero switches immediately.
+ * - fade_in, fade_out: seconds for a full occupancy change. Every map's mats share these; zero switches immediately
+ *   (the fade is stepped by a map level, which sets the trigger's `marker_rest` and `marker_active` look values).
  * - pulse_period, pulse_low: the mat breathes over pulse_period seconds of play, down to pulse_low of its full
  *   strength (pulse_low 1: steady); the classic's mats pulsed about every 1.26 s.
  * - active_color, active_glow, active_glow_alpha, active_label_color: the look while someone stands on it (the
@@ -23,7 +24,7 @@
  */
 export const MARKER = Object.freeze({ color: '#c8beff', glow: '#b4aaff', glow_alpha: .26, glow_reach: 20, fill_alpha: .11, border_alpha: .68, border_width: 2,
     corner: 10, corner_alpha: .85, height: 0, label: null, label_size: 9, label_family: 'Orbitron, sans-serif', label_color: '#ddd8ff', label_side: null, label_plate: .55, label_plate_color: '#0c0a16',
-    emits: Object.freeze({ strength: .8, reach: 90 }), layer: -1, fade_in: 0, fade_out: 0, pulse_period: 1.26, pulse_low: .55,
+    emits: Object.freeze({ strength: .8, reach: 90 }), layer: -1, fade_in: .25, fade_out: .4, pulse_period: 1.26, pulse_low: .55,
     active_color: '#9a6bff', active_glow: '#7b3dff', active_glow_alpha: .75, active_label_color: '#efe6ff', active_pulse_low: .75 });
 const COLOUR = /^#[0-9a-f]{6}$/i, COLOURS = ['color', 'glow', 'label_color', 'label_plate_color', 'active_color', 'active_glow', 'active_label_color'];
 const NUMBERS = { fade_in: [0, 3600], fade_out: [0, 3600], height: [0, 1000], glow_alpha: [0, 1], glow_reach: [0, 1000], fill_alpha: [0, 1], border_alpha: [0, 1], border_width: [0, 64], corner: [0, 1000], corner_alpha: [0, 1], label_size: [1, 512], layer: [-1e6, 1e6],
