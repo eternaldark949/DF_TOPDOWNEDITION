@@ -9,7 +9,7 @@ import { playerState } from '../player-state.mjs';
 import { gameFlow, AUTOSAVE, NEW_SAVE } from '../game-flow.mjs';
 
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
-const libraries = ['items', 'status', 'player', 'freelancer-menu', 'screens'].map(name => read(`../../data/libraries/${name}.json`));
+const libraries = ['items', 'status', 'player', 'freelancer-menu', 'radio', 'lists', 'screens'].map(name => read(`../../data/libraries/${name}.json`));
 
 async function boot() {
     const registry = createEngineRegistry({ libraries });
