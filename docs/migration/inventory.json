@@ -732,7 +732,7 @@
   "area": "buildings",
   "status": "art",
   "target": "compound statics + building appearance packets",
-  "note": ""
+  "note": "Rebuilt as data at real size: `suburb:house`, `house_west` and their lots (`tools/suburb-houses.mjs`), waiting for a Darklands map."
  },
  {
   "file": "classic/buildings/ashgrove.js",

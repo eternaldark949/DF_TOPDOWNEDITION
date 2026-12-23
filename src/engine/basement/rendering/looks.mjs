@@ -9,6 +9,7 @@ import {heightView} from './height.mjs';
 import {readWeatherCover,coverAmounts,coverKey,shownStages} from './covers.mjs';
 import {MATERIAL} from './art.mjs';
 import {flattenGeometry,pathBounds} from './paths.mjs';
+import {inverse} from './values.mjs';
 
 /** The collision bounds a drawing can be fitted to. */
 export const BOUNDS=Object.freeze(['circle','box','capsule','hull','parts']);
@@ -88,7 +89,7 @@ export function drawingEmitters(steps,{at=[0,0],rotation=0,scale=1,values={},mat
 
 /**
  * The lit windows of a layer's facade as glowing shapes, for the light grid and the reflections: one per bay
- * of each wall whose panels say `emits` and have windows lit there, a short line along the bay a hair outside
+ * of each wall (or per spot, for panels hung at spots) whose panels say `emits` and have windows lit there, a short line along the bay a hair outside
  * the wall, at the mean height of its lit windows (from `z0`, the layer's base) and as strong as `emits.strength`
  * times how many are lit. The same windows are lit as the facade draws. `place` is {at, rotation, scale} as
  * the layer is drawn, `z1` its top. `color` is the emits colour, else the panel's lit fill.
@@ -108,11 +109,12 @@ export function facadeEmitters(steps,facade,{at=[0,0],rotation=0,scale=1}={},val
             const F=plan.facet[f],t=Math.max(0,Math.min(1,(s-F.s0)/((F.s1-F.s0)||1))),p=pts[f],q=pts[(f+1)%n],L=Math.hypot(q[0]-p[0],q[1]-p[1])||1;
             let nx=(q[1]-p[1])/L,ny=-(q[0]-p[0])/L;if(flip){nx=-nx;ny=-ny;}return [p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t,nx,ny];};
         for(const W of plan.walls){
-            if(!W.count)continue;
-            for(let b=0;b<W.count;b++){
-                const mid=W.margin+(b+.5)*W.bay;
+            // where its panels are: the middle of each bay, then each spot (numbered past the bays, as paintFacade does)
+            const places=[];for(let b=0;b<W.count;b++)places.push({b,mid:W.margin+(b+.5)*W.bay,only:null});
+            for(const q of W.spots??[])places.push({b:W.count+1+q.j,mid:q.s,only:q.k});
+            for(const {b,mid,only} of places){
                 for(const {k,emits} of panels){
-                    const panel=art.panels[k];if(!onFace(panel,W)||!inBays(panel,b,W))continue;if((panel.shapes&&!panel.lit_shapes&&!panel.lit_fill)||!(panel.lit>0))continue;
+                    const panel=art.panels[k];if(only===null?panel.spots||!onFace(panel,W)||!inBays(panel,b,W):only!==k)continue;if((panel.shapes&&!panel.lit_shapes&&!panel.lit_fill)||!(panel.lit>0))continue;
                     let lit=0,zs=0;
                     for(let r=0;r<storeys.count;r++){
                         if(panel.storeys&&!panel.storeys.includes(r)&&!panel.storeys.includes(r-storeys.count))continue;
@@ -120,7 +122,7 @@ export function facadeEmitters(steps,facade,{at=[0,0],rotation=0,scale=1}={},val
                         const za=storeys.base+r*storeys.height+panel.at,zb=za+(panel.height??storeys.height-panel.at);lit++;zs+=(za+zb)/2;
                     }
                     if(!lit)continue;
-                    const half=Math.min(panel.width,W.bay)/2,[ax,ay,nx,ny]=onWall(W,mid-half),[bx,by,mx,my]=onWall(W,mid+half),o=1.5;
+                    const half=Math.min(panel.width,only===null?W.bay:Infinity)/2,[ax,ay,nx,ny]=onWall(W,mid-half),[bx,by,mx,my]=onWall(W,mid+half),o=1.5;
                     const outline=[[ax+nx*o,ay+ny*o],[bx+mx*o,by+my*o]],width=1;
                     out.push({outline,open:true,width,bounds:[Math.min(outline[0][0],outline[1][0])-width/2,Math.min(outline[0][1],outline[1][1])-width/2,Math.max(outline[0][0],outline[1][0])+width/2,Math.max(outline[0][1],outline[1][1])+width/2],
                         color:hex(emits.color)??hex(panel.lit_fill)??'#ffffff',strength:emits.strength*lit,reach:emits.reach,height:emits.height+z0+zs/lit});
@@ -261,25 +263,29 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
         // A still part says what it fills (its walls run by run, its top), so the frame puts whatever stands
         // between the eye and it after it, whatever their heights (occlusionOrder): a rail in front of a tall
         // wall starts under the wall's foot, yet covers it. (parts on joints keep their rig's order)
-        const fills=view&&!c.joint&&!lean&&!layer.slope?{eye:view.camera,bias:look.depth??0}:null;
+        const fills=view&&!c.joint&&!lean&&(!layer.slope||look.solid_body===true)?{eye:view.camera,bias:look.depth??0}:null;
         // A rigid thing in parts (`look.solid_body`: a car) fills, layer by layer, one eight-sided outline round all of
         // that layer's shapes, its walls and top together, and its layers are one body: weighed only against the rest
         // of the frame, never against each other, they keep their own height order.
         const rigid=fills&&look.solid_body===true;
         let sides=[],top=key;
         const low=layer.cover===true&&!(z1>covers);
+        // (what a tilted top fills: from its own height, which orders it in its body, up to its high edge)
+        const span=()=>{if(!layer.slope)return [z0,z1];const heights=slopeHeights(steps,values,place,z1,layer.slope,layer.thickness>0?(z1-z0)/layer.thickness:1);return [z0,Math.max(z1,...heights)];};
         let cover=null,solid=null,whole_solid=null,lit_faces=null;
         const project=()=>{
-            if(view&&layer.sides&&z1>z0){sides=drawSides(steps,place,values,sidesPaint(layer.sides,values,materials),view,z0,z1,{...layer.sides,facade:layer.facade,scale:layer.thickness>0?(z1-z0)/layer.thickness:1,screen,shines,slope:layer.slope??null,solid:rigid?(solid??=bodySolid(steps,values,place,view,z0,z1,fills,entity.entity_id??entity)):fills});if(whole({c}))for(const packet of sides)packet.depth=0;else top=key+z1-z0;}
+            if(view&&layer.sides&&z1>z0){sides=drawSides(steps,place,values,sidesPaint(layer.sides,values,materials),view,z0,z1,{...layer.sides,facade:layer.facade,scale:layer.thickness>0?(z1-z0)/layer.thickness:1,screen,shines,slope:layer.slope??null,solid:rigid?(solid??=bodySolid(steps,values,place,view,...span(),fills,entity.entity_id??entity)):fills});if(whole({c}))for(const packet of sides)packet.depth=0;else top=key+z1-z0;}
             // with `covers` (a height), a walled part whose top stands over it gives its silhouette too: where the night comes back over the light on the ground
             // (one marked `cover: true` gives it however low it stands, as a veil: only over glowing ground under it, a car on a lit stop bar)
-            if(covers!==null&&view&&layer.sides&&layer.cover!==false&&(z1>covers||low)&&!c.joint&&!lean){
-                const mask=()=>coverOf(steps,place,values,layer.sides.follow??'shapes',view,z0,z1);
+            // (a tilted top with no walls, a house's roof, holds the night only when it says `cover: true`: its own outline)
+            const roof=!!layer.slope&&!layer.sides&&layer.cover===true;
+            if(covers!==null&&view&&(layer.sides||roof)&&layer.cover!==false&&(z1>covers||low)&&!c.joint&&!lean){
+                const mask=()=>roof?slopeCover(steps,values,place,view,z1,layer.slope,layer.thickness>0?(z1-z0)/layer.thickness:1):coverOf(steps,place,values,layer.sides.follow??'shapes',view,z0,z1);
                 cover=profiler?profiler.measure('rendering.looks.effects',mask):mask();
                 // with `faces`, the faces the camera sees too, each with the way it faces, so the night can light those a lamp faces
-                if(faces&&cover&&!low)lit_faces=faceQuads(steps,place,values,layer.sides.follow??'shapes',view,z0,z1);
+                if(faces&&cover&&!low&&layer.sides)lit_faces=faceQuads(steps,place,values,layer.sides.follow??'shapes',view,z0,z1);
             }
-            if(rigid){solid??=bodySolid(steps,values,place,view,z0,z1,fills,entity.entity_id??entity);whole_solid=cover?solid:null;return;}
+            if(rigid){solid??=bodySolid(steps,values,place,view,...span(),fills,entity.entity_id??entity);whole_solid=cover?solid:null;return;}
             solid=view&&!layer.slope?(c.joint
                 ? bodyShell()
                 : partSolid(steps,values,place,view,z1,z1,fills.eye,fills.bias)):null;
@@ -297,14 +303,16 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
             if(profiler)profiler.measure('rendering.looks.effects',pulse);else pulse();
         }
         // a sloped layer's top (an awning) is drawn in its own tilted plane, fitted through three corners of its box
-        const tilt=view&&layer.slope?slopePlane(steps,values,place,view,z1,layer.slope,layer.thickness>0?(z1-z0)/layer.thickness:1):null;
+        const up_scale=layer.thickness>0?(z1-z0)/layer.thickness:1,tilt=view&&layer.slope?slopePlane(steps,values,place,view,z1,layer.slope,up_scale):null;
+        // a wide one (a house's roof) seen aslant narrows as it falls, which no one matrix draws: its outlines go point by point
+        const aslant=tilt?slopeSkew(steps,values,place,view,z1,layer.slope,up_scale,tilt)>SKEW:false;
         // snow on a walled part's top (a roof, a ledge, a kerb): its outline in the plane of its top, under each stage
         let on_top=[];
         if(tops&&layer.sides&&z1>z0&&!c.joint&&!lean){
             const overlay=()=>topCover(steps,values,layer.sides.follow??'shapes',place,tilt??(view?view.plane(view.k(z1)):null),tops,laid,z1);
             on_top=profiler?profiler.measure('rendering.looks.effects',overlay):overlay();
         }
-        if(pictures&&!live&&!layer.pulse&&mirror===null&&fore===1&&!lean&&!(shines&&glowing(steps,materials,values))){
+        if(pictures&&!aslant&&!live&&!layer.pulse&&mirror===null&&fore===1&&!lean&&!(shines&&glowing(steps,materials,values))){
             // The cached builder can run later in the backend. Never capture a frame's profiler there.
             const paint=profiler?lookMaterials(source,library,null):materials;
             const art=profiler?profiler.measure('rendering.looks.artwork',()=>stillArt(steps,values,paint,place.rotation,laid&&covered(steps,materials,values)?laid:null))
@@ -331,7 +339,8 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
         else scene.draw(steps,{...place,values,materials});
         if(view||mirror!==null)scene.leave();
         if(layer.pulse)scene.leave();
-        return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),faces:lit_faces,cover_solid:whole_solid,solid,packets:scene.finish(),tops:on_top};
+        const packets=scene.finish();
+        return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),faces:lit_faces,cover_solid:whole_solid,solid,packets:aslant?slopeOutlines(packets,tilt,place,view,z1,layer.slope,up_scale):packets,tops:on_top};
     }).filter(Boolean);
     if(kept)kept.keep(drawn);
     return drawn;
@@ -486,6 +495,44 @@ function slopePlane(steps,values,place,view,z1,[gx,gy],vs){
     const solve=k=>{const dq=S[1][k]-S[0][k],du=S[2][k]-S[0][k],A=(dq*(u[1]-p[1])-du*(q[1]-p[1]))/det,C=(du*(q[0]-p[0])-dq*(u[0]-p[0]))/det;return [A,C,S[0][k]-A*p[0]-C*p[1]];};
     const [a,c,e]=solve(0),[bb,d,f]=solve(1);return [a,bb,c,d,e,f];
 }
+// The heights of a sloped top at its box's four corners.
+function slopeHeights(steps,values,{scale},z1,[gx,gy],vs){
+    const box=localBox(steps,values);if(!box)return [z1];const [l,t,r,b]=box,[sx,sy]=typeof scale==='number'?[scale,scale]:scale;
+    return [[l,t],[r,t],[l,b],[r,b]].map(([x,y])=>z1+(gx*x*sx+gy*y*sy)*vs);
+}
+// Where each world point of a sloped top is drawn, at its own height.
+function slopePoint({at,rotation,scale},view,z1,[gx,gy],vs){
+    const c=Math.cos(rotation),s=Math.sin(rotation);
+    return ([x,y])=>{const dx=x-at[0],dy=y-at[1];return view.at(x,y,z1+(gx*(dx*c+dy*s)+gy*(dy*c-dx*s))*vs);};
+}
+// How far (world units, as drawn) a sloped top's one matrix misses its box's fourth corner, the one it is not fitted
+// through; past SKEW it is drawn by its outlines (an awning misses by a hair and stays a stamped picture).
+const SKEW=1.5;
+function slopeSkew(steps,values,place,view,z1,slope,vs,tilt){
+    const box=localBox(steps,values);if(!box)return 0;
+    const w=apply(placeMatrix(place),[box[2],box[3]]),[x,y]=slopePoint(place,view,z1,slope,vs)(w),[u,v]=apply(tilt,w);return Math.hypot(x-u,y-v);
+}
+// A sloped top's own outline where it draws, as one fill: what it covers of the ground's light and of what glows under it.
+function slopeCover(steps,values,place,view,z1,slope,vs,paint='#ffffff'){
+    const at=slopePoint(place,view,z1,slope,vs),m=placeMatrix(place),path=[];
+    for(const loop of sideLoops(steps,values,'shapes')){let ring=loop.map(p=>at(apply(m,p)));if(signedArea(ring)<0)ring=ring.reverse();ring.forEach(([x,y],i)=>path.push([i?'line':'move',x,y]));path.push(['close']);}
+    if(!path.length)return null;
+    const scene=new artScene();scene.fill(path,paint);return scene.finish()[0];
+}
+/** A sloped top's packets with every point of their outlines where it truly draws; patterns and strokes keep the plane's matrix. */
+function slopeOutlines(packets,tilt,place,view,z1,slope,vs){
+    const true_at=slopePoint(place,view,z1,slope,vs),to_world=inverse(tilt);
+    return packets.map(packet=>{
+        if(packet.geometry?.type!=='path')return packet;
+        const back=inverse(packet.matrix),out=[],move=(x,y)=>apply(back,true_at(apply(to_world,apply(packet.matrix,[x,y]))));
+        for(const c of packet.geometry.commands){
+            if(c[0]==='rect'){const [,x,y,w,h]=c;out.push(['move',...move(x,y)],['line',...move(x+w,y)],['line',...move(x+w,y+h)],['line',...move(x,y+h)],['close']);}
+            else if(c[0]==='ellipse')out.push([c[0],...move(c[1],c[2]),...c.slice(3)]);
+            else{const moved=[c[0]];for(let i=1;i+1<c.length;i+=2)moved.push(...move(c[i],c[i+1]));out.push(moved);}
+        }
+        return {...packet,geometry:{...packet.geometry,commands:out}};
+    });
+}
 /** The view a thing's parts are drawn in: the view, or (with `look.lean`, a number above 0) one leaning that many times as hard. */
 export function leaningView(view,look){
     const lean=look?.lean;if(lean===undefined||lean===1||!view)return view;
@@ -549,10 +596,10 @@ export function componentCovers(entity,source,view,{blend=1,above=24,paint='#fff
     const pose=entity.getRenderState(blend),scale=look.scale??1,[wx,wy,wz]=entity.world_scale??[1,1,1],values=look.values??{},elevation=pose.elevation??0,out=[];
     const cos=Math.cos(pose.rotation),sin=Math.sin(pose.rotation);
     for(const {component:c,layer} of listLayers(components)){
-        if(c.joint||!layer.sides||layer.cover===false)continue;
+        const roof=!!layer.slope&&!layer.sides&&layer.cover===true;if(c.joint||!(layer.sides||roof)||layer.cover===false)continue;
         const z0=elevation+layer.height*wz,z1=elevation+(layer.height+layer.thickness)*wz;if(!(z1>above))continue;
-        const x=c.at[0]*wx*scale,y=c.at[1]*wy*scale,at=[pose.position[0]+x*cos-y*sin,pose.position[1]+x*sin+y*cos],r=pose.rotation+c.rotation,sx=wx*scale,sy=wy*scale;
-        const cover=coverOf(layerSteps(layer,source),{at,rotation:r,scale:[sx,sy]},values,layer.sides.follow??'shapes',view,z0,z1,paint);if(cover)out.push(cover);
+        const x=c.at[0]*wx*scale,y=c.at[1]*wy*scale,at=[pose.position[0]+x*cos-y*sin,pose.position[1]+x*sin+y*cos],r=pose.rotation+c.rotation,sx=wx*scale,sy=wy*scale,place={at,rotation:r,scale:[sx,sy]};
+        const cover=roof?slopeCover(layerSteps(layer,source),values,place,view,z1,layer.slope,wz,paint):coverOf(layerSteps(layer,source),place,values,layer.sides.follow??'shapes',view,z0,z1,paint);if(cover)out.push(cover);
     }
     return out;
 }
@@ -768,6 +815,7 @@ function hangSpots(art,loop,pts,len,facet,walls){
     for(const W of walls)W.spots=[];
     art.panels.forEach((panel,k)=>{
         if(!panel.spots)return;
+        if(!Array.isArray(panel.spots))return;   // (a "$look" value its look does not give)
         panel.spots.forEach(([x,y],j)=>{
             let best=Infinity;const found=[];
             walls.forEach(W=>{

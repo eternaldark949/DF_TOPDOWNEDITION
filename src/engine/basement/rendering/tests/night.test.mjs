@@ -278,6 +278,20 @@ test('a sloped layer (an awning) draws its top in its own tilted plane, and its 
  const on=(x,y)=>[M[0]*x+M[2]*y+M[4],M[1]*x+M[3]*y+M[5]],near2=(a,b,why)=>{near(a[0],b[0],why,1e-6);near(a[1],b[1],why,1e-6);};
  near2(on(-20,0),view.at(-20,-100,15),'its back edge at its top');near2(on(-20,16),view.at(-20,-84,7),'its front edge 8 lower: half a unit down per unit out');
  assert.ok(part.sides.length>0,'its valance shows');
+ // a house's roof, 640 wide and falling 170: every corner stands where its height puts it, turned or not, not only the three the plane is fitted through
+ for(const rotation of [0,2]){
+  const roof=world.elements.createEntity({kind:'static',position:[-500,-300],rotation,components:[{name:'r',layers:[{layer:0,height:400,slope:[0,-.75],solid:false,steps:[{shape:'rectangle',x:-320,y:0,width:640,height:226,fill:'#444'}]}]}]});
+  const [top]=drawComponents(roof,null,1,{view:new heightView({camera:[0,0],eye:3000,lean:1.6})}),{matrix:R,geometry}=top.packets[0],corners=geometry.commands.filter(c=>c[0]!=='close');assert.equal(corners.length,4);
+  const seen=new heightView({camera:[0,0],eye:3000,lean:1.6}),c=Math.cos(rotation),s=Math.sin(rotation);
+  [[-320,0],[320,0],[320,226],[-320,226]].forEach(([x,y],i)=>{const [,u,v]=corners[i],want=seen.at(-500+x*c-y*s,-300+x*s+y*c,400-.75*y);near(R[0]*u+R[2]*v+R[4],want[0],`corner ${i} x`,1e-6);near(R[1]*u+R[3]*v+R[5],want[1],`corner ${i} y`,1e-6);});
+ }
+ // a rigid house's roof fills with its body, from the height its data gives; a loose one (an awning) fills nothing and keeps its height order
+ const parts=[{name:'r',layers:[{layer:0,height:40,slope:[0,-.5],solid:false,steps:[{shape:'rectangle',x:-50,y:-60,width:100,height:80,fill:'#444'}]}]}],fills=solid_body=>drawComponents(world.elements.createEntity({kind:'static',position:[0,-300],components:parts,look:{solid_body}}),null,1,{view})[0].solid;
+ assert.equal(fills(false),null);const solid=fills(true);assert.ok(solid.rigid);near(solid.z0,40,'its own height');near(solid.z1,70,'its high edge');
+ // and holds the night over what is under it when it says so, by its own outline
+ const held=cover=>drawComponents(world.elements.createEntity({kind:'static',position:[0,-300],components:[{name:'r',layers:[{...parts[0].layers[0],...(cover===undefined?{}:{cover})}]}]}),null,1,{view,covers:24})[0].cover;
+ assert.equal(held(undefined),null);const over=held(true).geometry.commands.filter(c=>c[0]!=='close').map(c=>[c[1],c[2]]);
+ for(const [x,y] of [[-50,-60],[50,-60],[50,20],[-50,20]]){const [u,v]=view.at(x,-300+y,40-.5*y);assert.ok(over.some(p=>Math.hypot(p[0]-u,p[1]-v)<1e-6),`its corner ${x}, ${y}`);}
  assert.throws(()=>world.elements.createEntity({kind:'static',position:[0,0],components:[{name:'x',layers:[{layer:0,slope:[0],steps:[aw]}]}]}),/slope/);
 });
 
