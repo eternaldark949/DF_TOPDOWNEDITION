@@ -21,6 +21,14 @@ test('every sound, reverb and footstep table reads, and every file a sound plays
         assert.equal(registry.getResource(spec)?.kind, 'sound', `${id}: ${spec}`);
 });
 
+test('every sliding door style has both its sounds, and each shuts as its leaves meet', () => {
+    const ids = registry.listResources({ kind: 'sound' }).filter(id => id.startsWith('sounds:slide_')), styles = new Set(ids.map(id => id.split('_')[1]));
+    for (const style of ['glass', 'soft', 'heavy', 'spirit', 'puppet', 'malledost', 'suburb', 'maker']) assert.ok(styles.has(style), style);
+    for (const style of styles) for (const way of ['open', 'shut']) assert.ok(ids.includes(`sounds:slide_${style}_${way}`), `${style} ${way}`);
+    // (mapInstance.updateState moves the leaves in .35 s: a step starts there)
+    for (const id of ids.filter(id => id.endsWith('_shut'))) assert.ok(readSound(registry.getResource(id), id).steps.some(s => Math.abs(s.at - .35) < .02), id);
+});
+
 test('every map has its sound: a reverb, footsteps on floors the table knows, its rooms, and its tracks', () => {
     for (const library of maps) {
         const map = library.resources.map, id = library.library_id, audio = readMapAudio(map.audio, id);
