@@ -121,6 +121,7 @@ export class canvasRenderer {
         return count;
     }
     setPictureLimit(bytes=null){this.#pictures.setLimit(bytes);}
+    retirePictures(key){this.#pictures.retire(key);}
     getIdlePictureBytes(frames){return this.#pictures.idleBytes(frames);}
     get picture_statistics(){return this.#pictures.statistics;}
     get capabilities(){return capabilities;}
@@ -667,6 +668,8 @@ export class pictureCache{
         }finally{context.setTransform(t);}
         return how;
     }
+    /** Lets go of every tile painted from the floor `key`, those it shares with other floors included. */
+    retire(key){this.#store.retire(key);}
     /** Lets go of every picture whose key starts with `prefix` (all of them without one). */
     release(prefix=''){this.#store.release(prefix);for(const key of this.#vectors)if(key.startsWith(prefix))this.#vectors.delete(key);}
     clear(){this.release();}

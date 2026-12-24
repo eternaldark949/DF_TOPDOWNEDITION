@@ -134,3 +134,36 @@ test('a look\'s opacity fades every packet it submits, and at 0 it is not drawn'
  assert.equal(faded.length,full.length);assert.ok(faded.every(p=>Math.abs(p.opacity-.4)<1e-9),faded.map(p=>p.opacity).join());
  c.set('look',{...c.get('look'),opacity:0});assert.equal(mine().length,0);
 });
+
+test('a floor leaves out the tiles none of its shapes paints: the middle of a pavement round a block',async()=>{
+ const {world,frame}=await scene({camera:[1024,1024],size:2000});
+ // a ring 100 wide round a 2048 block, as four strips, and two corner stones to make it busy
+ const steps=[rect(-1024,-1024,2048,100,'#345'),rect(-1024,924,2048,100,'#345'),rect(-1024,-1024,100,2048,'#345'),rect(924,-1024,100,2048,'#345'),
+  rect(-1024,-1024,90,90,'#567'),rect(934,934,90,90,'#567')];
+ world.elements.createEntity({kind:'static',position:[1024,1024],look:{layer:-100},components:[{name:'floor',layers:[{layer:0,height:0,thickness:0,steps}]}]});
+ const cells=new Set(frame().filter(p=>p.picture?.key.startsWith('floor:')).map(p=>p.picture.key.split(':').at(-1)));
+ for(const cell of ['1,1','2,1','1,2','2,2'])assert.ok(!cells.has(cell),`${cell} is empty`);
+ for(let i=0;i<4;i++)for(const cell of [`${i},0`,`${i},3`,`0,${i}`,`3,${i}`])assert.ok(cells.has(cell),`${cell} holds pavement`);
+});
+
+test('a floor drawn anew retires the tiles of the shapes before, once',async()=>{
+ const {world,render,frame}=await scene({camera:[250,250],size:100});
+ const retired=[];recordingRenderer.prototype.retirePictures=key=>retired.push(key);
+ try{
+  const steps=Array.from({length:8},(_,i)=>({...rect(i*80-350,-500,100,1000,'#345'),fill:'$paint'}));
+  const lot=world.elements.createEntity({kind:'static',position:[250,250],look:{layer:-100,values:{paint:'#345'}},components:[{name:'floor',layers:[{layer:0,height:0,thickness:0,steps}]}]});
+  const key=()=>frame().find(p=>!p.prepare&&p.picture?.key.startsWith('floor:')).picture.key.split(':').slice(0,2).join(':');
+  const before=key();key();assert.deepEqual(retired,[]);
+  lot.set('look',{layer:-100,values:{paint:'#543'}});
+  const after=key();key();assert.notEqual(after,before);assert.deepEqual(retired,[before]);
+ }finally{delete recordingRenderer.prototype.retirePictures;}
+});
+
+test('a wide slab of one plain shape draws as its shape, a small or busy one stays a picture',async()=>{
+ const {world,frame}=await scene({camera:[0,0]});
+ const slab=(steps,x)=>world.elements.createEntity({kind:'static',position:[x,0],components:[{name:'slab',layers:[{layer:0,height:0,thickness:0,solid:false,steps}]}]}).entity_id;
+ slab([rect(-150,-150,300,300,'#a4a0ae')],-300);slab([rect(-20,-20,40,40,'#123456')],0);slab(Array.from({length:4},(_,i)=>rect(-150,i*75-150,300,75,'#65432'+i)),300);
+ const packets=frame();
+ assert.equal(packets.filter(p=>fill(p)==='#a4a0ae').length,1);
+ assert.equal(packets.filter(p=>p.picture?.key.startsWith('still:')).length,2);
+});
