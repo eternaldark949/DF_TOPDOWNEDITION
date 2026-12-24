@@ -18,14 +18,17 @@ const classic = read(new URL('../../../../reference/classic/game-db/places.json'
 const world = () => { const p = new physicsSystem({ asset_library: createEngineRegistry({ libraries }) }); return p; };
 const build = (p, id) => new mapInstance(p, mapDefinition(p.elements.asset_library, id), { door_kinds: doorKindsOf(p.elements.asset_library), make_object: (record, at, overrides) => objectPacket(p.elements.asset_library, record, at, overrides) });
 
+// Maps of our own, that classic never had: they have no classic size, walls or rooms to be held to.
+const OURS = ['hotel_hallway'];
+
 test('one file per map: every classic map is here, its library named for it, and every file validates', () => {
-    assert.deepEqual(maps.map(m => m.library_id).sort(), Object.keys(classic.maps).sort());
+    assert.deepEqual(maps.map(m => m.library_id).sort(), [...Object.keys(classic.maps), ...OURS].sort());
     createEngineRegistry({ libraries });   // (validates every library as resolved)
     for (const m of maps) assert.equal(m.resources.map.kind, 'map', `${m.library_id} holds its map`);
 });
 
 test('every map builds: its size, walls, rooms, exits and landmarks are the classic ones', () => {
-    for (const { library_id } of maps) {
+    for (const { library_id } of maps.filter(m => !OURS.includes(m.library_id))) {
         const p = world(), source = classic.maps[library_id], map = build(p, `${library_id}:map`), definition = mapDefinition(p.elements.asset_library, `${library_id}:map`);
         // (the city grew 2.5 times to real size: lanes 3 m, people 1.75 m tall; every other map is the classic's size)
         const grown = library_id === 'sdc' ? 2.5 : 1;
@@ -270,7 +273,7 @@ test('station cabinets have clear footprints and leave the street clear', () => 
         }
         map.destroy();
     }
-    assert.deepEqual(counts, { apt_949: 3, auto_shop: 1, cozy_cafe_interior: 1, enni_cole_interior: 1, hotel_lobby: 1, medbay_sw: 1, sdc: 20 });
+    assert.deepEqual(counts, { apt_949: 3, auto_shop: 1, cozy_cafe_interior: 1, enni_cole_interior: 1, hotel_hallway: 1, hotel_lobby: 1, medbay_sw: 1, sdc: 20 });
 });
 
 test('the Clothing Dyer, once crafted, stands clear in her bedroom where classic put it', () => {
