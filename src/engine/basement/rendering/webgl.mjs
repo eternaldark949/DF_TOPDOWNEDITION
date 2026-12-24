@@ -87,7 +87,8 @@ const BLUR_SIGMA=MAX_TAPS/3;   // a wider blur is drawn smaller and stretched ba
 
 // One effect over a whole surface, pixel for pixel, matching Canvas's compositing (effects.mjs says what each does).
 // u_type 0 grade: u_a (2^exposure, contrast, saturation, tint amount × tint alpha), u_b the tint, u_c the hue colour
-// with its amount × alpha in w (laid by Canvas's color blend: the hue's hue and saturation at the pixel's luminosity).
+// with its amount × alpha in w (laid by Canvas's color blend: the hue's hue and saturation at the pixel's luminosity),
+// u_curve the S-curve's amount (the pixel laid on itself by Canvas's overlay).
 // 1 vignette: u_a (inner, outer radius in pixels, strength), u_b the colour. 2 grain: u_a (amount, size, offset).
 // The light effects' steps, each read linearly from a surface of another size: 3 the bright part, u_a (threshold,
 // tinted), u_b the tint (as Canvas's multiply then destination-in does it); 4 a copy times u_a.x (a level halved, or a spread summed);
@@ -96,7 +97,7 @@ const BLUR_SIGMA=MAX_TAPS/3;   // a wider blur is drawn smaller and stretched ba
 // 7 a copy moved by u_b times u_a.x;
 // 8 the surface less u_glow0 at opacity u_a.x, by Canvas's difference blend.
 const POST_FRAGMENT=`#version 300 es
-precision highp float;uniform sampler2D u_texture,u_grain,u_glow0,u_glow1,u_glow2,u_glow3;uniform int u_type;uniform vec2 u_size;uniform vec4 u_a,u_b,u_c;out vec4 color;
+precision highp float;uniform sampler2D u_texture,u_grain,u_glow0,u_glow1,u_glow2,u_glow3;uniform int u_type;uniform vec2 u_size;uniform vec4 u_a,u_b,u_c;uniform float u_curve;out vec4 color;
 // a pixel of the surface at q (pixels, bottom-up), read linearly, clear past the edges as a shifted Canvas draw is
 vec4 edge(vec2 q){vec2 c=clamp(q+.5,0.,1.)*clamp(u_size+.5-q,0.,1.);return texture(u_texture,clamp(q,vec2(.5),u_size-.5)/u_size)*c.x*c.y;}
 float lum(vec3 c){return dot(c,vec3(.3,.59,.11));}
@@ -127,6 +128,7 @@ void main(){
   c=clamp(c*u_a.x,0.,1.);c=clamp((c-.5)*u_a.y+.5,0.,1.);float s=u_a.z;
   c=clamp(mat3(.213+.787*s,.213-.213*s,.213-.213*s,.715-.715*s,.715+.285*s,.715-.715*s,.072-.072*s,.072-.072*s,.072+.928*s)*c,0.,1.);
   c=mix(c0,c,m);
+  if(u_curve>0.){vec4 v=over(c,src.a,c,u_curve*m*src.a,overlay(c,c));c=v.a>0.?v.rgb/v.a:c;}
   if(u_c.w>0.){vec4 h=over(c,src.a,u_c.rgb,u_c.w*m,setLum(u_c.rgb,lum(c)));c=h.a>0.?h.rgb/h.a:c;}
   color=u_a.w>0.?over(c,src.a,u_b.rgb,u_a.w*m,c*u_b.rgb):vec4(c*src.a,src.a);return;
  }
@@ -231,7 +233,7 @@ export class webglRenderer {
         this.#blurProgram=blur;gl.useProgram(blur);for(const name of ['u_row0','u_row1','u_texture','u_size','u_region','u_dir','u_sigma','u_edge'])this.#blurUniforms[name]=gl.getUniformLocation(blur,name);gl.uniform1i(this.#blurUniforms.u_texture,0);
         const post=gl.createProgram();gl.attachShader(post,shader(gl.VERTEX_SHADER,VERTEX));gl.attachShader(post,shader(gl.FRAGMENT_SHADER,POST_FRAGMENT));gl.bindAttribLocation(post,0,'a_position');gl.linkProgram(post);
         if(!gl.getProgramParameter(post,gl.LINK_STATUS))throw new Error(`WebGL program: ${gl.getProgramInfoLog(post)}`);
-        this.#postProgram=post;gl.useProgram(post);for(const name of ['u_row0','u_row1','u_texture','u_grain','u_type','u_size','u_a','u_b','u_c','u_glow0','u_glow1','u_glow2','u_glow3'])this.#postUniforms[name]=gl.getUniformLocation(post,name);gl.uniform1i(this.#postUniforms.u_texture,0);gl.uniform1i(this.#postUniforms.u_grain,1);for(let i=0;i<4;i++)gl.uniform1i(this.#postUniforms[`u_glow${i}`],2+i);
+        this.#postProgram=post;gl.useProgram(post);for(const name of ['u_row0','u_row1','u_texture','u_grain','u_type','u_size','u_a','u_b','u_c','u_curve','u_glow0','u_glow1','u_glow2','u_glow3'])this.#postUniforms[name]=gl.getUniformLocation(post,name);gl.uniform1i(this.#postUniforms.u_texture,0);gl.uniform1i(this.#postUniforms.u_grain,1);for(let i=0;i<4;i++)gl.uniform1i(this.#postUniforms[`u_glow${i}`],2+i);
         const reflect=gl.createProgram();gl.attachShader(reflect,shader(gl.VERTEX_SHADER,VERTEX));gl.attachShader(reflect,shader(gl.FRAGMENT_SHADER,REFLECT_FRAGMENT));gl.bindAttribLocation(reflect,0,'a_position');gl.linkProgram(reflect);
         if(!gl.getProgramParameter(reflect,gl.LINK_STATUS))throw new Error(`WebGL program: ${gl.getProgramInfoLog(reflect)}`);
         this.#reflectProgram=reflect;gl.useProgram(reflect);for(const name of ['u_row0','u_row1','u_texture','u_height','u_mask','u_probe','u_plane','u_size','u_dir','u_c','u_k','u_a','u_b','u_steps','u_planes'])this.#reflectUniforms[name]=gl.getUniformLocation(reflect,name);
@@ -683,7 +685,7 @@ export class webglRenderer {
         }finally{for(let k=2;k<6;k++)gl.bindSampler(k,null);gl.activeTexture(gl.TEXTURE0);gl.enable(gl.STENCIL_TEST);gl.useProgram(this.#program);this.#bound=null;}
         return current;
     }
-    #gradeUniforms(e,type,mask){const gl=this.#gl,u=this.#postUniforms,t=readColor(e.tint),h=readColor(e.hue);gl.uniform1i(u.u_type,type);gl.uniform4f(u.u_a,2**e.exposure,e.contrast,e.saturation,e.tint_amount*t[3]);gl.uniform4f(u.u_b,t[0],t[1],t[2],mask);gl.uniform4f(u.u_c,h[0],h[1],h[2],e.hue_amount*h[3]);}
+    #gradeUniforms(e,type,mask){const gl=this.#gl,u=this.#postUniforms,t=readColor(e.tint),h=readColor(e.hue);gl.uniform1i(u.u_type,type);gl.uniform4f(u.u_a,2**e.exposure,e.contrast,e.saturation,e.tint_amount*t[3]);gl.uniform4f(u.u_b,t[0],t[1],t[2],mask);gl.uniform4f(u.u_c,h[0],h[1],h[2],e.hue_amount*h[3]);gl.uniform1f(u.u_curve,e.curve);}
     /**
      * A layer pass's grade: `into` (resolved) graded onto a spare surface as deeply as `layer` covers (its alpha ×
      * `opacity`), and copied back into `into`, as canvas.mjs does it.

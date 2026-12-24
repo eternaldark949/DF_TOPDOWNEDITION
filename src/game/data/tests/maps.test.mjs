@@ -7,8 +7,8 @@ import { physicsSystem } from '../../../engine/basement/physics/index.mjs';
 import { agentSystem } from '../../../engine/basement/agents/index.mjs';
 import { MARKER, mapInstance, streetNetwork } from '../../../engine/basement/maps/index.mjs';
 import { mapView } from '../../../engine/basement/views/index.mjs';
-import { lightAt, readNight, renderSystem, cameraSystem, recordingRenderer } from '../../../engine/basement/rendering/index.mjs';
-import { createEngineRegistry, mapDefinition, doorKindsOf, validateMap } from '../../../engine/directory/index.mjs';
+import { effectStack, placeGrade, lightAt, readNight, renderSystem, cameraSystem, recordingRenderer } from '../../../engine/basement/rendering/index.mjs';
+import { createEngineRegistry, mapDefinition, doorKindsOf, validateMap, baseGradeOf } from '../../../engine/directory/index.mjs';
 import { createObject, objectPacket } from '../../../engine/penthouse/index.mjs';
 
 const read = url => JSON.parse(readFileSync(url, 'utf8'));
@@ -25,6 +25,16 @@ test('one file per map: every classic map is here, its library named for it, and
     assert.deepEqual(maps.map(m => m.library_id).sort(), [...Object.keys(classic.maps), ...OURS].sort());
     createEngineRegistry({ libraries });   // (validates every library as resolved)
     for (const m of maps) assert.equal(m.resources.map.kind, 'map', `${m.library_id} holds its map`);
+});
+
+test('the game has one look of its own, and every map takes it, tuned or not', () => {
+    const registry = createEngineRegistry({ libraries }), read = id => registry.getResource(id);
+    assert.deepEqual(registry.listResources({ kind: 'effects' }).filter(id => read(id).default), ['grades:base']); assert.equal(baseGradeOf(registry), 'grades:base');
+    for (const m of maps) {
+        const stack = effectStack(placeGrade(m.resources.map.grade, 'grades:base'), read), grade = stack.find(e => e.type === 'grade');
+        assert.ok(grade?.curve > 0, `${m.library_id} is graded by the game's look`);
+        assert.ok(!(m.resources.map.night?.effects ?? []).some(e => stack.some(s => s.type === e.type)), `${m.library_id}'s night does not lay the look's effects a second time`);
+    }
 });
 
 test('every map builds: its size, walls, rooms, exits and landmarks are the classic ones', () => {

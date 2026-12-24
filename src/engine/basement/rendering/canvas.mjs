@@ -335,13 +335,14 @@ export class canvasRenderer {
     #frames=0;#copy=null;#grain=null;#glows=new Map();#graded=null;
     /**
      * A layer pass's grade, done to `into` where the layer covers and as deeply (its alpha × `opacity`, the mask): the
-     * filter part (exposure, contrast, saturation) on a copy kept to the mask and laid back over; the hue and the
+     * filter part (exposure, contrast, saturation) on a copy kept to the mask and laid back over; the curve as another
+     * such copy, laid by the `overlay` blend at its amount; the hue and the
      * tint each as the mask filled with their colour, laid over by the `color` and `multiply` blends at their amounts.
      */
     #gradeUnder(into,layer,grade,opacity,sx,opaque){
         const W=into.surface.width,H=into.surface.height,out=into.context,filter=[grade.exposure?`brightness(${2**grade.exposure})`:'',grade.contrast!==1?`contrast(${grade.contrast})`:'',grade.saturation!==1?`saturate(${grade.saturation})`:''].filter(Boolean).join(' ');
         // the hue's and the tint's masks are made at the layer's own size (a quarter of the pixels at half scale) and laid stretched
-        const [w,h]=filter?[W,H]:[layer.width,layer.height];
+        const [w,h]=filter||grade.curve>0?[W,H]:[layer.width,layer.height];
         if(!this.#graded){const s=this.#createSurface(w,h),c=s.getContext('2d');if(!c)throw new Error('Grade surface unavailable');this.#graded={surface:s,context:c};}
         const g=this.#graded,ctx=g.context;if(g.surface.width!==w)g.surface.width=w;if(g.surface.height!==h)g.surface.height=h;
         const shape=opaque?null:this.#copyOf(into.surface);
@@ -353,6 +354,10 @@ export class canvasRenderer {
                 ctx.globalAlpha=1;ctx.globalCompositeOperation='copy';ctx.filter=filter;ctx.drawImage(into.surface,0,0);ctx.filter='none';
                 ctx.globalCompositeOperation='destination-in';ctx.globalAlpha=opacity;ctx.drawImage(layer,0,0,w,h);ctx.globalAlpha=1;
                 out.globalAlpha=1;out.globalCompositeOperation='source-over';out.drawImage(g.surface,0,0);
+            }
+            if(grade.curve>0){   // the picture kept to the mask, laid on itself
+                ctx.globalAlpha=1;ctx.globalCompositeOperation='copy';ctx.drawImage(into.surface,0,0);ctx.globalCompositeOperation='destination-in';ctx.globalAlpha=opacity;ctx.drawImage(layer,0,0,w,h);ctx.globalAlpha=1;
+                out.globalAlpha=grade.curve;out.globalCompositeOperation='overlay';out.drawImage(g.surface,0,0);out.globalAlpha=1;out.globalCompositeOperation='source-over';
             }
             for(const [amount,colour,blend] of [[grade.hue_amount,grade.hue,'color'],[grade.tint_amount,grade.tint,'multiply']]){
                 if(!(amount>0))continue;
@@ -507,6 +512,7 @@ export class canvasRenderer {
                 if(e.type==='grade'){
                     const filter=[e.exposure?`brightness(${2**e.exposure})`:'',e.contrast!==1?`contrast(${e.contrast})`:'',e.saturation!==1?`saturate(${e.saturation})`:''].filter(Boolean).join(' ');
                     if(filter){ctx.globalCompositeOperation='copy';ctx.filter=filter;ctx.drawImage(this.#copyOf(surface),0,0);ctx.filter='none';}
+                    if(e.curve>0){const own=this.#copyOf(surface);ctx.globalCompositeOperation='overlay';ctx.globalAlpha=e.curve;ctx.drawImage(own,0,0);ctx.globalAlpha=1;if(!opaque){ctx.globalCompositeOperation='destination-in';ctx.drawImage(own,0,0);}ctx.globalCompositeOperation='source-over';}
                     if(e.hue_amount>0){const shape=opaque?null:this.#copyOf(surface);ctx.globalCompositeOperation='color';ctx.globalAlpha=e.hue_amount;ctx.fillStyle=e.hue;ctx.fillRect(0,0,W,H);ctx.globalAlpha=1;if(shape){ctx.globalCompositeOperation='destination-in';ctx.drawImage(shape,0,0);}ctx.globalCompositeOperation='source-over';}
                     if(e.tint_amount>0){const shape=opaque?null:this.#copyOf(surface);ctx.globalCompositeOperation='multiply';ctx.globalAlpha=e.tint_amount;ctx.fillStyle=e.tint;ctx.fillRect(0,0,W,H);ctx.globalAlpha=1;if(shape){ctx.globalCompositeOperation='destination-in';ctx.drawImage(shape,0,0);}}
                 }else if(e.type==='vignette'){

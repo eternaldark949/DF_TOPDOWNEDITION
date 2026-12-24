@@ -9,7 +9,7 @@ import { gameEngine } from '../../src/engine/game-engine.mjs';
 import { readComponents } from '../../src/engine/basement/physics/index.mjs';
 import { mapLevel } from '../../src/engine/lobby/runtime/map-level.mjs';
 import { travelSystem } from '../../src/engine/lobby/runtime/travel-system.mjs';
-import { createEngineRegistry, mapDefinition, doorKindsOf, screensOf, fontsOf, screenStylesOf, filmGrainOf } from '../../src/engine/directory/index.mjs';
+import { createEngineRegistry, mapDefinition, doorKindsOf, screensOf, fontsOf, screenStylesOf, filmGrainOf, baseGradeOf } from '../../src/engine/directory/index.mjs';
 import { previewProfiler } from './profiler.mjs';
 import { DRIVE_DEAD_ZONE, mountPreviewSticks } from './sticks.mjs';
 import { previewWeapons, weaponChoices } from './weapons.mjs';
@@ -286,6 +286,8 @@ export async function bootPreview({ libraries, hud }) {
     let bubbles = bubbleLooks.default;
     try { const kept = storage.read(bubblesKey); if (kept === 'off' || bubbleLooks.looks.some(l => l.id === kept)) bubbles = kept; } catch { /* storage unavailable */ }
     ui.setValue('options', { bubbles, stealth_grey: grey, camera_edges: edges, sound: true, music_volume: .7, footsteps: true, crowds: 'low', time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 'auto', picture_cache: pictureCache, dev_bar: true, film_grain: !!grain, finisher: 'full', sound_rings: 'mirage' });
+    // The game's own look (grades:base) grades every map; its slot comes first, so the grade drawer and night vision lie over it.
+    const lookOfGame = baseGradeOf(registry); render.setEffects(null, { slot: 'grade', keep_slot: true });
     engine.registerSystem('colour_grade', colourGrade({ ui, render, storage, registry, time: engine.time,
         screen: screens.find(s => s.name === 'colour_grade') }));
     const updateProfiler = previewProfiler(engine);
@@ -675,6 +677,7 @@ export async function bootPreview({ libraries, hud }) {
     globalThis.previewFlow = flow;
 
     class mapPlace extends mapLevel {
+        baseGrade() { return lookOfGame; }
         render(context, blend, frame) {
             if (this.night_on && this.weathered) {
                 const dark = (this.day_night ? this.night_amount : 1) * this.night_scale;

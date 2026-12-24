@@ -10,6 +10,7 @@
       "setting": "interior",
       "switches": {"lighting": true},
       "night": {"tint": "rgba(22,10,48,0.95)"},
+      "grade": {"grade": {"exposure": 0.9, "curve": 0.7}},
       "lights": [{"authored_id": "lamp_0", "position": [200, 150], "radius": 300, "inner_radius": 10, "color": "#ffac47", "intensity": 1, "glow": 0.08, "glow_stops": [[0, "#ffffff"], [0.1, "#ffac47"], [0.6, "#ffac47"], [1, "rgba(0,0,0,0)"]], "shadows": "static"}, {"authored_id": "lamp_1", "position": [600, 150], "radius": 300, "inner_radius": 10, "color": "#ffac47", "intensity": 1, "glow": 0.08, "glow_stops": [[0, "#ffffff"], [0.1, "#ffac47"], [0.6, "#ffac47"], [1, "rgba(0,0,0,0)"]], "shadows": "static"}, {"authored_id": "lamp_2", "position": [400, 300], "radius": 350, "inner_radius": 10, "color": "#ff6633", "intensity": 1, "glow": 0.08, "glow_stops": [[0, "#ffffff"], [0.1, "#ff6633"], [0.6, "#ff6633"], [1, "rgba(0,0,0,0)"]], "shadows": "static"}, {"authored_id": "lamp_3", "position": [100, 500], "radius": 200, "inner_radius": 10, "color": "#cc2200", "intensity": 1, "glow": 0.08, "glow_stops": [[0, "#ffffff"], [0.1, "#cc2200"], [0.6, "#cc2200"], [1, "rgba(0,0,0,0)"]], "shadows": "static"}, {"authored_id": "lamp_4", "position": [700, 500], "radius": 200, "inner_radius": 10, "color": "#cc2200", "intensity": 1, "glow": 0.08, "glow_stops": [[0, "#ffffff"], [0.1, "#cc2200"], [0.6, "#cc2200"], [1, "rgba(0,0,0,0)"]], "shadows": "static"}],
       "size": [800, 600],
       "spawn": [400, 500],

@@ -10,6 +10,7 @@
       "setting": "interior",
       "switches": {"lighting": true},
       "night": {"tint": "rgba(22,10,48,0.68)"},
+      "grade": {"grade": {"exposure": 0.45}},
       "lights": [{"authored_id": "soft_0", "position": [320, 340], "size": [520, 460], "round": 209.09090909090907, "soft": true, "cut": [[0, 1], [0.3, 0.85], [0.7, 0.35], [1, 0]], "glow_stops": [[0, "#ffc890"], [0.55, "#ffc890"], [1, "rgba(0,0,0,0)"]], "color": "#ffc890", "intensity": 0.7, "glow": 0.09, "shadows": "none"}, {"authored_id": "soft_1", "position": [600, 560], "size": [480, 360], "round": 163.63636363636363, "soft": true, "cut": [[0, 1], [0.3, 0.85], [0.7, 0.35], [1, 0]], "glow_stops": [[0, "#ffc890"], [0.55, "#ffc890"], [1, "rgba(0,0,0,0)"]], "color": "#ffc890", "intensity": 0.6, "glow": 0.09, "shadows": "none"}, {"authored_id": "soft_3", "position": [210, 580], "size": [380, 320], "round": 145, "soft": true, "cut": [[0, 1], [0.3, 0.85], [0.7, 0.35], [1, 0]], "glow_stops": [[0, "#ffc890"], [0.55, "#ffc890"], [1, "rgba(0,0,0,0)"]], "color": "#ffc890", "intensity": 0.6, "glow": 0.09, "shadows": "none"}, {"authored_id": "soft_2", "position": [731, 190], "size": [240, 270], "round": 109.09090909090908, "soft": true, "cut": [[0, 1], [0.3, 0.85], [0.7, 0.35], [1, 0]], "glow_stops": [[0, "#ffe0c0"], [0.55, "#ffe0c0"], [1, "rgba(0,0,0,0)"]], "color": "#ffe0c0", "intensity": 0.75, "glow": 0.09, "shadows": "none"}],
       "size": [900, 800],
       "spawn": [450, 620],
