@@ -935,8 +935,11 @@ test('gangers hurt her and knock her back in the city and in the House of Death\
         // (by day, so the dark does not hide her, and on open ground off the street she starts in, where a car stopping between the two takes the rounds)
         await page.evaluate(() => { preview.time.setTime({ time: '12:00' }); preview.basement.physics.updateBody(previewPlayer.entity, { position: [3700, 1440] }); });
         await page.waitForTimeout(500);
-        await page.evaluate(() => previewEnemies.bringHere(220, 'enemies:ganger'));
-        await page.waitForFunction(() => previewPlayer.health < 100, null, { timeout: 30000 }).catch(() => {});
+        // (one who comes to a stand with something between the two never hits her: another is brought in its place)
+        for (let tries = 3; tries && await health() === 100; tries--) {
+            await page.evaluate(() => { previewEnemies.forces.clear(); previewEnemies.bringHere(220, 'enemies:ganger'); });
+            await page.waitForFunction(() => previewPlayer.health < 100, null, { timeout: 20000 }).catch(() => {});
+        }
         await page.waitForTimeout(800);   // (the knock carries her on a moment after the hit)
         const city = await page.evaluate(() => ({ health: previewPlayer.health, ...hurtLog }));
         assert.ok(city.health < 100, `a ganger's rounds take her health in the city (${JSON.stringify(city)})`);
