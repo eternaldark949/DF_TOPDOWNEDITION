@@ -76,7 +76,7 @@ const methods=['initialize','resize','render','registerResource','releaseResourc
 export class renderSystem {
     #pictureLimit=null;
     #poses=new Map();#outfits=new WeakMap();#outfitSerial=0;
-    #createSurface=null;#sink=null;#only=null;#lean=null;#still=true;#floorBuilds=new WeakMap();#bodies=new Map();#bodySerial=0;#bodyBuilds=0;#textures=new Map();#texturesWanted=[];#textureChain=Promise.resolve();#world;#camera;#frame=new renderFrame();#renderers=new Map();#resources=new Map();#backend=null;#backendId=null;#surface=null;
+    #createSurface=null;#sink=null;#only=null;#lean=null;#still=true;#floorBuilds=new WeakMap();#floorKeys=new WeakMap();#bodies=new Map();#bodySerial=0;#bodyBuilds=0;#textures=new Map();#texturesWanted=[];#textureChain=Promise.resolve();#world;#camera;#frame=new renderFrame();#renderers=new Map();#resources=new Map();#backend=null;#backendId=null;#surface=null;
     #nightFade=null;
     #background='transparent';#effects=Object.freeze([]);#slots=new Map();#layerEffects=new Map();#collecting=false;#busy=false;#disposed=false;#generation=0;#last=null;#surfaceListeners=new Set();#frameListeners=new Set();#requirements=[];#visible=[];#over=[];#halos=new Map();#haloMemo=null;#lightsMemo=null;#clock={time:0,beat:null};#groupsOff=new Set();#shadows=null;#shadowCache=new WeakMap();
     constructor({physics_system,camera,create_surface=null}={}){if(create_surface!==null&&typeof create_surface!=='function')throw new TypeError('create_surface makes a surface for a renderer id');this.#createSurface=create_surface;if(!physics_system?.queryEntitiesInBounds||!camera?.getView)throw new TypeError('renderSystem requires native world and camera');this.#world=physics_system;this.#camera=camera;}
@@ -355,6 +355,9 @@ export class renderSystem {
      */
     #stampFloor(floor,put,ring,screen,view,layer,depth,solid){
         if(ring){for(const packet of floor.packets)put({...packet,matrix:multiplyMatrix(floor.matrix,packet.matrix??[1,0,0,1,0,0]),layer,depth,solid});return;}
+        // Its shapes were drawn anew (a step of rain or snow): the tiles of the ones before will never be asked for again.
+        const before=this.#floorKeys.get(floor.slot);
+        if(before!==floor.key){if(before)this.#backend?.retirePictures?.(before);this.#floorKeys.set(floor.slot,floor.key);}
         let build=this.#floorBuilds.get(floor.packets);
         if(!build)this.#floorBuilds.set(floor.packets,build=()=>this.#picturePackets(floor.packets));
         // Double the ground tile width only when its interior still fits in 512 pixels.

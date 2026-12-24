@@ -136,6 +136,11 @@ export class pictureStore {
         this.builds++;if(!stamp)this.prepared++;
         return entry;
     }
+    // Drops every picture painted from a floor's shapes, a tile shared with other floors included (their keys joined by '|').
+    retire(key){
+        const own=key+':',shared='|'+own;
+        for(const entry of this.#entries.values())if(entry.id.startsWith(own)||entry.id.includes(shared))this.#remove(entry);
+    }
     release(prefix=''){
         for(const entry of this.#entries.values())if(entry.id.startsWith(prefix))this.#remove(entry);
     }
