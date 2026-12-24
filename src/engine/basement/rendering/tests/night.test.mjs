@@ -307,6 +307,9 @@ test('lights cast shadows on the walls while the switch is on: kept until the li
  const [b2]=lights();assert.equal(b2.polygon,b.polygon,'the same array while nothing changes (so the tiles stay cached)');
  world.elements.createEntity({kind:'static',position:[50,0],collision_shape:{shape_type:'box',dimensions:[1000,10]}});
  const [b3]=lights();assert.notEqual(b3.polygon,b.polygon,'a new wall in reach casts it again');assert.ok(Math.min(...b3.polygon.map(p=>p[1]))>=4.999);
+ const door=world.elements.createEntity({kind:'prop',position:[80,60],blocks_light:true,collision_shape:{shape_type:'box',dimensions:[4,4]}});
+ const casts=()=>world.getLightRevision({origin:[50,50],radius:200}),was=casts(),[b5]=lights();door.moveTo(80,70);
+ assert.notEqual(casts(),was,'a door stirring in its reach has it cast again');assert.equal(lights()[0].polygon,b5.polygon,'but a moving thing throws no shadow from a static light: the same array');
  lamp.moveTo(40,50);const [b4]=lights();assert.notEqual(b4.polygon,b3.polygon,'and so does moving');
  assert.throws(()=>render.setLightShadows({resolution:2}),/resolution/);
  assert.equal(render.setLightShadows(null),false);const [d]=lights();assert.equal(d.polygon,undefined,'off again');
@@ -442,4 +445,10 @@ test('camera culling fades a vehicle lamp both ways, reversing mid-fade without 
  near(sample(50,.46)[0],.4,'fade in');
  assert.deepEqual(sample(50,.58),[.8,.6]);
  render.dispose();
+});
+
+test('a night tile is named by its lights\' shadows, so the same shadow cast again finds its picture and another one does not',()=>{
+ const keys=polygon=>createLightLayerParts({extent:{left:0,top:0,right:100,bottom:100},tint:'#001',tile_size:100,lights:[{position:[50,50],radius:40,color:'#fff',glow:.5,still:true,polygon}]}).filter(p=>p.picture).map(p=>p.picture.key);
+ const square=(r=30)=>[[50-r,50-r],[50+r,50-r],[50+r,50+r],[50-r,50+r]];
+ assert.deepEqual(keys(square()),keys(square()));assert.notDeepEqual(keys(square()),keys(square(31)));
 });

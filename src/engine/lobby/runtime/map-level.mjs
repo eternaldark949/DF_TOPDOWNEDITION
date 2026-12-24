@@ -61,6 +61,8 @@ export class mapLevel extends gameLevel {
             else if (gate) this.map.setFocus([gate.x + (gate.w ?? gate.width ?? 0) / 2, gate.y + (gate.h ?? gate.height ?? 0) / 2], { budget_ms: Infinity });
             this.placeTravellers(context, travellers, at ?? this.arrivalPose(context, from, travellers[0]));
         }
+        // The renderer keeps this map's pictures and those of the map just left, and lets older maps' go.
+        context.basement.render?.setPicturePlace?.(this.level_id);
         // The light grid, when the map's switches turn it on: its regions bake behind the level change too.
         // The camera's height view, when the map gives one: how high the eye stands and how far walls lean from it.
         this.height_view = prepared.definition.height_view ?? null;

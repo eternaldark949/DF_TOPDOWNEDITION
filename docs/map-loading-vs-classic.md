@@ -270,3 +270,18 @@ At 192 MiB the city's cache still reached its ceiling within a short walk in the
 
 Measured in the city at night in the rain, limit 192 MiB, software Canvas at 1280 x 800: standing for 25 seconds went from
 125 MiB to 31, and the most held on a 4,200 unit trip north from 187 MiB to 52.
+
+## Indoor maps and going between maps (2026-12-24)
+
+- **Doors renamed every light.** In the Demoness Palace and the House of Death doors never quite settle, and each stir had
+  every lamp in reach cast its shadow again. The outline came out the same (3,300 of 3,300 casts in 30 seconds) but as a
+  new array, which named new pictures: about five a frame. The same outline now keeps its array, and a shadow is named by
+  its points. With her kept alive at the door for half a
+  minute at 900 x 640, the palace holds 23 MiB, not 192, and draws a frame in 53 ms, not 67; the House of Death 20 MiB,
+  not 192, and 68 ms, not 95 (software Canvas, two cores).
+- **Older maps stayed until the limit pushed them out.** A map level now names its place on entering
+  (`render.setPicturePlace`): this map's pictures and the last one's stay, older ones go.
+- **A floor was named by a count**, so going back painted its ground again. It is named by what it is drawn from. In clear
+  weather, going back to the city now paints none of its ground again; in rain a new step of wetness still does.
+
+Measured with a 192 MiB limit.

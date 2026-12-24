@@ -167,3 +167,12 @@ test('a wide slab of one plain shape draws as its shape, a small or busy one sta
  assert.equal(packets.filter(p=>fill(p)==='#a4a0ae').length,1);
  assert.equal(packets.filter(p=>p.picture?.key.startsWith('still:')).length,2);
 });
+
+test('a floor is named by what it is drawn from: made again where it was it finds its tiles, elsewhere it does not',async()=>{
+ const steps=()=>Array.from({length:8},(_,i)=>rect(i*80-350,-500,100,1000,'#34'+i));
+ const key=async(position,list=steps())=>{const {world,frame}=await scene({camera:[250,250],size:100});
+  world.elements.createEntity({kind:'static',position,look:{layer:-100},components:[{name:'floor',layers:[{layer:0,height:0,thickness:0,steps:list}]}]});
+  return frame().find(p=>!p.prepare&&p.picture?.key.startsWith('floor:')).picture.key;};
+ const first=await key([250,250]);assert.equal(await key([250,250]),first);
+ assert.notEqual(await key([251,250]),first);assert.notEqual(await key([250,250],[...steps(),rect(0,0,5,5,'#fff')]),first);
+});

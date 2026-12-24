@@ -74,7 +74,7 @@ const methods=['initialize','resize','render','registerResource','releaseResourc
  * host which surface is live.
  */
 export class renderSystem {
-    #pictureLimit=null;
+    #pictureLimit=null;#picturePlace=null;
     #poses=new Map();#outfits=new WeakMap();#outfitSerial=0;
     #createSurface=null;#sink=null;#only=null;#lean=null;#still=true;#floorBuilds=new WeakMap();#floorKeys=new WeakMap();#bodies=new Map();#bodySerial=0;#bodyBuilds=0;#textures=new Map();#texturesWanted=[];#textureChain=Promise.resolve();#world;#camera;#frame=new renderFrame();#renderers=new Map();#resources=new Map();#backend=null;#backendId=null;#surface=null;
     #nightFade=null;
@@ -105,6 +105,7 @@ export class renderSystem {
             for(const [id,resource]of this.#resources)await next.registerResource(id,resource);
             if(this.#disposed||generation!==this.#generation)throw new Error('Renderer preparation was cancelled');
             if(this.#pictureLimit!==null)next.setPictureLimit?.(this.#pictureLimit);
+            next.setPicturePlace?.(this.#picturePlace);
             const old=this.#backend;this.#backend=next;this.#backendId=renderer_id;this.#surface=surface;installed=true;
             for(const entry of this.#textures.values())if(entry.state==='painted')entry.state='ready';
             const errors=[];
@@ -551,7 +552,10 @@ export class renderSystem {
         let k=kept[i];
         if(!k||k.x!==ox||k.y!==oy||k.r!==r||k.h!==h||k.kind!==l.shadows||k.rev!==rev){
             const cast=this.#world.getVisibilityPolygon({origin:l.origin,radius:r,resolution:this.#shadows.resolution,...(h>0?{at_height:h}:{}),...(l.shadows==='static'?{include_moving:false}:{})});
-            k=kept[i]={x:ox,y:oy,r,h,kind:l.shadows,rev,points:cast.points,dx:NaN,dy:NaN,polygon:null};
+            // Something stirred within its reach (a door on its hinge) but most often threw no other shadow: then the outline
+            // before is kept, the same array, so what was painted with it still stands.
+            if(k&&k.x===ox&&k.y===oy&&k.points.length===cast.points.length&&k.points.every(([x,y],n)=>x===cast.points[n][0]&&y===cast.points[n][1])){k.r=r;k.h=h;k.kind=l.shadows;k.rev=rev;}
+            else k=kept[i]={x:ox,y:oy,r,h,kind:l.shadows,rev,points:cast.points,dx:NaN,dy:NaN,polygon:null};
         }
         if(k.points.length<3)return;
         if(k.dx!==dx||k.dy!==dy){k.dx=dx;k.dy=dy;k.polygon=dx||dy?k.points.map(([x,y])=>[x+dx,y+dy]):k.points;}   // (a new array only when the lean moves it)
@@ -767,6 +771,17 @@ export class renderSystem {
         checkPictureLimit(bytes);
         this.#backend?.setPictureLimit?.(bytes);
         this.#pictureLimit=bytes;
+    }
+    /**
+     * Names the place drawn from now on (a map's id), between frames. Kept pictures last drawn there or in the place just
+     * left stay, so going back paints nothing again; those only older places drew are let go. A map level calls it on entering.
+     */
+    setPicturePlace(place){
+        this.#live();
+        if(this.#collecting)throw new Error('Set the picture place between frames');
+        if(typeof place!=='string'||!place)throw new TypeError('A picture place is a name');
+        this.#backend?.setPicturePlace?.(place);
+        this.#picturePlace=place;
     }
     /** Sample retained pictures unused for this many draws only when requested. */
     getIdlePictureBytes(frames=60){this.#live();return this.#backend?.getIdlePictureBytes?.(frames)??null;}
