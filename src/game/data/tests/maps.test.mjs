@@ -27,10 +27,11 @@ test('one file per map: every classic map is here, its library named for it, and
     for (const m of maps) assert.equal(m.resources.map.kind, 'map', `${m.library_id} holds its map`);
 });
 
-test('the game has one look of its own, and every map takes it, tuned or not', () => {
+test('the game has one look of its own, and every map takes it, tuned or not, but the city, which keeps its own', () => {
     const registry = createEngineRegistry({ libraries }), read = id => registry.getResource(id);
     assert.deepEqual(registry.listResources({ kind: 'effects' }).filter(id => read(id).default), ['grades:base']); assert.equal(baseGradeOf(registry), 'grades:base');
-    for (const m of maps) {
+    assert.equal(placeGrade(maps.find(m => m.library_id === 'sdc').resources.map.grade, 'grades:base'), null, 'the city is graded by its own night alone');
+    for (const m of maps.filter(m => m.library_id !== 'sdc')) {
         const stack = effectStack(placeGrade(m.resources.map.grade, 'grades:base'), read), grade = stack.find(e => e.type === 'grade');
         assert.ok(grade?.curve > 0, `${m.library_id} is graded by the game's look`);
         assert.ok(!(m.resources.map.night?.effects ?? []).some(e => stack.some(s => s.type === e.type)), `${m.library_id}'s night does not lay the look's effects a second time`);
