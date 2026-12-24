@@ -27,6 +27,7 @@ const SCENES = {
     'city-walk': { map: 'sdc', time: '22:00', walk: 'd', note: 'the city at night, walking east along Hotel Dr.' },
     'city-snow': { map: 'sdc', time: '22:00', at: [8000, 2820], weather: ['snow', 1], note: 'the city at night in snow that has settled, on a street of shops with lawns and roofs (block_0_4)' },
     'city-rain': { map: 'sdc', time: '22:00', at: [8000, 2820], weather: ['rain', 1], note: 'the city at night in rain that has gathered in puddles, on the same street' },
+    'club-front': { map: 'sdc', time: '22:00', at: [13437.5, 14480], note: 'the city at night, before the Moon City nightclub\'s front and roof (its lights, bars and pool)' },
     'club': { map: 'moon_city_nightclub', time: '23:00', at: [800, 500], note: 'the Moon City nightclub, standing by the dance floor with its light show and dancers' },
     'boss': { map: 'demoness_palace', time: '22:00', boss: true, note: 'the Demoness and three gangers in her palace, a hazard laid, her pistol drawn, the fight on' }
 };

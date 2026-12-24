@@ -1,5 +1,6 @@
 // ===== LV0 BASEMENT =====
 import { rowPlacements } from './rows.mjs';
+import { drivewayPlan } from './driveways.mjs';
 import { layoutGeometry } from '../physics/index.mjs';
 import { resolveDoorKinds, doorKind, doorLeaves, doorOpening, leafIds } from './doors.mjs';
 import { markerComponent, readMarker } from './markers.mjs';
@@ -205,7 +206,11 @@ export function buildMapPackets(definition, { templates = {}, decorate = null, p
     // default -100), each its own flat decoration so it streams with its region. A step's bounds come from its
     // shape (a rectangle, circle, ellipse, polygon, curve, line or capsule); it is placed at their centre and drawn back by that much, so a texture stays anchored to the map.
     const floor_layer = definition.floor_layer ?? -100;
-    (definition.floors ?? []).forEach((step, i) => {
+    // A map's `driveways` (driveways.mjs) open the kerb steps they cross: the first piece left keeps the step's place, the rest follow with their ground.
+    const drives = drivewayPlan(definition), over = [...(drives?.floors ?? [])];
+    const own = (definition.floors ?? []).map((step, i) => { const pieces = drives?.cut.get(i); if (!pieces) return step; over.push(...pieces.slice(1)); return pieces[0] ?? null; });
+    [...own, ...over].forEach((step, i) => {
+        if (!step) return;
         const { elevation = 0, thickness = 0, sides, ...art } = step, points = floorPoints(art, i);
         const xs = points.map(q => q[0]), ys = points.map(q => q[1]), [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], at = [(x0 + x1) / 2, (y0 + y1) / 2];
         push('floors', i, step, { ...kind_of('floor'), position: at, elevation, render_shape: { shape_type: 'box', dimensions: [Math.max(x1 - x0, 1e-3), Math.max(y1 - y0, 1e-3)] },
@@ -243,6 +248,8 @@ export function buildMapPackets(definition, { templates = {}, decorate = null, p
     // `values` merged), so one template stands in many colourways, names on its sign and all.
     // A map's `rows` (rows.mjs) line its streets with buildings: each becomes one more object placement after its own.
     [...(definition.placements ?? []), ...rowPlacements(definition)].forEach((p, i) => {
+        // (what stands in a driveway's way is left out; every other placement keeps its own number)
+        if (drives?.clears(p.at ?? [p.x + (p.width ?? 0) / 2, p.y + (p.height ?? 0) / 2])) return;
         if (p.object !== undefined) {
             if (typeof make_object !== 'function') throw new TypeError(`Map placement ${i} names the object ${p.object}: give the builder make_object`);
             const at = p.at ?? [finite(p.x, 'x') + (p.width ?? 0) / 2, finite(p.y, 'y') + (p.height ?? 0) / 2];

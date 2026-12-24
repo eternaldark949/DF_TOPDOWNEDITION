@@ -252,3 +252,9 @@ A map's `night.wall_light` lets each lamp put a share of its light back on the f
 from the faces the camera sees: in Node on the apartment at night (napi canvas, 1400 × 860, panning), the frame went from
 about 66 to 74 ms to about 75 to 84 ms with it on (one fill per lamp over all the faces it lights, not a clipped circle
 per face, which had cost about 23 ms more); about 170 of the frame's 1,500 packets are the lamps on the walls.
+
+## Driveways (added 2026-12-24)
+
+A map's `driveways` are worked out once, when the map's packets are built (`drivewayPlan`): the kerbs they open are cut,
+their ground is added as floor steps, and the placements in their way are never made. Nothing runs per step, and a map
+without driveways skips it. In the city the two at Moon City add eight floor steps to 683 and leave out six placements.

@@ -4,6 +4,8 @@
 // picked by weight from a seed, so a street reads as a run of different houses and is the same every load. The
 // builder turns each into an ordinary object placement (map `placements`), so rows stream, save and draw like them.
 
+import { drivewayGround } from './driveways.mjs';
+
 const SIDES = Object.freeze({ south: 0, north: Math.PI, east: -Math.PI / 2, west: Math.PI / 2 });
 /** A row's fields and their defaults. */
 export const ROW = Object.freeze({ block: null, rect: null, side: 'south', objects: null, pick: null, count: null, seed: 0, gap: 0, setback: 12, margin: 30, justify: 'center', span: null });
@@ -71,12 +73,12 @@ function streetGround(definition) {
  * by default) with the row's `seed` until no more fit (or `count` are laid). An item's `width` runs along the street
  * and `depth` back from it, in its own frame its front facing south (+y); each is turned to face the street, and
  * given one of its `looks` by the seed. A building that would stand on one already laid by a row, on one of the
- * map's `keep_clear` rectangles, or on its streets (a road's outline, straight or curved, a junction, a pavement or a
+ * map's `keep_clear` rectangles, on a driveway, or on its streets (a road's outline, straight or curved, a junction, a pavement or a
  * crossing: a curve or a diagonal cutting through a block), is left out.
  */
 export function rowPlacements(definition) {
     const rows = definition.rows ?? [];if (!Array.isArray(rows)) throw new TypeError('A map\'s rows are a list');
-    const blocks = new Map((definition.blocks ?? []).map(b => [b.name, b])), taken = [...(definition.keep_clear ?? [])], out = [], ground = streetGround(definition);
+    const blocks = new Map((definition.blocks ?? []).map(b => [b.name, b])), taken = [...(definition.keep_clear ?? []), ...drivewayGround(definition)], out = [], ground = streetGround(definition);
     rows.forEach((raw, r) => {
         const row = readRow(raw, `rows[${r}]`), rect = row.rect ?? blocks.get(row.block);
         if (!rect) throw new TypeError(`rows[${r}] lines block ${row.block}, which the map's blocks do not have`);
