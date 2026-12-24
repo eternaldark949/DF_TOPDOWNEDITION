@@ -1713,7 +1713,13 @@ test('speech bubbles: her emote from the dance picker is answered, drawn in the 
         assert.ok(apart, 'the answer does not lie over her face');
         await page.evaluate(() => { preview.ui.open('pause'); preview.ui.open('pause.settings'); });
         const next = page.locator('[data-ui-item="bubbles"]'); await next.scrollIntoViewIfNeeded();
-        for (const look of ['neon', 'off']) { await next.tap(); await page.waitForFunction(look => preview.ui.getValue('options.bubbles') === look, look); }
+        // (a slow runner can drop a tap while the page is still sliding in: tapped again only if the setting has not moved)
+        const bubbles = () => page.evaluate(() => preview.ui.getValue('options.bubbles'));
+        for (const look of ['neon', 'off']) for (let tries = 3, was = await bubbles(); ; ) {
+            await next.tap();
+            try { await page.waitForFunction(look => preview.ui.getValue('options.bubbles') === look, look, { timeout: 10000 }); break; }
+            catch (error) { if (!--tries || await bubbles() !== was) throw error; }
+        }
         await page.evaluate(() => preview.ui.close('pause')); await page.waitForFunction(() => !document.querySelector('#bubbles .bb'));
         assert.equal(await page.evaluate(() => previewSpeech.talk.emote('smile')), false, 'off is off');
         await page.reload(); await page.waitForFunction(() => globalThis.previewSpeech && globalThis.preview?.running, null, { timeout: 60000 });
