@@ -85,11 +85,11 @@ test('getting off, the nearest lift leading back stands open and shuts behind he
 test('every door she boards by sounds and is named by an exit that leads through it, both ways', () => {
     const count = {}, libs = folder('maps'), of = id => libs.find(m => m.library_id === id).resources.map;
     for (const { library_id, resources: { map } } of libs) {
-        const boarded = d => d.type === 'elevator' || d.type === 'penthouse';
+        const boarded = d => ['elevator', 'penthouse', 'guest_room'].includes(d.type);
         const ids = (map.doors ?? []).flatMap((d, i) => boarded(d) ? [`door_${i}`] : []), through = (map.triggers ?? []).flatMap(t => t.data?.through ?? []);
         assert.deepEqual([...through].sort(), ids, `${library_id}: each such door belongs to an exit`);
         for (const d of (map.doors ?? []).filter(boarded)) { assert.ok(map.audio?.doors?.[d.type], `${library_id}: its ${d.type} doors sound`); (count[library_id] ??= {})[d.type] = (count[library_id][d.type] ?? 0) + 1; }
         for (const t of (map.triggers ?? []).filter(t => t.data?.through)) assert.ok(of(t.data.target).triggers.some(back => back.data?.target === library_id && back.data.through), `${library_id}: ${t.data.label} leads back`);
     }
-    assert.deepEqual(count, { hotel_hallway: { elevator: 2, penthouse: 1 }, hotel_lobby: { elevator: 4 }, hotel_suite: { penthouse: 1 } });
+    assert.deepEqual(count, { hotel_hallway: { elevator: 2, penthouse: 1, guest_room: 1 }, hotel_lobby: { elevator: 4 }, hotel_room: { guest_room: 1 }, hotel_suite: { penthouse: 1 } });
 });

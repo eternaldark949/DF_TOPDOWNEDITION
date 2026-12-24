@@ -19,7 +19,7 @@ const world = () => { const p = new physicsSystem({ asset_library: createEngineR
 const build = (p, id) => new mapInstance(p, mapDefinition(p.elements.asset_library, id), { door_kinds: doorKindsOf(p.elements.asset_library), make_object: (record, at, overrides) => objectPacket(p.elements.asset_library, record, at, overrides) });
 
 // Maps of our own, that classic never had: they have no classic size, walls or rooms to be held to.
-const OURS = ['hotel_hallway'];
+const OURS = ['hotel_hallway', 'hotel_room'];
 
 test('one file per map: every classic map is here, its library named for it, and every file validates', () => {
     assert.deepEqual(maps.map(m => m.library_id).sort(), [...Object.keys(classic.maps), ...OURS].sort());

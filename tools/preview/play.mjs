@@ -371,7 +371,9 @@ export async function bootPreview({ libraries, hud }) {
     folk.on('talk', ({ actor }) => {
         actor.face(person.entity).lookAt(person.entity);
         if (actor.record.scene && story.scenes.has(actor.record.scene)) story.scenes.play(actor.record.scene, { data: { with: actor.id } });
-        else if (actor.record.opens) ui.open(actor.record.opens); else loot.notify(actor.record.name.toUpperCase());
+        else if (actor.record.opens) ui.open(actor.record.opens);
+        else if (actor.record.says && talk?.tell(actor.entity, actor.record.says, { name: actor.record.name, color: actor.record.colour })) return;
+        else loot.notify(actor.record.name.toUpperCase());
     });
     // The story's scenes (scenes.mjs): the engine's scene player with the game's verbs. Pause → Scenes plays any of them;
     // while one plays the scene has her controls and the camera.

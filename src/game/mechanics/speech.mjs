@@ -9,6 +9,9 @@
 //             going past close and fast (`near_miss`) or into them (`hit`).
 //   emotes    `emote(id)` puts one of her `emotes` over her head; after `emote.answer` s the nearest person within
 //             `emote.reach` answers it: a named person with `answers` in their own words, anyone else from the lines.
+//   voices    a cast record's `voice` names a set of lines of its own (a hotel's robots): whoever has it says those instead
+//             of the street's, a named person too; what the voice lacks comes from the street's.
+//   told      `tell(entity, talks)` is what someone says when talked to: one of their talks, its beats one after another.
 //   manners   a line stays up for the time it takes to read, its speaker then keeps quiet for `cooldown` s, nobody says
 //             a line someone else is saying, at most `most` talk at once, and none within `gap` of another (nor of her).
 //
@@ -43,6 +46,10 @@ export function readSpeech(record, where = 'speech') {
         if (!emotes.includes(emote)) throw new TypeError(`${where}.answers.${id} answers an emote she lacks: ${emote}`);
         words(lines, `${where}.answers.${id}.${emote}`);
     }
+    for (const [id, set] of Object.entries(record.voices ?? {})) for (const [line, lines] of Object.entries(set)) {
+        if (!LINES.includes(line) && !emotes.includes(line)) throw new TypeError(`${where}.voices.${id} has no such line: ${line}`);
+        words(lines, `${where}.voices.${id}.${line}`);
+    }
     return record;
 }
 
@@ -63,6 +70,7 @@ export function readSpeechLooks(record, where = 'speech_looks') {
  *   bubbles()          what to draw: `{id, at, text, emote, kind ('person', 'named', 'danger' or 'her'), name, color, scale}`
  *   emote(id)          her emote; false while everyone is quiet
  *   say(entity, text, {kind, name, color})   a line over anyone's head
+ *   tell(entity, talks, {name, color})   one of `talks` (a line, or a list of beats), the next one each time; false while quiet
  *   hear(at, reach)    a noise of hers
  *   alarm(entity, line)  one of the lines, said now (`hit`: her car went into them)
  */
@@ -70,7 +78,8 @@ export function speech({ engine, record = 'speech:speech', her, who = () => null
     const S = readSpeech(engine.directory.assets.getResource(record), record), physics = engine.basement.physics, camera = engine.basement.camera;
     const faces = new Map(S.emotes.map(e => [e.id, e]));
     const live = [], rests = new WeakMap(), busy = new Map();   // the bubbles up; who rests till when; which line is said till when
-    let now = 0, look_at = 0, next = 1, answer = null;
+    let now = 0, look_at = 0, next = 1, answer = null, telling = null;
+    const told = new WeakMap();   // which of their talks each person says next
 
     const between = ([low, high]) => low + random() * (high - low);
     const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -93,11 +102,13 @@ export function speech({ engine, record = 'speech:speech', her, who = () => null
         rests.set(entity, now + seconds + between(S.cooldown)); busy.set(text, now + seconds + S.grace);
     }
     const pick = lines => { const free = lines.filter(text => !(busy.get(text) > now)); return free.length ? free[Math.floor(random() * free.length) % free.length] : null; };
-    /** A person of no name says one of `line`'s lines. */
+    const wordsOf = (entity, line) => S.voices?.[entity.get('voice')]?.[line] ?? S.lines[line];
+    /** Someone says one of `line`'s lines, in their own voice if they have one. */
     function speak(entity, line) {
         if (!room(entity) || !onScreen(entity)) return false;
-        const text = pick(S.lines[line]); if (!text) return false;
-        const alarmed = S.alarmed.includes(line);
+        const text = pick(wordsOf(entity, line)); if (!text) return false;
+        const alarmed = S.alarmed.includes(line), person = who(entity);
+        if (person && !alarmed) { say(entity, text, { kind: 'named', name: person.name, color: person.color }); return true; }
         say(entity, text, { kind: alarmed ? 'danger' : 'person', color: alarmed ? S.tones.danger : S.tones.person });
         return true;
     }
@@ -110,7 +121,7 @@ export function speech({ engine, record = 'speech:speech', her, who = () => null
         }
         return found;
     }
-    const stranger = e => e.get('team') !== S.team && !who(e);
+    const stranger = e => { if (e.get('team') === S.team || telling?.entity === e) return false; const person = who(e); return !person || (!!S.voices?.[e.get('voice')] && !person.quiet); };
 
     function chatter() {
         const me = her(); if (!me) return;
@@ -134,19 +145,29 @@ export function speech({ engine, record = 'speech:speech', her, who = () => null
             if (random() < S.chance[line] * S.every) speak(e, line);
         }
     }
+    /** Whoever's line is up over `e`, or in its way, gives it up. */
+    function makeWay(e) {
+        for (let i = live.length - 1; i >= 0; i--) { const b = live[i]; if (!b.emote && Math.abs(b.entity.position[0] - e.position[0]) < S.gap[0] && Math.abs(b.entity.position[1] - e.position[1]) < S.gap[1]) live.splice(i, 1); }
+    }
+    /** The next beat of what is being told, once the one before has gone. */
+    function beat() {
+        if (!telling || talking(telling.entity)) return;
+        if (!usable(telling.entity) || !telling.beats.length) { telling = null; return; }
+        makeWay(telling.entity); say(telling.entity, telling.beats.shift(), telling.as);
+    }
     function reply({ emote }) {
         const me = her(); if (!me) return;
         let best = null, reach = S.emote.reach;
         for (const e of near(me, reach)) {
             const person = who(e), d = distance(e.position, me.position);
-            if (d > reach || e.get('team') === S.team || talking(e) || person?.quiet || (person && !S.answers?.[person.id]?.[emote])) continue;
+            if (d > reach || e.get('team') === S.team || talking(e) || person?.quiet || telling?.entity === e || (person && !S.answers?.[person.id]?.[emote] && !S.voices?.[e.get('voice')]?.[emote])) continue;
             best = { e, person }; reach = d;
         }
         if (!best) return;
         const { e, person } = best;
         // (she is addressing them: they answer though they spoke a moment ago, and whoever's line is in the way gives it up)
-        for (let i = live.length - 1; i >= 0; i--) { const b = live[i]; if (!b.emote && Math.abs(b.entity.position[0] - e.position[0]) < S.gap[0] && Math.abs(b.entity.position[1] - e.position[1]) < S.gap[1]) live.splice(i, 1); }
-        const text = pick(person ? S.answers[person.id][emote] : S.lines[emote]);
+        makeWay(e);
+        const text = pick(S.answers?.[person?.id]?.[emote] ?? wordsOf(e, emote));
         if (text) say(e, text, person ? { kind: 'named', name: person.name, color: person.color } : {});
     }
     function bumped({ body_a, body_b, sensor_only }) {
@@ -156,7 +177,7 @@ export function speech({ engine, record = 'speech:speech', her, who = () => null
         const other = a === me ? b : a;
         if (usable(other) && rested(other) && stranger(other)) speak(other, 'bumped');
     }
-    const clear = () => { live.length = 0; busy.clear(); answer = null; };
+    const clear = () => { live.length = 0; busy.clear(); answer = null; telling = null; };
 
     const row = S.emotes.map(({ id, label }) => ({ id, label }));
     engine.ui?.provide('speech', () => ({ emotes: row, open: open() && !quiet() }));
@@ -164,8 +185,9 @@ export function speech({ engine, record = 'speech:speech', her, who = () => null
         attach(context) { context.defer(physics.on('contactBegin', bumped)); },
         afterPhysics(_context, seconds) {
             now += seconds;
-            if (quiet()) { if (live.length || answer) clear(); return; }
+            if (quiet()) { if (live.length || answer || telling) clear(); return; }
             for (let i = live.length - 1; i >= 0; i--) if (now - live[i].since >= live[i].seconds || !usable(live[i].entity)) live.splice(i, 1);
+            beat();
             if (answer && now >= answer.at) { const due = answer; answer = null; reply(due); }
             if (now >= look_at) { look_at = now + S.every; for (const [text, until] of busy) if (until <= now) busy.delete(text); chatter(); }
         },
@@ -180,6 +202,13 @@ export function speech({ engine, record = 'speech:speech', her, who = () => null
             const mine = live.findIndex(b => b.emote); if (mine >= 0) live.splice(mine, 1);
             live.push({ id: next++, entity: me, text: '', emote: id, kind: 'her', name: null, color: '#ffe0a0', since: now, seconds: S.emote.seconds });
             answer = { emote: id, at: now + between(S.emote.answer) };
+            return true;
+        },
+        tell(entity, talks, { name = null, color = S.tones.person } = {}) {
+            if (quiet() || !usable(entity)) return false;
+            const at = told.get(entity) ?? 0, beats = [talks[at % talks.length]].flat(); told.set(entity, at + 1);
+            for (let i = live.length - 1; i >= 0; i--) if (live[i].entity === entity) live.splice(i, 1);
+            telling = { entity, beats, as: { kind: name ? 'named' : 'person', name, color } }; beat();
             return true;
         },
         hear(at, reach) {

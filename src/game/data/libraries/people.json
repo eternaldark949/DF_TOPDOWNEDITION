@@ -332,7 +332,7 @@
      "build": "engine:build_slim",
      "skin": "#c9a24a",
      "android": true,
-     "wear": [{"garment": "wardrobe:android_head", "values": {"metal": "#dcb45c", "metal_light": "#fff1c2", "metal_dark": "#8a6428", "glow": "#fff1c2", "mark": "#b8904a"}}, 
+     "wear": [{"garment": "wardrobe:android_head", "values": {"metal": "#dcb45c", "metal_light": "#fff1c2", "metal_dark": "#8a6428", "glow": "#00ffff", "mark": "#b8904a"}}, 
       {
        "garment": "wardrobe:coat",
        "values": {
@@ -443,7 +443,7 @@
       }
      ]
     },
-    "luvsh4d3": {
+    "luvsh4d3": {"talk": true, "voice": "double_nights", "says": [["We hope you enjoy your stay here at Double Nights.", "Excellence is our guarantee."]], 
      "name": "LUVSH4D3",
      "colour": "#ff44bb",
      "temperament": "sultry",
@@ -468,10 +468,12 @@
       }
      ]
     },
-    "hotel_silver_unit": {"name": "Housekeeping Unit", "colour": "#dfe6ff", "temperament": "neutral", "body": "engine:body_female", "build": "engine:build_slim", "skin": "#c3ccdc", "android": true, "wear": [{"garment": "wardrobe:android_head", "values": {"metal": "#c3ccdc", "metal_light": "#f4f7ff", "metal_dark": "#6d7688", "glow": "#dfe6ff", "mark": "#dfe6ff"}}, {"garment": "wardrobe:coat", "values": {"top": "#2b2f3d", "top_seam": "#dfe6ff", "top_inner": "#171a24"}}, {"garment": "wardrobe:pants", "values": {"bottom": "#1b1e29", "bottom_seam": "#3a4052"}}, {"garment": "wardrobe:boots", "values": {"shoes": "#12141c", "shoes_sheen": "#dfe6ff"}}]},
-    "hotel_gold_unit": {"name": "Room Service Unit", "colour": "#e8c27a", "temperament": "neutral", "body": "engine:body_male", "build": "engine:build_slim", "skin": "#d9b45a", "android": true, "wear": [{"garment": "wardrobe:android_head", "values": {"metal": "#dcb45c", "metal_light": "#fff1c2", "metal_dark": "#8a6428", "glow": "#fff1c2", "mark": "#fff1c2"}}, {"garment": "wardrobe:coat", "values": {"top": "#f1e8d6", "top_seam": "#e8c27a", "top_inner": "#5a0a18"}}, {"garment": "wardrobe:pants", "values": {"bottom": "#17121a", "bottom_seam": "#a8823e"}}, {"garment": "wardrobe:boots", "values": {"shoes": "#0e0a10", "shoes_sheen": "#e8c27a"}}]},
-    "hotel_rose_unit": {"name": "Penthouse Attendant", "colour": "#ff6b7d", "temperament": "neutral", "body": "engine:body_female", "build": "engine:build_curvy", "skin": "#b4404c", "android": true, "wear": [{"garment": "wardrobe:android_head", "values": {"metal": "#b8404e", "metal_light": "#ffb3b8", "metal_dark": "#5a1420", "glow": "#ff8f9a", "mark": "#ff8f9a"}}, {"garment": "wardrobe:coat", "values": {"top": "#1a0b12", "top_seam": "#ff6b7d", "top_inner": "#5a0a18"}}, {"garment": "wardrobe:pants", "values": {"bottom": "#12080d", "bottom_seam": "#7a1026"}}, {"garment": "wardrobe:boots", "values": {"shoes": "#0b0508", "shoes_sheen": "#ff6b7d"}}]},
-    "guard_unit_alpha": {
+    "hotel_bellhop_unit": {"voice": "double_nights", "name": "Bellhop Unit", "colour": "#dfe6ff", "temperament": "neutral", "body": "engine:body_male", "build": "engine:build_slim", "skin": "#c3ccdc", "android": true, "wear": [{"garment": "wardrobe:android_head", "values": {"metal": "#c3ccdc", "metal_light": "#f4f7ff", "metal_dark": "#6d7688", "glow": "#bfe6ff", "mark": "#dfe6ff"}}, {"garment": "wardrobe:coat", "values": {"top": "#5a0a18", "top_seam": "#dfe6ff", "top_inner": "#2a0610"}}, {"garment": "wardrobe:pants", "values": {"bottom": "#1b1e29", "bottom_seam": "#3a4052"}}, {"garment": "wardrobe:boots", "values": {"shoes": "#12141c", "shoes_sheen": "#dfe6ff"}}]},
+    "hotel_concierge_unit": {"voice": "double_nights", "name": "Concierge Unit", "colour": "#e8c27a", "temperament": "neutral", "body": "engine:body_female", "build": "engine:build_slim", "skin": "#d9b45a", "android": true, "wear": [{"garment": "wardrobe:android_head", "values": {"metal": "#dcb45c", "metal_light": "#fff1c2", "metal_dark": "#8a6428", "glow": "#00ffff", "mark": "#fff1c2"}}, {"garment": "wardrobe:coat", "values": {"top": "#17121a", "top_seam": "#e8c27a", "top_inner": "#5a0a18"}}, {"garment": "wardrobe:pants", "values": {"bottom": "#17121a", "bottom_seam": "#a8823e"}}, {"garment": "wardrobe:boots", "values": {"shoes": "#0e0a10", "shoes_sheen": "#e8c27a"}}]},
+    "hotel_silver_unit": {"voice": "double_nights", "name": "Housekeeping Unit", "colour": "#dfe6ff", "temperament": "neutral", "body": "engine:body_female", "build": "engine:build_slim", "skin": "#c3ccdc", "android": true, "wear": [{"garment": "wardrobe:android_head", "values": {"metal": "#c3ccdc", "metal_light": "#f4f7ff", "metal_dark": "#6d7688", "glow": "#bfe6ff", "mark": "#dfe6ff"}}, {"garment": "wardrobe:coat", "values": {"top": "#2b2f3d", "top_seam": "#dfe6ff", "top_inner": "#171a24"}}, {"garment": "wardrobe:pants", "values": {"bottom": "#1b1e29", "bottom_seam": "#3a4052"}}, {"garment": "wardrobe:boots", "values": {"shoes": "#12141c", "shoes_sheen": "#dfe6ff"}}]},
+    "hotel_gold_unit": {"voice": "double_nights", "name": "Room Service Unit", "colour": "#e8c27a", "temperament": "neutral", "body": "engine:body_male", "build": "engine:build_slim", "skin": "#d9b45a", "android": true, "wear": [{"garment": "wardrobe:android_head", "values": {"metal": "#dcb45c", "metal_light": "#fff1c2", "metal_dark": "#8a6428", "glow": "#00ffff", "mark": "#fff1c2"}}, {"garment": "wardrobe:coat", "values": {"top": "#f1e8d6", "top_seam": "#e8c27a", "top_inner": "#5a0a18"}}, {"garment": "wardrobe:pants", "values": {"bottom": "#17121a", "bottom_seam": "#a8823e"}}, {"garment": "wardrobe:boots", "values": {"shoes": "#0e0a10", "shoes_sheen": "#e8c27a"}}]},
+    "hotel_rose_unit": {"voice": "double_nights", "name": "Penthouse Attendant", "colour": "#ff6b7d", "temperament": "neutral", "body": "engine:body_female", "build": "engine:build_curvy", "skin": "#b4404c", "android": true, "wear": [{"garment": "wardrobe:android_head", "values": {"metal": "#b8404e", "metal_light": "#ffb3b8", "metal_dark": "#5a1420", "glow": "#ff7aa8", "mark": "#ff8f9a"}}, {"garment": "wardrobe:coat", "values": {"top": "#1a0b12", "top_seam": "#ff6b7d", "top_inner": "#5a0a18"}}, {"garment": "wardrobe:pants", "values": {"bottom": "#12080d", "bottom_seam": "#7a1026"}}, {"garment": "wardrobe:boots", "values": {"shoes": "#0b0508", "shoes_sheen": "#ff6b7d"}}]},
+    "guard_unit_alpha": {"talk": true, "voice": "double_nights", "says": [["I work 24/7, 366 on leap years.", "Have you ever stopped to admire the moonrise?", "What? Backside?? No! Just the regular ol' moon."]], 
      "name": "Guard Unit Alpha",
      "colour": "#cccccc",
      "temperament": "neutral",
@@ -479,7 +481,7 @@
      "build": "engine:build_broad",
      "skin": "#c9a24a",
      "android": true,
-     "wear": [{"garment": "wardrobe:android_head", "values": {"metal": "#dcb45c", "metal_light": "#fff1c2", "metal_dark": "#8a6428", "glow": "#fff1c2", "mark": "#fff1c2"}}, 
+     "wear": [{"garment": "wardrobe:android_head", "values": {"metal": "#dcb45c", "metal_light": "#fff1c2", "metal_dark": "#8a6428", "glow": "#00ffff", "mark": "#fff1c2"}}, 
       {
        "garment": "wardrobe:coat",
        "values": {
@@ -504,7 +506,7 @@
       }
      ]
     },
-    "guard_unit_beta": {
+    "guard_unit_beta": {"talk": true, "voice": "double_nights", "says": [["I work 24/7, 366 on leap years.", "Have you ever stopped to admire the moonrise?", "What? Backside?? No! Just the regular ol' moon."]], 
      "name": "Guard Unit Beta",
      "colour": "#cccccc",
      "temperament": "neutral",
@@ -512,7 +514,7 @@
      "build": "engine:build_broad",
      "skin": "#c9a24a",
      "android": true,
-     "wear": [{"garment": "wardrobe:android_head", "values": {"metal": "#dcb45c", "metal_light": "#fff1c2", "metal_dark": "#8a6428", "glow": "#fff1c2", "mark": "#fff1c2"}}, 
+     "wear": [{"garment": "wardrobe:android_head", "values": {"metal": "#dcb45c", "metal_light": "#fff1c2", "metal_dark": "#8a6428", "glow": "#00ffff", "mark": "#fff1c2"}}, 
       {
        "garment": "wardrobe:coat",
        "values": {
