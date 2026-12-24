@@ -59,9 +59,11 @@ test('what stands tall covers the light on the ground; lit windows and glowing s
  const covers=over.filter(o=>o.over==='cover'),shines=over.filter(o=>o.over==='shine');
  assert.equal(covers.length,1,'only the tower stands over 24');
  assert.equal(covers[0].height,40,'the lighting pass receives the surface height');
- assert.ok(shines.some(s=>s.packet.material.fill==='#ffcc88'),'its lit windows shine');
- assert.ok(shines.some(s=>s.packet.material.fill==='#fe8'),'a glowing step shines');
- assert.ok(over.indexOf(covers[0])<over.findIndex(s=>s.packet.material.fill==='#ffcc88'),'a part\'s cover goes before its own windows');
+ // (a shine only cuts the night: its shapes are joined whatever their colour, so they are told apart by their outlines)
+ const glass=over.findIndex(s=>s.over==='shine'&&s.packet.geometry.commands.filter(c=>c[0]==='move').length>1);
+ assert.ok(glass>=0,'its lit windows shine, joined');
+ assert.ok(shines.some(s=>s.packet.geometry.commands.some(c=>c[0]==='ellipse')),'a glowing step shines');
+ assert.ok(over.indexOf(covers[0])<glass,'a part\'s cover goes before its own windows');
  render.endFrame();
  assert.equal(componentCovers(world.elements.getEntities()[0],world.elements.asset_library,new heightView({camera:[50,50],eye:900}),{above:5}).length,2,'componentCovers gives them for one entity');
  render.dispose();
@@ -183,12 +185,13 @@ test('a lit band, a window drawn as lit steps, and a plain one when it is too sm
  const art={storeys:{height:20},bays:{width:40},seed:3,bands:[{from:-2,to:-1,fill:'#b49cff',lit:true}],
   panels:[{width:16,height:10,at:5,steps:win('#345'),lit_steps:win('#e9a775'),lit:1,fill:'#123',lit_fill:'#ffcc88',detail:30}]};
  const e=world.elements.createEntity({kind:'static',position:[0,300],components:[{name:'b',layers:[{layer:0,height:0,thickness:40,solid:false,sides:'#777',facade:art,steps:[box]}]}]});
- const fills=(zoom,shines=true)=>{const [part]=drawComponents(e,null,1,{view,shines,screen:{bounds:{left:-2000,top:-2000,right:2000,bottom:2000},zoom}});return {all:part.sides.map(p=>p.material.fill),shine:part.sides.filter(p=>p.shine).map(p=>p.material.fill)};};
+ const fills=(zoom,shines=true)=>{const [part]=drawComponents(e,null,1,{view,shines,screen:{bounds:{left:-2000,top:-2000,right:2000,bottom:2000},zoom}});return {all:part.sides.map(p=>p.material.fill),shine:part.sides.filter(p=>p.shine).flatMap(p=>p.geometry.commands.filter(c=>c[0]!=='close').map(c=>`${c[1].toFixed(6)},${c[2].toFixed(6)}`)),lit:fill=>part.sides.filter(p=>!p.shine&&p.material.fill===fill).flatMap(p=>p.geometry.commands.filter(c=>c[0]!=='close').map(c=>`${c[1].toFixed(6)},${c[2].toFixed(6)}`))};};
  const big=fills(20);
- assert.ok(big.shine.includes('#b49cff'),'a lit band shines');
- assert.ok(big.shine.includes('#e9a775')&&!big.all.includes('#123'),'close up, a lit window is its lit steps, and it shines');
+ const shines=(at,fill)=>at.lit(fill).length>0&&at.lit(fill).every(p=>at.shine.includes(p));   // (every corner drawn in that colour is cut out of the night too)
+ assert.ok(shines(big,'#b49cff'),'a lit band shines');
+ assert.ok(shines(big,'#e9a775')&&!big.all.includes('#123'),'close up, a lit window is its lit steps, and it shines');
  const small=fills(1);
- assert.ok(small.shine.includes('#ffcc88')&&!small.all.includes('#e9a775'),'small on screen: the plain panel, lit the same');
+ assert.ok(shines(small,'#ffcc88')&&!small.all.includes('#e9a775'),'small on screen: the plain panel, lit the same');
  assert.throws(()=>world.elements.createEntity({kind:'static',position:[0,0],components:[{name:'b',layers:[{layer:0,height:0,thickness:40,sides:'#777',facade:{...art,panels:[{width:4,height:4,lit_steps:win('#fff')}]},steps:[box]}]}]}),/lit_steps/);
 });
 

@@ -218,3 +218,47 @@ test('a halo is the glow round the outside of what its layer holds: the shape it
         assert.ok(pixels.out[0] < 8, `and gone three radii out (${pixels.out})`);
     } finally { await browser.close(); server.close(); }
 });
+
+test('joined shapes paint the same picture as the shapes one by one: every still layer of the landmarks, drawn and as cut out of the night', { skip: !chromium && 'Playwright is not installed' }, async () => {
+    const server = createServer(async (req, res) => {
+        try { const body = await readFile(join(root, decodeURIComponent(req.url.split('?')[0])));
+            res.writeHead(200, { 'content-type': extname(req.url) === '.mjs' ? 'text/javascript' : extname(req.url) === '.json' ? 'application/json' : 'text/html' }); res.end(body); }
+        catch { res.writeHead(404); res.end(); }
+    }).listen(0);
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage();
+        await page.goto(`http://127.0.0.1:${server.address().port}/tools/fixtures/blank.html`).catch(() => {});
+        const layers = await page.evaluate(async () => {
+            const { canvasRenderer, artScene } = await import('/src/engine/basement/rendering/index.mjs');
+            const { batchShapes } = await import('/src/engine/basement/rendering/shape-batch.mjs');
+            const { flattenGeometry, pathBounds } = await import('/src/engine/basement/rendering/paths.mjs');
+            const { templates } = await (await fetch('/src/game/data/libraries/landmarks.json')).json(), out = [], N = 700;
+            const paint = (packets, matrix, blend) => {
+                const c = Object.assign(document.createElement('canvas'), { width: N, height: N }), x = c.getContext('2d', { willReadFrequently: true });
+                x.fillStyle = '#404050'; x.fillRect(0, 0, N, N);
+                x.setTransform(...matrix); canvasRenderer.drawPackets(x, blend ? packets.map(p => ({ ...p, blend })) : packets); return x.getImageData(0, 0, N, N).data;
+            };
+            for (const [id, t] of Object.entries(templates)) for (const c of Object.values(t.components ?? {})) for (const layer of c.layers ?? []) {
+                const text = JSON.stringify(layer.steps ?? []); if ((layer.steps?.length ?? 0) < 6 || text.includes('"material"') || text.includes('"$')) continue;
+                const packets = new artScene().draw(layer.steps).finish(), box = [Infinity, Infinity, -Infinity, -Infinity];
+                for (const p of packets) { const b = p.geometry && pathBounds(flattenGeometry(p.geometry, 1)); if (!b) continue; const m = p.matrix;
+                    for (const [u, v] of [[b[0], b[1]], [b[2], b[3]], [b[0], b[3]], [b[2], b[1]]]) { const X = m[0] * u + m[2] * v + m[4], Y = m[1] * u + m[3] * v + m[5]; box[0] = Math.min(box[0], X); box[1] = Math.min(box[1], Y); box[2] = Math.max(box[2], X); box[3] = Math.max(box[3], Y); } }
+                const k = Math.min(2, (N - 20) / Math.max(box[2] - box[0], box[3] - box[1])), matrix = [k, 0, 0, k, 10 - box[0] * k, 10 - box[1] * k];
+                for (const mask of [false, true]) {
+                    const joined = batchShapes(packets, { mask }), a = paint(packets, matrix, mask && 'destination-out'), b = paint(joined, matrix, mask && 'destination-out');
+                    let worst = 0, off = 0; for (let i = mask ? 3 : 0; i < a.length; i += mask ? 4 : 1) { const d = Math.abs(a[i] - b[i]); if (d > worst) worst = d; if (d > 66) off++; }
+                    out.push({ id, name: c.name, height: layer.height, mask, from: packets.length, to: joined.length, worst, off });
+                }
+            }
+            return out;
+        });
+        assert.ok(layers.length > 20, `layers compared: ${layers.length}`);
+        // (where two shapes share an edge, two fills each blend it half way and leave a hairline of what is under them, a
+        // quarter of it at most; one fill covers it whole. Past that quarter, only a
+        // handful of the 490,000 pixels where two curves touch.)
+        for (const l of layers) assert.ok(l.off <= 20, JSON.stringify(l));
+        assert.ok(layers.reduce((n, l) => n + l.to, 0) < .6 * layers.reduce((n, l) => n + l.from, 0), 'and far fewer of them');
+        if (process.env.SHOW) console.log(layers.sort((a, b) => b.off - a.off || b.worst - a.worst).slice(0, 12), layers.length, layers.reduce((n, l) => n + l.from, 0), layers.reduce((n, l) => n + l.to, 0));
+    } finally { await browser.close(); server.close(); }
+});

@@ -9,6 +9,8 @@ import {heightView} from './height.mjs';
 import {readWeatherCover,coverAmounts,coverKey,shownStages} from './covers.mjs';
 import {MATERIAL} from './art.mjs';
 import {flattenGeometry,pathBounds,pathsTouch,MITER_LIMIT} from './paths.mjs';
+import {batchShapes,joinedArt,throughPlane} from './shape-batch.mjs';
+import {retainPath} from './packets.mjs';
 import {inverse} from './values.mjs';
 
 /** The collision bounds a drawing can be fitted to. */
@@ -217,10 +219,11 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
     const pose=entity.getRenderState(blend),scale=look.scale??1,[wx,wy,wz]=entity.world_scale??[1,1,1],values=look.values??{},elevation=pose.elevation??0,parts=[];
     // the weather's covers (snow, puddles) in their drawing steps: over covered materials, and over walled parts' tops
     const amounts=weather?coverAmounts(weather.cover):null,laid=amounts&&mirror===null?{amounts,cover:coverResolver(source)}:null,tops=laid?weatherTops(weather.tops,amounts):null;
-    // A thing with no bones, no pulse and no live mesh draws the same parts while nothing they are drawn from has
-    // changed (where it stands, its look, the view and the screen, the night and the weather): those are kept.
-    const kept=mirror===null&&steady(components,source)?keptParts(entity,components,source,look,pose,view,screen,pictures,shines,covers===null?null:`${covers}${faces?'f':''}`,amounts,weather?.tops):null;
-    if(kept?.parts)return kept.parts;
+    // A thing with no bones and no live mesh draws the same parts while nothing they are drawn from has changed (where
+    // it stands, its look, the view and the screen, the night and the weather): those are kept. A pulsing layer's are
+    // kept at full strength and dimmed each frame (`pulsed`), so one blinking window does not draw its whole building anew.
+    const kept=mirror===null&&steady(components,source,true)?keptParts(entity,components,source,look,pose,view,screen,pictures,shines,covers===null?null:`${covers}${faces?'f':''}`,amounts,weather?.tops):null;
+    if(kept?.parts)return pulsed(kept.parts,time);
     for(const {component:c,layer,order} of listLayers(components)){
         if(layer.shown_when&&!shownNow(entity,layer.shown_when))continue;
         // A joint's world pose carries the rig's scale (a taller rig, a scaled entity) and its height; off a joint the entity's scale and the look's apply.
@@ -298,7 +301,7 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
         // A still layer (not on a tipped bone) is the same art wherever it stands: with `pictures` it is drawn once
         // into a picture, keyed by its steps and look, and stamped each frame under its place and its plane.
         // (with `shines`, a layer with glowing steps is drawn each frame, so they are found among its packets)
-        if(layer.pulse){
+        if(layer.pulse&&!kept){
             const pulse=()=>{const k=pulseAt(layer.pulse,time);for(const packet of sides)packet.opacity=(packet.opacity??1)*k;scene.enter({},{opacity:k});};
             if(profiler)profiler.measure('rendering.looks.effects',pulse);else pulse();
         }
@@ -329,8 +332,8 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
             // with pictures, a big busy one (a block's ground, a roof) is stamped as tiles where the screen shows it, as the classic baked its ground
             const floor=pictures&&plane&&!(shines&&glowing(steps,materials,values))?floorOf(own,TOPS.get(entity).get(layer)):null;
             if(floor)return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),faces:lit_faces,cover_solid:whole_solid,solid,packets:[],tops:on_top,floor:{...floor,matrix:plane,k:view.k(z1)}};
-            const packets=plane?own.map(packet=>({...packet,matrix:compose(plane,packet.matrix)})):own;
-            return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),faces:lit_faces,cover_solid:whole_solid,solid,packets,tops:on_top};
+            const joined=joinedArt(own);
+            return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),faces:lit_faces,cover_solid:whole_solid,solid,packets:throughPlane(joined.packets,plane),shines:throughPlane(joined.shines,plane),tops:on_top};
         }
         if(view)scene.enter({matrix:tilt??view.plane(view.k(z1))});
         else if(mirror!==null)scene.enter({matrix:fallen(below,mirror,z1)});
@@ -338,20 +341,30 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
         if(profiler)profiler.measure('rendering.looks.artwork',()=>scene.draw(steps,{...place,values,materials}));
         else scene.draw(steps,{...place,values,materials});
         if(view||mirror!==null)scene.leave();
-        if(layer.pulse)scene.leave();
+        if(layer.pulse&&!kept)scene.leave();
         const packets=scene.finish();
-        return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),faces:lit_faces,cover_solid:whole_solid,solid,packets:aslant?slopeOutlines(packets,tilt,place,view,z1,layer.slope,up_scale):packets,tops:on_top};
+        return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),faces:lit_faces,cover_solid:whole_solid,solid,packets:aslant?slopeOutlines(packets,tilt,place,view,z1,layer.slope,up_scale):packets,tops:on_top,...(kept&&layer.pulse?{pulse:layer.pulse}:{})};
     }).filter(Boolean);
-    if(kept)kept.keep(drawn);
-    return drawn;
+    if(!kept)return drawn;
+    kept.keep(drawn);return pulsed(drawn,time);
 }
 // ----- Kept parts ------------------------------------------------------------------------------------
 // Whether a thing's parts can be kept between frames: none on a bone, none pulsing, none with a live mesh (a cloth).
-const STEADY=new WeakMap();
-function steady(components,source){
-    let v=STEADY.get(components);if(v!==undefined)return v;
-    v=components.every(c=>!c.joint&&c.layers.every(layer=>!layer.pulse&&!layerSteps(layer,source).some(step=>step?.mesh)));
-    STEADY.set(components,v);return v;
+// `pulses` true lets a pulse by, for a caller that dims the kept parts itself.
+const STEADY=[new WeakMap(),new WeakMap()];
+function steady(components,source,pulses=false){
+    const known=STEADY[pulses?1:0];let v=known.get(components);if(v!==undefined)return v;
+    v=components.every(c=>!c.joint&&c.layers.every(layer=>(pulses||!layer.pulse)&&!layerSteps(layer,source).some(step=>step?.mesh)));
+    known.set(components,v);return v;
+}
+// Kept parts as they stand at `time`: a pulsing layer's walls and shapes at its strength now, the rest as they are.
+function pulsed(parts,time){
+    if(!parts.some(p=>p.pulse))return parts;
+    return parts.map(part=>{
+        if(!part.pulse)return part;
+        const k=pulseAt(part.pulse,time),dim=p=>({...p,opacity:(p.opacity??1)*k});
+        return {...part,sides:part.sides.map(dim),packets:part.packets.map(dim)};
+    });
 }
 // A thing's parts as last drawn, with what they were drawn from: `parts` while that is unchanged, else `keep(parts)`
 // stores the new ones. A part's drawing named from the library is checked by identity too (an edited drawing redraws).
@@ -371,8 +384,13 @@ function keptParts(entity,components,source,look,pose,view,screen,pictures,shine
         pictures?1:0,shines?1:0,covers??'',amounts?coverKey(amounts):'',tops?JSON.stringify(tops):'',shown.join('')].join('|');
     const steps=[];for(const c of components)for(const layer of c.layers)steps.push(layerSteps(layer,source));
     const last=KEPT_PARTS.get(entity);
-    if(last&&last.key===key&&last.components===components&&last.steps.length===steps.length&&last.steps.every((s,i)=>s===steps[i]))return {parts:last.parts};
+    if(last&&last.key===key&&last.components===components&&last.steps.length===steps.length&&last.steps.every((s,i)=>s===steps[i])){if(!last.settled){last.parts.forEach(settle);last.settled=true;}return {parts:last.parts};}
     return {parts:null,keep:parts=>KEPT_PARTS.set(entity,{key,components,steps,parts})};
+}
+// Parts asked for a second time unchanged are holding still: their outlines are kept as they are, so the frame neither
+// checks nor copies them again and the backend can keep their paths. (Not the first time: a walk makes new ones each frame.)
+function settle(part){
+    for(const list of [part.sides,part.packets,part.tops])for(const packet of list)if(packet.type==='shape'&&packet.geometry?.type==='path')packet.geometry=retainPath(packet.geometry);
 }
 // ----- Stamped bodies --------------------------------------------------------------------------------
 // Whether a rigid body's look can be stamped whole: steady (no bone, pulse or live mesh) and no dressed facade (which follows the screen).
@@ -413,6 +431,7 @@ export function bodyStamp(parts){
         if(part.cover)over.push({packet:part.cover,over:part.cover_low?'veil':'cover',height:part.peak,depth:part.depth});
         for(const packet of part.sides){if(packet.shine){over.push({packet,over:'shine',depth:part.depth+packet.depth});continue;}items.push({packet,depth:part.depth+packet.depth,solid:packet.solid,seq:seq++});}
         for(const packet of part.packets){items.push({packet,depth:part.top,solid:part.solid,seq:seq++});if(packet.shine)over.push({packet,over:'shine',depth:part.top});}
+        for(const packet of part.shines??[])over.push({packet,over:'shine',depth:part.top});
         for(const packet of part.tops??[])items.push({packet,depth:part.top,solid:part.solid,seq:seq++});
     }
     if(!items.length||items.some(({packet,solid})=>!solid?.rigid||(packet.blend??'normal')!=='normal'||packet.type!=='shape'))return null;
@@ -738,7 +757,7 @@ function drawSides(steps,{at,rotation,scale},values,fill,view,z0,z1,{shade=.35,f
             const fills=solid?.hulls?solid:solid?runSolid(pts,i,len,z0,z1,view,solid):null;
             for(const packet of scene.finish())out.push({...packet,depth,solid:fills});
             // with `shines`, the lit windows again, marked: what shows through the night (the light layer's shines)
-            if(lit&&shines){const glow=new artScene();lit(glow);for(const packet of glow.finish())out.push({...packet,depth,shine:true,solid:fills});}
+            if(lit&&shines){const glow=new artScene();lit(glow);for(const packet of batchShapes(glow.finish(),{mask:true}))out.push({...packet,depth,shine:true,solid:fills});}
             m+=len;
         }
     }
