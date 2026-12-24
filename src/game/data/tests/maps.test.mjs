@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { physicsSystem } from '../../../engine/basement/physics/index.mjs';
 import { agentSystem } from '../../../engine/basement/agents/index.mjs';
-import { MARKER, mapInstance, streetNetwork } from '../../../engine/basement/maps/index.mjs';
+import { MARKER, drivewayPlan, mapInstance, streetNetwork } from '../../../engine/basement/maps/index.mjs';
 import { mapView } from '../../../engine/basement/views/index.mjs';
 import { effectStack, placeGrade, lightAt, readNight, renderSystem, cameraSystem, recordingRenderer } from '../../../engine/basement/rendering/index.mjs';
 import { createEngineRegistry, mapDefinition, doorKindsOf, validateMap, baseGradeOf } from '../../../engine/directory/index.mjs';
@@ -51,7 +51,8 @@ test('every map builds: its size, walls, rooms, exits and landmarks are the clas
         assert.ok(map.packets().filter(packet => packet.data.role === 'wall').length >= (source.walls ?? []).length, `${library_id}: every wall, some cut by doors`);
         assert.equal(map.rooms.rooms.length, Object.keys(classic.rooms[library_id]?.rooms ?? {}).length, `${library_id}: rooms`);
         assert.equal(Object.keys(definition.landmarks ?? {}).length, (source.landmarks ?? []).length, `${library_id}: landmarks`);
-        assert.equal(map.packets().filter(packet => packet.data.role === 'floor').length, definition.floors.length, `${library_id}: floors (a big map streams them by region)`);
+        const drives = drivewayPlan(definition), more = drives ? drives.floors.length + [...drives.cut.values()].reduce((n, pieces) => n + pieces.length - 1, 0) : 0;   // (a driveway's ground and kerbs, and the kerb it opens in two)
+        assert.equal(map.packets().filter(packet => packet.data.role === 'floor').length, definition.floors.length + more, `${library_id}: floors (a big map streams them by region)`);
         map.destroy();
     }
 });
@@ -191,10 +192,11 @@ test('Moon City keeps a clear approach from the carpet to the nightclub transiti
     assert.equal(club.collision_shape.shape_type, 'compound');
     for (let dy = y; dy <= 1250; dy += 10) assert.ok(!blocked(x, dy), 'the carpet stays open');
     assert.ok(blocked(0, 620), 'entrance behind the mat');
-    assert.ok(blocked(-890, -490), 'inside the hall');
-    assert.ok(!blocked(-940, -560), 'the chamfer is walkable');
-    assert.ok(blocked(685, 5), 'inside the VIP wing');
-    assert.ok(!blocked(685, 340), 'the terrace curves away from the street');
+    assert.ok(blocked(-500, -400) && blocked(500, 590), 'inside the square hall, corner to corner');
+    assert.ok(!blocked(-570, 0) && !blocked(570, 0), 'the ground either side of it is open');
+    assert.ok(blocked(0, 640) && !blocked(150, 660), 'the round entrance stands out past the front wall');
+    assert.ok(blocked(300, 966) && blocked(-300, 966), 'a valet stand each side of the carpet');
+    for (const side of [-450, 450]) for (let dy = 1040; dy <= 1250; dy += 10) assert.ok(!blocked(side, dy), 'the valet lane is clear at both driveways');
 });
 
 test('every door shows: each hinged or sliding door has the classic\'s colour, and every map draws its doors', () => {

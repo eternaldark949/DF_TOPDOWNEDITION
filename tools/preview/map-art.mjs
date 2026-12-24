@@ -1,5 +1,5 @@
 // Cartography shared by the full map and the phone-style minimap.
-import { rowPlacements } from '../../src/engine/basement/maps/index.mjs';
+import { drivewayGround, rowPlacements } from '../../src/engine/basement/maps/index.mjs';
 import { pieces } from '../../src/engine/basement/physics/collision/shape.mjs';
 import { objectPacket } from '../../src/engine/penthouse/index.mjs';
 
@@ -94,6 +94,11 @@ export function cityPlan(map, assets) {
         const i = Math.floor((points.length - 1) / 2), a = points[i], b = points[i + 1];
         labels.push({ name: road.name, at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], angle: Math.atan2(b[1] - a[1], b[0] - a[0]) });
     }
+    drivewayGround(map).forEach((r, i) => {   // (the driveways, as short roads into their lots)
+        const upright = ['north', 'south'].includes(map.driveways[i].side ?? 'north'), width = upright ? r.w : r.h;
+        if (!roadGroups.has(width)) roadGroups.set(width, new Path2D());
+        line(roadGroups.get(width), upright ? [[r.x + r.w / 2, r.y], [r.x + r.w / 2, r.y + r.h]] : [[r.x, r.y + r.h / 2], [r.x + r.w, r.y + r.h / 2]]);
+    });
     const plan = { blocks, parks, stone, roofs, crowns, walks, crossings, lamps, lampsHalo, roadGroups, labels };
     plans.set(map, plan);
     return plan;
