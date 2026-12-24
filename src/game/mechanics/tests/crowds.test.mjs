@@ -45,7 +45,7 @@ async function world({ crowd = ROOM, hour = 22, setting = 'medium' } = {}) {
 }
 
 test('the club, the café and the lobby crowds read, and a crowd record refuses what it does not know', () => {
-    for (const map of ['moon_city_nightclub', 'cozy_cafe_interior', 'hotel_lobby']) {
+    for (const map of ['moon_city_nightclub', 'cozy_cafe_interior', 'hotel_lobby', 'hotel_hallway']) {
         const r = resolved(map), C = readCrowd(r.crowd, `${map}:crowd`);
         for (const g of C.gates) if (typeof g === 'string') assert.ok(r.spots.spots[g], `${map}'s gate ${g} is one of its spots`);
         for (const a of Object.values(C.acts)) for (const p of a.at ?? []) if (typeof p === 'string') assert.ok(r.spots.spots[p], `${map}'s spot ${p}`);

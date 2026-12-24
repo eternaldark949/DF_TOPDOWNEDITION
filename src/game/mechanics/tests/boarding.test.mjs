@@ -36,7 +36,7 @@ test('the record reads, and a bad one is refused', () => {
 test('the nearest lift opens, she waits for it, steps in and faces out; the others stay shut', async () => {
     for (const [at, door, inside] of [[[138, 480], 'door_0', [38, 450]], [[865, 625], 'door_3', [962, 650]]]) {
         const { engine, her, boards, map, level } = await lobby(at);
-        const exit = level.exitAt(her); assert.equal(exit.target, 'hotel_suite');
+        const exit = level.exitAt(her); assert.equal(exit.target, 'hotel_hallway');
         let boarded = null, stepped_in_at = null; boards.board(exit).then(value => { boarded = value; });
         for (let i = 0; i < 300 && boarded === null; i++) {
             engine.updateState(); await null;
@@ -76,19 +76,20 @@ test('someone standing in the doorway never keeps her from leaving', async () =>
 test('getting off, the nearest lift leading back stands open and shuts behind her', async () => {
     const { engine, boards, map } = await lobby([165, 450]);
     assert.equal(boards.arrived('sdc'), false, 'the street door is no lift');
-    assert.equal(boards.arrived('hotel_suite'), true); assert.equal(map.doorOpenness('door_0'), 1);
+    assert.equal(boards.arrived('hotel_hallway'), true); assert.equal(map.doorOpenness('door_0'), 1);
     for (let i = 0; i < 90; i++) engine.updateState();
     assert.equal(map.doorOpenness('door_0'), 0);
     engine.dispose();
 });
 
-test('every lift is the one door kind, sounds, and is named by an exit that leads through it', () => {
-    let lifts = 0;
-    for (const { library_id, resources: { map } } of folder('maps')) {
-        const ids = (map.doors ?? []).flatMap((d, i) => d.type === 'elevator' ? [`door_${i}`] : []), through = (map.triggers ?? []).flatMap(t => t.data?.through ?? []);
-        assert.deepEqual([...through].sort(), ids, `${library_id}: each lift belongs to an exit`);
-        if (ids.length) assert.ok(map.audio?.doors?.elevator, `${library_id}: its lifts have sounds`);
-        lifts += ids.length;
+test('every door she boards by sounds and is named by an exit that leads through it, both ways', () => {
+    const count = {}, libs = folder('maps'), of = id => libs.find(m => m.library_id === id).resources.map;
+    for (const { library_id, resources: { map } } of libs) {
+        const boarded = d => d.type === 'elevator' || d.type === 'penthouse';
+        const ids = (map.doors ?? []).flatMap((d, i) => boarded(d) ? [`door_${i}`] : []), through = (map.triggers ?? []).flatMap(t => t.data?.through ?? []);
+        assert.deepEqual([...through].sort(), ids, `${library_id}: each such door belongs to an exit`);
+        for (const d of (map.doors ?? []).filter(boarded)) { assert.ok(map.audio?.doors?.[d.type], `${library_id}: its ${d.type} doors sound`); (count[library_id] ??= {})[d.type] = (count[library_id][d.type] ?? 0) + 1; }
+        for (const t of (map.triggers ?? []).filter(t => t.data?.through)) assert.ok(of(t.data.target).triggers.some(back => back.data?.target === library_id && back.data.through), `${library_id}: ${t.data.label} leads back`);
     }
-    assert.equal(lifts, 5, "the lobby's four and the suite's own");
+    assert.deepEqual(count, { hotel_hallway: { elevator: 2, penthouse: 1 }, hotel_lobby: { elevator: 4 }, hotel_suite: { penthouse: 1 } });
 });

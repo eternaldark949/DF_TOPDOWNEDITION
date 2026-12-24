@@ -44,6 +44,14 @@ test('the cast reads, every mood and temperament is known, and every map places 
     assert.throws(() => readPlacements({ kind: 'people', placements: [{ cast: 'victoria', at: [0, 0], face: 0 }] }, cast), /crew/);
 });
 
+test('every android with no hair has the metal head, and an extra may be a cast record\'s body and clothes', async () => {
+    const people_ = read('libraries/people').resources.cast.people, bare = Object.entries(people_).filter(([, p]) => p.android && !(p.wear ?? []).some(w => /hair/.test(w.garment)));
+    assert.ok(bare.length >= 5); for (const [id, p] of bare) assert.ok(p.wear.some(w => w.garment === 'wardrobe:android_head'), id);
+    const { folk } = await world();
+    const unit = folk.extra([100, 100], { cast: 'hotel_gold_unit' });
+    assert.equal(unit.entity.get('look').values.skin, people_.hotel_gold_unit.skin); assert.equal(folk.find('hotel_gold_unit'), null, 'an extra still, found by no cast id');
+});
+
 test('a map places its people dressed, and they go when it is left', async () => {
     const { engine, folk, run } = await world({ placements: [{ cast: 'bartender', at: [100, 100], face: 0 }, { cast: 'scarlet', at: [300, 100], face: 1.57, emote: 'hip_wiggle' }] });
     const bartender = folk.find('bartender');

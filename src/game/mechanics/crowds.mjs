@@ -17,7 +17,8 @@
 //             something done on the way in (a queue at the counter, the coat check), which someone already inside has done.
 //   visits    `[{share, steps}]`: a guest's evening, picked by share. A step is an act's name, `{pick, count: [min, max]}`
 //             (that many of `pick`'s steps, a list or `{name: weight}`, each picked anew) or `{chance, step}`. After its steps a guest leaves by a gate.
-//   staff     `[{name, at, face, wardrobe, rounds}]`: people who work there all the time, going round `rounds` (steps).
+//   staff     `[{name, at, face, wardrobe | cast, rounds}]`: people who work there all the time, going round `rounds` (steps),
+//             dressed from a `wardrobe` or as a `cast` record (people.mjs) says, body and all (a hotel's robots).
 //
 // Guests are the people mechanic's extras (people.mjs `extra`): real humanoids walking the map's routes round its furniture,
 // shoved like anyone and walking back. A guest whose walk is blocked gives that stop up. Classic's glide onto seats, cups in
@@ -95,10 +96,11 @@ export function readCrowd(record, where = 'crowd') {
         if (!Array.isArray(v.steps)) throw new TypeError(`${where}.visits[${i}].steps is a list`);
         return { share: v.share, steps: v.steps.map((s, k) => step(s, `${where}.visits[${i}].steps[${k}]`)) }; });
     if (!visits.length) throw new TypeError(`${where}.visits lists at least one visit`);
-    const staff = (record.staff ?? []).map((m, i) => { only(m, ['name', 'at', 'face', 'wardrobe', 'rounds'], `${where}.staff[${i}]`);
+    const staff = (record.staff ?? []).map((m, i) => { only(m, ['name', 'at', 'face', 'wardrobe', 'cast', 'rounds'], `${where}.staff[${i}]`);
+        if (m.cast !== undefined && (typeof m.cast !== 'string' || !m.cast || m.wardrobe !== undefined)) throw new TypeError(`${where}.staff[${i}].cast names a cast record, in place of a wardrobe`);
         if (!isPoint(m.at) && typeof m.at !== 'string') throw new TypeError(`${where}.staff[${i}].at is a spot or a point`);
         if (!Array.isArray(m.rounds) || !m.rounds.length) throw new TypeError(`${where}.staff[${i}].rounds lists steps`);
-        return { name: m.name ?? 'Staff', at: m.at, face: m.face ?? null, wardrobe: m.wardrobe ? readStreetWardrobe(m.wardrobe, `${where}.staff[${i}].wardrobe`) : null,
+        return { name: m.name ?? 'Staff', at: m.at, face: m.face ?? null, cast: m.cast ?? null, wardrobe: m.wardrobe ? readStreetWardrobe(m.wardrobe, `${where}.staff[${i}].wardrobe`) : null,
             rounds: m.rounds.map((s, k) => step(s, `${where}.staff[${i}].rounds[${k}]`)) }; });
     return { size, hours, quiet: share(record.quiet, 'quiet', 0), least: record.least ?? 0, prefill: share(record.prefill, 'prefill', 0.75),
         pace: { gap: range(pace.gap ?? [1.5, 2.8], `${where}.pace.gap`), thin_gap: range(pace.thin_gap ?? [0.7, 2], `${where}.pace.thin_gap`), thin: share(pace.thin, 'pace.thin', 0.7) },
@@ -188,7 +190,7 @@ export function crowds({ engine, folk, setting = () => 'medium', random = Math.r
     function hire(m) {
         const at = pointOf(m.at), face = m.face ?? (typeof m.at === 'string' ? folk.spot(m.at).face ?? 0 : 0);
         const member = { guest: false, rounds: m.rounds, steps: [], stop: null, phase: 'next', left: 0,
-            actor: folk.extra(at, { face, name: m.name, dress: dress(m.wardrobe ?? C.wardrobe) }) };
+            actor: folk.extra(at, { face, name: m.name, ...(m.cast ? { cast: m.cast } : { dress: dress(m.wardrobe ?? C.wardrobe) }) }) };
         members.push(member);
     }
     /** At a stop: sit or play its emote, for its wait. `there` puts them straight into it (a guest already inside). */

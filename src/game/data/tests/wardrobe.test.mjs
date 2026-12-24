@@ -31,6 +31,7 @@ const HAIR = ['hair_afro', 'hair_braids', 'hair_curls', 'hair_demon_dancer', 'ha
 // its hats, jewelry and the Crimson's train (batch five)
 const HATS = ['beanie', 'beret', 'cap', 'headband', 'hood_up', 'tiara', 'wide_brim'];
 const JEWELRY = { bangles: 'bangles_l', hoops: 'hoops', necklace: 'necklace', sunglasses: 'sunglasses' };
+const CAST_ONLY = ['android_head'];   // (worn by the cast's robots: no cosmetic of hers)
 const PORTED = [...TOPS, ...BOTTOMS, ...SHOES, ...LEGWEAR, ...HAIR, ...HATS, ...Object.keys(JEWELRY), 'crimson_train'].sort();
 // the part each one is sure to draw
 const DRAWS = piece => HATS.includes(piece) ? 'hat' : JEWELRY[piece] ?? (piece === 'crimson_train' ? 'crimson_train' : HAIR.includes(piece) ? 'head' : TOPS.includes(piece) ? 'torso' : BOTTOMS.includes(piece) ? 'pelvis' : SHOES.includes(piece) ? 'foot_l' : piece === 'thigh_bands' ? 'band_l' : 'hose_thigh_l');
@@ -58,7 +59,7 @@ test('each cosmetic says what it does: garments to wear, a skin, a voice or some
 });
 
 test('the built garments are the Sorcerer\'s, the Glam Goddess\'s, the tops, the bottoms, the shoes, the legwear, the wigs, the hats, the jewelry and the train, the Demoness\'s horns and wings, the hunters\' ember eyes, and the Sorcerer converts to exactly its port\'s colours', () => {
-    assert.deepEqual(registry.listResources({ kind: 'garment' }).sort(), ['wardrobe:demon_horns', 'wardrobe:demon_wings', 'wardrobe:ember_eyes', 'wardrobe:hair_ponytail', 'wardrobe:heels', 'wardrobe:pencil_skirt', 'wardrobe:ruffle_gown', 'wardrobe:ruffle_top', 'wardrobe:sleeved_crop', ...PORTED.map(id => 'wardrobe:' + id)].sort());
+    assert.deepEqual(registry.listResources({ kind: 'garment' }).sort(), ['wardrobe:demon_horns', 'wardrobe:demon_wings', 'wardrobe:ember_eyes', 'wardrobe:hair_ponytail', 'wardrobe:heels', 'wardrobe:pencil_skirt', 'wardrobe:ruffle_gown', 'wardrobe:ruffle_top', 'wardrobe:sleeved_crop', ...[...PORTED, ...CAST_ONLY].map(id => 'wardrobe:' + id)].sort());
     // every outfit, all the legwear, every wig, hat and piece of jewelry
     assert.deepEqual(Object.entries(items).filter(([, item]) => item.wear && ready(item)).map(([id]) => id).sort(), [
         'leg_hose_argyle', 'leg_hose_deco', 'leg_hose_heart_lace', 'leg_hose_heart_net', 'leg_hose_net_stripe', 'leg_hose_pointelle',
