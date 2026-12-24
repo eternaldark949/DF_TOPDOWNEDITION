@@ -894,7 +894,7 @@ export async function bootPreview({ libraries, hud }) {
             hud.fade(true); await new Promise(r => setTimeout(r, 180));
             try {
                 if (target) await engine.loadLevel(target, { travellers: [person.entity.entity_id] });
-                else if (exit) await travel.travel(exit.target, { arrive: exit.arrive });
+                else if (exit) { const from = engine.active_level.level_id; await travel.travel(exit.target, { arrive: exit.arrive }); if (exit.through.length) boards.arrived(from); }
                 else await travel.travel();
                 if (snapshot) saves.restore(snapshot);
                 landmarks.reset(); landmarkZoom = 1; camera.setView({ position: person.entity.position, zoom: ZOOMS[zoom] });

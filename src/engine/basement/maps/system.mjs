@@ -26,6 +26,8 @@ function shareParts(entries) {
 }
 const moved = (entity, packet) => Math.hypot(entity.position[0] - packet.position[0], entity.position[1] - packet.position[1]) > 1e-6 || Math.abs((entity.rotation ?? 0) - (packet.rotation ?? 0)) > 1e-6;
 
+// A sliding leaf's place is its door's to say, not something it was left at: a map come back to finds its doors shut.
+const slides = packet => (packet.data?.role === 'door' || packet.data?.role === 'door_panel') && !packet.data.hinged;
 /**
  * One loaded map in one physics world. Every map streams the same way, whatever its size: entries are
  * bucketed into square regions by their centre (`regions.size`, 1024 px by default), entries larger
@@ -65,7 +67,7 @@ export class mapInstance {
         const id = entry.packet.data?.authored_id;
         if (id !== undefined) { if (this.#byId.has(id)) throw new Error(`Duplicate map id: ${id}`); }
         entry.id = id ?? null; entry.entity = null; entry.order = this.#order++;
-        const pose = id !== undefined ? this.#options.memory?.[id] : null;
+        const pose = id !== undefined && !slides(entry.packet) ? this.#options.memory?.[id] : null;
         if (pose) this.#memory.set(id, { position: [...pose.position], rotation: pose.rotation ?? 0 });
         entry.region = extentOf(entry.packet) <= this.#region_size ? this.#regionKey(pose?.position ?? entry.packet.position) : null;
         if (entry.region !== null) { if (!this.#regions.has(entry.region)) this.#regions.set(entry.region, []); this.#regions.get(entry.region).push(entry); }
@@ -108,7 +110,7 @@ export class mapInstance {
             this.#rehome(entry, e.position);
             if (entry.region !== from && this.#inRange?.(entry.region)) { this.#tiers.get('entities').loaded.add(entry.region); return; }
         }
-        if (entry.id !== null && !e.destroyed) { if (moved(e, entry.packet)) this.#memory.set(entry.id, { position: [...e.position], rotation: e.rotation ?? 0 }); else this.#memory.delete(entry.id); }
+        if (entry.id !== null && !e.destroyed && !slides(entry.packet)) { if (moved(e, entry.packet)) this.#memory.set(entry.id, { position: [...e.position], rotation: e.rotation ?? 0 }); else this.#memory.delete(entry.id); }
         if (!e.destroyed) e.destroy();
         entry.entity = null; this.#stats.destroyed++;
     }
@@ -176,11 +178,14 @@ export class mapInstance {
     getDoors() { return this.#openings.map(({ leaf_ids, opening, ...door }) => ({ ...door, opening: structuredClone(opening), leaves: leaf_ids.map(id => this.entity(id)) })); }
     /**
      * Asks a door that opens when 'asked' (its kind's `opens`: a lift's) to open, or with `open: false` to shut; its leaves
-     * move from the next step. Returns whether there was such a door here to ask (loaded, by its authored id).
+     * move from the next step (`at_once`: they stand there already, as a lift she has just ridden up in). Returns whether there was such a door here to ask (loaded, by its authored id).
      */
-    askDoor(door_key, open = true) {
+    askDoor(door_key, open = true, { at_once = false } = {}) {
         const door = this.entity(door_key); if (door?.data.role !== 'door' || door.data.opens !== 'asked') return false;
-        door.data.asked = !!open; return true;
+        door.data.asked = !!open;
+        if (at_once) for (const id of this.#openings.find(d => d.door_key === door_key).leaf_ids) { const leaf = this.entity(id); if (!leaf || leaf.data.hinged) continue;
+            leaf.data.open = !!open; this.#physics.motion.stopBodyMotion(leaf); this.#physics.updateBody(leaf, { position: open ? leaf.data.open_position : leaf.data.closed_position }); }
+        return true;
     }
     /** How far open a door stands: 0 shut, 1 wide open (its least open sliding leaf). An arch, or a door not loaded, is null. */
     doorOpenness(door_key) {
@@ -295,7 +300,7 @@ export class mapInstance {
     saveState() { return { map_id: this.map_id, rooms: this.rooms.saveState(), memory: Object.fromEntries([...this.#memory].map(([id, pose]) => [id, structuredClone(pose)])), loaded_regions: this.loaded_regions }; }
     loadState(state) {
         this.rooms.loadState(state?.rooms);
-        this.#memory = new Map(Object.entries(state?.memory ?? {}).filter(([id]) => this.#byId.has(id)).map(([id, pose]) => [id, structuredClone(pose)]));
+        this.#memory = new Map(Object.entries(state?.memory ?? {}).filter(([id]) => this.#byId.has(id) && !slides(this.#byId.get(id).packet)).map(([id, pose]) => [id, structuredClone(pose)]));
         for (const [id, pose] of this.#memory) { const entry = this.#byId.get(id), e = this.entity(id); if (e) e.updateBody({ position: [...pose.position], rotation: pose.rotation }); else if (entry.region !== null) this.#rehome(entry, pose.position); }   // (already built round the spawn: put it where it was left)
         return this;
     }

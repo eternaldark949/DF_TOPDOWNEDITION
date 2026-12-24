@@ -345,6 +345,17 @@ test('a door kind that opens when asked ignores who is near, slides in its own t
     map.askDoor('door_0', false); assert.equal(run(40), 1); assert.equal(map.doorOpenness('door_0'), 0);
 });
 
+test('a sliding door left open is shut when the map is come back to, an old save\'s memory of it included', () => {
+    const hall = { map_id: 'hall', size: [400, 300], doors: [{ x: 160, y: 150, w: 80, h: 10, orientation: 'H', type: 'sliding' }] };
+    const physics = new physicsSystem(), map = new mapInstance(physics, hall);
+    const someone = physics.elements.createEntity({ kind: 'character', position: [200, 130], collision_shape: { shape_type: 'circle', radius: 8 } });
+    for (let i = 0; i < 40; i++) { map.updateState(); physics.updateState(); }
+    assert.equal(map.doorOpenness('door_0'), 1);
+    map.destroy(); someone.destroy(); assert.deepEqual(map.saveState().memory, {}, 'no leaf is remembered where it stood');
+    const again = new mapInstance(new physicsSystem(), hall, { memory: { door_0: { position: [120, 155], rotation: 0 }, door_0_right: { position: [280, 155], rotation: 0 } } });
+    assert.equal(again.doorOpenness('door_0'), 0);
+});
+
 test('a mirrored door hangs on its far end, and the built-in kinds build as before', () => {
     const one = d => buildMapPackets({ doors: [d] }).entries.filter(e => e.section === 'doors').map(e => e.packet);
     const [right] = one({ x: 0, y: 0, w: 40, h: 10, orientation: 'H', type: 'hinged', hingeSide: 'right' });
