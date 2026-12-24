@@ -935,8 +935,11 @@ test('gangers hurt her and knock her back in the city and in the House of Death\
         // (by day, so the dark does not hide her, and on open ground off the street she starts in, where a car stopping between the two takes the rounds)
         await page.evaluate(() => { preview.time.setTime({ time: '12:00' }); preview.basement.physics.updateBody(previewPlayer.entity, { position: [3700, 1440] }); });
         await page.waitForTimeout(500);
-        await page.evaluate(() => previewEnemies.bringHere(220, 'enemies:ganger'));
-        await page.waitForFunction(() => previewPlayer.health < 100, null, { timeout: 30000 }).catch(() => {});
+        // (one who comes to a stand with something between the two never hits her: another is brought in its place)
+        for (let tries = 3; tries && await health() === 100; tries--) {
+            await page.evaluate(() => { previewEnemies.forces.clear(); previewEnemies.bringHere(220, 'enemies:ganger'); });
+            await page.waitForFunction(() => previewPlayer.health < 100, null, { timeout: 20000 }).catch(() => {});
+        }
         await page.waitForTimeout(800);   // (the knock carries her on a moment after the hit)
         const city = await page.evaluate(() => ({ health: previewPlayer.health, ...hurtLog }));
         assert.ok(city.health < 100, `a ganger's rounds take her health in the city (${JSON.stringify(city)})`);
@@ -1713,7 +1716,13 @@ test('speech bubbles: her emote from the dance picker is answered, drawn in the 
         assert.ok(apart, 'the answer does not lie over her face');
         await page.evaluate(() => { preview.ui.open('pause'); preview.ui.open('pause.settings'); });
         const next = page.locator('[data-ui-item="bubbles"]'); await next.scrollIntoViewIfNeeded();
-        for (const look of ['neon', 'off']) { await next.tap(); await page.waitForFunction(look => preview.ui.getValue('options.bubbles') === look, look); }
+        // (a slow runner can drop a tap while the page is still sliding in: tapped again only if the setting has not moved)
+        const bubbles = () => page.evaluate(() => preview.ui.getValue('options.bubbles'));
+        for (const look of ['neon', 'off']) for (let tries = 3, was = await bubbles(); ; ) {
+            await next.tap();
+            try { await page.waitForFunction(look => preview.ui.getValue('options.bubbles') === look, look, { timeout: 10000 }); break; }
+            catch (error) { if (!--tries || await bubbles() !== was) throw error; }
+        }
         await page.evaluate(() => preview.ui.close('pause')); await page.waitForFunction(() => !document.querySelector('#bubbles .bb'));
         assert.equal(await page.evaluate(() => previewSpeech.talk.emote('smile')), false, 'off is off');
         await page.reload(); await page.waitForFunction(() => globalThis.previewSpeech && globalThis.preview?.running, null, { timeout: 60000 });
