@@ -1,7 +1,7 @@
 // ===== LV0 BASEMENT =====
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {EFFECTS,effect,effectStack,validateEffectsPreset,renderFrame,renderSystem,cameraSystem,canvasRenderer} from '../index.mjs';
+import {EFFECTS,effect,effectStack,effectsAt,placeGrade,validateEffectsPreset,renderFrame,renderSystem,cameraSystem,canvasRenderer} from '../index.mjs';
 import {grainPixels,grainOffset,GRAIN_SIZE} from '../effects.mjs';
 import {physicsSystem} from '../../physics/index.mjs';
 
@@ -18,6 +18,14 @@ test('a stack is a list, or a preset whose effects take changes by type; a prese
  assert.throws(()=>effectStack({preset:'game:film',vignette:{strength:1}},read),/has no vignette/);assert.throws(()=>effectStack({preset:'game:other'},read),/not an effects preset/);
  assert.throws(()=>effectStack({preset:'game:film'}),/data source/);assert.throws(()=>effectStack('film'),/list of effects/);
  assert.throws(()=>validateEffectsPreset({kind:'effects',effects:[{type:'grade'},{type:'grain',size:0}]},'lib:x'),/lib:x\.effects\[1\]/);
+});
+
+test('a place takes the base grade, tunes it by type, brings its own or none',()=>{
+ const base={kind:'effects',effects:[{type:'grade',exposure:.2,curve:1},{type:'bloom'}]},read=()=>base;
+ assert.deepEqual(placeGrade(undefined,'g:base'),{preset:'g:base'});assert.deepEqual(placeGrade(true,'g:base'),{preset:'g:base'});assert.equal(placeGrade(undefined),null);assert.equal(placeGrade(false,'g:base'),null);
+ const tuned=effectStack(placeGrade({grade:{exposure:.5},bloom:false},'g:base'),read);assert.equal(tuned.length,1,'a type set to false is left out');assert.equal(tuned[0].exposure,.5);assert.equal(tuned[0].curve,1,'the rest follows the base');
+ const own=[{type:'grain'}];assert.equal(placeGrade(own,'g:base'),own);assert.throws(()=>placeGrade({blom:{}},'g:base'),/Unknown effect: blom/);assert.throws(()=>placeGrade({grade:{curve:2}}),/at most 1/);
+ assert.equal(effectsAt(effectStack([{type:'grade',curve:.8}]),.5)[0].curve,.4,'the curve comes in by degrees');
 });
 
 test('effects on one layer number split the frame pass around them, in order, and the frame carries its own stack',()=>{

@@ -12,7 +12,7 @@
 // map_layout     { map_id?, props: [placement], ...any other per-map lists (copied as data) }
 //                placement = { type, x, y, ...fields }: fields override the type's defaults, and a
 //                field set to null removes that default.
-// map            { size: [w, h], setting?: 'interior'|'exterior', spawn?, floors?, wall_look? (with facade? and panels?), walls?, wall_panels? ([{x, y, w, h, panels}]), placements?, rooms?, doors? (each with an optional `color` for its leaves), door_look? (true | false | fields over the classic's indoor doors), switches?, light_grid?, agents?: {settings?, profiles}, height_view?: {eye, lean = 1}, night?: {tint, scale, effects, glare}, particles?: [{system, area?: 'view' | [x, y, w, h], at?, margin?}], markers?: {role: marker}, rows?: [{block | rect, side, objects | pick, ...}], keep_clear?: [{x, y, w, h}], views?: [{map, from, eye?, at, scale, turn?, window, parallax?, layer?, max_density?}], ... }
+// map            { size: [w, h], setting?: 'interior'|'exterior', spawn?, floors?, wall_look? (with facade? and panels?), walls?, wall_panels? ([{x, y, w, h, panels}]), placements?, rooms?, doors? (each with an optional `color` for its leaves), door_look? (true | false | fields over the classic's indoor doors), switches?, light_grid?, agents?: {settings?, profiles}, height_view?: {eye, lean = 1}, night?: {tint, scale, effects, glare}, grade?: {effect type: changes | false} | effects | {preset, ...} | false, particles?: [{system, area?: 'view' | [x, y, w, h], at?, margin?}], markers?: {role: marker}, rows?: [{block | rect, side, objects | pick, ...}], keep_clear?: [{x, y, w, h}], views?: [{map, from, eye?, at, scale, turn?, window, parallax?, layer?, max_density?}], ... }
 //                A whole map as data: the Basement map builder's definition, found by its id like any
 //                resource. `setting` is the builder's `kind` (the resource's own `kind` is 'map'). Fields
 //                the builder does not read (a label, landmarks, windows) are the game's, kept as data.
@@ -60,7 +60,7 @@
 //                size (1 = the body's), and `scale` multiplies single numbers of the body (a curvy build's
 //                hip_width).
 import { plain } from './values.mjs';
-import { DRAWING, MATERIAL, readWeatherCover, readEmits, readReflect, readLightGrid, readNight, readParticleLook, validateEffectsPreset } from '../basement/rendering/index.mjs';
+import { DRAWING, MATERIAL, readWeatherCover, readEmits, readReflect, readLightGrid, readNight, readParticleLook, placeGrade, effectStack, validateEffectsPreset } from '../basement/rendering/index.mjs';
 import { readParticleSystem } from '../basement/physics/index.mjs';
 import { readWorldClock } from '../basement/timers/index.mjs';
 import { readWorldWeather } from '../basement/weather/index.mjs';
@@ -332,6 +332,7 @@ export function validateMap(map, where = 'map') {
     if (map.audio !== undefined) { try { readMapAudio(map.audio); } catch (error) { fail(where, error.message); } }
     if (map.light_grid !== undefined) { try { readLightGrid(map.light_grid); } catch (error) { fail(where, error.message); } }
     if (map.night !== undefined) { try { readNight(map.night); } catch (error) { fail(where, error.message); } }
+    if (map.grade !== undefined) { try { const own = placeGrade(map.grade); if (Array.isArray(own)) effectStack(own); } catch (error) { fail(where, `grade: ${error.message}`); } }
     if (map.agents !== undefined) { try { readAgents(map.agents); } catch (error) { fail(where, error.message); } }
     if (map.rows !== undefined) {
         if (!Array.isArray(map.rows)) fail(where, 'rows is a list of {block | rect, side, objects | pick, ...}');
@@ -513,6 +514,10 @@ export function scenesOf(registry) {
 export function filmGrainOf(registry) {
     const [id] = registry.listResources({ kind: 'film_grain' }); if (id === undefined) return null;
     const { kind, ...grain } = registry.getResource(id); return structuredClone(grain);
+}
+/** The id of the look the whole game is graded by: the first `effects` preset with `default: true`, or null. */
+export function baseGradeOf(registry) {
+    return registry.listResources({ kind: 'effects' }).find(id => registry.getResource(id).default === true) ?? null;
 }
 /** A registry's fonts, ready for ui.addFonts (each without its kind). */
 export function fontsOf(registry) {

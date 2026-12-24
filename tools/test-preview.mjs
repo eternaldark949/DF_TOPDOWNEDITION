@@ -1465,7 +1465,8 @@ test('Auto grades follow the clock with separate Day, Night and legacy Manual va
         await page.goto('http://localhost/cycle?nomenu#apt_949');
         const open = () => page.evaluate(() => { preview.ui.open('pause'); preview.ui.open('colour_grade'); });
         const click = id => page.locator('.cg [data-ui-item="' + id + '"]').click();
-        const saturation = () => page.evaluate(() => preview.basement.render.getEffects().frame[0].saturation);
+        // (the drawer lies over the game's own look, so its grade is the last)
+        const saturation = () => page.evaluate(() => preview.basement.render.getEffects().frame.findLast(e => e.type === 'grade').saturation);
         await page.waitForFunction(() => window.preview?.running);
         assert.equal(await saturation(), .83);
         await open();
@@ -1478,7 +1479,7 @@ test('Auto grades follow the clock with separate Day, Night and legacy Manual va
         await page.evaluate(() => { preview.ui.close('colour_grade'); preview.ui.close('pause'); preview.time.setSpeed(0); });
         for (const [hour, expected] of [[12, 1.4], [19, 1.19], [22, 1.1], [6, 1.25]]) {
             await page.evaluate(hour => { preview.time.setTime({ hour, minute: 0, second: 0 }); }, hour);
-            await page.waitForFunction(value => Math.abs(preview.basement.render.getEffects().frame[0].saturation - value) < .0001, expected);
+            await page.waitForFunction(value => Math.abs(preview.basement.render.getEffects().frame.findLast(e => e.type === 'grade').saturation - value) < .0001, expected);
         }
         await page.reload();
         await page.waitForFunction(() => window.preview?.running);

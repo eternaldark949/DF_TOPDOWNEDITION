@@ -7,7 +7,9 @@ import {readColor} from './colors.mjs';
 
 /**
  * Every effect and its fields with their defaults. Lengths are in the pass's own units (logical pixels).
- * - grade: exposure (stops; 1 doubles), contrast (1 unchanged), saturation (0 grey, 1 unchanged), then `hue`'s
+ * - grade: exposure (stops; 1 doubles), contrast (1 unchanged), saturation (0 grey, 1 unchanged), then `curve` (0 to 1)
+ *   of an S-curve (the picture laid on itself by CSS's `overlay`: darks sink and lights rise about the middle, a colour
+ *   deepening with them, black and white staying put, so nothing is cut off as a hard contrast cuts it), then `hue`'s
  *   hue and saturation laid over by hue_amount keeping each pixel's lightness (CSS's `color` blend: one cheap
  *   pass that turns the picture toward a colour), then a tint multiplied in by tint_amount. Done on straight
  *   colour, as CSS's brightness, contrast and saturate are.
@@ -38,7 +40,7 @@ import {readColor} from './colors.mjs';
  *   camera leans toward it in the floor. The targets are resource ids; `probe` and `plane` may be null.
  */
 export const EFFECTS=Object.freeze({
-    grade:Object.freeze({exposure:0,contrast:1,saturation:1,hue:'#ffffff',hue_amount:0,tint:'#ffffff',tint_amount:0}),
+    grade:Object.freeze({exposure:0,contrast:1,saturation:1,curve:0,hue:'#ffffff',hue_amount:0,tint:'#ffffff',tint_amount:0}),
     vignette:Object.freeze({strength:.5,radius:.55,softness:.45,color:'#000000'}),
     grain:Object.freeze({amount:.08,size:1,animated:true}),
     bloom:Object.freeze({threshold:.65,strength:1.2,radius:8,color:'#ffffff'}),
@@ -50,7 +52,7 @@ export const EFFECTS=Object.freeze({
 });
 /** Fields that name a render target: `true` when the effect needs one. */
 const TARGETS=Object.freeze({'reflection.height':true,'reflection.mask':true,'reflection.probe':false,'reflection.plane':false});
-const RANGES={exposure:[-8,8],contrast:[0,8],saturation:[0,8],tint_amount:[0,1],hue_amount:[0,1],strength:[0,8],'vignette.radius':[0,4],softness:[.001,4],amount:[0,1],size:[1,64],'vignette.strength':[0,1],threshold:[0,.99],radius:[.5,256],length:[1,512],rays:[2,8],angle:[-7,7],blades:[4,12],rotation:[-7,7],highlights:[0,32],fall:[0,4],reach:[1,4096],steps:[4,64],ripple:[0,32],ripple_scale:[0,4],time:[-1e9,1e9],hmax:[1,1e5],eye:[0,1e6],'reflection.lean':[0,8]};
+const RANGES={exposure:[-8,8],contrast:[0,8],saturation:[0,8],curve:[0,1],tint_amount:[0,1],hue_amount:[0,1],strength:[0,8],'vignette.radius':[0,4],softness:[.001,4],amount:[0,1],size:[1,64],'vignette.strength':[0,1],threshold:[0,.99],radius:[.5,256],length:[1,512],rays:[2,8],angle:[-7,7],blades:[4,12],rotation:[-7,7],highlights:[0,32],fall:[0,4],reach:[1,4096],steps:[4,64],ripple:[0,32],ripple_scale:[0,4],time:[-1e9,1e9],hmax:[1,1e5],eye:[0,1e6],'reflection.lean':[0,8]};
 /** One effect, checked and filled in from its defaults. Unknown types or fields are refused. */
 export function effect(spec){
     if(!spec||typeof spec!=='object')throw new TypeError('An effect is {type, ...fields}');
@@ -70,7 +72,8 @@ export function effect(spec){
 }
 /**
  * A stack: a list of effects, or {preset, ...changes} naming a preset (an `effects` resource, read with
- * `resolve(id)`) whose effects take `changes` by type, e.g. {preset: 'engine:film', grain: {amount: .2}}.
+ * `resolve(id)`) whose effects take `changes` by type, e.g. {preset: 'engine:film', grain: {amount: .2}}; a type
+ * set to false is left out ({preset: 'engine:film', vignette: false}).
  */
 export function effectStack(value,resolve=null){
     if(value==null)return Object.freeze([]);
@@ -80,12 +83,25 @@ export function effectStack(value,resolve=null){
         const preset=resolve(value.preset);if(preset?.kind!=='effects'||!Array.isArray(preset.effects))throw new TypeError(`${value.preset} is not an effects preset`);
         const {preset:_,...changes}=value;
         for(const type of Object.keys(changes))if(!preset.effects.some(e=>e.type===type))throw new TypeError(`${value.preset} has no ${type} to change`);
-        return Object.freeze(preset.effects.map(e=>effect({...e,...changes[e.type]})));
+        return Object.freeze(preset.effects.filter(e=>changes[e.type]!==false).map(e=>effect({...e,...changes[e.type]})));
     }
     throw new TypeError('Effects are a list of effects or {preset, ...changes}');
 }
+/**
+ * A place's own grade read against the game's `base` (an `effects` preset's id, or null): left out or true, the base as
+ * it is; {type: fields | false}, the base with those changes, so a change to the base still reaches the place; a list, or
+ * {preset, ...changes}, one of its own; null or false, none. Returns what `effectStack` reads, or null.
+ */
+export function placeGrade(value,base=null){
+    if(value===undefined||value===true)return base===null?null:{preset:base};
+    if(value===null||value===false)return null;
+    if(Array.isArray(value)||typeof value?.preset==='string')return value;
+    if(typeof value!=='object')throw new TypeError('A grade is true, false, a list of effects, {preset, ...changes} or changes by type');
+    for(const [type,change] of Object.entries(value)){if(!EFFECTS[type])throw new TypeError(`Unknown effect: ${type} (one of ${Object.keys(EFFECTS).join(', ')})`);if(change!==false)effect({...change,type});}
+    return base===null?null:{preset:base,...value};
+}
 // Each effect's fields at no effect at all: `effectsAt` blends towards them.
-const NEUTRAL=Object.freeze({grade:{exposure:0,contrast:1,saturation:1,hue_amount:0,tint_amount:0},vignette:{strength:0},grain:{amount:0},
+const NEUTRAL=Object.freeze({grade:{exposure:0,contrast:1,saturation:1,curve:0,hue_amount:0,tint_amount:0},vignette:{strength:0},grain:{amount:0},
     bloom:{strength:0},fog_glow:{strength:0},star_glow:{strength:0},bokeh:{highlights:0},halo:{strength:0},reflection:{strength:0}});
 /**
  * A read stack (effectStack) laid at `amount` (0 to 1): each effect's strengths blended from none (0) to its own (1),
@@ -103,6 +119,7 @@ export const effectTargets=stack=>stack.flatMap(e=>Object.keys(e).filter(k=>TARG
 /** Checks an `effects` resource for the Directory: a list of valid effects. */
 export function validateEffectsPreset(resource,where='effects'){
     if(!Array.isArray(resource?.effects))throw new TypeError(`${where}: an effects preset holds a list of effects`);
+    if(resource.default!==undefined&&typeof resource.default!=='boolean')throw new TypeError(`${where}.default is true or false: whether it is the game's own look`);
     resource.effects.forEach((e,i)=>{try{effect(e);}catch(error){throw new TypeError(`${where}.effects[${i}]: ${error.message}`);}});return resource;
 }
 

@@ -10,6 +10,7 @@
       "setting": "interior",
       "switches": {"lighting": true},
       "night": {"tint": "rgba(22,10,48,0.62)"},
+      "grade": {"grade": {"exposure": 1, "curve": 0.7}},
       "lights": [{"authored_id": "soft_0", "position": [200, 440], "radius": 200, "cut": [[0, 1], [0.45, 0.45], [1, 0]], "color": "#c02848", "intensity": 0.22, "glow": 0.048, "shadows": "none", "animation": {"kind": "flicker", "rate": 5}}, {"authored_id": "soft_1", "position": [200, 300], "radius": 150, "cut": [[0, 1], [0.45, 0.45], [1, 0]], "color": "#a469ff", "intensity": 0.16, "glow": 0.035, "shadows": "none"}, {"authored_id": "soft_2", "position": [200, 580], "radius": 150, "cut": [[0, 1], [0.45, 0.45], [1, 0]], "color": "#a469ff", "intensity": 0.14, "glow": 0.031, "shadows": "none"}, {"authored_id": "soft_3", "position": [200, 120], "radius": 90, "cut": [[0, 1], [0.45, 0.45], [1, 0]], "color": "#8fd8ff", "intensity": 0.16, "glow": 0.035, "shadows": "none"}],
       "size": [400, 820],
       "spawn": [200, 460],

@@ -250,6 +250,18 @@ test('a map level with a height view sets the camera\'s eye on entry and clears 
     e.dispose();
 });
 
+test('every map is graded by the level\'s base grade, as its own `grade` tunes it, under what the game lays over it', async () => {
+    const { mapLevel } = await import('../lobby/runtime/map-level.mjs');
+    const maps = { plain: { map_id: 'plain', size: [256, 256] }, tuned: { map_id: 'tuned', size: [256, 256], grade: { grade: { exposure: 1 }, vignette: false } }, bare: { map_id: 'bare', size: [256, 256], grade: false } };
+    class Place extends mapLevel { mapDefinition() { return { definition: maps[this.level_id] }; } baseGrade() { return 'look:base'; } }
+    const look = { library_id: 'look', resources: { base: { kind: 'effects', default: true, effects: [{ type: 'grade', curve: 1 }, { type: 'vignette' }] } } };
+    const e = new gameEngine({ asset_library: createEngineRegistry({ libraries: [look] }), schedule_frame: null }), render = e.basement.render; for (const id of Object.keys(maps)) e.registerLevel(id, Place);
+    const frame = () => render.getEffects().frame.map(x => x.type);
+    await e.loadLevel('plain'); render.setEffects([{ type: 'grain' }], { slot: 'sight' }); assert.deepEqual(frame(), ['grade', 'vignette', 'grain']);
+    await e.loadLevel('tuned'); assert.deepEqual(frame(), ['grade', 'grain'], 'its place under the rest is kept'); assert.equal(render.getEffects().frame[0].exposure, 1); assert.equal(render.getEffects().frame[0].curve, 1);
+    await e.loadLevel('bare'); assert.deepEqual(frame(), ['grain']);
+});
+
 test('a map level keeps its night and its particle systems, and puts the night\'s effects on the frame only while it is night', async () => {
     const { mapLevel } = await import('../lobby/runtime/map-level.mjs');
     const night = { tint: 'rgba(24, 0, 78, 0.72)', effects: [{ type: 'grade', tint: '#d0a0ff', tint_amount: 0.5 }], glare: { reach: 58 } };

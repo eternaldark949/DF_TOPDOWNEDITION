@@ -3,7 +3,7 @@ import { gameLevel } from './game-level.mjs';
 import { mapInstance, streetNetwork } from '../../basement/maps/index.mjs';
 import { mapView } from '../../basement/views/index.mjs';
 import { agentSystem } from '../../basement/agents/index.mjs';
-import { aheadOf, viewAhead, lightGridSystem, readNight, nightAreas } from '../../basement/rendering/index.mjs';
+import { aheadOf, viewAhead, lightGridSystem, readNight, nightAreas, placeGrade } from '../../basement/rendering/index.mjs';
 import { readParticleSystem } from '../../basement/physics/index.mjs';
 import { readMapAudio, readFootsteps, musicMix, floorAt } from '../../basement/audio/index.mjs';
 
@@ -65,6 +65,9 @@ export class mapLevel extends gameLevel {
         // The camera's height view, when the map gives one: how high the eye stands and how far walls lean from it.
         this.height_view = prepared.definition.height_view ?? null;
         if (this.height_view) context.basement.render?.setHeightView(this.height_view);
+        // The look the whole picture is graded by, day and night: the game's own (baseGrade), as the map's `grade` tunes it,
+        // in a slot of its own, kept so what a game lays over it (night vision, a device's grade) stays over it.
+        context.basement.render?.setEffects(placeGrade(prepared.definition.grade, this.baseGrade(context)), { slot: 'grade', keep_slot: true });
         // How the map looks at night, as its data says: whoever draws the frame reads it (drawNight with `night`);
         // setNight turns the night's frame effects on and off.
         // With the map's `lighting` switch its dark is always there (a lamp-lit interior): its `night` record, or the
@@ -106,6 +109,8 @@ export class mapLevel extends gameLevel {
             return { key, view: shown, opacity: shown.ready ? 1 : 0 };
         });
     }
+    /** The `effects` preset every map is graded by unless its own `grade` says otherwise (its id), or null for none: a game's to give. */
+    baseGrade(context) { return null; }
     /** Milliseconds a frame may spend drawing its views' looks until they are drawn. */
     viewBudget(context) { return 4; }
     beforePhysics(context, seconds) { this.agents?.updateState(seconds, { ...this.agentFocus(context), refill: false }); }
@@ -381,7 +386,7 @@ export class mapLevel extends gameLevel {
     }
     /** How loud a walker's steps are (0 silent): its `step_volume` property (1 by default). A game's level may turn them all down (a footsteps setting). */
     footstepVolume(context, entity) { return entity.get('step_volume') ?? 1; }
-    leave(context) { this.views = null; const audio = context.basement.audio; if (audio) { audio.setHearing(null); audio.music(null); audio.setRoom(null); } this.sound = null; this.footsteps = null; this.door_voices = null; this.agents?.dispose(); this.agents = null; for (const name of this.light_groups ?? []) context.basement.render?.setLightGroup(name, true); this.light_groups = null; for (const p of this.particles ?? []) context.basement.physics.removeParticleSystem(p.id); this.particles = []; this.weathered = false; if (this.night_on) this.setNight(context, false); if (this.lighting) context.basement.render?.setLightShadows(null); this.lighting = false; this.night = null; if (this.map) { this.map.destroy(); memoryOf(context).set(this.level_id, this.map.saveState().memory); } this.map = null; this.light_grid = null; if (this.height_view) context.basement.render?.setHeightView(null); this.height_view = null; }
+    leave(context) { context.basement.render?.setEffects(null, { slot: 'grade', keep_slot: true }); this.views = null; const audio = context.basement.audio; if (audio) { audio.setHearing(null); audio.music(null); audio.setRoom(null); } this.sound = null; this.footsteps = null; this.door_voices = null; this.agents?.dispose(); this.agents = null; for (const name of this.light_groups ?? []) context.basement.render?.setLightGroup(name, true); this.light_groups = null; for (const p of this.particles ?? []) context.basement.physics.removeParticleSystem(p.id); this.particles = []; this.weathered = false; if (this.night_on) this.setNight(context, false); if (this.lighting) context.basement.render?.setLightShadows(null); this.lighting = false; this.night = null; if (this.map) { this.map.destroy(); memoryOf(context).set(this.level_id, this.map.saveState().memory); } this.map = null; this.light_grid = null; if (this.height_view) context.basement.render?.setHeightView(null); this.height_view = null; }
     /**
      * Who counts as standing on an exit (its `occupied` property, which a marker's look switches on): by default
      * every active character. A level overrides it for the player alone.
