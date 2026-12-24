@@ -196,7 +196,7 @@ test('the preview boots, loads every map and travels between the apartment and t
             }
             return out;
         });
-        assert.equal(Object.keys(maps).length, 22); assert.deepEqual(Object.entries(maps).filter(([, ok]) => !ok), [], 'every map loads');
+        assert.equal(Object.keys(maps).length, 23); assert.deepEqual(Object.entries(maps).filter(([, ok]) => !ok), [], 'every map loads');
         // Into the apartment, onto its exit, and out to the city.
         const go = id => page.evaluate(async id => { const s = document.getElementById('maps'); s.value = id; s.dispatchEvent(new Event('change')); while (preview.active_level?.level_id !== id) await new Promise(r => setTimeout(r, 50)); }, id);
         const put = at => page.evaluate(at => { const e = preview.basement.elements.getEntities({ kind: 'character' })[0]; preview.basement.physics.updateBody(e, { position: at }); }, at);
@@ -1057,11 +1057,17 @@ test('the lobby lift: its doors open, she walks in, then the fade; the ninth flo
         assert.ok(Math.hypot(up.at[0] - 38, up.at[1] - 450) < 14, `in the car when the fade begins (${up.at})`); assert.equal(up.open, 0, 'its doors shut on her'); assert.equal(up.heard, 'sounds:elevator_open');
         await on('hotel_hallway');
         assert.ok(await page.evaluate(() => { return previewCrowds.staff().length === 3; }), 'the robots are at work');
+        await ride([930, 360], 'door_3'); await on('hotel_room');
+        const left = await ride([450, 690], 'door_0'); assert.ok(Math.hypot(left.at[0] - 450, left.at[1] - 762) < 14, `out of room 905 by its door (${left.at})`);
+        await on('hotel_hallway'); assert.ok(await page.evaluate(() => Math.abs(previewPlayer.entity.position[0] - 930) < 40), 'outside 905 again');
         await ride([1865, 460], 'door_2'); await on('hotel_suite');
         const out = await ride([115, 500], 'door_3'); assert.ok(Math.hypot(out.at[0] - 38, out.at[1] - 500) < 14, `out through the suite's own door (${out.at})`);
         await on('hotel_hallway'); assert.ok(await page.evaluate(() => previewPlayer.entity.position[0] > 1700), 'out on the penthouse landing');
         const down = await ride([125, 360], 'door_0'); assert.ok(Math.hypot(down.at[0] - 38, down.at[1] - 350) < 14, `down by the hall's lift (${down.at})`);
         await on('hotel_lobby');
+        // a guard by the lifts, talked to, tells classic's joke over his head
+        const joke = await page.evaluate(() => { const guard = previewPeople.find('guard_unit_alpha'); previewPeople.talk(guard); return previewSpeech.talk.bubbles().find(b => b.name === 'Guard Unit Alpha')?.text; });
+        assert.equal(joke, 'I work 24/7, 366 on leap years.');
         await page.waitForFunction(() => [0, 1, 2, 3].every(i => preview.active_level.map.doorOpenness(`door_${i}`) === 0), null, { timeout: 15000 });   // (back again, every door is shut)
         await page.evaluate(() => previewPlayer.entity.moveTo([138, 480])); await page.waitForTimeout(300);
         await page.evaluate(() => { document.getElementById('prompt').onclick(); }); await page.waitForFunction(() => previewBoarding.active, null, { timeout: 10000 });

@@ -33,6 +33,7 @@
 //             takes one away, and they go with the map.
 //   talk      `talkable(entity)` is the nearest person with `talk: true` within `talk_reach` of `entity`, asked of the world's
 //             grid; `talk(actor)` says `talk` (`{actor}`), which the scenes hear to start a conversation. One whose cast
+//             record `says` something says it over their head (speech.mjs `tell`); one whose cast
 //             record `opens` a screen (Torque: `car_shop`, his shop) has it opened by whoever hears `talk` (the game's boot).
 
 import { castRecord, makePerson } from './person.mjs';
@@ -59,6 +60,8 @@ export function readCast(record, { moods = null, where = 'cast' } = {}) {
         for (const key of ['body', 'build']) if (p[key] !== undefined) text(p[key], `${at}.${key}`);
         if (p.talk !== undefined && typeof p.talk !== 'boolean') throw new TypeError(`${at}.talk is true or false`);
         if (p.opens !== undefined) { text(p.opens, `${at}.opens`); if (!p.talk) throw new TypeError(`${at}.opens a screen when talked to, so talks (talk: true)`); }
+        if (p.voice !== undefined) text(p.voice, `${at}.voice`);
+        if (p.says !== undefined) { if (!p.talk) throw new TypeError(`${at}.says when talked to, so talks (talk: true)`); if (!Array.isArray(p.says) || !p.says.length) throw new TypeError(`${at}.says lists talks`); for (const [i, t] of p.says.entries()) { const beats = [t].flat(); if (!beats.length) throw new TypeError(`${at}.says[${i}] is a line or a list of beats`); for (const b of beats) text(b, `${at}.says[${i}]`); } }
         if (p.scene !== undefined) { text(p.scene, `${at}.scene`); if (!p.talk) throw new TypeError(`${at}.scene plays when talked to, so talks (talk: true)`); }
     }
     return record;
@@ -225,6 +228,7 @@ export function people({ engine, dances = null, emotes = 'emotes:emotes', emote_
             look: extra && S.extra_pose_picture ? { pose_picture: S.extra_pose_picture } : {}, dress: extra?.dress });
         const entity = body.entity;
         if (!extra) entity.set('cast_id', id);
+        if (R.voice) entity.set('voice', R.voice);   // (whose lines they speak in: speech.mjs `voices`)
         // off a wall, a prop or someone already there: the grid's nearest clear spot near where it was put
         const free = physics.findNearbyPlacement(entity, { near_range: 40, spacing: 4 });
         if (free?.position) { entity.moveTo(free.position); at = free.position; }

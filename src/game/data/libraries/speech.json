@@ -165,6 +165,7 @@
      "Damn, who hurt you?"
     ]
    },
+   "voices": {"double_nights": {"roaming": ["Think Double Nights, think excellence.", "I work 24/7, 366 on leap years.", "Your comfort is my core process.", "Fresh towels are a right, not a privilege.", "Do Not Disturb means do not disturb. Even me.", "Minispree is stocked. I counted. Twice.", "Lovely moonrise tonight. The regular kind."], "weapon": ["Weapons check is complimentary, ma'am.", "Lovely piece. Shall I polish it?", "Please mind the marble with that.", "I have logged that. Politely."], "danger": ["Guests, please panic in an orderly fashion.", "This is coming out of someone's deposit.", "Security has been notified. I am security.", "Kindly take cover. Enjoy your stay."], "bumped": ["Pardon my chassis.", "My fault entirely. It was not.", "No dents. Carry on.", "Collision logged. Forgiven."], "near_miss": ["Valet parking is out front!", "Please do not drive in the hotel."], "hit": ["Structural integrity: ninety-one percent.", "That was not excellence."], "smile": ["Smile detected. Returning smile.", "You are glowing. So am I, technically."], "zany": ["Expression not found. I like it.", "Shall I send housekeeping for your face?"], "cry": ["I can bring tissues. Or cake.", "There is a moon tonight. There always is."], "frown": ["Is it the pillows? It is never the pillows.", "Allow me to improve your evening."]}},
    "answers": {
     "anavia": {
      "smile": [

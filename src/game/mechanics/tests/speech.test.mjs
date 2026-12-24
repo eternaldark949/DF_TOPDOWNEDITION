@@ -104,3 +104,15 @@ test('Off (or a scene) is silence, at once; someone gone takes their line along;
     quiet = true; run(.05); assert.equal(talk.bubbles().length, 0); assert.equal(talk.emote('smile'), false);
     quiet = false; talk.emote('smile'); assert.equal(talk.bubbles().length, 1); await engine.loadLevel('street'); assert.equal(talk.bubbles().length, 0);
 });
+
+test('a voice speaks its own lines, a named person with one too, and what is told comes beat by beat', async () => {
+    assert.throws(() => readSpeech({ ...S, voices: { hum: { sing: ['La.'] } } }), /no such line: sing/);
+    for (const [id, p] of Object.entries(cast)) if (p.voice) assert.ok(S.voices[p.voice], `${id} speaks in a voice there is`);
+    const { someone, talk, run } = await street(), V = S.voices.double_nights;
+    const guard = someone([60, 0], { cast_id: 'guard_unit_alpha', voice: 'double_nights' });
+    run(12); assert.ok(lines(talk).some(b => V.roaming.includes(b.text) && b.name === 'Guard Unit Alpha'), 'he chats, in the hotel\'s voice');
+    const [beats] = cast.guard_unit_alpha.says; assert.equal(beats.at(-1), "What? Backside?? No! Just the regular ol' moon.");
+    assert.equal(talk.tell(guard, cast.guard_unit_alpha.says, { name: 'Guard Unit Alpha', color: '#cccccc' }), true);
+    const heard = []; for (let i = 0; i < 60 * 14; i++) { run(1 / 60); const b = lines(talk).find(b => b.name === 'Guard Unit Alpha'); if (b && heard.at(-1) !== b.text) heard.push(b.text); }
+    assert.deepEqual(heard.slice(0, 3), beats);
+});
