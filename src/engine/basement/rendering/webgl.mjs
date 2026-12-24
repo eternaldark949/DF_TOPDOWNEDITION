@@ -818,6 +818,7 @@ export class webglRenderer {
     }
     /** Pictures held and the bytes they use; for tests and tuning. */
     setPictureLimit(bytes=null){this.#pictures.setLimit(bytes);}
+    retirePictures(key){this.#pictures.retire(key);}
     getIdlePictureBytes(frames){return this.#pictures.idleBytes(frames);}
     get picture_statistics(){return this.#pictures.statistics;}
     get statistics(){const {pictures,bytes}=this.picture_statistics;return Object.freeze({pictures,picture_bytes:bytes,texts:this.#texts.size,ramps:this.#ramps.size,resources:this.#resources.size});}

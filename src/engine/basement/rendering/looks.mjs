@@ -8,7 +8,7 @@ import {artScene,DRAWING,SHOULDER_LIGHT,readValues,readEmits,readMesh,beside} fr
 import {heightView} from './height.mjs';
 import {readWeatherCover,coverAmounts,coverKey,shownStages} from './covers.mjs';
 import {MATERIAL} from './art.mjs';
-import {flattenGeometry,pathBounds} from './paths.mjs';
+import {flattenGeometry,pathBounds,pathsTouch,MITER_LIMIT} from './paths.mjs';
 import {inverse} from './values.mjs';
 
 /** The collision bounds a drawing can be fitted to. */
@@ -327,7 +327,7 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
             const own=profiler?profiler.measure('rendering.looks.artwork',art):art();
             const plane=view?view.plane(view.k(z1)):null;
             // with pictures, a big busy one (a block's ground, a roof) is stamped as tiles where the screen shows it, as the classic baked its ground
-            const floor=pictures&&plane&&!(shines&&glowing(steps,materials,values))?floorOf(own):null;
+            const floor=pictures&&plane&&!(shines&&glowing(steps,materials,values))?floorOf(own,TOPS.get(entity).get(layer).slot):null;
             if(floor)return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),faces:lit_faces,cover_solid:whole_solid,solid,packets:[],tops:on_top,floor:{...floor,matrix:plane,k:view.k(z1)}};
             const packets=plane?own.map(packet=>({...packet,matrix:compose(plane,packet.matrix)})):own;
             return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),faces:lit_faces,cover_solid:whole_solid,solid,packets,tops:on_top};
@@ -437,26 +437,46 @@ export function bodyStamp(parts){
 export const FLOOR_TILE=512,FLOOR_DENSITY=1;
 const FLOOR_BUSY=6;   // a floor of fewer shapes than this (a plain lot) is cheaper drawn than stamped
 const FLOORS=new WeakMap();let floorSerial=0;
-// A big top's kept shapes as a floor to stamp in tiles: a key for these shapes (a new one whenever they are drawn anew) and the box
-// they cover. Null for a few shapes, or any but plain shapes in the normal blend (a picture's blends would have nothing under them).
-function floorOf(packets){
+// A big top's kept shapes as a floor to stamp in tiles: a key for these shapes (a new one whenever they are drawn anew), the box
+// they cover and the `slot` they fill: one object per thing's layer, the same however often its shapes are drawn anew, so the
+// renderer can let go of the tiles of the shapes before (rain wets a city's ground in COVER_STEPS steps, each a whole new ground).
+// Null for a few shapes, or any but plain shapes in the normal blend (a picture's blends would have nothing under them).
+function floorOf(packets,slot){
     if(FLOORS.has(packets))return FLOORS.get(packets);
     let out=null;
     if(packets.length>=FLOOR_BUSY&&packets.every(p=>p.type==='shape'&&p.geometry&&(p.blend??'normal')==='normal'&&!p.clips?.length)){
-        const box=[Infinity,Infinity,-Infinity,-Infinity];
+        const box=[Infinity,Infinity,-Infinity,-Infinity],boxes=[];
         for(const packet of packets){
-            const local=pathBounds(flattenGeometry(packet.geometry,1),(packet.material?.stroke!=null?(packet.material.stroke_width??1):0)+1);if(!local)continue;
-            const m=packet.matrix??[1,0,0,1,0,0];
-            for(const [x,y] of [[local[0],local[1]],[local[2],local[1]],[local[2],local[3]],[local[0],local[3]]]){const X=m[0]*x+m[2]*y+m[4],Y=m[1]*x+m[3]*y+m[5];if(X<box[0])box[0]=X;if(X>box[2])box[2]=X;if(Y<box[1])box[1]=Y;if(Y>box[3])box[3]=Y;}
+            const local=pathBounds(flattenGeometry(packet.geometry,1),(packet.material?.stroke!=null?(packet.material.stroke_width??1):0)+1);if(!local){boxes.push(null);continue;}
+            const m=packet.matrix??[1,0,0,1,0,0],own=[Infinity,Infinity,-Infinity,-Infinity];
+            for(const [x,y] of [[local[0],local[1]],[local[2],local[1]],[local[2],local[3]],[local[0],local[3]]]){const X=m[0]*x+m[2]*y+m[4],Y=m[1]*x+m[3]*y+m[5];if(X<own[0])own[0]=X;if(X>own[2])own[2]=X;if(Y<own[1])own[1]=Y;if(Y>own[3])own[3]=Y;}
+            boxes.push(own);box[0]=Math.min(box[0],own[0]);box[1]=Math.min(box[1],own[1]);box[2]=Math.max(box[2],own[2]);box[3]=Math.max(box[3],own[3]);
         }
-        if(box[2]>box[0]&&box[3]>box[1])out={key:`floor:${++floorSerial}`,box,packets};
+        if(box[2]>box[0]&&box[3]>box[1])out={key:`floor:${++floorSerial}`,box,packets,slot,boxes,painted:new Map()};
     }
     FLOORS.set(packets,out);return out;
+}
+// Whether any of a floor's shapes paints inside a tile, found once per tile: a pavement that runs round a block has
+// nothing in the middle, and an empty tile would hold as much memory as a full one. Unsure (a blur) counts as painted.
+function paintsTile({packets,boxes,painted},cell,[x,y,w,h]){
+    let found=painted.get(cell);if(found!==undefined)return found;
+    const r=x+w,b=y+h;
+    found=packets.some((packet,i)=>{
+        const own=boxes[i];if(!own||own[0]>r||own[2]<x||own[1]>b||own[3]<y)return false;
+        const {fill,stroke,stroke_width=1,blur,shadow}=packet.material??{};if(!packet.material||blur||shadow)return true;
+        const m=packet.matrix??[1,0,0,1,0,0],scale=Math.max(Math.hypot(m[0],m[1]),Math.hypot(m[2],m[3]));
+        // (a sharp corner's stroke reaches up to MITER_LIMIT half widths past its point)
+        const pad=1+(stroke!=null?stroke_width*scale*MITER_LIMIT/2:0);
+        const paths=flattenGeometry(packet.geometry,1).map(({points,closed})=>{const out=[];for(let k=0;k<points.length;k+=2)out.push(m[0]*points[k]+m[2]*points[k+1]+m[4],m[1]*points[k]+m[3]*points[k+1]+m[5]);return {points:out,closed};});
+        return pathsTouch(paths,[x-pad,y-pad,r+pad,b+pad],{filled:fill!==null,rule:packet.geometry.fill_rule});
+    });
+    painted.set(cell,found);return found;
 }
 /**
  * The tiles of a floor (a part's `floor`: its shapes, the box they cover, the plane of its top and that plane's scale `k`)
  * that the screen's world `bounds` {left, top, right, bottom} show, each grown by `margin` world units: [{key, bounds}],
- * a tile being the FLOOR_TILE square of the world's grid it stands in and a unit round it, cut to the floor's box.
+ * a tile being the FLOOR_TILE square of the world's grid it stands in and a unit round it, cut to the floor's box. A tile
+ * none of its shapes paints is left out.
  */
 export function floorTiles(floor,bounds,camera,margin=0,size=FLOOR_TILE){
     // the screen's box, taken back from the plane of the floor's top to the floor's own units: p = c + (q - c) / k
@@ -466,7 +486,9 @@ export function floorTiles(floor,bounds,camera,margin=0,size=FLOOR_TILE){
     for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
         // (a world unit past each side: neighbours overlap, so no hairline shows where two tiles' smoothed edges meet)
         const a=Math.max(x0,i*size-1),c=Math.max(y0,j*size-1),w=Math.min(x1,(i+1)*size+1)-a,h=Math.min(y1,(j+1)*size+1)-c;
-        if(w>0&&h>0)out.push({key:`${floor.key}:${size}:${i},${j}`,cell:`${size}:${i},${j}`,bounds:[a,c,w,h]});
+        if(!(w>0&&h>0))continue;
+        const cell=`${size}:${i},${j}`,bounds=[a,c,w,h];
+        if(paintsTile(floor,cell,bounds))out.push({key:`${floor.key}:${cell}`,cell,bounds});
     }
     return out;
 }
@@ -479,7 +501,7 @@ function keptTop(entity,layer,steps,place,values,materials,library,shines,laid){
     const last=byLayer.get(layer);if(last&&last.key===key&&last.steps===steps&&last.library===library)return last.packets;
     const scene=new artScene();scene.mark_shines=shines;scene.weather=laid;
     const packets=scene.draw(steps,{...place,values,materials}).finish();
-    byLayer.set(layer,{key,steps,library,packets});return packets;
+    byLayer.set(layer,{key,steps,library,packets,slot:last?.slot??{}});return packets;
 }
 /**
  * The matrix that draws a sloped layer's top (world to drawn): its height is z1 plus slope[0] per unit across its own
@@ -1206,6 +1228,9 @@ function covered(steps,materials,values={}){
 // A layer's art, painted once: its key names its steps (by identity) and its look values, its bounds hold every
 // shape with room for strokes, blurs and shadows, and `build` draws it at the origin. One record per steps and look.
 const STILL_AREA=800*800;   // the most a still picture covers, in square world units
+const PLAIN_AREA=256*256,PLAIN_STEPS=3,PLAIN_SHAPES=new Set(['rectangle','circle','ellipse','polygon']);
+// A wide drawing of a few plain shapes (a wall's top, a slab) costs less drawn than kept: one rectangle 700 units across is 21 MB as a picture at zoom 4.
+const plainArt=(steps,area)=>area>=PLAIN_AREA&&steps.length<=PLAIN_STEPS&&steps.every(st=>PLAIN_SHAPES.has(st?.shape)&&!st.material&&!st.shadow&&!st.blur&&st.fill?.type!=='pattern');
 const STILL=new WeakMap(),STEPS_ID=new WeakMap(),VALUES_KEY=new WeakMap();
 // Two 32-bit hashes of the drawing's text and its length: a name for its content, made once per steps list.
 function contentKey(steps){const t=JSON.stringify(steps);let a=2166136261,b=5381;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c;}return `${(a>>>0).toString(36)}${(b>>>0).toString(36)}.${t.length}`;}
@@ -1231,7 +1256,8 @@ function stillAt(steps,values,materials,laid=null){
         let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;for(const [x,y] of points){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);}
         const pad=reach(steps)+1;
         // a big flat layer (a roof, a lawn) draws cheaply as shapes, and as a picture would crowd small, busy art out of the cache
-        if((x1-x0+2*pad)*(y1-y0+2*pad)<=STILL_AREA)art={key:`still:${id}:${vk}`,bounds:[x0-pad,y0-pad,x1-x0+2*pad,y1-y0+2*pad],build:()=>{const scene=new artScene();scene.weather=laid;return scene.draw(steps,{values,materials}).finish();}};
+        const area=(x1-x0+2*pad)*(y1-y0+2*pad);
+        if(area<=STILL_AREA&&!plainArt(steps,area))art={key:`still:${id}:${vk}`,bounds:[x0-pad,y0-pad,x1-x0+2*pad,y1-y0+2*pad],build:()=>{const scene=new artScene();scene.weather=laid;return scene.draw(steps,{values,materials}).finish();}};
     }
     byValues.set(vk,art);return art;
 }

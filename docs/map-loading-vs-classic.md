@@ -258,3 +258,15 @@ per face, which had cost about 23 ms more); about 170 of the frame's 1,500 packe
 A map's `driveways` are worked out once, when the map's packets are built (`drivewayPlan`): the kerbs they open are cut,
 their ground is added as floor steps, and the placements in their way are never made. Nothing runs per step, and a map
 without driveways skips it. In the city the two at Moon City add eight floor steps to 683 and leave out six placements.
+
+## What filled the picture cache (2026-12-24)
+
+At 192 MiB the city's cache still reached its ceiling within a short walk in the rain. Three things filled it:
+
+- Rain wets the ground in 16 steps (`COVER_STEPS`). Each step drew every lot's ground anew under a new key and left the
+  old tiles behind until the ceiling pushed them out. The renderer now retires a floor's old tiles when its shapes change.
+- A lot whose pavement runs round a block kept a full-size empty tile for each square of its middle. They are left out.
+- A wall's top that is one plain rectangle was kept as a picture, up to 21 MB. It is drawn as a rectangle.
+
+Measured in the city at night in the rain, limit 192 MiB, software Canvas at 1280 x 800: standing for 25 seconds went from
+125 MiB to 31, and the most held on a 4,200 unit trip north from 187 MiB to 52.

@@ -85,6 +85,28 @@ export function pathBounds(paths, pad = 0) {
 }
 
 /**
+ * Whether flattened subpaths paint anything inside `box` [left, top, right, bottom]: an outline passes through it, or
+ * (with `filled`) its middle lies inside the fill, by `rule`. A fill closes its open subpaths, as drawing does.
+ */
+export function pathsTouch(paths, [l, t, r, b], { filled = true, rule = 'nonzero' } = {}) {
+    const mx = (l + r) / 2, my = (t + b) / 2; let winding = 0, crossings = 0;
+    for (const { points, closed } of paths) {
+        const n = points.length / 2, last = closed || filled ? n : n - 1;
+        for (let i = 0; i < last; i++) {
+            const j = (i + 1) % n, x0 = points[i * 2], y0 = points[i * 2 + 1], x1 = points[j * 2], y1 = points[j * 2 + 1];
+            // the part of the line inside the box, side by side (Liang and Barsky)
+            const dx = x1 - x0, dy = y1 - y0; let from = 0, to = 1;
+            for (const [p, q] of [[-dx, x0 - l], [dx, r - x0], [-dy, y0 - t], [dy, b - y0]]) {
+                if (p === 0) { if (q < 0) to = -1; } else if (p < 0) from = Math.max(from, q / p); else to = Math.min(to, q / p);
+            }
+            if (from <= to) return true;
+            if ((y0 > my) !== (y1 > my) && mx < x0 + (my - y0) / dy * dx) { crossings++; winding += y1 > y0 ? 1 : -1; }
+        }
+    }
+    return filled && (rule === 'evenodd' ? crossings % 2 === 1 : winding !== 0);
+}
+
+/**
  * Triangles that fill subpaths by winding: a fan from each subpath's first point. Drawn into a stencil
  * (counting front faces up and back faces down, or flipping a bit for even-odd) they mark exactly the
  * filled pixels, holes and self-crossings included. Returns a Float32Array of x, y pairs.

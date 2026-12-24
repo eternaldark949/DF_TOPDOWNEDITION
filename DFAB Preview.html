@@ -9450,6 +9450,11 @@ class pictureStore {
         this.builds++;if(!stamp)this.prepared++;
         return entry;
     }
+    // Drops every picture painted from a floor's shapes, a tile shared with other floors included (their keys joined by '|').
+    retire(key){
+        const own=key+':',shared='|'+own;
+        for(const entry of this.#entries.values())if(entry.id.startsWith(own)||entry.id.includes(shared))this.#remove(entry);
+    }
     release(prefix=''){
         for(const entry of this.#entries.values())if(entry.id.startsWith(prefix))this.#remove(entry);
     }
@@ -10708,7 +10713,7 @@ function hash2(x,y,seed=0){let h=Math.imul((x|0)^0x27d4eb2d,0x85ebca6b)^Math.imu
 
 };
 __defs["src/engine/basement/rendering/paths.mjs"] = function (__exports, __req) {
-Object.defineProperties(__exports, { "flattenGeometry": { get: () => flattenGeometry, enumerable: true }, "pathBounds": { get: () => pathBounds, enumerable: true }, "fillTriangles": { get: () => fillTriangles, enumerable: true }, "dashPaths": { get: () => dashPaths, enumerable: true }, "strokeTriangles": { get: () => strokeTriangles, enumerable: true }, "MITER_LIMIT": { get: () => MITER_LIMIT, enumerable: true } });
+Object.defineProperties(__exports, { "flattenGeometry": { get: () => flattenGeometry, enumerable: true }, "pathBounds": { get: () => pathBounds, enumerable: true }, "pathsTouch": { get: () => pathsTouch, enumerable: true }, "fillTriangles": { get: () => fillTriangles, enumerable: true }, "dashPaths": { get: () => dashPaths, enumerable: true }, "strokeTriangles": { get: () => strokeTriangles, enumerable: true }, "MITER_LIMIT": { get: () => MITER_LIMIT, enumerable: true } });
 // ===== LV0 BASEMENT =====
 // PATHS: packet geometry turned into points and triangles, for backends that draw triangles (WebGL).
 // `flattenGeometry` follows Canvas path rules (a line with no subpath starts one, an arc joins the
@@ -10793,6 +10798,28 @@ function pathBounds(paths, pad = 0) {
     let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
     for (const { points } of paths) for (let i = 0; i < points.length; i += 2) { const x = points[i], y = points[i + 1]; if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y; }
     return l <= r ? [l - pad, t - pad, r + pad, b + pad] : null;
+}
+
+/**
+ * Whether flattened subpaths paint anything inside `box` [left, top, right, bottom]: an outline passes through it, or
+ * (with `filled`) its middle lies inside the fill, by `rule`. A fill closes its open subpaths, as drawing does.
+ */
+function pathsTouch(paths, [l, t, r, b], { filled = true, rule = 'nonzero' } = {}) {
+    const mx = (l + r) / 2, my = (t + b) / 2; let winding = 0, crossings = 0;
+    for (const { points, closed } of paths) {
+        const n = points.length / 2, last = closed || filled ? n : n - 1;
+        for (let i = 0; i < last; i++) {
+            const j = (i + 1) % n, x0 = points[i * 2], y0 = points[i * 2 + 1], x1 = points[j * 2], y1 = points[j * 2 + 1];
+            // the part of the line inside the box, side by side (Liang and Barsky)
+            const dx = x1 - x0, dy = y1 - y0; let from = 0, to = 1;
+            for (const [p, q] of [[-dx, x0 - l], [dx, r - x0], [-dy, y0 - t], [dy, b - y0]]) {
+                if (p === 0) { if (q < 0) to = -1; } else if (p < 0) from = Math.max(from, q / p); else to = Math.min(to, q / p);
+            }
+            if (from <= to) return true;
+            if ((y0 > my) !== (y1 > my) && mx < x0 + (my - y0) / dy * dx) { crossings++; winding += y1 > y0 ? 1 : -1; }
+        }
+    }
+    return filled && (rule === 'evenodd' ? crossings % 2 === 1 : winding !== 0);
 }
 
 /**
@@ -10894,7 +10921,7 @@ const { artScene, DRAWING, SHOULDER_LIGHT, readValues, readEmits, readMesh, besi
 const { heightView } = __req("src/engine/basement/rendering/height.mjs");
 const { readWeatherCover, coverAmounts, coverKey, shownStages } = __req("src/engine/basement/rendering/covers.mjs");
 const { MATERIAL } = __req("src/engine/basement/rendering/art.mjs");
-const { flattenGeometry, pathBounds } = __req("src/engine/basement/rendering/paths.mjs");
+const { flattenGeometry, pathBounds, pathsTouch, MITER_LIMIT } = __req("src/engine/basement/rendering/paths.mjs");
 const { inverse } = __req("src/engine/basement/rendering/values.mjs");
 
 /** The collision bounds a drawing can be fitted to. */
@@ -11213,7 +11240,7 @@ function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=null,view=
             const own=profiler?profiler.measure('rendering.looks.artwork',art):art();
             const plane=view?view.plane(view.k(z1)):null;
             // with pictures, a big busy one (a block's ground, a roof) is stamped as tiles where the screen shows it, as the classic baked its ground
-            const floor=pictures&&plane&&!(shines&&glowing(steps,materials,values))?floorOf(own):null;
+            const floor=pictures&&plane&&!(shines&&glowing(steps,materials,values))?floorOf(own,TOPS.get(entity).get(layer).slot):null;
             if(floor)return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),faces:lit_faces,cover_solid:whole_solid,solid,packets:[],tops:on_top,floor:{...floor,matrix:plane,k:view.k(z1)}};
             const packets=plane?own.map(packet=>({...packet,matrix:compose(plane,packet.matrix)})):own;
             return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),faces:lit_faces,cover_solid:whole_solid,solid,packets,tops:on_top};
@@ -11323,26 +11350,46 @@ function bodyStamp(parts){
 const FLOOR_TILE=512,FLOOR_DENSITY=1;
 const FLOOR_BUSY=6;   // a floor of fewer shapes than this (a plain lot) is cheaper drawn than stamped
 const FLOORS=new WeakMap();let floorSerial=0;
-// A big top's kept shapes as a floor to stamp in tiles: a key for these shapes (a new one whenever they are drawn anew) and the box
-// they cover. Null for a few shapes, or any but plain shapes in the normal blend (a picture's blends would have nothing under them).
-function floorOf(packets){
+// A big top's kept shapes as a floor to stamp in tiles: a key for these shapes (a new one whenever they are drawn anew), the box
+// they cover and the `slot` they fill: one object per thing's layer, the same however often its shapes are drawn anew, so the
+// renderer can let go of the tiles of the shapes before (rain wets a city's ground in COVER_STEPS steps, each a whole new ground).
+// Null for a few shapes, or any but plain shapes in the normal blend (a picture's blends would have nothing under them).
+function floorOf(packets,slot){
     if(FLOORS.has(packets))return FLOORS.get(packets);
     let out=null;
     if(packets.length>=FLOOR_BUSY&&packets.every(p=>p.type==='shape'&&p.geometry&&(p.blend??'normal')==='normal'&&!p.clips?.length)){
-        const box=[Infinity,Infinity,-Infinity,-Infinity];
+        const box=[Infinity,Infinity,-Infinity,-Infinity],boxes=[];
         for(const packet of packets){
-            const local=pathBounds(flattenGeometry(packet.geometry,1),(packet.material?.stroke!=null?(packet.material.stroke_width??1):0)+1);if(!local)continue;
-            const m=packet.matrix??[1,0,0,1,0,0];
-            for(const [x,y] of [[local[0],local[1]],[local[2],local[1]],[local[2],local[3]],[local[0],local[3]]]){const X=m[0]*x+m[2]*y+m[4],Y=m[1]*x+m[3]*y+m[5];if(X<box[0])box[0]=X;if(X>box[2])box[2]=X;if(Y<box[1])box[1]=Y;if(Y>box[3])box[3]=Y;}
+            const local=pathBounds(flattenGeometry(packet.geometry,1),(packet.material?.stroke!=null?(packet.material.stroke_width??1):0)+1);if(!local){boxes.push(null);continue;}
+            const m=packet.matrix??[1,0,0,1,0,0],own=[Infinity,Infinity,-Infinity,-Infinity];
+            for(const [x,y] of [[local[0],local[1]],[local[2],local[1]],[local[2],local[3]],[local[0],local[3]]]){const X=m[0]*x+m[2]*y+m[4],Y=m[1]*x+m[3]*y+m[5];if(X<own[0])own[0]=X;if(X>own[2])own[2]=X;if(Y<own[1])own[1]=Y;if(Y>own[3])own[3]=Y;}
+            boxes.push(own);box[0]=Math.min(box[0],own[0]);box[1]=Math.min(box[1],own[1]);box[2]=Math.max(box[2],own[2]);box[3]=Math.max(box[3],own[3]);
         }
-        if(box[2]>box[0]&&box[3]>box[1])out={key:`floor:${++floorSerial}`,box,packets};
+        if(box[2]>box[0]&&box[3]>box[1])out={key:`floor:${++floorSerial}`,box,packets,slot,boxes,painted:new Map()};
     }
     FLOORS.set(packets,out);return out;
+}
+// Whether any of a floor's shapes paints inside a tile, found once per tile: a pavement that runs round a block has
+// nothing in the middle, and an empty tile would hold as much memory as a full one. Unsure (a blur) counts as painted.
+function paintsTile({packets,boxes,painted},cell,[x,y,w,h]){
+    let found=painted.get(cell);if(found!==undefined)return found;
+    const r=x+w,b=y+h;
+    found=packets.some((packet,i)=>{
+        const own=boxes[i];if(!own||own[0]>r||own[2]<x||own[1]>b||own[3]<y)return false;
+        const {fill,stroke,stroke_width=1,blur,shadow}=packet.material??{};if(!packet.material||blur||shadow)return true;
+        const m=packet.matrix??[1,0,0,1,0,0],scale=Math.max(Math.hypot(m[0],m[1]),Math.hypot(m[2],m[3]));
+        // (a sharp corner's stroke reaches up to MITER_LIMIT half widths past its point)
+        const pad=1+(stroke!=null?stroke_width*scale*MITER_LIMIT/2:0);
+        const paths=flattenGeometry(packet.geometry,1).map(({points,closed})=>{const out=[];for(let k=0;k<points.length;k+=2)out.push(m[0]*points[k]+m[2]*points[k+1]+m[4],m[1]*points[k]+m[3]*points[k+1]+m[5]);return {points:out,closed};});
+        return pathsTouch(paths,[x-pad,y-pad,r+pad,b+pad],{filled:fill!==null,rule:packet.geometry.fill_rule});
+    });
+    painted.set(cell,found);return found;
 }
 /**
  * The tiles of a floor (a part's `floor`: its shapes, the box they cover, the plane of its top and that plane's scale `k`)
  * that the screen's world `bounds` {left, top, right, bottom} show, each grown by `margin` world units: [{key, bounds}],
- * a tile being the FLOOR_TILE square of the world's grid it stands in and a unit round it, cut to the floor's box.
+ * a tile being the FLOOR_TILE square of the world's grid it stands in and a unit round it, cut to the floor's box. A tile
+ * none of its shapes paints is left out.
  */
 function floorTiles(floor,bounds,camera,margin=0,size=FLOOR_TILE){
     // the screen's box, taken back from the plane of the floor's top to the floor's own units: p = c + (q - c) / k
@@ -11352,7 +11399,9 @@ function floorTiles(floor,bounds,camera,margin=0,size=FLOOR_TILE){
     for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
         // (a world unit past each side: neighbours overlap, so no hairline shows where two tiles' smoothed edges meet)
         const a=Math.max(x0,i*size-1),c=Math.max(y0,j*size-1),w=Math.min(x1,(i+1)*size+1)-a,h=Math.min(y1,(j+1)*size+1)-c;
-        if(w>0&&h>0)out.push({key:`${floor.key}:${size}:${i},${j}`,cell:`${size}:${i},${j}`,bounds:[a,c,w,h]});
+        if(!(w>0&&h>0))continue;
+        const cell=`${size}:${i},${j}`,bounds=[a,c,w,h];
+        if(paintsTile(floor,cell,bounds))out.push({key:`${floor.key}:${cell}`,cell,bounds});
     }
     return out;
 }
@@ -11365,7 +11414,7 @@ function keptTop(entity,layer,steps,place,values,materials,library,shines,laid){
     const last=byLayer.get(layer);if(last&&last.key===key&&last.steps===steps&&last.library===library)return last.packets;
     const scene=new artScene();scene.mark_shines=shines;scene.weather=laid;
     const packets=scene.draw(steps,{...place,values,materials}).finish();
-    byLayer.set(layer,{key,steps,library,packets});return packets;
+    byLayer.set(layer,{key,steps,library,packets,slot:last?.slot??{}});return packets;
 }
 /**
  * The matrix that draws a sloped layer's top (world to drawn): its height is z1 plus slope[0] per unit across its own
@@ -12092,6 +12141,9 @@ function covered(steps,materials,values={}){
 // A layer's art, painted once: its key names its steps (by identity) and its look values, its bounds hold every
 // shape with room for strokes, blurs and shadows, and `build` draws it at the origin. One record per steps and look.
 const STILL_AREA=800*800;   // the most a still picture covers, in square world units
+const PLAIN_AREA=256*256,PLAIN_STEPS=3,PLAIN_SHAPES=new Set(['rectangle','circle','ellipse','polygon']);
+// A wide drawing of a few plain shapes (a wall's top, a slab) costs less drawn than kept: one rectangle 700 units across is 21 MB as a picture at zoom 4.
+const plainArt=(steps,area)=>area>=PLAIN_AREA&&steps.length<=PLAIN_STEPS&&steps.every(st=>PLAIN_SHAPES.has(st?.shape)&&!st.material&&!st.shadow&&!st.blur&&st.fill?.type!=='pattern');
 const STILL=new WeakMap(),STEPS_ID=new WeakMap(),VALUES_KEY=new WeakMap();
 // Two 32-bit hashes of the drawing's text and its length: a name for its content, made once per steps list.
 function contentKey(steps){const t=JSON.stringify(steps);let a=2166136261,b=5381;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c;}return `${(a>>>0).toString(36)}${(b>>>0).toString(36)}.${t.length}`;}
@@ -12117,7 +12169,8 @@ function stillAt(steps,values,materials,laid=null){
         let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;for(const [x,y] of points){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);}
         const pad=reach(steps)+1;
         // a big flat layer (a roof, a lawn) draws cheaply as shapes, and as a picture would crowd small, busy art out of the cache
-        if((x1-x0+2*pad)*(y1-y0+2*pad)<=STILL_AREA)art={key:`still:${id}:${vk}`,bounds:[x0-pad,y0-pad,x1-x0+2*pad,y1-y0+2*pad],build:()=>{const scene=new artScene();scene.weather=laid;return scene.draw(steps,{values,materials}).finish();}};
+        const area=(x1-x0+2*pad)*(y1-y0+2*pad);
+        if(area<=STILL_AREA&&!plainArt(steps,area))art={key:`still:${id}:${vk}`,bounds:[x0-pad,y0-pad,x1-x0+2*pad,y1-y0+2*pad],build:()=>{const scene=new artScene();scene.weather=laid;return scene.draw(steps,{values,materials}).finish();}};
     }
     byValues.set(vk,art);return art;
 }
@@ -13246,7 +13299,7 @@ const methods=['initialize','resize','render','registerResource','releaseResourc
 class renderSystem {
     #pictureLimit=null;
     #poses=new Map();#outfits=new WeakMap();#outfitSerial=0;
-    #createSurface=null;#sink=null;#only=null;#lean=null;#still=true;#floorBuilds=new WeakMap();#bodies=new Map();#bodySerial=0;#bodyBuilds=0;#textures=new Map();#texturesWanted=[];#textureChain=Promise.resolve();#world;#camera;#frame=new renderFrame();#renderers=new Map();#resources=new Map();#backend=null;#backendId=null;#surface=null;
+    #createSurface=null;#sink=null;#only=null;#lean=null;#still=true;#floorBuilds=new WeakMap();#floorKeys=new WeakMap();#bodies=new Map();#bodySerial=0;#bodyBuilds=0;#textures=new Map();#texturesWanted=[];#textureChain=Promise.resolve();#world;#camera;#frame=new renderFrame();#renderers=new Map();#resources=new Map();#backend=null;#backendId=null;#surface=null;
     #nightFade=null;
     #background='transparent';#effects=Object.freeze([]);#slots=new Map();#layerEffects=new Map();#collecting=false;#busy=false;#disposed=false;#generation=0;#last=null;#surfaceListeners=new Set();#frameListeners=new Set();#requirements=[];#visible=[];#over=[];#halos=new Map();#haloMemo=null;#lightsMemo=null;#clock={time:0,beat:null};#groupsOff=new Set();#shadows=null;#shadowCache=new WeakMap();
     constructor({physics_system,camera,create_surface=null}={}){if(create_surface!==null&&typeof create_surface!=='function')throw new TypeError('create_surface makes a surface for a renderer id');this.#createSurface=create_surface;if(!physics_system?.queryEntitiesInBounds||!camera?.getView)throw new TypeError('renderSystem requires native world and camera');this.#world=physics_system;this.#camera=camera;}
@@ -13525,6 +13578,9 @@ class renderSystem {
      */
     #stampFloor(floor,put,ring,screen,view,layer,depth,solid){
         if(ring){for(const packet of floor.packets)put({...packet,matrix:multiplyMatrix(floor.matrix,packet.matrix??[1,0,0,1,0,0]),layer,depth,solid});return;}
+        // Its shapes were drawn anew (a step of rain or snow): the tiles of the ones before will never be asked for again.
+        const before=this.#floorKeys.get(floor.slot);
+        if(before!==floor.key){if(before)this.#backend?.retirePictures?.(before);this.#floorKeys.set(floor.slot,floor.key);}
         let build=this.#floorBuilds.get(floor.packets);
         if(!build)this.#floorBuilds.set(floor.packets,build=()=>this.#picturePackets(floor.packets));
         // Double the ground tile width only when its interior still fits in 512 pixels.
@@ -14069,6 +14125,7 @@ class canvasRenderer {
         return count;
     }
     setPictureLimit(bytes=null){this.#pictures.setLimit(bytes);}
+    retirePictures(key){this.#pictures.retire(key);}
     getIdlePictureBytes(frames){return this.#pictures.idleBytes(frames);}
     get picture_statistics(){return this.#pictures.statistics;}
     get capabilities(){return capabilities;}
@@ -14615,6 +14672,8 @@ class pictureCache{
         }finally{context.setTransform(t);}
         return how;
     }
+    /** Lets go of every tile painted from the floor `key`, those it shares with other floors included. */
+    retire(key){this.#store.retire(key);}
     /** Lets go of every picture whose key starts with `prefix` (all of them without one). */
     release(prefix=''){this.#store.release(prefix);for(const key of this.#vectors)if(key.startsWith(prefix))this.#vectors.delete(key);}
     clear(){this.release();}
@@ -15500,6 +15559,7 @@ class webglRenderer {
     }
     /** Pictures held and the bytes they use; for tests and tuning. */
     setPictureLimit(bytes=null){this.#pictures.setLimit(bytes);}
+    retirePictures(key){this.#pictures.retire(key);}
     getIdlePictureBytes(frames){return this.#pictures.idleBytes(frames);}
     get picture_statistics(){return this.#pictures.statistics;}
     get statistics(){const {pictures,bytes}=this.picture_statistics;return Object.freeze({pictures,picture_bytes:bytes,texts:this.#texts.size,ramps:this.#ramps.size,resources:this.#resources.size});}

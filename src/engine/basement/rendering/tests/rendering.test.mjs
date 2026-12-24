@@ -1,6 +1,7 @@
 // ===== LV0 BASEMENT =====
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {pathsTouch} from '../paths.mjs';
 import {cameraSystem,renderSystem,renderFrame,canvasRenderer,pictureCache,orderLooks} from '../index.mjs';
 import {retainPath} from '../packets.mjs';
 import {physicsSystem} from '../../physics/index.mjs';
@@ -678,4 +679,20 @@ test('collectLooks keeps what drawLooks would draw, in a frame\'s order, its tex
  assert.deepEqual(orderLooks([...render.collectLooks(1,{only:[made[1]]}).packets,...render.collectLooks(1,{only:[made[2]]}).packets]).map(p=>p.layer),[-5,0],'shares put back in order');
  assert.equal(render.picturePackets(packets)[2].material.fill,'#222','resolved: the texture\'s base colour until it is painted');
  render.beginFrame();assert.throws(()=>render.collectLooks(),/between frames/);render.abortFrame();
+});
+
+test('retiring a floor frees its tiles, shared ones included, and no other floor\'s',()=>{
+ const cache=new pictureCache({create_surface:(w,h)=>Object.assign(tracked(),{width:w,height:h}),budget_ms:Infinity}),ctx=tracked().ctx;
+ for(const key of ['floor:1:512:0,0','floor:7:512:0,0|floor:1:512:0,0','floor:11:512:0,0','floor:2:512:0,0'])cache.draw(ctx,{key,bounds:[0,0,10,10]},()=>[rect()]);
+ assert.equal(cache.statistics.pictures,4);cache.retire('floor:1');
+ assert.equal(cache.statistics.pictures,2);assert.equal(cache.statistics.bytes,2*400);
+});
+
+test('outlines touch a box they cross or fill round, by the fill rule, and not one in their hole',()=>{
+ const box=(l,t,r,b)=>({points:[l,t,r,t,r,b,l,b],closed:true}),ring=[box(0,0,100,100),box(10,10,90,90)];
+ assert.equal(pathsTouch(ring,[40,40,60,60],{rule:'evenodd'}),false,'the hole');assert.equal(pathsTouch(ring,[40,40,60,60]),true,'nonzero fills it');
+ assert.equal(pathsTouch(ring,[5,40,15,60],{rule:'evenodd'}),true,'across the edge');assert.equal(pathsTouch(ring,[2,40,8,60],{rule:'evenodd'}),true,'inside the band');
+ assert.equal(pathsTouch(ring,[110,0,120,10]),false);assert.equal(pathsTouch([box(40,40,60,60)],[0,0,100,100]),true,'a shape within the box');
+ const open=[{points:[0,0,100,0,100,100],closed:false}];
+ assert.equal(pathsTouch(open,[45,40,55,60],{filled:false}),false,'a line is not closed');assert.equal(pathsTouch(open,[45,40,55,60]),true,'its fill is');
 });
