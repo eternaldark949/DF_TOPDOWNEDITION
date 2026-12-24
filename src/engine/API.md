@@ -372,7 +372,7 @@ Reference: [rendering README](basement/rendering/README.md).
 
 | Call | What it does |
 |---|---|
-| `camera.follow(entity, { offset, smoothing })` / `camera.stopFollowing()` | Tracks an entity |
+| `camera.follow(entity, { offset, smoothing })` / `camera.stopFollowing()` | Tracks an entity. An eased follow lands once within 0.01 world units, so a still view is exactly still. |
 | `camera.setView({ position, zoom, rotation })` / `camera.getView()` | Places the camera |
 | `camera.shake({ amplitude, duration, frequency })` / `camera.clearShake()` | Applies or clears a decaying view offset. Amplitude is in logical pixels, duration in real seconds, frequency in Hz |
 | `camera.setBounds(bounds)` | Keeps it inside the map |

@@ -285,3 +285,20 @@ Measured in the city at night in the rain, limit 192 MiB, software Canvas at 128
   weather, going back to the city now paints none of its ground again; in rain a new step of wetness still does.
 
 Measured with a 192 MiB limit.
+
+## The Moon City front (2026-12-24)
+
+ETERNAL's phone drew the club's front at 22 to 40 frames a second. The frame's cost was the game's own work, not its
+pixels: the resolution fell on its own and nothing got faster. The front drew 2,190 shapes a frame, a street 325 to 710.
+
+- **Bulbs one by one, twice.** A layer that glows is not kept as a picture, so every bulb and letter was a fill of its
+  own, and again to cut it out of the night. Plain fills of one paint are now joined into one path (`batchShapes`), and
+  the cutouts whatever their colour. 1,195 shapes are left. It costs no picture memory and stays sharp at any zoom.
+- **One pulsing window drew the whole building anew.** Parts were kept between frames only when nothing pulsed. They are
+  now kept at full strength and only the pulsing layer is dimmed.
+- **The camera never arrived.** It eased by billionths of a unit for seconds after she stopped, and each step undid what
+  was kept. It lands within 0.01 of a unit.
+- What holds still keeps its outlines (`retainPath`), so the backend keeps its paths.
+
+Drawing's own work a frame (pixels made tiny, 851 x 393, two cores, medians of four runs): standing 51 to 32 ms, walking 58
+to 46. Still separate: the walls' gradients (about 575 shapes), the valet posts among them (171).

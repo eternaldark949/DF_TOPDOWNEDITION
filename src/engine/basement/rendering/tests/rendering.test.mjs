@@ -709,3 +709,10 @@ test('a new place keeps what it and the place just left last drew, and lets olde
  const {render}=fixture();render.registerRenderer('first',canvasRenderer);await render.setRenderer('first',{surface:surface()});
  assert.throws(()=>render.setPicturePlace(''),/name/);render.beginFrame();assert.throws(()=>render.setPicturePlace('a'),/between frames/);render.abortFrame();render.setPicturePlace('a');render.dispose();
 });
+
+test('an easing camera arrives: soon after its target stops, the view holds exactly still',()=>{
+ const {world,camera}=fixture(),person=world.createEntity({kind:'character',position:[10,20]});
+ camera.follow(person,{smoothing:.12});person.moveTo(110,20);let frames=0;
+ while(camera.getView().position[0]!==110&&frames<600){camera.updateState(1/60);frames++;}
+ assert.ok(frames>20&&frames<80,`eased there in ${frames} steps`);const at=camera.getView().position;camera.updateState(1/60);assert.deepEqual(camera.getView().position,at);
+});

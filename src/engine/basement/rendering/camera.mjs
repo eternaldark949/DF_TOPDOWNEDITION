@@ -2,6 +2,7 @@
 import {finite,vector,viewport,inverse,point,freezeData} from './values.mjs';
 import {heightScale} from './height.mjs';
 
+const ARRIVED=.01;   // world units
 /** View state only. Following reads native poses; this class never moves a body. */
 export class cameraSystem {
     #current;#previous;#viewport;#follow=null;#offset=[0,0];#smoothing=0;#bounds=null;#height=null;
@@ -39,7 +40,9 @@ export class cameraSystem {
         finite(real_seconds,'camera real seconds',0);
         finite(seconds,'camera seconds',0);this.#previous=structuredClone(this.#current);
         if(this.#follow?.destroyed)this.#follow=null;
-        if(this.#follow){const p=this.#follow.position,k=this.#smoothing===0?1:1-Math.exp(-seconds/this.#smoothing);this.#current.position=this.#current.position.map((value,i)=>value+(p[i]+this.#offset[i]-value)*k);}
+        if(this.#follow){const p=this.#follow.position,k=this.#smoothing===0?1:1-Math.exp(-seconds/this.#smoothing);const goal=p.map((v,i)=>v+this.#offset[i]),at=this.#current.position;
+            // (an easing camera never quite arrives: within ARRIVED it is there, so what holds still can be kept as drawn)
+            this.#current.position=goal.every((v,i)=>Math.abs(v-at[i])<ARRIVED)?goal:at.map((value,i)=>value+(goal[i]-value)*k);}
         this.#velocity=this.#current.position.map((v,i)=>seconds?(v-this.#previous.position[i])/seconds:0);
         const shake=this.#shake;
         if(shake){

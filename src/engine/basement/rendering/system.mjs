@@ -263,6 +263,7 @@ export class renderSystem {
                         if(part.cover)this.#over.push({packet:part.cover,over:part.cover_low?'veil':'cover',height:part.peak,layer,depth:depth+part.depth,solid:part.cover_solid??null,...(part.faces?{faces:part.faces}:{})});   // (at its base, before its own: under its walls' windows and its glowing steps, over what stands lower)
                         for(const packet of part.sides){if(packet.shine){this.#over.push({packet,over:'shine',layer,depth:depth+part.depth+packet.depth,solid:packet.solid??null});continue;}put({...packet,layer,depth:depth+part.depth+packet.depth});}
                         for(const packet of part.packets){put({...packet,layer,depth:depth+part.top,solid:part.solid??null});if(packet.shine)this.#over.push({packet,over:'shine',layer,depth:depth+part.top,solid:part.solid??null});}
+                        for(const packet of part.shines??[])this.#over.push({packet,over:'shine',layer,depth:depth+part.top,solid:part.solid??null});   // (a kept drawing's, joined)
                         if(part.picture){const {key,bounds,matrix,build}=part.picture;
                             put({type:'picture',picture:{key,bounds,matrix,layered:true,build:()=>this.#picturePackets(build())},layer,depth:depth+part.top,solid:part.solid??null});}
                         if(part.floor)this.#stampFloor(part.floor,put,ring,screen,view,layer,depth+part.top,part.solid??null);
@@ -406,6 +407,7 @@ export class renderSystem {
         // Only flat, self-contained art: walls and masks over the night must still interleave with the rest of the world.
         if(!parts.length||parts.some(p=>p.cover||p.sides.length||p.tops?.length))return false;
         const packets=[],lights=[];
+        for(const part of parts)for(const packet of part.shines??[])lights.push({packet,top:part.top});
         for(const part of parts)for(const packet of part.packets){
             if(packet.type!=='shape'||packet.blend!=='normal')return false;
             packets.push(packet);
