@@ -327,7 +327,7 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
             const own=profiler?profiler.measure('rendering.looks.artwork',art):art();
             const plane=view?view.plane(view.k(z1)):null;
             // with pictures, a big busy one (a block's ground, a roof) is stamped as tiles where the screen shows it, as the classic baked its ground
-            const floor=pictures&&plane&&!(shines&&glowing(steps,materials,values))?floorOf(own,TOPS.get(entity).get(layer).slot):null;
+            const floor=pictures&&plane&&!(shines&&glowing(steps,materials,values))?floorOf(own,TOPS.get(entity).get(layer)):null;
             if(floor)return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),faces:lit_faces,cover_solid:whole_solid,solid,packets:[],tops:on_top,floor:{...floor,matrix:plane,k:view.k(z1)}};
             const packets=plane?own.map(packet=>({...packet,matrix:compose(plane,packet.matrix)})):own;
             return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),faces:lit_faces,cover_solid:whole_solid,solid,packets,tops:on_top};
@@ -436,12 +436,13 @@ export function bodyStamp(parts){
 /** The side of a floor tile, in world units, and the most pixels a world unit a tile is painted at: one, so a tile holds about a megabyte. */
 export const FLOOR_TILE=512,FLOOR_DENSITY=1;
 const FLOOR_BUSY=6;   // a floor of fewer shapes than this (a plain lot) is cheaper drawn than stamped
-const FLOORS=new WeakMap();let floorSerial=0;
-// A big top's kept shapes as a floor to stamp in tiles: a key for these shapes (a new one whenever they are drawn anew), the box
+const FLOORS=new WeakMap();
+// A big top's kept shapes as a floor to stamp in tiles: a key for these shapes, by all they are
+// drawn from (another when a step of rain is laid on them; the same on coming back to a map, whose tiles may still be kept), the box
 // they cover and the `slot` they fill: one object per thing's layer, the same however often its shapes are drawn anew, so the
 // renderer can let go of the tiles of the shapes before (rain wets a city's ground in COVER_STEPS steps, each a whole new ground).
 // Null for a few shapes, or any but plain shapes in the normal blend (a picture's blends would have nothing under them).
-function floorOf(packets,slot){
+function floorOf(packets,{key,steps,library,slot}){
     if(FLOORS.has(packets))return FLOORS.get(packets);
     let out=null;
     if(packets.length>=FLOOR_BUSY&&packets.every(p=>p.type==='shape'&&p.geometry&&(p.blend??'normal')==='normal'&&!p.clips?.length)){
@@ -452,9 +453,13 @@ function floorOf(packets,slot){
             for(const [x,y] of [[local[0],local[1]],[local[2],local[1]],[local[2],local[3]],[local[0],local[3]]]){const X=m[0]*x+m[2]*y+m[4],Y=m[1]*x+m[3]*y+m[5];if(X<own[0])own[0]=X;if(X>own[2])own[2]=X;if(Y<own[1])own[1]=Y;if(Y>own[3])own[3]=Y;}
             boxes.push(own);box[0]=Math.min(box[0],own[0]);box[1]=Math.min(box[1],own[1]);box[2]=Math.max(box[2],own[2]);box[3]=Math.max(box[3],own[3]);
         }
-        if(box[2]>box[0]&&box[3]>box[1])out={key:`floor:${++floorSerial}`,box,packets,slot,boxes,painted:new Map()};
+        if(box[2]>box[0]&&box[3]>box[1])out={key:`floor:${floorId(steps,`${library}|${key}`)}`,box,packets,slot,boxes,painted:new Map()};
     }
     FLOORS.set(packets,out);return out;
+}
+function floorId(steps,place){
+    let id=STEPS_ID.get(steps);if(id===undefined)STEPS_ID.set(steps,id=contentKey(steps));
+    return `${id}-${contentKey(place)}`;
 }
 // Whether any of a floor's shapes paints inside a tile, found once per tile: a pavement that runs round a block has
 // nothing in the middle, and an empty tile would hold as much memory as a full one. Unsure (a blur) counts as painted.

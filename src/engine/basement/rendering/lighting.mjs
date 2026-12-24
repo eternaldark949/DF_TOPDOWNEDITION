@@ -270,8 +270,7 @@ function stamps(key,l,shape){
     const [x,y]=l.position,a=l.rotation??0,c=Math.cos(a),s=Math.sin(a),matrix=[c,s,-s,c,x,y];
     const local={...l,position:[0,0],rotation:0,intensity:1,glow:1,polygon:l.polygon?l.polygon.map(([px,py])=>[(px-x)*c+(py-y)*s,-(px-x)*s+(py-y)*c]):null};
     const [rl,rt,rr,rb]=reach(local,shape),bounds=[rl,rt,rr-rl,rb-rt];
-    if(l.polygon&&!polygonIds.has(l.polygon))polygonIds.set(l.polygon,++polygonCount);
-    const id=digests({...local,polygon:null}),ring=l.polygon?`~${polygonIds.get(l.polygon)}`:'';   // (a shadow by its array: a new one when it changes)
+    const id=digests({...local,polygon:null}),ring=l.polygon?`~${polygonId(l.polygon)}`:'';
     const picture=(part,draw)=>({key:`${key}:stamp:${id[part].toString(36)}${ring}:${part}`,bounds,matrix,build(){const scene=new artScene();draw(scene,local,shape);return scene.finish();}});
     const k=Math.min(1,l.intensity??1),g=Math.min(1,l.glow??0);
     return [k>=.001?{picture:picture('dark',(scene,lt,sh)=>cut(scene,lt,sh,'normal')),blend:'destination-out',opacity:k}:null,
@@ -470,7 +469,7 @@ function packetBox(p){
         if(local){const m=p.matrix??IDENTITY,xs=[],ys=[];for(const [x,y] of [[local[0],local[1]],[local[2],local[1]],[local[2],local[3]],[local[0],local[3]]]){xs.push(m[0]*x+m[2]*y+m[4]);ys.push(m[1]*x+m[3]*y+m[5]);}box=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];}}
     BOXES.set(p,box);return box;
 }
-const polygonIds=new WeakMap();let polygonCount=0;
+const polygonIds=new WeakMap();
 const bits=new Float64Array(1),words=new Uint32Array(bits.buffer);
 /** FNV-1a over plain values (numbers, strings, arrays of them, null, booleans) as they are, without text: `hash = 0x811c9dc5`, then `add` each. */
 let hash=0;
@@ -481,11 +480,16 @@ function add(v){
     else if(Array.isArray(v)){mix(0x5b);for(let i=0;i<v.length;i++)add(v[i]);mix(0x5d);}
     else mix(v===null?0x6e:v===undefined?0x75:v===true?0x74:v===false?0x66:0x6f);
 }
-/** A still light's two digests, once a frame: what its cut draws (its polygon by identity) and what its colour draws. */
+/** A shadow outline's name, by its points and worked out once per array: the same shadow cast again, or on coming back to a map, finds the pictures painted with it. */
+function polygonId(polygon){
+    let id=polygonIds.get(polygon);
+    if(id===undefined){const before=hash;hash=0x811c9dc5;for(const [x,y] of polygon){add(x);add(y);}id=(hash>>>0).toString(36)+'.'+polygon.length;hash=before;polygonIds.set(polygon,id);}
+    return id;
+}
+/** A still light's two digests, once a frame: what its cut draws (its polygon by polygonId) and what its colour draws. */
 function digests(l){
-    if(l.polygon&&!polygonIds.has(l.polygon))polygonIds.set(l.polygon,++polygonCount);
     hash=0x811c9dc5;add(l.shape);add(l.position);add(l.radius);add(l.size);add(l.round);add(l.rotation);add(l.length);add(l.width);add(l.near_width);const base=hash;
-    add(l.inner_radius);add(l.polygon?polygonIds.get(l.polygon):0);add(l.intensity);add(l.cut);const dark=hash>>>0;
+    add(l.inner_radius);add(l.polygon?polygonId(l.polygon):0);add(l.intensity);add(l.cut);const dark=hash>>>0;
     hash=base;add(l.color);add(l.glow);add(l.glow_stops);
     return {dark,glow:hash>>>0};
 }

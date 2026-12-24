@@ -17,7 +17,7 @@ export const pendingPaints=new WeakMap();
 // When both are busy, leave three quarters for artwork and one quarter for composited layers.
 // Either can borrow idle space. Never displace visible art to prepare an off-screen tile.
 export class pictureStore {
-    #entries=new Map();#bytes=0;#layerBytes=0;#frame=0;#free;#pending=0;#temporary=new Set();
+    #entries=new Map();#bytes=0;#layerBytes=0;#frame=0;#free;#pending=0;#temporary=new Set();#place=null;
     #initialLimit;
     constructor(limit,free){
         this.#initialLimit=this.limit=limit;this.#free=free;
@@ -70,7 +70,7 @@ export class pictureStore {
         if(entry&&stamp){
             if(entry.frame<0)this.#pending-=entry.bytes;
             this.#entries.delete(entry.id);this.#entries.set(entry.id,entry);
-            entry.frame=this.#frame;this.hits++;
+            entry.frame=this.#frame;entry.place=this.#place;this.hits++;
         }
         return entry;
     }
@@ -128,13 +128,20 @@ export class pictureStore {
     keep(id,image,bytes,layer,stamp,packets,temporary=false){
         // Device-pixel effects would change size when a sharper picture is scaled down.
         const scalable=!packets.some(p=>p.material_id||p.material?.shadow||p.material?.blur);
-        const entry={id,image,bytes,layer,scalable,waiting:pendingPaints.get(packets),frame:stamp?this.#frame:-1,wanted:this.#frame};
+        const entry={id,image,bytes,layer,scalable,waiting:pendingPaints.get(packets),frame:stamp?this.#frame:-1,wanted:this.#frame,place:this.#place};
         if(temporary)this.#temporary.add(entry);
         if(!stamp)this.#pending+=bytes;
         this.#entries.set(id,entry);this.#bytes+=bytes;
         if(layer)this.#layerBytes+=bytes;
         this.builds++;if(!stamp)this.prepared++;
         return entry;
+    }
+    // Names the place being drawn from now on. What was last drawn there or in the place just left stays (going back
+    // through a door paints nothing again); what only older places drew goes, instead of filling the store to its limit.
+    setPlace(place){
+        if(place===this.#place)return;
+        const left=this.#place;this.#place=place;
+        for(const entry of this.#entries.values())if(entry.place!==place&&entry.place!==left)this.#remove(entry);
     }
     // Drops every picture painted from a floor's shapes, a tile shared with other floors included (their keys joined by '|').
     retire(key){

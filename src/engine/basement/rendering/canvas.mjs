@@ -121,6 +121,7 @@ export class canvasRenderer {
         return count;
     }
     setPictureLimit(bytes=null){this.#pictures.setLimit(bytes);}
+    setPicturePlace(place){this.#pictures.setPlace(place);}
     retirePictures(key){this.#pictures.retire(key);}
     getIdlePictureBytes(frames){return this.#pictures.idleBytes(frames);}
     get picture_statistics(){return this.#pictures.statistics;}
@@ -668,6 +669,8 @@ export class pictureCache{
         }finally{context.setTransform(t);}
         return how;
     }
+    /** Names the place drawn from now on: pictures last drawn neither there nor in the place just left are let go. */
+    setPlace(place){this.#store.setPlace(place);}
     /** Lets go of every tile painted from the floor `key`, those it shares with other floors included. */
     retire(key){this.#store.retire(key);}
     /** Lets go of every picture whose key starts with `prefix` (all of them without one). */

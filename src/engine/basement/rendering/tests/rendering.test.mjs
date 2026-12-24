@@ -696,3 +696,16 @@ test('outlines touch a box they cross or fill round, by the fill rule, and not o
  const open=[{points:[0,0,100,0,100,100],closed:false}];
  assert.equal(pathsTouch(open,[45,40,55,60],{filled:false}),false,'a line is not closed');assert.equal(pathsTouch(open,[45,40,55,60]),true,'its fill is');
 });
+
+test('a new place keeps what it and the place just left last drew, and lets older places\' pictures go',async()=>{
+ const cache=new pictureCache({create_surface:(w,h)=>Object.assign(tracked(),{width:w,height:h}),budget_ms:Infinity}),ctx=tracked().ctx;
+ const draw=key=>{const before=cache.statistics.builds;cache.draw(ctx,{key,bounds:[0,0,10,10]},()=>[rect()]);return cache.statistics.builds>before;};
+ cache.setPlace('flat');draw('bed');draw('her');
+ cache.setPlace('hall');assert.equal(cache.statistics.pictures,2,'the flat is only just left');draw('lamp');draw('her');
+ cache.setPlace('flat');assert.equal(draw('bed'),false,'back through the door: nothing painted again');draw('her');
+ cache.setPlace('hall');cache.setPlace('hall');draw('lamp');draw('her');
+ cache.setPlace('street');assert.equal(draw('her'),false,'what every place draws stays');assert.equal(draw('lamp'),false);
+ assert.equal(draw('bed'),true,'the flat, two places back, went');
+ const {render}=fixture();render.registerRenderer('first',canvasRenderer);await render.setRenderer('first',{surface:surface()});
+ assert.throws(()=>render.setPicturePlace(''),/name/);render.beginFrame();assert.throws(()=>render.setPicturePlace('a'),/between frames/);render.abortFrame();render.setPicturePlace('a');render.dispose();
+});

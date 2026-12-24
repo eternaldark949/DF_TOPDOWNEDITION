@@ -9331,7 +9331,7 @@ const pendingPaints=new WeakMap();
 // When both are busy, leave three quarters for artwork and one quarter for composited layers.
 // Either can borrow idle space. Never displace visible art to prepare an off-screen tile.
 class pictureStore {
-    #entries=new Map();#bytes=0;#layerBytes=0;#frame=0;#free;#pending=0;#temporary=new Set();
+    #entries=new Map();#bytes=0;#layerBytes=0;#frame=0;#free;#pending=0;#temporary=new Set();#place=null;
     #initialLimit;
     constructor(limit,free){
         this.#initialLimit=this.limit=limit;this.#free=free;
@@ -9384,7 +9384,7 @@ class pictureStore {
         if(entry&&stamp){
             if(entry.frame<0)this.#pending-=entry.bytes;
             this.#entries.delete(entry.id);this.#entries.set(entry.id,entry);
-            entry.frame=this.#frame;this.hits++;
+            entry.frame=this.#frame;entry.place=this.#place;this.hits++;
         }
         return entry;
     }
@@ -9442,13 +9442,20 @@ class pictureStore {
     keep(id,image,bytes,layer,stamp,packets,temporary=false){
         // Device-pixel effects would change size when a sharper picture is scaled down.
         const scalable=!packets.some(p=>p.material_id||p.material?.shadow||p.material?.blur);
-        const entry={id,image,bytes,layer,scalable,waiting:pendingPaints.get(packets),frame:stamp?this.#frame:-1,wanted:this.#frame};
+        const entry={id,image,bytes,layer,scalable,waiting:pendingPaints.get(packets),frame:stamp?this.#frame:-1,wanted:this.#frame,place:this.#place};
         if(temporary)this.#temporary.add(entry);
         if(!stamp)this.#pending+=bytes;
         this.#entries.set(id,entry);this.#bytes+=bytes;
         if(layer)this.#layerBytes+=bytes;
         this.builds++;if(!stamp)this.prepared++;
         return entry;
+    }
+    // Names the place being drawn from now on. What was last drawn there or in the place just left stays (going back
+    // through a door paints nothing again); what only older places drew goes, instead of filling the store to its limit.
+    setPlace(place){
+        if(place===this.#place)return;
+        const left=this.#place;this.#place=place;
+        for(const entry of this.#entries.values())if(entry.place!==place&&entry.place!==left)this.#remove(entry);
     }
     // Drops every picture painted from a floor's shapes, a tile shared with other floors included (their keys joined by '|').
     retire(key){
@@ -11240,7 +11247,7 @@ function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=null,view=
             const own=profiler?profiler.measure('rendering.looks.artwork',art):art();
             const plane=view?view.plane(view.k(z1)):null;
             // with pictures, a big busy one (a block's ground, a roof) is stamped as tiles where the screen shows it, as the classic baked its ground
-            const floor=pictures&&plane&&!(shines&&glowing(steps,materials,values))?floorOf(own,TOPS.get(entity).get(layer).slot):null;
+            const floor=pictures&&plane&&!(shines&&glowing(steps,materials,values))?floorOf(own,TOPS.get(entity).get(layer)):null;
             if(floor)return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),faces:lit_faces,cover_solid:whole_solid,solid,packets:[],tops:on_top,floor:{...floor,matrix:plane,k:view.k(z1)}};
             const packets=plane?own.map(packet=>({...packet,matrix:compose(plane,packet.matrix)})):own;
             return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),faces:lit_faces,cover_solid:whole_solid,solid,packets,tops:on_top};
@@ -11349,12 +11356,13 @@ function bodyStamp(parts){
 /** The side of a floor tile, in world units, and the most pixels a world unit a tile is painted at: one, so a tile holds about a megabyte. */
 const FLOOR_TILE=512,FLOOR_DENSITY=1;
 const FLOOR_BUSY=6;   // a floor of fewer shapes than this (a plain lot) is cheaper drawn than stamped
-const FLOORS=new WeakMap();let floorSerial=0;
-// A big top's kept shapes as a floor to stamp in tiles: a key for these shapes (a new one whenever they are drawn anew), the box
+const FLOORS=new WeakMap();
+// A big top's kept shapes as a floor to stamp in tiles: a key for these shapes, by all they are
+// drawn from (another when a step of rain is laid on them; the same on coming back to a map, whose tiles may still be kept), the box
 // they cover and the `slot` they fill: one object per thing's layer, the same however often its shapes are drawn anew, so the
 // renderer can let go of the tiles of the shapes before (rain wets a city's ground in COVER_STEPS steps, each a whole new ground).
 // Null for a few shapes, or any but plain shapes in the normal blend (a picture's blends would have nothing under them).
-function floorOf(packets,slot){
+function floorOf(packets,{key,steps,library,slot}){
     if(FLOORS.has(packets))return FLOORS.get(packets);
     let out=null;
     if(packets.length>=FLOOR_BUSY&&packets.every(p=>p.type==='shape'&&p.geometry&&(p.blend??'normal')==='normal'&&!p.clips?.length)){
@@ -11365,9 +11373,13 @@ function floorOf(packets,slot){
             for(const [x,y] of [[local[0],local[1]],[local[2],local[1]],[local[2],local[3]],[local[0],local[3]]]){const X=m[0]*x+m[2]*y+m[4],Y=m[1]*x+m[3]*y+m[5];if(X<own[0])own[0]=X;if(X>own[2])own[2]=X;if(Y<own[1])own[1]=Y;if(Y>own[3])own[3]=Y;}
             boxes.push(own);box[0]=Math.min(box[0],own[0]);box[1]=Math.min(box[1],own[1]);box[2]=Math.max(box[2],own[2]);box[3]=Math.max(box[3],own[3]);
         }
-        if(box[2]>box[0]&&box[3]>box[1])out={key:`floor:${++floorSerial}`,box,packets,slot,boxes,painted:new Map()};
+        if(box[2]>box[0]&&box[3]>box[1])out={key:`floor:${floorId(steps,`${library}|${key}`)}`,box,packets,slot,boxes,painted:new Map()};
     }
     FLOORS.set(packets,out);return out;
+}
+function floorId(steps,place){
+    let id=STEPS_ID.get(steps);if(id===undefined)STEPS_ID.set(steps,id=contentKey(steps));
+    return `${id}-${contentKey(place)}`;
 }
 // Whether any of a floor's shapes paints inside a tile, found once per tile: a pavement that runs round a block has
 // nothing in the middle, and an empty tile would hold as much memory as a full one. Unsure (a blur) counts as painted.
@@ -12572,8 +12584,7 @@ function stamps(key,l,shape){
     const [x,y]=l.position,a=l.rotation??0,c=Math.cos(a),s=Math.sin(a),matrix=[c,s,-s,c,x,y];
     const local={...l,position:[0,0],rotation:0,intensity:1,glow:1,polygon:l.polygon?l.polygon.map(([px,py])=>[(px-x)*c+(py-y)*s,-(px-x)*s+(py-y)*c]):null};
     const [rl,rt,rr,rb]=reach(local,shape),bounds=[rl,rt,rr-rl,rb-rt];
-    if(l.polygon&&!polygonIds.has(l.polygon))polygonIds.set(l.polygon,++polygonCount);
-    const id=digests({...local,polygon:null}),ring=l.polygon?`~${polygonIds.get(l.polygon)}`:'';   // (a shadow by its array: a new one when it changes)
+    const id=digests({...local,polygon:null}),ring=l.polygon?`~${polygonId(l.polygon)}`:'';
     const picture=(part,draw)=>({key:`${key}:stamp:${id[part].toString(36)}${ring}:${part}`,bounds,matrix,build(){const scene=new artScene();draw(scene,local,shape);return scene.finish();}});
     const k=Math.min(1,l.intensity??1),g=Math.min(1,l.glow??0);
     return [k>=.001?{picture:picture('dark',(scene,lt,sh)=>cut(scene,lt,sh,'normal')),blend:'destination-out',opacity:k}:null,
@@ -12772,7 +12783,7 @@ function packetBox(p){
         if(local){const m=p.matrix??IDENTITY,xs=[],ys=[];for(const [x,y] of [[local[0],local[1]],[local[2],local[1]],[local[2],local[3]],[local[0],local[3]]]){xs.push(m[0]*x+m[2]*y+m[4]);ys.push(m[1]*x+m[3]*y+m[5]);}box=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];}}
     BOXES.set(p,box);return box;
 }
-const polygonIds=new WeakMap();let polygonCount=0;
+const polygonIds=new WeakMap();
 const bits=new Float64Array(1),words=new Uint32Array(bits.buffer);
 /** FNV-1a over plain values (numbers, strings, arrays of them, null, booleans) as they are, without text: `hash = 0x811c9dc5`, then `add` each. */
 let hash=0;
@@ -12783,11 +12794,16 @@ function add(v){
     else if(Array.isArray(v)){mix(0x5b);for(let i=0;i<v.length;i++)add(v[i]);mix(0x5d);}
     else mix(v===null?0x6e:v===undefined?0x75:v===true?0x74:v===false?0x66:0x6f);
 }
-/** A still light's two digests, once a frame: what its cut draws (its polygon by identity) and what its colour draws. */
+/** A shadow outline's name, by its points and worked out once per array: the same shadow cast again, or on coming back to a map, finds the pictures painted with it. */
+function polygonId(polygon){
+    let id=polygonIds.get(polygon);
+    if(id===undefined){const before=hash;hash=0x811c9dc5;for(const [x,y] of polygon){add(x);add(y);}id=(hash>>>0).toString(36)+'.'+polygon.length;hash=before;polygonIds.set(polygon,id);}
+    return id;
+}
+/** A still light's two digests, once a frame: what its cut draws (its polygon by polygonId) and what its colour draws. */
 function digests(l){
-    if(l.polygon&&!polygonIds.has(l.polygon))polygonIds.set(l.polygon,++polygonCount);
     hash=0x811c9dc5;add(l.shape);add(l.position);add(l.radius);add(l.size);add(l.round);add(l.rotation);add(l.length);add(l.width);add(l.near_width);const base=hash;
-    add(l.inner_radius);add(l.polygon?polygonIds.get(l.polygon):0);add(l.intensity);add(l.cut);const dark=hash>>>0;
+    add(l.inner_radius);add(l.polygon?polygonId(l.polygon):0);add(l.intensity);add(l.cut);const dark=hash>>>0;
     hash=base;add(l.color);add(l.glow);add(l.glow_stops);
     return {dark,glow:hash>>>0};
 }
@@ -13297,7 +13313,7 @@ const methods=['initialize','resize','render','registerResource','releaseResourc
  * host which surface is live.
  */
 class renderSystem {
-    #pictureLimit=null;
+    #pictureLimit=null;#picturePlace=null;
     #poses=new Map();#outfits=new WeakMap();#outfitSerial=0;
     #createSurface=null;#sink=null;#only=null;#lean=null;#still=true;#floorBuilds=new WeakMap();#floorKeys=new WeakMap();#bodies=new Map();#bodySerial=0;#bodyBuilds=0;#textures=new Map();#texturesWanted=[];#textureChain=Promise.resolve();#world;#camera;#frame=new renderFrame();#renderers=new Map();#resources=new Map();#backend=null;#backendId=null;#surface=null;
     #nightFade=null;
@@ -13328,6 +13344,7 @@ class renderSystem {
             for(const [id,resource]of this.#resources)await next.registerResource(id,resource);
             if(this.#disposed||generation!==this.#generation)throw new Error('Renderer preparation was cancelled');
             if(this.#pictureLimit!==null)next.setPictureLimit?.(this.#pictureLimit);
+            next.setPicturePlace?.(this.#picturePlace);
             const old=this.#backend;this.#backend=next;this.#backendId=renderer_id;this.#surface=surface;installed=true;
             for(const entry of this.#textures.values())if(entry.state==='painted')entry.state='ready';
             const errors=[];
@@ -13774,7 +13791,10 @@ class renderSystem {
         let k=kept[i];
         if(!k||k.x!==ox||k.y!==oy||k.r!==r||k.h!==h||k.kind!==l.shadows||k.rev!==rev){
             const cast=this.#world.getVisibilityPolygon({origin:l.origin,radius:r,resolution:this.#shadows.resolution,...(h>0?{at_height:h}:{}),...(l.shadows==='static'?{include_moving:false}:{})});
-            k=kept[i]={x:ox,y:oy,r,h,kind:l.shadows,rev,points:cast.points,dx:NaN,dy:NaN,polygon:null};
+            // Something stirred within its reach (a door on its hinge) but most often threw no other shadow: then the outline
+            // before is kept, the same array, so what was painted with it still stands.
+            if(k&&k.x===ox&&k.y===oy&&k.points.length===cast.points.length&&k.points.every(([x,y],n)=>x===cast.points[n][0]&&y===cast.points[n][1])){k.r=r;k.h=h;k.kind=l.shadows;k.rev=rev;}
+            else k=kept[i]={x:ox,y:oy,r,h,kind:l.shadows,rev,points:cast.points,dx:NaN,dy:NaN,polygon:null};
         }
         if(k.points.length<3)return;
         if(k.dx!==dx||k.dy!==dy){k.dx=dx;k.dy=dy;k.polygon=dx||dy?k.points.map(([x,y])=>[x+dx,y+dy]):k.points;}   // (a new array only when the lean moves it)
@@ -13991,6 +14011,17 @@ class renderSystem {
         this.#backend?.setPictureLimit?.(bytes);
         this.#pictureLimit=bytes;
     }
+    /**
+     * Names the place drawn from now on (a map's id), between frames. Kept pictures last drawn there or in the place just
+     * left stay, so going back paints nothing again; those only older places drew are let go. A map level calls it on entering.
+     */
+    setPicturePlace(place){
+        this.#live();
+        if(this.#collecting)throw new Error('Set the picture place between frames');
+        if(typeof place!=='string'||!place)throw new TypeError('A picture place is a name');
+        this.#backend?.setPicturePlace?.(place);
+        this.#picturePlace=place;
+    }
     /** Sample retained pictures unused for this many draws only when requested. */
     getIdlePictureBytes(frames=60){this.#live();return this.#backend?.getIdlePictureBytes?.(frames)??null;}
     /** Last rendered frame's picture traffic and resident storage, when the backend reports it. */
@@ -14125,6 +14156,7 @@ class canvasRenderer {
         return count;
     }
     setPictureLimit(bytes=null){this.#pictures.setLimit(bytes);}
+    setPicturePlace(place){this.#pictures.setPlace(place);}
     retirePictures(key){this.#pictures.retire(key);}
     getIdlePictureBytes(frames){return this.#pictures.idleBytes(frames);}
     get picture_statistics(){return this.#pictures.statistics;}
@@ -14672,6 +14704,8 @@ class pictureCache{
         }finally{context.setTransform(t);}
         return how;
     }
+    /** Names the place drawn from now on: pictures last drawn neither there nor in the place just left are let go. */
+    setPlace(place){this.#store.setPlace(place);}
     /** Lets go of every tile painted from the floor `key`, those it shares with other floors included. */
     retire(key){this.#store.retire(key);}
     /** Lets go of every picture whose key starts with `prefix` (all of them without one). */
@@ -15559,6 +15593,7 @@ class webglRenderer {
     }
     /** Pictures held and the bytes they use; for tests and tuning. */
     setPictureLimit(bytes=null){this.#pictures.setLimit(bytes);}
+    setPicturePlace(place){this.#pictures.setPlace(place);}
     retirePictures(key){this.#pictures.retire(key);}
     getIdlePictureBytes(frames){return this.#pictures.idleBytes(frames);}
     get picture_statistics(){return this.#pictures.statistics;}
@@ -27602,6 +27637,8 @@ class mapLevel extends gameLevel {
             else if (gate) this.map.setFocus([gate.x + (gate.w ?? gate.width ?? 0) / 2, gate.y + (gate.h ?? gate.height ?? 0) / 2], { budget_ms: Infinity });
             this.placeTravellers(context, travellers, at ?? this.arrivalPose(context, from, travellers[0]));
         }
+        // The renderer keeps this map's pictures and those of the map just left, and lets older maps' go.
+        context.basement.render?.setPicturePlace?.(this.level_id);
         // The light grid, when the map's switches turn it on: its regions bake behind the level change too.
         // The camera's height view, when the map gives one: how high the eye stands and how far walls lean from it.
         this.height_view = prepared.definition.height_view ?? null;
