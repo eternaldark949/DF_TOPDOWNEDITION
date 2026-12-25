@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import { profilerRows, deviceRow, deviceSpeed } from './preview/profiler.mjs';
 import { shotSteps } from './preview/shot-effects.mjs';
-import { impactHaptics } from './preview/haptics.mjs';
+import { impactHaptics, vibration } from './preview/haptics.mjs';
 
 test('impact haptics use the phone without a rumble-capable controller and cancel on the previous output', () => {
     const calls = [], gamepad = { pad: {}, rumble: (ms, strength) => calls.push(['controller', ms, strength]) };
@@ -40,6 +40,12 @@ const stepDown = async (page, screen) => {
 };
 // The inventory pill that holds an item, by the id its parts carry (run in the page: shelf, then place on the shelf).
 const pillOf = id => { for (const [i, shelf] of preview.ui.getValue('inventory.sections').entries()) { const j = shelf.items.findIndex(item => item.id === id); if (j >= 0) return `inventory_sections.${i}.inventory_items.${j}`; } return null; };
+
+test('asked by strength, a phone gives a weaker pulse as a shorter one, and the Vibration setting stops them all', () => {
+    const calls = [], buzz = impactHaptics({ pad: null }, { vibrate: ms => calls.push(ms) }, { by_strength: true });
+    buzz(30, 1); buzz(30, .2); assert.ok(calls[0] === 30 && calls[1] < 20 && calls[1] >= 8);
+    vibration.on = false; try { buzz(30, 1); assert.equal(calls.length, 2); buzz(0, 0); assert.equal(calls.at(-1), 0, 'one running still stops'); } finally { vibration.on = true; }
+});
 
 test('the compact preview unpacks its data and opens the city offline', { skip: !chromium && 'Playwright is not installed', timeout: 90000 }, async () => {
     const dir = mkdtempSync(join(tmpdir(), 'preview-')), out = join(dir, 'compact.html');

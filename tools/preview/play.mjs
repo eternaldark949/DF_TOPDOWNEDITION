@@ -28,7 +28,7 @@ import { gunfire as makeGunfire } from '../../src/game/mechanics/gunfire.mjs';
 import { stealth as makeStealth } from '../../src/game/mechanics/stealth.mjs';
 import { noise as makeNoise } from '../../src/game/mechanics/noise.mjs';
 import { impactFeedback } from '../../src/game/mechanics/impact-feedback.mjs';
-import { impactHaptics } from './haptics.mjs';
+import { impactHaptics, vibration, tap } from './haptics.mjs';
 import { hazardField } from '../../src/game/mechanics/hazards.mjs';
 import { lostProperty, checkLostProperty } from './lost-property.mjs';
 import { webStorage, memoryStorage } from '../../src/engine/basement/saves/index.mjs';
@@ -79,6 +79,7 @@ import { bubbleOverlay } from './bubble-overlay.mjs';
 import { mountEmoteWheel } from './emote-wheel.mjs';
 import { gear as herGear } from '../../src/game/mechanics/gear.mjs';
 import { furnishing } from '../../src/game/mechanics/furnishing.mjs';
+import { furnitureFeel } from '../../src/game/mechanics/furniture-feel.mjs';
 import { crafting } from '../../src/game/mechanics/crafting.mjs';
 import { dyer as clothingDyer, readDyer } from '../../src/game/mechanics/dyer.mjs';
 
@@ -293,7 +294,9 @@ export async function bootPreview({ libraries, hud }) {
     const bubblesKey = 'dfab.preview.bubbles', bubbleLooks = readSpeechLooks(registry.getResource('speech:looks'), 'speech:looks');
     let bubbles = bubbleLooks.default;
     try { const kept = storage.read(bubblesKey); if (kept === 'off' || bubbleLooks.looks.some(l => l.id === kept)) bubbles = kept; } catch { /* storage unavailable */ }
-    ui.setValue('options', { bubbles, stealth_grey: grey, camera_edges: edges, sound: true, music_volume: LOUD.music, sfx_volume: LOUD.sfx, footsteps: true, crowds: 'low', time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 'auto', picture_cache: pictureCache, dev_bar: true, film_grain: !!grain, finisher: 'full', sound_rings: 'mirage' });
+    const vibrationKey = 'dfab.preview.vibration';
+    try { vibration.on = storage.read(vibrationKey) !== 'off'; } catch { /* storage unavailable */ }
+    ui.setValue('options', { bubbles, vibration: vibration.on, stealth_grey: grey, camera_edges: edges, sound: true, music_volume: LOUD.music, sfx_volume: LOUD.sfx, footsteps: true, crowds: 'low', time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 'auto', picture_cache: pictureCache, dev_bar: true, film_grain: !!grain, finisher: 'full', sound_rings: 'mirage' });
     // The game's own look (grades:base) grades every map; its slot comes first, so the grade drawer and night vision lie over it.
     const lookOfGame = baseGradeOf(registry); render.setEffects(null, { slot: 'grade', keep_slot: true });
     engine.registerSystem('colour_grade', colourGrade({ ui, render, storage, registry, time: engine.time,
@@ -409,7 +412,9 @@ export async function bootPreview({ libraries, hud }) {
     home = globalThis.previewHome = furnishing({ engine, entity: person.entity, notify: words => loot.notify(words), bought: () => previewStore.owned(), named: object => offered.get(object),
         free: () => !busy && !story.holdsControls && !drive.driving && !drive.approaching && !fallen.active && !engine.paused && !amber.job });
     ui.provide('home_furniture', () => home.records());
-    home.on('settled', () => { try { navigator.vibrate?.(10); } catch { /* no haptics */ } });
+    home.on('settled', () => tap(10));
+    // What it sounds and feels like over each floor (furniture-feel.mjs).
+    globalThis.previewFeel = furnitureFeel({ engine, home, rumble: impactHaptics(controls.gamepad, navigator, { by_strength: true }) });
     ui.on('furnish', () => { if (!engine.paused) home.press(); });
     // Neural Systems' counter (store.mjs again): Prisma sells the cosmetics, as classic's counter did; what she buys is
     // kept by the wardrobe (wardrobe.mjs), so NEU.ME lists it and the save keeps it.
@@ -642,6 +647,10 @@ export async function bootPreview({ libraries, hud }) {
         for (const name of Object.keys(LOUD)) if (path === `options.${name}_volume`) {
             engine.audio.setLevel(name, value / 100);
             try { storage.write(loudKey(name), String(value)); } catch { /* keep the live choice */ }
+        }
+        if (path === 'options.vibration') {
+            vibration.on = !!value; if (value) tap(20); else try { navigator.vibrate?.(0); } catch { /* no haptics */ }
+            try { storage.write(vibrationKey, value ? 'on' : 'off'); } catch { /* keep the live choice */ }
         }
         if (path === 'options.stealth_grey') {
             try { storage.write(greyKey, value ? 'on' : 'off'); } catch { /* keep the live choice */ }

@@ -6,6 +6,7 @@ import { gameEngine } from '../../../engine/game-engine.mjs';
 import { mapLevel } from '../../../engine/lobby/runtime/map-level.mjs';
 import { createEngineRegistry, mapDefinition, doorKindsOf } from '../../../engine/directory/index.mjs';
 import { objectPacket } from '../../../engine/penthouse/index.mjs';
+import { furnitureFeel, readDragFeel } from '../furniture-feel.mjs';
 import { furnishing, readFurniture, readFurnishing, snapWay, drawnWay } from '../furnishing.mjs';
 
 const folder = name => readdirSync(new URL(`../../data/${name}/`, import.meta.url)).filter(f => f.endsWith('.json')).map(f => JSON.parse(readFileSync(new URL(`../../data/${name}/${f}`, import.meta.url), 'utf8')));
@@ -133,6 +134,27 @@ test('the bed comes out from between its nightstands and goes back in, even line
         assert.ok(bed.position[1] < built[1] + 3, `${off} off, back in: ${bed.position}`);
         hands.press(); assert.equal(degrees(bed.rotation), 0);
     }
+});
+
+test('it sounds and feels like what it is dragged over, as heavy as it is, and knocks on what it meets', async () => {
+    readDragFeel(home.feel); assert.throws(() => readDragFeel({ ...home.feel, other: 'lava' }), /other/);
+    const drag = async (spot, way, seconds) => {
+        const k = await flat(spot), ticks = [], knocks = [], feel = furnitureFeel({ engine: k.engine, home: k.hands, rumble: (ms, strength) => ms && ticks.push([ms, strength]) });
+        k.hands.on('bump', b => knocks.push(b)); k.run(.05); k.hands.press(); k.run(.7); assert.equal(ticks.length, 1, 'one as she takes it up'); ticks.length = 0;
+        const heard = () => k.engine.basement.audio.backend.holding().filter(h => h.level > .01), floors = new Set(); let loud = 0;
+        assert.equal(heard().length, 0, 'still, it is silent');
+        const from = [...k.her.position]; for (let i = 0; i < seconds * 60; i++) { k.run(1 / 60, way); if (feel.floor) floors.add(feel.floor); loud = Math.max(loud, ...heard().map(h => h.level), 0); }
+        return { ...k, ticks, knocks, feel, floors: [...floors], loud, went: Math.hypot(k.her.position[0] - from[0], k.her.position[1] - from[1]), heard };
+    };
+    const bed = await drag([1052, 340], [0, 1], 1); assert.deepEqual(bed.floors, ['carpet']); assert.ok(bed.loud > .05); assert.ok(bed.ticks.length > 1);
+    bed.run(.5); assert.equal(bed.heard().length, 0, 'it goes quiet when she stops');
+    const sofa = await drag([487, 640], [0, 1], .9); assert.deepEqual(sofa.floors, ['carpet', 'wood'], 'off the rug and onto the boards');
+    const lamp = await drag([700, 660], [0, -1], .6);
+    assert.ok(lamp.went / .6 > sofa.went / .9 && sofa.went / .9 > bed.went, 'the heavier the slower');
+    assert.ok(Math.max(...lamp.ticks.map(t => t[1])) < Math.max(...sofa.ticks.map(t => t[1])), 'and the stronger in her hands');
+    // into the wall: one knock, not one each step, and a deep one
+    const before = sofa.knocks.length; sofa.run(9, [0, -1]); const wall = sofa.knocks.slice(before); assert.ok(wall.length >= 1 && wall.length <= 4, `${wall.length} knocks`); assert.equal(wall.at(-1).what, 'wall'); assert.ok(wall.at(-1).speed > 40);
+    sofa.ticks.length = 0; sofa.hands.press(); assert.ok(sofa.ticks[0][1] > .5, 'set down with a thump'); assert.equal(sofa.engine.basement.audio.held, 0);
 });
 
 test('a lamp carries its light; the kitchen is fitted; busy hands let go', async () => {

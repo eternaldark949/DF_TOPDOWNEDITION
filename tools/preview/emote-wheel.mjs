@@ -1,5 +1,6 @@
 // Her emote stick on the HUD (src/game/mechanics/emote-wheel.mjs): the wheel's slots drawn round the stick while a thumb is
 // on it, the one under the thumb lit and named, and let go, made.
+import { tap } from './haptics.mjs';
 import { readEmoteWheel, wheelSlots, pickSlot } from '../../src/game/mechanics/emote-wheel.mjs';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -32,7 +33,7 @@ export function mountEmoteWheel(ui, controls, { wheel, emotes, dances, person, p
         if (slot === on) return;
         shown.get(on)?.classList.remove('is-picked'); shown.get(slot)?.classList.add('is-picked'); on = slot;
         name.textContent = !slot ? '' : slot === dancing() ? `Stop · ${slot.label}` : slot.label;
-        if (slot) { wear(slot); try { navigator.vibrate?.(8); } catch { /* no haptics */ } } else wear(dancing() ?? slots[0]);
+        if (slot) { wear(slot); tap(8); } else wear(dancing() ?? slots[0]);
     }
     controls.touch.stick('emote', {
         zone, knob, anchor: 'centre', travel: 18,

@@ -61,7 +61,7 @@
     "blush_lattice": {"kind": "material", "fill": {"type": "pattern", "texture": "diamond_lattice"}},
     "map": {
       "kind": "map", "home": "Apartment 949",
-      "audio": {"reverb": "sounds:reverb_room", "footsteps": "sounds:footsteps", "doors": {"hinged": {"open": "sounds:swing_wood_open", "shut": "sounds:swing_wood_shut"}, "sliding": {"open": "sounds:slide_glass_open", "shut": "sounds:slide_glass_shut"}}, "rooms": {"veranda": {"reverb": "sounds:reverb_street"}, "bathroom": {"reverb": "sounds:reverb_bathroom"}}, "floor": "wood", "music": [{"track": "silver queen tst", "volume": 0.5, "room": "main_room"}]},
+      "audio": {"reverb": "sounds:reverb_room", "footsteps": "sounds:footsteps", "doors": {"hinged": {"open": "sounds:swing_wood_open", "shut": "sounds:swing_wood_shut"}, "sliding": {"open": "sounds:slide_glass_open", "shut": "sounds:slide_glass_shut"}}, "rooms": {"veranda": {"reverb": "sounds:reverb_street"}, "bathroom": {"reverb": "sounds:reverb_bathroom", "floor": "marble"}, "bedroom": {"floor": "carpet"}}, "floor": "wood", "floors": [{"x": 84, "y": 690, "w": 520, "h": 202, "floor": "marble"}, {"x": 316, "y": 392, "w": 342, "h": 222, "floor": "carpet"}, {"x": 102, "y": 256, "w": 148, "h": 148, "floor": "carpet"}, {"x": 1270, "y": 672, "w": 76, "h": 30, "floor": "carpet"}], "music": [{"track": "silver queen tst", "volume": 0.5, "room": "main_room"}]},
       "height_view": {"eye": 600, "lean": 1},
       "label": "Silver Queen Apartments",
       "setting": "interior",

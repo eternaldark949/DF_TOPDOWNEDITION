@@ -6,6 +6,7 @@
 // px/ms within RING_WINDOW ms) flits her that way, once, until the thumb comes back inside RING_OUT. A slow push to the
 // rim is a sprint, never a flit; a flick is a flit (a sprinting thumb can flick out of the run too).
 const TRAVEL = 60, RIM = .95, HOLD = .3, KEEP = .8;
+import { tap } from './haptics.mjs';
 export const DRIVE_DEAD_ZONE = 7 / TRAVEL;
 const RING_IN = 82, RING_OUT = 65, RING_WINDOW = 120, RING_TRAVEL = 24, RING_SPEED = .5;
 
@@ -65,7 +66,7 @@ export function mountPreviewSticks(ui, controls, weapons, { flit = () => false }
             while (trail.length > 1 && t - trail[0].t > RING_WINDOW) trail.shift();
             if (armed && far >= RING_IN && far > trail.at(-1).far && trail.some(p => t > p.t && far - p.far >= RING_TRAVEL && far - p.far >= RING_SPEED * (t - p.t))) {
                 armed = false; trail = [];
-                if (flit(S.angle)) { cue('flash'); try { navigator.vibrate?.(12); } catch { /* no haptics */ } }
+                if (flit(S.angle)) { cue('flash'); tap(12); }
                 else { armed = true; cue('blocked'); }
             }
             trail.push({ t, far });

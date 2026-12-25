@@ -534,6 +534,7 @@ engine.audio.setLevel('music', .7);
 | Call | What it does |
 | --- | --- |
 | `audio.playSound(sound, {at, volume, pan, rate, muffle})` | Plays a `sound` record or its id; null when out of reach or its voices are all ringing |
+| `level.floorAt(at)` | What the floor is made of at a point ('wood', 'carpet', ...), from the map's audio, or null: footsteps and dragged things sound by it |
 | `audio.holdSound(hum, {at, volume, pitch, open, lift, muffle, dry})` | Holds a `hum` record or its id (a motor, a machine) until `stop(fade?)`; `set({at, volume, pitch, open, lift})` glides it while it plays. Placed, it is heard from the listener as it moves |
 | `audio.listen(position)` / `audio.setHearing(fn)` | Where the ears are; how muffled a point is (a map level sets both) |
 | `audio.setRoom(reverb)` / `audio.music(spec)` | The room's reverb; the music `{track, level, cutoff, bpm}` |

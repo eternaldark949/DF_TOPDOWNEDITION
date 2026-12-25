@@ -1015,13 +1015,15 @@ The workbench's scanline is a layer's `drift`, its ember and its tablet's glow a
 ### Her furniture
 `libraries/home.json` holds her furniture as records she keeps from home to home, each `kind: furniture`: `object` (the template it is),
 `also` (the same piece in other sizes), `name`, `icon`, `description`, `front` (degrees, the way it faces at rotation 0; 90, down the
-map, when left out) and `fitted` (built in: listed, never moved). The inventory lists them under Items. `hands` (`kind: furnishing`) is
-how she moves them: `reach` 46, `gap` 15 from her to the piece, `step_seconds` 0.6 to step up to it, `mass` 4 while held, `pace` 0.45 of
-her walk, `turn_speed` 5.5 radians a second at most as she swings it round her, `sweep` 460 units a second at most for its far corner (so a
+map, when left out) and `fitted` (built in: listed, never moved); one she can move has its `weight` in kg, which sets her pace, its sound and its feel. The inventory lists them under Items. `hands` (`kind: furnishing`) is
+how she moves them: `reach` 46, `gap` 15 from her to the piece, `step_seconds` 0.6 to step up to it, `mass` 4 while held (the
+solver's), `pace` the share of her walk she keeps, 0.6 with a piece of no weight to 0.34 with one of `full_weight` 120 kg, `turn_speed` 5.5 radians a second at most as she swings it round her, `sweep` 460 units a second at most for its far corner (so a
 bed comes round slower than a lamp), `ease` 9 and `heft` 36 a second (how it closes on the way she points, and how it gathers speed),
 `pull` 12 and `pull_diagonal` 7 degrees either side of the 90s and the 45s where the stick is held to them, `square` 28 degrees either
 side of up, down, left and right that settle there when let go (the diagonals take the rest), `slip` 15 (how far aside a piece
-that catches on a corner slides to get by), and `reset_hold` 0.9 to put every piece back (a tap puts back the one she holds). A map with a `home` name is a home of hers. There every piece with a record that is not `fitted` needs an
+that catches on a corner slides to get by), and `reset_hold` 0.9 to put every piece back (a tap puts back the one she holds). `feel` (`kind: drag_feel`) is how it sounds and feels: the scrape is at
+its fullest at `full_speed` 130 px/s (she drags the sofa at about 70 and the bed at 52; a swing goes past it); each of `floors` has its `drag` (a hum), `down` (its sound set down), `grain` (px between ticks)
+and `tick` (0..1); a floor with no entry takes `other`; `bump` has the knocks on a `wall` and on `furniture`. A map with a `home` name is a home of hers. There every piece with a record that is not `fitted` needs an
 `authored_id`, and a placement's `data.own_lights` names the map lights that go with it (a floor lamp's).
 A light without a `height` shines along the floor, so a low piece near it blocks it and goes dark on top: the lounge's floor lamp and the
 hall's shine from 75, over the furniture between them, wherever she puts it. Give a height to as few as do the job: a light aloft is

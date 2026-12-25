@@ -111,6 +111,13 @@ test('a hum is data: its voices, their filters, wobble and lift are read and che
     assert.throws(() => readHum({ voices: HUM_RECORD.voices, loudness: 1 }), /unknown field/);
 });
 
+test('a hum may be made of noise, and a voice may judder: a scrape', () => {
+    const [voice] = readHum({ voices: [{ wave: 'brown', ratio: 1, amp: .5, judder: [19, .6] }] }).voices;
+    assert.deepEqual(voice.judder, [19, .6]); assert.equal(readHum(HUM_RECORD).voices[0].judder, null);
+    assert.throws(() => readHum({ voices: [{ wave: 'grey', ratio: 1, amp: 1 }] }), /wave/);
+    assert.throws(() => readHum({ voices: [{ wave: 'pink', ratio: 1, amp: 1, judder: [19, 2] }] }), /judder/);
+});
+
 test('a held hum plays until stopped: placed, it is heard from the listener as it moves; it sinks under a pause', () => {
     const backend = new recordingAudio(), audio = new audioSystem({ source: { getResource: id => id === 'sounds:hum' ? HUM_RECORD : null }, backend });
     audio.listen([0, 0]);

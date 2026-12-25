@@ -1575,6 +1575,13 @@
          "value": "{options.footsteps}"
         },
         {
+         "id": "vibration",
+         "type": "toggle",
+         "text": "Vibration",
+         "class": "set-row",
+         "value": "{options.vibration}"
+        },
+        {
          "id": "wardrobe_label",
          "type": "label",
          "class": "set-section",
