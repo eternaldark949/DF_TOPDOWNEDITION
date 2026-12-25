@@ -49,7 +49,7 @@ export function mountMenu({ engine, screens }) {
     const sections = steadyList(), pills = new Map();
     const pillsOf = id => { if (!pills.has(id)) pills.set(id, steadyList()); return pills.get(id); };
     ui.provide('inventory', () => {
-        const carried = ui.getValue('player.items') ?? [], shelf = shelves.find(s => s.filter === pick.shelf);
+        const carried = [...(ui.getValue('player.items') ?? []), ...(ui.getValue('home_furniture') ?? [])], shelf = shelves.find(s => s.filter === pick.shelf);
         if (open && !carried.some(item => item.id === open && item.usable)) open = null;
         const row = item => ({ ...item, open: item.id === open, action: actionOf(item), can_equip: item.usable && item.slot_item, can_consume: item.usable && !item.slot_item });
         const groups = shelves.map(s => ({ id: s.filter, label: s.label, items: carried.filter(item => s.categories.includes(item.category)) }));

@@ -78,11 +78,14 @@ import { speech, readSpeechLooks } from '../../src/game/mechanics/speech.mjs';
 import { bubbleOverlay } from './bubble-overlay.mjs';
 import { mountEmoteWheel } from './emote-wheel.mjs';
 import { gear as herGear } from '../../src/game/mechanics/gear.mjs';
+import { furnishing } from '../../src/game/mechanics/furnishing.mjs';
 import { crafting } from '../../src/game/mechanics/crafting.mjs';
 import { dyer as clothingDyer, readDyer } from '../../src/game/mechanics/dyer.mjs';
 
 const KEYMAP = {
     move_left: ['a', 'ArrowLeft'], move_right: ['d', 'ArrowRight'], move_up: ['w', 'ArrowUp'], move_down: ['s', 'ArrowDown'],
+    // G takes hold of a piece of her furniture in reach, or lets it go (else it brings an enemy); comma and period turn it
+    grab: ['touchGrab', 'gamepadLTrigger'], turn_left: [','], turn_right: ['.'],
     preview_fire: ['f'], preview_spawn: ['g'], preview_heavy: ['b'], preview_hazard: ['j'], preview_drone: ['n'], preview_wardens: ['m'], preview_hunters: ['k'],
     sneak: ['c', 'gamepadLStickButton', 'touchSneak'], flit: ['q', 'gamepadLBumper', 'touchFlit'], booster: ['r', 'gamepadDLeft', 'touchBooster'],
     holster: ['h', 'gamepadX'], touch_holster: ['touchHolster'], night_vision: ['v', 'gamepadDRight', 'touchNightVision'], scope: ['x'],
@@ -113,7 +116,8 @@ export async function bootPreview({ libraries, hud }) {
             move: { gamepad: 'left', touch: 'move', dead_zone: .15 },
             drive_touch: { touch: 'move', dead_zone: DRIVE_DEAD_ZONE },
             touch_move: { touch: 'move', dead_zone: .15 },
-            aim: { gamepad: 'right', touch: 'aim', dead_zone: .08 }
+            aim: { gamepad: 'right', touch: 'aim', dead_zone: .08 },
+            turn: { gamepad: 'right', dead_zone: .5 }
         } },
         camera: { zoom: 1 },
         // Past the distance where street people are drawn as sprites of their pose, their hair and hems rest (carried whole).
@@ -196,6 +200,7 @@ export async function bootPreview({ libraries, hud }) {
     // She is the cast's player record (people:settings names it), made the way everyone is (person.mjs).
     const people_settings = registry.getResource('people:settings'), template = people_settings.template;
     const her = castRecord(registry, people_settings.player);
+    let home = null;   // (made below: her furniture, in her hands or by her)
     const person = makePerson(engine, { template, name: 'walker', record: her });
     const base_parts = registry.resolveTemplate(template).components;
     engine.retainEntity(person.entity);
@@ -321,7 +326,7 @@ export async function bootPreview({ libraries, hud }) {
     const weapons = previewWeapons(engine, registry, person, { onShot: feedback.recoil, rate: () => player.value('fire_cooldown', 1), assist: aimAssist,
         gunfire: shots, heard: (at, reach) => sound.emit(at, reach),
         firstShot: since => since <= player.value('quick_draw_window', 0) ? 1 + player.value('quick_draw', 0) : 1,
-        blocked: aiming => amber.progress > 0 || (!!drive?.driving && (!!drive.car.get('saddle') || (!aiming && !drive.leaning))),
+        blocked: aiming => !!home?.holding || amber.progress > 0 || (!!drive?.driving && (!!drive.car.get('saddle') || (!aiming && !drive.leaning))),
         steer: direction => drive?.driving ? drive.aimFrom(direction) : direction,
         holdFire: () => !!drive?.driving && !drive.ready,
         strike: (data, how, land) => kit ? kit.strike(data, how, land) : land(data) });
@@ -399,6 +404,12 @@ export async function bootPreview({ libraries, hud }) {
     // Enni Cole's store (store.mjs): talking to Concierge Lux opens it; its departments sell the furniture library's
     // couches, beds and nightstand, each shown as the world draws it (object-picture.mjs). What she buys is kept (saved).
     globalThis.previewStore = store({ engine, wallet: player, notify: words => loot.notify(words), picture: objectPicture(registry) });
+    // Her furniture (furnishing.mjs): records in the inventory, and moved about her home by hand.
+    const offered = new Map(registry.getResource('shops:enni_cole').departments.flatMap(d => d.offers ?? []).map(o => [o.object, o.name]));
+    home = globalThis.previewHome = furnishing({ engine, entity: person.entity, notify: words => loot.notify(words), bought: () => previewStore.owned(), named: object => offered.get(object),
+        free: () => !busy && !story.holdsControls && !drive.driving && !drive.approaching && !fallen.active && !engine.paused && !amber.job });
+    ui.provide('home_furniture', () => home.records());
+    ui.on('furnish', () => { if (!engine.paused) home.press(); });
     // Neural Systems' counter (store.mjs again): Prisma sells the cosmetics, as classic's counter did; what she buys is
     // kept by the wardrobe (wardrobe.mjs), so NEU.ME lists it and the save keeps it.
     globalThis.previewNeuralStore = store({ engine, wallet: player, shop: 'shops:neural_systems', keeper: wardrobe.keeper, notify: words => loot.notify(words), picture: id => wardrobe.picture(id) });
@@ -421,7 +432,7 @@ export async function bootPreview({ libraries, hud }) {
     const amber = deliveries({ engine, wallet: player, guidance, folk, her: person.entity, driving: () => !!drive.driving, busy: () => !!contracts?.job, notify: words => loot.notify(words) });
     drive.on('crash', ({ strength }) => amber.knock(strength));
     globalThis.previewAmber = amber;
-    heldItems(engine, person.entity, wardrobe, amber, weapons, () => !!drive.driving);
+    heldItems(engine, person.entity, wardrobe, amber, weapons, () => !!drive.driving, () => !!home?.holding);
     const talkTo = () => { const who = folk.talkable(person.entity); if (who) folk.talk(who); return !!who; };
     drive.on('entered', () => { dances.stop(person, { fade: 0 }); dances.open(false); });
     const makeDance = id => { if (id && !engine.paused && !drive.driving) dances.toggle(person, id); };
@@ -551,18 +562,18 @@ export async function bootPreview({ libraries, hud }) {
     // The finisher (finisher.mjs): a boss's death or a stylish kill of hers slows time while the camera goes to the body, then to her.
     globalThis.previewFinisher = previewFinisher(engine, { entity: person.entity, forces: foes.forces, moves, weapons });
     // Her sights (sights.mjs, quick-draw.mjs): V night vision, X a sniper's scope, Z a quick draw (F its release).
-    sights = previewSights(engine, { entity: person.entity, weapons, notify: words => loot.notify(words) });
+    sights = previewSights(engine, { entity: person.entity, weapons, notify: words => loot.notify(words), has: status => player.status.has('player', status) });
     globalThis.previewSights = sights;
-    const emoting = () => weapons.away && !drive.driving && !sights.quick.armed && !fallen.active;
+    const emoting = () => weapons.away && !home?.holding && !drive.driving && !sights.quick.armed && !fallen.active;
     ui.provide('weapon_controls', () => ({
         holster: weapons.hands.items.length > 0, stowed: weapons.hands.stage === 'holstered',
         // classic's holster button: HOLSTER, DRAW while put away, QUICK while a quick draw is armed or recovering
         holster_label: sights.quick.armed ? 'QUICK' : weapons.hands.stage === 'holstered' ? 'DRAW' : 'HOLSTER',
         gun: weapons.gun, sniper: weapons.sniper, quick_draw: sights.quick.armed,
         // her emote stick takes the fire stick's place while her weapon is put away (classic's, emote-wheel.mjs)
-        emotes: emoting(), fire: !emoting(),
+        emotes: emoting(), fire: !emoting() && !home?.holding,
         // (the wheel has her dances, so DANCE is on the paw while it is not, or to shut its picker)
-        dance: !drive.driving && (!emoting() || dances.open_now)
+        dance: !drive.driving && !home?.holding && (!emoting() || dances.open_now)
     }));
     // her gatling's overheat meter (barrel-heat.mjs): shown while it is in hand, red and locked once it overheats
     ui.provide('overheat', () => { const h = weapons.heat; return { shown: !!h, share: h?.heat ?? 0, state: h?.overheated ? 'locked' : (h?.heat ?? 0) > .7 ? 'hot' : 'warm' }; });
@@ -758,6 +769,7 @@ export async function bootPreview({ libraries, hud }) {
     });
     function updateAction() {
         if (busy || story.holdsControls || fallen.active) return showAction();
+        if (home.holding) return showAction();
         if (drive.driving) return showAction('alight', 'Exit vehicle');
         // classic's Execute prompt: an unaware back in reach comes before anything else to use
         const take = weapons.executable();
@@ -779,7 +791,8 @@ export async function bootPreview({ libraries, hud }) {
     // Each step: walk where the stick or keys say, turn round toward the way you walk (at the body's own turn speed), animate, take an exit when asked.
     engine.registerSystem('walker', {
         beforePhysics(context, seconds) {
-            if (controls.justActivated('preview_spawn')) foes.bring(person.entity, 260, 'enemies:ganger', { elite: ELITES[brought++ % ELITES.length] });
+            const grabs = controls.justActivated('grab') || (controls.justActivated('preview_spawn') && !!(home.holding || home.near));
+            if (controls.justActivated('preview_spawn') && !grabs) foes.bring(person.entity, 260, 'enemies:ganger', { elite: ELITES[brought++ % ELITES.length] });
             if (controls.justActivated('preview_heavy')) foes.bring(person.entity, 300, 'enemies:gatling_gunner');
             if (controls.justActivated('preview_hazard')) tryHazard();
             if (controls.justActivated('preview_wardens')) ['vesper', 'matins', 'compline'].forEach((variant, slot) => foes.bring(person.entity, 300 + slot * 40, 'enemies:warden', { variant, slot }));
@@ -808,7 +821,7 @@ export async function bootPreview({ libraries, hud }) {
             }
             // Stepping into a lift she walks herself in: nothing else moves her till she is there.
             if (boards.active) { if (dances.of(person)) dances.stop(person); moves.sprint(false); boards.step(seconds); person.updateState(); return; }
-            const [x, y] = !fallen.active ? controls.direction('move') : [0, 0];
+            const [x, y] = fallen.active ? [0, 0] : home.step ?? controls.direction('move');
             const [touchX, touchY] = controls.direction('touch_move');
             const onWheel = (x !== 0 || y !== 0) && x === touchX && y === touchY;
             // On her way to a car's door she walks there herself; the stick, a move or an aim stops the walk.
@@ -822,15 +835,21 @@ export async function bootPreview({ libraries, hud }) {
                 }
                 drive.cancel();
             }
-            if (!fallen.active) {
+            // Her furniture (furnishing.mjs): G or GRAB takes the piece by her, and lets it go; the right stick, comma and period turn it.
+            if (grabs) home.press();
+            if (home.holding) {
+                const way = controls.direction('turn'), round = controls.justActivated('turn_right') - controls.justActivated('turn_left');
+                if (way.some(Boolean)) home.turn(way); else if (round) home.turnBy(round);
+            }
+            if (!fallen.active && !home.holding) {
                 if (controls.justActivated('sneak')) moves.sneak();
                 if (controls.justActivated('flit')) moves.flit(x || y ? Math.atan2(y, x) : person.entity.rotation);
                 if (controls.justActivated('booster')) moves.booster();
             }
-            const aim = weapons.aimDirection(), aiming = aim.some(Boolean);
+            const aim = home.holding ? home.facing : weapons.aimDirection(), aiming = aim.some(Boolean);
             // Dancing: DANCE (Y) opens and shuts the picker, U dances the next move. Walking, aiming or a strike ends a
             // dance: she dances where she stands.
-            if (controls.justActivated('dance')) dances.open();
+            if (controls.justActivated('dance') && !home.holding) dances.open();
             if (controls.justActivated('dance_next')) {
                 const list = dances.moves, at = list.findIndex(move => move.id === dances.of(person));
                 dances.start(person, list[(at + 1) % list.length].id);
@@ -841,11 +860,11 @@ export async function bootPreview({ libraries, hud }) {
             // a sprint while she is moving and neither aiming nor striking: Shift, or the move stick held at its rim
             moves.sprint((x || y) && !fallen.active && !aiming && !weapons.attacking && (controls.active('run') || (onWheel && sticks?.sprinting())));
             const fast = moves.sprinting ? 1 : onWheel ? TOUCH_PACE : 1;
-            motor.setMovement([x, y], { speed: player.value('speed', WALK) * fast * moves.pace() * (weapons.attacking ? ATTACK_WALK : 1), face_movement: !aiming, turn_speed: person.turn_speed });
-            if (aiming) motor.lookInDirection(aim, { turn_speed: 60 });
+            motor.setMovement([x, y], { speed: player.value('speed', WALK) * fast * moves.pace() * home.pace * (weapons.attacking ? ATTACK_WALK : 1), face_movement: !aiming, turn_speed: person.turn_speed });
+            if (aiming) motor.lookInDirection(aim, { turn_speed: home.holding ? 14 : 60 });
             else if (motor.facing) motor.clearFacing();
             person.updateState();
-            if (controls.justActivated('interact') && !busy) {
+            if (controls.justActivated('interact') && !busy && !home.holding) {
                 const station = cabinets.nearby();
                 if (dock.kind === 'execute' && weapons.execute()) { /* (taken from behind) */ }
                 else if (travel.exit?.available) go();
@@ -932,7 +951,7 @@ export async function bootPreview({ libraries, hud }) {
     const start = decodeURIComponent(location.hash.slice(1)) || new URLSearchParams(location.search).get('map') || registry.getResource('player:start').map;   // (#sdc or ?map=sdc opens on that map; else where a new game wakes)
     await go(maps.some(m => m.id === start) ? start : maps[0].id);
     ui.open('hud');
-    sticks = mountPreviewSticks(ui, controls, weapons, { flit: angle => !drive.driving && !fallen.active && !boards.active && moves.flit(angle) });
+    sticks = mountPreviewSticks(ui, controls, weapons, { turn: way => home.turn(way), flit: angle => !drive.driving && !home.holding && !fallen.active && !boards.active && moves.flit(angle) });
     globalThis.previewWheel = mountEmoteWheel(ui, controls, { wheel: registry.getResource('speech:wheel'), emotes: talk.settings.emotes, dances, person,
         pick: (of, id) => of === 'emotes' ? makeFace(id) : fallen.active || makeDance(id), faces: () => ui.getValue('options.bubbles') !== 'off' });
     if (!new URLSearchParams(location.search).has('nomenu')) ui.open('main');   // (?nomenu goes straight to walking)

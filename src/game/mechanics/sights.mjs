@@ -16,7 +16,14 @@ function read(record, kind, fields, where) {
     for (const name of fields) number(record[name], `${where}.${name}`);
     return record;
 }
-export const readNightVision = (record, where = 'night_vision') => read(record, 'night_vision', ['ease', 'exposure', 'contrast', 'saturation'], where);
+export const readNightVision = (record, where = 'night_vision') => {
+    read(record, 'night_vision', ['ease', 'exposure', 'contrast', 'saturation'], where);
+    const R = record.rosy; if (R === undefined) return record;
+    if (typeof R?.status !== 'string') throw new TypeError(`${where}.rosy.status names the status effect that brings it`);
+    for (const [at, g] of [['rosy', R], ['rosy.warmth', R.warmth]]) if (typeof g?.hue !== 'string' || !(g.hue_amount >= 0 && g.hue_amount <= 1)) throw new TypeError(`${where}.${at} is {hue, hue_amount (0..1)}`);
+    number(R.saturation, `${where}.rosy.saturation`);
+    return record;
+};
 export const readScope = (record, where = 'scope') => {
     read(record, 'scope', ['ease_in', 'ease_out', 'veil', 'width', 'range', 'lean', 'sway', 'steady', 'slow', 'focus', 'recharge', 'fade'], where);
     if (!(record.slow >= .05 && record.slow <= 1)) throw new TypeError(`${where}.slow is between 0.05 and 1`);
@@ -27,27 +34,32 @@ const realOf = (engine, seconds) => seconds / Math.max(.05, engine.time_scale);
 
 /**
  * Night vision on `engine`. `level()` is the map level drawing the night (its `night_scale`). Registers the system
- * `night_vision`. Returns `{toggle(on?), on, intensity, on(...)}`; it says `night_vision` with `{on}`.
+ * `night_vision`. While the record's `rosy.status` is on her (`has(status)`: Ms. Jean's soda) the grey turns rosy pink, and
+ * plain sight a little warmer, as classic had it (an effects slot of its own, 'rosy'). Returns
+ * `{toggle(on?), on, intensity, rosy, on(...)}`; it says `night_vision` with `{on}`.
  */
-export function nightVision({ engine, level = () => engine.active_level, record = 'combat:night_vision' }) {
+export function nightVision({ engine, level = () => engine.active_level, record = 'combat:night_vision', has = () => false }) {
     const N = readNightVision(engine.directory.assets.getResource(record), record), render = engine.basement.render;
     const listeners = new Map(), emit = (event, packet) => { for (const fn of [...(listeners.get(event) ?? [])]) fn(packet); };
-    let wanted = false, k = 0, laid = 0;
-    const grade = [{ type: 'grade', exposure: N.exposure, contrast: N.contrast, saturation: N.saturation }];
+    let wanted = false, k = 0, laid = 0, rosy = 0, blush = 0;   // (`rosy`: how far her sight has turned, 0 to 1; `blush`: as drawn)
+    const R = N.rosy, grade = () => [{ type: 'grade', exposure: N.exposure, contrast: N.contrast, saturation: N.saturation + (rosy ? (R.saturation - N.saturation) * rosy : 0), ...(rosy ? { hue: R.hue, hue_amount: R.hue_amount * rosy } : {}) }];
     function toggle(on = !wanted) { wanted = !!on; emit('night_vision', { on: wanted }); return wanted; }
     function lay() {
         const at = level(); if (at && 'night_scale' in at) at.night_scale = 1 - k;
-        if (Math.abs(k - laid) < .004 && !(k === 0 && laid !== 0) && !(k === 1 && laid !== 1)) return;
-        render?.setEffects(k > 0 ? grade : null, { amount: k, slot: 'night_vision' }); laid = k;
+        const turned = rosy !== blush;
+        if (turned) { render?.setEffects(rosy > 0 ? [{ type: 'grade', hue: R.warmth.hue, hue_amount: R.warmth.hue_amount }] : null, { amount: rosy, slot: 'rosy' }); blush = rosy; }
+        if (!(turned && k > 0) && Math.abs(k - laid) < .004 && !(k === 0 && laid !== 0) && !(k === 1 && laid !== 1)) return;
+        render?.setEffects(k > 0 ? grade() : null, { amount: k, slot: 'night_vision' }); laid = k;
     }
     engine.registerSystem('night_vision', {
         afterPhysics(context, seconds) {
-            const target = wanted ? 1 : 0; if (k === target && laid === k) return;
+            const target = wanted ? 1 : 0, pink = R && has(R.status) ? 1 : 0; if (k === target && laid === k && rosy === pink) return;
+            rosy += (pink - rosy) * (1 - Math.exp(-N.ease * realOf(engine, seconds))); if (Math.abs(pink - rosy) < .01) rosy = pink;
             k += (target - k) * (1 - Math.exp(-N.ease * realOf(engine, seconds)));
             if (Math.abs(target - k) < .002) k = target;
             lay();
         },
-        levelEntered() { laid = -1; lay(); },
+        levelEntered() { laid = blush = -1; lay(); },
         levelLeaving() { const at = level(); if (at && 'night_scale' in at) at.night_scale = 1; }
     });
     engine.ui?.provide('night_vision', () => wanted);
@@ -55,6 +67,7 @@ export function nightVision({ engine, level = () => engine.active_level, record 
         toggle,
         get on() { return wanted; },
         get intensity() { return k; },
+        get rosy() { return rosy; },
         on(event, fn) { if (!listeners.has(event)) listeners.set(event, new Set()); listeners.get(event).add(fn); return () => listeners.get(event).delete(fn); }
     };
 }

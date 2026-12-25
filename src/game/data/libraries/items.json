@@ -174,12 +174,20 @@
    "price": 75,
    "status": "status:stellar_rush"
   },
+  "shelf_consumables": {
+   "kind": "inventory_filter",
+   "filter": "consumables",
+   "label": "Consumables",
+   "categories": [
+    "consumable"
+   ]
+  },
   "shelf_items": {
    "kind": "inventory_filter",
    "filter": "items",
    "label": "Items",
    "categories": [
-    "consumable"
+    "furniture"
    ]
   },
   "shelf_collectibles": {

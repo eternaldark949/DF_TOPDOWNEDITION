@@ -39,7 +39,7 @@ export function stations({ engine, player, moves, team, missions, picture, notif
             menu.cabinet = pictures.get(object);
             for (const id of stock) menu[id.split(':')[1] + '_available'] = unlocked(player.inventory.item(id));
             menu.balance = player.money + ' PP';
-            menu.note = 'Choose a drink to use now';
+            menu.note = 'Drinks go in your bag, to have when you want one';
             ui.open('minispree');
         } else if (kind === 'craft') ui.open(bench);   // (the workbench: crafting.mjs fills its screen as it opens)
         else if (kind === 'dye') ui.open(dyes);   // (the Clothing Dyer: dyer.mjs)
@@ -53,9 +53,9 @@ export function stations({ engine, player, moves, team, missions, picture, notif
             menu.note = player.money < item.price ? 'Not enough Personics' : 'Drink stack full';
             return;
         }
-        player.use(id);
-        ui.close('minispree');
-        notify(item.name + ' · ' + item.description);
+        // (hers to drink later, from the inventory; the cabinet stays open for another)
+        menu.balance = player.money + ' PP';
+        menu.note = `${item.name} is in your bag (${player.inventory.count(id)})`;
     });
     return {
         nearby, use,

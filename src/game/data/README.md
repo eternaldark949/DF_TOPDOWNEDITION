@@ -517,6 +517,8 @@ and grander toward the penthouse, and the penthouse landing. Room 905 opens on `
   `night_vision` (`kind: night_vision`, read by `src/game/mechanics/sights.mjs`, classic's night vision): it eases in and
   out at `ease` 5 a second (classic's 0.08 a frame), lifts the map's dark entirely at full, and greys the picture with a
   grade of `exposure` 0.485 stops (classic's brightness 1.4), `contrast` 1.2 and `saturation` 0 (classic's grayscale).
+  Its `rosy` is Ms. Jean's: while its `status` is on her the grade takes `saturation` 0.2 and `hue` #ff5fa8 by `hue_amount`
+  0.5, and plain sight its `warmth` (`hue`, `hue_amount` 0.07), easing in and out at the same `ease`.
   `night_heat` (`kind: night_heat`, read by `src/game/mechanics/night-heat.mjs`, classic's silhouette-fx.js): in night
   vision every living hostile, and what it holds, is drawn toward `color` #fffcf4 (classic's white-hot, a hair warm) by
   `amount` 0.9 times night vision's strength, with a `halo` bloom round it (#fffcf4, `strength` 2.5, `radius` 6, for
@@ -648,10 +650,10 @@ and grander toward the penthouse, and the penthouse landing. Room 905 opens on `
   `pause.inventory` (in `screens.json`) is the middle's Inventory title, her Personics, and what she carries as
   classic's pills, under a heading per shelf ("Weapons · 7") from `{inventory.sections}` (`id`, `label`, `count`,
   `items`), with classic's Filter: OFF shows every shelf; ON shows one shelf at a time, each an `inventory_filter`
-  resource in `items.json` (`shelf_<id>`: `filter`, `label`, `categories`, the item categories it shows: Items for
-  consumables, Collectibles, Weapons, Attachments, Pets, Mounts; a category no shelf names goes under Other). A pill
+  resource in `items.json` (`shelf_<id>`: `filter`, `label`, `categories`, the item categories it shows: Consumables,
+  Items for her furniture, Collectibles, Weapons, Attachments, Pets, Mounts; a category no shelf names goes under Other). A pill
   (`fl-inv type-<category>`, classic's colour for each kind: violet weapons, crimson consumables, moonstone
-  collectibles, rose-gold mounts, and spell, cosmetic and furniture kept for later) shows the icon, the name with
+  collectibles, rose-gold mounts, amber furniture, and spell and cosmetic kept for later) shows the icon, the name with
   EQUIPPED while it is worn (the pale pill, `active`), the description and a QTY chip. The list takes the whole middle area, and each pill sizes itself to the width it gets (the shelf list is a size
   container), so a phone keeps everything inside the capsule; the class is not `fl-pill`, which is the Filter switch's. Its gold diamond
   (`pill_node`) opens its one action (`pill_equip` EQUIP or UNEQUIP, `pill_consume` CONSUME), which raises `use_item`;
@@ -1009,6 +1011,15 @@ in brass, a kick plate and a keyed lever, shaded over each door's own `color`. E
 Death, Moon City) or `swing_metal` (Torque Auto, Neural Systems), each `_open` and `_shut`. `libraries/lamps.json` holds indoor lamps
 with no light of their own (a map puts its light where they stand); `libraries/kitchen.json` holds the apartment's kitchen.
 The workbench's scanline is a layer's `drift`, its ember and its tablet's glow are `pulse`s.
+
+### Her furniture
+`libraries/home.json` holds her furniture as records she keeps from home to home, each `kind: furniture`: `object` (the template it is),
+`also` (the same piece in other sizes), `name`, `icon`, `description`, `front` (degrees, the way it faces at rotation 0; 90, down the
+map, when left out) and `fitted` (built in: listed, never moved). The inventory lists them under Items. `hands` (`kind: furnishing`) is
+how she moves them: `reach` 46, `gap` 15 from her to the piece, `step_seconds` 0.6 to step up to it, `mass` 4 while held, `pace` 0.45 of
+her walk, `turn_seconds` 0.18, `square` 28 degrees either side of up, down, left and right (the diagonals take the rest) and `search` 64
+round for room to turn. A map with a `home` name is a home of hers. There every piece with a record that is not `fitted` needs an
+`authored_id`, and a placement's `data.own_lights` names the map lights that go with it (a floor lamp's).
 
 ### Veranda
 In `maps/apt_949.json`, the three outer walls share the `smoked_glass` profile. Its 70-unit spacing fits
