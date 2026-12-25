@@ -93,10 +93,13 @@ export function readSound(record, where = 'sound') {
  * - swell / fade: seconds it takes to come in when it starts, and to die away when it stops.
  * - voices: what it is made of, each `{wave, ratio, amp, detune? (cents), wobble? [Hz, cents] (a slow chorus on the
  *   pitch), filter? [type, Hz, Q?], open? (Hz the filter opens by at `open` 1), from? (0..1: silent until `lift`
- *   reaches it, then rising to `amp` at `lift` 1)}`.
+ *   reaches it, then rising to `amp` at `lift` 1), judder? [Hz, 0..1] (it catches and lets go: its level shakes that
+ *   often, by that share, faster as the pitch rises)}`. A `wave` of white, pink or brown is noise, played at `ratio`
+ *   times its own speed (a scrape, the wind).
  */
 export const HUM = Object.freeze({ channel: 'sfx', root: 60, volume: 1, reach: 600, dry: false, filter: null, glide: .12, swell: .2, fade: .27, voices: Object.freeze([]) });
-const HUM_VOICE = ['wave', 'ratio', 'amp', 'detune', 'wobble', 'filter', 'open', 'from'];
+const HUM_VOICE = ['wave', 'ratio', 'amp', 'detune', 'wobble', 'filter', 'open', 'from', 'judder'];
+const HUM_NOISE = ['white', 'pink', 'brown'];
 /** A hum record checked and filled in from HUM's defaults. Unknown fields are refused. */
 export function readHum(record, where = 'hum') {
     if (!plain(record)) fail(where, `a hum is {${Object.keys(HUM).join(', ')}}`);
@@ -112,11 +115,12 @@ export function readHum(record, where = 'hum') {
         const at = `${where}.voices[${i}]`;
         if (!plain(v)) fail(at, `a voice is {${HUM_VOICE.join(', ')}}`);
         only(v, HUM_VOICE, at);
-        if (!WAVES.includes(v.wave)) fail(at, `wave is one of ${WAVES.join(', ')}`);
+        if (!WAVES.includes(v.wave) && !HUM_NOISE.includes(v.wave)) fail(at, `wave is one of ${[...WAVES, ...HUM_NOISE].join(', ')}`);
         if (!number(v.ratio, .01, 64) || !number(v.amp, 0, 4)) fail(at, 'ratio is .01..64 of the root and amp 0..4');
-        const voice = { detune: 0, wobble: null, filter: null, open: 0, from: null, ...v };
+        const voice = { detune: 0, wobble: null, filter: null, open: 0, from: null, judder: null, ...v };
         if (!number(voice.detune, -1200, 1200) || !number(voice.open, 0, 24000) || (voice.from !== null && !number(voice.from, 0, .999))) fail(at, 'detune is cents, open Hz and from 0..0.999');
         if (voice.wobble !== null && !(Array.isArray(voice.wobble) && voice.wobble.length === 2 && number(voice.wobble[0], .001, 40) && number(voice.wobble[1], 0, 1200))) fail(at, 'wobble is [Hz, cents]');
+        if (voice.judder !== null && !(Array.isArray(voice.judder) && voice.judder.length === 2 && number(voice.judder[0], .01, 200) && number(voice.judder[1], 0, 1))) fail(at, 'judder is [Hz, 0..1]');
         if (voice.filter !== null) voice.filter = readFilter(voice.filter, `${at}.filter`);
         return Object.freeze(voice);
     }));

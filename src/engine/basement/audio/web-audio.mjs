@@ -18,7 +18,7 @@ const SENDS = { dialogue: .6, music: .5, sfx: 1 };
 
 export class webAudioBackend {
     id = 'webaudio';
-    #ctx = null; #load; #latency; #master; #limiter; #channels = {}; #reverb; #noise = null; #files = new Map(); #levels = {}; #room = null; #stats = { voices: 0, peak: 0 };
+    #ctx = null; #load; #latency; #master; #limiter; #channels = {}; #reverb; #noise = null; #loops = null; #files = new Map(); #levels = {}; #room = null; #stats = { voices: 0, peak: 0 };
 
     /** `load(name)` gives a file's bytes (an ArrayBuffer, or a Promise of one) or null; `latency` is the context's latencyHint. */
     constructor({ load = null, latency = 'balanced', context = null } = {}) { this.#load = load; this.#latency = latency; if (context) this.#open(context); }
@@ -76,6 +76,16 @@ export class webAudioBackend {
             last = (last + .02 * x) / 1.02; b[i] = last * 3.5;                                                   // brown: leaky integrated white
         }
         return (this.#noise = { white, pink, brown });
+    }
+    /** The same noises made to go round without a seam: each one's end runs into its start. */
+    #noiseLoops() {
+        if (this.#loops) return this.#loops;
+        const ctx = this.#ctx, sr = ctx.sampleRate, over = Math.floor(sr * .05);
+        return (this.#loops = Object.fromEntries(Object.entries(this.#noiseBuffers()).map(([color, buffer]) => {
+            const from = buffer.getChannelData(0), len = from.length - over, out = ctx.createBuffer(1, len, sr), to = out.getChannelData(0);
+            to.set(from.subarray(0, len)); for (let i = 0; i < over; i++) { const u = i / over; to[i] = from[i] * Math.sqrt(u) + from[len + i] * Math.sqrt(1 - u); }
+            return [color, out];
+        })));
     }
     /** A file's decoded buffer (a Promise), decoded once. */
     file(name) {
@@ -135,7 +145,7 @@ export class webAudioBackend {
         } };
     }
     /**
-     * Holds a hum record (readHum) in its channel until stopped: each voice an oscillator at its ratio of the pitch,
+     * Holds a hum record (readHum) in its channel until stopped: each voice an oscillator at its ratio of the pitch (or noise going round),
      * through its own filter and gain, the bank through the hum's filter, then the voice's level, muffle and pan.
      * `{channel, dry, level, pan, cutoff, pitch, open, lift, swell}`; returns `{set(values, glide), stop(fade)}`.
      */
@@ -149,14 +159,20 @@ export class webAudioBackend {
         const bank = hum.filter ? filterNode(ctx, hum.filter) : null; if (bank) bank.connect(out);
         const into = bank ?? out, sources = [];
         const voices = hum.voices.map(v => {
-            const o = ctx.createOscillator(), g = gainNode(ctx, humVoiceLevel(v, lift), null);
-            o.type = v.wave; o.frequency.value = pitch * v.ratio; o.detune.value = v.detune;
+            const noise = v.wave === 'white' || v.wave === 'pink' || v.wave === 'brown', o = noise ? ctx.createBufferSource() : ctx.createOscillator(), g = gainNode(ctx, humVoiceLevel(v, lift), null);
+            if (noise) { o.buffer = this.#noiseLoops()[v.wave]; o.loop = true; } else o.type = v.wave;
+            const speed = noise ? o.playbackRate : o.frequency, per = noise ? v.ratio / hum.root : v.ratio; speed.value = pitch * per; if (o.detune) o.detune.value = v.detune;
             let f = null;
             if (v.filter) { f = filterNode(ctx, v.filter); f.frequency.value = v.filter[1] + v.open * open; o.connect(f); f.connect(g); } else o.connect(g);
-            g.connect(into);
-            if (v.wobble) { const lfo = ctx.createOscillator(), depth = gainNode(ctx, v.wobble[1], o.detune); lfo.frequency.value = v.wobble[0]; lfo.connect(depth); lfo.start(t); sources.push(lfo); }
-            o.start(t); sources.push(o); this.#count(o);
-            return { v, o, g, f };
+            let shake = null;
+            if (v.judder) {
+                const [rate, depth] = v.judder, gate = gainNode(ctx, 1 - depth / 2, into), swing = gainNode(ctx, depth / 2, gate.gain);
+                shake = ctx.createOscillator(); shake.type = 'triangle'; shake.frequency.value = rate * pitch / hum.root; shake.connect(swing); shake.start(t); sources.push(shake); g.connect(gate);
+            } else g.connect(into);
+            if (v.wobble && o.detune) { const lfo = ctx.createOscillator(), depth = gainNode(ctx, v.wobble[1], o.detune); lfo.frequency.value = v.wobble[0]; lfo.connect(depth); lfo.start(t); sources.push(lfo); }
+            if (noise) o.start(t, Math.random() * 2); else o.start(t);
+            sources.push(o); this.#count(o);
+            return { v, g, f, speed, per, shake };
         });
         const glideTo = (param, value, glide) => { const now = ctx.currentTime; param.cancelScheduledValues(now); param.setValueAtTime(param.value, now); glide > 0 ? param.setTargetAtTime(value, now, glide / 3) : param.setValueAtTime(value, now); };
         glideTo(out.gain, level, swell);
@@ -167,8 +183,8 @@ export class webAudioBackend {
                 if (l !== undefined) glideTo(out.gain, l, glide);
                 if (c !== undefined) glideTo(muffle.frequency, c, glide);
                 if (p !== undefined && panner) glideTo(panner.pan, Math.max(-1, Math.min(1, p)), glide);
-                for (const { v, o, g, f } of voices) {
-                    if (hz !== undefined) glideTo(o.frequency, hz * v.ratio, glide);
+                for (const { v, g, f, speed, per, shake } of voices) {
+                    if (hz !== undefined) { glideTo(speed, hz * per, glide); if (shake) glideTo(shake.frequency, v.judder[0] * hz / hum.root, glide); }
                     if (li !== undefined && v.from !== null) glideTo(g.gain, humVoiceLevel(v, li), glide);
                     if (op !== undefined && f && v.open) glideTo(f.frequency, v.filter[1] + v.open * op, glide);
                 }

@@ -35,7 +35,8 @@ A **hum** (`kind: hum`, `readHum`) is a sound held for as long as it is wanted, 
 pitch, level and brightness change while it plays: `{channel, root (Hz), volume, reach, dry, filter? (over the whole
 bank), glide, swell, fade (s), voices}`, each voice `{wave, ratio (of the pitch), amp, detune? (cents), wobble? [Hz,
 cents], filter? [type, Hz, Q?], open? (Hz its filter opens by at open 1), from? (0..1: silent until the lift reaches
-it, full at lift 1)}`.
+it, full at lift 1), judder? [Hz, 0..1] (its level shakes that often by that share, faster as the pitch rises)}`. A `wave`
+of `white`, `pink` or `brown` is noise going round, at `ratio` times its own speed: a scrape, the wind.
 
 A **reverb** is `{decay (s), predelay (ms), damp (Hz), wet, echo? (s), feedback?, echo_level?}`. A **footstep table** is
 `{floors: {<floor>: {sound, soft?}}, shoes?: {<shoe>: sound}, shoe?, volume?}`: each floor's own sound, and the shoe's

@@ -376,10 +376,12 @@ export class mapLevel extends gameLevel {
             door.voice = audio.playSound(open ? door.sounds.open : door.sounds.shut, { at: position, muffle });
         }
     }
+    /** What the floor is made of at a point, for what sounds on it (the map's audio floors): 'wood', 'carpet', ... or null. */
+    floorAt(at) { return floorAt(this.sound, at, this.map.rooms.roomAt(at)?.id ?? null) ?? null; }
     /** A walker's step: the floor's sound, and the shoes' own through it as far as the floor lets them be heard. */
     footstep(context, { entity, name }) {
         if ((name !== 'footstep_l' && name !== 'footstep_r') || !entity || entity.destroyed) return;
-        const at = entity.position, floor = floorAt(this.sound, at, this.map.rooms.roomAt(at)?.id ?? null);
+        const at = entity.position, floor = this.floorAt(at);
         const table = this.footsteps, spec = floor && table.floors[floor]; if (!spec) return;
         const audio = context.basement.audio, shoe = entity.get('shoes') ?? table.shoe, volume = table.volume * this.footstepVolume(context, entity);
         if (!(volume > 0)) return;
