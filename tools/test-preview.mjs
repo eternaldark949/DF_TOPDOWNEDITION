@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
-import { profilerRows } from './preview/profiler.mjs';
+import { profilerRows, deviceRow, deviceSpeed } from './preview/profiler.mjs';
 import { shotSteps } from './preview/shot-effects.mjs';
 import { impactHaptics } from './preview/haptics.mjs';
 
@@ -683,6 +683,24 @@ test('profiler categories add each operation once, including the remainder of Lo
     assert.deepEqual(profilerRows([]), []);
 });
 
+test('the device row tells a slower device from a heavier game, and counts the steps a slow frame catches up on', () => {
+    let clock = 0, cost = 2; const device = deviceSpeed(() => clock, () => { clock += cost; });
+    assert.equal(device.speed, null);
+    for (let s = 0; s < 8; s++) device.sample(s * 1000);
+    assert.equal(device.best, 2); assert.equal(device.speed, 1);
+    assert.equal(device.sample(7500), false, 'about once a second');
+    cost = 4; for (let s = 8; s < 13; s++) device.sample(s * 1000);
+    assert.equal(device.speed, .5, 'the same sum takes twice as long'); assert.equal(device.best, 2);
+    const later = deviceSpeed(() => clock, () => { clock += cost; }); later.best = 2;
+    for (let s = 0; s < 8; s++) later.sample(s * 1000);
+    assert.equal(later.speed, .5, 'a phone already warm when the page opens still shows it');
+    const row = deviceRow({ frame_ms: 43, packets: 1195, pixel_ratio: .75, speed: .5, report: { duration_ms: 41, rows: [
+        { name: 'physics.step', self_ms: 3, calls: 2.5 }, { name: 'physics.collisions', self_ms: 1, calls: 2.5 },
+        { name: 'systems.walk.beforePhysics', self_ms: 1, calls: 2.5 }, { name: 'systems.street.afterSteps', self_ms: 9, calls: 1 }, { name: 'rendering.backend', self_ms: 20, calls: 1 }] } });
+    assert.equal(row.text, '50%');
+    assert.deepEqual(row.children.map(r => r.text), ['2.5', '2.00', '1195', '0.75×', '2.00']);
+});
+
 test('the HUD profiler folds, drags and stays reachable after a reload and a resize', { skip: !chromium, timeout: 120000 }, async () => {
     const dir = mkdtempSync(join(tmpdir(), 'profiler-')), out = join(dir, 'preview.html');
     execFileSync(process.execPath, [join(root, 'tools/build-preview.mjs'), '--check', '--out', out]);
@@ -719,6 +737,9 @@ test('the HUD profiler folds, drags and stays reachable after a reload and a res
         // (a refresh re-ranks the rows, so a row can move between a pointer's press and its release and the press is
         // lost: a row is flipped by one click on its summary, which the details open or close on wherever it stands)
         const flip = id => toggle(id).evaluate(summary => summary.click());
+        await flip('device');
+        assert.match(await panel.locator('[data-row="device.steps"] .ui-chart-value').textContent(), /^\d+\.\d$/);
+        await flip('device');
         await toggle('cache').tap();
         await panel.getByText('Evictions / frame', { exact: true }).waitFor();
         await panel.getByText('MiB of 192', { exact: true }).waitFor();

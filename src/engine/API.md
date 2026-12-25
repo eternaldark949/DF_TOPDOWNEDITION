@@ -472,8 +472,8 @@ Reference: [controls README](basement/controls/README.md).
 
 ### Frame profiler
 
-`engine.basement.profiler.summary(30)` returns average self times for the last
-30 recorded frames. The HUD sums these by category. Under Rendering, expand
+`engine.basement.profiler.summary(30)` returns average self times and
+`calls` a frame for the last 30 recorded frames. The HUD sums these by category. Under Rendering, expand
 Looks for entity preparation, Level for the environment, or Backend for
 drawing. `profiler.phases(run)` times adjacent synchronous sections using
 the optional callback that `run` receives. Calling `phase?.(name)` switches

@@ -302,3 +302,11 @@ pixels: the resolution fell on its own and nothing got faster. The front drew 2,
 
 Drawing's own work a frame (pixels made tiny, 851 x 393, two cores, medians of four runs): standing 51 to 32 ms, walking 58
 to 46. Still separate: the walls' gradients (about 575 shapes), the valet posts among them (171).
+
+### Why it slowed from 40 to 22 frames a second in one spot
+
+Every row of the HUD's profiler grew at once within a minute (Rendering 1.6 times, Lobby 1.9, Systems 2.4, Physics 3.5) with
+nothing new on screen. Four and a half minutes in that spot, on the build of the screenshots and on the one after it, show no growth:
+shapes, pictures, memory and particles hold level, and the work a frame does not rise. Opening the panel's rows adds 1 to 3 ms.
+Slowing the processor on purpose (1.8 times) makes every row grow together (2.0 to 2.4 times), as the phone's did. So the likely
+cause is the phone running slower, not the game doing more. The profiler could not show that; its **Device speed** row now does.

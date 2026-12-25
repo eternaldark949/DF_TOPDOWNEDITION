@@ -127,7 +127,7 @@ export class frameProfiler {
     // adding nested work twice. An absent operation costs zero for that sample.
     summary(limit = 30, after = 0) {
         if (!Number.isSafeInteger(limit) || limit < 1) throw new RangeError('Expected a positive sample limit');
-        const totals = new Map();
+        const totals = new Map(), calls = new Map();
         let count = 0, duration = 0;
         for (let i = this.#frames.length - 1; i >= 0 && count < limit; i--) {
             const sample = this.#frames[i];
@@ -136,9 +136,10 @@ export class frameProfiler {
             duration += sample.duration_ms;
             for (const [name, row] of Object.entries(sample.operations)) {
                 totals.set(name, (totals.get(name) ?? 0) + row.self_ms);
+                calls.set(name, (calls.get(name) ?? 0) + row.count);
             }
         }
-        const rows = Array.from(totals, ([name, ms]) => ({ name, self_ms: ms / count }));
+        const rows = Array.from(totals, ([name, ms]) => ({ name, self_ms: ms / count, calls: calls.get(name) / count }));
         rows.sort((a, b) => b.self_ms - a.self_ms);
         return { count, duration_ms: count ? duration / count : 0, rows, frame: this.#number };
     }
