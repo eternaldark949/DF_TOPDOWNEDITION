@@ -16,7 +16,9 @@
  *   one edge) and a keystone mark at its head.
  * - lining, lining_width, lining_light, lining_glow: a sliding leaf's metal edging: its colour (null: none), how wide it runs
  *   round the leaf's top, a lighter line along its middle, and how strongly it shines at night (0: not at all).
- * - facade: what a standing sliding leaf wears on its faces (a layer facade: bands and panels, as walls have), or null.
+ * - facade: what a standing leaf wears on its faces (a layer facade: bands and panels, as walls have), or null. `faces` are
+ *   named as the leaf lies along its opening from its pin: north and south are its two broad faces, however the door is hung.
+ * - grip_height: how high a standing hinged leaf's handles sit (world units), as levers out from both faces.
  * - height: how tall a leaf stands (world units): 0 lies it flat on the floor, as the classic drew it; taller, it stands
  *   up and its faces show when the height view leans, as walls do (its faces in its own colour, shaded by the light).
  *   A standing leaf throws no painted shadow: its faces show its depth. jamb_height: how tall an arch's jambs stand
@@ -29,9 +31,9 @@ export const DOOR_LOOK = Object.freeze({ hinge_color: '#4a3a30', slide_color: 'r
     shadow: 'rgba(0, 0, 0, 0.3)', shadow_offset: 2, sheen: 'rgba(255, 220, 190, 0.12)', outline: 'rgba(0, 0, 0, 0.35)', outline_width: .8,
     handle: '#c9a46a', handle_at: .82, pin: '#8a7048', pin_radius: 2.4, track: 'rgba(255, 255, 255, 0.08)',
     threshold: 'rgba(0, 0, 0, 0.22)', inlay: 'rgba(201, 164, 106, 0.35)', jamb: '#2a2230', jamb_light: 'rgba(255, 230, 200, 0.10)', keystone: '#c9a46a',
-    lining: null, lining_width: 2, lining_light: 'rgba(255, 255, 255, 0.5)', lining_glow: 0, facade: null,
+    lining: null, lining_width: 2, lining_light: 'rgba(255, 255, 255, 0.5)', lining_glow: 0, facade: null, grip_height: 46,
     height: 0, jamb_height: null, layer: 0, ground_layer: -1 });
-const NUMBERS = { lining_width: [.1, 50], lining_glow: [0, 10], thickness: [.5, 100], shadow_offset: [0, 50], outline_width: [0, 20], handle_at: [0, 1], pin_radius: [0, 50], height: [0, 10000], jamb_height: [0, 10000], layer: [-1e6, 1e6], ground_layer: [-1e6, 1e6] };
+const NUMBERS = { lining_width: [.1, 50], lining_glow: [0, 10], grip_height: [0, 10000], thickness: [.5, 100], shadow_offset: [0, 50], outline_width: [0, 20], handle_at: [0, 1], pin_radius: [0, 50], height: [0, 10000], jamb_height: [0, 10000], layer: [-1e6, 1e6], ground_layer: [-1e6, 1e6] };
 const paint = value => typeof value === 'string' && value.length > 0;
 /** A door look checked and filled in from the defaults (true is the defaults, false or null none). Unknown fields are refused. */
 export function readDoorLook(look, where = 'door_look') {
@@ -52,6 +54,13 @@ export function readDoorLook(look, where = 'door_look') {
 const flat = (name, steps) => ({ name, layers: [{ layer: 0, height: 0, thickness: 0, solid: false, steps }] });
 // A part standing `height` tall, its faces in `sides` (flat when height is 0).
 const standing = (name, steps, height, sides, facade = null) => height > 0 ? { name, layers: [{ layer: 0, height: 0, thickness: height, solid: false, sides, ...(facade ? { facade } : {}), steps }] } : flat(name, steps);
+// A facade whose faces are named for a leaf running along +x, for one turned by quarter turns (`rotation`) in its door's frame.
+const FACES = ['north', 'east', 'south', 'west'];
+function turnFaces(facade, rotation) {
+    const q = ((Math.round(rotation / (Math.PI / 2)) % 4) + 4) % 4; if (!facade || !q) return facade;
+    const turn = items => items?.map(item => item.faces ? { ...item, faces: item.faces.map(f => FACES[(FACES.indexOf(f) + q) % 4]) } : item);
+    return { ...facade, ...Object.fromEntries(['panels', 'piers', 'bands'].filter(k => facade[k]).map(k => [k, turn(facade[k])])) };
+}
 const rect = (x, y, width, height, fill) => ({ shape: 'rectangle', x, y, width, height, fill });
 
 /**
@@ -74,9 +83,16 @@ export function leafComponent(look, { shape, hinged, color = null }) {
     const steps = [...(look.height > 0 ? [] : [rect(s, -t / 2 + s, Math.max(0, length - s), t, look.shadow)]), rect(0, -t / 2, length, t, fill),
         rect(3, -t / 2 + 1, Math.max(0, length - 6), 1.2, look.sheen)];
     if (look.outline_width > 0) steps.push({ shape: 'rectangle', x: 0, y: -t / 2, width: length, height: t, fill: null, stroke: look.outline, line_width: look.outline_width });
-    steps.push(rect(length * look.handle_at, -t / 2 - 2, 5, 2, look.handle), rect(length * look.handle_at, t / 2, 5, 2, look.handle));
+    // Lying flat the handles are painted beside the leaf; standing, they are levers out from its faces at their own height.
+    const at = length * look.handle_at, grips = look.height > 0
+        ? [-1, 1].flatMap(s => [rect(at, s > 0 ? t / 2 : -t / 2 - 3, 2, 3, look.handle), rect(at - 7, s > 0 ? t / 2 + 2 : -t / 2 - 3.6, 9, 1.6, look.handle)]) : null;
+    if (!grips) steps.push(rect(at, -t / 2 - 2, 5, 2, look.handle), rect(at, t / 2, 5, 2, look.handle));
     if (look.pin_radius > 0) steps.push({ shape: 'circle', x: 0, y: 0, radius: look.pin_radius, fill: look.pin });
-    return standing('door_leaf', [{ shape: 'group', x: 0, y: 0, rotation, steps }], look.height, fill);
+    const turned = steps => [{ shape: 'group', x: 0, y: 0, rotation, steps }], leaf = standing('door_leaf', turned(steps), look.height, fill, turnFaces(look.facade, rotation));
+    // A swinging door stands in the room's light as furniture does, not in the dark the night lays over walls' tops.
+    if (look.height > 0) leaf.layers[0].cover = false;
+    if (grips) leaf.layers.push({ layer: 1, height: Math.min(look.grip_height, look.height), thickness: 1.6, solid: false, cover: false, sides: look.handle, steps: turned(grips) });
+    return leaf;
 }
 
 /**

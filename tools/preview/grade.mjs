@@ -139,24 +139,6 @@ export function colourGrade({ ui, render, storage, registry, time, screen }) {
         file.click();
     });
 
-    // The menu handles keys and gamepads. Capture just the track for touch and mouse drags.
-    ui.root.addEventListener('pointerdown', event => {
-        const track = event.target.closest('.cg .ui-track');
-        if (!track || !event.isPrimary || event.button !== 0 || ui.top !== slot) return;
-        const id = track.closest('[data-ui-item]').dataset.uiItem;
-        const { min, max } = sliders.find(s => s.id === id);
-        ui.focus(id, slot);
-        const move = e => {
-            const rect = track.getBoundingClientRect();
-            const share = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-            const value = Math.round(min + share * (max - min));
-            if (value !== current().values[id]) ui.setValue('grade.' + id, value);
-        };
-        track.setPointerCapture(event.pointerId);
-        track.onpointermove = move;
-        track.onlostpointercapture = () => { track.onpointermove = null; };
-        move(event);
-    });
     return {
         afterPhysics() {
             if (target === 'manual' || preview !== 'live') return;

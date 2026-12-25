@@ -16,3 +16,19 @@ test('no screen CSS measures the viewport (vw, vh, vmin, vmax) instead of the UI
     }
     assert.deepEqual(found, []);
 });
+
+test('menus come in by a flow, so a new item takes its turn by itself: no item is timed by hand, and every menu page has one', () => {
+    const timed = [], still = [], known = ['title'];   // (the main menu's title fades alone, before its list)
+    const walk = (item, visit) => { visit(item); for (const child of [...(item.items ?? []), ...(item.template ? [item.template] : [])]) walk(child, visit); };
+    for (const { data } of libraries) for (const [id, resource] of Object.entries(data.resources ?? {})) {
+        if (!Array.isArray(resource.items) && !resource.animations) continue;
+        let flows = 0;
+        walk(resource, item => {
+            const enter = item.animations?.enter;
+            if (enter && (enter.stagger || enter.delay) && !known.includes(item.id)) timed.push(`${id} ${item.id ?? item.class ?? ''}`);
+            if (item.flow) flows++;
+        });
+        if (/^(main|pause)(\.|$)/.test(resource.name ?? '') && !flows && resource.name !== 'pause.map') still.push(resource.name);   // (the map page is one drawing)
+    }
+    assert.deepEqual(timed, []); assert.deepEqual(still, []);
+});

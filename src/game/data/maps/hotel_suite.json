@@ -28,7 +28,7 @@
     },
     "map": {
       "kind": "map",
-      "audio": {"reverb": "sounds:reverb_room", "footsteps": "sounds:footsteps", "doors": {"penthouse": {"open": "sounds:slide_soft_open", "shut": "sounds:slide_soft_shut"}, "sliding": {"open": "sounds:slide_soft_open", "shut": "sounds:slide_soft_shut"}}, "rooms": {"bathroom": {"reverb": "sounds:reverb_bathroom"}, "balcony": {"reverb": "sounds:reverb_street"}}, "floor": "wood"},
+      "audio": {"reverb": "sounds:reverb_room", "footsteps": "sounds:footsteps", "doors": {"hinged": {"open": "sounds:swing_wood_open", "shut": "sounds:swing_wood_shut"}, "penthouse": {"open": "sounds:slide_soft_open", "shut": "sounds:slide_soft_shut"}, "sliding": {"open": "sounds:slide_soft_open", "shut": "sounds:slide_soft_shut"}}, "rooms": {"bathroom": {"reverb": "sounds:reverb_bathroom"}, "balcony": {"reverb": "sounds:reverb_street"}}, "floor": "wood"},
       "height_view": {"eye": 600, "lean": 1},
       "label": "Penthouse Suite",
       "setting": "interior",

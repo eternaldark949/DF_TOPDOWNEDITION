@@ -27,6 +27,8 @@ function shareParts(entries) {
 const moved = (entity, packet) => Math.hypot(entity.position[0] - packet.position[0], entity.position[1] - packet.position[1]) > 1e-6 || Math.abs((entity.rotation ?? 0) - (packet.rotation ?? 0)) > 1e-6;
 
 // A sliding leaf's place is its door's to say, not something it was left at: a map come back to finds its doors shut.
+// A hinged door's swing, in radians: shut within `home`, open past `ajar`, and heard to shut after going past `wide` (the classic's).
+const SWING = Object.freeze({ home: .03, ajar: .06, wide: .3, rebound: .4 });
 const slides = packet => (packet.data?.role === 'door' || packet.data?.role === 'door_panel') && !packet.data.hinged;
 /**
  * One loaded map in one physics world. Every map streams the same way, whatever its size: entries are
@@ -41,7 +43,7 @@ const slides = packet => (packet.data?.role === 'door' || packet.data?.role === 
  * baked light, navigation) joins through `addTier`, each tier with its own radius.
  */
 export class mapInstance {
-    #physics; #entries; #openings; #byId = new Map(); #byRole = new Map(); #bySection = new Map(); #regions = new Map(); #memory = new Map(); #region_size; #tiers = new Map(); #inRange = null; #queue = []; #area = [0, 0]; #areaKeys = null; #bounds = new Map(); #options; #order = 0; #followers = null;
+    #physics; #entries; #openings; #byId = new Map(); #byRole = new Map(); #bySection = new Map(); #regions = new Map(); #memory = new Map(); #swings = new Map(); #region_size; #tiers = new Map(); #inRange = null; #queue = []; #area = [0, 0]; #areaKeys = null; #bounds = new Map(); #options; #order = 0; #followers = null;
     #stats = { region_loads: 0, region_unloads: 0, created: 0, destroyed: 0 };
     constructor(physics, definition, options = {}) {
         this.#physics = physics; this.map_id = definition.map_id ?? null; this.#options = options;
@@ -200,6 +202,21 @@ export class mapInstance {
         const open = Math.round((this.doorOpenness(door_key) ?? 0) * 100) / 100;
         for (const id of ids) { const entity = this.entity(id), look = entity?.get('look'); if (look && look.values?.door_open !== open) entity.set('look', { ...look, values: { ...look.values, door_open: open } }); }
     }
+    // Whether a door's hinged leaves just left their frame (true) or fell home (false), else null. Home is within SWING.home
+    // radians, ajar is past SWING.ajar, and one that was only nudged (never past SWING.wide) comes home without a word.
+    #swing(leaves, key) {
+        if (!leaves.length) return null;
+        // As its spring brings it home a leaf swings a little through its frame and back: that is not opening again, until it
+        // goes further than such a rebound can (SWING.rebound of the swing before) or has come to rest.
+        const angle = Math.max(...leaves.map(leaf => Math.abs(leaf.rotation - leaf.data.closed_rotation))), was = this.#swings.get(key) ?? { widest: 0, rebound: 0 };
+        if (!was.widest) {
+            if (was.rebound && angle < SWING.home && leaves.every(leaf => Math.abs(leaf.angular_velocity) < SWING.home)) this.#swings.delete(key);
+            if (angle <= Math.max(SWING.ajar, was.rebound)) return null;
+            this.#swings.set(key, { widest: angle, rebound: 0 }); return true;
+        }
+        if (angle >= SWING.home) { was.widest = Math.max(was.widest, angle); return null; }
+        this.#swings.set(key, { widest: 0, rebound: was.widest * SWING.rebound }); return was.widest > SWING.wide ? false : null;
+    }
     /** Authored packets, for tools and tests. */
     packets() { return this.#entries.map(e => e.packet); }
 
@@ -260,15 +277,18 @@ export class mapInstance {
      * the map): opens each kinematic door while a body of `include_groups` is within its range, by a
      * timed move of all its sliding leaves (`near_range(door)` gives the range, default 90), then
      * updates room occupancy. A door whose kind `opens` when 'asked' goes by `askDoor` instead of by who is near, and a
-     * kind's own `seconds` time its slide. Hinged leaves need nothing here: physics swings them and their spring
-     * closes them. Returns the doors that began to move, `[{key, open, position}]` (null when none did): `key` is the
+     * kind's own `seconds` time its slide. Hinged leaves are only watched: physics swings them and their spring
+     * closes them. Returns the doors that began to move, `[{key, open, position}]` (null when none did), a hinged one as it
+     * leaves its frame and as it falls home from a real swing: `key` is the
      * door's authored id, `open` which way it went, `position` its opening's centre.
      */
     updateState({ near_range = () => 90, duration = 0.35, easing = 'smooth', include_groups = BODY_GROUP.CHARACTER } = {}) {
         const panels = new Map(); let moved = null;
         for (const leaf of this.entities('door_panel')) panels.set(leaf.data.door_key, [...(panels.get(leaf.data.door_key) ?? []), leaf]);
         for (const door of this.entities('door')) {
-            const sliding = [door, ...(panels.get(door.data.authored_id) ?? [])].filter(leaf => !leaf.data.hinged);
+            const leaves = [door, ...(panels.get(door.data.authored_id) ?? [])], sliding = leaves.filter(leaf => !leaf.data.hinged);
+            const swung = this.#swing(leaves.filter(leaf => leaf.data.hinged), door.data.authored_id);
+            if (swung !== null) (moved ??= []).push({ key: door.data.authored_id, open: swung, position: door.data.opening.position });
             if (!sliding.length) continue;
             this.#follow(door.data.authored_id);
             const near = door.data.opens === 'asked' ? !!door.data.asked : this.#physics.peruseNearbyEntities(door.data.trigger_position ?? door, { near_range: near_range(door), include_groups, include_ghosts: false }).length > 0;

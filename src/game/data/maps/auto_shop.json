@@ -24,7 +24,7 @@
     "map": {
       "kind": "map",
       "placements": [{"object": "stations:minispree", "at": [1298, 630], "authored_id": "station_0"}],
-      "audio": {"reverb": "sounds:reverb_hall", "footsteps": "sounds:footsteps", "floor": "wood"},
+      "audio": {"doors": {"hinged": {"open": "sounds:swing_metal_open", "shut": "sounds:swing_metal_shut"}}, "reverb": "sounds:reverb_hall", "footsteps": "sounds:footsteps", "floor": "wood"},
       "height_view": {"eye": 600, "lean": 1},
       "label": "Torque Auto — Service Bay",
       "setting": "interior",

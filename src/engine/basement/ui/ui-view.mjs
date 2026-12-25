@@ -5,7 +5,7 @@
 import { drawBars, drawSparkline } from './charts.mjs';
 import { dragPanel } from './drag.mjs';
 import { reorderList } from './reorder.mjs';
-import { ANIMATIONS } from './values.mjs';
+import { ANIMATIONS, FLOW, FLOW_WITHIN } from './values.mjs';
 import { GRAIN_SIZE, grainPixels, grainOffset } from '../rendering/effects.mjs';   // the one grain texture, as the grain effect draws it
 
 // The root is a size container: screens' CSS sizes to it with cqw / cqh, the part of the page the UI really has, never
@@ -33,6 +33,9 @@ summary.ui-chart-row > :first-child::before { content:''; display:inline-block; 
 details[open] > summary.ui-chart-row > :first-child::before { transform:rotate(45deg); vertical-align:.25em; }
 .ui-panel, .ui-list { display: flex; flex-direction: column; }
 `;
+const ENTER_EASING = 'cubic-bezier(.2,.85,.25,1)';
+// An entrance ends at the item's own look (a greyed item stays grey as it lands), so only where it starts is said.
+const arriving = name => ANIMATIONS[name].length === 2 ? [{ ...ANIMATIONS[name][0], offset: 0 }] : ANIMATIONS[name];
 const ALIGN = { start: 'flex-start', centre: 'center', end: 'flex-end', stretch: 'stretch' };
 // Where an anchor puts an item, and how far it is pulled back over itself so the anchor is its own matching point.
 const ANCHOR = {
@@ -83,6 +86,7 @@ export class uiView {
         if (r.css && !this.#css.has(screen.name)) this.#css.set(screen.name, this.#style(`css-${screen.name}`, [r.css].flat().join('\n')));
         screen.element = el;
         for (const node of screen.roots) el.append(this.#build(screen, node));
+        for (const node of screen.nodes.values()) node.rebuilt = false;   // (its lists were just built with it: the first poll need not build them again)
         this.root.append(el);
         for (const node of screen.nodes.values()) this.#mountPanel(screen, node);
         // A steady root the screen that just closed also had (the same id) is handed over: it shows at once, as it
@@ -94,9 +98,9 @@ export class uiView {
             const scrolled = new Map([...left.querySelectorAll('[data-ui-item]')].filter(e => e.scrollTop > 0).map(e => [e.dataset.uiItem, e.scrollTop]));
             for (const e of node.element.querySelectorAll('[data-ui-item]')) if (scrolled.has(e.dataset.uiItem)) e.scrollTop = scrolled.get(e.dataset.uiItem);
         }
-        const t = r.transition?.in, root = node => { while (node.parent) node = node.parent; return node; };
+        const t = r.transition?.in;
         if (t && t.kind !== 'none') for (const target of kept.size ? screen.roots.filter(n => !kept.has(n)).map(n => n.element) : [el]) this.#animate(target, this.#frames(t), t.seconds ?? .25, 0, 'cubic-bezier(.2,.8,.25,1)');
-        let i = 0; for (const node of screen.nodes.values()) { if (!kept.has(root(node))) this.#enter(node, i); i++; }
+        screen.roots.forEach((node, i) => { if (!kept.has(node)) this.#arrive(node, i); });
     }
     #mountPanel(screen, node) {
         if (!node.def.drag_handle) return;
@@ -131,10 +135,34 @@ export class uiView {
         if (typeof el.animate !== 'function' || !seconds) return null;
         return el.animate(frames, { duration: seconds * 1000, delay: delay * 1000, easing, fill });
     }
+    /**
+     * A node and all inside it come in. A `flow` puts what it holds in one line, in the order it stands on the page: each
+     * shown item takes the next turn, a container with `flow: true` hands its own items turns in the same line instead of
+     * taking one, and hidden items take none. An item's own `enter` still wins (and uses up its turn).
+     */
+    #arrive(node, i, line = null) {
+        if (!node.visible) return;
+        const { flow, animations } = node.def;
+        if (line && !flow) line.turns.push(animations?.enter ? null : node);
+        if (animations?.enter) this.#enter(node, i);
+        const own = flow === true ? line : flow ? { ...FLOW, ...flow, turns: [] } : null;
+        node.children.forEach((child, at) => this.#arrive(child, at, own));
+        if (own && own !== line) this.#play(own);
+    }
+    // Sends a line in, each at its turn: a long one's turns are closer together, so its last item (a page's Back) is not kept waiting.
+    #play({ name, seconds, delay, stagger, easing = ENTER_EASING, turns }) {
+        const apart = Math.min(stagger, FLOW_WITHIN / Math.max(1, turns.length - 1));
+        turns.forEach((node, turn) => { if (node?.element) this.#animate(node.element, arriving(name), seconds, delay + apart * turn, easing, 'backwards'); });
+    }
+    // The line a rebuilt container's new items stand in, from its first turn: its own flow, or the one it goes on with.
+    #lineOf(node) {
+        let at = node; while (at && at.def.flow === true) at = at.parent;
+        return at?.def.flow ? { ...FLOW, ...at.def.flow, delay: 0, turns: [] } : null;
+    }
     #enter(node, i) {
         const a = node.def.animations?.enter; if (!a || !node.element) return;
         const siblings = node.parent ? node.parent.children : null, at = siblings ? siblings.indexOf(node) : i;
-        this.#animate(node.element, ANIMATIONS[a.name], a.seconds ?? .3, (a.delay ?? 0) + (a.stagger ?? 0) * at, a.easing ?? 'cubic-bezier(.2,.85,.25,1)', 'backwards');
+        this.#animate(node.element, arriving(a.name), a.seconds ?? .3, (a.delay ?? 0) + (a.stagger ?? 0) * at, a.easing ?? ENTER_EASING, 'backwards');
     }
     /** Plays an item's animation for a moment (hover, click, focus). */
     play(node, moment) { const a = node.def.animations?.[moment]; if (a && node.element) this.#animate(node.element, ANIMATIONS[a.name], a.seconds ?? .25, a.delay ?? 0, a.easing ?? 'ease-out', 'none'); }
@@ -185,6 +213,18 @@ export class uiView {
             el.addEventListener('pointerdown', e => { if (!node.enabled || held !== null) return; held = e.pointerId; el.setPointerCapture?.(e.pointerId); this.#handlers.input(screen, node, at(e)); });
             el.addEventListener('pointermove', e => { if (e.pointerId === held) this.#handlers.input(screen, node, at(e)); });
             for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(type, e => { if (e.pointerId === held) held = null; });
+        }
+        // A slider with a track is dragged along it (letting go is a press of its row, which focuses it); keys and the pad step it.
+        const track = d.type === 'slider' && el.querySelector('.ui-track');
+        if (track) {
+            let held = null; track.style.touchAction = 'none';
+            const to = e => {
+                const r = track.getBoundingClientRect(), share = Math.max(0, Math.min(1, (e.clientX - r.left) / (r.width || 1))), step = d.step ?? (d.max - d.min) / 100;
+                this.#handlers.input(screen, node, Math.min(d.max, Math.max(d.min, Number((d.min + Math.round(share * (d.max - d.min) / step) * step).toFixed(6)))));
+            };
+            track.addEventListener('pointerdown', e => { if (!node.enabled || held !== null || e.button > 0) return; held = e.pointerId; track.setPointerCapture?.(e.pointerId); to(e); });
+            track.addEventListener('pointermove', e => { if (e.pointerId === held) to(e); });
+            for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) track.addEventListener(type, e => { if (e.pointerId === held) held = null; });
         }
         for (const child of node.children) el.append(this.#build(screen, child));
         // A list put in order by hand: the order its entries were let go in goes back as its value (each entry's id, else its index),
@@ -287,7 +327,8 @@ export class uiView {
         const empty = el.querySelector(':scope > .ui-empty');
         for (const child of node.children) { const built = this.#build(screen, child); empty ? el.insertBefore(built, empty) : el.append(built); }
         const quiet = node.quiet && Date.now() - node.quiet < 1000; node.quiet = 0;   // (the entries a hand just put in order)
-        const visit = n => { this.#mountPanel(screen, n); if (!quiet) this.#enter(n, n.index); n.children.forEach(visit); }; node.children.forEach(visit);
+        const visit = n => { this.#mountPanel(screen, n); n.children.forEach(visit); }; node.children.forEach(visit);
+        if (!quiet) { const line = this.#lineOf(node); node.children.forEach(child => this.#arrive(child, child.index, line)); if (line) this.#play(line); }
     }
     dispose() { this.#releasePanels(this.root); this.setGrain(null); for (const el of [...this.root.children]) if (el.classList?.contains('ui-screen')) el.remove(); this.#base?.remove(); for (const s of [...this.#css.values(), ...this.#styles.values()]) s.remove(); this.#css.clear(); this.#styles.clear(); this.root.classList.remove('ui-root'); }
 }

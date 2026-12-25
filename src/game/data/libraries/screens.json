@@ -27,13 +27,6 @@
     "spacing": 8,
     "align": "centre"
    },
-   "animations": {
-    "enter": {
-     "name": "slide_up",
-     "seconds": 0.3,
-     "stagger": 0.04
-    }
-   },
    "items": [
     {
      "id": "icon",
@@ -273,14 +266,6 @@
         "kind": "grid",
         "columns": 3
        },
-       "animations": {
-        "enter": {
-         "name": "slide_up",
-         "seconds": 0.5,
-         "stagger": 0.08,
-         "delay": 0.25
-        }
-       },
        "items": [
         {
          "id": "new_game_desc",
@@ -313,14 +298,6 @@
        "layout": {
         "kind": "grid",
         "columns": 3
-       },
-       "animations": {
-        "enter": {
-         "name": "slide_up",
-         "seconds": 0.5,
-         "stagger": 0.08,
-         "delay": 0.25
-        }
        },
        "items": [
         {
@@ -355,14 +332,6 @@
         "kind": "grid",
         "columns": 3
        },
-       "animations": {
-        "enter": {
-         "name": "slide_up",
-         "seconds": 0.5,
-         "stagger": 0.08,
-         "delay": 0.25
-        }
-       },
        "items": [
         {
          "id": "settings_desc",
@@ -396,14 +365,6 @@
         "kind": "grid",
         "columns": 3
        },
-       "animations": {
-        "enter": {
-         "name": "slide_up",
-         "seconds": 0.5,
-         "stagger": 0.08,
-         "delay": 0.25
-        }
-       },
        "items": [
         {
          "id": "exit_desc",
@@ -425,7 +386,13 @@
         }
        ]
       }
-     ]
+     ],
+     "flow": {
+      "name": "slide_up",
+      "seconds": 0.5,
+      "delay": 0.25,
+      "stagger": 0.08
+     }
     }
    ],
    "css": [
@@ -477,13 +444,6 @@
         "kind": "list",
         "spacing": 3
        },
-       "animations": {
-        "enter": {
-         "name": "slide_left",
-         "seconds": 0.5,
-         "delay": 0.18
-        }
-       },
        "items": [
         {
          "id": "where_label",
@@ -506,13 +466,6 @@
        "layout": {
         "kind": "list",
         "spacing": 3
-       },
-       "animations": {
-        "enter": {
-         "name": "slide_left",
-         "seconds": 0.5,
-         "delay": 0.18
-        }
        },
        "items": [
         {
@@ -537,13 +490,6 @@
         "kind": "list",
         "spacing": 3
        },
-       "animations": {
-        "enter": {
-         "name": "slide_left",
-         "seconds": 0.5,
-         "delay": 0.18
-        }
-       },
        "items": [
         {
          "id": "weather_label",
@@ -559,7 +505,13 @@
         }
        ]
       }
-     ]
+     ],
+     "flow": {
+      "name": "slide_left",
+      "seconds": 0.5,
+      "delay": 0.18,
+      "stagger": 0.05
+     }
     },
     {
      "id": "right",
@@ -574,14 +526,7 @@
        "id": "title",
        "type": "label",
        "class": "pm-title",
-       "text": "Paused",
-       "animations": {
-        "enter": {
-         "name": "slide_right",
-         "seconds": 0.46,
-         "delay": 0.12
-        }
-       }
+       "text": "Paused"
       },
       {
        "id": "nav",
@@ -600,14 +545,6 @@
          "class": "pm-item",
          "on_click": {
           "close": "pause"
-         },
-         "animations": {
-          "enter": {
-           "name": "slide_right",
-           "seconds": 0.46,
-           "stagger": 0.035,
-           "delay": 0.12
-          }
          }
         },
         {
@@ -618,14 +555,6 @@
          "on_click": {
           "open": "pause.save"
          },
-         "animations": {
-          "enter": {
-           "name": "slide_right",
-           "seconds": 0.46,
-           "stagger": 0.035,
-           "delay": 0.12
-          }
-         },
          "enabled": "{saves.can_save}"
         },
         {
@@ -635,14 +564,6 @@
          "class": "pm-item",
          "on_click": {
           "open": "pause.saves"
-         },
-         "animations": {
-          "enter": {
-           "name": "slide_right",
-           "seconds": 0.46,
-           "stagger": 0.035,
-           "delay": 0.12
-          }
          }
         },
         {
@@ -652,14 +573,6 @@
          "class": "pm-item",
          "on_click": {
           "open": "pause.inventory"
-         },
-         "animations": {
-          "enter": {
-           "name": "slide_right",
-           "seconds": 0.46,
-           "stagger": 0.035,
-           "delay": 0.12
-          }
          }
         },
         {
@@ -669,14 +582,6 @@
          "class": "pm-item",
          "on_click": {
           "open": "pause.map"
-         },
-         "animations": {
-          "enter": {
-           "name": "slide_right",
-           "seconds": 0.46,
-           "stagger": 0.035,
-           "delay": 0.12
-          }
          }
         },
         {
@@ -686,14 +591,6 @@
          "class": "pm-item",
          "on_click": {
           "open": "pause.team"
-         },
-         "animations": {
-          "enter": {
-           "name": "slide_right",
-           "seconds": 0.46,
-           "stagger": 0.035,
-           "delay": 0.12
-          }
          }
         },
         {
@@ -712,14 +609,6 @@
          "class": "pm-item",
          "on_click": {
           "open": "pause.scenes"
-         },
-         "animations": {
-          "enter": {
-           "name": "slide_right",
-           "seconds": 0.46,
-           "stagger": 0.035,
-           "delay": 0.12
-          }
          }
         },
         {
@@ -729,14 +618,6 @@
          "class": "pm-item",
          "on_click": {
           "open": "pause.settings"
-         },
-         "animations": {
-          "enter": {
-           "name": "slide_right",
-           "seconds": 0.46,
-           "stagger": 0.035,
-           "delay": 0.12
-          }
          }
         },
         {
@@ -756,14 +637,6 @@
          "on_click": {
           "event": "dlc"
          },
-         "animations": {
-          "enter": {
-           "name": "slide_right",
-           "seconds": 0.46,
-           "stagger": 0.035,
-           "delay": 0.12
-          }
-         },
          "enabled": false
         },
         {
@@ -773,14 +646,6 @@
          "class": "pm-item",
          "on_click": {
           "event": "manual"
-         },
-         "animations": {
-          "enter": {
-           "name": "slide_right",
-           "seconds": 0.46,
-           "stagger": 0.035,
-           "delay": 0.12
-          }
          },
          "enabled": false
         },
@@ -796,19 +661,18 @@
           {
            "open": "main"
           }
-         ],
-         "animations": {
-          "enter": {
-           "name": "slide_right",
-           "seconds": 0.46,
-           "stagger": 0.035,
-           "delay": 0.12
-          }
-         }
+         ]
         }
-       ]
+       ],
+       "flow": true
       }
-     ]
+     ],
+     "flow": {
+      "name": "slide_right",
+      "seconds": 0.46,
+      "delay": 0.12,
+      "stagger": 0.035
+     }
     }
    ],
    "css": [
@@ -1376,13 +1240,6 @@
          "text": "Time Speed",
          "class": "set-row",
          "value": "{options.time_speed}",
-         "animations": {
-          "enter": {
-           "name": "slide_up",
-           "seconds": 0.3,
-           "stagger": 0.03
-          }
-         },
          "choices": [
           {
            "value": 12,
@@ -1404,13 +1261,6 @@
          "text": "Weather",
          "class": "set-row",
          "value": "{options.weather}",
-         "animations": {
-          "enter": {
-           "name": "slide_up",
-           "seconds": 0.3,
-           "stagger": 0.03
-          }
-         },
          "choices": [
           {
            "value": "clear",
@@ -1438,13 +1288,6 @@
          "text": "Base Zoom",
          "class": "set-row",
          "value": "{options.zoom}",
-         "animations": {
-          "enter": {
-           "name": "slide_up",
-           "seconds": 0.3,
-           "stagger": 0.03
-          }
-         },
          "choices": [
           {
            "value": 0.5,
@@ -1485,13 +1328,6 @@
          "text": "Renderer",
          "class": "set-row",
          "value": "{options.renderer}",
-         "animations": {
-          "enter": {
-           "name": "slide_up",
-           "seconds": 0.3,
-           "stagger": 0.03
-          }
-         },
          "choices": [
           {
            "value": "canvas",
@@ -1509,13 +1345,6 @@
          "text": "Resolution",
          "class": "set-row",
          "value": "{options.resolution}",
-         "animations": {
-          "enter": {
-           "name": "slide_up",
-           "seconds": 0.3,
-           "stagger": 0.03
-          }
-         },
          "choices": [
           {
            "value": "auto",
@@ -1541,13 +1370,6 @@
          "text": "Picture Cache",
          "class": "set-row",
          "value": "{options.picture_cache}",
-         "animations": {
-          "enter": {
-           "name": "slide_up",
-           "seconds": 0.3,
-           "stagger": 0.03
-          }
-         },
          "choices": [
           {
            "value": "auto",
@@ -1572,14 +1394,7 @@
          "type": "toggle",
          "text": "Developer Bar",
          "class": "set-row",
-         "value": "{options.dev_bar}",
-         "animations": {
-          "enter": {
-           "name": "slide_up",
-           "seconds": 0.3,
-           "stagger": 0.03
-          }
-         }
+         "value": "{options.dev_bar}"
         },
         {
          "id": "profiler",
@@ -1623,14 +1438,7 @@
          "type": "toggle",
          "text": "Film Grain",
          "class": "set-row",
-         "value": "{options.film_grain}",
-         "animations": {
-          "enter": {
-           "name": "slide_up",
-           "seconds": 0.3,
-           "stagger": 0.03
-          }
-         }
+         "value": "{options.film_grain}"
         },
         {
          "id": "finisher",
@@ -1651,14 +1459,7 @@
            "value": "off",
            "text": "Off"
           }
-         ],
-         "animations": {
-          "enter": {
-           "name": "slide_up",
-           "seconds": 0.3,
-           "stagger": 0.03
-          }
-         }
+         ]
         },
         {
          "id": "sound_rings",
@@ -1679,25 +1480,11 @@
            "value": "off",
            "text": "Off"
           }
-         ],
-         "animations": {
-          "enter": {
-           "name": "slide_up",
-           "seconds": 0.3,
-           "stagger": 0.03
-          }
-         }
+         ]
         },
         {
          "type": "slider",
          "class": "set-row",
-         "animations": {
-          "enter": {
-           "name": "slide_up",
-           "seconds": 0.3,
-           "stagger": 0.03
-          }
-         },
          "id": "bubbles",
          "text": "Bubbles",
          "value": "{options.bubbles}",
@@ -1731,14 +1518,7 @@
          "type": "toggle",
          "text": "Sound",
          "class": "set-row",
-         "value": "{options.sound}",
-         "animations": {
-          "enter": {
-           "name": "slide_up",
-           "seconds": 0.3,
-           "stagger": 0.03
-          }
-         }
+         "value": "{options.sound}"
         },
         {
          "id": "music_volume",
@@ -1746,31 +1526,21 @@
          "text": "Music",
          "class": "set-row",
          "value": "{options.music_volume}",
-         "choices": [
-          {
-           "value": 0,
-           "text": "Off"
-          },
-          {
-           "value": 0.35,
-           "text": "Low"
-          },
-          {
-           "value": 0.7,
-           "text": "Normal"
-          },
-          {
-           "value": 1,
-           "text": "Full"
-          }
-         ],
-         "animations": {
-          "enter": {
-           "name": "slide_up",
-           "seconds": 0.3,
-           "stagger": 0.03
-          }
-         }
+         "value_text": "{value}%",
+         "min": 0,
+         "max": 100,
+         "step": 5
+        },
+        {
+         "id": "sfx_volume",
+         "type": "slider",
+         "text": "Sound FX",
+         "class": "set-row",
+         "value": "{options.sfx_volume}",
+         "value_text": "{value}%",
+         "min": 0,
+         "max": 100,
+         "step": 5
         },
         {
          "id": "crowds",
@@ -1795,28 +1565,14 @@
            "value": "high",
            "text": "High"
           }
-         ],
-         "animations": {
-          "enter": {
-           "name": "slide_up",
-           "seconds": 0.3,
-           "stagger": 0.03
-          }
-         }
+         ]
         },
         {
          "id": "footsteps",
          "type": "toggle",
          "text": "Footsteps",
          "class": "set-row",
-         "value": "{options.footsteps}",
-         "animations": {
-          "enter": {
-           "name": "slide_up",
-           "seconds": 0.3,
-           "stagger": 0.03
-          }
-         }
+         "value": "{options.footsteps}"
         },
         {
          "id": "wardrobe_label",
@@ -1896,7 +1652,8 @@
           }
          ]
         }
-       ]
+       ],
+       "flow": true
       },
       {
        "id": "back",
@@ -1905,22 +1662,20 @@
        "text": "Back",
        "on_click": {
         "back": true
-       },
-       "animations": {
-        "enter": {
-         "name": "fade",
-         "seconds": 0.3,
-         "delay": 0.2
-        }
        }
       }
-     ]
+     ],
+     "flow": {
+      "name": "slide_up",
+      "seconds": 0.3,
+      "stagger": 0.03
+     }
     }
    ],
    "css": [
     ".ui-root { --font-script: 'Anthropology', 'Great Vibes', cursive; --font-ui: 'Montserrat', sans-serif; --font-menu: 'Feminine', 'Raleway', 'Montserrat', sans-serif;\n  --font-menu-body: 'Brooklyn', 'Raleway', 'Montserrat', sans-serif; --font-tech: 'Orbitron', sans-serif;\n  --lavender: #cab0fa; --lavender-pale: #f1e8fe; --lilac-grey: #b9aec4; --cream: #f3e4c6; --champagne: #d8c6a2; --gold: #ffc248; }",
     "\n/* The pause menu and its pages: each is one column (a title, a body that scrolls when it runs long, a foot that stays) sized\n   from the box the UI really has. Nothing is placed by a guess at how tall another part will be. */\n.ui-root { --pm-pad: clamp(8px, 3cqh, 24px); --pm-title-font: clamp(22px, 7.5cqh, calc(3.4rem - 2px)); --pm-title-pad: min(14px, 1.3cqh); --pm-title-gap: min(26px, 2.4cqh); }\n.pm, .pm-page { padding: max(var(--pm-pad), env(safe-area-inset-top)) max(7%, env(safe-area-inset-right)) max(var(--pm-pad), env(safe-area-inset-bottom)) max(3%, env(safe-area-inset-left)); }\n.pm-right, .pm-page-panel { width: min(520px, 46cqw); max-height: 100%; min-height: 0; flex-shrink: 0; }\n.pm-title { flex: none; font-family: var(--font-script); font-size: var(--pm-title-font); line-height: 1.35; color: var(--lavender-pale); text-align: center; margin-bottom: var(--pm-title-gap); padding-bottom: var(--pm-title-pad);\n  text-shadow: 0 0 18px rgba(202,176,250,.55), 0 0 2px rgba(255,255,255,.6); border-bottom: 1px solid;\n  border-image: linear-gradient(90deg, transparent, rgba(216,198,162,.55), rgba(255,255,255,.6), rgba(216,198,162,.55), transparent) 1; }\n.pm-nav, .pm-page-body { flex: 0 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(200,180,220,.35) transparent; padding: 0 2%; }\n.pm-page { align-items: center !important; }\n/* A page covers the pause menu's column with its own; opened from the title it stands alone in the middle, under no title */\n.ui-root:is([data-ui-open~=\"pause.settings\"], [data-ui-open~=\"pause.saves\"], [data-ui-open~=\"pause.inventory\"], [data-ui-open~=\"pause.save\"], [data-ui-open~=\"pause.team\"], [data-ui-open~=\"pause.augments\"], [data-ui-open~=\"pause.skills\"]) .pm-right { visibility: hidden; }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page { justify-content: center !important; background: rgba(8,1,8,.86); backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }\n.ui-root:not([data-ui-open~=\"pause\"]) .pm-page .pm-title { display: none; }\n.set-section { font: 600 calc(.6rem - 2px) var(--font-ui); letter-spacing: 4px; color: var(--champagne); text-transform: uppercase; text-align: right; margin-top: min(10px, 1cqh); }\n.ui-root .set-back { align-self: center; margin-top: min(14px, 1.3cqh); background: none !important; font: 500 calc(.8rem - 2px) var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: #888; padding: clamp(4px, 1cqh, 10px) 22px; }\n/* Back is the column's foot: it never scrolls away, however long the list */\n.ui-root .pm-page-panel > .set-back { flex: none; align-self: stretch; margin-top: min(8px, 1cqh); padding-top: clamp(6px, 1.4cqh, 12px); min-height: 40px; }\n.set-back.is-focus { color: #fff; text-shadow: 0 0 8px rgba(255,255,255,.7); }\n",
-    "\n[data-ui=\"pause.settings\"] .pm-page-body { gap: clamp(2px, calc(1.2cqh - 7px), 6px) !important; }\n.set-row { padding: clamp(2px, calc(1.6cqh - 9px), 8px) 16px !important; border-radius: 4px; background: none !important; align-items: center; transition: background .2s; }\n.set-row.is-focus { background: rgba(255,255,255,.05) !important; }\n.set-row .ui-label { font: 500 calc(.75rem - 2px) var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: var(--lilac-grey); }\n.set-row.is-focus .ui-label { color: var(--lavender-pale); }\n.set-row .ui-value { font: 600 calc(.64rem - 2px) var(--font-ui); letter-spacing: 1.5px; color: var(--lavender-pale); padding: 4px 14px; min-width: 60px; text-align: center;\n  border: 1px dotted rgba(202,176,250,.5); border-radius: 12px; transition: all .2s; }\n.set-row.is-focus .ui-value { border-color: var(--lavender); color: #fff; box-shadow: 0 0 10px rgba(202,176,250,.35); }\n.set-row.ui-toggle .ui-value { color: rgba(185,174,196,.5); border-color: rgba(185,174,196,.18); }\n.set-row.ui-toggle.is-active .ui-value { color: #1b0d2e; border: 1px solid rgba(255,255,255,.7); background: radial-gradient(ellipse 70% 120% at 50% 50%, #f2ecf4 0%, var(--lavender) 90%); }\n"
+    "\n[data-ui=\"pause.settings\"] .pm-page-body { gap: clamp(2px, calc(1.2cqh - 7px), 6px) !important; }\n.set-row { padding: clamp(2px, calc(1.6cqh - 9px), 8px) 16px !important; border-radius: 4px; background: none !important; align-items: center; transition: background .2s; }\n.set-row.is-focus { background: rgba(255,255,255,.05) !important; }\n.set-row .ui-label { font: 500 calc(.75rem - 2px) var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: var(--lilac-grey); }\n.set-row.is-focus .ui-label { color: var(--lavender-pale); }\n.set-row .ui-value { font: 600 calc(.64rem - 2px) var(--font-ui); letter-spacing: 1.5px; color: var(--lavender-pale); padding: 4px 14px; min-width: 60px; text-align: center;\n  border: 1px dotted rgba(202,176,250,.5); border-radius: 12px; transition: all .2s; }\n.set-row.is-focus .ui-value { border-color: var(--lavender); color: #fff; box-shadow: 0 0 10px rgba(202,176,250,.35); }\n.set-row.ui-toggle .ui-value { color: rgba(185,174,196,.5); border-color: rgba(185,174,196,.18); }\n.set-row.ui-toggle.is-active .ui-value { color: #1b0d2e; border: 1px solid rgba(255,255,255,.7); background: radial-gradient(ellipse 70% 120% at 50% 50%, #f2ecf4 0%, var(--lavender) 90%); }\n\n.set-row .ui-track { order: 1; flex: 0 1 clamp(80px, 24cqw, 190px); margin-left: auto; height: 4px; background: rgba(202,176,250,.22); cursor: ew-resize; }\n.set-row .ui-track::before { content: \"\"; position: absolute; inset: -15px -8px; }\n.set-row .ui-track ~ .ui-value, .set-row .ui-value:has(+ .ui-track) { order: 2; }\n.set-row .ui-fill { background: var(--lavender); }\n.set-row .ui-fill::after { content: \"\"; position: absolute; right: -6px; top: 50%; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%; background: #f2ecf4; box-shadow: 0 0 8px rgba(202,176,250,.8); }\n.set-row.ui-button { text-align: left; font: 500 calc(.75rem - 2px) var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: var(--lilac-grey); }\n.set-row.ui-button.is-focus { color: var(--lavender-pale); }"
    ]
   },
   "pause_saves": {
@@ -1997,13 +1752,6 @@
            "spacing": 6,
            "align": "stretch"
           },
-          "animations": {
-           "enter": {
-            "name": "slide_up",
-            "seconds": 0.3,
-            "stagger": 0.04
-           }
-          },
           "items": [
            {
             "id": "pick",
@@ -2022,9 +1770,11 @@
             "use": "save_card_label"
            }
           ]
-         }
+         },
+         "flow": true
         }
-       ]
+       ],
+       "flow": true
       },
       {
        "id": "back",
@@ -2035,7 +1785,12 @@
         "back": true
        }
       }
-     ]
+     ],
+     "flow": {
+      "name": "slide_up",
+      "seconds": 0.3,
+      "stagger": 0.04
+     }
     }
    ],
    "css": [
@@ -2106,13 +1861,6 @@
            "spacing": 6,
            "align": "stretch"
           },
-          "animations": {
-           "enter": {
-            "name": "slide_up",
-            "seconds": 0.3,
-            "stagger": 0.04
-           }
-          },
           "items": [
            {
             "id": "who",
@@ -2134,11 +1882,18 @@
             }
            }
           ]
-         }
+         },
+         "flow": true
         }
-       ]
+       ],
+       "flow": true
       }
-     ]
+     ],
+     "flow": {
+      "name": "slide_up",
+      "seconds": 0.3,
+      "stagger": 0.04
+     }
     },
     {
      "use": "freelancer_menu:sidebar"
@@ -2237,13 +1992,6 @@
               "event": "inventory_node",
               "data": {
                "id": "{item.id}"
-              }
-             },
-             "animations": {
-              "enter": {
-               "name": "slide_up",
-               "seconds": 0.3,
-               "stagger": 0.03
               }
              },
              "items": [
@@ -2363,10 +2111,13 @@
                }
               }
              ]
-            }
+            },
+            "flow": true
            }
-          ]
-         }
+          ],
+          "flow": true
+         },
+         "flow": true
         },
         {
          "id": "inventory_none",
@@ -2375,9 +2126,15 @@
          "text": "{inventory.empty}",
          "visible": "{inventory.is_empty}"
         }
-       ]
+       ],
+       "flow": true
       }
-     ]
+     ],
+     "flow": {
+      "name": "slide_up",
+      "seconds": 0.3,
+      "stagger": 0.03
+     }
     },
     {
      "use": "freelancer_menu:sidebar"
@@ -2626,13 +2383,6 @@
          "on_click": {
           "open": "phone.maps"
          },
-         "animations": {
-          "enter": {
-           "name": "pop",
-           "seconds": 0.3,
-           "delay": 0.05
-          }
-         },
          "items": [
           {
            "id": "app_maps_icon",
@@ -2654,13 +2404,6 @@
          "class": "ph-app",
          "on_click": {
           "open": "phone.neume"
-         },
-         "animations": {
-          "enter": {
-           "name": "pop",
-           "seconds": 0.3,
-           "delay": 0.1
-          }
          },
          "items": [
           {
@@ -2684,13 +2427,6 @@
          "on_click": {
           "open": "phone.carme"
          },
-         "animations": {
-          "enter": {
-           "name": "pop",
-           "seconds": 0.3,
-           "delay": 0.15
-          }
-         },
          "items": [
           {
            "id": "app_carme_icon",
@@ -2712,13 +2448,6 @@
          "class": "ph-app",
          "on_click": {
           "open": "phone.zib"
-         },
-         "animations": {
-          "enter": {
-           "name": "pop",
-           "seconds": 0.3,
-           "delay": 0.15
-          }
          },
          "items": [
           {
@@ -2743,13 +2472,6 @@
          "on_click": {
           "open": "phone.amber"
          },
-         "animations": {
-          "enter": {
-           "name": "pop",
-           "seconds": 0.3,
-           "delay": 0.2
-          }
-         },
          "items": [
           {
            "id": "app_amber_icon",
@@ -2772,7 +2494,13 @@
           }
          ]
         }
-       ]
+       ],
+       "flow": {
+        "name": "pop",
+        "seconds": 0.3,
+        "delay": 0.05,
+        "stagger": 0.05
+       }
       },
       {
        "id": "close",
@@ -3066,14 +2794,6 @@
         "kind": "grid",
         "columns": 3
        },
-       "animations": {
-        "enter": {
-         "name": "slide_up",
-         "seconds": 0.5,
-         "stagger": 0.08,
-         "delay": 0.25
-        }
-       },
        "items": [
         {
          "id": "story_949_desc",
@@ -3110,14 +2830,6 @@
         "kind": "grid",
         "columns": 3
        },
-       "animations": {
-        "enter": {
-         "name": "slide_up",
-         "seconds": 0.5,
-         "stagger": 0.08,
-         "delay": 0.25
-        }
-       },
        "items": [
         {
          "id": "story_747_desc",
@@ -3151,14 +2863,6 @@
         "kind": "grid",
         "columns": 3
        },
-       "animations": {
-        "enter": {
-         "name": "slide_up",
-         "seconds": 0.5,
-         "stagger": 0.08,
-         "delay": 0.25
-        }
-       },
        "items": [
         {
          "id": "story_back_desc",
@@ -3180,7 +2884,13 @@
         }
        ]
       }
-     ]
+     ],
+     "flow": {
+      "name": "slide_up",
+      "seconds": 0.5,
+      "delay": 0.25,
+      "stagger": 0.08
+     }
     },
     {
      "id": "story_notice",
@@ -3277,13 +2987,6 @@
            "spacing": 6,
            "align": "stretch"
           },
-          "animations": {
-           "enter": {
-            "name": "slide_up",
-            "seconds": 0.3,
-            "stagger": 0.04
-           }
-          },
           "items": [
            {
             "id": "pick",
@@ -3302,9 +3005,11 @@
             "use": "save_card_label"
            }
           ]
-         }
+         },
+         "flow": true
         }
-       ]
+       ],
+       "flow": true
       },
       {
        "id": "back",
@@ -3315,7 +3020,12 @@
         "back": true
        }
       }
-     ]
+     ],
+     "flow": {
+      "name": "slide_up",
+      "seconds": 0.3,
+      "stagger": 0.04
+     }
     }
    ]
   },
@@ -7864,7 +7574,8 @@
             "active": "{item.asking}"
            }
           ]
-         }
+         },
+         "flow": true
         },
         {
          "id": "work_label",
@@ -7888,7 +7599,8 @@
           "text": "{item.who} · {item.status}",
           "enabled": "{item.open}",
           "focusable": false
-         }
+         },
+         "flow": true
         },
         {
          "id": "side_label",
@@ -7929,11 +7641,18 @@
             "text": "{item.desc}"
            }
           ]
-         }
+         },
+         "flow": true
         }
-       ]
+       ],
+       "flow": true
       }
-     ]
+     ],
+     "flow": {
+      "name": "slide_up",
+      "seconds": 0.3,
+      "stagger": 0.04
+     }
     },
     {
      "use": "freelancer_menu:sidebar"
@@ -8028,6 +7747,11 @@
        },
        "template": {
         "use": "augment_row"
+       },
+       "flow": {
+        "name": "slide_up",
+        "seconds": 0.3,
+        "stagger": 0.04
        }
       }
      ]
@@ -8087,11 +7811,18 @@
          },
          "template": {
           "use": "augment_row"
-         }
+         },
+         "flow": true
         }
-       ]
+       ],
+       "flow": true
       }
-     ]
+     ],
+     "flow": {
+      "name": "slide_up",
+      "seconds": 0.3,
+      "stagger": 0.04
+     }
     },
     {
      "use": "freelancer_menu:sidebar"
@@ -8116,13 +7847,6 @@
     "direction": "row",
     "spacing": 8,
     "align": "centre"
-   },
-   "animations": {
-    "enter": {
-     "name": "slide_up",
-     "seconds": 0.3,
-     "stagger": 0.03
-    }
    },
    "items": [
     {
@@ -8353,6 +8077,11 @@
        },
        "template": {
         "use": "resonance_row"
+       },
+       "flow": {
+        "name": "slide_up",
+        "seconds": 0.3,
+        "stagger": 0.03
        }
       }
      ]
@@ -8451,11 +8180,18 @@
          },
          "template": {
           "use": "resonance_row"
-         }
+         },
+         "flow": true
         }
-       ]
+       ],
+       "flow": true
       }
-     ]
+     ],
+     "flow": {
+      "name": "slide_up",
+      "seconds": 0.3,
+      "stagger": 0.03
+     }
     },
     {
      "use": "freelancer_menu:sidebar"

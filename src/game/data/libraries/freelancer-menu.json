@@ -140,7 +140,12 @@
        "text": "Collection",
        "enabled": false
       }
-     ]
+     ],
+     "flow": {
+      "name": "slide_left",
+      "seconds": 0.3,
+      "stagger": 0.03
+     }
     }
    ]
   },

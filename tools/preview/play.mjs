@@ -272,6 +272,9 @@ export async function bootPreview({ libraries, hud }) {
     ui.setValue('loot', { prompt: '', notice: '' });
     const grain = filmGrainOf(registry);   // the game's film grain, on by default as classic's was; the settings switch it
     const greyKey = 'dfab.preview.stealth_grey';
+    // How loud the music and the sound effects are, in percent, kept from one play to the next.
+    const LOUD = { music: 70, sfx: 100 }, loudKey = name => `dfab.preview.${name}_volume`;
+    for (const name of Object.keys(LOUD)) try { const kept = storage.read(loudKey(name)), v = Number(kept); if (kept !== null && kept !== undefined && kept !== '' && v >= 0 && v <= 100) LOUD[name] = v; } catch { /* storage unavailable */ }
     const zibMapKey = 'dfab.preview.zib_map';
     let grey = true;
     try { grey = storage.read(greyKey) !== 'off'; } catch { /* storage unavailable */ }
@@ -285,7 +288,7 @@ export async function bootPreview({ libraries, hud }) {
     const bubblesKey = 'dfab.preview.bubbles', bubbleLooks = readSpeechLooks(registry.getResource('speech:looks'), 'speech:looks');
     let bubbles = bubbleLooks.default;
     try { const kept = storage.read(bubblesKey); if (kept === 'off' || bubbleLooks.looks.some(l => l.id === kept)) bubbles = kept; } catch { /* storage unavailable */ }
-    ui.setValue('options', { bubbles, stealth_grey: grey, camera_edges: edges, sound: true, music_volume: .7, footsteps: true, crowds: 'low', time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 'auto', picture_cache: pictureCache, dev_bar: true, film_grain: !!grain, finisher: 'full', sound_rings: 'mirage' });
+    ui.setValue('options', { bubbles, stealth_grey: grey, camera_edges: edges, sound: true, music_volume: LOUD.music, sfx_volume: LOUD.sfx, footsteps: true, crowds: 'low', time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 'auto', picture_cache: pictureCache, dev_bar: true, film_grain: !!grain, finisher: 'full', sound_rings: 'mirage' });
     // The game's own look (grades:base) grades every map; its slot comes first, so the grade drawer and night vision lie over it.
     const lookOfGame = baseGradeOf(registry); render.setEffects(null, { slot: 'grade', keep_slot: true });
     engine.registerSystem('colour_grade', colourGrade({ ui, render, storage, registry, time: engine.time,
@@ -293,7 +296,7 @@ export async function bootPreview({ libraries, hud }) {
     const updateProfiler = previewProfiler(engine);
     requestAnimationFrame(monitorFrames);
     ui.setGrain(grain);
-    engine.audio.setLevel('music', .7);
+    for (const name of Object.keys(LOUD)) engine.audio.setLevel(name, LOUD[name] / 100);
     const equippedWeapon = () => player.inventory.equipped('weapon');
     const syncWeapon = () => ui.setValue('preview_weapon', equippedWeapon()?.slice('items:'.length) ?? 'none');
     syncWeapon();
@@ -624,7 +627,10 @@ export async function bootPreview({ libraries, hud }) {
     ui.on('set', ({ path, value }) => {
         if (path === 'options.time_speed') engine.time.setSpeed(value);
         if (path === 'options.sound') engine.audio.setLevel('master', value ? 1 : 0);
-        if (path === 'options.music_volume') engine.audio.setLevel('music', value);
+        for (const name of Object.keys(LOUD)) if (path === `options.${name}_volume`) {
+            engine.audio.setLevel(name, value / 100);
+            try { storage.write(loudKey(name), String(value)); } catch { /* keep the live choice */ }
+        }
         if (path === 'options.stealth_grey') {
             try { storage.write(greyKey, value ? 'on' : 'off'); } catch { /* keep the live choice */ }
         }
