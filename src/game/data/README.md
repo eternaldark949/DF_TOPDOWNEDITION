@@ -651,7 +651,7 @@ and grander toward the penthouse, and the penthouse landing. Room 905 opens on `
   classic's pills, under a heading per shelf ("Weapons · 7") from `{inventory.sections}` (`id`, `label`, `count`,
   `items`), with classic's Filter: OFF shows every shelf; ON shows one shelf at a time, each an `inventory_filter`
   resource in `items.json` (`shelf_<id>`: `filter`, `label`, `categories`, the item categories it shows: Consumables,
-  Items for her furniture, Collectibles, Weapons, Attachments, Pets, Mounts; a category no shelf names goes under Other). A pill
+  Collectibles, Weapons, Attachments, Pets, Mounts, and Items for her furniture, last as the longest; a category no shelf names goes under Other). A pill
   (`fl-inv type-<category>`, classic's colour for each kind: violet weapons, crimson consumables, moonstone
   collectibles, rose-gold mounts, amber furniture, and spell and cosmetic kept for later) shows the icon, the name with
   EQUIPPED while it is worn (the pale pill, `active`), the description and a QTY chip. The list takes the whole middle area, and each pill sizes itself to the width it gets (the shelf list is a size
@@ -1017,9 +1017,12 @@ The workbench's scanline is a layer's `drift`, its ember and its tablet's glow a
 `also` (the same piece in other sizes), `name`, `icon`, `description`, `front` (degrees, the way it faces at rotation 0; 90, down the
 map, when left out) and `fitted` (built in: listed, never moved). The inventory lists them under Items. `hands` (`kind: furnishing`) is
 how she moves them: `reach` 46, `gap` 15 from her to the piece, `step_seconds` 0.6 to step up to it, `mass` 4 while held, `pace` 0.45 of
-her walk, `turn_seconds` 0.18, `square` 28 degrees either side of up, down, left and right (the diagonals take the rest) and `search` 64
-round for room to turn. A map with a `home` name is a home of hers. There every piece with a record that is not `fitted` needs an
+her walk, `turn_seconds` 0.18, `square` 28 degrees either side of up, down, left and right (the diagonals take the rest) `search` 64
+round for room to turn, and `reset_hold` 0.9 to put every piece back (a tap puts back the one she holds). A map with a `home` name is a home of hers. There every piece with a record that is not `fitted` needs an
 `authored_id`, and a placement's `data.own_lights` names the map lights that go with it (a floor lamp's).
+A light without a `height` shines along the floor, so a low piece near it blocks it and goes dark on top: the lounge's floor lamp and the
+hall's shine from 75, over the furniture between them, wherever she puts it. Give a height to as few as do the job: a light aloft is
+drawn every frame, not kept (all 22 of the apartment's lamps raised cost a quarter more a frame; the one costs nothing measurable).
 
 ### Veranda
 In `maps/apt_949.json`, the three outer walls share the `smoked_glass` profile. Its 70-unit spacing fits

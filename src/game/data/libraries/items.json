@@ -182,14 +182,6 @@
     "consumable"
    ]
   },
-  "shelf_items": {
-   "kind": "inventory_filter",
-   "filter": "items",
-   "label": "Items",
-   "categories": [
-    "furniture"
-   ]
-  },
   "shelf_collectibles": {
    "kind": "inventory_filter",
    "filter": "collectibles",
@@ -226,6 +218,14 @@
    "label": "Mounts",
    "categories": [
     "mount"
+   ]
+  },
+  "shelf_items": {
+   "kind": "inventory_filter",
+   "filter": "items",
+   "label": "Items",
+   "categories": [
+    "furniture"
    ]
   }
  }

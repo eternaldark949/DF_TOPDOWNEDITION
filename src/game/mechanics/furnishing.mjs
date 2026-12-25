@@ -12,7 +12,8 @@
 //               her gap to it kept, in `turn_seconds`; where that would not fit it is tried up to
 //               `search` px round it, and with no room at all it stays as it was.
 //   lights      a placement's `data.own_lights` names the map's lights that are its own (a floor lamp's): they go with it.
-//   the layout  where she left each piece is hers, kept in the save section `home.layout`.
+//   the layout  where she left each piece is hers, kept in the save section `home.layout`. `putBack()` stands the held one
+//               where the home was built with it, `putBackAll()` every one; a tap and a hold (`reset_hold` s) of one button.
 
 const ID = /^[a-z0-9_]+:[a-z0-9_]+$/, TAU = Math.PI * 2, STEP = Math.PI / 4;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -31,7 +32,7 @@ export function readFurniture(record, where = 'furniture') {
 /** Checks the `furnishing` kit (how she grabs, walks and turns a piece) and returns it. */
 export function readFurnishing(record, where = 'furnishing') {
     if (!record || record.kind !== 'furnishing') throw new TypeError(`${where} is not a furnishing record`);
-    for (const k of ['reach', 'mass', 'pace', 'gap', 'step_seconds', 'turn_seconds', 'square', 'search']) if (!(Number.isFinite(record[k]) && record[k] > 0)) throw new TypeError(`${where}.${k} is a number above 0`);
+    for (const k of ['reach', 'mass', 'pace', 'gap', 'step_seconds', 'turn_seconds', 'square', 'search', 'reset_hold']) if (!(Number.isFinite(record[k]) && record[k] > 0)) throw new TypeError(`${where}.${k} is a number above 0`);
     if (!(record.square < 45)) throw new TypeError(`${where}.square is under 45 degrees, so the diagonals keep some room`);
     return record;
 }
@@ -46,7 +47,7 @@ export function snapWay([x, y], square) {
  * Her furniture on `engine`. `entity` is her; `free()` whether her hands are free to grab or go on holding; `bought()`
  * what she has bought and not placed (`{object: count}`), `named(object)` its name. `notify(words)` says what happened.
  * Registers the system `furnishing` and the save section `home.layout`. Returns
- * `{holding, entity, near, pace, step, facing, press(), release(), turn(direction), turnBy(steps), records(), on(event, fn)}`.
+ * `{holding, entity, near, pace, step, facing, press(), release(), turn(direction), turnBy(steps), putBack(), putBackAll(), resetting(down, seconds), records(), on(event, fn)}`.
  */
 export function furnishing({ engine, entity, free = () => true, bought = () => ({}), named = () => null, notify = () => {}, kit = 'home:hands' }) {
     const assets = engine.directory.assets, { physics } = engine.basement, K = readFurnishing(assets.getResource(kit), kit);
@@ -162,6 +163,52 @@ export function furnishing({ engine, entity, free = () => true, bought = () => (
     /** Turns it `steps` eighths round (keys). */
     const turnBy = steps => held ? turnTo(wrap(Math.round(held.way / STEP) * STEP + steps * STEP)) : false;
 
+    /** She steps out of the way of what was just stood where she is: the nearest clear spot with nothing between. */
+    function stepAside() {
+        const [x, y] = entity.position, clear = at => physics.isPlacementClear(entity, at, { include_ghosts: false });
+        if (clear([x, y])) return;
+        for (let r = 8; r <= 160; r += 8) for (let i = 0; i < 16; i++) {
+            const at = [x + Math.cos(i * TAU / 16) * r, y + Math.sin(i * TAU / 16) * r];
+            if (!clear(at)) continue;
+            const wall = physics.raycast({ from: [x, y], to: at, include_ghosts: false, ignore_body: [entity, ...home().placed.filter(p => p.id).map(p => map().entity(p.id)).filter(Boolean)] });
+            if (!wall) { physics.updateBody(entity, { position: at }); return; }
+        }
+    }
+    /** Another piece standing in the place `p` was built in, or null. */
+    function inPlaceOf(p) {
+        const e = map().entity(p.id), others = home().placed.filter(o => o.id && o !== p).map(o => ({ o, e: map().entity(o.id) }));
+        // (what stands where it was built was built to fit beside it)
+        const moved = others.filter(({ o, e: body }) => Math.hypot(body.position[0] - o.position[0], body.position[1] - o.position[1]) > 1 || Math.abs(wrap(body.rotation - o.rotation)) > .01);
+        const corners = (body, at, rotation) => { const w = Math.abs(gripOf(body, 0).local_position[0]), h = Math.abs(gripOf(body, 1).local_position[1]); return [[-w, -h], [w, -h], [w, h], [-w, h]].map(c => { const s = spin(c, rotation); return [at[0] + s[0], at[1] + s[1]]; }); };
+        const mine = corners(e, p.position, p.rotation), apart = (a, b, r) => [r, r + Math.PI / 2].some(t => {
+            const along = set => set.map(c => c[0] * Math.cos(t) + c[1] * Math.sin(t)), u = along(a), v = along(b);
+            return Math.max(...u) <= Math.min(...v) + .5 || Math.max(...v) <= Math.min(...u) + .5;
+        });
+        for (const { o, e: body } of moved) { const its = corners(body, body.position, body.rotation); if (!apart(mine, its, p.rotation) && !apart(mine, its, body.rotation)) return pieces.get(o.object); }
+        return null;
+    }
+    /** Stands the held piece back where the home was built with it, unless another is in its place. */
+    function putBack() {
+        if (!held) return false;
+        const { p, piece } = held, other = inPlaceOf(p);
+        if (other) { notify(`THE ${other.name.toUpperCase()} IS IN ITS PLACE`); return false; }
+        drop(); const { [p.id]: _, ...rest } = layout[home().map] ?? {}; layout = { ...layout, [home().map]: rest };
+        lay(); stepAside(); notify(`${piece.name.toUpperCase()} PUT BACK`); return true;
+    }
+    /** Stands every piece of this home back where it was built. */
+    function putBackAll() {
+        const h = home(); if (!h) return false;
+        drop(); layout = { ...layout, [h.map]: {} }; lay(); stepAside(); notify('ALL FURNITURE PUT BACK'); return true;
+    }
+    // The button for both, read each step: let go before `reset_hold` puts the one back, held that long puts back all.
+    let pressed = 0, spent = false;
+    function resetting(down, seconds) {
+        if (down && !spent) { if (held || pressed) pressed += seconds; if (pressed >= K.reset_hold) { spent = true; putBackAll(); } }
+        if (down) return;
+        if (pressed && !spent) putBack();
+        pressed = 0; spent = false;
+    }
+
     engine.registerSystem('furnishing', {
         beforePhysics() {
             if (!held) { near = free() ? seek() : null; return; }
@@ -188,7 +235,7 @@ export function furnishing({ engine, entity, free = () => true, bought = () => (
     const label = e => pieceOf(e)?.name ?? '';
     engine.ui?.provide('furnishing', () => ({
         holding: !!held, can: !!held || !!near, label: held ? 'LET GO' : near ? `GRAB ${label(near).toUpperCase()}` : '',
-        prompt: held ? `G  ·  Let go of the ${held.piece.name}` : near ? `G  ·  Grab the ${label(near)}` : '',
+        prompt: held ? `G  ·  Let go of the ${held.piece.name}   ·   Backspace  ·  Put it back (hold: all)` : near ? `G  ·  Grab the ${label(near)}` : '',
         // (degrees clockwise from up: the turn stick's arrow)
         way: held ? Math.round(held.way * 180 / Math.PI + 90) : 0
     }));
@@ -209,7 +256,7 @@ export function furnishing({ engine, entity, free = () => true, bought = () => (
         get facing() { return held ? [held.e.position[0] - entity.position[0], held.e.position[1] - entity.position[1]] : null; },
         /** Grabs the piece by her, or lets go of the one she holds. */
         press: () => held ? drop() : grab(near ?? seek()),
-        release: drop, turn, turnBy,
+        release: drop, turn, turnBy, putBack, putBackAll, resetting,
         /** Her furniture for the inventory: what stands in her homes, then what she bought and has not placed. */
         records() {
             const out = [], row = (id, piece, count, tag) => ({ id: `furniture:${id}`, icon: piece.icon, name: piece.name, category: 'furniture', description: piece.description, count, tag, count_text: '', note: '', equipped: false, usable: false, slot_item: false });

@@ -1724,8 +1724,9 @@ test('by touch she grabs her sofa, drags it, and turns it with the stick that ta
         await send('touchMove', [centre[0] + 50, centre[1] + 6]);
         await page.waitForFunction(() => Math.round(preview.active_level.map.entity('furn_sofa').rotation * 180 / Math.PI + 720) % 360 === 270);
         await send('touchEnd');
-        await page.locator('[data-ui-item="touch_grab"]').tap();
+        await page.locator('[data-ui-item="touch_put_back"]').tap();
         await page.locator('[data-ui-item="touch_aim"]').waitFor();
+        assert.deepEqual((await sofa()).map(Math.round), from.map(Math.round), 'a tap on PUT BACK stands it where it was');
         assert.equal(await page.evaluate(() => previewHome.holding), null);
         assert.deepEqual(errors, []);
     } finally { await browser.close(); }

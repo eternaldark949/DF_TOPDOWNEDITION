@@ -85,7 +85,7 @@ import { dyer as clothingDyer, readDyer } from '../../src/game/mechanics/dyer.mj
 const KEYMAP = {
     move_left: ['a', 'ArrowLeft'], move_right: ['d', 'ArrowRight'], move_up: ['w', 'ArrowUp'], move_down: ['s', 'ArrowDown'],
     // G takes hold of a piece of her furniture in reach, or lets it go (else it brings an enemy); comma and period turn it
-    grab: ['touchGrab', 'gamepadLTrigger'], turn_left: [','], turn_right: ['.'],
+    grab: ['touchGrab', 'gamepadLTrigger'], put_back: ['Backspace', 'touchPutBack', 'gamepadDLeft'], turn_left: [','], turn_right: ['.'],
     preview_fire: ['f'], preview_spawn: ['g'], preview_heavy: ['b'], preview_hazard: ['j'], preview_drone: ['n'], preview_wardens: ['m'], preview_hunters: ['k'],
     sneak: ['c', 'gamepadLStickButton', 'touchSneak'], flit: ['q', 'gamepadLBumper', 'touchFlit'], booster: ['r', 'gamepadDLeft', 'touchBooster'],
     holster: ['h', 'gamepadX'], touch_holster: ['touchHolster'], night_vision: ['v', 'gamepadDRight', 'touchNightVision'], scope: ['x'],
@@ -837,6 +837,7 @@ export async function bootPreview({ libraries, hud }) {
             }
             // Her furniture (furnishing.mjs): G or GRAB takes the piece by her, and lets it go; the right stick, comma and period turn it.
             if (grabs) home.press();
+            home.resetting(controls.active('put_back') || controls.justActivated('put_back'), seconds);   // (a tap between two steps counts)
             if (home.holding) {
                 const way = controls.direction('turn'), round = controls.justActivated('turn_right') - controls.justActivated('turn_left');
                 if (way.some(Boolean)) home.turn(way); else if (round) home.turnBy(round);
@@ -858,7 +859,7 @@ export async function bootPreview({ libraries, hud }) {
             if (dances.of(person) && (x || y || aiming || weapons.attacking || fallen.active)) dances.stop(person);
             const motor = person.entity.motor;
             // a sprint while she is moving and neither aiming nor striking: Shift, or the move stick held at its rim
-            moves.sprint((x || y) && !fallen.active && !aiming && !weapons.attacking && (controls.active('run') || (onWheel && sticks?.sprinting())));
+            moves.sprint((x || y) && !fallen.active && !home.holding && !aiming && !weapons.attacking && (controls.active('run') || (onWheel && sticks?.sprinting())));
             const fast = moves.sprinting ? 1 : onWheel ? TOUCH_PACE : 1;
             motor.setMovement([x, y], { speed: player.value('speed', WALK) * fast * moves.pace() * home.pace * (weapons.attacking ? ATTACK_WALK : 1), face_movement: !aiming, turn_speed: person.turn_speed });
             if (aiming) motor.lookInDirection(aim, { turn_speed: home.holding ? 14 : 60 });

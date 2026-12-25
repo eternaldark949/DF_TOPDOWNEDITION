@@ -112,6 +112,28 @@ test('where she leaves things is kept in saves, and a new game puts them back', 
     assert.deepEqual(stands(), left, 'back in the flat, it stands where she left it'); assert.equal(degrees(piece('furn_sofa').rotation), 0);
 });
 
+test('a tap puts the one she holds back, a hold puts back all, and never onto another piece', async () => {
+    const { engine, her, hands, said, run, piece, stand } = await flat([487, 640]);
+    const at = id => piece(id).position.map(Math.round), built = Object.fromEntries(map.placements.filter(p => p.authored_id).map(p => [p.authored_id, p.at]));
+    const press = seconds => { for (let i = 0; i < Math.round(seconds * 60); i++) { hands.resetting(true, 1 / 60); engine.updateState(); } hands.resetting(false, 1 / 60); run(.05); };
+    const shift = way => { run(.05); assert.ok(hands.press()); run(.7); run(.6, way); };
+    shift([0, 1]); hands.release(); const sofa = at('furn_sofa'); assert.notDeepEqual(sofa, built.furn_sofa);
+    stand([700, 660]); shift([0, -1]); assert.equal(hands.holding.name, 'Floor Lamp');
+    press(.2);
+    assert.equal(hands.holding, null); assert.deepEqual(at('furn_lamp_hall'), [700, 700], 'the lamp is back'); assert.deepEqual(piece('lamp_12').position.map(Math.round), [700, 700], 'its light too');
+    assert.deepEqual(at('furn_sofa'), sofa, 'the sofa stays where she put it');
+    // the lamp left in the sofa's place: the sofa is not stood on it
+    engine.active_level.map.move('furn_lamp_hall', { position: built.furn_sofa });
+    stand([sofa[0], sofa[1] + 52]); run(.05); assert.equal(hands.near.name, 'Sofa'); hands.press(); run(.7); press(.2);
+    assert.match(said.at(-1), /FLOOR LAMP IS IN ITS PLACE/); assert.equal(hands.holding.name, 'Sofa', 'still in her hands');
+    press(1.2);
+    assert.match(said.at(-1), /ALL/); assert.equal(hands.holding, null);
+    for (const id of ['furn_sofa', 'furn_lamp_hall', 'furn_bed']) assert.deepEqual(at(id), built[id], id);
+    // she is never left inside a piece put back
+    stand([487, 640]); shift([0, 1]); engine.basement.physics.updateBody(her, { position: [487, 586] }); hands.putBack(); run(.05);
+    assert.ok(engine.basement.physics.isPlacementClear(her, her.position, { include_ghosts: false }), `she stepped aside: ${her.position}`);
+});
+
 test('the inventory lists her furniture, placed and fitted, and what she bought as stored', async () => {
     const { hands } = await flat([487, 640], { bought: () => ({ 'furniture:bed_noir': 1, 'furniture:velvet_sofa': 2 }), named: () => 'Noir Bed' });
     const rows = hands.records(), by = name => rows.filter(r => r.name === name);

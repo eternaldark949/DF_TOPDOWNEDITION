@@ -2,7 +2,7 @@
   "library_id": "home",
   "description": "Her furniture as records she keeps from home to home (kind `furniture`, mechanics/furnishing.mjs), and how her hands move it.",
   "resources": {
-    "hands": {"kind": "furnishing", "reach": 46, "mass": 4, "pace": 0.45, "gap": 15, "step_seconds": 0.6, "turn_seconds": 0.18, "square": 28, "search": 64},
+    "hands": {"kind": "furnishing", "reach": 46, "mass": 4, "pace": 0.45, "gap": 15, "step_seconds": 0.6, "turn_seconds": 0.18, "square": 28, "search": 64, "reset_hold": 0.9},
     "sofa": {"kind": "furniture", "object": "furniture:velvet_sofa", "name": "Sofa", "icon": "▰", "description": "Wine-red velvet two-seat sofa with cushions and a knit throw."},
     "patio_sofa": {"kind": "furniture", "object": "furniture:patio_sofa", "name": "Patio Sofa", "icon": "▰", "description": "Veranda sofa with cream cushions, made for watching the city."},
     "bed": {"kind": "furniture", "object": "furniture:bed", "name": "Bed", "icon": "▰", "description": "Queen bed with a blush headboard, wine-red duvet and knit throw."},
