@@ -742,7 +742,7 @@ and grander toward the penthouse, and the penthouse landing. Room 905 opens on `
   from}`, `from` the point a seat is stepped up to from; or `{grid: {x, y, w, h, step}, avoid, clear, face}`), `acts`
   (`{pool | at, face, wait: [min, max] s, emote, sit, inside, else}`; `inside: false` is done only on the way in, `else`
   is the act when its pool is full), `visits` (`[{share, steps}]`, a step an act, `{pick: [..] | {act: weight}, count}`
-  or `{chance, step}`) and `staff` (`[{name, at, face, wardrobe, rounds}]`). Converted from classic: the club (8, 16,
+  or `{chance, step}`) and `staff` (`[{name, at, face, wardrobe, voice, rounds}]`, `voice` one of `speech.json`'s). Converted from classic: the club (8, 16,
   26 guests; busiest 22:00 to 03:00; bar stools, the rail, booths, high-tops, the dance floor's cells clear of the poles
   and the three dancers, the powder room's mirrors and settee, urinals, the gents' sinks; bouncer, barback, attendant),
   the café (6, 10, 14; busy 07:00 to 10:00; the queue, the pick-up end, chairs, armchairs by the hearth, booths, the
@@ -831,10 +831,10 @@ and grander toward the penthouse, and the penthouse landing. Room 905 opens on `
   hold picks its `mood` (`words`: one of these words; `ends`, `starts`, `has`: text or a list of it; `max_words`). `settings`
   (`kind: people_settings`): the body `template`, posts (`drift` 7, `settle` 0.7 s, `retry` 2.5 s: classic's), `walk` 60 and `run` 140 a
   second, `arrive` 4, `turn_speed` 8, `stuck` 3 s (a walk that gains less than `arrive` in that long is blocked), `talk_reach` 60, `player` (the cast id that is her: `player`), and `extra_pose_picture` (optional, the renderer's `look.pose_picture` given to extras, a venue's crowd: `{radius: 80, near: 220, zoom: 0.8, rate: 12}`, as the street's walkers).
-- `libraries/speech.json` (library `speech`): speech bubbles. Its `voices` are sets of lines by name (`double_nights`: the hotel's robots), each with any of the `lines` and emotes; a cast record takes one by `voice`, and with `talk: true` may have `says`: its talks, each a line or a list of beats (the guards': classic's moonrise joke). `speech` (`kind: speech`, read by `src/game/mechanics/speech.mjs`):
+- `libraries/speech.json` (library `speech`): speech bubbles. Its `voices` are sets of lines by name (`double_nights`: the hotel's robots; `moon_city_bouncer`: the club's, deadpan; `moon_city_valet`: the two valets out front, chatty), each with any of the `lines` and emotes; a cast record, or one of a crowd's `staff`, takes one by `voice`, and with `talk: true` may have `says`: its talks, each a line or a list of beats (the guards': classic's moonrise joke). `speech` (`kind: speech`, read by `src/game/mechanics/speech.mjs`):
   `lines` by what sets them off (`roaming`, `weapon`, `danger`, `bumped`, `near_miss`, `hit`) and by her emote; `answers`, the named
   people's own answers to each emote (by cast id); her `emotes` (`id`, `label`, `path`: the face, an SVG path in the box 4 5 16 14).
-  Every word is classic's. `chance` is a line's chance a second (classic's per-step chances times 60), `danger_reach` 500,
+  Every word is classic's but the voices', which are new. `chance` is a line's chance a second (classic's per-step chances times 60), `danger_reach` 500,
   `weapon_reach` 180, `emote.reach` 180 and its `answer` after 0.4 to 0.6 s, `read` (1.83 s and 0.033 a letter, 3.67 at most),
   `cooldown` 8 to 12 s and `grace` 1.5 s are classic's too. `noise`: a noise of hers that carries `least` or more alarms people, `chance`
   0.25 and up to `closer` 0.6 more the nearer. Made up: `most` 5 talking at once and none within `gap` (across, down) of another; `range`
