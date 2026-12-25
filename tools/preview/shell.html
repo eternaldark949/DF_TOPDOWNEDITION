@@ -29,6 +29,8 @@ button.on { background: var(--accent); border-color: var(--accent); color: #fff;
 #prompt { position: fixed; left: 50%; bottom: max(28px, calc(env(safe-area-inset-bottom) + 18px)); transform: translateX(-50%); display: none; gap: 10px; align-items: center; padding: 10px 16px; font-weight: 600; font-size: 15px; cursor: pointer; border-color: var(--accent); box-shadow: 0 0 24px rgba(123, 61, 255, .45); }
 #prompt.show { display: flex; }
 #prompt kbd { font: 700 12px Orbitron, monospace; background: var(--accent); color: #fff; border-radius: 5px; padding: 2px 7px; }
+#exit-also { display: flex; gap: 10px; align-items: center; border-left: 1px solid var(--edge); padding-left: 12px; } #exit-also[hidden] { display: none; }
+#prompt.refused { opacity: .7; }
 #prompt.locked { opacity: .6; border-color: var(--edge); box-shadow: none; }
 #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .18s; }
 #fade.on { opacity: 1; }
@@ -66,7 +68,7 @@ body.no-bar .bar, body.no-bar #help, body.in-scene .bar, body.in-scene #help, bo
   <div class="chip"><button id="zout" aria-label="Zoom out">−</button><span id="zoom">1×</span><button id="zin" aria-label="Zoom in">+</button></div>
   <div class="chip hide-sm"><select id="renderer" aria-label="Renderer"><option value="canvas">Canvas</option><option value="webgl">WebGL</option></select><span id="fps" class="k">— fps</span></div>
 </div>
-<div id="prompt" class="chip"><kbd>E</kbd><span id="exit-label"></span></div>
+<div id="prompt" class="chip"><kbd>E</kbd><span id="exit-label"></span><span id="exit-also" hidden><kbd>X</kbd><span id="exit-also-label"></span></span></div>
 <div id="help">WASD or arrows to walk, Shift to run, C to sneak, Q to flit, R for a booster, V for night vision, G to grab furniture by you at home or let it go (comma and period turn it, Backspace puts it back, held puts all back), X to look down a sniper's scope, Z to arm a quick draw (F fires it), E to interact, F to attack (from behind while sneaking, an execution), G to bring a ganger in, B the Gatling Gunner, N a drone, M the three wardens, K the hunters and Lilitu, J a boss hazard, L for the lists, O for the music player (T its next station), + and − to zoom. A gamepad works too.</div>
 <div id="fade"></div>
 <div id="err"></div>

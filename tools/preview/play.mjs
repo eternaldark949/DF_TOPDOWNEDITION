@@ -78,6 +78,7 @@ import { speech, readSpeechLooks } from '../../src/game/mechanics/speech.mjs';
 import { bubbleOverlay } from './bubble-overlay.mjs';
 import { mountEmoteWheel } from './emote-wheel.mjs';
 import { gear as herGear } from '../../src/game/mechanics/gear.mjs';
+import { residences } from '../../src/game/mechanics/residences.mjs';
 import { furnishing } from '../../src/game/mechanics/furnishing.mjs';
 import { furnitureFeel } from '../../src/game/mechanics/furniture-feel.mjs';
 import { crafting } from '../../src/game/mechanics/crafting.mjs';
@@ -92,6 +93,8 @@ const KEYMAP = {
     holster: ['h', 'gamepadX'], touch_holster: ['touchHolster'], night_vision: ['v', 'gamepadDRight', 'touchNightVision'], scope: ['x'],
     quick_draw: ['z', 'gamepadRStickButton'], aim_fire: ['touchAimFire', 'gamepadRTrigger'],
     interact: ['e', 'Enter', 'space', 'gamepadA', 'gamepadY', 'touchInteract'],
+    // a door that leads two ways: X takes the second (home, past the lobby)
+    interact_also: ['x', 'gamepadY', 'touchAlso'],
     // at the wheel (driving.mjs): Space is the handbrake, as classic's was, and E, Enter or USE gets her out
     handbrake: ['space', 'gamepadLTrigger', 'touchHandbrake'], exit_car: ['e', 'Enter', 'gamepadA', 'gamepadY', 'touchInteract'],
     // Y (or DANCE on touch) opens the dance picker; U dances the next move
@@ -760,7 +763,19 @@ export async function bootPreview({ libraries, hud }) {
 
     engine.registerSystem('travel', travel);
     engine.registerSystem('lost_property', loot);
-    travel.onExitChanged(exit => hud.exit(exit));
+    // Which units are hers (residences.mjs), and so which ways the door she stands at offers her.
+    const units = globalThis.previewUnits = residences({ engine });
+    let offered_ways = null;
+    const waysHere = () => travel.exit?.available ? (offered_ways ??= units.ways(engine.active_level?.exitAt?.(person.entity) ?? travel.exit)) : null;
+    const showWays = () => { offered_ways = null; const ways = waysHere(); hud.exit(travel.exit && ways ? { ...travel.exit, label: ways.main.label, refused: !ways.main.open, also: ways.also?.label ?? null } : travel.exit); };
+    travel.onExitChanged(showWays);
+    // The way she asked for: the door's own, or its second. One she may not take says so.
+    const takeWay = (second = false) => {
+        const ways = waysHere(); if (!ways) return false;
+        if (second) { if (!ways.also) return false; go(null, null, ways.also); return true; }
+        if (!ways.main.open) { loot.notify(ways.main.label.toUpperCase()); return true; }
+        go(); return true;
+    };
     // Mirror the walker input priority. Reuse the car and search results already published by their systems.
     let cabinetPicture;
     const cabinets = stations({ engine, player, moves, team, missions: contracts,
@@ -769,6 +784,8 @@ export async function bootPreview({ libraries, hud }) {
     const touchHud = document.body.classList.contains('touch');
     const dock = { kind: '', label: '', icon: '', caption: '' };
     ui.provide('interaction', dock);
+    const second = { label: '', icon: '', caption: '' };   // (a door's second way, beside the first)
+    ui.provide('interaction_also', second);
     function showAction(kind = '', label = '') {
         cabinets.show(kind);
         if (dock.kind === kind && dock.label === label) return;
@@ -783,7 +800,15 @@ export async function bootPreview({ libraries, hud }) {
     ui.on('use_station', () => {
         if (!engine.paused && !busy && !drive.driving && !story.holdsControls && !fallen.active && !travel.exit?.available) cabinets.use(cabinets.nearby());
     });
+    function showSecond(label = '') {
+        if (second.label === label) return; second.label = label; if (!label) return;
+        const home = /^home\b/i.test(label), split = label.indexOf(' ');
+        second.icon = home ? 'home' : /^(leave|exit|return|down)\b/i.test(label) ? 'leave' : 'enter';
+        second.caption = split < 0 ? label : label.slice(0, split) + '\n' + label.slice(split + 1).replace(/^· /, '');
+    }
     function updateAction() {
+        const ways = busy || story.holdsControls || fallen.active || home.holding || drive.driving ? null : waysHere();
+        showSecond(ways?.also?.label ?? '');
         if (busy || story.holdsControls || fallen.active) return showAction();
         if (home.holding) return showAction();
         if (drive.driving) return showAction('alight', 'Exit vehicle');
@@ -791,8 +816,8 @@ export async function bootPreview({ libraries, hud }) {
         const take = weapons.executable();
         if (take) return showAction('execute', take.blade ? 'Execute Blade' : 'Execute Quietly');
         if (travel.exit?.available) {
-            const { label, target } = travel.exit;
-            return showAction(/^(leave|exit|return)\b/i.test(label) ? 'leave' : 'enter', label || 'Go to ' + target);
+            const { label, target } = waysHere()?.main ?? travel.exit;
+            return showAction(/^(leave|exit|return|down)\b/i.test(label) ? 'leave' : 'enter', label || 'Go to ' + target);
         }
         const station = cabinets.nearby()?.get('station');
         if (station) return showAction(station, cabinets.label(station));
@@ -883,10 +908,11 @@ export async function bootPreview({ libraries, hud }) {
             if (aiming) motor.lookInDirection(aim, { turn_speed: home.step ? 14 : 60 });
             else if (motor.facing) motor.clearFacing();
             person.updateState();
-            if (controls.justActivated('interact') && !busy && !home.holding) {
+            const also = controls.justActivated('interact_also') && !busy && !home.holding && !drive.driving && takeWay(true);
+            if (controls.justActivated('interact') && !busy && !home.holding && !also) {
                 const station = cabinets.nearby();
                 if (dock.kind === 'execute' && weapons.execute()) { /* (taken from behind) */ }
-                else if (travel.exit?.available) go();
+                else if (travel.exit?.available) takeWay();
                 else if (station) cabinets.use(station);
                 else if (!drive.driving && talkTo()) { /* (a conversation) */ }
                 else if (!drive.approach()) loot.search();
@@ -933,12 +959,12 @@ export async function bootPreview({ libraries, hud }) {
     async function switchRenderer(id) { const old = document.getElementById('view'); try { await render.setRenderer(id); } catch (error) { document.getElementById('view').replaceWith(old); throw error; } fit(); return render.renderer_id; }
 
     let busy = null, following = null;
-    const go = async (target, snapshot = null) => {
+    const go = async (target, snapshot = null, way = null) => {   // (`way`: the second way out of the door she stands at)
         // (a load picked while she is still boarding a lift calls the ride off and goes ahead)
         if (busy && target && boards.cancel()) await busy;
         if (busy) return busy;
         busy = (async () => {
-            const exit = target ? null : engine.active_level?.exitAt?.(person.entity) ?? null;
+            const exit = target ? null : way ? { ...way, through: [] } : engine.active_level?.exitAt?.(person.entity) ?? null;
             if (exit?.through.length) { hud.exit(null); if (!await boards.board(exit)) return false; }
             hud.fade(true); await new Promise(r => setTimeout(r, 180));
             try {
@@ -957,7 +983,8 @@ export async function bootPreview({ libraries, hud }) {
     hud.setup({
         maps, zoom_now: ZOOMS[zoom],
         pick: id => go(id),
-        take: () => travel.exit?.available && go(),
+        take: () => travel.exit?.available && takeWay(),
+        takeAlso: () => takeWay(true),
         setTime: hhmm => engine.time.setTime({ time: hhmm }),
         setSpeed: k => { engine.time.setSpeed(k); ui.setValue('options.time_speed', k); },
         setWeather: (state, intensity) => { engine.weather.set(state, intensity); ui.setValue('options.weather', state); },

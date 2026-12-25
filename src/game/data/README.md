@@ -52,6 +52,12 @@ are the source; edit them, not the classic data.
 straight up to the suite). A hall 2000 by 900 in three rooms: the lifts, the hall with ten numbered doors, plainer at the lift end
 and grander toward the penthouse, and the penthouse landing. Room 905 opens on `hotel_room`, 900 by 800, a crescent-class guest room with a bath; the other doors are scenery yet. A new map of ours is named in `OURS` (`tests/maps.test.mjs`).
 
+`silver_queen_lobby` is ours too, 1000 by 900: the Silver Queen's lobby, in its front's Art Deco (`libraries/silver_queen.json` is what stands
+in it: the desk, planters, the lounge's table and rug). Anyone may walk in; two lifts of the hotel's kind go up to 949 for whoever has it.
+A door may lead two ways: a transition's `data.also` is `{target, label, arrive?, unit?}`, offered beside its own (E and X, or two buttons),
+and `unit` on either names the home it is for (`home:residences`, mechanics/residences.mjs). So the street door offers the lobby to all and
+Home to her, and her own door the lobby or the street. Someone behind a counter has a cast `talk_reach` of their own.
+
 - Floor art done, as textures, materials, floor steps (grouped, so a room's inlays are one entity) and rug objects:
   `apt_949`, `hotel_suite`, `hotel_lobby`, `church_boss`, `medbay_sw`, `moon_city_nightclub`, `cozy_cafe_interior`,
   `house_of_death`, `enni_cole_interior`, `enni_cole_upper`, `demoness_palace`, `neural_sys_interior`, `auto_shop`,

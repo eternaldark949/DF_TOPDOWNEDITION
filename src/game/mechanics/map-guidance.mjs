@@ -13,8 +13,9 @@ export function mapGuidance({ engine, maps, traveller }) {
     const registry = engine.directory.assets;
     const definitions = new Map(maps.map(({ id }) => [id, registry.getResource(`${id}:map`)]));
     const exits = new Map([...definitions].map(([id, map]) => [id, (map.triggers ?? [])
-        .filter(t => t.role === 'transition' && definitions.has(t.data?.target))
-        .map(t => ({ target: t.data.target, label: t.data.label ?? definitions.get(t.data.target).label, at: centre(t) }))]));
+        .filter(t => t.role === 'transition')
+        .flatMap(t => [t.data, t.data?.also].filter(way => definitions.has(way?.target))   // (a door may lead two ways)
+            .map(way => ({ target: way.target, label: way.label ?? definitions.get(way.target).label, at: centre(t) })))]));
     // The places a map marks: every placement whose object names a `map_mark` (a `map_mark` resource) in its data,
     // with the object's label. Read once from the map's data; the chart draws those whose filter is on.
     const marks = new Map([...definitions].map(([id, map]) => [id, (map.placements ?? []).flatMap(({ object, at }) => {

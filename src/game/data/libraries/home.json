@@ -3,6 +3,7 @@
   "description": "Her furniture as records she keeps from home to home (kind `furniture`, mechanics/furnishing.mjs), and how her hands move it.",
   "resources": {
     "hands": {"kind": "furnishing", "reach": 46, "mass": 4, "pace": [0.6, 0.34], "full_weight": 120, "gap": 15, "step_seconds": 0.6, "turn_speed": 5.5, "sweep": 460, "ease": 9, "heft": 36, "pull": 12, "pull_diagonal": 7, "square": 28, "slip": 15, "reset_hold": 0.9},
+    "residences": {"kind": "residences", "start": ["apt_949"], "refused": "Lift · Residents only"},
     "feel": {"kind": "drag_feel", "full_speed": 130, "min_speed": 6, "tick_ms": 30, "down_ms": 70, "grab": "sounds:furniture_grab", "other": "marble", "floors": {"wood": {"drag": "sounds:drag_wood", "down": "sounds:down_wood", "grain": 4.5, "tick": 0.8}, "carpet": {"drag": "sounds:drag_carpet", "down": "sounds:down_carpet", "grain": 8, "tick": 0.4}, "marble": {"drag": "sounds:drag_marble", "down": "sounds:down_marble", "grain": 3.2, "tick": 0.45}}, "bump": {"wall": "sounds:bump_wall", "furniture": "sounds:bump_furniture", "full_speed": 110, "ms": 90, "every": 0.22}},
     "sofa": {"kind": "furniture", "object": "furniture:velvet_sofa", "name": "Sofa", "weight": 62, "icon": "▰", "description": "Wine-red velvet two-seat sofa with cushions and a knit throw."},
     "patio_sofa": {"kind": "furniture", "object": "furniture:patio_sofa", "name": "Patio Sofa", "weight": 48, "icon": "▰", "description": "Veranda sofa with cream cushions, made for watching the city."},
