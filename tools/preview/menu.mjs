@@ -45,25 +45,25 @@ export function mountMenu({ engine, screens }) {
         const at = first < 0 ? rest.length : order.slice(0, first).filter(id => !section.includes(id)).length;
         order = [...rest.slice(0, at), ...section, ...rest.slice(at)];
     };
-    const actionOf = item => item.slot_item ? (item.equipped ? 'UNEQUIP' : 'EQUIP') : 'CONSUME';
+    const actionOf = item => item.action || (item.slot_item ? (item.equipped ? 'UNEQUIP' : 'EQUIP') : 'CONSUME');
     const sections = steadyList(), pills = new Map();
     const pillsOf = id => { if (!pills.has(id)) pills.set(id, steadyList()); return pills.get(id); };
     ui.provide('inventory', () => {
-        const carried = [...(ui.getValue('player.items') ?? []), ...(ui.getValue('home_furniture') ?? [])], shelf = shelves.find(s => s.filter === pick.shelf);
+        const carried = [...(ui.getValue('player.items') ?? []), ...(ui.getValue('home_furniture') ?? []), ...(ui.getValue('garage_vehicles') ?? [])], shelf = shelves.find(s => s.filter === pick.shelf);
         if (open && !carried.some(item => item.id === open && item.usable)) open = null;
         const row = item => ({ ...item, open: item.id === open, action: actionOf(item), can_equip: item.usable && item.slot_item, can_consume: item.usable && !item.slot_item });
-        const groups = shelves.map(s => ({ id: s.filter, label: s.label, items: carried.filter(item => s.categories.includes(item.category)) }));
+        const groups = shelves.map(s => ({ id: `${s.filter}.${s.label}`, filter: s.filter, label: s.label, items: carried.filter(item => s.categories.includes(item.category)) }));
         const shelved = new Set(shelves.flatMap(s => s.categories));
         groups.push({ id: 'other', label: 'Other', items: carried.filter(item => !shelved.has(item.category)) });   // a kind no shelf names still shows
-        const shown = groups.filter(g => g.items.length && (!pick.on || !shelf || g.id === shelf.filter));
+        const shown = groups.filter(g => g.items.length && (!pick.on || !shelf || g.filter === shelf.filter));
         return {
             sections: sections(shown.map(g => ({ id: g.id, label: g.label, count: g.items.length, items: pillsOf(g.id)(rank(g.items).map(row)) }))),
             is_empty: !shown.length,
-            empty: pick.on && shelf ? `No owned ${shelf.label.toLowerCase()}` : 'Nothing carried'
+            empty: pick.on && shelf ? `No owned ${shelf.filter}` : 'Nothing carried'
         };
     });
     ui.on('inventory_node', ({ data }) => {
-        const item = (ui.getValue('player.items') ?? []).find(entry => entry.id === data?.id);
+        const item = [...(ui.getValue('player.items') ?? []), ...(ui.getValue('home_furniture') ?? []), ...(ui.getValue('garage_vehicles') ?? [])].find(entry => entry.id === data?.id);
         if (item?.usable) open = open === item.id ? null : item.id;
     });
     ui.on('use_item', () => { open = null; });

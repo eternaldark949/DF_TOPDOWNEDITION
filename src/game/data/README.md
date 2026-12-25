@@ -651,7 +651,8 @@ and grander toward the penthouse, and the penthouse landing. Room 905 opens on `
   classic's pills, under a heading per shelf ("Weapons · 7") from `{inventory.sections}` (`id`, `label`, `count`,
   `items`), with classic's Filter: OFF shows every shelf; ON shows one shelf at a time, each an `inventory_filter`
   resource in `items.json` (`shelf_<id>`: `filter`, `label`, `categories`, the item categories it shows: Consumables,
-  Collectibles, Weapons, Attachments, Pets, Mounts, and Items for her furniture, last as the longest; a category no shelf names goes under Other). A pill
+  Collectibles, Weapons, Attachments, Pets, Vehicles and Creatures (both under the `mounts` filter), and Items for her
+  furniture, last as the longest; a category no shelf names goes under Other). A pill
   (`fl-inv type-<category>`, classic's colour for each kind: violet weapons, crimson consumables, moonstone
   collectibles, rose-gold mounts, amber furniture, and spell and cosmetic kept for later) shows the icon, the name with
   EQUIPPED while it is worn (the pale pill, `active`), the description and a QTY chip. The list takes the whole middle area, and each pill sizes itself to the width it gets (the shelf list is a size
@@ -1021,7 +1022,8 @@ a browser test fails for a sound out of its range or in no group, so a new sound
 ### Her furniture
 `libraries/home.json` holds her furniture as records she keeps from home to home, each `kind: furniture`: `object` (the template it is),
 `also` (the same piece in other sizes), `name`, `icon`, `description`, `front` (degrees, the way it faces at rotation 0; 90, down the
-map, when left out) and `fitted` (built in: listed, never moved); one she can move has its `weight` in kg, which sets her pace, its sound and its feel. The inventory lists them under Items. `hands` (`kind: furnishing`) is
+map, when left out) and `fitted` (built in: listed, never moved); one she can move has its `weight` in kg, which sets her pace, its sound and its feel. `lights` are its own when it is
+brought out of storage (as a map's lights, with no position: they stand on it). The inventory lists them under Items. `hands` (`kind: furnishing`) is
 how she moves them: `reach` 46, `gap` 15 from her to the piece, `step_seconds` 0.6 to step up to it, `mass` 4 while held (the
 solver's), `pace` the share of her walk she keeps, 0.6 with a piece of no weight to 0.34 with one of `full_weight` 120 kg, `turn_speed` 5.5 radians a second at most as she swings it round her, `sweep` 460 units a second at most for its far corner (so a
 bed comes round slower than a lamp), `ease` 9 and `heft` 36 a second (how it closes on the way she points, and how it gathers speed),

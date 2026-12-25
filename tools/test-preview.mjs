@@ -1750,6 +1750,30 @@ test('every sound stands where its group should over the music, and none is left
     } finally { await browser.close(); }
 });
 
+test('from the inventory a stored couch comes out into her hands and goes back, and her car is called round in the city', { skip: !chromium, timeout: 150000 }, async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true }), errors = [], url = pathToFileURL(join(root, 'DFAB Preview.html')).href;
+        page.on('pageerror', error => errors.push(error.message));
+        const act = async (name, action) => {
+            await page.evaluate(() => preview.ui.open('pause.inventory'));
+            const pill = page.locator('.fl-inv', { hasText: name }).first(); await pill.scrollIntoViewIfNeeded(); await pill.locator('.fl-inv-node').tap();
+            await page.waitForFunction(({ name, action }) => [...document.querySelectorAll('.fl-inv')].some(e => e.textContent.includes(name) && e.querySelector('.fl-inv-caption')?.textContent === action), { name, action });
+            await pill.locator('.fl-inv-consume').tap(); await page.waitForFunction(() => !preview.ui.isOpen('pause.inventory'));
+        };
+        await page.goto(url + '?nomenu#apt_949'); await page.locator('[data-ui-item="touch_aim"]').waitFor();
+        await page.evaluate(() => { previewPlayer.earn(9000); previewStore.open(); previewStore.buy('furniture:channel_couch'); previewStore.buy('furniture:channel_couch'); preview.basement.physics.updateBody(previewPlayer.entity, { position: [700, 430] }); });
+        await act('Channel Couch', 'PLACE');
+        await page.waitForFunction(() => previewHome.holding?.name === 'Channel Couch');
+        await page.locator('[data-ui-item="touch_store"]').tap();
+        await page.waitForFunction(() => !previewHome.holding && previewHome.stored().get('furniture:channel_couch') === 1);
+        await page.goto('about:blank'); await page.goto(url + '?nomenu#sdc'); await page.waitForFunction(() => globalThis.preview?.running && globalThis.previewCarMe && preview.active_level?.map);
+        await act('Blackmark', 'SUMMON');
+        await page.waitForFunction(() => { const car = preview.active_level.map.entity('blackmark'), her = previewPlayer.entity; return car && Math.hypot(car.position[0] - her.position[0], car.position[1] - her.position[1]) < 260; });
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
+
 test('touch cabinets sell a drink once and restore health and stims', { skip: !chromium, timeout: 90000 }, async () => {
     const browser = await chromium.launch();
     try {

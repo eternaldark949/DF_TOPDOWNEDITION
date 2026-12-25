@@ -3,7 +3,8 @@
 // and the rest of the furniture stop. New here: the fire stick turns her with it in her hands, and it settles to eighths.
 //
 //   records     each `furniture` resource (home.json) is a piece as the inventory lists it: `{object (the template it is), also (the same piece in other sizes),
-//               name, icon, description, weight (kg), fitted (built into its home: listed, never grabbed)}`. A map with a `home` name holds hers.
+//               name, icon, description, weight (kg), lights (its own, for one brought out: a map's
+//               lights without a position), fitted (built into its home: listed, never grabbed)}`. A map with a `home` name holds hers.
 //   holding     she steps up to it first (its `gap` from her, for `step_seconds` at most), hands on it. The piece turns rigid at the kit's `mass` (the solver's; what it weighs to her is its own `weight`: `pace` is [with nothing in it, at `full_weight`]), keeps its angle, and is pinned to where she stands beside it.
 //               She walks at `pace` of her own; letting go sets it down as scenery again, where it is.
 //   turning     she is the hinge: `turn(direction)`, asked each step while the stick is out, is the way she turns to face,
@@ -13,6 +14,10 @@
 //               let go, it eases on to the nearest (the 90s reach `square` degrees). What it swings against pushes back:
 //               she gives way, or it stops there, and settles the nearest way it can.
 //   lights      a placement's `data.own_lights` names the map's lights that are its own (a floor lamp's): they go with it.
+//   stored      `store()` puts the held piece away, its lights with it; `place(object)` brings a stored one out into her
+//               hands, before her where it fits. Stored is what she bought and has not placed (`bought`) and what she put
+//               away of her homes' own. A piece brought out is one more of the map's while it stands there (an `added` one,
+//               its lights the record's `lights`); one of this home's own comes back as itself. Kept in `home.placing`.
 //   the layout  where she left each piece is hers, kept in the save section `home.layout`. `putBack()` stands the held one
 //               where the home was built with it, `putBackAll()` every one; a tap and a hold (`reset_hold` s) of one button.
 
@@ -56,7 +61,7 @@ export function drawnWay(angle, { pull, pull_diagonal }) {
  * Her furniture on `engine`. `entity` is her; `free()` whether her hands are free to grab or go on holding; `bought()`
  * what she has bought and not placed (`{object: count}`), `named(object)` its name. `notify(words)` says what happened.
  * Registers the system `furnishing` and the save section `home.layout`. Returns
- * `{holding, entity, near, pace, step, facing, turning, press(), release(), walk(direction), turn(direction), turnBy(steps), putBack(), putBackAll(), resetting(down, seconds), records(), on(event, fn)}`.
+ * `{holding, entity, near, pace, step, facing, turning, press(), release(), walk(direction), turn(direction), turnBy(steps), store(), place(object), stored(), putBack(), putBackAll(), resetting(down, seconds), records(), on(event, fn)}`.
  */
 export function furnishing({ engine, entity, free = () => true, bought = () => ({}), named = () => null, notify = () => {}, kit = 'home:hands' }) {
     const assets = engine.directory.assets, { physics } = engine.basement, K = readFurnishing(assets.getResource(kit), kit);
@@ -64,14 +69,45 @@ export function furnishing({ engine, entity, free = () => true, bought = () => (
     // Her homes: the maps that say so (`home`: its name), each with the pieces its placements stand there.
     const homes = assets.listResources({ kind: 'map' }).map(id => [id, assets.getResource(id)]).filter(([, m]) => typeof m.home === 'string').map(([id, m]) => ({
         map: m.map_id ?? id, name: m.home,
-        placed: (m.placements ?? []).filter(p => pieces.has(p.object)).map(p => ({ id: p.authored_id, object: p.object, position: [...p.at], rotation: p.rotation ?? 0, lights: p.data?.own_lights ?? [] }))
+        placed: (m.placements ?? []).filter(p => pieces.has(p.object)).map(p => ({ id: p.authored_id, object: p.object, position: [...p.at], rotation: p.rotation ?? 0, lights: p.data?.own_lights ?? [],
+            made: p, lit: (m.lights ?? []).filter(l => p.data?.own_lights?.includes(l.authored_id)) }))
     }));
     for (const home of homes) for (const p of home.placed) if (!p.id && !pieces.get(p.object).fitted) throw new TypeError(`${home.name}: a ${p.object} she can move needs an authored_id`);
     const listeners = new Map(), emit = (event, packet) => { for (const fn of [...(listeners.get(event) ?? [])]) fn(packet); };
-    let layout = {}, held = null, near = null;
+    let layout = {}, held = null, near = null, wanted = null;
+    let away = {}, added = {}, serial = 0;   // (by map: the ids of the home's own put away; those brought in, `{id, object}`)
+    let out = new Map();   // (the brought-in pieces standing on the loaded map: id to entry)
     const map = () => engine.active_level?.map ?? null;
     const home = () => homes.find(h => h.map === (map()?.map_id ?? null)) ?? null;
-    const standing = id => home()?.placed.find(p => p.id === id) ?? null;
+    const awayOf = h => away[h.map] ?? [], entries = new Map();
+    /** A brought-in piece as a home's own is listed: where it stands is the layout's. */
+    const entryOf = ({ id, object }) => {
+        if (entries.get(id)?.object !== object) { const lit = (pieces.get(object)?.lights ?? []).map((l, i) => ({ ...l, authored_id: `${id}_light_${i}` })); entries.set(id, { id, object, position: [0, 0], rotation: 0, added: true, lit, lights: lit.map(l => l.authored_id) }); }
+        return entries.get(id);
+    };
+    /** What stands in a home now: its own that are not put away, and what she brought in. */
+    const placedIn = h => [...h.placed.filter(p => !p.id || !awayOf(h).includes(p.id)), ...(added[h.map] ?? []).map(entryOf)];
+    const standing = id => { const h = home(); return h && id ? placedIn(h).find(p => p.id === id) ?? null : null; };
+    /** How many of each object are stored: bought or put away, less those brought out. */
+    function stored() {
+        const counts = new Map(Object.entries(bought())), count = (object, n) => counts.set(object, (counts.get(object) ?? 0) + n);
+        for (const h of homes) { for (const id of awayOf(h)) { const p = h.placed.find(o => o.id === id); if (p) count(p.object, 1); } for (const a of added[h.map] ?? []) count(a.object, -1); }
+        return new Map([...counts].filter(([, n]) => n > 0));
+    }
+    function put(p, at) {
+        map().place(p.made ? { ...p.made, at: [...at.position], rotation: at.rotation } : { object: p.object, authored_id: p.id, at: [...at.position], rotation: at.rotation });
+        for (const l of p.lit) if (!map().has(l.authored_id)) map().place({ ...l, position: [...at.position] }, { part: 'lights' });
+        if (p.added) out.set(p.id, p);
+    }
+    function strip(p) { for (const id of [p.id, ...p.lights]) map().remove(id); out.delete(p.id); }
+    /** Makes the loaded home hold what it should: its own that are not away, and what she brought in. */
+    function furnish() {
+        const h = home(); if (!h) return;
+        const now = placedIn(h).filter(p => p.id);
+        for (const p of [...out.values()]) if (!now.includes(p)) strip(p);
+        for (const p of h.placed) if (p.id && !now.includes(p) && map().has(p.id)) strip(p);
+        for (const p of now) if (!map().has(p.id)) put(p, poseOf(p));
+    }
     const pieceOf = e => pieces.get(e?.get('object'));
 
     /** Where a piece belongs now: where she left it, else where the home was built with it. */
@@ -82,7 +118,8 @@ export function furnishing({ engine, entity, free = () => true, bought = () => (
     }
     function lay() {
         const h = home(); if (!h) return;
-        for (const p of h.placed) if (p.id) { const at = poseOf(p); map().move(p.id, { position: at.position, rotation: at.rotation }); light(p, at.position); }
+        furnish();
+        for (const p of placedIn(h)) if (p.id) { const at = poseOf(p); map().move(p.id, { position: at.position, rotation: at.rotation }); light(p, at.position); }
     }
     function keep(p, e) {
         const h = home(), at = { position: e.position.map(v => Math.round(v * 100) / 100), rotation: Math.round(wrap(e.rotation) * 1e6) / 1e6 };
@@ -97,6 +134,15 @@ export function furnishing({ engine, entity, free = () => true, bought = () => (
         },
         restore: state => { drop(true); layout = structuredClone(state); lay(); },
         reset: () => { drop(true); layout = {}; lay(); }
+    });
+    engine.saves?.section('home.placing', {
+        capture: () => structuredClone({ away, added, serial }),
+        check: state => {
+            const lists = (set, ok) => set && typeof set === 'object' && Object.values(set).every(list => Array.isArray(list) && list.every(ok));
+            if (!lists(state?.away, id => typeof id === 'string') || !lists(state?.added, a => typeof a?.id === 'string' && ID.test(a.object ?? '')) || !(Number.isInteger(state.serial) && state.serial >= 0)) throw new TypeError('home.placing is {away: {map: [piece]}, added: {map: [{id, object}]}, serial}');
+        },
+        restore: state => { drop(true); ({ away, added, serial } = structuredClone(state)); lay(); },
+        reset: () => { drop(true); away = {}; added = {}; serial = 0; lay(); }
     });
 
     const gripOf = (e, side, gap = 0) => physics.getBodyGrip(e, { near: entity.position, ...(side === undefined ? {} : { side }), gap });
@@ -269,15 +315,15 @@ export function furnishing({ engine, entity, free = () => true, bought = () => (
         for (let r = 8; r <= 160; r += 8) for (let i = 0; i < 16; i++) {
             const at = [x + Math.cos(i * TAU / 16) * r, y + Math.sin(i * TAU / 16) * r];
             if (!clear(at)) continue;
-            const wall = physics.raycast({ from: [x, y], to: at, include_ghosts: false, ignore_body: [entity, ...home().placed.filter(p => p.id).map(p => map().entity(p.id)).filter(Boolean)] });
+            const wall = physics.raycast({ from: [x, y], to: at, include_ghosts: false, ignore_body: [entity, ...placedIn(home()).filter(p => p.id).map(p => map().entity(p.id)).filter(Boolean)] });
             if (!wall) { physics.updateBody(entity, { position: at }); return; }
         }
     }
     /** Another piece standing in the place `p` was built in, or null. */
     function inPlaceOf(p) {
-        const e = map().entity(p.id), others = home().placed.filter(o => o.id && o !== p).map(o => ({ o, e: map().entity(o.id) }));
+        const e = map().entity(p.id), others = placedIn(home()).filter(o => o.id && o !== p).map(o => ({ o, e: map().entity(o.id) })).filter(x => x.e);
         // (what stands where it was built was built to fit beside it)
-        const moved = others.filter(({ o, e: body }) => Math.hypot(body.position[0] - o.position[0], body.position[1] - o.position[1]) > 1 || Math.abs(wrap(body.rotation - o.rotation)) > .01);
+        const moved = others.filter(({ o, e: body }) => o.added || Math.hypot(body.position[0] - o.position[0], body.position[1] - o.position[1]) > 1 || Math.abs(wrap(body.rotation - o.rotation)) > .01);
         const corners = (body, at, rotation) => { const w = Math.abs(gripOf(body, 0).local_position[0]), h = Math.abs(gripOf(body, 1).local_position[1]); return [[-w, -h], [w, -h], [w, h], [-w, h]].map(c => { const s = spin(c, rotation); return [at[0] + s[0], at[1] + s[1]]; }); };
         const mine = corners(e, p.position, p.rotation), apart = (a, b, r) => [r, r + Math.PI / 2].some(t => {
             const along = set => set.map(c => c[0] * Math.cos(t) + c[1] * Math.sin(t)), u = along(a), v = along(b);
@@ -289,6 +335,7 @@ export function furnishing({ engine, entity, free = () => true, bought = () => (
     /** Stands the held piece back where the home was built with it, unless another is in its place. */
     function putBack() {
         if (!held) return false;
+        if (held.p.added) return store();   // (it was never built here)
         const { p, piece } = held, other = inPlaceOf(p);
         if (other) { notify(`THE ${other.name.toUpperCase()} IS IN ITS PLACE`); return false; }
         drop(); const { [p.id]: _, ...rest } = layout[home().map] ?? {}; layout = { ...layout, [home().map]: rest };
@@ -297,7 +344,45 @@ export function furnishing({ engine, entity, free = () => true, bought = () => (
     /** Stands every piece of this home back where it was built. */
     function putBackAll() {
         const h = home(); if (!h) return false;
-        drop(); layout = { ...layout, [h.map]: {} }; lay(); stepAside(); notify('ALL FURNITURE PUT BACK'); return true;
+        drop();
+        added = { ...added, [h.map]: [] };   // (what she brought in goes back to storage, and what is stored of the home's own comes out)
+        const have = stored(); away = { ...away, [h.map]: awayOf(h).filter(id => { const { object } = h.placed.find(p => p.id === id), n = have.get(object) ?? 0; have.set(object, n - 1); return n < 1; }) };
+        layout = { ...layout, [h.map]: {} }; lay(); stepAside(); notify('ALL FURNITURE PUT BACK'); return true;
+    }
+    /** Puts the held piece away: stored, for here or another home. */
+    function store() {
+        if (!held || !home()) return false;
+        const { p, piece, e } = held, h = home(), position = [...e.position]; drop(true);
+        if (p.added) added = { ...added, [h.map]: (added[h.map] ?? []).filter(a => a.id !== p.id) }; else away = { ...away, [h.map]: [...awayOf(h), p.id] };
+        const { [p.id]: _, ...rest } = layout[h.map] ?? {}; layout = { ...layout, [h.map]: rest };
+        strip(p); notify(`${piece.name.toUpperCase()} STORED`); emit('stored', { piece, position, heft: heftOf(piece) }); return true;
+    }
+    /** Asks for one stored `object` in her hands, as soon as they are free (the menu it was picked in still closing). Returns whether it can come. */
+    function place(object) {
+        const piece = pieces.get(object);
+        if (!home()) { notify('YOU CAN PLACE IT AT HOME'); return false; }
+        if (!piece || piece.fitted || !(stored().get(object) > 0)) return false;
+        wanted = object; return true;
+    }
+    function bringOut(object) {
+        const h = home(); if (!h || !(stored().get(object) > 0)) return false;
+        const own = awayOf(h).map(id => h.placed.find(p => p.id === id)).find(p => p?.object === object), p = own ?? entryOf({ id: `own_${serial + 1}`, object });
+        put(p, { position: [...entity.position], rotation: 0 });
+        const e = map().entity(p.id), spot = e && spotFor(e);
+        if (!spot) { strip(p); notify('NO ROOM HERE. TRY A CLEARER SPOT'); return false; }
+        if (own) away = { ...away, [h.map]: awayOf(h).filter(id => id !== own.id) }; else { serial++; added = { ...added, [h.map]: [...(added[h.map] ?? []), { id: p.id, object }] }; }
+        layout = { ...layout, [h.map]: { ...layout[h.map], [p.id]: spot } };
+        map().move(p.id, spot); light(p, spot.position); return grab(e);
+    }
+    /** Where a piece fits before her, square to her: the way she faces first, then round her, its back to her if it can be. */
+    function spotFor(e) {
+        const [x, y] = entity.position, [w, h] = halves(e), ahead = Math.round((entity.rotation ?? 0) / STEP) * STEP;
+        for (const turn of [0, 1, -1, 2, -2, 3, -3, 4]) for (const side of [3, 1, 0, 2]) {
+            const way = ahead + turn * STEP, out = side * TAU / 4, rotation = wrap(way - out - Math.PI), arm = (side % 2 ? h : w) + K.gap, position = [x + Math.cos(way) * arm, y + Math.sin(way) * arm];
+            if (!physics.isPlacementClear(e, position, { rotation, include_ghosts: false, ignore_body: [e, entity] })) continue;
+            const wall = physics.raycast({ from: [x, y], to: position, include_ghosts: false, ignore_body: [e, entity] }); if (!wall) return { position, rotation };
+        }
+        return null;
     }
     // The button for both, read each step: let go before `reset_hold` puts the one back, held that long puts back all.
     let pressed = 0, spent = false;
@@ -315,6 +400,7 @@ export function furnishing({ engine, entity, free = () => true, bought = () => (
 
     engine.registerSystem('furnishing', {
         beforePhysics(context, seconds) {
+            if (!held && wanted && free()) { const object = wanted; wanted = null; bringOut(object); }
             if (!held) { near = free() ? seek() : null; return; }
             if (held.e.destroyed || !free()) { drop(); return; }
             if (held.joint) { swing(seconds); if (held && held.goal === null) slip(seconds); if (held) held.walk = null; }
@@ -328,14 +414,14 @@ export function furnishing({ engine, entity, free = () => true, bought = () => (
                 if (held.left <= 0) { held.left = 0; pin(); emit('taken', { piece: held.piece, entity: held.e, heft: heftOf(held.piece) }); }
             } else feelStop(seconds);
         },
-        levelEntered() { near = null; lay(); },
+        levelEntered() { near = wanted = null; out = new Map(); lay(); },
         levelLeaving() { drop(true); near = null; }
     });
 
     const label = e => pieceOf(e)?.name ?? '';
     engine.ui?.provide('furnishing', () => ({
         holding: !!held, can: !!held || !!near, label: held ? 'LET GO' : near ? `GRAB ${label(near).toUpperCase()}` : '',
-        prompt: held ? `G  ·  Let go of the ${held.piece.name}   ·   Backspace  ·  Put it back (hold: all)` : near ? `G  ·  Grab the ${label(near)}` : '',
+        prompt: held ? `G  ·  Let go of the ${held.piece.name}   ·   Backspace  ·  Put it back (hold: all)   ·   Delete  ·  Store it` : near ? `G  ·  Grab the ${label(near)}` : '',
         // (degrees clockwise from up: the turn stick's arrow)
         way: held ? Math.round(facingOf(held) * 180 / Math.PI + 90) : 0
     }));
@@ -360,15 +446,19 @@ export function furnishing({ engine, entity, free = () => true, bought = () => (
         get turning() { return !!held && held.goal !== null; },
         /** Grabs the piece by her, or lets go of the one she holds. */
         press: () => held ? letGo() : grab(near ?? seek()),
-        release: () => drop(), walk, turn, turnBy, putBack, putBackAll, resetting,
+        release: () => drop(), store, place, stored, walk, turn, turnBy, putBack, putBackAll, resetting,
         /** Her furniture for the inventory: what stands in her homes, then what she bought and has not placed. */
         records() {
-            const out = [], row = (id, piece, count, tag) => ({ id: `furniture:${id}`, icon: piece.icon, name: piece.name, category: 'furniture', description: piece.description, count, tag, count_text: '', note: '', equipped: false, usable: false, slot_item: false });
+            const out = [], row = (id, piece, count, tag, more) => ({ id: `furniture:${id}`, icon: piece.icon, name: piece.name, category: 'furniture', description: piece.description, count, tag, count_text: '', note: '', equipped: false, usable: false, slot_item: false, action: '', ...more });
             for (const h of homes) {
-                const counts = new Map(); for (const p of h.placed) { const piece = pieces.get(p.object); counts.set(piece, (counts.get(piece) ?? 0) + 1); }
+                const counts = new Map(); for (const p of placedIn(h)) { const piece = pieces.get(p.object); counts.set(piece, (counts.get(piece) ?? 0) + 1); }
                 for (const piece of new Set(pieces.values())) if (counts.has(piece)) out.push(row(`${h.map}.${piece.id}`, piece, counts.get(piece), `${piece.fitted ? 'FITTED' : 'PLACED'} · ${h.name.toUpperCase()}`));
             }
-            for (const [object, n] of Object.entries(bought())) out.push(row(`stored.${object}`, pieces.get(object) ?? { icon: '▣', name: named(object) ?? object, description: 'Bought and waiting for a place in her home.' }, n, 'STORED'));
+            const here = !!home();
+            for (const [object, n] of stored()) {
+                const piece = pieces.get(object) ?? { icon: '▣', name: named(object) ?? object, description: 'Bought and waiting for a place in her home.' };
+                out.push(row(`stored.${object}`, piece, n, 'STORED', pieces.has(object) && here ? { usable: true, action: 'PLACE', object } : { object }));
+            }
             return out;
         },
         on(event, fn) { if (!listeners.has(event)) listeners.set(event, new Set()); listeners.get(event).add(fn); return () => listeners.get(event).delete(fn); }
