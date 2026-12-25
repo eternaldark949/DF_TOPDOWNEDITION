@@ -6,14 +6,15 @@ const colour = ms => ms < 12 ? '#9be8dc' : ms < 17.5 ? '#ffc248' : '#ff6a78';
 
 export function previewProfiler(engine) {
     const { ui, basement: { profiler } } = engine;
-    const cacheSamples = [];
+    const cacheSamples = [], device = deviceSpeed();
     let renderer, saved;
     try { saved = JSON.parse(localStorage.getItem(KEY)); } catch { /* storage is optional */ }
     const state = { visible: false, expanded: false, rows: [], samples: [], fps: '--', ms: '--', work: '--' };
     const persist = () => {
-        try { localStorage.setItem(KEY, JSON.stringify({ mode: ui.getValue('options.profiler'), position: ui.getValue('profiler_position') })); }
+        try { localStorage.setItem(KEY, JSON.stringify({ mode: ui.getValue('options.profiler'), position: ui.getValue('profiler_position'), best_ms: device.best })); }
         catch { /* continue in memory */ }
     };
+    device.best = saved?.best_ms;
     ui.provide('timings', state);
     ui.setValue('profiler_position', saved?.position);
     let after = 0, refresh = 0, started = false;
@@ -48,6 +49,7 @@ export function previewProfiler(engine) {
         state.samples.push({ value: elapsed, color: colour(elapsed) });
         if (state.samples.length > 48) state.samples.shift();
         if (state.expanded) {
+            if (device.sample(now)) persist();
             const render = engine.basement.render;
             const cache = render.getPictureStatistics();
             if (renderer !== render.renderer_id || cacheSamples.at(-1)?.max_bytes !== cache?.max_bytes) {
@@ -70,6 +72,8 @@ export function previewProfiler(engine) {
         state.work = report.count ? report.duration_ms.toFixed(2) : '--';
         state.rows = profilerRows(report.rows);
         if (cacheSamples.length) state.rows.splice(1, 0, cacheRow(cacheSamples, engine.basement.render.getIdlePictureBytes(60)));
+        const { packets } = engine.basement.render.getStatistics(), { pixel_ratio } = engine.basement.camera.viewport;
+        state.rows.splice(1, 0, deviceRow({ report, frame_ms: ms, packets, pixel_ratio, speed: device.speed }));
     };
 }
 
@@ -130,6 +134,52 @@ export function profilerRows(rows) {
         ...row, text: row.text ?? ms.toFixed(2), value: ms / max, children: children?.map(format)
     });
     return roots.map(format);
+}
+
+// The same small sum, timed about once a second: it never changes, so when it takes longer the device has slowed (heat,
+// battery saving), not the game. The best time is kept between visits, so a phone that is already warm still shows it.
+const SUM = 1.5e6;
+export function deviceSpeed(time = () => performance.now(), work = sum) {
+    const recent = []; let next = 0, runs = 0, best = null;
+    return {
+        get best() { return best; },
+        set best(ms) { if (ms > 0 && Number.isFinite(ms)) best = ms; },
+        /** How fast the device runs now against its best, 0 to 1; null until measured. */
+        get speed() { return recent.length ? Math.min(1, best / [...recent].sort((a, b) => a - b)[recent.length >> 1]) : null; },
+        /** Measures when a second has passed; true when it set a new best. */
+        sample(now) {
+            if (now < next) return false;
+            next = now + 1000;
+            const start = time(); work(); const ms = time() - start;
+            if (++runs <= 3 || !(ms > 0)) return false;   // (the first runs are slow until the browser has compiled it)
+            recent.push(ms); if (recent.length > 5) recent.shift();
+            // (a new best needs three runs that agree, so one lucky reading does not set it)
+            const third = [...recent].sort((a, b) => a - b)[2];
+            if (third === undefined || (best !== null && third >= best)) return false;
+            best = third; return true;
+        }
+    };
+}
+let kept = 0;
+function sum() { let h = kept; for (let i = 0; i < SUM; i++) h = Math.imul(h ^ i, 16777619); kept = h; }
+
+// What makes every row grow or shrink together, which no one row can show: the device's own speed, how many steps of
+// the simulation a slow frame has to catch up on, how much there is to draw, and the time spent outside the frame.
+export function deviceRow({ report, frame_ms, packets, pixel_ratio, speed }) {
+    const steps = report.rows.find(row => row.name === 'physics.step')?.calls ?? 0;
+    const simulated = report.rows.reduce((ms, { name, self_ms }) => /^physics\.|^systems\..*(before|after)Physics$/.test(name) ? ms + self_ms : ms, 0);
+    const outside = Math.max(0, frame_ms - report.duration_ms), percent = speed === null ? '—' : Math.round(speed * 100) + '%';
+    const row = (id, label, text, value) => ({ id: 'device.' + id, label, text, value: Math.min(1, value) });
+    return {
+        id: 'device', label: 'Device speed', text: percent, value: speed ?? 0,
+        children: [
+            row('steps', 'Steps / frame', steps.toFixed(1), steps / 5),
+            row('step', 'Ms / step', steps ? (simulated / steps).toFixed(2) : '—', steps ? simulated / steps / 16.7 : 0),
+            row('draws', 'Shapes & pictures', String(packets), packets / 3000),
+            row('resolution', 'Resolution', pixel_ratio.toFixed(2) + '×', pixel_ratio / 2),
+            row('outside', 'Outside & waiting', outside.toFixed(2), frame_ms ? outside / frame_ms : 0)
+        ]
+    };
 }
 
 // Keep cache counts out of the timing tree. Rate uses displayed requests only.

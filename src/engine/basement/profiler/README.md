@@ -18,6 +18,16 @@ frame work total also includes time outside measured operations. A dash
 means no sample for that task in the window, including filtered tasks.
 A measured time under 0.005 ms rounds to 0.00.
 
+**Device speed** is for when every row grows at once, which no one row can explain.
+About once a second, outside the measured frame, the HUD times a fixed sum that never
+changes, and shows the device's speed now against the best it has seen (kept between
+visits). Under 100% the device itself has slowed (heat, battery saving, another app), and
+the same work takes longer. Its rows hold what else moves the whole tree: **Steps / frame**
+(a slow frame catches up on more simulation steps, so Physics and Systems grow with it),
+**Ms / step** (whether one step got dearer), **Shapes & pictures** drawn, the **Resolution**
+in use, and **Outside & waiting** (the frame's time less its work: the browser, the other
+overlays and the wait for the display).
+
 Each engine exposes a profiler at `engine.basement.profiler`. It starts disabled.
 For example, in the built preview's developer console, run
 
