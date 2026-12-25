@@ -116,3 +116,20 @@ test('a voice speaks its own lines, a named person with one too, and what is tol
     const heard = []; for (let i = 0; i < 60 * 14; i++) { run(1 / 60); const b = lines(talk).find(b => b.name === 'Guard Unit Alpha'); if (b && heard.at(-1) !== b.text) heard.push(b.text); }
     assert.deepEqual(heard.slice(0, 3), beats);
 });
+
+test('Moon City\'s door and valets answer every face, and a bump, in their own voices', async () => {
+    const club = JSON.parse(readFileSync(new URL('../../data/maps/moon_city_nightclub.json', import.meta.url), 'utf8'));
+    const bouncer = club.resources.crowd.staff.find(m => m.name === 'Bouncer');
+    assert.deepEqual([bouncer.voice, cast.valet_west.voice, cast.valet_east.voice], ['moon_city_bouncer', 'moon_city_valet', 'moon_city_valet']);
+    for (const data of [{ voice: bouncer.voice }, { voice: cast.valet_west.voice, cast_id: 'valet_west' }]) {
+        const V = S.voices[data.voice];
+        for (const { id } of S.emotes) {
+            const { someone, talk, run } = await street({ random: () => .9 }); someone([60, 0], data);
+            talk.emote(id); run(.8); assert.ok(V[id].includes(lines(talk)[0]?.text), `${data.voice} answers ${id}`);
+        }
+        const a = await street(); a.someone([60, 0], data); a.run(.5); assert.ok(V.roaming.includes(lines(a.talk)[0].text), `${data.voice} chats`);
+        const b = await street({ random: () => .9 }); b.someone([60, 0], data);
+        for (let i = 0; i < 60 && !lines(b.talk).length; i++) { b.engine.basement.physics.updateBody(b.her, { linear_velocity: [300, 0] }); b.run(1 / 60); }
+        assert.ok(V.bumped.includes(lines(b.talk)[0]?.text), `${data.voice} minds a bump`);
+    }
+});

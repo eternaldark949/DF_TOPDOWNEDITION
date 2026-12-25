@@ -105,3 +105,11 @@ test('turning the setting down sends the extra guests home; leaving the map take
     await engine.loadLevel('street'); run(0.1);
     assert.equal(folk.extras().length, 0); assert.equal(crowd.guests().length, 0);
 });
+
+test('staff speak in the voice their record names; one without keeps the street\'s', async () => {
+    assert.throws(() => readCrowd({ ...ROOM, staff: [{ at: [100, 100], voice: '', rounds: ['sweep'] }] }), /voice names a voice/);
+    const voices = read('libraries/speech').resources.speech.voices;
+    for (const map of ['moon_city_nightclub', 'hotel_lobby', 'hotel_hallway']) for (const m of readCrowd(resolved(map).crowd).staff) if (m.voice) assert.ok(voices[m.voice], `${map}: ${m.name}'s voice`);
+    const { crowd } = await world({ crowd: { ...ROOM, staff: [{ name: 'Bouncer', at: [100, 100], voice: 'moon_city_bouncer', rounds: ['sweep'] }, { name: 'Barback', at: [500, 100], rounds: ['sweep'] }] } });
+    assert.deepEqual(crowd.staff().map(a => a.entity.get('voice') ?? null), ['moon_city_bouncer', null]);
+});
