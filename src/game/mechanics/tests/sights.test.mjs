@@ -37,6 +37,21 @@ test('night vision eases the dark away and greys the picture, and back', async (
     engine.dispose();
 });
 
+test("Ms. Jean's soda turns night vision rosy pink and plain sight a little warmer, and it wears off", async () => {
+    const { engine, run } = await arena(), laid = {};
+    let jean = false;
+    engine.basement.render.setEffects = (effects, { amount, slot }) => { laid[slot] = effects && { ...effects[0], amount }; };
+    const nv = nightVision({ engine, has: id => id === 'status:jean_charm' && jean });
+    nv.toggle(true); run(2);
+    assert.equal(laid.night_vision.hue, undefined, 'grey without it'); assert.ok(!laid.rosy);
+    jean = true; run(2);
+    assert.equal(nv.rosy, 1); assert.ok(laid.night_vision.hue_amount > .4); assert.ok(laid.night_vision.saturation > 0);
+    nv.toggle(false); run(2);
+    assert.equal(laid.night_vision, null); assert.ok(laid.rosy.hue_amount > 0 && laid.rosy.hue_amount < .15, 'a faint warmth');
+    jean = false; run(2); assert.equal(laid.rosy, null);
+    engine.dispose();
+});
+
 test('the scope eases in, sways then steadies, slows time while her focus lasts, then gives it back', async () => {
     const { engine, her, frames } = await arena();
     let up = false;

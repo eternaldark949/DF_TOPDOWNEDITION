@@ -51,11 +51,11 @@ function pose(id, sides, bend) {
     }
     return { clip_id: id, loop: true, duration: 1, tracks };
 }
-const sip = pose('glass_hold', 'r', .78), hold = pose('parcel_hold', 'lr', .86), reach = pose('parcel_reach', 'lr', .15);
+const sip = pose('glass_hold', 'r', .78), hold = pose('parcel_hold', 'lr', .86), reach = pose('parcel_reach', 'lr', .15), haul = pose('furniture_hold', 'lr', .3);
 const prepared = new WeakSet();
 function arms(rig, clip) {
     if (!prepared.has(rig)) {
-        for (const c of [sip, hold, reach]) rig.addClip(c);
+        for (const c of [sip, hold, reach, haul]) rig.addClip(c);
         prepared.add(rig);
     }
     const layer = 'held_item';
@@ -63,7 +63,7 @@ function arms(rig, clip) {
     else rig.play(clip.clip_id, { layer, order: 1, fade: .18, mask: [...new Set(clip.tracks.map(t => t.joint))] });
 }
 
-export function heldItems(engine, her, wardrobe, amber, weapons, driving) {
+export function heldItems(engine, her, wardrobe, amber, weapons, driving, hauling = () => false) {
     const { rigs } = engine.basement.physics;
     let prop, received, last, mirrored, receiver, playerPose, otherPose;
     function clear() {
@@ -87,9 +87,9 @@ export function heldItems(engine, her, wardrobe, amber, weapons, driving) {
         const next = amber.recipient ?? amber.deliveredTo;
         const other = next && !next.destroyed ? next : null;
         const free = !driving() && !her.get('dead') && !weapons.attacking && ['holstered', 'empty'].includes(weapons.hands.stage);
-        const item = free && (amber.job ? parcel : wardrobe.drink);
+        const both = hauling(), item = free && !both && (amber.job ? parcel : wardrobe.drink);
         const box = item === parcel;
-        const player = box ? amber.progress ? reach : hold : item ? sip : null;
+        const player = both ? haul : box ? amber.progress ? reach : hold : item ? sip : null;
         const receiving = other && (amber.progress ? reach : hold);
         if (player !== playerPose) { arms(rigs.getRig(her), player); playerPose = player; }
         if (other !== receiver || receiving !== otherPose) {

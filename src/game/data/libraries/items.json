@@ -174,10 +174,10 @@
    "price": 75,
    "status": "status:stellar_rush"
   },
-  "shelf_items": {
+  "shelf_consumables": {
    "kind": "inventory_filter",
-   "filter": "items",
-   "label": "Items",
+   "filter": "consumables",
+   "label": "Consumables",
    "categories": [
     "consumable"
    ]
@@ -218,6 +218,14 @@
    "label": "Mounts",
    "categories": [
     "mount"
+   ]
+  },
+  "shelf_items": {
+   "kind": "inventory_filter",
+   "filter": "items",
+   "label": "Items",
+   "categories": [
+    "furniture"
    ]
   }
  }

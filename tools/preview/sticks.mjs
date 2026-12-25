@@ -37,7 +37,7 @@ export function mountPreviewSticks(ui, controls, weapons, { flit = () => false }
     controls.touch.buttons([
         [item('touch_use'), 'touchInteract'], [item('touch_flit'), 'touchFlit'], [item('touch_sneak'), 'touchSneak'],
         [item('touch_booster'), 'touchBooster'], [item('touch_holster'), 'touchHolster'], [item('touch_night_vision'), 'touchNightVision'],
-        [item('touch_handbrake'), 'touchHandbrake'], [item('touch_dance'), 'touchDance']
+        [item('touch_handbrake'), 'touchHandbrake'], [item('touch_dance'), 'touchDance'], [item('touch_grab'), 'touchGrab'], [item('touch_put_back'), 'touchPutBack']
     ]);
     watchAction(item('touch_use'));
     const aim = item('touch_aim');
@@ -84,6 +84,10 @@ export function mountPreviewSticks(ui, controls, weapons, { flit = () => false }
             }
             face('idle');
         }
+    });
+    // With furniture in hand the turn stick stands in the fire stick's place (furnishing.mjs): where it points she turns, the piece swinging round with her.
+    controls.touch.stick('turn', {
+        zone: item('touch_turn'), knob: item('touch_turn_knob'), anchor: 'centre', travel: 60
     });
     face('idle');
     return {

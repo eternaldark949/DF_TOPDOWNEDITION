@@ -10,9 +10,9 @@ import { quickDraw } from '../../src/game/mechanics/quick-draw.mjs';
 const VIEW_REACH = 2400, WAIST = 20;
 const HOLD_QUICK = .5;   // s: classic's hold on the holster button that arms a quick draw
 
-export function previewSights(engine, { entity, weapons, notify }) {
+export function previewSights(engine, { entity, weapons, notify, has }) {
     const { controls, camera } = engine.basement;
-    const nv = nightVision({ engine });
+    const nv = nightVision({ engine, has });
     nv.on('night_vision', ({ on }) => notify?.(on ? 'NIGHT VISION: ON' : 'NIGHT VISION: OFF'));
     const aiming = () => weapons.aimDirection().some(Boolean);
     let held = 0, holdArmed = false;

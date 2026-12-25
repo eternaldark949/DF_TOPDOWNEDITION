@@ -1700,6 +1700,38 @@ test('menus come in one item after another, in order, and the volume sliders dra
     } finally { await browser.close(); }
 });
 
+test('by touch she grabs her sofa, drags it, and turns it with the stick that takes the fire stick\'s place', { skip: !chromium, timeout: 90000 }, async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        await page.goto(pathToFileURL(join(root, 'DFAB Preview.html')).href + '?nomenu#apt_949');
+        await page.locator('[data-ui-item="touch_aim"]').waitFor();
+        await page.evaluate(() => preview.basement.physics.updateBody(previewPlayer.entity, { position: [487, 640] }));
+        const sofa = () => page.evaluate(() => { const e = preview.active_level.map.entity('furn_sofa'); return [...e.position, Math.round(e.rotation * 180 / Math.PI + 720) % 360]; });
+        const from = await sofa(), touch = await page.context().newCDPSession(page);
+        const send = (type, at) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at[0], y: at[1], id: 1 }] : [] });
+        await page.locator('[data-ui-item="touch_grab"]').tap();
+        await page.locator('[data-ui-item="touch_turn"]').waitFor();
+        assert.equal(await page.locator('[data-ui-item="touch_aim"]').isVisible(), false, 'no firing with her hands full');
+        await send('touchStart', [120, 300]); await send('touchMove', [120, 355]);
+        await page.waitForFunction(y => preview.active_level.map.entity('furn_sofa').position[1] > y + 30, from[1]);
+        await send('touchEnd');
+        const box = await page.locator('[data-ui-item="touch_turn"]').boundingBox(), centre = [box.x + box.width / 2, box.y + box.height / 2];
+        await send('touchStart', centre); await send('touchMove', [centre[0] + 40, centre[1] - 38]);
+        await page.waitForFunction(() => Math.round(preview.active_level.map.entity('furn_sofa').rotation * 180 / Math.PI + 720) % 360 === 225);
+        await send('touchMove', [centre[0] + 50, centre[1] + 6]);
+        await page.waitForFunction(() => Math.round(preview.active_level.map.entity('furn_sofa').rotation * 180 / Math.PI + 720) % 360 === 270);
+        await send('touchEnd');
+        await page.locator('[data-ui-item="touch_put_back"]').tap();
+        await page.locator('[data-ui-item="touch_aim"]').waitFor();
+        assert.deepEqual((await sofa()).map(Math.round), from.map(Math.round), 'a tap on PUT BACK stands it where it was');
+        assert.equal(await page.evaluate(() => previewHome.holding), null);
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
+
 test('touch cabinets sell a drink once and restore health and stims', { skip: !chromium, timeout: 90000 }, async () => {
     const browser = await chromium.launch();
     try {
@@ -1724,8 +1756,11 @@ test('touch cabinets sell a drink once and restore health and stims', { skip: !c
         assert.ok(await cabinet.evaluate(img => img.naturalWidth >= 480));
         assert.equal(await page.locator('[data-ui-item="stellar_lemonade"]').isVisible(), false);
         await page.locator('[data-ui-item="bubble_tea"]').tap();
-        await page.waitForFunction(() => !preview.ui.isOpen('minispree'));
+        await page.getByText('Bubble Tea is in your bag (1)').waitFor();
         assert.equal(await page.evaluate(() => previewPlayer.money), 70);
+        assert.equal(await page.evaluate(() => previewPlayer.value('speed', 100)), 100, 'bought, not yet drunk');
+        await page.locator('[data-ui="minispree"] [data-ui-item="close"]').tap();
+        await page.evaluate(() => previewPlayer.use('items:bubble_tea'));
         assert.equal(await page.evaluate(() => previewPlayer.value('speed', 100)), 120);
         await page.evaluate(() => preview.scenes.flags.set('missions.bounties', 5));
         await visit('vend');
