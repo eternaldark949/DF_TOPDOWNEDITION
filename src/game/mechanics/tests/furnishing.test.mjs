@@ -210,5 +210,48 @@ test('the inventory lists her furniture, placed and fitted, and what she bought 
     assert.equal(by('Floor Lamp')[0].count, 3); assert.equal(by('Refrigerator')[0].tag, 'FITTED · APARTMENT 949');
     assert.deepEqual(by('Sofa').map(r => [r.count, r.tag]), [[1, 'PLACED · APARTMENT 949'], [2, 'STORED']]);
     assert.equal(by('Noir Bed')[0].tag, 'STORED');
-    assert.equal(new Set(rows.map(r => r.id)).size, rows.length); assert.ok(rows.every(r => r.category === 'furniture' && !r.usable));
+    assert.equal(new Set(rows.map(r => r.id)).size, rows.length); assert.ok(rows.every(r => r.category === 'furniture' && r.usable === (r.tag === 'STORED')));
+});
+
+test('she puts a piece away and brings it out into her hands, its light with it; bought ones too, as many as she has', async () => {
+    const { engine, her, hands, said, run, piece, stand } = await flat([700, 660], { bought: () => ({ 'furniture:nightstand': 1 }) });
+    const has = id => engine.active_level.map.has(id), rows = tag => hands.records().filter(r => r.tag === tag).map(r => `${r.name} ${r.count}`);
+    run(.05); hands.press(); run(.7); assert.equal(hands.holding.name, 'Floor Lamp');
+    assert.ok(hands.store()); run(.05);
+    assert.ok(!has('furn_lamp_hall') && !has('lamp_12') && !has('soft_3'), 'gone, its light too'); assert.equal(hands.holding, null);
+    assert.deepEqual(rows('STORED').sort(), ['Floor Lamp 1', 'Nightstand 1']); assert.match(said.at(-1), /STORED/);
+    // out again: the home's own comes back as itself, in her hands
+    stand([700, 500]); assert.ok(hands.place('lamps:floor_lamp')); run(.8);
+    assert.equal(hands.holding?.name, 'Floor Lamp'); assert.ok(has('lamp_12')); run(.5, [0, 1]);
+    assert.deepEqual(piece('lamp_12').position.map(Math.round), piece('furn_lamp_hall').position.map(Math.round)); hands.press(); run(.05);
+    assert.deepEqual(rows('STORED'), ['Nightstand 1']); assert.equal(hands.place('lamps:floor_lamp'), false, 'none left');
+    // a bought one is a new piece of the home
+    stand([500, 480]); assert.ok(hands.place('furniture:nightstand')); run(.8); assert.equal(hands.holding?.name, 'Nightstand');
+    const id = hands.entity.get('authored_id'); assert.equal(id, 'own_1'); hands.press(); run(.05); const at = piece(id).position.map(Math.round);
+    assert.deepEqual(piece('own_1_light_0').position.map(Math.round), at, 'its lamp shines from it'); assert.deepEqual(rows('STORED'), []);
+    assert.equal(hands.place('furniture:nightstand'), false);
+    // it is there on the next visit and in the save, and not in a new game
+    engine.saves.save('slot_1'); engine.unloadLevel(); await engine.loadLevel('apt_949'); run(.05);
+    assert.deepEqual(piece('own_1').position.map(Math.round), at); assert.ok(has('own_1_light_0'));
+    engine.saves.newGame(); assert.ok(!has('own_1') && !has('own_1_light_0')); assert.ok(has('furn_lamp_hall'));
+    engine.saves.load('slot_1'); assert.deepEqual(piece('own_1').position.map(Math.round), at);
+    // PUT BACK stores what was never built here; all back stands the home as it was built
+    stand([at[0], at[1] + 40]); run(.05); assert.equal(hands.near?.name, 'Nightstand'); hands.press(); run(.7); hands.putBack(); run(.05);
+    assert.ok(!has('own_1')); assert.deepEqual(rows('STORED'), ['Nightstand 1']);
+    hands.place('furniture:nightstand'); run(.8); hands.press(); hands.putBackAll(); run(.05);
+    assert.ok(!map.placements.some(p => p.authored_id?.startsWith('own_'))); assert.deepEqual(rows('STORED'), ['Nightstand 1']);
+    assert.ok(engine.basement.physics.isPlacementClear(her, her.position, { include_ghosts: false }));
+});
+
+test('with no room she keeps it stored, and away from home it cannot come out', async () => {
+    const { hands, said, run, stand, engine } = await flat([344, 838], { bought: () => ({ 'furniture:bed_noir': 1 }) });
+    run(.1); assert.ok(hands.place('furniture:bed_noir')); run(.8);
+    if (hands.holding) { assert.ok(engine.basement.physics.isPlacementClear(hands.entity, hands.entity.position, { rotation: hands.entity.rotation, include_ghosts: false })); }
+    else { assert.match(said.at(-1), /NO ROOM/); assert.equal(hands.stored().get('furniture:bed_noir'), 1); }
+    engine.unloadLevel(); assert.equal(hands.place('furniture:bed_noir'), false); assert.match(said.at(-1), /AT HOME/);
+});
+
+test('everything Enni Cole sells can be moved about a home', () => {
+    const known = new Set(Object.values(home).filter(r => r.kind === 'furniture' && !r.fitted).map(r => r.object)), shop = libraries.find(l => l.library_id === 'shops').resources.enni_cole;
+    for (const o of shop.departments.flatMap(d => d.offers ?? [])) assert.ok(known.has(o.object), `${o.name} has a furniture record`);
 });

@@ -212,10 +212,18 @@
     "pet"
    ]
   },
+  "shelf_vehicles": {
+   "kind": "inventory_filter",
+   "filter": "mounts",
+   "label": "Vehicles",
+   "categories": [
+    "vehicle"
+   ]
+  },
   "shelf_mounts": {
    "kind": "inventory_filter",
    "filter": "mounts",
-   "label": "Mounts",
+   "label": "Creatures",
    "categories": [
     "mount"
    ]

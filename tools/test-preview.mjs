@@ -13,6 +13,7 @@ import { createRequire } from 'node:module';
 import { profilerRows, deviceRow, deviceSpeed } from './preview/profiler.mjs';
 import { shotSteps } from './preview/shot-effects.mjs';
 import { impactHaptics, vibration } from './preview/haptics.mjs';
+import { measureInPage, outOfBalance } from './sound-levels.mjs';
 
 test('impact haptics use the phone without a rumble-capable controller and cancel on the previous output', () => {
     const calls = [], gamepad = { pad: {}, rumble: (ms, strength) => calls.push(['controller', ms, strength]) };
@@ -1734,6 +1735,41 @@ test('by touch she grabs her sofa, drags it, and turns it with the stick that ta
         await page.locator('[data-ui-item="touch_aim"]').waitFor();
         assert.deepEqual((await sofa()).map(Math.round), from.map(Math.round), 'a tap on PUT BACK stands it where it was');
         assert.equal(await page.evaluate(() => previewHome.holding), null);
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
+
+test('every sound stands where its group should over the music, and none is left out of the balance', { skip: !chromium, timeout: 120000 }, async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage();
+        await page.goto(pathToFileURL(join(root, 'DFAB Preview.html')).href + '?nomenu#apt_949');
+        await page.waitForFunction(() => globalThis.preview?.running && preview.active_level);
+        const levels = await page.evaluate(() => preview.directory.assets.getResource('sounds:levels')), { scores } = await page.evaluate(measureInPage, false);
+        assert.ok(Object.keys(scores).length > 50); assert.deepEqual(outOfBalance(levels, scores), []);
+    } finally { await browser.close(); }
+});
+
+test('from the inventory a stored couch comes out into her hands and goes back, and her car is called round in the city', { skip: !chromium, timeout: 150000 }, async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true }), errors = [], url = pathToFileURL(join(root, 'DFAB Preview.html')).href;
+        page.on('pageerror', error => errors.push(error.message));
+        const act = async (name, action) => {
+            await page.evaluate(() => preview.ui.open('pause.inventory'));
+            const pill = page.locator('.fl-inv', { hasText: name }).first(); await pill.scrollIntoViewIfNeeded(); await pill.locator('.fl-inv-node').tap();
+            await page.waitForFunction(({ name, action }) => [...document.querySelectorAll('.fl-inv')].some(e => e.textContent.includes(name) && e.querySelector('.fl-inv-caption')?.textContent === action), { name, action });
+            await pill.locator('.fl-inv-consume').tap(); await page.waitForFunction(() => !preview.ui.isOpen('pause.inventory'));
+        };
+        await page.goto(url + '?nomenu#apt_949'); await page.locator('[data-ui-item="touch_aim"]').waitFor();
+        await page.evaluate(() => { previewPlayer.earn(9000); previewStore.open(); previewStore.buy('furniture:channel_couch'); previewStore.buy('furniture:channel_couch'); preview.basement.physics.updateBody(previewPlayer.entity, { position: [700, 430] }); });
+        await act('Channel Couch', 'PLACE');
+        await page.waitForFunction(() => previewHome.holding?.name === 'Channel Couch');
+        await page.locator('[data-ui-item="touch_store"]').tap();
+        await page.waitForFunction(() => !previewHome.holding && previewHome.stored().get('furniture:channel_couch') === 1);
+        await page.goto('about:blank'); await page.goto(url + '?nomenu#sdc'); await page.waitForFunction(() => globalThis.preview?.running && globalThis.previewCarMe && preview.active_level?.map);
+        await act('Blackmark', 'SUMMON');
+        await page.waitForFunction(() => { const car = preview.active_level.map.entity('blackmark'), her = previewPlayer.entity; return car && Math.hypot(car.position[0] - her.position[0], car.position[1] - her.position[1]) < 260; });
         assert.deepEqual(errors, []);
     } finally { await browser.close(); }
 });

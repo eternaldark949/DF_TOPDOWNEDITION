@@ -140,11 +140,13 @@ export class mapInstance {
      * Adds a placement (as the definition's `placements` are written, with an `authored_id`) to the loaded map: from then on
      * it is one of the map's own, streamed, moved, remembered and saved like the rest. It is built at once when its region
      * is loaded. Returns its live entity, or null while its region is not loaded. An id the map has already is an error.
+     * With `part` 'lights' it is one of the definition's lights instead (a lamp brought in with its light).
      */
-    place(placement) {
+    place(placement, { part = 'placements' } = {}) {
+        if (part !== 'placements' && part !== 'lights') throw new TypeError("place puts down one of 'placements' or 'lights'");
         if (typeof placement?.authored_id !== 'string' || !placement.authored_id) throw new TypeError('place needs a placement with an authored_id');
         if (this.#byId.has(placement.authored_id)) throw new Error(`Duplicate map id: ${placement.authored_id}`);
-        const [entry] = buildMapPackets({ map_id: this.map_id, kind: this.kind, placements: [placement] }, this.#options).entries;
+        const [entry] = buildMapPackets({ map_id: this.map_id, kind: this.kind, [part]: [placement] }, this.#options).entries;
         this.#entries.push(entry); this.#enter(entry);
         if (entry.region === null || this.#tiers.get('entities').loaded.has(entry.region)) this.#create(entry);
         else if (this.#inRange?.(entry.region)) { this.#tiers.get('entities').loaded.add(entry.region); this.#build(this.#regions.get(entry.region)); }

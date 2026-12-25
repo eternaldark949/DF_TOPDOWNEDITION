@@ -461,9 +461,12 @@ test('a map level plays its audio: the listener\'s room\'s reverb, its music thr
     assert.ok(backend.played().at(-1).cutoff < 1000, 'a bang in the bath is muffled from the lounge');
     e.start(); e.basement.physics._emit('animationMarker', { body: walker.body, name: 'footstep_l' }); e.updateState();   // (events reach their listeners with the step)
     assert.deepEqual(backend.played().slice(-2).map(p => p.volume > 0), [true, true], 'a step: the wood and the heel on it');
+    const steps = backend.played().length;   // (a walk and the pace over it both mark the foot: one sound)
+    for (const layer of ['base', 'pace']) e.basement.physics._emit('animationMarker', { body: walker.body, name: 'footstep_r', layer }); e.updateState();
+    assert.equal(backend.played().length, steps + 2, 'one step, however many clips mark it'); for (let i = 0; i < 6; i++) e.updateState();
     walker.set('shoes', 'heels'); walker.moveTo([20, 20]); e.updateState();
     const before = backend.log.length;
-    e.basement.physics._emit('animationMarker', { body: walker.body, name: 'footstep_r' }); e.updateState();
+    e.basement.physics._emit('animationMarker', { body: walker.body, name: 'footstep_l' }); e.updateState();
     const [floor, heel] = backend.played(before); assert.ok(Math.abs(heel.volume / floor.volume - .5) < 1e-9, 'carpet lets half the heel through');
     walker.moveTo([300, 100]); e.updateState();
     assert.equal(backend.room.decay, 1.1, 'into the bath: its tiles\' reverb');
