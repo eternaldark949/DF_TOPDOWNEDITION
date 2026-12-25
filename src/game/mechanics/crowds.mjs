@@ -10,13 +10,18 @@
 //   wardrobe  what guests wear: a street wardrobe (`{wardrobe, extras}` of cosmetics catalog ids, street-wear.mjs).
 //   pools     claimable places, one guest each: `{name: [{at, face, sit}]}` (`face` an angle or a point to face; `sit`
 //             sits there), or `{grid: {x, y, w, h, step}, avoid: [points], clear}` (cells of an area, a dance floor, kept
-//             `clear` of the points it avoids).
+//             `clear` of the points it avoids), or a line: `{line: [places], call: [min, max], by, sign}`, its front first.
+//             Guests join at its tail, move up as it moves, and wait to be called: the front one every `call` seconds,
+//             waved on by the staff member named `by` with the emote `sign`.
+//   around    `{at, near, gone}`: a crowd out in a big map, there only while the view's middle is within `near` of `at`,
+//             gone past `gone`. Without it the crowd is there as long as the map is.
 //   acts      what a guest can do: `{pool | at, face, wait: [min, max] seconds, emote, sit, inside, else}`. `pool` claims a
 //             place of a pool (full: the act named by `else`, or none); `at` is a spot, a point, or a list to pick from.
 //             `emote` (an emote or dance id, or a list to pick from) plays there; `sit` sits. `inside: false` marks
 //             something done on the way in (a queue at the counter, the coat check), which someone already inside has done.
 //   visits    `[{share, steps}]`: a guest's evening, picked by share. A step is an act's name, `{pick, count: [min, max]}`
 //             (that many of `pick`'s steps, a list or `{name: weight}`, each picked anew) or `{chance, step}`. After its steps a guest leaves by a gate.
+//             A visit's own `from` and `to` (spots or points) are where its guests come in and leave, in place of the gates.
 //   staff     `[{name, at, face, wardrobe | cast, voice, rounds}]`: people who work there all the time, going round `rounds` (steps),
 //             dressed from a `wardrobe` or as a `cast` record (people.mjs) says, body and all (a hotel's robots).
 //             `voice` names whose lines they speak in (speech.mjs `voices`), a bouncer's; else the cast record's, else the street's.
@@ -42,6 +47,13 @@ function readPool(pool, where) {
             if (p.face !== undefined && !Number.isFinite(p.face) && !isPoint(p.face)) throw new TypeError(`${where}[${i}].face is an angle or a point`);
             return { at: p.at, face: p.face ?? null, sit: !!p.sit, from: p.from ?? null }; });
     }
+    if (pool?.line !== undefined) {
+        only(pool, ['line', 'call', 'by', 'sign'], where);
+        if (!Array.isArray(pool.line)) throw new TypeError(`${where}.line lists places`);
+        for (const key of ['by', 'sign']) if (pool[key] !== undefined && (typeof pool[key] !== 'string' || !pool[key])) throw new TypeError(`${where}.${key} is a name`);
+        if ((pool.by === undefined) !== (pool.sign === undefined)) throw new TypeError(`${where} names by and sign together`);
+        return Object.assign(readPool(pool.line, `${where}.line`), { line: { call: range(pool.call, `${where}.call`), by: pool.by ?? null, sign: pool.sign ?? null } });
+    }
     only(pool, ['grid', 'avoid', 'clear', 'face'], where);
     const g = only(pool.grid, ['x', 'y', 'w', 'h', 'step'], `${where}.grid`);
     if (!['x', 'y', 'w', 'h', 'step'].every(k => Number.isFinite(g[k])) || g.step <= 0) throw new TypeError(`${where}.grid is {x, y, w, h, step}`);
@@ -56,7 +68,7 @@ function readPool(pool, where) {
 
 /** Checks a `crowd` record and returns it, its pools laid out. */
 export function readCrowd(record, where = 'crowd') {
-    only(record, ['kind', 'size', 'hours', 'quiet', 'least', 'prefill', 'pace', 'gates', 'wardrobe', 'pools', 'acts', 'visits', 'staff'], where);
+    only(record, ['kind', 'size', 'hours', 'quiet', 'least', 'prefill', 'pace', 'around', 'gates', 'wardrobe', 'pools', 'acts', 'visits', 'staff'], where);
     const size = only(record.size, SIZES, `${where}.size`);
     for (const k of SIZES) if (!Number.isInteger(size[k]) || size[k] < 0) throw new TypeError(`${where}.size.${k} is a count`);
     const hours = (record.hours ?? []).map((h, i) => { only(h, ['from', 'to', 'share'], `${where}.hours[${i}]`); readTimeOfDay(h.from); readTimeOfDay(h.to);
@@ -64,6 +76,8 @@ export function readCrowd(record, where = 'crowd') {
     const share = (v, name, fallback) => { const x = v ?? fallback; if (!(x >= 0 && x <= 1)) throw new TypeError(`${where}.${name} is 0 to 1`); return x; };
     const pace = only(record.pace ?? {}, ['gap', 'thin_gap', 'thin'], `${where}.pace`);
     if (!Array.isArray(record.gates) || !record.gates.length || !record.gates.every(g => isPoint(g) || (typeof g === 'string' && g))) throw new TypeError(`${where}.gates lists spots or points`);
+    const around = record.around === undefined ? null : only(record.around, ['at', 'near', 'gone'], `${where}.around`);
+    if (around && !(isPoint(around.at) && around.near > 0 && around.gone >= around.near)) throw new TypeError(`${where}.around is {at, near, gone}, gone no nearer than near`);
     const pools = {};
     for (const [name, pool] of Object.entries(record.pools ?? {})) pools[name] = readPool(pool, `${where}.pools.${name}`);
     const acts = {};
@@ -92,10 +106,11 @@ export function readCrowd(record, where = 'crowd') {
         only(s, ['chance', 'step'], at); if (!(s.chance >= 0 && s.chance <= 1)) throw new TypeError(`${at}.chance is 0 to 1`);
         return { chance: s.chance, step: step(s.step, `${at}.step`) };
     };
-    const visits = (record.visits ?? []).map((v, i) => { only(v, ['share', 'steps'], `${where}.visits[${i}]`);
+    const visits = (record.visits ?? []).map((v, i) => { only(v, ['share', 'steps', 'from', 'to'], `${where}.visits[${i}]`);
+        for (const key of ['from', 'to']) if (v[key] !== undefined && !isPoint(v[key]) && (typeof v[key] !== 'string' || !v[key])) throw new TypeError(`${where}.visits[${i}].${key} is a spot or a point`);
         if (!(v.share > 0)) throw new TypeError(`${where}.visits[${i}].share is more than 0`);
         if (!Array.isArray(v.steps)) throw new TypeError(`${where}.visits[${i}].steps is a list`);
-        return { share: v.share, steps: v.steps.map((s, k) => step(s, `${where}.visits[${i}].steps[${k}]`)) }; });
+        return { share: v.share, from: v.from ?? null, to: v.to ?? null, steps: v.steps.map((s, k) => step(s, `${where}.visits[${i}].steps[${k}]`)) }; });
     if (!visits.length) throw new TypeError(`${where}.visits lists at least one visit`);
     const staff = (record.staff ?? []).map((m, i) => { only(m, ['name', 'at', 'face', 'wardrobe', 'cast', 'voice', 'rounds'], `${where}.staff[${i}]`);
         if (m.cast !== undefined && (typeof m.cast !== 'string' || !m.cast || m.wardrobe !== undefined)) throw new TypeError(`${where}.staff[${i}].cast names a cast record, in place of a wardrobe`);
@@ -104,7 +119,8 @@ export function readCrowd(record, where = 'crowd') {
         if (!Array.isArray(m.rounds) || !m.rounds.length) throw new TypeError(`${where}.staff[${i}].rounds lists steps`);
         return { name: m.name ?? 'Staff', at: m.at, face: m.face ?? null, cast: m.cast ?? null, voice: m.voice ?? null, wardrobe: m.wardrobe ? readStreetWardrobe(m.wardrobe, `${where}.staff[${i}].wardrobe`) : null,
             rounds: m.rounds.map((s, k) => step(s, `${where}.staff[${i}].rounds[${k}]`)) }; });
-    return { size, hours, quiet: share(record.quiet, 'quiet', 0), least: record.least ?? 0, prefill: share(record.prefill, 'prefill', 0.75),
+    for (const [name, p] of Object.entries(pools)) if (p.line?.by && !staff.some(m => m.name === p.line.by)) throw new TypeError(`${where}.pools.${name}.by names none of its staff`);
+    return { size, hours, around, quiet: share(record.quiet, 'quiet', 0), least: record.least ?? 0, prefill: share(record.prefill, 'prefill', 0.75),
         pace: { gap: range(pace.gap ?? [1.5, 2.8], `${where}.pace.gap`), thin_gap: range(pace.thin_gap ?? [0.7, 2], `${where}.pace.thin_gap`), thin: share(pace.thin, 'pace.thin', 0.7) },
         gates: record.gates, wardrobe: readStreetWardrobe(record.wardrobe, `${where}.wardrobe`), pools, acts, visits, staff };
 }
@@ -124,13 +140,15 @@ export const crowdTarget = (C, setting, seconds) => setting === 'off' ? 0 : Math
  * The crowds on `engine`, of `folk` (a `people`, people.mjs). `setting()` says the Crowds setting (off, low, medium or high;
  * off: no one, staff included, from the next map entered).
  * Registers the system `crowds`: each map entered with a `<map>:crowd` fills, keeps and empties it. Returns
- * `{guests(), staff(), target(), places(pool)}` for tests and the test page.
+ * `{guests(), staff(), target(), stats(), line(pool), members()}` for tests and the test page.
  */
 export function crowds({ engine, folk, setting = () => 'medium', random = Math.random, catalog = 'cosmetics:catalog' }) {
     const assets = engine.directory.assets;
     const items = () => { try { return assets.getResource(catalog).items ?? {}; } catch { return {}; } };
     let C = null, pending = null, members = [], taken = new Map(), clock = 0, next_arrival = 0;
-    const TRIES = 2, NEAR = 20, stats = { arrived: 0, gave_up: 0, came: 0, left: 0 };
+    let here = false, to_fill = 0, fill_at = 0, entered = 0, look_at = 0;   // (a crowd `around` a place: there now, how many still to put in, when the map was entered, when the next goes in, when it looks again)
+    const lines = new Map();   // a line pool's name → {queue: [members], next: when its front is called}
+    const TRIES = 2, NEAR = 20, JOIN = 45, LOOK = .25, FILL = .1, ARRIVING = 2, stats = { arrived: 0, gave_up: 0, came: 0, left: 0, called: 0 };
     const pick = list => list[Math.floor(random() * list.length) % list.length];
     const between = ([a, b]) => a + random() * (b - a);
     const weighed = list => { let r = random() * list.reduce((t, [, w]) => t + w, 0); for (const [n, w] of list) if ((r -= w) <= 0) return n; return list.at(-1)[0]; };
@@ -144,6 +162,36 @@ export function crowds({ engine, folk, setting = () => 'medium', random = Math.r
         const i = pick(free); set.set(i, member); return i;
     }
     function release(member) { for (const set of taken.values()) for (const [i, m] of set) if (m === member) set.delete(i); }
+    const lineOf = pool => { let l = lines.get(pool); if (!l) lines.set(pool, l = { queue: [], next: clock + between(C.pools[pool].line.call) }); return l; };
+    /** Puts `member`'s stop at place `i` of its line. */
+    function placeInLine(member, i) { const p = C.pools[member.stop.line][i]; member.stop.at = p.at; member.stop.face = faceAt(p.at, p.face); member.stop.index = i; }
+    const faceAt = (at, face) => face === null ? null : isPoint(face) ? Math.atan2(face[1] - at[1], face[0] - at[0]) : face;
+    /** Out of the line it stands in; everyone behind moves up. */
+    function outOfLine(member) {
+        const l = member.stop?.joined && lines.get(member.stop.line), i = l ? l.queue.indexOf(member) : -1;
+        if (i < 0) return;
+        l.queue.splice(i, 1);
+        for (let k = i; k < l.queue.length; k++) { placeInLine(l.queue[k], k); begin(l.queue[k], l.queue[k].stop); }
+    }
+    /** On the way to a line: to its tail, wherever that is by now, and into it once there; a full one is come back to. */
+    function toLine(member) {
+        const s = member.stop, l = lineOf(s.line), places = C.pools[s.line], tail = Math.min(l.queue.length, places.length - 1);
+        const [x, y] = member.actor.position;
+        if (Math.hypot(places[tail].at[0] - x, places[tail].at[1] - y) <= JOIN || member.task.state === 'arrived') {
+            if (l.queue.length >= places.length) { member.steps.unshift(s.name); finish(member); return; }
+            l.queue.push(member); s.joined = true; placeInLine(member, l.queue.length - 1); begin(member, s);
+        } else if (s.index !== tail) { placeInLine(member, tail); begin(member, s); }
+        else if (member.task.state === 'blocked' && !blocked(member)) { stats.gave_up++; finish(member); }
+    }
+    /** Each line's front one is called on in its turn, once standing there, with a sign from whoever minds it. */
+    function callLines() {
+        for (const [pool, l] of lines) {
+            const front = l.queue[0]; if (clock < l.next || front?.phase !== 'waiting') continue;
+            const { call, by, sign } = C.pools[pool].line, minder = by && members.find(m => !m.guest && m.name === by);
+            if (minder?.phase === 'waiting') { minder.actor.emote(sign); minder.signing = true; }
+            stats.called++; finish(front); l.next = clock + between(call);
+        }
+    }
 
     /** A visit's steps as act names: picks made, chances taken. */
     function expand(steps) {
@@ -159,20 +207,25 @@ export function crowds({ engine, folk, setting = () => 'medium', random = Math.r
     function stop(member, name, depth = 0) {
         const a = C.acts[name]; if (!a || depth > 3) return null;
         let at, face = a.face, sit = a.sit, from = null;
+        if (a.pool && C.pools[a.pool].line) {
+            const l = lineOf(a.pool), n = C.pools[a.pool].length;
+            if (l.queue.length >= n) { const other = a.else ? stop(member, a.else, depth + 1) : null; if (other) member.steps.unshift(name); return other; }   // (full: something else, then back to it)
+            const p = C.pools[a.pool][l.queue.length];
+            return { line: a.pool, index: l.queue.length, joined: false, at: p.at, from: null, face: faceAt(p.at, p.face), sit: false, wait: 1e9, emote: a.emote.length ? pick(a.emote) : null, name };
+        }
         if (a.pool) {
             const i = claim(a.pool, member);
             if (i < 0) return a.else ? stop(member, a.else, depth + 1) : null;
             const place = C.pools[a.pool][i]; at = place.at; face = place.face ?? face; sit = sit || place.sit; from = place.from;
         } else at = pointOf(pick(a.at));
-        const angle = face === null ? null : isPoint(face) ? Math.atan2(face[1] - at[1], face[0] - at[0]) : face;
-        return { at, from, face: angle, sit, wait: between(a.wait), emote: a.emote.length ? pick(a.emote) : null, name };
+        return { at, from, face: faceAt(at, face), sit, wait: between(a.wait), emote: a.emote.length ? pick(a.emote) : null, name };
     }
 
     function dress(wardrobe) { return body => dressPerson(body, streetLook(wardrobe, random), items()); }
     function guest({ inside }) {
         const visit = (() => { let r = random() * C.visits.reduce((t, v) => t + v.share, 0); for (const v of C.visits) if ((r -= v.share) <= 0) return v; return C.visits.at(-1); })();
         let steps = expand(visit.steps); if (!inside) stats.came++;
-        const member = { guest: true, steps, stop: null, phase: 'next', left: 0, actor: null };
+        const member = { guest: true, steps, stop: null, phase: 'next', left: 0, actor: null, to: visit.to };
         let first = null;
         if (inside) {
             steps = steps.filter(n => C.acts[n].inside);
@@ -182,16 +235,18 @@ export function crowds({ engine, folk, setting = () => 'medium', random = Math.r
             while (member.steps.length && !(first = stop(member, member.steps[0]))) member.steps.shift();
             if (first) member.steps.shift();
         }
-        const gate = pointOf(pick(C.gates));
+        const gate = pointOf(visit.from ?? pick(C.gates));
         member.actor = folk.extra(first ? first.from ?? first.at : gate, { face: first?.face ?? 0, name: 'Guest', dress: dress(C.wardrobe) });
+        // (out in a big map a glowing dress is a light of its own: baked, each stop and start would bake the street's light again)
+        if (C.around) member.actor.entity.set('live_emission', true);
         // (part way through its first stop: it walks the step it stands on, sits if it is a seat, and waits what is left)
-        if (first) { member.stop = first; member.partial = random(); begin(member, first); }
+        if (first) { member.stop = first; member.partial = first.line ? 1 : random(); if (first.line) { lineOf(first.line).queue.push(member); first.joined = true; } begin(member, first); }
         members.push(member);
         return member;
     }
     function hire(m) {
         const at = pointOf(m.at), face = m.face ?? (typeof m.at === 'string' ? folk.spot(m.at).face ?? 0 : 0);
-        const member = { guest: false, rounds: m.rounds, steps: [], stop: null, phase: 'next', left: 0,
+        const member = { guest: false, name: m.name, rounds: m.rounds, steps: [], stop: null, phase: 'next', left: 0,
             actor: folk.extra(at, { face, name: m.name, voice: m.voice, ...(m.cast ? { cast: m.cast } : { dress: dress(m.wardrobe ?? C.wardrobe) }) }) };
         members.push(member);
     }
@@ -206,11 +261,11 @@ export function crowds({ engine, folk, setting = () => 'medium', random = Math.r
     function finish(member) {
         const actor = member.actor;
         if (actor.emoting === 'sit') actor.stand(); else if (actor.emoting) actor.stopEmote();
-        release(member); member.stop = null; member.phase = 'next';
+        outOfLine(member); release(member); member.stop = null; member.phase = 'next';
     }
     function leave(member) {
         member.phase = 'leaving';
-        member.task = member.actor.goTo(pointOf(pick(C.gates)));
+        member.task = member.actor.goTo(pointOf(member.to ?? pick(C.gates)));
     }
     /** A walk that is blocked (someone in the way, no way round just now) is tried again a second later, twice; then given up. */
     function blocked(member) {
@@ -224,6 +279,7 @@ export function crowds({ engine, folk, setting = () => 'medium', random = Math.r
             if (member.again === 'leaving') leave(member); else begin(member, member.stop);
             return;
         }
+        if (member.phase === 'walking' && member.stop.line && !member.stop.joined) { toLine(member); return; }
         if (member.phase === 'walking') {
             const state = member.task.state;
             // blocked within a step or two of it (someone stands on it, its chair's edge) is there
@@ -232,6 +288,7 @@ export function crowds({ engine, folk, setting = () => 'medium', random = Math.r
             else if (state === 'blocked' && !blocked(member)) { stats.gave_up++; finish(member); }   // given up: on to the next
             return;
         }
+        if (member.phase === 'waiting' && member.signing && !member.actor.busy) { member.signing = false; if (member.stop.emote) member.actor.emote(member.stop.emote); }   // (back to how they stood)
         if (member.phase === 'waiting') { if ((member.left -= seconds) <= 0) finish(member); return; }
         if (member.phase === 'leaving') {
             const state = member.task.state;
@@ -248,7 +305,20 @@ export function crowds({ engine, folk, setting = () => 'medium', random = Math.r
         if (member.guest) leave(member);
     }
 
-    function clear() { members = []; taken = new Map(); C = null; Object.assign(stats, { arrived: 0, gave_up: 0, came: 0, left: 0 }); }
+    /** Everyone in: staff, and the share of the wanted that is there already (`at_once`, or one by one). */
+    function fill(at_once) {
+        here = true; lines.clear();
+        if (setting() !== 'off') for (const m of C.staff) hire(m);
+        to_fill = Math.round(crowdTarget(C, setting(), now()) * C.prefill);
+        if (at_once) for (; to_fill > 0; to_fill--) guest({ inside: true });
+        next_arrival = clock + between(C.pace.gap);
+    }
+    /** Everyone off the map at once (a crowd out of sight). */
+    function empty() { here = false; to_fill = 0; for (const m of members) if (!m.actor.entity.destroyed) folk.dismiss(m.actor); members = []; taken = new Map(); lines.clear(); }
+    /** How far the middle of the view is from what the crowd is `around`. */
+    function away() { const v = engine.basement.camera.getVisibleBounds(); return Math.hypot((v.left + v.right) / 2 - C.around.at[0], (v.top + v.bottom) / 2 - C.around.at[1]); }
+
+    function clear() { members = []; taken = new Map(); lines.clear(); C = null; here = false; to_fill = 0; Object.assign(stats, { arrived: 0, gave_up: 0, came: 0, left: 0, called: 0 }); }
     engine.registerSystem('crowds', {
         levelEntered(_context, level) {
             clear();
@@ -258,17 +328,22 @@ export function crowds({ engine, folk, setting = () => 'medium', random = Math.r
         beforePhysics(_context, seconds) {
             clock += seconds;
             if (pending) {
-                C = pending; pending = null;
-                if (setting() !== 'off') for (const m of C.staff) hire(m);
-                const n = Math.round(crowdTarget(C, setting(), now()) * C.prefill);
-                for (let i = 0; i < n; i++) guest({ inside: true });
-                next_arrival = clock + between(C.pace.gap);
+                C = pending; pending = null; entered = clock; look_at = 0;
+                if (!C.around) fill(true);
             }
             if (!C) return;
+            if (C.around && clock >= look_at) {
+                look_at = clock + LOOK; const d = away();
+                // (out of sight they are put in one by one, so no step makes them all; just come onto the map there, all at once)
+                if (!here && d <= C.around.near) fill(clock - entered < ARRIVING); else if (here && d > C.around.gone) empty();
+            }
+            if (!here) return;
+            if (to_fill > 0 && clock >= fill_at) { fill_at = clock + FILL; to_fill--; guest({ inside: true }); }
             for (const member of members) if (!member.actor.entity.destroyed) think(member, seconds); else member.gone = true;
             if (members.some(m => m.gone)) members = members.filter(m => { if (m.gone) release(m); return !m.gone; });
+            callLines();
             const target = crowdTarget(C, setting(), now()), in_now = members.filter(m => m.guest && m.phase !== 'leaving').length;
-            if (clock >= next_arrival && in_now < target) {
+            if (clock >= next_arrival && to_fill === 0 && in_now < target) {
                 guest({ inside: false });
                 next_arrival = clock + between(in_now < target * C.pace.thin ? C.pace.thin_gap : C.pace.gap);
             }
@@ -281,7 +356,9 @@ export function crowds({ engine, folk, setting = () => 'medium', random = Math.r
         guests: () => members.filter(m => m.guest).map(m => m.actor),
         staff: () => members.filter(m => !m.guest).map(m => m.actor),
         target: () => C ? crowdTarget(C, setting(), now()) : 0,
-        /** Since the map was entered: stops reached, stops given up (blocked), guests come in and gone out. */
+        /** Since the map was entered: stops reached, stops given up (blocked), guests come in, gone out, and called from a line. */
+        /** A line's guests, its front first. */
+        line: pool => (lines.get(pool)?.queue ?? []).map(m => m.actor),
         stats: () => ({ ...stats }),
         members: () => members.map(m => ({ actor: m.actor, guest: m.guest, phase: m.phase, act: m.stop?.name ?? null, steps: [...m.steps] }))
     };

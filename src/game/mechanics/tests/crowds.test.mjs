@@ -45,7 +45,7 @@ async function world({ crowd = ROOM, hour = 22, setting = 'medium' } = {}) {
 }
 
 test('the club, the café and the lobby crowds read, and a crowd record refuses what it does not know', () => {
-    for (const map of ['moon_city_nightclub', 'cozy_cafe_interior', 'hotel_lobby', 'hotel_hallway']) {
+    for (const map of ['moon_city_nightclub', 'cozy_cafe_interior', 'hotel_lobby', 'hotel_hallway', 'sdc']) {
         const r = resolved(map), C = readCrowd(r.crowd, `${map}:crowd`);
         for (const g of C.gates) if (typeof g === 'string') assert.ok(r.spots.spots[g], `${map}'s gate ${g} is one of its spots`);
         for (const a of Object.values(C.acts)) for (const p of a.at ?? []) if (typeof p === 'string') assert.ok(r.spots.spots[p], `${map}'s spot ${p}`);
@@ -109,7 +109,38 @@ test('turning the setting down sends the extra guests home; leaving the map take
 test('staff speak in the voice their record names; one without keeps the street\'s', async () => {
     assert.throws(() => readCrowd({ ...ROOM, staff: [{ at: [100, 100], voice: '', rounds: ['sweep'] }] }), /voice names a voice/);
     const voices = read('libraries/speech').resources.speech.voices;
-    for (const map of ['moon_city_nightclub', 'hotel_lobby', 'hotel_hallway']) for (const m of readCrowd(resolved(map).crowd).staff) if (m.voice) assert.ok(voices[m.voice], `${map}: ${m.name}'s voice`);
+    for (const map of ['moon_city_nightclub', 'hotel_lobby', 'hotel_hallway', 'sdc']) for (const m of readCrowd(resolved(map).crowd).staff) if (m.voice) assert.ok(voices[m.voice], `${map}: ${m.name}'s voice`);
     const { crowd } = await world({ crowd: { ...ROOM, staff: [{ name: 'Bouncer', at: [100, 100], voice: 'moon_city_bouncer', rounds: ['sweep'] }, { name: 'Barback', at: [500, 100], rounds: ['sweep'] }] } });
     assert.deepEqual(crowd.staff().map(a => a.entity.get('voice') ?? null), ['moon_city_bouncer', null]);
+});
+
+const ROPE = [[300, 200], [300, 240], [300, 280]];
+const LINE = { ...ROOM, size: { low: 3, medium: 3, high: 3 }, prefill: 1, gates: [[300, 560]],
+    pools: { rope: { line: ROPE.map(at => ({ at, face: -1.5708 })), call: [3, 3], by: 'Door', sign: 'wave' } },
+    acts: { wait: { pool: 'rope', emote: 'arms_crossed' }, mind: { at: [[380, 180]], face: 3.1416, wait: [600, 600], emote: 'arms_crossed' } },
+    visits: [{ share: 1, steps: ['wait'], to: [300, 60] }], staff: [{ name: 'Door', at: [380, 180], rounds: ['mind'] }] };
+
+test('a line: the front one is waved in, those behind move up, and who comes next joins its tail', async () => {
+    assert.throws(() => readCrowd({ ...LINE, staff: [] }), /by names none of its staff/);
+    assert.throws(() => readCrowd({ ...LINE, pools: { rope: { ...LINE.pools.rope, sign: undefined } } }), /by and sign together/);
+    const { crowd, run } = await world({ crowd: LINE });
+    const near = (actor, at) => Math.hypot(actor.position[0] - at[0], actor.position[1] - at[1]) < 12;
+    run(1); const first = crowd.line('rope'); assert.equal(first.length, 3);
+    first.forEach((a, i) => assert.ok(near(a, ROPE[i]), `place ${i}`));
+    let waved = false; for (let i = 0; i < 40 && crowd.stats().called === 0; i++) { run(.1); }
+    waved = crowd.staff()[0].emoting === 'wave'; assert.ok(waved, 'he waves'); assert.equal(crowd.stats().called, 1);
+    run(1.5); assert.ok(!crowd.line('rope').includes(first[0])); assert.equal(crowd.line('rope')[0], first[1]); assert.ok(near(first[1], ROPE[0]), 'moved up');
+    run(40); assert.ok(crowd.stats().called > 5 && crowd.stats().left > 4 && crowd.stats().came > 4, JSON.stringify(crowd.stats()));
+    assert.equal(crowd.staff()[0].entity.destroyed, false);
+});
+
+test('a crowd around a place is there only while the view is near it', async () => {
+    assert.throws(() => readCrowd({ ...LINE, around: { at: [0, 0], near: 500, gone: 400 } }), /gone no nearer than near/);
+    const { engine, folk, crowd, run } = await world({ crowd: { ...LINE, around: { at: [300, 300], near: 500, gone: 700 } } });
+    const view = position => engine.basement.camera.setView({ position, zoom: 1 });
+    view([5000, 0]); run(3); assert.equal(folk.extras().length, 0, 'far: nobody');
+    view([300, 300]); run(2); assert.equal(crowd.guests().length, 3); assert.equal(crowd.staff().length, 1);
+    assert.ok(crowd.guests().every(a => a.entity.get('live_emission') === true), 'their glow is never baked into the street');
+    view([900, 300]); run(1); assert.equal(crowd.staff().length, 1, 'between near and gone they stay');
+    view([5000, 0]); run(1); assert.equal(folk.extras().length, 0, 'and off again');
 });
