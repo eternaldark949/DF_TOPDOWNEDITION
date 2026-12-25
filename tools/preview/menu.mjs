@@ -52,7 +52,8 @@ export function mountMenu({ engine, screens }) {
         const carried = [...(ui.getValue('player.items') ?? []), ...(ui.getValue('home_furniture') ?? []), ...(ui.getValue('garage_vehicles') ?? [])], shelf = shelves.find(s => s.filter === pick.shelf);
         if (open && !carried.some(item => item.id === open && item.usable)) open = null;
         const row = item => ({ ...item, open: item.id === open, action: actionOf(item), can_equip: item.usable && item.slot_item, can_consume: item.usable && !item.slot_item });
-        const groups = shelves.map(s => ({ id: `${s.filter}.${s.label}`, filter: s.filter, label: s.label, items: carried.filter(item => s.categories.includes(item.category)) }));
+        // (a section goes by its filter; a second heading under one, as Creatures beside Vehicles, by its label too)
+        const groups = shelves.map((s, i) => ({ id: shelves.findIndex(o => o.filter === s.filter) === i ? s.filter : `${s.filter}.${s.label}`, filter: s.filter, label: s.label, items: carried.filter(item => s.categories.includes(item.category)) }));
         const shelved = new Set(shelves.flatMap(s => s.categories));
         groups.push({ id: 'other', label: 'Other', items: carried.filter(item => !shelved.has(item.category)) });   // a kind no shelf names still shows
         const shown = groups.filter(g => g.items.length && (!pick.on || !shelf || g.filter === shelf.filter));
