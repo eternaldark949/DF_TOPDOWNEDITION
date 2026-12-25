@@ -1201,11 +1201,17 @@ test('in night vision the hostiles burn white-hot: a hooded hunter reads dark by
         // the brightest pixel round the hunter's head, where the camera shows it now
         const read = async () => {
             await page.waitForTimeout(1500);
-            const at = await page.evaluate(() => {
+            const where = () => page.evaluate(() => {
                 const foe = previewEnemies.forces.list().find(e => e.id === 'enemies:hunter'), box = document.getElementById('view').getBoundingClientRect();
-                return preview.basement.camera.worldToClient(foe.entity.position, box);
+                return [...preview.basement.camera.worldToClient(foe.entity.position, box)];
             });
-            const shot = (await page.screenshot()).toString('base64');
+            // (he walks while the picture is taken, further than the spot read is wide: only one he stood still for counts)
+            let at, shot, still = false;
+            for (let tries = 0; tries < 20 && !still; tries++) {
+                at = await where(); shot = (await page.screenshot()).toString('base64');
+                const after = await where(); still = Math.hypot(after[0] - at[0], after[1] - at[1]) < 5;
+            }
+            assert.ok(still, 'he stood still for a picture');
             return page.evaluate(async ({ shot, at }) => {
                 const img = new Image(); img.src = 'data:image/png;base64,' + shot; await img.decode();
                 const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0);
