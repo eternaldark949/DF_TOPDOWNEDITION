@@ -31,7 +31,7 @@
 //   extras    `extra(at, {face, name, dress, cast, voice})` brings on someone of no cast (a venue's crowd, crowds.mjs): an actor like
 //             any other (posts, tasks, emotes), dressed by `dress(body)` or with the body and clothes of the `cast` record named, speaking in `voice` if given (speech.mjs), found by no cast id, never talkable; `dismiss`
 //             takes one away, and they go with the map.
-//   talk      `talkable(entity)` is the nearest person with `talk: true` within `talk_reach` of `entity`, asked of the world's
+//   talk      `talkable(entity)` is the nearest person with `talk: true` within `talk_reach` of `entity` (a cast record's own, for one behind a counter), asked of the world's
 //             grid; `talk(actor)` says `talk` (`{actor}`), which the scenes hear to start a conversation. One whose cast
 //             record `says` something says it over their head (speech.mjs `tell`); one whose cast
 //             record `opens` a screen (Torque: `car_shop`, his shop) has it opened by whoever hears `talk` (the game's boot).
@@ -49,6 +49,7 @@ const FACE_PARTS = { brow: ['lift', 'tilt', 'arch', 'raise'], lids: ['top', 'bot
 export function readCast(record, { moods = null, where = 'cast' } = {}) {
     if (!record || record.kind !== 'cast') throw new TypeError(`${where} is not a cast record`);
     if (!record.people || !Object.keys(record.people).length) throw new TypeError(`${where}.people lists the cast`);
+    for (const [id, p] of Object.entries(record.people)) if (p.talk_reach !== undefined && !(Number.isFinite(p.talk_reach) && p.talk_reach > 0)) throw new TypeError(`${where}.people.${id}.talk_reach is world units`);
     for (const [id, p] of Object.entries(record.people)) {
         const at = `${where}.people.${id}`;
         text(p.name, `${at}.name`); colour(p.colour, `${at}.colour`); text(p.temperament, `${at}.temperament`);
@@ -206,6 +207,7 @@ export function people({ engine, dances = null, emotes = 'emotes:emotes', emote_
     const C = readCast(assets.getResource(record), { moods: E, where: record });
     const rules = readMoodRules(assets.getResource(moods), E, moods).rules;
     const S = readPeopleSettings(assets.getResource(settings), settings);
+    const farthest = Math.max(S.talk_reach, ...Object.values(C.people).map(p => p.talk_reach ?? 0));
     const hasResource = (id, kind) => assets.listResources({ kind }).includes(id);
     const EM = hasResource(emotes, 'emote_set') ? readEmotes(assets.getResource(emotes), emotes) : { fade: .25, emotes: [] };
     const emoteClips = EM.emotes.length ? assets.getResource(emote_clips).clips : [];
@@ -496,12 +498,12 @@ export function people({ engine, dances = null, emotes = 'emotes:emotes', emote_
         },
         /** The nearest person on this map who will talk, within reach of `entity` (asked of the world's grid). */
         talkable(entity) {
-            let best = null, distance = S.talk_reach;
-            for (const hit of physics.peruseNearbyEntities(entity, { near_range: S.talk_reach })) {
+            let best = null, distance = Infinity;
+            for (const hit of physics.peruseNearbyEntities(entity, { near_range: farthest })) {
                 const a = byEntity.get(physics.elements.getEntityForBody(hit.body));
                 if (!a || !a.record.talk || a.owner) continue;
                 const d = Math.hypot(a.position[0] - entity.position[0], a.position[1] - entity.position[1]);
-                if (d <= distance) { best = a; distance = d; }
+                if (d <= (a.record.talk_reach ?? S.talk_reach) && d < distance) { best = a; distance = d; }
             }
             return best;
         },

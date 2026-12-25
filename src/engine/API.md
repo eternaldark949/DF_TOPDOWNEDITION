@@ -770,7 +770,7 @@ A map light or a prop's `light` may say `animation` (the map builder's `declared
 | Member | What it does |
 |---|---|
 | `mapDefinition({ assets }, options)` | Returns the map's definition (override this) |
-| `getExits()` / `exitAt(body)` | The map's exits, or the one a body stands in; an exit whose trigger data gives `arrive: [x, y]` (or `[x, y, angle]`) lands its travellers there on its target, for a map with no exit back to the one left; its `through` lists the doors it leads out by |
+| `getExits()` / `exitAt(body)` | The map's exits, or the one a body stands in; an exit whose trigger data gives `arrive: [x, y]` (or `[x, y, angle]`) lands its travellers there on its target, for a map with no exit back to the one left; its `through` lists the doors it leads out by; its `also` (`{target, label, arrive?, unit?}`) is a second way it leads, for the game to offer beside the first |
 | `map.askDoor(id, open = true)` / `map.doorOpenness(id)` | Opens or shuts a door whose kind `opens` when `'asked'` (a lift), and how far open a sliding door stands, 0 to 1 |
 | `mapFocuses(context)` | What the map streams round |
 

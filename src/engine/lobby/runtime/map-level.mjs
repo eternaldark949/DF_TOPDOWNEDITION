@@ -22,6 +22,8 @@ const memoryOf = context => { const world = context.basement.physics; let maps =
 const drawnViews = new WeakMap();
 const viewsOf = source => { let views = drawnViews.get(source); if (!views) drawnViews.set(source, views = new Map()); return views; };
 
+/** An exit's second way (`data.also`), checked: `{target, label, arrive, unit}`, or null. */
+const alsoOf = also => typeof also?.target === 'string' ? { target: also.target, label: also.label ?? null, arrive: arrivePose(also.arrive), unit: also.unit ?? null } : null;
 /** An exit's `data.arrive` as a pose: `[x, y]` (facing up the map) or `[x, y, angle]`; anything else is none. */
 function arrivePose(value) {
     if (!Array.isArray(value) || value.length < 2 || !value.every(Number.isFinite)) return null;
@@ -417,13 +419,15 @@ export class mapLevel extends gameLevel {
             if ((current > 0) !== (next > 0)) entity.set('marker_lit', next > 0);
         }
     }
-    /** Every exit: `{entity, target, label, auto, arrive, through, bounds}`. `through` (the trigger's `data.through`) lists the
+    /** Every exit: `{entity, target, label, auto, arrive, through, unit, also, bounds}`. `also` (the trigger's `data.also`,
+     * `{target, label, arrive?, unit?}`) is a second way it leads, or null; `unit` is the game's own word on who may take it.
+     * `through` (the trigger's `data.through`) lists the
      * authored ids of the doors it leads out by (a bank of lifts), or is empty. `arrive` (the trigger's `data.arrive`, `[x, y]` or
      * `[x, y, angle]`) is where on the target map someone taking it arrives, for an exit with no way back there. */
     getExits() {
         if (!this.map) return [];
         return this.map.entities(undefined, { section: 'triggers' }).filter(e => typeof e.data?.target === 'string').map(entity => {
-            const b = entity.physics_system.getBodyBounds(entity); return { entity, target: entity.data.target, label: entity.data.label ?? null, auto: !!entity.data.auto, arrive: arrivePose(entity.data.arrive), through: entity.data.through ?? [], bounds: b };
+            const b = entity.physics_system.getBodyBounds(entity); return { entity, target: entity.data.target, label: entity.data.label ?? null, auto: !!entity.data.auto, arrive: arrivePose(entity.data.arrive), through: entity.data.through ?? [], unit: entity.data.unit ?? null, also: alsoOf(entity.data.also), bounds: b };
         });
     }
     /** The exit a body stands in, or null. */
@@ -435,7 +439,7 @@ export class mapLevel extends gameLevel {
     /** Where someone arriving from `from` stands: inside the exit leading back there, else the map's spawn. */
     arrivalPose(context, from, body) {
         const world = context.basement.physics, [width, height] = this.definition.size, spawn = this.definition.spawn ?? [width / 2, height / 2];
-        const gate = from === null ? null : this.getExits().find(exit => exit.target === from);
+        const gate = from === null ? null : this.getExits().find(exit => exit.target === from) ?? this.getExits().find(exit => exit.also?.target === from);
         if (!gate) return { position: [...spawn], rotation: -Math.PI / 2 };
         const b = gate.bounds, cx = (b.left + b.right) / 2, cy = (b.top + b.bottom) / 2;
         // Step out the way away from what stands behind the exit: off a map edge, in from it; out of a door in a street
