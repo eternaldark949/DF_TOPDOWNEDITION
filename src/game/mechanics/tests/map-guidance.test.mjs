@@ -68,3 +68,16 @@ test('on a street map a far pin the roads cannot reach is a bearing, without a f
     engine.guidance.afterPhysics(null, 1);
     assert.deepEqual(trace, ['roads', 'roads', 'field'], 'a near pin still gets the field\'s route');
 });
+
+test('a door that leads two ways guides either way', () => {
+    const maps = [
+        { id: 'home', label: 'Home', size: [400, 400], triggers: [{ role: 'transition', x: 20, y: 300, w: 40, h: 40, data: { target: 'lobby', label: 'Down to Lobby', also: { target: 'city', label: 'Exit to City' } } }] },
+        { id: 'lobby', label: 'Lobby', size: [400, 400], triggers: [{ role: 'transition', x: 0, y: 0, w: 40, h: 40, data: { target: 'home', label: 'Lift' } }] },
+        { id: 'city', label: 'City', size: [2000, 2000], streets: {} }
+    ];
+    const engine = { directory: { assets: { getResource: qualified => maps.find(map => qualified === map.id + ':map') } }, basement: { physics: { navigation: { findPath: ({ from = [20, 20], to }) => ({ points: [from, to], length: 100 }) } } },
+        saves: { section() {}, on() {} }, registerSystem(_name, system) { this.guidance = system; } };
+    const guidance = mapGuidance({ engine, maps, traveller: () => ({ mode: 'foot', body: { position: [20, 20] } }) });
+    engine.guidance.levelEntered(null, { level_id: 'home' });
+    for (const [map, label] of [['city', 'Exit to City'], ['lobby', 'Down to Lobby']]) { assert.ok(guidance.setPin(map, [100, 100], 'There')); engine.guidance.afterPhysics(null, 1); assert.equal(guidance.guide.exit.label, label); }
+});

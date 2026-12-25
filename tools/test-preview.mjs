@@ -203,7 +203,7 @@ test('the preview boots, loads every map and travels between the apartment and t
             }
             return out;
         });
-        assert.equal(Object.keys(maps).length, 23); assert.deepEqual(Object.entries(maps).filter(([, ok]) => !ok), [], 'every map loads');
+        assert.equal(Object.keys(maps).length, 24); assert.deepEqual(Object.entries(maps).filter(([, ok]) => !ok), [], 'every map loads');
         // Into the apartment, onto its exit, and out to the city.
         const go = id => page.evaluate(async id => { const s = document.getElementById('maps'); s.value = id; s.dispatchEvent(new Event('change')); while (preview.active_level?.level_id !== id) await new Promise(r => setTimeout(r, 50)); }, id);
         const put = at => page.evaluate(at => { const e = preview.basement.elements.getEntities({ kind: 'character' })[0]; preview.basement.physics.updateBody(e, { position: at }); }, at);
@@ -236,8 +236,8 @@ test('the preview boots, loads every map and travels between the apartment and t
         await until(() => previewGuidance.guide?.exit?.target === 'sdc');
         await put([700, 880]);
         await until(() => document.getElementById('prompt').classList.contains('show'));
-        assert.equal((await state()).prompt, 'Exit to City');
-        await page.keyboard.press('e'); await until(() => preview.active_level?.level_id === 'sdc');
+        assert.equal((await state()).prompt, 'Down to Lobby'); assert.equal(await page.locator('#exit-also-label').textContent(), 'Exit to City');
+        await page.keyboard.press('x'); await until(() => preview.active_level?.level_id === 'sdc');   // (the door's second way: past the lobby)
         await until(() => previewGuidance.guide?.points.length > 1 && !previewGuidance.guide.exit);
         assert.equal(await page.evaluate(() => previewGuidance.pin.label), 'City waypoint');
         assert.equal(await page.locator('[data-ui-item="mini_map"]').textContent(), '');
@@ -258,7 +258,8 @@ test('the preview boots, loads every map and travels between the apartment and t
         assert.equal((await state()).prompt, 'Enter the Silver Queen');
         // Street life is kept round the player, so it fills in over the first seconds after arriving.
         await until(() => preview.active_level.agents.getStatistics().agents > 20);   // (a slow CI runner can take over 15 s)
-        await page.keyboard.press('e'); await until(() => preview.active_level?.level_id === 'apt_949');
+        assert.equal(await page.locator('#exit-also-label').textContent(), 'Home · 949');
+        await page.keyboard.press('x'); await until(() => preview.active_level?.level_id === 'apt_949');
         const inside = await state();
         assert.ok(inside.at[1] < 860 && Math.abs(inside.at[0] - 700) < 2, `back inside, above its exit (${inside.at})`);
         // Save Game keeps where she is and the clock in the engine's save; out in the city at another hour, the
@@ -1770,6 +1771,30 @@ test('from the inventory a stored couch comes out into her hands and goes back, 
         await page.goto('about:blank'); await page.goto(url + '?nomenu#sdc'); await page.waitForFunction(() => globalThis.preview?.running && globalThis.previewCarMe && preview.active_level?.map);
         await act('Blackmark', 'SUMMON');
         await page.waitForFunction(() => { const car = preview.active_level.map.entity('blackmark'), her = previewPlayer.entity; return car && Math.hypot(car.position[0] - her.position[0], car.position[1] - her.position[1]) < 260; });
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
+
+test('by touch the Silver Queen is entered by its lobby or straight home, and the lift is for residents', { skip: !chromium, timeout: 150000 }, async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true }), errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        const on = id => page.waitForFunction(id => globalThis.preview?.running && preview.active_level?.level_id === id && !preview.active_level.loading, id, { timeout: 60000 });
+        const stand = (x, y) => page.evaluate(([x, y]) => preview.basement.physics.updateBody(previewPlayer.entity, { position: [x, y] }), [x, y]);
+        const use = page.locator('[data-ui-item="touch_use"]'), also = page.locator('[data-ui-item="touch_use_also"]');
+        await page.goto(pathToFileURL(join(root, 'DFAB Preview.html')).href + '?nomenu#silver_queen_lobby'); await on('silver_queen_lobby');
+        // the concierge talks across her desk
+        await stand(222, 430); await use.filter({ hasText: 'Odile' }).waitFor();
+        await page.evaluate(() => previewUnits.revoke('apt_949'));
+        await stand(500, 150); await use.filter({ hasText: 'Residents only' }).tap(); await page.waitForTimeout(600);
+        assert.equal(await page.evaluate(() => preview.active_level.level_id), 'silver_queen_lobby', 'the lift does not go up for her');
+        await page.evaluate(() => previewUnits.grant('apt_949')); await stand(500, 400); await use.waitFor({ state: 'hidden' });
+        await stand(500, 150); await use.filter({ hasText: 'Apartment 949' }).tap(); await on('apt_949');
+        await stand(700, 870); await use.filter({ hasText: 'to Lobby' }).waitFor(); await also.filter({ hasText: 'to City' }).tap(); await on('sdc');
+        await stand(867.5, 2410); await use.filter({ hasText: 'the Silver Queen' }).waitFor(); await also.filter({ hasText: '949' }).tap(); await on('apt_949');
+        await stand(700, 870); await use.filter({ hasText: 'to Lobby' }).tap(); await on('silver_queen_lobby');
+        const [x, y] = await page.evaluate(() => previewPlayer.entity.position); assert.ok(y < 260 && x > 300 && x < 700, `she comes down by the lifts (${x}, ${y})`);
         assert.deepEqual(errors, []);
     } finally { await browser.close(); }
 });

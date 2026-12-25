@@ -72,7 +72,7 @@ const hud = {
                 }
             } catch (error) { this.error(error); }
         };
-        $('prompt').onclick = () => a.take();
+        $('prompt').onclick = event => event.target.closest('#exit-also') ? a.takeAlso() : a.take();
         this.zoomed(a.zoom_now);
         const backend = $('renderer');
         backend.onchange = async () => { backend.blur(); try { backend.value = await a.renderer(backend.value); } catch (e) { this.error(e); backend.value = 'canvas'; } };
@@ -89,7 +89,8 @@ const hud = {
     arrived(id, label) { $('loading').style.display = 'none'; $('where').textContent = label; $('maps').value = id; try { history.replaceState(null, '', `#${id}`); } catch {} },
     exit(next) {
         exit = next; const p = $('prompt');
-        p.classList.toggle('show', !!next); p.classList.toggle('locked', !!next && !next.available);
+        p.classList.toggle('show', !!next); p.classList.toggle('locked', !!next && !next.available); p.classList.toggle('refused', !!next?.refused);
+        $('exit-also').hidden = !next?.also; $('exit-also-label').textContent = next?.also ?? '';
         if (next) { p.querySelector('kbd').textContent = touch ? 'USE' : 'E'; $('exit-label').textContent = next.available ? (next.label ?? `Go to ${next.target}`) : `${next.label ?? next.target} (not built yet)`; }
     },
     rendered(id) { $('renderer').value = id; },

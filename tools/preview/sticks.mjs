@@ -36,11 +36,12 @@ export function mountPreviewSticks(ui, controls, weapons, { flit = () => false }
     const item = id => ui.root.querySelector('[data-ui="hud"] [data-ui-item="' + id + '"]');
     // classic's cat's paw round the fire stick, and the contextual action above it
     controls.touch.buttons([
-        [item('touch_use'), 'touchInteract'], [item('touch_flit'), 'touchFlit'], [item('touch_sneak'), 'touchSneak'],
+        [item('touch_use'), 'touchInteract'], [item('touch_use_also'), 'touchAlso'], [item('touch_flit'), 'touchFlit'], [item('touch_sneak'), 'touchSneak'],
         [item('touch_booster'), 'touchBooster'], [item('touch_holster'), 'touchHolster'], [item('touch_night_vision'), 'touchNightVision'],
         [item('touch_handbrake'), 'touchHandbrake'], [item('touch_dance'), 'touchDance'], [item('touch_grab'), 'touchGrab'], [item('touch_put_back'), 'touchPutBack'], [item('touch_store'), 'touchStore']
     ]);
     watchAction(item('touch_use'));
+    watchAction(item('touch_use_also'));
     const aim = item('touch_aim');
     const face = state => { aim.dataset.stickState = state; };
     const ring = item('touch_flit_ring'), now = e => Number.isFinite(e?.timeStamp) && e.timeStamp > 0 ? e.timeStamp : performance.now();
