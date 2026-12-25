@@ -28,8 +28,8 @@
 //             mixes two; `moodOf(text, id)` picks a mood for a line that names none, from its wording (`people:moods`)
 //             and then the speaker's temperament. `portrait(id, {mood, talk, size})` is a placeholder card for the
 //             dialogue box (the painted portraits are to be redone): `{name, initial, colour, mood, expression, talk, size}`.
-//   extras    `extra(at, {face, name, dress, cast})` brings on someone of no cast (a venue's crowd, crowds.mjs): an actor like
-//             any other (posts, tasks, emotes), dressed by `dress(body)` or with the body and clothes of the `cast` record named, found by no cast id, never talkable; `dismiss`
+//   extras    `extra(at, {face, name, dress, cast, voice})` brings on someone of no cast (a venue's crowd, crowds.mjs): an actor like
+//             any other (posts, tasks, emotes), dressed by `dress(body)` or with the body and clothes of the `cast` record named, speaking in `voice` if given (speech.mjs), found by no cast id, never talkable; `dismiss`
 //             takes one away, and they go with the map.
 //   talk      `talkable(entity)` is the nearest person with `talk: true` within `talk_reach` of `entity` (a cast record's own, for one behind a counter), asked of the world's
 //             grid; `talk(actor)` says `talk` (`{actor}`), which the scenes hear to start a conversation. One whose cast
@@ -225,7 +225,7 @@ export function people({ engine, dances = null, emotes = 'emotes:emotes', emote_
 
     /** An actor: one of the cast (`id`), or an extra (no cast record: `extra` gives its name and `dress(body)`). */
     function makeActor(id, at, face, extra = null) {
-        const R = extra ? { ...(extra.cast ? castRecord(assets, extra.cast, { cast: record, crew }) : { temperament: 'neutral' }), ...(extra.name || !extra.cast ? { name: extra.name ?? 'Someone' } : {}), talk: undefined, extra: true } : { ...castRecord(assets, id, { cast: record, crew }) };
+        const R = extra ? { ...(extra.cast ? castRecord(assets, extra.cast, { cast: record, crew }) : { temperament: 'neutral' }), ...(extra.name || !extra.cast ? { name: extra.name ?? 'Someone' } : {}), ...(extra.voice ? { voice: extra.voice } : {}), talk: undefined, extra: true } : { ...castRecord(assets, id, { cast: record, crew }) };
         const body = makePerson(engine, { template: S.template, at, face, name: R.name, record: R,
             look: extra && S.extra_pose_picture ? { pose_picture: S.extra_pose_picture } : {}, dress: extra?.dress });
         const entity = body.entity;
@@ -454,11 +454,11 @@ export function people({ engine, dances = null, emotes = 'emotes:emotes', emote_
         actors: () => [...cast.values()],
         /**
          * Brings an extra onto this map: someone of no cast (a venue's crowd), an actor like any other but found by no
-         * cast id and never talkable. `dress(body)` dresses its humanoid; `name` names it. Gone with the map, or `dismiss`.
+         * cast id and never talkable. `dress(body)` dresses its humanoid; `name` names it, `voice` is whose lines it speaks in. Gone with the map, or `dismiss`.
          */
-        extra(at, { face = 0, name = null, dress = null, cast = null } = {}) {
+        extra(at, { face = 0, name = null, dress = null, cast = null, voice = null } = {}) {
             const point = isPoint(at) ? at : spot(at).at;
-            return makeActor(`extra_${next_extra++}`, point, face, { name, dress, cast });
+            return makeActor(`extra_${next_extra++}`, point, face, { name, dress, cast, voice });
         },
         extras: () => [...extras.values()],
         /** Takes an extra (or anyone) off this map at once. */
