@@ -12,7 +12,7 @@
 /**
  * Car.ME on `engine`'s UI for `garage`'s cars: `cars` the world's cars (cars.mjs), `her` her entity, `driving()` the car
  * she is driving (or null), `notify(words)` says what happened, `picture(type, values)` draws a car. Returns
- * `{show(), pick(id), summon(id), state()}`.
+ * `{show(), pick(id), summon(id), state(), records()}`: `records()` lists her cars for the inventory (`car` its id).
  */
 export function carMe({ engine, garage, cars, her, driving = () => null, notify = () => {}, picture = null, screen = 'phone.carme', home = 'phone', brands = 'traffic:car_brands', distance = 230 }) {
     const ui = engine.ui, B = engine.directory.assets.getResource(brands), labels = B?.spec_labels ?? [];
@@ -67,11 +67,20 @@ export function carMe({ engine, garage, cars, her, driving = () => null, notify 
         if (ui) { if (ui.isOpen(screen)) ui.close(screen); if (home && ui.isOpen(home)) ui.close(home); }
         return entity;
     }
+    /** Her cars as the inventory lists them, under Vehicles: each can be called round where Car.ME could. */
+    function records() {
+        const near = here(), at = driving();
+        return garage.owned().map(car => {
+            const { brand, name } = garage.model(car), tier = garage.brands()[car.brand].tier, mine = at === car.id;
+            return { id: `vehicle:${car.id}`, car: car.id, icon: '▰', name, category: 'vehicle', description: [brand, tier, car.first ? 'Yours for good' : null].filter(Boolean).join(' · ') + (near ? '' : '. Waiting for you in the city.'),
+                count: 1, tag: mine ? 'DRIVING' : near ? '' : 'IN THE CITY', count_text: '', note: '', equipped: false, slot_item: false, usable: near && !mine, action: 'SUMMON' };
+        });
+    }
     if (ui) {
         ui.on('open', ({ screen: name }) => { if (name === screen) show(); });
         ui.on('car_me_pick', ({ data }) => pick(data?.id));
         ui.on('car_me_summon', () => summon());
         garage.on('change', () => { if (ui.isOpen?.(screen)) show(); });
     }
-    return { show, pick, summon, state };
+    return { show, pick, summon, state, records };
 }

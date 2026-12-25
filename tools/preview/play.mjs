@@ -86,7 +86,7 @@ import { dyer as clothingDyer, readDyer } from '../../src/game/mechanics/dyer.mj
 const KEYMAP = {
     move_left: ['a', 'ArrowLeft'], move_right: ['d', 'ArrowRight'], move_up: ['w', 'ArrowUp'], move_down: ['s', 'ArrowDown'],
     // G takes hold of a piece of her furniture in reach, or lets it go (else it brings an enemy); comma and period turn it
-    grab: ['touchGrab', 'gamepadLTrigger'], put_back: ['Backspace', 'touchPutBack', 'gamepadDLeft'], turn_left: [','], turn_right: ['.'],
+    grab: ['touchGrab', 'gamepadLTrigger'], put_back: ['Backspace', 'touchPutBack', 'gamepadDLeft'], store_piece: ['Delete', 'touchStore', 'gamepadRBumper'], turn_left: [','], turn_right: ['.'],
     preview_fire: ['f'], preview_spawn: ['g'], preview_heavy: ['b'], preview_hazard: ['j'], preview_drone: ['n'], preview_wardens: ['m'], preview_hunters: ['k'],
     sneak: ['c', 'gamepadLStickButton', 'touchSneak'], flit: ['q', 'gamepadLBumper', 'touchFlit'], booster: ['r', 'gamepadDLeft', 'touchBooster'],
     holster: ['h', 'gamepadX'], touch_holster: ['touchHolster'], night_vision: ['v', 'gamepadDRight', 'touchNightVision'], scope: ['x'],
@@ -412,6 +412,7 @@ export async function bootPreview({ libraries, hud }) {
     home = globalThis.previewHome = furnishing({ engine, entity: person.entity, notify: words => loot.notify(words), bought: () => previewStore.owned(), named: object => offered.get(object),
         free: () => !busy && !story.holdsControls && !drive.driving && !drive.approaching && !fallen.active && !engine.paused && !amber.job });
     ui.provide('home_furniture', () => home.records());
+    ui.provide('garage_vehicles', () => previewCarMe.records());
     home.on('settled', () => tap(10));
     // What it sounds and feels like over each floor (furniture-feel.mjs).
     globalThis.previewFeel = furnitureFeel({ engine, home, rumble: impactHaptics(controls.gamepad, navigator, { by_strength: true }) });
@@ -689,8 +690,13 @@ export async function bootPreview({ libraries, hud }) {
     saves.on('loaded', showWorld); saves.on('new_game', showWorld);
     saves.on('loaded', standDyer); saves.on('new_game', standDyer);
     ui.on('search_lost_property', () => { if (!engine.paused && !busy) loot.search(); });
+    const putMenuAway = () => { for (const name of [...ui.stack]) if (name.startsWith('pause')) ui.close(name); };
     ui.on('use_item', ({ data }) => {
         const id = data?.id;
+        // A stored piece comes out into her hands, and a car of hers is called round, with the menu put away.
+        const shown = [...home.records(), ...previewCarMe.records()].find(r => r.id === id);
+        if (shown?.object) { if (home.place(shown.object)) putMenuAway(); return; }
+        if (shown?.car) { if (previewCarMe.summon(shown.car)) putMenuAway(); return; }
         if (!id || !player.inventory.has(id)) return;
         const item = player.inventory.item(id);
         if (item.slot && player.full(id)) loot.notify(`ATTACHMENT SLOTS FULL · ${player.max_attachments} WORN`);
@@ -847,6 +853,7 @@ export async function bootPreview({ libraries, hud }) {
             }
             // Her furniture (furnishing.mjs): G or GRAB takes the piece by her, and lets it go; the right stick, comma and period turn it.
             if (grabs) home.press();
+            if (home.holding && controls.justActivated('store_piece')) home.store();
             home.resetting(controls.active('put_back') || controls.justActivated('put_back'), seconds);   // (a tap between two steps counts)
             if (home.holding) {
                 const way = controls.direction('turn'), round = controls.justActivated('turn_right') - controls.justActivated('turn_left');

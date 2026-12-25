@@ -7,7 +7,7 @@
     "sofa": {"kind": "furniture", "object": "furniture:velvet_sofa", "name": "Sofa", "weight": 62, "icon": "▰", "description": "Wine-red velvet two-seat sofa with cushions and a knit throw."},
     "patio_sofa": {"kind": "furniture", "object": "furniture:patio_sofa", "name": "Patio Sofa", "weight": 48, "icon": "▰", "description": "Veranda sofa with cream cushions, made for watching the city."},
     "bed": {"kind": "furniture", "object": "furniture:bed", "name": "Bed", "weight": 110, "icon": "▰", "description": "Queen bed with a blush headboard, wine-red duvet and knit throw."},
-    "nightstand": {"kind": "furniture", "object": "furniture:nightstand", "name": "Nightstand", "weight": 18, "icon": "▥", "description": "Walnut bedside cabinet with brass pulls and its own lamp."},
+    "nightstand": {"kind": "furniture", "object": "furniture:nightstand", "name": "Nightstand", "weight": 18, "lights": [{"radius": 100, "cut": [[0, 1], [0.45, 0.45], [1, 0]], "color": "#ffd2a8", "intensity": 0.8, "glow": 0.176, "shadows": "none"}], "icon": "▥", "description": "Walnut bedside cabinet with brass pulls and its own lamp."},
     "floor_lamp": {"kind": "furniture", "object": "lamps:floor_lamp", "name": "Floor Lamp", "weight": 7, "icon": "◉", "description": "Ivory pleated floor lamp on a brass stand."},
     "floor_lamp_rose": {"kind": "furniture", "object": "lamps:floor_lamp_rose", "name": "Rose Floor Lamp", "weight": 7, "icon": "◉", "description": "Rose silk floor lamp with wine trim."},
     "bar_cart": {"kind": "furniture", "object": "examples:bar_cart", "name": "Bar Cart", "weight": 24, "icon": "◍", "description": "Brass and smoked-glass bar cart with bottles and glasses."},
@@ -17,6 +17,13 @@
     "counter": {"kind": "furniture", "object": "kitchen:kitchen_counter_112", "also": ["kitchen:kitchen_counter_60", "kitchen:kitchen_counter_20"], "name": "Kitchen Counter", "icon": "▬", "description": "Cream quartz counters with wood fronts and brass trim.", "fitted": true},
     "gas_range": {"kind": "furniture", "object": "kitchen:kitchen_gas_range", "name": "Gas Range", "icon": "♨", "description": "Five-burner black steel gas range with brass knobs.", "fitted": true},
     "induction": {"kind": "furniture", "object": "kitchen:kitchen_induction", "name": "Induction Cooktop", "icon": "⊚", "description": "Four-zone black glass induction cooktop.", "fitted": true},
-    "bar_table": {"kind": "furniture", "object": "kitchen:kitchen_bar", "name": "Bar Table", "icon": "▰", "description": "Quartz bar with fluted walnut, waterfall ends and brass pendant lamps.", "fitted": true}
+    "bar_table": {"kind": "furniture", "object": "kitchen:kitchen_bar", "name": "Bar Table", "icon": "▰", "description": "Quartz bar with fluted walnut, waterfall ends and brass pendant lamps.", "fitted": true},
+    "sage_loveseat": {"kind": "furniture", "object": "furniture:sage_loveseat", "name": "Sage Loveseat", "icon": "▰", "weight": 52, "description": "A small sage two-seat sofa, soft and rounded."},
+    "cream_sofa": {"kind": "furniture", "object": "furniture:cream_sofa", "name": "Cream Sofa", "icon": "▰", "weight": 66, "description": "A deep cream sofa for slow mornings."},
+    "velvet_settee": {"kind": "furniture", "object": "furniture:velvet_settee", "name": "Velvet Settee", "icon": "▰", "weight": 58, "description": "A velvet settee with a high curved back."},
+    "channel_couch": {"kind": "furniture", "object": "furniture:channel_couch", "name": "Channel Couch", "icon": "▰", "weight": 84, "description": "A long channel-tufted couch, the showpiece of a room."},
+    "bed_ivory": {"kind": "furniture", "object": "furniture:bed_ivory", "name": "Ivory Bed", "icon": "▰", "weight": 110, "description": "A queen bed dressed in ivory."},
+    "bed_sage": {"kind": "furniture", "object": "furniture:bed_sage", "name": "Sage Bed", "icon": "▰", "weight": 110, "description": "A queen bed dressed in sage."},
+    "bed_noir": {"kind": "furniture", "object": "furniture:bed_noir", "name": "Noir Bed", "icon": "▰", "weight": 118, "description": "A queen bed dressed in black."}
   }
 }

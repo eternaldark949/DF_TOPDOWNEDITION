@@ -38,7 +38,7 @@ export function mountPreviewSticks(ui, controls, weapons, { flit = () => false }
     controls.touch.buttons([
         [item('touch_use'), 'touchInteract'], [item('touch_flit'), 'touchFlit'], [item('touch_sneak'), 'touchSneak'],
         [item('touch_booster'), 'touchBooster'], [item('touch_holster'), 'touchHolster'], [item('touch_night_vision'), 'touchNightVision'],
-        [item('touch_handbrake'), 'touchHandbrake'], [item('touch_dance'), 'touchDance'], [item('touch_grab'), 'touchGrab'], [item('touch_put_back'), 'touchPutBack']
+        [item('touch_handbrake'), 'touchHandbrake'], [item('touch_dance'), 'touchDance'], [item('touch_grab'), 'touchGrab'], [item('touch_put_back'), 'touchPutBack'], [item('touch_store'), 'touchStore']
     ]);
     watchAction(item('touch_use'));
     const aim = item('touch_aim');
