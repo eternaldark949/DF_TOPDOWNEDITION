@@ -237,6 +237,14 @@ test('drawNight\'s grade rides on the night\'s layer pass: done where the dark l
  render.dispose();
 });
 
+test('a layer drifts along its way over its period and starts again, turned with its entity',()=>{
+ const world=new physicsSystem(),make=(rotation,drift={by:[0,10],period:2})=>world.createEntity({kind:'decoration',position:[0,0],rotation,components:[{name:'screen',layers:[{layer:0,height:0,thickness:0,solid:false,drift,steps:[{shape:'rectangle',x:0,y:0,width:4,height:1,fill:'#fff'}]}]}]});
+ const at=(e,time)=>{const m=drawComponents(e,world,1,{time})[0].packets[0].matrix??[1,0,0,1,0,0];return m.slice(4).map(v=>Math.round(v*100)/100);},still=make(0),start=at(still,0),moved=(e,t,from)=>at(e,t).map((v,i)=>Math.round((v-from[i])*100)/100+0);
+ assert.deepEqual(moved(still,1,start),[0,5]);assert.deepEqual(moved(still,2,start),[0,0]);assert.deepEqual(moved(still,3,start),[0,5]);
+ const turned=make(Math.PI/2);assert.deepEqual(moved(turned,1,at(turned,0)),[-5,0]);
+ assert.throws(()=>make(0,{by:[1],period:2}));assert.throws(()=>make(0,{by:[0,1],period:0}));
+});
+
 test('a layer pulses over its period down to its low, and shows only while its entity\'s switch says so; a switched layer lights no grid',()=>{
  const world=new physicsSystem(),glowing={shape:'rectangle',x:-5,y:-5,width:10,height:10,fill:'#a6f',emits:{strength:1,reach:20}};
  const e=world.elements.createEntity({kind:'static',position:[0,0],components:[{name:'mat',layers:[{layer:0,height:0,thickness:0,solid:false,steps:[box]},

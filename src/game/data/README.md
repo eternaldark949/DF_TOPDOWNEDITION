@@ -560,6 +560,9 @@ and grander toward the penthouse, and the penthouse landing. Room 905 opens on `
   +67; hair sheen +43, +34, +51; hair tie +20, +12, +28), so the Sorcerer converts to exactly its port's colours.
   A wig but the ponytail also gets the shades classic's hair finish moved its colour by, each channel alike: `hair_dark`
   -127, `hair_shade` -76, `hair_deep` -45 (the engine's, for the crown's shadow), `hair_mid` +45 (+28 on hair of luma 0.25 or more), `hair_lift` +80 (+50), `hair_shine` +95 (+60).
+- Menus come in by `flow`, never by each item's own delay: every pause page, the main menu and the phone's apps name one on their column, so a new
+  item takes its turn by itself (`tests/screens.test.mjs` refuses a hand-timed one). Music and Sound FX (`options.music_volume`, `options.sfx_volume`, 0 to
+  100, kept between plays) set those audio channels' levels; Sound turns all of it off.
 - In `pause.settings`, Display starts Base Zoom at 100% (1×). Picture Cache (`options.picture_cache`) selects Auto or a 64, 96 or 192 MiB ceiling. Auto uses the renderer default of 96 MiB with a device memory hint of 4 GiB or more and 64 MiB otherwise. The preview remembers this choice in local storage when available. The profiler shows cache hit rate, used MiB against the limit and idle MiB over 60 rendered frames.
 - The HUD profiler in `libraries/screens.json` binds `profile_rows` to `timings.rows`.
   Each category supplies a stable `id` and a list of `children` for its arrow.
@@ -998,6 +1001,14 @@ Resonance are set at the clock's size or near it, so they read at a glance.
 ### Vehicle lighting
 
 The shared `traffic:car` template names temporary look values in `data.brake_lights`. The wheels system applies them during braking and restores each model’s original rear lens colours, glow and intensity on release.
+
+### Swinging doors, lamps and the kitchen
+`libraries/doors.json` lays one look over the engine's `hinged` door kind, so every map's swinging doors wear it: raised panels lined
+in brass, a kick plate and a keyed lever, shaded over each door's own `color`. Each map with one names its sounds in
+`audio.doors.hinged`: `swing_wood` (the apartment, the cafe, Enni's upstairs, the suite), `swing_heavy` (the palace, the House of
+Death, Moon City) or `swing_metal` (Torque Auto, Neural Systems), each `_open` and `_shut`. `libraries/lamps.json` holds indoor lamps
+with no light of their own (a map puts its light where they stand); `libraries/kitchen.json` holds the apartment's kitchen.
+The workbench's scanline is a layer's `drift`, its ember and its tablet's glow are `pulse`s.
 
 ### Veranda
 In `maps/apt_949.json`, the three outer walls share the `smoked_glass` profile. Its 70-unit spacing fits

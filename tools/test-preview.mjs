@@ -636,7 +636,7 @@ test('every menu fits the visible box on a phone with its browser bars showing',
                 await page.waitForFunction(screen => {
                     const active = document.querySelector(`[data-ui="${screen}"]:not(.ui-leaving)`);
                     return active && !document.querySelector('.ui-leaving') &&
-                        active.getAnimations().every(a => a.playState !== 'running' || a.effect.getTiming().iterations === Infinity);
+                        active.getAnimations({ subtree: true }).every(a => a.playState !== 'running' || a.effect.getTiming().iterations === Infinity);   // (its items land one after another)
                 }, screen, { timeout: 10000 });
                 const where = await page.evaluate(([screen, exit, visible]) => {
                     const box = el => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
@@ -1667,6 +1667,35 @@ test('Car.ME\'s Summon looks as it works: gold while it has focus in the city, f
             const look = await button.evaluate(el => { const s = getComputedStyle(el); return { gold: s.backgroundImage.includes('gradient'), faded: Number(s.opacity) < 1 }; });
             assert.deepEqual(look, { gold: true, faded: !ready }, map);
         }
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
+
+test('menus come in one item after another, in order, and the volume sliders drag, set the mix and are kept', { skip: !chromium, timeout: 120000 }, async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 900, height: 500 } }), errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        const load = async () => { await page.goto(pathToFileURL(join(root, 'DFAB Preview.html')).href + '?nomenu#apt_949'); await page.waitForFunction(() => window.preview?.running, null, { timeout: 60000 }); };
+        await load();
+        const turns = (screen, column) => page.evaluate(([screen, column]) => {
+            preview.ui.open(screen);
+            return [...document.querySelector(`[data-ui="${screen}"] [data-ui-item="${column}"]`).children].filter(e => e.dataset.uiItem && !e.hidden).map(e => e.getAnimations()[0]?.effect.getTiming().delay ?? null);
+        }, [screen, column]);
+        for (const [screen, column] of [['pause', 'nav'], ['pause.settings', 'body']]) {
+            const delays = await turns(screen, column);
+            assert.ok(delays.length > 10 && delays.every((d, i) => d !== null && (!i || d > delays[i - 1])), `${screen}: ${delays}`);
+        }
+        await page.waitForTimeout(1600);
+        const drag = async (id, share) => {
+            const track = page.locator(`[data-ui="pause.settings"] [data-ui-item="${id}"] .ui-track`); await track.scrollIntoViewIfNeeded();
+            const box = await track.boundingBox(), y = box.y + box.height / 2;
+            await page.mouse.move(box.x + box.width * .9, y); await page.mouse.down(); await page.mouse.move(box.x + box.width * share, y, { steps: 3 }); await page.mouse.up();
+        };
+        await drag('music_volume', .25); await drag('sfx_volume', .4);
+        const mix = () => page.evaluate(() => [preview.audio.getLevel('music'), preview.audio.getLevel('sfx')]);
+        assert.deepEqual(await mix(), [.25, .4]);
+        await load(); assert.deepEqual(await mix(), [.25, .4], 'kept for the next play');
         assert.deepEqual(errors, []);
     } finally { await browser.close(); }
 });

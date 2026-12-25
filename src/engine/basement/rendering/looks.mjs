@@ -315,7 +315,7 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
             const overlay=()=>topCover(steps,values,layer.sides.follow??'shapes',place,tilt??(view?view.plane(view.k(z1)):null),tops,laid,z1);
             on_top=profiler?profiler.measure('rendering.looks.effects',overlay):overlay();
         }
-        if(pictures&&!aslant&&!live&&!layer.pulse&&mirror===null&&fore===1&&!lean&&!(shines&&glowing(steps,materials,values))){
+        if(pictures&&!aslant&&!live&&!layer.pulse&&!layer.drift&&mirror===null&&fore===1&&!lean&&!(shines&&glowing(steps,materials,values))){
             // The cached builder can run later in the backend. Never capture a frame's profiler there.
             const paint=profiler?lookMaterials(source,library,null):materials;
             const art=profiler?profiler.measure('rendering.looks.artwork',()=>stillArt(steps,values,paint,place.rotation,laid&&covered(steps,materials,values)?laid:null))
@@ -325,7 +325,7 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
         }
         // A top drawn as shapes (too big for a picture: a floor, a lawn) is the same art wherever the camera stands, only
         // scaled in the plane of its top: its shapes are kept while it holds still, and only that plane is laid over them.
-        if(mirror===null&&!tilt&&!live&&!layer.pulse&&fore===1&&!lean){
+        if(mirror===null&&!tilt&&!live&&!layer.pulse&&!layer.drift&&fore===1&&!lean){
             const art=()=>keptTop(entity,layer,steps,place,values,materials,library,shines,laid);
             const own=profiler?profiler.measure('rendering.looks.artwork',art):art();
             const plane=view?view.plane(view.k(z1)):null;
@@ -343,9 +343,9 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
         if(view||mirror!==null)scene.leave();
         if(layer.pulse&&!kept)scene.leave();
         const packets=scene.finish();
-        return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),faces:lit_faces,cover_solid:whole_solid,solid,packets:aslant?slopeOutlines(packets,tilt,place,view,z1,layer.slope,up_scale):packets,tops:on_top,...(kept&&layer.pulse?{pulse:layer.pulse}:{})};
+        return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),faces:lit_faces,cover_solid:whole_solid,solid,packets:aslant?slopeOutlines(packets,tilt,place,view,z1,layer.slope,up_scale):packets,tops:on_top,...(kept&&layer.pulse?{pulse:layer.pulse}:{}),...(layer.drift?{drift:driftOf(layer.drift,place,view?view.k(z1):1)}:{})};
     }).filter(Boolean);
-    if(!kept)return drawn;
+    if(!kept)return drawn.some(p=>p.drift)?pulsed(drawn,time):drawn;
     kept.keep(drawn);return pulsed(drawn,time);
 }
 // ----- Kept parts ------------------------------------------------------------------------------------
@@ -354,13 +354,17 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
 const STEADY=[new WeakMap(),new WeakMap()];
 function steady(components,source,pulses=false){
     const known=STEADY[pulses?1:0];let v=known.get(components);if(v!==undefined)return v;
-    v=components.every(c=>!c.joint&&c.layers.every(layer=>(pulses||!layer.pulse)&&!layerSteps(layer,source).some(step=>step?.mesh)));
+    v=components.every(c=>!c.joint&&c.layers.every(layer=>(pulses||!(layer.pulse||layer.drift))&&!layerSteps(layer,source).some(step=>step?.mesh)));
     known.set(components,v);return v;
 }
-// Kept parts as they stand at `time`: a pulsing layer's walls and shapes at its strength now, the rest as they are.
+// A layer's drift as drawn: how far it slides in the plane of its top, turned and sized as the thing stands.
+function driftOf({by:[x,y],period},{rotation,scale:[sx,sy]},k){const c=Math.cos(rotation),s=Math.sin(rotation),dx=x*sx,dy=y*sy;return {period,by:[(dx*c-dy*s)*k,(dx*s+dy*c)*k]};}
+// Kept parts as they stand at `time`: a pulsing layer's walls and shapes at its strength now, a drifting one's as far
+// along its slide as it has come, the rest as they are.
 function pulsed(parts,time){
-    if(!parts.some(p=>p.pulse))return parts;
+    if(!parts.some(p=>p.pulse||p.drift))return parts;
     return parts.map(part=>{
+        if(part.drift){const {by,period}=part.drift,u=((time/period)%1+1)%1;part={...part,packets:throughPlane(part.packets,[1,0,0,1,by[0]*u,by[1]*u])};}
         if(!part.pulse)return part;
         const k=pulseAt(part.pulse,time),dim=p=>({...p,opacity:(p.opacity??1)*k});
         return {...part,sides:part.sides.map(dim),packets:part.packets.map(dim)};

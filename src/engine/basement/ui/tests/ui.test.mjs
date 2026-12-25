@@ -153,6 +153,10 @@ test('readScreen refuses what a screen cannot hold, and says why', () => {
     assert.throws(() => readScreen({ name: 'p', focus: 'b', items: [{ id: 'a', type: 'button' }] }), /focus names/);
     assert.throws(() => readScreen({ name: 'p', items: [{ id: 's', type: 'slider' }] }), /min and max/);
     assert.throws(() => readScreen({ name: 'p', items: [{ id: 'a', type: 'button', animations: { enter: { name: 'spin' } } }] }), /animation/);
+    assert.throws(() => readScreen({ name: 'p', items: [{ id: 'a', type: 'button', flow: {} }] }), /only a panel or a list/);
+    assert.throws(() => readScreen({ name: 'p', items: [{ id: 'a', type: 'list', flow: { name: 'spin' } }] }), /animation/);
+    assert.throws(() => readScreen({ name: 'p', items: [{ id: 'a', type: 'list', flow: true }] }), /has none/);
+    assert.doesNotThrow(() => readScreen({ name: 'p', items: [{ id: 'a', type: 'panel', flow: {}, items: [{ id: 'b', type: 'list', flow: true }] }] }));
     assert.doesNotThrow(() => readScreen(PAUSE));
 });
 

@@ -56,6 +56,10 @@ function readAnimation(a, where) {
     for (const k of ['seconds', 'delay', 'stagger']) if (a[k] !== undefined && !seconds(a[k])) fail(where, `${k} is seconds`);
     for (const k of Object.keys(a)) if (!['name', 'seconds', 'delay', 'stagger', 'easing'].includes(k)) fail(where, `unknown animation field ${k}`);
 }
+/** How a flow's items come in when it names nothing itself. */
+export const FLOW = Object.freeze({ name: 'slide_up', seconds: .3, delay: 0, stagger: .035 });
+/** The longest a flow keeps its last item waiting (seconds, past its delay): a longer line's turns come closer together. */
+export const FLOW_WITHIN = .6;
 /** Throws unless `action` is one verb, or a list of them. */
 export function readAction(action, where = 'action') {
     if (Array.isArray(action)) { action.forEach((a, i) => readAction(a, `${where}[${i}]`)); return action; }
@@ -86,7 +90,7 @@ function readPosition(position, where) {
     if (position.offset !== undefined && !(Array.isArray(position.offset) && position.offset.length === 2 && position.offset.every(Number.isFinite))) fail(where, 'offset is [x, y] in pixels');
     for (const k of Object.keys(position)) if (!['anchor', 'offset'].includes(k)) fail(where, `unknown position field ${k}`);
 }
-const ITEM_FIELDS = ['id', 'type', 'text', 'value', 'value_text', 'position', 'style', 'class', 'states', 'animations', 'enabled', 'visible', 'focusable', 'active', 'items', 'layout', 'from', 'template', 'empty', 'min', 'max', 'step', 'choices', 'src', 'placeholder', 'on_text', 'off_text', 'drag_handle', 'steady', 'reorder', ...EVENTS];
+const ITEM_FIELDS = ['id', 'type', 'text', 'value', 'value_text', 'position', 'style', 'class', 'states', 'animations', 'enabled', 'visible', 'focusable', 'active', 'items', 'layout', 'from', 'template', 'empty', 'min', 'max', 'step', 'choices', 'src', 'placeholder', 'on_text', 'off_text', 'drag_handle', 'steady', 'reorder', 'flow', ...EVENTS];
 const TEMPLATE_FIELDS = ITEM_FIELDS.filter(k => !['id', 'from', 'template', 'empty', 'steady'].includes(k));
 function readItem(item, where, ids, template = false) {
     if (!plain(item)) fail(where, 'an item is an object');
@@ -105,6 +109,10 @@ function readItem(item, where, ids, template = false) {
         if (!['panel', 'list', 'pad'].includes(item.type)) fail(where, 'only a panel, a list or a pad holds items');
         if (!Array.isArray(item.items)) fail(where, 'items is a list');
         item.items.forEach((child, i) => readItem(child, `${where}.items[${i}]`, ids));
+    }
+    if (item.flow !== undefined) {
+        if (!['panel', 'list'].includes(item.type)) fail(where, 'only a panel or a list has a flow');
+        if (item.flow !== true) { if (!plain(item.flow)) fail(where, 'flow is { name?, seconds?, delay?, stagger?, easing? }, or true to go on with the flow it stands in'); readAnimation({ ...FLOW, ...item.flow }, `${where}.flow`); }
     }
     if (item.drag_handle !== undefined) {
         if (item.type !== 'panel' || !text(item.drag_handle) || !item.items?.some(child => child.id === item.drag_handle))
@@ -138,6 +146,11 @@ export function readScreen(screen, where = 'screen') {
     const ids = new Set(); screen.items.forEach((item, i) => readItem(item, `${where}.items[${i}]`, ids));
     const nested = items => items.some(item => item.steady !== undefined || nested(item.items ?? []));
     if (screen.items.some(item => nested(item.items ?? []))) fail(where, 'only an item at the top of a screen is steady');
+    const flows = (items, inside) => items.forEach(item => {
+        if (item.flow === true && !inside) fail(where, `${item.id ?? 'an entry'} goes on with a flow, but what holds it has none`);
+        flows([...(item.items ?? []), ...(item.template ? [item.template] : [])], !!item.flow);
+    });
+    flows(screen.items, false);
     readLayout(screen.layout, `${where}.layout`); readStyle(screen.style, `${where}.style`);
     if (screen.focus !== undefined && (!text(screen.focus) || !ids.has(screen.focus))) fail(where, `focus names one of its items`);
     if (screen.transition !== undefined) {

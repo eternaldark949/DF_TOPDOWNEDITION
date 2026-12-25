@@ -495,6 +495,25 @@ test('a map\'s sliding doors sound as they open and shut: clear from either room
     other.moveTo([40, 100]); e.dispose();
 });
 
+test('a map\'s hinged doors sound as they are pushed open and as they fall home, not as they rebound', async () => {
+    const { mapLevel } = await import('../lobby/runtime/map-level.mjs');
+    const tone = from => ({ kind: 'sound', steps: [{ shape: 'tone', wave: 'sine', from, amp: .1, decay: .1 }] });
+    const place = { map_id: 'flat', size: [400, 200], doors: [{ x: 196, y: 60, w: 8, h: 70, orientation: 'V', type: 'hinged' }], audio: { doors: { hinged: { open: 'snd:open', shut: 'snd:shut' } } } };
+    class Place extends mapLevel { mapDefinition() { return { definition: place }; } mapFocuses() { return [[40, 100]]; } }
+    const e = new gameEngine({ asset_library: createEngineRegistry({ libraries: [{ library_id: 'snd', resources: { open: tone(440), shut: tone(220) } }] }), schedule_frame: null });
+    e.registerLevel('flat', Place); await e.loadLevel('flat'); e.start();
+    const steps = n => { for (let i = 0; i < n; i++) e.updateState(); }, heard = () => e.audio.backend.played(0).map(p => p.sound.steps[0].from);
+    const leaf = e.levels?.active?.map?.entity('door_0') ?? e.basement.physics.elements.getEntities().find(b => b.data?.authored_id === 'door_0');
+    steps(30); assert.deepEqual(heard(), [], 'still and silent');
+    leaf.updateBody({ rotation: 1.4 }); steps(300);
+    assert.deepEqual(heard(), [440, 220], 'pushed open, then home once: its rebound says nothing');
+    leaf.updateBody({ rotation: -1.2 }); steps(300);
+    assert.deepEqual(heard(), [440, 220, 440, 220], 'and again the other way');
+    leaf.updateBody({ rotation: .15 }); steps(300);
+    assert.deepEqual(heard().slice(4), [440], 'a nudge creaks but has no weight to shut with');
+    e.dispose();
+});
+
 test('the engine keeps its world clock and weather in every save, and a new game puts back how they began', () => {
     const e = runtime({ time: { start: { time: '08:00' } }, weather: { states: { clear: {}, rain: {} } } });
     assert.equal(e.saves, e.basement.saves);
