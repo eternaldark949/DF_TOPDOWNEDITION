@@ -739,15 +739,19 @@ and grander toward the penthouse, and the penthouse landing. Room 905 opens on `
   `least`, `prefill` (the share already in on entering, part way through a visit), `pace` `{gap, thin_gap, thin}`
   (seconds between arrivals), `gates` (spots or points they come in and leave by), `wardrobe` (a street wardrobe:
   `{wardrobe, extras}` of `cosmetics:catalog` ids), `pools` (claimable places, one guest each: lists of `{at, face, sit,
-  from}`, `from` the point a seat is stepped up to from; or `{grid: {x, y, w, h, step}, avoid, clear, face}`), `acts`
+  from}`, `from` the point a seat is stepped up to from; or `{grid: {x, y, w, h, step}, avoid, clear, face}`; or a line, `{line: [places], call: [min, max] s, by, sign}`, front first: guests join its tail, move up, and the front one is called on, waved in by the staff member named `by` with the emote `sign`), `around` (`{at, near, gone}`, for a crowd out in a big map: there only while the view's middle is that near; its guests' glowing clothes are live lights, `live_emission`, never baked), `acts`
   (`{pool | at, face, wait: [min, max] s, emote, sit, inside, else}`; `inside: false` is done only on the way in, `else`
-  is the act when its pool is full), `visits` (`[{share, steps}]`, a step an act, `{pick: [..] | {act: weight}, count}`
+  is the act when its pool is full), `visits` (`[{share, steps, from, to}]`, `from` and `to` where its guests come in and leave in place of the gates, a step an act, `{pick: [..] | {act: weight}, count}`
   or `{chance, step}`) and `staff` (`[{name, at, face, wardrobe, voice, rounds}]`, `voice` one of `speech.json`'s). Converted from classic: the club (8, 16,
   26 guests; busiest 22:00 to 03:00; bar stools, the rail, booths, high-tops, the dance floor's cells clear of the poles
   and the three dancers, the powder room's mirrors and settee, urinals, the gents' sinks; bouncer, barback, attendant),
   the café (6, 10, 14; busy 07:00 to 10:00; the queue, the pick-up end, chairs, armchairs by the hearth, booths, the
   window bench, books, the pastry case, the record player) and the lobby (8, 14, 20 at all hours; the desk queue,
   lounges, the floor; arriving and leaving by the doors, the portals and the lifts; bellhops, concierges, a valet).
+  The city's (`sdc:crowd`) is the line outside Moon City, after classic's: a bouncer at the head of the west rope, across the
+  carpet from it, waves the front one in every 8 to 14 s (classic 5 to 11). Made up: the line's six places along the rope's L, the
+  sizes (7, 10, 12 counting those still walking up), the hours, the way in round the west end of the valet lane (guests steer
+  round people but plan no way round a parked car), and what they wear (`wardrobe:night_out`).
   Made up: the club's sizes (classic's 14, 24, 34 cut for the phone: each guest is a whole humanoid, classic's were
   cheap impostors; the preview starts at Low), classic's poses as the emotes there are
   (dancing a dance of `dances:moves`, leaning at the rail, laughing and nodding in a booth, polishing), the staff's suits.
