@@ -1,16 +1,17 @@
 // FURNISHING: her furniture, as records she keeps, and moving it about her home by hand, after classic's furniture system
 // (engine/furniture.js): stand by a piece, grab it, and it comes with her, a real body in the world that walls, doorways
-// and the rest of the furniture stop. New here: the fire stick turns what she holds, to the nearest of eight ways.
+// and the rest of the furniture stop. New here: the fire stick turns her with it in her hands, and it settles to eighths.
 //
 //   records     each `furniture` resource (home.json) is a piece as the inventory lists it: `{object (the template it is), also (the same piece in other sizes),
-//               name, icon, description, front (degrees: which way it faces at rotation 0; 90, down the map, when left
-//               out), fitted (built into its home: listed, never grabbed)}`. A map with a `home` name holds hers.
+//               name, icon, description, fitted (built into its home: listed, never grabbed)}`. A map with a `home` name holds hers.
 //   holding     she steps up to it first (its `gap` from her, for `step_seconds` at most), hands on it. The piece turns rigid at the kit's `mass`, keeps its angle, and is pinned to where she stands beside it.
 //               She walks at `pace` of her own; letting go sets it down as scenery again, where it is.
-//   turning     `turn(direction)` points its front that way, snapped: `square` degrees either side of up, down, left and
-//               right go to those (the 90s), what is left between goes to the diagonals (the 45s). It pivots before her,
-//               her gap to it kept, in `turn_seconds`; where that would not fit it is tried up to
-//               `search` px round it, and with no room at all it stays as it was.
+//   turning     she is the hinge: `turn(direction)`, asked each step while the stick is out, is the way she turns to face,
+//               and the piece swings round her as one with her, a heavier sweep for a bigger piece (`turn_speed` rad/s at
+//               most, its far corner no faster than `sweep` px/s; `ease` and `heft` are how it gathers and slows). Near one
+//               of eight ways the stick is drawn to it (`pull` degrees either side of the 90s, `pull_diagonal` of the 45s);
+//               let go, it eases on to the nearest (the 90s reach `square` degrees). What it swings against pushes back:
+//               she gives way, or it stops there, and settles the nearest way it can.
 //   lights      a placement's `data.own_lights` names the map's lights that are its own (a floor lamp's): they go with it.
 //   the layout  where she left each piece is hers, kept in the save section `home.layout`. `putBack()` stands the held one
 //               where the home was built with it, `putBackAll()` every one; a tap and a hold (`reset_hold` s) of one button.
@@ -25,15 +26,15 @@ export function readFurniture(record, where = 'furniture') {
     if (!ID.test(record.object ?? '')) throw new TypeError(`${where}.object names a record (library:id)`);
     if (record.also !== undefined && !(Array.isArray(record.also) && record.also.every(o => ID.test(o)))) throw new TypeError(`${where}.also is a list of records`);
     for (const k of ['name', 'icon', 'description']) if (typeof record[k] !== 'string' || !record[k]) throw new TypeError(`${where}.${k} is text`);
-    if (record.front !== undefined && !Number.isFinite(record.front)) throw new TypeError(`${where}.front is degrees`);
     if (record.fitted !== undefined && typeof record.fitted !== 'boolean') throw new TypeError(`${where}.fitted is true or false`);
     return record;
 }
 /** Checks the `furnishing` kit (how she grabs, walks and turns a piece) and returns it. */
 export function readFurnishing(record, where = 'furnishing') {
     if (!record || record.kind !== 'furnishing') throw new TypeError(`${where} is not a furnishing record`);
-    for (const k of ['reach', 'mass', 'pace', 'gap', 'step_seconds', 'turn_seconds', 'square', 'search', 'reset_hold']) if (!(Number.isFinite(record[k]) && record[k] > 0)) throw new TypeError(`${where}.${k} is a number above 0`);
+    for (const k of ['reach', 'mass', 'pace', 'gap', 'step_seconds', 'turn_speed', 'sweep', 'ease', 'heft', 'pull', 'pull_diagonal', 'square', 'reset_hold']) if (!(Number.isFinite(record[k]) && record[k] > 0)) throw new TypeError(`${where}.${k} is a number above 0`);
     if (!(record.square < 45)) throw new TypeError(`${where}.square is under 45 degrees, so the diagonals keep some room`);
+    if (!(record.pull < 22.5 && record.pull_diagonal < 22.5)) throw new TypeError(`${where}.pull and pull_diagonal are under 22.5 degrees`);
     return record;
 }
 /** The way a stick points, snapped to one of eight (radians): `square` degrees either side of a square way are its own. */
@@ -43,11 +44,17 @@ export function snapWay([x, y], square) {
     return wrap((Math.floor(a / (TAU / 4)) + .5) * (TAU / 4));
 }
 
+/** The way a stick at `angle` turns her (radians): held on each of eight ways for its pull, and smoothly from one to the next between them. */
+export function drawnWay(angle, { pull, pull_diagonal }) {
+    const n = Math.round(angle / STEP), way = n * STEP, off = angle - way, p = (n % 2 ? pull_diagonal : pull) * Math.PI / 180, half = STEP / 2;
+    return wrap(way + Math.sign(off) * Math.max(0, Math.abs(off) - p) * half / (half - p));
+}
+
 /**
  * Her furniture on `engine`. `entity` is her; `free()` whether her hands are free to grab or go on holding; `bought()`
  * what she has bought and not placed (`{object: count}`), `named(object)` its name. `notify(words)` says what happened.
  * Registers the system `furnishing` and the save section `home.layout`. Returns
- * `{holding, entity, near, pace, step, facing, press(), release(), turn(direction), turnBy(steps), putBack(), putBackAll(), resetting(down, seconds), records(), on(event, fn)}`.
+ * `{holding, entity, near, pace, step, facing, turning, press(), release(), turn(direction), turnBy(steps), putBack(), putBackAll(), resetting(down, seconds), records(), on(event, fn)}`.
  */
 export function furnishing({ engine, entity, free = () => true, bought = () => ({}), named = () => null, notify = () => {}, kit = 'home:hands' }) {
     const assets = engine.directory.assets, { physics } = engine.basement, K = readFurnishing(assets.getResource(kit), kit);
@@ -80,7 +87,7 @@ export function furnishing({ engine, entity, free = () => true, bought = () => (
         layout = { ...layout, [h.map]: { ...layout[h.map], [p.id]: at } };
     }
     engine.saves?.section('home.layout', {
-        capture: () => { if (held && !held.turning && home()) keep(held.p, held.e); return structuredClone(layout); },
+        capture: () => { if (held && held.goal === null && home()) keep(held.p, held.e); return structuredClone(layout); },
         check: state => {
             if (!state || typeof state !== 'object' || Array.isArray(state)) throw new TypeError('home.layout is {map: {piece: {position, rotation}}}');
             for (const [m, set] of Object.entries(state)) for (const [id, at] of Object.entries(set ?? {}))
@@ -103,7 +110,8 @@ export function furnishing({ engine, entity, free = () => true, bought = () => (
     }
     function pin() {
         const { e } = held, away = spin([entity.position[0] - e.position[0], entity.position[1] - e.position[1]], -e.rotation);
-        held.joint = physics.createConstraint({ constraint_type: 'attachment', body_a: e, body_b: entity, local_anchor_a: away });
+        held.hands = away;
+        held.joint = physics.createConstraint({ constraint_type: 'hinge', body_a: e, body_b: entity, local_anchor_a: away, min_rotation: -1e6, max_rotation: 1e6 });
     }
     function unpin() { if (held?.joint) { physics.removeConstraint(held.joint); held.joint = null; } }
     function grab(e) {
@@ -111,57 +119,112 @@ export function furnishing({ engine, entity, free = () => true, bought = () => (
         const p = standing(e.get('authored_id')), piece = pieceOf(e); if (!p || !piece || piece.fitted) return false;
         const was = { mass: e.mass, friction: e.friction, linear_damping: e.linear_damping, angular_damping: e.angular_damping };
         e.updateBody({ physics_type: 'rigid', mass: K.mass, friction: 0, linear_damping: 0, angular_damping: 0, axis_lock: { x: false, y: false, rotation: true } });
-        held = { e, p, piece, was, gap: K.gap, left: K.step_seconds, joint: null, turning: null, way: wrap(e.rotation + front(piece)) };
+        // She takes it by the side nearest her, square on: `at` is where she stands to it, in its own frame, clear of its corners.
+        const { side } = gripOf(e), out = side * TAU / 4, [w, h] = halves(e), half = side % 2 ? h : w, along = side % 2 ? w : h;
+        const local = spin([entity.position[0] - e.position[0], entity.position[1] - e.position[1]], -e.rotation - out), room = Math.max(0, along - 12);
+        held = { e, p, piece, was, left: K.step_seconds, joint: null, at: spin([half + K.gap, Math.max(-room, Math.min(room, local[1]))], out), face: out + Math.PI,
+            far: Math.hypot(half * 2 + K.gap, along * 2), now: e.rotation + out + Math.PI, square: e.rotation + out + Math.PI,
+            steer: null, goal: null, last: null, round: 0, speed: 0, stuck: 0, tries: 0, letting: false };
         emit('grabbed', { piece }); return true;
     }
-    const front = piece => (piece.front ?? 90) * Math.PI / 180;
+    const halves = e => [Math.abs(gripOf(e, 0).local_position[0]), Math.abs(gripOf(e, 1).local_position[1])];
+    const facingOf = ({ e, face }) => e.rotation + face;
+    /** Where the held piece stands about her when she faces `way`. */
+    function about(way) {
+        const rotation = way - held.face, [x, y] = spin(held.hands, rotation);
+        return { position: [entity.position[0] - x, entity.position[1] - y], rotation };
+    }
+    const fits = ({ position, rotation }) => physics.isPlacementClear(held.e, position, { rotation, include_ghosts: false });
     function drop() {
         if (!held) return false;
-        const { e, p, piece, was, turning } = held; unpin();
+        const { e, p, piece, was } = held; unpin();
         if (!e.destroyed) {
-            if (turning) physics.updateBody(e, { position: turning.position, rotation: turning.rotation });
+            // (taken from her hands mid-swing, it is still left square, if there is room)
+            if (held.goal !== null) { const pose = about(snapAngle(facingOf(held))); if (fits(pose)) physics.updateBody(e, pose); }
             const plain = Object.fromEntries(Object.entries(was).filter(([, v]) => v !== undefined));
             e.updateBody({ ...plain, physics_type: 'static', linear_velocity: [0, 0], angular_velocity: 0, axis_lock: { x: false, y: false, rotation: false } });
             if (home()) { keep(p, e); light(p, e.position); }
         }
         held = null; emit('released', { piece }); return true;
     }
-    /** Whether `e` may stand at `position` turned `rotation`: clear of everything, her too, and on her side of any wall. */
-    function fits(e, position, rotation) {
-        if (!physics.isPlacementClear(e, position, { rotation, include_ghosts: false })) return false;
-        const hit = physics.raycast({ from: entity.position, to: position, ignore_body: [entity, e], include_ghosts: false });
-        return !hit || hit.entity?.kind === 'character';
+    /** Lets go: at once when it stands square, else as soon as it has settled. */
+    function letGo() {
+        if (held.goal === null || held.letting) return drop();
+        held.letting = true; return true;
     }
-    /** Where `e` stands turned to `rotation`: on the line from her through it, its near edge `gap` from her. */
-    function pivot(e, rotation, gap) {
-        const [x, y] = entity.position, dx = e.position[0] - x, dy = e.position[1] - y, size = Math.hypot(dx, dy) || 1, way = [dx / size, dy / size];
-        const w = Math.abs(gripOf(e, 0).local_position[0] - gripOf(e, 2).local_position[0]) / 2, h = Math.abs(gripOf(e, 1).local_position[1] - gripOf(e, 3).local_position[1]) / 2;
-        const u = spin(way, -rotation).map(Math.abs), clear = d => Math.hypot(Math.max(0, u[0] * d - w), Math.max(0, u[1] * d - h));
-        let near = 0, far = Math.hypot(w, h) + gap;
-        for (let i = 0; i < 20; i++) { const d = (near + far) / 2; if (clear(d) < gap) near = d; else far = d; }
-        return [x + way[0] * far, y + way[1] * far];
+    const snapAngle = a => snapWay([Math.cos(a), Math.sin(a)], K.square);
+    /** Turns her, the piece in her hands, toward `direction` (`[x, y]`) this step. */
+    function turn(direction) {
+        if (!held?.joint || held.letting || Math.hypot(...direction) < .3) return false;
+        held.steer = drawnWay(Math.atan2(direction[1], direction[0]), K); return true;
     }
-    function turnTo(way) {
-        if (!held || !held.joint || held.turning) return false;
-        const { e, piece } = held, rotation = wrap(way - front(piece));
-        if (Math.abs(wrap(rotation - e.rotation)) < 1e-3) return false;
-        // It pivots in place before her: the same way from her as it was, just far enough out that the gap she holds it at stays.
-        const wish = pivot(e, rotation, held.gap);
-        let position = fits(e, wish, rotation) ? wish : null;
-        for (let r = 8; !position && r <= K.search; r += 8) for (let i = 0; i < 12 && !position; i++) {
-            const at = [wish[0] + Math.cos(i * TAU / 12) * r, wish[1] + Math.sin(i * TAU / 12) * r]; if (fits(e, at, rotation)) position = at;
+    /** Turns her on `steps` eighths (keys). */
+    function turnBy(steps) {
+        if (!held?.joint || held.letting) return false;
+        const from = held.goal ?? held.now;
+        Object.assign(held, { goal: (Math.round(from / STEP) + steps) * STEP, steered: false, stuck: 0, tries: 0 }); return true;
+    }
+    // Room for the piece and for her, each asked without the other: they move as one.
+    const apart = (body, position, rotation) => physics.isPlacementClear(body, position, { rotation, include_ghosts: false, ignore_body: [held.e, entity] });
+    const GIVE = [1, 2, 3, 4], DRAW = [6, 10, 16, 24, 34, 46, 60];
+    /** The least step back that lets the piece come round to `pose`: `[0, 0]` when nothing is in its way, null when nowhere near is clear. */
+    function wayFor({ position, rotation }, reach = GIVE) {
+        if (apart(held.e, position, rotation)) return [0, 0];
+        for (const r of reach) for (let i = 0; i < 16; i++) {
+            const dx = Math.cos(i * TAU / 16) * r, dy = Math.sin(i * TAU / 16) * r;
+            if (apart(held.e, [position[0] + dx, position[1] + dy], rotation) && apart(entity, [entity.position[0] + dx, entity.position[1] + dy], entity.rotation)) return [dx, dy];
         }
-        if (!position) { if (held.refused !== way) { held.refused = way; notify('NO ROOM TO TURN IT'); emit('refused', { piece }); } return false; }
-        unpin(); held.refused = null; held.way = way;
-        e.updateBody({ physics_type: 'kinematic', linear_velocity: [0, 0] });
-        physics.motion.moveBodyTo(e, { position, rotation: e.rotation + wrap(rotation - e.rotation), duration: K.turn_seconds, easing: 'smooth' });
-        held.turning = { position, rotation, left: K.turn_seconds };
-        emit('turned', { piece, way }); return true;
+        return null;
     }
-    /** Points the held piece's front where the stick does (`[x, y]`), snapped. */
-    const turn = direction => held && Math.hypot(...direction) > .5 ? turnTo(snapWay(direction, K.square)) : false;
-    /** Turns it `steps` eighths round (keys). */
-    const turnBy = steps => held ? turnTo(wrap(Math.round(held.way / STEP) * STEP + steps * STEP)) : false;
+    /** One step of the swing: gathered and eased round her; what is in its way moves her back, and with no way on it stops there. */
+    function swing(seconds) {
+        const { e } = held; held.now += wrap(facingOf(held) - held.now);   // (counted on past a whole turn, so she can go back the way she came)
+        if (held.steer !== null) {
+            if (held.last === null || Math.abs(wrap(held.steer - held.last)) > STEP / 2) { held.last = held.steer; held.round = 0; held.stuck = 0; }
+            held.goal = held.now + wrap(held.steer - held.now); held.steer = null; held.steered = true; held.tries = 0;
+            // (blocked one way, she takes the other way round)
+            if (held.round && Math.abs(held.goal - held.now) > .1) { if (Math.sign(held.goal - held.now) !== held.round) held.goal += held.round * TAU; } else held.round = 0;
+        } else if (held.steered) { held.steered = false; held.last = null; held.round = 0; held.stuck = 0; held.goal = held.now + wrap(snapAngle(held.now + held.speed * .08) - held.now); }
+        if (held.goal === null) return;
+        const left = held.goal - held.now, top = Math.min(K.turn_speed, K.sweep / held.far);
+        if (!held.steered && Math.abs(left) < .004 && Math.abs(held.speed) < .06) { settle(about(held.goal)); return; }
+        const want = Math.max(-top, Math.min(top, left * K.ease));
+        held.speed += (want - held.speed) * (1 - Math.exp(-K.heft * seconds));
+        // (drawing it out of a tight place first, a few px a step, before it can come round)
+        if (held.draw) {
+            const { way, far } = held.draw, step = Math.min(far, 150 * seconds); held.draw = far - step > .01 ? { way, far: far - step } : null; held.speed = 0;
+            const v = way.map(d => d * step / seconds);
+            physics.updateBody(entity, { position: [entity.position[0] + v[0] * seconds, entity.position[1] + v[1] * seconds] }); e.updateBody({ linear_velocity: v, angular_velocity: 0, axis_lock: { x: false, y: false, rotation: true } });
+            return;
+        }
+        const next = about(held.now + held.speed * seconds), give = Math.abs(held.speed) < 1e-4 ? [0, 0] : wayFor(next);
+        if (!give) {
+            const back = held.stuck === 0 && !held.drew ? wayFor(next, DRAW) : null;
+            if (back) { const far = Math.hypot(...back); held.draw = { way: back.map(v => v / far), far }; held.drew = true; return; }
+            held.speed = 0; held.stuck += seconds;
+            e.updateBody({ angular_velocity: 0, axis_lock: { x: false, y: false, rotation: true } });
+            if (held.stuck < .15) return;
+            held.stuck = 0;
+            if (held.steered) { if (!held.round) held.round = -Math.sign(left); }
+            // (it cannot settle there: the next way back, then the way it last stood, by the way it came)
+            else if (held.tries++ === 0) held.goal = (left > 0 ? Math.floor(held.now / STEP + 1e-6) : Math.ceil(held.now / STEP - 1e-6)) * STEP;
+            else if (held.tries === 2) held.goal = held.square;
+            else settle(null);
+            return;
+        }
+        held.drew = false; if (Math.abs(left) > .004) held.stuck = Math.max(0, held.stuck - seconds / 2);
+        if (give[0] || give[1]) physics.updateBody(entity, { position: [entity.position[0] + give[0], entity.position[1] + give[1]] });
+        // (aimed at where the arc has it a step from now, so she stands still under it)
+        const { position } = about(held.now + held.speed * seconds), [vx, vy] = entity.linear_velocity;
+        e.updateBody({ axis_lock: { x: false, y: false, rotation: false }, angular_velocity: held.speed, linear_velocity: [vx + (position[0] - e.position[0]) / seconds, vy + (position[1] - e.position[1]) / seconds] });
+    }
+    function settle(pose) {
+        const { e, piece } = held;
+        e.updateBody({ ...(pose && fits(pose) ? pose : pose ? { rotation: pose.rotation } : {}), linear_velocity: [0, 0], angular_velocity: 0, axis_lock: { x: false, y: false, rotation: true } });
+        if (pose) held.square = held.goal;
+        held.goal = null; held.speed = 0; emit('settled', { piece });
+        if (held.letting) drop();
+    }
 
     /** She steps out of the way of what was just stood where she is: the nearest clear spot with nothing between. */
     function stepAside() {
@@ -209,23 +272,24 @@ export function furnishing({ engine, entity, free = () => true, bought = () => (
         pressed = 0; spent = false;
     }
 
+    /** From her to where she stands to take hold of it. */
+    function toHands() {
+        const [x, y] = spin(held.at, held.e.rotation); return [held.e.position[0] + x - entity.position[0], held.e.position[1] + y - entity.position[1]];
+    }
+
     engine.registerSystem('furnishing', {
-        beforePhysics() {
+        beforePhysics(context, seconds) {
             if (!held) { near = free() ? seek() : null; return; }
-            if (held.e.destroyed || !free()) drop();
+            if (held.e.destroyed || !free()) { drop(); return; }
+            if (held.joint) swing(seconds);
         },
         afterPhysics(context, seconds) {
             if (!held) return;
             light(held.p, held.e.position);
             if (held.left > 0) {
-                const { distance } = gripOf(held.e); held.left -= seconds;
-                if (distance <= K.gap + 1 || held.left <= 0) { held.left = 0; held.gap = Math.max(K.gap, distance); pin(); }
-                return;
-            }
-            if (held.turning && (held.turning.left -= seconds) <= 1e-6) {
-                const { e, turning } = held;
-                physics.motion.stopBodyMotion(e); e.updateBody({ physics_type: 'rigid', position: turning.position, rotation: turning.rotation, linear_velocity: [0, 0], angular_velocity: 0 });
-                held.turning = null; pin();
+                held.left -= seconds;
+                if (Math.hypot(...toHands()) <= 1.5) held.left = 0;
+                if (held.left <= 0) { held.left = 0; pin(); }
             }
         },
         levelEntered() { near = null; lay(); },
@@ -237,25 +301,25 @@ export function furnishing({ engine, entity, free = () => true, bought = () => (
         holding: !!held, can: !!held || !!near, label: held ? 'LET GO' : near ? `GRAB ${label(near).toUpperCase()}` : '',
         prompt: held ? `G  ·  Let go of the ${held.piece.name}   ·   Backspace  ·  Put it back (hold: all)` : near ? `G  ·  Grab the ${label(near)}` : '',
         // (degrees clockwise from up: the turn stick's arrow)
-        way: held ? Math.round(held.way * 180 / Math.PI + 90) : 0
+        way: held ? Math.round(facingOf(held) * 180 / Math.PI + 90) : 0
     }));
     return {
         get holding() { return held?.piece ?? null; },
         get entity() { return held?.e ?? null; },
         get near() { return near ? pieceOf(near) : null; },
         /** The share of her pace she keeps with a piece in hand. */
-        get pace() { return held ? held.turning ? 0 : K.pace : 1; },
+        get pace() { return held ? K.pace : 1; },
         /** The way she steps as she closes on the piece she took hold of, or null: hers to walk again. */
         get step() {
             if (!held || !(held.left > 0)) return null;
-            const [x, y] = entity.position, g = gripOf(held.e), at = spin([x - held.e.position[0], y - held.e.position[1]], -held.e.rotation), w = Math.abs(gripOf(held.e, 0).local_position[0]), h = Math.abs(gripOf(held.e, 1).local_position[1]);
-            const to = spin([Math.max(-w, Math.min(w, at[0])) - at[0], Math.max(-h, Math.min(h, at[1])) - at[1]], held.e.rotation);
-            return g.distance > 1e-6 ? to.map(v => v / g.distance) : [0, 0];
+            const to = toHands(), far = Math.hypot(...to); return far > 1e-6 ? to.map(v => v / Math.max(6, far)) : [0, 0];
         },
-        /** The way she faces with a piece in hand (toward it), or null. */
-        get facing() { return held ? [held.e.position[0] - entity.position[0], held.e.position[1] - entity.position[1]] : null; },
+        /** The way she faces with a piece in hand (square to the side she holds), or null. */
+        get facing() { return held ? [Math.cos(facingOf(held)), Math.sin(facingOf(held))] : null; },
+        /** Whether it is swinging. */
+        get turning() { return !!held && held.goal !== null; },
         /** Grabs the piece by her, or lets go of the one she holds. */
-        press: () => held ? drop() : grab(near ?? seek()),
+        press: () => held ? letGo() : grab(near ?? seek()),
         release: drop, turn, turnBy, putBack, putBackAll, resetting,
         /** Her furniture for the inventory: what stands in her homes, then what she bought and has not placed. */
         records() {

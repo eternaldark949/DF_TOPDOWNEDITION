@@ -31,7 +31,7 @@ function watchAction(button) {
 }
 
 /** Mounts the HUD's sticks and buttons. `flit(angle)` flits her (true when she went). Returns `{ sprinting() }`. */
-export function mountPreviewSticks(ui, controls, weapons, { flit = () => false, turn = () => {} } = {}) {
+export function mountPreviewSticks(ui, controls, weapons, { flit = () => false } = {}) {
     const item = id => ui.root.querySelector('[data-ui="hud"] [data-ui-item="' + id + '"]');
     // classic's cat's paw round the fire stick, and the contextual action above it
     controls.touch.buttons([
@@ -85,10 +85,9 @@ export function mountPreviewSticks(ui, controls, weapons, { flit = () => false, 
             face('idle');
         }
     });
-    // With furniture in hand the turn stick stands in the fire stick's place (furnishing.mjs): where it points, the piece faces.
+    // With furniture in hand the turn stick stands in the fire stick's place (furnishing.mjs): where it points she turns, the piece swinging round with her.
     controls.touch.stick('turn', {
-        zone: item('touch_turn'), knob: item('touch_turn_knob'), anchor: 'centre', travel: 60,
-        onMove: sample => { if (sample.far > 24) turn([Math.cos(sample.angle), Math.sin(sample.angle)]); }
+        zone: item('touch_turn'), knob: item('touch_turn_knob'), anchor: 'centre', travel: 60
     });
     face('idle');
     return {

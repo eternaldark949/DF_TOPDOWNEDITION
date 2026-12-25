@@ -6,7 +6,7 @@ import { gameEngine } from '../../../engine/game-engine.mjs';
 import { mapLevel } from '../../../engine/lobby/runtime/map-level.mjs';
 import { createEngineRegistry, mapDefinition, doorKindsOf } from '../../../engine/directory/index.mjs';
 import { objectPacket } from '../../../engine/penthouse/index.mjs';
-import { furnishing, readFurniture, readFurnishing, snapWay } from '../furnishing.mjs';
+import { furnishing, readFurniture, readFurnishing, snapWay, drawnWay } from '../furnishing.mjs';
 
 const folder = name => readdirSync(new URL(`../../data/${name}/`, import.meta.url)).filter(f => f.endsWith('.json')).map(f => JSON.parse(readFileSync(new URL(`../../data/${name}/${f}`, import.meta.url), 'utf8')));
 const cart = JSON.parse(readFileSync(new URL('../../../engine/penthouse/examples/bar-cart.json', import.meta.url), 'utf8'));
@@ -51,6 +51,12 @@ test('a way snaps to one of eight, the square ones with the wider pull', () => {
     for (const [d, want] of [[0, 0], [27, 0], [30, 45], [45, 45], [61, 45], [63, 90], [-20, 0], [-45, 315], [178, 180], [-178, 180], [225, 225], [265, 270]]) assert.equal(at(d), want, `${d} degrees`);
 });
 
+test('a stick is held near each eighth and runs on smoothly between', () => {
+    const at = d => drawnWay(d * Math.PI / 180, kit) * 180 / Math.PI;
+    for (const [d, want] of [[0, 0], [10, 0], [-11, 0], [45, 45], [40, 45], [90, 90]]) assert.ok(Math.abs(at(d) - want) < 1e-6, `${d}`);
+    for (let d = -179; d < 178; d++) { const step = at(d + 1) - at(d); assert.ok(step > -1e-9 && step < 2.5, `${d}: ${step}`); }
+});
+
 test('she steps up to the sofa, drags it with her at a slower pace, a wall stops them both, and she lets it go', async () => {
     const { her, hands, run, piece, stand } = await flat([487, 655]);
     run(.05); assert.equal(hands.near.name, 'Sofa');
@@ -70,21 +76,45 @@ test('she steps up to the sofa, drags it with her at a slower pace, a wall stops
     assert.deepEqual(sofa.position, rest, 'let go, it is scenery again');
 });
 
-test('the stick turns it: its front goes where it points, before her; with no room it stays', async () => {
-    const { her, hands, said, run, piece } = await flat([487, 640]);
+test('she is the hinge: the piece swings round her as she turns, smoothly, and settles square', async () => {
+    const { engine, her, hands, run, piece } = await flat([487, 640]);
     run(.05); hands.press(); run(.7); run(.3, [0, 1]);
-    const sofa = piece('furn_sofa');
-    for (const [way, want] of [[[1, -.05], 270], [[.7, .7], 315], [[0, 1], 0], [[-1, 0], 90], [[0, -1], 180]]) {
-        assert.ok(hands.turn(way), `turns to ${way}`); run(.4);
-        assert.equal(degrees(sofa.rotation), want); assert.ok(Math.abs(sofa.position[0] - her.position[0]) < 12, 'still before her');
-        assert.ok(hands.holding);
+    const sofa = piece('furn_sofa'), reach = () => Math.hypot(sofa.position[0] - her.position[0], sofa.position[1] - her.position[1]), arm = reach(), stood = [...her.position];
+    const steer = (seconds, way) => { let most = 0; for (let i = 0; i < Math.round(seconds * 60); i++) { const was = sofa.rotation; hands.turn(way); engine.updateState(); most = Math.max(most, Math.abs(Math.atan2(Math.sin(sofa.rotation - was), Math.cos(sofa.rotation - was)))); } return most; };
+    const angle = Math.PI * .28, most = steer(1.2, [Math.sin(angle), -Math.cos(angle)]);   // (50 degrees round to the right: inside the 45's pull)
+    assert.ok(most < .1, `no jump in any step: ${most}`); assert.equal(degrees(sofa.rotation), 225);
+    assert.ok(Math.abs(reach() - arm) < 1.5, 'the same arm from her'); assert.ok(Math.hypot(her.position[0] - stood[0], her.position[1] - stood[1]) < 6, 'she turns on the spot');
+    const free = 65 * Math.PI / 180; steer(.8, [Math.sin(free), -Math.cos(free)]);
+    const open = degrees(sofa.rotation); assert.ok(open > 230 && open < 268, `free between the two: ${open}`); assert.ok(hands.turning);
+    run(.8); assert.equal(degrees(sofa.rotation), 270, 'let go, it eases on to the nearest'); assert.ok(!hands.turning);
+    assert.ok(sofa.position[0] > her.position[0] + 40 && Math.abs(sofa.position[1] - her.position[1]) < 6, 'out to her right, where she faces');
+    hands.turnBy(-1); run(.8); assert.equal(degrees(sofa.rotation), 225, 'and by eighths with the keys');
+    // let go mid-swing, it settles first
+    steer(.15, [0, -1]); hands.press(); assert.ok(hands.holding); run(.8); assert.equal(hands.holding, null); assert.equal(degrees(sofa.rotation) % 45, 0);
+});
+
+test('what it swings against holds it off or moves her back, and it is always left square and clear', async () => {
+    for (const [spot, id] of [[[1052, 340], 'furn_bed'], [[700, 660], 'furn_lamp_hall'], [[487, 640], 'furn_sofa']]) {
+        const { engine, her, hands, run, piece } = await flat(spot); run(.05); assert.ok(hands.press()); run(.7);
+        const body = piece(id);
+        for (const way of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
+            for (let i = 0; i < 90; i++) { hands.turn(way); engine.updateState(); }
+            run(1.6); assert.ok(!hands.turning, 'it settles');
+            assert.ok(her.position[0] > 0 && her.position[0] < 1400 && her.position[1] > 0 && her.position[1] < 900, 'indoors');
+        }
+        hands.release(); const off = degrees(body.rotation) % 45; assert.ok(off === 0, `${id} square: ${degrees(body.rotation)}`);
+        assert.ok(engine.basement.physics.isPlacementClear(body, body.position, { rotation: body.rotation, include_ghosts: false, ignore_body: [her, body] }), `${id} is not in anything: ${body.position}`);
     }
-    assert.equal(hands.turn([0, -1]), false, 'already that way');
-    hands.release();
-    // the bed, between its nightstands and the wall
-    const tight = await flat([1052, 340]); tight.run(.05); assert.equal(tight.hands.near.name, 'Bed'); tight.hands.press(); tight.run(.7);
-    assert.equal(tight.hands.turn([1, 1]), false); assert.match(tight.said.at(-1), /NO ROOM/); assert.equal(degrees(tight.piece('furn_bed').rotation), 0);
-    assert.equal(said.length, 0);
+});
+
+test('swung into the narrow way between the bar and the counter, it comes out again and is never left askew', async () => {
+    const { engine, her, hands, run, piece } = await flat([487, 640]); run(.05); hands.press(); run(.7); run(.5, [0, 1]);
+    const sofa = piece('furn_sofa'), steer = (seconds, d) => { for (let i = 0; i < seconds * 60; i++) { hands.turn([Math.cos(d * Math.PI / 180), Math.sin(d * Math.PI / 180)]); engine.updateState(); } };
+    for (const d of [0, 90, 180, 238]) steer(1, d);
+    run(1.5); assert.ok(!hands.turning); assert.equal(degrees(sofa.rotation) % 45, 0, `settled at ${degrees(sofa.rotation)}`);
+    steer(3, -90); run(1); assert.equal(degrees(sofa.rotation), 180, 'and back up, one way round or the other');
+    hands.press(); run(1); assert.equal(hands.holding, null);
+    assert.ok(engine.basement.physics.isPlacementClear(her, her.position, { include_ghosts: false }), 'nothing on her');
 });
 
 test('a lamp carries its light; the kitchen is fitted; busy hands let go', async () => {
@@ -102,7 +132,7 @@ test('a lamp carries its light; the kitchen is fitted; busy hands let go', async
 test('where she leaves things is kept in saves, and a new game puts them back', async () => {
     const { engine, hands, run, piece } = await flat([487, 640]);
     const sofa = piece('furn_sofa'), built = [...sofa.position];
-    run(.05); hands.press(); run(.7); run(.6, [0, 1]); hands.turn([0, 1]); run(.4); hands.release();
+    run(.05); hands.press(); run(.7); run(.6, [0, 1]); hands.turnBy(4); run(1.6); hands.release();
     const left = sofa.position.map(Math.round), stands = () => piece('furn_sofa').position.map(Math.round);
     assert.notDeepEqual(left, built.map(Math.round));
     engine.saves.save('slot_1');

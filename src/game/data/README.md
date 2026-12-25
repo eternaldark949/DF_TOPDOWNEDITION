@@ -1017,8 +1017,10 @@ The workbench's scanline is a layer's `drift`, its ember and its tablet's glow a
 `also` (the same piece in other sizes), `name`, `icon`, `description`, `front` (degrees, the way it faces at rotation 0; 90, down the
 map, when left out) and `fitted` (built in: listed, never moved). The inventory lists them under Items. `hands` (`kind: furnishing`) is
 how she moves them: `reach` 46, `gap` 15 from her to the piece, `step_seconds` 0.6 to step up to it, `mass` 4 while held, `pace` 0.45 of
-her walk, `turn_seconds` 0.18, `square` 28 degrees either side of up, down, left and right (the diagonals take the rest) `search` 64
-round for room to turn, and `reset_hold` 0.9 to put every piece back (a tap puts back the one she holds). A map with a `home` name is a home of hers. There every piece with a record that is not `fitted` needs an
+her walk, `turn_speed` 5.5 radians a second at most as she swings it round her, `sweep` 460 units a second at most for its far corner (so a
+bed comes round slower than a lamp), `ease` 9 and `heft` 36 a second (how it closes on the way she points, and how it gathers speed),
+`pull` 12 and `pull_diagonal` 7 degrees either side of the 90s and the 45s where the stick is held to them, `square` 28 degrees either
+side of up, down, left and right that settle there when let go (the diagonals take the rest), and `reset_hold` 0.9 to put every piece back (a tap puts back the one she holds). A map with a `home` name is a home of hers. There every piece with a record that is not `fitted` needs an
 `authored_id`, and a placement's `data.own_lights` names the map lights that go with it (a floor lamp's).
 A light without a `height` shines along the floor, so a low piece near it blocks it and goes dark on top: the lounge's floor lamp and the
 hall's shine from 75, over the furniture between them, wherever she puts it. Give a height to as few as do the job: a light aloft is

@@ -117,7 +117,7 @@ export async function bootPreview({ libraries, hud }) {
             drive_touch: { touch: 'move', dead_zone: DRIVE_DEAD_ZONE },
             touch_move: { touch: 'move', dead_zone: .15 },
             aim: { gamepad: 'right', touch: 'aim', dead_zone: .08 },
-            turn: { gamepad: 'right', dead_zone: .5 }
+            turn: { gamepad: 'right', touch: 'turn', dead_zone: .35 }
         } },
         camera: { zoom: 1 },
         // Past the distance where street people are drawn as sprites of their pose, their hair and hems rest (carried whole).
@@ -409,6 +409,7 @@ export async function bootPreview({ libraries, hud }) {
     home = globalThis.previewHome = furnishing({ engine, entity: person.entity, notify: words => loot.notify(words), bought: () => previewStore.owned(), named: object => offered.get(object),
         free: () => !busy && !story.holdsControls && !drive.driving && !drive.approaching && !fallen.active && !engine.paused && !amber.job });
     ui.provide('home_furniture', () => home.records());
+    home.on('settled', () => { try { navigator.vibrate?.(10); } catch { /* no haptics */ } });
     ui.on('furnish', () => { if (!engine.paused) home.press(); });
     // Neural Systems' counter (store.mjs again): Prisma sells the cosmetics, as classic's counter did; what she buys is
     // kept by the wardrobe (wardrobe.mjs), so NEU.ME lists it and the save keeps it.
@@ -862,7 +863,7 @@ export async function bootPreview({ libraries, hud }) {
             moves.sprint((x || y) && !fallen.active && !home.holding && !aiming && !weapons.attacking && (controls.active('run') || (onWheel && sticks?.sprinting())));
             const fast = moves.sprinting ? 1 : onWheel ? TOUCH_PACE : 1;
             motor.setMovement([x, y], { speed: player.value('speed', WALK) * fast * moves.pace() * home.pace * (weapons.attacking ? ATTACK_WALK : 1), face_movement: !aiming, turn_speed: person.turn_speed });
-            if (aiming) motor.lookInDirection(aim, { turn_speed: home.holding ? 14 : 60 });
+            if (aiming) motor.lookInDirection(aim, { turn_speed: home.step ? 14 : 60 });
             else if (motor.facing) motor.clearFacing();
             person.updateState();
             if (controls.justActivated('interact') && !busy && !home.holding) {
@@ -952,7 +953,7 @@ export async function bootPreview({ libraries, hud }) {
     const start = decodeURIComponent(location.hash.slice(1)) || new URLSearchParams(location.search).get('map') || registry.getResource('player:start').map;   // (#sdc or ?map=sdc opens on that map; else where a new game wakes)
     await go(maps.some(m => m.id === start) ? start : maps[0].id);
     ui.open('hud');
-    sticks = mountPreviewSticks(ui, controls, weapons, { turn: way => home.turn(way), flit: angle => !drive.driving && !home.holding && !fallen.active && !boards.active && moves.flit(angle) });
+    sticks = mountPreviewSticks(ui, controls, weapons, { flit: angle => !drive.driving && !home.holding && !fallen.active && !boards.active && moves.flit(angle) });
     globalThis.previewWheel = mountEmoteWheel(ui, controls, { wheel: registry.getResource('speech:wheel'), emotes: talk.settings.emotes, dances, person,
         pick: (of, id) => of === 'emotes' ? makeFace(id) : fallen.active || makeDance(id), faces: () => ui.getValue('options.bubbles') !== 'off' });
     if (!new URLSearchParams(location.search).has('nomenu')) ui.open('main');   // (?nomenu goes straight to walking)
