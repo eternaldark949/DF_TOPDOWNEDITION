@@ -330,7 +330,7 @@ export class mapLevel extends gameLevel {
         const audio = context.basement.audio; if (!audio) return;
         this.sound = definition.audio ? readMapAudio(definition.audio, `${this.level_id}.audio`) : null;
         const assets = context.basement.physics.elements?.asset_library;
-        this.footsteps = this.sound?.footsteps ? readFootsteps(assets.getResource(this.sound.footsteps), this.sound.footsteps) : null;
+        this.stepped = new WeakMap(); this.footsteps = this.sound?.footsteps ? readFootsteps(assets.getResource(this.sound.footsteps), this.sound.footsteps) : null;
         // (by the ids the map builder gives its doors)
         this.door_voices = new Map((definition.doors ?? []).flatMap((d, i) => { const sounds = this.sound?.doors[d.type ?? 'plain']; return sounds ? [[`door_${i}`, { sounds, rooms: d.rooms ?? [], voice: null }]] : []; }));
         this.listener_room = undefined; this.exposure = null;
@@ -379,8 +379,10 @@ export class mapLevel extends gameLevel {
     /** What the floor is made of at a point, for what sounds on it (the map's audio floors): 'wood', 'carpet', ... or null. */
     floorAt(at) { return floorAt(this.sound, at, this.map.rooms.roomAt(at)?.id ?? null) ?? null; }
     /** A walker's step: the floor's sound, and the shoes' own through it as far as the floor lets them be heard. */
-    footstep(context, { entity, name }) {
+    footstep(context, { entity, name, simulation_tick: tick }) {
         if ((name !== 'footstep_l' && name !== 'footstep_r') || !entity || entity.destroyed) return;
+        // (a walk and the pace laid over it each mark the same foot coming down: one step, one sound)
+        const last = this.stepped.get(entity); if (tick !== undefined && last?.name === name && tick - last.tick < 4) return; this.stepped.set(entity, { name, tick });
         const at = entity.position, floor = this.floorAt(at);
         const table = this.footsteps, spec = floor && table.floors[floor]; if (!spec) return;
         const audio = context.basement.audio, shoe = entity.get('shoes') ?? table.shoe, volume = table.volume * this.footstepVolume(context, entity);

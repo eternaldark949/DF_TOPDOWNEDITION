@@ -3,6 +3,7 @@
  "resources": {
   "shoot": {
    "kind": "sound",
+   "volume": 1.31,
    "voices": 4,
    "reach": 900,
    "steps": [
@@ -20,6 +21,7 @@
   },
   "explode": {
    "kind": "sound",
+   "volume": 2.51,
    "voices": 3,
    "reach": 1400,
    "steps": [
@@ -37,6 +39,7 @@
   },
   "thunder": {
    "kind": "sound",
+   "volume": 2.66,
    "voices": 2,
    "reach": 1000000.0,
    "vary": 0.3,
@@ -66,6 +69,7 @@
   },
   "knock": {
    "kind": "sound",
+   "volume": 1.79,
    "steps": [
     {
      "shape": "tone",
@@ -81,6 +85,7 @@
   },
   "ui": {
    "kind": "sound",
+   "volume": 1.0,
    "voices": 3,
    "dry": true,
    "steps": [
@@ -97,6 +102,7 @@
   },
   "crit": {
    "kind": "sound",
+   "volume": 0.58,
    "voices": 3,
    "steps": [
     {
@@ -113,6 +119,7 @@
   },
   "flit": {
    "kind": "sound",
+   "volume": 2.32,
    "steps": [
     {
      "shape": "tone",
@@ -128,6 +135,7 @@
   },
   "crunch": {
    "kind": "sound",
+   "volume": 1.37,
    "voices": 3,
    "vary": 0.2,
    "steps": [
@@ -157,6 +165,7 @@
   },
   "slash": {
    "kind": "sound",
+   "volume": 1.61,
    "vary": 0.1,
    "steps": [
     {
@@ -179,6 +188,7 @@
   },
   "cut": {
    "kind": "sound",
+   "volume": 0.79,
    "vary": 0.1,
    "steps": [
     {
@@ -206,6 +216,7 @@
   },
   "clink": {
    "kind": "sound",
+   "volume": 0.59,
    "steps": [
     {
      "shape": "noise",
@@ -242,6 +253,7 @@
   },
   "door_creak": {
    "kind": "sound",
+   "volume": 2.66,
    "reach": 500,
    "vary": 0.15,
    "steps": [
@@ -264,6 +276,7 @@
   },
   "door_latch": {
    "kind": "sound",
+   "volume": 1.83,
    "reach": 500,
    "steps": [
     {
@@ -292,6 +305,7 @@
   },
   "door_thud": {
    "kind": "sound",
+   "volume": 2.51,
    "reach": 500,
    "steps": [
     {
@@ -319,6 +333,7 @@
   },
   "door_tink": {
    "kind": "sound",
+   "volume": 0.58,
    "reach": 500,
    "vary": 0.1,
    "steps": [
@@ -346,6 +361,7 @@
   },
   "door_whoosh": {
    "kind": "sound",
+   "volume": 2.54,
    "reach": 500,
    "steps": [
     {
@@ -366,32 +382,33 @@
     }
    ]
   },
-    "swing_wood_open": {"kind": "sound", "reach": 500, "vary": 0.1, "voices": 3, "steps": [{"shape": "noise", "color": "pink", "filter": ["bandpass", 3000, 3], "amp": 0.506, "attack": 0.002, "decay": 0.03}, {"shape": "tone", "wave": "sine", "from": 150, "to": 80, "glide": 0.06, "amp": 0.161, "attack": 0.003, "decay": 0.07}, {"shape": "tone", "wave": "sawtooth", "from": 196, "to": 246, "glide": 0.2, "amp": 0.127, "attack": 0.05, "decay": 0.24, "at": 0.07, "filter": ["bandpass", 900, 4]}, {"shape": "tone", "wave": "sawtooth", "from": 238, "to": 205, "glide": 0.16, "amp": 0.103, "attack": 0.04, "decay": 0.2, "at": 0.29, "filter": ["bandpass", 980, 4]}, {"shape": "tone", "wave": "sawtooth", "from": 212, "to": 262, "glide": 0.2, "amp": 0.069, "attack": 0.05, "decay": 0.26, "at": 0.46, "filter": ["bandpass", 1050, 5]}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 420, 0.8], "amp": 0.253, "attack": 0.14, "decay": 0.5, "at": 0.06, "sweep": [1100, 0.35]}]},
-    "swing_wood_shut": {"kind": "sound", "reach": 500, "vary": 0.1, "voices": 3, "steps": [{"shape": "noise", "color": "pink", "filter": ["lowpass", 560], "amp": 0.4, "attack": 0.002, "decay": 0.08}, {"shape": "tone", "wave": "sine", "from": 128, "to": 62, "glide": 0.1, "amp": 0.2, "attack": 0.003, "decay": 0.13}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 3100, 3], "amp": 0.24, "attack": 0.002, "decay": 0.026, "at": 0.045}, {"shape": "tone", "wave": "triangle", "from": 210, "to": 150, "glide": 0.05, "amp": 0.05, "attack": 0.002, "decay": 0.06, "at": 0.045}]},
-    "swing_heavy_open": {"kind": "sound", "reach": 500, "vary": 0.1, "voices": 3, "steps": [{"shape": "noise", "color": "white", "filter": ["bandpass", 1500, 5], "amp": 0.24, "attack": 0.002, "decay": 0.05}, {"shape": "tone", "wave": "sine", "from": 96, "to": 52, "glide": 0.1, "amp": 0.27, "attack": 0.003, "decay": 0.13}, {"shape": "tone", "wave": "sawtooth", "from": 92, "to": 118, "glide": 0.34, "amp": 0.135, "attack": 0.1, "decay": 0.45, "at": 0.1, "filter": ["bandpass", 560, 4]}, {"shape": "tone", "wave": "sawtooth", "from": 116, "to": 84, "glide": 0.36, "amp": 0.12, "attack": 0.1, "decay": 0.5, "at": 0.5, "filter": ["bandpass", 480, 4]}, {"shape": "tone", "wave": "triangle", "from": 233, "to": 220, "glide": 0.5, "amp": 0.03, "attack": 0.2, "decay": 0.6, "at": 0.3, "filter": ["bandpass", 700, 5]}, {"shape": "noise", "color": "brown", "filter": ["lowpass", 380, 0.9], "amp": 0.36, "attack": 0.2, "decay": 0.8, "at": 0.08}]},
-    "swing_heavy_shut": {"kind": "sound", "reach": 500, "vary": 0.1, "voices": 3, "steps": [{"shape": "noise", "color": "pink", "filter": ["lowpass", 380], "amp": 0.5, "attack": 0.002, "decay": 0.13}, {"shape": "tone", "wave": "sine", "from": 84, "to": 34, "glide": 0.2, "amp": 0.28, "attack": 0.003, "decay": 0.36}, {"shape": "noise", "color": "white", "filter": ["bandpass", 1700, 5], "amp": 0.2, "attack": 0.002, "decay": 0.06, "at": 0.07}, {"shape": "tone", "wave": "triangle", "from": 415, "to": 404, "glide": 0.3, "amp": 0.03, "attack": 0.002, "decay": 0.4, "at": 0.075}, {"shape": "noise", "color": "brown", "filter": ["lowpass", 240], "amp": 0.16, "attack": 0.04, "decay": 0.6, "at": 0.05}]},
-    "swing_metal_open": {"kind": "sound", "reach": 500, "vary": 0.1, "voices": 3, "steps": [{"shape": "noise", "color": "white", "filter": ["bandpass", 3600, 4], "amp": 0.416, "attack": 0.002, "decay": 0.035}, {"shape": "tone", "wave": "square", "from": 620, "to": 560, "glide": 0.03, "amp": 0.078, "attack": 0.001, "decay": 0.05, "filter": ["bandpass", 1400, 4]}, {"shape": "tone", "wave": "triangle", "from": 1380, "to": 1520, "glide": 0.22, "amp": 0.047, "attack": 0.06, "decay": 0.26, "at": 0.1, "filter": ["bandpass", 1500, 7]}, {"shape": "noise", "color": "white", "filter": ["bandpass", 900, 1], "amp": 0.312, "attack": 0.12, "decay": 0.45, "at": 0.05, "sweep": [2000, 0.35]}]},
-    "swing_metal_shut": {"kind": "sound", "reach": 500, "vary": 0.1, "voices": 3, "steps": [{"shape": "noise", "color": "pink", "filter": ["lowpass", 900], "amp": 0.36, "attack": 0.002, "decay": 0.06}, {"shape": "tone", "wave": "sine", "from": 170, "to": 88, "glide": 0.08, "amp": 0.17, "attack": 0.002, "decay": 0.12}, {"shape": "tone", "wave": "triangle", "from": 742, "to": 728, "glide": 0.3, "amp": 0.05, "attack": 0.002, "decay": 0.38, "at": 0.004}, {"shape": "tone", "wave": "sine", "from": 1190, "to": 1180, "glide": 0.3, "amp": 0.022, "attack": 0.002, "decay": 0.3, "at": 0.004}, {"shape": "noise", "color": "white", "filter": ["bandpass", 4000, 4], "amp": 0.15, "attack": 0.002, "decay": 0.03, "at": 0.05}]},
-  "slide_glass_open": {"kind": "sound", "reach": 500, "vary": 0.06, "voices": 3, "steps": [{"shape": "noise", "color": "pink", "filter": ["bandpass", 3200, 3], "amp": 0.16, "attack": 0.002, "decay": 0.025}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 1000, 0.8], "amp": 0.42, "attack": 0.15, "decay": 0.7, "at": 0.01, "sweep": [2300, 0.32]}, {"shape": "tone", "wave": "triangle", "from": 150, "to": 215, "glide": 0.3, "amp": 0.06, "attack": 0.05, "decay": 0.75, "at": 0.01, "filter": ["lowpass", 800]}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 600], "amp": 0.16, "attack": 0.002, "decay": 0.05, "at": 0.34}, {"shape": "tone", "wave": "sine", "from": 115, "to": 75, "glide": 0.07, "amp": 0.08, "attack": 0.003, "decay": 0.08, "at": 0.34}]},
-  "slide_glass_shut": {"kind": "sound", "reach": 500, "vary": 0.06, "voices": 3, "steps": [{"shape": "noise", "color": "pink", "filter": ["bandpass", 2300, 0.8], "amp": 0.4, "attack": 0.15, "decay": 0.6, "sweep": [900, 0.32]}, {"shape": "tone", "wave": "triangle", "from": 210, "to": 140, "glide": 0.32, "amp": 0.06, "attack": 0.05, "decay": 0.7, "filter": ["lowpass", 800]}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 560], "amp": 0.34, "attack": 0.002, "decay": 0.07, "at": 0.34}, {"shape": "tone", "wave": "sine", "from": 130, "to": 62, "glide": 0.1, "amp": 0.17, "attack": 0.003, "decay": 0.12, "at": 0.34}, {"shape": "tone", "wave": "sine", "from": 2350, "to": 2300, "glide": 0.16, "amp": 0.03, "attack": 0.003, "decay": 0.18, "at": 0.345}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 3000, 3], "amp": 0.2, "attack": 0.002, "decay": 0.025, "at": 0.41}]},
-  "slide_soft_open": {"kind": "sound", "reach": 500, "vary": 0.06, "voices": 3, "steps": [{"shape": "noise", "color": "pink", "filter": ["lowpass", 500, 0.7], "amp": 0.24, "attack": 0.16, "decay": 0.8, "sweep": [1700, 0.34]}, {"shape": "tone", "wave": "sine", "from": 196, "to": 247, "glide": 0.34, "amp": 0.035, "attack": 0.1, "decay": 0.7}, {"shape": "tone", "wave": "sine", "from": 90, "to": 68, "glide": 0.08, "amp": 0.06, "attack": 0.006, "decay": 0.1, "at": 0.35}]},
-  "slide_soft_shut": {"kind": "sound", "reach": 500, "vary": 0.06, "voices": 3, "steps": [{"shape": "noise", "color": "pink", "filter": ["lowpass", 1700, 0.7], "amp": 0.22, "attack": 0.15, "decay": 0.65, "sweep": [420, 0.36]}, {"shape": "tone", "wave": "sine", "from": 247, "to": 185, "glide": 0.34, "amp": 0.035, "attack": 0.08, "decay": 0.65}, {"shape": "noise", "color": "brown", "filter": ["lowpass", 300], "amp": 0.17, "attack": 0.006, "decay": 0.12, "at": 0.34}, {"shape": "tone", "wave": "sine", "from": 98, "to": 58, "glide": 0.12, "amp": 0.09, "attack": 0.006, "decay": 0.16, "at": 0.34}]},
-  "slide_heavy_open": {"kind": "sound", "reach": 500, "vary": 0.06, "voices": 3, "steps": [{"shape": "noise", "color": "white", "filter": ["highpass", 3800, 0.7], "amp": 0.075, "attack": 0.004, "decay": 0.2}, {"shape": "tone", "wave": "square", "from": 58, "to": 86, "glide": 0.3, "amp": 0.045, "attack": 0.05, "decay": 0.8, "at": 0.02, "filter": ["lowpass", 340]}, {"shape": "noise", "color": "brown", "filter": ["lowpass", 420, 0.9], "amp": 0.26, "attack": 0.12, "decay": 0.8, "at": 0.02}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 380], "amp": 0.3, "attack": 0.002, "decay": 0.08, "at": 0.35}, {"shape": "tone", "wave": "sine", "from": 84, "to": 46, "glide": 0.12, "amp": 0.2, "attack": 0.003, "decay": 0.16, "at": 0.35}]},
-  "slide_heavy_shut": {"kind": "sound", "reach": 500, "vary": 0.06, "voices": 3, "steps": [{"shape": "tone", "wave": "square", "from": 88, "to": 56, "glide": 0.32, "amp": 0.045, "attack": 0.05, "decay": 0.75, "filter": ["lowpass", 340]}, {"shape": "noise", "color": "brown", "filter": ["lowpass", 420, 0.9], "amp": 0.26, "attack": 0.12, "decay": 0.75}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 460], "amp": 0.38, "attack": 0.002, "decay": 0.1, "at": 0.35}, {"shape": "tone", "wave": "sine", "from": 92, "to": 36, "glide": 0.18, "amp": 0.24, "attack": 0.003, "decay": 0.28, "at": 0.35}, {"shape": "noise", "color": "white", "filter": ["bandpass", 1900, 4], "amp": 0.14, "attack": 0.002, "decay": 0.05, "at": 0.355}, {"shape": "noise", "color": "white", "filter": ["highpass", 3600, 0.7], "amp": 0.085, "attack": 0.01, "decay": 0.3, "at": 0.42}]},
-  "slide_spirit_open": {"kind": "sound", "reach": 500, "vary": 0.06, "voices": 3, "steps": [{"shape": "tone", "wave": "sine", "from": 392, "to": 587, "glide": 0.36, "amp": 0.05, "attack": 0.12, "decay": 0.7}, {"shape": "tone", "wave": "sine", "from": 395, "to": 592, "glide": 0.36, "amp": 0.04, "attack": 0.14, "decay": 0.8}, {"shape": "tone", "wave": "triangle", "from": 784, "to": 1174, "glide": 0.36, "amp": 0.016, "attack": 0.2, "decay": 0.6, "at": 0.04}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 600, 1.4], "amp": 0.34, "attack": 0.16, "decay": 0.7, "sweep": [2600, 0.36]}]},
-  "slide_spirit_shut": {"kind": "sound", "reach": 500, "vary": 0.06, "voices": 3, "steps": [{"shape": "tone", "wave": "sine", "from": 587, "to": 392, "glide": 0.34, "amp": 0.045, "attack": 0.08, "decay": 0.9}, {"shape": "tone", "wave": "sine", "from": 592, "to": 389, "glide": 0.34, "amp": 0.035, "attack": 0.08, "decay": 0.9}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 2400, 1.4], "amp": 0.34, "attack": 0.15, "decay": 0.6, "sweep": [500, 0.34]}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 330], "amp": 0.34, "attack": 0.003, "decay": 0.12, "at": 0.35}, {"shape": "tone", "wave": "sine", "from": 78, "to": 41, "glide": 0.16, "amp": 0.18, "attack": 0.004, "decay": 0.3, "at": 0.35}, {"shape": "tone", "wave": "sine", "from": 294, "to": 293, "glide": 0.5, "amp": 0.045, "attack": 0.004, "decay": 0.75, "at": 0.36}, {"shape": "tone", "wave": "sine", "from": 311, "to": 310, "glide": 0.5, "amp": 0.022, "attack": 0.004, "decay": 0.6, "at": 0.36}]},
-  "elevator_open": {"kind": "sound", "reach": 500, "vary": 0.02, "voices": 3, "steps": [{"shape": "tone", "wave": "sine", "from": 1318.5, "to": 1318.5, "glide": 0.1, "amp": 0.07, "attack": 0.003, "decay": 0.9, "at": 0}, {"shape": "tone", "wave": "sine", "from": 2637, "to": 2637, "glide": 0.1, "amp": 0.018, "attack": 0.003, "decay": 0.9, "at": 0}, {"shape": "tone", "wave": "sine", "from": 1046.5, "to": 1046.5, "glide": 0.1, "amp": 0.06, "attack": 0.003, "decay": 0.9, "at": 0.16}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 420, 0.7], "amp": 0.2, "attack": 0.2, "decay": 1.0, "at": 0.06, "sweep": [1500, 0.65]}, {"shape": "tone", "wave": "sine", "from": 82, "to": 62, "glide": 0.1, "amp": 0.08, "attack": 0.006, "decay": 0.14, "at": 0.7}]},
-  "elevator_shut": {"kind": "sound", "reach": 500, "vary": 0.02, "voices": 3, "steps": [{"shape": "noise", "color": "pink", "filter": ["lowpass", 1500, 0.7], "amp": 0.2, "attack": 0.2, "decay": 1.0, "at": 0, "sweep": [400, 0.65]}, {"shape": "noise", "color": "brown", "filter": ["lowpass", 320], "amp": 0.18, "attack": 0.005, "decay": 0.13, "at": 0.68}, {"shape": "tone", "wave": "sine", "from": 104, "to": 60, "glide": 0.12, "amp": 0.1, "attack": 0.005, "decay": 0.18, "at": 0.68}]},
-  "slide_puppet_open": {"kind": "sound", "reach": 500, "vary": 0.06, "voices": 3, "steps": [{"shape": "noise", "color": "pink", "filter": ["bandpass", 1500, 7], "amp": 0.506, "attack": 0.001, "decay": 0.035}, {"shape": "tone", "wave": "triangle", "from": 630, "to": 510.0, "glide": 0.03, "amp": 0.11, "attack": 0.001, "decay": 0.06}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 1150, 7], "amp": 0.414, "attack": 0.001, "decay": 0.035, "at": 0.07}, {"shape": "tone", "wave": "triangle", "from": 483, "to": 391, "glide": 0.03, "amp": 0.09, "attack": 0.001, "decay": 0.06, "at": 0.07}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 1720, 7], "amp": 0.46, "attack": 0.001, "decay": 0.035, "at": 0.125}, {"shape": "tone", "wave": "triangle", "from": 722.4, "to": 584.8, "glide": 0.03, "amp": 0.1, "attack": 0.001, "decay": 0.06, "at": 0.125}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 980, 7], "amp": 0.506, "attack": 0.001, "decay": 0.035, "at": 0.2}, {"shape": "tone", "wave": "triangle", "from": 411.6, "to": 333.2, "glide": 0.03, "amp": 0.11, "attack": 0.001, "decay": 0.06, "at": 0.2}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 1400, 7], "amp": 0.414, "attack": 0.001, "decay": 0.035, "at": 0.25}, {"shape": "tone", "wave": "triangle", "from": 588, "to": 476.0, "glide": 0.03, "amp": 0.09, "attack": 0.001, "decay": 0.06, "at": 0.25}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 760, 7], "amp": 0.736, "attack": 0.001, "decay": 0.035, "at": 0.35}, {"shape": "tone", "wave": "triangle", "from": 319.2, "to": 258.4, "glide": 0.03, "amp": 0.16, "attack": 0.001, "decay": 0.06, "at": 0.35}, {"shape": "tone", "wave": "sawtooth", "from": 138, "to": 233, "glide": 0.4, "amp": 0.05, "attack": 0.2, "decay": 0.8, "at": 0.02, "filter": ["bandpass", 980, 7]}, {"shape": "tone", "wave": "sine", "from": 934, "to": 1108, "glide": 0.3, "amp": 0.012, "attack": 0.12, "decay": 0.8, "at": 0.3}]},
-  "slide_puppet_shut": {"kind": "sound", "reach": 500, "vary": 0.06, "voices": 3, "steps": [{"shape": "noise", "color": "pink", "filter": ["bandpass", 980, 7], "amp": 0.414, "attack": 0.001, "decay": 0.035}, {"shape": "tone", "wave": "triangle", "from": 411.6, "to": 333.2, "glide": 0.03, "amp": 0.09, "attack": 0.001, "decay": 0.06}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 1400, 7], "amp": 0.46, "attack": 0.001, "decay": 0.035, "at": 0.06}, {"shape": "tone", "wave": "triangle", "from": 588, "to": 476.0, "glide": 0.03, "amp": 0.1, "attack": 0.001, "decay": 0.06, "at": 0.06}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 1720, 7], "amp": 0.46, "attack": 0.001, "decay": 0.035, "at": 0.11}, {"shape": "tone", "wave": "triangle", "from": 722.4, "to": 584.8, "glide": 0.03, "amp": 0.1, "attack": 0.001, "decay": 0.06, "at": 0.11}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 1150, 7], "amp": 0.414, "attack": 0.001, "decay": 0.035, "at": 0.16}, {"shape": "tone", "wave": "triangle", "from": 483, "to": 391, "glide": 0.03, "amp": 0.09, "attack": 0.001, "decay": 0.06, "at": 0.16}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 1560, 7], "amp": 0.46, "attack": 0.001, "decay": 0.035, "at": 0.21}, {"shape": "tone", "wave": "triangle", "from": 655.2, "to": 530.4, "glide": 0.03, "amp": 0.1, "attack": 0.001, "decay": 0.06, "at": 0.21}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 1320, 7], "amp": 0.414, "attack": 0.001, "decay": 0.035, "at": 0.255}, {"shape": "tone", "wave": "triangle", "from": 554.4, "to": 448.8, "glide": 0.03, "amp": 0.09, "attack": 0.001, "decay": 0.06, "at": 0.255}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 640, 7], "amp": 0.92, "attack": 0.001, "decay": 0.035, "at": 0.35}, {"shape": "tone", "wave": "triangle", "from": 268.8, "to": 217.6, "glide": 0.03, "amp": 0.2, "attack": 0.001, "decay": 0.06, "at": 0.35}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 420], "amp": 0.4, "attack": 0.002, "decay": 0.12, "at": 0.35}, {"shape": "tone", "wave": "sine", "from": 104, "to": 48, "glide": 0.12, "amp": 0.18, "attack": 0.003, "decay": 0.2, "at": 0.35}, {"shape": "tone", "wave": "sawtooth", "from": 233, "to": 110, "glide": 0.6, "amp": 0.06, "attack": 0.003, "decay": 0.9, "at": 0.37, "filter": ["bandpass", 820, 8]}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 1500, 7], "amp": 0.207, "attack": 0.001, "decay": 0.035, "at": 0.62}, {"shape": "tone", "wave": "triangle", "from": 630, "to": 510.0, "glide": 0.03, "amp": 0.045, "attack": 0.001, "decay": 0.06, "at": 0.62}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 1720, 7], "amp": 0.1288, "attack": 0.001, "decay": 0.035, "at": 0.7}, {"shape": "tone", "wave": "triangle", "from": 722.4, "to": 584.8, "glide": 0.03, "amp": 0.028, "attack": 0.001, "decay": 0.06, "at": 0.7}]},
-  "slide_malledost_open": {"kind": "sound", "reach": 500, "vary": 0.06, "voices": 3, "steps": [{"shape": "noise", "color": "pink", "filter": ["bandpass", 420, 2.4], "amp": 0.6, "attack": 0.3, "decay": 0.35, "sweep": [1900, 0.36]}, {"shape": "tone", "wave": "triangle", "from": 220, "to": 207, "glide": 0.5, "amp": 0.05, "attack": 0.22, "decay": 1.1, "at": 0.03, "filter": ["bandpass", 640, 3]}, {"shape": "tone", "wave": "triangle", "from": 233, "to": 246, "glide": 0.5, "amp": 0.05, "attack": 0.26, "decay": 1.2, "at": 0.06, "filter": ["bandpass", 760, 3]}, {"shape": "tone", "wave": "sawtooth", "from": 62, "to": 74, "glide": 0.34, "amp": 0.07, "attack": 0.08, "decay": 0.7, "filter": ["lowpass", 300]}, {"shape": "noise", "color": "brown", "filter": ["lowpass", 300], "amp": 0.3, "attack": 0.004, "decay": 0.12, "at": 0.35}]},
-  "slide_malledost_shut": {"kind": "sound", "reach": 500, "vary": 0.06, "voices": 3, "steps": [{"shape": "noise", "color": "pink", "filter": ["bandpass", 1700, 2.4], "amp": 0.55, "attack": 0.12, "decay": 0.6, "sweep": [340, 0.36]}, {"shape": "tone", "wave": "sawtooth", "from": 78, "to": 55, "glide": 0.36, "amp": 0.08, "attack": 0.06, "decay": 0.7, "filter": ["lowpass", 320]}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 420], "amp": 0.42, "attack": 0.002, "decay": 0.13, "at": 0.35}, {"shape": "tone", "wave": "sine", "from": 72, "to": 33, "glide": 0.2, "amp": 0.24, "attack": 0.003, "decay": 0.38, "at": 0.35}, {"shape": "tone", "wave": "triangle", "from": 246, "to": 155, "glide": 0.7, "amp": 0.07, "attack": 0.03, "decay": 1.1, "at": 0.38, "filter": ["bandpass", 560, 3]}, {"shape": "tone", "wave": "triangle", "from": 233, "to": 164, "glide": 0.8, "amp": 0.06, "attack": 0.04, "decay": 1.2, "at": 0.4, "filter": ["bandpass", 620, 3]}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 900, 3], "amp": 0.3, "attack": 0.25, "decay": 0.6, "at": 0.5, "sweep": [260, 0.7]}]},
-  "slide_suburb_open": {"kind": "sound", "reach": 500, "vary": 0.06, "voices": 3, "steps": [{"shape": "noise", "color": "pink", "filter": ["bandpass", 1000, 0.8], "amp": 0.4, "attack": 0.15, "decay": 0.7, "at": 0.01, "sweep": [2200, 0.32]}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 600], "amp": 0.18, "attack": 0.002, "decay": 0.05, "at": 0.35}, {"shape": "tone", "wave": "sine", "from": 115, "to": 75, "glide": 0.07, "amp": 0.09, "attack": 0.003, "decay": 0.08, "at": 0.35}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 520, 1], "amp": 0.17, "attack": 0.17, "decay": 0.8, "at": 0.78, "sweep": [1100, 0.4]}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 330], "amp": 0.12, "attack": 0.003, "decay": 0.08, "at": 1.18}, {"shape": "tone", "wave": "sine", "from": 71, "to": 44, "glide": 0.1, "amp": 0.045, "attack": 0.004, "decay": 0.14, "at": 1.18}]},
-  "slide_suburb_shut": {"kind": "sound", "reach": 500, "vary": 0.06, "voices": 3, "steps": [{"shape": "noise", "color": "pink", "filter": ["bandpass", 2200, 0.8], "amp": 0.38, "attack": 0.15, "decay": 0.6, "sweep": [900, 0.32]}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 560], "amp": 0.32, "attack": 0.002, "decay": 0.07, "at": 0.35}, {"shape": "tone", "wave": "sine", "from": 130, "to": 62, "glide": 0.1, "amp": 0.16, "attack": 0.003, "decay": 0.12, "at": 0.35}, {"shape": "tone", "wave": "sine", "from": 2350, "to": 2300, "glide": 0.16, "amp": 0.028, "attack": 0.003, "decay": 0.18, "at": 0.355}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 1000, 1], "amp": 0.16, "attack": 0.17, "decay": 0.75, "at": 0.76, "sweep": [430, 0.4]}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 320], "amp": 0.15, "attack": 0.003, "decay": 0.1, "at": 1.16}, {"shape": "tone", "wave": "sine", "from": 74, "to": 37, "glide": 0.13, "amp": 0.07, "attack": 0.004, "decay": 0.2, "at": 1.16}, {"shape": "tone", "wave": "sine", "from": 1230, "to": 1150, "glide": 0.5, "amp": 0.02, "attack": 0.003, "decay": 0.6, "at": 1.165}]},
-  "slide_maker_open": {"kind": "sound", "reach": 500, "vary": 0.06, "voices": 3, "steps": [{"shape": "noise", "color": "pink", "filter": ["bandpass", 300, 1.6], "amp": 0.7, "attack": 0.34, "decay": 0.03, "sweep": [2800, 0.35]}, {"shape": "tone", "wave": "sawtooth", "from": 55, "to": 110, "glide": 0.35, "amp": 0.12, "attack": 0.34, "decay": 0.05, "filter": ["lowpass", 520]}, {"shape": "tone", "wave": "sine", "from": 311, "to": 440, "glide": 0.35, "amp": 0.07, "attack": 0.34, "decay": 0.06}, {"shape": "tone", "wave": "sine", "from": 220, "to": 311, "glide": 0.35, "amp": 0.07, "attack": 0.33, "decay": 0.06}, {"shape": "tone", "wave": "sine", "from": 58, "to": 56, "glide": 0.5, "amp": 0.16, "attack": 0.004, "decay": 0.9, "at": 0.36}, {"shape": "tone", "wave": "sine", "from": 61, "to": 59, "glide": 0.5, "amp": 0.12, "attack": 0.004, "decay": 1, "at": 0.36}]},
-  "slide_maker_shut": {"kind": "sound", "reach": 500, "vary": 0.06, "voices": 3, "steps": [{"shape": "tone", "wave": "sawtooth", "from": 110, "to": 49, "glide": 0.35, "amp": 0.09, "attack": 0.05, "decay": 0.7, "filter": ["lowpass", 480]}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 2400, 1.6], "amp": 0.42, "attack": 0.13, "decay": 0.6, "sweep": [260, 0.36]}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 420], "amp": 0.42, "attack": 0.002, "decay": 0.15, "at": 0.35}, {"shape": "tone", "wave": "sine", "from": 68, "to": 28, "glide": 0.3, "amp": 0.26, "attack": 0.003, "decay": 0.6, "at": 0.35}, {"shape": "tone", "wave": "sine", "from": 440, "to": 220, "glide": 1.1, "amp": 0.05, "attack": 0.004, "decay": 1.3, "at": 0.36}, {"shape": "tone", "wave": "sine", "from": 622, "to": 309, "glide": 1.1, "amp": 0.045, "attack": 0.004, "decay": 1.4, "at": 0.36}, {"shape": "tone", "wave": "sine", "from": 627, "to": 314, "glide": 1.1, "amp": 0.03, "attack": 0.004, "decay": 1.4, "at": 0.36}, {"shape": "noise", "color": "white", "filter": ["bandpass", 3100, 9], "amp": 0.16, "attack": 0.3, "decay": 0.5, "at": 0.45, "sweep": [700, 0.8]}]},
+    "swing_wood_open": {"kind": "sound", "volume": 1.71, "reach": 500, "vary": 0.1, "voices": 3, "steps": [{"shape": "noise", "color": "pink", "filter": ["bandpass", 3000, 3], "amp": 0.506, "attack": 0.002, "decay": 0.03}, {"shape": "tone", "wave": "sine", "from": 150, "to": 80, "glide": 0.06, "amp": 0.161, "attack": 0.003, "decay": 0.07}, {"shape": "tone", "wave": "sawtooth", "from": 196, "to": 246, "glide": 0.2, "amp": 0.127, "attack": 0.05, "decay": 0.24, "at": 0.07, "filter": ["bandpass", 900, 4]}, {"shape": "tone", "wave": "sawtooth", "from": 238, "to": 205, "glide": 0.16, "amp": 0.103, "attack": 0.04, "decay": 0.2, "at": 0.29, "filter": ["bandpass", 980, 4]}, {"shape": "tone", "wave": "sawtooth", "from": 212, "to": 262, "glide": 0.2, "amp": 0.069, "attack": 0.05, "decay": 0.26, "at": 0.46, "filter": ["bandpass", 1050, 5]}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 420, 0.8], "amp": 0.253, "attack": 0.14, "decay": 0.5, "at": 0.06, "sweep": [1100, 0.35]}]},
+    "swing_wood_shut": {"kind": "sound", "volume": 1.8, "reach": 500, "vary": 0.1, "voices": 3, "steps": [{"shape": "noise", "color": "pink", "filter": ["lowpass", 560], "amp": 0.4, "attack": 0.002, "decay": 0.08}, {"shape": "tone", "wave": "sine", "from": 128, "to": 62, "glide": 0.1, "amp": 0.2, "attack": 0.003, "decay": 0.13}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 3100, 3], "amp": 0.24, "attack": 0.002, "decay": 0.026, "at": 0.045}, {"shape": "tone", "wave": "triangle", "from": 210, "to": 150, "glide": 0.05, "amp": 0.05, "attack": 0.002, "decay": 0.06, "at": 0.045}]},
+    "swing_heavy_open": {"kind": "sound", "volume": 1.49, "reach": 500, "vary": 0.1, "voices": 3, "steps": [{"shape": "noise", "color": "white", "filter": ["bandpass", 1500, 5], "amp": 0.24, "attack": 0.002, "decay": 0.05}, {"shape": "tone", "wave": "sine", "from": 96, "to": 52, "glide": 0.1, "amp": 0.27, "attack": 0.003, "decay": 0.13}, {"shape": "tone", "wave": "sawtooth", "from": 92, "to": 118, "glide": 0.34, "amp": 0.135, "attack": 0.1, "decay": 0.45, "at": 0.1, "filter": ["bandpass", 560, 4]}, {"shape": "tone", "wave": "sawtooth", "from": 116, "to": 84, "glide": 0.36, "amp": 0.12, "attack": 0.1, "decay": 0.5, "at": 0.5, "filter": ["bandpass", 480, 4]}, {"shape": "tone", "wave": "triangle", "from": 233, "to": 220, "glide": 0.5, "amp": 0.03, "attack": 0.2, "decay": 0.6, "at": 0.3, "filter": ["bandpass", 700, 5]}, {"shape": "noise", "color": "brown", "filter": ["lowpass", 380, 0.9], "amp": 0.36, "attack": 0.2, "decay": 0.8, "at": 0.08}]},
+    "swing_heavy_shut": {"kind": "sound", "volume": 1.53, "reach": 500, "vary": 0.1, "voices": 3, "steps": [{"shape": "noise", "color": "pink", "filter": ["lowpass", 380], "amp": 0.5, "attack": 0.002, "decay": 0.13}, {"shape": "tone", "wave": "sine", "from": 84, "to": 34, "glide": 0.2, "amp": 0.28, "attack": 0.003, "decay": 0.36}, {"shape": "noise", "color": "white", "filter": ["bandpass", 1700, 5], "amp": 0.2, "attack": 0.002, "decay": 0.06, "at": 0.07}, {"shape": "tone", "wave": "triangle", "from": 415, "to": 404, "glide": 0.3, "amp": 0.03, "attack": 0.002, "decay": 0.4, "at": 0.075}, {"shape": "noise", "color": "brown", "filter": ["lowpass", 240], "amp": 0.16, "attack": 0.04, "decay": 0.6, "at": 0.05}]},
+    "swing_metal_open": {"kind": "sound", "volume": 0.63, "reach": 500, "vary": 0.1, "voices": 3, "steps": [{"shape": "noise", "color": "white", "filter": ["bandpass", 3600, 4], "amp": 0.416, "attack": 0.002, "decay": 0.035}, {"shape": "tone", "wave": "square", "from": 620, "to": 560, "glide": 0.03, "amp": 0.078, "attack": 0.001, "decay": 0.05, "filter": ["bandpass", 1400, 4]}, {"shape": "tone", "wave": "triangle", "from": 1380, "to": 1520, "glide": 0.22, "amp": 0.047, "attack": 0.06, "decay": 0.26, "at": 0.1, "filter": ["bandpass", 1500, 7]}, {"shape": "noise", "color": "white", "filter": ["bandpass", 900, 1], "amp": 0.312, "attack": 0.12, "decay": 0.45, "at": 0.05, "sweep": [2000, 0.35]}]},
+    "swing_metal_shut": {"kind": "sound", "volume": 1.13, "reach": 500, "vary": 0.1, "voices": 3, "steps": [{"shape": "noise", "color": "pink", "filter": ["lowpass", 900], "amp": 0.36, "attack": 0.002, "decay": 0.06}, {"shape": "tone", "wave": "sine", "from": 170, "to": 88, "glide": 0.08, "amp": 0.17, "attack": 0.002, "decay": 0.12}, {"shape": "tone", "wave": "triangle", "from": 742, "to": 728, "glide": 0.3, "amp": 0.05, "attack": 0.002, "decay": 0.38, "at": 0.004}, {"shape": "tone", "wave": "sine", "from": 1190, "to": 1180, "glide": 0.3, "amp": 0.022, "attack": 0.002, "decay": 0.3, "at": 0.004}, {"shape": "noise", "color": "white", "filter": ["bandpass", 4000, 4], "amp": 0.15, "attack": 0.002, "decay": 0.03, "at": 0.05}]},
+  "slide_glass_open": {"kind": "sound", "volume": 0.91, "reach": 500, "vary": 0.06, "voices": 3, "steps": [{"shape": "noise", "color": "pink", "filter": ["bandpass", 3200, 3], "amp": 0.16, "attack": 0.002, "decay": 0.025}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 1000, 0.8], "amp": 0.42, "attack": 0.15, "decay": 0.7, "at": 0.01, "sweep": [2300, 0.32]}, {"shape": "tone", "wave": "triangle", "from": 150, "to": 215, "glide": 0.3, "amp": 0.06, "attack": 0.05, "decay": 0.75, "at": 0.01, "filter": ["lowpass", 800]}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 600], "amp": 0.16, "attack": 0.002, "decay": 0.05, "at": 0.34}, {"shape": "tone", "wave": "sine", "from": 115, "to": 75, "glide": 0.07, "amp": 0.08, "attack": 0.003, "decay": 0.08, "at": 0.34}]},
+  "slide_glass_shut": {"kind": "sound", "volume": 0.82, "reach": 500, "vary": 0.06, "voices": 3, "steps": [{"shape": "noise", "color": "pink", "filter": ["bandpass", 2300, 0.8], "amp": 0.4, "attack": 0.15, "decay": 0.6, "sweep": [900, 0.32]}, {"shape": "tone", "wave": "triangle", "from": 210, "to": 140, "glide": 0.32, "amp": 0.06, "attack": 0.05, "decay": 0.7, "filter": ["lowpass", 800]}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 560], "amp": 0.34, "attack": 0.002, "decay": 0.07, "at": 0.34}, {"shape": "tone", "wave": "sine", "from": 130, "to": 62, "glide": 0.1, "amp": 0.17, "attack": 0.003, "decay": 0.12, "at": 0.34}, {"shape": "tone", "wave": "sine", "from": 2350, "to": 2300, "glide": 0.16, "amp": 0.03, "attack": 0.003, "decay": 0.18, "at": 0.345}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 3000, 3], "amp": 0.2, "attack": 0.002, "decay": 0.025, "at": 0.41}]},
+  "slide_soft_open": {"kind": "sound", "volume": 1.8, "reach": 500, "vary": 0.06, "voices": 3, "steps": [{"shape": "noise", "color": "pink", "filter": ["lowpass", 500, 0.7], "amp": 0.24, "attack": 0.16, "decay": 0.8, "sweep": [1700, 0.34]}, {"shape": "tone", "wave": "sine", "from": 196, "to": 247, "glide": 0.34, "amp": 0.035, "attack": 0.1, "decay": 0.7}, {"shape": "tone", "wave": "sine", "from": 90, "to": 68, "glide": 0.08, "amp": 0.06, "attack": 0.006, "decay": 0.1, "at": 0.35}]},
+  "slide_soft_shut": {"kind": "sound", "volume": 1.8, "reach": 500, "vary": 0.06, "voices": 3, "steps": [{"shape": "noise", "color": "pink", "filter": ["lowpass", 1700, 0.7], "amp": 0.22, "attack": 0.15, "decay": 0.65, "sweep": [420, 0.36]}, {"shape": "tone", "wave": "sine", "from": 247, "to": 185, "glide": 0.34, "amp": 0.035, "attack": 0.08, "decay": 0.65}, {"shape": "noise", "color": "brown", "filter": ["lowpass", 300], "amp": 0.17, "attack": 0.006, "decay": 0.12, "at": 0.34}, {"shape": "tone", "wave": "sine", "from": 98, "to": 58, "glide": 0.12, "amp": 0.09, "attack": 0.006, "decay": 0.16, "at": 0.34}]},
+  "slide_heavy_open": {"kind": "sound", "volume": 0.92, "reach": 500, "vary": 0.06, "voices": 3, "steps": [{"shape": "noise", "color": "white", "filter": ["highpass", 3800, 0.7], "amp": 0.075, "attack": 0.004, "decay": 0.2}, {"shape": "tone", "wave": "square", "from": 58, "to": 86, "glide": 0.3, "amp": 0.045, "attack": 0.05, "decay": 0.8, "at": 0.02, "filter": ["lowpass", 340]}, {"shape": "noise", "color": "brown", "filter": ["lowpass", 420, 0.9], "amp": 0.26, "attack": 0.12, "decay": 0.8, "at": 0.02}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 380], "amp": 0.3, "attack": 0.002, "decay": 0.08, "at": 0.35}, {"shape": "tone", "wave": "sine", "from": 84, "to": 46, "glide": 0.12, "amp": 0.2, "attack": 0.003, "decay": 0.16, "at": 0.35}]},
+  "slide_heavy_shut": {"kind": "sound", "volume": 0.8, "reach": 500, "vary": 0.06, "voices": 3, "steps": [{"shape": "tone", "wave": "square", "from": 88, "to": 56, "glide": 0.32, "amp": 0.045, "attack": 0.05, "decay": 0.75, "filter": ["lowpass", 340]}, {"shape": "noise", "color": "brown", "filter": ["lowpass", 420, 0.9], "amp": 0.26, "attack": 0.12, "decay": 0.75}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 460], "amp": 0.38, "attack": 0.002, "decay": 0.1, "at": 0.35}, {"shape": "tone", "wave": "sine", "from": 92, "to": 36, "glide": 0.18, "amp": 0.24, "attack": 0.003, "decay": 0.28, "at": 0.35}, {"shape": "noise", "color": "white", "filter": ["bandpass", 1900, 4], "amp": 0.14, "attack": 0.002, "decay": 0.05, "at": 0.355}, {"shape": "noise", "color": "white", "filter": ["highpass", 3600, 0.7], "amp": 0.085, "attack": 0.01, "decay": 0.3, "at": 0.42}]},
+  "slide_spirit_open": {"kind": "sound", "volume": 1.22, "reach": 500, "vary": 0.06, "voices": 3, "steps": [{"shape": "tone", "wave": "sine", "from": 392, "to": 587, "glide": 0.36, "amp": 0.05, "attack": 0.12, "decay": 0.7}, {"shape": "tone", "wave": "sine", "from": 395, "to": 592, "glide": 0.36, "amp": 0.04, "attack": 0.14, "decay": 0.8}, {"shape": "tone", "wave": "triangle", "from": 784, "to": 1174, "glide": 0.36, "amp": 0.016, "attack": 0.2, "decay": 0.6, "at": 0.04}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 600, 1.4], "amp": 0.34, "attack": 0.16, "decay": 0.7, "sweep": [2600, 0.36]}]},
+  "slide_spirit_shut": {"kind": "sound", "volume": 1.23, "reach": 500, "vary": 0.06, "voices": 3, "steps": [{"shape": "tone", "wave": "sine", "from": 587, "to": 392, "glide": 0.34, "amp": 0.045, "attack": 0.08, "decay": 0.9}, {"shape": "tone", "wave": "sine", "from": 592, "to": 389, "glide": 0.34, "amp": 0.035, "attack": 0.08, "decay": 0.9}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 2400, 1.4], "amp": 0.34, "attack": 0.15, "decay": 0.6, "sweep": [500, 0.34]}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 330], "amp": 0.34, "attack": 0.003, "decay": 0.12, "at": 0.35}, {"shape": "tone", "wave": "sine", "from": 78, "to": 41, "glide": 0.16, "amp": 0.18, "attack": 0.004, "decay": 0.3, "at": 0.35}, {"shape": "tone", "wave": "sine", "from": 294, "to": 293, "glide": 0.5, "amp": 0.045, "attack": 0.004, "decay": 0.75, "at": 0.36}, {"shape": "tone", "wave": "sine", "from": 311, "to": 310, "glide": 0.5, "amp": 0.022, "attack": 0.004, "decay": 0.6, "at": 0.36}]},
+  "elevator_open": {"kind": "sound", "volume": 0.51, "reach": 500, "vary": 0.02, "voices": 3, "steps": [{"shape": "tone", "wave": "sine", "from": 1318.5, "to": 1318.5, "glide": 0.1, "amp": 0.07, "attack": 0.003, "decay": 0.9, "at": 0}, {"shape": "tone", "wave": "sine", "from": 2637, "to": 2637, "glide": 0.1, "amp": 0.018, "attack": 0.003, "decay": 0.9, "at": 0}, {"shape": "tone", "wave": "sine", "from": 1046.5, "to": 1046.5, "glide": 0.1, "amp": 0.06, "attack": 0.003, "decay": 0.9, "at": 0.16}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 420, 0.7], "amp": 0.2, "attack": 0.2, "decay": 1.0, "at": 0.06, "sweep": [1500, 0.65]}, {"shape": "tone", "wave": "sine", "from": 82, "to": 62, "glide": 0.1, "amp": 0.08, "attack": 0.006, "decay": 0.14, "at": 0.7}]},
+  "elevator_shut": {"kind": "sound", "volume": 1.8, "reach": 500, "vary": 0.02, "voices": 3, "steps": [{"shape": "noise", "color": "pink", "filter": ["lowpass", 1500, 0.7], "amp": 0.2, "attack": 0.2, "decay": 1.0, "at": 0, "sweep": [400, 0.65]}, {"shape": "noise", "color": "brown", "filter": ["lowpass", 320], "amp": 0.18, "attack": 0.005, "decay": 0.13, "at": 0.68}, {"shape": "tone", "wave": "sine", "from": 104, "to": 60, "glide": 0.12, "amp": 0.1, "attack": 0.005, "decay": 0.18, "at": 0.68}]},
+  "slide_puppet_open": {"kind": "sound", "volume": 1.26, "reach": 500, "vary": 0.06, "voices": 3, "steps": [{"shape": "noise", "color": "pink", "filter": ["bandpass", 1500, 7], "amp": 0.506, "attack": 0.001, "decay": 0.035}, {"shape": "tone", "wave": "triangle", "from": 630, "to": 510.0, "glide": 0.03, "amp": 0.11, "attack": 0.001, "decay": 0.06}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 1150, 7], "amp": 0.414, "attack": 0.001, "decay": 0.035, "at": 0.07}, {"shape": "tone", "wave": "triangle", "from": 483, "to": 391, "glide": 0.03, "amp": 0.09, "attack": 0.001, "decay": 0.06, "at": 0.07}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 1720, 7], "amp": 0.46, "attack": 0.001, "decay": 0.035, "at": 0.125}, {"shape": "tone", "wave": "triangle", "from": 722.4, "to": 584.8, "glide": 0.03, "amp": 0.1, "attack": 0.001, "decay": 0.06, "at": 0.125}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 980, 7], "amp": 0.506, "attack": 0.001, "decay": 0.035, "at": 0.2}, {"shape": "tone", "wave": "triangle", "from": 411.6, "to": 333.2, "glide": 0.03, "amp": 0.11, "attack": 0.001, "decay": 0.06, "at": 0.2}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 1400, 7], "amp": 0.414, "attack": 0.001, "decay": 0.035, "at": 0.25}, {"shape": "tone", "wave": "triangle", "from": 588, "to": 476.0, "glide": 0.03, "amp": 0.09, "attack": 0.001, "decay": 0.06, "at": 0.25}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 760, 7], "amp": 0.736, "attack": 0.001, "decay": 0.035, "at": 0.35}, {"shape": "tone", "wave": "triangle", "from": 319.2, "to": 258.4, "glide": 0.03, "amp": 0.16, "attack": 0.001, "decay": 0.06, "at": 0.35}, {"shape": "tone", "wave": "sawtooth", "from": 138, "to": 233, "glide": 0.4, "amp": 0.05, "attack": 0.2, "decay": 0.8, "at": 0.02, "filter": ["bandpass", 980, 7]}, {"shape": "tone", "wave": "sine", "from": 934, "to": 1108, "glide": 0.3, "amp": 0.012, "attack": 0.12, "decay": 0.8, "at": 0.3}]},
+  "slide_puppet_shut": {"kind": "sound", "volume": 1.24, "reach": 500, "vary": 0.06, "voices": 3, "steps": [{"shape": "noise", "color": "pink", "filter": ["bandpass", 980, 7], "amp": 0.414, "attack": 0.001, "decay": 0.035}, {"shape": "tone", "wave": "triangle", "from": 411.6, "to": 333.2, "glide": 0.03, "amp": 0.09, "attack": 0.001, "decay": 0.06}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 1400, 7], "amp": 0.46, "attack": 0.001, "decay": 0.035, "at": 0.06}, {"shape": "tone", "wave": "triangle", "from": 588, "to": 476.0, "glide": 0.03, "amp": 0.1, "attack": 0.001, "decay": 0.06, "at": 0.06}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 1720, 7], "amp": 0.46, "attack": 0.001, "decay": 0.035, "at": 0.11}, {"shape": "tone", "wave": "triangle", "from": 722.4, "to": 584.8, "glide": 0.03, "amp": 0.1, "attack": 0.001, "decay": 0.06, "at": 0.11}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 1150, 7], "amp": 0.414, "attack": 0.001, "decay": 0.035, "at": 0.16}, {"shape": "tone", "wave": "triangle", "from": 483, "to": 391, "glide": 0.03, "amp": 0.09, "attack": 0.001, "decay": 0.06, "at": 0.16}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 1560, 7], "amp": 0.46, "attack": 0.001, "decay": 0.035, "at": 0.21}, {"shape": "tone", "wave": "triangle", "from": 655.2, "to": 530.4, "glide": 0.03, "amp": 0.1, "attack": 0.001, "decay": 0.06, "at": 0.21}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 1320, 7], "amp": 0.414, "attack": 0.001, "decay": 0.035, "at": 0.255}, {"shape": "tone", "wave": "triangle", "from": 554.4, "to": 448.8, "glide": 0.03, "amp": 0.09, "attack": 0.001, "decay": 0.06, "at": 0.255}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 640, 7], "amp": 0.92, "attack": 0.001, "decay": 0.035, "at": 0.35}, {"shape": "tone", "wave": "triangle", "from": 268.8, "to": 217.6, "glide": 0.03, "amp": 0.2, "attack": 0.001, "decay": 0.06, "at": 0.35}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 420], "amp": 0.4, "attack": 0.002, "decay": 0.12, "at": 0.35}, {"shape": "tone", "wave": "sine", "from": 104, "to": 48, "glide": 0.12, "amp": 0.18, "attack": 0.003, "decay": 0.2, "at": 0.35}, {"shape": "tone", "wave": "sawtooth", "from": 233, "to": 110, "glide": 0.6, "amp": 0.06, "attack": 0.003, "decay": 0.9, "at": 0.37, "filter": ["bandpass", 820, 8]}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 1500, 7], "amp": 0.207, "attack": 0.001, "decay": 0.035, "at": 0.62}, {"shape": "tone", "wave": "triangle", "from": 630, "to": 510.0, "glide": 0.03, "amp": 0.045, "attack": 0.001, "decay": 0.06, "at": 0.62}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 1720, 7], "amp": 0.1288, "attack": 0.001, "decay": 0.035, "at": 0.7}, {"shape": "tone", "wave": "triangle", "from": 722.4, "to": 584.8, "glide": 0.03, "amp": 0.028, "attack": 0.001, "decay": 0.06, "at": 0.7}]},
+  "slide_malledost_open": {"kind": "sound", "volume": 0.87, "reach": 500, "vary": 0.06, "voices": 3, "steps": [{"shape": "noise", "color": "pink", "filter": ["bandpass", 420, 2.4], "amp": 0.6, "attack": 0.3, "decay": 0.35, "sweep": [1900, 0.36]}, {"shape": "tone", "wave": "triangle", "from": 220, "to": 207, "glide": 0.5, "amp": 0.05, "attack": 0.22, "decay": 1.1, "at": 0.03, "filter": ["bandpass", 640, 3]}, {"shape": "tone", "wave": "triangle", "from": 233, "to": 246, "glide": 0.5, "amp": 0.05, "attack": 0.26, "decay": 1.2, "at": 0.06, "filter": ["bandpass", 760, 3]}, {"shape": "tone", "wave": "sawtooth", "from": 62, "to": 74, "glide": 0.34, "amp": 0.07, "attack": 0.08, "decay": 0.7, "filter": ["lowpass", 300]}, {"shape": "noise", "color": "brown", "filter": ["lowpass", 300], "amp": 0.3, "attack": 0.004, "decay": 0.12, "at": 0.35}]},
+  "slide_malledost_shut": {"kind": "sound", "volume": 1.35, "reach": 500, "vary": 0.06, "voices": 3, "steps": [{"shape": "noise", "color": "pink", "filter": ["bandpass", 1700, 2.4], "amp": 0.55, "attack": 0.12, "decay": 0.6, "sweep": [340, 0.36]}, {"shape": "tone", "wave": "sawtooth", "from": 78, "to": 55, "glide": 0.36, "amp": 0.08, "attack": 0.06, "decay": 0.7, "filter": ["lowpass", 320]}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 420], "amp": 0.42, "attack": 0.002, "decay": 0.13, "at": 0.35}, {"shape": "tone", "wave": "sine", "from": 72, "to": 33, "glide": 0.2, "amp": 0.24, "attack": 0.003, "decay": 0.38, "at": 0.35}, {"shape": "tone", "wave": "triangle", "from": 246, "to": 155, "glide": 0.7, "amp": 0.07, "attack": 0.03, "decay": 1.1, "at": 0.38, "filter": ["bandpass", 560, 3]}, {"shape": "tone", "wave": "triangle", "from": 233, "to": 164, "glide": 0.8, "amp": 0.06, "attack": 0.04, "decay": 1.2, "at": 0.4, "filter": ["bandpass", 620, 3]}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 900, 3], "amp": 0.3, "attack": 0.25, "decay": 0.6, "at": 0.5, "sweep": [260, 0.7]}]},
+  "slide_suburb_open": {"kind": "sound", "volume": 0.94, "reach": 500, "vary": 0.06, "voices": 3, "steps": [{"shape": "noise", "color": "pink", "filter": ["bandpass", 1000, 0.8], "amp": 0.4, "attack": 0.15, "decay": 0.7, "at": 0.01, "sweep": [2200, 0.32]}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 600], "amp": 0.18, "attack": 0.002, "decay": 0.05, "at": 0.35}, {"shape": "tone", "wave": "sine", "from": 115, "to": 75, "glide": 0.07, "amp": 0.09, "attack": 0.003, "decay": 0.08, "at": 0.35}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 520, 1], "amp": 0.17, "attack": 0.17, "decay": 0.8, "at": 0.78, "sweep": [1100, 0.4]}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 330], "amp": 0.12, "attack": 0.003, "decay": 0.08, "at": 1.18}, {"shape": "tone", "wave": "sine", "from": 71, "to": 44, "glide": 0.1, "amp": 0.045, "attack": 0.004, "decay": 0.14, "at": 1.18}]},
+  "slide_suburb_shut": {"kind": "sound", "volume": 0.84, "reach": 500, "vary": 0.06, "voices": 3, "steps": [{"shape": "noise", "color": "pink", "filter": ["bandpass", 2200, 0.8], "amp": 0.38, "attack": 0.15, "decay": 0.6, "sweep": [900, 0.32]}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 560], "amp": 0.32, "attack": 0.002, "decay": 0.07, "at": 0.35}, {"shape": "tone", "wave": "sine", "from": 130, "to": 62, "glide": 0.1, "amp": 0.16, "attack": 0.003, "decay": 0.12, "at": 0.35}, {"shape": "tone", "wave": "sine", "from": 2350, "to": 2300, "glide": 0.16, "amp": 0.028, "attack": 0.003, "decay": 0.18, "at": 0.355}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 1000, 1], "amp": 0.16, "attack": 0.17, "decay": 0.75, "at": 0.76, "sweep": [430, 0.4]}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 320], "amp": 0.15, "attack": 0.003, "decay": 0.1, "at": 1.16}, {"shape": "tone", "wave": "sine", "from": 74, "to": 37, "glide": 0.13, "amp": 0.07, "attack": 0.004, "decay": 0.2, "at": 1.16}, {"shape": "tone", "wave": "sine", "from": 1230, "to": 1150, "glide": 0.5, "amp": 0.02, "attack": 0.003, "decay": 0.6, "at": 1.165}]},
+  "slide_maker_open": {"kind": "sound", "volume": 0.65, "reach": 500, "vary": 0.06, "voices": 3, "steps": [{"shape": "noise", "color": "pink", "filter": ["bandpass", 300, 1.6], "amp": 0.7, "attack": 0.34, "decay": 0.03, "sweep": [2800, 0.35]}, {"shape": "tone", "wave": "sawtooth", "from": 55, "to": 110, "glide": 0.35, "amp": 0.12, "attack": 0.34, "decay": 0.05, "filter": ["lowpass", 520]}, {"shape": "tone", "wave": "sine", "from": 311, "to": 440, "glide": 0.35, "amp": 0.07, "attack": 0.34, "decay": 0.06}, {"shape": "tone", "wave": "sine", "from": 220, "to": 311, "glide": 0.35, "amp": 0.07, "attack": 0.33, "decay": 0.06}, {"shape": "tone", "wave": "sine", "from": 58, "to": 56, "glide": 0.5, "amp": 0.16, "attack": 0.004, "decay": 0.9, "at": 0.36}, {"shape": "tone", "wave": "sine", "from": 61, "to": 59, "glide": 0.5, "amp": 0.12, "attack": 0.004, "decay": 1, "at": 0.36}]},
+  "slide_maker_shut": {"kind": "sound", "volume": 0.96, "reach": 500, "vary": 0.06, "voices": 3, "steps": [{"shape": "tone", "wave": "sawtooth", "from": 110, "to": 49, "glide": 0.35, "amp": 0.09, "attack": 0.05, "decay": 0.7, "filter": ["lowpass", 480]}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 2400, 1.6], "amp": 0.42, "attack": 0.13, "decay": 0.6, "sweep": [260, 0.36]}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 420], "amp": 0.42, "attack": 0.002, "decay": 0.15, "at": 0.35}, {"shape": "tone", "wave": "sine", "from": 68, "to": 28, "glide": 0.3, "amp": 0.26, "attack": 0.003, "decay": 0.6, "at": 0.35}, {"shape": "tone", "wave": "sine", "from": 440, "to": 220, "glide": 1.1, "amp": 0.05, "attack": 0.004, "decay": 1.3, "at": 0.36}, {"shape": "tone", "wave": "sine", "from": 622, "to": 309, "glide": 1.1, "amp": 0.045, "attack": 0.004, "decay": 1.4, "at": 0.36}, {"shape": "tone", "wave": "sine", "from": 627, "to": 314, "glide": 1.1, "amp": 0.03, "attack": 0.004, "decay": 1.4, "at": 0.36}, {"shape": "noise", "color": "white", "filter": ["bandpass", 3100, 9], "amp": 0.16, "attack": 0.3, "decay": 0.5, "at": 0.45, "sweep": [700, 0.8]}]},
   "car_door": {
    "kind": "sound",
+   "volume": 1.86,
    "reach": 500,
    "vary": 0.1,
    "steps": [
@@ -402,6 +419,7 @@
   },
   "engine_start": {
    "kind": "sound",
+   "volume": 1.73,
    "reach": 700,
    "voices": 3,
    "vary": 0.08,
@@ -423,28 +441,10 @@
   "hum_zenxera": {"kind": "hum", "root": 55, "volume": 0.1, "reach": 700, "filter": ["lowpass", 1800], "glide": 0.36, "swell": 0.6, "fade": 0.8, "voices": [{"wave": "sine", "ratio": 1, "amp": 0.5, "detune": -4}, {"wave": "sine", "ratio": 2, "amp": 0.3, "detune": 4, "wobble": [0.23, 5]}, {"wave": "triangle", "ratio": 1.5, "amp": 0.09}, {"wave": "sawtooth", "ratio": 3, "amp": 0.07, "filter": ["lowpass", 250, 0.8], "open": 1500}, {"wave": "sine", "ratio": 8, "amp": 0.06, "from": 0.5}]},
   "hum_gelfash": {"kind": "hum", "root": 62, "volume": 0.09, "reach": 700, "filter": ["lowpass", 1800], "glide": 0.36, "swell": 0.6, "fade": 0.8, "voices": [{"wave": "sine", "ratio": 1, "amp": 0.425, "detune": -4}, {"wave": "sine", "ratio": 2, "amp": 0.3, "detune": 4, "wobble": [0.23, 5]}, {"wave": "triangle", "ratio": 1.5, "amp": 0.09}, {"wave": "sawtooth", "ratio": 3, "amp": 0.07, "filter": ["lowpass", 250, 0.8], "open": 1125}, {"wave": "sine", "ratio": 8, "amp": 0.03, "from": 0.5}]},
   "hum_luxure": {"kind": "hum", "root": 48, "volume": 0.1, "reach": 700, "filter": ["lowpass", 1300], "glide": 0.36, "swell": 0.6, "fade": 0.8, "voices": [{"wave": "sine", "ratio": 1, "amp": 0.55, "detune": -4}, {"wave": "sine", "ratio": 2, "amp": 0.3, "detune": 4, "wobble": [0.23, 8]}, {"wave": "triangle", "ratio": 1.5, "amp": 0.09}, {"wave": "sawtooth", "ratio": 3, "amp": 0.07, "filter": ["lowpass", 250, 0.8], "open": 688}, {"wave": "sine", "ratio": 8, "amp": 0.015, "from": 0.5}, {"wave": "sine", "ratio": 0.5, "amp": 0.11}, {"wave": "triangle", "ratio": 4, "amp": 0.025, "detune": 7, "wobble": [0.11, 9]}]},
-  "floor_hard": {
-   "kind": "sound",
-   "reach": 520,
-   "voices": 6,
-   "vary": 0.1,
-   "steps": [
-    {
-     "shape": "noise",
-     "color": "pink",
-     "filter": [
-      "bandpass",
-      2400,
-      1
-     ],
-     "amp": 0.02,
-     "attack": 0.004,
-     "decay": 0.02
-    }
-   ]
-  },
+  "floor_hard": {"kind": "sound", "volume": 1.42, "reach": 520, "voices": 6, "vary": 0.1, "steps": [{"shape": "noise", "color": "pink", "filter": ["bandpass", 2400, 1], "amp": 0.17, "attack": 0.004, "decay": 0.02}]},
   "floor_marble": {
    "kind": "sound",
+   "volume": 0.36,
    "reach": 520,
    "voices": 6,
    "vary": 0.1,
@@ -461,26 +461,10 @@
     }
    ]
   },
-  "floor_wood": {
-   "kind": "sound",
-   "reach": 520,
-   "voices": 6,
-   "vary": 0.1,
-   "steps": [
-    {
-     "shape": "tone",
-     "wave": "sine",
-     "from": 210,
-     "to": 150,
-     "glide": 0.07,
-     "amp": 0.05,
-     "attack": 0.003,
-     "decay": 0.07
-    }
-   ]
-  },
+  "floor_wood": {"kind": "sound", "volume": 1.59, "reach": 520, "voices": 6, "vary": 0.1, "steps": [{"shape": "tone", "wave": "sine", "from": 210, "to": 150, "glide": 0.07, "amp": 0.05, "attack": 0.003, "decay": 0.07}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 1100, 1], "amp": 0.3, "attack": 0.002, "decay": 0.025}]},
   "floor_metal": {
    "kind": "sound",
+   "volume": 0.76,
    "reach": 520,
    "voices": 6,
    "vary": 0.1,
@@ -499,6 +483,7 @@
   },
   "floor_carpet": {
    "kind": "sound",
+   "volume": 3,
    "reach": 520,
    "voices": 6,
    "vary": 0.1,
@@ -520,6 +505,7 @@
   },
   "floor_grass": {
    "kind": "sound",
+   "volume": 0.94,
    "reach": 520,
    "voices": 6,
    "vary": 0.1,
@@ -540,6 +526,7 @@
   },
   "floor_water": {
    "kind": "sound",
+   "volume": 0.63,
    "reach": 520,
    "voices": 6,
    "vary": 0.1,
@@ -573,6 +560,7 @@
   },
   "shoe_heels": {
    "kind": "sound",
+   "volume": 0.89,
    "reach": 520,
    "voices": 6,
    "vary": 0.1,
@@ -593,6 +581,7 @@
   },
   "shoe_boots": {
    "kind": "sound",
+   "volume": 1.2,
    "reach": 520,
    "voices": 6,
    "vary": 0.1,
@@ -636,6 +625,7 @@
   },
   "shoe_sneakers": {
    "kind": "sound",
+   "volume": 1.87,
    "reach": 520,
    "voices": 6,
    "vary": 0.1,
@@ -656,6 +646,7 @@
   },
   "shoe_loafers": {
    "kind": "sound",
+   "volume": 1.39,
    "reach": 520,
    "voices": 6,
    "vary": 0.1,
@@ -717,15 +708,16 @@
     "loafers": "sounds:shoe_loafers"
    }
   },
-  "drag_wood": {"kind": "hum", "root": 70, "volume": 0.85, "reach": 620, "glide": 0.1, "swell": 0.05, "fade": 0.16, "voices": [{"wave": "brown", "ratio": 1, "amp": 0.5, "filter": ["lowpass", 300, 0.8], "open": 260, "judder": [19, 0.55]}, {"wave": "pink", "ratio": 1, "amp": 1.3, "filter": ["bandpass", 640, 1.1], "open": 460, "judder": [27, 0.7]}, {"wave": "white", "ratio": 0.8, "amp": 0.2, "filter": ["bandpass", 1900, 0.8], "open": 900, "judder": [31, 0.4]}, {"wave": "sawtooth", "ratio": 1.6, "amp": 0.4, "filter": ["bandpass", 430, 4], "open": 200, "wobble": [4.3, 55], "judder": [11, 1], "from": 0.3}]},
-  "drag_carpet": {"kind": "hum", "root": 70, "volume": 0.85, "reach": 520, "glide": 0.14, "swell": 0.08, "fade": 0.2, "voices": [{"wave": "pink", "ratio": 0.8, "amp": 0.95, "filter": ["bandpass", 520, 0.5], "open": 420, "judder": [7, 0.25]}, {"wave": "brown", "ratio": 1, "amp": 0.35, "filter": ["lowpass", 150, 0.7], "open": 60}, {"wave": "white", "ratio": 0.7, "amp": 0.13, "filter": ["bandpass", 2300, 0.5], "open": 700, "judder": [9, 0.4]}]},
-  "drag_marble": {"kind": "hum", "root": 70, "volume": 0.75, "reach": 640, "glide": 0.08, "swell": 0.04, "fade": 0.14, "voices": [{"wave": "white", "ratio": 1, "amp": 0.26, "filter": ["bandpass", 1500, 0.9], "open": 1300, "judder": [43, 0.3]}, {"wave": "pink", "ratio": 1, "amp": 0.75, "filter": ["bandpass", 600, 0.6], "open": 300}, {"wave": "triangle", "ratio": 5.5, "amp": 0.07, "filter": ["bandpass", 900, 6], "wobble": [6, 90], "judder": [37, 0.8], "from": 0.45}]},
-  "furniture_grab": {"kind": "sound", "reach": 420, "vary": 0.08, "voices": 2, "steps": [{"shape": "noise", "color": "pink", "filter": ["lowpass", 700, 0.7], "amp": 0.16, "attack": 0.004, "decay": 0.07}, {"shape": "tone", "wave": "sawtooth", "from": 128, "to": 168, "glide": 0.16, "filter": ["bandpass", 620, 5], "amp": 0.2, "attack": 0.02, "decay": 0.18, "at": 0.04}]},
-  "down_wood": {"kind": "sound", "reach": 560, "vary": 0.07, "voices": 2, "steps": [{"shape": "tone", "wave": "sine", "from": 104, "to": 46, "glide": 0.12, "amp": 0.42, "attack": 0.002, "decay": 0.24}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 1100, 0.8], "amp": 0.6, "attack": 0.001, "decay": 0.07}, {"shape": "tone", "wave": "triangle", "from": 236, "to": 190, "glide": 0.06, "amp": 0.1, "attack": 0.001, "decay": 0.08, "at": 0.045}, {"shape": "noise", "color": "brown", "filter": ["lowpass", 240, 0.7], "amp": 0.2, "attack": 0.01, "decay": 0.28, "at": 0.02}]},
-  "down_carpet": {"kind": "sound", "reach": 460, "vary": 0.07, "voices": 2, "steps": [{"shape": "tone", "wave": "sine", "from": 78, "to": 40, "glide": 0.12, "amp": 0.4, "attack": 0.006, "decay": 0.2}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 620, 0.7], "amp": 0.5, "attack": 0.008, "decay": 0.11}]},
-  "down_marble": {"kind": "sound", "reach": 600, "vary": 0.07, "voices": 2, "steps": [{"shape": "tone", "wave": "sine", "from": 120, "to": 58, "glide": 0.1, "amp": 0.34, "attack": 0.001, "decay": 0.2}, {"shape": "noise", "color": "white", "filter": ["bandpass", 1700, 1.2], "amp": 0.2, "attack": 0.001, "decay": 0.05}, {"shape": "tone", "wave": "triangle", "from": 690, "to": 640, "glide": 0.05, "amp": 0.05, "attack": 0.001, "decay": 0.09, "at": 0.01}]},
-  "bump_wall": {"kind": "sound", "reach": 620, "vary": 0.09, "voices": 3, "steps": [{"shape": "tone", "wave": "sine", "from": 92, "to": 42, "glide": 0.1, "amp": 0.5, "attack": 0.002, "decay": 0.22}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 950, 0.8], "amp": 0.75, "attack": 0.001, "decay": 0.09}, {"shape": "noise", "color": "brown", "filter": ["lowpass", 190, 0.7], "amp": 0.25, "attack": 0.012, "decay": 0.34, "at": 0.02}]},
-  "bump_furniture": {"kind": "sound", "reach": 600, "vary": 0.1, "voices": 3, "steps": [{"shape": "tone", "wave": "triangle", "from": 252, "to": 176, "glide": 0.05, "amp": 0.24, "attack": 0.001, "decay": 0.1}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 880, 1.6], "amp": 0.42, "attack": 0.001, "decay": 0.055}, {"shape": "tone", "wave": "sine", "from": 118, "to": 70, "glide": 0.08, "amp": 0.26, "attack": 0.002, "decay": 0.14}, {"shape": "noise", "color": "white", "filter": ["bandpass", 2500, 3], "amp": 0.06, "attack": 0.001, "decay": 0.04, "at": 0.05}]},
+  "drag_wood": {"kind": "hum", "root": 70, "volume": 0.5, "reach": 620, "glide": 0.1, "swell": 0.05, "fade": 0.16, "voices": [{"wave": "brown", "ratio": 1, "amp": 0.5, "filter": ["lowpass", 300, 0.8], "open": 260, "judder": [19, 0.55]}, {"wave": "pink", "ratio": 1, "amp": 1.3, "filter": ["bandpass", 640, 1.1], "open": 460, "judder": [27, 0.7]}, {"wave": "white", "ratio": 0.8, "amp": 0.2, "filter": ["bandpass", 1900, 0.8], "open": 900, "judder": [31, 0.4]}, {"wave": "sawtooth", "ratio": 1.6, "amp": 0.4, "filter": ["bandpass", 430, 4], "open": 200, "wobble": [4.3, 55], "judder": [11, 1], "from": 0.3}]},
+  "drag_carpet": {"kind": "hum", "root": 70, "volume": 0.49, "reach": 520, "glide": 0.14, "swell": 0.08, "fade": 0.2, "voices": [{"wave": "pink", "ratio": 0.8, "amp": 0.95, "filter": ["bandpass", 520, 0.5], "open": 420, "judder": [7, 0.25]}, {"wave": "brown", "ratio": 1, "amp": 0.35, "filter": ["lowpass", 150, 0.7], "open": 60}, {"wave": "white", "ratio": 0.7, "amp": 0.13, "filter": ["bandpass", 2300, 0.5], "open": 700, "judder": [9, 0.4]}]},
+  "drag_marble": {"kind": "hum", "root": 70, "volume": 0.45, "reach": 640, "glide": 0.08, "swell": 0.04, "fade": 0.14, "voices": [{"wave": "white", "ratio": 1, "amp": 0.26, "filter": ["bandpass", 1500, 0.9], "open": 1300, "judder": [43, 0.3]}, {"wave": "pink", "ratio": 1, "amp": 0.75, "filter": ["bandpass", 600, 0.6], "open": 300}, {"wave": "triangle", "ratio": 5.5, "amp": 0.07, "filter": ["bandpass", 900, 6], "wobble": [6, 90], "judder": [37, 0.8], "from": 0.45}]},
+  "furniture_grab": {"kind": "sound", "volume": 1.31, "reach": 420, "vary": 0.08, "voices": 2, "steps": [{"shape": "noise", "color": "pink", "filter": ["lowpass", 700, 0.7], "amp": 0.16, "attack": 0.004, "decay": 0.07}, {"shape": "tone", "wave": "sawtooth", "from": 128, "to": 168, "glide": 0.16, "filter": ["bandpass", 620, 5], "amp": 0.2, "attack": 0.02, "decay": 0.18, "at": 0.04}]},
+  "down_wood": {"kind": "sound", "volume": 1.11, "reach": 560, "vary": 0.07, "voices": 2, "steps": [{"shape": "tone", "wave": "sine", "from": 104, "to": 46, "glide": 0.12, "amp": 0.3, "attack": 0.002, "decay": 0.24}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 1100, 0.8], "amp": 1.5, "attack": 0.001, "decay": 0.07}, {"shape": "tone", "wave": "triangle", "from": 236, "to": 190, "glide": 0.06, "amp": 0.2, "attack": 0.001, "decay": 0.08, "at": 0.045}, {"shape": "noise", "color": "brown", "filter": ["lowpass", 240, 0.7], "amp": 0.13, "attack": 0.01, "decay": 0.28, "at": 0.02}]},
+  "down_carpet": {"kind": "sound", "volume": 1.1, "reach": 460, "vary": 0.07, "voices": 2, "steps": [{"shape": "tone", "wave": "sine", "from": 78, "to": 40, "glide": 0.12, "amp": 0.28, "attack": 0.006, "decay": 0.2}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 620, 0.7], "amp": 1.5, "attack": 0.008, "decay": 0.11}]},
+  "down_marble": {"kind": "sound", "volume": 1.17, "reach": 600, "vary": 0.07, "voices": 2, "steps": [{"shape": "tone", "wave": "sine", "from": 120, "to": 58, "glide": 0.1, "amp": 0.24, "attack": 0.001, "decay": 0.2}, {"shape": "noise", "color": "white", "filter": ["bandpass", 1700, 1.2], "amp": 0.34, "attack": 0.001, "decay": 0.05}, {"shape": "tone", "wave": "triangle", "from": 690, "to": 640, "glide": 0.05, "amp": 0.05, "attack": 0.001, "decay": 0.09, "at": 0.01}]},
+  "bump_wall": {"kind": "sound", "volume": 1.17, "reach": 620, "vary": 0.09, "voices": 3, "steps": [{"shape": "tone", "wave": "sine", "from": 92, "to": 42, "glide": 0.1, "amp": 0.36, "attack": 0.002, "decay": 0.22}, {"shape": "noise", "color": "pink", "filter": ["lowpass", 950, 0.8], "amp": 1.7, "attack": 0.001, "decay": 0.09}, {"shape": "noise", "color": "brown", "filter": ["lowpass", 190, 0.7], "amp": 0.16, "attack": 0.012, "decay": 0.34, "at": 0.02}]},
+  "bump_furniture": {"kind": "sound", "volume": 1.68, "reach": 600, "vary": 0.1, "voices": 3, "steps": [{"shape": "tone", "wave": "triangle", "from": 252, "to": 176, "glide": 0.05, "amp": 0.3, "attack": 0.001, "decay": 0.1}, {"shape": "noise", "color": "pink", "filter": ["bandpass", 880, 1.6], "amp": 1.25, "attack": 0.001, "decay": 0.055}, {"shape": "tone", "wave": "sine", "from": 118, "to": 70, "glide": 0.08, "amp": 0.2, "attack": 0.002, "decay": 0.14}, {"shape": "noise", "color": "white", "filter": ["bandpass", 2500, 3], "amp": 0.06, "attack": 0.001, "decay": 0.04, "at": 0.05}]},
+  "levels": {"kind": "sound_levels", "bands": [315, 500, 800, 1250, 2000, 3150, 4500], "music_volume": 0.7, "music": [18.5, 17.4, 17.3, 8.2, 6, 2.7], "groups": {"guns and blasts": {"at": 16, "within": 3, "sounds": ["sounds:shoot", "sounds:explode", "sounds:thunder"]}, "blows and knocks": {"at": 11, "within": 4, "sounds": ["sounds:crit", "sounds:crunch", "sounds:cut", "sounds:slash", "sounds:clink", "sounds:bump_wall", "sounds:bump_furniture", "sounds:down_wood", "sounds:down_carpet", "sounds:down_marble", "sounds:door_tink"]}, "doors": {"at": 9, "within": 5, "sounds": ["sounds:swing_wood_open", "sounds:swing_wood_shut", "sounds:swing_heavy_open", "sounds:swing_heavy_shut", "sounds:swing_metal_open", "sounds:swing_metal_shut", "sounds:slide_glass_open", "sounds:slide_glass_shut", "sounds:slide_soft_open", "sounds:slide_soft_shut", "sounds:slide_heavy_open", "sounds:slide_heavy_shut", "sounds:slide_spirit_open", "sounds:slide_spirit_shut", "sounds:elevator_open", "sounds:elevator_shut", "sounds:slide_puppet_open", "sounds:slide_puppet_shut", "sounds:slide_malledost_open", "sounds:slide_malledost_shut", "sounds:slide_suburb_open", "sounds:slide_suburb_shut", "sounds:slide_maker_open", "sounds:slide_maker_shut"]}, "cars": {"at": 5, "within": 4, "sounds": ["sounds:car_door", "sounds:engine_start"]}, "dragging": {"at": 9, "within": 2, "sounds": ["sounds:drag_wood", "sounds:drag_carpet", "sounds:drag_marble"]}, "steps": {"at": -2, "within": 5, "sounds": ["sounds:floor_hard", "sounds:floor_marble", "sounds:floor_wood", "sounds:floor_metal", "sounds:floor_carpet", "sounds:floor_grass", "sounds:floor_water", "sounds:shoe_heels", "sounds:shoe_boots", "sounds:shoe_sneakers", "sounds:shoe_loafers"]}, "small things": {"at": 1, "within": 5, "sounds": ["sounds:flit", "sounds:ui", "sounds:furniture_grab", "sounds:knock", "sounds:door_creak", "sounds:door_latch", "sounds:door_thud", "sounds:door_whoosh"]}, "motors": {"at": -25, "within": 3, "sounds": ["sounds:hum_lady", "sounds:hum_zenxera", "sounds:hum_gelfash", "sounds:hum_luxure"]}}},
   "reverb_street": {
    "kind": "reverb",
    "decay": 1,

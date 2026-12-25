@@ -1012,6 +1012,12 @@ Death, Moon City) or `swing_metal` (Torque Auto, Neural Systems), each `_open` a
 with no light of their own (a map puts its light where they stand); `libraries/kitchen.json` holds the apartment's kitchen.
 The workbench's scanline is a layer's `drift`, its ember and its tablet's glow are `pulse`s.
 
+### Sound balance
+`sounds:levels` (`kind: sound_levels`) says how far each group of sounds stands over the music: `at` dB, give or take `within`, for its
+`sounds`. The score is a sound's clearest moment in the band (`bands`, Hz) where it rises most over the `music` there, so a long wash of
+noise and a short click are judged as they are heard. `node tools/sound-levels.mjs` scores every one (`--music` measures the music anew);
+a browser test fails for a sound out of its range or in no group, so a new sound joins one.
+
 ### Her furniture
 `libraries/home.json` holds her furniture as records she keeps from home to home, each `kind: furniture`: `object` (the template it is),
 `also` (the same piece in other sizes), `name`, `icon`, `description`, `front` (degrees, the way it faces at rotation 0; 90, down the

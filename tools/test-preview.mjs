@@ -13,6 +13,7 @@ import { createRequire } from 'node:module';
 import { profilerRows, deviceRow, deviceSpeed } from './preview/profiler.mjs';
 import { shotSteps } from './preview/shot-effects.mjs';
 import { impactHaptics, vibration } from './preview/haptics.mjs';
+import { measureInPage, outOfBalance } from './sound-levels.mjs';
 
 test('impact haptics use the phone without a rumble-capable controller and cancel on the previous output', () => {
     const calls = [], gamepad = { pad: {}, rumble: (ms, strength) => calls.push(['controller', ms, strength]) };
@@ -1735,6 +1736,17 @@ test('by touch she grabs her sofa, drags it, and turns it with the stick that ta
         assert.deepEqual((await sofa()).map(Math.round), from.map(Math.round), 'a tap on PUT BACK stands it where it was');
         assert.equal(await page.evaluate(() => previewHome.holding), null);
         assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
+
+test('every sound stands where its group should over the music, and none is left out of the balance', { skip: !chromium, timeout: 120000 }, async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage();
+        await page.goto(pathToFileURL(join(root, 'DFAB Preview.html')).href + '?nomenu#apt_949');
+        await page.waitForFunction(() => globalThis.preview?.running && preview.active_level);
+        const levels = await page.evaluate(() => preview.directory.assets.getResource('sounds:levels')), { scores } = await page.evaluate(measureInPage, false);
+        assert.ok(Object.keys(scores).length > 50); assert.deepEqual(outOfBalance(levels, scores), []);
     } finally { await browser.close(); }
 });
 
