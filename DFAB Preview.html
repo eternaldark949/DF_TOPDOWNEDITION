@@ -42616,7 +42616,7 @@ async function bootPreview({ libraries, hud }) {
     function showSecond(label = '') {
         if (second.label === label) return; second.label = label; if (!label) return;
         const home = /^home\b/i.test(label), split = label.indexOf(' ');
-        second.icon = home ? 'home' : /^(leave|exit|return)\b/i.test(label) ? 'leave' : 'enter';
+        second.icon = home ? 'home' : /^(leave|exit|return|down)\b/i.test(label) ? 'leave' : 'enter';
         second.caption = split < 0 ? label : label.slice(0, split) + '\n' + label.slice(split + 1).replace(/^· /, '');
     }
     function updateAction() {
@@ -42630,7 +42630,7 @@ async function bootPreview({ libraries, hud }) {
         if (take) return showAction('execute', take.blade ? 'Execute Blade' : 'Execute Quietly');
         if (travel.exit?.available) {
             const { label, target } = waysHere()?.main ?? travel.exit;
-            return showAction(/^(leave|exit|return)\b/i.test(label) ? 'leave' : 'enter', label || 'Go to ' + target);
+            return showAction(/^(leave|exit|return|down)\b/i.test(label) ? 'leave' : 'enter', label || 'Go to ' + target);
         }
         const station = cabinets.nearby()?.get('station');
         if (station) return showAction(station, cabinets.label(station));
@@ -42901,7 +42901,7 @@ const hud = {
                 }
             } catch (error) { this.error(error); }
         };
-        $('prompt').onclick = event => event.target.closest('#exit-also') ? a.takeAlso() : a.take();
+        $('prompt').onclick = event => event?.target.closest('#exit-also') ? a.takeAlso() : a.take();
         this.zoomed(a.zoom_now);
         const backend = $('renderer');
         backend.onchange = async () => { backend.blur(); try { backend.value = await a.renderer(backend.value); } catch (e) { this.error(e); backend.value = 'canvas'; } };

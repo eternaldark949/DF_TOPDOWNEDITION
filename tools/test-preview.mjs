@@ -421,7 +421,7 @@ test('the touch HUD moves and aims independently, and only an armed sniper relea
             preview.basement.physics.updateBody(previewPlayer.entity, { position: [(b.left + b.right) / 2, (b.top + b.bottom) / 2] });
         });
         await action.waitFor();
-        assert.equal(await action.textContent(), 'Exit\nto City');
+        assert.equal(await action.textContent(), 'Down\nto Lobby');
         assert.match(await action.getAttribute('class'), /action-leave/);
         assert.match(await action.evaluate(el => getComputedStyle(el, '::before').maskImage), /image\/svg/);
         await page.evaluate(() => preview.ui.open('pause'));

@@ -72,7 +72,7 @@ const hud = {
                 }
             } catch (error) { this.error(error); }
         };
-        $('prompt').onclick = event => event.target.closest('#exit-also') ? a.takeAlso() : a.take();
+        $('prompt').onclick = event => event?.target.closest('#exit-also') ? a.takeAlso() : a.take();
         this.zoomed(a.zoom_now);
         const backend = $('renderer');
         backend.onchange = async () => { backend.blur(); try { backend.value = await a.renderer(backend.value); } catch (e) { this.error(e); backend.value = 'canvas'; } };
