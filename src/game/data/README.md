@@ -1020,7 +1020,8 @@ how she moves them: `reach` 46, `gap` 15 from her to the piece, `step_seconds` 0
 her walk, `turn_speed` 5.5 radians a second at most as she swings it round her, `sweep` 460 units a second at most for its far corner (so a
 bed comes round slower than a lamp), `ease` 9 and `heft` 36 a second (how it closes on the way she points, and how it gathers speed),
 `pull` 12 and `pull_diagonal` 7 degrees either side of the 90s and the 45s where the stick is held to them, `square` 28 degrees either
-side of up, down, left and right that settle there when let go (the diagonals take the rest), and `reset_hold` 0.9 to put every piece back (a tap puts back the one she holds). A map with a `home` name is a home of hers. There every piece with a record that is not `fitted` needs an
+side of up, down, left and right that settle there when let go (the diagonals take the rest), `slip` 15 (how far aside a piece
+that catches on a corner slides to get by), and `reset_hold` 0.9 to put every piece back (a tap puts back the one she holds). A map with a `home` name is a home of hers. There every piece with a record that is not `fitted` needs an
 `authored_id`, and a placement's `data.own_lights` names the map lights that go with it (a floor lamp's).
 A light without a `height` shines along the floor, so a low piece near it blocks it and goes dark on top: the lounge's floor lamp and the
 hall's shine from 75, over the furniture between them, wherever she puts it. Give a height to as few as do the job: a light aloft is

@@ -858,6 +858,7 @@ export async function bootPreview({ libraries, hud }) {
             }
             if (!fallen.active) talk.settings.emotes.forEach((e, i) => { if (controls.justActivated(`emote_${i + 1}`)) talk.emote(e.id); });
             if (dances.of(person) && (x || y || aiming || weapons.attacking || fallen.active)) dances.stop(person);
+            home.walk([x, y]);
             const motor = person.entity.motor;
             // a sprint while she is moving and neither aiming nor striking: Shift, or the move stick held at its rim
             moves.sprint((x || y) && !fallen.active && !home.holding && !aiming && !weapons.attacking && (controls.active('run') || (onWheel && sticks?.sprinting())));

@@ -24,7 +24,7 @@ async function flat(at, options = {}) {
     const said = [], hands = furnishing({ engine, entity: her, notify: words => said.push(words), ...options });
     await engine.loadLevel('apt_949'); engine.start();
     let push = [0, 0];
-    engine.registerSystem('walker', { beforePhysics() { const way = hands.step ?? push, pace = 200 * hands.pace; engine.basement.physics.updateBody(her, { linear_velocity: way.map(v => v * pace) }); } });
+    engine.registerSystem('walker', { beforePhysics() { const way = hands.step ?? push; hands.walk(push); const pace = 200 * hands.pace; engine.basement.physics.updateBody(her, { linear_velocity: way.map(v => v * pace) }); } });
     const run = (seconds, way = [0, 0]) => { push = way; for (let i = 0; i < Math.round(seconds * 60); i++) engine.updateState(); push = [0, 0]; };
     const piece = id => engine.active_level.map.entity(id), stand = position => { engine.basement.physics.updateBody(her, { position, linear_velocity: [0, 0] }); run(.05); };
     return { engine, her, hands, said, run, piece, stand };
@@ -115,6 +115,24 @@ test('swung into the narrow way between the bar and the counter, it comes out ag
     steer(3, -90); run(1); assert.equal(degrees(sofa.rotation), 180, 'and back up, one way round or the other');
     hands.press(); run(1); assert.equal(hands.holding, null);
     assert.ok(engine.basement.physics.isPlacementClear(her, her.position, { include_ghosts: false }), 'nothing on her');
+});
+
+test('every piece she can move stands clear where it was built, so it can go back', async () => {
+    const { engine, piece } = await flat([700, 500]), movable = new Set(Object.values(home).filter(r => r.kind === 'furniture' && !r.fitted).map(r => r.object));
+    for (const p of map.placements.filter(p => movable.has(p.object))) {
+        const e = piece(p.authored_id); assert.ok(engine.basement.physics.isPlacementClear(e, e.position, { rotation: e.rotation, include_ghosts: false }), p.authored_id);
+    }
+});
+
+test('the bed comes out from between its nightstands and goes back in, even lined up a little off', async () => {
+    for (const off of [0, 8, -10]) {
+        const { hands, run, piece } = await flat([1052, 340]); run(.05); hands.press(); run(.7);
+        const bed = piece('furn_bed'), built = [...bed.position];
+        run(1.6, [0, 1]); assert.ok(bed.position[1] > built[1] + 60, `out: ${bed.position}`);
+        run(Math.abs(off) / 90, [Math.sign(off), 0]); run(3, [.12, -1]);
+        assert.ok(bed.position[1] < built[1] + 3, `${off} off, back in: ${bed.position}`);
+        hands.press(); assert.equal(degrees(bed.rotation), 0);
+    }
 });
 
 test('a lamp carries its light; the kitchen is fitted; busy hands let go', async () => {

@@ -32,7 +32,7 @@ export function readFurniture(record, where = 'furniture') {
 /** Checks the `furnishing` kit (how she grabs, walks and turns a piece) and returns it. */
 export function readFurnishing(record, where = 'furnishing') {
     if (!record || record.kind !== 'furnishing') throw new TypeError(`${where} is not a furnishing record`);
-    for (const k of ['reach', 'mass', 'pace', 'gap', 'step_seconds', 'turn_speed', 'sweep', 'ease', 'heft', 'pull', 'pull_diagonal', 'square', 'reset_hold']) if (!(Number.isFinite(record[k]) && record[k] > 0)) throw new TypeError(`${where}.${k} is a number above 0`);
+    for (const k of ['reach', 'mass', 'pace', 'gap', 'step_seconds', 'turn_speed', 'sweep', 'ease', 'heft', 'pull', 'pull_diagonal', 'square', 'slip', 'reset_hold']) if (!(Number.isFinite(record[k]) && record[k] > 0)) throw new TypeError(`${where}.${k} is a number above 0`);
     if (!(record.square < 45)) throw new TypeError(`${where}.square is under 45 degrees, so the diagonals keep some room`);
     if (!(record.pull < 22.5 && record.pull_diagonal < 22.5)) throw new TypeError(`${where}.pull and pull_diagonal are under 22.5 degrees`);
     return record;
@@ -54,7 +54,7 @@ export function drawnWay(angle, { pull, pull_diagonal }) {
  * Her furniture on `engine`. `entity` is her; `free()` whether her hands are free to grab or go on holding; `bought()`
  * what she has bought and not placed (`{object: count}`), `named(object)` its name. `notify(words)` says what happened.
  * Registers the system `furnishing` and the save section `home.layout`. Returns
- * `{holding, entity, near, pace, step, facing, turning, press(), release(), turn(direction), turnBy(steps), putBack(), putBackAll(), resetting(down, seconds), records(), on(event, fn)}`.
+ * `{holding, entity, near, pace, step, facing, turning, press(), release(), walk(direction), turn(direction), turnBy(steps), putBack(), putBackAll(), resetting(down, seconds), records(), on(event, fn)}`.
  */
 export function furnishing({ engine, entity, free = () => true, bought = () => ({}), named = () => null, notify = () => {}, kit = 'home:hands' }) {
     const assets = engine.directory.assets, { physics } = engine.basement, K = readFurnishing(assets.getResource(kit), kit);
@@ -218,6 +218,21 @@ export function furnishing({ engine, entity, free = () => true, bought = () => (
         const { position } = about(held.now + held.speed * seconds), [vx, vy] = entity.linear_velocity;
         e.updateBody({ axis_lock: { x: false, y: false, rotation: false }, angular_velocity: held.speed, linear_velocity: [vx + (position[0] - e.position[0]) / seconds, vy + (position[1] - e.position[1]) / seconds] });
     }
+    /** Where she walks this step (`[x, y]`): a corner a piece only just catches on is slipped past, so it finds a gap its own size. */
+    function walk(direction) { if (held) held.walk = Math.hypot(...direction) > .3 ? direction : null; }
+    function slip(seconds) {
+        const { e, walk: way } = held; if (!way) return;
+        // (along whichever of its own sides she is most pushing it)
+        const local = spin(way, -e.rotation), ahead = spin(Math.abs(local[0]) > Math.abs(local[1]) ? [Math.sign(local[0]), 0] : [0, Math.sign(local[1])], e.rotation), aside = [-ahead[1], ahead[0]];
+        const at = (from, on, by) => [from[0] + ahead[0] * on + aside[0] * by, from[1] + ahead[1] * on + aside[1] * by];
+        if (apart(e, at(e.position, 4, 0), e.rotation)) return;
+        for (let far = 1.5; far <= K.slip; far += 1.5) for (const side of [1, -1]) {
+            if (!apart(e, at(e.position, 4, far * side), e.rotation)) continue;
+            const step = Math.min(far, 120 * seconds) * side, to = at(entity.position, 0, step);
+            if (!apart(e, at(e.position, 0, step), e.rotation) || !apart(entity, to, entity.rotation)) continue;
+            physics.updateBody(e, { position: at(e.position, 0, step) }); physics.updateBody(entity, { position: to }); return;
+        }
+    }
     function settle(pose) {
         const { e, piece } = held;
         e.updateBody({ ...(pose && fits(pose) ? pose : pose ? { rotation: pose.rotation } : {}), linear_velocity: [0, 0], angular_velocity: 0, axis_lock: { x: false, y: false, rotation: true } });
@@ -281,7 +296,7 @@ export function furnishing({ engine, entity, free = () => true, bought = () => (
         beforePhysics(context, seconds) {
             if (!held) { near = free() ? seek() : null; return; }
             if (held.e.destroyed || !free()) { drop(); return; }
-            if (held.joint) swing(seconds);
+            if (held.joint) { swing(seconds); if (held && held.goal === null) slip(seconds); if (held) held.walk = null; }
         },
         afterPhysics(context, seconds) {
             if (!held) return;
@@ -320,7 +335,7 @@ export function furnishing({ engine, entity, free = () => true, bought = () => (
         get turning() { return !!held && held.goal !== null; },
         /** Grabs the piece by her, or lets go of the one she holds. */
         press: () => held ? letGo() : grab(near ?? seek()),
-        release: drop, turn, turnBy, putBack, putBackAll, resetting,
+        release: drop, walk, turn, turnBy, putBack, putBackAll, resetting,
         /** Her furniture for the inventory: what stands in her homes, then what she bought and has not placed. */
         records() {
             const out = [], row = (id, piece, count, tag) => ({ id: `furniture:${id}`, icon: piece.icon, name: piece.name, category: 'furniture', description: piece.description, count, tag, count_text: '', note: '', equipped: false, usable: false, slot_item: false });
