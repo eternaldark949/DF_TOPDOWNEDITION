@@ -24,13 +24,15 @@
 //             A visit's own `from` and `to` (spots or points) are where its guests come in and leave, in place of the gates.
 //             `party: [min, max]` is how many come together: they share each stop, standing round it facing each other, and
 //             leave together; seats and lines each takes a place of their own.
-//   staff     `[{name, at, face, wardrobe | cast, voice, rounds}]`: people who work there all the time, going round `rounds` (steps),
+//   staff     `[{name, at, face, wardrobe | cast, voice, watches, rounds}]`: people who work there all the time, going round `rounds` (steps),
 //             dressed from a `wardrobe` or as a `cast` record (people.mjs) says, body and all (a hotel's robots).
 //             `voice` names whose lines they speak in (speech.mjs `voices`), a bouncer's; else the cast record's, else the street's.
+//             `watches` (`{at, reach}`) is a place they mind while standing at a stop: they turn to whoever came there last,
+//             her too, until that one is gone, then to whoever is still there, then back the way they stood.
 //
 // Guests are the people mechanic's extras (people.mjs `extra`): real humanoids walking the map's routes round its furniture,
 // shoved like anyone and walking back. A guest whose walk is blocked gives that stop up. Classic's glide onto seats, cups in
-// hand, the restroom stalls, the bouncer turning to each arrival, portal blooms and luggage are not here (see the README).
+// hand, the restroom stalls, portal blooms and luggage are not here (see the README).
 
 import { readTimeOfDay } from '../../engine/basement/timers/index.mjs';
 import { readStreetWardrobe, streetLook, dressPerson } from './street-wear.mjs';
@@ -115,12 +117,13 @@ export function readCrowd(record, where = 'crowd') {
         if (!Array.isArray(v.steps)) throw new TypeError(`${where}.visits[${i}].steps is a list`);
         return { share: v.share, from: v.from ?? null, to: v.to ?? null, party, steps: v.steps.map((s, k) => step(s, `${where}.visits[${i}].steps[${k}]`)) }; });
     if (!visits.length) throw new TypeError(`${where}.visits lists at least one visit`);
-    const staff = (record.staff ?? []).map((m, i) => { only(m, ['name', 'at', 'face', 'wardrobe', 'cast', 'voice', 'rounds'], `${where}.staff[${i}]`);
+    const staff = (record.staff ?? []).map((m, i) => { only(m, ['name', 'at', 'face', 'wardrobe', 'cast', 'voice', 'watches', 'rounds'], `${where}.staff[${i}]`);
+        if (m.watches !== undefined && !(isPoint(only(m.watches, ['at', 'reach'], `${where}.staff[${i}].watches`).at) && m.watches.reach > 0)) throw new TypeError(`${where}.staff[${i}].watches is {at, reach}`);
         if (m.cast !== undefined && (typeof m.cast !== 'string' || !m.cast || m.wardrobe !== undefined)) throw new TypeError(`${where}.staff[${i}].cast names a cast record, in place of a wardrobe`);
         if (m.voice !== undefined && (typeof m.voice !== 'string' || !m.voice)) throw new TypeError(`${where}.staff[${i}].voice names a voice`);
         if (!isPoint(m.at) && typeof m.at !== 'string') throw new TypeError(`${where}.staff[${i}].at is a spot or a point`);
         if (!Array.isArray(m.rounds) || !m.rounds.length) throw new TypeError(`${where}.staff[${i}].rounds lists steps`);
-        return { name: m.name ?? 'Staff', at: m.at, face: m.face ?? null, cast: m.cast ?? null, voice: m.voice ?? null, wardrobe: m.wardrobe ? readStreetWardrobe(m.wardrobe, `${where}.staff[${i}].wardrobe`) : null,
+        return { name: m.name ?? 'Staff', at: m.at, face: m.face ?? null, cast: m.cast ?? null, voice: m.voice ?? null, watches: m.watches ?? null, wardrobe: m.wardrobe ? readStreetWardrobe(m.wardrobe, `${where}.staff[${i}].wardrobe`) : null,
             rounds: m.rounds.map((s, k) => step(s, `${where}.staff[${i}].rounds[${k}]`)) }; });
     for (const [name, p] of Object.entries(pools)) if (p.line?.by && !staff.some(m => m.name === p.line.by)) throw new TypeError(`${where}.pools.${name}.by names none of its staff`);
     return { size, hours, around, quiet: share(record.quiet, 'quiet', 0), least: record.least ?? 0, prefill: share(record.prefill, 'prefill', 0.75),
@@ -202,6 +205,23 @@ export function crowds({ engine, folk, setting = () => 'medium', random = Math.r
         }
     }
 
+    /** One of the staff at a stop minds the place they watch: turned to whoever came there last, else as the stop has them. */
+    function watch(member) {
+        const { at, reach } = member.watches, self = member.actor.entity;
+        if (clock >= member.watch_at) {
+            member.watch_at = clock + LOOK;
+            const physics = engine.basement.physics, found = new Set();
+            for (const { entity, body } of physics.peruseNearbyEntities(at, { near_range: reach })) {
+                const e = entity ?? physics.elements.getEntityForBody(body);
+                if (e && e !== self && !e.destroyed && e.kind === 'character' && e.visible !== false && Math.hypot(e.position[0] - at[0], e.position[1] - at[1]) <= reach && !members.some(m => !m.guest && m.actor.entity === e)) found.add(e);
+            }
+            member.there = [...member.there.filter(e => found.has(e)), ...[...found].filter(e => !member.there.includes(e))];   // (in the order they came)
+        }
+        const last = member.there.at(-1);
+        if (last && !last.destroyed) { member.actor.face(last.position); member.turned = true; }
+        else if (member.turned) { member.turned = false; if (member.stop.face !== null) member.actor.face(member.stop.face); }
+    }
+
     /** A visit's steps as act names: picks made, chances taken. */
     function expand(steps) {
         const out = [];
@@ -265,7 +285,7 @@ export function crowds({ engine, folk, setting = () => 'medium', random = Math.r
     }
     function hire(m) {
         const at = pointOf(m.at), face = m.face ?? (typeof m.at === 'string' ? folk.spot(m.at).face ?? 0 : 0);
-        const member = { guest: false, name: m.name, rounds: m.rounds, steps: [], stop: null, phase: 'next', left: 0,
+        const member = { guest: false, name: m.name, watches: m.watches, there: [], turned: false, watch_at: 0, rounds: m.rounds, steps: [], stop: null, phase: 'next', left: 0,
             actor: folk.extra(at, { face, name: m.name, voice: m.voice, ...(m.cast ? { cast: m.cast } : { dress: dress(m.wardrobe ?? C.wardrobe) }) }) };
         members.push(member);
     }
@@ -308,6 +328,7 @@ export function crowds({ engine, folk, setting = () => 'medium', random = Math.r
             return;
         }
         if (member.phase === 'waiting' && member.signing && !member.actor.busy) { member.signing = false; if (member.stop.emote) member.actor.emote(member.stop.emote); }   // (back to how they stood)
+        if (member.phase === 'waiting' && member.watches) watch(member);
         if (member.phase === 'waiting') { if ((member.left -= seconds) <= 0) finish(member); return; }
         if (member.phase === 'leaving') {
             const state = member.task.state;
