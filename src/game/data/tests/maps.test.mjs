@@ -220,16 +220,18 @@ test('city entrance pads clear their landmarks and line up with the ride stops',
     const p = world(), city = mapDefinition(p.elements.asset_library, 'sdc:map');
     const stops = p.elements.asset_library.getResource('rides:zib').stops;
     const doors = city.triggers.filter(t => t.role === 'transition');
-    assert.equal(doors.length, 8);
+    assert.equal(doors.length, 10);
     assert.ok(city.markers.transition.height > 1.6, 'the marker clears the raised paving');
     for (const door of doors) {
         const id = door.authored_id;
-        const name = id.replace(/_door$/, '');
+        const second = id === 'double_nights_one_door';   // (the hotel has two doors and one stop, under Another Night)
+        const name = second ? 'double_nights' : id.replace(/_door$/, '');
         const building = city.placements.find(o => o.object === (name === 'ashgrove' ? 'ashgrove:building' : 'landmarks:' + name));
         createObject(p.elements, building.object, building.at);
         assert.deepEqual([door.w, door.h], [100, 60], id);
         const x = door.x + door.w / 2, y = door.y + door.h / 2;
-        const stop = stops.find(s => s.id === id);
+        const stop = second ? { at: [x, door.y + door.h + 55] } : stops.find(s => s.id === id);
+        if (second) assert.equal(door.data.target, doors.find(d => d.authored_id === 'double_nights_door').data.target, 'both doors lead into the one lobby');
         assert.deepEqual(stop.at, [x, door.y + door.h + 55], id);
         for (let dy = 0; dy <= stop.at[1] - y; dy += 5) {
             assert.equal(p.overlapShape({ collision_shape: { shape_type: 'circle', radius: 20 },
@@ -254,7 +256,7 @@ test('every map\'s entrance pads fade alike, indoors and out: the times are the 
         }
         map.destroy();
     }
-    assert.equal(pads, 28, 'the city\'s eight and the twenty of the other maps');
+    assert.equal(pads, 30, 'the city\'s ten and the twenty of the other maps');
 });
 
 test('station cabinets have clear footprints and leave the street clear', () => {

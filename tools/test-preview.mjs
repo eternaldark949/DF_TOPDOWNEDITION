@@ -1062,6 +1062,32 @@ test('sliding doors sound as they open for her and shut behind her, in each map\
         assert.deepEqual(errors, []);
     } finally { await browser.close(); }
 });
+test('either door of the Double Nights leads into its lobby, and the way out is under Another Night', { skip: !chromium && 'Playwright is not installed', timeout: 240000 }, async () => {
+    const browser = await chromium.launch(), errors = [];
+    try {
+        const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+        page.on('pageerror', e => errors.push(e.message));
+        await page.route('http://localhost/doors?nomenu', route => route.fulfill({ path: process.env.PREVIEW_PAGE ?? join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.goto('http://localhost/doors?nomenu#sdc');
+        const on = map => page.waitForFunction(map => window.preview?.running && preview.active_level?.level_id === map && window.previewPlayer?.entity && !document.getElementById('fade').classList.contains('on'), map, { timeout: 120000 });
+        const take = async at => {
+            await page.evaluate(at => previewPlayer.entity.moveTo(at), at);
+            await page.waitForFunction(() => !!preview.active_level.exitAt(previewPlayer.entity), null, { timeout: 20000 }); await page.waitForTimeout(200);
+            await page.evaluate(() => document.getElementById('prompt').onclick());
+        };
+        await on('sdc');
+        for (const pad of [[4681.5, 2297], [5318.5, 2297]]) {
+            await take(pad); await on('hotel_lobby');
+            await take([500, 1175]); await on('sdc');
+            const at = await page.evaluate(() => [...previewPlayer.entity.position]);
+            assert.ok(Math.hypot(at[0] - 5376.8, at[1] - 2364.4) < 30, `out under Another Night (${at})`);
+            assert.equal(await page.evaluate(() => !!preview.active_level.exitAt(previewPlayer.entity)), false, 'clear of the pad she came out by');
+        }
+        assert.ok(await page.evaluate(() => ['doorman_one', 'doorman_another'].every(id => previewPeople.find(id))), 'a doorman at each door');
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
+
 test('the lobby lift: its doors open, she walks in, then the fade; the ninth floor\'s hall leads on to the penthouse and back down, and a map picked on the way in wins', { skip: !chromium, timeout: 180000 }, async () => {
     const browser = await chromium.launch(), errors = [];
     try {
