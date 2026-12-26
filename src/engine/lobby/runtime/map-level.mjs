@@ -3,7 +3,7 @@ import { gameLevel } from './game-level.mjs';
 import { mapInstance, streetNetwork } from '../../basement/maps/index.mjs';
 import { mapView } from '../../basement/views/index.mjs';
 import { agentSystem } from '../../basement/agents/index.mjs';
-import { aheadOf, viewAhead, lightGridSystem, readNight, nightAreas, placeGrade } from '../../basement/rendering/index.mjs';
+import { aheadOf, viewAhead, lightGridSystem, readNight, nightAreas, placeGrade, mixColors } from '../../basement/rendering/index.mjs';
 import { readParticleSystem } from '../../basement/physics/index.mjs';
 import { readMapAudio, readFootsteps, musicMix, floorAt } from '../../basement/audio/index.mjs';
 
@@ -96,7 +96,9 @@ export class mapLevel extends gameLevel {
         this.followView(context);
         this.light_grid = prepared.definition.switches?.light_grid ? new lightGridSystem({ settings: prepared.definition.light_grid ?? {}, source: context.assets ?? context.basement.physics.elements?.asset_library ?? null }).attach(this.map, this.lightGridOptions(context)) : null;
         this.followLightGroups(context);
+        this.wall_colors = prepared.definition.wall_look?.night_values ? { day: prepared.definition.wall_look.values ?? {}, night: prepared.definition.wall_look.night_values, step: -1, values: null } : null;
         this.map.setFocus(this.mapFocuses(context), { budget_ms: Infinity });   // (the arriving regions, whole, behind the level change)
+        this.followSky(context);
         // With the map's `traffic` and `walkers` switches its streets come alive: the cars and those on foot its `agents`
         // record names, kept round the first focus, the city filled round it at once (behind the level change).
         this.agents = this.makeAgents(context, prepared.definition);
@@ -153,7 +155,7 @@ export class mapLevel extends gameLevel {
     // Once a frame, however many steps it took: the weather, the view and the clock followed, the map streamed round
     // its focuses, the light grid's movers placed and its regions baked, the streets filled. Each budget is a frame's.
     afterSteps(context, steps) {
-        this.followWeather(context); this.followView(context); this.followClock(context);
+        this.followWeather(context); this.followView(context); this.followClock(context); this.followSky(context);
         // (a slow frame of several steps gets up to two steps' budget, so streaming keeps up with a fast car on a slow phone)
         const share = Math.min(steps, 2);
         this.map.setFocus(this.mapFocuses(context), { budget_ms: this.mapStreamBudget(context) * share }); this.doorSounds(context, this.map.updateState(this.mapUpdateOptions(context)));
@@ -198,6 +200,15 @@ export class mapLevel extends gameLevel {
         if (!this.day_night) return; const time = context.lobby?.time; if (!time?.settings.phases.length) return;   // (a clock with no phases says nothing of the night)
         const dark = time.darkness; this.night_amount = dark; this.setNight(context, dark > .001);
         this.followLightGroups(context);
+    }
+    /**
+     * The walls' colours that follow the sky (a window's view of it): `wall_look.values` by day and its `night_values`
+     * once dark, mixed by the clock's darkness in 24 steps, so a wall is drawn again only as a step passes.
+     */
+    followSky(context) {
+        const W = this.wall_colors; if (!W) return; const time = context.lobby?.time, step = Math.round((time?.settings.phases.length ? time.darkness : 0) * 24);
+        if (step !== W.step) { W.step = step; W.values = { ...W.day, ...Object.fromEntries(Object.entries(W.night).map(([k, v]) => [k, mixColors(W.day[k] ?? v, v, step / 24)])) }; }
+        for (const wall of this.map.entities('wall')) { const look = wall.get('look'); if (look && look.values !== W.values) wall.set('look', { ...look, values: W.values }); }
     }
     /**
      * With the `day_night` switch, each of the clock's windows turns the light group of its name on while it holds and

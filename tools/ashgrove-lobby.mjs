@@ -66,7 +66,7 @@ function hallRug() {
     for (const sx of [-1, 1]) for (const sy of [-1, 1]) out.push(...stone([...leaf(sx * 146, sy * 72, 44, Math.atan2(-sy * .45, -sx), .34, sx * sy), ...leaf(sx * 146, sy * 72, 34, Math.atan2(-sy, -sx * .35), .34, -sx * sy)], leafy));
     return out;
 }
-export const hall = { templates, resources: { get hall_window() { return { kind: 'part', ...hung(92, 100, 22, LIME_HI, arched(false), arched(true)) }; }, leather: { kind: 'material', fill: LEATHER }, leather_trim: { kind: 'material', fill: '#4a2716' }, leather_dark: { kind: 'material', fill: '#2f180c' }, brass: { kind: 'material', fill: BRASS }, oak: { kind: 'material', fill: OAK } } };
+export const hall = { templates, resources: { get hall_window() { return { kind: 'part', ...hung(92, 100, 22, LIME_HI, arched()) }; }, leather: { kind: 'material', fill: LEATHER }, leather_trim: { kind: 'material', fill: '#4a2716' }, leather_dark: { kind: 'material', fill: '#2f180c' }, brass: { kind: 'material', fill: BRASS }, oak: { kind: 'material', fill: OAK } } };
 
 // ----- The room -----
 const W = 1240, H = 880, [X0, Y0, X1, Y1] = [40, 80, 1200, 840], AXIS = 720, LIFTS = [150, 350];
@@ -106,9 +106,11 @@ function toLet() {
     return out;
 }
 function crest() { const s = [rect(-52, -34, 104, 68, OAK_LO, { radius: 3 }), rect(-49, -31, 98, 62, OAK, { radius: 2 }), circle(0, 0, 30, LIME_LO), ...[-1, 1].flatMap(d => [...leaf(d * 27, 18, 24, d > 0 ? -.9 : pi + .9, .34, d), ...rosette(d * 40, -20, 6)]), ...lion(0, -1, 25)]; return upright(stone(s, CARVED), 34); }
-export function arched(on) { const w = 74, h = 88, r = w / 2, ring = (k, top) => [[-r - k, 0], ...Array.from({ length: 13 }, (_, i) => { const a = pi - i * pi / 12; return [Math.cos(a) * (r + k), top - r + Math.sin(a) * (r + k)]; }), [r + k, 0]]; return [poly(ring(7, h), LIME_HI), poly(ring(0, h), on ? '#1c2436' : '#93a9b8'), ...(on ? [[-20, 60], [9, 70], [22, 44]].map(([x, y]) => circle(x, y, 2.6, '#ffd592')) : [poly([[-r, 20], [-4, h - 6], [-18, h - 8], [-r, 50]], 'rgba(255,255,255,0.22)')]), rect(-1.4, 0, 2.8, h, OAK_DK), rect(-r, h - r - 1.4, w, 2.8, OAK_DK), rect(-r, 24, w, 2.2, OAK_DK), rect(-r - 9, -5, w + 18, 6, LIME_HI)]; }
+function arched() { const w = 74, h = 88, r = w / 2, ring = (k, top) => [[-r - k, 0], ...Array.from({ length: 13 }, (_, i) => { const a = pi - i * pi / 12; return [Math.cos(a) * (r + k), top - r + Math.sin(a) * (r + k)]; }), [r + k, 0]]; return [poly(ring(7, h), LIME_HI), poly(ring(0, h), '$window_sky'), poly([[-r, 20], [-4, h - 6], [-18, h - 8], [-r, 50]], '$window_glare'), ...[[-20, 60], [9, 70], [22, 44]].map(([x, y]) => circle(x, y, 2.6, '$window_lights')), rect(-1.4, 0, 2.8, h, OAK_DK), rect(-r, h - r - 1.4, w, 2.8, OAK_DK), rect(-r, 24, w, 2.2, OAK_DK), rect(-r - 9, -5, w + 18, 6, LIME_HI)]; }
+// The sky those windows see, by day and once it is dark (the walls' values: a level mixes them by the clock)
+export const sky = { values: { window_sky: '#a9c3d2', window_glare: 'rgba(255,255,255,0.3)', window_lights: 'rgba(255,213,146,0)' }, night_values: { window_sky: '#1c2436', window_glare: 'rgba(255,255,255,0.05)', window_lights: '#ffd592' } };
 const courses = Array.from({ length: 6 }, (_, i) => ({ from: 58 + i * 8, to: 58.9 + i * 8, fill: 'rgba(40,26,14,0.5)' }));
-const wall_look = { material: 'surfaces:plaster', sides: 'surfaces:plaster_face', height: 120, layer: 10, facade: { bays: { width: 62 }, piers: [{ width: 5, from: 8, to: 46, fill: OAK_HI }],
+const wall_look = { ...sky, material: 'surfaces:plaster', sides: 'surfaces:plaster_face', height: 120, layer: 10, facade: { bays: { width: 62 }, piers: [{ width: 5, from: 8, to: 46, fill: OAK_HI }],
     bands: [{ from: 0, to: 8, fill: OAK_DK }, { from: 8, to: 46, fill: OAK }, { from: 13, to: 14, fill: OAK_LO }, { from: 40, to: 41, fill: OAK_LO }, { from: 46, to: 50, fill: OAK_HI }, { from: 50, to: 104, fill: '#8d7258' }, ...courses, { from: 104, to: 112, fill: LIME }, { from: 112, to: 120, fill: LIME_LO }] },
     panels: { mailboxes: hung(172, 60, 40, OAK, mailboxes()), to_let: hung(176, 66, 38, GREEN_LO, toLet()), crest: hung(104, 68, 52, OAK, crest()), window: { use: 'ashgrove:hall_window' } } };
 

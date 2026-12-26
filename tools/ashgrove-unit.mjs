@@ -3,7 +3,7 @@
 // Turned about, as 949 is: the bay is at the top of the screen, over Foundry Rd, and the way in at the foot.
 // Hearth, bookcases, window seats, wardrobe, kitchen and bath are the flat's; the floor between is left for her own.
 import { circle, line, poly, random, rect } from './carving.mjs';
-import { at, block, hung, lamp, parquet, prop, shade, writeMap } from './ashgrove-lobby.mjs';
+import { sky, at, block, hung, lamp, parquet, prop, shade, writeMap } from './ashgrove-lobby.mjs';
 
 const pi = Math.PI, half = pi / 2, W = 1360, H = 980, FRONT = 240, MID = 600;   // (FRONT: the front wall's inner face; MID: the bay's middle)
 const CREAM = '#ddd3bb', CREAM_HI = '#f2ead6', CREAM_LO = '#aaa088', SAGE = '#8fa386', BRASS = '#c9a457', BRASS_HI = '#f0d48a', BRASS_LO = '#836632', OAK = '#6a4c2e', OAK_HI = '#86643f', OAK_LO = '#48321c', GREEN = '#1f4a3a', GREEN_LO = '#153328', GREEN_HI = '#3a7d60', ENAMEL = '#e9e6dc', ENAMEL_LO = '#b4b0a4', INK = '#17120e';
@@ -82,7 +82,7 @@ const floors = [rect(0, FRONT - 10, W, H - FRONT + 10, INK),
 
 // ----- Walls -----
 const mirror = (w, h) => [rect(-w / 2, 0, w, h, BRASS_LO), rect(-w / 2 + 1.5, 1.5, w - 3, h - 3, BRASS), rect(-w / 2 + 5, 5, w - 10, h - 10, '#6f8488'), poly([[-w / 2 + 5, 5], [-w / 2 + 5 + w * .3, 5], [w * .1, h - 5], [-w * .2, h - 5]], 'rgba(235,245,245,0.28)')];
-const wall_look = { material: 'surfaces:plaster', sides: 'surfaces:plaster_face', height: 120, layer: 10, facade: { bays: { width: 74 }, piers: [{ width: 3, from: 12, to: 40, fill: CREAM_LO }],
+const wall_look = { ...sky, material: 'surfaces:plaster', sides: 'surfaces:plaster_face', height: 120, layer: 10, facade: { bays: { width: 74 }, piers: [{ width: 3, from: 12, to: 40, fill: CREAM_LO }],
     bands: [{ from: 0, to: 9, fill: CREAM_LO }, { from: 9, to: 44, fill: CREAM }, { from: 12, to: 13.2, fill: CREAM_LO }, { from: 39, to: 40.2, fill: CREAM_LO }, { from: 44, to: 48, fill: CREAM_HI }, { from: 48, to: 101, fill: SAGE }, { from: 101, to: 103, fill: BRASS_LO }, { from: 103, to: 120, fill: CREAM }, { from: 112, to: 114, fill: CREAM_LO }] },
     panels: { window: { use: 'ashgrove:hall_window' }, overmantel: hung(128, 48, 66, BRASS, mirror(128, 48)), glass: hung(50, 56, 50, BRASS, mirror(50, 56)) } };
 const box = (x, y, w, h) => ({ x, y, w, h });

@@ -237,7 +237,7 @@ export function buildMapPackets(definition, { templates = {}, decorate = null, p
             const sides = r.sides ?? wall_look?.sides ?? material, height = r.height ?? wall_look?.height ?? 0;
             const facade = i < walls.length ? wallFacade(r, wall_look, wall_panels) : wall_look?.facade ?? null;
             packet.components = [{ name: 'wall', layers: [{ layer: 0, height: 0, thickness: finite(height, 'wall height'), solid: false, sides: { material: sides }, ...(facade ? { facade } : {}), steps: [{ shape: 'rectangle', x: -r.w / 2, y: -r.h / 2, width: r.w, height: r.h, material }] }] }];
-            packet.data.look = { layer: wall_look?.layer ?? 0 };
+            packet.data.look = { layer: wall_look?.layer ?? 0, ...(wall_look?.values ? { values: wall_look.values } : {}) };
         }
         push('walls', i, r, packet);
     });

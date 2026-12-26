@@ -183,3 +183,19 @@ test('no walk outside Moon City crosses its two parked cars (people push what th
         }
     }
 });
+
+test('one of the staff who watches a place turns to whoever came there last, then back the way they stood', async () => {
+    const DOOR = { ...ROOM, size: { low: 0, medium: 0, high: 0 }, acts: { ...ROOM.acts, mind: { at: [[400, 300]], face: -1.5708, wait: [30, 30], emote: 'arms_crossed' } },
+        staff: [{ name: 'Door', at: [400, 300], watches: { at: [250, 300], reach: 80 }, rounds: ['mind'] }, { name: 'Other', at: [250, 330], rounds: ['stay'] }] };
+    DOOR.acts.stay = { at: [[250, 330]], wait: [600, 600] };
+    assert.throws(() => readCrowd({ ...DOOR, staff: [{ ...DOOR.staff[0], watches: { at: [0, 0] } }] }), /watches is \{at, reach\}/);
+    const { engine, crowd, run } = await world({ crowd: DOOR });
+    const him = crowd.staff()[0], toward = at => Math.cos(him.entity.rotation - Math.atan2(at[1] - him.position[1], at[0] - him.position[0])), up = () => Math.cos(him.entity.rotation + Math.PI / 2);
+    const comes = at => engine.createEntity({ template: 'engine:character', position: at });
+    run(2); assert.ok(up() > .98, 'as he stands, whoever else works there');
+    const a = comes([250, 260]); run(1.5); assert.ok(toward([250, 260]) > .99, 'to the first');
+    assert.equal(him.emoting, 'arms_crossed', 'arms still crossed');
+    const b = comes([300, 350]); run(1.5); assert.ok(toward([300, 350]) > .99, 'to who came after');
+    b.moveTo([300, 550]); run(1.5); assert.ok(toward([250, 260]) > .99, 'gone: to the one still there');
+    a.moveTo([250, 60]); run(1.5); assert.ok(up() > .98, 'and back');
+});
