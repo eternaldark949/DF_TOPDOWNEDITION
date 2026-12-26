@@ -33,6 +33,16 @@
      "mark": "homebases"
     },
     {
+     "id": "ashgrove_door",
+     "label": "The Ashgrove",
+     "at": [
+      21700,
+      24500
+     ],
+     "what": "Apartments",
+     "mark": "attractions"
+    },
+    {
      "id": "cozy_cafe_door",
      "label": "Cozy Cafe",
      "at": [

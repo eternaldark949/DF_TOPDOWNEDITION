@@ -19,7 +19,7 @@ const world = () => { const p = new physicsSystem({ asset_library: createEngineR
 const build = (p, id) => new mapInstance(p, mapDefinition(p.elements.asset_library, id), { door_kinds: doorKindsOf(p.elements.asset_library), make_object: (record, at, overrides) => objectPacket(p.elements.asset_library, record, at, overrides) });
 
 // Maps of our own, that classic never had: they have no classic size, walls or rooms to be held to.
-const OURS = ['hotel_hallway', 'hotel_room', 'silver_queen_lobby'];
+const OURS = ['hotel_hallway', 'hotel_room', 'silver_queen_lobby', 'ashgrove_lobby'];
 
 test('one file per map: every classic map is here, its library named for it, and every file validates', () => {
     assert.deepEqual(maps.map(m => m.library_id).sort(), [...Object.keys(classic.maps), ...OURS].sort());
@@ -218,12 +218,12 @@ test('city entrance pads clear their landmarks and line up with the ride stops',
     const p = world(), city = mapDefinition(p.elements.asset_library, 'sdc:map');
     const stops = p.elements.asset_library.getResource('rides:zib').stops;
     const doors = city.triggers.filter(t => t.role === 'transition');
-    assert.equal(doors.length, 7);
+    assert.equal(doors.length, 8);
     assert.ok(city.markers.transition.height > 1.6, 'the marker clears the raised paving');
     for (const door of doors) {
         const id = door.authored_id;
         const name = id.replace(/_door$/, '');
-        const building = city.placements.find(o => o.object === 'landmarks:' + name);
+        const building = city.placements.find(o => o.object === (name === 'ashgrove' ? 'ashgrove:building' : 'landmarks:' + name));
         createObject(p.elements, building.object, building.at);
         assert.deepEqual([door.w, door.h], [100, 60], id);
         const x = door.x + door.w / 2, y = door.y + door.h / 2;
@@ -252,7 +252,7 @@ test('every map\'s entrance pads fade alike, indoors and out: the times are the 
         }
         map.destroy();
     }
-    assert.equal(pads, 25, 'the city\'s seven and the eighteen of the other maps');
+    assert.equal(pads, 27, 'the city\'s eight and the nineteen of the other maps');
 });
 
 test('station cabinets have clear footprints and leave the street clear', () => {
