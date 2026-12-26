@@ -26,6 +26,8 @@ const point = v => Array.isArray(v) && v.length === 2 && v.every(Number.isFinite
  *  turn      degrees the stretch is turned by (180: what lay down the other map lies up this one), default 0
  *  window    [x, y, w, h], where in this map it shows: it is cut to this, and at night it is as dark here as the
  *            other map's own night is
+ *  covered   [[x, y, w, h], ...], parts of the window this map's own floor stands over (a bay built out into it): no
+ *            lamp from below shows there, and its night is this map's
  *  parallax  0 to 1: how far the stretch follows the camera (0 stays put; 0.35 slides a third as fast, so it reads
  *            as far below), clamped so it never slides past its edges
  *  layer     the look layer it is drawn in (default -100, under this map's floors)
@@ -35,10 +37,11 @@ const point = v => Array.isArray(v) && v.length === 2 && v.every(Number.isFinite
  */
 export function readMapView(record, where = 'view') {
     const fail = text => { throw new TypeError(`${where}: ${text}`); };
-    if (!record || typeof record !== 'object' || Array.isArray(record)) fail('a view is { map, from, at, scale, window, eye?, turn?, parallax?, layer?, max_density?, traffic? }');
+    if (!record || typeof record !== 'object' || Array.isArray(record)) fail('a view is { map, from, at, scale, window, covered?, eye?, turn?, parallax?, layer?, max_density?, traffic? }');
     if (typeof record.map !== 'string' || !record.map) fail('map is the id of the map seen');
     if (!rect(record.from)) fail('from is [x, y, w, h], the stretch of that map seen');
     if (!rect(record.window)) fail('window is [x, y, w, h], where in this map it shows');
+    if (record.covered !== undefined && !(Array.isArray(record.covered) && record.covered.every(rect))) fail('covered is a list of [x, y, w, h], where this map\'s floor stands over the window');
     if (!point(record.at)) fail('at is [x, y], where its eye lands in this map');
     if (record.eye !== undefined && !point(record.eye)) fail('eye is [x, y], where the viewer stands in that map');
     if (!(Number.isFinite(record.scale) && record.scale > 0)) fail('scale is this map\'s units for one of that map\'s, above 0');
@@ -49,7 +52,7 @@ export function readMapView(record, where = 'view') {
     if (!(Number.isFinite(max_density) && max_density > 0)) fail('max_density is pixels a unit, above 0');
     if (record.traffic !== undefined && typeof record.traffic !== 'boolean') fail('traffic is true or false');
     const [x, y, w, h] = record.from, eye = record.eye ?? [x + w / 2, y + h / 2];
-    return Object.freeze({ map: record.map, from: [...record.from], window: [...record.window], at: [...record.at], eye: [...eye], scale: record.scale, turn, parallax, layer, max_density, traffic: record.traffic ?? true });
+    return Object.freeze({ map: record.map, from: [...record.from], window: [...record.window], covered: (record.covered ?? []).map(r => [...r]), at: [...record.at], eye: [...eye], scale: record.scale, turn, parallax, layer, max_density, traffic: record.traffic ?? true });
 }
 
 // Its camera draws one tile while standing at the eye: the walls lean from the eye, and only what the tile shows is drawn.
@@ -143,7 +146,7 @@ export class mapView {
         this.dispose();
         return this.ready = true;
     }
-    #lanes = null; #kinds = null; #carKinds = [];
+    #lanes = null; #open = null; #kinds = null; #carKinds = [];
     // One kind of car drawn heading one way: made where a lane of that way runs through the stretch, drawn alone, its
     // lights kept, and taken away again.
     #drawCar(i, way, lane) {
@@ -200,12 +203,13 @@ export class mapView {
     /**
      * The picture packet of its `part` where the camera is: 'day', its looks (drawn under this map's at its `layer`), or
      * 'night', what shines through the dark (drawn after the night). `resolve` turns its packets into what a picture
-     * builds (renderSystem.picturePackets). Cut to the window. Null until it is ready, or when it has nothing to draw.
+     * builds (renderSystem.picturePackets). Cut to the window, or to the `window` given (one box of
+     * its `open` ones, for what is laid over the night). Null until it is ready, or when it has nothing to draw.
      */
-    picture(camera, { part = 'day', resolve = packets => packets, opacity = 1 } = {}) {
+    picture(camera, { part = 'day', resolve = packets => packets, opacity = 1, window = this.view.window } = {}) {
         const packets = part === 'day' ? this.day : this.shines;
         if (!this.ready || !packets.length) return null;
-        const [wx, wy, ww, wh] = this.view.window;
+        const [wx, wy, ww, wh] = window;
         return { type: 'picture', layer: this.view.layer, opacity, clips: [{ geometry: { type: 'rect', size: [ww, wh] }, transform: [1, 0, 0, 1, wx + ww / 2, wy + wh / 2] }],
             picture: { key: `map_view:${this.serial}:${this.view.map}:${part}`, bounds: this.view.from, matrix: this.matrix(camera), eager: true, max_density: this.view.max_density, build: () => resolve(packets) } };
     }
@@ -216,11 +220,19 @@ export class mapView {
         const out = [], moving = this.#cars(blend).flatMap(({ position, sprite }) => sprite.lights.map(l => ({ ...l, position: add2(l.position, position), base: add2(l.base, position) })));
         for (const l of [...this.lights_kept, ...moving]) {
             const position = apply(m, l.position), base = apply(m, l.base ?? l.position);
-            if (base[0] < wx || base[0] > wx + ww || base[1] < wy || base[1] > wy + wh) continue;
+            if (base[0] < wx || base[0] > wx + ww || base[1] < wy || base[1] > wy + wh || this.view.covered.some(([x, y, w, h]) => base[0] > x && base[0] < x + w && base[1] > y && base[1] < y + h)) continue;
             const { polygon, origin, shadows, at_height, ...rest } = l;
             out.push({ ...rest, position, base, radius: (l.radius ?? 0) * k, ...(l.inner_radius ? { inner_radius: l.inner_radius * k } : {}), still: 'stamp' });
         }
         return out;
+    }
+    /** What of its window is open to it, as `[x, y, w, h]` boxes: all of it, less what this map's floor stands over (`covered`). */
+    get open() {
+        return this.#open ??= this.view.covered.reduce((left, [cx, cy, cw, ch]) => left.flatMap(([x, y, w, h]) => {
+            const x0 = Math.max(x, cx), x1 = Math.min(x + w, cx + cw), y0 = Math.max(y, cy), y1 = Math.min(y + h, cy + ch);
+            if (x0 >= x1 || y0 >= y1) return [[x, y, w, h]];
+            return [[x, y, w, y0 - y], [x, y1, w, y + h - y1], [x, y0, x0 - x, y1 - y0], [x1, y0, x + w - x1, y1 - y0]].filter(r => r[2] > 0 && r[3] > 0);
+        }), [this.view.window]);
     }
     /** How dark its window is at night: the other map's own night tint's alpha (0 with no night). */
     get darkness() { return this.night ? readColor(this.night.tint)[3] : 0; }
@@ -231,8 +243,8 @@ export class mapView {
      */
     nightArea(tint, sky = 0) {
         const dark = readColor(tint)[3]; if (!(dark > 0)) return null;
-        const cut = Math.round((1 - Math.min(1, Math.max(0, sky) * this.darkness / dark)) * 64) / 64, [x, y, w, h] = this.view.window;
-        return cut > 0 ? { rects: [{ x, y, w, h }], cut } : null;
+        const cut = Math.round((1 - Math.min(1, Math.max(0, sky) * this.darkness / dark)) * 64) / 64;
+        return cut > 0 && this.open.length ? { rects: this.open.map(([x, y, w, h]) => ({ x, y, w, h })), cut } : null;
     }
     /** Lets the world go now, built or not (leaving a map before its view is done). */
     dispose() { this.#map?.destroy(); this.#world?.clearWorld(); this.#map = this.#world = this.#render = this.#camera = this.#todo = null; }

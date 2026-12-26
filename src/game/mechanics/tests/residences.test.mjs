@@ -23,11 +23,10 @@ test('anyone may use a building; the way up to a unit is for whoever has it', ()
     assert.throws(() => kept['home.units'].check({}), /list/); assert.throws(() => readResidences({ kind: 'residences', start: [] }), /refused/);
 });
 
-// (the Ashgrove's lift names its unit before the home is built: nobody has it, so it only ever says who it is for)
 test('every unit named by a way in is a home, and every home can be left for the street', () => {
-    const maps = Object.fromEntries(['apt_949', 'silver_queen_lobby', 'ashgrove_lobby', 'sdc'].map(id => [id, read(`maps/${id}.json`).map]));
+    const maps = Object.fromEntries(['apt_949', 'ashgrove_unit', 'silver_queen_lobby', 'ashgrove_lobby', 'sdc'].map(id => [id, read(`maps/${id}.json`).map]));
     const ways = map => (map.triggers ?? []).filter(t => t.role === 'transition').flatMap(t => [t.data, t.data.also].filter(Boolean));
-    for (const [id, map] of Object.entries(maps)) for (const way of ways(map)) if (way.unit && way.unit !== 'ashgrove_unit') assert.ok(maps[way.unit].home, `${id}: ${way.label}`);
-    assert.ok(!maps.ashgrove_unit && !record.start.includes('ashgrove_unit'));
-    for (const unit of record.start) assert.ok(ways(maps[unit]).some(w => w.target === 'sdc'));
+    for (const [id, map] of Object.entries(maps)) for (const way of ways(map)) if (way.unit) assert.ok(maps[way.unit].home, `${id}: ${way.label}`);
+    assert.ok(!record.start.includes('ashgrove_unit'), 'the Ashgrove\'s is hers to come by');
+    for (const unit of [...record.start, 'ashgrove_unit']) assert.ok(ways(maps[unit]).some(w => w.target === 'sdc'));
 });

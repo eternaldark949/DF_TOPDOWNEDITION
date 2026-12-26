@@ -56,7 +56,11 @@ and grander toward the penthouse, and the penthouse landing. Room 905 opens on `
 in it: the desk, planters, the lounge's table and rug). Anyone may walk in; two lifts of the hotel's kind go up to 949 for whoever has it.
 `ashgrove_lobby` is ours as well, 1240 by 880, written with its furnishings (`libraries/ashgrove.json`) by `tools/ashgrove-lobby.mjs` (run
 `tools/ashgrove.mjs`): oak chevrons and panels under brick, a hearth beneath the building's lion, the lion again in the floor, leather settees,
-the leasing desk (Rowan) with the plans of homes to let behind it, mailboxes and two lifts to `ashgrove_unit`, which is not built yet.
+the leasing desk (Rowan) with the plans of homes to let behind it, mailboxes and two lifts to `ashgrove_unit`.
+
+`ashgrove_unit` is the flat up there, 1360 by 980, by `tools/ashgrove-unit.mjs` (the same run): a home like 949 (`home`), turned about as it is, its
+carved bay at the top over the city's own Foundry Rd (a view, `covered` where the bay's floor stands over it). Built in: window seats, hearth,
+bookcases, radiators, wardrobe, a green kitchen of 949's fittings, bath. The rest is bare floor for what she brings. Not hers at the start.
 A door may lead two ways: a transition's `data.also` is `{target, label, arrive?, unit?}`, offered beside its own (E and X, or two buttons),
 and `unit` on either names the home it is for (`home:residences`, mechanics/residences.mjs). So the street door offers the lobby to all and
 Home to her, and her own door the lobby or the street. A way marked for a unit she has not is told, and refused, even before that unit's map exists. Someone behind a counter has a cast `talk_reach` of their own.

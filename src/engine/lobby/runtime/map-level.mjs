@@ -281,7 +281,8 @@ export class mapLevel extends gameLevel {
             render.drawNight({ tint: this.night.tint, scale: this.night.scale, soft: this.night.soft, glare: this.night.glare,
                 grade: this.night.grade, amount, grids, lights, areas, margin, blend, phase, max_lights: bands[lod], fade_seconds: .2, wall_light: this.night.wall_light });
             // what shines in its views through the dark (lit windows), over the night
-            for (const { view, at, opacity } of views) { const packet = view.picture(at, { part: 'night', resolve: packets => render.picturePackets(packets), opacity: opacity * amount }); if (packet && amount > .001) frame?.submit(packet); }
+            // (and only where the window is open: laid over the night, it would shine on a floor standing over the view)
+            if (amount > .001) for (const { view, at, opacity } of views) for (const window of view.open) { const packet = view.picture(at, { part: 'night', window, resolve: packets => render.picturePackets(packets), opacity: opacity * amount }); if (packet) frame?.submit(packet); }
         }
         // Then the particles over everything, the map's weather and anything else's, day or night.
         phase?.('rendering.level.particles');

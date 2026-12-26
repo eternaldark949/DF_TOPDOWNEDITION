@@ -6,7 +6,6 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { circle, leaf, line, lion, oval, poly, random, rect, rosette, stone } from './carving.mjs';
 
-const FILE = join(dirname(fileURLToPath(import.meta.url)), '..', 'src/game/data/maps/ashgrove_lobby.json');
 const tidy = v => typeof v === 'number' ? Math.round(v * 1000) / 1000 : Array.isArray(v) ? v.map(tidy) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [k, tidy(x)])) : v;
 const OAK = '#4c3823', OAK_LO = '#33250f', OAK_HI = '#6e5434', OAK_DK = '#20130a', BRASS = '#c9a457', BRASS_HI = '#f0d48a', BRASS_LO = '#836632';
 const LIME = '#a89c82', LIME_HI = '#c8bca0', LIME_LO = '#7a6f58', GREEN = '#1c4636', GREEN_LO = '#12301f', GREEN_HI = '#2f6b52', LEATHER = '#5e3320';
@@ -14,9 +13,10 @@ const BRONZE = { mid: '#6d5526', base: '#8a6c34', lo: '#4a3816', dk: '#1d150a', 
 const pi = Math.PI, half = pi / 2;
 
 // ----- What stands in it: each drawn with its front to the south (+y) -----
-const shade = (x, y, width, height, radius = 5) => ({ layer: -1, height: 0, thickness: .1, solid: false, steps: [rect(x, y, width, height, 'rgba(6,3,0,0.42)', { radius, blur: 5 })] });
-const prop = (name, layers, more = {}) => ({ kind: 'prop', physics_type: 'static', bounds: 'box', look: { layer: 1 }, ...more, components: [{ name, layers }] });
-const block = (layer, height, thickness, steps, sides, more = {}) => ({ layer, height, thickness, steps, sides, ...(layer ? { solid: false } : {}), ...more });
+export const shade = (x, y, width, height, radius = 5) => ({ layer: -1, height: 0, thickness: .1, solid: false, steps: [rect(x, y, width, height, 'rgba(6,3,0,0.42)', { radius, blur: 5 })] });
+// (`cover: false`: under a room's lamps a tall thing's top is lit as the floor is, not left in the dark as a roof is)
+export const prop = (name, layers, more = {}) => ({ kind: 'prop', physics_type: 'static', bounds: 'box', look: { layer: 1 }, ...more, components: [{ name, layers: layers.map(l => ({ cover: false, ...l })) }] });
+export const block = (layer, height, thickness, steps, sides, more = {}) => ({ layer, height, thickness, steps, sides, ...(layer ? { solid: false } : {}), ...more });
 const paper = (x, y, w, h, n) => [rect(x, y, w, h, '#ece2cb'), ...Array.from({ length: n }, (_, i) => rect(x + 3, y + 4 + i * 4, w - 6 - (i * 5) % 7, 1, '#8c8270'))];
 const plan = (x, y) => [rect(x, y, 40, 28, '#dfe6e2'), line([[x + 4, y + 4], [x + 36, y + 4], [x + 36, y + 24], [x + 4, y + 24], [x + 4, y + 4]], '#3a5a6a', 1.4), line([[x + 18, y + 4], [x + 18, y + 14]], '#3a5a6a', 1.2), line([[x + 4, y + 16], [x + 14, y + 16]], '#3a5a6a', 1.2), line([[x + 24, y + 16], [x + 36, y + 16]], '#3a5a6a', 1.2)];
 
@@ -66,15 +66,15 @@ function hallRug() {
     for (const sx of [-1, 1]) for (const sy of [-1, 1]) out.push(...stone([...leaf(sx * 146, sy * 72, 44, Math.atan2(-sy * .45, -sx), .34, sx * sy), ...leaf(sx * 146, sy * 72, 34, Math.atan2(-sy, -sx * .35), .34, -sx * sy)], leafy));
     return out;
 }
-export const hall = { templates, resources: { leather: { kind: 'material', fill: LEATHER }, leather_trim: { kind: 'material', fill: '#4a2716' }, leather_dark: { kind: 'material', fill: '#2f180c' }, brass: { kind: 'material', fill: BRASS }, oak: { kind: 'material', fill: OAK } } };
+export const hall = { templates, resources: { get hall_window() { return { kind: 'part', ...hung(92, 100, 22, LIME_HI, arched(false), arched(true)) }; }, leather: { kind: 'material', fill: LEATHER }, leather_trim: { kind: 'material', fill: '#4a2716' }, leather_dark: { kind: 'material', fill: '#2f180c' }, brass: { kind: 'material', fill: BRASS }, oak: { kind: 'material', fill: OAK } } };
 
 // ----- The room -----
 const W = 1240, H = 880, [X0, Y0, X1, Y1] = [40, 80, 1200, 840], AXIS = 720, LIFTS = [150, 350];
 // Oak laid in chevrons, a tile that repeats
-function parquet() {
-    const r = random(949), cols = 2, w = 48, plank = 14, n = 8, h = plank * n, tones = ['#5c4a30', '#54432b', '#645136', '#4c3d27'], steps = [rect(0, 0, w * cols, h, '#57462d')];
+export function parquet(tones = ['#5c4a30', '#54432b', '#645136', '#4c3d27'], base = '#57462d') {
+    const r = random(949), cols = 2, w = 48, plank = 14, n = 8, h = plank * n, steps = [rect(0, 0, w * cols, h, base)];
     for (let c = 0; c < cols; c++) { const pick = Array.from({ length: n }, () => tones[Math.floor(r() * 4)]); for (let i = -3; i < n + 3; i++) { const y = i * plank, d = c % 2 ? -24 : 24, a = c % 2 ? y + 24 : y, x = c * w; steps.push(poly([[x, a], [x + w, a + d], [x + w, a + d + plank], [x, a + plank]], pick[(i + n * 2) % n]), line([[x, a], [x + w, a + d]], 'rgba(20,10,4,0.5)', 1)); } steps.push(line([[c * w, 0], [c * w, h]], 'rgba(20,10,4,0.55)', 1.2)); }
-    return { kind: 'texture', size: [w * cols, h], base: '#57462d', values: {}, steps };
+    return { kind: 'texture', size: [w * cols, h], base, values: {}, steps };
 }
 // The lion in the floor: bronze set in green and limestone, facing whoever comes in
 function medallion(x, y) {
@@ -97,7 +97,7 @@ function floors() {
         dusk(X0, Y0, X1 - X0, 16, [0, Y0], [0, Y0 + 16]), dusk(X0, Y0, 14, Y1 - Y0, [X0, 0], [X0 + 14, 0]), dusk(X1 - 14, Y0, 14, Y1 - Y0, [X1, 0], [X1 - 14, 0])];
 }
 // What hangs on the walls (drawn up the wall: y from the panel's foot)
-const hung = (width, height, at, fill, steps, lit = steps) => ({ width, height, at, fill, detail: 6, steps, lit_steps: lit, lit: 1, lit_fill: fill });
+export const hung = (width, height, at, fill, steps, lit = steps) => ({ width, height, at, fill, detail: 6, steps, lit_steps: lit, lit: 1, lit_fill: fill });
 const upright = (steps, top) => steps.map(s => ({ ...s, ...(s.points ? { points: s.points.map(([x, y]) => [x, top - y]) } : {}), ...(s.y !== undefined ? { y: s.height !== undefined ? top - s.y - s.height : top - s.y } : {}) }));
 function mailboxes() { const out = [rect(-86, 0, 172, 60, OAK_DK), rect(-84, 2, 168, 56, OAK)]; for (let r = 0; r < 4; r++) for (let c = 0; c < 9; c++) { const x = -81 + c * 18.1, y = 4 + r * 13.2; out.push(rect(x, y, 16.6, 11.8, BRASS), rect(x + 1.2, y + 1.2, 14.2, 9.4, BRASS_LO), rect(x + 5, y + 6.6, 6.6, 1.8, OAK_DK), circle(x + 8.3, y + 3.4, 1, BRASS_HI)); } return out; }
 function toLet() {
@@ -106,18 +106,18 @@ function toLet() {
     return out;
 }
 function crest() { const s = [rect(-52, -34, 104, 68, OAK_LO, { radius: 3 }), rect(-49, -31, 98, 62, OAK, { radius: 2 }), circle(0, 0, 30, LIME_LO), ...[-1, 1].flatMap(d => [...leaf(d * 27, 18, 24, d > 0 ? -.9 : pi + .9, .34, d), ...rosette(d * 40, -20, 6)]), ...lion(0, -1, 25)]; return upright(stone(s, CARVED), 34); }
-function arched(on) { const w = 74, h = 88, r = w / 2, ring = (k, top) => [[-r - k, 0], ...Array.from({ length: 13 }, (_, i) => { const a = pi - i * pi / 12; return [Math.cos(a) * (r + k), top - r + Math.sin(a) * (r + k)]; }), [r + k, 0]]; return [poly(ring(7, h), LIME_HI), poly(ring(0, h), on ? '#1c2436' : '#93a9b8'), ...(on ? [[-20, 60], [9, 70], [22, 44]].map(([x, y]) => circle(x, y, 2.6, '#ffd592')) : [poly([[-r, 20], [-4, h - 6], [-18, h - 8], [-r, 50]], 'rgba(255,255,255,0.22)')]), rect(-1.4, 0, 2.8, h, OAK_DK), rect(-r, h - r - 1.4, w, 2.8, OAK_DK), rect(-r, 24, w, 2.2, OAK_DK), rect(-r - 9, -5, w + 18, 6, LIME_HI)]; }
+export function arched(on) { const w = 74, h = 88, r = w / 2, ring = (k, top) => [[-r - k, 0], ...Array.from({ length: 13 }, (_, i) => { const a = pi - i * pi / 12; return [Math.cos(a) * (r + k), top - r + Math.sin(a) * (r + k)]; }), [r + k, 0]]; return [poly(ring(7, h), LIME_HI), poly(ring(0, h), on ? '#1c2436' : '#93a9b8'), ...(on ? [[-20, 60], [9, 70], [22, 44]].map(([x, y]) => circle(x, y, 2.6, '#ffd592')) : [poly([[-r, 20], [-4, h - 6], [-18, h - 8], [-r, 50]], 'rgba(255,255,255,0.22)')]), rect(-1.4, 0, 2.8, h, OAK_DK), rect(-r, h - r - 1.4, w, 2.8, OAK_DK), rect(-r, 24, w, 2.2, OAK_DK), rect(-r - 9, -5, w + 18, 6, LIME_HI)]; }
 const courses = Array.from({ length: 6 }, (_, i) => ({ from: 58 + i * 8, to: 58.9 + i * 8, fill: 'rgba(40,26,14,0.5)' }));
 const wall_look = { material: 'surfaces:plaster', sides: 'surfaces:plaster_face', height: 120, layer: 10, facade: { bays: { width: 62 }, piers: [{ width: 5, from: 8, to: 46, fill: OAK_HI }],
     bands: [{ from: 0, to: 8, fill: OAK_DK }, { from: 8, to: 46, fill: OAK }, { from: 13, to: 14, fill: OAK_LO }, { from: 40, to: 41, fill: OAK_LO }, { from: 46, to: 50, fill: OAK_HI }, { from: 50, to: 104, fill: '#8d7258' }, ...courses, { from: 104, to: 112, fill: LIME }, { from: 112, to: 120, fill: LIME_LO }] },
-    panels: { mailboxes: hung(172, 60, 40, OAK, mailboxes()), to_let: hung(176, 66, 38, GREEN_LO, toLet()), crest: hung(104, 68, 52, OAK, crest()), window: hung(92, 100, 22, LIME_HI, arched(true)) } };
+    panels: { mailboxes: hung(172, 60, 40, OAK, mailboxes()), to_let: hung(176, 66, 38, GREEN_LO, toLet()), crest: hung(104, 68, 52, OAK, crest()), window: { use: 'ashgrove:hall_window' } } };
 
 const box = (x, y, w, h) => ({ x, y, w, h });
 const walls = [box(0, 0, 50, 80), box(550, 0, W - 550, 80), ...[50, 250, 450].flatMap(a => [box(a, 0, 100, 62), box(a, 76, 100, 4)]), box(50, 62, 50, 14), box(500, 62, 50, 14), ...LIFTS.map(x => box(x, 0, 100, 6)),
     box(0, 80, 40, H - 80), box(X1, 80, 40, H - 80), box(40, Y1, AXIS - 120, 40), box(AXIS + 80, Y1, X1 - AXIS - 80, 40)];
 // The house's settees in brown leather (its colours, over furniture's velvet one)
 const leather = { look: { values: { main: LEATHER, trim: '#4a2716', dark: '#2f180c', seam: '#26130a', leg: BRASS, button: BRASS, frame: OAK, main_side: 'ashgrove:leather', trim_side: 'ashgrove:leather_trim', dark_side: 'ashgrove:leather_dark', leg_side: 'ashgrove:brass', frame_side: 'ashgrove:oak' } } };
-const at = (object, x, y, rotation, more = {}) => ({ ...more, object, at: [x, y], ...(rotation ? { rotation } : {}) });
+export const at = (object, x, y, rotation, more = {}) => ({ ...more, object, at: [x, y], ...(rotation ? { rotation } : {}) });
 const placements = [at('ashgrove:hearth', AXIS, 108, 0, { authored_id: 'hearth' }), at('ashgrove:hall_rug', AXIS, 268), at('furniture:velvet_settee', AXIS - 122, 270, -half, { ...leather, authored_id: 'chesterfield_west' }), at('furniture:velvet_settee', AXIS + 122, 270, half, { ...leather, authored_id: 'chesterfield_east' }), at('ashgrove:low_table', AXIS, 276),
     at('ashgrove:round_rug', 340, 450), at('ashgrove:round_table', 340, 450),
     at('ashgrove:leasing_desk', 1040, 540, half, { authored_id: 'leasing_desk' }),
@@ -126,7 +126,7 @@ const placements = [at('ashgrove:hearth', AXIS, 108, 0, { authored_id: 'hearth' 
     at('lamps:floor_lamp', 76, 392), at('lamps:floor_lamp', 1158, 690), at('lamps:floor_lamp', 902, 178),
     ...[618, 822, 1172, 296].map(x => at('lamps:twin_sconce', x, 80, half)), ...[210, 720].map(y => at('lamps:twin_sconce', X0, y)), ...[300, 760].map(y => at('lamps:twin_sconce', X1, y, pi)),
     ...[125, 275, 325, 475].map((x, i) => at('lifts:pocket_head', x, 69, half, { authored_id: `lift_pocket_${i}` })), ...LIFTS.map((x, i) => at('lifts:car', x + 50, 34, half, { authored_id: `lift_car_${i}`, data: { with_door: `door_${i}` } }))];
-const lamp = (i, x, y, radius, color, intensity) => ({ authored_id: `lamp_${i}`, position: [x, y], radius, inner_radius: 10, color, intensity, glow: .06, glow_stops: [[0, '#ffffff'], [.1, color], [.6, color], [1, 'rgba(0,0,0,0)']], shadows: 'static' });
+export const lamp = (i, x, y, radius, color, intensity) => ({ authored_id: `lamp_${i}`, position: [x, y], radius, inner_radius: 10, color, intensity, glow: .06, glow_stops: [[0, '#ffffff'], [.1, color], [.6, color], [1, 'rgba(0,0,0,0)']], shadows: 'static' });
 const lights = [lamp(0, AXIS, 600, 520, '#ffd9a8', .85), lamp(1, 300, 160, 330, '#ffcf98', .75), lamp(2, 1020, 500, 380, '#ffd9a8', .8), lamp(3, 170, 560, 380, '#ffcf98', .7), lamp(4, 420, 480, 420, '#ffcf98', .55), lamp(5, 1040, 140, 260, '#ffcf98', .65),
     ...[[76, 392], [1158, 690], [902, 178]].map((position, i) => ({ authored_id: `soft_${i}`, position, radius: 110, cut: [[0, 1], [.45, .45], [1, 0]], color: '#ffd2a0', intensity: .7, glow: .15, shadows: 'none' }))];
 const UNIT = 'ashgrove_unit', STREET = [21700, 24448, half];
@@ -145,7 +145,9 @@ const resources = {
         visits: [{ share: 2, steps: [{ chance: .6, step: 'mail' }, { chance: .5, step: 'wait_lift' }] }, { share: 1, steps: [{ chance: .8, step: 'desk' }, { chance: .4, step: 'hearth' }] }, { share: 1, steps: [{ chance: .9, step: 'hearth' }] }] },
     people: { kind: 'people', placements: [{ cast: 'ashgrove_agent', at: [1096, 540], face: pi }] }, parquet: parquet()
 };
-export function writeLobby() {
-    const D = v => JSON.stringify(tidy(v)), text = `{\n  "library_id": "ashgrove_lobby",\n  "description": "The Ashgrove | Lobby, ours (classic had none), written by tools/ashgrove-lobby.mjs (run tools/ashgrove.mjs): anyone may walk in; the lifts are for residents, and no unit up there is built yet.",\n  "resources": {\n${Object.entries(resources).map(([k, v]) => `    "${k}": ${D(v)}`).join(',\n')},\n    "map": {\n${Object.entries(map).map(([k, v]) => `      "${k}": ${D(v)}`).join(',\n')}\n    }\n  }\n}\n`;
-    JSON.parse(text); writeFileSync(FILE, text); console.log(`ashgrove_lobby.json: ${Math.round(text.length / 1024)} KB`);
+/** Writes a map's library, an entry a line. */
+export function writeMap(id, description, resources, map) {
+    const FILE = join(dirname(fileURLToPath(import.meta.url)), '..', `src/game/data/maps/${id}.json`), D = v => JSON.stringify(tidy(v)), text = `{\n  "library_id": "${id}",\n  "description": "${description}",\n  "resources": {\n${Object.entries(resources).map(([k, v]) => `    "${k}": ${D(v)}`).join(',\n')},\n    "map": {\n${Object.entries(map).map(([k, v]) => `      "${k}": ${D(v)}`).join(',\n')}\n    }\n  }\n}\n`;
+    JSON.parse(text); writeFileSync(FILE, text); console.log(`${id}.json: ${Math.round(text.length / 1024)} KB`);
 }
+export const writeLobby = () => writeMap('ashgrove_lobby', 'The Ashgrove | Lobby, ours (classic had none), written by tools/ashgrove-lobby.mjs (run tools/ashgrove.mjs): anyone may walk in; the lifts are for residents.', resources, map);
