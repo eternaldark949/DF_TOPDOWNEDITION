@@ -1,0 +1,399 @@
+{
+ "library_id": "speech",
+ "description": "What people say over their heads: the street's lines and the named people's answers to her emotes, all classic's words (entities/npc.js PEDESTRIAN_QUIPS and NPC_EMOTE_REACTIONS), when they say them, her four emotes, and the three looks a bubble may wear (the settings' Bubbles). Read by src/game/mechanics/speech.mjs; drawn by tools/preview/bubble-overlay.mjs.",
+ "resources": {
+  "speech": {
+   "kind": "speech",
+   "most": 5,
+   "gap": [
+    190,
+    46
+   ],
+   "range": 520,
+   "every": 0.25,
+   "team": "hostile",
+   "above": {
+    "person": 26,
+    "her": 28
+   },
+   "size": {
+    "text": 11,
+    "least": 10,
+    "most": 13
+   },
+   "read": {
+    "base": 1.83,
+    "letter": 0.033,
+    "most": 3.67
+   },
+   "grace": 1.5,
+   "cooldown": [
+    8,
+    12
+   ],
+   "chance": {
+    "roaming": 0.12,
+    "weapon": 0.72,
+    "danger": 1.5
+   },
+   "danger_reach": 500,
+   "weapon_reach": 180,
+   "noise": {
+    "least": 200,
+    "chance": 0.25,
+    "closer": 0.6
+   },
+   "near_miss": {
+    "speed": 260,
+    "reach": 80,
+    "chance": 0.8
+   },
+   "emote": {
+    "seconds": 2,
+    "reach": 180,
+    "answer": [
+     0.4,
+     0.6
+    ]
+   },
+   "tones": {
+    "person": "#b99af0",
+    "danger": "#ff8db2"
+   },
+   "alarmed": [
+    "danger",
+    "near_miss",
+    "hit"
+   ],
+   "emotes": [
+    {
+     "id": "smile",
+     "label": "Smile",
+     "path": "M6.8 10.5q1.7-2.4 3.4 0M13.8 10.5q1.7-2.4 3.4 0M7.5 14q4.5 4.6 9 0"
+    },
+    {
+     "id": "zany",
+     "label": "Zany",
+     "path": "M6.5 9.5a2 2 0 1 0 4 0a2 2 0 1 0-4 0M17.3 7.8l-3.2 1.7 3.2 1.7M7.5 14.3h9M11.7 14.3v1.9a2 2 0 0 0 4 0v-1.9"
+    },
+    {
+     "id": "cry",
+     "label": "Cry",
+     "path": "M6.8 9.2q1.7 1.8 3.4 0M13.8 9.2q1.7 1.8 3.4 0M7.3 12.3v2.7M16.7 12.3v2.7M9.2 17.2q2.8-2.8 5.6 0"
+    },
+    {
+     "id": "frown",
+     "label": "Frown",
+     "path": "M6.8 8.3l3.3 1.7M17.2 8.3l-3.3 1.7M8 16.3q4-3.6 8 0"
+    }
+   ],
+   "lines": {
+    "roaming": [
+     "Last week Martha flitted into a wall.",
+     "Brax tased himself again. So based, dude.",
+     "I should get me some JJ's.",
+     "MISTER or MISSUS. That is the question...",
+     "I should try out Amber Delivery.",
+     "Jefferson Chrome has a new episode out!"
+    ],
+    "weapon": [
+     "Nice stick, ma'am.",
+     "Ooh, and who's on the receiving end of that?",
+     "You really should put that away, you know.",
+     "...",
+     "Can I see that for a sec?"
+    ],
+    "danger": [
+     "I pay taxes? For this??",
+     "Hit the floor!!",
+     "Mama!",
+     "I thought I was just going shopping!",
+     "So this is what touching grass looks like."
+    ],
+    "bumped": [
+     "Excuse YOU.",
+     "Watch where you're going!",
+     "Hey — personal space?",
+     "Ow. Rude.",
+     "Do you mind?!",
+     "Eyes up, lady."
+    ],
+    "near_miss": [
+     "WATCH IT!",
+     "Asshole!",
+     "Hey — HEY!",
+     "SHIT — drive much?!",
+     "JESUS!",
+     "Fucking — !"
+    ],
+    "hit": [
+     "HEY, you could've killed me.",
+     "You trying to murder me?!",
+     "I have a kid, you fuck!",
+     "What the FUCK was that?!",
+     "Are you out of your mind?",
+     "I almost just died.",
+     "You're insane — you know that?",
+     "Get OUT of the car."
+    ],
+    "smile": [
+     "Hey there, sunshine!",
+     "Oh, hi!",
+     "Look at you, all glowy.",
+     "What's got you grinning?",
+     "You seem nice."
+    ],
+    "zany": [
+     "...are you okay?",
+     "Sure, why not.",
+     "Tuesday energy, I guess.",
+     "City does that to people.",
+     "I love it. Whatever this is."
+    ],
+    "cry": [
+     "Aw, hon.",
+     "You good?",
+     "Need a minute?",
+     "Same, honestly.",
+     "Want to talk about it?"
+    ],
+    "frown": [
+     "Yikes.",
+     "Bad day?",
+     "Mood.",
+     "Cheer up. Or don't.",
+     "Damn, who hurt you?"
+    ]
+   },
+   "voices": {
+    "moon_city_bouncer": {"roaming": ["Moon's full. So are we.", "Coats left. Trouble, right back out.", "I've seen every shoe in this city.", "Enjoy the floor. It's lit. Literally.", "No, I don't dance. Don't ask.", "Everybody's on a list. Just not always mine.", "Nice night. Keep it that way."], "weapon": ["That stays asleep in here.", "Put it away. I just got comfortable.", "I'm going to pretend that's a purse."], "danger": ["Party's over. Move.", "Stay behind me!", "Everybody down. NOW.", "Not in my club."], "bumped": ["You walked into a wall. I'm the wall.", "That tickled.", "Try the door. It moves.", "Dance floor's that way."], "bumps": {"again": 1, "forget": 20, "then": [["Still a wall.", "That's two. I can count."], ["That's a warning. I only give the one.", "Last warning. The rope's softer than I am."], ["You do this to every wall?", "I've got all night. Do you?"], ["I respect the commitment."], ["...", "We're doing this all night, huh?", "Fine. I'm telling people we're friends.", "You'd make a decent bouncer."]]}, "smile": ["...You're on the list.", "Don't do that. I'm working.", "Fine. You get a nod."], "zany": ["I didn't see that. Do it again.", "I've carried people out for less.", "The booths will love you."], "cry": ["Bathroom's on the left. Nobody'll ask.", "Who do I need to walk out?", "Take your time. I've got the door."], "frown": ["That's my face. Get your own.", "Good form. Hold it for eight hours.", "Bad night? Bar's up on the left."]},
+    "moon_city_valet": {"roaming": ["Keys, please. I'll be gentle.", "I've parked nicer. I've parked worse.", "Two Sovereigns out front. Neither one's mine. Yet.", "If it purrs, I park it.", "Welcome to Moon City! Mind the gold line.", "Tips are welcome. So are compliments.", "Left it running? I like you already."], "weapon": ["I only take keys, ma'am.", "Whoa. Self-parking's fine too!", "Is that how you tip?"], "danger": ["Not the Sovereigns!", "I don't get paid enough to duck!", "Behind the stand! Behind the stand!"], "bumped": ["Careful, I dent easier than the cars.", "I park cars. I'm not a car.", "Hey! Fresh coat!", "That'll buff out."], "near_miss": ["That is NOT the valet lane!", "Brake's the OTHER one!", "I could've parked that for you!"], "hit": ["I said KEYS, not the whole car!", "Ow! That's coming out of your tip!", "You had one lane. ONE."], "smile": ["That's the tip I like. Second best, anyway.", "Now that's a grand entrance.", "Somebody's getting the good spot."], "zany": ["Ma'am, are you the car or the driver?", "I've seen engines make that face.", "Party started early, huh?"], "cry": ["Hey, hey. I'll keep it right up front for you.", "Rough night? I'll keep the heater running.", "Tissues are in the stand. Take the box."], "frown": ["I didn't scratch it! I swear!", "Was it the parking? It was the parking.", "Give it one song in there. You'll see."]},
+    "double_nights": {"roaming": ["Think Double Nights, think excellence.", "I work 24/7, 366 on leap years.", "Your comfort is my core process.", "Fresh towels are a right, not a privilege.", "Do Not Disturb means do not disturb. Even me.", "Minispree is stocked. I counted. Twice.", "Lovely moonrise tonight. The regular kind."], "weapon": ["Weapons check is complimentary, ma'am.", "Lovely piece. Shall I polish it?", "Please mind the marble with that.", "I have logged that. Politely."], "danger": ["Guests, please panic in an orderly fashion.", "This is coming out of someone's deposit.", "Security has been notified. I am security.", "Kindly take cover. Enjoy your stay."], "bumped": ["Pardon my chassis.", "My fault entirely. It was not.", "No dents. Carry on.", "Collision logged. Forgiven."], "near_miss": ["Valet parking is out front!", "Please do not drive in the hotel."], "hit": ["Structural integrity: ninety-one percent.", "That was not excellence."], "smile": ["Smile detected. Returning smile.", "You are glowing. So am I, technically."], "zany": ["Expression not found. I like it.", "Shall I send housekeeping for your face?"], "cry": ["I can bring tissues. Or cake.", "There is a moon tonight. There always is."], "frown": ["Is it the pillows? It is never the pillows.", "Allow me to improve your evening."]}},
+   "answers": {
+    "anavia": {
+     "smile": [
+      "There she is.",
+      "Good to see you smiling.",
+      "Brightens the place up."
+     ],
+     "zany": [
+      "Long day?",
+      "Hm. Alright.",
+      "Whatever keeps you sharp."
+     ],
+     "cry": [
+      "Hey. Take a breath.",
+      "I've got you.",
+      "Sit with it. I'm not going anywhere."
+     ],
+     "frown": [
+      "City'll do that.",
+      "Talk to me when you're ready.",
+      "Yeah. I know that look."
+     ]
+    },
+    "mirabel": {
+     "smile": [
+      "Charming.",
+      "Don't get soft on me.",
+      "Mm. Save it for later."
+     ],
+     "zany": [
+      "Cute.",
+      "Focus, 949.",
+      "Are we doing this or not?"
+     ],
+     "cry": [
+      "Pull yourself together.",
+      "Not here.",
+      "I've seen worse. So have you."
+     ],
+     "frown": [
+      "That's the face I like.",
+      "Good. Stay sharp.",
+      "Now we're talking."
+     ]
+    },
+    "victoria": {
+     "smile": [
+      "What's that face for?",
+      "Huh. Alright then.",
+      "Don't get used to me being nice about it."
+     ],
+     "zany": [
+      "...Okay.",
+      "Sure. Whatever that was.",
+      "Is that a face or a malfunction?"
+     ],
+     "cry": [
+      "Hey. Not in the street.",
+      "Whatever it is, walk it off.",
+      "Save it for the apartment."
+     ],
+     "frown": [
+      "Yeah. City's like that.",
+      "Shake it off.",
+      "Join the club."
+     ]
+    },
+    "yenna": {
+     "smile": [
+      "Noted.",
+      "Your posture improves when you do that.",
+      "Hm."
+     ],
+     "zany": [
+      "Unusual. Recording it.",
+      "That's a new expression.",
+      "I have no read on that."
+     ],
+     "cry": [
+      "Breathe. Four in, four out.",
+      "I'll watch the street. Take a minute.",
+      "Tears don't compromise the position."
+     ],
+     "frown": [
+      "Something's wrong. Range and bearing.",
+      "Your jaw's tight. What is it?"
+     ]
+    },
+    "sabrina": {
+     "smile": [
+      "Oh, we're doing faces now. Delightful.",
+      "Adorable. Truly.",
+      "Careful, someone might think you're happy."
+     ],
+     "zany": [
+      "Finally, someone speaking my language.",
+      "Oh, I like you.",
+      "Yes. More of that."
+     ],
+     "cry": [
+      "Oh. Um. Joke, or silence?",
+      "I'm bad at this. But I'm here.",
+      "Right. Deflecting won't help. Probably."
+     ],
+     "frown": [
+      "Ugh, that face. What did the city do now?",
+      "Somebody's had a day."
+     ]
+    },
+    "max": {
+     "smile": [
+      "YES! Smiling! Love it!",
+      "Oh good, we're friends now, right?",
+      "That's the energy!"
+     ],
+     "zany": [
+      "OH we're doing THIS?! Finally!",
+      "*bzzt* YEAH!",
+      "You and me, same brand of broken."
+     ],
+     "cry": [
+      "Whoa — hey. Hey. What do you need?",
+      "I'm not good at quiet. But I'll try. For you."
+     ],
+     "frown": [
+      "Uh oh. Who do I need to shock?",
+      "That's a bad face. I hate that face."
+     ]
+    },
+    "josh": {
+     "smile": [
+      "Expression logged.",
+      "Positive affect. Noted.",
+      "Acknowledged."
+     ],
+     "zany": [
+      "Unparseable. Continuing.",
+      "I have no classification for that.",
+      "...Noted. Reluctantly."
+     ],
+     "cry": [
+      "Distress detected. I am not equipped. I will remain nearby.",
+      "I don't know the correct response. I'm choosing to stay."
+     ],
+     "frown": [
+      "Negative affect. Cause unclear. Querying.",
+      "Something is wrong. Specify and I'll solve it."
+     ]
+    }
+   }
+  },
+  "looks": {
+   "kind": "speech_looks",
+   "default": "light",
+   "looks": [
+    {
+     "id": "stitched",
+     "label": "Stitched"
+    },
+    {
+     "id": "light",
+     "label": "Light Bar"
+    },
+    {
+     "id": "neon",
+     "label": "Wet Neon"
+    }
+   ],
+   "css": [
+    ".bb { position:absolute; left:0; top:0; display:flex; flex-direction:column; align-items:center; transform-origin:50% 100%; will-change:transform; font-family:var(--font-menu-body,'Brooklyn','Montserrat',sans-serif); line-height:1.35; text-align:center; color:#f6f0fa; }",
+    ".bb i, .bb-body { box-sizing:border-box; display:block; position:relative; }",
+    ".bb-name { font-family:var(--font-script,'Anthropology',cursive); font-size:1.5em; line-height:1.25; color:var(--tone); white-space:nowrap; }",
+    ".bb-text { position:relative; white-space:nowrap; } .bb-long .bb-text { white-space:normal; text-wrap:balance; }",
+    ".bb-face { display:block; width:1.95em; height:1.7em; fill:none; stroke:#1a0b26; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; } .bb-mirror { display:none; }",
+    ".bb-her .bb-body { display:grid; place-items:center; }",
+    ".bb-her .bb-tail { width:.55em; height:.55em; margin-top:.3em; rotate:45deg; border-radius:.1em; background:#fff; border:.12em solid #f3b340; box-shadow:0 0 .75em .15em rgba(255,170,50,.8); }",
+    "/* A. Stitched: a capsule with a dashed seam in the speaker's colour, black running into violet */",
+    ".bb-stitched .bb-body { padding:.62em 1.25em .66em; border-radius:1.5em; background:radial-gradient(ellipse 30% 100% at 6% 50%,#000 30%,transparent),linear-gradient(95deg,#07010f,#1b0547 45%,#3f149c); box-shadow:0 .25em .8em rgba(0,0,0,.6),0 0 1.6em var(--halo); }",
+    ".bb-stitched .bb-body::before { content:''; position:absolute; inset:.24em; border:.1em dashed var(--tone); border-radius:1.28em; }",
+    ".bb-stitched .bb-danger .bb-body { background:radial-gradient(ellipse 30% 100% at 6% 50%,#000 30%,transparent),linear-gradient(95deg,#0d0106,#3a0719 45%,#7a1238); }",
+    ".bb-stitched .bb:not(.bb-her) .bb-tail { width:.42em; height:.42em; margin-top:.3em; rotate:45deg; border-radius:.08em; background:var(--tone); box-shadow:0 0 .7em .1em var(--halo),0 0 0 .12em #0a0210; }",
+    ".bb-stitched .bb-her .bb-body { width:4em; height:2.9em; padding:0; border-radius:1.45em; background:#d6cbe4; box-shadow:0 .25em .8em rgba(0,0,0,.55),0 0 1.8em rgba(140,80,240,.7); }",
+    ".bb-stitched .bb-her .bb-body::before { border-color:#7a45c9; border-radius:1.22em; }",
+    "/* B. Light bar: no box, a dark band feathered at both ends between two hairlines; hers, and danger, are lit */",
+    ".bb-light .bb-body { padding:.5em 2.6em .54em; background:linear-gradient(90deg,transparent,rgba(10,2,15,.88) 16%,rgba(14,3,20,.95) 35%,rgba(14,3,20,.95) 65%,rgba(10,2,15,.88) 84%,transparent); }",
+    ".bb-light .bb:not(.bb-her) .bb-body::before, .bb-light .bb:not(.bb-her) .bb-body::after { content:''; position:absolute; left:0; right:0; top:0; height:.1em; background:linear-gradient(90deg,transparent 4%,var(--tone) 28%,#fff 50%,var(--tone) 72%,transparent 96%); }",
+    ".bb-light .bb:not(.bb-her) .bb-body::after { top:auto; bottom:0; }",
+    ".bb-light .bb:not(.bb-her) .bb-tail { width:.1em; height:.8em; background:linear-gradient(var(--tone),transparent); }",
+    ".bb-light .bb-danger .bb-body { padding-inline:3.6em; color:#2a0614; background:linear-gradient(90deg,transparent,rgba(190,60,110,.3) 9%,rgba(214,110,150,.85) 20%,#ffe9f1 31%,#ffe9f1 69%,rgba(214,110,150,.85) 80%,rgba(190,60,110,.3) 91%,transparent); }",
+    ".bb-light .bb-her .bb-body { width:7.6em; height:2.3em; padding:0; background:linear-gradient(90deg,transparent,rgba(170,138,214,.28) 12%,rgba(178,148,220,.8) 26%,#f4eef7 41%,#f4eef7 59%,rgba(178,148,220,.8) 74%,rgba(170,138,214,.28) 88%,transparent); }",
+    ".bb-light .bb-her .bb-body::before { content:''; position:absolute; inset:-.9em 0; z-index:-1; background:radial-gradient(closest-side,rgba(202,176,250,.45),transparent); }",
+    "/* C. Wet neon: the words glow and the wet street gives them back */",
+    ".bb-neon .bb-body { padding:.7em 1.7em 1.35em; background:radial-gradient(closest-side,rgba(6,1,12,.9) 45%,rgba(6,1,12,.62) 72%,transparent); }",
+    ".bb-neon .bb:not(.bb-her) .bb-tail { display:none; }",
+    ".bb-neon .bb-name { color:#fff; text-shadow:0 0 .12em var(--tone),0 0 .5em var(--tone); }",
+    ".bb-neon .bb-text { color:#fff; text-shadow:0 0 .15em var(--tone),0 0 .55em var(--tone),0 0 1.1em var(--tone); }",
+    ".bb-neon .bb-text::after { content:attr(data-text) / ''; position:absolute; left:0; right:0; top:100%; margin-top:-.12em; text-wrap:inherit; scale:1 -1; color:var(--tone); text-shadow:0 0 .3em var(--tone); -webkit-mask-image:linear-gradient(to top,rgba(0,0,0,.5),transparent 1.15em); mask-image:linear-gradient(to top,rgba(0,0,0,.5),transparent 1.15em); }",
+    ".bb-neon .bb-her .bb-body { padding:.5em 1.3em 0; background:radial-gradient(closest-side,rgba(6,1,12,.88) 40%,rgba(6,1,12,.55) 70%,transparent); }",
+    ".bb-neon .bb-her .bb-tail { display:none; }",
+    ".bb-neon .bb-face { width:2.5em; height:2.2em; stroke:#ffe9b4; overflow:visible; filter:drop-shadow(0 0 .12em #ffb02e) drop-shadow(0 0 .45em #ff9d1f); }",
+    ".bb-neon .bb-mirror { display:block; stroke:#ffb02e; filter:none; scale:1 -1; margin:-.3em 0 -.9em; -webkit-mask-image:linear-gradient(transparent 35%,rgba(0,0,0,.5)); mask-image:linear-gradient(transparent 35%,rgba(0,0,0,.5)); }"
+   ]
+  },
+  "wheel": {
+   "kind": "emote_wheel",
+   "dead": 34,
+   "reach": 60,
+   "rings": [
+    {
+     "of": "emotes",
+     "radius": 77,
+     "angles": [
+      90,
+      132,
+      182,
+      44
+     ]
+    },
+    {
+     "of": "dances",
+     "radius": 138,
+     "from": 52,
+     "to": 196
+    }
+   ]
+  }
+ }
+}

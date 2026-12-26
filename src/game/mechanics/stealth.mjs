@@ -1,0 +1,110 @@
+// STEALTH: how well she can be seen, from the light where she stands, after classic's calculatePlayerVisibility
+// (engine/world-state.js) and its HIDDEN meter. Her `visibility` (0 to 1) is what the guards' eyes read (gunner.mjs:
+// how quickly they make her out, and whether her back is quiet enough to take), and below `hidden_below` she is
+// `hidden`: in the dark, out of sight to any eye without night vision.
+//
+//   dark    how dark it is where she stands: the map's night (its tint's alpha) at the strength it is laid (dusk to
+//           night on the world's clock; a lamp-lit interior always), thinned where its rooms thin it (an indoor room
+//           to its fill while its lights are on, an outdoor one to the sky's). By day, or on a map with no night,
+//           there is none and she is seen. Her own night vision changes how she sees, not how dark it is.
+//   light   each light on her lifts it, as much as it lifts the dark where she stands (renderSystem's lights, the
+//           same ones the night is drawn with, so a lamp whose shadow she stands in does not show her up): a point
+//           light (a lamp, a shot's flash, a round going by) at `lamp`, a beam (headlights) at `beam`, a strip at `area`,
+//           and the light grid's glow (lit windows, neon, a glowing machine) at `glow`.
+//   seen    1 − dark × `dark`, plus the light, held between 0 and 1: classic's numbers (dark × 1.3, lamps .8,
+//           headlights .9, glowing machines .6, a muzzle flash 1). A sneak's crouch scales it again where the guards
+//           read it (`visibility_scale`, moves.mjs); she is hidden while the two together are under `hidden_below`.
+//
+// The lights are read as the frame draws them (`render` hook) and her visibility worked out from them on the next
+// step, at most every `every` seconds (sooner after a shot near her, whose flash lasts a twentieth of a second).
+import { lightAt } from '../../engine/basement/rendering/index.mjs';
+
+/** Checks a `stealth` record and returns it. */
+export function readStealth(record, where = 'stealth') {
+    if (!record || record.kind !== 'stealth') throw new TypeError(`${where} is not a stealth record`);
+    for (const name of ['dark', 'lamp', 'beam', 'area', 'glow', 'every', 'chest']) if (!(Number.isFinite(record[name]) && record[name] >= 0)) throw new TypeError(`${where}.${name} is a number >= 0`);
+    if (!(record.hidden_below > 0 && record.hidden_below <= 1)) throw new TypeError(`${where}.hidden_below is above 0, at most 1`);
+    return record;
+}
+
+/**
+ * Her visibility on `engine`, for `entity` (her), from the `stealth` record `record`. Registers the system `stealth`
+ * and provides the UI value `stealth` ({hidden, hidden_share, percent}: the HUD's HIDDEN meter, its bar and its number). Returns:
+ *   visibility, hidden, dark   what was worked out last (her `visibility` and `hidden` properties too)
+ *   sense(lights)              works it out now from these light records (the frame's; the system does this itself)
+ *   refresh()                  works it out again on the next step (a flash near her)
+ *   on('hidden', fn)           fn({hidden}) when she slips into the dark or out of it
+ */
+export function stealth({ engine, entity, record = 'player:stealth' }) {
+    const R = readStealth(engine.directory.assets.getResource(record), record), physics = engine.basement.physics;
+    const weights = { point: R.lamp, beam: R.beam, area: R.area }, listeners = new Set();
+    let near = [], since = Infinity, visibility = 1, hidden = false, dark = 0, percent = '';
+
+    // How dark the map is where she stands (0 by day or with no night).
+    function darkness(at) {
+        const level = engine.active_level;
+        if (!level?.night || !level.night_on) return 0;
+        const tint = /rgba?\(([^)]+)\)/.exec(level.night.tint)?.[1]?.split(',').map(Number), alpha = tint?.length === 4 ? tint[3] : 1;
+        let k = alpha * (level.day_night ? level.night_amount : 1);
+        for (const area of level.nightAreas?.({ lobby: { time: engine.time } }) ?? []) {
+            if (area.rects?.some(q => at[0] >= q.x && at[0] <= q.x + q.w && at[1] >= q.y && at[1] <= q.y + q.h)) { k *= 1 - Math.min(1, area.cut); break; }
+        }
+        return Math.max(0, Math.min(1, k));
+    }
+    // (a light with no shadow outline lights her only with nothing solid between: a raycast at her chest's height)
+    const clear = l => !physics.raycast({ from: entity.position, to: l.origin ?? l.position, include_groups: 1, include_ghosts: false, ignore_body: entity, at_height: R.chest });
+
+    function sense(lights) {
+        const at = entity.position;
+        dark = darkness(at);
+        let seen = 1;
+        if (dark > 0) {
+            const grid = engine.active_level?.light_grid, glow = grid ? Math.min(1, Math.max(...grid.sample(at[0], at[1])) * (grid.settings?.cut ?? 1)) : 0;
+            seen = 1 - dark * R.dark + lightAtHer(lights, at) + glow * R.glow;
+        }
+        visibility = Math.max(0, Math.min(1, seen));
+        const shown = visibility * (entity.get('visibility_scale') ?? 1), was = hidden;
+        hidden = shown < R.hidden_below;
+        entity.set('visibility', +visibility.toFixed(3));
+        entity.set('hidden', hidden);
+        percent = hidden ? `${Math.round((1 - shown) * 100)}%` : '';
+        if (hidden !== was) for (const fn of listeners) fn({ hidden });
+        since = 0;
+        return visibility;
+    }
+    let lightAtHer = (lights, at) => lightAt(at, lights, { clear, weights });
+
+    engine.registerSystem('stealth', {
+        afterPhysics(context, seconds) {
+            since += seconds;
+            if (since >= R.every) sense(near);
+        },
+        render(context, blend) {
+            // the lights the night was just drawn with (found once a frame: this reads the render system's own list)
+            const render = context.basement.render, level = engine.active_level;
+            if (!render || !level?.night_on) { near = []; return; }
+            const [x, y] = entity.position, out = [];
+            for (const l of render.visibleLights(blend)) if (reaches(l, x, y)) out.push(l);
+            for (const l of level.light_grid?.liveLights?.() ?? []) if (reaches(l, x, y)) out.push(l);
+            near = out;
+        },
+        levelLeaving() { near = []; since = Infinity; }
+    });
+    engine.ui?.provide?.('stealth', () => ({ hidden, hidden_share: hidden ? 1 - visibility * (entity.get('visibility_scale') ?? 1) : 0, percent }));
+
+    return {
+        get visibility() { return visibility; }, get hidden() { return hidden; }, get dark() { return dark; },
+        sense, refresh() { since = Infinity; },
+        on(event, fn) { if (event !== 'hidden') throw new TypeError(`stealth has no ${event} event`); listeners.add(fn); return () => listeners.delete(fn); },
+        /** (tests) Another way to read the light: `fn(lights, at)`. */
+        useLight(fn) { lightAtHer = fn; }
+    };
+}
+
+// Whether a light's reach takes in [x, y] (a cheap box test before lightAt).
+function reaches(l, x, y) {
+    if (!Array.isArray(l?.position) || l.ground !== undefined) return false;
+    const [lx, ly] = l.position, shape = l.shape ?? 'point';
+    const r = shape === 'point' ? l.radius ?? 0 : shape === 'beam' ? (l.length ?? 0) + (l.width ?? 0) : Math.hypot(...(l.size ?? [0, 0])) / 2 || 2000;
+    return Math.abs(x - lx) <= r && Math.abs(y - ly) <= r;
+}

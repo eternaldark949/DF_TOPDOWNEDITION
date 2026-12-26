@@ -1,0 +1,894 @@
+{
+ "library_id": "map_ui",
+ "description": "The golden map screen (pause.map), opened from the pause menu's Map, and the phone's UMaps app (phone.maps), a phone panel beside the phone as NEU.ME's is. The chart and pin come from src/game/mechanics/map-guidance.mjs; the preview draws them (tools/preview/map.mjs).",
+ "resources": {
+  "map": {
+   "kind": "screen",
+   "name": "pause.map",
+   "class": "golden-map",
+   "modal": true,
+   "pauses_game": true,
+   "controls": "menu",
+   "layer": 3,
+   "transition": {
+    "in": {
+     "kind": "fade",
+     "seconds": 0.26
+    },
+    "out": {
+     "kind": "fade",
+     "seconds": 0.2
+    }
+   },
+   "focus": "map_pin",
+   "items": [
+    {
+     "id": "map_canvas",
+     "type": "panel",
+     "class": "map-canvas"
+    },
+    {
+     "id": "map_heading",
+     "type": "panel",
+     "class": "map-heading",
+     "items": [
+      {
+       "id": "map_kicker",
+       "type": "label",
+       "class": "map-kicker",
+       "text": "Map"
+      },
+      {
+       "id": "map_row",
+       "type": "panel",
+       "class": "map-row",
+       "layout": {
+        "kind": "list",
+        "direction": "row",
+        "align": "centre",
+        "spacing": 10
+       },
+       "items": [
+        {
+         "id": "map_prev",
+         "type": "button",
+         "class": "map-cycle",
+         "text": "◀",
+         "visible": "{map_chart.can_browse}",
+         "on_click": {
+          "event": "map_prev"
+         }
+        },
+        {
+         "id": "map_title",
+         "type": "label",
+         "class": "map-name",
+         "text": "{map_chart.title}"
+        },
+        {
+         "id": "map_next",
+         "type": "button",
+         "class": "map-cycle",
+         "text": "▶",
+         "visible": "{map_chart.can_browse}",
+         "on_click": {
+          "event": "map_next"
+         }
+        }
+       ]
+      },
+      {
+       "id": "map_detail",
+       "type": "label",
+       "class": "map-sub",
+       "text": "{map_chart.detail}"
+      }
+     ]
+    },
+    {
+     "id": "map_buttons",
+     "type": "panel",
+     "class": "map-buttons",
+     "layout": {
+      "kind": "list",
+      "direction": "row",
+      "spacing": 6
+     },
+     "items": [
+      {
+       "id": "map_zoom",
+       "type": "panel",
+       "class": "map-zoom",
+       "items": [
+        {
+         "id": "map_out",
+         "type": "button",
+         "class": "map-zoom-half",
+         "text": "−",
+         "on_click": {
+          "event": "map_zoom_out"
+         }
+        },
+        {
+         "id": "map_in",
+         "type": "button",
+         "class": "map-zoom-half",
+         "text": "+",
+         "on_click": {
+          "event": "map_zoom_in"
+         }
+        }
+       ]
+      },
+      {
+       "id": "map_me",
+       "type": "button",
+       "class": "map-tool map-me",
+       "text": "",
+       "on_click": {
+        "event": "map_me"
+       }
+      },
+      {
+       "id": "map_here",
+       "type": "button",
+       "class": "map-tool",
+       "text": "Current map",
+       "on_click": {
+        "event": "map_here"
+       }
+      },
+      {
+       "id": "map_pin",
+       "type": "button",
+       "class": "map-tool",
+       "text": "Pin center",
+       "on_click": {
+        "event": "map_pin"
+       }
+      },
+      {
+       "id": "map_clear",
+       "type": "button",
+       "class": "map-tool",
+       "text": "Clear pin",
+       "enabled": "{map_chart.can_clear}",
+       "on_click": {
+        "event": "map_clear"
+       }
+      }
+     ]
+    },
+    {
+     "use": "freelancer_menu:sidebar"
+    },
+    {
+     "use": "freelancer_menu:back"
+    },
+    {
+     "id": "map_right",
+     "type": "panel",
+     "class": "fl-sidebar-right",
+     "active": "{menu.filters_open}",
+     "items": [
+      {
+       "id": "filter_header",
+       "type": "panel",
+       "class": "fl-filter-header",
+       "layout": {
+        "kind": "list",
+        "direction": "row",
+        "align": "centre",
+        "spacing": 15
+       },
+       "items": [
+        {
+         "id": "filter_title",
+         "type": "label",
+         "class": "fl-filter-title",
+         "text": "Filter"
+        },
+        {
+         "use": "freelancer_menu:filter_toggle",
+         "active": "{map_filter.on}",
+         "on_click": {
+          "event": "map_filter_all"
+         }
+        }
+       ]
+      },
+      {
+       "id": "filter_list",
+       "type": "panel",
+       "class": "fl-filter-list",
+       "items": [
+        {
+         "id": "filter_missions",
+         "type": "panel",
+         "class": "fl-filter-item",
+         "active": "{map_filter.missions}",
+         "on_click": {
+          "event": "map_filter",
+          "data": {
+           "id": "missions"
+          }
+         },
+         "items": [
+          {
+           "id": "mark_missions",
+           "type": "panel",
+           "class": "fl-mark"
+          },
+          {
+           "id": "name_missions",
+           "type": "label",
+           "class": "fl-name",
+           "text": "Missions"
+          }
+         ],
+         "focusable": true
+        },
+        {
+         "id": "filter_restaurants",
+         "type": "panel",
+         "class": "fl-filter-item",
+         "active": "{map_filter.restaurants}",
+         "on_click": {
+          "event": "map_filter",
+          "data": {
+           "id": "restaurants"
+          }
+         },
+         "items": [
+          {
+           "id": "mark_restaurants",
+           "type": "panel",
+           "class": "fl-mark"
+          },
+          {
+           "id": "name_restaurants",
+           "type": "label",
+           "class": "fl-name",
+           "text": "Restaurants"
+          }
+         ],
+         "focusable": true
+        },
+        {
+         "id": "filter_nightlife",
+         "type": "panel",
+         "class": "fl-filter-item",
+         "active": "{map_filter.nightlife}",
+         "on_click": {
+          "event": "map_filter",
+          "data": {
+           "id": "nightlife"
+          }
+         },
+         "items": [
+          {
+           "id": "mark_nightlife",
+           "type": "panel",
+           "class": "fl-mark"
+          },
+          {
+           "id": "name_nightlife",
+           "type": "label",
+           "class": "fl-name",
+           "text": "Nightlife"
+          }
+         ],
+         "focusable": true
+        },
+        {
+         "id": "filter_workshops",
+         "type": "panel",
+         "class": "fl-filter-item",
+         "active": "{map_filter.workshops}",
+         "on_click": {
+          "event": "map_filter",
+          "data": {
+           "id": "workshops"
+          }
+         },
+         "items": [
+          {
+           "id": "mark_workshops",
+           "type": "panel",
+           "class": "fl-mark"
+          },
+          {
+           "id": "name_workshops",
+           "type": "label",
+           "class": "fl-name",
+           "text": "Workshops"
+          }
+         ],
+         "focusable": true
+        },
+        {
+         "id": "filter_clinics",
+         "type": "panel",
+         "class": "fl-filter-item",
+         "active": "{map_filter.clinics}",
+         "on_click": {
+          "event": "map_filter",
+          "data": {
+           "id": "clinics"
+          }
+         },
+         "items": [
+          {
+           "id": "mark_clinics",
+           "type": "panel",
+           "class": "fl-mark"
+          },
+          {
+           "id": "name_clinics",
+           "type": "label",
+           "class": "fl-name",
+           "text": "Clinics"
+          }
+         ],
+         "focusable": true
+        },
+        {
+         "id": "filter_homebases",
+         "type": "panel",
+         "class": "fl-filter-item",
+         "active": "{map_filter.homebases}",
+         "on_click": {
+          "event": "map_filter",
+          "data": {
+           "id": "homebases"
+          }
+         },
+         "items": [
+          {
+           "id": "mark_homebases",
+           "type": "panel",
+           "class": "fl-mark"
+          },
+          {
+           "id": "name_homebases",
+           "type": "label",
+           "class": "fl-name",
+           "text": "Home Bases"
+          }
+         ],
+         "focusable": true
+        },
+        {
+         "id": "filter_corporate",
+         "type": "panel",
+         "class": "fl-filter-item",
+         "active": "{map_filter.corporate}",
+         "on_click": {
+          "event": "map_filter",
+          "data": {
+           "id": "corporate"
+          }
+         },
+         "items": [
+          {
+           "id": "mark_corporate",
+           "type": "panel",
+           "class": "fl-mark"
+          },
+          {
+           "id": "name_corporate",
+           "type": "label",
+           "class": "fl-name",
+           "text": "Corporate"
+          }
+         ],
+         "focusable": true
+        },
+        {
+         "id": "filter_pawnshops",
+         "type": "panel",
+         "class": "fl-filter-item",
+         "active": "{map_filter.pawnshops}",
+         "on_click": {
+          "event": "map_filter",
+          "data": {
+           "id": "pawnshops"
+          }
+         },
+         "items": [
+          {
+           "id": "mark_pawnshops",
+           "type": "panel",
+           "class": "fl-mark"
+          },
+          {
+           "id": "name_pawnshops",
+           "type": "label",
+           "class": "fl-name",
+           "text": "Pawn Shops / Vendors"
+          }
+         ],
+         "focusable": true
+        },
+        {
+         "id": "filter_clients",
+         "type": "panel",
+         "class": "fl-filter-item",
+         "active": "{map_filter.clients}",
+         "on_click": {
+          "event": "map_filter",
+          "data": {
+           "id": "clients"
+          }
+         },
+         "items": [
+          {
+           "id": "mark_clients",
+           "type": "panel",
+           "class": "fl-mark"
+          },
+          {
+           "id": "name_clients",
+           "type": "label",
+           "class": "fl-name",
+           "text": "Clients"
+          }
+         ],
+         "focusable": true
+        },
+        {
+         "id": "filter_attractions",
+         "type": "panel",
+         "class": "fl-filter-item",
+         "active": "{map_filter.attractions}",
+         "on_click": {
+          "event": "map_filter",
+          "data": {
+           "id": "attractions"
+          }
+         },
+         "items": [
+          {
+           "id": "mark_attractions",
+           "type": "panel",
+           "class": "fl-mark"
+          },
+          {
+           "id": "name_attractions",
+           "type": "label",
+           "class": "fl-name",
+           "text": "Attractions"
+          }
+         ],
+         "focusable": true
+        },
+        {
+         "id": "filter_events",
+         "type": "panel",
+         "class": "fl-filter-item",
+         "active": "{map_filter.events}",
+         "on_click": {
+          "event": "map_filter",
+          "data": {
+           "id": "events"
+          }
+         },
+         "items": [
+          {
+           "id": "mark_events",
+           "type": "panel",
+           "class": "fl-mark"
+          },
+          {
+           "id": "name_events",
+           "type": "label",
+           "class": "fl-name",
+           "text": "Special Events"
+          }
+         ],
+         "focusable": true
+        },
+        {
+         "id": "filter_danger",
+         "type": "panel",
+         "class": "fl-filter-item",
+         "active": "{map_filter.danger}",
+         "on_click": {
+          "event": "map_filter",
+          "data": {
+           "id": "danger"
+          }
+         },
+         "items": [
+          {
+           "id": "mark_danger",
+           "type": "panel",
+           "class": "fl-mark"
+          },
+          {
+           "id": "name_danger",
+           "type": "label",
+           "class": "fl-name",
+           "text": "Danger Zones"
+          }
+         ],
+         "focusable": true
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "use": "freelancer_menu:handle_left"
+    },
+    {
+     "use": "freelancer_menu:handle_right"
+    }
+   ],
+   "css": [
+    ".ui-root .golden-map { padding: 0; display: block; background: radial-gradient(ellipse 55% 45% at 50% 0%, #2a0716, transparent 70%), rgba(5, 1, 3, 0.97); color: #fff1d0; }\n.ui-root .golden-map .map-canvas { position: absolute; inset: 0; }\n.map-canvas canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }\n.map-canvas::after { content: '+'; pointer-events: none; position: absolute; inset: 50% auto auto 50%; translate: -50% -50%; color: #fff1d0; opacity: .65; }\n.ui-root .map-heading { position: absolute; top: max(22px, env(safe-area-inset-top)); left: 50%; translate: -50% 0; z-index: 12; display: flex; flex-direction: column; align-items: center; padding: 6px 30px 12px; max-width: min(560px, 60cqw); border-radius: 16px;\n  background: linear-gradient(180deg, rgba(18, 9, 32, 0.62), rgba(8, 4, 15, 0.5)); border: 1px solid rgba(184, 156, 255, 0.18); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), 0 0 24px rgba(130, 80, 230, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.05); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }\n.ui-root .map-kicker { font: 400 2.5rem/1.1 var(--font-script); color: #f6efff; padding: 0 0.2em; text-shadow: 0 0 12px rgba(184, 156, 255, 0.95), 0 0 26px rgba(164, 105, 255, 0.55); }\n.ui-root .map-row { margin-top: -2px; }\n.ui-root .map-name { padding: 4px 4px 3px; border-bottom: 1px solid rgba(255, 215, 106, 0.45); font: 400 1rem var(--font-menu); letter-spacing: 0.26em; text-transform: uppercase; color: #efe6ff; text-align: center; text-shadow: 0 0 10px rgba(184, 156, 255, 0.85); }\n.ui-root .map-cycle { background: none; border: none; min-height: 0; padding: 6px; font-size: 0.6rem; color: var(--gold); opacity: 0.85; text-shadow: 0 0 8px rgba(255, 200, 80, 0.7); }\n.ui-root .map-cycle:is(.is-focus, .is-hover) { opacity: 1; color: #fff; background: none; }\n.ui-root .map-sub { margin-top: 4px; font: 400 0.62rem var(--font-menu-body); letter-spacing: 0.2em; text-transform: uppercase; color: rgba(214, 198, 255, 0.7); text-align: center; }\n.ui-root .map-buttons { position: absolute; z-index: 12; left: 50%; translate: -50% 0; bottom: max(16px, env(safe-area-inset-bottom)); justify-content: center; flex-wrap: wrap; width: max-content; max-width: calc(100% - 520px); }\n.ui-root .map-tool { display: flex; align-items: center; justify-content: center; border: 1px solid rgba(132, 96, 62, 0.9); padding: 5px 11px; min-height: 30px; border-radius: 15px; background: rgba(12, 5, 20, 0.82); color: #fff1d0; font: 500 0.66rem var(--font-ui); letter-spacing: 1px; }\n.ui-root .map-tool:is(.is-focus, .is-hover) { background: rgba(132, 96, 62, 0.45); border-color: #e8c27a; }\n.ui-root .map-tool.is-inactive { opacity: 0.45; }\n/* Zoom is one rounded rectangle cut in two: − on the left half, + on the right (ETERNAL, 2026-12-17) */\n.ui-root .map-zoom { display: flex; flex-direction: row; align-items: stretch; min-height: 30px; border: 1px solid rgba(132, 96, 62, 0.9); border-radius: 9px; background: rgba(12, 5, 20, 0.82); overflow: hidden; }\n.ui-root .map-zoom-half { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 30px; padding: 0 12px; border: none; border-radius: 0; background: none; color: #fff1d0; font: 500 1.05rem/1 var(--font-ui); }\n.ui-root .map-zoom-half + .map-zoom-half { border-left: 1px solid rgba(132, 96, 62, 0.9); }\n.ui-root .map-zoom-half:is(.is-focus, .is-hover) { background: rgba(132, 96, 62, 0.45); color: #fff; }\n/* Re-centre on her: a round button with a locate mark */\n.ui-root .map-me { position: relative; width: 32px; min-width: 32px; height: 32px; padding: 0; border-radius: 50%; }\n.ui-root .map-me::before { content: ''; position: absolute; inset: 0; background: url(\"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffd38a' stroke-width='1.8' stroke-linecap='round'><circle cx='12' cy='12' r='6.5'/><circle cx='12' cy='12' r='2.2' fill='%23ffd38a'/><path d='M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3'/></svg>\") center / 20px no-repeat; pointer-events: none; }\n@media (max-width: 900px) { .ui-root .map-buttons { max-width: calc(100% - 440px); } }\n@media (max-width: 700px), (max-height: 450px) {\n  .ui-root .map-buttons { max-width: calc(100% - 290px); }\n  @media (max-width: 520px) { .ui-root .map-buttons { max-width: calc(100% - 24px); bottom: calc(max(12px, env(safe-area-inset-bottom)) + 44px); } }\n  .ui-root .map-heading { max-width: calc(100% - 80px); padding: 4px 16px 8px; } .ui-root .map-kicker { font-size: 1.8rem; }\n}"
+   ]
+  },
+  "phone_maps": {
+   "kind": "screen",
+   "name": "phone.maps",
+   "modal": true,
+   "controls": "menu",
+   "class": "um-page",
+   "layer": 2,
+   "focus": "um_in",
+   "transition": {
+    "in": {
+     "kind": "slide",
+     "from": "right",
+     "seconds": 0.3
+    },
+    "out": {
+     "kind": "fade",
+     "seconds": 0.15
+    }
+   },
+   "items": [
+    {
+     "id": "frame",
+     "type": "panel",
+     "class": "ph-frame um-frame",
+     "layout": {
+      "kind": "list",
+      "align": "stretch"
+     },
+     "items": [
+      {
+       "id": "head",
+       "type": "panel",
+       "class": "um-head",
+       "layout": {
+        "kind": "list",
+        "direction": "row",
+        "align": "centre",
+        "spacing": 8
+       },
+       "items": [
+        {
+         "id": "back",
+         "type": "button",
+         "class": "um-back",
+         "text": "◀",
+         "focusable": false,
+         "on_click": {
+          "back": true
+         }
+        },
+        {
+         "id": "title",
+         "type": "label",
+         "class": "um-title",
+         "text": "UMaps"
+        },
+        {
+         "id": "sub",
+         "type": "label",
+         "class": "um-sub",
+         "text": "{map_chart.title}"
+        }
+       ]
+      },
+      {
+       "id": "map_canvas",
+       "type": "panel",
+       "class": "um-canvas"
+      },
+      {
+       "id": "map_detail",
+       "type": "label",
+       "class": "um-detail",
+       "text": "{map_chart.detail}"
+      },
+      {
+       "id": "um_buttons",
+       "type": "panel",
+       "class": "um-buttons",
+       "layout": {
+        "kind": "list",
+        "direction": "row",
+        "spacing": 4
+       },
+       "items": [
+        {
+         "id": "um_in",
+         "type": "button",
+         "class": "um-btn",
+         "text": "+",
+         "on_click": {
+          "event": "map_zoom_in"
+         }
+        },
+        {
+         "id": "um_out",
+         "type": "button",
+         "class": "um-btn",
+         "text": "−",
+         "on_click": {
+          "event": "map_zoom_out"
+         }
+        },
+        {
+         "id": "um_here",
+         "type": "button",
+         "class": "um-btn",
+         "text": "◎",
+         "on_click": {
+          "event": "map_here"
+         }
+        },
+        {
+         "id": "um_pin",
+         "type": "button",
+         "class": "um-btn um-wide",
+         "text": "Pin centre",
+         "on_click": {
+          "event": "map_pin"
+         }
+        },
+        {
+         "id": "um_clear",
+         "type": "button",
+         "class": "um-btn um-wide",
+         "text": "Clear",
+         "enabled": "{map_chart.can_clear}",
+         "on_click": {
+          "event": "map_clear"
+         }
+        }
+       ]
+      },
+      {
+       "id": "close",
+       "type": "button",
+       "class": "ph-close",
+       "text": "CLOSE  ✕",
+       "on_click": {
+        "close": "phone"
+       }
+      }
+     ]
+    }
+   ],
+   "css": [
+    ".ui-root[data-ui-top=\"phone.maps\"] [data-ui=\"phone\"] { display: none; }\n.ui-root .um-page { align-items: flex-end; padding: 0 max(6cqw, 24px); background: linear-gradient(90deg, transparent 45%, rgba(5, 2, 10, 0.55)); }\n@media (max-aspect-ratio: 1/1) { .ui-root .um-page { align-items: center; justify-content: flex-end; padding: 0 12px max(12px, env(safe-area-inset-bottom)); background: linear-gradient(180deg, transparent 40%, rgba(5, 2, 10, 0.6)); }\n  .ui-root .ph-frame.um-frame { width: min(360px, 100%); height: min(54%, 460px); } }\n.ui-root .um-frame { padding: 8px 10px 0; background: radial-gradient(ellipse 70% 45% at 50% 30%, rgba(255, 196, 92, 0.14), transparent 70%), linear-gradient(180deg, rgba(14, 4, 24, 0.94), rgba(6, 2, 10, 0.97)); }\n.ui-root .um-head { flex-shrink: 0; padding: 0 2px 6px; align-items: baseline; }\n.ui-root .um-back { width: 26px; height: 26px; padding: 0; align-self: center; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 0.7rem;\n  background: rgba(10, 4, 16, 0.6); color: var(--champagne); border: 1px solid rgba(216, 198, 162, 0.3); }\n.ui-root .um-back.is-hover { background: rgba(255, 170, 60, 0.3); }\n.ui-root .um-title { font: 400 1.5rem/1 var(--font-script); color: #ffc45c; text-shadow: 0 0 12px rgba(255, 196, 92, 0.4); }\n.ui-root .um-sub { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 500 0.42rem var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: var(--lilac-grey); }\n.ui-root .um-canvas { position: relative; flex: 1 1 0; min-height: 0; border: 1px solid rgba(255, 196, 92, 0.35); border-radius: 10px; overflow: hidden; background: #0a0414; }\n.ui-root .um-canvas canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }\n.ui-root .um-canvas::after { content: '+'; pointer-events: none; position: absolute; inset: 50% auto auto 50%; translate: -50% -50%; color: #fff1d0; opacity: .65; }\n.ui-root .um-detail { flex-shrink: 0; padding: 6px 2px 4px; text-align: center; font: 500 0.55rem var(--font-ui); color: #d9ccff; min-height: 14px; }\n.ui-root .um-buttons { flex-shrink: 0; justify-content: center; }\n.ui-root .um-btn { display: flex; align-items: center; justify-content: center; min-width: 30px; height: 26px; min-height: 0; padding: 0 8px; border-radius: 13px; border: 1px solid rgba(255, 196, 92, 0.4); background: rgba(20, 10, 24, 0.85); color: #fff1d0; font: 600 0.6rem var(--font-ui); }\n.ui-root .um-btn:is(.is-focus, .is-hover) { background: rgba(255, 170, 60, 0.25); border-color: #ffc45c; }\n.ui-root .um-btn.is-inactive { opacity: 0.4; }"
+   ]
+  },
+  "mark_missions": {
+   "kind": "map_mark",
+   "filter": "missions",
+   "label": "Missions",
+   "color": "#ffd76a",
+   "shape": "diamond",
+   "glyph": [
+    {
+     "d": "M7 20 V4",
+     "stroke": 2
+    },
+    {
+     "d": "M7.8 4.5 H18 L15.5 8.5 L18 12.5 H7.8 Z",
+     "fill": true
+    }
+   ]
+  },
+  "mark_restaurants": {
+   "kind": "map_mark",
+   "filter": "restaurants",
+   "label": "Restaurants",
+   "color": "#ff9f43",
+   "shape": "pin",
+   "glyph": [
+    {
+     "d": "M7 4 V10 M5 4 V9 Q5 11 7 11 Q9 11 9 9 V4 M7 11 V20",
+     "stroke": 1.8
+    },
+    {
+     "d": "M16.5 20 V4 Q13.5 6 13.5 11 Q13.5 13 16.5 13",
+     "stroke": 1.8
+    }
+   ]
+  },
+  "mark_nightlife": {
+   "kind": "map_mark",
+   "filter": "nightlife",
+   "label": "Nightlife",
+   "color": "#ff5fb4",
+   "shape": "pin",
+   "glyph": [
+    {
+     "d": "M5 5 H19 L12 13 Z",
+     "stroke": 1.9
+    },
+    {
+     "d": "M12 13 V19 M8.5 19.5 H15.5",
+     "stroke": 1.9
+    },
+    {
+     "d": "M7.5 7.5 H16.5 L12 12.4 Z",
+     "fill": true
+    }
+   ]
+  },
+  "mark_workshops": {
+   "kind": "map_mark",
+   "filter": "workshops",
+   "label": "Workshops",
+   "color": "#ffbf3a",
+   "shape": "pin",
+   "glyph": [
+    {
+     "d": "M14.5 4.2 a4.3 4.3 0 0 0 -4.6 5.8 L4.5 15.4 a1.9 1.9 0 0 0 2.7 2.7 L12.6 12.7 a4.3 4.3 0 0 0 5.8 -4.6 l-2.6 2.6 -2.4 -0.6 -0.6 -2.4 Z",
+     "fill": true
+    }
+   ]
+  },
+  "mark_clinics": {
+   "kind": "map_mark",
+   "filter": "clinics",
+   "label": "Clinics",
+   "color": "#3ee0d0",
+   "shape": "pin",
+   "glyph": [
+    {
+     "d": "M9.5 4.5 H14.5 V9.5 H19.5 V14.5 H14.5 V19.5 H9.5 V14.5 H4.5 V9.5 H9.5 Z",
+     "fill": true
+    }
+   ]
+  },
+  "mark_homebases": {
+   "kind": "map_mark",
+   "filter": "homebases",
+   "label": "Home Bases",
+   "color": "#a36dff",
+   "shape": "pin",
+   "glyph": [
+    {
+     "d": "M4 12 L12 5 L20 12",
+     "stroke": 2.2
+    },
+    {
+     "d": "M6.5 11 V19 H17.5 V11",
+     "stroke": 2.2
+    },
+    {
+     "d": "M10.3 14 H13.7 V19 H10.3 Z",
+     "fill": true
+    }
+   ]
+  },
+  "mark_corporate": {
+   "kind": "map_mark",
+   "filter": "corporate",
+   "label": "Corporate",
+   "color": "#5aa8ff",
+   "shape": "pin",
+   "glyph": [
+    {
+     "d": "M8.5 7 H15.5 Q17 7 17 8.5 V15.5 Q17 17 15.5 17 H8.5 Q7 17 7 15.5 V8.5 Q7 7 8.5 7 Z",
+     "stroke": 1.9
+    },
+    {
+     "d": "M10 10 H14 V14 H10 Z",
+     "fill": true
+    },
+    {
+     "d": "M9.5 4 V7 M14.5 4 V7 M9.5 17 V20 M14.5 17 V20 M4 9.5 H7 M4 14.5 H7 M17 9.5 H20 M17 14.5 H20",
+     "stroke": 1.6
+    }
+   ]
+  },
+  "mark_pawnshops": {
+   "kind": "map_mark",
+   "filter": "pawnshops",
+   "label": "Pawn Shops/Vendors",
+   "color": "#f2d36b",
+   "shape": "pin",
+   "glyph": [
+    {
+     "d": "M5.5 8.5 H18.5 L17.3 20 H6.7 Z",
+     "fill": true
+    },
+    {
+     "d": "M9 10 V7 A3 3 0 0 1 15 7 V10",
+     "stroke": 1.8
+    }
+   ]
+  },
+  "mark_clients": {
+   "kind": "map_mark",
+   "filter": "clients",
+   "label": "Clients",
+   "color": "#b48cff",
+   "shape": "badge",
+   "glyph": [
+    {
+     "d": "M15.6 8 A3.6 3.6 0 1 1 8.4 8 A3.6 3.6 0 1 1 15.6 8 Z",
+     "fill": true
+    },
+    {
+     "d": "M5 20 Q5 13.5 12 13.5 Q19 13.5 19 20 Z",
+     "fill": true
+    }
+   ]
+  },
+  "mark_attractions": {
+   "kind": "map_mark",
+   "filter": "attractions",
+   "label": "Attractions",
+   "color": "#ffd76a",
+   "shape": "pin",
+   "glyph": [
+    {
+     "d": "M12 3.5 L14.4 9 L20.3 9.4 L15.8 13.2 L17.2 19 L12 15.9 L6.8 19 L8.2 13.2 L3.7 9.4 L9.6 9 Z",
+     "fill": true
+    }
+   ]
+  },
+  "mark_events": {
+   "kind": "map_mark",
+   "filter": "events",
+   "label": "Special Events",
+   "color": "#ff7ad9",
+   "shape": "diamond",
+   "glyph": [
+    {
+     "d": "M12 3 L13.6 10.4 L21 12 L13.6 13.6 L12 21 L10.4 13.6 L3 12 L10.4 10.4 Z",
+     "fill": true
+    },
+    {
+     "d": "M19.9 5.5 A1.4 1.4 0 1 1 17.1 5.5 A1.4 1.4 0 1 1 19.9 5.5 Z",
+     "fill": true
+    },
+    {
+     "d": "M6.6 18.5 A1.1 1.1 0 1 1 4.4 18.5 A1.1 1.1 0 1 1 6.6 18.5 Z",
+     "fill": true
+    }
+   ]
+  },
+  "mark_danger": {
+   "kind": "map_mark",
+   "filter": "danger",
+   "label": "Danger Zones",
+   "color": "#ff4a5a",
+   "shape": "pin",
+   "glyph": [
+    {
+     "d": "M12 4 L21 19.5 H3 Z",
+     "stroke": 2
+    },
+    {
+     "d": "M12 9.5 V14",
+     "stroke": 2.2
+    },
+    {
+     "d": "M13.2 16.8 A1.2 1.2 0 1 1 10.8 16.8 A1.2 1.2 0 1 1 13.2 16.8 Z",
+     "fill": true
+    }
+   ]
+  }
+ }
+}

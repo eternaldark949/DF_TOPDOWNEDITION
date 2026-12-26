@@ -1,0 +1,2124 @@
+{
+ "library_id": "scenes",
+ "description": "The story's scenes, played by the engine's scene player (src/engine/basement/scenes) through the game's verbs (src/game/mechanics/scenes.mjs), and the screens they show: the scene screen (lines, choices, title cards, the place marker, fades) and the pause menu's scene list. Positions are the map's own units; faces are degrees, 0 east and 90 south. Written by hand from classic's story/scenes/*.js; see src/game/data/README.md, Scenes.",
+ "resources": {
+  "prologue": {
+   "kind": "scene",
+   "name": "Prologue: Story of 949",
+   "group": "Story",
+   "flag": "prologue_seen",
+   "setup": {
+    "player": "hide"
+   },
+   "steps": [
+    {
+     "note": "The epigraph on black, then the hill: the camera climbs toward the house while two voices begin (classic story/scenes/prologue.js)."
+    },
+    {
+     "player": "hide"
+    },
+    {
+     "fade": "out",
+     "seconds": 0
+    },
+    {
+     "bars": true
+    },
+    {
+     "map": "keepers_hill",
+     "at": "hill_foot"
+    },
+    {
+     "wait": 0.67
+    },
+    {
+     "card": [
+      "You, 747,",
+      "You with so much courage,",
+      "You come alone? Who do you think you are?",
+      "",
+      "You’re an old collection of screws and wire,",
+      "Complete with low grade ditanium plating,",
+      "Nothing but a façade of a person,",
+      "",
+      "Where’s your crew? Your parade of bickering kids?",
+      "They will suffer 747.",
+      "And what will you do?",
+      "",
+      "Your group of so-called Freelancers… ha…",
+      "You’re nothing but a pawn… a pawn in a game, ages old."
+     ],
+     "sign": "~ Unknown",
+     "every": 0.87
+    },
+    {
+     "wait": 0.23
+    },
+    {
+     "camera": "cut",
+     "to": "hill_low",
+     "zoom": 0.9
+    },
+    {
+     "together": [
+      {
+       "camera": "move",
+       "to": "keeper_house",
+       "offset": [
+        0,
+        40
+       ],
+       "zoom": 0.7,
+       "seconds": 21.0,
+       "ease": "in_out"
+      },
+      [
+       {
+        "fade": "in",
+        "seconds": 1.33,
+        "ease": "out"
+       },
+       {
+        "marker": "Somewhere between the realms…",
+        "time": "6125",
+        "seconds": 7.67
+       },
+       {
+        "wait": 1.67
+       },
+       {
+        "say": "traveler",
+        "text": "So, tell me what happened. All the way from the beginning.",
+        "auto": true
+       },
+       {
+        "wait": 0.67
+       },
+       {
+        "say": "keeper",
+        "text": "It’s a long story.",
+        "auto": true
+       },
+       {
+        "wait": 0.5
+       },
+       {
+        "say": "traveler",
+        "text": "I love long stories.",
+        "auto": true
+       },
+       {
+        "clear": "line"
+       }
+      ]
+     ]
+    },
+    {
+     "wait": 0.83
+    },
+    {
+     "note": "Inside, before the fire."
+    },
+    {
+     "fade": "out",
+     "seconds": 0.83
+    },
+    {
+     "map": "keepers_parlor",
+     "at": [
+      450,
+      600
+     ]
+    },
+    {
+     "spawn": "keeper",
+     "at": "keeper_seat",
+     "face": -90
+    },
+    {
+     "emote": "keeper",
+     "play": "sit"
+    },
+    {
+     "spawn": "traveler",
+     "at": "traveler_seat",
+     "face": "keeper_seat"
+    },
+    {
+     "emote": "traveler",
+     "play": "sit"
+    },
+    {
+     "camera": "cut",
+     "to": [
+      535,
+      215
+     ],
+     "zoom": 1.15
+    },
+    {
+     "fade": "in",
+     "seconds": 1.0
+    },
+    {
+     "camera": "move",
+     "to": [
+      515,
+      228
+     ],
+     "zoom": 1.4,
+     "seconds": 11.67,
+     "background": true
+    },
+    {
+     "wait": 2.5
+    },
+    {
+     "narrate": "It’d been a long while since she’d had a visitor.",
+     "auto": true
+    },
+    {
+     "wait": 2.0
+    },
+    {
+     "clear": "line"
+    },
+    {
+     "camera": "move",
+     "to": [
+      450,
+      70
+     ],
+     "zoom": 2.3,
+     "seconds": 2.83
+    },
+    {
+     "narrate": "Beyond the glass, portals and planets turned about the hill — shards from every corner of the universe, all in the same space.",
+     "auto": true
+    },
+    {
+     "clear": "line"
+    },
+    {
+     "camera": "move",
+     "to": [
+      470,
+      190
+     ],
+     "zoom": 2.1,
+     "seconds": 2.5
+    },
+    {
+     "narrate": "It wasn’t often that she told the story of the beginning. But every time she did, the world’s magic bloomed once more.",
+     "auto": true
+    },
+    {
+     "clear": "line"
+    },
+    {
+     "wait": 0.5
+    },
+    {
+     "note": "The trance: into the flames. (Classic's vision of Vanoga is not rebuilt yet: the camera holds on the hearth.)"
+    },
+    {
+     "narrate": "The flames began to warp — into faces, places, events.",
+     "auto": 2.5
+    },
+    {
+     "clear": "line"
+    },
+    {
+     "camera": "move",
+     "to": "hearth",
+     "zoom": 5,
+     "seconds": 3.67,
+     "ease": "smooth"
+    },
+    {
+     "wait": 1.5
+    },
+    {
+     "say": "keeper",
+     "text": "Vanoga… the star that began it all.",
+     "mood": "curious"
+    },
+    {
+     "clear": "line"
+    },
+    {
+     "camera": "cut",
+     "to": [
+      545,
+      262
+     ],
+     "zoom": 2.1
+    },
+    {
+     "wait": 1.17
+    },
+    {
+     "say": "keeper",
+     "text": "The very existence that we have been granted, the reality that we partake in, was started from this unassuming dot of a seed, planted within the sea of blackness that we know as space."
+    },
+    {
+     "clear": "line"
+    },
+    {
+     "wait": 2.83
+    },
+    {
+     "camera": "shake",
+     "amplitude": 3,
+     "seconds": 0.6
+    },
+    {
+     "wait": 2.83
+    },
+    {
+     "say": "keeper",
+     "text": "And so did our Empereal Lord…",
+     "mood": "smile"
+    },
+    {
+     "clear": "line"
+    },
+    {
+     "wait": 1.0
+    },
+    {
+     "fade": "out",
+     "seconds": 2.33
+    },
+    {
+     "wait": 0.5
+    }
+   ]
+  },
+  "van": {
+   "kind": "scene",
+   "name": "Chapter 1: The van",
+   "group": "Story",
+   "flag": "van_seen",
+   "setup": {
+    "player": "hide"
+   },
+   "steps": [
+    {
+     "note": "The crew in the back of the van, closing in on the Double Nights (classic story/scenes/van.js); the novel's lines as they are."
+    },
+    {
+     "player": "hide"
+    },
+    {
+     "fade": "out",
+     "seconds": 0
+    },
+    {
+     "bars": true
+    },
+    {
+     "map": "van_interior",
+     "at": [
+      200,
+      760
+     ]
+    },
+    {
+     "spawn": "949",
+     "at": [
+      136,
+      404
+     ],
+     "face": 0
+    },
+    {
+     "emote": "949",
+     "play": "sit"
+    },
+    {
+     "spawn": "yenna",
+     "at": [
+      136,
+      470
+     ],
+     "face": 0
+    },
+    {
+     "emote": "yenna",
+     "play": "sit"
+    },
+    {
+     "spawn": "sabrina",
+     "at": [
+      136,
+      536
+     ],
+     "face": 0
+    },
+    {
+     "emote": "sabrina",
+     "play": "sit"
+    },
+    {
+     "spawn": "747",
+     "at": [
+      264,
+      404
+     ],
+     "face": 180
+    },
+    {
+     "emote": "747",
+     "play": "sit"
+    },
+    {
+     "spawn": "max",
+     "at": [
+      264,
+      470
+     ],
+     "face": 180
+    },
+    {
+     "emote": "max",
+     "play": "sit"
+    },
+    {
+     "spawn": "victoria",
+     "at": [
+      264,
+      536
+     ],
+     "face": 180
+    },
+    {
+     "emote": "victoria",
+     "play": "sit"
+    },
+    {
+     "spawn": "josh",
+     "at": [
+      264,
+      602
+     ],
+     "face": 180
+    },
+    {
+     "emote": "josh",
+     "play": "sit"
+    },
+    {
+     "camera": "cut",
+     "to": [
+      200,
+      470
+     ],
+     "zoom": 1.5
+    },
+    {
+     "fade": "in",
+     "seconds": 1.67
+    },
+    {
+     "marker": "Moon City",
+     "time": "En route to Double Nights"
+    },
+    {
+     "camera": "move",
+     "to": [
+      200,
+      440
+     ],
+     "zoom": 1.9,
+     "seconds": 8.0,
+     "ease": "smooth",
+     "background": true
+    },
+    {
+     "wait": 1.5
+    },
+    {
+     "narrate": "The Dark Maker. The name was unforgettable. Eerie, almost."
+    },
+    {
+     "narrate": "The past twelve dark and rainy hours had been sleepless for 949. Her hands calibrated her FP-X almost absently, going through the well-practiced motions."
+    },
+    {
+     "camera": "shake",
+     "amplitude": 6,
+     "seconds": 0.35
+    },
+    {
+     "wait": 0.5
+    },
+    {
+     "camera": "move",
+     "to": "yenna",
+     "offset": [
+      64,
+      0
+     ],
+     "zoom": 2.3,
+     "seconds": 1.5,
+     "background": true
+    },
+    {
+     "say": "yenna",
+     "text": "Three months? The hell was she thinking?"
+    },
+    {
+     "say": "sabrina",
+     "text": "You haven't heard the news? Business days are business months now."
+    },
+    {
+     "camera": "move",
+     "to": "max",
+     "offset": [
+      -50,
+      0
+     ],
+     "zoom": 2.4,
+     "seconds": 1.17,
+     "background": true
+    },
+    {
+     "wait": 0.5
+    },
+    {
+     "say": "max",
+     "text": "Fuck that shit. So now we're just lap dogs, are we?",
+     "mood": "angry"
+    },
+    {
+     "clear": "line"
+    },
+    {
+     "note": "The push-in: into her head, and the night before."
+    },
+    {
+     "camera": "move",
+     "to": "949",
+     "zoom": 4.4,
+     "seconds": 2.83,
+     "ease": "in_out",
+     "background": true
+    },
+    {
+     "wait": 1.67
+    },
+    {
+     "together": [
+      {
+       "memory": 1,
+       "seconds": 1
+      },
+      {
+       "fade": "out",
+       "seconds": 1
+      }
+     ]
+    },
+    {
+     "map": "apt_949",
+     "at": [
+      1050,
+      560
+     ]
+    },
+    {
+     "spawn": "949",
+     "at": [
+      1050,
+      372
+     ],
+     "face": 90
+    },
+    {
+     "emote": "949",
+     "play": "sit"
+    },
+    {
+     "camera": "cut",
+     "to": [
+      1050,
+      380
+     ],
+     "zoom": 2.3
+    },
+    {
+     "fade": "in",
+     "seconds": 1.17
+    },
+    {
+     "marker": "The night before",
+     "time": "Silver Queen Apartments"
+    },
+    {
+     "camera": "move",
+     "to": [
+      1050,
+      372
+     ],
+     "zoom": 2.8,
+     "seconds": 6.67,
+     "ease": "smooth",
+     "background": true
+    },
+    {
+     "narrate": "Rain on the glass. Sleep wouldn't come."
+    },
+    {
+     "wait": 0.67
+    },
+    {
+     "note": "Classic rang her phone here and waited for her to answer it; the phone call is told as lines until the phone is a screen."
+    },
+    {
+     "memory": 0.45,
+     "seconds": 0.5
+    },
+    {
+     "narrate": "Someone's calling. Tap to answer."
+    },
+    {
+     "memory": 1,
+     "seconds": 0.5
+    },
+    {
+     "say": "mirabel",
+     "text": "I want you to find him and bring him back to me, 949."
+    },
+    {
+     "say": "mirabel",
+     "text": "No one but you is to do this, do I make myself clear? He will be mine.",
+     "mood": "angry"
+    },
+    {
+     "narrate": "A seething, visceral layer of rage lined her voice."
+    },
+    {
+     "say": "mirabel",
+     "text": "You do understand the trust that I'm placing in your hands?"
+    },
+    {
+     "choose": [
+      {
+       "text": "I understand.",
+       "then": [
+        {
+         "say": "949",
+         "text": "I understand."
+        },
+        {
+         "set": {
+          "mirabel_favor": 2,
+          "mirabel_deposit": 250
+         }
+        }
+       ]
+      },
+      {
+       "text": "Why me?",
+       "then": [
+        {
+         "say": "949",
+         "text": "Why me?"
+        },
+        {
+         "say": "mirabel",
+         "text": "Because no one else has ever disappointed me less."
+        },
+        {
+         "set": {
+          "mirabel_favor": 1,
+          "mirabel_deposit": 250
+         }
+        }
+       ]
+      },
+      {
+       "text": "Half up front.",
+       "then": [
+        {
+         "say": "949",
+         "text": "Half up front."
+        },
+        {
+         "say": "mirabel",
+         "text": "Fifty percent. Tonight."
+        },
+        {
+         "set": {
+          "mirabel_favor": 1,
+          "mirabel_deposit": 300
+         }
+        }
+       ]
+      }
+     ],
+     "timer": 10,
+     "default": 0
+    },
+    {
+     "say": "mirabel",
+     "text": "W. MINDUSTRIAL remembers its friends, 949."
+    },
+    {
+     "narrate": "Deposit received: +250. Half now, half on delivery.",
+     "when": {
+      "flag": "mirabel_deposit",
+      "is": 250
+     }
+    },
+    {
+     "narrate": "Deposit received: +300. Half now, half on delivery.",
+     "when": {
+      "flag": "mirabel_deposit",
+      "is": 300
+     }
+    },
+    {
+     "narrate": "And so, it was settled: 50 percent down, and the hunt began."
+    },
+    {
+     "narrate": "Revenge was a very dangerous thing to get involved in, and its stench colored the whole mission. What are we getting ourselves into?"
+    },
+    {
+     "note": "Back in the van: a jolt."
+    },
+    {
+     "fade": "out",
+     "seconds": 0.37
+    },
+    {
+     "memory": 0,
+     "seconds": 0
+    },
+    {
+     "map": "van_interior",
+     "at": [
+      200,
+      760
+     ]
+    },
+    {
+     "spawn": "949",
+     "at": [
+      136,
+      404
+     ],
+     "face": 0
+    },
+    {
+     "emote": "949",
+     "play": "sit"
+    },
+    {
+     "spawn": "yenna",
+     "at": [
+      136,
+      470
+     ],
+     "face": 0
+    },
+    {
+     "emote": "yenna",
+     "play": "sit"
+    },
+    {
+     "spawn": "sabrina",
+     "at": [
+      136,
+      536
+     ],
+     "face": 0
+    },
+    {
+     "emote": "sabrina",
+     "play": "sit"
+    },
+    {
+     "spawn": "747",
+     "at": [
+      264,
+      404
+     ],
+     "face": 180
+    },
+    {
+     "emote": "747",
+     "play": "sit"
+    },
+    {
+     "spawn": "max",
+     "at": [
+      264,
+      470
+     ],
+     "face": 180
+    },
+    {
+     "emote": "max",
+     "play": "sit"
+    },
+    {
+     "spawn": "victoria",
+     "at": [
+      264,
+      536
+     ],
+     "face": 180
+    },
+    {
+     "emote": "victoria",
+     "play": "sit"
+    },
+    {
+     "spawn": "josh",
+     "at": [
+      264,
+      602
+     ],
+     "face": 180
+    },
+    {
+     "emote": "josh",
+     "play": "sit"
+    },
+    {
+     "camera": "cut",
+     "to": [
+      136,
+      404
+     ],
+     "zoom": 3.4
+    },
+    {
+     "camera": "shake",
+     "amplitude": 10,
+     "seconds": 0.4
+    },
+    {
+     "fade": "in",
+     "seconds": 0.17
+    },
+    {
+     "narrate": "A jostle of the van over a particularly sizable bump brought her mind back into the moment."
+    },
+    {
+     "camera": "move",
+     "to": [
+      200,
+      404
+     ],
+     "zoom": 2.7,
+     "seconds": 2.0,
+     "background": true
+    },
+    {
+     "narrate": "Directly across from her, her brother. His black mask a mirror of her own, tinged a subtle purple in the dim light; his eyes glowing slits of gold."
+    },
+    {
+     "narrate": "He said nothing. But she knew he was giving her that small grin, the cute one that flashed across his serious face whenever they caught eyes."
+    },
+    {
+     "camera": "move",
+     "to": "josh",
+     "offset": [
+      -60,
+      0
+     ],
+     "zoom": 2.4,
+     "seconds": 1.5,
+     "background": true
+    },
+    {
+     "say": "josh",
+     "text": "Well, more like hired mercenaries."
+    },
+    {
+     "say": "max",
+     "text": "Of course. Thanks, Josh, for pointing out the fucking obvious.",
+     "mood": "angry"
+    },
+    {
+     "say": "josh",
+     "text": "You're welcome."
+    },
+    {
+     "narrate": "Max just sucked his teeth, to the sniggers of Sabrina."
+    },
+    {
+     "camera": "move",
+     "to": "victoria",
+     "offset": [
+      -60,
+      0
+     ],
+     "zoom": 2.5,
+     "seconds": 1.0,
+     "background": true
+    },
+    {
+     "say": "victoria",
+     "text": "Save me somebody from these sad motherfuckers attached to me at either fucking hip."
+    },
+    {
+     "camera": "shake",
+     "amplitude": 5,
+     "seconds": 0.3
+    },
+    {
+     "camera": "move",
+     "to": "yenna",
+     "offset": [
+      60,
+      0
+     ],
+     "zoom": 2.4,
+     "seconds": 1.17,
+     "background": true
+    },
+    {
+     "say": "yenna",
+     "text": "I swear the missions just get more and more ludicrous. Three months of him being on the loose before she thought to contact us?"
+    },
+    {
+     "camera": "move",
+     "to": "949",
+     "offset": [
+      50,
+      0
+     ],
+     "zoom": 2.6,
+     "seconds": 1.17,
+     "background": true
+    },
+    {
+     "choose": [
+      {
+       "text": "Mirabel can be a slight bit… funny sometimes. Keep on point.",
+       "then": [
+        {
+         "say": "949",
+         "text": "Well, Mirabel can be a slight bit… funny sometimes. Just keep on point like we've always done, and we'll be fine."
+        },
+        {
+         "narrate": "She bit her lip and kept her doubts to herself. They were all already stressed enough as it was."
+        },
+        {
+         "add": {
+          "bond.yenna": 3,
+          "bond.sabrina": 3,
+          "bond.max": 3,
+          "bond.victoria": 3,
+          "bond.josh": 3
+         }
+        }
+       ]
+      },
+      {
+       "text": "I have my doubts too. But we stay sharp.",
+       "then": [
+        {
+         "say": "949",
+         "text": "I have my doubts too. But we stay sharp, and we get it done. Like always."
+        },
+        {
+         "say": "yenna",
+         "text": "…Thanks for saying it."
+        },
+        {
+         "add": {
+          "bond.yenna": 6,
+          "bond.josh": 3,
+          "bond.max": -2
+         }
+        }
+       ]
+      },
+      {
+       "text": "Eyes on the job.",
+       "then": [
+        {
+         "say": "949",
+         "text": "Eyes on the job."
+        },
+        {
+         "say": "victoria",
+         "text": "Finally. Somebody said it."
+        },
+        {
+         "say": "max",
+         "text": "Tch."
+        },
+        {
+         "add": {
+          "bond.victoria": 6,
+          "bond.max": -3
+         }
+        }
+       ]
+      }
+     ],
+     "timer": 12,
+     "default": 0
+    },
+    {
+     "note": "The stop."
+    },
+    {
+     "narrate": "The van slowed to a stop, finally."
+    },
+    {
+     "camera": "move",
+     "to": "747",
+     "offset": [
+      -40,
+      0
+     ],
+     "zoom": 2.8,
+     "seconds": 1.0,
+     "background": true
+    },
+    {
+     "say": "747",
+     "text": "We're here, team. Be ready for anything."
+    },
+    {
+     "clear": "line"
+    },
+    {
+     "note": "Classic's five knocks on the doors have no sound here yet: five short jolts."
+    },
+    {
+     "camera": "shake",
+     "amplitude": 2,
+     "seconds": 0.12
+    },
+    {
+     "wait": 0.3
+    },
+    {
+     "camera": "shake",
+     "amplitude": 2,
+     "seconds": 0.12
+    },
+    {
+     "wait": 0.3
+    },
+    {
+     "camera": "shake",
+     "amplitude": 2,
+     "seconds": 0.12
+    },
+    {
+     "wait": 0.3
+    },
+    {
+     "camera": "shake",
+     "amplitude": 2,
+     "seconds": 0.12
+    },
+    {
+     "wait": 0.3
+    },
+    {
+     "camera": "shake",
+     "amplitude": 2,
+     "seconds": 0.12
+    },
+    {
+     "wait": 0.3
+    },
+    {
+     "wait": 0.33
+    },
+    {
+     "fade": "out",
+     "seconds": 0.43
+    },
+    {
+     "note": "The Double Nights. The new city has no hotel front yet, so the crew comes in at the lobby's door."
+    },
+    {
+     "narrate": "Towering before them was the building: Double Nights Hotel. Majestic, glistening, and warmly corporate."
+    },
+    {
+     "clear": "line"
+    },
+    {
+     "map": "hotel_lobby",
+     "at": [
+      500,
+      1100
+     ]
+    },
+    {
+     "camera": "cut",
+     "to": [
+      500,
+      1040
+     ],
+     "zoom": 1.9
+    },
+    {
+     "fade": "in",
+     "seconds": 0.5
+    },
+    {
+     "spawn": "747",
+     "at": [
+      500,
+      1110
+     ],
+     "face": -90,
+     "keep": true
+    },
+    {
+     "move": "747",
+     "to": [
+      536,
+      942
+     ],
+     "face": -90,
+     "background": true
+    },
+    {
+     "wait": 0.2
+    },
+    {
+     "spawn": "949",
+     "at": [
+      500,
+      1110
+     ],
+     "face": -90,
+     "keep": true
+    },
+    {
+     "move": "949",
+     "to": [
+      500,
+      934
+     ],
+     "face": -90,
+     "background": true
+    },
+    {
+     "wait": 0.2
+    },
+    {
+     "spawn": "yenna",
+     "at": [
+      500,
+      1110
+     ],
+     "face": -90,
+     "keep": true
+    },
+    {
+     "move": "yenna",
+     "to": [
+      462,
+      942
+     ],
+     "face": -90,
+     "background": true
+    },
+    {
+     "wait": 0.2
+    },
+    {
+     "spawn": "max",
+     "at": [
+      500,
+      1110
+     ],
+     "face": -90,
+     "keep": true
+    },
+    {
+     "move": "max",
+     "to": [
+      560,
+      956
+     ],
+     "face": -90,
+     "background": true
+    },
+    {
+     "wait": 0.2
+    },
+    {
+     "spawn": "sabrina",
+     "at": [
+      500,
+      1110
+     ],
+     "face": -90,
+     "keep": true
+    },
+    {
+     "move": "sabrina",
+     "to": [
+      440,
+      956
+     ],
+     "face": -90,
+     "background": true
+    },
+    {
+     "wait": 0.2
+    },
+    {
+     "spawn": "josh",
+     "at": [
+      500,
+      1110
+     ],
+     "face": -90,
+     "keep": true
+    },
+    {
+     "move": "josh",
+     "to": [
+      582,
+      950
+     ],
+     "face": -90,
+     "background": true
+    },
+    {
+     "wait": 0.2
+    },
+    {
+     "spawn": "victoria",
+     "at": [
+      500,
+      1110
+     ],
+     "face": -90,
+     "keep": true
+    },
+    {
+     "move": "victoria",
+     "to": [
+      418,
+      950
+     ],
+     "face": -90,
+     "background": true
+    },
+    {
+     "wait": 0.2
+    },
+    {
+     "wait": 0.67
+    },
+    {
+     "camera": "move",
+     "to": [
+      500,
+      760
+     ],
+     "zoom": 0.9,
+     "seconds": 4.33,
+     "ease": "in_out",
+     "background": true
+    },
+    {
+     "wait": 1.0
+    },
+    {
+     "marker": "Double Nights Hotel",
+     "time": "Moon City"
+    },
+    {
+     "wait": 2.0
+    },
+    {
+     "player": "show",
+     "at": [
+      500,
+      934
+     ],
+     "face": -90
+    }
+   ]
+  },
+  "new_game": {
+   "kind": "scene",
+   "name": "New game: prologue, then the van",
+   "group": "Story",
+   "flag": "story_started",
+   "steps": [
+    {
+     "play": "scenes:prologue"
+    },
+    {
+     "play": "scenes:van"
+    }
+   ]
+  },
+  "bartender_talk": {
+   "kind": "scene",
+   "name": "Talk: the Bartender",
+   "group": "Talks",
+   "flag": "talked.bartender",
+   "setup": {
+    "map": "moon_city_nightclub",
+    "time": "22:00",
+    "at": [
+     520,
+     500
+    ],
+    "face": 180,
+    "people": [
+     {
+      "cast": "bartender",
+      "at": [
+       452,
+       500
+      ],
+      "face": 0
+     }
+    ]
+   },
+   "steps": [
+    {
+     "note": "Talking to the Bartender at Moon City (people.json's cast record names this scene). Lines from classic's talks (dialogue.json talks.Bartender): one of his small talks, then a topic. Ask about work opens his bounty card once the talk has ended (event job_offer, missions.mjs); where the bounties come from is classic's topic."
+    },
+    {
+     "bars": true
+    },
+    {
+     "camera": "move",
+     "to": [
+      486,
+      500
+     ],
+     "zoom": 2.2,
+     "seconds": 0.8
+    },
+    {
+     "say": "bartender",
+     "text": "Some kid tried to pay with a cracked personics chip. I gave him water and a lecture."
+    },
+    {
+     "say": "949",
+     "text": "Which did he need more?"
+    },
+    {
+     "say": "bartender",
+     "text": "The lecture. He drank the water anyway."
+    },
+    {
+     "choose": [
+      {
+       "text": "Ask about work",
+       "then": [
+        {
+         "say": "949",
+         "text": "Got any work for me?"
+        },
+        {
+         "event": "job_offer",
+         "data": {
+          "contract": "jobs:bounty"
+         }
+        }
+       ]
+      },
+      {
+       "text": "Ask where the bounties come from",
+       "then": [
+        {
+         "say": "bartender",
+         "text": "People leave names on napkins. Under glasses. Folded into tips."
+        },
+        {
+         "say": "bartender",
+         "text": "I just read the napkins."
+        },
+        {
+         "choose": [
+          {
+           "text": "Who pays for them?",
+           "then": [
+            {
+             "say": "bartender",
+             "text": "People who lost something. People who want something. Same people, mostly, a week apart."
+            },
+            {
+             "add": {
+              "bond.bartender": 2
+             }
+            }
+           ]
+          },
+          {
+           "text": "That's grim.",
+           "then": [
+            {
+             "say": "bartender",
+             "text": "It's a bar in a city like this. Grim is the house special."
+            },
+            {
+             "add": {
+              "bond.bartender": 1
+             }
+            }
+           ]
+          },
+          {
+           "text": "Keep the napkins coming.",
+           "then": [
+            {
+             "say": "bartender",
+             "text": "For you? I'll start reading the floor too.",
+             "mood": "grin"
+            },
+            {
+             "add": {
+              "bond.bartender": 3
+             }
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "say": "bartender",
+         "text": "Watch the door on your way out."
+        }
+       ]
+      },
+      {
+       "text": "Ask his name",
+       "when": {
+        "not": {
+         "flag": "talk.bartender.name",
+         "set": true
+        }
+       },
+       "then": [
+        {
+         "say": "949",
+         "text": "I don't even know your name."
+        },
+        {
+         "say": "bartender",
+         "text": "Bartender's fine. In this business, names get people killed."
+        },
+        {
+         "choose": [
+          {
+           "text": "Everyone has a name.",
+           "then": [
+            {
+             "say": "bartender",
+             "text": "Sure. Mine's in a drawer somewhere, with my old life."
+            },
+            {
+             "set": {
+              "talk.bartender.name": "asked"
+             }
+            },
+            {
+             "add": {
+              "bond.bartender": 1
+             }
+            }
+           ]
+          },
+          {
+           "text": "Fine. Bartender it is.",
+           "then": [
+            {
+             "say": "bartender",
+             "text": "Smart. You'd be surprised how few people let it go."
+            },
+            {
+             "set": {
+              "talk.bartender.name": "fine"
+             }
+            },
+            {
+             "add": {
+              "bond.bartender": 2
+             }
+            }
+           ]
+          },
+          {
+           "text": "I'll guess it eventually.",
+           "then": [
+            {
+             "say": "bartender",
+             "text": "Ha. Many have tried.",
+             "mood": "grin"
+            },
+            {
+             "say": "bartender",
+             "text": "Go on, then. One guess a visit."
+            },
+            {
+             "set": {
+              "talk.bartender.name": "guess"
+             }
+            },
+            {
+             "add": {
+              "bond.bartender": 3
+             }
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "say": "bartender",
+         "text": "Watch the door on your way out."
+        }
+       ]
+      },
+      {
+       "text": "Goodbye",
+       "then": [
+        {
+         "say": "bartender",
+         "text": "Watch the door on your way out."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "clear": "line"
+    }
+   ]
+  },
+  "grum_talk": {
+   "kind": "scene",
+   "name": "Talk: Grum North",
+   "group": "Talks",
+   "flag": "talked.grum_north",
+   "setup": {
+    "map": "sdc",
+    "at": [
+     30660,
+     26960
+    ],
+    "face": -90,
+    "people": [
+     {
+      "cast": "grum_north",
+      "at": [
+       30620,
+       26900
+      ],
+      "face": 90
+     }
+    ]
+   },
+   "steps": [
+    {
+     "note": "Talking to Grum North by the Scrapyard (people.json's cast record names this scene). Classic's three-button talk (story/npc-dialogue.js 'Grum North'): his line, then GAUNTLET (his menu of arenas), BOSS REPLAY (back to the Sanctum for the Triumvirate) or LEAVE. The menu and the replay start once the talk has ended (event)."
+    },
+    {
+     "bars": true
+    },
+    {
+     "camera": "move",
+     "to": [
+      30640,
+      26930
+     ],
+     "zoom": 1.8,
+     "seconds": 0.8
+    },
+    {
+     "say": "grum_north",
+     "text": "Freelancer. I run the Gauntlet — waves of hostiles, no mercy, good pay."
+    },
+    {
+     "say": "grum_north",
+     "text": "Your record: Wave {flag:gauntlet.best}.",
+     "when": {
+      "flag": "gauntlet.best",
+      "at_least": 1
+     }
+    },
+    {
+     "say": "grum_north",
+     "text": "I can also send you back to the Sanctum if you want another crack at the Triumvirate."
+    },
+    {
+     "choose": [
+      {
+       "text": "Gauntlet",
+       "then": [
+        {
+         "event": "gauntlet_menu"
+        }
+       ]
+      },
+      {
+       "text": "Boss replay",
+       "then": [
+        {
+         "event": "boss_replay",
+         "data": {
+          "encounter": "waves:sanctum_replay"
+         }
+        }
+       ]
+      },
+      {
+       "text": "Leave",
+       "then": []
+      }
+     ]
+    },
+    {
+     "clear": "line"
+    }
+   ]
+  },
+  "anavia_talk": {
+   "kind": "scene",
+   "name": "Talk: Anavia",
+   "group": "Talks",
+   "flag": "talked.anavia",
+   "setup": {
+    "map": "sdc",
+    "time": "21:00",
+    "at": [
+     16770,
+     14640
+    ],
+    "face": -90,
+    "people": [
+     {
+      "cast": "anavia",
+      "at": [
+       16770,
+       14560
+      ],
+      "face": 90
+     }
+    ]
+   },
+   "steps": [
+    {
+     "note": "Talking to Anavia outside Enni Cole (people.json's cast record names this scene). Lines from classic: her hello (story/talks.js Anavia.hello, first visit and later), her work line by state (story/npc-dialogue.js, on the offer card) and the scrap topic once five bounties are done (dialogue.json talks.Anavia). Ask about work opens her salvage card once the talk has ended (event job_offer, missions.mjs)."
+    },
+    {
+     "bars": true
+    },
+    {
+     "camera": "move",
+     "to": [
+      16770,
+      14600
+     ],
+     "zoom": 2,
+     "seconds": 0.8
+    },
+    {
+     "say": "anavia",
+     "text": "Oh? A visit with no job attached. Now I'm intrigued.",
+     "mood": "sultry",
+     "when": {
+      "not": {
+       "flag": "talked.anavia",
+       "set": true
+      }
+     }
+    },
+    {
+     "say": "anavia",
+     "text": "Back again. Careful, 949. I'll start expecting you.",
+     "mood": "sultry",
+     "when": {
+      "flag": "talked.anavia",
+      "set": true
+     }
+    },
+    {
+     "choose": [
+      {
+       "text": "Ask about work",
+       "then": [
+        {
+         "say": "949",
+         "text": "Got anything for me?"
+        },
+        {
+         "event": "job_offer",
+         "data": {
+          "contract": "jobs:salvage"
+         }
+        }
+       ]
+      },
+      {
+       "text": "Ask why she pays so well for scrap",
+       "when": {
+        "flag": "missions.bounties",
+        "at_least": 5
+       },
+       "then": [
+        {
+         "say": "949",
+         "text": "You pay well for scrap. Nobody pays well for scrap."
+        },
+        {
+         "say": "anavia",
+         "text": "Everything this city throws away, someone paid for once. I'm collecting what they forgot."
+        },
+        {
+         "choose": [
+          {
+           "text": "That's not an answer.",
+           "then": [
+            {
+             "say": "anavia",
+             "text": "No. It's a door."
+            },
+            {
+             "say": "anavia",
+             "text": "You'll find the handle if you keep coming back.",
+             "mood": "sultry"
+            },
+            {
+             "set": {
+              "talk.anavia.scrap": "pushed"
+             }
+            },
+            {
+             "add": {
+              "bond.anavia": 3
+             }
+            }
+           ]
+          },
+          {
+           "text": "Collecting for what?",
+           "then": [
+            {
+             "say": "anavia",
+             "text": "A collection. Some of it belonged to people I loved."
+            },
+            {
+             "say": "anavia",
+             "text": "Bring me the crates. Don't open them."
+            },
+            {
+             "set": {
+              "talk.anavia.scrap": "curious"
+             }
+            },
+            {
+             "add": {
+              "bond.anavia": 2
+             }
+            }
+           ]
+          },
+          {
+           "text": "As long as the pay clears.",
+           "then": [
+            {
+             "say": "anavia",
+             "text": "It clears. It always clears with me."
+            },
+            {
+             "say": "anavia",
+             "text": "I hoped you'd be curious. Pity."
+            },
+            {
+             "set": {
+              "talk.anavia.scrap": "paid"
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "text": "Goodbye",
+       "then": [
+        {
+         "say": "anavia",
+         "text": "Don't be a stranger."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "clear": "line"
+    }
+   ]
+  },
+  "scene": {
+   "kind": "screen",
+   "name": "scene",
+   "modal": true,
+   "closes_on_back": false,
+   "controls": "menu",
+   "focus": "tap",
+   "layer": 4,
+   "layout": {
+    "kind": "free"
+   },
+   "transition": {
+    "in": {
+     "kind": "fade",
+     "seconds": 0.3
+    },
+    "out": {
+     "kind": "fade",
+     "seconds": 0.4
+    }
+   },
+   "items": [
+    {
+     "id": "memory",
+     "type": "panel",
+     "class": "sc-memory",
+     "focusable": false,
+     "style": {
+      "opacity": "{scene.memory}"
+     }
+    },
+    {
+     "id": "black",
+     "type": "panel",
+     "class": "sc-black",
+     "style": {
+      "opacity": "{scene.black}"
+     }
+    },
+    {
+     "id": "scrim",
+     "type": "panel",
+     "class": "sc-scrim",
+     "active": "{scene.scrim}"
+    },
+    {
+     "id": "bars",
+     "type": "panel",
+     "class": "sc-bars",
+     "active": "{scene.bars}",
+     "items": [
+      {
+       "id": "bar_top",
+       "type": "panel",
+       "class": "sc-bar top"
+      },
+      {
+       "id": "bar_bottom",
+       "type": "panel",
+       "class": "sc-bar bottom"
+      }
+     ]
+    },
+    {
+     "id": "tap",
+     "type": "button",
+     "class": "sc-tap",
+     "text": "",
+     "on_click": {
+      "event": "scene_tap"
+     }
+    },
+    {
+     "id": "line",
+     "type": "panel",
+     "class": "sc-line side-{scene.line.side} narr-{scene.line.narr}",
+     "active": "{scene.line.show}",
+     "items": [
+      {
+       "id": "portrait",
+       "type": "panel",
+       "class": "sc-portrait",
+       "style": {
+        "--who": "{scene.line.colour}"
+       },
+       "items": [
+        {
+         "id": "initial",
+         "type": "label",
+         "class": "sc-initial",
+         "text": "{scene.line.initial}"
+        },
+        {
+         "id": "mood",
+         "type": "label",
+         "class": "sc-mood",
+         "text": "{scene.line.mood}"
+        }
+       ]
+      },
+      {
+       "id": "sub",
+       "type": "panel",
+       "class": "sc-sub",
+       "style": {
+        "--who": "{scene.line.colour}"
+       },
+       "items": [
+        {
+         "id": "name",
+         "type": "label",
+         "class": "sc-name",
+         "text": "{scene.line.name}"
+        },
+        {
+         "id": "text",
+         "type": "label",
+         "class": "sc-text",
+         "text": "{scene.line.text}"
+        },
+        {
+         "id": "next",
+         "type": "label",
+         "class": "sc-next",
+         "text": "◆",
+         "visible": "{scene.line.done}"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "choices",
+     "type": "list",
+     "class": "sc-choices",
+     "from": "{scene.choices}",
+     "layout": {
+      "kind": "list",
+      "spacing": 6,
+      "align": "stretch"
+     },
+     "template": {
+      "type": "button",
+      "class": "sc-choice",
+      "text": "{item.text}",
+      "on_click": {
+       "event": "scene_pick",
+       "data": {
+        "index": "{item.index}"
+       }
+      }
+     }
+    },
+    {
+     "id": "choice_timer",
+     "type": "panel",
+     "class": "sc-timer",
+     "visible": "{scene.choice_timer}",
+     "position": {
+      "anchor": "bottom_right",
+      "offset": [
+       -20,
+       -130
+      ]
+     },
+     "style": {
+      "width": "min(78cqw, 300px)"
+     },
+     "items": [
+      {
+       "id": "choice_timer_fill",
+       "type": "panel",
+       "class": "sc-timer-fill",
+       "style": {
+        "transform": "scaleX({scene.choice_left})"
+       }
+      }
+     ]
+    },
+    {
+     "id": "marker",
+     "type": "panel",
+     "class": "sc-marker",
+     "active": "{scene.marker.show}",
+     "items": [
+      {
+       "id": "marker_place",
+       "type": "label",
+       "class": "sc-place",
+       "text": "{scene.marker.place}"
+      },
+      {
+       "id": "marker_rule",
+       "type": "panel",
+       "class": "sc-rule"
+      },
+      {
+       "id": "marker_time",
+       "type": "label",
+       "class": "sc-time",
+       "text": "{scene.marker.time}"
+      }
+     ]
+    },
+    {
+     "id": "card",
+     "type": "panel",
+     "class": "sc-card out-{scene.card.out}",
+     "active": "{scene.card.show}",
+     "items": [
+      {
+       "id": "card_lines",
+       "type": "list",
+       "class": "sc-card-lines",
+       "from": "{scene.card.lines}",
+       "template": {
+        "type": "label",
+        "class": "sc-ln on-{item.on}",
+        "text": "{item.text}"
+       }
+      },
+      {
+       "id": "card_sign",
+       "type": "label",
+       "class": "sc-sign on-{scene.card.sign_on}",
+       "text": "{scene.card.sign}"
+      },
+      {
+       "id": "card_hint",
+       "type": "label",
+       "class": "sc-hint on-{scene.card.hint}",
+       "text": "Tap to continue"
+      }
+     ],
+     "layout": {
+      "kind": "list",
+      "align": "centre",
+      "justify": "centre"
+     }
+    },
+    {
+     "id": "controls",
+     "type": "panel",
+     "class": "sc-controls",
+     "layout": {
+      "kind": "list",
+      "direction": "row",
+      "spacing": 8
+     },
+     "items": [
+      {
+       "id": "scene_pause",
+       "type": "button",
+       "class": "sc-btn",
+       "text": "❚❚",
+       "focusable": false,
+       "on_click": {
+        "open": "pause"
+       }
+      },
+      {
+       "id": "scene_skip",
+       "type": "button",
+       "class": "sc-btn sc-skip armed-{scene.skip_armed}",
+       "text": "{scene.skip_text}",
+       "focusable": false,
+       "on_click": {
+        "event": "scene_skip"
+       }
+      }
+     ]
+    }
+   ],
+   "css": "[data-ui-open~=\"scene\"] [data-ui=\"hud\"], [data-ui-open~=\"scene\"] [data-ui=\"hud\"] * { visibility: hidden !important; }\n[data-ui=\"scene\"] { position: absolute; inset: 0; font-family: var(--font-ui); --bar: 12cqh; pointer-events: none; }\n@container (orientation: landscape) { [data-ui=\"scene\"] { --bar: 9cqh; } }\n[data-ui=\"scene\"] .sc-black { position: absolute; inset: 0; background: #000; pointer-events: none; }\n[data-ui=\"scene\"] .sc-memory { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 75% 65% at 50% 46%, transparent 45%, rgba(26, 10, 44, .55) 80%, rgba(10, 4, 18, .9) 100%); }\n[data-ui=\"scene\"] .sc-bars { position: absolute; inset: 0; pointer-events: none; }\n[data-ui=\"scene\"] .sc-bar { position: absolute; left: 0; right: 0; height: var(--bar); background: #000; transition: transform .8s ease; }\n[data-ui=\"scene\"] .sc-bar.top { top: 0; transform: translateY(-100%); }\n[data-ui=\"scene\"] .sc-bar.bottom { bottom: 0; transform: translateY(100%); }\n[data-ui=\"scene\"] .sc-bars.is-active .sc-bar { transform: none; }\n[data-ui=\"scene\"] .sc-scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 42cqh; opacity: 0; transition: opacity .5s ease; pointer-events: none;\n  background: radial-gradient(120% 70% at 50% 100%, rgba(22, 8, 34, .82) 0%, rgba(22, 8, 34, .45) 45%, transparent 75%); }\n[data-ui=\"scene\"] .sc-scrim.is-active { opacity: 1; }\n[data-ui=\"scene\"] .ui-item.sc-tap { position: absolute; inset: 0; background: transparent !important; border-radius: 0; border: 0; padding: 0; margin: 0; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; outline: none; }\n[data-ui=\"scene\"] .sc-line { position: absolute; left: 0; right: 0; bottom: calc(var(--bar) + 14px); display: flex; align-items: flex-end; justify-content: center; gap: 14px; padding: 0 4cqw;\n  opacity: 0; transform: translateY(8px); transition: opacity .3s ease, transform .35s ease; pointer-events: none; }\n[data-ui=\"scene\"] .sc-line.is-active { opacity: 1; transform: none; }\n[data-ui=\"scene\"] .sc-line.side-left { flex-direction: row; }\n[data-ui=\"scene\"] .sc-line.side-right { flex-direction: row-reverse; }\n[data-ui=\"scene\"] .sc-portrait { flex: 0 0 auto; width: 64px; height: 82px; border-radius: 3px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;\n  background: linear-gradient(180deg, #1c1030 0%, #0a0612 100%); border: 1px solid rgba(232, 194, 122, .5);\n  box-shadow: 0 10px 30px rgba(0, 0, 0, .6), 0 0 22px color-mix(in srgb, var(--who, #a469ff) 30%, transparent), inset 0 -28px 30px -18px color-mix(in srgb, var(--who, #a469ff) 45%, transparent); }\n[data-ui=\"scene\"] .sc-initial { font: 600 30px var(--font-script); color: var(--who, #e8c27a); text-shadow: 0 0 12px color-mix(in srgb, var(--who, #e8c27a) 60%, transparent); line-height: 1; }\n[data-ui=\"scene\"] .sc-mood { font-size: 8px; letter-spacing: .25em; text-transform: uppercase; color: rgba(232, 194, 122, .7); }\n[data-ui=\"scene\"] .narr-true .sc-portrait { display: none; }\n[data-ui=\"scene\"] .sc-sub { width: min(84cqw, 640px); text-align: center; }\n[data-ui=\"scene\"] .sc-name { display: inline-block; margin-bottom: 8px; padding-bottom: 5px; font-size: 11px; font-weight: 600; letter-spacing: .32em; text-transform: uppercase;\n  color: var(--who, #e8c27a); border-bottom: 1px solid rgba(232, 194, 122, .55); text-shadow: 0 0 10px color-mix(in srgb, var(--who, #e8c27a) 60%, transparent); }\n[data-ui=\"scene\"] .narr-true .sc-name { display: none; }\n[data-ui=\"scene\"] .sc-text { color: #f4eefc; font-size: 16px; line-height: 1.55; min-height: 1.55em; text-shadow: 0 1px 2px rgba(0, 0, 0, .9), 0 0 18px rgba(20, 6, 30, .9); }\n[data-ui=\"scene\"] .narr-true .sc-text { font-family: Georgia, 'Times New Roman', serif; font-style: italic; color: #e6daf6; }\n[data-ui=\"scene\"] .sc-next { margin-top: 6px; font-size: 10px; color: #e8c27a; animation: scNext 1.4s ease-in-out infinite; }\n@keyframes scNext { 50% { transform: translateY(2px); opacity: .4; } }\n[data-ui=\"scene\"] .sc-choices { position: absolute; right: 5cqw; bottom: calc(var(--bar) + 150px); display: flex; flex-direction: column; gap: 6px; min-width: min(78cqw, 300px); max-width: 88cqw; pointer-events: auto; }\n@container (orientation: landscape) { [data-ui=\"scene\"] .sc-choices { bottom: calc(var(--bar) + 110px); max-width: 44cqw; } }\n[data-ui=\"scene\"] .sc-choice { display: block; width: 100%; min-height: 44px; padding: 10px 16px 10px 12px; text-align: left; cursor: pointer; color: #efe6fb; font: 14px var(--font-ui); letter-spacing: .02em;\n  background: linear-gradient(90deg, rgba(14, 7, 24, .9), rgba(14, 7, 24, .65)); border: none; border-left: 2px solid rgba(232, 194, 122, .25); touch-action: manipulation; -webkit-tap-highlight-color: transparent; }\n[data-ui=\"scene\"] .sc-choice.is-focus, [data-ui=\"scene\"] .sc-choice.is-hover, [data-ui=\"scene\"] .sc-choice.is-pressed { border-left-color: #e8c27a; background: linear-gradient(90deg, rgba(164, 105, 255, .42), rgba(14, 7, 24, .7)); }\n[data-ui=\"scene\"] .sc-timer { height: 2px; background: rgba(232, 194, 122, .15); }\n[data-ui=\"scene\"] .sc-timer-fill { height: 100%; background: #e8c27a; transform-origin: left; }\n[data-ui=\"scene\"] .sc-card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 8cqh 10cqw; background: #000;\n  color: #e6dbf5; font: italic 15px Georgia, 'Times New Roman', serif; text-align: center; opacity: 0; visibility: hidden; transition: opacity .65s ease; pointer-events: none; }\n[data-ui=\"scene\"] .sc-card.is-active { opacity: 1; visibility: visible; }\n[data-ui=\"scene\"] .sc-card.out-true { opacity: 0; }\n[data-ui=\"scene\"] .sc-card-lines { display: flex; flex-direction: column; align-items: center; }\n[data-ui=\"scene\"] .sc-ln { opacity: 0; transform: translateY(6px); transition: opacity 1.1s ease, transform 1.1s ease; line-height: 1.6; min-height: .9em; text-shadow: 0 0 14px rgba(164, 105, 255, .35); }\n[data-ui=\"scene\"] .sc-ln.on-true { opacity: 1; transform: none; }\n[data-ui=\"scene\"] .sc-sign { margin-top: 18px; opacity: 0; transition: opacity 1.4s ease; font: normal 27px var(--font-script); color: #e8c27a; text-shadow: 0 0 14px rgba(232, 194, 122, .45); }\n[data-ui=\"scene\"] .sc-sign.on-true { opacity: 1; }\n[data-ui=\"scene\"] .sc-hint { position: absolute; bottom: 5cqh; font: normal 9px var(--font-ui); letter-spacing: .4em; text-transform: uppercase; color: rgba(232, 194, 122, .55); opacity: 0; transition: opacity 1s; }\n[data-ui=\"scene\"] .sc-hint.on-true { opacity: 1; animation: scNext 2.4s ease-in-out infinite; }\n[data-ui=\"scene\"] .sc-marker { position: absolute; left: 7cqw; top: calc(var(--bar) + 26px); opacity: 0; transform: translateY(6px); transition: opacity 1.6s ease, transform 1.6s ease; pointer-events: none; }\n[data-ui=\"scene\"] .sc-marker.is-active { opacity: 1; transform: none; }\n[data-ui=\"scene\"] .sc-place { font: 34px var(--font-script); color: #efe4ff; text-shadow: 0 0 16px rgba(164, 105, 255, .7), 0 2px 4px rgba(0, 0, 0, .8); }\n[data-ui=\"scene\"] .sc-rule { width: 120px; height: 1px; margin: 6px 0 7px; background: linear-gradient(90deg, #e8c27a, transparent); }\n[data-ui=\"scene\"] .sc-time { font-size: 11px; letter-spacing: .6em; color: #e8c27a; font-weight: 600; text-shadow: 0 0 10px rgba(232, 194, 122, .5); }\n[data-ui=\"scene\"] .sc-controls { position: absolute; top: calc(var(--bar) + 12px + env(safe-area-inset-top, 0px)); right: calc(14px + env(safe-area-inset-right, 0px)); display: flex; gap: 8px; pointer-events: auto; }\n[data-ui=\"scene\"] .sc-btn { display: flex; align-items: center; justify-content: center; min-width: 44px; height: 44px; padding: 0 14px; border-radius: 14px; background: rgba(10, 5, 16, .6); border: 1px solid rgba(232, 194, 122, .3); color: rgba(243, 230, 200, .8);\n  font: 600 10px var(--font-ui); letter-spacing: .25em; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }\n[data-ui=\"scene\"] .sc-btn.is-pressed { background: rgba(164, 105, 255, .35); }\n[data-ui=\"scene\"] .sc-skip.armed-true { color: #e8c27a; border-color: #e8c27a; }\n@container (max-height: 460px) {\n  [data-ui=\"scene\"] .sc-card { font-size: 13px; padding: 3cqh 10cqw 7cqh; }\n  [data-ui=\"scene\"] .sc-ln { line-height: 1.42; }\n  [data-ui=\"scene\"] .sc-sign { font-size: 22px; margin-top: 6px; }\n  [data-ui=\"scene\"] .sc-hint { bottom: 2cqh; }\n  [data-ui=\"scene\"] .sc-text { font-size: 14px; }\n  [data-ui=\"scene\"] .sc-place { font-size: 28px; }\n}\n@container (orientation: portrait) {\n  [data-ui=\"scene\"] .sc-marker { top: calc(var(--bar) + 72px); }\n  [data-ui=\"scene\"] .sc-choices { bottom: calc(var(--bar) + 170px); }\n}"
+  },
+  "pause_scenes": {
+   "kind": "screen",
+   "name": "pause.scenes",
+   "modal": true,
+   "pauses_game": true,
+   "controls": "menu",
+   "layer": 3,
+   "focus": "scene_rows",
+   "transition": {
+    "in": {
+     "kind": "fade",
+     "seconds": 0.25
+    },
+    "out": {
+     "kind": "fade",
+     "seconds": 0.2
+    }
+   },
+   "items": [
+    {
+     "id": "scl_box",
+     "type": "panel",
+     "class": "scl-box",
+     "items": [
+      {
+       "id": "scl_title",
+       "type": "label",
+       "class": "scl-title",
+       "text": "Scenes"
+      },
+      {
+       "id": "scl_note",
+       "type": "label",
+       "class": "scl-note",
+       "text": "Plays any scene from its start. Tap to go on, Skip (tapped twice) to skip."
+      },
+      {
+       "id": "scene_rows",
+       "type": "list",
+       "class": "scl-list",
+       "from": "{scene_list}",
+       "empty": "No scenes yet.",
+       "template": {
+        "type": "button",
+        "class": "scl-row",
+        "text": "{item.name}  ·  {item.group} {item.mark}",
+        "on_click": [
+         {
+          "close": "pause"
+         },
+         {
+          "event": "scene_jump",
+          "data": {
+           "id": "{item.id}"
+          }
+         }
+        ]
+       },
+       "flow": true
+      },
+      {
+       "id": "scl_back",
+       "type": "button",
+       "class": "scl-back",
+       "text": "BACK",
+       "on_click": {
+        "back": true
+       }
+      }
+     ],
+     "flow": {
+      "name": "slide_up",
+      "seconds": 0.3,
+      "stagger": 0.03
+     }
+    }
+   ],
+   "css": "[data-ui=\"pause.scenes\"] { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(6, 3, 12, .82); font-family: var(--font-ui); }\n[data-ui=\"pause.scenes\"] .scl-box { width: min(92cqw, 520px); max-height: 86cqh; display: flex; flex-direction: column; gap: 10px; padding: 18px; background: rgba(14, 7, 24, .92); border: 1px solid rgba(232, 194, 122, .3); }\n[data-ui=\"pause.scenes\"] .scl-title { font: 26px var(--font-script); color: #efe4ff; }\n[data-ui=\"pause.scenes\"] .scl-note { font-size: 11px; color: rgba(239, 230, 251, .6); line-height: 1.4; }\n[data-ui=\"pause.scenes\"] .scl-list { overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }\n[data-ui=\"pause.scenes\"] .scl-row { display: block; width: 100%; min-height: 48px; padding: 10px 14px; text-align: left; color: #efe6fb; font: 15px var(--font-ui); cursor: pointer;\n  background: linear-gradient(90deg, rgba(30, 14, 48, .9), rgba(14, 7, 24, .7)); border: none; border-left: 2px solid rgba(232, 194, 122, .3); touch-action: manipulation; }\n[data-ui=\"pause.scenes\"] .scl-row.is-focus, [data-ui=\"pause.scenes\"] .scl-row.is-hover, [data-ui=\"pause.scenes\"] .scl-row.is-pressed { border-left-color: #e8c27a; background: linear-gradient(90deg, rgba(164, 105, 255, .42), rgba(14, 7, 24, .7)); }\n[data-ui=\"pause.scenes\"] .scl-back { display: flex; align-items: center; justify-content: center; align-self: flex-start; min-height: 44px; padding: 0 18px; color: #e8c27a; background: transparent; border: 1px solid rgba(232, 194, 122, .4); font: 600 11px var(--font-ui); letter-spacing: .3em; cursor: pointer; }"
+  }
+ }
+}

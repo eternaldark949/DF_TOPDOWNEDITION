@@ -1,0 +1,1654 @@
+[
+ {
+  "file": "classic/basement/frame-clock.js",
+  "area": "runtime",
+  "status": "replaced",
+  "target": "engine/lobby/level-lobby.mjs clock in engine/lobby/runtime/game-engine.mjs",
+  "note": ""
+ },
+ {
+  "file": "classic/basement/timer-kit.js",
+  "area": "runtime",
+  "status": "partly",
+  "target": "runtime lifecycle hooks",
+  "note": "Gameplay timers need a runtime-owned timer service or level hooks."
+ },
+ {
+  "file": "classic/basement/canvas-kit.js",
+  "area": "rendering",
+  "status": "replaced",
+  "target": "basement/rendering canvasRenderer",
+  "note": ""
+ },
+ {
+  "file": "classic/basement/life-kit.js",
+  "area": "runtime",
+  "status": "partly",
+  "target": "gameEntity lifetime / level scope",
+  "note": ""
+ },
+ {
+  "file": "classic/basement/sound-kit.js",
+  "area": "audio",
+  "status": "partly",
+  "target": "basement/audio (webAudioBackend: tones, noise bursts, noise beds, voice caps; sounds as data, readSound)",
+  "note": "Its tones, bursts and noise beds are sound steps in data. Left: looped beds (the ambience), countVoices profiling."
+ },
+ {
+  "file": "classic/basement/sound-system.js",
+  "area": "audio",
+  "status": "partly",
+  "target": "basement/audio (audioSystem, webAudioBackend)",
+  "note": "Channels, levels, the dial under dialogue, room reverb with echoes and files by name are built. Left: the insert chains (delay, chorus, phaser, tremolo, autopan, drive, crush, comp) and the tempo clock."
+ },
+ {
+  "file": "classic/basement/entity-base.js",
+  "area": "entities",
+  "status": "replaced",
+  "target": "basement/physics gameEntity",
+  "note": "Delete once every subclass is rewritten."
+ },
+ {
+  "file": "classic/basement/shape-kit.js",
+  "area": "physics",
+  "status": "replaced",
+  "target": "basement/physics collision shapes and geometry",
+  "note": ""
+ },
+ {
+  "file": "classic/basement/spatial-grid.js",
+  "area": "physics",
+  "status": "replaced",
+  "target": "basement/physics spatialGrid",
+  "note": "RenderGrid/EffectRenderGrid/TransitionGrid indexes go too."
+ },
+ {
+  "file": "classic/basement/collision-kit.js",
+  "area": "physics",
+  "status": "replaced",
+  "target": "basement/physics collision and contacts",
+  "note": ""
+ },
+ {
+  "file": "classic/basement/vehicle-kit.js",
+  "area": "vehicles",
+  "status": "replaced",
+  "target": "basement/physics vehicleMotor",
+  "note": ""
+ },
+ {
+  "file": "classic/basement/controls-system.js",
+  "area": "controls",
+  "status": "replaced",
+  "target": "basement/controls controlSystem",
+  "note": "Shim only."
+ },
+ {
+  "file": "classic/basement/recorder-kit.js",
+  "area": "tools",
+  "status": "partly",
+  "target": "physics snapshots + controls recording",
+  "note": "Review: input/replay recorder."
+ },
+ {
+  "file": "classic/basement/lane-rail-kit.js",
+  "area": "traffic",
+  "status": "replaced",
+  "target": "basement/physics navigation roadNetwork and traffic",
+  "note": ""
+ },
+ {
+  "file": "classic/basement/ui-kit.js",
+  "area": "ui",
+  "status": "to_build",
+  "target": "a Basement UI/HUD layer (none yet)",
+  "note": ""
+ },
+ {
+  "file": "classic/basement/draw-list.js",
+  "area": "rendering",
+  "status": "replaced",
+  "target": "basement/rendering renderFrame packets",
+  "note": ""
+ },
+ {
+  "file": "classic/basement/material-kit.js",
+  "area": "rendering",
+  "status": "partly",
+  "target": "basement/rendering materials",
+  "note": ""
+ },
+ {
+  "file": "classic/basement/virtual-child.js",
+  "area": "physics",
+  "status": "replaced",
+  "target": "basement/physics mounted bodies",
+  "note": ""
+ },
+ {
+  "file": "classic/basement/angle-kit.js",
+  "area": "physics",
+  "status": "replaced",
+  "target": "basement/physics values",
+  "note": ""
+ },
+ {
+  "file": "classic/basement/query-kit.js",
+  "area": "physics",
+  "status": "replaced",
+  "target": "basement/physics world queries",
+  "note": ""
+ },
+ {
+  "file": "classic/basement/render-system.js",
+  "area": "rendering",
+  "status": "replaced",
+  "target": "basement/rendering renderSystem",
+  "note": ""
+ },
+ {
+  "file": "classic/basement/awareness-kit.js",
+  "area": "ai",
+  "status": "replaced",
+  "target": "basement/physics awareness",
+  "note": ""
+ },
+ {
+  "file": "classic/directory/game-db/game-db.js",
+  "area": "data",
+  "status": "data",
+  "target": "Directory GAME_DB chapters",
+  "note": "Stays; native code reads the same JSON."
+ },
+ {
+  "file": "classic/game-db/items.json",
+  "area": "data",
+  "status": "data",
+  "target": "Directory GAME_DB chapter",
+  "note": "Read by native code too."
+ },
+ {
+  "file": "classic/game-db/shops.json",
+  "area": "data",
+  "status": "data",
+  "target": "Directory GAME_DB chapter",
+  "note": "Read by native code too."
+ },
+ {
+  "file": "classic/game-db/progression.json",
+  "area": "data",
+  "status": "data",
+  "target": "Directory GAME_DB chapter",
+  "note": "Read by native code too."
+ },
+ {
+  "file": "classic/game-db/audio.json",
+  "area": "data",
+  "status": "data",
+  "target": "Directory GAME_DB chapter",
+  "note": "Read by native code too."
+ },
+ {
+  "file": "classic/game-db/enemies.json",
+  "area": "data",
+  "status": "data",
+  "target": "Directory GAME_DB chapter",
+  "note": "Read by native code too."
+ },
+ {
+  "file": "classic/game-db/vehicles.json",
+  "area": "data",
+  "status": "data",
+  "target": "Directory GAME_DB chapter",
+  "note": "Read by native code too."
+ },
+ {
+  "file": "classic/game-db/places.json",
+  "area": "data",
+  "status": "data",
+  "target": "Directory GAME_DB chapter",
+  "note": "Read by native code too."
+ },
+ {
+  "file": "classic/game-db/story.json",
+  "area": "data",
+  "status": "data",
+  "target": "Directory GAME_DB chapter",
+  "note": "Read by native code too."
+ },
+ {
+  "file": "classic/game-db/dialogue.json",
+  "area": "data",
+  "status": "data",
+  "target": "Directory GAME_DB chapter",
+  "note": "Read by native code too."
+ },
+ {
+  "file": "classic/game-db/cast.json",
+  "area": "data",
+  "status": "data",
+  "target": "Directory GAME_DB chapter",
+  "note": "Read by native code too."
+ },
+ {
+  "file": "classic/core/config.js",
+  "area": "data",
+  "status": "partly",
+  "target": "Directory rules JSON",
+  "note": "Tuning constants should move to Directory data."
+ },
+ {
+  "file": "@assets",
+  "area": "assets",
+  "status": "data",
+  "target": "Directory assets",
+  "note": ""
+ },
+ {
+  "file": "classic/core/assets.js",
+  "area": "assets",
+  "status": "partly",
+  "target": "Directory asset libraries + renderSystem images",
+  "note": ""
+ },
+ {
+  "file": "classic/core/registries.js",
+  "area": "gameplay",
+  "status": "game_logic",
+  "target": "gameplay systems (cosmetics, buffs)",
+  "note": "COSMETICS_REGISTRY is now data: game/data/libraries/cosmetics.json (all 98). Owning, buying and equipping still need a game mechanics home."
+ },
+ {
+  "file": "classic/directory/game-materials.js",
+  "area": "data",
+  "status": "data",
+  "target": "Directory",
+  "note": ""
+ },
+ {
+  "file": "classic/core/resonance.js",
+  "area": "gameplay",
+  "status": "game_logic",
+  "target": "gameplay (progression)",
+  "note": ""
+ },
+ {
+  "file": "classic/core/utils.js",
+  "area": "shared",
+  "status": "partly",
+  "target": "split into Basement values / Directory helpers",
+  "note": "Review per function."
+ },
+ {
+  "file": "classic/world/navigation.js",
+  "area": "navigation",
+  "status": "replaced",
+  "target": "basement/physics navigation (field + roads)",
+  "note": "NavGrid retires with the city move."
+ },
+ {
+  "file": "classic/world/walker.js",
+  "area": "navigation",
+  "status": "replaced",
+  "target": "basement/physics navigation + characterMotor",
+  "note": ""
+ },
+ {
+  "file": "classic/core/draw-helpers.js",
+  "area": "rendering",
+  "status": "art",
+  "target": "render packet helpers",
+  "note": ""
+ },
+ {
+  "file": "classic/core/cache-db.js",
+  "area": "assets",
+  "status": "partly",
+  "target": "renderSystem resource caches",
+  "note": ""
+ },
+ {
+  "file": "classic/core/appearances.js",
+  "area": "data",
+  "status": "data",
+  "target": "Directory cast appearances",
+  "note": ""
+ },
+ {
+  "file": "classic/core/settings.js",
+  "area": "ui",
+  "status": "game_logic",
+  "target": "settings / ObjectPool",
+  "note": "ObjectPool can go once native pools are used."
+ },
+ {
+  "file": "classic/story/story-db.js",
+  "area": "story",
+  "status": "game_logic",
+  "target": "story data and hooks",
+  "note": ""
+ },
+ {
+  "file": "classic/story/captions.js",
+  "area": "ui",
+  "status": "game_logic",
+  "target": "UI layer",
+  "note": ""
+ },
+ {
+  "file": "classic/directory/game-sound.js",
+  "area": "audio",
+  "status": "partly",
+  "target": "basement/audio + game/data/libraries/sounds.json + map audio (lobby map level)",
+  "note": "The sfx recipes, foley, door sounds, footsteps, reverbs and music by map, area and room are data and play. Left: the ambience beds (rain, wind, city, fire, room tone), the car motor and tyres, splashes, hinged doors' sounds as they swing."
+ },
+ {
+  "file": "classic/directory/game-controls.js",
+  "area": "controls",
+  "status": "partly",
+  "target": "basement/controls profiles",
+  "note": ""
+ },
+ {
+  "file": "classic/world/weather.js",
+  "area": "effects",
+  "status": "to_build",
+  "target": "Basement weather/effects on particles + rendering",
+  "note": ""
+ },
+ {
+  "file": "classic/world/weather-response.js",
+  "area": "effects",
+  "status": "game_logic",
+  "target": "Directory weather policy",
+  "note": ""
+ },
+ {
+  "file": "classic/world/particles-decals.js",
+  "area": "effects",
+  "status": "partly",
+  "target": "basement/physics particles + render packets; basement/decals (DecalSystem)",
+  "note": "Blood marks live in basement/decals, laid by src/game/mechanics/marks.mjs; skids and debris not yet."
+ },
+ {
+  "file": "classic/presentation/indoor-door.js",
+  "area": "art",
+  "status": "art",
+  "target": "door appearance producer",
+  "note": ""
+ },
+ {
+  "file": "classic/world/rooms.js",
+  "area": "maps",
+  "status": "partly",
+  "target": "basement/maps roomGraph",
+  "note": "Rooms, links and occupancy are ported; windows, linens, lighting veil and drawing are not."
+ },
+ {
+  "file": "classic/world/maps.js",
+  "area": "maps",
+  "status": "partly",
+  "target": "Directory places.json + game-maps.mjs",
+  "note": ""
+ },
+ {
+  "file": "classic/world/map-entities.js",
+  "area": "maps",
+  "status": "partly",
+  "target": "Directory props.json + maps/*.json + basement/maps",
+  "note": "Now data-driven; remove when every map is native."
+ },
+ {
+  "file": "classic/directory/collision-system.js",
+  "area": "physics",
+  "status": "replaced",
+  "target": "basement/physics",
+  "note": "Legacy collision routing. Penetrating rounds: src/game/mechanics/penetration.mjs."
+ },
+ {
+  "file": "classic/entities/props-decor.js",
+  "area": "entities",
+  "status": "partly",
+  "target": "Directory prop catalog + gameProp; art to render packets",
+  "note": "StaticEntity/PropEntity classes and ~2,900 lines of prop art."
+ },
+ {
+  "file": "classic/entities/prop-sprites.js",
+  "area": "art",
+  "status": "art",
+  "target": "prop appearance producers",
+  "note": ""
+ },
+ {
+  "file": "classic/entities/vehicles-minigames.js",
+  "area": "vehicles",
+  "status": "partly",
+  "target": "gameVehicle + vehicleMotor; minigame rules to gameplay",
+  "note": "Bumper cars, Ferris wheel."
+ },
+ {
+  "file": "classic/entities/lamps.js",
+  "area": "entities",
+  "status": "partly",
+  "target": "Directory lamp templates + light shapes; art to packets",
+  "note": ""
+ },
+ {
+  "file": "classic/entities/actors.js",
+  "area": "entities",
+  "status": "replaced",
+  "target": "gameCharacter / player.mjs / projectiles",
+  "note": "ActorEntity, PlayerEntity, ProjectileEntity, TriggerEntity. ProjectileEntity.onHit: impact-bursts.mjs and round-push.mjs."
+ },
+ {
+  "file": "classic/entities/static-builders-profiler.js",
+  "area": "tools",
+  "status": "game_logic",
+  "target": "profiling",
+  "note": ""
+ },
+ {
+  "file": "classic/entities/performance-bench.js",
+  "area": "tools",
+  "status": "game_logic",
+  "target": "benchmarks",
+  "note": ""
+ },
+ {
+  "file": "classic/entities/street-objects.js",
+  "area": "entities",
+  "status": "partly",
+  "target": "Directory templates (signs, loot, pavement, foliage)",
+  "note": ""
+ },
+ {
+  "file": "classic/entities/npc.js",
+  "area": "entities",
+  "status": "replaced",
+  "target": "game/entities/npc.mjs",
+  "note": "The teammates' part (updateCombat, updateVehicleCombat, die as downed) is src/game/mechanics/crew.mjs: following in classic's formation, bursts at the nearest hostile they can see, regen, stims, the aura near her, downed until home, and firing from the car's windows. Left: eyeline tactics (walking to a spot with a clear shot), bonding (their first-tier answers to her emotes are speech.mjs), hired companions, crouching with her when she sneaks."
+ },
+ {
+  "file": "classic/entities/pedestrians.js",
+  "area": "entities",
+  "status": "replaced",
+  "target": "game/entities/pedestrians.mjs + pedestrian-manager.mjs",
+  "note": "Production callers pending."
+ },
+ {
+  "file": "classic/directory/venue-crowd.js",
+  "area": "gameplay",
+  "status": "partly",
+  "target": "src/game/mechanics/crowds.mjs (<map>:crowd)",
+  "note": "The walker loop is crowds.mjs on people's extras (real humanoids). Left: the glide onto seats, held cups, restroom stalls, cheap impostors by quality."
+ },
+ {
+  "file": "classic/directory/lobby-life.js",
+  "area": "gameplay",
+  "status": "partly",
+  "target": "src/game/mechanics/crowds.mjs (<map>:crowd)",
+  "note": "The lobby's crowd is its `crowd` data. Left: portal blooms, luggage and carts, concierges attending the waiting; the lobby's furniture is not built yet."
+ },
+ {
+  "file": "classic/directory/club-life.js",
+  "area": "gameplay",
+  "status": "partly",
+  "target": "src/game/mechanics/crowds.mjs (<map>:crowd)",
+  "note": "Moon City's crowd is the club's `crowd` data. Left: the bouncer turning to each arrival, stalls with doors shut, gendered restrooms."
+ },
+ {
+  "file": "classic/directory/cafe-life.js",
+  "area": "gameplay",
+  "status": "partly",
+  "target": "src/game/mechanics/crowds.mjs (<map>:crowd)",
+  "note": "The café's crowd is its `crowd` data. Left: friends sharing a table, cups carried out by a second barista; the café's furniture is not built yet."
+ },
+ {
+  "file": "classic/directory/world-query.js",
+  "area": "maps",
+  "status": "partly",
+  "target": "physics world queries + roomGraph",
+  "note": ""
+ },
+ {
+  "file": "classic/engine/furniture.js",
+  "area": "gameplay",
+  "status": "partly",
+  "target": "native furniture grip (apartment)",
+  "note": "Generalise for every map."
+ },
+ {
+  "file": "classic/presentation/gatling-gunner.js",
+  "area": "art",
+  "status": "art",
+  "target": "actor appearance packets",
+  "note": "drawHeat's molten barrels: src/game/mechanics/barrel-heat.mjs and the gatling_gunner drawing's heat steps (weapons.json)."
+ },
+ {
+  "file": "classic/presentation/classic-actor-packets.js",
+  "area": "art",
+  "status": "art",
+  "target": "actor appearance packets",
+  "note": ""
+ },
+ {
+  "file": "classic/entities/enemies.js",
+  "area": "entities",
+  "status": "partly",
+  "target": "src/game/mechanics/enemies.mjs (enemies:* records; the ganger and the Gatling Gunner as the gunnerBrain), wardens.mjs (the Triumvirate), waves.mjs and waves.json (HordeGauntlet), damage through basement/combat",
+  "note": "The ganger, the Gatling Gunner, elites, the Sanctum's wardens and the Horde Gauntlet (both arenas, its readout, its saved runs, the best waves) are ported. The ganger's room sweep, the wardens' own art and intro, the Demoness's intro in the palace, the Dark Element every third wave, Velvet Cat, RestrictedZone and LastKnownMarker still classic."
+ },
+ {
+  "file": "classic/entities/hunters.js",
+  "area": "entities",
+  "status": "partly",
+  "target": "src/game/mechanics/hunters.mjs (enemies:hunter, hunter_alpha, demoness, lilitu, lilitu_mirror; the hunterBrain played by enemyForces); their looks in enemy-wear.mjs (each record's dress)",
+  "note": "The hunters, the Demoness and Lilitu's duel are ported, dressed as classic's makeLook and look() had them (hooded coats, ink blood; the Demoness's crimson skin, horns, wings, gown and train). Their ember eyes burn over the dark as classic's palace-art.js drew them (a Blood Mirror's are dead). The wings do not flap yet, and the Demoness's eyes do not yet dim while she lies dormant. The palace's dimming, the boss intro and the drops still classic."
+ },
+ {
+  "file": "classic/entities/drones.js",
+  "area": "entities",
+  "status": "partly",
+  "target": "src/game/mechanics/drones.mjs (enemies:drone; the droneBrain played by enemyForces)",
+  "note": "The three drones' flight, shell, bolts and moves (lance, grapple, beam) are ported. Its drawing is the preview's (classic's packets were not kept); the Resonance credit for the killer and the Double Nights ambush still classic."
+ },
+ {
+  "file": "classic/presentation/marionette.js",
+  "area": "art",
+  "status": "art",
+  "target": "actor appearance packets",
+  "note": ""
+ },
+ {
+  "file": "classic/entities/marionettes.js",
+  "area": "entities",
+  "status": "replaced",
+  "target": "game/entities/marionette.mjs",
+  "note": ""
+ },
+ {
+  "file": "classic/buildings/building-v1.js",
+  "area": "buildings",
+  "status": "art",
+  "target": "compound statics + building appearance packets",
+  "note": ""
+ },
+ {
+  "file": "classic/buildings/building-v2.js",
+  "area": "buildings",
+  "status": "art",
+  "target": "compound statics + building appearance packets",
+  "note": ""
+ },
+ {
+  "file": "classic/buildings/landmark-kit.js",
+  "area": "buildings",
+  "status": "art",
+  "target": "compound statics + building appearance packets",
+  "note": ""
+ },
+ {
+  "file": "classic/buildings/ornament-kit.js",
+  "area": "buildings",
+  "status": "art",
+  "target": "compound statics + building appearance packets",
+  "note": ""
+ },
+ {
+  "file": "classic/buildings/tiered-kit.js",
+  "area": "buildings",
+  "status": "art",
+  "target": "compound statics + building appearance packets",
+  "note": ""
+ },
+ {
+  "file": "classic/buildings/entrance-lamps.js",
+  "area": "buildings",
+  "status": "art",
+  "target": "compound statics + building appearance packets",
+  "note": ""
+ },
+ {
+  "file": "classic/buildings/silver-queen.js",
+  "area": "buildings",
+  "status": "art",
+  "target": "compound statics + building appearance packets",
+  "note": ""
+ },
+ {
+  "file": "classic/buildings/double-nights.js",
+  "area": "buildings",
+  "status": "art",
+  "target": "compound statics + building appearance packets",
+  "note": ""
+ },
+ {
+  "file": "classic/buildings/moon-city.js",
+  "area": "buildings",
+  "status": "art",
+  "target": "compound statics + building appearance packets",
+  "note": ""
+ },
+ {
+  "file": "classic/buildings/cozy-cafe.js",
+  "area": "buildings",
+  "status": "art",
+  "target": "compound statics + building appearance packets",
+  "note": ""
+ },
+ {
+  "file": "classic/buildings/street-variants.js",
+  "area": "buildings",
+  "status": "art",
+  "target": "compound statics + building appearance packets",
+  "note": ""
+ },
+ {
+  "file": "classic/buildings/street-arcade.js",
+  "area": "buildings",
+  "status": "art",
+  "target": "compound statics + building appearance packets",
+  "note": ""
+ },
+ {
+  "file": "classic/buildings/street-apartments.js",
+  "area": "buildings",
+  "status": "art",
+  "target": "compound statics + building appearance packets",
+  "note": ""
+ },
+ {
+  "file": "classic/buildings/sky-craft.js",
+  "area": "buildings",
+  "status": "art",
+  "target": "compound statics + building appearance packets",
+  "note": ""
+ },
+ {
+  "file": "classic/buildings/sky-layer.js",
+  "area": "rendering",
+  "status": "art",
+  "target": "render packets",
+  "note": ""
+ },
+ {
+  "file": "classic/buildings/factories.js",
+  "area": "buildings",
+  "status": "art",
+  "target": "compound statics + building appearance packets",
+  "note": ""
+ },
+ {
+  "file": "classic/buildings/city-view.js",
+  "area": "rendering",
+  "status": "partly",
+  "target": "basement/maps (mapView: another map's stretch through a window, drawn once from its own data) + map `views`",
+  "note": "The street below the apartment's veranda is the city's own, drawn once and slid by parallax, the city's cars driving it and stopping for its lights; its lamps and lit windows show at night. Left: the classic's people on the pavements, signal heads and beacons, and the look-out lean at the edge."
+ },
+ {
+  "file": "classic/buildings/registry-v3.js",
+  "area": "buildings",
+  "status": "partly",
+  "target": "compound statics + map exterior placements + render packets",
+  "note": ""
+ },
+ {
+  "file": "classic/buildings/biggs-park.js",
+  "area": "buildings",
+  "status": "art",
+  "target": "compound statics + building appearance packets",
+  "note": ""
+ },
+ {
+  "file": "classic/buildings/neural-systems.js",
+  "area": "buildings",
+  "status": "art",
+  "target": "compound statics + building appearance packets",
+  "note": ""
+ },
+ {
+  "file": "classic/buildings/torque-auto.js",
+  "area": "buildings",
+  "status": "art",
+  "target": "compound statics + building appearance packets",
+  "note": ""
+ },
+ {
+  "file": "classic/buildings/dr-yins.js",
+  "area": "buildings",
+  "status": "art",
+  "target": "compound statics + building appearance packets",
+  "note": ""
+ },
+ {
+  "file": "classic/buildings/warehouse-hall.js",
+  "area": "buildings",
+  "status": "art",
+  "target": "compound statics + building appearance packets",
+  "note": ""
+ },
+ {
+  "file": "classic/buildings/suburb-house.js",
+  "area": "buildings",
+  "status": "art",
+  "target": "compound statics + building appearance packets",
+  "note": "Rebuilt as data at real size: `suburb:house`, `house_west` and their lots (`tools/suburb-houses.mjs`), waiting for a Darklands map."
+ },
+ {
+  "file": "classic/buildings/ashgrove.js",
+  "area": "buildings",
+  "status": "art",
+  "target": "compound statics + building appearance packets",
+  "note": ""
+ },
+ {
+  "file": "classic/buildings/enni-cole.js",
+  "area": "buildings",
+  "status": "art",
+  "target": "compound statics + building appearance packets",
+  "note": ""
+ },
+ {
+  "file": "classic/buildings/silver-queen-deco.js",
+  "area": "buildings",
+  "status": "art",
+  "target": "compound statics + building appearance packets",
+  "note": ""
+ },
+ {
+  "file": "classic/buildings/moon-city-deco.js",
+  "area": "buildings",
+  "status": "art",
+  "target": "compound statics + building appearance packets",
+  "note": ""
+ },
+ {
+  "file": "classic/traffic/roads.js",
+  "area": "traffic",
+  "status": "partly",
+  "target": "navigation roadNetwork (+ game/data/road-navigation.mjs)",
+  "note": "Topology loads into roads; lanes, gates and intersections logic still classic."
+ },
+ {
+  "file": "classic/traffic/garage-zib.js",
+  "area": "vehicles",
+  "status": "game_logic",
+  "target": "garage/Zib gameplay on gameVehicle",
+  "note": ""
+ },
+ {
+  "file": "classic/traffic/zen-art.js",
+  "area": "art",
+  "status": "art",
+  "target": "vehicle appearance packets",
+  "note": ""
+ },
+ {
+  "file": "classic/traffic/car-art.js",
+  "area": "art",
+  "status": "art",
+  "target": "vehicle appearance packets",
+  "note": ""
+ },
+ {
+  "file": "classic/traffic/traffic-vehicle.js",
+  "area": "traffic",
+  "status": "replaced",
+  "target": "game/entities/traffic-vehicle.mjs",
+  "note": ""
+ },
+ {
+  "file": "classic/directory/game-vehicles.js",
+  "area": "data",
+  "status": "data",
+  "target": "Directory",
+  "note": ""
+ },
+ {
+  "file": "classic/traffic/vehicle-occupants.js",
+  "area": "vehicles",
+  "status": "partly",
+  "target": "src/game/mechanics/seats.mjs + driving.mjs (mounted bodies)",
+  "note": "Native: seats (seats.mjs), her in the driver's seat, seat arcs with classic's soft knee, leaning out of the window to aim and shooting once out, crew seated and leaning out (driving.mjs board, aimCrew), each picking the nearest hostile in their arc (crew.mjs). Left: the window cut out of the roof (she is drawn over the car's side as she leans out), the aim guide arc, a shot from inside when the muzzle is past a wall,."
+ },
+ {
+  "file": "classic/traffic/traffic-people.js",
+  "area": "traffic",
+  "status": "partly",
+  "target": "pedestrians.mjs + traffic controller crossings",
+  "note": ""
+ },
+ {
+  "file": "classic/traffic/traffic-signals.js",
+  "area": "traffic",
+  "status": "partly",
+  "target": "trafficController signals",
+  "note": ""
+ },
+ {
+  "file": "classic/traffic/lane-runner.js",
+  "area": "traffic",
+  "status": "partly",
+  "target": "navigation roads + followPath",
+  "note": ""
+ },
+ {
+  "file": "classic/traffic/traffic-manager.js",
+  "area": "traffic",
+  "status": "replaced",
+  "target": "game/mechanics/traffic-manager.mjs",
+  "note": "Has its own SpatialGrid: retires with it."
+ },
+ {
+  "file": "classic/traffic/traffic-profiler.js",
+  "area": "tools",
+  "status": "game_logic",
+  "target": "profiling",
+  "note": ""
+ },
+ {
+  "file": "classic/world/parks.js",
+  "area": "maps",
+  "status": "partly",
+  "target": "exterior map data",
+  "note": ""
+ },
+ {
+  "file": "classic/world/lot-grounds.js",
+  "area": "maps",
+  "status": "partly",
+  "target": "exterior map data + render",
+  "note": ""
+ },
+ {
+  "file": "classic/world/ground-baker.js",
+  "area": "rendering",
+  "status": "art",
+  "target": "render target bakes",
+  "note": ""
+ },
+ {
+  "file": "classic/ui/map-icons.js",
+  "area": "ui",
+  "status": "game_logic",
+  "target": "UI layer (needs a Basement UI/HUD service)",
+  "note": ""
+ },
+ {
+  "file": "classic/ui/ui-system.js",
+  "area": "ui",
+  "status": "to_build",
+  "target": "Basement UI/HUD layer",
+  "note": ""
+ },
+ {
+  "file": "classic/ui/music-widget.js",
+  "area": "ui",
+  "status": "game_logic",
+  "target": "UI layer (needs a Basement UI/HUD service)",
+  "note": ""
+ },
+ {
+  "file": "classic/story/narrative-cutscenes.js",
+  "area": "story",
+  "status": "partly",
+  "target": "scene system on native entities",
+  "note": "Cutscene actors/props still classic."
+ },
+ {
+  "file": "classic/ui/poses.js",
+  "area": "ui",
+  "status": "game_logic",
+  "target": "UI layer (needs a Basement UI/HUD service)",
+  "note": ""
+ },
+ {
+  "file": "classic/ui/expressions.js",
+  "area": "ui",
+  "status": "partly",
+  "target": "src/game/mechanics/people.mjs (people:expressions, people:moods)",
+  "note": "The moods, blending and inferMood are ported as data (expressions, mood rules, temperaments on the cast). blinkAmount and drawing the face wait for the new portraits."
+ },
+ {
+  "file": "classic/ui/bodies.js",
+  "area": "ui",
+  "status": "partly",
+  "target": "Directory `body` / `body_build` + Penthouse humanoid",
+  "note": "Started: the canons (female, androgynous, male) and builds are Directory `body` and `body_build` resources in engine.json; the humanoid places its shoulders and thighs by them and draws classic's torso and pelvis outlines and limb radii from them (bodyValues). Not yet: skinned limbs, android bodies, the shading."
+ },
+ {
+  "file": "classic/ui/cloth.js",
+  "area": "effects",
+  "status": "partly",
+  "target": "basement/physics cloth",
+  "note": "Wardrobe cloth not fitted."
+ },
+ {
+  "file": "classic/ui/wardrobe.js",
+  "area": "ui",
+  "status": "game_logic",
+  "target": "wardrobe UI + cloth",
+  "note": "Started: garments are Directory `garment` resources worn with humanoid.wear (game/data wardrobe.json); built so far the Sorcerer's sleeved_crop, pencil_skirt, heels and hair_ponytail."
+ },
+ {
+  "file": "classic/ui/color-picker.js",
+  "area": "ui",
+  "status": "game_logic",
+  "target": "UI layer (needs a Basement UI/HUD service)",
+  "note": ""
+ },
+ {
+  "file": "classic/ui/weapon-models.js",
+  "area": "ui",
+  "status": "game_logic",
+  "target": "UI layer (needs a Basement UI/HUD service)",
+  "note": ""
+ },
+ {
+  "file": "classic/ui/humanoid-render.js",
+  "area": "art",
+  "status": "art",
+  "target": "humanoid appearance packets (rig system)",
+  "note": ""
+ },
+ {
+  "file": "classic/penthouse/procedural-humanoid.js",
+  "area": "art",
+  "status": "partly",
+  "target": "basement/physics rigs + humanoid-system.mjs",
+  "note": ""
+ },
+ {
+  "file": "classic/ui/portrait-real.js",
+  "area": "ui",
+  "status": "game_logic",
+  "target": "UI layer (needs a Basement UI/HUD service)",
+  "note": ""
+ },
+ {
+  "file": "classic/ui/face-cache.js",
+  "area": "ui",
+  "status": "game_logic",
+  "target": "UI layer (needs a Basement UI/HUD service)",
+  "note": ""
+ },
+ {
+  "file": "classic/ui/comms.js",
+  "area": "ui",
+  "status": "game_logic",
+  "target": "UI layer (needs a Basement UI/HUD service)",
+  "note": ""
+ },
+ {
+  "file": "classic/ui/crowd-impostors.js",
+  "area": "ui",
+  "status": "game_logic",
+  "target": "UI layer (needs a Basement UI/HUD service)",
+  "note": ""
+ },
+ {
+  "file": "classic/ui/silhouette-fx.js",
+  "area": "ui",
+  "status": "partly",
+  "target": "src/game/mechanics/night-heat.mjs (combat:night_heat) on the render system's look heat and halo",
+  "note": "The heat (hostiles burning white-hot in night vision, with their bloom) is ported. Her lavender glow after the darkness is still classic (the render system's look halo can draw it)."
+ },
+ {
+  "file": "classic/world/city-layout.js",
+  "area": "maps",
+  "status": "to_build",
+  "target": "exterior map generator writing map data",
+  "note": "Random block fill must become seeded data for the exterior map system."
+ },
+ {
+  "file": "classic/world/scrapyard.js",
+  "area": "maps",
+  "status": "partly",
+  "target": "map data",
+  "note": ""
+ },
+ {
+  "file": "classic/world/billboards.js",
+  "area": "entities",
+  "status": "partly",
+  "target": "Directory billboard templates + packets",
+  "note": ""
+ },
+ {
+  "file": "classic/ui/inventory-augments.js",
+  "area": "ui",
+  "status": "partly",
+  "target": "pause.inventory in screens.json, tools/preview/menu.mjs and the UI list's reorder (engine/basement/ui/reorder.mjs)",
+  "note": "The inventory's pills run on the engine: a heading per shelf, a colour per kind, EQUIPPED, QTY, the gold diamond's action (equip, unequip, consume) and drag to reorder, kept in saves. Still to port: DROP and INSPECT, Alt+Up and Alt+Down to move a pill, the Equipped screen, cosmetics and registry entries in the list, and the augments."
+ },
+ {
+  "file": "classic/gameplay/abilities/legacy-ability-launch.js",
+  "area": "gameplay",
+  "status": "glue",
+  "target": "ability-system.mjs",
+  "note": "Classic launch shim."
+ },
+ {
+  "file": "classic/ui/action-dock.js",
+  "area": "ui",
+  "status": "game_logic",
+  "target": "UI layer (needs a Basement UI/HUD service)",
+  "note": ""
+ },
+ {
+  "file": "classic/world/bokeh.js",
+  "area": "effects",
+  "status": "art",
+  "target": "render packets",
+  "note": ""
+ },
+ {
+  "file": "classic/story/missions.js",
+  "area": "story",
+  "status": "partly",
+  "target": "src/game/mechanics/deliveries.mjs, missions.mjs",
+  "note": "Deliveries rewritten as src/game/mechanics/deliveries.mjs (Amber Delivery); bounties and salvage as src/game/mechanics/missions.mjs (contract records in jobs.json, the Story/Missions page). The crafting schematics (SCHEMATICS) are the workbench (shops.json `workbench`, src/game/mechanics/crafting.mjs): all nine, with the Mirror Blade and the Mirrored Glass in src/game/mechanics/gear.mjs and the Clothing Dyer in src/game/mechanics/dyer.mjs. The crew's texts about a job (phoneSystem.crewBanter, jobText) and a marker over the bounty's mark still to do."
+ },
+ {
+  "file": "classic/story/dialogue-bonding.js",
+  "area": "story",
+  "status": "game_logic",
+  "target": "story logic on the new runtime",
+  "note": ""
+ },
+ {
+  "file": "classic/story/npc-dialogue.js",
+  "area": "story",
+  "status": "game_logic",
+  "target": "story logic on the new runtime",
+  "note": "Grum North's talk is scenes:grum_talk (its buttons as a choice, its menu and boss replay as scene events)."
+ },
+ {
+  "file": "classic/story/scene-vision.js",
+  "area": "story",
+  "status": "game_logic",
+  "target": "story logic on the new runtime",
+  "note": ""
+ },
+ {
+  "file": "classic/ui/cinematic-dialogue.js",
+  "area": "ui",
+  "status": "partly",
+  "target": "scenes.json's scene screen + src/game/mechanics/scenes.mjs",
+  "note": "Lines, choices with a timer, title cards, the place marker, black, letterbox, memory vignette, pause and skip are the scene screen. Left: living portrait cameos (portraits are placeholders until redone) and the listener's dimmed cameo."
+ },
+ {
+  "file": "classic/ui/hud-reveal.js",
+  "area": "ui",
+  "status": "game_logic",
+  "target": "UI layer (needs a Basement UI/HUD service)",
+  "note": ""
+ },
+ {
+  "file": "classic/ui/coach.js",
+  "area": "ui",
+  "status": "game_logic",
+  "target": "UI layer (needs a Basement UI/HUD service)",
+  "note": ""
+ },
+ {
+  "file": "classic/story/scene-runner.js",
+  "area": "story",
+  "status": "partly",
+  "target": "src/engine/basement/scenes (the player) + src/game/mechanics/scenes.mjs (the verbs)",
+  "note": "Rewritten as the engine's scene player with scenes as data. Left: classic's scene props (s.prop, the van's exterior), sway and bump of a moving vehicle, the HUD tutorial prompts (s.hud), and the knock sound."
+ },
+ {
+  "file": "classic/story/scenes/cast.js",
+  "area": "story",
+  "status": "partly",
+  "target": "people.json cast (speaker names and colours)",
+  "note": "The scene cast is the people cast: keeper and traveler added. Which side a speaker stands on is 949's left, everyone else's right (scenes.mjs)."
+ },
+ {
+  "file": "classic/story/scenes/prologue.js",
+  "area": "story",
+  "status": "partly",
+  "target": "scenes.json prologue",
+  "note": "Steps, lines and camera are data. Left: the vision of Vanoga in the flames (scene-vision.js), the ember pops, the Keeper's robe pulled tighter and the Traveller's lean."
+ },
+ {
+  "file": "classic/story/scenes/van.js",
+  "area": "story",
+  "status": "partly",
+  "target": "scenes.json van",
+  "note": "Steps, lines, choices, flags and camera are data. Left: the van's sway and bumps, Max's sparks, the field mask, the phone ringing on her HUD (told as lines), paying the deposit into her wallet, the knock sound, and the hotel front in the city (the crew comes in at the lobby's door)."
+ },
+ {
+  "file": "classic/lobby/level-lobby.js",
+  "area": "runtime",
+  "status": "replaced",
+  "target": "engine/lobby/level-lobby.mjs",
+  "note": ""
+ },
+ {
+  "file": "classic/lobby/level-pause.js",
+  "area": "runtime",
+  "status": "partly",
+  "target": "runtime pause",
+  "note": ""
+ },
+ {
+  "file": "classic/lobby/level-stages.js",
+  "area": "runtime",
+  "status": "partly",
+  "target": "runtime stages",
+  "note": ""
+ },
+ {
+  "file": "classic/engine/pause-system.js",
+  "area": "runtime",
+  "status": "partly",
+  "target": "runtime pause",
+  "note": ""
+ },
+ {
+  "file": "classic/directory/effects-system.js",
+  "area": "effects",
+  "status": "partly",
+  "target": "particles + render packets",
+  "note": ""
+ },
+ {
+  "file": "classic/engine/game-engine.js",
+  "area": "runtime",
+  "status": "glue",
+  "target": "engine/lobby/runtime/game-engine.mjs",
+  "note": "The classic GameEngine and its mixins go when the new runtime boots the game."
+ },
+ {
+  "file": "classic/engine/events.js",
+  "area": "gameplay",
+  "status": "game_logic",
+  "target": "a runtime system",
+  "note": "Classic GameEngine mixin; review"
+ },
+ {
+  "file": "classic/engine/combat-effects.js",
+  "area": "effects",
+  "status": "partly",
+  "target": "combat presentation + particles",
+  "note": "respawnPlayer: src/game/mechanics/downed.mjs (the medbay return, with OFFLINE and ONLINE)."
+ },
+ {
+  "file": "classic/engine/breach-fx.js",
+  "area": "art",
+  "status": "art",
+  "target": "map/effect appearance producers",
+  "note": ""
+ },
+ {
+  "file": "classic/engine/quick-draw.js",
+  "area": "gameplay",
+  "status": "partly",
+  "target": "src/game/mechanics/quick-draw.mjs (combat:quick_draw); the preview's weapons draw and fire",
+  "note": "Arming, the release, the draw and shot, the dropped release while recovering and the holster are ported. The holster button's labels and Resonance's quick-draw bonus are still classic."
+ },
+ {
+  "file": "classic/engine/player-fire.js",
+  "area": "gameplay",
+  "status": "partly",
+  "target": "weaponSystem / attackSystem",
+  "note": ""
+ },
+ {
+  "file": "classic/engine/combat-fx.js",
+  "area": "art",
+  "status": "partly",
+  "target": "src/game/mechanics/marks.mjs (blood decals by kind, sprays) and hit-feedback.mjs (damage numbers, health bars, the flinch, crit sparks)",
+  "note": "BLOOD_KINDS moved to src/game/data/libraries/combat.json. The hit numbers, bars, flinch and crits are ported (combat:hit_feedback); the Resonance earned on a kill is still classic."
+ },
+ {
+  "file": "classic/engine/boss-intro.js",
+  "area": "art",
+  "status": "art",
+  "target": "map/effect appearance producers",
+  "note": ""
+ },
+ {
+  "file": "classic/engine/boss-hazards.js",
+  "area": "gameplay",
+  "status": "partly",
+  "target": "src/game/mechanics/hazards.mjs (combat:* hazard records); burn through basement/combat",
+  "note": "Sigil, fire, smoke, censer, hymn, rite and Compline's hook ported; the duel's dimming and the boss loot are still classic."
+ },
+ {
+  "file": "classic/engine/noise.js",
+  "area": "ai",
+  "status": "partly",
+  "target": "awareness / hearing (room exposure can drive it)",
+  "note": ""
+ },
+ {
+  "file": "classic/world/map-edge.js",
+  "area": "maps",
+  "status": "partly",
+  "target": "map boundary + render",
+  "note": ""
+ },
+ {
+  "file": "classic/engine/finisher.js",
+  "area": "gameplay",
+  "status": "partly",
+  "target": "src/game/mechanics/finisher.mjs (combat:finisher) over engine.slowTime; the camera and glitter in tools/preview/finisher.mjs",
+  "note": "When a finisher is earned, its slow beats, the cut and the setting are ported. The lying corpses are ported too (enemies.mjs and combat:knockback's corpse, the die_back clip: they fall, lie 12 s with their gun beside them and fade). Her gun's twirl, the capture prompt and the wave reason (the gauntlet) are still classic."
+ },
+ {
+  "file": "classic/engine/reflections.js",
+  "area": "rendering",
+  "status": "to_build",
+  "target": "Basement lighting/reflection pass",
+  "note": ""
+ },
+ {
+  "file": "classic/engine/street-mist.js",
+  "area": "art",
+  "status": "art",
+  "target": "map/effect appearance producers",
+  "note": ""
+ },
+ {
+  "file": "classic/engine/shopfront-light.js",
+  "area": "art",
+  "status": "art",
+  "target": "map/effect appearance producers",
+  "note": ""
+ },
+ {
+  "file": "classic/engine/paving-inlays.js",
+  "area": "art",
+  "status": "art",
+  "target": "map/effect appearance producers",
+  "note": ""
+ },
+ {
+  "file": "classic/engine/footsteps.js",
+  "area": "audio",
+  "status": "partly",
+  "target": "map level footsteps (shoe x floor from a map audio footsteps table)",
+  "note": "The sound of each step is built. Left: the noise a step makes for enemies to hear (combat), puddles and spills as water."
+ },
+ {
+  "file": "classic/engine/status-effects.js",
+  "area": "gameplay",
+  "status": "game_logic",
+  "target": "gameplay",
+  "note": ""
+ },
+ {
+  "file": "classic/engine/executions.js",
+  "area": "gameplay",
+  "status": "partly",
+  "target": "src/game/mechanics/executions.mjs (combat:execution); the cue in tools/preview/takedowns.mjs; the Execute prompt on the action button in tools/preview/play.mjs",
+  "note": "Who can be taken, the step in, the one blow, the heal and the noise are ported, and the action button offers Execute (Blade, or Quietly with a gun or bare hands) at an unaware back, as classic's update.js did. The Resonance it earns and the health bar's pulse are still classic."
+ },
+ {
+  "file": "classic/engine/sneak.js",
+  "area": "gameplay",
+  "status": "partly",
+  "target": "src/game/mechanics/moves.mjs (player:moves; playerMoves.sneak)",
+  "note": "Her sneak is ported: slower, quieter steps, harder to see. The crew's half (crouching with her, holding fire on the unaware) and what ends a sneak (driving, scenes, furniture) are still classic."
+ },
+ {
+  "file": "classic/engine/spills.js",
+  "area": "art",
+  "status": "art",
+  "target": "map/effect appearance producers",
+  "note": ""
+ },
+ {
+  "file": "classic/engine/dyer.js",
+  "area": "gameplay",
+  "status": "replaced",
+  "target": "gameplay",
+  "note": "The Clothing Dyer is src/game/mechanics/dyer.mjs (shops.json `clothing_dyer`, the workbench's ninth recipe): its station in her bedroom, the dye screen, the fee a piece, classic's palette, dyes kept per outfit by the preview's wardrobe. Classic's custom colour picker and its overhead preview canvas are left out: the dye is shown on her as she stands."
+ },
+ {
+  "file": "classic/engine/knuckles.js",
+  "area": "gameplay",
+  "status": "partly",
+  "target": "src/game/mechanics/knuckles.mjs (the knuckles block in weapons:golden_retribution); the look in tools/preview/takedowns.mjs",
+  "note": "Haymakers (every third punch, the stagger, a boss's resist), the wall slam and the step in are ported. Vampiric Fists are src/game/mechanics/gear.mjs (made at the workbench). Flit-Strike's haymaker waits for the Resonance; the gold afterimages are the preview's melee trails."
+ },
+ {
+  "file": "classic/engine/pools.js",
+  "area": "art",
+  "status": "art",
+  "target": "map/effect appearance producers",
+  "note": ""
+ },
+ {
+  "file": "classic/ui/dev-overlay.js",
+  "area": "tools",
+  "status": "game_logic",
+  "target": "dev overlay",
+  "note": ""
+ },
+ {
+  "file": "classic/ui/render-layers.js",
+  "area": "rendering",
+  "status": "partly",
+  "target": "renderSystem layers",
+  "note": ""
+ },
+ {
+  "file": "classic/engine/scope.js",
+  "area": "ui",
+  "status": "partly",
+  "target": "src/game/mechanics/sights.mjs (combat:scope) over engine.slowTime; the veil and lane in tools/preview/sights.mjs",
+  "note": "The scope's ease, lane, sway, lean and focus slow-mo are ported. The settings' Scope View and Scope Slow-mo switches are not in the settings yet (scope's setting() takes them)."
+ },
+ {
+  "file": "classic/engine/tuning-ui.js",
+  "area": "ui",
+  "status": "game_logic",
+  "target": "UI layer",
+  "note": ""
+ },
+ {
+  "file": "classic/engine/shops-menus.js",
+  "area": "ui",
+  "status": "game_logic",
+  "target": "UI layer",
+  "note": "The gauntlet map picker (openGauntletMenu) is the gauntlet screen in screens.json."
+ },
+ {
+  "file": "classic/engine/daytime-flit.js",
+  "area": "gameplay",
+  "status": "partly",
+  "target": "src/game/mechanics/moves.mjs (playerMoves.flit); the look in tools/preview/moves.mjs",
+  "note": "The flit's look (a ghost where she stood, crackling arcs, a bloom where she lands) is redrawn in the preview. Daytime exposure and the graveyard ghosts are still classic."
+ },
+ {
+  "file": "classic/engine/screens-ui.js",
+  "area": "ui",
+  "status": "game_logic",
+  "target": "UI layer",
+  "note": ""
+ },
+ {
+  "file": "classic/engine/save-load.js",
+  "area": "saves",
+  "status": "partly",
+  "target": "engine/basement/saves (saveSystem: sections, slots, migrations, checks, new game)",
+  "note": "The envelope is built; sections today: the world's clock and weather, the player's vitals, inventory and status effects (src/game/mechanics/player-state.mjs), her crew (src/game/mechanics/crew.mjs), and the preview's place and lost property. Story, phone and settings sections come as those systems are written."
+ },
+ {
+  "file": "classic/engine/map-loading.js",
+  "area": "maps",
+  "status": "partly",
+  "target": "basement/maps + Directory layouts",
+  "note": "The classic loader; shrinks as maps go native."
+ },
+ {
+  "file": "classic/engine/world-state.js",
+  "area": "gameplay",
+  "status": "game_logic",
+  "target": "a runtime system",
+  "note": "Classic GameEngine mixin; review"
+ },
+ {
+  "file": "classic/engine/cars.js",
+  "area": "vehicles",
+  "status": "partly",
+  "target": "src/game/mechanics/driving.mjs (driving) + game/data/libraries/driving.json",
+  "note": "Getting in and out (her car, or one off the street, released from its traffic), the wheel and pedals from the stick or keys, the handbrake (and its slide), power oversteer, skid marks, crash crunch and shake, people hurt or shoved by a car, and the camera's lead are native. Her crew take the free seats (crew.mjs), the rest left behind and told. Left: the delivery van and its home, the garage car's models, Zib cabs, the cat, and a hijacked car's driver put out (a ganger hostile)."
+ },
+ {
+  "file": "classic/engine/markers.js",
+  "area": "ui",
+  "status": "game_logic",
+  "target": "UI layer",
+  "note": ""
+ },
+ {
+  "file": "classic/engine/update.js",
+  "area": "runtime",
+  "status": "glue",
+  "target": "runtime systems",
+  "note": ""
+ },
+ {
+  "file": "classic/engine/overhead.js",
+  "area": "rendering",
+  "status": "art",
+  "target": "render pass ordering",
+  "note": ""
+ },
+ {
+  "file": "classic/engine/draw.js",
+  "area": "rendering",
+  "status": "glue",
+  "target": "renderSystem passes",
+  "note": ""
+ },
+ {
+  "file": "classic/engine/interiors.js",
+  "area": "art",
+  "status": "art",
+  "target": "interior floor/decor appearance producers",
+  "note": "Per-map interior art."
+ },
+ {
+  "file": "classic/engine/biggs-art.js",
+  "area": "art",
+  "status": "art",
+  "target": "map/effect appearance producers",
+  "note": ""
+ },
+ {
+  "file": "classic/engine/palace-art.js",
+  "area": "art",
+  "status": "art",
+  "target": "map/effect appearance producers",
+  "note": ""
+ },
+ {
+  "file": "classic/engine/neural-art.js",
+  "area": "art",
+  "status": "art",
+  "target": "map/effect appearance producers",
+  "note": ""
+ },
+ {
+  "file": "classic/engine/torque-art.js",
+  "area": "art",
+  "status": "art",
+  "target": "map/effect appearance producers",
+  "note": ""
+ },
+ {
+  "file": "classic/engine/keeper-art.js",
+  "area": "art",
+  "status": "art",
+  "target": "map/effect appearance producers",
+  "note": ""
+ },
+ {
+  "file": "classic/engine/van-art.js",
+  "area": "art",
+  "status": "art",
+  "target": "map/effect appearance producers",
+  "note": ""
+ },
+ {
+  "file": "classic/engine/lighting.js",
+  "area": "rendering",
+  "status": "to_build",
+  "target": "a Basement lighting pass (light shapes exist, no renderer)",
+  "note": "Room light, veil, darkness."
+ },
+ {
+  "file": "classic/engine/daylight.js",
+  "area": "rendering",
+  "status": "to_build",
+  "target": "Basement lighting pass",
+  "note": ""
+ },
+ {
+  "file": "classic/engine/player-draw-input.js",
+  "area": "gameplay",
+  "status": "game_logic",
+  "target": "a runtime system",
+  "note": "Classic GameEngine mixin; review"
+ },
+ {
+  "file": "classic/directory/new-game-state.js",
+  "area": "saves",
+  "status": "partly",
+  "target": "saves.newGame() (engine/basement/saves) and each section's reset; the player's start is src/game/data/libraries/player.json",
+  "note": "Player health, money, inventory and status effects, the world clock and weather reset natively. Story, missions, phone, crew, driving and the rest reset as those systems are written."
+ },
+ {
+  "file": "classic/directory/world-session.js",
+  "area": "runtime",
+  "status": "partly",
+  "target": "gameSession",
+  "note": ""
+ },
+ {
+  "file": "classic/engine/loop.js",
+  "area": "runtime",
+  "status": "glue",
+  "target": "runtime frame scheduling",
+  "note": ""
+ },
+ {
+  "file": "classic/engine/apartment-rooms.js",
+  "area": "maps",
+  "status": "replaced",
+  "target": "basement/maps roomGraph",
+  "note": "Thin shim over the room graph."
+ },
+ {
+  "file": "classic/engine/apartment-renderer.js",
+  "area": "rendering",
+  "status": "partly",
+  "target": "render packets for the native apartment",
+  "note": ""
+ },
+ {
+  "file": "classic/engine/apartment-level.js",
+  "area": "runtime",
+  "status": "partly",
+  "target": "native scene host",
+  "note": "Generalise into a native map host for every map."
+ },
+ {
+  "file": "classic/app/menu-wiring.js",
+  "area": "runtime",
+  "status": "partly",
+  "target": "src/game/mechanics/game-flow.mjs and the screens main / main.story",
+  "note": "The title's story list and New Game into her apartment run on the engine. Still to port: tap to begin (fullscreen, sound), the loading screen and the prologue (with story and audio), the freelancer nav's other pages (its frame, Team, Inventory and Map run on the engine: freelancer-menu.json)."
+ },
+ {
+  "file": "classic/ui/phone.js",
+  "area": "ui",
+  "status": "game_logic",
+  "target": "UI layer (needs a Basement UI/HUD service)",
+  "note": ""
+ },
+ {
+  "file": "classic/ui/app-launch.js",
+  "area": "ui",
+  "status": "game_logic",
+  "target": "UI layer (needs a Basement UI/HUD service)",
+  "note": ""
+ },
+ {
+  "file": "classic/ui/messages.js",
+  "area": "ui",
+  "status": "game_logic",
+  "target": "UI layer (needs a Basement UI/HUD service)",
+  "note": ""
+ },
+ {
+  "file": "classic/story/crew-nights.js",
+  "area": "story",
+  "status": "game_logic",
+  "target": "story logic on the new runtime",
+  "note": ""
+ },
+ {
+  "file": "classic/ui/screens.js",
+  "area": "ui",
+  "status": "game_logic",
+  "target": "UI layer (needs a Basement UI/HUD service)",
+  "note": ""
+ },
+ {
+  "file": "classic/ui/sidebars.js",
+  "area": "ui",
+  "status": "game_logic",
+  "target": "UI layer (needs a Basement UI/HUD service)",
+  "note": ""
+ },
+ {
+  "file": "classic/ui/pause-look.js",
+  "area": "ui",
+  "status": "game_logic",
+  "target": "UI layer (needs a Basement UI/HUD service)",
+  "note": ""
+ },
+ {
+  "file": "classic/ui/save-slots-pause-menu.js",
+  "area": "ui",
+  "status": "partly",
+  "target": "src/game/mechanics/game-flow.mjs and the screens pause.save / pause.saves (engine/basement/ui)",
+  "note": "Saves without a limit (classic had three cards) and the autosave: save, load and delete, with overwrite and delete each asked twice, through engine.saves. Still to port: the card art (the keepsake picture, objective, date), export and import."
+ },
+ {
+  "file": "classic/app/boot.js",
+  "area": "runtime",
+  "status": "glue",
+  "target": "runtime boot (createGameRuntime)",
+  "note": ""
+ },
+ {
+  "file": "classic/ui/gamepad.js",
+  "area": "controls",
+  "status": "replaced",
+  "target": "basement/controls gamepadInstance",
+  "note": ""
+ },
+ {
+  "file": "classic/app/boot-loader.js",
+  "area": "unlinked",
+  "status": "unlinked",
+  "target": "",
+  "note": "Not linked by the last classic build; reference only."
+ },
+ {
+  "file": "classic/buildings/town-gate.js",
+  "area": "unlinked",
+  "status": "unlinked",
+  "target": "",
+  "note": "Not linked by the last classic build; reference only."
+ },
+ {
+  "file": "classic/penthouse/garment-kit.js",
+  "area": "unlinked",
+  "status": "unlinked",
+  "target": "",
+  "note": "Not linked by the last classic build; reference only."
+ },
+ {
+  "file": "classic/penthouse/gl-humanoid.js",
+  "area": "unlinked",
+  "status": "unlinked",
+  "target": "",
+  "note": "Not linked by the last classic build; reference only."
+ },
+ {
+  "file": "classic/story/talks.js",
+  "area": "unlinked",
+  "status": "unlinked",
+  "target": "",
+  "note": "Not linked by the last classic build; reference only."
+ }
+]

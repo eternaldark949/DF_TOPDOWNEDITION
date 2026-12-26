@@ -1,0 +1,240 @@
+{
+ "library_id": "items",
+ "description": "What she can carry: money, weapons and drinks, from the classic GAME_DB's items (reference/classic/game-db/items.json). Ids are kept in saves: never rename one.",
+ "resources": {
+  "personics": {
+   "kind": "item",
+   "name": "Personics",
+   "description": "The city's money. PP for short.",
+   "icon": "◎",
+   "category": "currency",
+   "stack": null
+  },
+  "scrap": {
+   "kind": "item",
+   "name": "Scrap",
+   "description": "Salvage the crafting table turns into gear.",
+   "icon": "⚙",
+   "category": "currency",
+   "stack": null
+  },
+  "pistol_fpx": {
+   "kind": "item",
+   "name": "FP-X",
+   "description": "The Freelancer experimental pistol. Packs quite a punch.",
+   "icon": "🔫",
+   "category": "weapon",
+   "slot": "weapon"
+  },
+  "sniper_sara": {
+   "kind": "item",
+   "name": "YourGirlSara",
+   "description": "Mayhem incarnate. Damn, Sara.",
+   "icon": "🔭",
+   "category": "weapon",
+   "slot": "weapon"
+  },
+  "rifle_rb98": {
+   "kind": "item",
+   "name": "RB-98",
+   "description": "High-velocity rifle blaster. SMG-class fire rate.",
+   "icon": "🧬",
+   "category": "weapon",
+   "slot": "weapon"
+  },
+  "pistol_anavia": {
+   "kind": "item",
+   "name": "Anavia",
+   "description": "A specialized energy blaster that fires ethereal periwinkle bolts.",
+   "icon": "💠",
+   "category": "weapon",
+   "slot": "weapon"
+  },
+  "gatling": {
+   "kind": "item",
+   "name": "Gatling",
+   "description": "The Gatling Gunner's rotary gun, hers now. Its barrels glow molten as it fires; let it overheat and it locks until it cools.",
+   "icon": "\ud83d\udd25",
+   "category": "weapon",
+   "slot": "weapon"
+  },
+  "sniper_sr86": {
+   "kind": "item",
+   "name": "SR-86",
+   "description": "Semi-automatic crimson death.",
+   "icon": "🎯",
+   "category": "weapon",
+   "slot": "weapon"
+  },
+  "maiden_kukri": {
+   "kind": "item",
+   "name": "Maiden's Kukri",
+   "description": "A curved golden knife, light as a promise. Cuts that keep bleeding.",
+   "icon": "🗡",
+   "category": "weapon",
+   "slot": "weapon"
+  },
+  "blood_pact": {
+   "kind": "item",
+   "name": "Blood Pact",
+   "description": "A long blood-red katana. Twice the Kukri's reach, half its pace; its cuts bleed and crit more often.",
+   "icon": "⚔",
+   "category": "weapon",
+   "slot": "weapon"
+  },
+  "golden_child": {
+   "kind": "item",
+   "name": "Golden Child",
+   "description": "Golden orbs that stick to enemies and burn away. Attrition warfare.",
+   "icon": "✦",
+   "category": "weapon",
+   "slot": "weapon"
+  },
+  "golden_retribution": {
+   "kind": "item",
+   "name": "Golden Retribution",
+   "description": "A gilded pair of brass knuckles. Fast jabs that can crit; every third punch is a haymaker that staggers, and drives them into walls.",
+   "icon": "✊",
+   "category": "weapon",
+   "slot": "weapon"
+  },
+  "laser_sight": {
+   "kind": "item",
+   "name": "Laser Sight",
+   "description": "Projects a faint red targeting beam from her gun while it is drawn.",
+   "icon": "⊕",
+   "category": "attachment",
+   "slot": "attachment_laser_sight",
+   "attachment": {"laser": {"reach": 300, "color": "255, 40, 50", "width": 0.8, "alpha": 0.55}}
+  },
+  "mirror_blade": {
+   "kind": "item",
+   "name": "Mirror Blade",
+   "description": "A mirror-polished edge. Bullets her blade meets mid-cut fly back at whoever fired them.",
+   "icon": "◈",
+   "category": "attachment",
+   "slot": "attachment_mirror_blade",
+   "attachment": {"mirror_blade": true}
+  },
+  "blood_muzzle": {
+   "kind": "item",
+   "name": "Bloodthirsty Muzzle",
+   "description": "A crimson muzzle brake that drinks the shot. Every bullet hits 75% harder.",
+   "icon": "♆",
+   "category": "attachment",
+   "slot": "attachment_blood_muzzle",
+   "attachment": {"gun_damage": 1.75}
+  },
+  "crimson_edge": {
+   "kind": "item",
+   "name": "Crimson Edge",
+   "description": "A blood-red whetted edge. Blades cut 50% harder, and wounds bleed up to five deep.",
+   "icon": "❖",
+   "category": "attachment",
+   "slot": "attachment_crimson_edge",
+   "attachment": {"blade_damage": 1.5, "bleed_stacks": 5}
+  },
+  "vampiric_fists": {
+   "kind": "item",
+   "name": "Vampiric Fists",
+   "description": "Blood-garnet studs for the knuckles. Every punch she lands heals 15% of its damage; a haymaker heals 30% and leaves them bleeding.",
+   "icon": "❦",
+   "category": "attachment",
+   "slot": "attachment_vampiric_fists",
+   "attachment": {"lifesteal": 0.15, "haymaker_lifesteal": 0.3, "haymaker_bleed": {"dps": 5, "seconds": 3}}
+  },
+  "bubble_tea": {
+   "kind": "item",
+   "name": "Bubble Tea",
+   "description": "Speed increased.",
+   "icon": "🧋",
+   "category": "consumable",
+   "stack": 9,
+   "price": 30,
+   "status": "status:neon_rush"
+  },
+  "jean_soda": {
+   "kind": "item",
+   "name": "Ms. Jean Soda",
+   "description": "Enemies less perceptive.",
+   "icon": "🥤",
+   "category": "consumable",
+   "stack": 9,
+   "price": 20,
+   "status": "status:jean_charm"
+  },
+  "stellar_lemonade": {
+   "vend_bounties": 5,
+   "kind": "item",
+   "name": "Stellar Lemonade",
+   "description": "Speed blazing, shield up, HP halved.",
+   "icon": "🍋",
+   "category": "consumable",
+   "stack": 9,
+   "price": 75,
+   "status": "status:stellar_rush"
+  },
+  "shelf_consumables": {
+   "kind": "inventory_filter",
+   "filter": "consumables",
+   "label": "Consumables",
+   "categories": [
+    "consumable"
+   ]
+  },
+  "shelf_collectibles": {
+   "kind": "inventory_filter",
+   "filter": "collectibles",
+   "label": "Collectibles",
+   "categories": [
+    "collectible"
+   ]
+  },
+  "shelf_weapons": {
+   "kind": "inventory_filter",
+   "filter": "weapons",
+   "label": "Weapons",
+   "categories": [
+    "weapon"
+   ]
+  },
+  "shelf_attachments": {
+   "kind": "inventory_filter",
+   "filter": "attachments",
+   "label": "Attachments",
+   "categories": ["attachment"]
+  },
+  "shelf_pets": {
+   "kind": "inventory_filter",
+   "filter": "pets",
+   "label": "Pets",
+   "categories": [
+    "pet"
+   ]
+  },
+  "shelf_vehicles": {
+   "kind": "inventory_filter",
+   "filter": "mounts",
+   "label": "Vehicles",
+   "categories": [
+    "vehicle"
+   ]
+  },
+  "shelf_mounts": {
+   "kind": "inventory_filter",
+   "filter": "mounts",
+   "label": "Creatures",
+   "categories": [
+    "mount"
+   ]
+  },
+  "shelf_items": {
+   "kind": "inventory_filter",
+   "filter": "items",
+   "label": "Items",
+   "categories": [
+    "furniture"
+   ]
+  }
+ }
+}
