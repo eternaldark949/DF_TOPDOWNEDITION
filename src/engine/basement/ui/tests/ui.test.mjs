@@ -231,3 +231,13 @@ test('a class may read a value, and a filled list may be put in order by hand th
     assert.throws(() => readScreen({ name: 'p', items: [{ id: 'l', type: 'list', from: '{x}', reorder: 'nope', template: { type: 'panel', items: [{ id: 'grip', type: 'button' }] } }] }), /reorder names an item inside/);
     assert.throws(() => readScreen({ name: 'p', items: [{ id: 'l', type: 'list', items: [{ id: 'grip', type: 'button' }], reorder: 'grip' }] }), /reorder names an item inside/, 'only a filled list is put in order by hand');
 });
+
+test('a precise slider steps from where it stands, and a color item holds a colour', () => {
+    const ui = new uiSystem({ controls: null });
+    ui.define({ name: 'fine', items: [{ id: 'a', type: 'slider', min: 0, max: 100, step: 1, precise: .1, value: '{a}' }, { id: 'c', type: 'color', text: 'Edge', value: '{c}' }] });
+    ui.setValue('a', 12.4); ui.setValue('c', '#ffdca0'); ui.open('fine'); ui.updateState();
+    assert.equal(ui.get('a').value, 12.4, 'a typed value is kept as it is'); assert.equal(ui.get('c').value, '#ffdca0'); assert.equal(ui.focus('c'), true, 'a color takes focus');
+    assert.throws(() => readScreen({ name: 'p', items: [{ id: 'a', type: 'slider', choices: [1, 2], precise: .1 }] }), /precise/);
+    assert.throws(() => readScreen({ name: 'p', items: [{ id: 'a', type: 'slider', min: 0, max: 1, precise: 0 }] }), /precise/);
+    ui.dispose();
+});

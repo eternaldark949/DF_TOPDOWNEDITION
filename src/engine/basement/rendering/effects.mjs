@@ -13,6 +13,10 @@ import {readColor} from './colors.mjs';
  *   hue and saturation laid over by hue_amount keeping each pixel's lightness (CSS's `color` blend: one cheap
  *   pass that turns the picture toward a colour), then a tint multiplied in by tint_amount. Done on straight
  *   colour, as CSS's brightness, contrast and saturate are.
+ * - rolloff: how bright light eases off, as film's does, where a hard exposure would cut every channel off flat:
+ *   `lift` (0 to 1) lays the picture on itself by CSS's `screen`, so the darks brighten by up to twice and the brights
+ *   ease toward white without reaching it; then `core` (0 to 1) screens `color` over the hottest light alone (none
+ *   under a quarter of full luminosity, all of it from three quarters), so a lamp burns pale at its heart and in its own colour round it.
  * - vignette: the edges darkened toward `color`: none inside `radius`, `strength` at `radius + softness`,
  *   both as fractions of the distance from the centre to a corner.
  * - grain: film noise laid over by overlay, `amount` 0 to 1, each grain `size` pixels; `animated` grain
@@ -20,7 +24,8 @@ import {readColor} from './colors.mjs';
  * - bloom, fog_glow, star_glow: light. What is brighter than `threshold` (each channel, 0 to 1) is spread
  *   and added back at `strength`, times `color`. Bloom spreads it at `radius` and twice and four times it
  *   (a tight core with a wide skirt); fog glow once, wide; star glow in `rays` streaks `length` long, the
- *   first at `angle` (radians, clockwise on screen).
+ *   first at `angle` (radians, clockwise on screen). A `soft` bloom is laid by `screen` and not added, so the glow keeps
+ *   its colour where it is strong and what it lies on never cuts off to white.
  * - bokeh: out of focus, as a lens sees it. What is brighter than `threshold` is taken out and grown into
  *   the aperture's shape (`blades` sides, 4 to 12, turned by `rotation`) `radius` wide, at `highlights`
  *   times its brightness, so lights become discs; the rest is blurred as wide.
@@ -41,9 +46,10 @@ import {readColor} from './colors.mjs';
  */
 export const EFFECTS=Object.freeze({
     grade:Object.freeze({exposure:0,contrast:1,saturation:1,curve:0,hue:'#ffffff',hue_amount:0,tint:'#ffffff',tint_amount:0}),
+    rolloff:Object.freeze({lift:0,core:.4,color:'#fff0dc'}),
     vignette:Object.freeze({strength:.5,radius:.55,softness:.45,color:'#000000'}),
     grain:Object.freeze({amount:.08,size:1,animated:true}),
-    bloom:Object.freeze({threshold:.65,strength:1.2,radius:8,color:'#ffffff'}),
+    bloom:Object.freeze({threshold:.65,strength:1.2,radius:8,color:'#ffffff',soft:false}),
     fog_glow:Object.freeze({threshold:.45,strength:2,radius:40,color:'#ffffff'}),
     star_glow:Object.freeze({threshold:.75,strength:1.5,length:60,rays:4,angle:Math.PI/4,color:'#ffffff'}),
     halo:Object.freeze({radius:6,strength:3,color:'#e2ceff'}),
@@ -52,7 +58,7 @@ export const EFFECTS=Object.freeze({
 });
 /** Fields that name a render target: `true` when the effect needs one. */
 const TARGETS=Object.freeze({'reflection.height':true,'reflection.mask':true,'reflection.probe':false,'reflection.plane':false});
-const RANGES={exposure:[-8,8],contrast:[0,8],saturation:[0,8],curve:[0,1],tint_amount:[0,1],hue_amount:[0,1],strength:[0,8],'vignette.radius':[0,4],softness:[.001,4],amount:[0,1],size:[1,64],'vignette.strength':[0,1],threshold:[0,.99],radius:[.5,256],length:[1,512],rays:[2,8],angle:[-7,7],blades:[4,12],rotation:[-7,7],highlights:[0,32],fall:[0,4],reach:[1,4096],steps:[4,64],ripple:[0,32],ripple_scale:[0,4],time:[-1e9,1e9],hmax:[1,1e5],eye:[0,1e6],'reflection.lean':[0,8]};
+const RANGES={lift:[0,1],core:[0,1],exposure:[-8,8],contrast:[0,8],saturation:[0,8],curve:[0,1],tint_amount:[0,1],hue_amount:[0,1],strength:[0,8],'vignette.radius':[0,4],softness:[.001,4],amount:[0,1],size:[1,64],'vignette.strength':[0,1],threshold:[0,.99],radius:[.5,256],length:[1,512],rays:[2,8],angle:[-7,7],blades:[4,12],rotation:[-7,7],highlights:[0,32],fall:[0,4],reach:[1,4096],steps:[4,64],ripple:[0,32],ripple_scale:[0,4],time:[-1e9,1e9],hmax:[1,1e5],eye:[0,1e6],'reflection.lean':[0,8]};
 /** One effect, checked and filled in from its defaults. Unknown types or fields are refused. */
 export function effect(spec){
     if(!spec||typeof spec!=='object')throw new TypeError('An effect is {type, ...fields}');
@@ -101,7 +107,7 @@ export function placeGrade(value,base=null){
     return base===null?null:{preset:base,...value};
 }
 // Each effect's fields at no effect at all: `effectsAt` blends towards them.
-const NEUTRAL=Object.freeze({grade:{exposure:0,contrast:1,saturation:1,curve:0,hue_amount:0,tint_amount:0},vignette:{strength:0},grain:{amount:0},
+const NEUTRAL=Object.freeze({grade:{exposure:0,contrast:1,saturation:1,curve:0,hue_amount:0,tint_amount:0},rolloff:{lift:0,core:0},vignette:{strength:0},grain:{amount:0},
     bloom:{strength:0},fog_glow:{strength:0},star_glow:{strength:0},bokeh:{highlights:0},halo:{strength:0},reflection:{strength:0}});
 /**
  * A read stack (effectStack) laid at `amount` (0 to 1): each effect's strengths blended from none (0) to its own (1),

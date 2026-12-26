@@ -209,6 +209,9 @@ const lights = async ({ pixel_ratio = 1, frame = [], layer = null } = {}) => {
 const LIGHT_CASES = [
     { pixel_ratio: .75, frame: [{ type: 'bloom', radius: 8, threshold: .55, strength: .8 }] },
     { frame: [{ type: 'bloom' }] },
+    { frame: [{ type: 'bloom', soft: true, strength: 1.8, threshold: .4 }] },
+    { frame: [{ type: 'rolloff', lift: .6, core: .5 }] },
+    { layer: [{ type: 'rolloff', lift: .4, core: .6, color: '#ffd090' }], frame: [] },
     { frame: [{ type: 'fog_glow', strength: 1.5 }] },
     { frame: [{ type: 'star_glow', rays: 6 }] },
     { layer: [{ type: 'bloom', color: '#ffb060', strength: 1.2, threshold: .3 }], frame: [{ type: 'bloom', radius: 2 }] },

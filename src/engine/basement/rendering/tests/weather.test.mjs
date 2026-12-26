@@ -3,7 +3,7 @@
 // drawn from what physics moves, and the night settings a map holds.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cameraSystem,renderSystem,recordingRenderer,heightView,effectStack,effectsAt,lightGroupOf,GLARE,readGlare,glarePackets,PARTICLE_LOOK,readParticleLook,particlePackets,NIGHT,readNight} from '../index.mjs';
+import {cameraSystem,renderSystem,recordingRenderer,heightView,effectStack,effectsAt,lightGroupOf,GLARE,readGlare,glarePackets,PARTICLE_LOOK,readParticleLook,particlePackets,NIGHT,readNight,readDay} from '../index.mjs';
 import {physicsSystem} from '../../physics/index.mjs';
 
 const fixture=async()=>{const world=new physicsSystem(),camera=new cameraSystem({position:[200,200],viewport:{width:400,height:400}});
@@ -73,6 +73,11 @@ test('near a light a lit particle takes its colour; between steps it is drawn wh
     assert.ok(!particlePackets(plain,{bounds,lights:lamp400}).some(p=>/rgba\(255,64,192,/.test(p.material.stroke??'')));
     const s=systems.find(x=>x.look.shape==='streak'),one={...s,count:1},flat=new heightView({camera:[200,200],eye:1e6}),head=b=>segments(particlePackets([one],{bounds,blend:b,view:flat}))[0][1];
     assert.ok(Math.abs(head(0)[1]-s.px[0])<1e-3&&Math.abs(head(1)[1]-s.x[0])<1e-3,'blend 0 is the step before, 1 the last');
+});
+
+test('day settings: its effects checked, unknown fields refused',()=>{
+    assert.equal(readDay({}).effects,null);assert.equal(readDay({effects:[{type:'grade',exposure:.5}]}).effects.length,1);
+    assert.throws(()=>readDay({effects:[{type:'sparkle'}]}),/effects\[0\]/);assert.throws(()=>readDay({tint:'#fff'}),/Unknown day field/);assert.throws(()=>readDay([]),/day is/);
 });
 
 test('night settings: defaults filled in, effects and glare checked',()=>{
