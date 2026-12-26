@@ -370,7 +370,7 @@ test('the loop steps the world clock with the game, and a map with the day_night
 
 test('a room\'s walls take their sky colours from the clock: the day\'s, the night\'s, and mixed between', async () => {
     const { mapLevel } = await import('../lobby/runtime/map-level.mjs');
-    const phases = [{ name: 'day', from: '07:00', dark: 0 }, { name: 'evening', from: '19:00', dark: 0.5 }, { name: 'night', from: '21:00', dark: 1 }];
+    const phases = [{ name: 'day', from: '07:00', dark: 0 }, { name: 'dusk', from: '17:00', dark: 0 }, { name: 'evening', from: '19:00', dark: 0.5 }, { name: 'night', from: '21:00', dark: 1 }, { name: 'dawn', from: '05:00', dark: 1 }];
     const room = { map_id: 'room', size: [256, 256], walls: [{ x: 0, y: 0, w: 256, h: 8 }], wall_look: { material: 'x:plaster', height: 100, values: { sky: '#ffffff', frame: '#102030' }, night_values: { sky: '#000000' } } };
     class Place extends mapLevel { mapDefinition() { return { definition: room }; } }
     const e = new gameEngine({ asset_library: createEngineRegistry({ libraries: [] }), schedule_frame: null, time: { start: { time: '12:00' }, phases } });
