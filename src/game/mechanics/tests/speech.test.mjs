@@ -133,3 +133,22 @@ test('Moon City\'s door and valets answer every face, and a bump, in their own v
         assert.ok(V.bumped.includes(lines(b.talk)[0]?.text), `${data.voice} minds a bump`);
     }
 });
+
+test('bumped again and again, a bouncer minds it more each time: deadpan, a warning, respect; left alone, he forgets', async () => {
+    const V = S.voices.moon_city_bouncer, { again, forget, then } = V.bumps;
+    assert.throws(() => readSpeech({ ...S, voices: { a: { bumps: { again: 1, forget: 1, then: [['No.']] } } } }), /forget is longer than again/);
+    assert.throws(() => readSpeech({ ...S, voices: { a: { bumps: { again: 1, forget: 9, then: [] } } } }), /then lists sets/);
+    assert.ok(then[1].every(t => /warning/i.test(t))); assert.deepEqual(then[3], ['I respect the commitment.']);
+    const { engine, her, someone, talk, run } = await street({ random: () => .9 }), him = someone([60, 0], { voice: 'moon_city_bouncer' });
+    const bump = () => { her.moveTo([him.position[0] - 60, him.position[1]]); run(1 / 60); const was = lines(talk)[0]?.text;
+        for (let i = 0; i < 40; i++) { engine.basement.physics.updateBody(her, { linear_velocity: [300, 0] }); run(1 / 60); const t = lines(talk)[0]?.text; if (t !== was) return t; } return null; };
+    assert.ok(V.bumped.includes(bump()), 'the first');
+    assert.equal(bump(), null, 'straight after is the same bump');
+    for (const [i, set] of [...then, then.at(-1)].entries()) { run(again); assert.ok(set.includes(bump()), `bump ${i + 2}`); }
+    her.moveTo([-300, 0]); run(forget + 1);
+    assert.ok(V.bumped.includes(bump()), 'forgotten: from the start');
+    // the valets have no such ladder: after a line they rest
+    const b = await street({ random: () => .9 }), valet = b.someone([60, 0], { voice: 'moon_city_valet' });
+    const push = () => { b.her.moveTo([valet.position[0] - 60, 0]); for (let i = 0; i < 40; i++) { b.engine.basement.physics.updateBody(b.her, { linear_velocity: [300, 0] }); b.run(1 / 60); } };
+    push(); const one = lines(b.talk)[0].text; b.run(1); push(); assert.ok(lines(b.talk).every(l => l.text === one));
+});
