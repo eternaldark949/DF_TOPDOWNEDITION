@@ -1087,7 +1087,7 @@ min/max for scrap. A stim restores one booster. `exclude` lists enemies that giv
 ### City entrance pads
 The seven transition rectangles in `sdc.json` are 100 × 60 world units, as in classic's
 `BuildingV2._setupDoor`. Each rectangle drives both the travel prompt and the marker. The city
-draws these markers 3 units above the ground to clear the landmark paving. The glow reaches 32
+draws these markers 3 units above the ground to clear the landmark paving. The glow is a deep violet (`#7c5cff`) at .26, so it does not add up to white in a lamp's amber light, and reaches 26
 units past the mat, with a 3-unit border and 14-unit labels for the pulled-back landmark camera.
 The city ride stops sit 55 units past the street-facing edge. At the Silver Queen, Moon City
 and Neural Systems, the interior exit's `data.arrive` puts the walker 20 units past that edge,

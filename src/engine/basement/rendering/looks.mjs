@@ -4,7 +4,7 @@
 // property ({values, scale, layer, depth, visible}). A step's `material` names a material resource
 // ({kind: 'material', fill, stroke, ..., surface}). `fitBounds` turns a drawing into the collision
 // shape that matches it, the way Blender's collision bounds are worked out from a mesh.
-import {artScene,DRAWING,SHOULDER_LIGHT,readValues,readEmits,readMesh,beside} from './art.mjs';
+import {artScene,DRAWING,SHOULDER_LIGHT,readValues,readEmits,burnCast,burnPaint,readMesh,beside} from './art.mjs';
 import {heightView} from './height.mjs';
 import {readWeatherCover,coverAmounts,coverKey,shownStages} from './covers.mjs';
 import {MATERIAL} from './art.mjs';
@@ -82,7 +82,7 @@ export function drawingEmitters(steps,{at=[0,0],rotation=0,scale=1,values={},mat
             const local=outline(step),points=(open||shape==='polygon'||shape==='curve'?local:convexHull(local)).map(p=>apply(m,p));
             const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),width=open?(step.line_width??record?.line_width??1)*k:0;
             out.push({outline:points,open,width,bounds:[Math.min(...xs)-width/2,Math.min(...ys)-width/2,Math.max(...xs)+width/2,Math.max(...ys)+width/2],
-                color:hex(emits.color)??hex(fill)??hex(stroke)??'#ffffff',strength:emits.strength,reach:emits.reach*k,height:emits.height+elevation});
+                color:hex(emits.color)??hex(fill)??hex(stroke)??'#ffffff',strength:emits.strength*burnCast(emits.burn),reach:emits.reach*k,height:emits.height+elevation});
         }
     };
     walk(steps,[c0*sx0,s0*sx0,-s0*sy0,c0*sy0,at[0],at[1]]);
@@ -127,7 +127,7 @@ export function facadeEmitters(steps,facade,{at=[0,0],rotation=0,scale=1}={},val
                     const half=Math.min(panel.width,only===null?W.bay:Infinity)/2,[ax,ay,nx,ny]=onWall(W,mid-half),[bx,by,mx,my]=onWall(W,mid+half),o=1.5;
                     const outline=[[ax+nx*o,ay+ny*o],[bx+mx*o,by+my*o]],width=1;
                     out.push({outline,open:true,width,bounds:[Math.min(outline[0][0],outline[1][0])-width/2,Math.min(outline[0][1],outline[1][1])-width/2,Math.max(outline[0][0],outline[1][0])+width/2,Math.max(outline[0][1],outline[1][1])+width/2],
-                        color:hex(emits.color)??hex(panel.lit_fill)??'#ffffff',strength:emits.strength*lit,reach:emits.reach,height:emits.height+z0+zs/lit});
+                        color:hex(emits.color)??hex(panel.lit_fill)??'#ffffff',strength:emits.strength*burnCast(emits.burn)*lit,reach:emits.reach,height:emits.height+z0+zs/lit});
                 }
             }
         }
@@ -799,8 +799,9 @@ export function fallen(view,fall,z){
 const CORNER=Math.PI/6,SLIVER=.6;
 // A panel's own drawing (a fan, a crest, a sign): each shape's outline in the panel's frame (x across from its middle,
 // y down from its top), scaled to the wall, with its paint.
-function panelShapes(steps,values,h,v){
-    return steps.map(raw=>{const st=readValues(raw,values);
+// (`burn`: how hot the panel burns, for the steps that do not say so themselves)
+function panelShapes(steps,values,h,v,burn=1){
+    return steps.map(raw=>{const st=readValues(raw,values),hot=st.emits!==undefined?readEmits(st.emits)?.burn??1:burn;if(hot!==1){if(st.fill!==undefined)st.fill=burnPaint(st.fill,hot);if(st.stroke!==undefined)st.stroke=burnPaint(st.stroke,hot);}
         // a text step stays text: drawn on the face under the wall's own matrix (a sign, a name, a number)
         if(st.shape==='text')return {text:String(st.text),x:(st.x??0)*h,y:(st.y??0)*v,h,v,font:{family:st.family??'sans-serif',size:st.size??16,weight:st.weight??400,style:st.style??'normal'},
             align:st.align??'left',baseline:st.baseline??'alphabetic',fill:st.fill===undefined&&st.stroke===undefined?'#000':st.fill,stroke:st.stroke,line_width:st.line_width??1};
@@ -822,7 +823,7 @@ function readFacade(facade,values,h,v,H){
     return {
         storeys:{base,height,count},seed:facade.seed??0,top:H,
         bays:{width:Math.max(1e-6,(bays.width??H/v)*h),margin:near0(bays.margin)*h},
-        panels:(facade.panels??[]).map(read).map(p=>({...p,shapes:p.steps?panelShapes(p.steps,values,h,v):null,lit_shapes:p.lit_steps?panelShapes(p.lit_steps,values,h,v):null,width:p.width*h,height:up(p.height),at:up(p.at??0),line_width:p.line_width??1,bars:p.bars??0,bar_width:(p.bar_width??1)*h,lit:p.lit??0,storeys:p.storeys??null,detail:p.detail??0,glint_travel:(p.glint_travel??0)*h,plain:!!(p.fill||p.lit_fill),spots:p.spots??null})),
+        panels:(facade.panels??[]).map(read).map(p=>{const burn=readEmits(p.emits??null)?.burn??1;return {...p,lit_fill:burnPaint(p.lit_fill,burn),shapes:p.steps?panelShapes(p.steps,values,h,v):null,lit_shapes:p.lit_steps?panelShapes(p.lit_steps,values,h,v,burn):null,width:p.width*h,height:up(p.height),at:up(p.at??0),line_width:p.line_width??1,bars:p.bars??0,bar_width:(p.bar_width??1)*h,lit:p.lit??0,storeys:p.storeys??null,detail:p.detail??0,glint_travel:(p.glint_travel??0)*h,plain:!!(p.fill||p.lit_fill),spots:p.spots??null};}),
         piers:(facade.piers??[]).map(read).map(p=>({...p,width:p.width*h,from:from(p.from,0),to:from(p.to,H),edge_width:(p.edge_width??1)*h})),
         bands:(facade.bands??[]).map(read).map(b=>({...b,from:from(b.from,0),to:from(b.to,H)}))
     };
