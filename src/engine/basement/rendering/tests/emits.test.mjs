@@ -6,7 +6,7 @@ import {artScene,readEmits,EMITS,drawingEmitters} from '../index.mjs';
 test('emits reads in one form and refuses what it does not know', () => {
     assert.deepEqual(readEmits(true),{...EMITS});
     assert.equal(readEmits(false),null);
-    assert.deepEqual(readEmits({strength:2,color:'#f0a'}),{strength:2,reach:96,color:'#f0a',height:0});
+    assert.deepEqual(readEmits({strength:2,color:'#f0a'}),{strength:2,reach:96,color:'#f0a',height:0,burn:1});
     for(const bad of [{brightness:1},{strength:-1},{reach:0},{color:'pink'},{height:-2},'yes',[1]])assert.throws(()=>readEmits(bad));
 });
 
