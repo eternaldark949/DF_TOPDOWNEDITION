@@ -1536,7 +1536,9 @@ test('in the city, Day and Night tune its own two looks to a tenth, kept for it 
         const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
         await page.route('http://localhost/city?nomenu', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
         await page.goto('http://localhost/city?nomenu#sdc'); await page.waitForFunction(() => window.preview?.running, null, { timeout: 90000 });
-        await page.evaluate(() => { preview.time.setSpeed(0); preview.time.setTime({ hour: 13, minute: 0 }); preview.ui.open('pause'); preview.ui.open('colour_grade'); });
+        await page.evaluate(() => { preview.time.setSpeed(0); preview.time.setTime({ hour: 13, minute: 0 }); });
+        await page.waitForFunction(() => !preview.active_level.night_on);
+        await page.evaluate(() => { preview.ui.open('pause'); preview.ui.open('colour_grade'); });
         const item = id => page.locator('.cg [data-ui-item="' + id + '"]'), grade = id => page.evaluate(id => preview.ui.getValue('grade')[id], id);
         const night = () => page.evaluate(() => { const l = preview.active_level; return { on: l.night_on, tint: l.night.tint, contrast: l.night.effects.find(e => e.type === 'grade').contrast }; });
         const shipped = await night(); assert.equal(shipped.on, false, 'noon');
