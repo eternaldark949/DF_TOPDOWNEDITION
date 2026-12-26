@@ -11,6 +11,10 @@
 //             `emote.reach` answers it: a named person with `answers` in their own words, anyone else from the lines.
 //   voices    a cast record's `voice` names a set of lines of its own (a hotel's robots): whoever has it says those instead
 //             of the street's, a named person too; what the voice lacks comes from the street's.
+//   bumps     a voice may have `bumps` (`{again, forget, then}`): bumped again and again, its owner minds it more each time.
+//             The first bump gets a `bumped` line, each after it the next set of `then` (the last set from there on), at
+//             once and over whatever they were saying; bumps within `again` s of the last count as the same one, and
+//             after `forget` s without any it starts over.
 //   told      `tell(entity, talks)` is what someone says when talked to: one of their talks, its beats one after another.
 //   manners   a line stays up for the time it takes to read, its speaker then keeps quiet for `cooldown` s, nobody says
 //             a line someone else is saying, at most `most` talk at once, and none within `gap` of another (nor of her).
@@ -47,6 +51,14 @@ export function readSpeech(record, where = 'speech') {
         words(lines, `${where}.answers.${id}.${emote}`);
     }
     for (const [id, set] of Object.entries(record.voices ?? {})) for (const [line, lines] of Object.entries(set)) {
+        if (line === 'bumps') {
+            const at = `${where}.voices.${id}.bumps`;
+            positive(lines?.again, `${at}.again`); positive(lines.forget, `${at}.forget`);
+            if (lines.forget <= lines.again) throw new TypeError(`${at}.forget is longer than again`);
+            if (!Array.isArray(lines.then) || !lines.then.length) throw new TypeError(`${at}.then lists sets of lines`);
+            lines.then.forEach((some, i) => words(some, `${at}.then[${i}]`));
+            continue;
+        }
         if (!LINES.includes(line) && !emotes.includes(line)) throw new TypeError(`${where}.voices.${id} has no such line: ${line}`);
         words(lines, `${where}.voices.${id}.${line}`);
     }
@@ -79,6 +91,7 @@ export function speech({ engine, record = 'speech:speech', her, who = () => null
     const faces = new Map(S.emotes.map(e => [e.id, e]));
     const live = [], rests = new WeakMap(), busy = new Map();   // the bubbles up; who rests till when; which line is said till when
     let now = 0, look_at = 0, next = 1, answer = null, telling = null;
+    const bumps = new WeakMap();   // who has been bumped how often in a row, and when last
     const told = new WeakMap();   // which of their talks each person says next
 
     const between = ([low, high]) => low + random() * (high - low);
@@ -103,10 +116,10 @@ export function speech({ engine, record = 'speech:speech', her, who = () => null
     }
     const pick = lines => { const free = lines.filter(text => !(busy.get(text) > now)); return free.length ? free[Math.floor(random() * free.length) % free.length] : null; };
     const wordsOf = (entity, line) => S.voices?.[entity.get('voice')]?.[line] ?? S.lines[line];
-    /** Someone says one of `line`'s lines, in their own voice if they have one. */
-    function speak(entity, line) {
+    /** Someone says one of `line`'s lines (or of `from`), in their own voice if they have one. */
+    function speak(entity, line, from = wordsOf(entity, line)) {
         if (!room(entity) || !onScreen(entity)) return false;
-        const text = pick(wordsOf(entity, line)); if (!text) return false;
+        const text = pick(from); if (!text) return false;
         const alarmed = S.alarmed.includes(line), person = who(entity);
         if (person && !alarmed) { say(entity, text, { kind: 'named', name: person.name, color: person.color }); return true; }
         say(entity, text, { kind: alarmed ? 'danger' : 'person', color: alarmed ? S.tones.danger : S.tones.person });
@@ -175,7 +188,16 @@ export function speech({ engine, record = 'speech:speech', her, who = () => null
         const me = her(), a = physics.elements.getEntityForBody(body_a), b = physics.elements.getEntityForBody(body_b);
         if (!me || (a !== me && b !== me)) return;
         const other = a === me ? b : a;
-        if (usable(other) && rested(other) && stranger(other)) speak(other, 'bumped');
+        if (!usable(other) || !stranger(other)) return;
+        const ladder = S.voices?.[other.get('voice')]?.bumps;
+        if (ladder) mind(other, ladder); else if (rested(other)) speak(other, 'bumped');
+    }
+    /** One more bump of someone who counts them (`bumps`). */
+    function mind(entity, { again, forget, then }) {
+        const last = bumps.get(entity), row = last && now - last.at < forget ? last.count : 0;
+        if (row && now - last.at < again) return;
+        makeWay(entity);
+        if (speak(entity, 'bumped', row ? then[Math.min(row, then.length) - 1] : undefined)) bumps.set(entity, { count: row + 1, at: now });
     }
     const clear = () => { live.length = 0; busy.clear(); answer = null; telling = null; };
 
