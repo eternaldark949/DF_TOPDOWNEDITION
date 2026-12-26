@@ -301,7 +301,7 @@ export async function bootPreview({ libraries, hud }) {
     try { vibration.on = storage.read(vibrationKey) !== 'off'; } catch { /* storage unavailable */ }
     ui.setValue('options', { bubbles, vibration: vibration.on, stealth_grey: grey, camera_edges: edges, sound: true, music_volume: LOUD.music, sfx_volume: LOUD.sfx, footsteps: true, crowds: 'low', time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 'auto', picture_cache: pictureCache, dev_bar: true, film_grain: !!grain, finisher: 'full', sound_rings: 'mirage' });
     // The game's own look (grades:base) grades every map; its slot comes first, so the grade drawer and night vision lie over it.
-    const lookOfGame = baseGradeOf(registry); render.setEffects(null, { slot: 'grade', keep_slot: true });
+    const lookOfGame = baseGradeOf(registry); render.setEffects(null, { slot: 'grade', keep_slot: true }); render.setEffects(null, { slot: 'day', keep_slot: true });
     engine.registerSystem('colour_grade', colourGrade({ ui, render, storage, registry, time: engine.time,
         screen: screens.find(s => s.name === 'colour_grade') }));
     const updateProfiler = previewProfiler(engine);

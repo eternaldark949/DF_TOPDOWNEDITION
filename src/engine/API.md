@@ -719,7 +719,7 @@ engine.time.setTime({ time: '06:30' }); engine.time.setSpeed(60);
 | `time.state()` / `time.restore(state)` | The clock as plain data for a save, and back |
 | `time.updateState(seconds)` | Moves it on (only the loop calls this) |
 
-A clock with no phases is always 'day' and never dark. A map with `switches: {day_night: true}` lays its night from the clock (see [Map levels](#map-levels)).
+A clock with no phases is always 'day' and never dark. A map with `switches: {day_night: true}` lays its night from the clock (see [Map levels](#map-levels)), and its `day: {effects}` at one less the darkness: a look for daylight that goes out as the night's comes in.
 
 ### The world's weather
 

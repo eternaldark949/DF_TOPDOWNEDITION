@@ -3,7 +3,7 @@ import { gameLevel } from './game-level.mjs';
 import { mapInstance, streetNetwork } from '../../basement/maps/index.mjs';
 import { mapView } from '../../basement/views/index.mjs';
 import { agentSystem } from '../../basement/agents/index.mjs';
-import { aheadOf, viewAhead, lightGridSystem, readNight, nightAreas, placeGrade } from '../../basement/rendering/index.mjs';
+import { aheadOf, viewAhead, lightGridSystem, readNight, readDay, nightAreas, placeGrade } from '../../basement/rendering/index.mjs';
 import { readParticleSystem } from '../../basement/physics/index.mjs';
 import { readMapAudio, readFootsteps, musicMix, floorAt } from '../../basement/audio/index.mjs';
 
@@ -79,11 +79,14 @@ export class mapLevel extends gameLevel {
         this.lighting = !!prepared.definition.switches?.lighting;
         this.night = prepared.definition.night ? readNight(prepared.definition.night) : this.lighting ? readNight({}) : null;
         this.night_on = false; this.night_amount = 1;
+        // How it looks by day (its `day` record): its frame effects, laid as strongly as the night is not.
+        this.day = prepared.definition.day ? readDay(prepared.definition.day) : null; this.day_amount = null;
         // A game's sight thins the dark it draws (0 none of it, 1 all): night vision lifts it; the frame effects stay.
         this.night_scale ??= 1;
         // With the map's `day_night` switch its night follows the world's clock: on while the clock's darkness is
         // above nothing, laid at that darkness (a dusk deepens into the night, a dawn lifts it).
         this.day_night = !!(prepared.definition.switches?.day_night && this.night);
+        if (this.day && !this.day_night) this.setDay(context, 1);
         this.followClock(context);
         if (this.lighting) { context.basement.render?.setLightShadows(true); if (!this.day_night) this.setNight(context, true); }
         // The map's particle systems (rain, snow, embers): made now, stepped by physics, removed on leaving. One
@@ -193,10 +196,18 @@ export class mapLevel extends gameLevel {
         if (render && this.night?.effects && (next !== this.night_on || (next && Math.abs(amount - (this.effects_amount ?? 1)) > .01))) { render.setEffects(next ? this.night.effects : null, { amount: next ? amount : 1 }); this.effects_amount = amount; }
         this.night_on = next; return next;
     }
+    /**
+     * Lays the map's `day` effects at `amount` (0 none, 1 all) in a slot of their own, kept so what a game lays over them
+     * (night vision, a device's grade) stays over them; re-laid as the amount changes by a hundredth. Nothing without a `day`.
+     */
+    setDay(context, amount) {
+        if (!this.day?.effects || (this.day_amount !== null && amount !== 0 && amount !== 1 && Math.abs(amount - this.day_amount) <= .01) || amount === this.day_amount) return;
+        context.basement.render?.setEffects(this.day.effects, { slot: 'day', keep_slot: true, amount }); this.day_amount = amount;
+    }
     /** With the `day_night` switch, turns the night on and off and sets how much of it there is from the world's clock. */
     followClock(context) {
         if (!this.day_night) return; const time = context.lobby?.time; if (!time?.settings.phases.length) return;   // (a clock with no phases says nothing of the night)
-        const dark = time.darkness; this.night_amount = dark; this.setNight(context, dark > .001);
+        const dark = time.darkness; this.night_amount = dark; this.setNight(context, dark > .001); this.setDay(context, 1 - dark);
         this.followLightGroups(context);
     }
     /**
@@ -394,7 +405,7 @@ export class mapLevel extends gameLevel {
     }
     /** How loud a walker's steps are (0 silent): its `step_volume` property (1 by default). A game's level may turn them all down (a footsteps setting). */
     footstepVolume(context, entity) { return entity.get('step_volume') ?? 1; }
-    leave(context) { context.basement.render?.setEffects(null, { slot: 'grade', keep_slot: true }); this.views = null; const audio = context.basement.audio; if (audio) { audio.setHearing(null); audio.music(null); audio.setRoom(null); } this.sound = null; this.footsteps = null; this.door_voices = null; this.agents?.dispose(); this.agents = null; for (const name of this.light_groups ?? []) context.basement.render?.setLightGroup(name, true); this.light_groups = null; for (const p of this.particles ?? []) context.basement.physics.removeParticleSystem(p.id); this.particles = []; this.weathered = false; if (this.night_on) this.setNight(context, false); if (this.lighting) context.basement.render?.setLightShadows(null); this.lighting = false; this.night = null; if (this.map) { this.map.destroy(); memoryOf(context).set(this.level_id, this.map.saveState().memory); } this.map = null; this.light_grid = null; if (this.height_view) context.basement.render?.setHeightView(null); this.height_view = null; }
+    leave(context) { context.basement.render?.setEffects(null, { slot: 'grade', keep_slot: true }); if (this.day) context.basement.render?.setEffects(null, { slot: 'day', keep_slot: true }); this.views = null; const audio = context.basement.audio; if (audio) { audio.setHearing(null); audio.music(null); audio.setRoom(null); } this.sound = null; this.footsteps = null; this.door_voices = null; this.agents?.dispose(); this.agents = null; for (const name of this.light_groups ?? []) context.basement.render?.setLightGroup(name, true); this.light_groups = null; for (const p of this.particles ?? []) context.basement.physics.removeParticleSystem(p.id); this.particles = []; this.weathered = false; if (this.night_on) this.setNight(context, false); if (this.lighting) context.basement.render?.setLightShadows(null); this.lighting = false; this.night = null; if (this.map) { this.map.destroy(); memoryOf(context).set(this.level_id, this.map.saveState().memory); } this.map = null; this.light_grid = null; if (this.height_view) context.basement.render?.setHeightView(null); this.height_view = null; }
     /**
      * Who counts as standing on an exit (its `occupied` property, which a marker's look switches on): by default
      * every active character. A level overrides it for the player alone.
