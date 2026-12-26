@@ -240,6 +240,23 @@ test('city entrance pads clear their landmarks and line up with the ride stops',
     }
 });
 
+test('a car can turn in off Hotel Dr., pass the hotel\'s doors and turn out again', () => {
+    const p = world(), map = build(p, 'sdc:map'), city = mapDefinition(p.elements.asset_library, 'sdc:map');
+    map.setFocus([[5000, 2640]], { radius: 1200, keep: 1400, budget_ms: 20000 });
+    const [enter, leave] = city.driveways.filter(d => d.road === 'R0').map(d => d.at);
+    assert.ok(enter > leave, 'in on the east, out on the west, as the street\'s near lane runs');
+    const lane = 2640, way = [];   // between the parked limousines and the pavement
+    for (let y = 2990; y >= lane; y -= 10) way.push([enter, y]);
+    for (let x = enter; x >= leave; x -= 10) way.push([x, lane]);
+    for (let y = lane; y <= 2990; y += 10) way.push([leave, y]);
+    for (const position of way) {
+        const hits = p.overlapShape({ collision_shape: { shape_type: 'circle', radius: 55 }, position })
+            .map(h => h.entity ?? h).filter(e => e.kind === 'static' || e.get?.('role') === 'car' || e.kind === 'vehicle' || e.kind === 'prop');
+        assert.deepEqual(hits.map(e => e.get?.('object') ?? e.kind), [], `clear at ${position}`);
+    }
+    map.destroy();
+});
+
 test('every map\'s entrance pads fade alike, indoors and out: the times are the marker\'s own, set by no map', () => {
     assert.ok(MARKER.fade_in > 0 && MARKER.fade_out > 0);
     let pads = 0;
