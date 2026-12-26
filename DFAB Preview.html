@@ -35345,7 +35345,7 @@ Object.defineProperties(__exports, { "readEngine": { get: () => readEngine, enum
 //
 //   off       a car parked on its map (a placement: it has an `authored_id`) stands with its engine off and its lights
 //             out: no headlight beams, lamp pools or underglow. The glows painted on its body stay, as a lamp's lens
-//             catches the street light.
+//             catches the street light. It is held on its brakes, so someone walking into it does not roll it away.
 //   running   a car out of the street's traffic, or one made for a ride, comes running, lights on.
 //   start     `start(car)` cranks an engine that is off for `start_seconds` (the record's `start_sound` at the car), then it
 //             runs and its lights come on. A running car needs no start.
@@ -35384,7 +35384,10 @@ function engines({ engine, record = 'driving:drive' }) {
         const held = car.get('lights'); if (!Array.isArray(held) || !held.length) return;
         lights.set(car, held); car.set('lights', []);
     }
-    function set(car, value) { states.set(car, value); light(car, value === RUNNING); }
+    function set(car, value) {
+        states.set(car, value); light(car, value === RUNNING);
+        if (value === OFF && car.get('driver') == null) car.motor?.brakeVehicle(1);   // (parked: held on its brakes, or whoever walks into it rolls it away; getting in lets them off)
+    }
     /** Its engine's state: 'off', 'starting' or 'running' (a car seen for the first time is set by whether it was parked). */
     function state(car) {
         if (!isCar(car)) return null;
