@@ -22,6 +22,8 @@
 //   visits    `[{share, steps}]`: a guest's evening, picked by share. A step is an act's name, `{pick, count: [min, max]}`
 //             (that many of `pick`'s steps, a list or `{name: weight}`, each picked anew) or `{chance, step}`. After its steps a guest leaves by a gate.
 //             A visit's own `from` and `to` (spots or points) are where its guests come in and leave, in place of the gates.
+//             `party: [min, max]` is how many come together: they share each stop, standing round it facing each other, and
+//             leave together; seats and lines each takes a place of their own.
 //   staff     `[{name, at, face, wardrobe | cast, voice, rounds}]`: people who work there all the time, going round `rounds` (steps),
 //             dressed from a `wardrobe` or as a `cast` record (people.mjs) says, body and all (a hotel's robots).
 //             `voice` names whose lines they speak in (speech.mjs `voices`), a bouncer's; else the cast record's, else the street's.
@@ -106,11 +108,12 @@ export function readCrowd(record, where = 'crowd') {
         only(s, ['chance', 'step'], at); if (!(s.chance >= 0 && s.chance <= 1)) throw new TypeError(`${at}.chance is 0 to 1`);
         return { chance: s.chance, step: step(s.step, `${at}.step`) };
     };
-    const visits = (record.visits ?? []).map((v, i) => { only(v, ['share', 'steps', 'from', 'to'], `${where}.visits[${i}]`);
+    const visits = (record.visits ?? []).map((v, i) => { only(v, ['share', 'steps', 'from', 'to', 'party'], `${where}.visits[${i}]`);
         for (const key of ['from', 'to']) if (v[key] !== undefined && !isPoint(v[key]) && (typeof v[key] !== 'string' || !v[key])) throw new TypeError(`${where}.visits[${i}].${key} is a spot or a point`);
         if (!(v.share > 0)) throw new TypeError(`${where}.visits[${i}].share is more than 0`);
+        const party = range(v.party ?? [1, 1], `${where}.visits[${i}].party`); if (!party.every(n => Number.isInteger(n) && n >= 1)) throw new TypeError(`${where}.visits[${i}].party counts people, 1 or more`);
         if (!Array.isArray(v.steps)) throw new TypeError(`${where}.visits[${i}].steps is a list`);
-        return { share: v.share, from: v.from ?? null, to: v.to ?? null, steps: v.steps.map((s, k) => step(s, `${where}.visits[${i}].steps[${k}]`)) }; });
+        return { share: v.share, from: v.from ?? null, to: v.to ?? null, party, steps: v.steps.map((s, k) => step(s, `${where}.visits[${i}].steps[${k}]`)) }; });
     if (!visits.length) throw new TypeError(`${where}.visits lists at least one visit`);
     const staff = (record.staff ?? []).map((m, i) => { only(m, ['name', 'at', 'face', 'wardrobe', 'cast', 'voice', 'rounds'], `${where}.staff[${i}]`);
         if (m.cast !== undefined && (typeof m.cast !== 'string' || !m.cast || m.wardrobe !== undefined)) throw new TypeError(`${where}.staff[${i}].cast names a cast record, in place of a wardrobe`);
@@ -145,23 +148,29 @@ export const crowdTarget = (C, setting, seconds) => setting === 'off' ? 0 : Math
 export function crowds({ engine, folk, setting = () => 'medium', random = Math.random, catalog = 'cosmetics:catalog' }) {
     const assets = engine.directory.assets;
     const items = () => { try { return assets.getResource(catalog).items ?? {}; } catch { return {}; } };
-    let C = null, pending = null, members = [], taken = new Map(), clock = 0, next_arrival = 0;
+    let C = null, pending = null, members = [], clock = 0, next_arrival = 0;
     let here = false, to_fill = 0, fill_at = 0, entered = 0, look_at = 0;   // (a crowd `around` a place: there now, how many still to put in, when the map was entered, when the next goes in, when it looks again)
     const lines = new Map();   // a line pool's name → {queue: [members], next: when its front is called}
-    const TRIES = 2, NEAR = 20, JOIN = 45, LOOK = .25, FILL = .1, ARRIVING = 2, stats = { arrived: 0, gave_up: 0, came: 0, left: 0, called: 0 };
+    const TRIES = 2, NEAR = 20, JOIN = 45, LOOK = .25, FILL = .1, ARRIVING = 2, ROUND = 22, ABREAST = 16, stats = { arrived: 0, gave_up: 0, came: 0, left: 0, called: 0 };
     const pick = list => list[Math.floor(random() * list.length) % list.length];
     const between = ([a, b]) => a + random() * (b - a);
     const weighed = list => { let r = random() * list.reduce((t, [, w]) => t + w, 0); for (const [n, w] of list) if ((r -= w) <= 0) return n; return list.at(-1)[0]; };
     const now = () => engine.time?.state?.().time_of_day ?? 0;
     const pointOf = p => isPoint(p) ? p : folk.spot(p).at;
 
-    function claim(pool, member) {
-        let set = taken.get(pool); if (!set) taken.set(pool, set = new Map());
-        const free = []; for (let i = 0; i < C.pools[pool].length; i++) if (!set.has(i)) free.push(i);
-        if (!free.length) return -1;
-        const i = pick(free); set.set(i, member); return i;
+    /** A free place of `pool` (one no one's stop holds), or -1. */
+    function claim(pool) {
+        const held = new Set(members.map(m => m.stop?.claim).filter(c => c?.pool === pool).map(c => c.i));
+        const free = C.pools[pool].map((_, i) => i).filter(i => !held.has(i));
+        return free.length ? pick(free) : -1;
     }
-    function release(member) { for (const set of taken.values()) for (const [i, m] of set) if (m === member) set.delete(i); }
+    /** `at`, for one of a party of `n`: their place on a circle of `radius` round it. */
+    const round = (at, { i, n }, radius) => n < 2 ? at : [at[0] + Math.cos(i * 2 * Math.PI / n) * radius, at[1] + Math.sin(i * 2 * Math.PI / n) * radius];
+    /** A party's stop as `member`'s own: beside the others, facing them where they stay a while. */
+    function beside(s, member) {
+        const stays = s.wait > 0, at = round(s.at, member, stays ? ROUND : ABREAST), a = C.acts[s.act];
+        return { ...s, at, face: stays ? Math.atan2(s.at[1] - at[1], s.at[0] - at[0]) : s.face, emote: a.emote.length ? pick(a.emote) : null };
+    }
     const lineOf = pool => { let l = lines.get(pool); if (!l) lines.set(pool, l = { queue: [], next: clock + between(C.pools[pool].line.call) }); return l; };
     /** Puts `member`'s stop at place `i` of its line. */
     function placeInLine(member, i) { const p = C.pools[member.stop.line][i]; member.stop.at = p.at; member.stop.face = faceAt(p.at, p.face); member.stop.index = i; }
@@ -206,7 +215,10 @@ export function crowds({ engine, folk, setting = () => 'medium', random = Math.r
     /** An act made a stop: where, facing what, how long, doing what; claims its pool's place. Null when there is none. */
     function stop(member, name, depth = 0) {
         const a = C.acts[name]; if (!a || depth > 3) return null;
-        let at, face = a.face, sit = a.sit, from = null;
+        let at, face = a.face, sit = a.sit, from = null, held = null;
+        // (a party's first to get here picks for them all; `steps` left tells one stop of their visit from the next)
+        const key = member.party && `${member.steps.length}:${name}`, made = key && member.party.get(key);
+        if (made) return beside(made, member);
         if (a.pool && C.pools[a.pool].line) {
             const l = lineOf(a.pool), n = C.pools[a.pool].length;
             if (l.queue.length >= n) { const other = a.else ? stop(member, a.else, depth + 1) : null; if (other) member.steps.unshift(name); return other; }   // (full: something else, then back to it)
@@ -214,33 +226,40 @@ export function crowds({ engine, folk, setting = () => 'medium', random = Math.r
             return { line: a.pool, index: l.queue.length, joined: false, at: p.at, from: null, face: faceAt(p.at, p.face), sit: false, wait: 1e9, emote: a.emote.length ? pick(a.emote) : null, name };
         }
         if (a.pool) {
-            const i = claim(a.pool, member);
+            const i = claim(a.pool);
             if (i < 0) return a.else ? stop(member, a.else, depth + 1) : null;
-            const place = C.pools[a.pool][i]; at = place.at; face = place.face ?? face; sit = sit || place.sit; from = place.from;
+            const place = C.pools[a.pool][i]; at = place.at; face = place.face ?? face; sit = sit || place.sit; from = place.from; held = { pool: a.pool, i };
         } else at = pointOf(pick(a.at));
-        return { at, from, face: faceAt(at, face), sit, wait: between(a.wait), emote: a.emote.length ? pick(a.emote) : null, name };
+        const s = { at, from, face: faceAt(at, face), sit, wait: between(a.wait), emote: a.emote.length ? pick(a.emote) : null, name, act: name, claim: held };
+        if (!key || sit) return s;
+        member.party.set(key, s); return beside(s, member);
     }
 
     function dress(wardrobe) { return body => dressPerson(body, streetLook(wardrobe, random), items()); }
-    function guest({ inside }) {
+    /** One visit begun, by as many as come together and there is `room` for; returns how many. */
+    function guests({ inside, room }) {
         const visit = (() => { let r = random() * C.visits.reduce((t, v) => t + v.share, 0); for (const v of C.visits) if ((r -= v.share) <= 0) return v; return C.visits.at(-1); })();
-        let steps = expand(visit.steps); if (!inside) stats.came++;
-        const member = { guest: true, steps, stop: null, phase: 'next', left: 0, actor: null, to: visit.to };
+        const n = Math.max(1, Math.min(room, Math.round(between(visit.party)))), party = n > 1 ? new Map() : null;
+        let steps = expand(visit.steps);
+        // somewhere in the evening already: at one of its stops, part way through it
+        if (inside) { steps = steps.filter(s => C.acts[s].inside); steps = steps.slice(Math.floor(random() * steps.length)); }
+        const gate = pointOf(visit.from ?? pick(C.gates)), partial = random();
+        for (let i = 0; i < n; i++) guest({ inside, steps: [...steps], to: visit.to, gate, partial, party, i, n });
+        return n;
+    }
+    function guest({ inside, steps, to, gate, partial, party, i, n }) {
+        if (!inside) stats.came++;
+        const member = { guest: true, steps, stop: null, phase: 'next', left: 0, actor: null, to, party, i, n };
         let first = null;
         if (inside) {
-            steps = steps.filter(n => C.acts[n].inside);
-            // somewhere in the evening already: at one of its stops, part way through it
-            const skip = Math.floor(random() * steps.length);
-            member.steps = steps.slice(skip);
             while (member.steps.length && !(first = stop(member, member.steps[0]))) member.steps.shift();
             if (first) member.steps.shift();
         }
-        const gate = pointOf(visit.from ?? pick(C.gates));
-        member.actor = folk.extra(first ? first.from ?? first.at : gate, { face: first?.face ?? 0, name: 'Guest', dress: dress(C.wardrobe) });
+        member.actor = folk.extra(first ? first.from ?? first.at : round(gate, member, ABREAST), { face: first?.face ?? 0, name: 'Guest', dress: dress(C.wardrobe) });
         // (out in a big map a glowing dress is a light of its own: baked, each stop and start would bake the street's light again)
         if (C.around) member.actor.entity.set('live_emission', true);
         // (part way through its first stop: it walks the step it stands on, sits if it is a seat, and waits what is left)
-        if (first) { member.stop = first; member.partial = first.line ? 1 : random(); if (first.line) { lineOf(first.line).queue.push(member); first.joined = true; } begin(member, first); }
+        if (first) { member.stop = first; member.partial = first.line ? 1 : partial; if (first.line) { lineOf(first.line).queue.push(member); first.joined = true; } begin(member, first); }
         members.push(member);
         return member;
     }
@@ -261,7 +280,7 @@ export function crowds({ engine, folk, setting = () => 'medium', random = Math.r
     function finish(member) {
         const actor = member.actor;
         if (actor.emoting === 'sit') actor.stand(); else if (actor.emoting) actor.stopEmote();
-        outOfLine(member); release(member); member.stop = null; member.phase = 'next';
+        outOfLine(member); member.stop = null; member.phase = 'next';
     }
     function leave(member) {
         member.phase = 'leaving';
@@ -310,15 +329,15 @@ export function crowds({ engine, folk, setting = () => 'medium', random = Math.r
         here = true; lines.clear();
         if (setting() !== 'off') for (const m of C.staff) hire(m);
         to_fill = Math.round(crowdTarget(C, setting(), now()) * C.prefill);
-        if (at_once) for (; to_fill > 0; to_fill--) guest({ inside: true });
+        if (at_once) while (to_fill > 0) to_fill -= guests({ inside: true, room: to_fill });
         next_arrival = clock + between(C.pace.gap);
     }
     /** Everyone off the map at once (a crowd out of sight). */
-    function empty() { here = false; to_fill = 0; for (const m of members) if (!m.actor.entity.destroyed) folk.dismiss(m.actor); members = []; taken = new Map(); lines.clear(); }
+    function empty() { here = false; to_fill = 0; for (const m of members) if (!m.actor.entity.destroyed) folk.dismiss(m.actor); members = []; lines.clear(); }
     /** How far the middle of the view is from what the crowd is `around`. */
     function away() { const v = engine.basement.camera.getVisibleBounds(); return Math.hypot((v.left + v.right) / 2 - C.around.at[0], (v.top + v.bottom) / 2 - C.around.at[1]); }
 
-    function clear() { members = []; taken = new Map(); lines.clear(); C = null; here = false; to_fill = 0; Object.assign(stats, { arrived: 0, gave_up: 0, came: 0, left: 0, called: 0 }); }
+    function clear() { members = []; lines.clear(); C = null; here = false; to_fill = 0; Object.assign(stats, { arrived: 0, gave_up: 0, came: 0, left: 0, called: 0 }); }
     engine.registerSystem('crowds', {
         levelEntered(_context, level) {
             clear();
@@ -338,13 +357,13 @@ export function crowds({ engine, folk, setting = () => 'medium', random = Math.r
                 if (!here && d <= C.around.near) fill(clock - entered < ARRIVING); else if (here && d > C.around.gone) empty();
             }
             if (!here) return;
-            if (to_fill > 0 && clock >= fill_at) { fill_at = clock + FILL; to_fill--; guest({ inside: true }); }
+            if (to_fill > 0 && clock >= fill_at) { fill_at = clock + FILL; to_fill -= guests({ inside: true, room: to_fill }); }
             for (const member of members) if (!member.actor.entity.destroyed) think(member, seconds); else member.gone = true;
-            if (members.some(m => m.gone)) members = members.filter(m => { if (m.gone) release(m); return !m.gone; });
+            if (members.some(m => m.gone)) { for (const m of members) if (m.gone) outOfLine(m); members = members.filter(m => !m.gone); }
             callLines();
             const target = crowdTarget(C, setting(), now()), in_now = members.filter(m => m.guest && m.phase !== 'leaving').length;
             if (clock >= next_arrival && to_fill === 0 && in_now < target) {
-                guest({ inside: false });
+                guests({ inside: false, room: target - in_now });
                 next_arrival = clock + between(in_now < target * C.pace.thin ? C.pace.thin_gap : C.pace.gap);
             }
             // too many for the hour (or the setting turned down): the longest here start home first

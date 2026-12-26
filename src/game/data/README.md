@@ -747,7 +747,7 @@ Home to her, and her own door the lobby or the street. Someone behind a counter 
   `{wardrobe, extras}` of `cosmetics:catalog` ids), `pools` (claimable places, one guest each: lists of `{at, face, sit,
   from}`, `from` the point a seat is stepped up to from; or `{grid: {x, y, w, h, step}, avoid, clear, face}`; or a line, `{line: [places], call: [min, max] s, by, sign}`, front first: guests join its tail, move up, and the front one is called on, waved in by the staff member named `by` with the emote `sign`), `around` (`{at, near, gone}`, for a crowd out in a big map: there only while the view's middle is that near; its guests' glowing clothes are live lights, `live_emission`, never baked), `acts`
   (`{pool | at, face, wait: [min, max] s, emote, sit, inside, else}`; `inside: false` is done only on the way in, `else`
-  is the act when its pool is full), `visits` (`[{share, steps, from, to}]`, `from` and `to` where its guests come in and leave in place of the gates, a step an act, `{pick: [..] | {act: weight}, count}`
+  is the act when its pool is full), `visits` (`[{share, steps, from, to, party}]`, `from` and `to` where its guests come in and leave in place of the gates, `party` `[min, max]` how many come together, standing round each stop facing each other and leaving together, a step an act, `{pick: [..] | {act: weight}, count}`
   or `{chance, step}`) and `staff` (`[{name, at, face, wardrobe, voice, rounds}]`, `voice` one of `speech.json`'s). Converted from classic: the club (8, 16,
   26 guests; busiest 22:00 to 03:00; bar stools, the rail, booths, high-tops, the dance floor's cells clear of the poles
   and the three dancers, the powder room's mirrors and settee, urinals, the gents' sinks; bouncer, barback, attendant),
@@ -756,8 +756,11 @@ Home to her, and her own door the lobby or the street. Someone behind a counter 
   lounges, the floor; arriving and leaving by the doors, the portals and the lifts; bellhops, concierges, a valet).
   The city's (`sdc:crowd`) is the line outside Moon City, after classic's: a bouncer at the head of the west rope, across the
   carpet from it, waves the front one in every 8 to 14 s (classic 5 to 11). Made up: the line's six places along the rope's L, the
-  sizes (7, 10, 12 counting those still walking up), the hours, the way in round the west end of the valet lane (guests steer
-  round people but plan no way round a parked car), and what they wear (`wardrobe:night_out`).
+  sizes (11, 16, 22 counting everyone out front), the hours, the way in round the west end of the valet lane (guests steer
+  round people but plan no way round a parked car), and what they wear (`wardrobe:night_out`,
+  which the club's guests inside wear too, in place of classic's casual and runner outfits and hats). Others come out of the door in
+  twos and threes, stand talking by the two parked cars or on the east side of the plaza for 14 to 30 s, and walk off: all made up.
+  Every walk is laid clear of the two parked cars, which people would push (a test checks it).
   Made up: the club's sizes (classic's 14, 24, 34 cut for the phone: each guest is a whole humanoid, classic's were
   cheap impostors; the preview starts at Low), classic's poses as the emotes there are
   (dancing a dance of `dances:moves`, leaning at the rail, laughing and nodding in a booth, polishing), the staff's suits.
