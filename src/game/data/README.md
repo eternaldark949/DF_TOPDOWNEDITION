@@ -151,6 +151,15 @@ Home to her, and her own door the lobby or the street. Someone behind a counter 
   Their look `lean` is 1.6, as the classic leaned its street buildings harder than the city so their fronts read from the road.
   The apartment houses' `data.delivery_door` (`[x, y]` in the building's own frame, before its front door on the pavement)
   makes each a drop-off for Amber Delivery (`jobs.json`); no shop has one.
+- `libraries/ashgrove.json`: the Ashgrove, the mansion block on Foundry Rd (block_14_8), after classic's, written by
+  `tools/ashgrove.mjs` (run it after a change there; never edit the file by hand). `building` is a seven-floor pale brick
+  tower between two four-floor wings under slate attics, a carved teal bay out of its front, oriels, roof terraces under
+  festoon lights; `grounds` its flagstones, hedges and green lamps, placed at the same spot. Real floors of 3 m: classic's
+  note counts 14 and 8 but its art draws 7 and 4, and at 14 the crown would be off a phone's screen. Its look `lean` is 2, as
+  classic leaned it harder than the street. Ours: the cupola set back so the bay shows, the lion laid large in the bay's roof
+  (the carved one on its wall is a sliver from above), and the canopy with the name. Its `camera_out` is .6: at .5 the wider
+  view, not the building, cost a third more at night. No door yet: that comes with its lobby. A row of houses fills the block
+  behind it on Ashgrove St, as classic's did.
 - `libraries/suburb.json`: the houses of Darklands' gated suburb, after classic's draft `SuburbHouse`, written by
   `tools/suburb-houses.mjs` (run it after a change there; never edit the file by hand) and waiting for their map. `house`
   (garage on the east) and `house_west` stand at real size: 12 by 8.4 m with two 2.8 m storeys, the ridge 9.2 m up, a front
