@@ -252,7 +252,7 @@ function canopy() {
     const half = 128, y0 = FRONT + 4, y1 = 696, r = [-half, y0, half, y1], name = [{ shape: 'text', text: 'The Ashgrove', x: 0, y: 659, size: 36, weight: 600, family: '"Playfair Display", Georgia, serif', align: 'center', baseline: 'middle', fill: '#e9cd8c', emits: { strength: .12, reach: 90, color: '#ffd592' } }];
     const bulbs = [...along(-half + 6, half - 6, 20).map(x => [x, y1 - 6]), ...along(585, y1 - 12, 20).flatMap(y => [[-half + 6, y], [half - 6, y]])].map(([x, y]) => circle(x, y, 3, '#ffe3ac', { emits: { strength: .3, reach: 90, color: '#ffcf8a' } }));
     return [
-        { name: 'canopy_posts', at: [0, 0], layers: [{ layer: 0, height: 0, thickness: 150, cover: false, sides: '#8c6f38', steps: [-1, 1].map(s => circle(s * (half - 14), y1 - 14, 5, '$gold')) }] },
+        ...[-1, 1].map((s, i) => ({ name: `canopy_post_${i}`, at: [s * (half - 14), y1 - 14], layers: [{ layer: 0, height: 0, thickness: 150, cover: false, sides: '#8c6f38', steps: [circle(0, 0, 5, '$gold')] }] })),
         { name: 'canopy', at: [0, 0], layers: [
             { layer: 0, height: 150, thickness: 24, solid: false, sides: '$green', facade: { bays: { width: 18, margin: 6 }, bands: [{ from: 0, to: 3, fill: '$gold' }, { from: 21, to: 24, fill: '$gold' }], panels: [{ width: 7, height: 7, at: 8, fill: '#8a6a34', lit_fill: '#ffe3ac', lit: 1 }] },
                 steps: [box(r, 0, '$green'), box(r, -13, null, { stroke: '$gold', line_width: 2 }), ...bulbs, ...name] }] }
@@ -277,8 +277,9 @@ function grounds() {
         { layer: 3, height: 164, thickness: 9, solid: false, cover: false, sides: '#0f241d', steps: [poly(oval(0, 0, 8, 8, 0, 6), '#1f4a3c'), circle(0, 0, 2.5, '#d8b46a')] }] });
     return { extends: 'engine:building', data: { label: 'The Ashgrove\'s forecourt' }, look: { layer: -60 }, components: [
         { name: 'ground', at: [0, 0], layers: [{ layer: 0, height: 0, thickness: .2, solid: false, cover: false, steps }] },
-        { name: 'hedges', at: [0, 0], layers: [
-            { layer: 0, height: 0, thickness: 38, cover: false, sides: '#1c3a20', steps: beds.map(([a, b]) => rect(a + 8, 520, b - a - 16, 54, '#27502c')) }, { layer: 1, height: 38.5, thickness: 0, solid: false, steps: leafy }] },
+        // (a hedge a part: a part collides as one box round all it holds)
+        ...beds.map(([a, b], i) => ({ name: `hedge_${i}`, at: [0, 0], layers: [{ layer: 0, height: 0, thickness: 38, cover: false, sides: '#1c3a20', steps: [rect(a + 8, 520, b - a - 16, 54, '#27502c')] }] })),
+        { name: 'leaves', at: [0, 0], layers: [{ layer: 1, height: 38.5, thickness: 0, solid: false, steps: leafy }] },
         { name: 'rails', at: [0, 0], layers: [{ layer: 0, height: 0, thickness: 44, solid: false, cover: false, sides: '#14181a', steps: rail }, { layer: 1, height: 44, thickness: 3, solid: false, cover: false, sides: '#14181a', steps: beds.map(([a, b]) => rect(a, 586, b - a, 5, '#22282a')) }] },
         lamp(-1, 0), lamp(1, 1)] };
 }
