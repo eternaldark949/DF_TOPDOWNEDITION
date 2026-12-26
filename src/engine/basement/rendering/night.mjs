@@ -45,6 +45,21 @@ export function readNight(night,where='night'){
     return Object.freeze(out);
 }
 /**
+ * A day's fields and their defaults, the night's counterpart: how a place looks by daylight.
+ * - effects: the frame's effects by day (a list of effects or {preset, ...changes}; see effects.mjs), or null: laid as
+ *   strongly as the night is not, so at dusk the day's look goes out as the night's comes in.
+ */
+export const DAY=Object.freeze({effects:null});
+/** A day record checked and filled in from the defaults. Unknown fields are refused. */
+export function readDay(day,where='day'){
+    if(!day||typeof day!=='object'||Array.isArray(day))throw new TypeError(`${where} is {${Object.keys(DAY).join(', ')}}`);
+    for(const key of Object.keys(day))if(!Object.hasOwn(DAY,key))throw new TypeError(`Unknown ${where} field: ${key} (one of ${Object.keys(DAY).join(', ')})`);
+    const out={...DAY,...day},fx=out.effects;
+    if(Array.isArray(fx))fx.forEach((e,i)=>{try{effect(e);}catch(error){throw new TypeError(`${where}.effects[${i}]: ${error.message}`);}});
+    else if(fx!==null&&!(typeof fx==='object'&&typeof fx.preset==='string'))throw new TypeError(`${where}.effects is a list of effects, {preset, ...changes} or null`);
+    return Object.freeze(out);
+}
+/**
  * Where rooms thin the night, as the light layer's `areas` (drawNight's `areas`): an outdoor room lets the sky's
  * light in, so the dark there is only as deep as the sky's (`sky`: the world clock's darkness, 0 by day, up to the
  * night's own); an indoor room with a `fill` stands no darker than its fill while its lights are on (its `lights_off`

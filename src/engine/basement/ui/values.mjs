@@ -3,8 +3,8 @@
 // menu bindings every game starts from, and the named animations items and screens can play.
 
 /** The item types. Focusable ones take focus and the menu actions; the rest show things. */
-export const ITEM_TYPES = Object.freeze(['button', 'label', 'list', 'slider', 'toggle', 'image', 'bar', 'panel', 'input', 'sparkline', 'bar_chart', 'pad']);
-export const FOCUSABLE = Object.freeze(['button', 'slider', 'toggle', 'input']);
+export const ITEM_TYPES = Object.freeze(['button', 'label', 'list', 'slider', 'toggle', 'image', 'bar', 'panel', 'input', 'sparkline', 'bar_chart', 'pad', 'color']);
+export const FOCUSABLE = Object.freeze(['button', 'slider', 'toggle', 'input', 'color']);
 /** The states an item's style can change in, in the order they are laid over its own style. */
 export const ITEM_STATES = Object.freeze(['inactive', 'active', 'focus', 'hover', 'pressed']);
 export const ANCHORS = Object.freeze(['top_left', 'top', 'top_right', 'left', 'centre', 'right', 'bottom_left', 'bottom', 'bottom_right']);
@@ -90,7 +90,7 @@ function readPosition(position, where) {
     if (position.offset !== undefined && !(Array.isArray(position.offset) && position.offset.length === 2 && position.offset.every(Number.isFinite))) fail(where, 'offset is [x, y] in pixels');
     for (const k of Object.keys(position)) if (!['anchor', 'offset'].includes(k)) fail(where, `unknown position field ${k}`);
 }
-const ITEM_FIELDS = ['id', 'type', 'text', 'value', 'value_text', 'position', 'style', 'class', 'states', 'animations', 'enabled', 'visible', 'focusable', 'active', 'items', 'layout', 'from', 'template', 'empty', 'min', 'max', 'step', 'choices', 'src', 'placeholder', 'on_text', 'off_text', 'drag_handle', 'steady', 'reorder', 'flow', ...EVENTS];
+const ITEM_FIELDS = ['id', 'type', 'text', 'value', 'value_text', 'position', 'style', 'class', 'states', 'animations', 'enabled', 'visible', 'focusable', 'active', 'items', 'layout', 'from', 'template', 'empty', 'min', 'max', 'step', 'precise', 'choices', 'src', 'placeholder', 'on_text', 'off_text', 'drag_handle', 'steady', 'reorder', 'flow', ...EVENTS];
 const TEMPLATE_FIELDS = ITEM_FIELDS.filter(k => !['id', 'from', 'template', 'empty', 'steady'].includes(k));
 function readItem(item, where, ids, template = false) {
     if (!plain(item)) fail(where, 'an item is an object');
@@ -131,6 +131,7 @@ function readItem(item, where, ids, template = false) {
         const holds = (def, id) => def.id === id || (def.items ?? []).some(child => holds(child, id));
         if (!text(item.reorder) || item.from === undefined || !holds({ items: [item.template] }, item.reorder)) fail(where, 'reorder names an item inside a filled list\'s template (the handle an entry is dragged by)');
     }
+    if (item.precise !== undefined && !(item.type === 'slider' && item.choices === undefined && Number.isFinite(item.precise) && item.precise > 0)) fail(where, 'precise is the finest value a slider with min and max can be typed to (0.1)');
     if (item.type === 'slider' && item.choices === undefined && (item.min === undefined || item.max === undefined)) fail(where, 'a slider has min and max, or choices');
 }
 const SCREEN_FIELDS = ['kind', 'name', 'items', 'layout', 'focus', 'transition', 'pauses_game', 'controls', 'modal', 'closes_on_back', 'open_with', 'style', 'class', 'css', 'layer'];

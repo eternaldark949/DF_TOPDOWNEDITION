@@ -459,7 +459,7 @@ export class canvasRenderer {
         });
         const [sw,sh]=sizes[plan.sum],sum=this.#glowSurface('sum',sw,sh),c=sum.context;c.globalCompositeOperation='lighter';
         for(const [o,weight] of spreads)for(let k=plan.strength*weight;k>1e-4;k-=1){c.globalAlpha=Math.min(1,k);c.drawImage(o,0,0,sw,sh);}
-        ctx.setTransform(1,0,0,1,0,0);ctx.globalCompositeOperation='lighter';ctx.imageSmoothingEnabled=true;ctx.globalAlpha=1;ctx.drawImage(sum.surface,0,0,W,H);
+        ctx.setTransform(1,0,0,1,0,0);ctx.globalCompositeOperation=e.soft?'screen':'lighter';ctx.imageSmoothingEnabled=true;ctx.globalAlpha=1;ctx.drawImage(sum.surface,0,0,W,H);
     }
     // The halo round what `surface` holds, in its place (see effects.mjs): its shape in the colour, taken at half
     // size and halved down to the spread's level, blurred there, added back `strength` times over (clamped, as
@@ -498,10 +498,10 @@ export class canvasRenderer {
         return l<=r?[l,t,r,b]:null;
     }
     // A copy of a surface's pixels, on a kept surface the same size.
-    #copyOf(surface){
+    #copyOf(surface,filter='none'){
         if(!this.#copy){const s=this.#createSurface(surface.width,surface.height);this.#copy={surface:s,context:s.getContext('2d')};}
         const c=this.#copy;if(c.surface.width!==surface.width)c.surface.width=surface.width;if(c.surface.height!==surface.height)c.surface.height=surface.height;
-        c.context.setTransform(1,0,0,1,0,0);c.context.globalAlpha=1;c.context.globalCompositeOperation='copy';c.context.filter='none';c.context.drawImage(surface,0,0);return c.surface;
+        c.context.setTransform(1,0,0,1,0,0);c.context.globalAlpha=1;c.context.globalCompositeOperation='copy';c.context.filter=filter;c.context.drawImage(surface,0,0);c.context.filter='none';return c.surface;
     }
     /** A surface's image changed in place by each effect in turn (see effects.mjs); `sx` is its pixels per pass unit. */
     #applyEffects({surface,context:ctx},stack,sx,opaque=false,region=null,phase=null){
@@ -517,6 +517,13 @@ export class canvasRenderer {
                     if(e.curve>0){const own=this.#copyOf(surface);ctx.globalCompositeOperation='overlay';ctx.globalAlpha=e.curve;ctx.drawImage(own,0,0);ctx.globalAlpha=1;if(!opaque){ctx.globalCompositeOperation='destination-in';ctx.drawImage(own,0,0);}ctx.globalCompositeOperation='source-over';}
                     if(e.hue_amount>0){const shape=opaque?null:this.#copyOf(surface);ctx.globalCompositeOperation='color';ctx.globalAlpha=e.hue_amount;ctx.fillStyle=e.hue;ctx.fillRect(0,0,W,H);ctx.globalAlpha=1;if(shape){ctx.globalCompositeOperation='destination-in';ctx.drawImage(shape,0,0);}ctx.globalCompositeOperation='source-over';}
                     if(e.tint_amount>0){const shape=opaque?null:this.#copyOf(surface);ctx.globalCompositeOperation='multiply';ctx.globalAlpha=e.tint_amount;ctx.fillStyle=e.tint;ctx.fillRect(0,0,W,H);ctx.globalAlpha=1;if(shape){ctx.globalCompositeOperation='destination-in';ctx.drawImage(shape,0,0);}}
+                }else if(e.type==='rolloff'){
+                    if(e.lift>0){const own=this.#copyOf(surface);ctx.globalCompositeOperation='screen';ctx.globalAlpha=e.lift;ctx.drawImage(own,0,0);if(!opaque){ctx.globalAlpha=1;ctx.globalCompositeOperation='destination-in';ctx.drawImage(own,0,0);}}
+                    if(e.core>0){   // the hottest light, grey, in the core's colour
+                        const hot=this.#copyOf(surface,'grayscale(1) contrast(2)'),c=this.#copy.context,shape=opaque?null:this.#glowSurface('hot_shape',W,H);if(shape)shape.context.drawImage(surface,0,0);
+                        c.globalCompositeOperation='multiply';c.fillStyle=e.color;c.fillRect(0,0,W,H);if(shape){c.globalCompositeOperation='destination-in';c.drawImage(shape.surface,0,0);}
+                        ctx.globalCompositeOperation='screen';ctx.globalAlpha=e.core;ctx.drawImage(hot,0,0);if(shape){ctx.globalAlpha=1;ctx.globalCompositeOperation='destination-in';ctx.drawImage(shape.surface,0,0);}
+                    }
                 }else if(e.type==='vignette'){
                     const reach=Math.hypot(W,H)/2,[r,g,b,a]=readColor(e.color),paint=k=>`rgba(${Math.round(r*255)},${Math.round(g*255)},${Math.round(b*255)},${a*k})`,ring=ctx.createRadialGradient(W/2,H/2,e.radius*reach,W/2,H/2,(e.radius+e.softness)*reach);
                     ring.addColorStop(0,paint(0));ring.addColorStop(1,paint(e.strength));ctx.fillStyle=ring;ctx.fillRect(0,0,W,H);

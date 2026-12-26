@@ -40,7 +40,7 @@ const BLEND_FUNCTIONS=Object.freeze({
  * surface outside the shape (`source-in`, `source-out`); `destination-in` only inside it.
  */
 const INLINE_KEEP=256;
-export const WEBGL_CAPABILITIES=Object.freeze(['shape','sprite','text','picture','geometry:rect','geometry:ellipse','geometry:path','gradient:linear','gradient:radial','pattern','clip','shadow','blur','dash','target','layer','effect:grade','effect:vignette','effect:grain','effect:bloom','effect:fog_glow','effect:star_glow','effect:bokeh','effect:halo','effect:reflection',...Object.keys(BLEND_FUNCTIONS).map(name=>`blend:${name}`)]);
+export const WEBGL_CAPABILITIES=Object.freeze(['shape','sprite','text','picture','geometry:rect','geometry:ellipse','geometry:path','gradient:linear','gradient:radial','pattern','clip','shadow','blur','dash','target','layer','effect:grade','effect:rolloff','effect:vignette','effect:grain','effect:bloom','effect:fog_glow','effect:star_glow','effect:bokeh','effect:halo','effect:reflection',...Object.keys(BLEND_FUNCTIONS).map(name=>`blend:${name}`)]);
 if(WEBGL_CAPABILITIES.some(need=>!CAPABILITIES.includes(need)))throw new Error('WebGL declares a capability the engine does not name');
 
 const VERTEX=`#version 300 es
@@ -92,7 +92,8 @@ const BLUR_SIGMA=MAX_TAPS/3;   // a wider blur is drawn smaller and stretched ba
 // 1 vignette: u_a (inner, outer radius in pixels, strength), u_b the colour. 2 grain: u_a (amount, size, offset).
 // The light effects' steps, each read linearly from a surface of another size: 3 the bright part, u_a (threshold,
 // tinted), u_b the tint (as Canvas's multiply then destination-in does it); 4 a copy times u_a.x (a level halved, or a spread summed);
-// 5 the surface plus the four u_glow surfaces at weights u_a, clamped as Canvas's lighter is.
+// 5 the surface plus the four u_glow surfaces at weights u_a, clamped as Canvas's lighter is (u_curve 1: laid by its screen, a soft bloom).
+// 12 rolloff: u_a (lift, core), u_b the core's colour.
 // Bokeh's, on surfaces the same size: 6 the brighter of the surface and a copy moved by u_b (laid by Canvas's lighten);
 // 7 a copy moved by u_b times u_a.x;
 // 8 the surface less u_glow0 at opacity u_a.x, by Canvas's difference blend.
@@ -118,10 +119,15 @@ void main(){
   color=vec4(u_a.y>.5?u_b.rgb*(a*(1.-a)+a*g):g,a);return;}
  vec4 src=texelFetch(u_texture,ivec2(gl_FragCoord.xy),0);vec2 at=vec2(gl_FragCoord.x,u_size.y-gl_FragCoord.y);
  if(u_type==10){color=min(u_a.x*texture(u_glow0,uv),1.)*(1.-src.a);return;}   // a halo: the spread shape with the shape cut out
- if(u_type==5){color=min(src+u_a.x*texture(u_glow0,uv)+u_a.y*texture(u_glow1,uv)+u_a.z*texture(u_glow2,uv)+u_a.w*texture(u_glow3,uv),1.);return;}
+ if(u_type==5){vec4 g=u_a.x*texture(u_glow0,uv)+u_a.y*texture(u_glow1,uv)+u_a.z*texture(u_glow2,uv)+u_a.w*texture(u_glow3,uv);if(u_curve>0.){g=min(g,1.);color=src+g-src*g;}else color=min(src+g,1.);return;}
  if(u_type==1){float d=distance(at,u_size*.5),t=clamp((d-u_a.x)/max(u_a.y-u_a.x,1e-6),0.,1.),k=u_a.z*t*u_b.a;color=vec4(u_b.rgb*k,k)+src*(1.-k);return;}
  if(src.a<=0.){color=src;return;}
  vec3 c=src.rgb/src.a;
+ if(u_type==12){
+  float a=src.a;if(u_a.x>0.){vec4 v=over(c,a,c,u_a.x*a,c+c-c*c);c=v.a>0.?v.rgb/v.a:c;}
+  if(u_a.y>0.){vec3 h=u_b.rgb*clamp((dot(c,vec3(.2126,.7152,.0722))-.5)*2.+.5,0.,1.);vec4 v=over(c,a,h,u_a.y*a,c+h-c*h);c=v.a>0.?v.rgb/v.a:c;}
+  color=vec4(c*a,a);return;
+ }
  if(u_type==0||u_type==11){
   // a layer's grade (11) is done as deeply as the layer covers (u_glow0's alpha × u_b.w, its opacity), as canvas.mjs does it
   float m=u_type==11?texture(u_glow0,uv).a*u_b.w:1.;vec3 c0=c;
@@ -671,12 +677,13 @@ export class webglRenderer {
                 gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.#grain);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,(bokeh??current).texture);
                 if(bokeh){gl.bindSampler(0,this.#samplers.clamp);gl.uniform1i(u.u_type,4);gl.uniform4f(u.u_a,1,0,0,0);}
                 else if(e.type==='grade')this.#gradeUniforms(e,0,1);
+                else if(e.type==='rolloff'){const c=readColor(e.color);gl.uniform1i(u.u_type,12);gl.uniform4f(u.u_a,e.lift,e.core,0,0);gl.uniform4f(u.u_b,...c);}
                 else if(e.type==='vignette'){const reach=Math.hypot(W,H)/2,c=readColor(e.color);gl.uniform1i(u.u_type,1);gl.uniform4f(u.u_a,e.radius*reach,(e.radius+e.softness)*reach,e.strength,0);gl.uniform4f(u.u_b,...c);}
                 else if(e.type==='grain'){const [ox,oy]=grainOffset(this.#frames,e.animated);gl.uniform1i(u.u_type,2);gl.uniform4f(u.u_a,e.amount,e.size*sx,ox,oy);}
                 else{
                     const weights=[0,0,0,0];glows.forEach(([target,weight],k)=>{weights[k]=weight;gl.activeTexture(gl.TEXTURE2+k);gl.bindTexture(gl.TEXTURE_2D,target.texture);gl.bindSampler(2+k,this.#samplers.clamp);});
                     for(let k=glows.length;k<4;k++){gl.activeTexture(gl.TEXTURE2+k);gl.bindTexture(gl.TEXTURE_2D,this.#grain);}
-                    gl.activeTexture(gl.TEXTURE0);gl.uniform1i(u.u_type,e.type==='halo'?10:5);gl.uniform4f(u.u_a,...weights);
+                    gl.activeTexture(gl.TEXTURE0);gl.uniform1i(u.u_type,e.type==='halo'?10:5);gl.uniform1f(u.u_curve,e.soft?1:0);gl.uniform4f(u.u_a,...weights);
                 }
                 this.#draw(quad(0,0,W,H));current=into;
                 // a glow surface left bound would be a loop when the next light effect draws into it

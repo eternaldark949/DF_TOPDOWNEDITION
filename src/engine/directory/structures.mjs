@@ -12,7 +12,7 @@
 // map_layout     { map_id?, props: [placement], ...any other per-map lists (copied as data) }
 //                placement = { type, x, y, ...fields }: fields override the type's defaults, and a
 //                field set to null removes that default.
-// map            { size: [w, h], setting?: 'interior'|'exterior', spawn?, floors?, wall_look? (with facade? and panels?), walls?, wall_panels? ([{x, y, w, h, panels}]), placements?, rooms?, doors? (each with an optional `color` for its leaves), door_look? (true | false | fields over the classic's indoor doors), switches?, light_grid?, agents?: {settings?, profiles}, height_view?: {eye, lean = 1}, night?: {tint, scale, effects, glare}, grade?: {effect type: changes | false} | effects | {preset, ...} | false, particles?: [{system, area?: 'view' | [x, y, w, h], at?, margin?}], markers?: {role: marker}, rows?: [{block | rect, side, objects | pick, ...}], keep_clear?: [{x, y, w, h}], driveways?: [{road, side, at, width?, depth?, ...}], views?: [{map, from, eye?, at, scale, turn?, window, parallax?, layer?, max_density?}], ... }
+// map            { size: [w, h], setting?: 'interior'|'exterior', spawn?, floors?, wall_look? (with facade? and panels?), walls?, wall_panels? ([{x, y, w, h, panels}]), placements?, rooms?, doors? (each with an optional `color` for its leaves), door_look? (true | false | fields over the classic's indoor doors), switches?, light_grid?, agents?: {settings?, profiles}, height_view?: {eye, lean = 1}, night?: {tint, scale, effects, glare}, day?: {effects}, grade?: {effect type: changes | false} | effects | {preset, ...} | false, particles?: [{system, area?: 'view' | [x, y, w, h], at?, margin?}], markers?: {role: marker}, rows?: [{block | rect, side, objects | pick, ...}], keep_clear?: [{x, y, w, h}], driveways?: [{road, side, at, width?, depth?, ...}], views?: [{map, from, eye?, at, scale, turn?, window, parallax?, layer?, max_density?}], ... }
 //                A whole map as data: the Basement map builder's definition, found by its id like any
 //                resource. `setting` is the builder's `kind` (the resource's own `kind` is 'map'). Fields
 //                the builder does not read (a label, landmarks, windows) are the game's, kept as data.
@@ -60,7 +60,7 @@
 //                size (1 = the body's), and `scale` multiplies single numbers of the body (a curvy build's
 //                hip_width).
 import { plain } from './values.mjs';
-import { DRAWING, MATERIAL, readWeatherCover, readEmits, readReflect, readLightGrid, readNight, readParticleLook, placeGrade, effectStack, validateEffectsPreset } from '../basement/rendering/index.mjs';
+import { DRAWING, MATERIAL, readWeatherCover, readEmits, readReflect, readLightGrid, readNight, readDay, readParticleLook, placeGrade, effectStack, validateEffectsPreset } from '../basement/rendering/index.mjs';
 import { readParticleSystem } from '../basement/physics/index.mjs';
 import { readWorldClock } from '../basement/timers/index.mjs';
 import { readWorldWeather } from '../basement/weather/index.mjs';
@@ -331,6 +331,7 @@ export function validateMap(map, where = 'map') {
     if (map.height_view !== undefined && !(plain(map.height_view) && Object.keys(map.height_view).every(k => k === 'eye' || k === 'lean') && Number.isFinite(map.height_view.eye) && map.height_view.eye > 0 && (map.height_view.lean === undefined || (Number.isFinite(map.height_view.lean) && map.height_view.lean >= 0)))) fail(where, 'height_view is { eye: world units above the ground (> 0), lean: how far walls lean (>= 0, default 1) }');
     if (map.audio !== undefined) { try { readMapAudio(map.audio); } catch (error) { fail(where, error.message); } }
     if (map.light_grid !== undefined) { try { readLightGrid(map.light_grid); } catch (error) { fail(where, error.message); } }
+    if (map.day !== undefined) { try { readDay(map.day); } catch (error) { fail(where, error.message); } }
     if (map.night !== undefined) { try { readNight(map.night); } catch (error) { fail(where, error.message); } }
     if (map.grade !== undefined) { try { const own = placeGrade(map.grade); if (Array.isArray(own)) effectStack(own); } catch (error) { fail(where, `grade: ${error.message}`); } }
     if (map.agents !== undefined) { try { readAgents(map.agents); } catch (error) { fail(where, error.message); } }

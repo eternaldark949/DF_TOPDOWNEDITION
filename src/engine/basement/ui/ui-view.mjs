@@ -31,6 +31,14 @@ summary.ui-chart-row { cursor:pointer; pointer-events:auto; list-style:none; }
 summary.ui-chart-row::-webkit-details-marker { display:none; }
 summary.ui-chart-row > :first-child::before { content:''; display:inline-block; width:.55em; height:.55em; border-right:2px solid; border-bottom:2px solid; transform:rotate(-45deg); margin:0 .8em 0 .2em; vertical-align:.12em; }
 details[open] > summary.ui-chart-row > :first-child::before { transform:rotate(45deg); vertical-align:.25em; }
+.ui-nudge { padding: 0 8px; cursor: pointer; font-size: 1.2em; line-height: 1.4; text-align: center; }
+.ui-typed { cursor: text; }
+.ui-typed input { width: 100%; min-width: 0; padding: 0; border: 0; border-bottom: 1px solid; background: none; color: inherit; font: inherit; text-align: inherit; outline: none; pointer-events: auto; user-select: text; -webkit-user-select: text; }
+.ui-color { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 8px 14px; border-radius: 6px; pointer-events: auto; cursor: pointer; }
+.ui-color.is-focus { background-color: rgba(255,255,255,.22); }
+.ui-color.is-inactive { opacity: .4; }
+.ui-swatch { width: 34px; height: 18px; border: 1px solid rgba(255,255,255,.5); border-radius: 4px; }
+.ui-color input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; pointer-events: auto; }
 .ui-panel, .ui-list { display: flex; flex-direction: column; }
 `;
 const ENTER_EASING = 'cubic-bezier(.2,.85,.25,1)';
@@ -167,7 +175,10 @@ export class uiView {
     /** Plays an item's animation for a moment (hover, click, focus). */
     play(node, moment) { const a = node.def.animations?.[moment]; if (a && node.element) this.#animate(node.element, ANIMATIONS[a.name], a.seconds ?? .25, a.delay ?? 0, a.easing ?? 'ease-out', 'none'); }
     /** Puts the page's own typing focus in an input item. */
-    edit(node) { node.element?.querySelector('input')?.focus(); }
+    edit(node) {
+        const input = node.element?.querySelector('input'); input?.focus();
+        if (node.def.type === 'color') try { input?.showPicker?.(); } catch { /* a page opens its picker only from a press of its own */ }
+    }
     #layout(el, layout) {
         if (!layout) return;
         const kind = layout.kind ?? 'list', s = el.style;
@@ -187,6 +198,11 @@ export class uiView {
         if (d.type === 'toggle' || d.type === 'slider') {
             el.innerHTML = '<span class="ui-label"></span><span class="ui-value"></span>';
             if (d.type === 'slider' && !d.choices) el.insertAdjacentHTML('beforeend', '<span class="ui-track"><span class="ui-fill"></span></span>');
+        }
+        if (d.type === 'slider' && d.precise) this.#precise(screen, node, el);
+        if (d.type === 'color') {
+            el.innerHTML = '<span class="ui-label"></span><span class="ui-value"></span><span class="ui-swatch"></span><input type="color" tabindex="-1">';
+            const input = el.querySelector('input'); input.addEventListener('input', () => this.#handlers.input(screen, node, input.value));
         }
         if (d.type === 'sparkline') el.innerHTML = '<canvas width="96" height="22" style="display:block;width:100%;height:100%"></canvas>';
         if (d.type === 'bar') el.innerHTML = '<span class="ui-fill"></span>';
@@ -245,6 +261,31 @@ export class uiView {
         node.rendered = null;
         return el;
     }
+    /** A precise slider's extras: a − and a + that move it one `step`, and its value typed in place, to the nearest `precise`. */
+    #precise(screen, node, el) {
+        const d = node.def, doc = this.#document, shown = el.querySelector('.ui-value'), track = el.querySelector('.ui-track');
+        for (const [way, sign] of [[-1, '−'], [1, '+']]) {
+            const b = doc.createElement('span'); b.className = 'ui-nudge'; b.dataset.nudge = way; b.textContent = sign; b.setAttribute('role', 'button'); b.setAttribute('aria-label', way < 0 ? 'Less' : 'More');
+            b.addEventListener('click', () => { if (node.enabled) this.#handlers.nudge(screen, node, way); });
+            way < 0 ? track.before(b) : track.after(b);
+        }
+        shown.classList.add('ui-typed');
+        shown.addEventListener('click', e => {
+            if (!node.enabled || node.typing) return; e.stopPropagation();
+            // (a phone's number pad has no minus, so a slider that goes below nothing takes the full keyboard)
+            const input = doc.createElement('input'); input.type = 'text'; input.inputMode = d.min < 0 ? 'text' : 'decimal'; input.value = String(node.value); input.setAttribute('aria-label', node.text);
+            node.typing = true; shown.replaceChildren(input); input.focus(); input.select();
+            let ended = false;
+            const end = keep => {
+                if (ended) return; ended = true; node.typing = false; node.rendered = null;
+                const typed = input.value.trim().replace(',', '.'), n = typed === '' ? NaN : Number(typed);
+                input.remove(); shown.textContent = this.#valueText(screen, node);
+                if (keep && Number.isFinite(n)) this.#handlers.input(screen, node, Math.min(d.max, Math.max(d.min, Number((Math.round(n / d.precise) * d.precise).toFixed(6)))));
+            };
+            input.addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== 'Escape') return; e.preventDefault(); e.stopPropagation(); end(e.key === 'Enter'); });
+            input.addEventListener('blur', () => end(true));
+        });
+    }
     /** Writes what changed since the last poll into each element of a screen. */
     /** Marks the root with the open screens (data-ui-open="pause pause.settings") and the top one, for CSS that spans screens. */
     syncRoot(names) { const open = names.join(' '), top = names.at(-1) ?? ''; if (this.root.dataset.uiOpen !== open) this.root.dataset.uiOpen = open; if (this.root.dataset.uiTop !== top) this.root.dataset.uiTop = top; }
@@ -284,8 +325,9 @@ export class uiView {
         this.#apply(el, style);
         if (focus && !before?.[5]) this.#reveal(screen, el);
         if (d.position) el.style.position = 'absolute';
-        if (d.type === 'toggle' || d.type === 'slider' || d.type === 'input') el.querySelector('.ui-label').textContent = node.text;
-        if (d.type === 'toggle' || d.type === 'slider') el.querySelector('.ui-value').textContent = value_text;
+        if (d.type === 'toggle' || d.type === 'slider' || d.type === 'input' || d.type === 'color') el.querySelector('.ui-label').textContent = node.text;
+        if ((d.type === 'toggle' || d.type === 'slider') && !node.typing) el.querySelector('.ui-value').textContent = value_text;
+        if (d.type === 'color') { const input = el.querySelector('input'); el.querySelector('.ui-value').textContent = String(node.value); el.querySelector('.ui-swatch').style.background = node.value; if (input.value !== node.value) input.value = node.value; input.setAttribute('aria-label', node.text); }
         if (d.type === 'toggle') el.setAttribute('aria-checked', String(!!node.value));
         else if (d.type === 'button' && d.active !== undefined) el.setAttribute('aria-pressed', String(on));
         if (d.type === 'slider' && !d.choices) el.querySelector('.ui-fill').style.width = `${Math.max(0, Math.min(1, ((node.value ?? d.min) - d.min) / ((d.max - d.min) || 1))) * 100}%`;

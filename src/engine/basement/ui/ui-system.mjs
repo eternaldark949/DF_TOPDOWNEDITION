@@ -30,6 +30,7 @@ export class uiSystem {
             press: (screen, node, on) => { node.pressed = on; },
             click: (screen, node) => { if (screen === this.#target() || !screen.record.modal) this.#activate(screen, node); },
             input: (screen, node, value) => this.#change(screen, node, value),
+            nudge: (screen, node, way) => this.#nudge(screen, node, way),
             wheel: () => {}
         });
     }
@@ -221,7 +222,7 @@ export class uiSystem {
             node.visible = shown_above && (d.visible === undefined ? true : !!this.#resolve(screen, node, d.visible));
             if (d.value !== undefined || node.value === undefined) {
                 const bound = typeof d.value === 'string' && WHOLE.test(d.value), v = this.#resolve(screen, node, d.value);
-                if (bound || first || node.value === undefined) node.value = v ?? (d.type === 'toggle' ? false : d.type === 'slider' ? (d.choices ? this.#choice(d.choices[0]) : d.min) : d.type === 'input' ? '' : d.type === 'pad' ? [0, 0] : v);
+                if (bound || first || node.value === undefined) node.value = v ?? (d.type === 'toggle' ? false : d.type === 'slider' ? (d.choices ? this.#choice(d.choices[0]) : d.min) : d.type === 'input' ? '' : d.type === 'color' ? '#000000' : d.type === 'pad' ? [0, 0] : v);
             }
             node.text = d.text === undefined ? '' : shown(this.#resolve(screen, node, d.text));
             node.src = d.src === undefined ? undefined : shown(this.#resolve(screen, node, d.src));   // (an image's picture may be a live value: a car drawn as it is picked)
@@ -277,10 +278,14 @@ export class uiSystem {
         if (node?.def.type === 'slider') return this.#change(screen, node, this.#stepped(node, step));
         this.#move(screen, step, step > 0 ? 'right' : 'left');
     }
+    /** One step of a slider up or down (its − and + buttons, the keys). */
+    #nudge(screen, node, way) { this.#change(screen, node, this.#stepped(node, way)); }
     #stepped(node, step) {
         const d = node.def;
         if (d.choices) { const values = d.choices.map(c => this.#choice(c)), i = Math.max(0, values.indexOf(node.value)); return values[(i + step + values.length) % values.length]; }
-        const s = d.step ?? (d.max - d.min) / 10; return Math.min(d.max, Math.max(d.min, Math.round(((node.value ?? d.min) + step * s) / s) * s));
+        const s = d.step ?? (d.max - d.min) / 10;
+        if (d.precise) return Math.min(d.max, Math.max(d.min, Number(((node.value ?? d.min) + step * s).toFixed(6))));   // (a typed 12.4 steps to 13.4)
+        return Math.min(d.max, Math.max(d.min, Math.round(((node.value ?? d.min) + step * s) / s) * s));
     }
     /** A new value for a toggle, slider or input: written where it is bound ("{options.music}"), then its on_change runs. */
     #change(screen, node, value) {
@@ -298,7 +303,7 @@ export class uiSystem {
         this.#view?.play(node, 'click');
         if (node.def.type === 'toggle') this.#change(screen, node, !node.value);
         else if (node.def.type === 'slider' && node.def.choices) this.#change(screen, node, this.#stepped(node, 1));
-        else if (node.def.type === 'input') this.#view?.edit(node);
+        else if (node.def.type === 'input' || node.def.type === 'color') this.#view?.edit(node);
         this.#emit('click', { screen: screen.name, item: node.id });
         this.#runEvent(screen, node, 'on_click');
         this.#sync(); return true;

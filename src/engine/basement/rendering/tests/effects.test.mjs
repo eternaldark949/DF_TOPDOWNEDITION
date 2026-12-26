@@ -114,3 +114,9 @@ test('a look with a halo is drawn again after the looks on a layer pass the halo
  render.beginFrame();assert.equal(render.drawHalos(),0,'a frame without drawLooks has no halos to draw');render.endFrame();
  disc(10,{halo:'bright'});render.beginFrame();assert.throws(()=>render.drawLooks(1),/halo is true or/);render.abortFrame();render.dispose();
 });
+
+test('a roll-off comes in by degrees, and its settings are checked',()=>{
+ const read=effectStack([{type:'rolloff',lift:.6,core:.4}]),half=effectsAt(read,.5)[0];
+ assert.equal(half.lift,.3);assert.equal(half.core,.2);assert.equal(half.color,read[0].color);
+ assert.throws(()=>effectStack([{type:'rolloff',lift:1.2}]),/at most 1/);assert.throws(()=>effectStack([{type:'bloom',soft:1}]),/true or false/);
+});

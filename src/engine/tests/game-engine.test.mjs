@@ -368,6 +368,23 @@ test('the loop steps the world clock with the game, and a map with the day_night
     assert.throws(() => new gameEngine({ asset_library: createEngineRegistry({ libraries: [] }), schedule_frame: null, time: { sped: 2 } }), /unknown field sped/);
 });
 
+test('a map\'s day effects are laid as strongly as its night is not, and leave with it', async () => {
+    const { mapLevel } = await import('../lobby/runtime/map-level.mjs');
+    const phases = [{ name: 'day', from: '07:00', dark: 0 }, { name: 'evening', from: '19:00', dark: 0.5 }, { name: 'night', from: '21:00', dark: 1 }, { name: 'dawn', from: '05:00', dark: 1 }];
+    const day = { effects: [{ type: 'grade', exposure: 1 }] }, maps = { city: { map_id: 'city', size: [256, 256], day, night: {}, switches: { day_night: true } }, yard: { map_id: 'yard', size: [256, 256], day }, plain: { map_id: 'plain', size: [256, 256] } };
+    class Place extends mapLevel { mapDefinition() { return { definition: maps[this.level_id] }; } }
+    const e = new gameEngine({ asset_library: createEngineRegistry({ libraries: [] }), schedule_frame: null, render: { create_surface: () => ({}) }, time: { start: { time: '10:00' }, speed: 0, phases } });
+    for (const id of Object.keys(maps)) e.registerLevel(id, Place); const render = e.basement.render, exposure = () => render.getEffects().frame[0]?.exposure;
+    await e.loadLevel('city'); e.start(); e.time.setTime({ time: '07:00' }); e.updateState(); assert.equal(exposure(), 1, 'whole by day');
+    e.time.setTime({ time: '20:00' }); e.updateState(); assert.ok(Math.abs(exposure() - (1 - e.time.darkness)) < 0.02, 'going out as the night comes in');
+    e.time.setTime({ time: '23:00' }); e.updateState(); assert.deepEqual(render.getEffects().frame, [], 'gone at night, at no cost');
+    const level = e.active_level, tint = level.night.tint; level.setLook({ basement: e.basement, lobby: e.lobby }, { day: { effects: [{ type: 'grade', exposure: 0.5 }] }, night: { tint: 'rgba(9,9,9,0.5)' }, dark: 0 });
+    assert.equal(exposure(), 0.5, 'a tuned day, shown as at noon whatever the clock says'); assert.equal(level.night_on, false); assert.equal(level.night.tint, 'rgba(9,9,9,0.5)');
+    e.updateState(); assert.equal(level.night_on, false, 'and it holds'); level.setLook({ basement: e.basement, lobby: e.lobby }); assert.equal(level.night_on, true, 'its own look by the clock again'); assert.equal(level.night.tint, tint); assert.deepEqual(render.getEffects().frame, []);
+    await e.loadLevel('yard'); assert.equal(exposure(), 1, 'a map with no clock switch keeps its day whole');
+    await e.loadLevel('plain'); assert.deepEqual(render.getEffects().frame, [], 'leaving clears it'); e.dispose();
+});
+
 test('a room\'s walls take their sky colours from the clock: the day\'s, the night\'s, and mixed between', async () => {
     const { mapLevel } = await import('../lobby/runtime/map-level.mjs');
     const phases = [{ name: 'day', from: '07:00', dark: 0 }, { name: 'dusk', from: '17:00', dark: 0 }, { name: 'evening', from: '19:00', dark: 0.5 }, { name: 'night', from: '21:00', dark: 1 }, { name: 'dawn', from: '05:00', dark: 1 }];
