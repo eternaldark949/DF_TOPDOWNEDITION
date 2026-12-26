@@ -1,7 +1,7 @@
 // ===== LV0 BASEMENT =====
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {renderFrame,cameraSystem,artScene,circle,polyline,polygon,rect,roundRect,capsule,smoothShape,glow,groundShadow,hexToRgb,rgbToHex,rgba,mix,shade,seededRandom,hash2} from '../index.mjs';
+import {renderFrame,cameraSystem,artScene,circle,polyline,polygon,rect,roundRect,capsule,smoothShape,glow,groundShadow,hexToRgb,rgbToHex,rgba,mix,shade,seededRandom,hash2,burnColor,burnCast,readColor,drawingEmitters} from '../index.mjs';
 
 const view=()=>new cameraSystem({position:[50,50],viewport:{width:100,height:100}}).getView();
 /** Every packet the toolkit makes must pass the frame's own validation. */
@@ -129,4 +129,18 @@ test('a shoulder draws the foot, the world-lit shade and the inset top, the ligh
 test('a scene told the light in its own frame shades a shoulder from it (a picture drawn for one heading)', () => {
     const s=new artScene();s.light=[1,0];s.draw([{shape:'rectangle',x:-10,y:-5,width:20,height:10,fill:'#222',shoulder:{inset:2}}]);
     const {from,to}=accepted(s.finish())[1].material.fill;assert.ok(to[0]>from[0]&&Math.abs(to[1]-from[1])<1e-9,'lit from -x, shaded toward +x');
+});
+
+test('a surface burns from its colour through vivid and pale to white, and casts more light as it does', () => {
+    const c='#7a3cff',at=burn=>readColor(burnColor(c,burn)),low=burn=>Math.min(...at(burn).slice(0,3));
+    assert.equal(burnColor(c,1),c,'1 is as painted');assert.ok(at(.25).slice(0,3).every((v,i)=>v<readColor(c)[i]),'under 1 it dims');
+    let last=low(1);for(const burn of [2,4,8,16,32,64]){assert.ok(low(burn)>last,`paler at ${burn}`);last=low(burn);}assert.ok(last>.9,'white in the end');
+    assert.ok(readColor(burnColor('rgba(200,20,40,0.5)',4))[3]===.5,'its opacity kept');
+    assert.equal(burnCast(1),1);assert.equal(burnCast(.5),.5);assert.equal(burnCast(8),4);
+    const lamp={shape:'circle',radius:5,fill:c};assert.equal(drawingEmitters([{...lamp,emits:{strength:.2,burn:4}}])[0].strength,.2*3);assert.equal(drawingEmitters([{...lamp,emits:{burn:4}}])[0].color,c,'in its own colour');
+    const plain=accepted(new artScene().draw([lamp]).finish()),same=accepted(new artScene().draw([{...lamp,emits:{burn:1}}]).finish());assert.deepEqual(same,plain,'nothing changes at 1');
+    const [hot]=accepted(new artScene().draw([{...lamp,emits:{burn:8}}]).finish());assert.equal(hot.material.fill,burnColor(c,8));assert.ok(hot.material.shadow.blur>4,'with a halo');
+    const tube=accepted(new artScene().draw([{shape:'line',points:[[0,0],[20,0]],stroke:c,line_width:4,emits:{burn:'$heat'}}],{values:{heat:8}}).finish());
+    assert.equal(tube.length,2,'a line is a rim and a heart');assert.equal(tube[1].material.stroke_width,2);assert.equal(tube[1].material.stroke,burnColor(c,8));
+    assert.throws(()=>new artScene().draw([{...lamp,emits:{burn:65}}]),/0 to 64/);
 });

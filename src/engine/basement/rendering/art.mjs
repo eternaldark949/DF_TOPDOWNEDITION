@@ -5,6 +5,7 @@
 // result is plain data that any backend can draw.
 import {transform,inverse} from './values.mjs';
 import {shownStages} from './covers.mjs';
+import {readColor} from './colors.mjs';
 
 const identity=()=>[1,0,0,1,0,0];
 const multiply=(a,b)=>[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];
@@ -159,25 +160,25 @@ export class artScene{
         if(reflect!==undefined)readReflect(reflect);
         if(mesh!==undefined)readMesh(mesh);
         // with `mark_shines` on, what a glowing step paints is marked `shine` (it shows through the night: renderSystem.nightOver)
-        const n=this.packets.length,own=material===undefined?fields:{...materialPaint(material,materials),...fields};
+        const recordOf=()=>material===undefined?null:typeof materials==='function'?materials(material):materials?.[material];
+        const n=this.packets.length,emission=emits!==undefined?readEmits(emits):material!==undefined&&recordOf()?.emits!==undefined?readEmits(recordOf().emits):null;
+        const {paint:own,heart}=burning(material===undefined?fields:{...materialPaint(material,materials),...fields},COVERLESS.has(shape)&&shape!=='line'&&shape!=='text'?1:emission?.burn??1);
         // the weather's covers on its material (snow on a lawn, puddles on a road), each stage over the same shape; a
         // whole stage fully shown (deep snow) hides the shape and the stages before it, so they are not drawn
         let laid=null;
         if(this.weather&&material!==undefined&&!COVERLESS.has(shape)){
-            const record=typeof materials==='function'?materials(material):materials?.[material];
+            const record=recordOf();
             if(record?.covers)for(const id of record.covers){
                 const cover=this.weather.cover(id),amount=cover?this.weather.amounts[cover.state]??0:0;if(!(amount>0))continue;
                 const shown=shownStages(cover.stages,amount);if(shown.hides)laid=[];(laid??=[]).push(...shown.stages.map(([stage,k])=>({stage,k,hides:false})));
                 if(shown.hides)laid.hidden=true;
             }
         }
-        const out=laid?.hidden?this:shoulder!==undefined?this.#shoulder(shape,own,readShoulder(shoulder)):this[call](own),m=this.packets.length;
+        const out=laid?.hidden?this:shoulder!==undefined?this.#shoulder(shape,own,readShoulder(shoulder)):this[call](own);if(heart&&!laid?.hidden)this[call](heart);const m=this.packets.length;
         if(laid)for(const {stage,k} of laid)this[call]({...shapeOnly(shape,own),...stage.paint,alpha:(stage.paint.alpha??1)*k});
         if(this.mark_shines&&m>n){
-            const record=material===undefined?null:typeof materials==='function'?materials(material):materials?.[material];
-            const glow=emits!==undefined?readEmits(emits):record?.emits!==undefined?readEmits(record.emits):null;
             // (only the step's own paint: the weather laid over it is drawn in the scene and shows through the cut)
-            if(glow&&glow.strength>0)for(let i=n;i<m;i++)this.packets[i].shine=true;
+            if(emission&&(emission.strength>0||emission.burn>1))for(let i=n;i<m;i++)this.packets[i].shine=true;
         }
         return out;
     }
@@ -271,7 +272,7 @@ const COVERLESS=new Set(['line','text','glow','ground_shadow']);
  *  reach     how far it reaches, world units (default 96)
  *  color     the light's colour, '#rrggbb' or '#rgb' (default the step's own fill, else its stroke, else white)
  *  height    how high above the ground it glows, world units (default 0): a high light reaches farther and softer
- * Drawing ignores it: an emitting step draws as it would without.
+ *  burn      how hot the surface itself burns, as times its own light (default 1: drawn as painted, 0 to 64): see burning()
  */
 /**
  * The fields of `reflect`, on a material or a floor step: the surface shines and shows what stands over it
@@ -304,7 +305,39 @@ export function readReflect(reflect,where='reflect'){
     for(const key of ['wet','plane'])if(typeof out[key]!=='boolean')throw new TypeError(`${where}.${key} is true or false`);
     return out;
 }
-export const EMITS=Object.freeze({strength:1,reach:96,color:null,height:0});
+export const EMITS=Object.freeze({strength:1,reach:96,color:null,height:0,burn:1});
+const linearOf=v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4,shownOf=v=>v<=.0031308?v*12.92:1.055*v**(1/2.4)-.055;
+const BURNT=new Map();
+/**
+ * A colour given `burn` times its own light, as film shows it: under 1 it dims; over 1 it brightens to its most vivid
+ * (its strongest channel full), then, with nowhere brighter to go, pales by stops until it burns white (about 64).
+ * Brightened in linear light, as an emission strength is. Colours in, 'rgba(...)' out, its opacity kept.
+ */
+export function burnColor(value,burn){
+    if(burn===1)return value;const key=`${value}|${burn}`,kept=BURNT.get(key);if(kept)return kept;
+    const [r,g,b,a]=readColor(value),lit=[r,g,b].map(v=>linearOf(v)*burn),top=Math.max(...lit),pale=top>1?1-Math.exp(-((Math.log2(top)/3.4)**1.7)):0;
+    const shown=`rgba(${lit.map(v=>{const c=shownOf(top>1?v/top:v);return Math.round((c+(1-c)*pale)*255);}).join(',')},${a})`;if(BURNT.size>4096)BURNT.clear();BURNT.set(key,shown);return shown;
+}
+// A colour at its most vivid: its strongest channel full, none of it paled.
+function vividOf(value){const [r,g,b]=readColor(value),top=Math.max(r,g,b);return top>0?burnColor(value,1/linearOf(top)):value;}
+/** How much more light a burning surface casts than its `strength` says: as much less under 1, one more for each doubling over it. */
+export const burnCast=burn=>burn<1?burn:1+Math.log2(burn);
+/** A fill or stroke burnt: a colour, or a gradient's stops (a pattern keeps its own colours). */
+export const burnPaint=(paint,burn)=>burn===1||paint==null?paint:typeof paint==='string'?burnColor(paint,burn):Array.isArray(paint?.stops)?{...paint,stops:paint.stops.map(([at,c])=>[at,burnColor(c,burn)])}:paint;
+/**
+ * A step's paint as its surface burns (`emits.burn`): its fill and stroke burnt, and over 1 a halo of its own vivid colour
+ * round it, wider with each doubling (a shadow, unless it has one or is blurred). A stroke is laid as a rim
+ * that stays coloured, with `heart` the hot line inside it, as a neon tube looks. Returns {paint, heart}.
+ */
+export function burning(paint,burn){
+    if(burn===1)return {paint,heart:null};
+    const out={...paint},stops=Math.log2(Math.max(1,burn)),line=paint.stroke??null,colour=typeof line==='string'?line:typeof paint.fill==='string'?paint.fill:null;
+    if(paint.fill!=null)out.fill=burnPaint(paint.fill,burn);
+    if(burn<1||line===null){if(line!==null)out.stroke=burnPaint(line,burn);}
+    else out.stroke=burnPaint(line,2**(stops*.3));
+    if(burn>1&&colour&&!paint.shadow&&!paint.blur){const [r,g,b,a]=readColor(vividOf(colour));out.shadow={color:`rgba(${Math.round(r*255)},${Math.round(g*255)},${Math.round(b*255)},${+(a*Math.min(1,.6+stops*.15)).toFixed(3)})`,blur:4+4*stops};}
+    return {paint:out,heart:burn>1&&line!==null?{...paint,fill:null,stroke:burnPaint(line,burn),line_width:(paint.line_width??1)*.5}:null};
+}
 /** `emits` in its one form, {strength, reach, color, height}, or null when it is off. Unknown fields are refused. */
 export function readEmits(emits,where='emits'){
     if(emits===false||emits===null)return null;
@@ -314,6 +347,7 @@ export function readEmits(emits,where='emits'){
     const out={...EMITS,...emits};
     if(!(Number.isFinite(out.strength)&&out.strength>=0))throw new TypeError(`${where}.strength is a number of 0 or more`);
     if(!(Number.isFinite(out.reach)&&out.reach>0))throw new TypeError(`${where}.reach is a positive number of world units`);
+    if(!(Number.isFinite(out.burn)&&out.burn>=0&&out.burn<=64))throw new TypeError(`${where}.burn is a number from 0 to 64`);
     if(!(Number.isFinite(out.height)&&out.height>=0))throw new TypeError(`${where}.height is a number of 0 or more`);
     if(out.color!==null&&!(typeof out.color==='string'&&/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(out.color)))throw new TypeError(`${where}.color is '#rrggbb' or '#rgb'`);
     return out;

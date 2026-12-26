@@ -1221,9 +1221,11 @@ test('in night vision the hostiles burn white-hot: a hooded hunter reads dark by
             }, { shot, at });
         };
         await page.waitForTimeout(6500);   // (the rain fades out over the weather's 6 s)
-        const off = await read();
+        // (the street is live: a car passing over him hides him for a picture, and its lamps light him, so a reading is taken again until one shows him)
+        const clear = async good => { let v; for (let tries = 0; tries < 5; tries++) { v = await read(); if (good(v)) break; } return v; };
+        const off = await clear(v => v < 140);
         await page.evaluate(() => previewSights.nv.toggle(true));
-        const on = await read();
+        const on = await clear(v => v > 200 && v > off + 60);
         const look = await page.evaluate(() => ({ level: previewHeat.level, heat: previewEnemies.forces.list().find(e => e.id === 'enemies:hunter').entity.get('look').heat }));
         assert.equal(look.level, 1, JSON.stringify(look));
         assert.equal(look.heat?.amount, .9, `drawn white-hot (${JSON.stringify(look)})`);
