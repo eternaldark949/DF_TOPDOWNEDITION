@@ -1540,7 +1540,7 @@ test('in the city, Day and Night tune its own two looks to a tenth, kept for it 
         await page.waitForFunction(() => !preview.active_level.night_on);
         await page.evaluate(() => { preview.ui.open('pause'); preview.ui.open('colour_grade'); });
         const item = id => page.locator('.cg [data-ui-item="' + id + '"]'), grade = id => page.evaluate(id => preview.ui.getValue('grade')[id], id);
-        const night = () => page.evaluate(() => { const l = preview.active_level; return { on: l.night_on, tint: l.night.tint, contrast: l.night.effects.find(e => e.type === 'grade').contrast }; });
+        const night = () => page.evaluate(() => { const l = preview.active_level; return { on: l.night_on, tint: l.night.tint, contrast: l.night.effects.find(e => e.type === 'grade').contrast ?? 1 }; });
         const shipped = await night(); assert.equal(shipped.on, false, 'noon');
         await item('night').click(); assert.deepEqual(await night(), { ...shipped, on: true }, 'the night, shown at noon, as its data has it');
         assert.equal(await item('dark_color').isVisible(), false); await item('advanced').click(); await item('dark_color').waitFor();

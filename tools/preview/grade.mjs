@@ -10,13 +10,14 @@ const hundredth = v => Math.round(v * 1000) / 10;
 const hex = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const blend = (a, b, k) => typeof a === 'string' ? hex(rgb(a).map((v, i) => v + (rgb(b)[i] - v) * k)) : a + (b - a) * k;
-const OWN = ['grade', 'bloom', 'vignette'];
+const OWN = ['grade', 'rolloff', 'bloom', 'vignette'];
 /** What a grade's values do to the picture, as effects. */
 export function effectsOf(g) {
     const out = [];
     if (g.exposure || g.brightness !== 100 || g.contrast !== 100 || g.saturate !== 100 || g.curve || g.wash || g.filter) out.push({ type: 'grade', exposure: Math.log2((1 + g.exposure / 200) * g.brightness / 100),
         contrast: g.contrast / 100, saturation: g.saturate / 100, curve: g.curve / 100, hue: g.wash_color, hue_amount: g.wash / 100, tint: g.filter_color, tint_amount: g.filter / 100 });
-    if (g.bloom) out.push({ type: 'bloom', strength: g.bloom / 100, threshold: g.bloom_from / 100, radius: g.bloom_size, color: g.bloom_color });
+    if (g.lift || g.core) out.push({ type: 'rolloff', lift: g.lift / 100, core: g.core / 100, color: g.core_color });
+    if (g.bloom) out.push({ type: 'bloom', soft: true, strength: g.bloom / 100, threshold: g.bloom_from / 100, radius: g.bloom_size, color: g.bloom_color });
     if (g.vignette) out.push({ type: 'vignette', strength: g.vignette / 100, radius: g.vignette_size / 100, softness: g.vignette_soft / 100, color: g.vignette_color });
     return out;
 }
@@ -24,8 +25,9 @@ export function effectsOf(g) {
 export function valuesOf(record, defaults) {
     const out = { ...defaults }, of = type => (Array.isArray(record.effects) ? record.effects : []).find(e => e.type === type);
     const put = (fields, from) => { for (const [id, v] of Object.entries(fields)) if (v !== undefined) out[id] = v; return from; };
-    const pc = v => v === undefined ? undefined : hundredth(v), g = of('grade'), b = of('bloom'), v = of('vignette');
+    const pc = v => v === undefined ? undefined : hundredth(v), g = of('grade'), b = of('bloom'), v = of('vignette'), l = of('rolloff');
     if (g) put({ exposure: g.exposure === undefined ? undefined : Math.round((2 ** g.exposure - 1) * 2000) / 10, contrast: pc(g.contrast), saturate: pc(g.saturation), curve: pc(g.curve), wash: pc(g.hue_amount), wash_color: g.hue, filter: pc(g.tint_amount), filter_color: g.tint });
+    if (l) put({ lift: pc(l.lift), core: pc(l.core), core_color: l.color });
     if (b) put({ bloom: pc(b.strength), bloom_from: pc(b.threshold), bloom_size: b.radius, bloom_color: b.color });
     if (v) put({ vignette: pc(v.strength), vignette_size: pc(v.radius), vignette_soft: pc(v.softness), vignette_color: v.color });
     if (record.tint) out.dark_color = hex(record.tint.match(/[\d.]+/g).slice(0, 3).map(Number));

@@ -712,7 +712,10 @@
       "dark_wash": 0,
       "dark_wash_color": "#b41e68",
       "dark_filter": 0,
-      "dark_filter_color": "#ffbcd0"
+      "dark_filter_color": "#ffbcd0",
+      "lift": 0,
+      "core": 0,
+      "core_color": "#fff0dc"
      }
     },
     {
@@ -1201,6 +1204,38 @@
            "id": "filter_color",
            "text": "Filter color",
            "value": "{grade.filter_color}"
+          },
+          {
+           "id": "h_light",
+           "type": "label",
+           "class": "cg-group",
+           "text": "Highlights"
+          },
+          {
+           "type": "slider",
+           "id": "lift",
+           "text": "Lift",
+           "min": 0,
+           "max": 100,
+           "step": 1,
+           "precise": 0.1,
+           "value": "{grade.lift}"
+          },
+          {
+           "type": "slider",
+           "id": "core",
+           "text": "Hot core",
+           "min": 0,
+           "max": 100,
+           "step": 1,
+           "precise": 0.1,
+           "value": "{grade.core}"
+          },
+          {
+           "type": "color",
+           "id": "core_color",
+           "text": "Core color",
+           "value": "{grade.core_color}"
           },
           {
            "id": "h_bloom",
