@@ -60,6 +60,17 @@ test('at night its lamps light this map as big as the view makes them, and its w
     assert.equal(view.nightArea('rgba(0,0,0,0.5)', 1), null, 'never lighter than its own night');
 });
 
+test('where this map\'s floor stands over the window, no lamp from below shows and the night is this map\'s', () => {
+    const over = new mapView({ view: { ...record, covered: [[350, -150, 100, 50]] }, definition: street }); built(over);
+    assert.equal(over.lights([400, 0]).length, 0, 'the lamp under the floor');
+    const beside = new mapView({ view: { ...record, covered: [[100, -50, 100, 50]] }, definition: street }); built(beside);
+    assert.equal(beside.lights([400, 0]).length, 1);
+    assert.deepEqual(beside.nightArea('rgba(0,0,0,0.95)', 0).rects, [{ x: 100, y: -150, w: 600, h: 100 }, { x: 200, y: -50, w: 500, h: 50 }]);
+    assert.deepEqual(beside.open, [[100, -150, 600, 100], [200, -50, 500, 50]]);
+    assert.deepEqual(beside.picture([400, 0], { window: beside.open[1] }).clips[0], { geometry: { type: 'rect', size: [500, 50] }, transform: [1, 0, 0, 1, 450, -25] });
+    assert.throws(() => readMapView({ ...record, covered: [1, 2] }), /covered/);
+});
+
 test('a view let go before it is drawn leaves nothing behind', () => {
     const view = new mapView({ view: record, definition: street }).prepare();
     view.dispose();

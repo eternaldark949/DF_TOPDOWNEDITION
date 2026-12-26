@@ -11,6 +11,7 @@ A map can look out onto another map: the street below an apartment's veranda is 
 | `scale` | This map's units for one of the other map's: a street seen from high up is small. |
 | `turn` | Degrees the stretch is turned by (default 0): 180 lays what ran down the other map up this one. |
 | `window` | `[x, y, w, h]`: where in this map it shows. It is cut to this, and at night this map's dark is thinned over it to the other map's own night, with the sky. |
+| `covered` | `[[x, y, w, h], ...]` (default none): parts of the window this map's own floor stands over, such as a bay built out into it. Nothing lit below shows there, and its night stays this map's; `mapView.open` gives the boxes left. |
 | `parallax` | 0 to 1 (default 0): how far it follows the camera's way from `at`. 0.35 slides it a third as fast as the floor, so it reads as far below. It never slides past its own edges: a stretch wider than the window stops while it still covers it, a narrower one while it stays inside it. |
 | `layer` | The look layer it is drawn at (default -100, under this map's floors). |
 | `max_density` | The most pixels a unit of the other map it is painted at (default 0.75: a stretch is big). |

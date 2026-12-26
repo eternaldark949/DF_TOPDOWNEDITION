@@ -47,6 +47,11 @@ export function readColor(text) {
     if (!rgba) { if (typeof text !== 'string') throw new TypeError('A colour string is required'); rgba = Object.freeze(read(text)); if (parsed.size > 4096) parsed.clear(); parsed.set(text, rgba); }
     return rgba;
 }
+/** The colour `amount` (0 to 1) of the way from one to another, as text: a sky between its day and its night. */
+export function mixColors(from, to, amount) {
+    const a = readColor(from), b = readColor(to), k = Math.min(1, Math.max(0, amount)), at = i => a[i] + (b[i] - a[i]) * k;
+    return `rgba(${Math.round(at(0) * 255)},${Math.round(at(1) * 255)},${Math.round(at(2) * 255)},${Math.round(at(3) * 1000) / 1000})`;
+}
 /** The same colour premultiplied by its alpha and by `opacity`, into `out` ([r, g, b, a]). */
 export function premultiplied(text, opacity = 1, out = [0, 0, 0, 0]) {
     const [r, g, b, a] = readColor(text), k = a * opacity;
