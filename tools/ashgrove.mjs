@@ -1,22 +1,18 @@
 // THE ASHGROVE: writes src/game/data/libraries/ashgrove.json, the mansion block on Foundry Rd, after classic's
 // reference/classic/buildings/ashgrove.js, at real size against people (50 units a metre, a storey 3 m). Its carving
-// (the lion, rosettes, scrolls and acanthus) is classic's Ornament kit, drawn as steps. Run: node tools/ashgrove.mjs
+// (the lion, rosettes, scrolls and acanthus) is classic's Ornament kit, in tools/carving.mjs. Its lobby is written too, from tools/ashgrove-lobby.mjs. Run: node tools/ashgrove.mjs
 //
 // Classic's note counts 14 and 8 floors but its art draws 7 and 4 under an attic: those are the floors here, so the
 // carved crown stays on a phone's screen from the pavement.
 import { writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { arc, circle, leaf, line, lion, oval, poly, random, rect, rosette, scroll } from './carving.mjs';
+import { hall, writeLobby } from './ashgrove-lobby.mjs';
 
 const FILE = join(dirname(fileURLToPath(import.meta.url)), '..', 'src/game/data/libraries/ashgrove.json');
 const round = v => Math.round(v * 10) / 10;
 const tidy = (v, k) => typeof v === 'number' ? (['strength', 'intensity', 'glow', 'lit', 'alpha', 'rotation', 'zoom', 'lean'].includes(k) ? Math.round(v * 1000) / 1000 : round(v)) : Array.isArray(v) ? v.map(x => tidy(x)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, tidy(x, k)])) : v;
-const rect = (x, y, width, height, fill, more = {}) => ({ shape: 'rectangle', x, y, width, height, fill, ...more });
-const poly = (points, fill, more = {}) => ({ shape: 'polygon', points, fill, ...more });
-const line = (points, stroke, line_width, more = {}) => ({ shape: 'line', points, stroke, line_width, ...more });
-const circle = (x, y, radius, fill, more = {}) => ({ shape: 'circle', x, y, radius, fill, ...more });
-function random(seed) { let s = seed >>> 0; return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-
 // ----- The plan, in world units: the origin is the middle of the plot, its front to the south (+y) -----
 const F = 150, LIME = 300, TOWER_Z = 1050, WING_Z = 600, GROUND_Z = 150;
 const TOWER = [-425, -537, 425, 462], WINGS = [[-1025, -587, -425, 462], [425, -587, 1025, 462]], FRONT = 462;
@@ -27,46 +23,6 @@ const VALUES = { brick: '#b3a78f', brick_lo: '#a3977f', course: 'rgba(70,58,40,0
 // The parts several walls share, each kept once
 const PARTS = {};
 const part = (id, record, over = {}) => { PARTS[id] = { kind: 'part', ...record }; return { use: id, ...over }; };
-
-// ----- Classic's ornament, as steps -----
-const arc = (cx, cy, rx, ry, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]; });
-function oval(x, y, rx, ry, rot = 0, n = 10) { const c = Math.cos(rot), s = Math.sin(rot); return arc(0, 0, rx, ry, 0, Math.PI * 2, n).slice(0, -1).map(([u, v]) => [x + u * c - v * s, y + u * s + v * c]); }
-const quad = (a, b, c, n = 3) => Array.from({ length: n }, (_, i) => { const t = (i + 1) / n, u = 1 - t; return [u * u * a[0] + 2 * u * t * b[0] + t * t * c[0], u * u * a[1] + 2 * u * t * b[1] + t * t * c[1]]; });
-// Relief: a cast shadow down-right, the face, and a lit rim along its upper-left edges
-function carve(points, fill = '$teal', o = 1.8, hi = '$teal_hi', lo = '$teal_dk') {
-    const n = points.length; let area = 0; for (let i = 0; i < n; i++) { const a = points[i], b = points[(i + 1) % n]; area += a[0] * b[1] - b[0] * a[1]; }
-    const lit = i => { const a = points[i % n], b = points[(i + 1) % n], s = area > 0 ? 1 : -1; return s * (b[1] - a[1]) * -1 + s * (b[0] - a[0]) * 1.1 > 0; };   // (an edge whose outward side looks up and left)
-    const rims = []; let start = 0; while (start < n && lit(start)) start++;
-    for (let k = 0, run = null; k <= n; k++) { const i = start + k; if (k < n && lit(i)) (run ??= [points[i % n]]).push(points[(i + 1) % n]); else if (run) { rims.push(run); run = null; } }
-    return [poly(points.map(([x, y]) => [x + o * .8, y + o]), lo), poly(points, fill), ...rims.map(r => line(r, hi, Math.max(.8, o * .7)))];
-}
-function leaf(x, y, len, ang, w = .32, curl = 1) {
-    const c = Math.cos(ang), s = Math.sin(ang), pt = (t, k) => [x + c * len * t - s * len * w * k, y + s * len * t + c * len * w * k], out = [[x, y]], to = (b, e) => out.push(...quad(out.at(-1), b, e));
-    for (let i = 0; i < 3; i++) { const t0 = i / 3, t1 = (i + 1) / 3; to(pt((t0 + t1) / 2, 1.5 * (1 - t0 * .45)), pt(t1, .35 * (1 - t1) + .12)); }
-    to(pt(1.18, .5 * curl), pt(1.02, .85 * curl)); to(pt(.98, .2 * curl), pt(.94, -.1));
-    for (let i = 2; i >= 0; i--) { const t0 = i / 3, t1 = (i + 1) / 3; to(pt((t0 + t1) / 2, -1.3 * (1 - t0 * .45)), pt(t0, i ? -.35 * (1 - t0) - .12 : 0)); }
-    return [...carve(out, '$teal', Math.min(2, len * .05)), line([[x, y], pt(.5, .1), pt(.92, .25 * curl)], '$teal_lo', Math.max(1, len * .03))];
-}
-function scroll(x, y, r, dir, ang) {
-    const pts = []; for (let t = 0; t <= 2.6 * Math.PI; t += .3) { const q = r * (1 - t / (3.1 * Math.PI)), a = ang + dir * t; pts.push([x + Math.cos(a) * q, y + Math.sin(a) * q]); }
-    const tube = (w, col, d = 0) => line(pts.map(([u, v]) => [u + d, v + d]), col, w), out = [tube(r * .3, '$teal_dk', 1.4), tube(r * .26, '$teal'), tube(r * .08, '$teal_hi', -1)];
-    for (let i = 0; i < 4; i++) { const t = .3 + i * .42, a = ang + dir * t, q = r * (1 - t / (3.1 * Math.PI)); out.push(...leaf(x + Math.cos(a) * q, y + Math.sin(a) * q, r * .55, a + dir * 1.1, .3)); }
-    return out;
-}
-const rosette = (x, y, r) => [...carve(oval(x, y, r, r, 0, 16), '$teal_mid'), ...carve(oval(x, y, r * .78, r * .78, 0, 16), '$teal_lo', 1.2, '$teal_lt'),
-    ...Array.from({ length: 8 }, (_, k) => { const a = k * Math.PI / 4; return carve(oval(x + Math.cos(a) * r * .45, y + Math.sin(a) * r * .45, r * .3, r * .17, a, 8), '$teal', 1); }).flat(), ...carve(oval(x, y, r * .22, r * .22, 0, 8), '$teal_lt', 1)];
-// The lion's mask: a flame-lobed mane, a furrowed brow, deep eyes, broad nose and muzzle, the mouth a shadow
-function lion(x, y, R) {
-    const P = list => list.map(([u, v]) => [x + u * R, y + v * R]), out = [poly(oval(x + R * .05, y + R * .07, R * 1.1, R * 1.04, 0, 20), 'rgba(6,16,14,0.6)')];
-    for (const [n, rr, sz, off] of [[18, .84, .3, 0], [14, .62, .24, .2]]) for (let k = 0; k < n; k++) { const a = -Math.PI / 2 + (k + off) * Math.PI * 2 / n; out.push(...carve(oval(x + Math.cos(a) * R * rr, y + Math.sin(a) * R * rr * .96, R * sz, R * sz * .5, a + Math.sin(k * 1.7) * .25, 8), k % 2 ? '$teal' : '$teal_mid', 1.4)); }
-    out.push(...carve(oval(x, y + R * .06, R * .52, R * .6, 0, 16), '$teal_mid', 1.6));
-    out.push(...carve(P([[-.52, -.1], [-.26, -.33], [0, -.2], [.26, -.33], [.52, -.1], [.46, -.01], [.24, -.16], [0, -.08], [-.24, -.16], [-.46, -.01]]), '$teal_lt', 1.4));
-    for (const s of [-1, 1]) out.push(poly(oval(x + s * R * .23, y - R * .01, R * .13, R * .065, s * .32, 8), '$teal_dk'), circle(x + s * R * .2, y - R * .02, R * .03, '#cfeedd'));
-    out.push(...carve(P([[-.08, -.16], [.08, -.16], [.2, .2], [0, .27], [-.2, .2]]), '$teal_lt', 1.2));
-    for (const s of [-1, 1]) out.push(poly(oval(x + s * R * .09, y + R * .2, R * .05, R * .03, 0, 6), '$teal_dk'), ...carve(oval(x + s * R * .15, y + R * .34, R * .19, R * .14, 0, 10), '$teal', 1.2));
-    out.push(poly(P([[-.2, .46], [.2, .46], [.12, .54], [-.12, .54]]), '$teal_dk'), ...carve(oval(x, y + R * .62, R * .14, R * .08, 0, 8), '$teal_mid', 1));
-    return out;
-}
 
 // ----- Windows: a frame of 2 lights under a transom, a room in silhouette; its drawing's y runs down from its top -----
 function room(w, h, side, fill) { const x = side * w * .27; return [rect(-w * .35, h * .7, w * .7, h * .3, fill), poly([[x - w * .1, h * .5], [x + w * .1, h * .5], [x + w * .06, h * .37], [x - w * .06, h * .37]], fill), rect(x - 1, h * .5, 2, h * .2, fill), rect(side > 0 ? -w * .4 : w * .08, h * .22, w * .32, 2.5, fill)]; }
@@ -249,7 +205,7 @@ function tower() {
 
 // ----- The door's canopy: green enamel edged in brass, reaching past the bay so the name reads from above -----
 function canopy() {
-    const half = 128, y0 = FRONT + 4, y1 = 696, r = [-half, y0, half, y1], name = [{ shape: 'text', text: 'The Ashgrove', x: 0, y: 659, size: 36, weight: 600, family: '"Playfair Display", Georgia, serif', align: 'center', baseline: 'middle', fill: '#e9cd8c', emits: { strength: .12, reach: 90, color: '#ffd592' } }];
+    const half = 128, y0 = FRONT + 4, y1 = 662, r = [-half, y0, half, y1], name = [{ shape: 'text', text: 'The Ashgrove', x: 0, y: 636, size: 31, weight: 600, family: '"Playfair Display", Georgia, serif', align: 'center', baseline: 'middle', fill: '#e9cd8c', emits: { strength: .12, reach: 90, color: '#ffd592' } }];
     const bulbs = [...along(-half + 6, half - 6, 20).map(x => [x, y1 - 6]), ...along(585, y1 - 12, 20).flatMap(y => [[-half + 6, y], [half - 6, y]])].map(([x, y]) => circle(x, y, 3, '#ffe3ac', { emits: { strength: .3, reach: 90, color: '#ffcf8a' } }));
     return [
         ...[-1, 1].map((s, i) => ({ name: `canopy_post_${i}`, at: [s * (half - 14), y1 - 14], layers: [{ layer: 0, height: 0, thickness: 150, cover: false, sides: '#8c6f38', steps: [circle(0, 0, 5, '$gold')] }] })),
@@ -293,8 +249,10 @@ const library = {
         building: { extends: 'engine:building', blocks_light: true, data: { label: 'The Ashgrove', map_mark: 'map_ui:mark_attractions', camera_out: { zoom: .6, reach: 1300, fade: 900 } },
             lights: [light(0, 720, 460, '#ffcf8a', 1, .4), light(-312, 540, 300, '#ffd9a0', .6), light(312, 540, 300, '#ffd9a0', .6), light(-725, 580, 330, '#ffd9a0', .55), light(725, 580, 330, '#ffd9a0', .55)],
             components: [...tower(), ...wing(-1), ...wing(1), ...bay(), ...canopy()], look: { layer: 1, lean: 2, values: VALUES } },
-        grounds: grounds()
+        grounds: grounds(), ...hall.templates
     }
 };
-writeFileSync(FILE, JSON.stringify(tidy(library)) + '\n');
+Object.assign(library.resources, hall.resources);
+writeFileSync(FILE, JSON.stringify(tidy(library)) + "\n");
+writeLobby();
 console.log(`ashgrove.json: ${Math.round(JSON.stringify(tidy(library)).length / 1024)} KB, ${library.templates.building.components.length} parts`);

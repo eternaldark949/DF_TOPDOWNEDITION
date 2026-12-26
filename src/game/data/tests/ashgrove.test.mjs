@@ -21,7 +21,7 @@ test('the Ashgrove stands in its block, clear of the houses behind it, and the p
     createObject(p.elements, 'ashgrove:building', [x, y]); createObject(p.elements, 'ashgrove:grounds', [x, y]);
     const hits = (px, py) => p.overlapShape({ collision_shape: { shape_type: 'circle', radius: 20 }, position: [px, py] }).length;
     for (let py = y + 490; py < y + 800; py += 10) assert.equal(hits(x, py), 0, `the way to its door is clear at ${py}`);
-    for (const px of [x - 90, x + 90]) assert.equal(hits(px, y + 660), 0, 'under the canopy, between its posts'); assert.ok(hits(x + 114, y + 682) > 0, 'its post stands');
+    for (const px of [x - 90, x + 90]) assert.equal(hits(px, y + 680), 0, 'under the canopy, between its posts'); assert.ok(hits(x + 114, y + 648) > 0, 'its post stands');
     for (const px of [x - 700, x + 700]) assert.ok(hits(px, y + 545) > 0, 'the hedges are hedges');
     assert.ok(hits(x, y + 440) > 0 && hits(x - 700, y) > 0 && hits(x + 700, y) > 0, 'its walls stop her');
 });

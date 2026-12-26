@@ -54,9 +54,12 @@ and grander toward the penthouse, and the penthouse landing. Room 905 opens on `
 
 `silver_queen_lobby` is ours too, 1000 by 900: the Silver Queen's lobby, in its front's Art Deco (`libraries/silver_queen.json` is what stands
 in it: the desk, planters, the lounge's table and rug). Anyone may walk in; two lifts of the hotel's kind go up to 949 for whoever has it.
+`ashgrove_lobby` is ours as well, 1240 by 880, written with its furnishings (`libraries/ashgrove.json`) by `tools/ashgrove-lobby.mjs` (run
+`tools/ashgrove.mjs`): oak chevrons and panels under brick, a hearth beneath the building's lion, the lion again in the floor, leather settees,
+the leasing desk (Rowan) with the plans of homes to let behind it, mailboxes and two lifts to `ashgrove_unit`, which is not built yet.
 A door may lead two ways: a transition's `data.also` is `{target, label, arrive?, unit?}`, offered beside its own (E and X, or two buttons),
 and `unit` on either names the home it is for (`home:residences`, mechanics/residences.mjs). So the street door offers the lobby to all and
-Home to her, and her own door the lobby or the street. Someone behind a counter has a cast `talk_reach` of their own.
+Home to her, and her own door the lobby or the street. A way marked for a unit she has not is told, and refused, even before that unit's map exists. Someone behind a counter has a cast `talk_reach` of their own.
 
 - Floor art done, as textures, materials, floor steps (grouped, so a room's inlays are one entity) and rug objects:
   `apt_949`, `hotel_suite`, `hotel_lobby`, `church_boss`, `medbay_sw`, `moon_city_nightclub`, `cozy_cafe_interior`,
@@ -158,7 +161,7 @@ Home to her, and her own door the lobby or the street. Someone behind a counter 
   note counts 14 and 8 but its art draws 7 and 4, and at 14 the crown would be off a phone's screen. Its look `lean` is 2, as
   classic leaned it harder than the street. Ours: the cupola set back so the bay shows, the lion laid large in the bay's roof
   (the carved one on its wall is a sliver from above), and the canopy with the name. Its `camera_out` is .6: at .5 the wider
-  view, not the building, cost a third more at night. No door yet: that comes with its lobby. A row of houses fills the block
+  view, not the building, cost a third more at night. A row of houses fills the block
   behind it on Ashgrove St, as classic's did.
 - `libraries/suburb.json`: the houses of Darklands' gated suburb, after classic's draft `SuburbHouse`, written by
   `tools/suburb-houses.mjs` (run it after a change there; never edit the file by hand) and waiting for their map. `house`

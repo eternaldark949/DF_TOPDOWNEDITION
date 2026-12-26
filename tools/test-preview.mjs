@@ -203,7 +203,7 @@ test('the preview boots, loads every map and travels between the apartment and t
             }
             return out;
         });
-        assert.equal(Object.keys(maps).length, 24); assert.deepEqual(Object.entries(maps).filter(([, ok]) => !ok), [], 'every map loads');
+        assert.equal(Object.keys(maps).length, 25); assert.deepEqual(Object.entries(maps).filter(([, ok]) => !ok), [], 'every map loads');
         // Into the apartment, onto its exit, and out to the city.
         const go = id => page.evaluate(async id => { const s = document.getElementById('maps'); s.value = id; s.dispatchEvent(new Event('change')); while (preview.active_level?.level_id !== id) await new Promise(r => setTimeout(r, 50)); }, id);
         const put = at => page.evaluate(at => { const e = preview.basement.elements.getEntities({ kind: 'character' })[0]; preview.basement.physics.updateBody(e, { position: at }); }, at);
@@ -1801,6 +1801,25 @@ test('by touch the Silver Queen is entered by its lobby or straight home, and th
         await stand(867.5, 2410); await use.filter({ hasText: 'the Silver Queen' }).waitFor(); await also.filter({ hasText: '949' }).tap(); await on('apt_949');
         await stand(700, 870); await use.filter({ hasText: 'to Lobby' }).tap(); await on('silver_queen_lobby');
         const [x, y] = await page.evaluate(() => previewPlayer.entity.position); assert.ok(y < 260 && x > 300 && x < 700, `she comes down by the lifts (${x}, ${y})`);
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
+
+test('by touch the Ashgrove opens to anyone: its agent talks across the desk, and its lift is for residents though no home is built', { skip: !chromium, timeout: 150000 }, async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true }), errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        const on = id => page.waitForFunction(id => globalThis.preview?.running && preview.active_level?.level_id === id && !preview.active_level.loading, id, { timeout: 60000 });
+        const stand = (x, y) => page.evaluate(([x, y]) => preview.basement.physics.updateBody(previewPlayer.entity, { position: [x, y] }), [x, y]);
+        const use = page.locator('[data-ui-item="touch_use"]');
+        await page.goto(pathToFileURL(join(root, 'DFAB Preview.html')).href + '?nomenu#sdc'); await on('sdc');
+        await stand(21700, 24415); await use.filter({ hasText: 'the Ashgrove' }).tap(); await on('ashgrove_lobby');
+        await stand(995, 560); await use.filter({ hasText: 'Rowan' }).waitFor();
+        await stand(300, 140); await use.filter({ hasText: 'Residents only' }).tap(); await page.waitForTimeout(600);
+        assert.equal(await page.evaluate(() => preview.active_level.level_id), 'ashgrove_lobby');
+        await stand(720, 845); await use.filter({ hasText: 'to City' }).tap(); await on('sdc');
+        const [x, y] = await page.evaluate(() => previewPlayer.entity.position); assert.ok(Math.hypot(x - 21700, y - 24448) < 60, `out by its own door (${x}, ${y})`);
         assert.deepEqual(errors, []);
     } finally { await browser.close(); }
 });
