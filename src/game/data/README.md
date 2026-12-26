@@ -60,7 +60,8 @@ the leasing desk (Rowan) with the plans of homes to let behind it, mailboxes and
 
 `ashgrove_unit` is the flat up there, 1360 by 980, by `tools/ashgrove-unit.mjs` (the same run): a home like 949 (`home`), turned about as it is, its
 carved bay at the top over the city's own Foundry Rd (a view, `covered` where the bay's floor stands over it). Built in: window seats, hearth,
-bookcases, radiators, wardrobe, a green kitchen of 949's fittings, bath. The rest is bare floor for what she brings. Not hers at the start.
+bookcases, radiators, wardrobe, a green kitchen of 949's fittings, bath. The sky in its windows, the lobby's and 949's follows the clock
+(`wall_look.values` and `night_values`). The rest is bare floor for what she brings. Not hers at the start.
 A door may lead two ways: a transition's `data.also` is `{target, label, arrive?, unit?}`, offered beside its own (E and X, or two buttons),
 and `unit` on either names the home it is for (`home:residences`, mechanics/residences.mjs). So the street door offers the lobby to all and
 Home to her, and her own door the lobby or the street. A way marked for a unit she has not is told, and refused, even before that unit's map exists. Someone behind a counter has a cast `talk_reach` of their own.

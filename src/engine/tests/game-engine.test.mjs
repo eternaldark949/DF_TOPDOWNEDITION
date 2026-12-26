@@ -368,6 +368,20 @@ test('the loop steps the world clock with the game, and a map with the day_night
     assert.throws(() => new gameEngine({ asset_library: createEngineRegistry({ libraries: [] }), schedule_frame: null, time: { sped: 2 } }), /unknown field sped/);
 });
 
+test('a room\'s walls take their sky colours from the clock: the day\'s, the night\'s, and mixed between', async () => {
+    const { mapLevel } = await import('../lobby/runtime/map-level.mjs');
+    const phases = [{ name: 'day', from: '07:00', dark: 0 }, { name: 'evening', from: '19:00', dark: 0.5 }, { name: 'night', from: '21:00', dark: 1 }];
+    const room = { map_id: 'room', size: [256, 256], walls: [{ x: 0, y: 0, w: 256, h: 8 }], wall_look: { material: 'x:plaster', height: 100, values: { sky: '#ffffff', frame: '#102030' }, night_values: { sky: '#000000' } } };
+    class Place extends mapLevel { mapDefinition() { return { definition: room }; } }
+    const e = new gameEngine({ asset_library: createEngineRegistry({ libraries: [] }), schedule_frame: null, time: { start: { time: '12:00' }, phases } });
+    e.registerLevel('room', Place); const level = await e.loadLevel('room'); e.start();
+    const values = time => { e.time.setTime({ time }); e.updateState(); return level.map.entities('wall')[0].get('look').values; };
+    assert.deepEqual(values('12:00'), { sky: 'rgba(255,255,255,1)', frame: '#102030' }, 'the day\'s, the rest as it is');
+    assert.equal(values('23:00').sky, 'rgba(0,0,0,1)'); assert.match(values('19:00').sky, /^rgba\((1[0-9]{2}|[1-9][0-9]),/, 'between them at dusk');
+    const kept = values('23:00'); e.updateState(); assert.equal(level.map.entities('wall')[0].get('look').values, kept, 'set again only as the sky moves');
+    e.dispose();
+});
+
 test('the loop steps the world weather, and a map with the weather switch takes its particle systems, fading as it changes', async () => {
     const { mapLevel } = await import('../lobby/runtime/map-level.mjs');
     const rain = { density: 20, height: [30, 30], velocity: [[0, 0], [0, 0], [-60, -60]], look: { shape: 'streak' } }, snow = { rate: 50, height: [30, 30], velocity: [[0, 0], [0, 0], [-10, -10]], look: { shape: 'dot' } };
