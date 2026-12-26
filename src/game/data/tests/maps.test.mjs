@@ -19,7 +19,7 @@ const world = () => { const p = new physicsSystem({ asset_library: createEngineR
 const build = (p, id) => new mapInstance(p, mapDefinition(p.elements.asset_library, id), { door_kinds: doorKindsOf(p.elements.asset_library), make_object: (record, at, overrides) => objectPacket(p.elements.asset_library, record, at, overrides) });
 
 // Maps of our own, that classic never had: they have no classic size, walls or rooms to be held to.
-const OURS = ['hotel_hallway', 'hotel_room', 'silver_queen_lobby', 'ashgrove_lobby'];
+const OURS = ['hotel_hallway', 'hotel_room', 'silver_queen_lobby', 'ashgrove_lobby', 'ashgrove_unit'];
 
 test('one file per map: every classic map is here, its library named for it, and every file validates', () => {
     assert.deepEqual(maps.map(m => m.library_id).sort(), [...Object.keys(classic.maps), ...OURS].sort());
@@ -207,7 +207,7 @@ test('every door shows: each hinged or sliding door has the classic\'s colour, a
         assert.notEqual(map.door_look, false, `${m.library_id} draws its doors`);
         if (doors.length) assert.ok(map.door_look?.height > 0 && map.door_look.layer === map.wall_look.layer, `${m.library_id}'s doors stand up with its walls, sorted with them`);
         for (const d of doors) {
-            if (d.type === 'arch') continue;
+            if (d.type === 'arch' || OURS.includes(m.library_id)) continue;   // (a map of ours has its own doors)
             const source = theirs.find(c => c.x === d.x && c.y === d.y && c.w === d.w && c.h === d.h);
             assert.equal(d.color, source?.color, `${m.library_id}'s door at ${d.x}, ${d.y} is the classic's colour`);
         }
@@ -254,7 +254,7 @@ test('every map\'s entrance pads fade alike, indoors and out: the times are the 
         }
         map.destroy();
     }
-    assert.equal(pads, 27, 'the city\'s eight and the nineteen of the other maps');
+    assert.equal(pads, 28, 'the city\'s eight and the twenty of the other maps');
 });
 
 test('station cabinets have clear footprints and leave the street clear', () => {

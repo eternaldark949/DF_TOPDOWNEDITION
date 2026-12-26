@@ -412,7 +412,7 @@ export async function bootPreview({ libraries, hud }) {
     globalThis.previewStore = store({ engine, wallet: player, notify: words => loot.notify(words), picture: objectPicture(registry) });
     // Her furniture (furnishing.mjs): records in the inventory, and moved about her home by hand.
     const offered = new Map(registry.getResource('shops:enni_cole').departments.flatMap(d => d.offers ?? []).map(o => [o.object, o.name]));
-    home = globalThis.previewHome = furnishing({ engine, entity: person.entity, notify: words => loot.notify(words), bought: () => previewStore.owned(), named: object => offered.get(object),
+    home = globalThis.previewHome = furnishing({ engine, entity: person.entity, owns: unit => globalThis.previewUnits?.has(unit) ?? true, notify: words => loot.notify(words), bought: () => previewStore.owned(), named: object => offered.get(object),
         free: () => !busy && !story.holdsControls && !drive.driving && !drive.approaching && !fallen.active && !engine.paused && !amber.job });
     ui.provide('home_furniture', () => home.records());
     ui.provide('garage_vehicles', () => previewCarMe.records());

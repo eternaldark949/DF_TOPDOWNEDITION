@@ -203,7 +203,7 @@ test('the preview boots, loads every map and travels between the apartment and t
             }
             return out;
         });
-        assert.equal(Object.keys(maps).length, 25); assert.deepEqual(Object.entries(maps).filter(([, ok]) => !ok), [], 'every map loads');
+        assert.equal(Object.keys(maps).length, 26); assert.deepEqual(Object.entries(maps).filter(([, ok]) => !ok), [], 'every map loads');
         // Into the apartment, onto its exit, and out to the city.
         const go = id => page.evaluate(async id => { const s = document.getElementById('maps'); s.value = id; s.dispatchEvent(new Event('change')); while (preview.active_level?.level_id !== id) await new Promise(r => setTimeout(r, 50)); }, id);
         const put = at => page.evaluate(at => { const e = preview.basement.elements.getEntities({ kind: 'character' })[0]; preview.basement.physics.updateBody(e, { position: at }); }, at);
@@ -1832,7 +1832,7 @@ test('by touch the Silver Queen is entered by its lobby or straight home, and th
     } finally { await browser.close(); }
 });
 
-test('by touch the Ashgrove opens to anyone: its agent talks across the desk, and its lift is for residents though no home is built', { skip: !chromium, timeout: 150000 }, async () => {
+test('by touch the Ashgrove opens to anyone: its agent talks across the desk, and its lift is for residents, up to the flat behind the bay', { skip: !chromium, timeout: 150000 }, async () => {
     const browser = await chromium.launch();
     try {
         const page = await browser.newPage({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true }), errors = [];
@@ -1845,6 +1845,11 @@ test('by touch the Ashgrove opens to anyone: its agent talks across the desk, an
         await stand(995, 560); await use.filter({ hasText: 'Rowan' }).waitFor();
         await stand(300, 140); await use.filter({ hasText: 'Residents only' }).tap(); await page.waitForTimeout(600);
         assert.equal(await page.evaluate(() => preview.active_level.level_id), 'ashgrove_lobby');
+        // hers: up by the lift, its kitchen hers to list, and home straight from the street
+        const kitchens = () => page.evaluate(() => previewHome.records().filter(r => r.name === 'Gas Range').length), before = await kitchens();
+        await page.evaluate(() => previewUnits.grant('ashgrove_unit')); assert.equal(await kitchens(), before + 1, 'another\'s kitchen is not in her inventory until the home is hers');
+        await stand(300, 400); await use.waitFor({ state: 'hidden' }); await stand(300, 140); await use.filter({ hasText: 'Home' }).tap(); await on('ashgrove_unit');
+        await stand(690, 960); await use.filter({ hasText: 'to Lobby' }).tap(); await on('ashgrove_lobby');
         await stand(720, 845); await use.filter({ hasText: 'to City' }).tap(); await on('sdc');
         const [x, y] = await page.evaluate(() => previewPlayer.entity.position); assert.ok(Math.hypot(x - 21700, y - 24448) < 60, `out by its own door (${x}, ${y})`);
         assert.deepEqual(errors, []);

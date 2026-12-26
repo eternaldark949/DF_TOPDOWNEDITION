@@ -18,3 +18,4 @@ export {depthBatches,occlusionOrder,canHide,orderLooks} from './depth.mjs';
 export {BOUNDS,fitBounds,drawingReach,drawingOutline,drawingEmitters,facadeEmitters,drawLook,drawComponents,componentCovers,pulseAt,shownNow,leaningView,componentSteps,foreshorten,qualifyResource,FLOOR_TILE,FLOOR_DENSITY} from './looks.mjs';
 export {lightGridSystem,entityEmitters,entityBlockers} from './light-grid.mjs';
 export {reflectionPass,REFLECTION_QUALITY,createReflectionMask,createReflectionProbes,maskSteps,heightPackets,drawLightReflection,drawEmitterReflection,reflectionMatrix,wetStep} from './reflections.mjs';
+export {readColor,mixColors} from './colors.mjs';

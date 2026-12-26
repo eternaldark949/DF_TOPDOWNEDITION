@@ -60,10 +60,11 @@ export function drawnWay(angle, { pull, pull_diagonal }) {
 /**
  * Her furniture on `engine`. `entity` is her; `free()` whether her hands are free to grab or go on holding; `bought()`
  * what she has bought and not placed (`{object: count}`), `named(object)` its name. `notify(words)` says what happened.
+ * `owns(unit)` says whether a home is hers yet: another's furniture is not listed.
  * Registers the system `furnishing` and the save section `home.layout`. Returns
  * `{holding, entity, near, pace, step, facing, turning, press(), release(), walk(direction), turn(direction), turnBy(steps), store(), place(object), stored(), putBack(), putBackAll(), resetting(down, seconds), records(), on(event, fn)}`.
  */
-export function furnishing({ engine, entity, free = () => true, bought = () => ({}), named = () => null, notify = () => {}, kit = 'home:hands' }) {
+export function furnishing({ engine, entity, free = () => true, bought = () => ({}), named = () => null, notify = () => {}, owns = () => true, kit = 'home:hands' }) {
     const assets = engine.directory.assets, { physics } = engine.basement, K = readFurnishing(assets.getResource(kit), kit);
     const pieces = new Map(assets.listResources({ kind: 'furniture' }).flatMap(id => { const r = { ...readFurniture(assets.getResource(id), id), id }; return [r.object, ...(r.also ?? [])].map(object => [object, r]); }));
     // Her homes: the maps that say so (`home`: its name), each with the pieces its placements stand there.
@@ -450,7 +451,7 @@ export function furnishing({ engine, entity, free = () => true, bought = () => (
         /** Her furniture for the inventory: what stands in her homes, then what she bought and has not placed. */
         records() {
             const out = [], row = (id, piece, count, tag, more) => ({ id: `furniture:${id}`, icon: piece.icon, name: piece.name, category: 'furniture', description: piece.description, count, tag, count_text: '', note: '', equipped: false, usable: false, slot_item: false, action: '', ...more });
-            for (const h of homes) {
+            for (const h of homes.filter(h => owns(h.map.split(':')[0]) || h === home())) {
                 const counts = new Map(); for (const p of placedIn(h)) { const piece = pieces.get(p.object); counts.set(piece, (counts.get(piece) ?? 0) + 1); }
                 for (const piece of new Set(pieces.values())) if (counts.has(piece)) out.push(row(`${h.map}.${piece.id}`, piece, counts.get(piece), `${piece.fitted ? 'FITTED' : 'PLACED'} · ${h.name.toUpperCase()}`));
             }

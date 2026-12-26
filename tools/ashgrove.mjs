@@ -9,6 +9,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { arc, circle, leaf, line, lion, oval, poly, random, rect, rosette, scroll } from './carving.mjs';
 import { hall, writeLobby } from './ashgrove-lobby.mjs';
+import { flat, writeUnit } from './ashgrove-unit.mjs';
 
 const FILE = join(dirname(fileURLToPath(import.meta.url)), '..', 'src/game/data/libraries/ashgrove.json');
 const round = v => Math.round(v * 10) / 10;
@@ -249,10 +250,10 @@ const library = {
         building: { extends: 'engine:building', blocks_light: true, data: { label: 'The Ashgrove', map_mark: 'map_ui:mark_attractions', camera_out: { zoom: .6, reach: 1300, fade: 900 } },
             lights: [light(0, 720, 460, '#ffcf8a', 1, .4), light(-312, 540, 300, '#ffd9a0', .6), light(312, 540, 300, '#ffd9a0', .6), light(-725, 580, 330, '#ffd9a0', .55), light(725, 580, 330, '#ffd9a0', .55)],
             components: [...tower(), ...wing(-1), ...wing(1), ...bay(), ...canopy()], look: { layer: 1, lean: 2, values: VALUES } },
-        grounds: grounds(), ...hall.templates
+        grounds: grounds(), ...hall.templates, ...flat
     }
 };
 Object.assign(library.resources, hall.resources);
 writeFileSync(FILE, JSON.stringify(tidy(library)) + "\n");
-writeLobby();
+writeLobby(); writeUnit();
 console.log(`ashgrove.json: ${Math.round(JSON.stringify(tidy(library)).length / 1024)} KB, ${library.templates.building.components.length} parts`);
