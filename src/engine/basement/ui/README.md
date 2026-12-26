@@ -57,7 +57,7 @@ ui.setGrain(filmGrainOf(registry));   // the game's film grain, if its data has 
 
 | Field | What it does |
 | --- | --- |
-| `id`, `type` | `type` is `button`, `label`, `list`, `slider`, `toggle`, `image`, `bar`, `sparkline`, `bar_chart`, `panel`, `input` or `pad` |
+| `id`, `type` | `type` is `button`, `label`, `list`, `slider`, `toggle`, `image`, `bar`, `sparkline`, `bar_chart`, `panel`, `input`, `pad` or `color` (a swatch that opens the page's colour picker; its value is `#rrggbb`) |
 | `text` | What it says; `"{path}"` reads a value live: `"PP: {player.pp}"` |
 | `value` | A toggle's, slider's, bar's or input's value. A lone `"{options.volume}"` binds it both ways: changing the item writes the value |
 | `position` | `{ anchor: top_left \| top \| top_right \| left \| centre \| right \| bottom_left \| bottom \| bottom_right, offset: [x, y] }`, or leave it to the layout |
@@ -71,6 +71,7 @@ ui.setGrain(filmGrainOf(registry));   // the game's film grain, if its data has 
 | `items`, `layout` | A `panel` or `list` holds items and lays them out |
 | `from`, `template`, `empty` | A `list` filled from a list value: one `template` item per entry, which reads `{item.x}` and `{index}`; `empty` is shown when there is none. Entries are `<list id>.<index>`, and an item inside an entry `<list id>.<index>.<its id>`. A new list builds the entries again; an entry changed in place is only read again, so focus stays where it was |
 | `min`, `max`, `step` | A slider's range (a bar's too: `max` defaults to 1) |
+| `precise` | On a slider with `min` and `max`: the finest value it can be typed to (`0.1`). It gains a − and a + that move it one `step`, and a press on its value types one in place (Enter or leaving it keeps it, Escape does not) |
 | `choices` | A slider that steps through values: `[1, 2]` or `[{ value, text }]` |
 | `value_text`, `on_text`, `off_text` | How a slider shows its value (`"{value}%"`), and a toggle's words (ON and OFF) |
 | `reorder` | On a filled list: the id of an item inside its `template` that an entry is held by. Dragging that handle up or down moves the entry, the others sliding out of its way, and when it is let go somewhere new the list's `on_change` runs with `value` as the entries' ids in their new order (an entry without an `id` gives its index). The game keeps that order and sends the list back in it. A press that moves less than a few pixels stays a click |

@@ -378,6 +378,9 @@ test('a map\'s day effects are laid as strongly as its night is not, and leave w
     await e.loadLevel('city'); e.start(); e.time.setTime({ time: '07:00' }); e.updateState(); assert.equal(exposure(), 1, 'whole by day');
     e.time.setTime({ time: '20:00' }); e.updateState(); assert.ok(Math.abs(exposure() - (1 - e.time.darkness)) < 0.02, 'going out as the night comes in');
     e.time.setTime({ time: '23:00' }); e.updateState(); assert.deepEqual(render.getEffects().frame, [], 'gone at night, at no cost');
+    const level = e.active_level, tint = level.night.tint; level.setLook({ basement: e.basement, lobby: e.lobby }, { day: { effects: [{ type: 'grade', exposure: 0.5 }] }, night: { tint: 'rgba(9,9,9,0.5)' }, dark: 0 });
+    assert.equal(exposure(), 0.5, 'a tuned day, shown as at noon whatever the clock says'); assert.equal(level.night_on, false); assert.equal(level.night.tint, 'rgba(9,9,9,0.5)');
+    e.updateState(); assert.equal(level.night_on, false, 'and it holds'); level.setLook({ basement: e.basement, lobby: e.lobby }); assert.equal(level.night_on, true, 'its own look by the clock again'); assert.equal(level.night.tint, tint); assert.deepEqual(render.getEffects().frame, []);
     await e.loadLevel('yard'); assert.equal(exposure(), 1, 'a map with no clock switch keeps its day whole');
     await e.loadLevel('plain'); assert.deepEqual(render.getEffects().frame, [], 'leaving clears it'); e.dispose();
 });

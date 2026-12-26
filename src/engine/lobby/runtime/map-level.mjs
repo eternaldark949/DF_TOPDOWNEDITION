@@ -80,7 +80,7 @@ export class mapLevel extends gameLevel {
         this.night = prepared.definition.night ? readNight(prepared.definition.night) : this.lighting ? readNight({}) : null;
         this.night_on = false; this.night_amount = 1;
         // How it looks by day (its `day` record): its frame effects, laid as strongly as the night is not.
-        this.day = prepared.definition.day ? readDay(prepared.definition.day) : null; this.day_amount = null;
+        this.day = prepared.definition.day ? readDay(prepared.definition.day) : null; this.day_amount = null; this.look_dark = null;
         // A game's sight thins the dark it draws (0 none of it, 1 all): night vision lifts it; the frame effects stay.
         this.night_scale ??= 1;
         // With the map's `day_night` switch its night follows the world's clock: on while the clock's darkness is
@@ -204,10 +204,23 @@ export class mapLevel extends gameLevel {
         if (!this.day?.effects || (this.day_amount !== null && amount !== 0 && amount !== 1 && Math.abs(amount - this.day_amount) <= .01) || amount === this.day_amount) return;
         context.basement.render?.setEffects(this.day.effects, { slot: 'day', keep_slot: true, amount }); this.day_amount = amount;
     }
+    /**
+     * Tunes how the map looks while it runs, over what its data says: `day` and `night` are fields laid over its own `day`
+     * and `night` records (null or left out: as its data has them), and `dark` (0 to 1) shows it as at that darkness whatever
+     * the clock says, lamps and all, to tune a night at noon (null: by the clock). setLook(context) puts its own look back.
+     */
+    setLook(context, { day = null, night = null, dark = null } = {}) {
+        const own = this.definition, render = context.basement.render;
+        const lit = night && this.night ? readNight({ ...own.night, ...night }) : own.night ? readNight(own.night) : this.night, sun = day ? readDay({ ...own.day, ...day }) : own.day ? readDay(own.day) : null;
+        if (this.night_on && this.night?.effects) render?.setEffects(null);
+        if (this.day && !sun) render?.setEffects(null, { slot: 'day', keep_slot: true });
+        const on = this.night_on; this.night = lit; this.day = sun; this.look_dark = dark; this.night_on = false; this.day_amount = null; this.effects_amount = null;
+        if (this.day_night) this.followClock(context); else { this.setDay(context, 1); this.setNight(context, on); }
+    }
     /** With the `day_night` switch, turns the night on and off and sets how much of it there is from the world's clock. */
     followClock(context) {
         if (!this.day_night) return; const time = context.lobby?.time; if (!time?.settings.phases.length) return;   // (a clock with no phases says nothing of the night)
-        const dark = time.darkness; this.night_amount = dark; this.setNight(context, dark > .001); this.setDay(context, 1 - dark);
+        const dark = this.look_dark ?? time.darkness; this.night_amount = dark; this.setNight(context, dark > .001); this.setDay(context, 1 - dark);
         this.followLightGroups(context);
     }
     /**
@@ -216,7 +229,7 @@ export class mapLevel extends gameLevel {
      */
     followLightGroups(context) {
         if (!this.day_night) return; const time = context.lobby?.time, render = context.basement.render; if (!time) return;
-        for (const name of Object.keys(time.settings.windows)) { const on = time.within(name); render?.setLightGroup(name, on); this.light_grid?.setLightGroup(name, on); (this.light_groups ??= new Set()).add(name); }
+        for (const name of Object.keys(time.settings.windows)) { const on = this.look_dark === null ? time.within(name) : this.look_dark >= .5; render?.setLightGroup(name, on); this.light_grid?.setLightGroup(name, on); (this.light_groups ??= new Set()).add(name); }
     }
     /** At night the looks keep what stands over the night's `covers` height (roofs keep the dark; lit windows shine). */
     /** What drawLooks is given: the night's covers while it shows, and on a map with the `weather` switch what the weather has left (snow, puddles). */

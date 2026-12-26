@@ -1530,6 +1530,33 @@ test('Auto grades follow the clock with separate Day, Night and legacy Manual va
     } finally { await browser.close(); }
 });
 
+test('in the city, Day and Night tune its own two looks to a tenth, kept for it alone', { skip: !chromium, timeout: 180000 }, async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
+        await page.route('http://localhost/city?nomenu', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.goto('http://localhost/city?nomenu#sdc'); await page.waitForFunction(() => window.preview?.running, null, { timeout: 90000 });
+        await page.evaluate(() => { preview.time.setSpeed(0); preview.time.setTime({ hour: 13, minute: 0 }); preview.ui.open('pause'); preview.ui.open('colour_grade'); });
+        const item = id => page.locator('.cg [data-ui-item="' + id + '"]'), grade = id => page.evaluate(id => preview.ui.getValue('grade')[id], id);
+        const night = () => page.evaluate(() => { const l = preview.active_level; return { on: l.night_on, tint: l.night.tint, contrast: l.night.effects.find(e => e.type === 'grade').contrast }; });
+        const shipped = await night(); assert.equal(shipped.on, false, 'noon');
+        await item('night').click(); assert.deepEqual(await night(), { ...shipped, on: true }, 'the night, shown at noon, as its data has it');
+        assert.equal(await item('dark_color').isVisible(), false); await item('advanced').click(); await item('dark_color').waitFor();
+        await item('contrast').locator('[data-nudge="1"]').click(); assert.equal(await grade('contrast'), 101);
+        await item('contrast').locator('.ui-value').click(); await page.keyboard.type('96.54'); await page.keyboard.press('Enter');
+        assert.equal(await grade('contrast'), 96.5); assert.equal((await night()).contrast, .965);
+        await item('dark_color').locator('input').evaluate(e => { e.value = '#003040'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+        assert.equal((await night()).tint, 'rgba(0,48,64,0.7)', 'its colour, not its depth');
+        await item('before').click(); assert.equal((await night()).tint, shipped.tint, 'Original is the city as it ships');
+        await page.evaluate(() => { preview.ui.close('colour_grade'); preview.ui.close('pause'); });
+        assert.equal((await night()).on, false, 'closing goes back to the clock'); assert.equal((await night()).contrast, .965, 'with what was tuned');
+        await page.reload(); await page.waitForFunction(() => window.preview?.running, null, { timeout: 90000 });
+        await page.waitForFunction(() => preview.active_level.night.tint === 'rgba(0,48,64,0.7)', null, { timeout: 20000 });
+        await page.evaluate(() => { preview.ui.open('pause'); preview.ui.open('colour_grade'); });
+        await item('night').click(); await item('place').click(); assert.equal((await night()).tint, shipped.tint, 'Built-in puts it back');
+    } finally { await browser.close(); }
+});
+
 test('touch HUD slides on visibility changes and glitches only the target on swaps', { skip: !chromium, timeout: 90000 }, async () => {
     const browser = await chromium.launch();
     try {
