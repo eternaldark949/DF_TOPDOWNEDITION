@@ -29,7 +29,7 @@ export function readStealth(record, where = 'stealth') {
 
 /**
  * Her visibility on `engine`, for `entity` (her), from the `stealth` record `record`. Registers the system `stealth`
- * and provides the UI value `stealth` ({hidden, hidden_share, label}: the HUD's HIDDEN (n%)). Returns:
+ * and provides the UI value `stealth` ({hidden, hidden_share, percent}: the HUD's HIDDEN meter, its bar and its number). Returns:
  *   visibility, hidden, dark   what was worked out last (her `visibility` and `hidden` properties too)
  *   sense(lights)              works it out now from these light records (the frame's; the system does this itself)
  *   refresh()                  works it out again on the next step (a flash near her)
@@ -38,7 +38,7 @@ export function readStealth(record, where = 'stealth') {
 export function stealth({ engine, entity, record = 'player:stealth' }) {
     const R = readStealth(engine.directory.assets.getResource(record), record), physics = engine.basement.physics;
     const weights = { point: R.lamp, beam: R.beam, area: R.area }, listeners = new Set();
-    let near = [], since = Infinity, visibility = 1, hidden = false, dark = 0, label = '';
+    let near = [], since = Infinity, visibility = 1, hidden = false, dark = 0, percent = '';
 
     // How dark the map is where she stands (0 by day or with no night).
     function darkness(at) {
@@ -67,7 +67,7 @@ export function stealth({ engine, entity, record = 'player:stealth' }) {
         hidden = shown < R.hidden_below;
         entity.set('visibility', +visibility.toFixed(3));
         entity.set('hidden', hidden);
-        label = hidden ? `HIDDEN (${Math.round((1 - shown) * 100)}%)` : '';
+        percent = hidden ? `${Math.round((1 - shown) * 100)}%` : '';
         if (hidden !== was) for (const fn of listeners) fn({ hidden });
         since = 0;
         return visibility;
@@ -90,7 +90,7 @@ export function stealth({ engine, entity, record = 'player:stealth' }) {
         },
         levelLeaving() { near = []; since = Infinity; }
     });
-    engine.ui?.provide?.('stealth', () => ({ hidden, hidden_share: hidden ? 1 - visibility * (entity.get('visibility_scale') ?? 1) : 0, label }));
+    engine.ui?.provide?.('stealth', () => ({ hidden, hidden_share: hidden ? 1 - visibility * (entity.get('visibility_scale') ?? 1) : 0, percent }));
 
     return {
         get visibility() { return visibility; }, get hidden() { return hidden; }, get dark() { return dark; },
