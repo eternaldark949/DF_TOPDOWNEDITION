@@ -376,3 +376,15 @@ test('a car out of the street\'s traffic comes running: no start-up', async () =
     assert.ok(!drive.holding);
     engine.dispose();
 });
+
+test('a parked car is held on its brakes: someone walking into it does not roll it away, and she still drives it off', async () => {
+    const { engine, her, car, drive, run } = await walkLot({ at: [-160, 0], parked: true, engines: true });
+    const physics = engine.basement.physics, at = [...car.position];
+    for (let i = 0; i < 300; i++) { physics.updateBody(her, { linear_velocity: [60, 0] }); engine.updateState(); }
+    assert.ok(Math.hypot(car.position[0] - at[0], car.position[1] - at[1]) < 15, `held (${car.position})`);
+    her.moveTo([0, -100]); run(.1);
+    const from = [...car.position]; assert.ok(drive.enter(car));
+    for (let i = 0; i < 360; i++) { drive.drive({ move: [0, -1] }); engine.updateState(); }
+    assert.ok(Math.hypot(car.position[0] - from[0], car.position[1] - from[1]) > 200, 'and off it goes');
+    engine.dispose();
+});

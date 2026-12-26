@@ -99,7 +99,7 @@ test('a seat: the guest walks up to it, sits on it, and stands back off it when 
 
 test('turning the setting down sends the extra guests home; leaving the map takes everyone', async () => {
     const { engine, folk, crowd, state, run } = await world({ setting: 'high' });
-    run(0.2); assert.equal(crowd.guests().length, 6);
+    run(0.2); assert.ok(crowd.guests().length >= 5, 'full, but for one who may have found every place taken and gone');
     state.setting = 'low'; run(30);
     assert.ok(crowd.guests().length <= 3, `down to about the low size (${crowd.guests().length})`);
     await engine.loadLevel('street'); run(0.1);
@@ -143,4 +143,43 @@ test('a crowd around a place is there only while the view is near it', async () 
     assert.ok(crowd.guests().every(a => a.entity.get('live_emission') === true), 'their glow is never baked into the street');
     view([900, 300]); run(1); assert.equal(crowd.staff().length, 1, 'between near and gone they stay');
     view([5000, 0]); run(1); assert.equal(folk.extras().length, 0, 'and off again');
+});
+
+test('a party comes together, stands round its place facing each other, and leaves together', async () => {
+    const PARTY = { ...ROOM, size: { low: 3, medium: 3, high: 3 }, prefill: 0, pools: { spot: [{ at: [300, 250] }, { at: [450, 250] }] },
+        acts: { talk: { pool: 'spot', wait: [4, 4], emote: ['laugh', 'nod'] } }, staff: [] };
+    const visit = (steps, party) => [{ share: 1, party, steps, to: [300, 60] }];
+    assert.throws(() => readCrowd({ ...PARTY, visits: visit(['talk'], [0, 2]) }), /party counts people/);
+    assert.throws(() => readCrowd({ ...PARTY, visits: visit(['talk'], [1.5, 2]) }), /party counts people/);
+    const { crowd, run } = await world({ crowd: { ...PARTY, visits: visit(['talk'], [3, 3]) } });
+    for (let i = 0; i < 40 && crowd.guests().length === 0; i++) run(.1);
+    const three = crowd.guests(); assert.equal(three.length, 3, 'all at once');
+    for (let i = 0; i < 200 && !crowd.members().every(m => m.phase === 'waiting'); i++) run(.1);
+    run(.6);   // (turned to it)
+    const mid = [0, 1].map(k => three.reduce((t, a) => t + a.position[k], 0) / 3), place = PARTY.pools.spot.find(p => Math.hypot(p.at[0] - mid[0], p.at[1] - mid[1]) < 12);
+    assert.ok(place, `round one place (${mid})`);
+    for (const a of three) { const [x, y] = a.position, d = Math.hypot(place.at[0] - x, place.at[1] - y); assert.ok(d > 10 && d < 34, `${d} from its middle`);
+        assert.ok(Math.cos(a.entity.rotation - Math.atan2(place.at[1] - y, place.at[0] - x)) > .8, 'facing it'); }
+    run(25); assert.ok(three.every(a => a.entity.destroyed), 'and gone');
+    // never more than are wanted, however big the party
+    const few = await world({ crowd: { ...PARTY, size: { low: 2, medium: 2, high: 2 }, visits: visit(['talk'], [3, 3]) } });
+    let most = 0; for (let i = 0; i < 100; i++) { few.run(.1); most = Math.max(most, few.crowd.members().filter(m => m.phase !== 'leaving').length); } assert.equal(most, 2);
+});
+
+test('Moon City dresses for the night, inside as in the line', () => {
+    const items = new Set(resolved('moon_city_nightclub').crowd.wardrobe.wardrobe[0]);
+    assert.deepEqual(items, new Set(resolved('sdc').crowd.wardrobe.wardrobe[0]));
+    for (const plain of ['outfit_casual', 'outfit_runner']) assert.ok(!items.has(plain), plain);
+});
+
+test('no walk outside Moon City crosses its two parked cars (people push what they walk into)', () => {
+    const C = readCrowd(resolved('sdc').crowd), cars = [[12977, 14541, 13238, 14641], [13637, 14541, 13898, 14641]], BODY = 10;
+    const places = s => { const a = C.acts[s]; return (a.pool ? C.pools[a.pool].map(p => p.at) : a.at); };
+    for (const v of C.visits) {
+        const legs = [v.from ? [v.from] : C.gates, ...v.steps.map(places), [v.to]], spread = v.party[1] > 1 ? 16 : 0;
+        for (let k = 1; k < legs.length; k++) for (const a of legs[k - 1]) for (const b of legs[k]) for (let s = 0; s <= 1; s += .01) {
+            const x = a[0] + (b[0] - a[0]) * s, y = a[1] + (b[1] - a[1]) * s;
+            for (const [l, t, r, m] of cars) assert.ok(x + BODY + spread < l || x - BODY - spread > r || y + BODY + spread < t || y - BODY - spread > m, `${v.steps[k - 1] ?? 'out'} from ${a} to ${b}`);
+        }
+    }
 });
