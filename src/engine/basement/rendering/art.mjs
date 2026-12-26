@@ -178,7 +178,7 @@ export class artScene{
         if(laid)for(const {stage,k} of laid)this[call]({...shapeOnly(shape,own),...stage.paint,alpha:(stage.paint.alpha??1)*k});
         if(this.mark_shines&&m>n){
             // (only the step's own paint: the weather laid over it is drawn in the scene and shows through the cut)
-            if(emission&&(emission.strength>0||emission.burn>1))for(let i=n;i<m;i++)this.packets[i].shine=true;
+            if(emission)for(let i=n;i<m;i++)this.packets[i].shine=true;   // (a strength of 0 too: it shines itself, and lights nothing round it)
         }
         return out;
     }

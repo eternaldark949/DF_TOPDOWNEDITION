@@ -3,7 +3,7 @@
 // it once fully shown, and a whole one hides the surface too; drawn over the materials that take the cover.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readWeatherCover,shownStages,coverAmounts,coverStep,COVER_STEPS,artScene} from '../index.mjs';
+import {readWeatherCover,shownStages,coverAmounts,coverStep,COVER_STEPS,artScene,drawingEmitters} from '../index.mjs';
 import {coverKey} from '../covers.mjs';
 
 const SNOW={state:'snow',stages:[{material:'dust',to:.4},{material:'drift',from:.2,to:.7,replaces:true},{material:'full',from:.6,to:1,whole:true}]};
@@ -49,4 +49,11 @@ test('on a glowing step only its own paint shines through the night: the snow la
     const scene=new artScene();scene.mark_shines=true;scene.weather={amounts:{snow:.45},cover:id=>id==='snow'?cover:null};
     const out=scene.draw([{shape:'circle',radius:10,material:'crown',emits:{strength:1,reach:40}}],{materials:{crown:{fill:'#fc2',covers:['snow']}}}).finish().filter(p=>p.type==='shape');
     assert.deepEqual(out.map(p=>[p.material.fill,!!p.shine]),[['#fc2',true],['#eee',false],['#ddd',false]]);
+});
+
+test('a step that glows with a strength of 0 shines through the night and lights nothing round it',()=>{
+    const steps=[{shape:'circle',radius:10,fill:'#fc2',emits:{strength:0,reach:1}},{shape:'circle',radius:5,fill:'#a33',emits:false}];
+    const scene=new artScene();scene.mark_shines=true;
+    assert.deepEqual(scene.draw(steps).finish().map(p=>!!p.shine),[true,false]);
+    assert.deepEqual(drawingEmitters(steps),[]);
 });
