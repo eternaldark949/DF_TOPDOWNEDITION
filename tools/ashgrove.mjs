@@ -113,11 +113,11 @@ function wing(side) {
     return [
         { name: `wing_${name}`, at: [0, 0], layers: [
             { layer: 0, height: 0, thickness: GROUND_Z, steps: [box(r, 0, '$lime')], sides: '$lime', facade: lime(r, GROUND_Z, [lit('ash_arch', 74, 104, 14, on => archWindow(74, 104, on), { spots: spots(r, 150, seen) }, { lit: .75 })]) },
-            { layer: 1, height: GROUND_Z, thickness: 12, steps: [box(r, 7)], sides: '$trim' },
+            { layer: 1, height: GROUND_Z, thickness: 12, solid: false, steps: [box(r, 7)], sides: '$trim' },
             { layer: 2, height: GROUND_Z + 12, thickness: WING_Z - GROUND_Z - 12, steps: [box(r, 0, '$brick')], sides: '$brick', facade: {
                 storeys: { from: -12, height: F, count: 3 }, bays: { width: 2000 }, piers: quoins(WING_Z - GROUND_Z - 12), bands: [...courses(WING_Z - GROUND_Z - 12), { from: F - 14, to: F - 5, fill: '$trim' }, { from: F - 16, to: F - 14, fill: 'rgba(50,42,28,0.35)' }, { from: WING_Z - GROUND_Z - 40, to: WING_Z - GROUND_Z - 12, fill: '$trim' }],
                 panels: [lit('ash_window', 62, 90, 30, on => sash(62, 90, on, 1), { spots: spots(r, 120, (x, y) => seen(x, y) || y === FRONT && Math.abs(x - cx) < 140) })] } },
-            { layer: 3, height: WING_Z, thickness: 24, steps: [box(r, 14), box(r, 4, '#6f6a5f'), ...top], sides: '$trim', facade: cornice(24) }
+            { layer: 3, height: WING_Z, thickness: 24, solid: false, steps: [box(r, 14), box(r, 4, '#6f6a5f'), ...top], sides: '$trim', facade: cornice(24) }
         ] },
         { name: `mansard_${name}`, at: [0, 0], layers: [
             { layer: 0, height: WING_Z + 24, thickness: 126, solid: false, steps: [box(M, 0, '$slate')], sides: '$slate_lo', facade: { bays: { width: 2000 }, storeys: { from: 0, height: 126, count: 1 }, bands: [...Array.from({ length: 9 }, (_, i) => ({ from: 8 + i * 13, to: 10 + i * 13, fill: 'rgba(130,148,166,0.22)' })), { from: 119, to: 126, fill: '$copper' }],
@@ -234,7 +234,7 @@ function tower() {
             ], [{ from: 240, to: 300, fill: '$trim' }, { from: 238, to: 241, fill: 'rgba(50,42,28,0.4)' }]) },
             { layer: 1, height: LIME, thickness: H2, steps: [box(r, 0, '$brick')], sides: '$brick', facade: brick(H2, 2, wallSpots.filter(([x, y]) => !beside(x, y)), 4) },
             { layer: 2, height: WING_Z, thickness: H3, steps: [box(r, 0, '$brick')], sides: '$brick', facade: { ...brick(H3, 3, wallSpots, 9), bands: [...courses(H3), { from: F - 8, to: F, fill: '$trim' }, { from: F - 10, to: F - 8, fill: 'rgba(50,42,28,0.35)' }, { from: H3 - 26, to: H3, fill: '$trim' }] } },
-            { layer: 3, height: TOWER_Z, thickness: 30, steps: [box(top, 18), box(top, 6, '#7b756a'), ...seams, rect(-200, -470, 520, 14, '#8f8570'), rect(-200, -470, 14, 760, '#8f8570'), rect(-186, -456, 5, 746, 'rgba(0,0,0,0.3)'), rect(-186, -456, 506, 5, 'rgba(0,0,0,0.3)')], sides: '$trim', facade: cornice(30) }
+            { layer: 3, height: TOWER_Z, thickness: 30, solid: false, steps: [box(top, 18), box(top, 6, '#7b756a'), ...seams, rect(-200, -470, 520, 14, '#8f8570'), rect(-200, -470, 14, 760, '#8f8570'), rect(-186, -456, 5, 746, 'rgba(0,0,0,0.3)'), rect(-186, -456, 506, 5, 'rgba(0,0,0,0.3)')], sides: '$trim', facade: cornice(30) }
         ] },
         { name: 'tower_parapet', at: [0, 0], layers: [{ layer: 0, height: TOWER_Z + 30, thickness: 26, solid: false, sides: '$trim', steps: [rect(-440, -552, 880, 18, '$trim'), rect(-440, 459, 880, 18, '$trim'), rect(-440, -552, 18, 1029, '$trim'), rect(422, -552, 18, 1029, '$trim')] }] },
         skylights('tower_lights', 90, 60, TOWER_Z + 30, 4, 84, 120),
