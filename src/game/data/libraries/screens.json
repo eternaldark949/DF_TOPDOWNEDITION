@@ -715,7 +715,35 @@
       "dark_filter_color": "#ffbcd0",
       "lift": 0,
       "core": 0,
-      "core_color": "#fff0dc"
+      "core_color": "#fff0dc",
+      "sh_lift": 0,
+      "sh_crush": 0,
+      "sh_tint": 0,
+      "sh_color": "#3a1466",
+      "fog": 0,
+      "fog_size": 40,
+      "star": 0,
+      "star_length": 60,
+      "star_rays": 4,
+      "blur": 0,
+      "blur_clear": 35,
+      "blur_soft": 60,
+      "blur_band": 1,
+      "motion": 0,
+      "motion_angle": 0,
+      "motion_clear": 0,
+      "motion_soft": 50,
+      "bokeh": 0,
+      "bokeh_from": 45,
+      "bokeh_light": 50,
+      "bokeh_rim": 100,
+      "bokeh_vary": 80,
+      "bokeh_sides": 6,
+      "bokeh_clear": 0,
+      "bokeh_soft": 30,
+      "aberration": 0,
+      "grain": 0,
+      "grain_size": 1
      }
     },
     {
@@ -1238,6 +1266,48 @@
            "value": "{grade.core_color}"
           },
           {
+           "id": "h_shadows",
+           "type": "label",
+           "class": "cg-group",
+           "text": "Shadows"
+          },
+          {
+           "type": "slider",
+           "id": "sh_lift",
+           "text": "Lift",
+           "min": 0,
+           "max": 100,
+           "step": 1,
+           "precise": 0.1,
+           "value": "{grade.sh_lift}"
+          },
+          {
+           "type": "slider",
+           "id": "sh_crush",
+           "text": "Crush",
+           "min": 0,
+           "max": 100,
+           "step": 1,
+           "precise": 0.1,
+           "value": "{grade.sh_crush}"
+          },
+          {
+           "type": "slider",
+           "id": "sh_tint",
+           "text": "Tint",
+           "min": 0,
+           "max": 100,
+           "step": 1,
+           "precise": 0.1,
+           "value": "{grade.sh_tint}"
+          },
+          {
+           "type": "color",
+           "id": "sh_color",
+           "text": "Tint color",
+           "value": "{grade.sh_color}"
+          },
+          {
            "id": "h_bloom",
            "type": "label",
            "class": "cg-group",
@@ -1366,6 +1436,319 @@
            "id": "dark_filter_color",
            "text": "Filter color",
            "value": "{grade.dark_filter_color}"
+          }
+         ]
+        },
+        {
+         "id": "lens",
+         "type": "button",
+         "text": "Lens and film",
+         "class": "cg-more",
+         "active": "{grading.lens}",
+         "on_click": {
+          "event": "grade_lens"
+         }
+        },
+        {
+         "id": "cg_lens",
+         "type": "panel",
+         "visible": "{grading.lens}",
+         "layout": {
+          "kind": "list",
+          "direction": "column",
+          "align": "stretch"
+         },
+         "items": [
+          {
+           "id": "h_bokeh",
+           "type": "label",
+           "class": "cg-group",
+           "text": "Bokeh"
+          },
+          {
+           "id": "jewels",
+           "type": "button",
+           "text": "Jeweled bokeh",
+           "class": "cg-more",
+           "on_click": {
+            "event": "grade_jewels"
+           }
+          },
+          {
+           "type": "slider",
+           "id": "bokeh",
+           "text": "Size",
+           "min": 0,
+           "max": 64,
+           "step": 1,
+           "precise": 0.1,
+           "value": "{grade.bokeh}"
+          },
+          {
+           "type": "slider",
+           "id": "bokeh_light",
+           "text": "Light",
+           "min": 0,
+           "max": 400,
+           "step": 1,
+           "precise": 0.1,
+           "value": "{grade.bokeh_light}"
+          },
+          {
+           "type": "slider",
+           "id": "bokeh_from",
+           "text": "Starts at",
+           "min": 0,
+           "max": 99,
+           "step": 1,
+           "precise": 0.1,
+           "value": "{grade.bokeh_from}"
+          },
+          {
+           "type": "slider",
+           "id": "bokeh_rim",
+           "text": "Rim",
+           "min": 0,
+           "max": 400,
+           "step": 1,
+           "precise": 0.1,
+           "value": "{grade.bokeh_rim}"
+          },
+          {
+           "type": "slider",
+           "id": "bokeh_vary",
+           "text": "Twinkle",
+           "min": 0,
+           "max": 100,
+           "step": 1,
+           "precise": 0.1,
+           "value": "{grade.bokeh_vary}"
+          },
+          {
+           "type": "slider",
+           "id": "bokeh_sides",
+           "text": "Sides",
+           "min": 4,
+           "max": 12,
+           "step": 2,
+           "precise": 2,
+           "value": "{grade.bokeh_sides}"
+          },
+          {
+           "type": "slider",
+           "id": "bokeh_clear",
+           "text": "Clear center",
+           "min": 0,
+           "max": 150,
+           "step": 1,
+           "precise": 0.1,
+           "value": "{grade.bokeh_clear}"
+          },
+          {
+           "type": "slider",
+           "id": "bokeh_soft",
+           "text": "Feather",
+           "min": 1,
+           "max": 150,
+           "step": 1,
+           "precise": 0.1,
+           "value": "{grade.bokeh_soft}"
+          },
+          {
+           "id": "h_blur",
+           "type": "label",
+           "class": "cg-group",
+           "text": "Edge blur"
+          },
+          {
+           "type": "slider",
+           "id": "blur",
+           "text": "Amount",
+           "min": 0,
+           "max": 64,
+           "step": 1,
+           "precise": 0.1,
+           "value": "{grade.blur}"
+          },
+          {
+           "type": "slider",
+           "id": "blur_clear",
+           "text": "Clear center",
+           "min": 0,
+           "max": 150,
+           "step": 1,
+           "precise": 0.1,
+           "value": "{grade.blur_clear}"
+          },
+          {
+           "type": "slider",
+           "id": "blur_soft",
+           "text": "Feather",
+           "min": 1,
+           "max": 150,
+           "step": 1,
+           "precise": 0.1,
+           "value": "{grade.blur_soft}"
+          },
+          {
+           "type": "slider",
+           "id": "blur_band",
+           "text": "Tilt-shift",
+           "min": 0,
+           "max": 1,
+           "step": 1,
+           "precise": 1,
+           "value": "{grade.blur_band}"
+          },
+          {
+           "id": "h_motion",
+           "type": "label",
+           "class": "cg-group",
+           "text": "Directional blur"
+          },
+          {
+           "type": "slider",
+           "id": "motion",
+           "text": "Length",
+           "min": 0,
+           "max": 200,
+           "step": 1,
+           "precise": 0.1,
+           "value": "{grade.motion}"
+          },
+          {
+           "type": "slider",
+           "id": "motion_angle",
+           "text": "Angle",
+           "min": -180,
+           "max": 180,
+           "step": 1,
+           "precise": 0.1,
+           "value": "{grade.motion_angle}"
+          },
+          {
+           "type": "slider",
+           "id": "motion_clear",
+           "text": "Clear center",
+           "min": 0,
+           "max": 150,
+           "step": 1,
+           "precise": 0.1,
+           "value": "{grade.motion_clear}"
+          },
+          {
+           "type": "slider",
+           "id": "motion_soft",
+           "text": "Feather",
+           "min": 1,
+           "max": 150,
+           "step": 1,
+           "precise": 0.1,
+           "value": "{grade.motion_soft}"
+          },
+          {
+           "id": "h_fringe",
+           "type": "label",
+           "class": "cg-group",
+           "text": "Chromatic aberration"
+          },
+          {
+           "type": "slider",
+           "id": "aberration",
+           "text": "Spread",
+           "min": 0,
+           "max": 16,
+           "step": 1,
+           "precise": 0.1,
+           "value": "{grade.aberration}"
+          },
+          {
+           "id": "h_star",
+           "type": "label",
+           "class": "cg-group",
+           "text": "Star glow"
+          },
+          {
+           "type": "slider",
+           "id": "star",
+           "text": "Strength",
+           "min": 0,
+           "max": 300,
+           "step": 1,
+           "precise": 0.1,
+           "value": "{grade.star}"
+          },
+          {
+           "type": "slider",
+           "id": "star_length",
+           "text": "Length",
+           "min": 4,
+           "max": 256,
+           "step": 1,
+           "precise": 0.1,
+           "value": "{grade.star_length}"
+          },
+          {
+           "type": "slider",
+           "id": "star_rays",
+           "text": "Rays",
+           "min": 2,
+           "max": 8,
+           "step": 2,
+           "precise": 2,
+           "value": "{grade.star_rays}"
+          },
+          {
+           "id": "h_fog",
+           "type": "label",
+           "class": "cg-group",
+           "text": "Fog glow"
+          },
+          {
+           "type": "slider",
+           "id": "fog",
+           "text": "Strength",
+           "min": 0,
+           "max": 300,
+           "step": 1,
+           "precise": 0.1,
+           "value": "{grade.fog}"
+          },
+          {
+           "type": "slider",
+           "id": "fog_size",
+           "text": "Size",
+           "min": 4,
+           "max": 128,
+           "step": 1,
+           "precise": 0.1,
+           "value": "{grade.fog_size}"
+          },
+          {
+           "id": "h_grain",
+           "type": "label",
+           "class": "cg-group",
+           "text": "Film grain"
+          },
+          {
+           "type": "slider",
+           "id": "grain",
+           "text": "Amount",
+           "min": 0,
+           "max": 100,
+           "step": 1,
+           "precise": 0.1,
+           "value": "{grade.grain}"
+          },
+          {
+           "type": "slider",
+           "id": "grain_size",
+           "text": "Size",
+           "min": 1,
+           "max": 16,
+           "step": 1,
+           "precise": 0.1,
+           "value": "{grade.grain_size}"
           }
          ]
         },

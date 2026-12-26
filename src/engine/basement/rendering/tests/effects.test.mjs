@@ -120,3 +120,13 @@ test('a roll-off comes in by degrees, and its settings are checked',()=>{
  assert.equal(half.lift,.3);assert.equal(half.core,.2);assert.equal(half.color,read[0].color);
  assert.throws(()=>effectStack([{type:'rolloff',lift:1.2}]),/at most 1/);assert.throws(()=>effectStack([{type:'bloom',soft:1}]),/true or false/);
 });
+
+test('the lens effects are checked, come in by degrees and are planned the same for both renderers',async()=>{
+ const {blurPlan,smearSteps,bokehPlan,GLOW_SIGMA}=await import('../effects.mjs');
+ const half=effectsAt(effectStack([{type:'blur',radius:8},{type:'motion_blur',length:21},{type:'aberration',amount:4},{type:'shadows',lift:.6,crush:.4,amount:.2}]),.5);
+ assert.equal(half[0].radius,4.25);assert.equal(half[1].length,11);assert.equal(half[2].amount,2);assert.deepEqual([half[3].lift,half[3].crush,half[3].amount],[.3,.2,.1]);
+ for(const bad of [{type:'blur',clear:3},{type:'blur',band:1},{type:'motion_blur',length:0},{type:'aberration',amount:40},{type:'shadows',lift:2},{type:'bokeh',vary:2}])assert.throws(()=>effectStack([bad]));
+ const plan=blurPlan(20);assert.ok(plan.sigma<=GLOW_SIGMA&&Math.abs(plan.sigma*2**plan.soft-20)<1e-9);
+ const steps=smearSteps(32,0);assert.deepEqual(steps[0],[16,0]);assert.ok(steps.every(([x],i)=>i===0||x===steps[i-1][0]/2),'each half the last');
+ assert.equal(bokehPlan(effectStack([{type:'bokeh'}])[0],1).inner,null,'no rim, no second disc');assert.ok(bokehPlan(effectStack([{type:'bokeh',rim:1}])[0],1).inner.steps.length);
+});

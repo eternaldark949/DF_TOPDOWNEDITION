@@ -7,7 +7,7 @@ import {BLENDS,CAPABILITIES} from './values.mjs';
 const COMPOSITE=Object.freeze({normal:'source-over',add:'lighter',multiply:'multiply',screen:'screen','source-in':'source-in','source-out':'source-out','destination-in':'destination-in','destination-out':'destination-out','source-atop':'source-atop','destination-over':'destination-over',overlay:'overlay','soft-light':'soft-light',lighten:'lighten',darken:'darken'});
 import {geometry,isRetainedPath} from './packets.mjs';
 import {flattenGeometry,pathBounds} from './paths.mjs';
-import {GRAIN_SIZE,grainPixels,grainOffset,GLOWS,glowPlan,glowSizes,thresholdFilter,bokehPlan} from './effects.mjs';
+import {GRAIN_SIZE,grainPixels,grainOffset,GLOWS,glowPlan,glowSizes,thresholdFilter,bokehPlan,blurPlan,smearSteps} from './effects.mjs';
 import {readColor} from './colors.mjs';
 
 function createSurface(width,height){
@@ -370,10 +370,59 @@ export class canvasRenderer {
             if(shape){out.globalAlpha=1;out.globalCompositeOperation='destination-in';out.drawImage(shape,0,0);}
         }finally{ctx.restore();out.restore();}
     }
+    #grainTile(){if(!this.#grain){const s=this.#createSurface(GRAIN_SIZE,GRAIN_SIZE),c=s.getContext('2d'),data=c.createImageData(GRAIN_SIZE,GRAIN_SIZE);data.data.set(grainPixels());c.putImageData(data,0,0);this.#grain=s;}return this.#grain;}
     #glowSurface(key,w,h){
         let s=this.#glows.get(key);if(!s){const surface=this.#createSurface(w,h);s={surface,context:surface.getContext('2d')};this.#glows.set(key,s);}
         if(s.surface.width!==w)s.surface.width=w;if(s.surface.height!==h)s.surface.height=h;
         const c=s.context;c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.globalCompositeOperation='source-over';c.filter='none';c.shadowColor='transparent';c.shadowBlur=0;c.imageSmoothingEnabled=true;c.clearRect(0,0,w,h);return s;
+    }
+    // A w by h picture halved `soft` times and blurred by `sigma` there, small. Its edge pixels are repeated outward before
+    // blurring, so it does not darken at its borders.
+    #softened(kept,w,h,soft,sigma){
+        const more=glowSizes(w,h,soft);for(let i=1;i<=soft;i++){const [lw,lh]=more[i],s=this.#glowSurface(`bokeh_rest${i}`,lw,lh);s.context.drawImage(kept,0,0,lw,lh);kept=s.surface;}
+        const [bw,bh]=more[soft],p=Math.ceil(sigma*3)+1,padded=this.#glowSurface('bokeh_pad',bw+2*p,bh+2*p),pc=padded.context;pc.imageSmoothingEnabled=false;pc.drawImage(kept,p,p);
+        for(const [sx0,sy0,sw,sh,dx,dy,dw,dh] of [[0,0,1,bh,0,p,p,bh],[bw-1,0,1,bh,bw+p,p,p,bh],[0,0,bw,1,p,0,bw,p],[0,bh-1,bw,1,p,bh+p,bw,p],[0,0,1,1,0,0,p,p],[bw-1,0,1,1,bw+p,0,p,p],[0,bh-1,1,1,0,bh+p,p,p],[bw-1,bh-1,1,1,bw+p,bh+p,p,p]])pc.drawImage(kept,sx0,sy0,sw,sh,dx,dy,dw,dh);
+        const blurred=this.#glowSurface('bokeh_soft',bw+2*p,bh+2*p);blurred.context.filter=`blur(${sigma}px)`;blurred.context.drawImage(padded.surface,0,0);blurred.context.filter='none';
+        const base=this.#glowSurface('bokeh_base',bw,bh);base.context.drawImage(blurred.surface,p,p,bw,bh,0,0,bw,bh);
+        return base;
+    }
+    // What a lens effect leaves sharp (`clear`, `feather`, `band`): the picture as it was, faded out to where the effect is whole.
+    #sharpMiddle(surface,e){
+        const W=surface.width,H=surface.height,k=this.#glowSurface('lens_kept',W,H),c=k.context;c.drawImage(surface,0,0);let ramp;
+        if(e.band){const left=d=>1-Math.min(1,Math.max(0,(d-e.clear)/e.feather)),end=Math.min(1,e.clear+e.feather),from=Math.min(1,e.clear);ramp=c.createLinearGradient(0,0,0,H);
+            for(const d of [1,end,from])ramp.addColorStop((1-d)/2,`rgba(0,0,0,${left(d)})`);for(const d of [from,end,1])ramp.addColorStop((1+d)/2,`rgba(0,0,0,${left(d)})`);}
+        else{const reach=Math.hypot(W,H)/2;ramp=c.createRadialGradient(W/2,H/2,e.clear*reach,W/2,H/2,(e.clear+e.feather)*reach);ramp.addColorStop(0,'#000');ramp.addColorStop(1,'rgba(0,0,0,0)');}
+        c.globalCompositeOperation='destination-in';c.fillStyle=ramp;c.fillRect(0,0,W,H);return k.surface;
+    }
+    #lens(surface,ctx,e,sx,opaque){
+        const W=surface.width,H=surface.height,kept=e.clear>0?this.#sharpMiddle(surface,e):null;
+        if(e.type==='bokeh')this.#bokeh(surface,ctx,e,sx);
+        else if(e.type==='blur'){const plan=blurPlan(e.radius*sx),soft=this.#softened(surface,W,H,plan.soft,plan.sigma);ctx.globalCompositeOperation='copy';ctx.drawImage(soft.surface,0,0,W,H);}
+        else for(const [x,y] of smearSteps(e.length*sx,e.angle)){   // each step the even mean of the picture moved half way each way
+            const own=this.#copyOf(surface);
+            if(opaque){ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;ctx.drawImage(own,x/2,y/2);ctx.globalAlpha=.5;ctx.drawImage(own,-x/2,-y/2);}
+            else{ctx.globalCompositeOperation='copy';ctx.globalAlpha=.5;ctx.drawImage(own,x/2,y/2);ctx.globalCompositeOperation='lighter';ctx.drawImage(own,-x/2,-y/2);}
+        }
+        if(kept){ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.drawImage(kept,0,0);}
+    }
+    // The colours of a lens spread: blue where it is, green and red each a little larger round the centre.
+    #aberration(surface,ctx,e,sx,opaque){
+        const W=surface.width,H=surface.height,own=this.#copyOf(surface),k=e.amount*sx/(Math.hypot(W,H)/2);
+        ctx.clearRect(0,0,W,H);ctx.globalCompositeOperation='lighter';
+        for(const [colour,n] of [['#00f',0],['#0f0',1],['#f00',2]]){const one=this.#glowSurface('one_colour',W,H),c=one.context,z=1+n*k;c.drawImage(own,0,0);c.globalCompositeOperation='multiply';c.fillStyle=colour;c.fillRect(0,0,W,H);
+            if(!opaque){c.globalCompositeOperation='destination-in';c.drawImage(own,0,0);}ctx.drawImage(one.surface,W/2*(1-z),H/2*(1-z),W*z,H*z);}
+        if(!opaque){ctx.globalCompositeOperation='destination-in';ctx.drawImage(own,0,0);}
+    }
+    // The darks alone (see effects.mjs): each part laid through a grey mask of them.
+    #shadows(surface,ctx,e,opaque){
+        const W=surface.width,H=surface.height,shape=opaque?null:this.#glowSurface('hot_shape',W,H);if(shape)shape.context.drawImage(surface,0,0);
+        const lay=(filter,colour,blend,alpha)=>{const mask=this.#copyOf(surface,filter),c=this.#copy.context;if(colour){c.globalCompositeOperation='multiply';c.fillStyle=colour;c.fillRect(0,0,W,H);}
+            if(shape){c.globalCompositeOperation='destination-in';c.drawImage(shape.surface,0,0);}
+            ctx.globalCompositeOperation=blend;ctx.globalAlpha=alpha;ctx.drawImage(mask,0,0);if(shape){ctx.globalAlpha=1;ctx.globalCompositeOperation='destination-in';ctx.drawImage(shape.surface,0,0);}};
+        const dark='grayscale(1) invert(1) contrast(2)',grey=Math.round(e.lift*.75*255);
+        if(e.lift>0)lay(dark,`rgb(${grey},${grey},${grey})`,'color-dodge',1);
+        if(e.crush>0)lay('grayscale(1) contrast(2)',null,'multiply',e.crush);
+        if(e.amount>0)lay(dark,e.color,'screen',e.amount);
     }
     // `surface` out of focus as bokehPlan says (see effects.mjs): drawn small, then laid back over the whole of it.
     #bokeh(surface,ctx,e,sx){
@@ -384,18 +433,19 @@ export class canvasRenderer {
             from=s.surface;lit=b.surface;
         }
         const rest=this.#glowSurface('bokeh_rest',w,h),rc=rest.context;rc.drawImage(from,0,0);rc.globalCompositeOperation='difference';rc.globalAlpha=1-plan.threshold;rc.drawImage(lit,0,0);
-        // the rest, halved `soft` times, repeats its edge pixels outward before blurring, so the picture does not darken at its borders
-        let kept=rest.surface;const more=glowSizes(w,h,plan.soft);for(let i=1;i<=plan.soft;i++){const [lw,lh]=more[i],s=this.#glowSurface(`bokeh_rest${i}`,lw,lh);s.context.drawImage(kept,0,0,lw,lh);kept=s.surface;}
-        const [bw,bh]=more[plan.soft],p=Math.ceil(plan.sigma*3)+1,padded=this.#glowSurface('bokeh_pad',bw+2*p,bh+2*p),pc=padded.context;pc.imageSmoothingEnabled=false;pc.drawImage(kept,p,p);
-        for(const [sx0,sy0,sw,sh,dx,dy,dw,dh] of [[0,0,1,bh,0,p,p,bh],[bw-1,0,1,bh,bw+p,p,p,bh],[0,0,bw,1,p,0,bw,p],[0,bh-1,bw,1,p,bh+p,bw,p],[0,0,1,1,0,0,p,p],[bw-1,0,1,1,bw+p,0,p,p],[0,bh-1,1,1,0,bh+p,p,p],[bw-1,bh-1,1,1,bw+p,bh+p,p,p]])pc.drawImage(kept,sx0,sy0,sw,sh,dx,dy,dw,dh);
-        const soft=this.#glowSurface('bokeh_soft',bw+2*p,bh+2*p);soft.context.filter=`blur(${plan.sigma}px)`;soft.context.drawImage(padded.surface,0,0);soft.context.filter='none';
-        const base=this.#glowSurface('bokeh_base',bw,bh);base.context.drawImage(soft.surface,p,p,bw,bh,0,0,bw,bh);
+        const base=this.#softened(rest.surface,w,h,plan.soft,plan.sigma);
         // the lights grown along each side: each step keeps the brighter of the image and a copy moved whole pixels
-        const a=this.#glowSurface('bokeh_a',w,h),b=this.#glowSurface('bokeh_b',w,h);let disc=lit;
-        for(const [dx,dy] of plan.steps){const out=disc===a.surface?b:a,c=out.context;c.globalCompositeOperation='source-over';c.globalAlpha=1;c.clearRect(0,0,w,h);
-            c.drawImage(disc,0,0);c.globalCompositeOperation='lighten';c.drawImage(disc,dx,dy);disc=out.surface;}
+        const grown=(steps,name)=>{const a=this.#glowSurface(name+'a',w,h),b=this.#glowSurface(name+'b',w,h);let disc=lit;
+            for(const [dx,dy] of steps){const out=disc===a.surface?b:a,c=out.context;c.globalCompositeOperation='source-over';c.globalAlpha=1;c.clearRect(0,0,w,h);
+                c.drawImage(disc,0,0);c.globalCompositeOperation='lighten';c.drawImage(disc,dx,dy);disc=out.surface;}return disc;};
+        if(e.vary>0){const c=lit.getContext('2d'),pattern=c.createPattern(this.#grainTile(),'repeat');c.save();c.imageSmoothingEnabled=false;c.globalCompositeOperation='multiply';c.globalAlpha=e.vary;c.fillStyle=pattern;c.scale(plan.patch,plan.patch);c.fillRect(0,0,w/plan.patch,h/plan.patch);c.restore();}
+        const disc=grown(plan.steps,'bokeh_');
         const sum=this.#glowSurface('bokeh_sum',w,h),c=sum.context;c.drawImage(base.surface,0,0,w,h);c.globalCompositeOperation='lighter';
         for(let k=plan.highlights;k>1e-4;k-=1){c.globalAlpha=Math.min(1,k);c.drawImage(disc,...plan.centre);}
+        if(plan.inner){   // each disc's rim: the disc less a smaller one
+            const ring=this.#glowSurface('bokeh_ring',w,h),r=ring.context;r.drawImage(disc,...plan.centre);r.globalCompositeOperation='difference';r.drawImage(grown(plan.inner.steps,'bokeh_inner_'),...plan.inner.centre);
+            for(let k=e.rim;k>1e-4;k-=1){c.globalAlpha=Math.min(1,k);c.drawImage(ring.surface,0,0);}
+        }
         ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='copy';ctx.imageSmoothingEnabled=true;ctx.drawImage(sum.surface,0,0,W,H);ctx.globalCompositeOperation='source-over';
     }
     // A layer blurred by `sigma` of its own pixels before it is stretched over its pass, its edge pixels repeated
@@ -528,13 +578,14 @@ export class canvasRenderer {
                     const reach=Math.hypot(W,H)/2,[r,g,b,a]=readColor(e.color),paint=k=>`rgba(${Math.round(r*255)},${Math.round(g*255)},${Math.round(b*255)},${a*k})`,ring=ctx.createRadialGradient(W/2,H/2,e.radius*reach,W/2,H/2,(e.radius+e.softness)*reach);
                     ring.addColorStop(0,paint(0));ring.addColorStop(1,paint(e.strength));ctx.fillStyle=ring;ctx.fillRect(0,0,W,H);
                 }else if(e.type==='grain'){
-                    if(!this.#grain){const s=this.#createSurface(GRAIN_SIZE,GRAIN_SIZE),c=s.getContext('2d'),data=c.createImageData(GRAIN_SIZE,GRAIN_SIZE);data.data.set(grainPixels());c.putImageData(data,0,0);this.#grain=s;}
-                    const shape=opaque?null:this.#copyOf(surface),size=e.size*sx,[ox,oy]=grainOffset(this.#frames,e.animated),pattern=ctx.createPattern(this.#grain,'repeat');
+                    const shape=opaque?null:this.#copyOf(surface),size=e.size*sx,[ox,oy]=grainOffset(this.#frames,e.animated),pattern=ctx.createPattern(this.#grainTile(),'repeat');
                     ctx.imageSmoothingEnabled=false;ctx.globalCompositeOperation='overlay';ctx.globalAlpha=e.amount;ctx.fillStyle=pattern;
                     ctx.setTransform(size,0,0,size,-ox*size,-oy*size);ctx.fillRect(ox,oy,W/size,H/size);
                     if(shape){ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='destination-in';ctx.drawImage(shape,0,0);}
                 }else if(GLOWS.includes(e.type))this.#glow(surface,ctx,e,sx,opaque);
-                else if(e.type==='bokeh')this.#bokeh(surface,ctx,e,sx);
+                else if(e.type==='bokeh'||e.type==='blur'||e.type==='motion_blur')this.#lens(surface,ctx,e,sx,opaque);
+                else if(e.type==='aberration')this.#aberration(surface,ctx,e,sx,opaque);
+                else if(e.type==='shadows')this.#shadows(surface,ctx,e,opaque);
                 else if(e.type==='halo')this.#halo(surface,ctx,e,sx,region);
             }
         }finally{ctx.restore();this.#set={};}

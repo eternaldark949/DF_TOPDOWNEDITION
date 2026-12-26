@@ -12,7 +12,7 @@ import {CAPABILITIES} from './values.mjs';
 import {softSteps} from './frame.mjs';
 import {packet as normalizePacket,requirements} from './packets.mjs';
 import {premultiplied,gradientRamp,readColor} from './colors.mjs';
-import {GRAIN_SIZE,grainPixels,grainOffset,GLOWS,glowPlan,glowSizes,bokehPlan,effect} from './effects.mjs';
+import {GRAIN_SIZE,grainPixels,grainOffset,GLOWS,glowPlan,glowSizes,bokehPlan,effect,blurPlan,smearSteps} from './effects.mjs';
 // the frame copied to the screen unchanged, when it was drawn off screen for a layer's grade alone
 const PASS_THROUGH=Object.freeze([effect({type:'grade'})]);
 import {flattenGeometry,fillTriangles,strokeTriangles,dashPaths} from './paths.mjs';
@@ -40,7 +40,7 @@ const BLEND_FUNCTIONS=Object.freeze({
  * surface outside the shape (`source-in`, `source-out`); `destination-in` only inside it.
  */
 const INLINE_KEEP=256;
-export const WEBGL_CAPABILITIES=Object.freeze(['shape','sprite','text','picture','geometry:rect','geometry:ellipse','geometry:path','gradient:linear','gradient:radial','pattern','clip','shadow','blur','dash','target','layer','effect:grade','effect:rolloff','effect:vignette','effect:grain','effect:bloom','effect:fog_glow','effect:star_glow','effect:bokeh','effect:halo','effect:reflection',...Object.keys(BLEND_FUNCTIONS).map(name=>`blend:${name}`)]);
+export const WEBGL_CAPABILITIES=Object.freeze(['shape','sprite','text','picture','geometry:rect','geometry:ellipse','geometry:path','gradient:linear','gradient:radial','pattern','clip','shadow','blur','dash','target','layer','effect:grade','effect:rolloff','effect:shadows','effect:blur','effect:motion_blur','effect:aberration','effect:vignette','effect:grain','effect:bloom','effect:fog_glow','effect:star_glow','effect:bokeh','effect:halo','effect:reflection',...Object.keys(BLEND_FUNCTIONS).map(name=>`blend:${name}`)]);
 if(WEBGL_CAPABILITIES.some(need=>!CAPABILITIES.includes(need)))throw new Error('WebGL declares a capability the engine does not name');
 
 const VERTEX=`#version 300 es
@@ -94,6 +94,9 @@ const BLUR_SIGMA=MAX_TAPS/3;   // a wider blur is drawn smaller and stretched ba
 // tinted), u_b the tint (as Canvas's multiply then destination-in does it); 4 a copy times u_a.x (a level halved, or a spread summed);
 // 5 the surface plus the four u_glow surfaces at weights u_a, clamped as Canvas's lighter is (u_curve 1: laid by its screen, a soft bloom).
 // 12 rolloff: u_a (lift, core), u_b the core's colour.
+// 13 the surface with u_glow0 laid over it where a lens effect shows, u_b (clear, feather, band); 15 smeared by 2^u_a.z samples over u_a.xy
+// pixels, shown the same way; 14 the surface dimmed by the grain, u_a (vary, patch pixels); 16 the colours spread by u_a.x at a corner,
+// as a share of the way there; 17 shadows: u_a (lift, crush, amount), u_b their colour.
 // Bokeh's, on surfaces the same size: 6 the brighter of the surface and a copy moved by u_b (laid by Canvas's lighten);
 // 7 a copy moved by u_b times u_a.x;
 // 8 the surface less u_glow0 at opacity u_a.x, by Canvas's difference blend.
@@ -106,8 +109,14 @@ vec3 setLum(vec3 c,float l){c+=l-lum(c);float L=lum(c),n=min(c.r,min(c.g,c.b)),x
 vec3 overlay(vec3 b,vec3 s){return mix(2.*b*s,1.-2.*(1.-b)*(1.-s),step(.5,b));}
 // Canvas: a source of straight colour s and alpha k composited by blend result m over the pixel, then kept to the pixel's shape
 vec4 over(vec3 c,float a,vec3 s,float k,vec3 m){vec3 rgb=s*k*(1.-a)+c*a*(1.-k)+k*a*m;return vec4(rgb,k+a-k*a)*a;}
+float dim(vec3 c,float s){return clamp((dot(c,vec3(.2126,.7152,.0722))-.5)*2.*s+.5,0.,1.);}   // the brights (s 1) or the darks (s -1), as Canvas's grayscale, invert and contrast(2) make them
+float shown(vec2 p){if(u_b.x<=0.)return 1.;vec2 q=abs(p-.5*u_size);float d=u_b.z>.5?q.y/(.5*u_size.y):length(q)/(.5*length(u_size));return clamp((d-u_b.x)/u_b.y,0.,1.);}
+vec4 held(vec2 q){return texture(u_texture,clamp(q,vec2(.5),u_size-.5)/u_size);}
 void main(){
  vec2 uv=gl_FragCoord.xy/u_size;
+ if(u_type==14){ivec2 g=ivec2(floor(vec2(gl_FragCoord.x,u_size.y-gl_FragCoord.y)/u_a.y))&127;color=texelFetch(u_texture,ivec2(gl_FragCoord.xy),0);color.rgb*=mix(1.,texelFetch(u_grain,g,0).r,u_a.x);return;}
+ if(u_type==15){int n=1<<int(u_a.z);vec4 s=vec4(0);for(int i=0;i<256;i++){if(i>=n)break;s+=held(gl_FragCoord.xy+u_a.xy*((float(i)+.5)/float(n)-.5));}color=mix(held(gl_FragCoord.xy),s/float(n),shown(gl_FragCoord.xy));return;}
+ if(u_type==16){vec2 o=gl_FragCoord.xy-.5*u_size;vec4 b=held(gl_FragCoord.xy);color=vec4(min(vec3(held(.5*u_size+o/(1.+2.*u_a.x)).r,held(.5*u_size+o/(1.+u_a.x)).g,b.b),vec3(b.a)),b.a);return;}
  if(u_type==4){color=texture(u_texture,uv)*u_a.x;return;}
  if(u_type==7){color=u_a.x*edge(gl_FragCoord.xy-u_b.xy);return;}
  if(u_type==6){vec4 d=edge(gl_FragCoord.xy),c=edge(gl_FragCoord.xy-u_b.xy);vec3 cd=d.a>0.?d.rgb/d.a:vec3(0),cc=c.a>0.?c.rgb/c.a:vec3(0);
@@ -118,11 +127,18 @@ void main(){
  if(u_type==3){vec4 s=texture(u_texture,uv);if(s.a<=0.){color=vec4(0);return;}float a=s.a;vec3 g=clamp((s.rgb/a-u_a.x)/(1.-u_a.x),0.,1.)*a;
   color=vec4(u_a.y>.5?u_b.rgb*(a*(1.-a)+a*g):g,a);return;}
  vec4 src=texelFetch(u_texture,ivec2(gl_FragCoord.xy),0);vec2 at=vec2(gl_FragCoord.x,u_size.y-gl_FragCoord.y);
+ if(u_type==13){color=mix(src,texture(u_glow0,uv),shown(gl_FragCoord.xy));return;}
  if(u_type==10){color=min(u_a.x*texture(u_glow0,uv),1.)*(1.-src.a);return;}   // a halo: the spread shape with the shape cut out
  if(u_type==5){vec4 g=u_a.x*texture(u_glow0,uv)+u_a.y*texture(u_glow1,uv)+u_a.z*texture(u_glow2,uv)+u_a.w*texture(u_glow3,uv);if(u_curve>0.){g=min(g,1.);color=src+g-src*g;}else color=min(src+g,1.);return;}
  if(u_type==1){float d=distance(at,u_size*.5),t=clamp((d-u_a.x)/max(u_a.y-u_a.x,1e-6),0.,1.),k=u_a.z*t*u_b.a;color=vec4(u_b.rgb*k,k)+src*(1.-k);return;}
  if(src.a<=0.){color=src;return;}
  vec3 c=src.rgb/src.a;
+ if(u_type==17){
+  float a=src.a;if(u_a.x>0.){float s=dim(c,-1.)*u_a.x*.75;c=clamp(c/(1.-s),0.,1.);}
+  if(u_a.y>0.)c=mix(c,c*dim(c,1.),u_a.y);
+  if(u_a.z>0.){vec3 h=u_b.rgb*dim(c,-1.);c=mix(c,c+h-c*h,u_a.z);}
+  color=vec4(c*a,a);return;
+ }
  if(u_type==12){
   float a=src.a;if(u_a.x>0.){vec4 v=over(c,a,c,u_a.x*a,c+c-c*c);c=v.a>0.?v.rgb/v.a:c;}
   if(u_a.y>0.){vec3 h=u_b.rgb*clamp((dot(c,vec3(.2126,.7152,.0722))-.5)*2.+.5,0.,1.);vec4 v=over(c,a,h,u_a.y*a,c+h-c*h);c=v.a>0.?v.rgb/v.a:c;}
@@ -670,12 +686,15 @@ export class webglRenderer {
         try{
             stack.forEach((e,i)=>{
                 phase?.(stack===PASS_THROUGH?'rendering.backend.composite':'rendering.backend.effect_'+e.type);
-                const glows=GLOWS.includes(e.type)||e.type==='halo'?this.#glowSpreads(current,e,sx):null,bokeh=e.type==='bokeh'?this.#bokehSum(current,e,sx):null;
+                const glows=GLOWS.includes(e.type)||e.type==='halo'?this.#glowSpreads(current,e,sx):null,soft=e.type==='bokeh'?this.#bokehSum(current,e,sx):e.type==='blur'?this.#blurOf(current,e,sx):null;
                 const into=i===stack.length-1&&final?final:current===source?(this.#spare=this.#sized(this.#spare,W,H,false)):source;
                 if(e.type==='reflection'){this.#reflect(current,into,e,sx);current=into;return;}
                 this.#postOver(into===this.#main?null:into.resolve,W,H);
-                gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.#grain);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,(bokeh??current).texture);
-                if(bokeh){gl.bindSampler(0,this.#samplers.clamp);gl.uniform1i(u.u_type,4);gl.uniform4f(u.u_a,1,0,0,0);}
+                gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.#grain);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,current.texture);
+                if(soft){gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,soft.texture);gl.bindSampler(2,this.#samplers.clamp);gl.activeTexture(gl.TEXTURE0);gl.uniform1i(u.u_type,13);gl.uniform4f(u.u_b,e.clear,e.feather,e.band?1:0,0);}
+                else if(e.type==='motion_blur'){const n=smearSteps(e.length*sx,e.angle).length;gl.bindSampler(0,this.#samplers.clamp);gl.uniform1i(u.u_type,15);gl.uniform4f(u.u_a,Math.cos(e.angle)*e.length*sx,-Math.sin(e.angle)*e.length*sx,n,0);gl.uniform4f(u.u_b,e.clear,e.feather,0,0);}
+                else if(e.type==='aberration'){gl.bindSampler(0,this.#samplers.clamp);gl.uniform1i(u.u_type,16);gl.uniform4f(u.u_a,e.amount*sx/(Math.hypot(W,H)/2),0,0,0);}
+                else if(e.type==='shadows'){const c=readColor(e.color);gl.uniform1i(u.u_type,17);gl.uniform4f(u.u_a,e.lift,e.crush,e.amount,0);gl.uniform4f(u.u_b,...c);}
                 else if(e.type==='grade')this.#gradeUniforms(e,0,1);
                 else if(e.type==='rolloff'){const c=readColor(e.color);gl.uniform1i(u.u_type,12);gl.uniform4f(u.u_a,e.lift,e.core,0,0);gl.uniform4f(u.u_b,...c);}
                 else if(e.type==='vignette'){const reach=Math.hypot(W,H)/2,c=readColor(e.color);gl.uniform1i(u.u_type,1);gl.uniform4f(u.u_a,e.radius*reach,(e.radius+e.softness)*reach,e.strength,0);gl.uniform4f(u.u_b,...c);}
@@ -687,7 +706,7 @@ export class webglRenderer {
                 }
                 this.#draw(quad(0,0,W,H));current=into;
                 // a glow surface left bound would be a loop when the next light effect draws into it
-                if(glows){for(let k=2;k<6;k++){gl.activeTexture(gl.TEXTURE0+k);gl.bindTexture(gl.TEXTURE_2D,null);}gl.activeTexture(gl.TEXTURE0);}
+                if(glows||soft){for(let k=2;k<6;k++){gl.activeTexture(gl.TEXTURE0+k);gl.bindTexture(gl.TEXTURE_2D,null);}gl.activeTexture(gl.TEXTURE0);}
             });
         }finally{for(let k=2;k<6;k++)gl.bindSampler(k,null);gl.activeTexture(gl.TEXTURE0);gl.enable(gl.STENCIL_TEST);gl.useProgram(this.#program);this.#bound=null;}
         return current;
@@ -729,6 +748,13 @@ export class webglRenderer {
         gl.blendEquation(gl.FUNC_ADD);gl.blendFuncSeparate(gl.ONE,gl.ZERO,gl.ONE,gl.ZERO);gl.disable(gl.STENCIL_TEST);
         gl.uniform3f(u.u_row0,2/w,0,-1);gl.uniform3f(u.u_row1,0,-2/h,1);gl.uniform2f(u.u_size,w,h);
     }
+    // `kept` (w by h) halved `soft` times and blurred by `sigma` there, small, its edges repeated as canvas.mjs pads them.
+    #softened(kept,w,h,soft,sigma){
+        const gl=this.#gl,u=this.#postUniforms,more=glowSizes(w,h,soft);gl.activeTexture(gl.TEXTURE0);gl.bindSampler(0,this.#samplers.clamp);
+        for(let i=1;i<=soft;i++){const t=this.#glowTarget(`bokeh_rest${i}`,...more[i]);this.#postOver(t.resolve,...more[i]);gl.bindTexture(gl.TEXTURE_2D,kept.texture);gl.uniform1i(u.u_type,4);gl.uniform4f(u.u_a,1,0,0,0);this.#draw(quad(0,0,...more[i]));kept=t;}
+        const [bw,bh]=more[soft],base=this.#glowTarget('bokeh_base',bw,bh);this.#blurred(kept,base,bw,bh,[[[1,0],sigma],[[0,1],sigma]],this.#glowTarget('bokeh_between',bw,bh),0);return base;
+    }
+    #blurOf(source,e,sx){const plan=blurPlan(e.radius*sx);return this.#softened(source,source.width,source.height,plan.soft,plan.sigma);}
     /** Bokeh's result at its level's size (bokehPlan), made as canvas.mjs makes it; laid over the whole surface after. */
     #bokehSum(source,e,sx){
         const gl=this.#gl,u=this.#postUniforms,plan=bokehPlan(e,sx),sizes=glowSizes(source.width,source.height,plan.level),[w,h]=sizes[plan.level];
@@ -741,13 +767,20 @@ export class webglRenderer {
         }
         const rest=this.#glowTarget('bokeh_rest',w,h);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,lit.texture);gl.activeTexture(gl.TEXTURE0);step(rest,from.texture,8,[1-plan.threshold,0,0,0]);
         gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);
-        let kept=rest;const more=glowSizes(w,h,plan.soft);for(let i=1;i<=plan.soft;i++){const t=this.#glowTarget(`bokeh_rest${i}`,...more[i]);step(t,kept.texture,4,[1,0,0,0],[0,0],more[i]);kept=t;}
-        const [bw,bh]=more[plan.soft],base=this.#glowTarget('bokeh_base',bw,bh);this.#blurred(kept,base,bw,bh,[[[1,0],plan.sigma],[[0,1],plan.sigma]],this.#glowTarget('bokeh_between',bw,bh),0);   // edges repeated, as canvas.mjs pads them
+        const base=this.#softened(rest,w,h,plan.soft,plan.sigma);
         // the lights grown along each side; gl_FragCoord runs bottom-up, so a move down the screen is -y
-        const a=this.#glowTarget('bokeh_a',w,h),b=this.#glowTarget('bokeh_b',w,h);let disc=lit;
-        for(const [dx,dy] of plan.steps){const out=disc===a?b:a;step(out,disc.texture,6,[0,0,0,0],[dx,-dy]);disc=out;}
+        const grown=(steps,name)=>{const a=this.#glowTarget(name+'a',w,h),b=this.#glowTarget(name+'b',w,h);let disc=lit;for(const [dx,dy] of steps){const out=disc===a?b:a;step(out,disc.texture,6,[0,0,0,0],[dx,-dy]);disc=out;}return disc;};
+        if(e.vary>0){const t=this.#glowTarget('bokeh_varied',w,h);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.#grain);gl.activeTexture(gl.TEXTURE0);step(t,lit.texture,14,[e.vary,plan.patch,0,0]);lit=t;}
+        const disc=grown(plan.steps,'bokeh_');let ring=null;
+        if(plan.inner){   // each disc's rim: the disc less a smaller one
+            const inner=grown(plan.inner.steps,'bokeh_inner_'),outer=this.#glowTarget('bokeh_outer',w,h),cut=this.#glowTarget('bokeh_cut',w,h);ring=this.#glowTarget('bokeh_ring',w,h);
+            step(outer,disc.texture,7,[1,0,0,0],[plan.centre[0],-plan.centre[1]]);step(cut,inner.texture,7,[1,0,0,0],[plan.inner.centre[0],-plan.inner.centre[1]]);
+            gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,cut.texture);gl.activeTexture(gl.TEXTURE0);step(ring,outer.texture,8,[1,0,0,0]);
+            gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);
+        }
         const sum=this.#glowTarget('bokeh_sum',w,h);step(sum,base.texture,4,[1,0,0,0]);
         gl.blendFuncSeparate(gl.ONE,gl.ONE,gl.ONE,gl.ONE);gl.bindTexture(gl.TEXTURE_2D,disc.texture);gl.uniform1i(u.u_type,7);gl.uniform4f(u.u_a,plan.highlights,0,0,0);gl.uniform4f(u.u_b,plan.centre[0],-plan.centre[1],0,0);this.#draw(quad(0,0,w,h));
+        if(ring){gl.bindTexture(gl.TEXTURE_2D,ring.texture);gl.uniform1i(u.u_type,4);gl.uniform4f(u.u_a,e.rim,0,0,0);this.#draw(quad(0,0,w,h));}
         return sum;
     }
     #glowTarget(key,w,h){const t=this.#sized(this.#glows.get(key),w,h,false);this.#glows.set(key,t);return t;}

@@ -17,6 +17,9 @@ import {readColor} from './colors.mjs';
  *   `lift` (0 to 1) lays the picture on itself by CSS's `screen`, so the darks brighten by up to twice and the brights
  *   ease toward white without reaching it; then `core` (0 to 1) screens `color` over the hottest light alone (none
  *   under a quarter of full luminosity, all of it from three quarters), so a lamp burns pale at its heart and in its own colour round it.
+ * - shadows: the darks alone, as rolloff is the brights (all of it under a quarter of full luminosity, none from three
+ *   quarters): `lift` (0 to 1) opens them, by up to four times where they are deepest, keeping black black; `crush`
+ *   (0 to 1) sinks them to black; `amount` (0 to 1) of `color` is laid into them.
  * - vignette: the edges darkened toward `color`: none inside `radius`, `strength` at `radius + softness`,
  *   both as fractions of the distance from the centre to a corner.
  * - grain: film noise laid over by overlay, `amount` 0 to 1, each grain `size` pixels; `animated` grain
@@ -29,6 +32,14 @@ import {readColor} from './colors.mjs';
  * - bokeh: out of focus, as a lens sees it. What is brighter than `threshold` is taken out and grown into
  *   the aperture's shape (`blades` sides, 4 to 12, turned by `rotation`) `radius` wide, at `highlights`
  *   times its brightness, so lights become discs; the rest is blurred as wide.
+ *   `rim` adds a bright ring round each disc (its light again, that many times), as cut glass shows; `vary` (0 to 1) dims
+ *   the lights by chance, patch by patch of the screen, so discs differ and twinkle as the view moves.
+ * - blur: the picture softened at `radius`. motion_blur: smeared `length` long along `angle` (radians, clockwise on screen).
+ * - aberration: a lens that does not bring its colours together: red and green spread from the centre, `amount` pixels
+ *   between each at the corners.
+ *   Bokeh, blur and motion_blur leave the middle sharp with `clear` over 0: none of them within `clear` of the centre
+ *   (a fraction of the way to a corner), all of it `feather` further out. Blur's `band` keeps a level band sharp
+ *   (`clear` a fraction of half the height), as a tilted lens makes a street look like a model.
  * - halo: a soft glow round the outside of what the pass holds (a layer pass of one character, as her halo):
  *   the pass's shape in `color`, spread at `radius` and laid at `strength`, with the shape itself cut away,
  *   so the pass becomes the ring alone and what it held reads as it was where it was first drawn.
@@ -47,18 +58,22 @@ import {readColor} from './colors.mjs';
 export const EFFECTS=Object.freeze({
     grade:Object.freeze({exposure:0,contrast:1,saturation:1,curve:0,hue:'#ffffff',hue_amount:0,tint:'#ffffff',tint_amount:0}),
     rolloff:Object.freeze({lift:0,core:.4,color:'#fff0dc'}),
+    shadows:Object.freeze({lift:0,crush:0,color:'#3a1466',amount:0}),
     vignette:Object.freeze({strength:.5,radius:.55,softness:.45,color:'#000000'}),
     grain:Object.freeze({amount:.08,size:1,animated:true}),
     bloom:Object.freeze({threshold:.65,strength:1.2,radius:8,color:'#ffffff',soft:false}),
     fog_glow:Object.freeze({threshold:.45,strength:2,radius:40,color:'#ffffff'}),
     star_glow:Object.freeze({threshold:.75,strength:1.5,length:60,rays:4,angle:Math.PI/4,color:'#ffffff'}),
     halo:Object.freeze({radius:6,strength:3,color:'#e2ceff'}),
-    bokeh:Object.freeze({radius:12,blades:6,rotation:0,threshold:.6,highlights:1}),
+    bokeh:Object.freeze({radius:12,blades:6,rotation:0,threshold:.6,highlights:1,rim:0,vary:0,clear:0,feather:.5}),
+    blur:Object.freeze({radius:8,clear:0,feather:.5,band:false}),
+    motion_blur:Object.freeze({length:24,angle:0,clear:0,feather:.5}),
+    aberration:Object.freeze({amount:2}),
     reflection:Object.freeze({height:null,mask:null,probe:null,plane:null,strength:1,fall:.75,reach:360,steps:32,ripple:0,ripple_scale:.12,time:0,hmax:1024,eye:0,lean:1}),
 });
 /** Fields that name a render target: `true` when the effect needs one. */
 const TARGETS=Object.freeze({'reflection.height':true,'reflection.mask':true,'reflection.probe':false,'reflection.plane':false});
-const RANGES={lift:[0,1],core:[0,1],exposure:[-8,8],contrast:[0,8],saturation:[0,8],curve:[0,1],tint_amount:[0,1],hue_amount:[0,1],strength:[0,8],'vignette.radius':[0,4],softness:[.001,4],amount:[0,1],size:[1,64],'vignette.strength':[0,1],threshold:[0,.99],radius:[.5,256],length:[1,512],rays:[2,8],angle:[-7,7],blades:[4,12],rotation:[-7,7],highlights:[0,32],fall:[0,4],reach:[1,4096],steps:[4,64],ripple:[0,32],ripple_scale:[0,4],time:[-1e9,1e9],hmax:[1,1e5],eye:[0,1e6],'reflection.lean':[0,8]};
+const RANGES={crush:[0,1],rim:[0,8],vary:[0,1],clear:[0,2],feather:[.001,2],'aberration.amount':[0,32],lift:[0,1],core:[0,1],exposure:[-8,8],contrast:[0,8],saturation:[0,8],curve:[0,1],tint_amount:[0,1],hue_amount:[0,1],strength:[0,8],'vignette.radius':[0,4],softness:[.001,4],amount:[0,1],size:[1,64],'vignette.strength':[0,1],threshold:[0,.99],radius:[.5,256],length:[1,512],rays:[2,8],angle:[-7,7],blades:[4,12],rotation:[-7,7],highlights:[0,32],fall:[0,4],reach:[1,4096],steps:[4,64],ripple:[0,32],ripple_scale:[0,4],time:[-1e9,1e9],hmax:[1,1e5],eye:[0,1e6],'reflection.lean':[0,8]};
 /** One effect, checked and filled in from its defaults. Unknown types or fields are refused. */
 export function effect(spec){
     if(!spec||typeof spec!=='object')throw new TypeError('An effect is {type, ...fields}');
@@ -107,7 +122,7 @@ export function placeGrade(value,base=null){
     return base===null?null:{preset:base,...value};
 }
 // Each effect's fields at no effect at all: `effectsAt` blends towards them.
-const NEUTRAL=Object.freeze({grade:{exposure:0,contrast:1,saturation:1,curve:0,hue_amount:0,tint_amount:0},rolloff:{lift:0,core:0},vignette:{strength:0},grain:{amount:0},
+const NEUTRAL=Object.freeze({grade:{exposure:0,contrast:1,saturation:1,curve:0,hue_amount:0,tint_amount:0},rolloff:{lift:0,core:0},shadows:{lift:0,crush:0,amount:0},blur:{radius:.5},motion_blur:{length:1},aberration:{amount:0},vignette:{strength:0},grain:{amount:0},
     bloom:{strength:0},fog_glow:{strength:0},star_glow:{strength:0},bokeh:{highlights:0},halo:{strength:0},reflection:{strength:0}});
 /**
  * A read stack (effectStack) laid at `amount` (0 to 1): each effect's strengths blended from none (0) to its own (1),
@@ -169,6 +184,16 @@ export const thresholdFilter=t=>`brightness(${1/(1+t)}) contrast(${(1+t)/(1-t)})
 // ----- Bokeh: the aperture's shape from straight lines, the same on both backends -----
 /** The widest aperture drawn at one level, in that level's pixels; a wider one is drawn on a smaller level. */
 export const BOKEH_RADIUS=16;
+// The whole-pixel moves that grow a light into an aperture `r` pixels wide with `blades` sides, and the shift that centres it again.
+function grow(r,blades,rotation){
+    const m=blades/2,side=Math.max(1,Math.round(2*r*Math.sin(Math.PI/blades))),steps=[],total=[0,0];
+    for(let j=0;j<m;j++){
+        const t=rotation+j*Math.PI/m,dir=[Math.cos(t),Math.sin(t)];let done=0,along=[0,0];
+        for(let h=1;done<side;h*=2){const step=Math.min(h,side-done);done+=step;const to=[Math.round(dir[0]*done),Math.round(dir[1]*done)];steps.push([to[0]-along[0],to[1]-along[1]]);along=to;}
+        total[0]+=along[0];total[1]+=along[1];
+    }
+    return {steps:steps.filter(([x,y])=>x||y),centre:[-Math.round(total[0]/2),-Math.round(total[1]/2)]};
+}
 /**
  * How bokeh is drawn on a surface `sx` device pixels per pass unit, at `level` (halved from the surface):
  * - the bright part is taken at level 1 as glow's is (`thresholdFilter(threshold)`) and halved on down;
@@ -184,13 +209,11 @@ export const BOKEH_RADIUS=16;
  * Moves are in level pixels, y down.
  */
 export function bokehPlan(e,sx){
-    const R=e.radius*sx,level=Math.min(8,Math.max(1,Math.ceil(Math.log2(R/BOKEH_RADIUS)))),r=R/2**level,m=e.blades/2,side=Math.max(1,Math.round(2*r*Math.sin(Math.PI/e.blades)));
-    const steps=[],total=[0,0];
-    for(let j=0;j<m;j++){
-        const t=e.rotation+j*Math.PI/m,dir=[Math.cos(t),Math.sin(t)];let done=0,along=[0,0];
-        for(let h=1;done<side;h*=2){const step=Math.min(h,side-done);done+=step;const to=[Math.round(dir[0]*done),Math.round(dir[1]*done)];steps.push([to[0]-along[0],to[1]-along[1]]);along=to;}
-        total[0]+=along[0];total[1]+=along[1];
-    }
-    const soft=Math.max(0,Math.ceil(Math.log2(r/2/GLOW_SIGMA)));
-    return {level,soft,sigma:r/2/2**soft,threshold:e.threshold,highlights:e.highlights,steps:steps.filter(([x,y])=>x||y),centre:[-Math.round(total[0]/2),-Math.round(total[1]/2)]};
+    const R=e.radius*sx,level=Math.min(8,Math.max(1,Math.ceil(Math.log2(R/BOKEH_RADIUS)))),r=R/2**level,soft=Math.max(0,Math.ceil(Math.log2(r/2/GLOW_SIGMA)));
+    // (`inner`: what the rim is cut from; `patch`: the pixels `vary` dims alike)
+    return {level,soft,sigma:r/2/2**soft,threshold:e.threshold,highlights:e.highlights,...grow(r,e.blades,e.rotation),inner:e.rim>0?grow(r*.78,e.blades,e.rotation):null,patch:Math.max(1,Math.round(r))};
 }
+/** How a picture is blurred by `sigma` pixels: halved `soft` times, then blurred by `sigma` there. */
+export function blurPlan(sigma){const soft=Math.max(0,Math.ceil(Math.log2(sigma/GLOW_SIGMA)));return {soft,sigma:sigma/2**soft};}
+/** The shifts that smear a picture `length` pixels along `angle`, each halving the last: laid half and half in turn they make an even smear. */
+export function smearSteps(length,angle){const out=[];for(let d=length/2;d>=.75&&out.length<8;d/=2)out.push([Math.cos(angle)*d,Math.sin(angle)*d]);return out;}
