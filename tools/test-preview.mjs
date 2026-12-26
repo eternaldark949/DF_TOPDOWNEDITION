@@ -1549,6 +1549,14 @@ test('in the city, Day and Night tune its own two looks to a tenth, kept for it 
         assert.equal(await grade('contrast'), 96.5); assert.equal((await night()).contrast, .965);
         await item('dark_color').locator('input').evaluate(e => { e.value = '#003040'; e.dispatchEvent(new Event('input', { bubbles: true })); });
         assert.equal((await night()).tint, 'rgba(0,48,64,0.7)', 'its colour, not its depth');
+        const effects = () => page.evaluate(() => preview.active_level.night.effects.map(e => e.type)), plain = await effects();
+        await item('sh_lift').locator('[data-nudge="1"]').click(); assert.ok((await effects()).includes('shadows'));
+        assert.equal(await item('bokeh').isVisible(), false); await item('lens').click(); await item('jewels').click();
+        const bokeh = await page.evaluate(() => preview.active_level.night.effects.find(e => e.type === 'bokeh')); assert.deepEqual([bokeh.blades, bokeh.rim, bokeh.clear], [6, 1, .3], 'cut glass round a clear centre');
+        for (const id of ['blur', 'motion', 'aberration', 'star', 'fog', 'grain']) await item(id).locator('[data-nudge="1"]').click();
+        assert.deepEqual((await effects()).filter(t => !plain.includes(t)), ['shadows', 'fog_glow', 'star_glow', 'blur', 'motion_blur', 'bokeh', 'aberration', 'grain'], 'each dial its effect, in order');
+        for (const id of ['blur', 'motion', 'aberration', 'star', 'fog', 'grain', 'bokeh', 'sh_lift']) { await item(id).locator('.ui-value').click(); await page.keyboard.type('0'); await page.keyboard.press('Enter'); }
+        assert.deepEqual(await effects(), plain, 'at 0 nothing is laid, at no cost');
         await item('before').click(); assert.equal((await night()).tint, shipped.tint, 'Original is the city as it ships');
         await page.evaluate(() => { preview.ui.close('colour_grade'); preview.ui.close('pause'); });
         assert.equal((await night()).on, false, 'closing goes back to the clock'); assert.equal((await night()).contrast, .965, 'with what was tuned');
