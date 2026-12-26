@@ -766,8 +766,9 @@ export async function bootPreview({ libraries, hud }) {
     // Which units are hers (residences.mjs), and so which ways the door she stands at offers her.
     const units = globalThis.previewUnits = residences({ engine });
     let offered_ways = null;
-    const waysHere = () => travel.exit?.available ? (offered_ways ??= units.ways(engine.active_level?.exitAt?.(person.entity) ?? travel.exit)) : null;
-    const showWays = () => { offered_ways = null; const ways = waysHere(); hud.exit(travel.exit && ways ? { ...travel.exit, label: ways.main.label, refused: !ways.main.open, also: ways.also?.label ?? null } : travel.exit); };
+    // (a way up to a unit she has not still tells her so, built or not)
+    const waysHere = () => { const exit = travel.exit; if (!exit) return null; offered_ways ??= units.ways(engine.active_level?.exitAt?.(person.entity) ?? exit); return exit.available || !offered_ways.main.open ? offered_ways : null; };
+    const showWays = () => { offered_ways = null; const ways = waysHere(); hud.exit(travel.exit && ways ? { ...travel.exit, available: true, label: ways.main.label, refused: !ways.main.open, also: ways.also?.label ?? null } : travel.exit); };
     travel.onExitChanged(showWays);
     // The way she asked for: the door's own, or its second. One she may not take says so.
     const takeWay = (second = false) => {
@@ -798,7 +799,7 @@ export async function bootPreview({ libraries, hud }) {
         dock.caption = split < 0 ? label : label.slice(0, split) + '\n' + label.slice(split + 1).replace(/^· /, '');
     }
     ui.on('use_station', () => {
-        if (!engine.paused && !busy && !drive.driving && !story.holdsControls && !fallen.active && !travel.exit?.available) cabinets.use(cabinets.nearby());
+        if (!engine.paused && !busy && !drive.driving && !story.holdsControls && !fallen.active && !waysHere()) cabinets.use(cabinets.nearby());
     });
     function showSecond(label = '') {
         if (second.label === label) return; second.label = label; if (!label) return;
@@ -815,8 +816,8 @@ export async function bootPreview({ libraries, hud }) {
         // classic's Execute prompt: an unaware back in reach comes before anything else to use
         const take = weapons.executable();
         if (take) return showAction('execute', take.blade ? 'Execute Blade' : 'Execute Quietly');
-        if (travel.exit?.available) {
-            const { label, target } = waysHere()?.main ?? travel.exit;
+        if (ways) {
+            const { label, target } = ways.main;
             return showAction(/^(leave|exit|return|down)\b/i.test(label) ? 'leave' : 'enter', label || 'Go to ' + target);
         }
         const station = cabinets.nearby()?.get('station');
@@ -912,7 +913,7 @@ export async function bootPreview({ libraries, hud }) {
             if (controls.justActivated('interact') && !busy && !home.holding && !also) {
                 const station = cabinets.nearby();
                 if (dock.kind === 'execute' && weapons.execute()) { /* (taken from behind) */ }
-                else if (travel.exit?.available) takeWay();
+                else if (waysHere()) takeWay();
                 else if (station) cabinets.use(station);
                 else if (!drive.driving && talkTo()) { /* (a conversation) */ }
                 else if (!drive.approach()) loot.search();
@@ -983,7 +984,7 @@ export async function bootPreview({ libraries, hud }) {
     hud.setup({
         maps, zoom_now: ZOOMS[zoom],
         pick: id => go(id),
-        take: () => travel.exit?.available && takeWay(),
+        take: () => takeWay(),
         takeAlso: () => takeWay(true),
         setTime: hhmm => engine.time.setTime({ time: hhmm }),
         setSpeed: k => { engine.time.setSpeed(k); ui.setValue('options.time_speed', k); },
