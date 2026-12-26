@@ -732,7 +732,9 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   they read on any paint, cyan creases; Gelfash's are the city's own `sedan`, `suv` and `sports` (ETERNAL: the
   original cars are Gelfash); and Luxure's premium boxes (ETERNAL asked: muscle-car and big-SUV cues), the
   `luxure_vandal` coupe (stripes, scoop, ducktail), `luxure_sovereign` sedan and `luxure_bastion` SUV: long hoods with a power bulge, a
-  blacked full-width grille with quad lamps in chrome, a chrome beltline, a racetrack tail lamp. Made by project tool `brand_cars.py`. The city's street cars come in all four brands: each keeps its body type and paint, and its paint picks the
+  blacked full-width grille with quad lamps in chrome, a chrome beltline, a racetrack tail lamp. They stand at real heights: the Bolt and Stratos 1.1 m, the Apex 1.2, the Vandal 1.35,
+  the Sovereign 1.45 and the Bastion 1.85. Height is cover: a gun held up fires at 1.4 m, so the Sovereign, the Bastion, the sedan and the suv stop it
+  and it passes over the rest. Made by project tool `brand_cars.py`. The city's street cars come in all four brands: each keeps its body type and paint, and its paint picks the
   brand (Zenxera's colours drive Zenxera's model, the dark city colours Luxure's, the rest Gelfash's; about one dark SUV in 25 is a Blackmark),
   written into `maps/sdc.json` by project tool `street_brands.py`. Classic's trucks and the Blackmark V3 wait for their own drawings;
   their bodies are `cover: true`, so at night a car hides the lit road markings under it. And the junctions' lights as the
