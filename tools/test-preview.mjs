@@ -1861,8 +1861,11 @@ test('from the inventory a stored couch comes out into her hands and goes back, 
         await page.locator('[data-ui-item="touch_store"]').tap();
         await page.waitForFunction(() => !previewHome.holding && previewHome.stored().get('furniture:channel_couch') === 1);
         await page.goto('about:blank'); await page.goto(url + '?nomenu#sdc'); await page.waitForFunction(() => globalThis.preview?.running && globalThis.previewCarMe && preview.active_level?.map);
-        await act('Blackmark', 'SUMMON');
-        await page.waitForFunction(() => { const car = preview.active_level.map.entity('blackmark'), her = previewPlayer.entity; return car && Math.hypot(car.position[0] - her.position[0], car.position[1] - her.position[1]) < 260; });
+        // (the street is live: with someone on every side of her there is no room to bring it to, and she asks again)
+        const beside = () => page.waitForFunction(() => { const car = preview.active_level.map.entity('blackmark'), her = previewPlayer.entity; return car && Math.hypot(car.position[0] - her.position[0], car.position[1] - her.position[1]) < 260; }, null, { timeout: 8000 }).then(() => true, () => false);
+        let round = false;
+        for (let tries = 0; tries < 5 && !round; tries++) { await act('Blackmark', 'SUMMON'); round = await beside(); }
+        assert.ok(round, 'her car is brought round');
         assert.deepEqual(errors, []);
     } finally { await browser.close(); }
 });
