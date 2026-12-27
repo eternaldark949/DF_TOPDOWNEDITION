@@ -283,6 +283,23 @@ test('a map level keeps its night and its particle systems, and puts the night\'
     e.dispose();
 });
 
+test('a game\'s sight eases a map\'s own look out from under its own: its grade, day and night effects by setLookScale, the slots in their order', async () => {
+    const { mapLevel } = await import('../lobby/runtime/map-level.mjs');
+    const city = { map_id: 'city', size: [256, 256], grade: [{ type: 'grade', contrast: 2 }], night: { effects: [{ type: 'vignette', strength: 0.6 }] }, day: { effects: [{ type: 'bloom', strength: 0.4 }] } };
+    class Place extends mapLevel { mapDefinition() { return { definition: city }; } }
+    const e = new gameEngine({ asset_library: createEngineRegistry({ libraries: [] }), schedule_frame: null }); e.registerLevel('city', Place);
+    const level = await e.loadLevel('city'), context = { basement: e.basement, lobby: e.lobby }, render = e.basement.render, frame = () => render.getEffects().frame;
+    render.setEffects([{ type: 'grain' }], { slot: 'sight' }); level.setNight(context, true);
+    const own = frame(); assert.deepEqual(own.map(x => x.type), ['grade', 'vignette', 'bloom', 'grain'], 'a night that comes on under a sight stays under it');
+    level.setLookScale(context, .5);
+    const half = Object.fromEntries(frame().map(x => [x.type, x])); assert.equal(half.grade.contrast, 1.5); assert.equal(half.vignette.strength, .3); assert.equal(half.bloom.strength, .2);
+    level.setLookScale(context, 0); assert.deepEqual(frame().map(x => x.type), ['grain'], 'only the sight\'s');
+    level.setNight(context, false); level.setNight(context, true); assert.deepEqual(frame().map(x => x.type), ['grain'], 'and stays so as the night comes and goes');
+    level.setLookScale(context, 1); assert.deepEqual(frame(), own, 'back as it was, in the same order');
+    assert.throws(() => level.setLookScale(context, 2), /0 to 1/);
+    e.dispose();
+});
+
 test('the loop draws a map\'s night and particles from its data: covers in drawLooks, layered particles, then drawNight and the rest', async () => {
     const { mapLevel } = await import('../lobby/runtime/map-level.mjs');
     const night = { tint: 'rgba(24, 0, 78, 0.72)', scale: 0.4, glare: { reach: 40 }, covers: 30 };

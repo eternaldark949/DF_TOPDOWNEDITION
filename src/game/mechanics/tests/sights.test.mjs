@@ -15,7 +15,7 @@ const read = name => JSON.parse(readFileSync(new URL(`../../data/libraries/${nam
 async function arena() {
     const registry = createEngineRegistry({ libraries: ['time', 'combat'].map(read) });
     const engine = new gameEngine({ asset_library: registry, time: registry.getResource('time:city_clock'), schedule_frame: null, ui: false });
-    class Night extends gameLevel { night_scale = 1; }
+    class Night extends gameLevel { night_scale = 1; look_scale = 1; setLookScale(context, amount) { assert.ok(context.basement); this.look_scale = amount; } }
     engine.registerLevel('arena', Night); await engine.loadLevel('arena'); engine.start();
     const her = engine.createEntity({ kind: 'character', position: [0, 0] }, { lifetime: 'session' });
     const run = seconds => { for (let i = 0; i < Math.round(seconds * 60); i++) engine.updateState(); };
@@ -23,29 +23,30 @@ async function arena() {
     return { engine, her, run, frames };
 }
 
-test('night vision eases the dark away and greys the picture, and back', async () => {
+test('night vision eases the dark and the map\'s own look away, lays its own, and back', async () => {
     const { engine, run } = await arena();
     const nv = nightVision({ engine });
     nv.toggle(true); run(.2);
     assert.ok(nv.intensity > .5 && nv.intensity < 1, `easing in: ${nv.intensity}`);
     run(1.5);
     assert.equal(nv.intensity, 1); assert.equal(engine.active_level.night_scale, 0, 'the dark lifted');
+    assert.equal(engine.active_level.look_scale, 0, 'the map\'s own grade is out from under it');
     const grade = engine.basement.render?.getEffects().frame.find(e => e.type === 'grade');
     if (engine.basement.render) assert.equal(grade.saturation, 0);
     nv.toggle(); run(2);
-    assert.equal(nv.intensity, 0); assert.equal(engine.active_level.night_scale, 1);
+    assert.equal(nv.intensity, 0); assert.equal(engine.active_level.night_scale, 1); assert.equal(engine.active_level.look_scale, 1);
     engine.dispose();
 });
 
 test("Ms. Jean's soda turns night vision rosy pink and plain sight a little warmer, and it wears off", async () => {
     const { engine, run } = await arena(), laid = {};
     let jean = false;
-    engine.basement.render.setEffects = (effects, { amount, slot }) => { laid[slot] = effects && { ...effects[0], amount }; };
+    engine.basement.render.setEffects = (effects, { amount, slot }) => { laid[slot] = effects && { ...effects.find(e => e.type === 'grade'), amount }; };
     const nv = nightVision({ engine, has: id => id === 'status:jean_charm' && jean });
     nv.toggle(true); run(2);
-    assert.equal(laid.night_vision.hue, undefined, 'grey without it'); assert.ok(!laid.rosy);
+    const { hue, saturation } = laid.night_vision; assert.equal(saturation, 0, 'one silver tone without it'); assert.ok(!laid.rosy);
     jean = true; run(2);
-    assert.equal(nv.rosy, 1); assert.ok(laid.night_vision.hue_amount > .4); assert.ok(laid.night_vision.saturation > 0);
+    assert.equal(nv.rosy, 1); assert.ok(laid.night_vision.hue_amount > .4); assert.ok(laid.night_vision.saturation > 0); assert.notEqual(laid.night_vision.hue, hue, 'pink');
     nv.toggle(false); run(2);
     assert.equal(laid.night_vision, null); assert.ok(laid.rosy.hue_amount > 0 && laid.rosy.hue_amount < .15, 'a faint warmth');
     jean = false; run(2); assert.equal(laid.rosy, null);
