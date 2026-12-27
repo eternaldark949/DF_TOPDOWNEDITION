@@ -240,21 +240,26 @@ test('city entrance pads clear their landmarks and line up with the ride stops',
     }
 });
 
-test('a car can turn in off Hotel Dr., pass the hotel\'s doors and turn out again', () => {
-    const p = world(), map = build(p, 'sdc:map'), city = mapDefinition(p.elements.asset_library, 'sdc:map');
-    map.setFocus([[5000, 2640]], { radius: 1200, keep: 1400, budget_ms: 20000 });
-    const [enter, leave] = city.driveways.filter(d => d.road === 'R0').map(d => d.at);
-    assert.ok(enter > leave, 'in on the east, out on the west, as the street\'s near lane runs');
-    const lane = 2640, way = [];   // between the parked limousines and the pavement
-    for (let y = 2990; y >= lane; y -= 10) way.push([enter, y]);
-    for (let x = enter; x >= leave; x -= 10) way.push([x, lane]);
-    for (let y = lane; y <= 2990; y += 10) way.push([leave, y]);
-    for (const position of way) {
-        const hits = p.overlapShape({ collision_shape: { shape_type: 'circle', radius: 55 }, position })
-            .map(h => h.entity ?? h).filter(e => e.kind === 'static' || e.get?.('role') === 'car' || e.kind === 'vehicle' || e.kind === 'prop');
-        assert.deepEqual(hits.map(e => e.get?.('object') ?? e.kind), [], `clear at ${position}`);
+test('every lot traffic calls in at is clear all the way: in off the street, past the door and out again', () => {
+    let lots = 0;
+    for (const { library_id: id, resources: { map: def } } of maps) for (const { visit_id, lane, stop } of streetNetwork(def).visits) {
+        const p = world(), map = build(p, `${id}:map`), at = lane.points[Math.floor(lane.points.length / 2)]; lots++;
+        map.setFocus([at], { radius: 1200, keep: 1400, budget_ms: 20000 });
+        let along = 0;
+        for (let i = 1; i < lane.points.length; i++) {
+            const [a, b] = [lane.points[i - 1], lane.points[i]], length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+            for (let d = 0; d < length; d += 10) {
+                const position = [a[0] + (b[0] - a[0]) * d / length, a[1] + (b[1] - a[1]) * d / length];
+                const hits = p.overlapShape({ collision_shape: { shape_type: 'circle', radius: 55 }, position })
+                    .map(h => h.entity ?? h).filter(e => e.kind === 'static' || e.get?.('role') === 'car' || e.kind === 'vehicle' || e.kind === 'prop');
+                assert.deepEqual(hits.map(e => e.get?.('object') ?? e.kind), [], `${visit_id} is clear at ${position.map(Math.round)}`);
+            }
+            along += length;
+        }
+        assert.ok(stop > 0 && stop < along, `${visit_id} has its stop on the way`);
+        map.destroy();
     }
-    map.destroy();
+    assert.ok(lots >= 2, 'the Double Nights and Moon City');
 });
 
 test('every map\'s entrance pads fade alike, indoors and out: the times are the marker\'s own, set by no map', () => {

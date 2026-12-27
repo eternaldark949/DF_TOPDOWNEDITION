@@ -27,6 +27,15 @@ const WALKWAY_MOVING = 10;
 const GIVE_WAY_LEAD = 3;
 /** Slower than this (units a second), one coming the other way is waiting at its line, and is not given way to. */
 const GIVE_WAY_MOVING = 20;
+/** A car coming out onto a lane waits while one on it will be at the stretch it joins within this many seconds. */
+const JOIN_LEAD = 4;
+/**
+ * One kept at the way out this long (seconds) is let in: the next car on the lane that can stops short of the stretch it comes out onto,
+ * for `hold` seconds of it standing open at most (someone on the pavement may still keep it), and then the lane goes on for `rest` before another try.
+ */
+const LET_IN = Object.freeze({ after: 5, hold: 9, rest: 8, room: 10 });
+/** One on foot holds a car from the ground it crosses (a stop's `clear`) while they will be on it within this many seconds, with this much room; those further off than the reach are not looked at. */
+const FOOT_LEAD = 1.6, FOOT_ROOM = 10, FOOT_REACH = 200;
 /**
  * A driver whose way is open but who has stood pinned against another vehicle for `after` seconds backs straight off it
  * by `reach` of its wheel base at `speed`, then tries its way again (classic's own: 1.5 s, then 0.75 s in reverse). It
@@ -54,7 +63,7 @@ const frontOf = shape => { let f = fronts.get(shape); if (f === undefined) front
  * predict against what the world's index finds near them.
  */
 export class trafficController {
-    #routes = new Map(); #drivers = new Map(); #signals = new Map(); #reservations = new Map(); #occupancy = new Map(); #onLanes = new Set(); #taken = new Map(); #waited = new Map(); #walkways = new Map();
+    #routes = new Map(); #drivers = new Map(); #signals = new Map(); #reservations = new Map(); #occupancy = new Map(); #onLanes = new Set(); #taken = new Map(); #waited = new Map(); #let_in = new Map(); #walkways = new Map();
     constructor(world) {
         if (!world || typeof world._mutate !== 'function') throw new TypeError('Controller requires its physicsSystem owner');
         if (world.traffic) throw new Error('The world already owns its traffic controller');
@@ -86,6 +95,8 @@ export class trafficController {
                 if (!stop.signal_id || typeof g?.signal_id !== 'string' || !Array.isArray(g.box ?? []) || (g.box ?? []).some(id => typeof id !== 'string') || !Array.isArray(g.oncoming ?? []) || (g.oncoming ?? []).some(o => typeof o?.lane_id !== 'string' || !(o.length > 0))) throw new TypeError('A stop\'s gap is {signal_id, box: [lane_id], oncoming: [{lane_id, length}]}, the other green it may go on, giving way, on a light\'s stop');
                 stop.gap = { signal_id: g.signal_id, box: [...(g.box ?? [])], oncoming: (g.oncoming ?? []).map(o => ({ lane_id: o.lane_id, length: Number(o.length) })) };
             }
+            if (stop.clear !== undefined && !(stop.conflict_id && Array.isArray(stop.clear?.area) && stop.clear.area.length === 4 && stop.clear.area.every(Number.isFinite))) throw new TypeError('A stop\'s clear is {area: [left, top, right, bottom]}, the ground past it nobody may be on, with a conflict_id');
+            if (stop.joins !== undefined && !(stop.conflict_id && Array.isArray(stop.joins) && stop.joins.every(j => typeof j?.lane_id === 'string' && Number.isFinite(j.from) && j.to >= j.from))) throw new TypeError('A stop\'s joins is [{lane_id, from, to}], the stretch of each lane it comes out onto, with a conflict_id');
             if (stop.crosses !== undefined) {
                 if (!stop.walkway_id || !Array.isArray(stop.crosses) || stop.crosses.length !== 2) throw new TypeError('A stop\'s crosses is the two ends of the stretch of its walkway it crosses');
                 stop.crosses = stop.crosses.map(p => vector(p));
@@ -276,10 +287,38 @@ export class trafficController {
         }
         return false;
     }
+    /** Is someone on foot in `area` ([left, top, right, bottom]), or about to be within `FOOT_LEAD` seconds as they go? (Asked of the spatial grid.) */
+    #someoneOn([l, t, r, b]) {
+        const near = Math.hypot(r - l, b - t) / 2 + FOOT_REACH;
+        for (const hit of this.world.peruseNearbyEntities([(l + r) / 2, (t + b) / 2], { near_range: near, include_ghosts: false, exclude_groups: BODY_GROUP.STATIC, sort_by: 'none' })) {
+            const o = this.world._record(hit.body); if (!o.motor || o.motor instanceof vehicleMotor || o.parent_mount) continue;
+            const pad = shapeReach(o.shape) + FOOT_ROOM;
+            for (let s = 0; s <= FOOT_LEAD; s += FOOT_LEAD / 4) { const x = o.position[0] + o.velocity[0] * s, y = o.position[1] + o.velocity[1] * s; if (x > l - pad && x < r + pad && y > t - pad && y < b + pad) return true; }
+        }
+        return false;
+    }
+    /** Is a car on a stretch a driver wants to come out onto (`joins`), or coming to it within `JOIN_LEAD` seconds? One standing in a queue short of it is not. */
+    #comingBy(joins, id) {
+        for (const { lane_id, from, to } of joins) for (const o of this.#occupancy.get(lane_id) ?? []) {
+            if (o.id === id || o.along - o.reach > to) continue;
+            const short = from - o.along - o.reach; if (short <= 0 || (o.speed > GIVE_WAY_MOVING && short / o.speed < JOIN_LEAD)) return true;
+        }
+        return false;
+    }
+    /** A driver at the way out of a lot (`stop.joins`) kept waiting asks to be let in, until it is out on the lane or has held the lane up long enough. */
+    #askIn(d, id, stop, going, at_line, seconds) {
+        const j = stop.joins[0], mine = this.#let_in.get(j.lane_id)?.id === id;
+        if (mine) { if (!this.#comingBy(stop.joins, id)) d.asking += seconds; if (d.asking > LET_IN.hold && !going) { this.#let_in.delete(j.lane_id); d.asking = -LET_IN.rest; } return; }
+        if (going || !at_line) return;
+        d.asking = (d.asking ?? 0) + seconds;
+        if (d.asking > LET_IN.after && !this.#let_in.has(j.lane_id)) { this.#let_in.set(j.lane_id, { id, from: j.from, to: j.to }); d.asking = 0; }
+    }
     /** Files every driver on a lane route under its lane and how far along, nearest the lane's start first. */
     #fileOnLanes() {
         for (const list of this.#occupancy.values()) list.length = 0;
         this.#onLanes.clear(); this.#taken.clear(); this.#waited.clear();
+        // (one let in is out once it is on the lane itself, past where it joins it; one gone from the traffic asks no more)
+        for (const [lane_id, ask] of this.#let_in) { const d = this.#drivers.get(ask.id), route = d && this.#routes.get(d.config.route_id); if (!route || d.finished || d.suspended || route.lanes[d.span ?? 0]?.lane_id === lane_id) this.#let_in.delete(lane_id); }
         for (const [id, d] of this.#drivers) {
             if (d.takes) { if (this.#reservations.get(d.takes.conflict_id) === id) this.#take(d.takes.lane_id, id); else d.takes = null; }
             if (d.waits?.seconds > BOX_PATIENCE) { let on = this.#waited.get(d.waits.lane_id); if (!on) this.#waited.set(d.waits.lane_id, on = []); on.push({ id, seconds: d.waits.seconds }); }
@@ -393,6 +432,9 @@ export class trafficController {
                 // A car holding the crossing that can no longer stop before the line goes on through a change to red.
                 const committed = owner === id && remaining <= speed * speed / (2 * braking) + frontOf(r.shape);
                 let admitted = (signal_ok || committed) && (!stop.conflict_id || owner === undefined || owner === id) && (!stop.walkway_id || committed || !this.walkwayBlocked(stop.walkway_id, stop.crosses));
+                // Not over ground someone is walking on, nor out onto a lane ahead of a car coming along it (looked at until it is on its way).
+                if (admitted && !committed && ((stop.clear && this.#someoneOn(stop.clear.area)) || (stop.joins && this.#comingBy(stop.joins, id)))) admitted = false;
+                if (stop.joins) this.#askIn(d, id, stop, admitted || committed, speed < QUEUED_SPEED && remaining < AT_LINE + frontOf(r.shape), seconds);
                 // Not into a turn while a car is on one that crosses it, nor (giving way) ahead of a car coming the other way.
                 if (admitted && !committed && (owner !== id || (stop.takes && !d.takes)) && (in_gap ? this.#giveWay(stop.gap, id) : stop.box && this.#giveWay(stop, id, d.waits?.seconds))) {
                     admitted = false;
@@ -420,6 +462,14 @@ export class trafficController {
             }
             const lanes = this.#onLanes.has(id);
             if (lanes) {
+                // Someone waiting to come out of a lot ahead is let in, by the first that can stop short of where it comes out.
+                if (this.#let_in.size) for (let i = d.span; i < route.lanes.length; i++) {
+                    const span = route.lanes[i], along = i === d.span ? alongLane(span, d.progress) : span.from, off = span.start - d.progress; if (off > PREDICTION_PACE * 2) break;
+                    const ask = this.#let_in.get(span.lane_id); if (!ask || ask.id === id || ask.from < along || ask.from > span.to) continue;
+                    const room = (i === d.span ? 0 : off) + ask.from - along - shapeReach(r.shape) - LET_IN.room;
+                    // (gently, at half its braking, so it is never too late; and it stays put a little over its mark)
+                    if (speed * speed / (2 * braking) <= room + LET_IN.room) d.speed_cap = Math.min(d.speed_cap, Math.sqrt(braking * Math.max(0, room)));
+                }
                 // Follow the car ahead on the lanes: room to stop behind where it could stop.
                 const look = speed * speed / (2 * braking) + motor.config.wheel_base * 2 + d.config.following_distance + PREDICTION_PACE;
                 const next = this.#ahead(route, d, id, look);
@@ -468,7 +518,7 @@ export class trafficController {
             }
         }
     }
-    _clear() { this.#walkways.clear(); this.#drivers.clear(); this.#reservations.clear(); this.#routes.clear(); this.#signals.clear(); this.#occupancy.clear(); this.#onLanes.clear(); this.#taken.clear(); this.#waited.clear(); }
+    _clear() { this.#walkways.clear(); this.#drivers.clear(); this.#reservations.clear(); this.#routes.clear(); this.#signals.clear(); this.#occupancy.clear(); this.#onLanes.clear(); this.#taken.clear(); this.#waited.clear(); this.#let_in.clear(); }
     _saveState() { return { routes: [...this.#routes].map(([id, r]) => [id, clone(r.config)]), signals: [...this.#signals], reservations: [...this.#reservations], walkways: [...this.#walkways].map(([id, on]) => [id, [...on]]), drivers: [...this.#drivers].map(([id, d]) => [id, { ...clone(d), body: undefined }]) }; }
     _loadState(packet) {
         if (!packet) return;

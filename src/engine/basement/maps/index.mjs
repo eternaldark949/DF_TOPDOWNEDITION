@@ -5,5 +5,5 @@ export { roomGraph } from './rooms.mjs';
 export { MARKER, readMarker, markerComponent } from './markers.mjs';
 export { DOOR_LOOK, readDoorLook, leafComponent, frameComponents } from './door-looks.mjs';
 export { ROW, readRow, rowPlacements } from './rows.mjs';
-export { DRIVEWAY, readDriveway, drivewayGround, drivewayPlan } from './driveways.mjs';
+export { DRIVEWAY, THROUGH, readDriveway, drivewayGround, drivewayPlan, drivewayWays } from './driveways.mjs';
 export { STREETS, streetNetwork } from './streets.mjs';

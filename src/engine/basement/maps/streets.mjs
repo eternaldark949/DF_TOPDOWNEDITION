@@ -7,6 +7,8 @@
 // a crosswalk is a walkway the cars crossing it stop before while someone is on it, and those on foot cross it while
 // the road it crosses has a red light. The result is plain data for a roadNetwork, a trafficController and agents.
 
+import { drivewayWays } from './driveways.mjs';
+
 /** The street network's settings and their defaults. */
 export const STREETS = Object.freeze({
     lane_width: 60,            // across one lane, when a road does not say
@@ -29,6 +31,7 @@ export const STREETS = Object.freeze({
     head_at: [6, 22],          // a light's head: this far on from its bar, and out past the kerb
     left_head: 24,             // a left-turn light's head, this much further on than its way's other
     strip_inset: [3, 7],       // a crossing's walk strips: in from its ends, and from its sides
+    drive_room: 120,           // the room a car coming out of a lot, or turning into one, wants past the pavement it crosses
     car: 'car', foot: 'foot'   // the profiles on the lanes
 });
 
@@ -123,6 +126,40 @@ const box = ps => { const b = [Infinity, Infinity, -Infinity, -Infinity]; for (c
 const overlaps = (a, b) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
 function meet(p, d, q, e) { const den = cross(d, e); if (Math.abs(den) < 1e-6) return null; const t = cross(sub(q, p), e) / den; return add(p, mul(d, t)); }
 
+/** A way of straight lines with its corners rounded by `radius`, or less where a line between two corners is too short for it. */
+function rounded(points, radius) {
+    const out = [points[0]];
+    for (let i = 1; i < points.length - 1; i++) {
+        const p = points[i], a = sub(p, points[i - 1]), b = sub(points[i + 1], p), da = unit(a), db = unit(b), turn = angleDelta(heading(da), heading(db)); if (Math.abs(turn) < .02) { out.push(p); continue; }
+        const half = Math.tan(Math.abs(turn) / 2), room = Math.min(len(a) * (i > 1 ? .5 : 1), len(b) * (i < points.length - 2 ? .5 : 1)), r = Math.min(radius, room / half), t = r * half;
+        const from = sub(p, mul(da, t)), centre = add(from, mul(right(da), Math.sign(turn) * r)), n = Math.max(2, Math.ceil(Math.abs(turn) / .12)), h = heading(sub(from, centre));
+        for (let k = 0; k <= n; k++) out.push(add(centre, [Math.cos(h + turn * k / n) * r, Math.sin(h + turn * k / n) * r]));
+    }
+    out.push(points.at(-1));
+    return out.filter((p, i) => !i || len(sub(p, out[i - 1])) > .5);
+}
+// A way through a lot as a lane: off the road's lane beside it, over the pavement, past its stop and back out onto the same lane. A car
+// crosses the pavement once nobody is on it there or about to be, and comes out into a gap in the lane.
+function wayThrough(w, lanes, S) {
+    const k = w.along ? 0 : 1, t = w.through, side = p => w.way * (p[1 - k] - w.edge);   // (across the road's edge: above 0 in the lot)
+    const holds = l => { const u = l.all.map(p => p[k]); return [w.enter.at, w.leave.at].every(v => v > Math.min(...u) && v < Math.max(...u)); };
+    const on = lanes.filter(l => l.kind === 'road' && l.road === w.road && holds(l)).sort((a, b) => Math.abs(side(a.all[0])) - Math.abs(side(b.all[0])))[0];
+    if (!on) throw new TypeError(`${w.id}: no lane of road ${w.road} runs past both ${w.enter.at} and ${w.leave.at}`);
+    const cum = lengths(on.all), sign = Math.sign(on.all.at(-1)[k] - on.all[0][k]), s = v => (v - on.all[0][k]) * sign, a = s(w.enter.at), b = s(w.leave.at);
+    if (!(b > a)) throw new TypeError(`${w.id}: the lane beside it runs from ${w.leave.at} to ${w.enter.at}, so it goes in there and out here`);
+    const from = Math.max(0, a - t.turn), to = Math.min(cum.at(-1), b + t.turn);
+    const all = rounded([at(on.all, cum, from), at(on.all, cum, a), ...t.by, at(on.all, cum, b), at(on.all, cum, to)], t.turn).map(round), along = lengths(all), length = along.at(-1);
+    let stop = 0, best = Infinity; for (let x = 0; x <= length; x += 4) { const d = len(sub(at(all, along, x), t.stop)); if (d < best) { best = d; stop = x; } }
+    const over = (v, first, step) => { for (let x = first; x >= 0 && x <= length; x += step) if (side(at(all, along, x)) >= v) return Math.round(x); return Math.round(first); };
+    const into = over(0, 0, 2), out = over(w.leave.depth, length, -2);
+    const stops = [
+        { distance: into, yields: `${w.id}:in`, clearance: w.enter.depth + S.drive_room, clear: { area: w.enter.area.map(v => Math.round(v)) } },
+        { distance: out, yields: `${w.id}:out`, clearance: Math.round(length - out), clear: { area: w.leave.area.map(v => Math.round(v)) }, joins: [{ lane_id: on.lane_id, from: Math.round(Math.max(0, b - S.drive_room / 2)), to: Math.round(to) }] }
+    ];
+    return { visit_id: w.id, on: on.lane_id, from, to, stop, stay: [...t.stay], most: t.most, chance: t.chance, every: t.every,
+        lane: { lane_id: w.id, points: all, length, speed_limit: t.speed, kind: 'visit', stops } };
+}
+
 /**
  * The street network of a map's `streets` (`{roads: [{id, lanes, lane_width, thickness, speed_limit?, stops: [[x, y, ...]]}],
  * intersections: [{id, x, y, w, h, poly?}], turn_speed?}`), `pavements` ([{x, y, w, h}]) and `crosswalks` ([{x, y, w, h,
@@ -131,9 +168,10 @@ function meet(p, d, q, e) { const den = cross(d, e); if (Math.abs(den) < 1e-6) r
  * [{walkway_id, lane_id, width, waits_for: [signal_id], walks_with: [signal_id], area, outline}]}` (a junction also has its `area` and
  * `outline`; a crossing walks with the greens in `walks_with`, which bring no car straight over it, else in the walk). A car lane's `stops` are `[{distance, signal_id | walkway_id}]`
  * along it, ready for a traffic route. `kind` is `road` (an arm's lane), `turn` (through a junction), `pavement` or
- * `crossing`.
+ * `crossing`. `visits` are the ways through a lot (`driveways` with a `through`): `[{visit_id, lane, on, from, to, stop, stay, most,
+ * chance, every}]`, a `lane` that leaves the road lane `on` at `from` along it and joins it again at `to`. They are no part of the lanes: only a car calling in takes one.
  */
-export function streetNetwork({ streets = null, pavements = [], crosswalks = [], size = null } = {}, settings = {}) {
+export function streetNetwork({ streets = null, pavements = [], crosswalks = [], driveways = [], size = null } = {}, settings = {}) {
     const S = { ...STREETS, ...settings }, nodes = new Map(), lanes = [], turn_speed = streets?.turn_speed ?? S.turn_speed;
     const node = (id, p) => { if (!nodes.has(id)) nodes.set(id, { node_id: id, position: round(p) }); return id; };
     const roads = (streets?.roads ?? []).filter(r => Array.isArray(r.stops) && r.stops.length >= 2).map(r => {
@@ -374,6 +412,7 @@ export function streetNetwork({ streets = null, pavements = [], crosswalks = [],
         const back = -S.bar_back, place = (along, across) => round(add(add(at_line, mul(ahead, along)), mul(side, across)));
         signals.push({ signal_id, junction_id, bar: [place(back, lo + S.bar_inset), place(back, hi - S.bar_inset)], head: place(back + S.head_at[0] + (left ? S.left_head : 0), kerb + S.head_at[1]), rotation: Math.round(heading(ahead) * 1e4) / 1e4, ...(left ? { turn: 'left' } : {}) });
     }
+    const visits = drivewayWays({ streets, pavements, driveways }).map(w => wayThrough(w, lanes, S));
     for (const l of lanes) { l.stops?.sort((a, b) => a.distance - b.distance); delete l.all; delete l.box; delete l.gap; }
-    return { nodes: [...nodes.values()], lanes, junctions: out_junctions, crossings, signals, size };
+    return { nodes: [...nodes.values()], lanes, junctions: out_junctions, crossings, signals, visits, size };
 }
