@@ -75,6 +75,50 @@ test('the dark hides her; a lamp, a lamp behind a wall, a flash and her crouch e
     engine.dispose();
 });
 
+test('no street lamp\'s own post hides her from its light, wherever the camera is; a wall and a building\'s far side still do', async () => {
+    const registry = createEngineRegistry({ libraries: ['player', 'time', 'surfaces', 'city'].map(read) });
+    const engine = new gameEngine({ asset_library: registry, time: registry.getResource('time:city_clock'), schedule_frame: null, ui: false });
+    engine.registerLevel('street', class extends gameLevel {}); await engine.loadLevel('street'); engine.start();
+    const her = engine.createEntity({ kind: 'character', position: [5000, 5000] }), seen = stealth({ engine, entity: her }), level = engine.active_level;
+    level.night = { tint: 'rgba(26,7,40,0.7)' }; level.night_on = true;
+    // (the night's lamps lean with the camera: where each is drawn, as the city's view leans it)
+    const leaning = (cx, cy) => ({ k: h => 1 + h / 1500, scaled: (x, y, k) => [cx + (x - cx) * k, cy + (y - cy) * k] });
+    const views = [null, leaning(0, 0), leaning(120, 0), leaning(-120, 0), leaning(0, 120), leaning(0, -120)];
+    const lamps = Object.keys(read('city').templates).filter(name => /^street_lamp/.test(name) && registry.getTemplate(`city:${name}`).lights);
+    assert.ok(lamps.length >= 32, `every street lamp is asked (${lamps.length})`);
+    for (const name of lamps) {
+        const lamp = engine.createObject(`city:${name}`, [0, 0]);
+        engine.updateState();
+        for (const view of views) {
+            const lights = entityLights(lamp, { view });
+            assert.ok(lights.every(l => l.carrier === lamp.entity_id), 'a light names what carries it');
+            for (let i = 0; i < 24; i++) for (const reach of [45, 80, 110]) {
+                const a = i * Math.PI / 12; her.moveTo(Math.cos(a) * reach, Math.sin(a) * reach);
+                seen.sense(lights); assert.ok(!seen.hidden, `${name}: seen ${reach} out at ${i * 15} degrees (${seen.visibility})`);
+            }
+        }
+        assert.equal(entityLights(lamp)[0].shows, 1.9, 'every street lamp shows her up as much');
+        // Its pool, as the city's night draws it: lit out to four and a half metres, her crouch hides her there, and past six it is dark.
+        const pool = entityLights(lamp), [x, y] = pool[0].base;
+        her.moveTo(x, y + 225); seen.sense(pool); assert.ok(!seen.hidden, `${name}: seen in its pool (${seen.visibility})`);
+        her.set('visibility_scale', .75); seen.sense(pool); assert.ok(seen.hidden, `${name}: but not crouched at its edge`); her.set('visibility_scale', 1);
+        her.moveTo(x, y + 300); seen.sense(pool); assert.ok(seen.hidden, `${name}: the dark past it hides her`);
+        lamp.destroy();
+    }
+    // A wall between, and a lamp on a building's near face with her behind the building.
+    const post = { shape: 'point', radius: 575, intensity: 1, position: [0, 0], base: [0, 0], carrier: -1 };
+    const wall = engine.createEntity({ kind: 'static', position: [60, 0], collision_shape: { shape_type: 'box', dimensions: [10, 200] }, height_span: [0, 300] });
+    engine.updateState(); her.moveTo(110, 0);
+    seen.sense([post]); assert.ok(seen.hidden, 'a wall beside a lamp still throws its dark');
+    wall.destroy();
+    const house = engine.createEntity({ kind: 'static', position: [100, 0], collision_shape: { shape_type: 'box', dimensions: [190, 400] }, height_span: [0, 300] });
+    engine.updateState();
+    const sconce = { ...post, carrier: house.entity_id };
+    her.moveTo(-60, 0); seen.sense([sconce]); assert.ok(!seen.hidden, 'in front of the house its lamp shows her');
+    her.moveTo(215, 0); seen.sense([sconce]); assert.ok(seen.hidden, 'behind it, it does not');
+    engine.dispose();
+});
+
 test('her noises are heard and ring; a burst swells one ring; theirs ring only where they reach her; her steps are heard quietly', async () => {
     const { engine, run } = await arena(), physics = engine.basement.physics;
     const her = engine.createEntity({ kind: 'character', position: [0, 0], data: { step_noise: 1 } });
