@@ -719,6 +719,7 @@ engine.time.setTime({ time: '06:30' }); engine.time.setSpeed(60);
 | `time.darkness` / `time.color(name)` | How dark it is now (0 to 1) and a phase colour now, both blended across the phase |
 | `time.on('hour' or 'day' or 'phase' or 'window', fn)` | Told of each new hour, day and phase, and each window opening or closing (`{name, on}`), as the clock passes them (in order, however fast it runs); returns the call that stops it |
 | `time.state()` / `time.restore(state)` | The clock as plain data for a save, and back |
+| `time.pass(game_seconds)` | Lets that much of the world's time go by at once, whatever the speed (a night slept through): the date carries, and every hour, day, phase and window passed is told. Returns the game seconds moved |
 | `time.updateState(seconds)` | Moves it on (only the loop calls this) |
 
 A clock with no phases is always 'day' and never dark. A map with `switches: {day_night: true}` lays its night from the clock (see [Map levels](#map-levels)), and its `day: {effects}` at one less the darkness: a look for daylight that goes out as the night's comes in.

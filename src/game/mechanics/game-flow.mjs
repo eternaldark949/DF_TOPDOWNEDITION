@@ -137,14 +137,17 @@ export function gameFlow({ engine, entity, maps, travel, notify = () => {}, labe
 
     // The quiet autosave when the app goes to the background (a phone's home button, another tab): its own card,
     // never one of hers, and only while she is in the world (not on the title screen).
-    const hidden = () => {
-        if (page?.visibilityState !== 'hidden' || busy || !engine.active_level || ui.isOpen('main')) return;
-        try { saves.save(AUTOSAVE, { label: label(), meta: { level: engine.active_level.level_id } }); showSlots(); } catch { /* storage full: skip, as classic did */ }
-    };
+    function autosave() {
+        if (busy || !engine.active_level || ui.isOpen('main')) return false;
+        try { saves.save(AUTOSAVE, { label: label(), meta: { level: engine.active_level.level_id } }); showSlots(); return true; } catch { return false; /* storage full: skip, as classic did */ }
+    }
+    const hidden = () => { if (page?.visibilityState === 'hidden') autosave(); };
     page?.addEventListener?.('visibilitychange', hidden);
 
     return {
         newGame, save, load, remove,
+        /** Writes the autosave now (she slept). Returns whether it did. */
+        autosave,
         get busy() { return busy; },
         /** Stops listening to the page. */
         dispose() { page?.removeEventListener?.('visibilitychange', hidden); }
