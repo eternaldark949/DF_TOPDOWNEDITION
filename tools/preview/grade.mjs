@@ -79,7 +79,7 @@ export function colourGrade({ ui, render, storage, registry, time, screen }) {
     const looks = { manual: profile('none'), day: profile('amber_night'), night: profile('violet_rain') };
     // The place's own day and night, while it has both: { id, shipped: {day, night}, looks: {day?, night?} as tuned }.
     const places = {};
-    let target = 'manual', preview = 'live', lastDark = -1, advanced = false, lens = false, place = null, laid = false, at = null, context = null;
+    let target = 'manual', preview = 'live', lastDark = -1, advanced = false, lens = false, folded = false, position, place = null, laid = false, at = null, context = null;
     const status = message => ui.setValue('grade_status', message);
     const current = () => place && target !== 'manual' ? places[place.id]?.[target] ?? { key: 'place', values: place.shipped[target] } : looks[target];
     const dominant = () => time.darkness >= .5 ? 'night' : 'day';
@@ -121,13 +121,13 @@ export function colourGrade({ ui, render, storage, registry, time, screen }) {
         ui.setValue('grade', { ...current().values });
         ui.setValue('grading', { label: auto && preview === 'live' ? Math.round(time.darkness * 100) + '% night' : name,
             auto, [target]: true, before: preview === 'original', after: preview === 'live',
-            has_place: !!place && auto, place: key === 'place', advanced, lens, dark: advanced && !!place && target === 'night',
+            has_place: !!place && auto, place: key === 'place', advanced, lens, open: !folded, fold: folded ? '▸' : '▾', dark: advanced && !!place && target === 'night',
             ...(selected ? { [selected.key]: true } : {}) });
         layPlace(); draw(time.darkness);
     }
     function save() {
         status('');
-        try { storage.write(KEY, JSON.stringify({ target, looks, places })); }
+        try { storage.write(KEY, JSON.stringify({ target, looks, places, position, folded })); }
         catch { status('Applied for this session only'); }
     }
     function change(next, preset = null) {
@@ -151,6 +151,7 @@ export function colourGrade({ ui, render, storage, registry, time, screen }) {
     }
     try {
         const saved = JSON.parse(storage.read(KEY));
+        folded = saved?.folded === true; position = saved?.position;
         if (saved?.looks) {
             for (const id of Object.keys(looks)) {
                 const item = saved.looks[id];
@@ -160,7 +161,9 @@ export function colourGrade({ ui, render, storage, registry, time, screen }) {
             if (Object.hasOwn(looks, saved.target)) target = saved.target;
         } else if (saved) looks.manual = { key: saved.key, values: read(saved) };
     } catch { /* Defaults on first use or a damaged preference. */ }
-    status(''); refresh();
+    status(''); ui.setValue('grade_position', position); refresh();
+    // Held by its title bar it moves, and folds down to that bar to leave the picture clear, as the profiler does.
+    ui.on('grade_fold', () => { folded = !folded; refresh(); save(); });
     ui.on('grade_mode', ({ data: { mode } }) => {
         if (mode === 'auto') {
             if (target === 'manual') target = dominant();
@@ -169,6 +172,7 @@ export function colourGrade({ ui, render, storage, registry, time, screen }) {
         refresh(); save();
     });
     ui.on('set', ({ path, value }) => {
+        if (path === 'grade_position' && value) { position = value; save(); }
         if (!path.startsWith('grade.')) return;
         const id = path.slice(6);
         if (Object.hasOwn(defaults, id)) change({ ...current().values, [id]: value });
