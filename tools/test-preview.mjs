@@ -1012,7 +1012,16 @@ test('gangers hurt her and knock her back in the city and in the House of Death\
             });
             previewEnemies.forces.on('shot', ({ round, position }) => { if (hurtLog.rounds.length < 4) hurtLog.rounds.push({ at: position.map(Math.round), elevation: round.world_elevation, span: round.body.getState().height_span ?? null }); });
         });
-        await page.waitForFunction(() => previewPlayer.health < 100, null, { timeout: 45000 }).catch(() => {});
+        // (one who stands with something between the two never hits her here either: she steps out onto open ground before the nearest)
+        for (let tries = 3; tries; tries--) {
+            if (await page.waitForFunction(() => previewPlayer.health < 100, null, { timeout: 15000 }).then(() => true, () => false)) break;
+            await page.evaluate(() => {
+                const her = previewPlayer.entity, physics = preview.basement.physics, off = e => Math.hypot(e.entity.position[0] - her.position[0], e.entity.position[1] - her.position[1]);
+                const near = previewEnemies.forces.list().filter(e => e.brain.state !== 'dead').sort((a, b) => off(a) - off(b))[0]; if (!near) return;
+                const [x, y] = near.entity.position, open = at => !physics.overlapShape({ collision_shape: { shape_type: 'circle', radius: 20 }, position: at }).some(h => (h.entity ?? h).kind === 'static');
+                for (let k = 0; k < 16; k++) { const c = Math.cos(k * Math.PI / 8), s = Math.sin(k * Math.PI / 8); if ([40, 80, 120].every(d => open([x + c * d, y + s * d]))) { physics.updateBody(her, { position: [x + c * 120, y + s * 120] }); return; } }
+            });
+        }
         const house = await page.evaluate(() => { const her = previewPlayer.entity; return { health: previewPlayer.health, shots: hurtLog.shots, hits: hurtLog.hits, struck: hurtLog.struck, rounds: hurtLog.rounds,
             her: { at: her.position.map(Math.round), elevation: her.world_elevation, span: her.body.getState().height_span ?? null, team: her.get('team'), dead: her.get('dead') ?? false }, members: previewEnemies.forces.list().map(e => [e.brain.state, e.entity.position.map(Math.round), e.entity.world_elevation]) }; });
         assert.ok(house.health < 100, `the House of Death's gangers take her health (${JSON.stringify(house)})`);
