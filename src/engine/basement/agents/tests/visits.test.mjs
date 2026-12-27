@@ -11,11 +11,11 @@ const street = (through = LOT) => ({
     streets: { roads: [{ id: 'A', lanes: 1, lane_width: 100, thickness: 200, stops: [[0, 1000], [6000, 1000]] }], intersections: [] },
     pavements: [{ x: 0, y: 800, w: 6000, h: 100 }], driveways: [{ road: 'A', side: 'north', at: 2600, width: 150, through }, { road: 'A', side: 'north', at: 1400, width: 150 }]
 });
-// Its one car is made on the north lane near `x`, bound west past the lot.
-function visitor(through, x = 4200) {
+// Its one car is made on the north lane within `far` of `x` (0: only one sent for is made), bound west past the lot.
+function visitor(through, x = 4200, far = 200) {
     const physics = new physicsSystem(), network = streetNetwork(street(through)), cars = [], north = l => l.lane_id.endsWith('b0');
     const own = new agentSystem(physics, {
-        network: { ...network, lanes: network.lanes.filter(l => north(l) || l.profiles.includes('foot')) }, profiles: { cars: { network: 'car', count: 1, speed: 200, spacing: 0 } }, near: 0, far: 200, gone: 9000, trip: [100, 6000],
+        network: { ...network, lanes: network.lanes.filter(l => north(l) || l.profiles.includes('foot')) }, profiles: { cars: { network: 'car', count: 1, speed: 200, spacing: 0 } }, near: 0, far, gone: 9000, trip: [100, 6000],
         spawn: (name, profile, { position, rotation }) => { if (cars.length) return null; const e = physics.elements.createEntity({ kind: 'vehicle', position, rotation, mass: 1000, collision_shape: { shape_type: 'box', dimensions: [110, 48] }, vehicle_template: { max_speed: 260, wheel_base: 66 } }); cars.push(e); return e; }
     });
     return { physics, own, cars, network, run(seconds, each) { for (let t = 0; t < seconds; t += 1 / 30) { own.updateState(1 / 30, { focus: [x, 950] }); physics.updateState(1 / 30); if (each?.(t) === false) return t; } return seconds; } };
@@ -44,6 +44,7 @@ test('a car calls in at the lot, stands its while at the stop and drives on alon
     assert.ok(stood > 2.8 && stood < 5, `stood ${stood.toFixed(1)} s`); assert.ok(nearest < 12, `at the stop (${nearest.toFixed(0)} off)`);
     assert.ok(back, `back on its lane (${v.cars[0].position.map(Math.round)}, ${v.own.agents[0]?.state})`); assert.equal(v.own.getStatistics().visits, 1);
     const none = visitor({ ...LOT, chance: 0 }); none.run(12, () => { assert.ok(!none.cars[0] || none.cars[0].destroyed || none.cars[0].position[1] > 900, 'none calls in with no chance of it'); });
+    const sent = visitor({ ...LOT, chance: 0, every: 2 }, 4200, 0), at = sent.run(60, () => !sent.own.agents.some(a => a.state === 'visiting')); assert.ok(at < 60, 'but one is sent when nobody has called for a while');
 });
 
 test('it waits for someone on the pavement it crosses, in and out', () => {

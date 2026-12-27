@@ -28,8 +28,9 @@ export const THROUGH = Object.freeze({
     stay: Object.freeze([6, 14]),   // for how many seconds: [least, most]
     most: 1,               // how many cars are on it, or on their way to it, at once
     chance: .3,            // how likely a car whose way goes past is to call in
-    turn: 180,             // the radius its corners are driven at, where there is room
-    speed: 130             // the most a car does on it (units a second)
+    every: 60,             // once nobody has called in for this many seconds, a car sets out for it (0: only those going past)
+    turn: 240,             // the radius its corners are driven at, where there is room
+    speed: 110             // the most a car does on it (units a second)
 });
 const SIDES = Object.freeze({ north: ['x', -1], south: ['x', 1], west: ['y', -1], east: ['y', 1] });
 const CAR_WAY = 60;   // half the strip of pavement a car coming in or out drives over
@@ -48,6 +49,7 @@ function readThrough(through, where) {
     if (!(Array.isArray(out.stay) && out.stay.length === 2 && out.stay.every(v => Number.isFinite(v) && v >= 0) && out.stay[0] <= out.stay[1])) throw new TypeError(`${where}.stay is [least, most] seconds`);
     if (!(Number.isInteger(out.most) && out.most >= 0)) throw new TypeError(`${where}.most is a whole number of cars`);
     if (!(Number.isFinite(out.chance) && out.chance >= 0 && out.chance <= 1)) throw new TypeError(`${where}.chance is from 0 to 1`);
+    if (!(Number.isFinite(out.every) && out.every >= 0)) throw new TypeError(`${where}.every is seconds, 0 or more`);
     for (const key of ['turn', 'speed']) if (!(Number.isFinite(out[key]) && out[key] > 0)) throw new TypeError(`${where}.${key} is above 0`);
     return out;
 }

@@ -23,7 +23,7 @@ loop each step: sense (its lane ahead, the light it meets, the crosswalk), decid
   it keeps out toward the far side of its lane first and comes back after, as a driver does. Beside a lane going its way
   it may go a little over the line; beside oncoming traffic it keeps inside it. The lengths of its spans follow.
 - **Calling in.** A car whose trip goes past a lot with a way through (a driveway's `through`, the network's `visits`) turns in
-  now and then, stands at its stop a while and drives on with a new trip (`visits: false` on a profile: never). It books its
+  now and then (`chance`), or is made for it out of sight once nobody has called for `every` seconds. It stands at its stop a while and drives on with a new trip (`visits: false` on a profile: never). It books its
   place before it sets off, and only when its way there keeps within `gone` of the focus. Before the pavement, in and out, it
   waits for anyone on the strip it drives over or about to be; coming out it also waits for a gap of 4 seconds in the lane. Kept
   waiting 5 seconds, it asks to be let in: the first car on the lane that can still stop easily holds back, for 9 seconds of

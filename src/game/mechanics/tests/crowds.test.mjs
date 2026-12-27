@@ -173,7 +173,8 @@ test('Moon City dresses for the night, inside as in the line', () => {
 });
 
 test('no walk outside Moon City crosses its two parked cars (people push what they walk into)', () => {
-    const C = readCrowd(resolved('sdc').crowd), cars = [[12977, 14541, 13238, 14641], [13637, 14541, 13898, 14641]], BODY = 10;
+    const C = readCrowd(resolved('sdc').crowd), BODY = 10, cars = resolved('sdc').map.placements.filter(p => p.object === 'traffic:luxure_sovereign' && Math.hypot(p.at[0] - 13437.5, p.at[1] - 14590) < 900).map(({ at: [x, y] }) => [x - 130.5, y - 50, x + 130.5, y + 50]);
+    assert.equal(cars.length, 2);
     const places = s => { const a = C.acts[s]; return (a.pool ? C.pools[a.pool].map(p => p.at) : a.at); };
     for (const v of C.visits) {
         const legs = [v.from ? [v.from] : C.gates, ...v.steps.map(places), [v.to]], spread = v.party[1] > 1 ? 16 : 0;

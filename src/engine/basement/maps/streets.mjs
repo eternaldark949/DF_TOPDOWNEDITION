@@ -156,7 +156,7 @@ function wayThrough(w, lanes, S) {
         { distance: into, yields: `${w.id}:in`, clearance: w.enter.depth + S.drive_room, clear: { area: w.enter.area.map(v => Math.round(v)) } },
         { distance: out, yields: `${w.id}:out`, clearance: Math.round(length - out), clear: { area: w.leave.area.map(v => Math.round(v)) }, joins: [{ lane_id: on.lane_id, from: Math.round(Math.max(0, b - S.drive_room / 2)), to: Math.round(to) }] }
     ];
-    return { visit_id: w.id, on: on.lane_id, from, to, stop, stay: [...t.stay], most: t.most, chance: t.chance,
+    return { visit_id: w.id, on: on.lane_id, from, to, stop, stay: [...t.stay], most: t.most, chance: t.chance, every: t.every,
         lane: { lane_id: w.id, points: all, length, speed_limit: t.speed, kind: 'visit', stops } };
 }
 
@@ -169,7 +169,7 @@ function wayThrough(w, lanes, S) {
  * `outline`; a crossing walks with the greens in `walks_with`, which bring no car straight over it, else in the walk). A car lane's `stops` are `[{distance, signal_id | walkway_id}]`
  * along it, ready for a traffic route. `kind` is `road` (an arm's lane), `turn` (through a junction), `pavement` or
  * `crossing`. `visits` are the ways through a lot (`driveways` with a `through`): `[{visit_id, lane, on, from, to, stop, stay, most,
- * chance}]`, a `lane` that leaves the road lane `on` at `from` along it and joins it again at `to`. They are no part of the lanes: only a car calling in takes one.
+ * chance, every}]`, a `lane` that leaves the road lane `on` at `from` along it and joins it again at `to`. They are no part of the lanes: only a car calling in takes one.
  */
 export function streetNetwork({ streets = null, pavements = [], crosswalks = [], driveways = [], size = null } = {}, settings = {}) {
     const S = { ...STREETS, ...settings }, nodes = new Map(), lanes = [], turn_speed = streets?.turn_speed ?? S.turn_speed;

@@ -135,6 +135,11 @@ function cutWay(points, from, to) {
     }
     return out;
 }
+/** The point of the segment `a`-`b` nearest `p`. */
+function nearestOn(a, b, p) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+    return [a[0] + dx * t, a[1] + dy * t];
+}
 /** Is `p` inside the polygon `poly` ([[x, y]])? */
 const within = (p, poly) => { let w = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) w = !w; } return w; };
 /** Half a body's width across its heading, from its collision shape (0 when it has none). */
@@ -153,7 +158,7 @@ const halfWidth = shape => {
  * bottom]})` runs a step; `dispose()` takes every agent away and clears the lanes and lights.
  */
 export class agentSystem {
-    #physics; #net; #view = null; #ends = new Set(); #exits = new Map(); #spares = []; #lanes = new Map(); #crossing = new Map(); #signals = new Map(); #light = new Map(); #junctions; #junction = new Map(); #spawn; #remove; #placeLook;
+    #physics; #net; #view = null; #ends = new Set(); #exits = new Map(); #spares = []; #called = new Map(); #lanes = new Map(); #crossing = new Map(); #signals = new Map(); #light = new Map(); #junctions; #junction = new Map(); #spawn; #remove; #placeLook;
     #kerbReach = 0; #carOn = new Map(); #flash = new Map(); #givesWay = new Map(); #want_cars = new Set(); #ways = new Map(); #want_on = new Set(); #want_at = new Set(); #looks_in = 0; #looking = new Set();
     #walkway = new Map(); #line = new Map(); #boxes = []; #near = []; #hits = []; #outlines = new WeakMap(); #walker = new WeakMap(); #pool = new Map(); #agents = []; #time = 0; #serial = 0; #spared = 0; #rand; #stats = { made: 0, reused: 0, gone: 0, released: 0, trips: 0, visits: 0, diversions: 0, no_route: 0, cleared: 0, ms: 0, refill_ms: 0 };
     constructor(physics, { network, profiles = {}, spawn, remove = null, place = null, ...settings } = {}) {
@@ -442,7 +447,7 @@ export class agentSystem {
     refill({ focus, view = null } = {}) { if (focus) this.#refill(focus, view); return this; }
     #refill(focus, view) {
         const t0 = performance.now();
-        let made = 0;
+        let made = this.#sendFor(focus, view) ? 1 : 0;
         for (const [name, profile] of Object.entries(this.profiles)) {
             let have = this.#agents.filter(a => a.name === name).length;
             while (have < profile.count && made < this.settings.per_step) { if (!this.#make(name, profile, focus, view)) break; have++; made++; }
@@ -456,9 +461,22 @@ export class agentSystem {
             while (this.#agents.filter(a => a.name === name).length < profile.count && tries-- > 0) this.#make(name, profile, focus, view, true);
         }
     }
-    #place(profile, focus, view, anywhere) {
-        const pool = this.#pool.get(profile.network) ?? []; if (!pool.length) return null;
-        const { near, far } = this.settings;
+    // A lot nobody has called in at for `every` seconds has a car set out for it, from out of sight and as far off as cars are kept.
+    #sendFor(focus, view) {
+        for (const visit of this.#net.visits ?? []) {
+            let last = this.#called.get(visit); if (!last) this.#called.set(visit, last = { at: this.#time, look_at: 0 });
+            if (this.#agents.some(a => a.visit?.visit === visit)) { last.at = this.#time; continue; }
+            if (!visit.every || !visit.most || this.#time - last.at < visit.every || this.#time < last.look_at || dist(visit.lane.points[0], focus) > this.settings.gone) continue;
+            last.look_at = this.#time + TRY_AGAIN;
+            const able = Object.entries(this.profiles).filter(([name, p]) => p.network === 'car' && p.visits && this.#agents.filter(a => a.name === name).length < p.count); if (!able.length) continue;
+            const [name, profile] = able[Math.floor(this.#rand() * able.length)];
+            if (this.#make(name, profile, focus, view, false, visit)) return true;
+        }
+        return false;
+    }
+    #place(profile, focus, view, anywhere, far = this.settings.far, pool = this.#pool.get(profile.network) ?? []) {
+        if (!pool.length) return null;
+        const { near } = this.settings;
         for (let tries = 0; tries < 24; tries++) {
             const { lane, points } = pool[Math.floor(this.#rand() * pool.length)];
             const k = Math.floor(this.#rand() * (points.length - 1)), u = .1 + .8 * this.#rand(), a = points[k], b = points[k + 1];
@@ -472,14 +490,14 @@ export class agentSystem {
         }
         return null;
     }
-    #make(name, profile, focus, view, anywhere = false) {
-        const at = this.#place(profile, focus, view, anywhere); if (!at) return false;
+    #make(name, profile, focus, view, anywhere = false, sent = null) {
+        const at = this.#place(profile, focus, view, anywhere, sent ? this.settings.gone * .9 : undefined, sent ? this.#roundLot(sent, profile) : undefined); if (!at) return false;
         // (its trip first: where none can be found, nothing is made)
-        const route = this.#route({ profile, car: profile.network === 'car' }, at.position, focus);
+        const route = sent ? this.#routeTo(sent, at.position, focus) : this.#route({ profile, car: profile.network === 'car' }, at.position, focus);
         if (!route) { this.#stats.no_route++; return false; }
         const pose = { position: at.position, rotation: at.rotation }, spare = this.#spareOf(name, pose);
         const handle = spare ?? this.#spawn(name, profile, pose); if (!handle) return false; if (spare) this.#stats.reused++;
-        const entity = handle.entity ?? handle, a = { id: ++this.#serial, name, profile, handle, entity, car: profile.network === 'car', speed: Array.isArray(profile.speed) ? profile.speed[0] + this.#rand() * (profile.speed[1] - profile.speed[0]) : profile.speed, side: 4 + this.#rand() * profile.spread, sense_in: Math.floor(this.#rand() * SENSE_EVERY), steer: KEEP, focus, state: 'new', route_id: null, way: null, step: 0, on: null, spot: null };
+        const entity = handle.entity ?? handle, a = { id: ++this.#serial, name, profile, handle, entity, car: profile.network === 'car', speed: Array.isArray(profile.speed) ? profile.speed[0] + this.#rand() * (profile.speed[1] - profile.speed[0]) : profile.speed, side: 4 + this.#rand() * profile.spread, sense_in: Math.floor(this.#rand() * SENSE_EVERY), steer: KEEP, focus, state: 'new', route_id: null, way: null, step: 0, on: null, spot: null, sent };
         this.#agents.push(a); if (!spare) this.#stats.made++; if (!a.car && a.entity.body) this.#walker.set(a.entity.body, a);
         if (!this.#trip(a, focus, false, route)) { this.#take(a); return false; }
         return true;
@@ -535,7 +553,7 @@ export class agentSystem {
         const route = found !== undefined ? found : this.#route(a, [...a.entity.position], focus, strict);
         if (!route) { if (found === undefined) this.#stats.no_route++; return false; }
         this.#stats.trips++;
-        if (a.car) { a.visit = null; if (a.profile.visits) return this.#drivePlan(a, this.#callIn(a, route, focus) ?? route); }
+        if (a.car) { a.visit = null; if (a.profile.visits) { const calls = this.#callIn(a, route, focus); a.sent = null; return this.#drivePlan(a, calls ?? route); } }
         return a.car ? this.#drivePlan(a, route) : this.#walkPlan(a, route);
     }
     // A route for a trip from `from` (see #trip), or null. Asked before an agent is made, too, so none is made and dressed only to be taken away for want of one.
@@ -579,13 +597,23 @@ export class agentSystem {
         return route?.length > 1 ? route : null;
     }
     // ---- calling in: a car whose trip goes past a lot with a way through (the network's `visits`) turns in, stops a while and drives on ----
-    /** Its trip as far as a lot it calls in at (now and then, while there is room for one more there), or null. */
+    // The lanes a car sent to a lot may set out on: those with a point as near its way in as cars are kept (worked out once).
+    #roundLot(visit, profile) {
+        const called = this.#called.get(visit), at = visit.lane.points[0];
+        return called.pool ??= (this.#pool.get(profile.network) ?? []).filter(({ points }) => points.some((p, i) => i && dist(at, nearestOn(points[i - 1], p, at)) < this.settings.gone));
+    }
+    /** The way from `from` to a lot's way in, or null where there is none within reach that comes up to it with room to slow. */
+    #routeTo(visit, from, focus) {
+        const to = visit.lane.points[0], route = this.#physics.navigation.roads.findRoute({ from, to, profile: 'car', near_range: 80 }), last = route?.spans.at(-1);
+        return last?.lane_id === visit.on && last.from <= visit.from - CALL_IN && !route.points.some(p => dist(p, focus) > this.settings.gone) ? route : null;
+    }
+    /** Its trip as far as a lot it calls in at (one it was sent to, else now and then, while there is room for one more there), or null. */
     #callIn(a, route, focus) {
         for (const visit of this.#net.visits ?? []) {
             let start = 0;
             for (const span of route.spans) {
-                if (span.lane_id === visit.on && span.from <= visit.from - CALL_IN && span.to >= visit.from) {
-                    if (this.#agents.filter(o => o.visit?.visit === visit).length >= visit.most || this.#rand() >= visit.chance) break;
+                if (span.lane_id === visit.on && span.from <= visit.from - CALL_IN && span.to >= visit.from - 1) {
+                    if (this.#agents.filter(o => o.visit?.visit === visit).length >= visit.most || (a.sent !== visit && this.#rand() >= visit.chance)) break;
                     // (nor one whose way there leads off out of the area first: it would be gone before it came, its place kept for nothing)
                     const there = cutWay(route.points, 0, start + visit.from - span.from); if (there.some(p => dist(p, a.focus ?? focus) > this.settings.gone)) break;
                     a.visit = { visit, leaving: false, until: null }; this.#stats.visits++;

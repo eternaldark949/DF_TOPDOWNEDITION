@@ -55,7 +55,9 @@ export class pathMotor {
             if (d >= left) return [at[0] + leg[0] * left / d, at[1] + leg[1] * left / d];
             left -= d; at = path[k];
         }
-        return path[path.length - 1];
+        // (and on past its end the way it was going, so the car comes to rest straight, not turned in at the very point)
+        const e = path[path.length - 1], run = sub(e, path[path.length - 2] ?? position), d = length(run);
+        return d > 1e-9 ? [e[0] + run[0] * left / d, e[1] + run[1] * left / d] : e;
     }
     _controls(motor) {
         if (!this.path) return null;
