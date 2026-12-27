@@ -1558,6 +1558,26 @@ test('Auto grades follow the clock with separate Day, Night and legacy Manual va
     } finally { await browser.close(); }
 });
 
+test('the Color Grade panel moves by its title bar, folds down to it, and keeps both', { skip: !chromium, timeout: 180000 }, async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 1000, height: 640 } });
+        await page.route('http://localhost/panel?nomenu', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.goto('http://localhost/panel?nomenu#apt_949'); await page.waitForFunction(() => window.preview?.running, null, { timeout: 90000 });
+        const open = () => page.evaluate(() => { preview.ui.open('pause'); preview.ui.open('colour_grade'); }), card = page.locator('.cg .cg-card'), item = id => page.locator('.cg [data-ui-item="' + id + '"]');
+        await open(); const from = await card.boundingBox(), title = await item('title').boundingBox();
+        await page.mouse.move(title.x + 40, title.y + 8); await page.mouse.down(); await page.mouse.move(title.x - 160, title.y - 32, { steps: 5 }); await page.mouse.up();
+        const moved = await card.boundingBox(); assert.ok(Math.abs(moved.x - (from.x - 200)) < 2 || moved.x === 0, `it follows the hand (${from.x} to ${moved.x})`);
+        await item('contrast').locator('[data-nudge="1"]').click(); assert.equal(await page.evaluate(() => preview.ui.getValue('grade').contrast), 101, 'its dials work where it stands');
+        await item('fold').click(); await item('contrast').waitFor({ state: 'hidden' });
+        const small = await card.boundingBox(); assert.ok(small.height < 70 && small.x === moved.x, 'folded down to its bar, in place');
+        await page.reload(); await page.waitForFunction(() => window.preview?.running, null, { timeout: 90000 }); await open();
+        const kept = await card.boundingBox(); assert.ok(Math.abs(kept.x - small.x) < 2 && kept.height < 70, 'both kept');
+        await page.setViewportSize({ width: 390, height: 640 }); await page.waitForFunction(() => { const b = document.querySelector('.cg-card').getBoundingClientRect(); return b.left >= 0 && b.right < 391; }); // its width is not a whole pixel
+        await item('fold').click(); await item('contrast').waitFor(); const full = await card.boundingBox(); assert.ok(full.y >= 0 && full.y + full.height <= 641, 'opened again, it stays on the screen');
+    } finally { await browser.close(); }
+});
+
 test('in the city, Day and Night tune its own two looks to a tenth, kept for it alone', { skip: !chromium, timeout: 180000 }, async () => {
     const browser = await chromium.launch();
     try {
