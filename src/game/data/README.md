@@ -957,6 +957,12 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   `stuck_seconds` 0.5, or still walking after `give_up_seconds` 3, she gets in anyway while within `reach`, and stops
   otherwise. In by the passenger's door she slides across for `slide_seconds` 0.45 before the car answers; that time,
   as walk, decides which door is nearer. `door_sound` (`sounds:car_door`) closes behind her, in and out (not on a bike).
+  `driving:occupants` (`kind: occupants`, read by `src/game/mechanics/occupants.mjs`): who is in the street's cars. Every
+  car in traffic has a driver, and `passenger` 0.35 of them someone beside the driver, all of the map's agent `profile`
+  (`people`). `pull`: her `seconds` 1.05 at the door, the driver out `out_at` 0.45 s in; `thrown` at `speed` 420 onto their
+  back (`clip` of the clip set `clips`, in over `fade`, up again over `rise`) for `down` 1.5 s; then they `run` at `speed` 185 for
+  `seconds` 9. A passenger rides along at least `ride.least` [3, 6] s, yelling every `ride.yell` [2.4, 3.8] s, and is out
+  once the car goes below `ride.speed` 140 (`jump`). What they say: `pulled`, `ridden` and `freed` in `speech:speech`.
   `engine` (read by `src/game/mechanics/engines.mjs`): a parked car (a map placement) starts with its engine off and
   its lights out; getting in cranks it for `start_seconds` 0.7 with `start_sound` (`sounds:engine_start`, a starter's
   four chugs and the catch), and left running it stops after `keep_running_seconds` 45.

@@ -63,7 +63,10 @@
    "alarmed": [
     "danger",
     "near_miss",
-    "hit"
+    "hit",
+    "pulled",
+    "ridden",
+    "freed"
    ],
    "emotes": [
     {
@@ -88,6 +91,36 @@
     }
    ],
    "lines": {
+    "pulled": [
+     "HEY! That's my CAR!",
+     "I just had it washed!",
+     "My coffee's in there!",
+     "I have eleven payments left!",
+     "Not again!",
+     "Okay! Okay! Take it!",
+     "At least signal!",
+     "I was at a RED LIGHT!"
+    ],
+    "ridden": [
+     "Where's my driver?!",
+     "Who ARE you?!",
+     "Slow DOWN!",
+     "That was a red light!",
+     "Let me OUT!",
+     "I get carsick!",
+     "This is NOT my commute!",
+     "I have a meeting in ten minutes!",
+     "Are you even licensed?!",
+     "Both hands! BOTH HANDS!"
+    ],
+    "freed": [
+     "Never again!",
+     "I'm walking home!",
+     "Solid ground!",
+     "One star!",
+     "You drive like a missile!",
+     "My legs forgot how to leg!"
+    ],
     "roaming": [
      "Last week Martha flitted into a wall.",
      "Brax tased himself again. So based, dude.",

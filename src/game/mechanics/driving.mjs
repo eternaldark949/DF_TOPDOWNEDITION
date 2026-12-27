@@ -11,6 +11,8 @@
 //         and never a door that is blocked. Any move of the stick stops the walk (`cancel`). Stuck on the way, or slower
 //         than `give_up_seconds`, she gets in anyway while still beside the car. A bike's saddle has a side each way and
 //         no slide. A car door closes behind her (`door_sound`), getting in and out.
+//   taken  a car the street life drives has someone at its wheel (`aboard`, occupants.mjs): its driver stops for her, she
+//         goes to their door, pulls them out and gets in. Whoever sat beside them rides along.
 //   engine a parked car's engine is off (engines.mjs): getting in starts it, and the car moves once it runs (the slide
 //         and the start-up overlap). Getting out leaves it running a while.
 //   wheel the stick points where the car should go, as classic's touch stick did: its push along the car is the
@@ -69,18 +71,19 @@ export function readDriving(record, where = 'driving') {
  * Her driving on `engine`, for the player `entity`. `agents()` is the street life of the map she is on, or null (a car
  * taken off its street is released from it); `cars` (cars.mjs) finds her own car by its id. Registers the system
  * `driving` (the camera's lead, the drive ended when a map is left) and the UI value `driving` (`{at_wheel, on_foot, use_label, prompt}`).
+ * `aboard` (occupants.mjs) is who sits in the street's cars; without it they are empty.
  * `engines` (engines.mjs) starts a car's engine as she gets in and keeps it running a while after; without it every
  * car runs. Returns `{near(), approach(car), cancel(), enter(car), exit(), drive(input), view(), car, own_car, driving,
- * approaching, holding, on}`; `on` hears `approaching` (`{car, seat, side}`), `entered` (`{car, taken}`), `exited`
+ * approaching, holding, on}`; `on` hears `approaching` (`{car, seat, side}`), `pulling` (`{car, side}`), `pulled` (`{car, person}`), `entered` (`{car, taken}`), `exited`
  * (`{car}`), `exit_blocked` (`{car}`), `crash` (`{car, with, strength, at, shake}`: a knock hard enough to crunch,
  * `shake` the camera's in logical pixels), `hit` and `knocked` (`{car, target, strength}`).
  */
-export function driving({ engine, entity, person = null, record = 'driving:drive', agents = () => null, cars = null, engines = null, tune = (property, base) => base }) {
+export function driving({ engine, entity, person = null, record = 'driving:drive', agents = () => null, aboard = null, cars = null, engines = null, tune = (property, base) => base }) {
     const D = readDriving(engine.directory.assets.getResource(record), record), physics = engine.basement.physics;
     let saddle = null, stick = D.stick, analogSteering = false;
     const listeners = new Map();
     const emit = (event, packet) => { for (const fn of [...(listeners.get(event) ?? [])]) fn(packet); };
-    const state = { car: null, lead: [0, 0], zoom: 1, near: null, skid: null, crunch: 0, hits: new Map(), clock: 0, approach: null, slide: 0 };
+    const state = { car: null, lead: [0, 0], zoom: 1, near: null, skid: null, crunch: 0, hits: new Map(), clock: 0, approach: null, pull: null, slide: 0 };
     const S = D.seating, riders = new Map();   // (who sits in her car: {seat, lean, target, angle, previous, limited}; she is seat 0)
 
     /** A car's half length and half width, as it stands (how far its collision shape reaches along and across it, already at its scale). */
@@ -205,7 +208,8 @@ export function driving({ engine, entity, person = null, record = 'driving:drive
     /** The front door that gets her driving sooner: `{seat, side, door, via, cost}`, or null when none is reachable. */
     function pickDoor(car) {
         const seats = seatsOf(car), [, hw] = size(car), from = car.toLocal(entity.position), saddled = !!car.get('saddle'), y = hw + G.door_gap;
-        const doors = saddled || seats.length < 2 ? [{ seat: 0, side: -1 }, ...(saddled ? [{ seat: 0, side: 1 }] : [])] : [{ seat: 0, side: -1 }, { seat: 1, side: 1 }];
+        const wheel_only = !saddled && aboard?.has(car);   // (someone at the wheel: it is their door she goes to)
+        const doors = wheel_only ? [{ seat: 0, side: -1 }] : saddled || seats.length < 2 ? [{ seat: 0, side: -1 }, ...(saddled ? [{ seat: 0, side: 1 }] : [])] : [{ seat: 0, side: -1 }, { seat: 1, side: 1 }];
         let best = null;
         for (const { seat, side } of doors) {
             const door = [seats[seat].at[0], side * y]; if (!clear(car, door)) continue;
@@ -218,11 +222,11 @@ export function driving({ engine, entity, person = null, record = 'driving:drive
     }
     /** Walks her to `car`'s nearer front door (the nearest car by default) and gets her in there: true when she set off or got in. */
     function approach(car = near()) {
-        if (state.car || state.approach || !car || car.destroyed || !car.motor) return false;
+        if (state.car || state.approach || state.pull || !car || car.destroyed || !car.motor) return false;
         const pick = pickDoor(car);
         if (!pick) return enter(car);   // (every door blocked: in at once, as before the walk)
         const at = car.toWorld(pick.door);
-        if (!pick.via.length && Math.hypot(at[0] - entity.position[0], at[1] - entity.position[1]) <= G.arrive) return enter(car, { slide: pick.seat === 1 });
+        if (!pick.via.length && Math.hypot(at[0] - entity.position[0], at[1] - entity.position[1]) <= G.arrive) return pull(car, pick) || enter(car, { slide: pick.seat === 1 });
         state.approach = { car, ...pick, t: 0, best: Infinity, still: 0 };
         state.near = null;
         emit('approaching', { car, seat: pick.seat, side: pick.side });
@@ -230,14 +234,52 @@ export function driving({ engine, entity, person = null, record = 'driving:drive
     }
     /** Stops a walk to a door (the stick moved, a scene took her); true when one was on. */
     function cancel() {
+        if (state.pull) { letGo(); return true; }
         if (!state.approach) return false;
         state.approach = null; entity.motor?.cancelMovement?.(); entity.motor?.setMovement?.([0, 0]);
         return true;
+    }
+    // --- pulling out whoever is at the wheel (occupants.mjs) ---
+    /** At the door `pick` of a car someone drives: she starts pulling them out. False when nobody is at its wheel. */
+    function pull(car, pick) {
+        if (!aboard?.has(car)) return false;
+        state.pull = { car, door: pick.door, side: pick.side, t: 0, out: null }; state.near = null;
+        entity.motor?.cancelMovement?.(); entity.motor?.setMovement?.([0, 0]);
+        if (!car.get('saddle')) engine.audio?.playSound(G.door_sound, { at: car.position });
+        aboard.hold(car);
+        emit('pulling', { car, side: pick.side });
+        return true;
+    }
+    const hand = side => side < 0 ? 'r' : 'l';   // (the hand nearer the wheel as she faces the car)
+    /** Leaves the door: whoever is still at the wheel drives on; with them out already, whoever sat beside them gets out too. */
+    function letGo() {
+        const p = state.pull; if (!p) return;
+        state.pull = null; person?.release?.(hand(p.side)); entity.motor?.clearFacing?.();
+        if (p.out && !p.car.destroyed) aboard.abandon(p.car, [p.door[0], -p.door[1]], -p.side);
+    }
+    /** One step of it: the car held, her hand in at the wheel and then on whoever comes out, and in once they are clear. */
+    function tug(seconds) {
+        const p = state.pull; if (!p) return;
+        const { car } = p, T = aboard.settings.pull;
+        if (car.destroyed || !car.motor || (!p.out && !aboard.has(car)) || gap(car) > D.reach) { letGo(); return; }
+        p.t += seconds;
+        if (!p.out && p.t >= T.out_at) {
+            p.out = aboard.pull(car, p.door, p.side) ?? car;
+            car.motor.realignSteering(); car.motor.accelerateVehicle(0); car.motor.setHandbrake(1); car.motor.brakeVehicle(1);
+            emit('pulled', { car, person: p.out === car ? null : p.out });
+        } else if (!p.out) aboard.hold(car);
+        entity.motor?.setMovement?.([0, 0]);
+        const seat = car.toWorld([p.door[0], p.side * size(car)[1] * S.side_share]);
+        entity.motor?.lookInDirection?.([seat[0] - entity.position[0], seat[1] - entity.position[1]], { turn_speed: 20 });
+        const held = p.out && p.out !== car && !p.out.destroyed && p.t < T.out_at + .2 ? p.out.position : p.out ? null : seat;
+        if (held) person?.reachFor?.(hand(p.side), held); else person?.release?.(hand(p.side));
+        if (p.t >= T.seconds) { state.pull = null; person?.release?.(hand(p.side)); entity.motor?.clearFacing?.(); enter(car); }
     }
     /** One step of the walk: toward the next corner, then the door; in at the door, or beside the car when stuck. */
     function walk(seconds) {
         const a = state.approach; if (!a) return;
         const car = a.car;
+        aboard?.hold(car);   // (its driver stops for her)
         if (state.car || car.destroyed || !car.motor || gap(car) > D.reach * 3) { cancel(); return; }
         const her = entity.position, far = p => { const w = car.toWorld(p); return Math.hypot(w[0] - her[0], w[1] - her[1]); };
         while (a.via.length && far(a.via[0]) <= G.arrive + 4) { a.via.shift(); a.best = Infinity; }
@@ -248,7 +290,7 @@ export function driving({ engine, entity, person = null, record = 'driving:drive
         if (there || a.still > G.stuck_seconds || a.t > G.give_up_seconds) {
             const beside = gap(car) <= D.reach;
             cancel();
-            if (there || beside) enter(car, { slide: a.seat === 1 });
+            if (there || beside) pull(car, a) || enter(car, { slide: a.seat === 1 });
             return;
         }
         entity.motor?.moveTo(car.toWorld(target), { speed: G.walk_speed, direct: true, arrival_distance: 1, face_movement: true, ...(person?.turn_speed ? { turn_speed: person.turn_speed } : {}) });
@@ -259,6 +301,8 @@ export function driving({ engine, entity, person = null, record = 'driving:drive
         if (state.car || !car || car.destroyed || !car.motor) return false;
         if (passenger && seatsOf(car).length < 2) return false;
         if (state.approach) cancel();
+        // (in at once, as with every door blocked: whoever is at the wheel is out of it all the same)
+        if (aboard?.has(car)) { const seat = seatsOf(car)[0]; aboard.pull(car, [seat.at[0], -(size(car)[1] + G.door_gap)], -1); }
         stick = { ...D.stick, ...car.get('stick') };
         analogSteering = false;
         const taken = !!agents()?.release(car);
@@ -275,6 +319,9 @@ export function driving({ engine, entity, person = null, record = 'driving:drive
         state.slide = slide && !passenger && !car.get('saddle') && seatsOf(car).length > 1 ? G.slide_seconds : 0;
         if (!car.get('saddle')) engine.audio?.playSound(G.door_sound, { at: car.position });
         if (!passenger) engines?.start(car);
+        // (whoever sat beside the driver is still there, before her crew take the seats left)
+        const guest = passenger || car.get('saddle') || seatsOf(car).length < 2 ? null : aboard?.guest(car);
+        if (guest) { sit(car, guest, 1); riders.get(guest).guest = true; }
         emit('entered', { car, taken });
         if (person && car.get('riding')) saddle = saddlePose(person, car);
         return true;
@@ -418,7 +465,7 @@ export function driving({ engine, entity, person = null, record = 'driving:drive
             if (state.car && !exit({ force: true })) { saddle?.stop(); saddle = null; for (const person of riders.keys()) show(person, true); riders.clear(); state.car = null; }
             state.lead = [0, 0]; state.zoom = 1; state.slide = 0;
         },
-        beforePhysics(context, seconds) { walk(seconds); },
+        beforePhysics(context, seconds) { walk(seconds); tug(seconds); },
         afterPhysics(context, seconds) {
             if (state.slide > 0) state.slide = Math.max(0, state.slide - seconds);
             state.clock += seconds; skids(seconds); poseRiders(seconds); saddle?.step(seconds);
@@ -427,17 +474,19 @@ export function driving({ engine, entity, person = null, record = 'driving:drive
             const v = car ? car.linear_velocity : [0, 0], speed = car ? Math.abs(car.motor.getSpeed()) : 0;
             state.lead = state.lead.map((value, i) => value + (v[i] * C.lead - value) * k);
             state.zoom += ((car ? C.wheel_zoom * Math.max(C.zoom_floor, 1 - C.zoom_span * speed / D.handling.max_speed) : 1) - state.zoom) * k;
-            if (!car) state.near = state.approach ? null : near();
+            if (!car) state.near = state.approach || state.pull ? null : near();
         }
     });
     engine.ui?.provide('driving', () => ({ at_wheel: !!state.car, on_foot: !state.car, use_label: state.car ? 'EXIT' : 'USE',
         prompt: state.car ? '' : state.near ? 'Drive · ' + (state.near.get('label') ?? 'Car') : '' }));
 
     const her = () => riders.get(entity);
-    return {
+    const api = {
         near, approach, cancel, enter, exit, drive, view, board, alight,
-        /** Walking to a car's door. */
-        get approaching() { return !!state.approach; },
+        /** Walking to a car's door, or pulling its driver out. */
+        get approaching() { return !!(state.approach || state.pull); },
+        /** Pulling whoever is at the wheel out of the car. */
+        get pulling() { return !!state.pull; },
         /** At the wheel but not driving yet: sliding across, or the engine starting. */
         get holding() { return holding(); },
         /**
@@ -455,8 +504,8 @@ export function driving({ engine, entity, person = null, record = 'driving:drive
         aimCrew(person, angle) { return person === entity ? { ready: false, angle, limited: false } : lean(person, angle); },
         /** Whether world `angle` is inside the arc of `person`'s seat. */
         canShoot(person, angle) { const r = riders.get(person); return !!(r && state.car && !state.car.get('saddle') && inArc(seatsOf(state.car)[r.index], state.car.rotation, angle, S)); },
-        /** Who sits in her car besides her. */
-        get crew() { return [...riders.keys()].filter(person => person !== entity); },
+        /** Who of hers sits in her car besides her (not a passenger who came with it). */
+        get crew() { return [...riders].filter(([person, r]) => person !== entity && !r.guest).map(([person]) => person); },
         /** At the wheel, leaning out (or on the way out or back in). */
         get leaning() { const r = her(); return !!r && (r.target > 0 || r.lean > .05); },
         /** Far enough out of her window to shoot. */
@@ -469,4 +518,6 @@ export function driving({ engine, entity, person = null, record = 'driving:drive
         get own_car() { return D.own_car && cars ? cars.find(D.own_car) : null; },
         on(event, fn) { if (!listeners.has(event)) listeners.set(event, new Set()); listeners.get(event).add(fn); return () => listeners.get(event).delete(fn); }
     };
+    aboard?.attach(api);
+    return api;
 }

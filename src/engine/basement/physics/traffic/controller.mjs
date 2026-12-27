@@ -243,6 +243,12 @@ export class trafficController {
         const d = this.#drivers.get(this.world._record(referenceBody(vehicle)).id);
         return d ? { ...clone(d.config), progress: d.progress, speed_cap: d.speed_cap, finished: d.finished, suspended: !!d.suspended, backing: !!d.backing, body_id: d.body.body_id } : null;
     }
+    /** Has a driver stop where it is for `seconds` (asked again, the longer of the two): someone at its door. False when `vehicle` is not in traffic. */
+    holdVehicle(vehicle, seconds) {
+        if (!(Number.isFinite(seconds) && seconds >= 0)) throw new TypeError('A hold is seconds, 0 or more');
+        const d = this.#drivers.get(this.world._record(referenceBody(vehicle)).id); if (!d) return false;
+        d.held = Math.max(d.held ?? 0, seconds); return true;
+    }
     /** The speed `body` is backing off at, or 0 (its path motor asks). */
     _backing(body) { return this.#drivers.get(body.body_id)?.backing ? BACK_OFF.speed : 0; }
     /** How far `r` can back straight up before it meets anything, up to `reach` (what it is pinned against, before it, aside). */
@@ -401,6 +407,7 @@ export class trafficController {
             while (d.segment < route.segments.length - 1 && dot(sub(r.position, s.from), s.direction) >= s.length) s = route.segments[++d.segment];
             d.progress = s.start + clamp(dot(sub(r.position, s.from), s.direction), 0, s.length);
             d.speed_cap = route.config.speed_limit;
+            if (d.held > 0) { d.held -= seconds; d.speed_cap = 0; }
             const motor = r.motor, speed = Math.max(0, motor.getSpeed()), braking = motor.config.braking * r.config.mass / massProperties(r).mass;
             // A lane span's own limit holds on it, and a slower one ahead is slowed for in time, gently (half the car's
             // braking), its nose there at that speed.

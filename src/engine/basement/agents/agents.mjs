@@ -107,6 +107,9 @@ const CELL = 512;    // the grid (map units) the ways in to lights are kept in, 
 const NEXT_TRIP = 500;                 // how far before the end of its way a car looks for its next trip, so it drives on without stopping
 const TRY_AGAIN = 1;                   // seconds between a car's looks for a way on when it found none
 const CALL_IN = 250;                   // a car calls in at a lot only from this far before the way in, at least, so it slows for it in time
+const JOIN_REACH = 700;                // how far from a pavement someone may join the street life (the middle of the widest road)
+const JOIN_TRIES = 5;                  // ways looked at for one that leads away from what they run from
+const DASH_FOR = 8;                    // the longest they run straight for the pavement, before they walk as anyone
 const FROZEN = 15;                     // seconds a car stands with its way open before it is taken away, out of sight only
 const UNSEEN = 200;                    // how far outside the view a car must be to be taken away (more than its length)
 const GIVE_WAY = 2;                    // seconds a car waits on a green for people on a crossing before nobody more starts across
@@ -135,6 +138,16 @@ function cutWay(points, from, to) {
     }
     return out;
 }
+/** Whether the segment `p`-`q` passes through the box `[left, top, right, bottom]` (touching its edge does not count). */
+function crosses(p, q, [left, top, right, bottom]) {
+    let from = 0, to = 1; const dx = q[0] - p[0], dy = q[1] - p[1];
+    for (const [d, room] of [[-dx, p[0] - left - 1], [dx, right - 1 - p[0]], [-dy, p[1] - top - 1], [dy, bottom - 1 - p[1]]]) {
+        if (Math.abs(d) < 1e-9) { if (room <= 0) return false; continue; }
+        const t = room / d; if (d < 0) from = Math.max(from, t); else to = Math.min(to, t);
+        if (from >= to) return false;
+    }
+    return true;
+}
 /** The point of the segment `a`-`b` nearest `p`. */
 function nearestOn(a, b, p) {
     const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
@@ -158,9 +171,9 @@ const halfWidth = shape => {
  * bottom]})` runs a step; `dispose()` takes every agent away and clears the lanes and lights.
  */
 export class agentSystem {
-    #physics; #net; #view = null; #ends = new Set(); #exits = new Map(); #spares = []; #called = new Map(); #lanes = new Map(); #crossing = new Map(); #signals = new Map(); #light = new Map(); #junctions; #junction = new Map(); #spawn; #remove; #placeLook;
+    #physics; #net; #view = null; #focus = null; #ends = new Set(); #exits = new Map(); #spares = []; #called = new Map(); #lanes = new Map(); #crossing = new Map(); #signals = new Map(); #light = new Map(); #junctions; #junction = new Map(); #spawn; #remove; #placeLook;
     #kerbReach = 0; #carOn = new Map(); #flash = new Map(); #givesWay = new Map(); #want_cars = new Set(); #ways = new Map(); #want_on = new Set(); #want_at = new Set(); #looks_in = 0; #looking = new Set();
-    #walkway = new Map(); #line = new Map(); #boxes = []; #near = []; #hits = []; #outlines = new WeakMap(); #walker = new WeakMap(); #pool = new Map(); #agents = []; #time = 0; #serial = 0; #spared = 0; #rand; #stats = { made: 0, reused: 0, gone: 0, released: 0, trips: 0, visits: 0, diversions: 0, no_route: 0, cleared: 0, ms: 0, refill_ms: 0 };
+    #walkway = new Map(); #line = new Map(); #boxes = []; #near = []; #hits = []; #outlines = new WeakMap(); #walker = new WeakMap(); #pool = new Map(); #agents = []; #time = 0; #serial = 0; #spared = 0; #rand; #stats = { made: 0, reused: 0, gone: 0, released: 0, joined: 0, trips: 0, visits: 0, diversions: 0, no_route: 0, cleared: 0, ms: 0, refill_ms: 0 };
     constructor(physics, { network, profiles = {}, spawn, remove = null, place = null, ...settings } = {}) {
         if (!physics?.navigation?.roads || !physics.traffic) throw new TypeError('agentSystem needs a physicsSystem with navigation and traffic');
         if (!network?.lanes) throw new TypeError('agentSystem needs a street network (streetNetwork)');
@@ -418,7 +431,7 @@ export class agentSystem {
         }
     }
     updateState(seconds, { focus, view = null, refill = true } = {}) {
-        const t0 = performance.now(); this.#view = view;
+        const t0 = performance.now(); this.#view = view; if (focus) this.#focus = focus;
         this.#time += seconds; this.#carOn.clear(); this.#lights(seconds, focus);
         for (const [id, w] of this.#givesWay) if (w.seen < this.#time - seconds - 1e-9) this.#givesWay.delete(id);   // (no car waited on it last step)
         if (focus && !(this.#looks_in-- > 0)) { this.#looks_in = LOOKS_EVERY - 1; this.#placeLooks(focus); }
@@ -497,9 +510,42 @@ export class agentSystem {
         if (!route) { this.#stats.no_route++; return false; }
         const pose = { position: at.position, rotation: at.rotation }, spare = this.#spareOf(name, pose);
         const handle = spare ?? this.#spawn(name, profile, pose); if (!handle) return false; if (spare) this.#stats.reused++;
-        const entity = handle.entity ?? handle, a = { id: ++this.#serial, name, profile, handle, entity, car: profile.network === 'car', speed: Array.isArray(profile.speed) ? profile.speed[0] + this.#rand() * (profile.speed[1] - profile.speed[0]) : profile.speed, side: 4 + this.#rand() * profile.spread, sense_in: Math.floor(this.#rand() * SENSE_EVERY), steer: KEEP, focus, state: 'new', route_id: null, way: null, step: 0, on: null, spot: null, sent };
-        this.#agents.push(a); if (!spare) this.#stats.made++; if (!a.car && a.entity.body) this.#walker.set(a.entity.body, a);
+        const a = this.#agent(name, profile, handle, focus, sent);
+        if (!spare) this.#stats.made++;
         if (!this.#trip(a, focus, false, route)) { this.#take(a); return false; }
+        return true;
+    }
+    #agent(name, profile, handle, focus, sent = null) {
+        const entity = handle.entity ?? handle, a = { id: ++this.#serial, name, profile, handle, entity, car: profile.network === 'car', speed: Array.isArray(profile.speed) ? profile.speed[0] + this.#rand() * (profile.speed[1] - profile.speed[0]) : profile.speed, side: 4 + this.#rand() * profile.spread, sense_in: Math.floor(this.#rand() * SENSE_EVERY), steer: KEEP, focus, state: 'new', route_id: null, way: null, step: 0, on: null, spot: null, sent };
+        this.#agents.push(a); if (!a.car && a.entity.body) this.#walker.set(a.entity.body, a);
+        return a;
+    }
+    /** Whether `entity` is one of this system's agents (a car with someone driving it, not one parked or taken). */
+    has(entity) { return this.#agents.some(a => a.entity === entity); }
+    /** Has an agent's car stop where it is for `seconds` (someone at its door). False when it is no car of this system. */
+    hold(entity, seconds) { return this.has(entity) && this.#physics.traffic.holdVehicle(entity, seconds); }
+    /** Makes one of `name`'s profile at `pose` for the caller to keep: its spawn handle (see `join`), or null when there is no such profile. */
+    create(name, pose) { const profile = this.profiles[name]; return profile ? this.#spawn(name, profile, pose) : null; }
+    /**
+     * Takes someone on foot (a spawn handle, from `create`) into the street life where they stand: after `wait` seconds
+     * they run at `speed` for `seconds`, first straight to the pavement round what is in the way, away from the point
+     * `from` when there is such a way, and then walk on as anyone else of the profile. False (and theirs still) when no way leads on.
+     */
+    join(name, handle, { wait = 0, speed = null, seconds = 0, from = null } = {}) {
+        const profile = this.profiles[name], entity = handle?.entity ?? handle; if (!profile || profile.network === 'car' || !entity || entity.destroyed || this.has(entity)) return false;
+        for (const [key, v] of Object.entries({ wait, seconds })) if (!(Number.isFinite(v) && v >= 0)) throw new TypeError(`join: ${key} is seconds, 0 or more`);
+        const here = [...entity.position], focus = this.#focus ?? here; let route = null;
+        for (let k = 0; k < JOIN_TRIES; k++) {
+            const found = this.#route({ profile, car: false }, here, focus, false, JOIN_REACH); if (!found) continue;
+            route = found; const to = found.points[0];
+            if (!from || (to[0] - here[0]) * (here[0] - from[0]) + (to[1] - here[1]) * (here[1] - from[1]) > 0) break;
+        }
+        if (!route) return false;
+        const a = this.#agent(name, profile, handle, focus); this.#stats.joined++;
+        if (!this.#walkPlan(a, route)) { this.release(entity); return false; }
+        const pace = a.speed; a.wait_until = this.#time + wait;
+        a.dash = { to: route.points[0], until: this.#time + wait + DASH_FOR };
+        if (speed) { a.speed = speed; a.hurry = { until: this.#time + wait + seconds, pace }; }
         return true;
     }
     /**
@@ -557,7 +603,7 @@ export class agentSystem {
         return a.car ? this.#drivePlan(a, route) : this.#walkPlan(a, route);
     }
     // A route for a trip from `from` (see #trip), or null. Asked before an agent is made, too, so none is made and dressed only to be taken away for want of one.
-    #route(a, from, focus, strict = false) {
+    #route(a, from, focus, strict = false, near_range = 80) {
         const roads = this.#physics.navigation.roads, profile = a.profile, [lo, hi] = this.settings.trip;
         const pool = this.#pool.get(profile.network) ?? [];
         // One who just turned back from a crossing goes somewhere that doesn't take them back over it for a while
@@ -579,7 +625,7 @@ export class agentSystem {
             const d = dist(q, from); if (d < lo || d > hi || dist(q, a.focus ?? focus) > this.settings.gone) continue;
             if (!a.car && tries < 40 && this.#crowded(q, profile)) continue;
             searches++;
-            const route = roads.findRoute({ from, to: q, profile: profile.network, near_range: 80 });
+            const route = roads.findRoute({ from, to: q, profile: profile.network, near_range });
             if (!route || route.length < lo / 2) continue;
             if (avoid && route.lanes.some(id => base(id) === avoid)) { fallback ??= route; continue; }
             return route;
@@ -852,8 +898,37 @@ export class agentSystem {
         }
         return false;
     }
+    /** Where to run for to reach `to` with no car in the way: `to`, or the corner of the cars between that is the shorter way round. */
+    #roundCars(a, to) {
+        const here = a.entity.position, room = a.radius + 6, reach = 700, near = [];
+        for (const body of this.#physics.spatial_grid.queryBounds({ left: here[0] - reach, right: here[0] + reach, top: here[1] - reach, bottom: here[1] + reach }, this.#near, GRID_CARS)) {
+            const b = this.#physics.getBodyBounds(body), grown = r => [b.left - r, b.top - r, b.right + r, b.bottom + r];
+            // (pressed against one, it is kept out of that one's own body, not out of the room round it)
+            near.push({ box: grown(room), body: grown(Math.min(room, Math.max(0, b.left - here[0], here[0] - b.right, b.top - here[1], here[1] - b.bottom))) });
+        }
+        const within = ([x, y], b) => x > b[0] + 1 && x < b[2] - 1 && y > b[1] + 1 && y < b[3] - 1;
+        const clear = (p, q) => near.every(({ body }) => !crosses(p, q, body));
+        if (clear(here, to)) return to;
+        let best = to, least = Infinity;
+        for (const { box: b } of near) for (const corner of [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]]) {
+            const d = dist(here, corner); if (d < 4 || near.some(o => within(corner, o.box)) || !clear(here, corner)) continue;
+            // (one that still has a car between it and there costs the way round that one as well)
+            const way = d + dist(corner, to) + (clear(corner, to) ? 0 : 150);
+            if (way < least) { least = way; best = corner; }
+        }
+        return best;
+    }
     #walk(a, seconds) {
         const traffic = this.#physics.traffic, motor = a.entity.motor, here = a.entity.position;
+        // One who joined the street (`join`): still for a moment, then straight to the pavement, running till it has calmed down.
+        if (a.wait_until > this.#time) { motor.setMovement([0, 0]); a.state = 'waiting'; return; }
+        if (a.hurry && a.hurry.until <= this.#time) { a.speed = a.hurry.pace; a.hurry = null; }
+        if (a.dash) {
+            if (dist(here, a.dash.to) > 2 * a.radius && this.#time < a.dash.until) {
+                if (!(a.sense_in-- > 0)) { a.sense_in = SENSE_EVERY - 1; a.dash.by = this.#roundCars(a, a.dash.to); }
+                motor.moveTo(a.dash.by, { speed: a.speed, face_movement: true, turn_speed: 10, arrival_distance: 1 }); a.state = 'walking'; return; }
+            a.dash = null; a.check = this.#time + CHECK_EVERY;
+        }
         // Asked to make way for someone coming off a crossing: step aside, then go back to what it was doing.
         // It stands there while anyone is still coming by (each asks again as it comes), then goes back.
         if (!a.on && a.aside?.hold > this.#time) { motor.setMovement(a.aside.until > this.#time ? a.aside.dir : [0, 0], { speed: a.speed, face_movement: false }); a.state = 'waiting'; return; }
