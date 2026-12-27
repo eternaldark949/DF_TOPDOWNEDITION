@@ -8,9 +8,11 @@
 //           to its fill while its lights are on, an outdoor one to the sky's). By day, or on a map with no night,
 //           there is none and she is seen. Her own night vision changes how she sees, not how dark it is.
 //   light   each light on her lifts it, as much as it lifts the dark where she stands (renderSystem's lights, the
-//           same ones the night is drawn with, so a lamp whose shadow she stands in does not show her up): a point
+//           same ones the night is drawn with, so a lamp whose shadow she stands in does not show her up, though its own
+//           post never hides her from it): a point
 //           light (a lamp, a shot's flash, a round going by) at `lamp`, a beam (headlights) at `beam`, a strip at `area`,
-//           and the light grid's glow (lit windows, neon, a glowing machine) at `glow`.
+//           and the light grid's glow (lit windows, neon, a glowing machine) at `glow`; each times the light's own
+//           `shows`, if it has one (a street lamp's).
 //   seen    1 − dark × `dark`, plus the light, held between 0 and 1: classic's numbers (dark × 1.3, lamps .8,
 //           headlights .9, glowing machines .6, a muzzle flash 1). A sneak's crouch scales it again where the guards
 //           read it (`visibility_scale`, moves.mjs); she is hidden while the two together are under `hidden_below`.
@@ -22,7 +24,7 @@ import { lightAt } from '../../engine/basement/rendering/index.mjs';
 /** Checks a `stealth` record and returns it. */
 export function readStealth(record, where = 'stealth') {
     if (!record || record.kind !== 'stealth') throw new TypeError(`${where} is not a stealth record`);
-    for (const name of ['dark', 'lamp', 'beam', 'area', 'glow', 'every', 'chest']) if (!(Number.isFinite(record[name]) && record[name] >= 0)) throw new TypeError(`${where}.${name} is a number >= 0`);
+    for (const name of ['dark', 'lamp', 'beam', 'area', 'glow', 'every', 'chest', 'mount']) if (!(Number.isFinite(record[name]) && record[name] >= 0)) throw new TypeError(`${where}.${name} is a number >= 0`);
     if (!(record.hidden_below > 0 && record.hidden_below <= 1)) throw new TypeError(`${where}.hidden_below is above 0, at most 1`);
     return record;
 }
@@ -51,8 +53,16 @@ export function stealth({ engine, entity, record = 'player:stealth' }) {
         }
         return Math.max(0, Math.min(1, k));
     }
-    // (a light with no shadow outline lights her only with nothing solid between: a raycast at her chest's height)
-    const clear = l => !physics.raycast({ from: entity.position, to: l.origin ?? l.position, include_groups: 1, include_ghosts: false, ignore_body: entity, at_height: R.chest });
+    // A light with no shadow outline lights her only with nothing solid between: a raycast at her chest's height to
+    // where it stands on the ground (`base`), not to where it is drawn, which leans with the camera past its own post.
+    // What carries it blocks it only farther than `mount` from there: never a lamp's post, still a building's far wall.
+    const clear = l => {
+        const to = l.origin ?? l.base ?? l.position;
+        const hit = physics.raycast({ from: entity.position, to, include_groups: 1, include_ghosts: false, ignore_body: entity, at_height: R.chest });
+        if (!hit) return true;
+        const [x, y] = entity.position, short = Math.hypot(to[0] - x, to[1] - y) - hit.distance;   // (how far from the light it struck)
+        return l.carrier !== undefined && hit.body_id === l.carrier && short <= R.mount;
+    };
 
     function sense(lights) {
         const at = entity.position;
@@ -72,7 +82,9 @@ export function stealth({ engine, entity, record = 'player:stealth' }) {
         since = 0;
         return visibility;
     }
-    let lightAtHer = (lights, at) => lightAt(at, lights, { clear, weights });
+    // (a light may say how much more it shows her up than its kind does, `shows`: a street lamp, whose pool the city's
+    // night grade draws wider than it lifts the dark)
+    let lightAtHer = (lights, at) => lights.reduce((sum, l) => sum + lightAt(at, [l], { clear, weights }) * (l.shows ?? 1), 0);
 
     engine.registerSystem('stealth', {
         afterPhysics(context, seconds) {
