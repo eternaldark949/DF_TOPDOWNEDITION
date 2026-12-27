@@ -1228,6 +1228,7 @@ test('in night vision the hostiles burn white-hot: a hooded hunter reads dark by
         const read = async () => {
             await page.waitForTimeout(1500);
             const where = () => page.evaluate(() => {
+                previewPlayer.setHealth(100);   // (he fights her while he is read: on a slow machine he won, and her death clears every enemy)
                 const foe = previewEnemies.forces.list().find(e => e.id === 'enemies:hunter'), box = document.getElementById('view').getBoundingClientRect();
                 return [...preview.basement.camera.worldToClient(foe.entity.position, box)];
             });
