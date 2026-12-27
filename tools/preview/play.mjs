@@ -23,6 +23,7 @@ import { impactBursts } from '../../src/game/mechanics/impact-bursts.mjs';
 import { roundPush } from '../../src/game/mechanics/round-push.mjs';
 import { penetration } from '../../src/game/mechanics/penetration.mjs';
 import { downed } from '../../src/game/mechanics/downed.mjs';
+import { rest } from '../../src/game/mechanics/rest.mjs';
 import { boarding } from '../../src/game/mechanics/boarding.mjs';
 import { gunfire as makeGunfire } from '../../src/game/mechanics/gunfire.mjs';
 import { stealth as makeStealth } from '../../src/game/mechanics/stealth.mjs';
@@ -715,6 +716,8 @@ export async function bootPreview({ libraries, hud }) {
     const flow = gameFlow({ engine, entity: person.entity, maps: maps.map(map => map.id), travel: (level, snapshot) => go(level, snapshot),
         notify: words => loot.notify(words), label: () => `${place || engine.active_level?.level_id} · ${player.money} PP` });
     globalThis.previewFlow = flow;
+    // Her rest (rest.mjs, classic's Rest Mode): a bed asks the hour she wakes; she sleeps till then, whole again, and the autosave keeps it.
+    globalThis.previewRest = rest({ engine, player, refill: moves.refill, save: flow.autosave, notify: words => loot.notify(words) });
 
     class mapPlace extends mapLevel {
         baseGrade() { return lookOfGame; }

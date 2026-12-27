@@ -288,7 +288,7 @@ test('station cabinets have clear footprints and leave the street clear', () => 
         if (!placements.length) continue;
         const map = build(p, id + ':map');
         if (id === 'sdc') map.setFocus(placements.map(o => o.at), { radius: 220, keep: 300, budget_ms: 10000 });
-        const cabinets = map.entities('prop').filter(e => e.get('station'));
+        const cabinets = map.entities('prop').filter(e => e.get('station') && e.get('object')?.startsWith('stations:'));   // (a bed is a station too, of furniture)
         assert.equal(cabinets.length, placements.length);
         counts[id] = cabinets.length;
         for (const e of cabinets) {

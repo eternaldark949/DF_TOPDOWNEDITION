@@ -1,0 +1,183 @@
+{
+ "library_id": "rest",
+ "description": "Sleeping in a bed until an hour she picks (src/game/mechanics/rest.mjs): the record, the screen that asks, and the dark while she sleeps.",
+ "resources": {
+  "night": {
+   "kind": "rest",
+   "wake": 8,
+   "asleep": 1.5,
+   "waking": 1
+  },
+  "rest": {
+   "kind": "screen",
+   "name": "rest",
+   "modal": true,
+   "pauses_game": true,
+   "controls": "menu",
+   "class": "rs-page",
+   "layer": 2,
+   "focus": "hour",
+   "transition": {
+    "in": {
+     "kind": "slide",
+     "from": "right",
+     "seconds": 0.3
+    },
+    "out": {
+     "kind": "fade",
+     "seconds": 0.15
+    }
+   },
+   "items": [
+    {
+     "id": "frame",
+     "type": "panel",
+     "class": "rs-frame",
+     "layout": {
+      "kind": "list",
+      "align": "stretch"
+     },
+     "flow": {
+      "name": "slide_up"
+     },
+     "items": [
+      {
+       "id": "title",
+       "type": "label",
+       "class": "mo-script mo-rule",
+       "text": "Rest"
+      },
+      {
+       "id": "pill",
+       "type": "panel",
+       "class": "mo-stitch rs-pill",
+       "layout": {
+        "kind": "list",
+        "direction": "row",
+        "align": "centre",
+        "spacing": 10
+       },
+       "items": [
+        {
+         "id": "moon",
+         "type": "panel",
+         "class": "rs-moon"
+        },
+        {
+         "id": "words",
+         "type": "panel",
+         "class": "rs-words",
+         "layout": {
+          "kind": "list",
+          "spacing": 1
+         },
+         "items": [
+          {
+           "id": "wake",
+           "type": "label",
+           "class": "mo-caps rs-wake",
+           "text": "Wake at {rest.wake}"
+          },
+          {
+           "id": "length",
+           "type": "label",
+           "class": "mo-fine rs-length",
+           "text": "{rest.part} · {rest.length}"
+          }
+         ]
+        },
+        {
+         "id": "gem",
+         "type": "panel",
+         "class": "mo-diamond"
+        }
+       ]
+      },
+      {
+       "id": "hour",
+       "type": "slider",
+       "class": "rs-hour",
+       "text": "Wake at",
+       "min": 0,
+       "max": 23,
+       "step": 1,
+       "value": "{rest.hour}",
+       "value_text": "{rest.wake}",
+       "on_change": {
+        "event": "rest_hour"
+       }
+      },
+      {
+       "id": "note",
+       "type": "label",
+       "class": "mo-fine rs-note",
+       "text": "Full health, full stims, game saved"
+      },
+      {
+       "id": "sleep",
+       "type": "button",
+       "class": "mo-bar mo-bar-gold mo-lit mo-caps rs-action rs-sleep",
+       "text": "Sleep",
+       "on_click": {
+        "event": "rest_sleep"
+       }
+      },
+      {
+       "id": "cancel",
+       "type": "button",
+       "class": "mo-bar mo-caps rs-action",
+       "text": "Not now",
+       "on_click": {
+        "back": true
+       }
+      }
+     ]
+    }
+   ],
+   "css": [
+    "/* Rest (rest.mjs), in ETERNAL's motif: she and her bed stay in view beside it, as with Zib. The day is a ribbon of its own light,\n   midnight to midnight, and a gold diamond rides it to the hour she wakes. */\n.ui-root .rs-page { align-items:flex-end; justify-content:center; padding:0; }\n.ui-root .rs-frame { width:min(336px,100%); height:100%; box-sizing:border-box; overflow-y:auto; overflow-x:hidden; scrollbar-width:none; padding:16px max(24px,env(safe-area-inset-right)) 16px 56px; color:#f4ecfa; background:linear-gradient(90deg,rgba(7,1,9,0),rgba(7,1,9,.9) 16%,#080109 26%),linear-gradient(180deg,#0a0110,#160307); -webkit-mask:linear-gradient(90deg,transparent,#000 16%); mask:linear-gradient(90deg,transparent,#000 16%); }\n.ui-root .rs-frame > :first-child { margin-top:auto; }\n.ui-root .rs-frame > :last-child { margin-bottom:auto; }\n.ui-root .rs-frame > * { flex:none; }\n.ui-root .rs-pill { min-height:56px; margin:12px 0 0; padding:8px 18px 8px 16px; }\n.ui-root .rs-moon { flex:none; width:22px; height:22px; background:#ffe9c4; -webkit-mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500Z'/%3E%3C/svg%3E\") center/contain no-repeat; mask:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500Z'/%3E%3C/svg%3E\") center/contain no-repeat; }\n.ui-root .rs-words { flex:1 1 0; min-width:0; padding-left:11px; border-left:1px solid rgba(255,255,255,.35); }\n.ui-root .rs-frame .rs-wake { color:#fff; font-size:12px; font-variant-numeric:tabular-nums; }\n.ui-root .rs-frame .rs-length { color:#dccbff; }\n.ui-root .rs-hour { display:block; margin:6px 10px 0; padding:0; background:none; border-radius:0; }\n.ui-root .rs-hour.is-focus { background:none; }\n.ui-root .rs-hour :is(.ui-label,.ui-value) { display:none; }\n.ui-root .rs-hour .ui-track { position:relative; display:block; width:100%; height:44px; margin:0; border:0; border-radius:0; overflow:visible; background:none; cursor:pointer; }\n.ui-root .rs-hour .ui-track::before { content:''; position:absolute; left:-14px; right:-14px; top:50%; height:10px; translate:0 -50%; border-radius:5px; background:linear-gradient(90deg,#12082c 4%,#1d0d45 20%,#6b2f8f 29%,#e08aa0 35%,#ffd9a0 42%,#fff6e4 54%,#ffe0a0 68%,#f08a4a 77%,#a02858 83%,#3a1468 90%,#12082c 97%); -webkit-mask:linear-gradient(90deg,transparent,#000 10% 90%,transparent); mask:linear-gradient(90deg,transparent,#000 10% 90%,transparent); filter:drop-shadow(0 0 7px rgba(255,190,130,.4)); }\n.ui-root .rs-hour .ui-fill { position:absolute; left:0; top:0; height:100%; background:none; box-shadow:none; }\n.ui-root .rs-hour .ui-fill::after { content:''; position:absolute; right:-8px; top:calc(50% - 8px); width:16px; height:16px; box-sizing:border-box; rotate:45deg; border-radius:3px; background:#fff; border:2px solid #f3b340; box-shadow:0 0 0 2px #080109,0 0 12px 4px rgba(255,170,50,.75); }\n.ui-root .rs-hour:is(.is-focus,.is-hover) .ui-fill::after { box-shadow:0 0 0 2px #080109,0 0 16px 7px rgba(255,190,90,.9); }\n.ui-root .rs-note { margin:2px 0 14px; text-align:center; white-space:normal; }\n.ui-root .rs-frame .rs-action { min-height:44px; padding:0 12px; display:flex; align-items:center; justify-content:center; text-align:center; }\n.ui-root .rs-frame .rs-action::before { height:28px; }\n.ui-root .rs-sleep { font-weight:700; }\n@media(max-aspect-ratio:1/1) {\n .ui-root .rs-page { align-items:center; justify-content:flex-end; }\n .ui-root .rs-frame { width:100%; height:auto; max-height:75%; padding:56px max(26px,6cqw) max(18px,env(safe-area-inset-bottom)); background:linear-gradient(180deg,rgba(7,1,9,0),#080109 18%,#160307); -webkit-mask:linear-gradient(180deg,transparent,#000 14%); mask:linear-gradient(180deg,transparent,#000 14%); }\n}\n@container (max-height:340px) { .ui-root .rs-pill { min-height:48px; margin-top:6px; } .ui-root .rs-hour { margin-top:0; } .ui-root .rs-note { margin-bottom:6px; } }"
+   ]
+  },
+  "rest_asleep": {
+   "kind": "screen",
+   "name": "rest.asleep",
+   "modal": true,
+   "closes_on_back": false,
+   "controls": "menu",
+   "class": "rs-dark",
+   "layer": 4,
+   "layout": {
+    "kind": "list",
+    "align": "centre",
+    "justify": "centre"
+   },
+   "transition": {
+    "in": {
+     "kind": "fade",
+     "seconds": 1
+    },
+    "out": {
+     "kind": "fade",
+     "seconds": 0.8
+    }
+   },
+   "items": [
+    {
+     "id": "asleep_title",
+     "type": "label",
+     "class": "mo-script mo-rule rs-dark-title",
+     "text": "Resting"
+    },
+    {
+     "id": "asleep_time",
+     "type": "label",
+     "class": "mo-caps mo-gold rs-dark-time",
+     "text": "{clock}"
+    }
+   ],
+   "css": [
+    ".ui-root .rs-dark { align-items:center; justify-content:center; background:radial-gradient(ellipse 60% 50% at 50% 50%,#0d0207,#000 75%); }\n.ui-root .rs-dark-title { min-width:200px; }\n.ui-root .rs-dark-time { margin-top:8px; text-align:center; font-size:12px; font-variant-numeric:tabular-nums; }"
+   ]
+  }
+ }
+}

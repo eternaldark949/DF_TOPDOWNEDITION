@@ -2,7 +2,7 @@
 export function stations({ engine, player, moves, team, missions, picture, notify, bench = 'workbench', dyes = 'dyer' }) {
     const { physics } = engine.basement, { ui } = engine;
     const stock = ['items:bubble_tea', 'items:jean_soda', 'items:stellar_lemonade'];
-    const labels = { vend: 'Buy · minispree', refill: 'Refill · Stims', craft: 'Craft · Workbench', dye: 'Dye · Clothing Dyer' };
+    const labels = { vend: 'Buy · minispree', refill: 'Refill · Stims', craft: 'Craft · Workbench', dye: 'Dye · Clothing Dyer', rest: 'Rest · Bed' };
     const pictures = new Map();
     const menu = { cabinet: '', prompt: '', balance: '', note: '' };
     const unlocked = item => !item.vend_bounties || missions.count('missions.bounties') >= item.vend_bounties;
@@ -43,6 +43,7 @@ export function stations({ engine, player, moves, team, missions, picture, notif
             ui.open('minispree');
         } else if (kind === 'craft') ui.open(bench);   // (the workbench: crafting.mjs fills its screen as it opens)
         else if (kind === 'dye') ui.open(dyes);   // (the Clothing Dyer: dyer.mjs)
+        else if (kind === 'rest') ui.open('rest');   // (a bed: rest.mjs)
     }
     ui.on('vend_drink', ({ data }) => {
         const id = data?.id;

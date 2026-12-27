@@ -2088,3 +2088,35 @@ test('her weapon put away, the emote stick takes the fire stick\'s place: a shor
         assert.deepEqual(errors, []);
     } finally { await browser.close(); }
 });
+
+test('her bed asks when to wake, on a ribbon dragged to the hour; she sleeps, wakes whole that morning and the game is saved', { skip: !chromium, timeout: 120000 }, async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        await page.goto(pathToFileURL(join(root, 'DFAB Preview.html')).href + '?nomenu#apt_949');
+        await page.locator('[data-ui-item="touch_aim"]').waitFor();
+        await page.evaluate(() => {
+            preview.time.setTime({ time: '22:00' }); previewPlayer.setHealth(30);
+            const [x, y] = preview.active_level.map.entity('furn_bed').position;
+            preview.basement.physics.updateBody(previewPlayer.entity, { position: [x, y + 75] });
+        });
+        await page.locator('[data-ui-item="touch_use"].action-rest').tap();
+        const screen = page.locator('[data-ui="rest"]');
+        await screen.getByText('Wake at 08:00').waitFor();
+        assert.equal(await page.evaluate(() => preview.paused), true, 'the hour waits while she picks');
+        await page.waitForTimeout(700);   // (the page has slid in)
+        const track = await screen.locator('[data-ui-item="hour"] .ui-track').boundingBox(), action = await screen.locator('[data-ui-item="sleep"]').boundingBox();
+        assert.ok(track.height >= 34 && action.height >= 34 && action.y + action.height <= 390, 'both are a thumb\'s size, on the screen');
+        await page.mouse.click(track.x + track.width * 6 / 23, track.y + track.height / 2);
+        await screen.getByText('Wake at 06:00').waitFor();
+        const day = await page.evaluate(() => preview.time.day);
+        await screen.locator('[data-ui-item="sleep"]').tap();
+        await page.waitForFunction(() => preview.ui.isOpen('rest.asleep'));
+        await page.waitForFunction(() => !previewRest.active, null, { timeout: 60000 });
+        const woke = await page.evaluate(() => ({ hour: preview.time.hour, day: preview.time.day, whole: previewPlayer.health === previewPlayer.max_health, saved: preview.saves.has('auto'), top: preview.ui.top, paused: preview.paused }));
+        assert.deepEqual(woke, { hour: 6, day: day + 1, whole: true, saved: true, top: 'hud', paused: false });
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});

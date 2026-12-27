@@ -630,6 +630,10 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
 - `libraries/radio.json` (library `radio`): her music player. `stations` (`kind: radio`, read by `src/game/mechanics/radio.mjs`): `track`, what
   it says is on, and `stations` in order, each `{id, name, logo, face, play}` (`logo` an SVG in `assets/images/stations`, 149 by 92, which the
   build embeds; `face` and `play` CSS backgrounds). `player` is the HUD's part, `style` its look, with the fonts Lobster and Raleway.
+- `libraries/rest.json` (library `rest`): sleeping in a bed. `night` (`kind: rest`, read by `src/game/mechanics/rest.mjs`): `wake` the hour first
+  offered (8, classic's), `asleep` seconds from Sleep to the clock's jump, the fade to black in it (1.5), and `waking` seconds more of black (1).
+  Its screens, in the motif, are `rest` (the hour on a ribbon of the day's light) and `rest.asleep` (the dark). `furniture:bed` carries
+  `data.station: "rest"`, so every bed is one to sleep in; a placement with `"data": {"station": null}` is only for show (Enni Cole's showroom).
 - `libraries/lists.json` (library `lists`): the lists overlay. `city` (`kind: city_lists`, read by `src/game/mechanics/city-lists.mjs`): the
   street `map`, `rows` a list shows, `refresh` seconds, `captions`, the `activities` and the `work` (rows of `text` and one place: `object` a
   template placed there, `exit` a map its doors lead to, or `cast` a person's post, on `map` when it is another; `contract`: shown once that is
