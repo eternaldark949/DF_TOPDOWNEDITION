@@ -267,6 +267,7 @@ export function driving({ engine, entity, person = null, record = 'driving:drive
             p.out = aboard.pull(car, p.door, p.side) ?? car;
             car.motor.realignSteering(); car.motor.accelerateVehicle(0); car.motor.setHandbrake(1); car.motor.brakeVehicle(1);
             emit('pulled', { car, person: p.out === car ? null : p.out });
+            if (p.out !== car && aboard.fighting(p.out)) { letGo(); return; }   // (on their feet and coming at her: she is not getting in yet)
         } else if (!p.out) aboard.hold(car);
         entity.motor?.setMovement?.([0, 0]);
         const seat = car.toWorld([p.door[0], p.side * size(car)[1] * S.side_share]);
@@ -302,7 +303,7 @@ export function driving({ engine, entity, person = null, record = 'driving:drive
         if (passenger && seatsOf(car).length < 2) return false;
         if (state.approach) cancel();
         // (in at once, as with every door blocked: whoever is at the wheel is out of it all the same)
-        if (aboard?.has(car)) { const seat = seatsOf(car)[0]; aboard.pull(car, [seat.at[0], -(size(car)[1] + G.door_gap)], -1); }
+        if (aboard?.has(car)) { const seat = seatsOf(car)[0]; aboard.pull(car, [seat.at[0], -(size(car)[1] + G.door_gap)], -1, { calm: true }); }
         stick = { ...D.stick, ...car.get('stick') };
         analogSteering = false;
         const taken = !!agents()?.release(car);
