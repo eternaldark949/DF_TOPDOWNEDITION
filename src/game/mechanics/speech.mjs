@@ -6,7 +6,8 @@
 //             them (`danger`), her drawn gun in front of them (`weapon`), else street talk (`roaming`), at `chance` a
 //             second. Who is there is asked of the world's grid every `every` s, and only those on screen speak.
 //   at once   bumped into by her on foot (`bumped`), a loud noise of hers (`danger`, likelier the closer), her car
-//             going past close and fast (`near_miss`) or into them (`hit`).
+//             going past close and fast (`near_miss`) or into them (`hit`); pulled out of their car (`pulled`), riding along
+//             in it with her (`ridden`) and let out of it (`freed`).
 //   emotes    `emote(id)` puts one of her `emotes` over her head; after `emote.answer` s the nearest person within
 //             `emote.reach` answers it: a named person with `answers` in their own words, anyone else from the lines.
 //   voices    a cast record's `voice` names a set of lines of its own (a hotel's robots): whoever has it says those instead
@@ -27,7 +28,7 @@ const positive = (value, where) => { if (!(Number.isFinite(value) && value > 0))
 const share = (value, where) => { if (!(Number.isFinite(value) && value >= 0)) throw new TypeError(`${where} is a number >= 0`); };
 const words = (value, where) => { if (!Array.isArray(value) || !value.length || value.some(v => typeof v !== 'string' || !v)) throw new TypeError(`${where} is a list of lines`); };
 const COLOR = /^#[0-9a-f]{6}$/i;
-const LINES = ['roaming', 'weapon', 'danger', 'bumped', 'near_miss', 'hit'];
+const LINES = ['roaming', 'weapon', 'danger', 'bumped', 'near_miss', 'hit', 'pulled', 'ridden', 'freed'];
 const POP_IN = 8 / 60, POP_OUT = 10 / 60;   // (classic's 8 and 10 frames)
 
 /** Checks a `speech` record and returns it. */
@@ -134,6 +135,7 @@ export function speech({ engine, record = 'speech:speech', her, who = () => null
         }
         return found;
     }
+    const seated = e => !!e.parent;   // (in a car: only what happens to them there makes them speak)
     const stranger = e => { if (e.get('team') === S.team || telling?.entity === e) return false; const person = who(e); return !person || (!!S.voices?.[e.get('voice')] && !person.quiet); };
 
     function chatter() {
@@ -142,7 +144,7 @@ export function speech({ engine, record = 'speech:speech', her, who = () => null
         const fast = at_wheel && Math.hypot(...at_wheel.linear_velocity) >= S.near_miss.speed;
         for (const e of around) {
             if (live.length >= S.most) return;
-            if (!rested(e) || !stranger(e)) continue;
+            if (seated(e) || !rested(e) || !stranger(e)) continue;
             // her car going past them close and fast (but not into them: that is `hit`)
             if (fast) {
                 const [vx, vy] = at_wheel.linear_velocity, dx = e.position[0] - at_wheel.position[0], dy = e.position[1] - at_wheel.position[1], v = Math.hypot(vx, vy);
@@ -235,12 +237,12 @@ export function speech({ engine, record = 'speech:speech', her, who = () => null
         },
         hear(at, reach) {
             if (quiet() || reach < S.noise.least) return;
-            for (const e of near(at, Math.min(reach, S.range))) if (rested(e) && stranger(e) && random() < S.noise.chance + S.noise.closer * (1 - distance(e.position, at) / reach)) speak(e, 'danger');
+            for (const e of near(at, Math.min(reach, S.range))) if (!seated(e) && rested(e) && stranger(e) && random() < S.noise.chance + S.noise.closer * (1 - distance(e.position, at) / reach)) speak(e, 'danger');
         },
         alarm(entity, line) {
             if (quiet() || !usable(entity) || !stranger(entity)) return;
             const i = live.findIndex(b => b.entity === entity); if (i >= 0) live.splice(i, 1);   // (whatever they were saying)
-            speak(entity, line);
+            makeWay(entity); speak(entity, line);
         },
         path: id => faces.get(id).path,
         bubbles: () => live.map(b => {

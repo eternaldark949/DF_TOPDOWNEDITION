@@ -43,6 +43,7 @@ import { webAudioBackend } from '../../src/engine/basement/audio/index.mjs';
 import { playerState } from '../../src/game/mechanics/player-state.mjs';
 import { gameFlow } from '../../src/game/mechanics/game-flow.mjs';
 import { driving } from '../../src/game/mechanics/driving.mjs';
+import { occupants } from '../../src/game/mechanics/occupants.mjs';
 import { engines as carEngines } from '../../src/game/mechanics/engines.mjs';
 import { engineSounds } from '../../src/game/mechanics/engine-sounds.mjs';
 import { landmarkView } from '../../src/game/mechanics/landmark-view.mjs';
@@ -352,7 +353,9 @@ export async function bootPreview({ libraries, hud }) {
     // The wheels each car steers with turn with its steering, and a sliding car smokes from its driven wheels (wheels.mjs).
     globalThis.previewWheels = carWheels({ engine });
     const motors = globalThis.previewEngines = carEngines({ engine });
-    const drive = driving({ engine, entity: person.entity, person, agents: () => engine.active_level?.agents ?? null, cars: fleet, engines: motors, tune: (property, base) => player.value(property, base) });
+    // Who sits in the street's cars (occupants.mjs): she pulls the driver out, and a passenger rides along until she slows down.
+    const inCars = globalThis.previewOccupants = occupants({ engine, agents: () => engine.active_level?.agents ?? null, her: () => person.entity });
+    const drive = driving({ engine, entity: person.entity, person, agents: () => engine.active_level?.agents ?? null, aboard: inCars, cars: fleet, engines: motors, tune: (property, base) => player.value(property, base) });
     // Near a big landmark the camera draws back so it and its sign fit (each building's `camera_out`).
     const landmarks = landmarkView({ engine, entity: person.entity }); let landmarkZoom = 1;
     globalThis.previewDriving = drive;
@@ -552,6 +555,7 @@ export async function bootPreview({ libraries, hud }) {
             const id = team.of(entity)?.id ?? entity.get('cast_id'), c = cast[id];
             return c ? { id, name: c.name, color: c.colour, quiet: !!folk.of(entity)?.owner } : null;
         } });
+    inCars.on('said', ({ person: who, line }) => talk.alarm(who, line));
     drive.on('knocked', ({ target }) => talk.alarm(target, 'hit')); drive.on('hit', ({ target }) => talk.alarm(target, 'hit'));
     const makeFace = id => { if (id && !engine.paused && !drive.driving && !fallen.active) talk.emote(id); };
     ui.on('emote', ({ data }) => makeFace(data?.id));
@@ -744,7 +748,7 @@ export async function bootPreview({ libraries, hud }) {
             const someone = makePerson(engine, { template: street ? 'wardrobe:preview_walker' : 'engine:humanoid', at: pose.position, face: pose.rotation, name,
                 record: { values: pick }, look: { pose_picture: { radius: 80, ...SPRITES } },
                 dress: street ? body => dressPerson(body, streetLook(street), registry.getResource('cosmetics:catalog').items) : null });
-            return { entity: someone.entity, updateState: () => someone.updateState(), remove: () => someone.remove() };
+            return { entity: someone.entity, body: someone, updateState: () => someone.updateState(), remove: () => someone.remove() };
         }
         enter(context, prepared) {
             super.enter(context, prepared);

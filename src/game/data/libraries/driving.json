@@ -112,6 +112,42 @@
    },
    "own_car": "blackmark"
   },
+  "occupants": {
+   "kind": "occupants",
+   "profile": "people",
+   "passenger": 0.35,
+   "pull": {
+    "seconds": 1.05,
+    "out_at": 0.45
+   },
+   "thrown": {
+    "speed": 420,
+    "down": 1.5,
+    "clip": "die_back",
+    "clips": "wardrobe:preview_combat_clips",
+    "fade": 0.08,
+    "rise": 0.4
+   },
+   "jump": {
+    "speed": 260,
+    "down": 0.5
+   },
+   "run": {
+    "speed": 185,
+    "seconds": 9
+   },
+   "ride": {
+    "least": [
+     3,
+     6
+    ],
+    "speed": 140,
+    "yell": [
+     2.4,
+     3.8
+    ]
+   }
+  },
   "garage": {
    "kind": "garage",
    "map": "sdc",

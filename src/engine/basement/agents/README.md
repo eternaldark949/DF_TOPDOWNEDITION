@@ -114,6 +114,10 @@ agents.getWalk('cross4');                              // 'walk' | 'flash' | 'wa
 agents.agents;                                         // [{name, entity, state: 'driving' | 'walking' | 'waiting'}]
 agents.getStatistics();                                // {made, reused, gone, released, trips, diversions, no_route, cleared, ms, agents, spares, by_profile}
 agents.release(entity);                                // hands one over (a car taken off the street): out of traffic, never removed; its handle, or null
+agents.has(entity);                                    // whether it is one of them (a car with someone driving it)
+agents.hold(entity, seconds);                          // its car stops where it is that long (someone at its door)
+agents.create('people', { position, rotation });       // one of a profile's made for the caller to keep: its spawn handle, or null
+agents.join('people', handle, { wait, speed, seconds, from });  // someone on foot becomes one of the street's, where they stand
 agents.dispose();                                      // every agent away, the lanes and lights cleared
 readAgents(record);                                    // a map's agents record checked (the Directory does, on load)
 fitCorners(points, spans, id => lane, { half, radius });  // {points, lengths}: a route's way with its right turns fitted to a car
@@ -168,6 +172,13 @@ Use `driveRoute(entity, route, { speed, gap })` for one trip with the same signa
 lane and crosswalk rules as ambient traffic. The car stays outside the population
 pool. Poll `state()` for progress and completion and call `release()` when done,
 including on interruption. Manual motor input interrupts a trip.
+
+### Joining the street
+
+`join(name, handle, {wait, speed, seconds, from})` takes someone the caller made (`create`, or any spawn handle) into
+the street life where they stand, out in the road too: still for `wait` seconds, then at `speed` for `seconds`, first
+straight to the nearest pavement on a way that leads away from the point `from`, round any cars between (asked of the
+spatial grid), and then on as anyone else of the profile, gone when far behind. False, and theirs still, when no way leads on.
 
 ### Road travel estimates
 
