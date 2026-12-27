@@ -148,6 +148,7 @@ export function entityLights(body,{pose=null,view=null,clock=null}={}){
         // (what casts its shadow, for renderSystem.setLightShadows: its `shadows` and where it stands on the ground, before any lean)
         if(shadows!==undefined&&shadows!==null){out.shadows=shadows;out.origin=ground;out.at_height=height;}
         out.base=ground;   // (where it stands on the ground, before any lean: which walls' faces turn toward it, for a night's wall_light)
+        if(body.entity_id!==undefined)out.carrier=body.entity_id;   // (whose light it is, by its id: a raycast's `body_id`)
         // (a "$name" colour, strength, glow or reach is read from its look: a muzzle flash's light as big as its gun's flash)
         for(const k of ['color','intensity','glow','radius'])if(out[k]!==undefined)out[k]=read(out[k]);
         // (a glow stop's colour may be a "$name" look value too, and a third number its alpha: [offset, colour, alpha])
