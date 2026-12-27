@@ -538,8 +538,10 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   fires or, after `cut_after` 0.2 s, flits. A stylish kill needs no one hunting her within `alert_near` 900; a flit's
   kill is within `flit_window` 1 s of it, and an untouched one `untouched` 30 s since she was last hurt.
   `night_vision` (`kind: night_vision`, read by `src/game/mechanics/sights.mjs`, classic's night vision): it eases in and
-  out at `ease` 5 a second (classic's 0.08 a frame), lifts the map's dark entirely at full, and greys the picture with a
-  grade of `exposure` 0.485 stops (classic's brightness 1.4), `contrast` 1.2 and `saturation` 0 (classic's grayscale).
+  out at `ease` 5 a second (classic's 0.08 a frame), lifts the map's dark entirely at full, eases the map's own look out (`setLookScale`), and
+  lays its `effects`, a list with one `grade`: the darks opened (`shadows`, a little `rolloff`), then one violet-silver tone with an
+  S-curve, a small bloom and a violet-black vignette (classic's was a flat grey, brightness 1.4 and contrast 1.2, which
+  laid over the city's grade cut its streets to black and its fronts to white).
   Its `rosy` is Ms. Jean's: while its `status` is on her the grade takes `saturation` 0.2 and `hue` #ff5fa8 by `hue_amount`
   0.5, and plain sight its `warmth` (`hue`, `hue_amount` 0.07), easing in and out at the same `ease`.
   `night_heat` (`kind: night_heat`, read by `src/game/mechanics/night-heat.mjs`, classic's silhouette-fx.js): in night

@@ -1,13 +1,15 @@
 // SIGHTS: how she sees in a fight, after classic's night vision (events.js, draw.js, lighting.js) and scope.js.
 //
-//   night vision  a toggle: the dark lifts and the picture goes grey, bright and hard, eased in and out
-//                 (a `night_vision` record). It is the map level's `night_scale` and the frame's effects in a slot
-//                 of their own ('night_vision'); the enemies are not told.
+//   night vision  a toggle: the dark lifts and the picture goes a moonlit violet silver, its darks opened, eased in and out
+//                 (a `night_vision` record). It is the map level's `night_scale`, its own look eased out
+//                 (`setLookScale`: a grade laid under this one would cut the darks off before they could be lifted) and
+//                 the frame's `effects` in a slot of their own ('night_vision'); the enemies are not told.
 //   scope         with a sniper up to her eye: the world darkens but for a lane about her width along her line of
 //                 fire, out to where the shot would land; the lane sways, then steadies (the cue to take the shot);
 //                 the camera leans down the line; time eases down while her focus lasts, and her focus refills
 //                 with the scope down (a `scope` record). The veil, the lane and the lean are the page's, from `view()`.
 
+import { effectStack, mixColors } from '../../engine/basement/rendering/index.mjs';
 import { BODY_GROUP } from '../../engine/basement/physics/index.mjs';
 
 const number = (value, where) => { if (!(Number.isFinite(value) && value >= 0)) throw new TypeError(`${where} is a number >= 0`); return value; };
@@ -17,7 +19,9 @@ function read(record, kind, fields, where) {
     return record;
 }
 export const readNightVision = (record, where = 'night_vision') => {
-    read(record, 'night_vision', ['ease', 'exposure', 'contrast', 'saturation'], where);
+    read(record, 'night_vision', ['ease'], where);
+    if (!Array.isArray(record.effects) || record.effects.filter(e => e?.type === 'grade').length !== 1) throw new TypeError(`${where}.effects is a list of effects with one grade`);
+    effectStack(record.effects);
     const R = record.rosy; if (R === undefined) return record;
     if (typeof R?.status !== 'string') throw new TypeError(`${where}.rosy.status names the status effect that brings it`);
     for (const [at, g] of [['rosy', R], ['rosy.warmth', R.warmth]]) if (typeof g?.hue !== 'string' || !(g.hue_amount >= 0 && g.hue_amount <= 1)) throw new TypeError(`${where}.${at} is {hue, hue_amount (0..1)}`);
@@ -34,7 +38,7 @@ const realOf = (engine, seconds) => seconds / Math.max(.05, engine.time_scale);
 
 /**
  * Night vision on `engine`. `level()` is the map level drawing the night (its `night_scale`). Registers the system
- * `night_vision`. While the record's `rosy.status` is on her (`has(status)`: Ms. Jean's soda) the grey turns rosy pink, and
+ * `night_vision`. While the record's `rosy.status` is on her (`has(status)`: Ms. Jean's soda) the silver turns rosy pink, and
  * plain sight a little warmer, as classic had it (an effects slot of its own, 'rosy'). Returns
  * `{toggle(on?), on, intensity, rosy, on(...)}`; it says `night_vision` with `{on}`.
  */
@@ -42,14 +46,17 @@ export function nightVision({ engine, level = () => engine.active_level, record 
     const N = readNightVision(engine.directory.assets.getResource(record), record), render = engine.basement.render;
     const listeners = new Map(), emit = (event, packet) => { for (const fn of [...(listeners.get(event) ?? [])]) fn(packet); };
     let wanted = false, k = 0, laid = 0, rosy = 0, blush = 0;   // (`rosy`: how far her sight has turned, 0 to 1; `blush`: as drawn)
-    const R = N.rosy, grade = () => [{ type: 'grade', exposure: N.exposure, contrast: N.contrast, saturation: N.saturation + (rosy ? (R.saturation - N.saturation) * rosy : 0), ...(rosy ? { hue: R.hue, hue_amount: R.hue_amount * rosy } : {}) }];
+    const R = N.rosy, stack = effectStack(N.effects), mix = (a, b) => a + (b - a) * rosy;
+    const pinked = g => ({ ...g, saturation: mix(g.saturation, R.saturation), hue: mixColors(g.hue, R.hue, rosy), hue_amount: mix(g.hue_amount, R.hue_amount) });
+    const effects = () => rosy ? stack.map(e => e.type === 'grade' ? pinked(e) : e) : stack;
     function toggle(on = !wanted) { wanted = !!on; emit('night_vision', { on: wanted }); return wanted; }
-    function lay() {
+    function lay(context) {
         const at = level(); if (at && 'night_scale' in at) at.night_scale = 1 - k;
         const turned = rosy !== blush;
         if (turned) { render?.setEffects(rosy > 0 ? [{ type: 'grade', hue: R.warmth.hue, hue_amount: R.warmth.hue_amount }] : null, { amount: rosy, slot: 'rosy' }); blush = rosy; }
         if (!(turned && k > 0) && Math.abs(k - laid) < .004 && !(k === 0 && laid !== 0) && !(k === 1 && laid !== 1)) return;
-        render?.setEffects(k > 0 ? grade() : null, { amount: k, slot: 'night_vision' }); laid = k;
+        at?.setLookScale?.(context, 1 - k);
+        render?.setEffects(k > 0 ? effects() : null, { amount: k, slot: 'night_vision' }); laid = k;
     }
     engine.registerSystem('night_vision', {
         afterPhysics(context, seconds) {
@@ -57,10 +64,10 @@ export function nightVision({ engine, level = () => engine.active_level, record 
             rosy += (pink - rosy) * (1 - Math.exp(-N.ease * realOf(engine, seconds))); if (Math.abs(pink - rosy) < .01) rosy = pink;
             k += (target - k) * (1 - Math.exp(-N.ease * realOf(engine, seconds)));
             if (Math.abs(target - k) < .002) k = target;
-            lay();
+            lay(context);
         },
-        levelEntered() { laid = blush = -1; lay(); },
-        levelLeaving() { const at = level(); if (at && 'night_scale' in at) at.night_scale = 1; }
+        levelEntered(context) { laid = blush = -1; lay(context); },
+        levelLeaving() { const at = level(); if (at && 'night_scale' in at) at.night_scale = 1; if (at && 'look_scale' in at) at.look_scale = 1; }
     });
     engine.ui?.provide('night_vision', () => wanted);
     return {

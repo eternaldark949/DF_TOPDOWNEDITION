@@ -71,7 +71,8 @@ export class mapLevel extends gameLevel {
         if (this.height_view) context.basement.render?.setHeightView(this.height_view);
         // The look the whole picture is graded by, day and night: the game's own (baseGrade), as the map's `grade` tunes it,
         // in a slot of its own, kept so what a game lays over it (night vision, a device's grade) stays over it.
-        context.basement.render?.setEffects(placeGrade(prepared.definition.grade, this.baseGrade(context)), { slot: 'grade', keep_slot: true });
+        // (its night's slot is held from the start too: a night that comes on under a sight must not land over it)
+        this.look_scale ??= 1; this.layGrade(context); context.basement.render?.setEffects(null, { keep_slot: true });
         // How the map looks at night, as its data says: whoever draws the frame reads it (drawNight with `night`);
         // setNight turns the night's frame effects on and off.
         // With the map's `lighting` switch its dark is always there (a lamp-lit interior): its `night` record, or the
@@ -81,7 +82,7 @@ export class mapLevel extends gameLevel {
         this.night_on = false; this.night_amount = 1;
         // How it looks by day (its `day` record): its frame effects, laid as strongly as the night is not.
         this.day = prepared.definition.day ? readDay(prepared.definition.day) : null; this.day_amount = null; this.look_dark = null;
-        // A game's sight thins the dark it draws (0 none of it, 1 all): night vision lifts it; the frame effects stay.
+        // A game's sight thins the dark it draws (0 none of it, 1 all): night vision lifts it; the frame effects are `look_scale`'s.
         this.night_scale ??= 1;
         // With the map's `day_night` switch its night follows the world's clock: on while the clock's darkness is
         // above nothing, laid at that darkness (a dusk deepens into the night, a dawn lifts it).
@@ -192,10 +193,10 @@ export class mapLevel extends gameLevel {
      * off, they are cleared. The world's clock says when it is night (the `day_night` switch calls this from it);
      * the level only keeps the look. Returns whether the night is on. A map with no `night` stays off.
      */
-    setNight(context, on) {
+    setNight(context, on, relay = false) {
         const render = context.basement.render, next = !!on && !!this.night, amount = this.day_night ? this.night_amount : 1;
         // The night's effects come in with it, at as much of the night as there is (re-laid as that changes by a step's worth).
-        if (render && this.night?.effects && (next !== this.night_on || (next && Math.abs(amount - (this.effects_amount ?? 1)) > .01))) { render.setEffects(next ? this.night.effects : null, { amount: next ? amount : 1 }); this.effects_amount = amount; }
+        if (render && this.night?.effects && (relay || next !== this.night_on || (next && Math.abs(amount - (this.effects_amount ?? 1)) > .01))) { render.setEffects(next ? this.night.effects : null, { amount: next ? amount * this.look_scale : 1, keep_slot: true }); this.effects_amount = amount; }
         this.night_on = next; return next;
     }
     /**
@@ -204,7 +205,21 @@ export class mapLevel extends gameLevel {
      */
     setDay(context, amount) {
         if (!this.day?.effects || (this.day_amount !== null && amount !== 0 && amount !== 1 && Math.abs(amount - this.day_amount) <= .01) || amount === this.day_amount) return;
-        context.basement.render?.setEffects(this.day.effects, { slot: 'day', keep_slot: true, amount }); this.day_amount = amount;
+        context.basement.render?.setEffects(this.day.effects, { slot: 'day', keep_slot: true, amount: amount * this.look_scale }); this.day_amount = amount;
+    }
+    /** Lays the map's `grade` over the game's own look (baseGrade), as strongly as `look_scale` says. */
+    layGrade(context) { context.basement.render?.setEffects(placeGrade(this.definition.grade, this.baseGrade(context)), { slot: 'grade', keep_slot: true, amount: this.look_scale }); }
+    /**
+     * How much of the map's own look (its grade, its day's and its night's frame effects) is laid, 0 none to 1 all: a
+     * game's sight with a look of its own (night vision) eases it out from under that look, so what the map's grade cuts
+     * to black or white is still there for the sight to show. The dark it draws is `night_scale`'s.
+     */
+    setLookScale(context, amount) {
+        if (!(amount >= 0 && amount <= 1)) throw new RangeError('A look scale is 0 to 1');
+        if (amount === this.look_scale) return; this.look_scale = amount;
+        this.layGrade(context);
+        if (this.day_amount !== null) { const day = this.day_amount; this.day_amount = null; this.setDay(context, day); }
+        if (this.night_on) this.setNight(context, true, true);
     }
     /**
      * Tunes how the map looks while it runs, over what its data says: `day` and `night` are fields laid over its own `day`
@@ -214,7 +229,7 @@ export class mapLevel extends gameLevel {
     setLook(context, { day = null, night = null, dark = null } = {}) {
         const own = this.definition, render = context.basement.render;
         const lit = night && this.night ? readNight({ ...own.night, ...night }) : own.night ? readNight(own.night) : this.night, sun = day ? readDay({ ...own.day, ...day }) : own.day ? readDay(own.day) : null;
-        if (this.night_on && this.night?.effects) render?.setEffects(null);
+        if (this.night_on && this.night?.effects) render?.setEffects(null, { keep_slot: true });
         if (this.day && !sun) render?.setEffects(null, { slot: 'day', keep_slot: true });
         const on = this.night_on; this.night = lit; this.day = sun; this.look_dark = dark; this.night_on = false; this.day_amount = null; this.effects_amount = null;
         if (this.day_night) this.followClock(context); else { this.setDay(context, 1); this.setNight(context, on); }
