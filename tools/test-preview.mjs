@@ -2,7 +2,8 @@
 // a walker takes the apartment's exit to the city (its streets alive with traffic and people) and the Silver Queen's
 // door back in.
 // Run: node --test tools/test-preview.mjs   (needs Playwright with Chromium; skips without it)
-import test from 'node:test';
+// One part of it: PREVIEW_PART=2/4 node --test tools/test-preview.mjs   (CI runs the parts side by side; all of them together are the whole file)
+import { test as declare } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -14,6 +15,12 @@ import { profilerRows, deviceRow, deviceSpeed } from './preview/profiler.mjs';
 import { shotSteps } from './preview/shot-effects.mjs';
 import { impactHaptics, vibration } from './preview/haptics.mjs';
 import { measureInPage, outOfBalance } from './sound-levels.mjs';
+
+// The tests are dealt to the parts like cards, there and back (1 2 3 4 4 3 2 1), so a new one always lands in exactly one.
+const [part, parts] = (process.env.PREVIEW_PART ?? '1/1').split('/').map(Number);
+if (!(Number.isInteger(part) && Number.isInteger(parts) && part >= 1 && part <= parts)) throw new Error(`PREVIEW_PART is a part of a whole, such as 2/4, not ${process.env.PREVIEW_PART}`);
+let dealt = 0;
+const test = (...args) => { const k = dealt++ % (2 * parts); if ((k < parts ? k : 2 * parts - 1 - k) === part - 1) declare(...args); };
 
 test('impact haptics use the phone without a rumble-capable controller and cancel on the previous output', () => {
     const calls = [], gamepad = { pad: {}, rumble: (ms, strength) => calls.push(['controller', ms, strength]) };
