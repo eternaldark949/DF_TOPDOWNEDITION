@@ -73,6 +73,16 @@
      "mark": "clinics"
     },
     {
+     "id": "double_nights_door",
+     "label": "Double Nights",
+     "at": [
+      5318.5,
+      2382.1
+     ],
+     "what": "Hotel",
+     "mark": "attractions"
+    },
+    {
      "id": "moon_city_door",
      "label": "Moon City",
      "at": [

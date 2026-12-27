@@ -880,9 +880,9 @@ test('Zib checks the fare before it is paid, and its ride runs on live under the
         assert.equal(await page.evaluate(() => preview.paused), false, 'the phone leaves the world running');
         await page.waitForFunction(() => previewZibMap.at([0, 0]), null, { timeout: 10000 });
         await page.waitForTimeout(800);
-        // her 100 PP reach the Silver Queen only; what she cannot pay says how far off it is and does nothing
+        // her 100 PP reach the Silver Queen and the Double Nights only; what she cannot pay says how far off it is and does nothing
         const rows = await page.locator('.zb-stop').evaluateAll(all => all.map(e => [e.querySelector('.zb-cost').innerText, e.classList.contains('is-inactive')]));
-        assert.equal(rows.filter(r => !r[1]).length, 1); assert.ok(rows.filter(r => r[1]).every(r => r[0].toLowerCase().endsWith('pp short')), JSON.stringify(rows));
+        assert.equal(rows.filter(r => !r[1]).length, 2); assert.ok(rows.filter(r => r[1]).every(r => r[0].toLowerCase().endsWith('pp short')), JSON.stringify(rows));
         // a mark on the map picks its stop, and nothing is paid until she says so
         const [x, y] = await page.evaluate(() => previewZibMap.at(previewRides.view.stops.find(s => s.id === 'silver_queen_door').at));
         await page.mouse.click(x, y - 18);
@@ -1062,6 +1062,32 @@ test('sliding doors sound as they open for her and shut behind her, in each map\
         assert.deepEqual(errors, []);
     } finally { await browser.close(); }
 });
+test('either door of the Double Nights leads into its lobby, and the way out is under Another Night', { skip: !chromium && 'Playwright is not installed', timeout: 240000 }, async () => {
+    const browser = await chromium.launch(), errors = [];
+    try {
+        const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+        page.on('pageerror', e => errors.push(e.message));
+        await page.route('http://localhost/doors?nomenu', route => route.fulfill({ path: process.env.PREVIEW_PAGE ?? join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.goto('http://localhost/doors?nomenu#sdc');
+        const on = map => page.waitForFunction(map => window.preview?.running && preview.active_level?.level_id === map && window.previewPlayer?.entity && !document.getElementById('fade').classList.contains('on'), map, { timeout: 120000 });
+        const take = async at => {
+            await page.evaluate(at => previewPlayer.entity.moveTo(at), at);
+            await page.waitForFunction(() => !!preview.active_level.exitAt(previewPlayer.entity), null, { timeout: 20000 }); await page.waitForTimeout(200);
+            await page.evaluate(() => document.getElementById('prompt').onclick());
+        };
+        await on('sdc');
+        for (const pad of [[4681.5, 2297], [5318.5, 2297]]) {
+            await take(pad); await on('hotel_lobby');
+            await take([500, 1175]); await on('sdc');
+            const at = await page.evaluate(() => [...previewPlayer.entity.position]);
+            assert.ok(Math.hypot(at[0] - 5376.8, at[1] - 2364.4) < 30, `out under Another Night (${at})`);
+            assert.equal(await page.evaluate(() => !!preview.active_level.exitAt(previewPlayer.entity)), false, 'clear of the pad she came out by');
+        }
+        assert.ok(await page.evaluate(() => ['doorman_one', 'doorman_another'].every(id => previewPeople.find(id))), 'a doorman at each door');
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
+
 test('the lobby lift: its doors open, she walks in, then the fade; the ninth floor\'s hall leads on to the penthouse and back down, and a map picked on the way in wins', { skip: !chromium, timeout: 180000 }, async () => {
     const browser = await chromium.launch(), errors = [];
     try {
@@ -1546,7 +1572,7 @@ test('in the city, Day and Night tune its own two looks to a tenth, kept for it 
         const shipped = await night(); assert.equal(shipped.on, false, 'noon');
         await item('night').click(); assert.deepEqual(await night(), { ...shipped, on: true }, 'the night, shown at noon, as its data has it');
         assert.equal(await item('dark_color').isVisible(), false); await item('advanced').click(); await item('dark_color').waitFor();
-        await item('contrast').locator('[data-nudge="1"]').click(); assert.equal(await grade('contrast'), 101);
+        await item('contrast').locator('[data-nudge="1"]').click(); assert.equal(await grade('contrast'), Math.round(shipped.contrast * 100) + 1, 'one more than the city ships with');
         await item('contrast').locator('.ui-value').click(); await page.keyboard.type('96.54'); await page.keyboard.press('Enter');
         assert.equal(await grade('contrast'), 96.5); assert.equal((await night()).contrast, .965);
         await item('dark_color').locator('input').evaluate(e => { e.value = '#003040'; e.dispatchEvent(new Event('input', { bubbles: true })); });

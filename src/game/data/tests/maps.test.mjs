@@ -220,22 +220,41 @@ test('city entrance pads clear their landmarks and line up with the ride stops',
     const p = world(), city = mapDefinition(p.elements.asset_library, 'sdc:map');
     const stops = p.elements.asset_library.getResource('rides:zib').stops;
     const doors = city.triggers.filter(t => t.role === 'transition');
-    assert.equal(doors.length, 8);
+    assert.equal(doors.length, 10);
     assert.ok(city.markers.transition.height > 1.6, 'the marker clears the raised paving');
     for (const door of doors) {
         const id = door.authored_id;
-        const name = id.replace(/_door$/, '');
+        const second = id === 'double_nights_one_door';   // (the hotel has two doors and one stop, under Another Night)
+        const name = second ? 'double_nights' : id.replace(/_door$/, '');
         const building = city.placements.find(o => o.object === (name === 'ashgrove' ? 'ashgrove:building' : 'landmarks:' + name));
         createObject(p.elements, building.object, building.at);
         assert.deepEqual([door.w, door.h], [100, 60], id);
         const x = door.x + door.w / 2, y = door.y + door.h / 2;
-        const stop = stops.find(s => s.id === id);
+        const stop = second ? { at: [x, door.y + door.h + 55] } : stops.find(s => s.id === id);
+        if (second) assert.equal(door.data.target, doors.find(d => d.authored_id === 'double_nights_door').data.target, 'both doors lead into the one lobby');
         assert.deepEqual(stop.at, [x, door.y + door.h + 55], id);
         for (let dy = 0; dy <= stop.at[1] - y; dy += 5) {
             assert.equal(p.overlapShape({ collision_shape: { shape_type: 'circle', radius: 20 },
                 position: [x, y + dy] }).length, 0, id + ' has a walkable path from the cab');
         }
     }
+});
+
+test('a car can turn in off Hotel Dr., pass the hotel\'s doors and turn out again', () => {
+    const p = world(), map = build(p, 'sdc:map'), city = mapDefinition(p.elements.asset_library, 'sdc:map');
+    map.setFocus([[5000, 2640]], { radius: 1200, keep: 1400, budget_ms: 20000 });
+    const [enter, leave] = city.driveways.filter(d => d.road === 'R0').map(d => d.at);
+    assert.ok(enter > leave, 'in on the east, out on the west, as the street\'s near lane runs');
+    const lane = 2640, way = [];   // between the parked limousines and the pavement
+    for (let y = 2990; y >= lane; y -= 10) way.push([enter, y]);
+    for (let x = enter; x >= leave; x -= 10) way.push([x, lane]);
+    for (let y = lane; y <= 2990; y += 10) way.push([leave, y]);
+    for (const position of way) {
+        const hits = p.overlapShape({ collision_shape: { shape_type: 'circle', radius: 55 }, position })
+            .map(h => h.entity ?? h).filter(e => e.kind === 'static' || e.get?.('role') === 'car' || e.kind === 'vehicle' || e.kind === 'prop');
+        assert.deepEqual(hits.map(e => e.get?.('object') ?? e.kind), [], `clear at ${position}`);
+    }
+    map.destroy();
 });
 
 test('every map\'s entrance pads fade alike, indoors and out: the times are the marker\'s own, set by no map', () => {
@@ -254,7 +273,7 @@ test('every map\'s entrance pads fade alike, indoors and out: the times are the 
         }
         map.destroy();
     }
-    assert.equal(pads, 28, 'the city\'s eight and the twenty of the other maps');
+    assert.equal(pads, 30, 'the city\'s ten and the twenty of the other maps');
 });
 
 test('station cabinets have clear footprints and leave the street clear', () => {
