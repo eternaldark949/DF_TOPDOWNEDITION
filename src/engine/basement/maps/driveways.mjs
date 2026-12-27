@@ -3,6 +3,7 @@
 // along it; there the kerb is opened, the road's surface runs on over the pavement (and `depth` into the lot), kerbs
 // turn in along both sides, and what stood in the way (a tree, a lamp, a parked car in the mouth) is left out. The
 // street's own data is never edited: take the driveway away and the kerb and the tree are back.
+// One with a `through` is a way in that traffic uses: cars turn in there, stop in the lot and come out by another.
 
 /** A driveway's fields and their defaults (lengths in world units, 50 to a metre). */
 export const DRIVEWAY = Object.freeze({
@@ -16,13 +17,40 @@ export const DRIVEWAY = Object.freeze({
     mouth: 150,            // how far out into the road its mouth is kept clear (of parked cars)
     turn: 110,             // and how far either side of it there: the room a car needs to turn in
     surface: null,         // the drawing paint of its ground, {material} or {fill, ...}
-    kerb: null             // the paint of its kerbs ({fill, stroke, thickness, sides, ...}); null: as the kerb it opens
+    kerb: null,            // the paint of its kerbs ({fill, stroke, thickness, sides, ...}); null: as the kerb it opens
+    through: null          // the way traffic takes through the lot, in here and out by another driveway (THROUGH); null: none does
+});
+/** A driveway's `through`: the fields and their defaults. Cars take it from the lane beside it, so it runs the way that lane does. */
+export const THROUGH = Object.freeze({
+    to: null,              // the `at` of the driveway it comes out by, on the same side of the same road
+    by: null,              // the points it goes by in the lot, in order: [[x, y], ...]
+    stop: null,            // where a car stops on it: [x, y]
+    stay: Object.freeze([6, 14]),   // for how many seconds: [least, most]
+    most: 1,               // how many cars are on it, or on their way to it, at once
+    chance: .3,            // how likely a car whose way goes past is to call in
+    turn: 180,             // the radius its corners are driven at, where there is room
+    speed: 130             // the most a car does on it (units a second)
 });
 const SIDES = Object.freeze({ north: ['x', -1], south: ['x', 1], west: ['y', -1], east: ['y', 1] });
+const CAR_WAY = 60;   // half the strip of pavement a car coming in or out drives over
 const SURFACE = Object.freeze({ fill: '#1c1a20' }), KERB = Object.freeze({ fill: '#3b3542', thickness: 5, sides: '#2a2531' });
 const KERB_REACH = 30, KERB_WIDTH = 10, ARC = 8;   // (a floor step this near the road's edge and no deeper is its kerb)
 const plain = v => !!v && typeof v === 'object' && !Array.isArray(v);
 
+const point = v => Array.isArray(v) && v.length === 2 && v.every(Number.isFinite);
+function readThrough(through, where) {
+    if (!plain(through)) throw new TypeError(`${where} is {${Object.keys(THROUGH).join(', ')}}`);
+    for (const key of Object.keys(through)) if (!Object.hasOwn(THROUGH, key)) throw new TypeError(`Unknown ${where} field: ${key} (one of ${Object.keys(THROUGH).join(', ')})`);
+    const out = { ...THROUGH, ...through };
+    if (!Number.isFinite(out.to)) throw new TypeError(`${where}.to is the \`at\` of the driveway it comes out by`);
+    if (!Array.isArray(out.by) || !out.by.length || !out.by.every(point)) throw new TypeError(`${where}.by is a list of points [x, y] in the lot`);
+    if (!point(out.stop)) throw new TypeError(`${where}.stop is a point [x, y]`);
+    if (!(Array.isArray(out.stay) && out.stay.length === 2 && out.stay.every(v => Number.isFinite(v) && v >= 0) && out.stay[0] <= out.stay[1])) throw new TypeError(`${where}.stay is [least, most] seconds`);
+    if (!(Number.isInteger(out.most) && out.most >= 0)) throw new TypeError(`${where}.most is a whole number of cars`);
+    if (!(Number.isFinite(out.chance) && out.chance >= 0 && out.chance <= 1)) throw new TypeError(`${where}.chance is from 0 to 1`);
+    for (const key of ['turn', 'speed']) if (!(Number.isFinite(out[key]) && out[key] > 0)) throw new TypeError(`${where}.${key} is above 0`);
+    return out;
+}
 /** A driveway checked and filled in from the defaults. Unknown fields are refused. */
 export function readDriveway(driveway, where = 'driveway') {
     if (!plain(driveway)) throw new TypeError(`${where} is {${Object.keys(DRIVEWAY).join(', ')}}`);
@@ -33,6 +61,7 @@ export function readDriveway(driveway, where = 'driveway') {
     if (!Number.isFinite(out.at)) throw new TypeError(`${where}.at is its middle, along the road`);
     if (!(Number.isFinite(out.width) && out.width > 0)) throw new TypeError(`${where}.width is a length above 0`);
     for (const key of ['depth', 'flare', 'margin', 'mouth', 'turn']) if (!(Number.isFinite(out[key]) && out[key] >= 0)) throw new TypeError(`${where}.${key} is a length of 0 or more`);
+    if (out.through !== null) out.through = readThrough(out.through, `${where}.through`);
     for (const key of ['surface', 'kerb']) if (out[key] !== null && !plain(out[key])) throw new TypeError(`${where}.${key} is drawing paint, {material} or {fill, ...}`);
     return out;
 }
@@ -58,6 +87,22 @@ const boxOf = (l, u0, u1, v0, v1) => { const a = l.world(u0, v0), b = l.world(u1
 
 /** The ground each of a map's driveways takes, from the road's edge to its end in the lot: `[{x, y, w, h}]`. No row lays a building on it. */
 export function drivewayGround(definition) { return (definition.driveways ?? []).map((d, i) => { const l = lay(definition, d, i); return boxOf(l, l.from, l.to, 0, l.end); }); }
+
+/**
+ * The ways through a map's lots its traffic takes (each driveway with a `through`), for the street network:
+ * `[{id, road, along, way, edge, enter, leave, through}]`. `edge` is the road's edge on that side (across the road), `enter`
+ * and `leave` the two driveways as `{at, depth, area: [left, top, right, bottom]}`: the middle, how deep the pavement is
+ * there and the strip of it a car drives over.
+ */
+export function drivewayWays(definition) {
+    const laid = (definition.driveways ?? []).map((d, i) => lay(definition, d, i));
+    return laid.filter(l => l.through).map(l => {
+        const out = laid.find(o => o !== l && o.road === l.road && o.side === l.side && o.at === l.through.to);
+        if (!out) throw new TypeError(`driveways[${l.i}].through.to: no other driveway at ${l.through.to} on the ${l.side} side of ${l.road}`);
+        const mouth = o => { const half = Math.min(o.width / 2, CAR_WAY), b = boxOf(o, o.at - half, o.at + half, 0, o.pavement); return { at: o.at, depth: o.pavement, area: [b.x, b.y, b.x + b.w, b.y + b.h] }; };
+        return { id: `drive${l.i}`, road: l.road, along: l.along, way: l.way, edge: l.edge, enter: mouth(l), leave: mouth(out), through: l.through };
+    });
+}
 
 /**
  * What a map's driveways change: `{cut: Map(floor index -> [pieces]), floors: [step], clears(at)}`. `cut` gives the

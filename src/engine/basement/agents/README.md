@@ -22,6 +22,12 @@ loop each step: sense (its lane ahead, the light it meets, the crosswalk), decid
   network's arc where that clears the corner, else on a tighter one, and where its wheels do not turn far enough for that
   it keeps out toward the far side of its lane first and comes back after, as a driver does. Beside a lane going its way
   it may go a little over the line; beside oncoming traffic it keeps inside it. The lengths of its spans follow.
+- **Calling in.** A car whose trip goes past a lot with a way through (a driveway's `through`, the network's `visits`) turns in
+  now and then, stands at its stop a while and drives on with a new trip (`visits: false` on a profile: never). It books its
+  place before it sets off, and only when its way there keeps within `gone` of the focus. Before the pavement, in and out, it
+  waits for anyone on the strip it drives over or about to be; coming out it also waits for a gap of 4 seconds in the lane. Kept
+  waiting 5 seconds, it asks to be let in: the first car on the lane that can still stop easily holds back, for 9 seconds of
+  open space at most, then the lane goes on 8 seconds before another asks (`LET_IN` in the traffic controller).
 - **Turn signals.** A car's way is read for its turns (`routeTurns`: where it bends more than `indicate.angle` degrees
   within `indicate.within` units), and from `indicate.ahead` units before each turn to its end the car has `turning_left`
   or `turning_right` set, which its look's layers' `shown_when` read (with a blinking `pulse`, a sweeping signal).
@@ -122,6 +128,7 @@ routeTurns(points, { ahead, within, angle });          // [{from, to, side: 'lef
 | `crossing` | 1 | On foot, how many times as fast it goes on a crossing |
 | `gap` | 12 | Kept to whatever is ahead in its lane |
 | `spacing` | 90 | No two are made closer than this |
+| `visits` | `true` | A car: whether it calls in at lots it passes (the network's `visits`) |
 | `spread` | 18 | On foot, how far to the right of the way each keeps (up to) |
 | `avoid` | true | On foot, steers round people and props ahead (false: walks straight through, as collision allows) |
 | `look_ahead` | 48 | How far ahead it looks, in units |

@@ -259,6 +259,9 @@ A map's `driveways` are worked out once, when the map's packets are built (`driv
 their ground is added as floor steps, and the placements in their way are never made. Nothing runs per step, and a map
 without driveways skips it. In the city the two at Moon City add eight floor steps to 683 and leave out six placements.
 
+One with a `through` (2026-12-27) adds one lane to the street network when the map loads. Per step, only a car at its way in or
+out looks for people (one grid query), and a lane is asked to let someone in only while a car is waiting there.
+
 ## What filled the picture cache (2026-12-24)
 
 At 192 MiB the city's cache still reached its ceiling within a short walk in the rain. Three things filled it:
