@@ -5,7 +5,7 @@ name: Engine checks
 # "DFAB V8.html" and reference/classic, and is not rebuilt.
 #
 # The checks run as parallel jobs, so a run takes as long as its slowest job rather than the sum of them all: the plain
-# Node checks need no browser; the pixel tests and the two halves of the preview test each install Chromium (cached).
+# Node checks need no browser; the pixel tests and the four parts of the preview test each install Chromium (cached).
 on:
   push:
     branches: [main]
@@ -41,12 +41,16 @@ jobs:
         include:
           - part: pixels
             run: node --test tools/test-art-pixels.mjs tools/test-webgl-pixels.mjs tools/test-reflection-pixels.mjs
-          # The preview test's longest test (every map loaded, the apartment and the city leading to each other) runs on
-          # its own; every other test in the file runs beside it. A new test lands in the second half by default.
-          - part: preview-maps
-            run: node --test --test-name-pattern="loads every map" tools/test-preview.mjs
-          - part: preview-rest
-            run: node --test --test-skip-pattern="loads every map" tools/test-preview.mjs
+          # The preview test runs in four parts side by side: its tests are dealt out in turn (PREVIEW_PART, in the file
+          # itself), so each runs in exactly one part and a new test needs nothing here.
+          - part: preview-1
+            run: PREVIEW_PART=1/4 node --test tools/test-preview.mjs
+          - part: preview-2
+            run: PREVIEW_PART=2/4 node --test tools/test-preview.mjs
+          - part: preview-3
+            run: PREVIEW_PART=3/4 node --test tools/test-preview.mjs
+          - part: preview-4
+            run: PREVIEW_PART=4/4 node --test tools/test-preview.mjs
     name: browser (${{ matrix.part }})
     steps:
       - uses: actions/checkout@v4
