@@ -1573,7 +1573,7 @@ test('the Color Grade panel moves by its title bar, folds down to it, and keeps 
         const small = await card.boundingBox(); assert.ok(small.height < 70 && small.x === moved.x, 'folded down to its bar, in place');
         await page.reload(); await page.waitForFunction(() => window.preview?.running, null, { timeout: 90000 }); await open();
         const kept = await card.boundingBox(); assert.ok(Math.abs(kept.x - small.x) < 2 && kept.height < 70, 'both kept');
-        await page.setViewportSize({ width: 390, height: 640 }); await page.waitForFunction(() => { const b = document.querySelector('.cg-card').getBoundingClientRect(); return b.left >= 0 && b.right <= 390; });
+        await page.setViewportSize({ width: 390, height: 640 }); await page.waitForFunction(() => { const b = document.querySelector('.cg-card').getBoundingClientRect(); return b.left >= 0 && b.right < 391; }); // its width is not a whole pixel
         await item('fold').click(); await item('contrast').waitFor(); const full = await card.boundingBox(); assert.ok(full.y >= 0 && full.y + full.height <= 641, 'opened again, it stays on the screen');
     } finally { await browser.close(); }
 });
