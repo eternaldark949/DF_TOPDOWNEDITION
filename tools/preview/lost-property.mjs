@@ -3,8 +3,8 @@
 const SEARCH_RANGE = 60;
 const EMPTY = 'EMPTY. SOMEONE BEAT YOU TO IT.';
 
-/** `wallet` is where the money goes: `{earn(n)}` (the player's state). */
-export function lostProperty({ engine, walker, wallet, canInteract, reach = range => range }) {
+/** `wallet` is where the money goes: `{earn(n)}` (the player's state). What was searched already gives up its prompt while `yields()` (a seat by it to sit on). */
+export function lostProperty({ engine, walker, wallet, canInteract, reach = range => range, yields = () => false }) {
     const { ui, time } = engine;
     const { elements } = engine.basement.physics;
     let claims = new Map(), props = [], target = null;
@@ -33,6 +33,7 @@ export function lostProperty({ engine, walker, wallet, canInteract, reach = rang
     }
 
     function publishTarget(next) {
+        if (next?.get('searched') && yields()) next = null;
         if (target === next) return;
         target = next;
         ui.setValue('loot.prompt', target ? 'Search · ' + target.get('loot').label : '');

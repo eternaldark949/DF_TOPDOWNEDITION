@@ -19,9 +19,9 @@ export const saveNumber = slot => Number(NUMBERED.exec(slot)?.[1] ?? 0);
  * did; `notify(words)` shows a message; `label()` names the moment for a save card ("Silver Queen · 340 PP");
  * `start` is the player_start record (its `map` is where a new game wakes, and its `scene`, when the engine has that
  * scene, plays once she is there: the story's opening). `page` is the page whose hiding makes
- * the autosave (null for none). Returns its calls.
+ * the autosave (null for none); `stands()` is the place kept as hers (on a seat, where she will stand up). Returns its calls.
  */
-export function gameFlow({ engine, entity, maps, travel, notify = () => {}, label = () => '', start = 'player:start', page = globalThis.document ?? null }) {
+export function gameFlow({ engine, entity, maps, travel, notify = () => {}, label = () => '', start = 'player:start', page = globalThis.document ?? null, stands = () => entity.position }) {
     const { ui, saves } = engine, registry = engine.directory.assets;
     const begin = registry.getResource(start);
     if (!maps.includes(begin.map)) throw new TypeError(`gameFlow: ${start}.map (${begin.map}) is not a map`);
@@ -29,7 +29,7 @@ export function gameFlow({ engine, entity, maps, travel, notify = () => {}, labe
 
     // Where she is: the map and her place on it.
     saves.section('player.place', {
-        capture: () => ({ level: engine.active_level?.level_id ?? null, position: [...entity.position], rotation: entity.rotation }),
+        capture: () => ({ level: engine.active_level?.level_id ?? null, position: [...stands()], rotation: entity.rotation }),
         check: place => {
             if (!place || !maps.includes(place.level) || !Array.isArray(place.position) || place.position.length !== 2 ||
                 !place.position.every(Number.isFinite) || !Number.isFinite(place.rotation)) throw new TypeError('player.place: is {level, position: [x, y], rotation}');

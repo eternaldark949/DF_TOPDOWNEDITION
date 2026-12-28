@@ -45,7 +45,7 @@ const templates = {
         block(0, 0, 20, [rect(-28, -26, 56, 54, GREEN_LO, { radius: 9 })], GREEN_LO),
         block(1, 20, 7, [rect(-20, -16, 40, 42, GREEN_HI, { radius: 7 }), rect(-17, -13, 34, 36, 'rgba(255,255,255,0.05)', { radius: 6 }), circle(0, 4, 1.4, BRASS)], GREEN),
         block(2, 20, 15, [rect(-30, -14, 11, 40, GREEN, { radius: 5 }), rect(19, -14, 11, 40, GREEN, { radius: 5 })], GREEN_LO),
-        block(3, 20, 34, [rect(-30, -30, 60, 17, GREEN, { radius: 8 }), rect(-26, -27, 52, 5, 'rgba(255,255,255,0.10)', { radius: 2 }), ...[-15, 0, 15].map(x => circle(x, -20, 1.3, BRASS))], GREEN_LO)], { data: { behaviour: 'sit', label: 'Sit' } }),
+        block(3, 20, 34, [rect(-30, -30, 60, 17, GREEN, { radius: 8 }), rect(-26, -27, 52, 5, 'rgba(255,255,255,0.10)', { radius: 2 }), ...[-15, 0, 15].map(x => circle(x, -20, 1.3, BRASS))], GREEN_LO)], { data: { behaviour: 'sit', label: 'Sit', sit_spots: [{ at: [0, 7], face: 1.5708 }] } }),
     low_table: prop('low_table', [shade(-36, -22, 76, 50, 6),
         block(0, 0, 15, [rect(-30, -16, 60, 32, OAK_LO)], OAK_LO),
         block(1, 15, 3, [rect(-35, -21, 70, 42, OAK_HI, { radius: 3 }), rect(-32, -18, 64, 36, OAK, { radius: 2 }), rect(-26, -11, 20, 15, '#7a2f2a', { radius: 1 }), rect(-23, -7, 20, 15, '#2a4a5a', { radius: 1 }), rect(-21, -5, 16, 2, BRASS)], OAK_LO),

@@ -74,6 +74,7 @@ import { people } from '../../src/game/mechanics/people.mjs';
 import { castRecord, makePerson } from '../../src/game/mechanics/person.mjs';
 import { fading } from '../../src/game/mechanics/fading.mjs';
 import { crowds } from '../../src/game/mechanics/crowds.mjs';
+import { sitting } from '../../src/game/mechanics/sitting.mjs';
 import { sceneStage } from '../../src/game/mechanics/scenes.mjs';
 import { readStreetWardrobe, streetLook, dressPerson } from '../../src/game/mechanics/street-wear.mjs';
 import { nightHeat } from '../../src/game/mechanics/night-heat.mjs';
@@ -265,7 +266,7 @@ export async function bootPreview({ libraries, hud }) {
     mountMap({ engine, guidance, player: person.entity, menu, radar });
     mountAppLaunch(ui, registry.getResource('screens:app_launch'));   // phone apps open out of their icons, as classic's did
     globalThis.previewGuidance = guidance;
-    const loot = lostProperty({ engine, walker: person.entity, wallet: player, canInteract: () => !travel.exit?.available && !drive?.driving && !drive?.near(), reach: range => player.value('search_reach', range) });
+    const loot = lostProperty({ engine, walker: person.entity, wallet: player, canInteract: () => !globalThis.previewSits?.active && !travel.exit?.available && !drive?.driving && !drive?.near(), reach: range => player.value('search_reach', range), yields: () => !!globalThis.previewSits?.near() });
     // Her augments (augments.mjs): Dr. Yin's clinic sells them (talk to her), the pause menu's Augments fits them.
     globalThis.previewAugments = augments({ engine, player, notify: words => loot.notify(words) });
     // Neural Lock (an augment's `aim_assist`, radians): a round bends toward the hostile nearest its line within classic's 350 px and 60° each side
@@ -392,6 +393,10 @@ export async function bootPreview({ libraries, hud }) {
     // someone who talks turns them to her (the scenes will start the conversation; until then their name is shown).
     const folk = people({ engine, dances });
     globalThis.previewPeople = folk;
+    // She sits where she likes (sitting.mjs): E by a seat, and moving stands her up.
+    const sits = globalThis.previewSits = sitting({ engine, person, folk, free: () => !busy && !story.holdsControls && !drive.driving && !drive.approaching && !boards.active && !fallen.active && !engine.paused && !home.holding });
+    const seat_line = { prompt: '', place: '' };   // (its prompt stands `above` another: her furniture's)
+    ui.provide('sitting', seat_line);
     // A venue's crowd (crowds.mjs): the club's, the café's and the lobby's guests and staff, as many as the Crowds setting asks.
     globalThis.previewCrowds = crowds({ engine, folk, setting: () => engine.ui.getValue('options.crowds') ?? 'low' });
     folk.on('talk', ({ actor }) => {
@@ -423,7 +428,7 @@ export async function bootPreview({ libraries, hud }) {
     // Her furniture (furnishing.mjs): records in the inventory, and moved about her home by hand.
     const offered = new Map(registry.getResource('shops:enni_cole').departments.flatMap(d => d.offers ?? []).map(o => [o.object, o.name]));
     home = globalThis.previewHome = furnishing({ engine, entity: person.entity, owns: unit => globalThis.previewUnits?.has(unit) ?? true, notify: words => loot.notify(words), bought: () => previewStore.owned(), named: object => offered.get(object),
-        free: () => !busy && !story.holdsControls && !drive.driving && !drive.approaching && !fallen.active && !engine.paused && !amber.job });
+        free: () => !busy && !story.holdsControls && !drive.driving && !drive.approaching && !fallen.active && !engine.paused && !amber.job && !sits.active });
     ui.provide('home_furniture', () => home.records());
     ui.provide('garage_vehicles', () => previewCarMe.records());
     home.on('settled', () => tap(10));
@@ -455,7 +460,7 @@ export async function bootPreview({ libraries, hud }) {
     heldItems(engine, person.entity, wardrobe, amber, weapons, () => !!drive.driving, () => !!home?.holding);
     const talkTo = () => { const who = folk.talkable(person.entity); if (who) folk.talk(who); return !!who; };
     drive.on('entered', () => { dances.stop(person, { fade: 0 }); dances.open(false); });
-    const makeDance = id => { if (id && !engine.paused && !drive.driving) dances.toggle(person, id); };
+    const makeDance = id => { if (!id || engine.paused || drive.driving) return; sits.leave(); dances.toggle(person, id); };
     ui.on('dance', ({ data }) => makeDance(data?.id));
     // Who fights back (enemies.mjs): G brings a ganger in, N a drone (lancer, grappler, seer in turn), M the Sanctum's three wardens, K a hunter (then an alpha, the Demoness and Lilitu's duel), `?enemies=N` brings N on every map. She is on her own team;
     // down, she gets up again at full health a moment later and the fight is cleared.
@@ -706,6 +711,7 @@ export async function bootPreview({ libraries, hud }) {
     saves.on('loaded', showWorld); saves.on('new_game', showWorld);
     saves.on('loaded', standDyer); saves.on('new_game', standDyer);
     ui.on('search_lost_property', () => { if (!engine.paused && !busy) loot.search(); });
+    ui.on('sit', () => { if (!engine.paused && !busy) sits.active ? sits.stand() : takeSeat(); });
     const putMenuAway = () => { for (const name of [...ui.stack]) if (name.startsWith('pause')) ui.close(name); };
     ui.on('use_item', ({ data }) => {
         const id = data?.id;
@@ -721,7 +727,7 @@ export async function bootPreview({ libraries, hud }) {
     });
     player.on('status_ended', ({ effect }) => { if (effect.ends) loot.notify(effect.ends); });
     // The title screen, New Game, the save cards and the autosave (the game's flow); maps load through the page's fade.
-    const flow = gameFlow({ engine, entity: person.entity, maps: maps.map(map => map.id), travel: (level, snapshot) => go(level, snapshot),
+    const flow = gameFlow({ engine, entity: person.entity, maps: maps.map(map => map.id), stands: () => sits.from ?? person.entity.position, travel: (level, snapshot) => go(level, snapshot),
         notify: words => loot.notify(words), label: () => `${place || engine.active_level?.level_id} · ${player.money} PP` });
     globalThis.previewFlow = flow;
     // Her rest (rest.mjs, classic's Rest Mode): a bed asks the hour she wakes; she sleeps till then, whole again, and the autosave keeps it.
@@ -822,7 +828,22 @@ export async function bootPreview({ libraries, hud }) {
         second.icon = home ? 'home' : /^(leave|exit|return|down)\b/i.test(label) ? 'leave' : 'enter';
         second.caption = split < 0 ? label : label.slice(0, split) + '\n' + label.slice(split + 1).replace(/^· /, '');
     }
+    /** On to the seat by her: a dance ends for it, and she slows from a run. */
+    function takeSeat(seat = sits.near()) {
+        if (!seat) return false;
+        if (dances.of(person)) dances.stop(person, { fade: 0 });
+        moves.sprint(false);
+        return sits.sit(seat);
+    }
+    /** What E does for a seat, when nothing else by her has it: 'Sit', 'Stand up' or ''. */
+    let sit_word = '';
+    function sayOf(word = '') { sit_word = word; seat_line.prompt = word && 'E  ·  ' + word; seat_line.place = home.near ? 'above' : ''; }
     function updateAction() {
+        sayOf(prompted());
+    }
+    /** Shows what E or the paw does now; returns the seat's word when that is what it is. */
+    function prompted() {
+        if (sits.active && !story.holdsControls) { showSecond(); showAction('stand', 'Stand up'); return 'Stand up'; }
         const ways = busy || story.holdsControls || fallen.active || home.holding || drive.driving ? null : waysHere();
         showSecond(ways?.also?.label ?? '');
         if (busy || story.holdsControls || fallen.active) return showAction();
@@ -837,14 +858,18 @@ export async function bootPreview({ libraries, hud }) {
         }
         const station = cabinets.nearby()?.get('station');
         if (station) return showAction(station, cabinets.label(station));
-        if (!touchHud) return showAction();
+        // (on a desk these three have prompts of their own; the dock is the touch screen's)
+        const dockOnly = (kind, label) => { if (touchHud) showAction(kind, label); else showAction(); return ''; };
         const who = folk.talkable(person.entity);
-        if (who) return showAction('talk', 'Talk · ' + who.record.name);
+        if (who) return dockOnly('talk', 'Talk · ' + who.record.name);
         const car = ui.getValue('driving.prompt');
-        if (car) return showAction('drive', car);
+        if (car) return dockOnly('drive', car);
         const search = ui.getValue('loot.prompt');
-        return search ? showAction('search', search) : showAction();
+        if (search) return dockOnly('search', search);
+        if (sits.near()) { showAction('sit', 'Sit down'); return 'Sit down'; }
+        return dockOnly('', '');
     }
+    const talkBubbles = () => talk.settings.emotes.forEach((e, i) => { if (controls.justActivated(`emote_${i + 1}`)) talk.emote(e.id); });
     // Each step: walk where the stick or keys say, turn round toward the way you walk (at the body's own turn speed), animate, take an exit when asked.
     engine.registerSystem('walker', {
         beforePhysics(context, seconds) {
@@ -862,7 +887,7 @@ export async function bootPreview({ libraries, hud }) {
                 if (controls.justActivated('lists')) lists.toggle();
             }
             // While a scene plays she walks where it sends her (her motor), not by the stick.
-            if (story.holdsControls) { drive.cancel(); boards.cancel(); if (dances.of(person)) dances.stop(person); person.updateState(); return; }
+            if (story.holdsControls) { sits.leave(); drive.cancel(); boards.cancel(); if (dances.of(person)) dances.stop(person); person.updateState(); return; }
             if (drive.driving) {
                 moves.sprint(false);
                 // At the wheel: a stick points where the car should go; keys are pedals and wheel (driving.mjs).
@@ -892,6 +917,19 @@ export async function bootPreview({ libraries, hud }) {
                 }
                 drive.cancel();
             }
+            // On a seat (sitting.mjs) she stays there: moving, aiming, a strike, a move of hers, a dance or E stands her up.
+            if (sits.active) {
+                if (fallen.active) sits.leave();
+                else {
+                    moves.sprint(false);
+                    if (x || y || weapons.attacking || weapons.aimDirection().some(Boolean) || ['interact', 'sneak', 'flit', 'booster', 'dance', 'dance_next'].some(a => controls.justActivated(a))) sits.stand();
+                    talkBubbles();
+                    person.updateState();
+                    if (controls.justActivated('zoom_in')) setZoom(zoom + 1);
+                    if (controls.justActivated('zoom_out')) setZoom(zoom - 1);
+                    return;
+                }
+            }
             // Her furniture (furnishing.mjs): G or GRAB takes the piece by her, and lets it go; the right stick, comma and period turn it.
             if (grabs) home.press();
             if (home.holding && controls.justActivated('store_piece')) home.store();
@@ -913,7 +951,7 @@ export async function bootPreview({ libraries, hud }) {
                 const list = dances.moves, at = list.findIndex(move => move.id === dances.of(person));
                 dances.start(person, list[(at + 1) % list.length].id);
             }
-            if (!fallen.active) talk.settings.emotes.forEach((e, i) => { if (controls.justActivated(`emote_${i + 1}`)) talk.emote(e.id); });
+            if (!fallen.active) talkBubbles();
             if (dances.of(person) && (x || y || aiming || weapons.attacking || fallen.active)) dances.stop(person);
             home.walk([x, y]);
             const motor = person.entity.motor;
@@ -931,7 +969,8 @@ export async function bootPreview({ libraries, hud }) {
                 else if (waysHere()) takeWay();
                 else if (station) cabinets.use(station);
                 else if (!drive.driving && talkTo()) { /* (a conversation) */ }
-                else if (!drive.approach()) loot.search();
+                else if (drive.approach()) { /* (to a car's door) */ }
+                else if (sit_word ? !takeSeat() : true) loot.search();
             }
             if (controls.justActivated('zoom_in')) setZoom(zoom + 1);
             if (controls.justActivated('zoom_out')) setZoom(zoom - 1);
