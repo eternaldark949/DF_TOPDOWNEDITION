@@ -27,6 +27,21 @@ test('everything to sit on is marked so and says where its seats are', () => {
     for (const bad of [[], [{ at: [0] }], [{ at: [0, 0], face: 'up' }], [{ at: [0, 0], facing: 1 }]]) assert.throws(() => readSeats(bad), TypeError);
 });
 
+test('nobody sits on thin air: every seat of a crowd is on a piece of furniture, facing its way', () => {
+    const templates = new Map(readdirSync(new URL('../../data/libraries/', import.meta.url)).filter(f => f.endsWith('.json')).flatMap(f => { const l = read(`libraries/${f.slice(0, -5)}`); return Object.entries(l.templates ?? {}).map(([id, t]) => [`${l.library_id}:${id}`, t]); }));
+    const spotsOf = id => { const t = templates.get(id); return t?.data?.sit_spots ?? (t?.extends ? spotsOf(t.extends) : null); };
+    let seats = 0;
+    for (const f of readdirSync(new URL('../../data/maps/', import.meta.url)).filter(f => f.endsWith('.json'))) {
+        const { map, crowd } = read(`maps/${f.slice(0, -5)}`).resources; if (!crowd) continue;
+        const spots = map.placements.filter(p => spotsOf(p.object)).flatMap(p => seatsOf({ position: p.at, rotation: p.rotation ?? 0, get: () => spotsOf(p.object) }));
+        for (const [name, pool] of Object.entries(crowd.pools)) if (Array.isArray(pool)) for (const s of pool.filter(s => s.sit)) {
+            seats++;
+            assert.ok(spots.some(o => near(o.at, s.at, 8) && (o.face === null || Math.cos(o.face - s.face) > .9)), `${f} ${name}: a seat at ${s.at} with nothing under it`);
+        }
+    }
+    assert.ok(seats > 50, `${seats} seats`);
+});
+
 async function room(at = [300, 340]) {
     const registry = createEngineRegistry({ libraries: LIBRARIES });
     const engine = new gameEngine({ asset_library: registry, time: registry.getResource('time:city_clock'), schedule_frame: null, ui: false });
