@@ -66,7 +66,10 @@
     "hit",
     "pulled",
     "ridden",
-    "freed"
+    "freed",
+    "angry",
+    "fight",
+    "beaten"
    ],
    "emotes": [
     {
@@ -91,6 +94,33 @@
     }
    ],
    "lines": {
+    "angry": [
+     "I KNOW YOUR FACE!",
+     "That's a LEASE!",
+     "Get back here!",
+     "I'm calling EVERYONE!",
+     "My MOTHER bought me that!",
+     "You forgot to adjust the mirrors!",
+     "Unbelievable! UNBELIEVABLE!",
+     "I'm leaving a review!",
+     "Who raised you?!"
+    ],
+    "fight": [
+     "Oh, we're doing this!",
+     "Not THIS car!",
+     "Wrong driver, sweetheart!",
+     "Come here!",
+     "I do kickboxing on Tuesdays!",
+     "Hands off my ride!",
+     "Try that again!"
+    ],
+    "beaten": [
+     "Okay... it's yours...",
+     "Tuesdays... weren't enough...",
+     "Keys are... in it...",
+     "Ow. Ow. Ow.",
+     "I'll take the bus..."
+    ],
     "pulled": [
      "HEY! That's my CAR!",
      "I just had it washed!",
