@@ -4,11 +4,13 @@
 // snow, splashes); an intensity scales how many are born. Changing the weather fades the old state out and the
 // new one in, and the intensity across, over `fade` seconds of play, as the Python's drop pool grew and shrank
 // towards its count. It moves no particles itself: a map level reads `amount(state)` and sets its systems'
-// rates. It does not step itself: the Lobby steps it with the game.
+// rates. It does not step itself: the Lobby steps it with the game. What a state sounds like is its `sound` (sound.mjs).
+import { readWeatherSound } from './sound.mjs';
+export { WEATHER_SOUND, readWeatherSound, weatherSound } from './sound.mjs';
 
 /**
  * A weather record's fields and their defaults.
- * - states: `{name: {particles: [{system, area, at, margin}], cover?: {build, fade, tops?}}}`: what each state brings,
+ * - states: `{name: {particles: [{system, area, at, margin}], sound? (WEATHER_SOUND), cover?: {build, fade, tops?}}}`: what each state brings,
  *   as a map's `particles` (a `system` is a particle system record or its resource id; `area: 'view'` falls wherever
  *   the camera looks), and what it leaves while it lasts: its `cover` (snow settling, puddles gathering) builds from
  *   none to as much as there is of the state (1 at the normal intensity) over `build` seconds of play, faster as it
@@ -33,7 +35,7 @@ export function readWorldWeather(record = {}, where = 'world_weather') {
     if (!plain(out.states) || !Object.keys(out.states).length) fail(where, 'states is {name: {particles}}');
     const states = Object.fromEntries(Object.entries(out.states).map(([name, s]) => {
         const at = `${where}.states.${name}`;
-        if (!plain(s) || Object.keys(s).some(k => k !== 'particles' && k !== 'cover')) fail(at, 'is {particles: [{system, area, at, margin}], cover?: {build, fade, tops?}}');
+        if (!plain(s) || Object.keys(s).some(k => k !== 'particles' && k !== 'cover' && k !== 'sound')) fail(at, 'is {particles: [{system, area, at, margin}], sound?, cover?: {build, fade, tops?}}');
         let cover = null;
         if (s.cover !== undefined) {
             const c = s.cover;
@@ -51,7 +53,7 @@ export function readWorldWeather(record = {}, where = 'world_weather') {
             if (p.area !== undefined && p.area !== 'view' && !(Array.isArray(p.area) && p.area.length === 4 && p.area.every(Number.isFinite))) fail(`${at}.particles[${i}]`, "area is 'view' or [x, y, width, height]");
             if (p.margin !== undefined && !(Number.isFinite(p.margin) && p.margin >= 0)) fail(`${at}.particles[${i}]`, 'margin is world units (>= 0)');
         });
-        return [name, Object.freeze({ particles: Object.freeze(particles.map(p => Object.freeze({ ...p }))), cover })];
+        return [name, Object.freeze({ particles: Object.freeze(particles.map(p => Object.freeze({ ...p }))), cover, sound: s.sound === undefined ? null : readWeatherSound(s.sound, `${at}.sound`) })];
     }));
     if (!plain(out.intensities) || !Object.keys(out.intensities).length || Object.values(out.intensities).some(v => !(Number.isFinite(v) && v >= 0 && v <= 16))) fail(where, 'intensities is {name: scale (0 to 16)}');
     if (!plain(out.start) || !Object.hasOwn(states, out.start.state) || !Object.hasOwn(out.intensities, out.start.intensity ?? 'normal')) fail(where, 'start is {state, intensity} naming one of each');

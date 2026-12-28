@@ -741,7 +741,7 @@ engine.weather.cover('snow');                  // how much snow has settled, 0 t
 
 | Call | What it does |
 |---|---|
-| `weather.configure(record)` | Takes a weather record (`world_weather`: `{states: {name: {particles: [{system, area, at, margin}], cover?: {build, fade, tops?, above?}}}, intensities: {name: scale}, start: {state, intensity}, fade}`) and starts its `start` weather at once |
+| `weather.configure(record)` | Takes a weather record (`world_weather`: `{states: {name: {particles: [{system, area, at, margin}], sound?, cover?: {build, fade, tops?, above?}}}, intensities: {name: scale}, start: {state, intensity}, fade}`) and starts its `start` weather at once |
 | `weather.state`, `weather.intensity`, `weather.changing` | The weather it is (or is turning into), and whether it is still fading |
 | `weather.set(state, intensity, {fade})` | Changes it; tells the `change` listeners |
 | `weather.amount(state)` / `weather.amounts()` | How much of a state there is now (0 while it is another; its intensity's scale when it is fully in) |
@@ -751,6 +751,8 @@ engine.weather.cover('snow');                  // how much snow has settled, 0 t
 | `weather.save()` / `weather.restore(saved)` | The weather as plain data, with its covers, and back at once |
 
 The intensities default to the Python's four: `light` .35, `normal` 1, `heavy` 1.8, `hellish` 3. A map with `switches: {weather: true}` makes every state's particle systems on entry and sets their rates from the weather after each step (see [Map levels](#map-levels)), and draws what the weather has left.
+
+**What the weather sounds like.** A state's `sound` is `{hum, level?, open?, drift?: {every: [s, s], level, open}, drops?: [{sound, rate, scatter?}]}`: a `hum` held while the state lasts, louder and brighter the more there is of it and drifting a little so it never sounds looped, and single sounds landing at chance moments round the listener, `rate` a second at the normal intensity. A map with the `weather` switch plays it. `new weatherSound(audio, readWeatherSound(sound)).updateState(seconds, {amount, at})` plays one by hand. Reference: [Weather README](basement/weather/README.md).
 
 **What the weather leaves.** A state with a `cover` leaves something on the world while it lasts: snow settling, puddles gathering. Its cover builds from none toward as much of the state as there is (1 at the normal intensity, less in light weather) over `build` seconds of play, faster as it falls harder, and goes again over `fade` seconds once the state is gone. Which surfaces take it is data on their materials: `covers: ['weather:snow_ground']` names `weather_cover` resources, each `{state, stages: [{material, from, to, replaces?, whole?}]}`, a list of materials laid over the surface in turn as the cover grows (a dusting, then drifts, then a whole white). A stage that `replaces` hides the stages before it once fully shown, and a `whole` one hides the surface too, so neither is drawn. The state's `cover.tops` names the cover laid over the top of every walled part standing over `above` world units (50 by default: roofs, ledges, trees, car roofs, not kerbs). The render system draws them from `drawLooks({weather: weather.covers()})` (see the rendering README), in 16 steps, so a still picture is painted again only when its cover reaches a new step.
 
