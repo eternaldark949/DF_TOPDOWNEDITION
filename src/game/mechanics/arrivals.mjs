@@ -12,6 +12,7 @@
 // cannot get there (`tries` goes) is gone once out of sight. Taken off its driver before they are out, the car still has one aboard.
 
 import { readStreetWardrobe, streetLook, dressPerson } from './street-wear.mjs';
+import { whole } from './fading.mjs';
 
 const point = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
 const AGAIN = 1.5;   // seconds before one who was stopped sets off again
@@ -50,6 +51,7 @@ export function arrivals({ engine, folk, aboard, agents = () => null, greet = ()
         const side = Math.sign(car.toLocal(door.at)[1]) || 1;
         const at = car.toWorld(aboard.doorOf(car, k, side));
         const actor = folk.extra(at, { face: Math.atan2(door.at[1] - at[1], door.at[0] - at[0]), name: 'Guest', dress: lookOf() });
+        whole(engine, actor.entity);   // (they were in the car all along: no fading in)
         actor.entity.set('live_emission', true);   // (a glowing dress is a light of its own out here, as a crowd's)
         const guest = { actor, door, tries: 0, task: null, again: 0, met: false };
         guest.task = actor.goTo(door.at); guests.push(guest);
