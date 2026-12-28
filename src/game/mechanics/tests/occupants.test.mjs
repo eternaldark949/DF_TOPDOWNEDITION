@@ -12,7 +12,7 @@ import { occupants, readOccupants } from '../occupants.mjs';
 
 const read = name => JSON.parse(readFileSync(new URL(`../../data/libraries/${name}.json`, import.meta.url), 'utf8'));
 /** One long road, one car on it, and her on the pavement; `passenger` whether someone sits beside the driver. */
-async function street({ passenger = false } = {}) {
+async function street({ passenger = false, temper = 'run' } = {}) {
     const registry = createEngineRegistry({ libraries: ['traffic', 'driving', 'sounds'].map(read) });
     const engine = new gameEngine({ asset_library: registry, schedule_frame: null, ui: false }), physics = engine.basement.physics;
     engine.registerLevel('street', class extends gameLevel {}); await engine.loadLevel('street'); engine.start();
@@ -25,8 +25,10 @@ async function street({ passenger = false } = {}) {
             if (cars.length) return null;
             const car = engine.createEntity({ template: 'traffic:sedan', position, rotation }); cars.push(car); return car;
         } });
+    her.set('health', 100); her.set('max_health', 100); her.set('team', 'player');
     const said = [], aboard = occupants({ engine, agents: () => life, her: () => her, random: () => passenger ? 0 : .99 });
     aboard.on('said', ({ line }) => said.push(line));
+    const settle = aboard.temper; aboard.temper = car => (settle(car), temper);   // (whoever drives here takes it like this)
     const drive = driving({ engine, entity: her, agents: () => life, aboard });
     const run = (seconds, each) => { for (let i = 0; i < Math.round(seconds * 60); i++) { life.updateState(1 / 60, { focus: her.position }); if (each?.(i / 60) === false) return true; engine.updateState(); } return false; };
     run(1.5); const car = cars[0];
@@ -99,4 +101,32 @@ test('run from a car left standing where it was, he goes round it to the pavemen
     const [x, y] = s.car.position, him = s.people[0], out = s.run(8, () => { s.drive.drive({ move: [0, 0], handbrake: true }); return him.position[1] > 850 && him.position[1] < 1150; });
     assert.ok(out && Math.hypot(s.car.position[0] - x, s.car.position[1] - y) < 30, `on a pavement (${him.position.map(Math.round)}, the car at ${s.car.position.map(Math.round)})`);
     s.engine.dispose();
+});
+
+test('some get up and stand there shouting, and then walk off; coming at them, they run', async () => {
+    const s = await street({ temper: 'shout' }); s.beside(); s.run(.05); s.drive.approach(); s.run(5, () => { if (s.drive.driving) return false; });
+    assert.ok(s.drive.driving, 'she is in'); const him = s.people[0]; s.run(3.5); const at = [...him.position]; s.run(1.5);
+    assert.deepEqual(s.aboard.angry, [him]); assert.ok(Math.hypot(him.position[0] - at[0], him.position[1] - at[1]) < 2, 'standing there'); assert.ok(s.said.includes('angry'));
+    s.run(9); assert.ok(!s.aboard.angry.length && s.life.has(him) && Math.hypot(...him.linear_velocity) < 90, 'off, at a walk'); s.engine.dispose();
+    const b = await street({ temper: 'shout' }); b.beside(); b.run(.05); b.drive.approach(); b.run(5, () => { if (b.drive.driving) return false; }); b.drive.exit(); b.run(3);
+    b.physics.updateBody(b.her, { position: [b.people[0].position[0] + 40, b.people[0].position[1]] }); b.run(1); assert.ok(b.life.has(b.people[0]) && Math.hypot(...b.people[0].linear_velocity) > 120, 'runs'); b.engine.dispose();
+});
+
+test('a few come out on their feet: she does not get in, is hit, and lays them out; nobody dies and they run', async () => {
+    const s = await street({ temper: 'fight', passenger: true }); s.beside(); s.run(.05); s.drive.approach();
+    assert.ok(s.run(4, () => { if (s.people.length) return false; })); s.run(1.2);
+    assert.ok(!s.drive.driving && !s.drive.approaching, 'she is not getting in'); assert.equal(s.people.length, 2, 'the passenger is out too'); const him = s.people[0];
+    assert.ok(s.aboard.fighting(him) && s.life.has(s.people[1])); assert.ok(s.run(6, () => { if (s.her.get('health') < 100) return false; }), 'he hits her');
+    let deaths = 0; s.engine.damage.on('death', () => deaths++);
+    for (let i = 0; i < 12 && Number.isFinite(him.get('health')); i++) { s.engine.damage.damage(him, { amount: 12, kind: 'blunt', from: s.her, grace: false }); s.run(.3); }
+    assert.ok(s.said.includes('beaten') && !s.engine.damage.alive(him) && !him.get('dead') && deaths === 0, 'laid out, not killed');
+    const hurt = s.her.get('health'); s.run(3.5); assert.equal(s.her.get('health'), hurt, 'no more of it'); assert.ok(s.life.has(him) && !s.aboard.angry.length, 'and away');
+    s.drive.approach(s.car); s.run(5, () => { if (s.drive.driving) return false; }); assert.ok(s.drive.driving, 'the car is hers'); s.engine.dispose();
+});
+
+test('a shot that would kill lays a fighter out; driving off leaves them behind', async () => {
+    const s = await street({ temper: 'fight' }); s.beside(); s.run(.05); s.drive.approach(); s.run(4, () => { if (s.people.length) return false; }); s.run(.6);
+    s.engine.damage.damage(s.people[0], { amount: 500, kind: 'shot', from: s.her }); assert.ok(!s.people[0].get('dead') && s.said.includes('beaten')); s.engine.dispose();
+    const b = await street({ temper: 'fight' }); b.beside(); b.run(.05); b.drive.approach(); b.run(4, () => { if (b.people.length) return false; }); b.run(.1);
+    assert.ok(b.drive.enter(b.car)); b.run(3, () => b.drive.drive({ move: [0, -1] })); b.run(4, () => b.drive.drive({ move: [0, 1] })); assert.ok(!b.aboard.angry.length, 'he let it be'); b.engine.dispose();
 });

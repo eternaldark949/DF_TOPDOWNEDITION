@@ -966,7 +966,12 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   (`people`). `pull`: her `seconds` 1.05 at the door, the driver out `out_at` 0.45 s in; `thrown` at `speed` 420 onto their
   back (`clip` of the clip set `clips`, in over `fade`, up again over `rise`) for `down` 1.5 s; then they `run` at `speed` 185 for
   `seconds` 9. A passenger rides along at least `ride.least` [3, 6] s, yelling every `ride.yell` [2.4, 3.8] s, and is out
-  once the car goes below `ride.speed` 140 (`jump`). What they say: `pulled`, `ridden` and `freed` in `speech:speech`.
+  once the car goes below `ride.speed` 140 (`jump`). `tempers` (read by `tempers.mjs`): how a driver takes it. `shout`, `share`
+  0.28: up again, they shout at her every `yell` s for `seconds` [5, 8], an arm out at her for `point` s (`clips`), and walk off, or run with her
+  within `heed` 60. `fight`, `share` 0.12: out on their feet (`stagger`), up in `up` 0.5 s, at `speed` 150 after her with `health` 55 and a `punch`
+  (a melee.mjs weapon, `damage` 6) every `every` s that shows `tell` s ahead; laid out for `beaten` 2.6 s, never killed; they stop after
+  `seconds` 18, `lose` 620 away or `chase` 4 s behind her car. The rest run. What they say: `pulled`, `ridden`, `freed`,
+  `angry`, `fight` and `beaten` in `speech:speech`.
   `engine` (read by `src/game/mechanics/engines.mjs`): a parked car (a map placement) starts with its engine off and
   its lights out; getting in cranks it for `start_seconds` 0.7 with `start_sound` (`sounds:engine_start`, a starter's
   four chugs and the catch), and left running it stops after `keep_running_seconds` 45.
