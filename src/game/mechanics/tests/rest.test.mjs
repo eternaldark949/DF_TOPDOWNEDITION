@@ -88,12 +88,12 @@ test('a save that fails says so, and dying in her sleep gives her nothing', asyn
     b.engine.dispose();
 });
 
-test('every bed is one to rest in, by the one base record, but the showroom\'s', () => {
+test('every bed is one to rest in, by the one base record, but the showroom\'s and the arena\'s', () => {
     const templates = read('libraries/furniture').templates, beds = Object.keys(templates).filter(id => /^bed(_|$)/.test(id));
     assert.equal(templates.bed.data.station, 'rest');
     for (const id of beds) if (id !== 'bed') { assert.equal(templates[id].extends, 'furniture:bed', id); assert.equal(templates[id].data?.station, undefined, `${id} keeps the base's`); }
     const shown = [];
     for (const file of readdirSync(new URL('../../data/maps/', import.meta.url)).filter(f => f.endsWith('.json')))
         for (const p of read('maps/' + file.slice(0, -5)).resources.map.placements ?? []) if (/^furniture:bed(_|$)/.test(p.object ?? '') && p.data?.station === null) shown.push(p.authored_id);
-    assert.deepEqual(shown, ['furn_sleep_bed']);
+    assert.deepEqual(shown.sort(), ['furn_house_bed', 'furn_sleep_bed']);
 });

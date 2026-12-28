@@ -341,6 +341,21 @@ test('the Double Nights lobby is furnished as classic was: nothing stands in any
     map.destroy();
 });
 
+test('the House of Death is furnished as classic was: nothing stands in anything else, and the waves\' places, the doors and the ways between rooms are clear', () => {
+    const p = world(), map = build(p, 'house_of_death:map'), { map: def } = maps.find(m => m.library_id === 'house_of_death').resources, waves = libraries.find(l => l.library_id === 'waves').resources.house_of_death;
+    const count = {}; for (const { object } of def.placements) count[object.split(':')[1]] = (count[object.split(':')[1]] ?? 0) + 1;
+    for (const [piece, n] of Object.entries({ candelabra: 7, chair: 10, pew: 6, pew_short: 1, organ: 1, altar: 1, crystal: 1, bookcase: 2, bookcase_short: 1, hologram: 3, piano: 1, column: 4, fountain: 1, statue: 4, bust: 4, coffin: 1, reliquary: 2, reliquary_ember: 2, offering_bowl: 1 })) assert.equal(count[piece], n, piece);
+    assert.equal(def.wall_panels.length, 8, 'eight portraits');
+    const standing = hit => hit.entity ?? hit, solid = e => e && !['trigger', 'decoration', 'ghost_trigger'].includes(e.kind), name = o => o.get('authored_id') ?? o.kind;
+    const fitted = new Set(def.placements.filter(q => q.object.startsWith('kitchen:')).map(q => q.authored_id));   // (the counters stand edge to edge)
+    const all = p.elements.getEntities().filter(e => String(e.get('authored_id') ?? '').startsWith('furn_') && solid(e)); assert.equal(all.length, def.placements.length - 4);   // (the crystal and the holograms turn over what they stand on)
+    for (const e of all) assert.deepEqual(p.queryEntitiesInBounds({ bounds: p.getBodyBounds(e), bounds_type: 'collision' }).map(standing).filter(o => solid(o) && o !== e && !(fitted.has(name(e)) && fitted.has(name(o)))).map(name), [], `${name(e)} stands clear`);
+    const clear = (position, radius) => assert.deepEqual(p.overlapShape({ collision_shape: { shape_type: 'circle', radius }, position }).map(standing).filter(o => solid(o) && String(o.get('authored_id') ?? '').startsWith('furn_')).map(name), [], `clear at ${position}`);
+    for (const at of [def.spawn, ...waves.fallback, ...waves.groups.flatMap(g => g.points ?? [])]) clear(at, 14);
+    for (const d of def.doors) for (const s of [-1, 0, 1]) clear(d.orientation === 'H' ? [d.x + d.w / 2, d.y + d.h / 2 + s * 40] : [d.x + d.w / 2 + s * 40, d.y + d.h / 2], 22);
+    map.destroy();
+});
+
 test('the Clothing Dyer, once crafted, stands clear in her bedroom where classic put it', () => {
     const p = world(), assets = p.elements.asset_library, rules = assets.getResource('shops:clothing_dyer');
     const def = mapDefinition(assets, rules.station.map + ':map');
