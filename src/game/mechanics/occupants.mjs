@@ -13,6 +13,7 @@
 //   temper    how the driver takes it (`tempers`, tempers.mjs): most run; some get up and stand there shouting; a few come out
 //             on their feet and go for her, and then she does not get in: whoever sat beside them gets out as well.
 //   said      `on('said')` hears `{person, line}`: `pulled`, `ridden`, `freed`, `angry`, `fight` or `beaten`, lines of speech.mjs.
+import { whole } from './fading.mjs';
 import { readTempers, tempers } from './tempers.mjs';
 
 const number = (v, where, least = 0) => { if (!(Number.isFinite(v) && v >= least)) throw new TypeError(`${where} is a number of ${least} or more`); };
@@ -80,7 +81,11 @@ export function occupants({ engine, agents = () => null, her = () => null, recor
             if (out(car, handle, [local], [-.4, Math.sign(local[1]) || 1], O.jump)) emit('said', { person, line: 'freed' });
         }
     }
-    const make = car => agents()?.create(O.profile, { position: [...car.position], rotation: car.rotation }) ?? null;
+    const make = car => {
+        const handle = agents()?.create(O.profile, { position: [...car.position], rotation: car.rotation }) ?? null;
+        if (handle) whole(engine, entityOf(handle));   // (they were in the car all along: no fading in)
+        return handle;
+    };
 
     const api = {
         settings: O,

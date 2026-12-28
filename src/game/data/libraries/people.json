@@ -13,6 +13,7 @@
    "arrive": 4,
    "turn_speed": 8,
    "stuck": 3,
+   "fade": 0.5,
    "talk_reach": 60,
    "extra_pose_picture": {
     "radius": 80,

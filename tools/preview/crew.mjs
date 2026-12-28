@@ -34,7 +34,7 @@ export function previewCrew(engine, registry, { leader, drive, aura }) {
                 hands.update(seconds, { turn: () => (aim ?? person.entity.rotation) - physics.rigs.getAnchor(person.entity, 'hand_r').rotation });
                 person.updateState();
             },
-            remove() { hands.clear(); for (const item of items) if (!item.destroyed) item.destroy(); person.remove(); }
+            remove() { person.remove(() => { hands.clear(); for (const item of items) if (!item.destroyed) item.destroy(); }); }
         };
     }
     return crew({ engine, leader, drive, makeBody, aura });

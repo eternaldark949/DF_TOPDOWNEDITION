@@ -153,7 +153,7 @@ export function readEmotes(record, where = 'emotes') {
 /** Checks a `people_settings` record and returns it. */
 export function readPeopleSettings(record, where = 'settings') {
     if (!record || record.kind !== 'people_settings') throw new TypeError(`${where} is not a people_settings record`);
-    for (const key of ['drift', 'settle', 'retry', 'walk', 'run', 'arrive', 'turn_speed', 'stuck', 'talk_reach']) number(record[key], `${where}.${key}`);
+    for (const key of ['drift', 'settle', 'retry', 'walk', 'run', 'arrive', 'turn_speed', 'stuck', 'talk_reach', 'fade']) if (key !== 'fade' || record.fade !== undefined) number(record[key], `${where}.${key}`);
     text(record.template, `${where}.template`);
     if (record.player !== undefined) text(record.player, `${where}.player`);
     if (record.extra_pose_picture !== undefined) {
@@ -461,7 +461,7 @@ export function people({ engine, dances = null, emotes = 'emotes:emotes', emote_
             return makeActor(`extra_${next_extra++}`, point, face, { name, dress, cast, voice });
         },
         extras: () => [...extras.values()],
-        /** Takes an extra (or anyone) off this map at once. */
+        /** Takes an extra (or anyone) off this map: no longer an actor at once, and in view their body fades out (fading.mjs). */
         dismiss(actor) { if (byEntity.get(actor.entity) === actor) remove(actor); },
         of: entity => byEntity.get(entity) ?? null,
         /** Hands `actor` to `owner` (a scene): its post no longer pulls it back. Refused while another owner has it. */

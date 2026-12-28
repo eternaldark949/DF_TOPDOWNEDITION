@@ -154,7 +154,7 @@ export function crowds({ engine, folk, setting = () => 'medium', random = Math.r
     let C = null, pending = null, members = [], clock = 0, next_arrival = 0;
     let here = false, to_fill = 0, fill_at = 0, entered = 0, look_at = 0;   // (a crowd `around` a place: there now, how many still to put in, when the map was entered, when the next goes in, when it looks again)
     const lines = new Map();   // a line pool's name → {queue: [members], next: when its front is called}
-    const TRIES = 2, NEAR = 20, JOIN = 45, LOOK = .25, FILL = .1, ARRIVING = 2, ROUND = 22, ABREAST = 16, stats = { arrived: 0, gave_up: 0, came: 0, left: 0, called: 0 };
+    const TRIES = 2, NEAR = 20, JOIN = 45, LOOK = .25, FILL = .1, ARRIVING = 2, GOING = 24, ROUND = 22, ABREAST = 16, stats = { arrived: 0, gave_up: 0, came: 0, left: 0, called: 0 };
     const pick = list => list[Math.floor(random() * list.length) % list.length];
     const between = ([a, b]) => a + random() * (b - a);
     const weighed = list => { let r = random() * list.reduce((t, [, w]) => t + w, 0); for (const [n, w] of list) if ((r -= w) <= 0) return n; return list.at(-1)[0]; };
@@ -304,7 +304,7 @@ export function crowds({ engine, folk, setting = () => 'medium', random = Math.r
     }
     function leave(member) {
         member.phase = 'leaving';
-        member.task = member.actor.goTo(pointOf(member.to ?? pick(C.gates)));
+        member.gate = pointOf(member.to ?? pick(C.gates)); member.task = member.actor.goTo(member.gate);
     }
     /** A walk that is blocked (someone in the way, no way round just now) is tried again a second later, twice; then given up. */
     function blocked(member) {
@@ -331,9 +331,9 @@ export function crowds({ engine, folk, setting = () => 'medium', random = Math.r
         if (member.phase === 'waiting' && member.watches) watch(member);
         if (member.phase === 'waiting') { if ((member.left -= seconds) <= 0) finish(member); return; }
         if (member.phase === 'leaving') {
-            const state = member.task.state;
-            // out by the gate (or, after the tries, wherever they gave up: rare, and better than standing there all night)
-            if (state === 'arrived' || (state === 'blocked' && !blocked(member))) { stats.left++; folk.dismiss(member.actor); member.gone = true; }
+            const state = member.task.state, [gx, gy] = member.gate, [x, y] = member.actor.position;
+            // out by the gate, going from the last step before it so they fade as they walk through (or, after the tries, wherever they gave up: rare, and better than standing there all night)
+            if (state === 'arrived' || Math.hypot(gx - x, gy - y) <= GOING || (state === 'blocked' && !blocked(member))) { stats.left++; folk.dismiss(member.actor); member.gone = true; }
             return;
         }
         // next: the next step, or (staff) another round, or (a guest done) away

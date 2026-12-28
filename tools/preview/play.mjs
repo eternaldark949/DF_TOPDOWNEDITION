@@ -70,6 +70,7 @@ import { resonance } from '../../src/game/mechanics/resonance.mjs';
 import { dancing, danceFloor } from '../../src/game/mechanics/dancing.mjs';
 import { people } from '../../src/game/mechanics/people.mjs';
 import { castRecord, makePerson } from '../../src/game/mechanics/person.mjs';
+import { fading } from '../../src/game/mechanics/fading.mjs';
 import { crowds } from '../../src/game/mechanics/crowds.mjs';
 import { sceneStage } from '../../src/game/mechanics/scenes.mjs';
 import { readStreetWardrobe, streetLook, dressPerson } from '../../src/game/mechanics/street-wear.mjs';
@@ -210,6 +211,7 @@ export async function bootPreview({ libraries, hud }) {
     const person = makePerson(engine, { template, name: 'walker', record: her });
     const base_parts = registry.resolveTemplate(template).components;
     engine.retainEntity(person.entity);
+    globalThis.previewFading = fading({ engine, seconds: people_settings.fade });   // (everyone else fades in and out of sight: made before whatever makes them)
     let zoom = ZOOMS.indexOf(1), place = '';
     const ATTACK_WALK = .6;   // striking or shooting, it walks this much slower: a shorter, steadier step
     const WALK = 70;   // px/s: a 1.4 m/s walk; the touch stick pushed all the way jogs 2.5 times as fast (175 px/s)
