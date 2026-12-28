@@ -300,6 +300,9 @@ test('a rig out of the view rests: no clip time passes until its body is back in
     w.updateBody(body,{position:[150,150]});assert.equal(w.rigs.isResting(body),false);
     for(let i=0;i<6;i++)w.updateState();near(c.getJoint('hand').position[0],11);   // in sight: it carries on from there
     w.rigs.setView(null);w.updateBody(body,{position:[0,0]});assert.equal(w.rigs.isResting(body),false);
+    const wide=w.createEntity({ kind: 'prop' });w.rigs.createRig(wide,{definition,clips:[clip],reach:120});w.rigs.setView({left:100,top:-50,right:200,bottom:50});
+    assert.equal(w.rigs.isResting(wide),false,'a wide rig runs while its reach is in the view');assert.equal(w.rigs.isResting(body),true);
+    w.updateBody(wide,{position:[-30,0]});assert.equal(w.rigs.isResting(wide),true);w.rigs.setView(null);
     assert.throws(()=>w.rigs.setView({left:0,top:0,right:1}),/view bottom/);
     const walker=w.createEntity({ kind: 'character' }),r=w.rigs.createRig(walker,{definition,clips:[{clip_id:'stride',duration:1,tracks:[],root_motion:[{time:0,value:[0,0]},{time:1,value:[10,0]}]}]});
     r.play('stride',{root_motion:true});w.rigs.setView({left:100,top:100,right:200,bottom:200});

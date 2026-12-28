@@ -159,6 +159,15 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   Their look `lean` is 1.6, as the classic leaned its street buildings harder than the city so their fronts read from the road.
   The apartment houses' `data.delivery_door` (`[x, y]` in the building's own frame, before its front door on the pavement)
   makes each a drop-off for Amber Delivery (`jobs.json`); no shop has one.
+- `libraries/landmarks.json` (Biggs): Biggs Amusement Park on Ashgrove St (block_12_8), after classic's, at the city's 2.5 times its size:
+  `biggs_park` is the striped big top under its star lantern, the entrance with the marquee lying on its roof (its bulbs chase
+  on two `pulse` layers), two ticket booths and the carnival lamps; `biggs_park_grounds` its paving and carpet, over the whole lot;
+  `biggs_wheel` the Ferris wheel behind it. The door `biggs_park_door` leads into `biggs_arena`. The wheel is a `machine`
+  (`data.machine`: `{skeleton, clips, clip, reach}`, run by `src/game/mechanics/machines.mjs`): its `biggs_wheel_rig` is one axle
+  joint whose `pitch` turns, the rim and spokes joints riding it, and a joint a gondola that turns back as far, so it hangs level.
+  An angle goes the short way between two keys, so a whole turn is keyed in quarters. A long bone is cut into short ones, each
+  at its own height, so it leans true. Ours: the canvas rises to its lantern (classic's was flat), the walls are of a height people
+  fit under, and the axle stands at 740 (classic 600), so the lowest gondola clears the ground.
 - `libraries/ashgrove.json`: the Ashgrove, the mansion block on Foundry Rd (block_14_8), after classic's, written by
   `tools/ashgrove.mjs` (run it after a change there; never edit the file by hand). `building` is a seven-floor pale brick
   tower between two four-floor wings under slate attics, a carved teal bay out of its front, oriels, roof terraces under

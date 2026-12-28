@@ -48,13 +48,14 @@ export class rigSystem {
     }
     #outside(entry){
         const v=this.#view;if(!v||entry.controller.root_motion)return false;
-        const [x,y]=entry.record.position;return x<v.left||x>v.right||y<v.top||y>v.bottom;
+        const [x,y]=entry.record.position,r=entry.reach;return x+r<v.left||x-r>v.right||y+r<v.top||y-r>v.bottom;
     }
     _setGuard(guard){this.#guard=guard;}
     #record(body){return this.#world._record(referenceBody(body));}
-    createRig(body,{definition,clips=[]}={}){
-        this.#guard();const record=this.#record(body);if(this.#rigs.has(record.id))throw new Error('Body already owns a rig');
-        const entry={record,controller:null,previous:null,chains:new Map()};
+    /** `reach`: world units its parts stand out from its body, so a wide one (a Ferris wheel) runs while any of it is in the view. */
+    createRig(body,{definition,clips=[],reach=0}={}){
+        this.#guard();number(reach,'rig reach',0);const record=this.#record(body);if(this.#rigs.has(record.id))throw new Error('Body already owns a rig');
+        const entry={record,controller:null,previous:null,chains:new Map(),reach};
         const guard=()=>{this.#guard();this.#record(record.handle);if(entry.controller&&this.#rigs.get(record.id)!==entry)throw new Error('Rig was removed');};
         entry.controller=new animationController({definition,clips,authority:this.#authority,guard,root_motion_guard:()=>{if(!(record.motor instanceof characterMotor)||record.parent_mount)throw new Error('Root motion requires an unmounted character motor');}});
         this.#place(entry);entry.previous=entry.controller.getPose();this.#rigs.set(record.id,entry);this.#posed(entry);return entry.controller;
@@ -154,11 +155,11 @@ export class rigSystem {
         for(const entry of this.#rigs.values())for(const [chain_id,chain] of entry.chains)if(chain.owns(id)){entry.chains.delete(chain_id);chain._remove();this.#measure(entry);return;}
     }
     _clear(){this.#rigs.clear();}
-    _saveState(){return [...this.#rigs.values()].map(entry=>({body_id:entry.record.id,animation:entry.controller.getSnapshot(),previous:clone(entry.previous),...(entry.chains.size?{chains:[...entry.chains.values()].map(chain=>chain._saveState())}:{})}));}
+    _saveState(){return [...this.#rigs.values()].map(entry=>({body_id:entry.record.id,animation:entry.controller.getSnapshot(),previous:clone(entry.previous),...(entry.reach?{reach:entry.reach}:{}),...(entry.chains.size?{chains:[...entry.chains.values()].map(chain=>chain._saveState())}:{})}));}
     _loadState(entries=[]){
         if(!Array.isArray(entries))throw new TypeError('Invalid saved rigs');
         for(const saved of entries){
-            fields(saved,['body_id','animation','previous','chains']);const controller=this.createRig(saved.body_id,{definition:saved.animation?.definition,clips:saved.animation?.clips});controller.load(saved.animation);
+            fields(saved,['body_id','animation','previous','chains','reach']);const controller=this.createRig(saved.body_id,{definition:saved.animation?.definition,clips:saved.animation?.clips,reach:saved.reach??0});controller.load(saved.animation);
             const pose=new rigPose(controller.definition);pose.load({format_version:1,rig_id:controller.definition.rig_id,locals:saved.previous});const entry=this.#entry(saved.body_id);entry.previous=pose.getLocalPose();
             for(const chain of saved.chains??[]){fields(chain,['packet','segments','hinges','lengths','offsets','resting','still']);const restored=new physicalChain(this.#world,entry.record,controller,this.#authority,chain.packet,chain);entry.chains.set(restored.chain_id,restored);}
             if(entry.chains.size)this.#measure(entry);

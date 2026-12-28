@@ -634,7 +634,7 @@ The IK solvers are also usable on a bare `rigPose`. A `rigPose` works out a join
 
 ### `rigSystem`
 
-- `createRig(body,{definition,clips:[]})`: bind one controller to an existing authoritative body/entity. A body may own one rig. It creates no additional bodies or spatial grid.
+- `createRig(body,{definition,clips:[],reach:0})`: bind one controller to an existing authoritative body/entity. A body may own one rig. `reach` is how many world units its parts stand out from its body: with a rest view (`setView`) a wide one (a Ferris wheel) runs while any of it is in the view. It creates no additional bodies or spatial grid.
 - `getRig(body)`: controller or `null`.
 - `removeRig(body)`: remove a rig; detach bodies bound to its anchors first. Removed-body/rig controllers reject further mutations.
 - `setView(view,{margin:0})` / `getView()` / `isResting(body)`: rests rigs out of sight. A rig whose body stands outside `view` (`{left,top,right,bottom}` world units, grown by `margin`) is not advanced or evaluated that step (no clips, fades, markers or IK), while its body moves on; back inside it carries on from where it was. A rig with root motion never rests. A rig with physical chains rests once each of its chains rests (out of view a chain rests at once unless made with `rest: false`). `setView(null)` (the default) animates every rig. The Lobby hands it the camera's view each step (the engine's `animation` option).
