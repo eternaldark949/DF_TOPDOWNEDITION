@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { barrelHeat, barrelSpin, overheat, gunValues, readBarrelHeat, readBarrelSpin, readOverheat, showHeat } from '../barrel-heat.mjs';
+import { barrelHeat, barrelSpin, barrelWhine, readBarrelWhine, overheat, gunValues, readBarrelHeat, readBarrelSpin, readOverheat, showHeat } from '../barrel-heat.mjs';
 
 const weapons = JSON.parse(readFileSync(new URL('../../data/libraries/weapons.json', import.meta.url)));
 
@@ -81,4 +81,21 @@ test('her gatling is in the weapons catalog, her loadout and every save', () => 
     const player = JSON.parse(readFileSync(new URL('../../data/libraries/player.json', import.meta.url)));
     assert.ok(player.resources.start.items.some(([id]) => id === 'items:gatling'));
     assert.deepEqual(player.resources.start.grants, [['items:gatling', 1]]);
+});
+
+test('her gatling\'s barrels whine higher and louder as they wind up, quieter under the shots, and lower as they run down to silence', () => {
+    const data = weapons.templates.gatling.data, sounds = JSON.parse(readFileSync(new URL('../../data/libraries/sounds.json', import.meta.url)));
+    assert.equal(sounds.resources[data.barrel_whine.hum.split(':')[1]].kind, 'hum');
+    let now = null, held = 0, stopped = 0;
+    const audio = { holdSound: (hum, sound) => { held++; now = sound; return { set: s => { now = s; }, stop: () => { stopped++; now = null; } }; } };
+    const spin = barrelSpin(data.barrel_spin), whine = barrelWhine({ audio, record: data.barrel_whine, spin, top: data.barrel_spin.speed });
+    whine.update({ at: [0, 0] }); assert.equal(held, 0, 'still, silent');
+    let pitch = 0, volume = 0;
+    for (let i = 0; i < 27; i++) { spin.update(1 / 60, 1); whine.update({ at: [0, 0] }); assert.ok(now.pitch >= pitch && now.volume >= volume); pitch = now.pitch; volume = now.volume; }
+    assert.ok(pitch > .99 && volume > .99 && held === 1, `one voice, up to full (${pitch})`);
+    whine.update({ at: [0, 0], firing: true }); assert.equal(now.volume, data.barrel_whine.firing);
+    spin.update(.5, 0); whine.update({ at: [0, 0] }); assert.ok(now.pitch < pitch && now.pitch > data.barrel_whine.low);
+    whine.update({ at: [0, 0], in_hand: false }); assert.equal(stopped, 1, 'put away, silent');
+    whine.update({ at: [0, 0] }); spin.update(5, 0); whine.update({ at: [0, 0] }); assert.equal(stopped, 2); assert.equal(whine.sounding, false);
+    assert.throws(() => readBarrelWhine({ ...data.barrel_whine, low: 0 }), /low/); assert.throws(() => readBarrelWhine({ ...data.barrel_whine, pitch: 1 }), /Unknown/);
 });
