@@ -565,6 +565,23 @@ test('a map\'s hinged doors sound as they are pushed open and as they fall home,
     e.dispose();
 });
 
+test('a map with the weather switch sounds like its weather, one hum held while the state lasts, silent under a pause and gone on leaving', async () => {
+    const { mapLevel } = await import('../lobby/runtime/map-level.mjs');
+    const sky = { library_id: 'sky', resources: { bed: { kind: 'hum', voices: [{ wave: 'pink', ratio: 1, amp: .5 }] }, drop: { kind: 'sound', steps: [{ shape: 'tone', wave: 'sine', from: 900, amp: .1, decay: .05 }] } } };
+    const weather = { states: { clear: {}, rain: { sound: { hum: 'sky:bed', drops: [{ sound: 'sky:drop', rate: 10, scatter: 50 }] } } }, start: { state: 'rain' }, fade: 1 };
+    const maps = { street: { map_id: 'street', size: [256, 256], switches: { weather: true } }, room: { map_id: 'room', size: [256, 256] } };
+    class Place extends mapLevel { mapDefinition() { return { definition: maps[this.level_id] }; } mapFocuses() { return [[128, 128]]; } }
+    const e = new gameEngine({ asset_library: createEngineRegistry({ libraries: [sky] }), schedule_frame: null, weather }), out = e.audio.backend;
+    e.registerLevel('street', Place); e.registerLevel('room', Place); await e.loadLevel('street'); e.start();
+    const run = seconds => { for (let i = 0; i < seconds / e.basement.physics.config.fixed_step; i++) e.updateState(); };
+    run(3); assert.equal(out.holding().length, 1); assert.ok(out.holding()[0].level > 0); assert.ok(out.log.some(l => l.op === 'play'), 'drops land');
+    const resume = e.pause('menu'); run(.1); assert.equal(out.holding()[0].level, 0, 'silent under a pause'); resume();
+    e.weather.set('clear'); run(2); assert.equal(out.holding().length, 0, 'gone in the clear');
+    e.weather.set('rain'); run(2); assert.equal(out.holding().length, 1);
+    await e.loadLevel('room'); run(.5); assert.equal(out.holding().length, 0, 'a map without the switch hears none');
+    e.dispose();
+});
+
 test('the engine keeps its world clock and weather in every save, and a new game puts back how they began', () => {
     const e = runtime({ time: { start: { time: '08:00' } }, weather: { states: { clear: {}, rain: {} } } });
     assert.equal(e.saves, e.basement.saves);

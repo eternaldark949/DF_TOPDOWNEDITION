@@ -389,7 +389,7 @@ export function validateParticleSystem(resource, where = 'particle_system') {
 //                The world's clock (the Basement timers' WORLD_CLOCK): `engine.time.configure(record)` takes it.
 /** Throws unless `resource` is a world clock record. Returns it. */
 export function validateWorldClock(resource, where = 'world_clock') { readWorldClock(resource, where); return resource; }
-// world_weather  { states: {name: {particles: [{system, area, at, margin}]}}, intensities: {name: scale}, start: {state, intensity}, fade }
+// world_weather  { states: {name: {particles: [{system, area, at, margin}], sound?, cover?}}, intensities: {name: scale}, start: {state, intensity}, fade }
 //                The world's weather (the Basement weather's WORLD_WEATHER): `engine.weather.configure(record)` takes it.
 /** Throws unless `resource` is a world weather record (and each inline particle system in it is valid). Returns it. */
 export function validateWorldWeather(resource, where = 'world_weather') {

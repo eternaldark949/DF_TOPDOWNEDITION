@@ -10,7 +10,7 @@ after physics each fixed step. The engine holds one as `engine.weather`; see `sr
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `states` | `{clear: {}}` | `{name: {particles: [{system, area, at, margin}], cover?}}`: the particle systems each state brings, as a map's `particles` (a record or a `particle_system` id; `area: 'view'` falls over the camera's view), and what it leaves while it lasts (below) |
+| `states` | `{clear: {}}` | `{name: {particles: [{system, area, at, margin}], sound?, cover?}}`: the particle systems each state brings, as a map's `particles` (a record or a `particle_system` id; `area: 'view'` falls over the camera's view), what it sounds like, and what it leaves while it lasts (below) |
 | `intensities` | `{light: .35, normal: 1, heavy: 1.8, hellish: 3}` | `{name: scale}`: births as a share of the systems' own rates |
 | `start` | `{state: 'clear', intensity: 'normal'}` | The weather at the start |
 | `fade` | 6 | Seconds of play a change takes (0: at once) |
@@ -20,6 +20,13 @@ gathered) builds from none toward as much of the state as there is (`amount(stat
 play, faster as it falls harder, and goes again over `fade` seconds once the state is gone. `tops` names the
 `weather_cover` laid over the tops of walled parts standing over `above` world units (snow on roofs); which surfaces
 take a cover is their materials' `covers` (the rendering README, *Weather covers*).
+
+A state's `sound` (`sound.mjs`, checked by `readWeatherSound`) is `{hum, level = 1, open = .5, drift?: {every: [s, s],
+level, open}, drops?: [{sound, rate, scatter = 300}]}`: a `hum` held while the state lasts, louder (by the square root of
+`amount(state)`) and brighter the more there is of it; its `drift`, a new level and brightness every so many seconds, up
+to those shares either side of its own, which the hum glides to; and `drops`, each a sound played `rate` times a second
+at the normal intensity, at chance moments within `scatter` world units of the listener. `weatherSound(audio, sound)`
+plays one: `updateState(seconds, {amount, at})`, `stop()`. A map level with the `weather` switch does it for every state.
 
 States and intensities are open: any names, as many as the game wants. The Directory's `world_weather` resource kind is
 this record.
