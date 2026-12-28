@@ -9,6 +9,7 @@
 //   memberRecord(member)  a crew member's record (`crew:crew`'s `members`) as a cast record has it.
 //   castRecord(assets, id, {cast, crew})  a cast record by id, a crew member's body from the crew's record.
 import { humanoid } from '../../engine/penthouse/index.mjs';
+import { fadeIn, fadeOut } from './fading.mjs';
 
 export function makePerson(engine, { template = 'engine:humanoid', at = [0, 0], face = 0, name = 'someone', record = {}, look = {}, dress = null } = {}) {
     const base = engine.directory.assets.resolveTemplate(template).look;
@@ -17,6 +18,10 @@ export function makePerson(engine, { template = 'engine:humanoid', at = [0, 0], 
         look: { ...base, lean: .35, ...look, values } });
     for (const { garment, values: v = {} } of record.wear ?? []) body.wear(garment, { values: v });
     dress?.(body);
+    // in view they come and go by fading (fading.mjs); `also` goes at the same moment they do (the guns they carried)
+    const remove = body.remove.bind(body);
+    body.remove = also => fadeOut(engine, body, () => { also?.(); remove(); });
+    fadeIn(engine, body);
     return body;
 }
 
