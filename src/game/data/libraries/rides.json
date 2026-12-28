@@ -83,6 +83,16 @@
      "mark": "attractions"
     },
     {
+     "id": "biggs_park_door",
+     "label": "Biggs Amusement Park",
+     "at": [
+      21743.75,
+      20945
+     ],
+     "what": "Amusement park",
+     "mark": "attractions"
+    },
+    {
      "id": "moon_city_door",
      "label": "Moon City",
      "at": [

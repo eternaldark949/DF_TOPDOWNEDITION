@@ -220,7 +220,7 @@ test('city entrance pads clear their landmarks and line up with the ride stops',
     const p = world(), city = mapDefinition(p.elements.asset_library, 'sdc:map');
     const stops = p.elements.asset_library.getResource('rides:zib').stops;
     const doors = city.triggers.filter(t => t.role === 'transition');
-    assert.equal(doors.length, 10);
+    assert.equal(doors.length, 11);
     assert.ok(city.markers.transition.height > 1.6, 'the marker clears the raised paving');
     for (const door of doors) {
         const id = door.authored_id;
@@ -278,7 +278,7 @@ test('every map\'s entrance pads fade alike, indoors and out: the times are the 
         }
         map.destroy();
     }
-    assert.equal(pads, 30, 'the city\'s ten and the twenty of the other maps');
+    assert.equal(pads, 31, 'the city\'s eleven and the twenty of the other maps');
 });
 
 test('station cabinets have clear footprints and leave the street clear', () => {
