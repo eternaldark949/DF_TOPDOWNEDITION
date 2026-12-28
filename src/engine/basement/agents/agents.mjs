@@ -522,8 +522,14 @@ export class agentSystem {
     }
     /** Whether `entity` is one of this system's agents (a car with someone driving it, not one parked or taken). */
     has(entity) { return this.#agents.some(a => a.entity === entity); }
-    /** Has an agent's car stop where it is for `seconds` (someone at its door). False when it is no car of this system. */
-    hold(entity, seconds) { return this.has(entity) && this.#physics.traffic.holdVehicle(entity, seconds); }
+    /** Has an agent's car stop where it is for `seconds` (someone at its door), one calling in at a lot too. False when it is no car of this system. */
+    hold(entity, seconds) {
+        const a = this.#agents.find(o => o.entity === entity); if (!a || !this.#physics.traffic.holdVehicle(entity, seconds)) return false;
+        if (a.state === 'visiting') a.visit.until = Math.max(a.visit.until, this.#time + seconds);
+        return true;
+    }
+    /** The cars standing at a lot they called in at: `[{visit_id, entity}]`. */
+    get visiting() { return this.#agents.filter(a => a.state === 'visiting' && a.visit && !a.visit.leaving).map(a => ({ visit_id: a.visit.visit.visit_id, entity: a.entity })); }
     /** Makes one of `name`'s profile at `pose` for the caller to keep: its spawn handle (see `join`), or null when there is no such profile. */
     create(name, pose) { const profile = this.profiles[name]; return profile ? this.#spawn(name, profile, pose) : null; }
     /**

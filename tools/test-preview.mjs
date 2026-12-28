@@ -1242,12 +1242,14 @@ test('in night vision the hostiles burn white-hot: a hooded hunter reads dark by
         });
         // the brightest pixel round the hunter's head, where the camera shows it now
         const read = async () => {
-            await page.waitForTimeout(1500);
             const where = () => page.evaluate(() => {
+                // (a car stops for him in the road and stands there with its headlights on him: the street's traffic is kept off it)
+                const street = preview.active_level.agents; for (const { entity } of street.agents) if (entity.kind === 'vehicle' && Math.hypot(entity.position[0] - previewPlayer.entity.position[0], entity.position[1] - previewPlayer.entity.position[1]) < 1500) { street.release(entity); entity.destroy(); }
                 previewPlayer.setHealth(100);   // (he fights her while he is read: on a slow machine he won, and her death clears every enemy)
                 const foe = previewEnemies.forces.list().find(e => e.id === 'enemies:hunter'), box = document.getElementById('view').getBoundingClientRect();
                 return [...preview.basement.camera.worldToClient(foe.entity.position, box)];
             });
+            await where(); await page.waitForTimeout(1500);
             // (he walks while the picture is taken, further than the spot read is wide: only one he stood still for counts)
             let at, shot, still = false;
             for (let tries = 0; tries < 20 && !still; tries++) {

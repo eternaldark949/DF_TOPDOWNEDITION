@@ -961,6 +961,11 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   `stuck_seconds` 0.5, or still walking after `give_up_seconds` 3, she gets in anyway while within `reach`, and stops
   otherwise. In by the passenger's door she slides across for `slide_seconds` 0.45 before the car answers; that time,
   as walk, decides which door is nearer. `door_sound` (`sounds:car_door`) closes behind her, in and out (not on a bike).
+  `<map>:arrivals` (`kind: arrivals`, read by `src/game/mechanics/arrivals.mjs`): who steps out at a lot traffic calls in at.
+  `party` [1, 2] of them, the `first` 1.1 s after the car stops, the `next` 0.9 s behind, the car waiting on `after` 2.5 s, in
+  a street `wardrobe`. `lots`: `[{visit, doors: [{at, by, reach}]}]`, `visit` the way through (`drive<i>`, the i-th driveway): they
+  go in at `at` (one of the doors) and the cast member `by`, once they are within `reach`, welcomes them with one of `signs`
+  and a `greet` line of their voice. A new building's lot with a `through` wants an entry here (a test says so).
   `driving:occupants` (`kind: occupants`, read by `src/game/mechanics/occupants.mjs`): who is in the street's cars. Every
   car in traffic has a driver, and `passenger` 0.35 of them someone beside the driver, all of the map's agent `profile`
   (`people`). `pull`: her `seconds` 1.05 at the door, the driver out `out_at` 0.45 s in; `thrown` at `speed` 420 onto their

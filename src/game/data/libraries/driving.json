@@ -128,6 +128,7 @@
     "fade": 0.08,
     "rise": 0.4
    },
+   "step": {"at": [30, 16], "apart": 55},
    "stagger": {"speed": 260},
    "tempers": {
     "shout": {
