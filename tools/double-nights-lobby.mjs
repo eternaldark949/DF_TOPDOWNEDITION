@@ -1,5 +1,5 @@
 // THE DOUBLE NIGHTS' LOBBY FURNITURE: classic's own pieces (reference/classic/entities/props-decor.js, `dn_*`: the rift
-// fountain, the reception desk, the wingbacks, the cocktail tables, the floating seats, the lost luggage), built up in
+// fountain, the reception desk, the wingbacks, the cocktail tables, the floating seats, the lost luggage, the chandelier), built up in
 // layers at real heights. Writes its templates into src/game/data/libraries/hotel.json, one a line, and leaves the rest of
 // that file alone: node tools/double-nights-lobby.mjs. Where they stand is in src/game/data/maps/hotel_lobby.json.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -28,12 +28,28 @@ const veins = [-86, -44, -8, 34, 72].map(x => { const y = -18 + 20 * (1 - (x / W
 const shell = (w, h, r) => rect(-w / 2, -h / 2, w, h, '#2a0a14', { radius: r });
 // What hangs in the air: its shadow far under it, and a gold breath of light on the marble between
 const hover = (w, h) => [shade(-w * .42 + 3, -h * .36 + 6, w * .84, h * .84, h * .4),
-    flat(.2, [poly(oval(0, 2, w * .5, h * .46, 0, 20), 'rgba(232,194,122,0.42)', { blur: 5, emits: { strength: .25, reach: 46, color: GOLD } })], { pulse: { period: 3.9, low: .55 } })];
+    flat(.2, [1.12, 1, .88].map((k, i) => poly(oval(0, 2, w * .5 * k, h * .5 * k, 0, 20), 'rgba(232,194,122,0.17)', i === 1 ? { emits: { strength: .25, reach: 46, color: GOLD } } : {})), { pulse: { period: 3.9, low: .55 } })];
 
 const swirl = (from, reach, color, width) => line(Array.from({ length: 21 }, (_, i) => { const a = from + i / 20 * pi * 1.4, r = 3 + i / 20 * reach; return [Math.cos(a) * r, Math.sin(a) * r]; }), color, width, { line_cap: 'round' });
 const ripple = (r, period, low) => flat(22.2, [circle(0, 0, r, null, { stroke: 'rgba(180,210,255,0.55)', line_width: 1.1 })], { pulse: { period, low } });
 
+// THE CHANDELIER (interiors.js drawLobbyGlow): classic's three rings of 16, 12 and 8 lights and its glints, there painted
+// flat on the light; here it hangs, the widest ring lowest, all openwork so whoever walks under it is seen through it.
+const NIGHT_LIT = { strength: 0, reach: 1 }, TIERS = [[74, 16, 0, 150], [50, 12, .2, 168], [26, 8, .4, 186]];
+const around = (n, a0, R) => Array.from({ length: n }, (_, i) => { const a = a0 + i * pi * 2 / n; return [Math.cos(a) * R, Math.sin(a) * R, a]; });
+const hoop = (R, color, width) => circle(0, 0, R, null, { stroke: color, line_width: width });
+const tier = ([R, n, a0, z], k) => [
+    // crystal drops, hanging under the ring between its lights
+    flat(z - 9, around(n, a0 + pi / n, R + 7).flatMap(([x, y]) => [circle(x, y, 2.9, '#5f74b8', { stroke: '#c3d0ff', line_width: .8 }), poly([[x - .6, y - 1.7], [x + .5, y - .6], [x - .6, y + .5], [x - 1.7, y - .6]], '#e8eeff', { emits: NIGHT_LIT })])),
+    flat(z - 3, [hoop(R, '#5a3f1a', 4.2)]),
+    // (the innermost ring stays empty: under it stands her head)
+    flat(z, [...(k < 2 ? around(6, a0, 1).map(([x, y]) => line([[x * R, y * R], [x * TIERS[k + 1][0], y * TIERS[k + 1][0]]], GOLD_DK, 1.2)) : []), hoop(R, GOLD_DK, 3.4), hoop(R + .5, GOLD_LT, 1), ...around(n, a0, R).map(([x, y]) => circle(x, y, 3.2, GOLD_DK, { stroke: GOLD, line_width: .7 }))]),
+    // its lights, in two sets that swell by turns (halos are gradients: a blur redrawn every frame doubled the room's cost)
+    ...[0, 1].map(set => flat(z + 3 + set * .1, around(n, a0, R).filter((_, i) => i % 2 === set).flatMap(([x, y]) => [circle(x, y, 7, { type: 'radial', from: [x, y], inner_radius: 0, to: [x, y], outer_radius: 7, stops: [[0, 'rgba(255,214,150,0.55)'], [.45, 'rgba(255,214,150,0.24)'], [1, 'rgba(255,214,150,0)']] }, { emits: NIGHT_LIT }), circle(x, y, 2, '#fff6e0', { emits: NIGHT_LIT })]), { pulse: { period: 1.57 + k * .22 + set * .41, low: .5 } }))];
+const glint = i => { const a = i * 1.05, R = 20 + i * 13 % 55, x = Math.cos(a) * R, y = Math.sin(a) * R; return flat(192 + i * .1, [line([[x - 6, y], [x + 6, y]], '#ffffff', .9, { emits: NIGHT_LIT }), line([[x, y - 6], [x, y + 6]], '#ffffff', .9, { emits: NIGHT_LIT })], { pulse: { period: 4.3, low: 0, on: [i / 6, i / 6 + .04] } }); };
+
 const templates = {
+    chandelier: { kind: 'decoration', look: { layer: 11, values: {} }, components: [{ name: 'chandelier', layers: [...TIERS.flatMap(tier), ...Array.from({ length: 6 }, (_, i) => glint(i))].map((l, layer) => ({ layer, cover: false, ...l })) }] },
     rift_fountain: prop('fountain', [shade(-54, -51, 114, 114, 57),
         body(0, 22, [circle(0, 0, 55, MARBLE)], MARBLE_LT),
         flat(22, [circle(0, 0, 55, MARBLE_LT), circle(0, 0, 54, null, { stroke: GOLD, line_width: 2 }), circle(0, 0, 47.5, null, { stroke: 'rgba(223,230,255,0.4)', line_width: 1 }), circle(0, 0, 46, { type: 'radial', from: [0, 0], inner_radius: 14, to: [0, 0], outer_radius: 46, stops: [[0, '#4a3a86'], [.5, '#1d2a52'], [1, '#0f1a2a']] }),
