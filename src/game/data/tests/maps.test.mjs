@@ -323,12 +323,18 @@ test('the departures board shows one line a row at any moment, and three places 
     assert.deepEqual(at(3).flat(), ["VEL'SHARA", 'THE UNDERSKY', 'MOONFALL STATION']); assert.deepEqual(at(51).flat(), ['SILVER TIDE', "VEL'SHARA", 'THE UNDERSKY']);
 });
 
+test('a lift\'s dial has one needle at any moment', () => {
+    const { templates } = libraries.find(l => l.library_id === 'hotel');
+    for (const k of 'abcd') { const ticks = templates[`lift_needle_${k}`].components[0].layers.filter(l => l.pulse).map(l => l.pulse);
+        for (let t = .0113; t < ticks[0].period; t += .05) assert.equal(ticks.filter(({ period, on }) => t / period >= on[0] && t / period < on[1]).length, 1, `dial ${k} at ${t.toFixed(2)} s`); }
+});
+
 test('the Double Nights lobby is furnished as classic was: nothing stands in anything else, and everyone\'s places are clear', () => {
     const p = world(), map = build(p, 'hotel_lobby:map'), { crowd, people, map: def } = maps.find(m => m.library_id === 'hotel_lobby').resources;
     const pieces = {}; for (const { object } of def.placements.filter(q => q.authored_id.startsWith('furn_'))) pieces[object.split(':')[1]] = (pieces[object.split(':')[1]] ?? 0) + 1;
-    assert.deepEqual(pieces, { departures_board: 1, rift: 1, portal: 2, portal_ring_inner: 2, portal_ring_middle: 2, portal_ring_outer: 2, chandelier: 1, rift_fountain: 1, reception_desk: 1, velvet_settee: 2, cocktail_table: 2, wingback: 4, floor_lamp: 4, moon_palm: 4, float_chaise: 2, float_chair: 2, lost_luggage: 3 });
+    assert.deepEqual(pieces, { lift_dial: 4, lift_needle_a: 1, lift_needle_b: 1, lift_needle_c: 1, lift_needle_d: 1, motto: 1, departures_board: 1, rift: 1, portal: 2, portal_ring_inner: 2, portal_ring_middle: 2, portal_ring_outer: 2, chandelier: 1, rift_fountain: 1, reception_desk: 1, velvet_settee: 2, cocktail_table: 2, wingback: 4, floor_lamp: 4, moon_palm: 4, float_chaise: 2, float_chair: 2, lost_luggage: 3 });
     const standing = hit => hit.entity ?? hit, solid = e => e && e.kind !== 'trigger' && e.kind !== 'decoration' && e.kind !== 'ghost_trigger';
-    const all = p.elements.getEntities().filter(e => String(e.get('authored_id') ?? '').startsWith('furn_') && !/chandelier|portal|departures|rift/.test(e.get('authored_id'))); assert.equal(all.length, 25);   // (these hang over their heads, lie in the floor or turn in the fountain)
+    const all = p.elements.getEntities().filter(e => String(e.get('authored_id') ?? '').startsWith('furn_') && !/chandelier|portal|departures|rift|dial|needle|motto/.test(e.get('authored_id'))); assert.equal(all.length, 25);   // (these hang over their heads, lie in the floor or turn in the fountain)
     for (const e of all) assert.deepEqual(p.queryEntitiesInBounds({ bounds: p.getBodyBounds(e), bounds_type: 'collision' }).map(standing).filter(o => solid(o) && o !== e).map(o => o.get('authored_id') ?? o.kind), [], `${e.get('authored_id')} stands clear`);
     const spots = [...Object.values(crowd.pools).flat().map(q => q.from ?? q.at), ...Object.values(crowd.acts).flatMap(a => Array.isArray(a.at) && Array.isArray(a.at[0]) ? a.at : []), ...crowd.staff.map(q => q.at), ...people.placements.map(q => q.at), def.spawn];
     for (const position of spots) assert.deepEqual(p.overlapShape({ collision_shape: { shape_type: 'circle', radius: 11 }, position }).map(standing).filter(solid).map(o => o.get('authored_id') ?? o.kind), [], `clear at ${position}`);
