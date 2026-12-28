@@ -288,7 +288,7 @@ test('station cabinets have clear footprints and leave the street clear', () => 
         if (!placements.length) continue;
         const map = build(p, id + ':map');
         if (id === 'sdc') map.setFocus(placements.map(o => o.at), { radius: 220, keep: 300, budget_ms: 10000 });
-        const cabinets = map.entities('prop').filter(e => e.get('station'));
+        const cabinets = map.entities('prop').filter(e => e.get('station') && e.get('object')?.startsWith('stations:'));   // (a bed is a station too, of furniture)
         assert.equal(cabinets.length, placements.length);
         counts[id] = cabinets.length;
         for (const e of cabinets) {
@@ -313,6 +313,18 @@ test('station cabinets have clear footprints and leave the street clear', () => 
         map.destroy();
     }
     assert.deepEqual(counts, { apt_949: 3, auto_shop: 1, cozy_cafe_interior: 1, enni_cole_interior: 1, hotel_hallway: 1, hotel_lobby: 1, medbay_sw: 1, sdc: 20 });
+});
+
+test('the Double Nights lobby is furnished as classic was: nothing stands in anything else, and everyone\'s places are clear', () => {
+    const p = world(), map = build(p, 'hotel_lobby:map'), { crowd, people, map: def } = maps.find(m => m.library_id === 'hotel_lobby').resources;
+    const pieces = {}; for (const { object } of def.placements.filter(q => q.authored_id.startsWith('furn_'))) pieces[object.split(':')[1]] = (pieces[object.split(':')[1]] ?? 0) + 1;
+    assert.deepEqual(pieces, { rift_fountain: 1, reception_desk: 1, velvet_settee: 2, cocktail_table: 2, wingback: 4, floor_lamp: 4, moon_palm: 4, float_chaise: 2, float_chair: 2, lost_luggage: 3 });
+    const standing = hit => hit.entity ?? hit, solid = e => e && e.kind !== 'trigger' && e.kind !== 'decoration' && e.kind !== 'ghost_trigger';
+    const all = p.elements.getEntities().filter(e => String(e.get('authored_id') ?? '').startsWith('furn_')); assert.equal(all.length, 25);
+    for (const e of all) assert.deepEqual(p.queryEntitiesInBounds({ bounds: p.getBodyBounds(e), bounds_type: 'collision' }).map(standing).filter(o => solid(o) && o !== e).map(o => o.get('authored_id') ?? o.kind), [], `${e.get('authored_id')} stands clear`);
+    const spots = [...Object.values(crowd.pools).flat().map(q => q.from ?? q.at), ...Object.values(crowd.acts).flatMap(a => Array.isArray(a.at) && Array.isArray(a.at[0]) ? a.at : []), ...crowd.staff.map(q => q.at), ...people.placements.map(q => q.at), def.spawn];
+    for (const position of spots) assert.deepEqual(p.overlapShape({ collision_shape: { shape_type: 'circle', radius: 11 }, position }).map(standing).filter(solid).map(o => o.get('authored_id') ?? o.kind), [], `clear at ${position}`);
+    map.destroy();
 });
 
 test('the Clothing Dyer, once crafted, stands clear in her bedroom where classic put it', () => {

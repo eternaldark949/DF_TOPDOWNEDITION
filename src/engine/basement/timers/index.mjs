@@ -165,7 +165,15 @@ export class worldClock {
      */
     updateState(seconds) {
         if (!(Number.isFinite(seconds) && seconds >= 0)) throw new RangeError('The clock steps by seconds (>= 0)');
-        const moved = seconds * this.#settings.speed; if (!(moved > 0)) return 0;
+        return this.pass(seconds * this.#settings.speed);
+    }
+    /**
+     * Lets `moved` game seconds go by at once, whatever the speed (a night slept through): the date carries and every
+     * hour, day, phase and window passed is told, as `updateState` does. Returns the game seconds it moved.
+     */
+    pass(moved) {
+        if (!(Number.isFinite(moved) && moved >= 0)) throw new RangeError('The clock passes game seconds (>= 0)');
+        if (!(moved > 0)) return 0;
         let left = moved; const names = Object.keys(this.#settings.windows), open = names.map(n => this.within(n)), edges = Object.values(this.#settings.windows).flat(2);
         while (left > 0) {
             // To the next hour or phase boundary at most, so each hour, day and phase passed is told in order.

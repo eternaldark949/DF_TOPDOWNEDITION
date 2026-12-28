@@ -27,7 +27,7 @@ A clock with no phases is always 'day' and never dark. The Directory's `world_cl
 ## Changing it
 
 `configure(record)`, `setTime({year, month, day, time})` or `setTime({hour, minute, second})` (carrying past 59 and 23),
-`setSpeed(k)`, `restore(state())` for saves. `on('hour' | 'day' | 'phase' | 'window', fn)` (a window with `{name, on}`) is told of each one passed, in order,
+`setSpeed(k)`, `pass(game_seconds)` (that much time goes by at once, whatever the speed: a night slept through), `restore(state())` for saves. `on('hour' | 'day' | 'phase' | 'window', fn)` (a window with `{name, on}`) is told of each one passed, in order,
 however far a step moves the clock (a step never crosses more than one hour, phase or window boundary at a time); it returns
 the call that stops listening.
 
