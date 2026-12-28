@@ -26,7 +26,7 @@ function pane(L) {
 const cushions = (L, colour, light) => { const n = L > 100 ? 3 : 2, w = (L - 8) / n; return Array.from({ length: n }, (_, i) => [rect(-L / 2 + 4 + i * w + 1, -15, w - 2, 31, colour, { radius: 4 }), rect(-L / 2 + 4 + i * w + 4, -12, w - 8, 25, light, { radius: 3 }), circle(-L / 2 + 4 + i * w + w / 2, 1, 1.5, BRASS)]).flat(); };
 const seat = L => prop('window_seat', [shade(-L / 2 - 2, -14, L + 6, 38),
     block(0, 0, 19, [rect(-L / 2, -17, L, 34, CREAM_LO)], CREAM, { facade: { bays: { width: L / 2 }, piers: [{ width: 3, from: 2, to: 17, fill: CREAM_LO }], bands: [{ from: 0, to: 3, fill: CREAM_LO }] } }),
-    block(1, 19, 6, [rect(-L / 2, -17, L, 34, GREEN_LO, { radius: 3 }), ...cushions(L, GREEN, GREEN_HI)], GREEN_LO)], { data: { behaviour: 'sit', label: 'Sit' } });
+    block(1, 19, 6, [rect(-L / 2, -17, L, 34, GREEN_LO, { radius: 3 }), ...cushions(L, GREEN, GREEN_HI)], GREEN_LO)], { data: { behaviour: 'sit', label: 'Sit', sit_spots: (L > 100 ? [-36, 0, 36] : [-21, 21]).map(x => ({ at: [x, 2], face: 1.5708 })) } });
 function books(w, z0, z1, seed) {
     const r = random(seed), out = [rect(-w / 2, 0, w, z1 - z0, '#21160c')], tones = ['#6e2c26', '#1f4a3a', '#2c4260', '#8a6a34', '#4c2c44', '#7a6a50', '#3a2a1e', '#a48a5a'];
     for (let x = -w / 2 + 3; x < w / 2 - 6;) { if (r() < .06) { x += 7; continue; } const t = 3 + r() * 4, h = (z1 - z0) * (.62 + r() * .3), c = tones[Math.floor(r() * tones.length)]; out.push(rect(x, 0, t, h, c), rect(x, h * .72, t, 1.6, 'rgba(240,212,138,0.55)')); x += t + .5; }
