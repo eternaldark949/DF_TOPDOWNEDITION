@@ -343,6 +343,8 @@ for (const packet of art.finish()) frame.submit(packet);
 
 The calls are `drawRectangle`, `drawCircle`, `drawEllipse`, `drawCapsule`, `drawLimb`, `drawLine`, `drawPolygon`, `drawCurve`, `drawText`, `drawGlow` and `drawGroundShadow`. Paint fields on any of them: `fill`, `stroke`, `line_width`, `alpha`, `blend`, `shadow`, and gradients through `linear` and `radial`. `shoulder: {inset, shade, top, edge, edge_width}` on a closed shape draws it raised like a sketch's inner outline: a shoulder shaded from the world's fixed light (`SHOULDER_LIGHT`, top left, so it stays put as the thing turns) and a top set `inset` in, painted `top` with an `edge` line. A line's `offset` runs it beside its path (on the +y side of a path along +x; a number, or `[start, end]` eased along it), as a fibre beside a lock of hair.
 
+**Sitting on things.** An entity whose property `rests_on` holds the ids of the entities it sits on is drawn on them wherever the two fill the same space (a body and the cushion under it), whatever their layers; set it back to `null` when it gets up. What it holds (its children) goes with it.
+
 **Drawings as data.** The same shapes can be a list of steps in data, so a thing's appearance needs no code. `art.draw(steps, { at, rotation, scale, values })` paints them; a `group` step nests steps at its own offset, turn and size (and, with `clip`, paints them only inside one shape's outline), a `limb` can `grow` past its radii, and a value `"$name"` is read from `values` (a look's fields, inside a gradient's stops or a pattern's texture values too), so one drawing serves every variant:
 
 ```json

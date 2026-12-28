@@ -141,6 +141,8 @@ function canHideSeen(a,b,ha,hb){
     for(const p of ha)for(const q of hb)if(!heldOffSeen(p,q,a.eye))return true;
     return false;
 }
+// Whether `a` sits on what `b` is a part of (`a.on`: the ids it rests on; `b.of`: whose part it is).
+const restsOn=(a,b)=>a.on!==undefined&&b.of!==undefined&&a.on.includes(b.of);
 const boxesMeet=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
 // The pieces not yet painted that stand in a ring of waits (a strongly connected set of two or more, by Tarjan's
 // walk, without recursion): when every piece left waits on another, only these can go on without breaking a wait
@@ -172,6 +174,9 @@ function ringPieces(pieces,done){
  * Where two solids' boxes meet and one can hide the other but not the other way round, the one that can
  * hide goes after; among the rest, and where solids contradict each other, the given order holds. Two solids
  * of one `body` (a posed figure's limbs) are never weighed against each other: they keep the given order.
+ * One that sits on another (`on`, the ids it rests on; `of`, whose part the other is) goes after it where neither can be
+ * proved to hide the other: a sitter's body and the seat round them fill the same space. A back that stands between them
+ * and the eye still hides them.
  */
 export function occlusionOrder(items,{solid=item=>item.solid??null,group=()=>0}={}){
     const pieces=[];
@@ -184,11 +189,12 @@ export function occlusionOrder(items,{solid=item=>item.solid??null,group=()=>0}=
     pieces.forEach((p,i)=>p.index=i);
     for(let i=0;i<byLeft.length;i++){const p=byLeft[i],pb=p.solid.box;
         for(let j=i+1;j<byLeft.length&&byLeft[j].solid.box[0]<pb[2];j++){
-            const q=byLeft[j];if(q.group!==p.group||q.solid.bias!==p.solid.bias||!boxesMeet(pb,q.solid.box))continue;
+            const q=byLeft[j];if(q.group!==p.group||!boxesMeet(pb,q.solid.box))continue;
+            const rests=restsOn(p.solid,q.solid)?1:restsOn(q.solid,p.solid)?-1:0;if(q.solid.bias!==p.solid.bias&&!rests)continue;
             if(p.solid.body!==undefined&&p.solid.body===q.solid.body)continue;   // (one body's own posed parts keep the order their heights gave them)
-            const hp=known(p.solid),hq=known(q.solid),pq=canHideSeen(p.solid,q.solid,hp,hq),qp=canHideSeen(q.solid,p.solid,hq,hp);if(pq===qp)continue;
+            const hp=known(p.solid),hq=known(q.solid),pq=canHideSeen(p.solid,q.solid,hp,hq),qp=canHideSeen(q.solid,p.solid,hq,hp);if(pq===qp&&!rests)continue;
             // (a solid of one convex footprint is firm; one of several, spread apart, can stand on both sides of another)
-            const [first,then]=pq?[q,p]:[p,q],firm=p.solid.hulls.length===1&&q.solid.hulls.length===1;first.after.push({then,firm});then.need++;if(firm)then.firm++;edges++;
+            const [first,then]=(pq===qp?rests>0:pq)?[q,p]:[p,q],firm=pq===qp||p.solid.hulls.length===1&&q.solid.hulls.length===1;first.after.push({then,firm});then.need++;if(firm)then.firm++;edges++;
         }
     }
     if(!edges&&!pieces.some(p=>p.solid?.rigid))return items;
