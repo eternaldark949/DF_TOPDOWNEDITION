@@ -1,5 +1,5 @@
 // THE DOUBLE NIGHTS' LOBBY FURNITURE: classic's own pieces (reference/classic/entities/props-decor.js, `dn_*`: the rift
-// fountain, the reception desk, the wingbacks, the cocktail tables, the floating seats, the lost luggage, the chandelier, the portals, the departures board), built up in
+// fountain, the reception desk, the wingbacks, the cocktail tables, the floating seats, the lost luggage, the chandelier, the portals, the departures board, the lifts' dials, the motto), built up in
 // layers at real heights. Writes its templates into src/game/data/libraries/hotel.json, one a line, and leaves the rest of
 // that file alone: node tools/double-nights-lobby.mjs. Where they stand is in src/game/data/maps/hotel_lobby.json.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -73,7 +73,27 @@ const boardRows = [0, 1, 2].flatMap(i => [
     ...DEPARTURES.map(([place, status], r) => { const k = (r - i + N) % N; return flat(BOARD + .4, [type(place, -130, rowY(i), 'left', '#ffcf8a'), type(status, 130, rowY(i), 'right', STATUS[status] ?? '#9fe0a0')], { pulse: { period: TURN * N, low: 0, on: [(k + landed(i)) / N, (k + 1) / N] } }); }),
     ...Array.from({ length: FLIPS + i }, (_, f) => { const from = f * FLIP; return flat(BOARD + .4, [type(scramble(14 - f), -130, rowY(i), 'left', '#b8935f'), type(scramble(8 - f % 2), 130, rowY(i), 'right', '#8f8a80')], { pulse: { period: TURN, low: 0, on: [from / TURN, (from + FLIP) / TURN] } }); })]);
 
+// THE LIFTS' DIALS (interiors.js): a half dial over each lift door, nine floors round it. Classic's needle drifted on a sine;
+// here each lift goes a round of its own between floors: half a floor a tick, a stop at each floor it calls at (a `pulse` window a tick).
+const TICK = .28, STOP = 3.2, DIAL = 13, needleAt = floor => pi + (floor - 1) / 8 * pi;
+const needles = calls => {
+    const ticks = []; calls.forEach((from, i) => { const to = calls[(i + 1) % calls.length], way = Math.sign(to - from) / 2;
+        ticks.push([from, STOP]); for (let f = from + way; f !== to; f += way) ticks.push([f, TICK]); });
+    const period = Math.round(ticks.reduce((sum, [, t]) => sum + t, 0) * 100) / 100; let at = 0;
+    return ticks.map(([floor, t]) => { const a = needleAt(floor), on = [at / period, Math.min(1, (at + t) / period)]; at += t;
+        return flat(124.6, [line([[0, 0], [Math.cos(a) * (DIAL - 3), Math.sin(a) * (DIAL - 3)]], '#ffb060', 1.5, { line_cap: 'round', emits: NIGHT_LIT })], { pulse: { period, low: 0, on } }); });
+};
+const hung = (name, layers, depth = 0) => ({ kind: 'decoration', physics_type: 'static', ...INERT, look: { layer: 11, depth, values: {} }, components: [{ name, layers: layers.map((l, layer) => ({ layer, cover: false, ...l })) }] });
+const dial = hung('dial', [
+    flat(124, [poly(arc(0, 0, DIAL + 2, DIAL + 2, pi, pi * 2, 20), '#1a1216', { stroke: GOLD, line_width: 1.5, emits: NIGHT_LIT }), ...Array.from({ length: 9 }, (_, i) => { const a = needleAt(i + 1), c = Math.cos(a), d = Math.sin(a), r = i % 4 ? DIAL - 1.4 : DIAL - 2.8; return line([[c * r, d * r], [c * DIAL, d * DIAL]], GOLD_LT, .9, { emits: NIGHT_LIT }); })]),
+    flat(124.1, [circle(0, 0, 2, GOLD, { emits: NIGHT_LIT })])]);
+// THE MOTTO: a warm hologram in the air before the check-in wall, shimmering at classic's rate
+const motto = (y, fill, more) => ({ shape: 'text', text: 'Think excellence, think Double Nights.', x: 0, y, size: 15, weight: 'bold', style: 'italic', family: 'Georgia, serif', align: 'center', baseline: 'middle', fill, ...more });
+
 const templates = {
+    lift_dial: dial, ...Object.fromEntries([['a', [1, 9, 4]], ['b', [6, 2, 9, 1]], ['c', [9, 3, 5, 1]], ['d', [2, 8, 1, 5, 3]]].map(([k, calls]) => [`lift_needle_${k}`, hung('needle', needles(calls), 1)])),
+    motto: { kind: 'decoration', physics_type: 'static', ...INERT, look: { layer: 11, values: {} }, components: [{ name: 'motto', layers: [
+        flat(40, [motto(1.2, 'rgba(255,176,96,0.35)', { emits: NIGHT_LIT }), motto(0, '#ffe2a8', { emits: NIGHT_LIT })], { pulse: { period: 2.73, low: .78 } })].map(l => ({ layer: 0, cover: false, ...l })) }] },
     departures_board: { kind: 'decoration', physics_type: 'static', ...INERT, look: { layer: 11, values: {} }, components: [{ name: 'board', layers: [
         { height: BOARD - 7, thickness: 7, solid: false, steps: [rect(-142, -30, 284, 62, '#0b090e', { radius: 3 })], sides: '#3a2a14' },
         flat(BOARD, [rect(-142, -30, 284, 62, '#07060a', { radius: 3 }), rect(-140.6, -28.6, 281.2, 59.2, null, { radius: 2, stroke: GOLD, line_width: 1.6, emits: NIGHT_LIT }),
