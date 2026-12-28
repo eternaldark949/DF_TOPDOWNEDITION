@@ -5,18 +5,11 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { arc, circle, line, oval, poly, rect } from './carving.mjs';
+import { arc, body, circle, flat, line, oval, poly, prop, rect, shade, tidy } from './carving.mjs';
 
-// (a pulse's window is a share of its period: at two places the board's would be off by a quarter of a second)
-const fine = ({ on, ...rest }) => ({ ...rest, ...(on ? { on: on.map(x => Math.round(x * 1e6) / 1e6) } : {}) });
-const tidy = v => typeof v === 'number' ? Math.round(v * 100) / 100 : Array.isArray(v) ? v.map(tidy) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [k, k === 'pulse' ? fine(x) : tidy(x)])) : v;
 const INK = '#0e0c10', MARBLE = '#1b181e', MARBLE_LT = '#2e2934', GOLD = '#e8c27a', GOLD_DK = '#a8823e', GOLD_LT = '#fff1c2', SILVER = '#dfe6ff', SILVER_DK = '#8a90a8';
 const VELVET = '#6a0c1c', VELVET_DK = '#4a0814', VELVET_LT = '#8a1024', CRIMSON = '#b8203a', CREAM = '#f3e6c8', VIOLET = '#be8cff', pi = Math.PI;
 
-const prop = (name, layers, more = {}) => ({ kind: 'prop', physics_type: 'static', bounds: 'box', look: { layer: 1, values: {} }, ...more, components: [{ name, layers: layers.map((l, layer) => ({ layer: layer - 1, cover: false, ...l })) }] });
-const shade = (x, y, w, h, radius) => ({ height: 0, thickness: .1, solid: false, cover: undefined, steps: [rect(x, y, w, h, 'rgba(0,0,0,0.42)', { radius, blur: 4 })] });
-const body = (height, thickness, steps, sides) => ({ height, thickness, steps, sides });
-const flat = (height, steps, more = {}) => ({ height, thickness: 0, solid: false, steps, ...more });   // (details lie in a layer with no walls)
 const flute = (x, y) => [circle(x, y, 3, 'rgba(255,240,200,0.9)', { stroke: GOLD, line_width: .8 }), circle(x - .8, y - .8, .9, '#ffffff')];
 const buttons = (xs, y) => xs.map(x => circle(x, y, 1.2, GOLD));
 // The hotel's mark: two crescents, back to back and overlapping

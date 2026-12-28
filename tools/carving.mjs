@@ -49,3 +49,12 @@ export function lion(x, y, R) {
 
 // The same steps in another stone: `palette` gives {mid, base, lo, dk, hi, lt}
 export const stone = (steps, { mid, base, lo, dk, hi, lt }) => { const to = { $teal: base, $teal_mid: mid, $teal_lo: lo, $teal_dk: dk, $teal_hi: hi, $teal_lt: lt }; return steps.map(s => ({ ...s, ...(to[s.fill] ? { fill: to[s.fill] } : {}), ...(to[s.stroke] ? { stroke: to[s.stroke] } : {}) })); };
+
+// ----- Furniture, built up in layers at real heights (1 unit is 2 cm): the lobby's and the cafe's -----
+// (a pulse's window is a share of its period: at two places the board's would be off by a quarter of a second)
+const fine = ({ on, ...rest }) => ({ ...rest, ...(on ? { on: on.map(x => Math.round(x * 1e6) / 1e6) } : {}) });
+export const tidy = v => typeof v === 'number' ? Math.round(v * 100) / 100 : Array.isArray(v) ? v.map(tidy) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [k, k === 'pulse' ? fine(x) : tidy(x)])) : v;
+export const prop = (name, layers, more = {}) => ({ kind: 'prop', physics_type: 'static', bounds: 'box', look: { layer: 1, values: {} }, ...more, components: [{ name, layers: layers.map((l, layer) => ({ layer: layer - 1, cover: false, ...l })) }] });
+export const shade = (x, y, w, h, radius) => ({ height: 0, thickness: .1, solid: false, cover: undefined, steps: [rect(x, y, w, h, 'rgba(0,0,0,0.42)', { radius, blur: 4 })] });
+export const body = (height, thickness, steps, sides) => ({ height, thickness, steps, sides });
+export const flat = (height, steps, more = {}) => ({ height, thickness: 0, solid: false, steps, ...more });   // (details lie in a layer with no walls)
