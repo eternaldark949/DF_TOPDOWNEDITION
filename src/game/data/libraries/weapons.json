@@ -451,6 +451,7 @@
     "barrel_spin": {"speed": 19.2, "spin_up": 43.2, "spin_down": 14.4},
     "wind_up": {"ready": 0.6, "slow": 0.35, "ramp_in": 0.1, "ramp_out": 0.3, "settle": 0.15},
     "brace_clip": "gatling_windup",
+    "barrel_whine": {"hum": "sounds:gatling_whine", "low": 0.2, "firing": 0.85},
     "overheat": {
      "per_shot": 0.03,
      "cool": 0.45,
