@@ -9,6 +9,7 @@
 //             going past close and fast (`near_miss`) or into them (`hit`); pulled out of their car (`pulled`), riding along
 //             in it with her (`ridden`) and let out of it (`freed`);
 //             standing there shouting (`angry`), going for her (`fight`) and laid out (`beaten`).
+//             Whoever minds a door welcomes who arrives at it (`greet`, arrivals.mjs).
 //   emotes    `emote(id)` puts one of her `emotes` over her head; after `emote.answer` s the nearest person within
 //             `emote.reach` answers it: a named person with `answers` in their own words, anyone else from the lines.
 //   voices    a cast record's `voice` names a set of lines of its own (a hotel's robots): whoever has it says those instead
@@ -29,7 +30,7 @@ const positive = (value, where) => { if (!(Number.isFinite(value) && value > 0))
 const share = (value, where) => { if (!(Number.isFinite(value) && value >= 0)) throw new TypeError(`${where} is a number >= 0`); };
 const words = (value, where) => { if (!Array.isArray(value) || !value.length || value.some(v => typeof v !== 'string' || !v)) throw new TypeError(`${where} is a list of lines`); };
 const COLOR = /^#[0-9a-f]{6}$/i;
-const LINES = ['roaming', 'weapon', 'danger', 'bumped', 'near_miss', 'hit', 'pulled', 'ridden', 'freed', 'angry', 'fight', 'beaten'];
+const LINES = ['roaming', 'weapon', 'danger', 'bumped', 'near_miss', 'hit', 'pulled', 'ridden', 'freed', 'angry', 'fight', 'beaten', 'greet'];
 const POP_IN = 8 / 60, POP_OUT = 10 / 60;   // (classic's 8 and 10 frames)
 
 /** Checks a `speech` record and returns it. */

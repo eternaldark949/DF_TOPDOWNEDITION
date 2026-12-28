@@ -115,7 +115,8 @@ agents.agents;                                         // [{name, entity, state:
 agents.getStatistics();                                // {made, reused, gone, released, trips, diversions, no_route, cleared, ms, agents, spares, by_profile}
 agents.release(entity);                                // hands one over (a car taken off the street): out of traffic, never removed; its handle, or null
 agents.has(entity);                                    // whether it is one of them (a car with someone driving it)
-agents.hold(entity, seconds);                          // its car stops where it is that long (someone at its door)
+agents.hold(entity, seconds);                          // its car stops where it is that long (someone at its door), at a lot too
+agents.visiting;                                       // the cars standing at a lot they called in at: [{visit_id, entity}]
 agents.create('people', { position, rotation });       // one of a profile's made for the caller to keep: its spawn handle, or null
 agents.join('people', handle, { wait, speed, seconds, from });  // someone on foot becomes one of the street's, where they stand
 agents.dispose();                                      // every agent away, the lanes and lights cleared

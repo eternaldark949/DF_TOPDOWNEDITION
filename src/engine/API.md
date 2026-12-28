@@ -861,7 +861,7 @@ Reference: [Penthouse README](penthouse/README.md).
 
 `agents.create(name, pose)` makes one of a street profile's people for you to keep, and `agents.join(name, handle, {wait, speed, seconds, from})`
 takes them into the street life where they stand: they run for the pavement, round any cars, and walk on as anyone does.
-`agents.has(entity)` is whether the street drives a car, `agents.hold(entity, seconds)` stops one where it is.
+`agents.has(entity)` is whether the street drives a car, `agents.hold(entity, seconds)` stops one where it is. `agents.visiting` lists the cars standing at a lot they called in at.
 
 `agents.driveRoute(entity, route, { speed, gap })` sends a caller-owned vehicle along a
 road route from `physics.navigation.roads.findRoute`. It returns null for a degenerate
