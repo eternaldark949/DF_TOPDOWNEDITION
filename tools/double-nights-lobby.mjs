@@ -1,5 +1,5 @@
 // THE DOUBLE NIGHTS' LOBBY FURNITURE: classic's own pieces (reference/classic/entities/props-decor.js, `dn_*`: the rift
-// fountain, the reception desk, the wingbacks, the cocktail tables, the floating seats, the lost luggage, the chandelier, the portals), built up in
+// fountain, the reception desk, the wingbacks, the cocktail tables, the floating seats, the lost luggage, the chandelier, the portals, the departures board), built up in
 // layers at real heights. Writes its templates into src/game/data/libraries/hotel.json, one a line, and leaves the rest of
 // that file alone: node tools/double-nights-lobby.mjs. Where they stand is in src/game/data/maps/hotel_lobby.json.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -7,7 +7,9 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { arc, circle, line, oval, poly, rect } from './carving.mjs';
 
-const tidy = v => typeof v === 'number' ? Math.round(v * 100) / 100 : Array.isArray(v) ? v.map(tidy) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [k, tidy(x)])) : v;
+// (a pulse's window is a share of its period: at two places the board's would be off by a quarter of a second)
+const fine = ({ on, ...rest }) => ({ ...rest, ...(on ? { on: on.map(x => Math.round(x * 1e6) / 1e6) } : {}) });
+const tidy = v => typeof v === 'number' ? Math.round(v * 100) / 100 : Array.isArray(v) ? v.map(tidy) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [k, k === 'pulse' ? fine(x) : tidy(x)])) : v;
 const INK = '#0e0c10', MARBLE = '#1b181e', MARBLE_LT = '#2e2934', GOLD = '#e8c27a', GOLD_DK = '#a8823e', GOLD_LT = '#fff1c2', SILVER = '#dfe6ff', SILVER_DK = '#8a90a8';
 const VELVET = '#6a0c1c', VELVET_DK = '#4a0814', VELVET_LT = '#8a1024', CRIMSON = '#b8203a', CREAM = '#f3e6c8', VIOLET = '#be8cff', pi = Math.PI;
 
@@ -57,7 +59,31 @@ const ringOf = (R, color, alpha, spin) => ({ kind: 'decoration', physics_type: '
     return [arcs(6, alpha * .3), arcs(2.4, alpha)];
 }))].map(l => ({ layer: 0, cover: false, ...l })) }] });
 
+// THE DEPARTURES BOARD (interiors.js LOBBY_DEPARTURES): nine places in other dimensions, three rows showing; every six
+// seconds they move up one, the letters flipping as they land (classic flipped the top row only). All of it is `pulse` windows
+// on the clock of play: each place's line shows for its sixth-second turn in each row, after a few flips of scrambled letters.
+const DEPARTURES = [["VEL'SHARA", 'ON TIME'], ['THE UNDERSKY', 'BOARDING'], ['MOONFALL STATION', 'ON TIME'], ['AURELIAN REACH', 'DELAYED'], ['THE VIOLET MILE', 'ON TIME'],
+    ['SOUTHERN DIMENSIONS', 'ARRIVED'], ['HALCYON DEEP', 'BOARDING'], ['THE NIGHT ORCHARD', 'ON TIME'], ['SILVER TIDE', 'DELAYED']];
+const STATUS = { DELAYED: '#ff7a8a', BOARDING: '#bfe6ff' }, TURN = 6, FLIP = .11, FLIPS = 4, N = DEPARTURES.length;
+const rowY = i => -9 + i * 14, landed = i => FLIP * (FLIPS + i) / TURN;   // (all flip together; each lands one flip after the one above it)
+const type = (text, x, y, align, fill, size = 9.5) => ({ shape: 'text', text, x, y, size, weight: 700, family: '"Courier New", monospace', align, baseline: 'middle', fill, emits: NIGHT_LIT });
+let seed = 7; const letter = () => String.fromCharCode(65 + (seed = seed * 16807 % 2147483647) % 26), scramble = n => Array.from({ length: n }, letter).join('');
+const BOARD = 128;   // (its face: just over the check-in wall, 120 high, which would hide it otherwise)
+const boardRows = [0, 1, 2].flatMap(i => [
+    ...DEPARTURES.map(([place, status], r) => { const k = (r - i + N) % N; return flat(BOARD + .4, [type(place, -130, rowY(i), 'left', '#ffcf8a'), type(status, 130, rowY(i), 'right', STATUS[status] ?? '#9fe0a0')], { pulse: { period: TURN * N, low: 0, on: [(k + landed(i)) / N, (k + 1) / N] } }); }),
+    ...Array.from({ length: FLIPS + i }, (_, f) => { const from = f * FLIP; return flat(BOARD + .4, [type(scramble(14 - f), -130, rowY(i), 'left', '#b8935f'), type(scramble(8 - f % 2), 130, rowY(i), 'right', '#8f8a80')], { pulse: { period: TURN, low: 0, on: [from / TURN, (from + FLIP) / TURN] } }); })]);
+
 const templates = {
+    departures_board: { kind: 'decoration', physics_type: 'static', ...INERT, look: { layer: 11, values: {} }, components: [{ name: 'board', layers: [
+        { height: BOARD - 7, thickness: 7, solid: false, steps: [rect(-142, -30, 284, 62, '#0b090e', { radius: 3 })], sides: '#3a2a14' },
+        flat(BOARD, [rect(-142, -30, 284, 62, '#07060a', { radius: 3 }), rect(-140.6, -28.6, 281.2, 59.2, null, { radius: 2, stroke: GOLD, line_width: 1.6, emits: NIGHT_LIT }),
+            type('DEPARTURES', 0, -21.5, 'center', GOLD, 7), ...[-1, 1].map(s => line([[s * 34, -21.5], [s * 132, -21.5]], GOLD_DK, .8, { emits: NIGHT_LIT })),
+            ...[0, 1, 2].flatMap(i => [rect(-134, rowY(i) - 6, 268, 12, '#17131c', { radius: 1.2 })])]),
+        ...boardRows,
+        flat(BOARD + .6, [0, 1, 2].map(i => line([[-134, rowY(i)], [134, rowY(i)]], 'rgba(7,6,10,0.55)', .7)))].map((l, layer) => ({ layer, cover: false, ...l })) }] },
+    // the rift turning in the fountain's glass column, half a radian a second as classic's
+    rift: { kind: 'decoration', physics_type: 'kinematic', ...INERT, angular_velocity: .5, look: { layer: 1, depth: 1, values: {} }, components: [{ name: 'rift', layers: [
+        flat(68.2, [{ ...swirl(0, 14, VIOLET, 2), emits: { strength: .3, reach: 60, color: VIOLET } }, { ...swirl(pi, 14, GOLD, 2), emits: NIGHT_LIT }, circle(0, 0, 2.6, '#fff6e0', { emits: NIGHT_LIT })])].map(l => ({ layer: 0, cover: false, ...l })) }] },
     portal: { kind: 'decoration', ...INERT, look: { layer: 0, depth: 1, values: {} }, components: [{ name: 'portal', layers: [
         flat(.1, [circle(0, 0, 50, '#141019', { stroke: GOLD, line_width: 2 }), circle(0, 0, 46.5, null, { stroke: GOLD_DK, line_width: .8 }), ...around(12, 0, 48.2).map(([x, y], i) => circle(x, y, 1.2, i % 3 ? SILVER : GOLD_LT)),
             circle(0, 0, 43, { type: 'radial', from: [0, 0], inner_radius: 0, to: [0, 0], outer_radius: 43, stops: [[0, '#7a4ad0'], [.35, '#3c2278'], [.75, '#1a1030'], [1, '#100a1c']] }, { emits: NIGHT_LIT })]),
@@ -72,10 +98,7 @@ const templates = {
             ...Array.from({ length: 12 }, (_, i) => circle(Math.cos(i * pi / 6) * 50.8, Math.sin(i * pi / 6) * 50.8, 1.3, i % 2 ? SILVER : GOLD)), poly([...arc(0, 0, 42, 42, 3.5, 4.5, 8), ...arc(0, 0, 38, 38, 4.5, 3.5, 8)], 'rgba(223,230,255,0.16)')]),
         ripple(27, 3.1, .1), ripple(34, 4.3, .05), ripple(41, 5.9, .05),
         { ...body(22, 46, [circle(0, 0, 19, 'rgba(150,130,230,0.30)')], 'rgba(200,215,255,0.20)'), solid: false },
-        flat(68, [circle(0, 0, 19, 'rgba(60,34,120,0.55)'), circle(0, 0, 19, null, { stroke: 'rgba(223,230,255,0.85)', line_width: 1.6 })]),
-        flat(68.2, [0, pi].map(a => swirl(a, 13, VIOLET, 1.5)).map(s => ({ ...s, emits: { strength: .3, reach: 60, color: VIOLET } })), { pulse: { period: 2.6, low: .35 } }),
-        flat(68.4, [pi / 2].map(a => swirl(a, 9, GOLD, 1.1)), { pulse: { period: 3.7, low: .3 } }),
-        flat(68.6, [circle(0, 0, 2.2, '#fff6e0')])], { bounds: 'circle' }),
+        flat(68, [circle(0, 0, 19, 'rgba(60,34,120,0.55)'), circle(0, 0, 19, null, { stroke: 'rgba(223,230,255,0.85)', line_width: 1.6 })])], { bounds: 'circle' }),
     reception_desk: prop('desk', [shade(-W + 1, -22, W * 2 + 4, 60, 14),
         body(0, 44, [band(-24, 10, 0, MARBLE)], MARBLE_LT),
         body(44, 4, [band(-25, 11, -1.6, GOLD)], GOLD_DK),
