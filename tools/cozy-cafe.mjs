@@ -1,11 +1,11 @@
 // THE COZY CAFE'S FURNITURE: classic's own pieces (its cafe artists: bentwood chairs, round tables, booths, window benches,
-// the hearth and its armchair and table, the counter and the bar behind it, the kitchen; `git show 65a6c966^:src/game/presentation/props/cafe.mjs`), built up in layers at real
+// the hearth and its armchair and table, the counter and the bar behind it, the kitchen, the books, the records, the plants and the storeroom; `git show 65a6c966^:src/game/presentation/props/cafe.mjs`), built up in layers at real
 // heights in its colours and sizes. Writes src/game/data/libraries/cafe.json, a piece a line: node tools/cozy-cafe.mjs.
 // Where they stand, on classic's own places, is in src/game/data/maps/cozy_cafe_interior.json.
 import { writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { arc, body, circle, flat, line, oval, poly, prop, rect, shade, tidy } from './carving.mjs';
+import { INERT, arc, body, circle, face, flat, line, oval, poly, prop, random, rect, shade, tidy, turning } from './carving.mjs';
 
 const pi = Math.PI, half = pi / 2;
 const WOOD = '#6e4529', WOOD_DK = '#4a2c1a', WOOD_LO = '#2e1b10', WOOD_HI = '#93633d', BRASS = '#c9a24a';
@@ -84,7 +84,59 @@ const COURSES = Array.from({ length: 7 }, (_, i) => ({ from: 7.4 + i * 8, to: 8.
 const BRICK = '#8a3b28', BRICK_DK = '#5a2418', MANTEL = '#4a2c1a';
 const bricks = (x, y, w, h) => [rect(x, y, w, h, BRICK, { stroke: BRICK_DK, line_width: 1 }), ...Array.from({ length: Math.max(0, Math.floor(w / 12)) }, (_, i) => line([[x + 6 + i * 12, y + 1], [x + 6 + i * 12, y + h - 1]], 'rgba(40,12,8,0.5)', .9))];
 
+// ----- The books, a shelf of them on its front and the tops of the ones laid along it -----
+const SPINES = ['#7a3b2e', '#3e5a6e', '#c0903a', '#5f7a5a', '#d9c8a6', '#4a3a5e', '#9a5a3a', '#2e4a3a'];   // classic's
+const bookshelf = (w, seed) => {
+    const r = random(seed), spine = () => SPINES[r() * 8 | 0];
+    const row = (y, tall) => { const out = []; for (let x = -w / 2 + 4; x < w / 2 - 6;) { const t = Math.min(3 + (r() * 4 | 0), w / 2 - 4 - x), h = tall - 2 - (r() * 5 | 0); out.push(rect(x, y + tall - h, t, h, spine())); x += t + .5; } return out; };
+    const tops = []; for (let x = -w / 2 + 4; x < w / 2 - 6;) { const t = Math.min(4 + (r() * 4 | 0), w / 2 - 4 - x), d = r() * 4 | 0; tops.push(rect(x, -7 + d, t, 16 - d, spine()), rect(x + .9, -6 + d, Math.max(.6, t - 1.8), 13 - d, 'rgba(240,228,204,0.4)')); x += t + .6; }
+    return prop('bookshelf', [shade(-w / 2 + 3, -9, w, 26, 3),
+        { ...body(0, 74, [rect(-w / 2, -13, w, 26, WOOD_LO)], WOOD_LO), facade: face(w, 74, ['south'], [rect(-w / 2, 0, w, 74, WOOD_DK), ...[3, 27, 51].flatMap(y => [rect(-w / 2 + 3, y, w - 6, 20, '#160c06'), ...row(y, 20), rect(-w / 2 + 2, y + 20, w - 4, 2, WOOD)])]) },
+        flat(74, [rect(-w / 2, -13, w, 26, WOOD_DK, { radius: 2, stroke: WOOD_LO, line_width: 1 }), ...tops, line([[-w / 2 + 2, 11.6], [w / 2 - 2, 11.6]], WOOD_HI, 1)])]);
+};
+
+// ----- A plant in a terracotta pot: classic's narrow leaves in two tiers, the upper ones smaller and lighter -----
+const leaves = (r, n, reach, wide, from, colours) => Array.from({ length: n }, (_, k) => { const a = from + k * pi * 2 / n + (r() - .5) * .3, l = reach * (.8 + r() * .3), c = Math.cos(a), s = Math.sin(a);
+    return [poly(oval(c * l * .55, s * l * .55, l * .5, wide, a, 10), colours[k % 2]), line([[c * l * .1, s * l * .1], [c * l * .98, s * l * .98]], 'rgba(200,226,160,0.3)', .8)]; }).flat();
+const plant = (pot, reach, n, wide, seed) => { const r = random(seed); return prop('plant', [shade(-reach * .7 + 3, -reach * .7 + 5, reach * 1.4, reach * 1.4, reach * .7),
+    body(0, 20, [circle(0, 0, pot, '#b5643e')], '#8a4a2c'), body(20, 3, [circle(0, 0, pot + 1.4, '#b5643e')], '#7a3e22'), flat(23, [circle(0, 0, pot + 1.4, '#c47550', { stroke: '#7a3e22', line_width: 1 }), circle(0, 0, pot - 1.2, '#3a2416')]),
+    flat(29, leaves(r, n, reach, wide, 0, ['#4f7a3a', '#5d8a44'])), flat(38, leaves(r, n - 3, reach * .66, wide * .85, .3, ['#79a656', '#6a9a4a']))], round(pot + 1)); };
+
+// ----- String lights, `w` long, hung in swags on hooks over a wall's foot: two sets of warm bulbs that breathe by turns -----
+const string_lights = w => { const swags = Math.round(w / 62), dip = x => 3.4 * Math.abs(Math.sin((x / w + .5) * swags * pi)), n = Math.round(w / 21), at = Array.from({ length: n }, (_, i) => { const x = -w / 2 + (i + .5) * w / n; return [x, dip(x) + 2]; });
+    const bulbs = (odd, period) => flat(99, at.flatMap(([x, y], i) => i % 2 === odd ? [circle(x, y, 8, { type: 'radial', from: [x, y], inner_radius: 0, to: [x, y], outer_radius: 8, stops: [[0, i % 3 ? 'rgba(255,206,130,0.55)' : 'rgba(255,170,180,0.55)'], [1, 'rgba(255,190,120,0)']] }), circle(x, y, 1.9, i % 3 ? '#ffe6b4' : '#ffd0d4', { emits: { strength: 0, reach: 1 } })] : []), { pulse: { period, low: .6 } });
+    return { kind: 'decoration', physics_type: 'static', ...INERT, look: { layer: 11, values: {} }, components: [{ name: 'string_lights', layers: [flat(102, [line(Array.from({ length: swags * 8 + 1 }, (_, i) => { const x = -w / 2 + i * w / swags / 8; return [x, dip(x)]; }), '#1c120c', 1.1), ...Array.from({ length: swags + 1 }, (_, i) => circle(-w / 2 + i * w / swags, 0, 1.3, BRASS))]), bulbs(0, 4.8), bulbs(1, 3.7)].map((l, layer) => ({ layer, cover: false, ...l })) }] }; };
+
+const serif = (text, x, y, size, fill) => ({ shape: 'text', text, x, y, size, align: 'center', baseline: 'middle', family: 'Georgia, serif', weight: 700, fill });
+
 const templates = {
+    bookshelf: bookshelf(170, 7),
+    // the record player on its cabinet, sleeves beside it; the record is an entity of its own, and turns
+    record_player: prop('record_player', [shade(-27, -10, 58, 28, 3),
+        { ...body(0, 40, [rect(-29, -14, 58, 28, WOOD_DK)], WOOD_DK), facade: face(58, 40, ['south'], [rect(-29, 0, 58, 40, WOOD_DK), ...[-26, 1].flatMap(x => [rect(x, 6, 25, 29, WOOD_LO), rect(x + 2, 8, 21, 25, '#5a3520')]), circle(-4, 20, 1.2, BRASS), circle(4, 20, 1.2, BRASS)]) },
+        flat(40, [rect(-29, -14, 58, 28, WOOD, { radius: 2, stroke: WOOD_LO, line_width: 1 }), rect(-27, -12, 25, 24, '#2a2026', { radius: 2, stroke: BRASS, line_width: .7 }), circle(-15, 0, 10.4, '#1a1418')]),
+        // (the sleeves stand in a well: nothing on the cabinet is higher than the record, so the record is drawn over it)
+        flat(40.5, [rect(1, -12, 25, 24, WOOD_LO, { radius: 1 }), ...[0, 1, 2, 3].map(i => rect(4 + i * 5.4, -10, 2.6, 20, ['#c98c4a', '#6d8a64', '#8e4632', '#3e5a6e'][i], { stroke: 'rgba(255,240,214,0.35)', line_width: .5 }))])]),
+    record: turning('record', 3.5, [flat(41.5, [circle(0, 0, 9.6, '#0e0c10', { stroke: '#3a343e', line_width: .7 }), circle(0, 0, 7.4, null, { stroke: 'rgba(255,255,255,0.10)', line_width: .6 }), circle(0, 0, 5.4, null, { stroke: 'rgba(255,255,255,0.10)', line_width: .6 }),
+        ...[0, pi].map(a => poly([[0, 0], ...arc(0, 0, 9.2, 9.2, a, a + .5, 4)], 'rgba(255,255,255,0.13)')), circle(0, 0, 3.2, HONEY), rect(-2, -1.6, 4, .9, '#5a3418'), circle(0, 0, .7, '#f4e6c8')])]),
+    // the tone arm, over the record
+    tone_arm: { kind: 'decoration', physics_type: 'static', ...INERT, look: { layer: 1, values: {} }, components: [{ name: 'tone_arm', layers: [{ layer: 0, cover: false, ...flat(43.5, [line([[10, -9.6], [9, 0], [4.4, 4]], BRASS, 1.3, { line_cap: 'round' }), circle(10, -9.6, 1.9, BRASS), rect(2.8, 3, 2.8, 2.2, '#f0dca8')]) }] }] },
+    plant: plant(9.5, 18, 9, 3.9, 5),
+    fern: plant(11, 25, 13, 3, 11),
+    // the chalkboard by the door, tipped back on its easel
+    easel: prop('easel', [shade(-17, -7, 38, 24, 3), body(0, 30, [[-15, -9], [12, -9], [-15, 7], [12, 7]].map(([x, y]) => rect(x, y, 3, 3, WOOD_DK)), WOOD_LO),
+        body(30, 4, [rect(-20, -13, 40, 26, WOOD)], WOOD_DK),
+        flat(34, [rect(-20, -13, 40, 26, WOOD, { radius: 2, stroke: WOOD_LO, line_width: 1 }), rect(-17.4, -10.4, 34.8, 20.8, '#1f2a24', { radius: 1 }), poly([[-17, -10], [-3, -10], [-15, 10], [-17, 10]], 'rgba(240,235,220,0.05)'), serif('honey', 0, -4, 7, '#f0ebdc'), serif('latte \u2665', 0, 4, 7, '#f0ebdc'), rect(-6, 10.8, 5, 1.4, '#f0ebdc')])]),
+    string_lights_250: string_lights(250), string_lights_360: string_lights(360), string_lights_170: string_lights(170),
+    // the storeroom: stencilled crates and sacks of flour, one of them open
+    crate: prop('crate', [shade(-25, -16, 56, 40, 3), { ...body(0, 34, [rect(-28, -20, 56, 40, '#8a5a32')], '#6e4526'), facade: { bays: { width: 56 }, bands: [{ from: 0, to: 2, fill: '#4a2c14' }, { from: 10.5, to: 12, fill: '#3a2010' }, { from: 21.5, to: 23, fill: '#3a2010' }, { from: 32, to: 34, fill: '#4a2c14' }] } },
+        flat(34, [rect(-28, -20, 56, 40, '#8a5a32', { radius: 2, stroke: '#4a2c14', line_width: 1.2 }), ...[-8, 8].map(y => line([[-27, y], [27, y]], 'rgba(40,20,8,0.5)', 1)), ...[-24, 24].flatMap(x => [rect(x - 3, -19, 6, 38, '#7a4c28', { stroke: 'rgba(40,20,8,0.5)', line_width: .7 }), circle(x, -14, .9, '#2a1608'), circle(x, 14, .9, '#2a1608')]), serif('$label', 0, 0, 9, 'rgba(30,14,6,0.75)')])], { look: { layer: 1, values: { label: 'BEANS' } } }),
+    crate_cocoa: { extends: 'cafe:crate', look: { values: { label: 'COCOA' } } },
+    flour_sacks: prop('sacks', [shade(-36, -20, 78, 48, 16),
+        body(0, 24, [[-25, -5], [0, 5], [25, -5]].map(([x, y]) => poly(oval(x, y, 13, 17, 0, 14), '#e4d6b8')), '#a89470'),
+        flat(24, [[-25, -5], [0, 5], [25, -5]].flatMap(([x, y], i) => [poly(oval(x, y, 13, 17, 0, 14), '#d8c8a6', { stroke: '#a89470', line_width: 1 }), poly(oval(x - 1, y - 1.5, 9.5, 13, 0, 12), '#e4d6b8'), rect(x - 9, y + 3, 18, 3, '#b8574a'),
+            ...(i === 1 ? [poly(oval(x, y - 6, 8, 6, 0, 12), '#a89470'), poly(oval(x, y - 5.6, 6.8, 4.9, 0, 12), '#fbf6ea'), rect(x + 1, y - 13, 2.6, 9, '#b9c0ca', { radius: 1 })] : [line([[x - 6, y - 10], [x, y - 7], [x + 6, y - 10]], '#a89470', 1.1), circle(x, y - 8, 2, '#c9b890', { stroke: '#a89470', line_width: .7 })])]))]),
+
     // the hearth: brick jambs and a chimney breast on the wall, a mantel with two candles, an open fire on its stone
     fireplace: prop('fireplace', [shade(-66, -14, 140, 52, 5),
         body(0, 4, [rect(-73, 12, 146, 21, '#6a625a', { radius: 3 })], '#3c3630'),

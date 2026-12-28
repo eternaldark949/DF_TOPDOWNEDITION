@@ -5,20 +5,16 @@
 import { writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { arc, body, circle, flat, line, oval, poly, prop, random, rect, shade, tidy } from './carving.mjs';
+import { arc, body, circle, face, flat, line, oval, poly, prop, random, rect, shade, tidy, turning } from './carving.mjs';
 
 const pi = Math.PI, half = 1.5708;
 const INK = '#0e0b12', MARBLE = '#1d1824', MARBLE_LT = '#2e2738', GOLD = '#c9a46a', GOLD_LT = '#ecd09a', GOLD_DK = '#8a6a3c', WINE = '#4a1624', CRIMSON = '#8a1f35', CRIMSON_LT = '#a83248';
 const VIOLET = '#7a4dd8', VIOLET_LT = '#b48cff', BONE = '#e6ddd0', BONE_DK = '#a89c8c', STEEL = '#3a3d48', STEEL_LT = '#6a7080', WOOD = '#3a2226', WOOD_LT = '#5a3438', WOOD_DK = '#241418', HOLO = '#7fe0ff';
 const STONE = '#8a8894', STONE_DK = '#5a5862', STONE_LT = '#b4b2bc', SPINES = ['#5a1a2a', '#2c2248', '#1f3a33', '#4a3a28', '#6a4a8a', '#3a1a1a'];
 const LIT = { strength: 0, reach: 1 };   // (shines through the dark; the map's own lamps light what is round it)
-const INERT = { collision_group: 0, collision_mask: 0, query_mask: 0 };
 const round = (radius, more = {}) => ({ collision_shape: { shape_type: 'circle', radius }, bounds: undefined, ...more });
 const sits = (face, ...spots) => ({ data: { behaviour: 'sit', label: 'Sit', sit_spots: spots.map(at => ({ at, face })) } });
 const edge = (x, y, w, h, color, more = {}) => rect(x, y, w, h, null, { stroke: color, line_width: 1, ...more });
-/** Art on a piece's sides, `w` by `h`, drawn from its middle across and its top down. The body under it has square corners:
- *  a rounded one's straight side is shorter than `w`, and the art would not fit on it. */
-const face = (w, h, faces, steps) => ({ storeys: { height: h, count: 1 }, bays: { width: w }, panels: [{ width: w, height: h, faces, detail: 4, steps }] });
 
 // Candles: their wax standing, their flames in one layer that breathes. Halos are gradients that do not shine (`emits`): the
 // map's soft lights do that, and each shape that shines through the dark is cut out of it again every frame.
@@ -82,7 +78,6 @@ const altar = prop('altar', [shade(-57, -16, 120, 40, 4),
     wax(44, 8, corners), flames(52.5, corners, .61),
     flat(44.4, [circle(0, 0, 17, { type: 'radial', from: [0, 0], inner_radius: 0, to: [0, 0], outer_radius: 17, stops: [[0, 'rgba(180,120,255,0.7)'], [1, 'rgba(180,120,255,0)']] })])]);
 // What turns over a piece is an entity of its own: the altar's Dark Element crystal, the holograms
-const turning = (name, spin, layers) => ({ kind: 'decoration', physics_type: 'kinematic', ...INERT, angular_velocity: spin, look: { layer: 1, depth: 2, values: {} }, components: [{ name, layers: layers.map((l, layer) => ({ layer, cover: false, ...l })) }] });
 const gem = (r, k) => [[0, -r], [r * .62, 0], [0, r], [-r * .62, 0]].map(([x, y]) => [x * k, y * k]);
 const crystal = turning('crystal', .4, [
     { ...body(50, 9, [poly(gem(9, 1), '#4a2a90')], '#5a34a8'), solid: false },

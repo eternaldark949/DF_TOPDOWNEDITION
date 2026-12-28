@@ -50,7 +50,7 @@ export function lion(x, y, R) {
 // The same steps in another stone: `palette` gives {mid, base, lo, dk, hi, lt}
 export const stone = (steps, { mid, base, lo, dk, hi, lt }) => { const to = { $teal: base, $teal_mid: mid, $teal_lo: lo, $teal_dk: dk, $teal_hi: hi, $teal_lt: lt }; return steps.map(s => ({ ...s, ...(to[s.fill] ? { fill: to[s.fill] } : {}), ...(to[s.stroke] ? { stroke: to[s.stroke] } : {}) })); };
 
-// ----- Furniture, built up in layers at real heights (1 unit is 2 cm): the lobby's and the cafe's -----
+// ----- Furniture, built up in layers at real heights (1 unit is 2 cm): the lobby's, the cafe's and the House of Death's -----
 // (a pulse's window is a share of its period: at two places the board's would be off by a quarter of a second)
 const fine = ({ on, ...rest }) => ({ ...rest, ...(on ? { on: on.map(x => Math.round(x * 1e6) / 1e6) } : {}) });
 export const tidy = v => typeof v === 'number' ? Math.round(v * 100) / 100 : Array.isArray(v) ? v.map(tidy) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [k, k === 'pulse' ? fine(x) : tidy(x)])) : v;
@@ -58,3 +58,10 @@ export const prop = (name, layers, more = {}) => ({ kind: 'prop', physics_type: 
 export const shade = (x, y, w, h, radius) => ({ height: 0, thickness: .1, solid: false, cover: undefined, steps: [rect(x, y, w, h, 'rgba(0,0,0,0.42)', { radius, blur: 4 })] });
 export const body = (height, thickness, steps, sides) => ({ height, thickness, steps, sides });
 export const flat = (height, steps, more = {}) => ({ height, thickness: 0, solid: false, steps, ...more });   // (details lie in a layer with no walls)
+/** Art on a piece's sides, `w` by `h`, drawn from its middle across and its top down. The body under it has square corners:
+ *  a rounded one's straight side is shorter than `w`, and the art would not fit on it. */
+export const face = (w, h, faces, steps) => ({ storeys: { height: h, count: 1 }, bays: { width: w }, panels: [{ width: w, height: h, faces, detail: 4, steps }] });
+/** Something that turns, `spin` radians a second: an entity of its own that nothing bumps into, over the piece it stands on.
+ *  (it has no `depth` of its own: only things of one depth are ordered by what stands over what, and with another it could go under its piece) */
+export const INERT = { collision_group: 0, collision_mask: 0, query_mask: 0 };
+export const turning = (name, spin, layers) => ({ kind: 'decoration', physics_type: 'kinematic', ...INERT, angular_velocity: spin, look: { layer: 1, values: {} }, components: [{ name, layers: layers.map((l, layer) => ({ layer, cover: false, ...l })) }] });
