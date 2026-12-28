@@ -6,6 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import { readWorldWeather } from '../../../engine/basement/weather/index.mjs';
 import { heightScale, readWeatherCover } from '../../../engine/basement/rendering/index.mjs';
 
 const read = url => JSON.parse(readFileSync(url, 'utf8'));
@@ -51,4 +52,14 @@ test('what the weather leaves: every cover a material or a state names is a weat
     }
     // roads keep no snow (traffic keeps them dark and wet), and only puddles gather on them
     assert.deepEqual(libraries.city.asphalt.covers, ['weather:puddles']);
+});
+
+test('what each state sounds like names a hum and sounds the game has', () => {
+    const sounds = read(new URL('../libraries/sounds.json', import.meta.url)).resources, kind = id => sounds[id.replace(/^sounds:/, '')]?.kind;
+    const { sound } = weather.city_weather.states.rain;
+    assert.ok(sound, 'the rain is heard');
+    for (const [name, s] of Object.entries(readWorldWeather(weather.city_weather).states)) if (s.sound) {
+        if (s.sound.hum) assert.equal(kind(s.sound.hum), 'hum', `${name}: ${s.sound.hum}`);
+        for (const d of s.sound.drops) assert.equal(kind(d.sound), 'sound', `${name}: ${d.sound}`);
+    }
 });

@@ -1,11 +1,11 @@
 // THE COZY CAFE'S FURNITURE: classic's own pieces (its cafe artists: bentwood chairs, round tables, booths, window benches,
-// the hearth's armchair and table; `git show 65a6c966^:src/game/presentation/props/cafe.mjs`), built up in layers at real
+// the hearth and its armchair and table, the counter and the bar behind it, the kitchen; `git show 65a6c966^:src/game/presentation/props/cafe.mjs`), built up in layers at real
 // heights in its colours and sizes. Writes src/game/data/libraries/cafe.json, a piece a line: node tools/cozy-cafe.mjs.
 // Where they stand, on classic's own places, is in src/game/data/maps/cozy_cafe_interior.json.
 import { writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { arc, body, circle, flat, line, poly, prop, rect, shade, tidy } from './carving.mjs';
+import { arc, body, circle, flat, line, oval, poly, prop, rect, shade, tidy } from './carving.mjs';
 
 const pi = Math.PI, half = pi / 2;
 const WOOD = '#6e4529', WOOD_DK = '#4a2c1a', WOOD_LO = '#2e1b10', WOOD_HI = '#93633d', BRASS = '#c9a24a';
@@ -61,7 +61,95 @@ const bench = n => {
         flat(33, pillows.flatMap((x, i) => [rect(x + 9, -16, 18, 9, of(i * 2 + 1)[0], { radius: 4, stroke: of(i * 2 + 1)[1], line_width: .8 }), line([[x + 12, -13], [x + 24, -13]], SHEEN, 1.4)]))], sits(...places.map(x => [x, 2])));
 };
 
+// ----- The counter: panelled wood under a slab with a honey edge, 48 high -----
+const TOP = 48, STEEL = '#8d9098', STEEL_DK = '#4a4d55', STEEL_LO = '#2a2c32', STEEL_HI = '#c4c8d2', IRON = '#1c1d22', COPPER = '#b8683a';
+const panels = (W, wide, high, dark, mid) => ({ bays: { width: W / Math.round(W / wide) }, piers: [{ width: wide - 8, from: 7, to: high - 6, fill: dark }, { width: wide - 13, from: 9.5, to: high - 8.5, fill: mid }], bands: [{ from: 0, to: 4, fill: dark }] });
+const slab = (W, D, edge) => [shade(-W / 2 + 2, -D / 2 + 4, W, D, 4),
+    { ...body(0, TOP - 4, [rect(-W / 2 + 1, -D / 2 + 1, W - 2, D - 4, WOOD_DK)], WOOD), facade: panels(W, 30, TOP - 4, WOOD_LO, WOOD_DK) },
+    body(TOP - 4, 4, [rect(-W / 2, -D / 2, W, D, WOOD_DK, { radius: 3 })], edge)];
+const slabTop = (W, D, edge) => [rect(-W / 2, -D / 2, W, D, WOOD_DK, { radius: 3, stroke: WOOD_LO, line_width: 1 }), rect(-W / 2 + 2.5, -D / 2 + 2.5, W - 5, D - 7, WOOD, { radius: 2 }), rect(-W / 2 + 2, D / 2 - 3, W - 4, 1.8, edge),
+    ...[-.28, .1].map(k => line([[-W / 2 + 4, k * D], [W / 2 - 4, k * D]], 'rgba(46,27,16,0.32)', .8))];
+const PASTRIES = ['#c98d52', '#d8a878', '#7a4028', '#c98a9c', '#d6b67e', '#a8633a'];   // (classic's, a shade deeper: they lie right under a lamp)
+/** The pastry case's two rows: buns, and every third a croissant. */
+const pastries = (x0, y0) => Array.from({ length: 14 }, (_, k) => { const i = k % 7, j = k > 6 ? 1 : 0, x = x0 + 9 + i * 13, y = y0 + 6 + j * 11, c = PASTRIES[(i * 3 + j * 5) % 6];
+    return (i + j) % 3 === 2 ? [poly([...arc(x, y + 2, 5.4, 5.6, pi, pi * 2, 8), ...arc(x, y + 3, 2.4, 2, pi * 2, pi, 5)], c, { stroke: 'rgba(80,40,16,0.45)', line_width: .6 })] : [circle(x, y, 4.1, c, { stroke: 'rgba(80,40,16,0.4)', line_width: .6 }), circle(x - 1.1, y - 1.1, 1.4, 'rgba(255,255,255,0.4)')]; }).flat();
+const glass = (z, h, steps) => ({ ...body(z, h, steps, 'rgba(206,222,240,0.16)'), solid: false });
+const steam = (z, places) => [0, 1].map(k => flat(z + k * 9, places.map(([x, y]) => circle(x + (k ? 1.6 : -1.2), y, 4 + k * 2, { type: 'radial', from: [x, y], inner_radius: 0, to: [x, y], outer_radius: 6 + k * 2, stops: [[0, 'rgba(240,236,230,0.34)'], [1, 'rgba(240,236,230,0)']] })), { pulse: { period: 2.6 + k * .7, low: .15 } }));
+const MUGS = ['#e9dcc6', '#c98c4a', '#6d8a64', '#8e4632', '#f1e4cc', '#5d6f8a', '#d9b45a', '#b5643e'];
+
+// ----- The fire: two sets of flames that rise and fall by turns, over a bed of coals -----
+const flame = (x, y, w, h, fill, more) => poly([[x - w / 2, y], [x - w * .42, y - h * .34], [x - w * .1, y - h * .62], [x + w * .06, y - h], [x + w * .2, y - h * .58], [x + w * .46, y - h * .3], [x + w / 2, y]], fill, more);
+const flames = (z, places, period, more) => flat(z, places.flatMap(([x, y, k]) => [flame(x, y, 17 * k, 21 * k, 'rgba(255,112,30,0.85)', more), flame(x + .6, y, 10.5 * k, 14 * k, '#ffb04a'), flame(x, y, 5 * k, 8 * k, '#ffeaa8')]), { pulse: { period, low: .45 } });
+const COURSES = Array.from({ length: 7 }, (_, i) => ({ from: 7.4 + i * 8, to: 8.4 + i * 8, fill: '#4a1c12' }));
+const BRICK = '#8a3b28', BRICK_DK = '#5a2418', MANTEL = '#4a2c1a';
+const bricks = (x, y, w, h) => [rect(x, y, w, h, BRICK, { stroke: BRICK_DK, line_width: 1 }), ...Array.from({ length: Math.max(0, Math.floor(w / 12)) }, (_, i) => line([[x + 6 + i * 12, y + 1], [x + 6 + i * 12, y + h - 1]], 'rgba(40,12,8,0.5)', .9))];
+
 const templates = {
+    // the hearth: brick jambs and a chimney breast on the wall, a mantel with two candles, an open fire on its stone
+    fireplace: prop('fireplace', [shade(-66, -14, 140, 52, 5),
+        body(0, 4, [rect(-73, 12, 146, 21, '#6a625a', { radius: 3 })], '#3c3630'),
+        flat(4, [rect(-73, 12, 146, 21, '#6a625a', { radius: 3, stroke: '#3c3630', line_width: 1 }), ...[-36, 0, 36].map(x => line([[x, 13], [x, 32]], 'rgba(30,26,22,0.5)', .9)), rect(-70, 13.5, 140, 1.4, 'rgba(255,214,170,0.16)')]),
+        flat(.5, [rect(-44, -12, 88, 26, '#140806')]),
+        { ...body(0, 62, [rect(-65, -23, 130, 12, BRICK), rect(-65, -11, 21, 25, BRICK), rect(44, -11, 21, 25, BRICK)], BRICK), facade: { bays: { width: 12 }, bands: COURSES, piers: [{ width: 1, from: 0, to: 62, fill: 'rgba(40,12,8,0.4)' }] } },
+        flat(62, [...bricks(-65, -11, 21, 25), ...bricks(44, -11, 21, 25)]),
+        { ...body(4, 8, [poly([[-32, 6], [-29, 11], [30, 0], [28, -5]], '#4a2c18'), poly([[-30, -4], [-27, -9], [32, 6], [29, 11]], '#5c3a20')], '#2a180e'), solid: false },
+        flat(12.5, [poly(oval(0, 3, 33, 9, 0, 14), 'rgba(255,96,24,0.7)', { emits: { strength: .55, reach: 150, color: '#ff8a3a' } }), ...[-24, -13, -3, 8, 19, 27].map((x, i) => circle(x, 3 + (i % 2) * 4 - 1, 3, i % 2 ? '#ffb45a' : '#ff7a2a'))]),
+        flames(14, [[-20, 8, 1], [1, 9, 1.25], [22, 8, .95]], 1.3, { emits: { strength: 0, reach: 1 } }), flames(17, [[-10, 9, 1.05], [11, 9, 1.1]], .9, { emits: { strength: 0, reach: 1 } }),
+        { ...body(62, 56, [rect(-50, -23, 100, 9, BRICK)], BRICK), solid: false, facade: { bays: { width: 12 }, bands: COURSES.slice(0, 6), piers: [{ width: 1, from: 0, to: 56, fill: 'rgba(40,12,8,0.4)' }] } },
+        body(62, 5, [rect(-70, -23, 140, 19, MANTEL, { radius: 2 })], WOOD_LO),
+        flat(67, [rect(-70, -14, 140, 10, MANTEL, { radius: 2 }), line([[-68, -5.4], [68, -5.4]], WOOD_HI, 1.2)]),
+        { ...body(67, 9, [-51, 51].map(x => circle(x, -9, 2.2, BRASS)), BRASS), solid: false },
+        flat(76, [-51, 51].flatMap(x => [circle(x, -9, 3.4, BRASS), circle(x, -9, 2, '#fff0c8', { emits: { strength: .3, reach: 40, color: '#ffc27a' } })]))]),
+    // the front counter: the till, the tip jar, two cups waiting, and the pastry case
+    counter: prop('counter', [...slab(300, 30, '#c98c4a'),
+        ...laid(TOP, slabTop(300, 30, '#c98c4a'), cup(-20, -2), cup(0, 0, '#d8b48c'), { under: [], walls: [circle(-52, -1, 5.4, '#b9c6d6')], top: [circle(-52, -1, 5.4, 'rgba(220,235,255,0.35)', { stroke: 'rgba(255,255,255,0.65)', line_width: .8 }), rect(-55, -2.5, 6, 3, '#7fb06a'), circle(-50.6, 1, 1.5, BRASS)] }),
+        body(TOP, 13, [rect(-100, -10, 30, 17, STEEL_LO, { radius: 3 })], '#14151a'),
+        flat(TOP + 13, [rect(-100, -10, 30, 17, STEEL_LO, { radius: 3, stroke: BRASS, line_width: 1 }), rect(-96, -7, 14, 6, 'rgba(170,255,200,0.75)', { radius: 1, emits: { strength: 0, reach: 1 } }), ...[0, 1, 2, 3, 4, 5].map(i => rect(-79 + i % 3 * 2.6, -7 + (i / 3 | 0) * 3, 1.8, 2, BRASS)), rect(-96, 1.5, 22, 3, '#14151a', { radius: 1 })]),
+        flat(TOP + 3, [rect(46, -13, 98, 24, '#6b4a30', { radius: 2 }), line([[48, -1.4], [142, -1.4]], '#8a6444', 1), ...pastries(46, -13)]),
+        glass(TOP, 20, [rect(46, -13, 98, 24, 'rgba(255,236,210,0.04)', { radius: 3 })]),
+        flat(TOP + 20, [rect(46, -13, 98, 24, 'rgba(255,240,220,0.03)', { radius: 3, stroke: 'rgba(255,240,220,0.7)', line_width: 1.1 }), line([[50, -10], [50, 8]], 'rgba(255,255,255,0.4)', 2), line([[96, -13], [96, 11]], 'rgba(255,240,220,0.4)', .9)])]),
+    // the side run: a cake under a dome, a jar of biscotti, two cups
+    counter_side: prop('counter', [...slab(153, 30, '#c98c4a'),
+        ...laid(TOP, slabTop(153, 30, '#c98c4a'), cup(18, 0), cup(44, 1, '#e9d2b4'), { under: [circle(-44, 0, 11.5, CREAM, { stroke: CREAM_DK, line_width: .8 })], walls: [circle(-44, 0, 7.6, '#c98d55')], top: [circle(-44, 0, 7.6, '#d9a36a'), circle(-44, 0, 5.6, '#f4dcc0'), circle(-45, -1, 1.8, '#c0392b')] }),
+        glass(TOP + 1, 15, [circle(-44, 0, 10.4, 'rgba(230,240,255,0.10)')]), flat(TOP + 16, [circle(-44, 0, 10.4, 'rgba(230,240,255,0.08)', { stroke: 'rgba(255,255,255,0.6)', line_width: .9 }), circle(-44, 0, 1.6, BRASS), line(arc(-44, 0, 7.8, 7.8, pi * 1.1, pi * 1.5, 6), 'rgba(255,255,255,0.5)', 1.3)]),
+        { ...body(TOP, 14, [circle(-12, 0, 6, '#b98a56')], '#a87844'), solid: false }, flat(TOP + 14, [circle(-12, 0, 6, '#c8935a', { stroke: 'rgba(255,255,255,0.6)', line_width: .9 }), circle(-12, 0, 3.4, WOOD), circle(-12, 0, 1.2, BRASS)])]),
+    // behind the counter: the espresso machine, steaming, the grinder, and a shelf of mugs on the wall
+    back_bar: prop('back_bar', [...slab(260, 34, BRASS), flat(TOP, slabTop(260, 34, BRASS)),
+        { ...body(TOP, 30, [rect(-120, -15, 66, 28, STEEL, { radius: 5 })], STEEL_DK), facade: { bays: { width: 66 }, bands: [{ from: 0, to: 4, fill: STEEL_LO }, { from: 25, to: 27, fill: BRASS }] } },
+        { ...body(TOP + 12, 5, [-102, -72].map(x => rect(x - 2, 12, 4, 9, STEEL_LO, { radius: 1 })), STEEL_LO), solid: false },
+        flat(TOP + 30, [rect(-120, -15, 66, 28, STEEL, { radius: 5, stroke: STEEL_LO, line_width: 1 }), rect(-117, -12, 60, 22, STEEL_HI, { radius: 4 }), rect(-117, 7, 60, 2.4, BRASS), circle(-66, -2, 5, '#f4efe6', { stroke: BRASS, line_width: 1.2 }), line([[-66, -2], [-63.6, -4.4]], '#a3241a', 1.2), ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => circle(-111 + i % 4 * 9, -7 + (i / 4 | 0) * 9, 3.6, CREAM, { stroke: CREAM_DK, line_width: .9 }))]),
+        body(TOP, 22, [rect(-45, -11, 24, 22, STEEL_LO, { radius: 3 })], '#14100f'),
+        { ...body(TOP + 22, 11, [circle(-33, 0, 8.6, '#7a5232')], '#5c3c24'), solid: false }, flat(TOP + 33, [circle(-33, 0, 8.6, '#7a5232', { stroke: 'rgba(255,240,220,0.5)', line_width: 1 }), ...[0, 1, 2, 3, 4, 5, 6].map(i => circle(-33 + Math.cos(i * 2.4) * (i * .9), Math.sin(i * 2.4) * (i * .9), 1.5, '#3a2214'))]),
+        { ...body(TOP, 9, [circle(2, 2, 5, STEEL_HI), circle(16, 3, 4.2, STEEL_HI)], STEEL), solid: false }, flat(TOP + 9, [[2, 2, 5], [16, 3, 4.2]].flatMap(([x, y, r]) => [circle(x, y, r, STEEL, { stroke: STEEL_HI, line_width: 1 }), circle(x, y, r - 1.6, '#f6f0e4')])),
+        { ...body(84, 2, [rect(-6, -17, 128, 11, WOOD)], WOOD_DK), solid: false }, flat(86, [rect(-6, -17, 128, 11, WOOD, { stroke: WOOD_LO, line_width: .8 })]),
+        { ...body(86, 8, Array.from({ length: 9 }, (_, i) => circle(2 + i * 13.5, -11.5, 4.3, MUGS[i % 8])), '#9a8260'), solid: false },
+        flat(94, Array.from({ length: 9 }, (_, i) => [rect(5 + i * 13.5, -12.5, 3.6, 2, MUGS[i % 8], { radius: 1 }), circle(2 + i * 13.5, -11.5, 4.3, MUGS[i % 8], { stroke: 'rgba(0,0,0,0.3)', line_width: .7 }), circle(2 + i * 13.5, -11.5, 2.9, 'rgba(20,10,4,0.5)')]).flat()),
+        ...steam(TOP + 34, [[-102, 10], [-72, 10]])]),
+
+    // ----- The kitchen, in steel -----
+    stove: prop('stove', [shade(-62, -18, 130, 46, 4),
+        { ...body(0, 44, [rect(-65, -23, 130, 45, STEEL_DK)], STEEL_DK), facade: { bays: { width: 65 }, piers: [{ width: 54, from: 6, to: 32, fill: STEEL_LO }, { width: 34, from: 12, to: 25, fill: '#5c2a12' }, { width: 44, from: 28, to: 30, fill: STEEL_HI }], bands: [{ from: 0, to: 3, fill: IRON }] } },
+        { ...body(37, 3.5, Array.from({ length: 8 }, (_, i) => rect(-53.5 + i * 14.6, 21, 4, 3.6, '#c9c9c9', { radius: 1 })), STEEL), solid: false },
+        flat(44, [rect(-65, -23, 130, 45, STEEL_DK, { radius: 2, stroke: STEEL_LO, line_width: 1 }), rect(-62, -20, 124, 37, IRON, { radius: 2 }), ...[-47, -15, 17, 49].flatMap(x => [circle(x, -2, 10.5, '#101115', { stroke: '#55585f', line_width: 1.2 }), line([[x - 13, -2], [x + 13, -2]], '#3a3c42', 1.8), line([[x, -15], [x, 11]], '#3a3c42', 1.8)]), circle(17, -2, 6.5, null, { stroke: '#5aa0ff', line_width: 1.6, emits: { strength: .12, reach: 26, color: '#6aa8ff' } })]),
+        body(45, 15, [circle(-15, -2, 11.5, STEEL)], STEEL_DK), flat(60, [circle(-15, -2, 11.5, STEEL, { stroke: STEEL_HI, line_width: 1.2 }), circle(-15, -2, 9.4, '#c27b4a'), circle(-18, -4, 2, '#e0a070'), circle(-12, 1, 1.6, '#6d8a4c'), rect(-28.5, -3.4, 3, 3, STEEL_LO), rect(-4.5, -3.4, 3, 3, STEEL_LO)]),
+        { ...body(45, 5, [circle(49, -2, 10, COPPER)], '#6e3a1a'), solid: false }, flat(50, [rect(56, 3, 5, 18, STEEL_LO, { radius: 2 }), circle(49, -2, 10, COPPER, { stroke: '#e0996a', line_width: 1 }), circle(49, -2, 7.8, '#7a4022'), circle(47, -3, 3.2, '#f6ecd0'), circle(47, -3, 1.4, '#f2b52f')]),
+        ...steam(66, [[-15, -4]])]),
+    sink: prop('sink', [shade(-42, -13, 90, 34, 4),
+        { ...body(0, 44, [rect(-45, -17, 90, 34, STEEL)], STEEL_DK), facade: { bays: { width: 45 }, piers: [{ width: 38, from: 6, to: 36, fill: '#3a3d45' }, { width: 12, from: 32, to: 33.5, fill: STEEL_HI }], bands: [{ from: 0, to: 3, fill: STEEL_LO }] } },
+        flat(44, [rect(-45, -17, 90, 34, STEEL, { radius: 3, stroke: STEEL_HI, line_width: 1 }), ...[-41, 3].flatMap(x => [rect(x, -9, 38, 22, '#3f434b', { radius: 4, stroke: STEEL_DK, line_width: 1 }), rect(x + 2.5, -5, 33, 16, '#5a5e66', { radius: 3 }), circle(x + 19, 3, 2.2, '#26282d')]), ...[0, 1, 2].map(i => circle(14 + i * 7, 3, 5.6, CREAM, { stroke: CREAM_DK, line_width: .9 }))]),
+        { ...body(44, 15, [rect(-2, -15, 4, 4, STEEL_HI)], STEEL_HI), solid: false }, flat(59, [rect(-1.6, -15, 3.2, 16, '#d0d2d8', { radius: 1.6 }), circle(0, -13, 3, STEEL_HI)])]),
+    prep_table: prop('prep_table', [shade(-72, -17, 150, 44, 4),
+        body(0, 38, [[-68, -17], [64, -17], [-68, 13], [64, 13]].map(([x, y]) => rect(x, y, 5, 5, '#6e4628')), '#5a3820'), body(12, 2, [rect(-70, -18, 140, 36, '#7a4e2c')], '#5a3820'),
+        body(38, 7, [rect(-75, -22, 150, 44, '#b07a44', { radius: 3 })], '#6e4628'),
+        flat(45, [rect(-75, -22, 150, 44, '#b07a44', { radius: 3, stroke: '#6e4628', line_width: 1.2 }), ...Array.from({ length: 14 }, (_, i) => line([[-65 + i * 10, -20], [-65 + i * 10, 20]], 'rgba(80,50,25,0.3)', 1)), poly(oval(14, 8, 15, 7, .2, 12), 'rgba(250,244,230,0.5)'), rect(-11, -12, 30, 22, '#e3c38e', { radius: 3, stroke: '#a8803e', line_width: .8 }), rect(-6, -4, 17, 2.4, '#cfd2d8'), rect(11, -4.4, 7, 3.2, WOOD_LO, { radius: 1 })]),
+        { ...body(45, 8, [poly(oval(-45, 0, 18, 9, 0, 14), '#c8894a'), circle(47, 0, 12, '#d8d0be')], '#9a6a3a'), solid: false },
+        flat(53, [poly(oval(-45, 0, 18, 9, 0, 14), '#c8894a', { stroke: '#8a5428', line_width: 1 }), ...[-10, -4, 2, 8].map(k => line([[-45 + k - 2, -6], [-45 + k + 2, 6]], '#f0cf9a', 1.4)), circle(47, 0, 12, '#e8e2d4', { stroke: '#b0a890', line_width: 1 }), circle(47, 0, 9.6, '#b8ae98'), ...[[-4, -3], [4, -3], [-4, 4], [4, 4]].map(([x, y]) => circle(47 + x, y, 3.7, '#f2cf45', { stroke: '#c09a20', line_width: .6 }))])]),
+    jar_shelf: prop('jar_shelf', [shade(-49, -16, 104, 40, 3),
+        body(0, 78, [[-52, -20], [48.5, -20], [-52, 10], [48.5, 10]].map(([x, y]) => rect(x, y, 3.5, 3.5, WOOD_LO)), WOOD_LO),
+        ...[14, 43].map(z => body(z, 2, [rect(-52, -20, 104, 34, WOOD_DK)], WOOD_LO)), body(74, 3, [rect(-52, -20, 104, 34, WOOD_DK)], WOOD_LO),
+        ...[45].map(z => ({ ...body(z, 14, Array.from({ length: 8 }, (_, i) => circle(-44 + i * 12.5, 7, 4.6, '#c79a62')), '#b98a56'), solid: false })),
+        ...laid(77, [rect(-52, -20, 104, 34, WOOD_DK, { stroke: WOOD_LO, line_width: 1 }), rect(-50, -18, 100, 30, WOOD)], ...Array.from({ length: 16 }, (_, k) => { const x = -44 + k % 8 * 12.5, y = k < 8 ? -11 : 4, c = ['#d9a36a', '#f4dcae', '#8a4b2e', '#6d8a64', '#c0903a', '#e8dcc4'][(k * 5 + (k >> 3)) % 6]; return { under: [], walls: [circle(x, y, 4.8, c)], top: [circle(x, y, 4.8, c, { stroke: 'rgba(255,255,255,0.45)', line_width: .8 }), circle(x, y, 2.9, 'rgba(60,34,16,0.35)')] }; }))]),
+
     chair,
     chair_sage: { extends: 'cafe:chair', look: { values: { seat: SAGE, seat_dark: SAGE_DK } } },
     round_table: prop('table', pedestal(26, 37, candle(0, 0), cup(-14, 4), cup(14, -5, '#e2c7a2'), plate(9, 13), vase(-6, -13, '#e8b8c8')), round(26)),
