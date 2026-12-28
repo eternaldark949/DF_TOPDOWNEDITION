@@ -64,6 +64,7 @@ import { cityLists } from '../../src/game/mechanics/city-lists.mjs';
 import { missionBanner } from '../../src/game/mechanics/mission-banners.mjs';
 import { tyreSpray } from '../../src/game/mechanics/spray.mjs';
 import { wetLamps } from './wet-lamps.mjs';
+import { machines } from '../../src/game/mechanics/machines.mjs';
 import { carWheels } from '../../src/game/mechanics/wheels.mjs';
 import { previewCrew } from './crew.mjs';
 import { augments } from '../../src/game/mechanics/augments.mjs';
@@ -356,6 +357,8 @@ export async function bootPreview({ libraries, hud }) {
     const myCars = herGarage({ engine }); globalThis.previewGarage = myCars;
     // The wheels each car steers with turn with its steering, and a sliding car smokes from its driven wheels (wheels.mjs).
     globalThis.previewWheels = carWheels({ engine });
+    // Placed things that move by themselves (Biggs' Ferris wheel) run while they can be seen (machines.mjs).
+    machines({ engine });
     const motors = globalThis.previewEngines = carEngines({ engine });
     // Who sits in the street's cars (occupants.mjs): she pulls the driver out, and a passenger rides along until she slows down.
     const inCars = globalThis.previewOccupants = occupants({ engine, agents: () => engine.active_level?.agents ?? null, her: () => person.entity });
