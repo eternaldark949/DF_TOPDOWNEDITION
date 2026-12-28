@@ -9,7 +9,7 @@ import { meleeTrace, updateMeleeTrace } from './melee-effects.mjs';
 import { meleeStrike } from '../../src/game/mechanics/melee.mjs';
 import { critOf } from '../../src/game/mechanics/hit-feedback.mjs';
 import { knockbackOf, shotPush } from '../../src/game/mechanics/knockback.mjs';
-import { overheat, barrelSpin, showHeat } from '../../src/game/mechanics/barrel-heat.mjs';
+import { overheat, barrelSpin, barrelWhine, showHeat } from '../../src/game/mechanics/barrel-heat.mjs';
 import { windUp } from '../../src/game/mechanics/wind-up.mjs';
 import { penetratingRound } from '../../src/game/mechanics/penetration.mjs';
 
@@ -67,6 +67,7 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
     // a gun with `overheat` (her gatling) keeps its heat while it is put away or swapped out, and cools all the same
     const heats = new Map(), spins = new Map();   // (and one with `barrel_spin` spins its barrels while the trigger is held)
     const winds = new Map();   // (and one with `wind_up` fires only once they are up to speed: wind-up.mjs)
+    const whines = new Map();   // (and one with `barrel_whine` whines as they turn)
     let heldItems = [];
     const heatOf = () => heats.get(selection) ?? null;
     let triggered = false;
@@ -104,6 +105,7 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
             if (data.overheat && !heats.has(id)) heats.set(id, overheat(data.overheat));
             if (data.barrel_spin && !spins.has(id)) spins.set(id, barrelSpin(data.barrel_spin));
             if (data.wind_up && !winds.has(id)) winds.set(id, windUp({ engine, record: data.wind_up, spin: spins.get(id), top: data.barrel_spin.speed }));
+            if (data.barrel_whine && !whines.has(id)) whines.set(id, barrelWhine({ audio: engine.audio, record: data.barrel_whine, spin: spins.get(id), top: data.barrel_spin.speed }));
             hands.equip(items, handlingOf(data)); if (!away) hands.draw();
         } else heldItems = [];
         selection = id;
@@ -362,6 +364,7 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
             }
             for (const [id, wind] of winds) if (id !== selection || !hands.inHand) wind.stop();
             hands.brace(winds.get(selection)?.brace ?? 0);
+            for (const [id, whine] of whines) whine.update({ at: walker.position, in_hand: id === selection && hands.inHand, firing: triggered && (winds.get(id)?.wound ?? true) });
             for (const trace of meleeTraces) {
                 if (!updateMeleeTrace(trace, walker, trace === activeTrace ? trace.source : null, seconds)) meleeTraces.delete(trace);
             }
@@ -376,6 +379,7 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
         gameplayPaused() { released = null; queuedPunch = false; },
         levelLeaving() {
             for (const wind of winds.values()) wind.stop(0);
+            for (const whine of whines.values()) whine.stop();
             hands.clear();
             if (rig.getClock(GUARD)) rig.stop(GUARD);
             person.stand(null);

@@ -11,7 +11,7 @@
 //
 // `barrel_spin` {speed, spin_up, spin_down}: its six barrels spin round the cylinder as classic's did (`_barrelSpeed`:
 // 0.32 a frame firing, up 0.012 and down 0.004 a frame; here 19.2 rad/s, 43.2 and 14.4 rad/s²), winding up as it lines
-// up a shot and running down slowly after. `gunValues(heat, turn)` is what the gun's drawing reads, the barrels'
+// up a shot and running down slowly after. `barrel_whine` {hum, low, firing}: her gatling's barrels whine as they turn. `gunValues(heat, turn)` is what the gun's drawing reads, the barrels'
 // places and shades and their heat strips' alphas.
 
 const atLeast0 = (value, where) => { if (!(Number.isFinite(value) && value >= 0)) throw new TypeError(`${where} is a number >= 0`); return value; };
@@ -83,6 +83,36 @@ export function barrelSpin(record) {
             turn = (turn + speed * seconds) % (Math.PI * 2);
             return turn;
         }
+    };
+}
+
+/** Checks a `barrel_whine` block and returns it. */
+export function readBarrelWhine(record, where = 'barrel_whine') {
+    if (!record || typeof record !== 'object') throw new TypeError(`${where} is {hum, low, firing}`);
+    only(record, ['hum', 'low', 'firing'], where);
+    if (typeof record.hum !== 'string' || !record.hum) throw new TypeError(`${where}.hum names a hum`);
+    positive(record.low, `${where}.low`); atLeast0(record.firing, `${where}.firing`);
+    for (const key of ['low', 'firing']) if (record[key] > 1) throw new TypeError(`${where}.${key} is at most 1`);
+    return record;
+}
+/**
+ * The whine of turning barrels on the `audio` system, its pitch, level and brightness their `spin`'s speed out of `top`:
+ * from `low` of the hum's pitch at a crawl to all of it at full speed, falling as they run down; at `firing` of its level
+ * under the shots. Each step `update({at, in_hand, firing})`; silent once they stand still or are put away. `stop(fade)`.
+ */
+export function barrelWhine({ audio, record, spin, top }) {
+    const R = readBarrelWhine(record);
+    let voice = null;
+    const stop = fade => { voice?.stop(fade); voice = null; };
+    return {
+        get sounding() { return voice !== null; },
+        update({ at, in_hand = true, firing = false }) {
+            const k = clamp(spin.speed / top);
+            if (!in_hand || k <= 0) return stop();
+            const sound = { at, pitch: R.low + (1 - R.low) * k, open: k, lift: k, volume: Math.sqrt(k) * (firing ? R.firing : 1) };   // (the root: heard early in the wind-up)
+            if (voice) voice.set(sound); else voice = audio.holdSound(R.hum, sound);
+        },
+        stop
     };
 }
 
