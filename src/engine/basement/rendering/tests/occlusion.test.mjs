@@ -189,3 +189,11 @@ test('footprints seen in an earlier frame give the same order as new ones, as th
   if(frame)assert.deepEqual(seen,fresh,`frame ${frame}`);
  }
 });
+
+test('one who sits on a thing is painted on it where the two fill the same space, and hidden by its back seen from behind',()=>{
+ const square=(l,t,r,b)=>[[l,t],[r,t],[r,b],[l,b]],piece=(name,hull,z0,z1,eye,more={})=>({name,solid:{hulls:[hull],z0,z1,box:[-60,-60,60,60],eye,bias:0,...more}});
+ const order=(eye,on)=>occlusionOrder([piece('sitter',square(-14,-14,14,14),2,87,eye,on?{on:[7],body:3}:{body:3}),piece('cushion',square(-13,-12,13,19),14,22,eye,{of:7}),piece('back',square(-21,-30,21,-16),14,120,eye,{of:7})]).map(p=>p.name);
+ assert.deepEqual(order([0,300],false),['back','sitter','cushion'],'unsaid, the given order holds and the cushion covers them');
+ assert.deepEqual(order([0,300],true),['back','cushion','sitter']);
+ const behind=order([0,-300],true);assert.ok(behind.indexOf('cushion')<behind.indexOf('sitter')&&behind.indexOf('sitter')<behind.indexOf('back'),behind.join());
+});

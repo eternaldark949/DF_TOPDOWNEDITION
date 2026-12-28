@@ -260,13 +260,17 @@ export function people({ engine, dances = null, emotes = 'emotes:emotes', emote_
             const ids = hits.map(h => h.body_id).filter(id => id !== entity.body.body_id);
             const own = physics.fetchBody(entity.body.body_id).getState().collision_exclusions ?? [];
             state.seat = { from: [...from], exclusions: own };
+            // what they sit on (its bounds hold the seat's point), so they are drawn on it and not under it
+const under = hits.filter(({ entity: e, bounds: b }) => e && e !== entity && e.kind !== 'trigger' && at[0] >= b.left && at[0] <= b.right && at[1] >= b.top && at[1] <= b.bottom).map(h => h.entity);
+            entity.set('rests_on', under.length ? under.map(e => e.entity_id) : null);
             if (ids.length) entity.updateBody({ collision_exclusions: [...new Set([...own, ...ids])] });
+            entity.motor?.stopMovement?.();   // (one who stood there already still has the walk to it to finish, which would take them off again)
             entity.moveTo(at); if (face !== null) entity.rotateTo(face);
             state.post = { at: [...at], face: face ?? entity.rotation };
         }
         /** Off it again, back where they stepped up to it from. */
         function unseat() {
-            const s = state.seat; if (!s) return; state.seat = null;
+            const s = state.seat; if (!s) return; state.seat = null; entity.set('rests_on', null);
             entity.moveTo(s.from); entity.updateBody({ collision_exclusions: s.exclusions });
             state.post = { at: [...s.from], face: entity.rotation };
         }

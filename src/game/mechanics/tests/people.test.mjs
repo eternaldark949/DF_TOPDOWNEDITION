@@ -212,3 +212,13 @@ test('back at a shift post after a shove, they take its emote up again', async (
     a.entity.moveTo([150, 140]); run(6);
     assert.ok(near(a.position, [100, 100], 8)); assert.equal(a.emoting, 'polish');
 });
+
+test('someone told to sit where they already stand sits down and stays, resting on the seat, until they get up', async () => {
+    const { engine, folk, run } = await world();
+    const seat = engine.createEntity({ kind: 'prop', physics_type: 'static', position: [300, 300], collision_shape: { shape_type: 'box', dimensions: [42, 42] } });
+    const a = folk.extra([300, 340]); run(.2);
+    a.sit([300, 300], { face: Math.PI / 2, from: [...a.position] }); run(3);
+    assert.equal(a.emoting, 'sit'); assert.ok(near(a.position, [300, 300], 1), `on the seat: ${a.position}`);
+    assert.deepEqual(a.entity.get('rests_on'), [seat.entity_id]);
+    a.stand(); run(.2); assert.equal(a.entity.get('rests_on'), null); assert.ok(near(a.position, [300, 340], 4), `back beside it: ${a.position}`);
+});

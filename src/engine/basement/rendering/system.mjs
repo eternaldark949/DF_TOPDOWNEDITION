@@ -211,14 +211,19 @@ export class renderSystem {
         const profiler=this.#world.profiler?.recording?this.#world.profiler:null;
         const cover=weather?coverKey(coverAmounts(weather.cover)):'';
         const visible=profiler?profiler.measure('rendering.looks.visibility',()=>this.getVisibleEntities({blend},this.#visible)):this.getVisibleEntities({blend},this.#visible);
+        // whoever sits (`rests_on`, the ids of what they sit on) is drawn after it where the two fill the same space (depth.mjs)
+        let seats=null;for(const {entity} of visible){const on=entity?.get('rests_on');if(on)for(const id of on)(seats??=new Set()).add(id);}
         for(const {entity} of visible){
             if(!entity||(this.#only&&!this.#only.has(entity)))continue;
+            const on=seats&&(entity.get('rests_on')??entity.parent?.get('rests_on')),of=seats?.has(entity.entity_id)?entity.entity_id:undefined;
+            const settle=solid=>{if(solid){if(on)solid.on=on;if(of!==undefined)solid.of=of;}};
             if(!grounded&&entity.get('emission')?.ground!==undefined)grounded=true;
             const look=entity.get('look',{}),layer=look.layer??0,depth=look.depth??0,fade=look.opacity??1;let drew=false;
             if(!(fade>0))continue;   // (`opacity` 0..1 fades the whole look: a body going)
             const heat=look.heat?readHeat(look.heat):null;
             const halo=look.halo?(profiler?profiler.measure('rendering.looks.effects',()=>this.#haloOf(look.halo)):this.#haloOf(look.halo)):null,ring=halo?this.#halos.get(halo.key)??this.#halos.set(halo.key,{effect:halo.effect,packets:[]}).get(halo.key):null;
             const put=from=>{
+                if(on||of!==undefined)settle(from.solid);
                 const packet=heat&&from.type!=='picture'?heated(from,heat):from,m=packet.material;
                 const ready=this.#sink?packet:profiler&&(m?.fill?.texture!==undefined||m?.stroke?.texture!==undefined)
                     ?profiler.measure('rendering.looks.materials',()=>this.#textured(packet)):this.#textured(packet);
@@ -258,6 +263,7 @@ export class renderSystem {
                 if(sample&&this.#savePose(entity,sample,parts,view,put,layer,depth)){
                     drawn++;continue;
                 }
+                if(on||of!==undefined)for(const part of parts){settle(part.solid);settle(part.cover_solid);for(const packet of part.sides)settle(packet.solid);}
                 const submit=()=>{
                     for(const part of parts){
                         if(part.cover)this.#over.push({packet:part.cover,over:part.cover_low?'veil':'cover',height:part.peak,layer,depth:depth+part.depth,solid:part.cover_solid??null,...(part.faces?{faces:part.faces}:{})});   // (at its base, before its own: under its walls' windows and its glowing steps, over what stands lower)
