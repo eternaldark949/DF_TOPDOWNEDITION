@@ -91,16 +91,17 @@ hands.update(seconds, { turn: i => bearing - handRotation });
 
 | Call | What it does |
 | --- | --- |
-| `equip(items, handling)` | Carries `items` (entities, one per hand of the `holster` place) on the body at that place; what it carried before is put down first. `handling`: `{holster, hold_clip, aim_clip?, hold_fade?, aim_fade?, stance?, kick?, sway?}` (fades 0.12 s when left out). |
+| `equip(items, handling)` | Carries `items` (entities, one per hand of the `holster` place) on the body at that place; what it carried before is put down first. `handling`: `{holster, hold_clip, aim_clip?, hold_fade?, aim_fade?, stance?, brace_clip?, kick?, sway?}` (fades 0.12 s when left out). |
 | `draw()` / `stow()` | The hands reach the place in its `reach` clip over `reach_time`, take the items (keeping the turn they had on the body, so nothing jumps; in a world with requests already queued an item leaves the body when they run and reaches the hand a step later) and come up into the hold over `draw_time`; stowing runs the other way and lets the arms go back to the walk. Either turns back the other halfway. |
 | `stage`, `ready`, `inHand`, `items`, `handling`, `place` | `empty`, `holstered`, `reaching`, `drawing`, `drawn`, `stowing` or `releasing`; drawn; in the hand. |
 | `aim(on)` | Drawn, it is held in its `aim_clip` (or its `hold_clip` when it has none) while on. |
 | `strike(clip, {fade, ease})` | Plays a strike over the joints it moves (`carry_strike`), and adds its lower body: the clip named with the kit's `strike_body` suffix, if there is one (`carry_body`). It ends with its clip, easing out over `ease` s when given. `striking` is true until then. |
 | `fired()` | A shot: the kit's `kick` clip at `kick / full` weight (`carry_kick`), and `attacking` for the kit's `sway.settle` s. |
+| `brace(weight)` | Drawn, leans the body into the handling's `brace_clip`, added over its hold (`carry_brace`), as far as `weight` (0 to 1; 0 lets go): a gun winding up. |
 | `update(seconds, {turn})` | Each step after the world steps: moves the draw on, ends strikes and kicks, turns each item to `turn(i)` in its hand as it comes up (to how it lies on the body as it goes back), swings a `sway` item with the walk (the kit's `sway` clip on the walk's clock, full at `full_speed`, not while aiming or attacking), and stands the legs in the `stance` while it is in hand. |
 | `unequip()` / `clear()` | Takes the items off the body and returns them; or lets go of every layer and forgets them untouched (leaving a level). |
 
-Its layers blend over the humanoid's own, in this order: `carry_hold` 0, `carry_sway` 1, `carry_strike` 2, `carry_body` 3, `carry_kick` 4. Every clip plays over the joints it has tracks for, so a hold that leaves the torso alone lets the walk turn it.
+Its layers blend over the humanoid's own, in this order: `carry_hold` 0, `carry_sway` 1, `carry_strike` 2, `carry_body` 3, `carry_kick` 4, `carry_brace` 5. Every clip plays over the joints it has tracks for, so a hold that leaves the torso alone lets the walk turn it.
 
 
 The crowd cost test (`tests/cost.test.mjs`) walks, stands, strikes and fires 20 humanoids with carriers: it fails if a step copies a whole rig (`getSnapshot`) or a humanoid costs over 0.6 ms a step (about 0.1 to 0.2 ms today on a laptop, 0.2 to 0.45 ms on CI's shared runners).
