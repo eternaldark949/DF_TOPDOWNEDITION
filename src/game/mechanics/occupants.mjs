@@ -17,7 +17,7 @@ import { whole } from './fading.mjs';
 import { readTempers, tempers } from './tempers.mjs';
 
 const number = (v, where, least = 0) => { if (!(Number.isFinite(v) && v >= least)) throw new TypeError(`${where} is a number of ${least} or more`); };
-const pair = (v, where) => { if (!(Array.isArray(v) && v.length === 2 && v.every(n => Number.isFinite(n) && n >= 0) && v[0] <= v[1])) throw new TypeError(`${where} is [least, most]`); };
+const pair = (v, where, free = false) => { if (!(Array.isArray(v) && v.length === 2 && v.every(n => Number.isFinite(n) && n >= 0) && (free || v[0] <= v[1]))) throw new TypeError(`${where} is ${free ? 'two numbers' : '[least, most]'}`); };
 
 /** Checks an `occupants` record and returns it. */
 export function readOccupants(record, where = 'occupants') {
@@ -29,6 +29,7 @@ export function readOccupants(record, where = 'occupants') {
     pair(record.ride.least, `${where}.ride.least`); pair(record.ride.yell, `${where}.ride.yell`);
     if (record.thrown.clip !== undefined && (typeof record.thrown.clip !== 'string' || typeof record.thrown.clips !== 'string')) throw new TypeError(`${where}.thrown.clip names a clip of the clip set thrown.clips`);
     readTempers(record.tempers, `${where}.tempers`); number(record.stagger?.speed, `${where}.stagger.speed`);
+    pair(record.step?.at, `${where}.step.at`, true); number(record.step.apart, `${where}.step.apart`);
     return record;
 }
 
@@ -101,6 +102,13 @@ export function occupants({ engine, agents = () => null, her = () => null, recor
         has: car => !!agents()?.has?.(car),
         /** Whether the driver of `car` has someone beside them. */
         beside(car) { if (!guests.has(car)) guests.set(car, random() < O.passenger); return guests.get(car); },
+        /** Settles whether someone sits beside the driver of `car` (a visitor, until they step out). */
+        seat(car, there) { guests.set(car, !!there); },
+        /** Where someone stands who steps out of `car` on `side` (its frame), from the front seat (0) or one behind it. */
+        doorOf(car, k, side) {
+            const { dimensions, points } = car.collision_shape, half = dimensions ? dimensions[1] / 2 : Math.max(...points.map(p => Math.abs(p[1])));
+            return [O.step.at[0] - O.step.apart * k, side * (half + O.step.at[1])];
+        },
         /** How the driver of `car` takes being pulled out: `run`, `shout` or `fight`. */
         temper(car) {
             if (!moods.has(car)) { const roll = random(), { shout, fight } = O.tempers; moods.set(car, roll < fight.share ? 'fight' : roll < fight.share + shout.share ? 'shout' : 'run'); }

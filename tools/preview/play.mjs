@@ -45,6 +45,7 @@ import { playerState } from '../../src/game/mechanics/player-state.mjs';
 import { gameFlow } from '../../src/game/mechanics/game-flow.mjs';
 import { driving } from '../../src/game/mechanics/driving.mjs';
 import { occupants } from '../../src/game/mechanics/occupants.mjs';
+import { arrivals } from '../../src/game/mechanics/arrivals.mjs';
 import { engines as carEngines } from '../../src/game/mechanics/engines.mjs';
 import { engineSounds } from '../../src/game/mechanics/engine-sounds.mjs';
 import { landmarkView } from '../../src/game/mechanics/landmark-view.mjs';
@@ -559,6 +560,8 @@ export async function bootPreview({ libraries, hud }) {
             return c ? { id, name: c.name, color: c.colour, quiet: !!folk.of(entity)?.owner } : null;
         } });
     inCars.on('said', ({ person: who, line }) => talk.alarm(who, line));
+    // Who steps out at the hotel and the club, and the doormen and valets who welcome them (arrivals.mjs).
+    globalThis.previewArrivals = arrivals({ engine, folk, aboard: inCars, agents: () => engine.active_level?.agents ?? null, greet: who => talk.alarm(who, 'greet') });
     drive.on('knocked', ({ target }) => talk.alarm(target, 'hit')); drive.on('hit', ({ target }) => talk.alarm(target, 'hit'));
     const makeFace = id => { if (id && !engine.paused && !drive.driving && !fallen.active) talk.emote(id); };
     ui.on('emote', ({ data }) => makeFace(data?.id));
