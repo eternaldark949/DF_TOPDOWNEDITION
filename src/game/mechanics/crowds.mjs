@@ -323,7 +323,7 @@ export function crowds({ engine, folk, setting = () => 'medium', random = Math.r
             const state = member.task.state;
             // blocked within a step or two of it (someone stands on it, its chair's edge) is there
             const near = state === 'blocked' && Math.hypot(member.actor.position[0] - (member.stop.from ?? member.stop.at)[0], member.actor.position[1] - (member.stop.from ?? member.stop.at)[1]) <= NEAR;
-            if (state === 'arrived' || near) { member.tries = 0; stats.arrived++; if (near && member.stop.sit) member.actor.sit(member.stop.at, { face: member.stop.face, from: member.actor.position }); begin(member, member.stop, true); }
+            if (state === 'arrived' || near) { member.tries = 0; stats.arrived++; if (near && member.stop.sit) member.actor.sit(member.stop.at, { face: member.stop.face, from: member.actor.position }); if (member.stop.sit && member.actor.emoting !== 'sit') finish(member); /* (someone has their seat: on to the next) */ else begin(member, member.stop, true); }
             else if (state === 'blocked' && !blocked(member)) { stats.gave_up++; finish(member); }   // given up: on to the next
             return;
         }

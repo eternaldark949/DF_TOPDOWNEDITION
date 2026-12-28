@@ -37,6 +37,7 @@
 //             record `opens` a screen (Torque: `car_shop`, his shop) has it opened by whoever hears `talk` (the game's boot).
 
 import { castRecord, makePerson } from './person.mjs';
+import { seatTaken, sitOn } from './sitting.mjs';
 import { readTimeOfDay } from '../../engine/basement/timers/index.mjs';
 
 const isPoint = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
@@ -153,7 +154,7 @@ export function readEmotes(record, where = 'emotes') {
 /** Checks a `people_settings` record and returns it. */
 export function readPeopleSettings(record, where = 'settings') {
     if (!record || record.kind !== 'people_settings') throw new TypeError(`${where} is not a people_settings record`);
-    for (const key of ['drift', 'settle', 'retry', 'walk', 'run', 'arrive', 'turn_speed', 'stuck', 'talk_reach', 'fade']) if (key !== 'fade' || record.fade !== undefined) number(record[key], `${where}.${key}`);
+    for (const key of ['drift', 'settle', 'retry', 'walk', 'run', 'arrive', 'turn_speed', 'stuck', 'talk_reach', 'seat_reach', 'seat_seconds', 'fade']) if (key !== 'fade' || record.fade !== undefined) number(record[key], `${where}.${key}`);
     text(record.template, `${where}.template`);
     if (record.player !== undefined) text(record.player, `${where}.player`);
     if (record.extra_pose_picture !== undefined) {
@@ -254,24 +255,14 @@ export function people({ engine, dances = null, emotes = 'emotes:emotes', emote_
         }
         /** Onto a seat: what stands there no longer keeps them off it. */
         function seat(at, from, face) {
-            // everything its body would overlap there (the seat, the table it pulls up to)
-            const reach = physics.getBodyBounds(entity.body, { bounds_type: 'collision' }), r = Math.max(reach.right - reach.left, reach.bottom - reach.top) / 2 + 2;
-            const hits = physics.queryEntitiesInBounds({ bounds: { left: at[0] - r, top: at[1] - r, right: at[0] + r, bottom: at[1] + r }, bounds_type: 'collision' });
-            const ids = hits.map(h => h.body_id).filter(id => id !== entity.body.body_id);
-            const own = physics.fetchBody(entity.body.body_id).getState().collision_exclusions ?? [];
-            state.seat = { from: [...from], exclusions: own };
-            // what they sit on (its bounds hold the seat's point), so they are drawn on it and not under it
-const under = hits.filter(({ entity: e, bounds: b }) => e && e !== entity && e.kind !== 'trigger' && at[0] >= b.left && at[0] <= b.right && at[1] >= b.top && at[1] <= b.bottom).map(h => h.entity);
-            entity.set('rests_on', under.length ? under.map(e => e.entity_id) : null);
-            if (ids.length) entity.updateBody({ collision_exclusions: [...new Set([...own, ...ids])] });
-            entity.motor?.stopMovement?.();   // (one who stood there already still has the walk to it to finish, which would take them off again)
+            state.seat = { from: [...from], leave: sitOn(physics, entity, { at, from }) };
             entity.moveTo(at); if (face !== null) entity.rotateTo(face);
             state.post = { at: [...at], face: face ?? entity.rotation };
         }
         /** Off it again, back where they stepped up to it from. */
         function unseat() {
-            const s = state.seat; if (!s) return; state.seat = null; entity.set('rests_on', null);
-            entity.moveTo(s.from); entity.updateBody({ collision_exclusions: s.exclusions });
+            const s = state.seat; if (!s) return; state.seat = null;
+            entity.moveTo(s.from); s.leave();
             state.post = { at: [...s.from], face: entity.rotation };
         }
         function turn(angle) { entity.motor?.lookInDirection?.([Math.cos(angle), Math.sin(angle)], { turn_speed: S.turn_speed }); }
@@ -335,7 +326,7 @@ const under = hits.filter(({ entity: e, bounds: b }) => e && e !== entity && e.k
              */
             sit(place, { face = null, from = null } = {}) {
                 const task = actor.goTo(from ?? place, { face });
-                const down = () => { if (from) seat(pointOf(place), from, task.face); actor.emote('sit'); };
+                const down = () => { if (from) { if (seatTaken(physics, pointOf(place), entity)) return; seat(pointOf(place), from, task.face); } actor.emote('sit'); };
                 if (task.state === 'arrived') down(); else task.then = down;
                 return task;
             },
@@ -445,7 +436,9 @@ const under = hits.filter(({ entity: e, bounds: b }) => e && e !== entity && e.k
     });
 
     return {
-        cast: C.people,
+        cast: C.people, settings: S,
+        /** Has any humanoid `body` (hers too) hold or play the emote `id`, until its `stopPerforming`. */
+        pose(body, id) { const e = emoteById.get(id); if (!e) throw new TypeError(`No emote ${id}`); teach(body); body.perform(e.clip, { fade: EM.fade, time: 0 }); },
         /** The actor for a cast id on this map, or null. */
         find: id => cast.get(id) ?? null,
         /** Brings `id` onto this map at `at` (a point or a spot), facing `face`; an actor already here is moved there. */
