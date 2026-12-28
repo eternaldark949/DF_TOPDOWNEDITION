@@ -63,6 +63,14 @@ test('a strike adds its lower body and ends with its clip; a shot kicks and coun
     step(30); assert.ok(!hands.attacking); assert.equal(person.rig.getClock('carry_kick'), null);
 });
 
+test('it braces as far as asked in its brace clip, only while drawn', () => {
+    const { person, item, hands, step } = setup(), weight = () => person.rig.getState().layers.carry_brace?.weight ?? 0;
+    hands.equip([item], { ...HANDLING, brace_clip: 'swing' }).brace(1); assert.equal(weight(), 0, 'not while it is on the body');
+    hands.draw(); step(40); hands.brace(.4); step(); assert.equal(weight(), .4); hands.brace(2); assert.equal(weight(), 1);
+    hands.brace(0); assert.equal(weight(), 0);
+    hands.brace(1); hands.unequip(); assert.equal(weight(), 0, 'put down, it lets go');
+});
+
 test('draw and stow keep the same attachment even when there is no clear drop position', () => {
     const { physics, item, hands, step } = setup();
     hands.equip([item], HANDLING).draw();

@@ -514,7 +514,7 @@ test('a drawn weapon stands the legs in its stance, a strike turns the hips with
         const input = { aim: false, fire: false };
         const controls = { direction: name => name === 'aim' && input.aim ? [1, 0] : [0, 0], justActivated: name => name === 'preview_fire' && input.fire, active: name => (name === 'preview_fire' || name === 'aim_fire') && input.fire, gamepad: { isActive: () => input.fire } };
         const audio = new audioSystem({ source: registry });
-        const engine = { audio, basement: { physics, controls, audio }, ui: { on: () => () => {}, getValue: () => id }, createEntity: packet => physics.elements.createEntity(packet) };
+        const engine = { audio, slowTime: () => () => {}, basement: { physics, controls, audio }, ui: { on: () => () => {}, getValue: () => id }, createEntity: packet => physics.elements.createEntity(packet) };
         const weapons = previewWeapons(engine, registry, person), context = { defer() {}, engine };
         weapons.attach(context);
         const layers = new Set();
@@ -546,7 +546,7 @@ test('her gatling glows molten as it fires, overheats when full and never fires 
     const input = { aim: true, fire: false };
     const controls = { direction: name => name === 'aim' && input.aim ? [1, 0] : [0, 0], justActivated: () => false, active: name => (name === 'preview_fire' || name === 'aim_fire') && input.fire, gamepad: { isActive: () => input.fire } };
     const audio = new audioSystem({ source: registry });
-    const engine = { audio, basement: { physics, controls, audio }, ui: { on: () => () => {}, getValue: () => 'gatling' }, createEntity: packet => physics.elements.createEntity(packet) };
+    const engine = { audio, slowTime: () => () => {}, basement: { physics, controls, audio }, ui: { on: () => () => {}, getValue: () => 'gatling' }, createEntity: packet => physics.elements.createEntity(packet) };
     let shots = 0;
     const weapons = previewWeapons(engine, registry, person, { onShot: () => shots++ }), context = { defer() {}, engine };
     weapons.attach(context);
@@ -556,6 +556,8 @@ test('her gatling glows molten as it fires, overheats when full and never fires 
     const barrel = () => weapons.hands.items[0].get('look').values;
     assert.equal(barrel().heat_5_2, 0, 'cold, no glow'); assert.equal(weapons.spin, 0, 'still');
     input.fire = true;
+    for (let i = 0; i < 8; i++) step();
+    assert.ok(shots === 0 && weapons.windUp.winding && person.rig.getClock('carry_brace'), 'from still it winds up first, braced, with no shot');
     let frames = 0; while (!weapons.heat.overheated && frames < 600) { step(); frames++; }
     assert.ok(weapons.heat.overheated, 'held down, it overheats');
     const burst = shots;
@@ -589,7 +591,7 @@ test('a gun carried at the ready swings with her steps while she walks, and hold
         const input = { aim: false };
         const controls = { direction: name => name === 'aim' && input.aim ? [1, 0] : [0, 0], justActivated: () => false, active: () => false, gamepad: { isActive: () => false } };
         const audio = new audioSystem({ source: registry });
-        const engine = { audio, basement: { physics, controls, audio }, ui: { on: () => () => {}, getValue: () => id }, createEntity: packet => physics.elements.createEntity(packet) };
+        const engine = { audio, slowTime: () => () => {}, basement: { physics, controls, audio }, ui: { on: () => () => {}, getValue: () => id }, createEntity: packet => physics.elements.createEntity(packet) };
         const weapons = previewWeapons(engine, registry, person), context = { defer() {}, engine };
         weapons.attach(context);
         const swaying = (n, move) => { let most = 0; for (let i = 0; i < n; i++) { weapons.beforePhysics(context, 1 / 60); person.entity.motor.setMovement(move, { speed: 70, face_movement: !input.aim }); person.updateState(); physics.updateState(1 / 60); weapons.afterPhysics(context, 1 / 60); most = Math.max(most, person.rig.getState().layers.carry_sway?.weight ?? 0); } return most; };

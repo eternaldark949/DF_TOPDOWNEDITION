@@ -7,9 +7,9 @@
 import { validateCarry } from '../../directory/index.mjs';
 
 // Its layers, over the humanoid's own (which play at negative orders): the hold, its swing, a strike, the strike's
-// lower body, a shot's kick.
-const LAYER = Object.freeze({ hold: 'carry_hold', sway: 'carry_sway', strike: 'carry_strike', body: 'carry_body', kick: 'carry_kick' });
-const ORDER = Object.freeze({ hold: 0, sway: 1, strike: 2, body: 3, kick: 4 });
+// lower body, a shot's kick, the brace while it winds up.
+const LAYER = Object.freeze({ hold: 'carry_hold', sway: 'carry_sway', strike: 'carry_strike', body: 'carry_body', kick: 'carry_kick', brace: 'carry_brace' });
+const ORDER = Object.freeze({ hold: 0, sway: 1, strike: 2, body: 3, kick: 4, brace: 5 });
 const HOLD_FADE = .12;   // s: from the hold to the aim and back, unless the handling says otherwise
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a));
 const ease = k => k * k * (3 - 2 * k);
@@ -31,7 +31,7 @@ export class carrier {
 
     /** The things it carries (entities, one per hand of their place), or an empty list. */
     get items() { return [...this.#items]; }
-    /** How they are handled: `{holster, hold_clip, aim_clip?, hold_fade?, aim_fade?, stance?, kick?, sway?}`, or null. */
+    /** How they are handled: `{holster, hold_clip, aim_clip?, hold_fade?, aim_fade?, stance?, brace_clip?, kick?, sway?}`, or null. */
     get handling() { return this.#handling; }
     /** Their place on the body (the kit's place, with its `name`), or null. */
     get place() { return this.#place; }
@@ -54,7 +54,7 @@ export class carrier {
         const place = this.#kit.places[handling?.holster];
         if (!place) throw new TypeError(`No carry place ${handling?.holster}`);
         if (!Array.isArray(items) || items.length !== place.hands.length) throw new TypeError(`${handling.holster} carries ${place.hands.length} item(s), one per hand`);
-        for (const clip of [handling.hold_clip, handling.aim_clip, handling.stance].filter(Boolean)) this.#clip(clip);
+        for (const clip of [handling.hold_clip, handling.aim_clip, handling.stance, handling.brace_clip].filter(Boolean)) this.#clip(clip);
         if (this.#items.length) this.unequip();
         this.#items = [...items]; this.#handling = { ...handling }; this.#place = { ...place, name: handling.holster };
         this.#toBody(); this.#stage = 'holstered'; this.#clock = 0; this.#pose = null;
@@ -111,6 +111,15 @@ export class carrier {
         this.#sinceShot = 0;
         const kick = this.#handling?.kick ?? 0, kit = this.#kit.kick;
         if (kick > 0 && kit) { if (this.#rig.getClock(LAYER.kick)) this.#rig.stop(LAYER.kick); this.#play(LAYER.kick, kit.clip, { additive: true, weight: Math.min(1, kick / kit.full), order: ORDER.kick }); }
+        return this;
+    }
+
+    /** Braces the body in the handling's `brace_clip`, added over its hold, as far as `weight` (0 to 1; 0 lets go), while it is drawn. */
+    brace(weight) {
+        const clip = this.#handling?.brace_clip, k = clip && this.ready ? Math.min(1, Math.max(0, weight)) : 0;
+        if (k <= 0) { if (this.#rig.getClock(LAYER.brace)) this.#rig.stop(LAYER.brace); }
+        else if (!this.#rig.getClock(LAYER.brace)) this.#play(LAYER.brace, clip, { additive: true, weight: k, order: ORDER.brace });
+        else this.#rig.setLayerWeight(LAYER.brace, k);
         return this;
     }
 
@@ -173,7 +182,7 @@ export class carrier {
 
     #holdClip() { return (this.#aiming && this.#handling.aim_clip) || this.#handling.hold_clip; }
     #forget() {
-        for (const layer of [LAYER.hold, LAYER.sway]) if (this.#rig.getClock(layer)) this.#rig.stop(layer);
+        for (const layer of [LAYER.hold, LAYER.sway, LAYER.brace]) if (this.#rig.getClock(layer)) this.#rig.stop(layer);
         if (this.#items.length) this.#person.stand(null);
         this.#items = []; this.#handling = null; this.#place = null; this.#stage = 'empty'; this.#pose = null; this.#sway = 0;
     }

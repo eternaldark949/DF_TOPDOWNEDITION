@@ -10,6 +10,7 @@ import { meleeStrike } from '../../src/game/mechanics/melee.mjs';
 import { critOf } from '../../src/game/mechanics/hit-feedback.mjs';
 import { knockbackOf, shotPush } from '../../src/game/mechanics/knockback.mjs';
 import { overheat, barrelSpin, showHeat } from '../../src/game/mechanics/barrel-heat.mjs';
+import { windUp } from '../../src/game/mechanics/wind-up.mjs';
 import { penetratingRound } from '../../src/game/mechanics/penetration.mjs';
 
 const CATALOG = 'weapons:catalog';
@@ -33,8 +34,8 @@ export function weaponChoices(registry) {
 
 /** How weapon `data` is carried and held, for the carrier: the fields of its template's data it reads. */
 export function handlingOf(data) {
-    const { holster, hold_clip, aim_clip, hold_fade, aim_fade, stance, kick, sway } = data;
-    return Object.fromEntries(Object.entries({ holster, hold_clip, aim_clip, hold_fade, aim_fade, stance, kick, sway }).filter(([, value]) => value !== undefined));
+    const { holster, hold_clip, aim_clip, hold_fade, aim_fade, stance, brace_clip, kick, sway } = data;
+    return Object.fromEntries(Object.entries({ holster, hold_clip, aim_clip, hold_fade, aim_fade, stance, brace_clip, kick, sway }).filter(([, value]) => value !== undefined));
 }
 
 // `blocked(aiming)`: true while her hands are elsewhere (at the wheel); `steer(direction)` turns the aim into the one she
@@ -65,6 +66,7 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
     let cooldown = 0;
     // a gun with `overheat` (her gatling) keeps its heat while it is put away or swapped out, and cools all the same
     const heats = new Map(), spins = new Map();   // (and one with `barrel_spin` spins its barrels while the trigger is held)
+    const winds = new Map();   // (and one with `wind_up` fires only once they are up to speed: wind-up.mjs)
     let heldItems = [];
     const heatOf = () => heats.get(selection) ?? null;
     let triggered = false;
@@ -101,6 +103,7 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
             held = items[0]; heldItems = items;
             if (data.overheat && !heats.has(id)) heats.set(id, overheat(data.overheat));
             if (data.barrel_spin && !spins.has(id)) spins.set(id, barrelSpin(data.barrel_spin));
+            if (data.wind_up && !winds.has(id)) winds.set(id, windUp({ engine, record: data.wind_up, spin: spins.get(id), top: data.barrel_spin.speed }));
             hands.equip(items, handlingOf(data)); if (!away) hands.draw();
         } else heldItems = [];
         selection = id;
@@ -263,6 +266,8 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
         get heat() { const h = heatOf(); return h ? { heat: h.heat, overheated: h.overheated } : null; },
         /** How fast her gun's barrels spin (radians a second), or null for a gun without `barrel_spin`. */
         get spin() { return spins.get(selection)?.speed ?? null; },
+        /** Her gun winding up to fire: `{winding, wound, brace}`, or null for a gun without `wind_up`. */
+        get windUp() { const w = winds.get(selection); return w ? { winding: w.winding, wound: w.wound, brace: w.brace } : null; },
         /** A gun that fires rounds in hand (not a blade, not the knuckles): what a quick draw needs. */
         get gun() { return !!held && !melee(); },
         /** A sniper in hand, drawn: what the scope needs. */
@@ -348,12 +353,15 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
             if (held && hands.inHand) {
                 const firing = aiming && controls.active('aim_fire') &&
                     (!firesOnRelease() || controls.gamepad.isActive('gamepadRTrigger'));
-                triggered = firing || requested;
-                if (!melee() && hands.ready && !holdFire() && (heatOf()?.ready ?? true) && (requested || ((released || firing) && cooldown === 0))) {
-                    fire();
+                const able = !melee() && hands.ready && !holdFire() && (heatOf()?.ready ?? true), wind = winds.get(selection);
+                triggered = wind ? wind.update(seconds, { trigger: firing, press: requested, able }) : firing || requested;
+                if (able && (wind?.wound ?? true) && (requested || wind?.asked || ((released || firing) && cooldown === 0))) {
+                    fire(); wind?.fired();
                     cooldown = held.get('fire_interval', .25) * rate();
                 }
             }
+            for (const [id, wind] of winds) if (id !== selection || !hands.inHand) wind.stop();
+            hands.brace(winds.get(selection)?.brace ?? 0);
             for (const trace of meleeTraces) {
                 if (!updateMeleeTrace(trace, walker, trace === activeTrace ? trace.source : null, seconds)) meleeTraces.delete(trace);
             }
@@ -367,6 +375,7 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
         },
         gameplayPaused() { released = null; queuedPunch = false; },
         levelLeaving() {
+            for (const wind of winds.values()) wind.stop(0);
             hands.clear();
             if (rig.getClock(GUARD)) rig.stop(GUARD);
             person.stand(null);
