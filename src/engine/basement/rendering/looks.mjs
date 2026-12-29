@@ -10,7 +10,7 @@ import {heightView} from './height.mjs';
 import {readWeatherCover,coverAmounts,coverKey,shownStages} from './covers.mjs';
 import {MATERIAL} from './art.mjs';
 import {flattenGeometry,pathBounds,pathsTouch,MITER_LIMIT} from './paths.mjs';
-import {batchShapes,joinedArt,throughPlane} from './shape-batch.mjs';
+import {batchShapes,joinedArt,joinedShines,throughPlane} from './shape-batch.mjs';
 import {retainPath} from './packets.mjs';
 import {inverse} from './values.mjs';
 
@@ -331,8 +331,9 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
             const own=profiler?profiler.measure('rendering.looks.artwork',art):art();
             const plane=view?view.plane(view.k(z1)):null;
             // with pictures, a big busy one (a block's ground, a roof) is stamped as tiles where the screen shows it, as the classic baked its ground
-            const floor=pictures&&plane&&!(shines&&glowing(steps,materials,values))?floorOf(own,TOPS.get(entity).get(layer)):null;
-            if(floor)return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),faces:lit_faces,cover_solid:whole_solid,solid,...(panes?.length?{panes}:{}),packets:[],tops:on_top,floor:{...floor,matrix:plane,k:view.k(z1)}};
+            // (one with glowing steps too: what nothing plain lies over is drawn live on its tiles, and all that glows is cut out of the night)
+            const lights=shines&&glowing(steps,materials,values),ground=pictures&&plane?(lights?litFloorOf:plainFloorOf)(own,TOPS.get(entity).get(layer)):null;
+            if(ground)return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),faces:lit_faces,cover_solid:whole_solid,solid,...(panes?.length?{panes}:{}),packets:throughPlane(ground.packets,plane),shines:throughPlane(ground.shines,plane),tops:on_top,floor:{...ground.floor,matrix:plane,k:view.k(z1)}};
             const joined=joinedArt(own);
             return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),faces:lit_faces,cover_solid:whole_solid,solid,...(panes?.length?{panes}:{}),packets:throughPlane(joined.packets,plane),shines:throughPlane(joined.shines,plane),tops:on_top};
         }
@@ -487,14 +488,43 @@ function floorOf(packets,{key,steps,library,slot}){
     if(packets.length>=FLOOR_BUSY&&packets.every(p=>p.type==='shape'&&p.geometry&&(p.blend??'normal')==='normal'&&!p.clips?.length)){
         const box=[Infinity,Infinity,-Infinity,-Infinity],boxes=[];
         for(const packet of packets){
-            const local=pathBounds(flattenGeometry(packet.geometry,1),(packet.material?.stroke!=null?(packet.material.stroke_width??1):0)+1);if(!local){boxes.push(null);continue;}
-            const m=packet.matrix??[1,0,0,1,0,0],own=[Infinity,Infinity,-Infinity,-Infinity];
-            for(const [x,y] of [[local[0],local[1]],[local[2],local[1]],[local[2],local[3]],[local[0],local[3]]]){const X=m[0]*x+m[2]*y+m[4],Y=m[1]*x+m[3]*y+m[5];if(X<own[0])own[0]=X;if(X>own[2])own[2]=X;if(Y<own[1])own[1]=Y;if(Y>own[3])own[3]=Y;}
-            boxes.push(own);box[0]=Math.min(box[0],own[0]);box[1]=Math.min(box[1],own[1]);box[2]=Math.max(box[2],own[2]);box[3]=Math.max(box[3],own[3]);
+            const own=packetBox(packet);boxes.push(own);if(!own)continue;
+            box[0]=Math.min(box[0],own[0]);box[1]=Math.min(box[1],own[1]);box[2]=Math.max(box[2],own[2]);box[3]=Math.max(box[3],own[3]);
         }
         if(box[2]>box[0]&&box[3]>box[1])out={key:`floor:${floorId(steps,`${library}|${key}`)}`,box,packets,slot,boxes,painted:new Map()};
     }
     FLOORS.set(packets,out);return out;
+}
+// The box a shape paints in, in its packet's parent frame, its stroke and a unit round it; null when it paints nothing.
+// `corners`: how many stroke widths a sharp corner may reach.
+function packetBox(packet,corners=1){
+    const local=pathBounds(flattenGeometry(packet.geometry,1),(packet.material?.stroke!=null?(packet.material.stroke_width??1)*corners:0)+1);if(!local)return null;
+    const m=packet.matrix??[1,0,0,1,0,0],own=[Infinity,Infinity,-Infinity,-Infinity];
+    for(const [x,y] of [[local[0],local[1]],[local[2],local[1]],[local[2],local[3]],[local[0],local[3]]]){const X=m[0]*x+m[2]*y+m[4],Y=m[1]*x+m[3]*y+m[5];if(X<own[0])own[0]=X;if(X>own[2])own[2]=X;if(Y<own[1])own[1]=Y;if(Y>own[3])own[3]=Y;}
+    return own;
+}
+const NONE=Object.freeze([]);
+function plainFloorOf(packets,top){const floor=floorOf(packets,top);return floor&&{floor,packets:NONE,shines:NONE};}
+const LIT_FLOORS=new WeakMap(),ANYWHERE=Object.freeze([-Infinity,-Infinity,Infinity,Infinity]);
+/**
+ * A big floor with glowing steps (a hotel's lit forecourt and its lawns) at night: {floor, packets, shines}, once per list.
+ * `floor` is its tiles; `packets` its glowing shapes, sharp at any zoom, drawn over the tiles; `shines` what all that glows
+ * cuts out of the night. A glowing shape something plain lies over later stays in the tiles, so the order they
+ * are drawn in never shows a difference. Null when what is left is no floor (floorOf), or is small enough to be a
+ * thing rather than a ground: that is drawn as its shapes, sharp, as before.
+ */
+function litFloorOf(packets,top){
+    if(LIT_FLOORS.has(packets))return LIT_FLOORS.get(packets);
+    const live=[],tiled=[],boxes=[];
+    for(let i=packets.length-1;i>=0;i--){   // (from the last drawn, so what lies over a shape is known when it is reached)
+        const packet=packets[i],soft=packet.material?.blur||packet.material?.shadow;
+        const box=packet.type==='shape'&&packet.geometry&&!soft?packetBox(packet,MITER_LIMIT/2):ANYWHERE;
+        if(packet.shine&&!(box&&boxes.some(b=>b[0]<box[2]&&b[2]>box[0]&&b[1]<box[3]&&b[3]>box[1]))){live.push(packet);continue;}
+        const {shine,...plain}=packet;tiled.push(plain);if(box)boxes.push(box);
+    }
+    const floor=floorOf(tiled.reverse(),top),wide=floor&&(floor.box[2]-floor.box[0])*(floor.box[3]-floor.box[1])>STILL_AREA;
+    const out=wide?{floor,packets:joinedArt(live.reverse()).packets,shines:joinedShines(packets)}:null;
+    LIT_FLOORS.set(packets,out);return out;
 }
 function floorId(steps,place){
     let id=STEPS_ID.get(steps);if(id===undefined)STEPS_ID.set(steps,id=contentKey(steps));
@@ -515,6 +545,18 @@ function paintsTile({packets,boxes,painted},cell,[x,y,w,h]){
         return pathsTouch(paths,[x-pad,y-pad,r+pad,b+pad],{filled:fill!==null,rule:packet.geometry.fill_rule});
     });
     painted.set(cell,found);return found;
+}
+/**
+ * The shapes of a floor that can paint inside `bounds` [x, y, w, h], in order: all a tile needs drawn. A lawn of
+ * thousands of blades has a few hundred in a tile. Unsure (a blur, a shadow) counts as painting.
+ */
+export function tileShapes({packets,boxes},[x,y,w,h]){
+    return packets.filter((packet,i)=>{
+        const own=boxes[i];if(!own)return false;
+        const {stroke,stroke_width=1,blur,shadow}=packet.material??{};if(!packet.material||blur||shadow)return true;
+        const m=packet.matrix??[1,0,0,1,0,0],pad=1+(stroke!=null?stroke_width*Math.max(Math.hypot(m[0],m[1]),Math.hypot(m[2],m[3]))*MITER_LIMIT/2:0);
+        return own[0]-pad<=x+w&&own[2]+pad>=x&&own[1]-pad<=y+h&&own[3]+pad>=y;
+    });
 }
 /**
  * The tiles of a floor (a part's `floor`: its shapes, the box they cover, the plane of its top and that plane's scale `k`)
