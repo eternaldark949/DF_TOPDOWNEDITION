@@ -121,7 +121,7 @@ export class wardenBrain {
         const blind = !(sight || cover || revealed), busy = this.move === 'hook' && !!this.#tell;
         if (this.#hold > 0 || blind || busy) {
             this.telegraph = null; this.firing = false; this.#fired = 0; this.#gap = 0;
-            this.#cooldown = Math.max(this.#cooldown, g.telegraph + 1 / 60);
+            this.#cooldown = Math.max(this.#cooldown, g.telegraph + seconds);
             motor?.lookAtTarget(aim, { turn_speed: 4 });
             return;
         }

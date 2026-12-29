@@ -2029,6 +2029,23 @@
          ]
         },
         {
+         "id": "step_rate",
+         "type": "slider",
+         "text": "Simulation",
+         "class": "set-row",
+         "value": "{options.step_rate}",
+         "choices": [
+          {
+           "value": 60,
+           "text": "Full (60)"
+          },
+          {
+           "value": 30,
+           "text": "Half (30)"
+          }
+         ]
+        },
+        {
          "id": "picture_cache",
          "type": "slider",
          "text": "Picture Cache",

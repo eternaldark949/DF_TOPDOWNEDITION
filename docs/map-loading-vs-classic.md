@@ -340,3 +340,10 @@ cars 12 to 19%.
   takes 4.7 ms, not 5.1 (means of four runs a build in turn, two cores). That is about 8%, less than taking the cars out suggested;
   profiled, what sleeping cars still cost is within the noise.
 - Still to do: far-off moving cars, then walkers, stepped less often.
+
+## Simulating at half rate (December 2026)
+
+`engine.setStepRate(30)` (Simulation: Half in the settings) runs half the steps, each twice as long. In SDC in the rain, walking,
+simulating one second of the game took 247 ms at 60 steps and 145 ms at 30 (three runs of each, taken in turn in one session,
+on a computer without a graphics card): about 41% less. It is not half, because fewer steps of the same crowd each find more to do.
+Drawing costs the same either way.

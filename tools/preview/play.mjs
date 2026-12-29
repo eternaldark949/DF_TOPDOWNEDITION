@@ -240,6 +240,9 @@ export async function bootPreview({ libraries, hud }) {
         pictureCache = cacheChoices.find(value => String(value) === saved) ?? 'auto';
     } catch { /* storage may be unavailable */ }
     applyCache(pictureCache);
+    // How many steps a second the game is simulated in: Full, or Half for a slow phone. The device's own, outside saves.
+    const stepKey = 'dfab.preview.step_rate', stepChoices = panel.find(item => item.id === 'step_rate').choices.map(choice => choice.value);
+    try { const kept = stepChoices.find(value => String(value) === storage.read(stepKey)); if (kept) engine.setStepRate(kept); } catch { /* storage may be unavailable */ }
     // The wardrobe (wardrobe.mjs): the phone's NEU.ME app and the settings' pickers, both from the cosmetics data.
     const dyeRules = readDyer(registry.getResource('shops:clothing_dyer'), 'shops:clothing_dyer');   // (the Clothing Dyer's: its colours follow onto seams)
     const wardrobe = previewWardrobe({ registry, ui, person, own_look: { skin: person.entity.get('look').values.skin }, saves: engine.saves, companions: dyeRules.companions })
@@ -306,7 +309,7 @@ export async function bootPreview({ libraries, hud }) {
     try { const kept = storage.read(bubblesKey); if (kept === 'off' || bubbleLooks.looks.some(l => l.id === kept)) bubbles = kept; } catch { /* storage unavailable */ }
     const vibrationKey = 'dfab.preview.vibration';
     try { vibration.on = storage.read(vibrationKey) !== 'off'; } catch { /* storage unavailable */ }
-    ui.setValue('options', { bubbles, vibration: vibration.on, stealth_grey: grey, camera_edges: edges, sound: true, music_volume: LOUD.music, sfx_volume: LOUD.sfx, footsteps: true, crowds: 'low', time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 'auto', picture_cache: pictureCache, dev_bar: true, film_grain: !!grain, finisher: 'full', sound_rings: 'mirage' });
+    ui.setValue('options', { bubbles, vibration: vibration.on, stealth_grey: grey, camera_edges: edges, sound: true, music_volume: LOUD.music, sfx_volume: LOUD.sfx, footsteps: true, crowds: 'low', time_speed: 12, weather: engine.weather.state, zoom: ZOOMS[zoom], renderer: 'canvas', resolution: 'auto', picture_cache: pictureCache, step_rate: engine.step_rate, dev_bar: true, film_grain: !!grain, finisher: 'full', sound_rings: 'mirage' });
     // The game's own look (grades:base) grades every map; its slot comes first, so the grade drawer and night vision lie over it.
     const lookOfGame = baseGradeOf(registry); render.setEffects(null, { slot: 'grade', keep_slot: true }); render.setEffects(null, { slot: 'day', keep_slot: true });
     engine.registerSystem('colour_grade', colourGrade({ ui, render, storage, registry, time: engine.time,
@@ -692,6 +695,10 @@ export async function bootPreview({ libraries, hud }) {
         if (path === 'options.picture_cache' && cacheChoices.includes(value)) {
             applyCache(value);
             try { storage.write(cacheKey, String(value)); } catch { /* keep the live choice */ }
+        }
+        if (path === 'options.step_rate' && stepChoices.includes(value)) {
+            engine.setStepRate(value);
+            try { storage.write(stepKey, String(value)); } catch { /* keep the live choice */ }
         }
         if (path === 'options.dev_bar') document.body.classList.toggle('no-bar', !value);
     });

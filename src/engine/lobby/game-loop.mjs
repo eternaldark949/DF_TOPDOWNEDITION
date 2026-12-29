@@ -84,6 +84,20 @@ export class gameLoop {
         this.#slows.set(slot, slow);
         return (out = ramp_out) => { if (this.#slows.get(slot) === slow && !slow.ending) slow.ending = { from: slow.now, age: 0, ramp: out }; };
     }
+    /** Steps a second of game time: 60 unless `setStepRate` changed it. */
+    get step_rate() { return Math.round(1 / this.#world.config.fixed_step); }
+    /**
+     * How many steps a second the game is simulated in, 20 to 120. Everything keeps its speed: at 30 each step is twice as
+     * long and there are half as many, and frames are still drawn between them, so it costs less to run.
+     * Call it between steps (from a menu, not from a step's or a drawing's hook); it holds from the next step.
+     */
+    setStepRate(rate) {
+        this.#idle();
+        if (!(Number.isInteger(rate) && rate >= 20 && rate <= 120)) throw new RangeError('A step rate is a whole number from 20 to 120');
+        this.#world.setFixedStep(1 / rate);
+        this.#clock.loop_config = Object.freeze({ ...this.#clock.loop_config, STEP_MS: this.#world.config.fixed_step * 1000 });
+        return this;
+    }
     /** How fast the game runs now: 1, or less in a slow motion. */
     get time_scale() { return this.#scale; }
     #timeScale(ms) {

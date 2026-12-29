@@ -221,7 +221,7 @@ export class particlePhysics {
     /** Is this cloth resting (carried whole on its owner, its points and threads out of the step)? */
     isClothResting(cloth_id) { const c = this.cloths.get(cloth_id); if (!c) throw new Error('Unknown cloth'); return !!c.resting; }
     _beforeStep(seconds = 0) {
-        const time = this.world.simulation_tick * seconds;
+        const time = this.world.simulation_seconds;
         for (const [id, c] of this.cloths) {
             const owner = c.owner_id === null ? null : this.world.fetchBody(c.owner_id);
             if (c.owner_id !== null && !owner) { this.removeCloth(id); continue; }

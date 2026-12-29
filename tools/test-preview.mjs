@@ -1474,6 +1474,27 @@ test('the veranda looks out onto the city: its street drawn once from the city\'
     } finally { await browser.close(); }
 });
 
+test('the simulation runs at full or half rate from the settings, at the same speed, and the choice is kept', async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
+        await page.route('http://localhost/rate?nomenu', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.goto('http://localhost/rate?nomenu#apt_949');
+        await page.waitForFunction(() => window.preview?.running);
+        const rate = () => page.evaluate(() => [preview.ui.getValue('options.step_rate'), preview.step_rate, preview.basement.physics.config.fixed_step, preview.lobby.clock.loop_config.STEP_MS]);
+        assert.deepEqual(await rate(), [60, 60, 1 / 60, 1 / 60 * 1000], 'full by default');
+        await page.keyboard.press('Escape');
+        await page.locator('[data-ui="pause"] [data-ui-item="settings"]').first().click();
+        await page.locator('[data-ui="pause.settings"] [data-ui-item="step_rate"]').click();
+        assert.deepEqual(await rate(), [30, 30, 1 / 30, 1 / 30 * 1000], 'a tap is half');
+        await page.reload();
+        await page.waitForFunction(() => window.preview?.running);
+        assert.deepEqual(await rate(), [30, 30, 1 / 30, 1 / 30 * 1000], 'the choice is kept');
+        await page.evaluate(() => preview.ui.setValue('options.step_rate', 60));
+        assert.deepEqual(await rate(), [60, 60, 1 / 60, 1 / 60 * 1000], 'and full again');
+    } finally { await browser.close(); }
+});
+
 test('the camera edge lock holds the camera over the map, and the settings switch takes it off and keeps the choice', { skip: !chromium, timeout: 90000 }, async () => {
     const browser = await chromium.launch();
     try {

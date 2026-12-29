@@ -34,6 +34,8 @@ Constructor options:
 | `updateBody(body, changes)` | Handle. Validates and atomically replaces changed configuration/state fields. Unknown changes throw. |
 | `activateBody(body)`, `deactivateBody(body)` | Handle. Inactive bodies leave simulation and index. |
 | `removeBody(body)` | Removes body, spatial membership and attached constraints. Old handle requests throw after removal. |
+| `setFixedStep(seconds)` | Makes every step from here on that long (≤0.1), between steps; returns the world. `config.fixed_step` reads it. A save loads whatever its `fixed_step` was. |
+| `simulation_seconds` | Seconds the world has run; it goes on unbroken when the step's length changes. |
 | `updateState(step_seconds = fixed_step)` | Statistics. One step, positive seconds ≤0.1; not reentrant. |
 | `clearWorld()` | Removes bodies, joints, metadata and particles; retains event subscriptions and world config. |
 | `getStatistics()` | Cumulative step, pair, narrow-phase and index counters; current body/joint counts. |
