@@ -2,12 +2,12 @@
 // canvas of their own over the map's, each frame, where the camera puts them, so they read over the night as classic's
 // did (it drew them after its darkness). Sizes are world units, so they grow and shrink with the zoom as the map does.
 
-export function hitOverlay(engine, feedback, { view = document.getElementById('view'), font = 'Orbitron, sans-serif' } = {}) {
+export function hitOverlay(engine, feedback, { view = () => document.getElementById('view'), font = 'Orbitron, sans-serif' } = {}) {
     const camera = engine.basement.camera;
     const canvas = document.createElement('canvas');
     canvas.id = 'hits'; canvas.setAttribute('aria-hidden', 'true');
     Object.assign(canvas.style, { position: 'absolute', pointerEvents: 'none', left: '0', top: '0', display: 'none' });   // (shown while it has something to draw)
-    view.insertAdjacentElement('afterend', canvas);
+    view().insertAdjacentElement('afterend', canvas);
     const ctx = canvas.getContext('2d');
     let stopped = false, drawn = false;
 
@@ -16,8 +16,8 @@ export function hitOverlay(engine, feedback, { view = document.getElementById('v
         requestAnimationFrame(frame);
         const numbers = feedback.numbers(), bars = feedback.bars();
         if (!numbers.length && !bars.length) { if (drawn) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); canvas.style.display = 'none'; drawn = false; } return; }
-        // (laid exactly over the map's canvas, at the screen's pixel ratio)
-        const box = view.getBoundingClientRect(), host = view.offsetParent?.getBoundingClientRect() ?? { left: 0, top: 0 }, ratio = devicePixelRatio || 1;
+        // (laid exactly over the map's canvas, at the screen's pixel ratio; looked up each time, as a switch of renderer puts a new one on the page)
+        const map = view(), box = map.getBoundingClientRect(), host = map.offsetParent?.getBoundingClientRect() ?? { left: 0, top: 0 }, ratio = devicePixelRatio || 1;
         const w = Math.round(box.width * ratio), h = Math.round(box.height * ratio);
         if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
         Object.assign(canvas.style, { display: 'block', left: `${box.left - host.left}px`, top: `${box.top - host.top}px`, width: `${box.width}px`, height: `${box.height}px` });

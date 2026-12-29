@@ -2145,3 +2145,30 @@ test('her bed asks when to wake, on a ribbon dragged to the hour; she sleeps, wa
         assert.deepEqual(errors, []);
     } finally { await browser.close(); }
 });
+
+test('hits and health bars stay over the map when the renderer is switched, to WebGL and back', { skip: !chromium && 'Playwright is not installed', timeout: 90000 }, async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 900, height: 500 } }), errors = [];
+        page.on('pageerror', e => errors.push(e.message));
+        await page.goto(pathToFileURL(join(root, 'DFAB Preview.html')).href + '?nomenu#hotel_suite');
+        await page.waitForFunction(() => window.preview?.active_level?.level_id === 'hotel_suite', null, { timeout: 60000 });
+        // a number and a bar held at her, so there is one to draw whenever a frame is
+        await page.evaluate(() => {
+            const at = () => [...previewPlayer.entity.position];
+            previewHits.feedback.numbers = () => [{ at: at(), size: 14, text: '25', color: '#fff', outline: '#000', alpha: 1 }];
+            previewHits.feedback.bars = () => [{ at: at(), width: 30, height: 4, share: .5, alpha: 1, back: '#000', color: '#f00' }];
+        });
+        for (const id of ['canvas', 'webgl', 'canvas']) {
+            await page.evaluate(id => preview.ui.setValue('options.renderer', id), id);
+            await page.waitForFunction(id => preview.basement.render.renderer_id === id, id);
+            await page.waitForFunction(() => {
+                const hits = previewHits.overlay.canvas, a = hits.getBoundingClientRect(), b = document.getElementById('view').getBoundingClientRect();
+                if (!a.width || ['left', 'top', 'width', 'height'].some(k => Math.abs(a[k] - b[k]) > 1)) return false;
+                return hits.getContext('2d').getImageData(0, 0, hits.width, hits.height).data.some((v, i) => i % 4 === 3 && v > 0);
+            }, null, { timeout: 15000 });
+            await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+        }
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
