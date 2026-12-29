@@ -173,8 +173,9 @@ const AREA = v => plain(v) && ['x', 'y', 'w', 'h'].every(k => Number.isFinite(v[
  * speakers are: from anywhere else it is heard through the doors between.
  */
 export function readMapAudio(record, where = 'audio') {
-    if (!plain(record)) fail(where, 'a map\'s audio is {reverb?, rooms?, floor?, floors?, footsteps?, doors?, music?}');
-    only(record, ['reverb', 'rooms', 'floor', 'floors', 'footsteps', 'doors', 'music'], where);
+    if (!plain(record)) fail(where, 'a map\'s audio is {reverb?, rooms?, floor?, floors?, footsteps?, doors?, music?, roof?}');
+    if (record.roof !== undefined && !number(record.roof, 0, 1)) fail(where, 'roof is how much the weather drums on it (0..1)');
+    only(record, ['reverb', 'rooms', 'floor', 'floors', 'footsteps', 'doors', 'music', 'roof'], where);
     const text = (v, w) => { if (v !== undefined && (typeof v !== 'string' || !v)) fail(w, 'is a name'); return v ?? null; };
     const rooms = record.rooms ?? {};
     if (!plain(rooms)) fail(where, 'rooms is {<room>: {reverb?, floor?}}');
@@ -197,5 +198,5 @@ export function readMapAudio(record, where = 'audio') {
         return Object.freeze(out);
     });
     return Object.freeze({ reverb: text(record.reverb, `${where}.reverb`), rooms: Object.freeze(structuredClone(rooms)), floor: text(record.floor, `${where}.floor`),
-        floors: Object.freeze(floors.map(f => Object.freeze({ ...f }))), footsteps: text(record.footsteps, `${where}.footsteps`), doors: Object.freeze(structuredClone(doors)), music: Object.freeze(tracks) });
+        floors: Object.freeze(floors.map(f => Object.freeze({ ...f }))), footsteps: text(record.footsteps, `${where}.footsteps`), doors: Object.freeze(structuredClone(doors)), music: Object.freeze(tracks), roof: record.roof ?? 0 });
 }

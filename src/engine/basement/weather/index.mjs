@@ -6,7 +6,7 @@
 // towards its count. It moves no particles itself: a map level reads `amount(state)` and sets its systems'
 // rates. It does not step itself: the Lobby steps it with the game. What a state sounds like is its `sound` (sound.mjs).
 import { readWeatherSound } from './sound.mjs';
-export { WEATHER_SOUND, readWeatherSound, weatherSound } from './sound.mjs';
+export { WEATHER_SOUND, INDOORS, readWeatherSound, heardThrough, weatherSound } from './sound.mjs';
 
 /**
  * A weather record's fields and their defaults.

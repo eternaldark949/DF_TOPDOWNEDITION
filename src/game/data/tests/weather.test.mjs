@@ -6,6 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import { mapGlass } from '../../../engine/basement/maps/index.mjs';
 import { readWorldWeather } from '../../../engine/basement/weather/index.mjs';
 import { heightScale, readWeatherCover, readDrops } from '../../../engine/basement/rendering/index.mjs';
 
@@ -75,4 +76,16 @@ test('every window in a room takes the rain: a panel that shows the sky has drop
     }
     assert.ok(seen >= 4, `the rooms have windows (${seen})`);
     readDrops(libraries.find(l => l.library_id === 'hotel').templates.city_window.components[0].layers[0].facade.panels[0].drops);
+});
+
+test('rain is heard in every room it runs down the windows of, and on the van\'s roof', () => {
+    const libraries = readdirSync(new URL('../libraries/', import.meta.url)).filter(f => f.endsWith('.json')).map(f => read(new URL(`../libraries/${f}`, import.meta.url)));
+    assert.ok(weather.city_weather.states.rain.sound.indoors, 'it has a sound indoors');
+    const templates = new Map(libraries.flatMap(l => Object.entries(l.templates ?? {}).map(([id, v]) => [`${l.library_id}:${id}`, v]))), source = { hasTemplate: id => templates.has(id), getTemplate: id => templates.get(id) };
+    const parts = new Map(libraries.flatMap(l => Object.entries(l.resources ?? {}).filter(([, r]) => r.kind === 'part').map(([id, r]) => [`${l.library_id}:${id}`, r])));
+    const glass = id => { const map = structuredClone(read(new URL(`../maps/${id}.json`, import.meta.url)).resources.map); for (const [k, p] of Object.entries(map.wall_look?.panels ?? {})) if (p.use) map.wall_look.panels[k] = { ...parts.get(p.use), ...p };
+        return mapGlass(map, { source, rooms: Object.entries(map.rooms ?? {}).map(([id, r]) => ({ id, type: r.type, rects: r.rects ?? [r] })) }); };
+    for (const [id, windows, rooms] of [['cozy_cafe_interior', 4, ['cafe']], ['apt_949', 8, ['bathroom', 'bedroom', 'main_room']], ['ashgrove_lobby', 2, ['lobby']], ['ashgrove_unit', 5, ['bedroom', 'kitchen', 'main_room']], ['hotel_room', 2, ['room']]])
+        { const found = glass(id); assert.equal(found.length, windows, id); assert.deepEqual([...new Set(found.map(g => g.room))].sort(), rooms, id); }
+    assert.ok(read(new URL('../maps/van_interior.json', import.meta.url)).resources.map.audio.roof > 0);
 });

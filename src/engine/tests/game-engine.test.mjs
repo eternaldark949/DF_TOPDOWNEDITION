@@ -521,6 +521,27 @@ test('a map level plays its audio: the listener\'s room\'s reverb, its music thr
     e.dispose();
 });
 
+test('rain is heard indoors through the windows: near the glass, not past a shut wall, all of it out on the porch, and on a roof that drums', async () => {
+    const { mapLevel } = await import('../lobby/runtime/map-level.mjs');
+    const hum = { kind: 'hum', voices: [{ wave: 'pink', ratio: 1, amp: 1 }] }, library = { library_id: 'snd', resources: { out: hum, low: hum, tap: { kind: 'sound', steps: [{ shape: 'tone', wave: 'sine', from: 900, amp: .1, decay: .05 }] } } };
+    const weather = { states: { clear: {}, rain: { sound: { hum: 'snd:out', indoors: { hum: 'snd:low', far: .4, reach: 300, drops: [{ sound: 'snd:tap', rate: 20 }] } } } }, start: { state: 'rain', intensity: 'normal' }, fade: 0 };
+    const maps = { house: { map_id: 'house', size: [1000, 600], rooms: { porch: { x: 0, y: 0, w: 1000, h: 90, type: 'outdoor' }, den: { x: 0, y: 100, w: 600, h: 500 }, cellar: { x: 610, y: 100, w: 390, h: 500 } },
+        wall_look: { panels: { window: { width: 100, height: 60, at: 20, fill: '#113', drops: {} } } }, wall_panels: [{ x: 100, y: 92, w: 100, h: 6, panels: ['window'] }] },
+        van: { map_id: 'van', size: [200, 200], audio: { roof: .8 } }, vault: { map_id: 'vault', size: [200, 200] } };
+    class Place extends mapLevel { mapDefinition() { return { definition: maps[this.level_id] }; } }
+    const e = new gameEngine({ asset_library: createEngineRegistry({ libraries: [library] }), schedule_frame: null, weather });
+    for (const id of Object.keys(maps)) e.registerLevel(id, Place);
+    const walker = e.createEntity({ kind: 'character', position: [150, 130] }, { lifetime: 'session' }); await e.loadLevel('house'); e.start();
+    const go = at => { walker.moveTo(at); const from = e.audio.backend.log.length; for (let i = 0; i < 120; i++) e.updateState(); const [w] = e.active_level.weather_sounds; return { out: !!w.sound?.playing, inside: !!w.inside?.playing, taps: e.audio.backend.played(from).length }; };
+    const near = go([150, 130]); assert.deepEqual([near.out, near.inside], [false, true]); assert.ok(near.taps > 2, `${near.taps} taps at the window`);
+    assert.deepEqual(go([550, 580]), { out: false, inside: true, taps: 0 }, 'across the room: the bed, no taps');
+    assert.deepEqual(go([800, 300]), { out: false, inside: false, taps: 0 }, 'past a shut wall');
+    const porch = go([500, 40]); assert.deepEqual([porch.out, porch.inside], [true, false], 'out on the porch');
+    walker.moveTo([100, 100]); await e.loadLevel('van'); assert.deepEqual(go([100, 100]), { out: false, inside: true, taps: 0 }, 'on the van\'s roof');
+    await e.loadLevel('vault'); assert.deepEqual(go([100, 100]), { out: false, inside: false, taps: 0 }, 'no window, no roof: quiet');
+    assert.equal(e.audio.held, 0, 'nothing left held'); e.dispose();
+});
+
 test('a map\'s sliding doors sound as they open and shut: clear from either room, muffled past a shut one, silent when no type is named', async () => {
     const { mapLevel } = await import('../lobby/runtime/map-level.mjs');
     const tone = from => ({ kind: 'sound', steps: [{ shape: 'tone', wave: 'sine', from, amp: .1, decay: .1 }] });

@@ -22,11 +22,19 @@ play, faster as it falls harder, and goes again over `fade` seconds once the sta
 take a cover is their materials' `covers` (the rendering README, *Weather covers*).
 
 A state's `sound` (`sound.mjs`, checked by `readWeatherSound`) is `{hum, level = 1, open = .5, drift?: {every: [s, s],
-level, open}, drops?: [{sound, rate, scatter = 300}]}`: a `hum` held while the state lasts, louder (by the square root of
+level, open}, drops?: [{sound, rate, scatter = 300}], indoors?}`: a `hum` held while the state lasts, louder (by the square root of
 `amount(state)`) and brighter the more there is of it; its `drift`, a new level and brightness every so many seconds, up
 to those shares either side of its own, which the hum glides to; and `drops`, each a sound played `rate` times a second
 at the normal intensity, at chance moments within `scatter` world units of the listener. `weatherSound(audio, sound)`
-plays one: `updateState(seconds, {amount, at})`, `stop()`. A map level with the `weather` switch does it for every state.
+plays one: `updateState(seconds, {amount, at, share = 1, panes})`, `stop()`. A map level does it for every state.
+
+Its `indoors` is what it sounds like from under a roof: the same fields, with `far` (default .4) and `reach` (420). A map
+level plays it in the rooms of a map without the `weather` switch, as much as `heardThrough(glass, at, {far, reach,
+openness})` says: `far` of it anywhere in a room with a window, rising to all of it at the glass, times how open the doors
+are to a window in another room. `{share, panes}`: the share, and the windows within reach that the `drops` land on, so
+each tap comes from its side. Which windows a map has is `mapGlass` (the maps folder): every facade panel with `drops`. An
+outdoor room (a veranda) sounds as outside does, and its door, open, lets that in; a map's `audio.roof` (0..1) drums
+everywhere under it, windows or none. A room with neither is silent. INDOORS holds the two defaults.
 
 States and intensities are open: any names, as many as the game wants. The Directory's `world_weather` resource kind is
 this record.

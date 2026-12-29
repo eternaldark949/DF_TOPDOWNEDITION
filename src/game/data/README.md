@@ -1085,6 +1085,10 @@ Death, Moon City) or `swing_metal` (Torque Auto, Neural Systems), each `_open` a
 with no light of their own (a map puts its light where they stand); `libraries/kitchen.json` holds the apartment's kitchen.
 The workbench's scanline is a layer's `drift`, its ember and its tablet's glow are `pulse`s.
 
+### Rain indoors
+`weather:city_weather`'s rain has `indoors`: `sounds:rain_indoors` (its low bed) and `sounds:rain_glass` (taps on the panes), after
+classic's rain-on-the-roof layer but heard through the windows. Any wall panel or object with `drops` is a window it comes
+through, so a new one needs nothing more; a room with none is quiet. The van's `audio.roof` 0.8 drums, as classic's did.
 ### Sound balance
 `sounds:levels` (`kind: sound_levels`) says how far each group of sounds stands over the music: `at` dB, give or take `within`, for its
 `sounds`. The score is a sound's clearest moment in the band (`bands`, Hz) where it rises most over the `music` there, so a long wash of
