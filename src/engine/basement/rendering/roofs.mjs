@@ -16,7 +16,7 @@ const fail = (where, message) => { throw new TypeError(`${where}: ${message}`); 
  * - weather: `{state: [colour, amount]}`: what the weather that lies on the world turns it toward, and how far.
  */
 export const ROOF = Object.freeze({ fill: '#564c66', seam: 'rgba(16,10,28,0.42)', spacing: 46, along: 'y', rim: '#7d7090', edge: 'rgba(255,226,196,0.6)', side: '#2c243a', width: 9, thick: 12, vents: .5, vent: Object.freeze(['#74688a', '#231c30']), dark: .6,
-    weather: Object.freeze({ rain: Object.freeze(['#171226', .35]), snow: Object.freeze(['#dde4f2', .8]) }) });
+    weather: Object.freeze({ rain: Object.freeze(['#171226', .35]), snow: Object.freeze(['#8487a6', .72]) }) });
 /**
  * How a map shows the rooms she is not in, and the defaults (the classic's).
  * - veil: the shadow's colour. `away`: how much of it lies on a room she is not in (0..1), `spill` how far a door standing

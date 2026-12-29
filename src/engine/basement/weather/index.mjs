@@ -15,7 +15,7 @@ export { WEATHER_SOUND, INDOORS, readWeatherSound, heardThrough, weatherSound } 
  *   the camera looks), and what it leaves while it lasts: its `cover` (snow settling, puddles gathering) builds from
  *   none to as much as there is of the state (1 at the normal intensity) over `build` seconds of play, faster as it
  *   falls harder, and goes again over `fade` seconds once it stops; `tops` names the weather_cover laid over the tops
- *   of walled parts whose top stands over `above` world units (default 50, a metre: roofs, car roofs, canopies, not kerbs). Which surfaces take a state's cover is their materials' (`covers`).
+ *   of walled parts whose top stands over `above` world units (default 50, a metre: roofs, car roofs, canopies, not kerbs). `wet` (0..1, default 0) is how wet the ground is under all of it (`wetness`). Which surfaces take a state's cover is their materials' (`covers`).
  * - intensities: `{name: scale}`: how many of a state's particles are born, as a share of its systems' own rates.
  * - start: `{state, intensity}`: the weather when the clock starts.
  * - fade: seconds of play a change of weather takes (0 changes at once).
@@ -39,11 +39,12 @@ export function readWorldWeather(record = {}, where = 'world_weather') {
         let cover = null;
         if (s.cover !== undefined) {
             const c = s.cover;
-            if (!plain(c) || Object.keys(c).some(k => !['build', 'fade', 'tops', 'above'].includes(k))) fail(`${at}.cover`, 'is {build (s), fade (s), tops? (a weather_cover id), above? (world units)}');
+            if (!plain(c) || Object.keys(c).some(k => !['build', 'fade', 'tops', 'above', 'wet'].includes(k))) fail(`${at}.cover`, 'is {build (s), fade (s), tops? (a weather_cover id), above? (world units), wet? (0..1)}');
+            if (c.wet !== undefined && !(Number.isFinite(c.wet) && c.wet >= 0 && c.wet <= 1)) fail(`${at}.cover`, 'wet is 0..1: how wet the ground is under all of it');
             if (c.above !== undefined && !(Number.isFinite(c.above) && c.above >= 0)) fail(`${at}.cover`, 'above is world units (>= 0)');
             if (!(Number.isFinite(c.build) && c.build > 0) || !(Number.isFinite(c.fade) && c.fade > 0)) fail(`${at}.cover`, 'build and fade are seconds (> 0)');
             if (c.tops !== undefined && (typeof c.tops !== 'string' || !c.tops)) fail(`${at}.cover`, 'tops names a weather_cover');
-            cover = Object.freeze({ build: c.build, fade: c.fade, tops: c.tops ?? null, above: c.above ?? 50 });
+            cover = Object.freeze({ build: c.build, fade: c.fade, tops: c.tops ?? null, above: c.above ?? 50, wet: c.wet ?? 0 });
         }
         const particles = s.particles ?? [];
         if (!Array.isArray(particles)) fail(at, 'particles is a list of {system, area?, at?, margin?}');
@@ -103,6 +104,8 @@ export class worldWeather {
     amounts() { return Object.fromEntries([...this.#weights.keys()].map(n => [n, this.amount(n)])); }
     /** How much of `state`'s cover lies on the world now, 0 (none) to 1 (whole); 0 for a state without one. */
     cover(state) { return this.#cover.get(state) ?? 0; }
+    /** How wet the ground is now, 0 dry to 1 soaked: the wettest of what the states have left (their cover's `wet`). */
+    wetness() { let most = 0; for (const [name, c] of this.#cover) most = Math.max(most, c * (this.#settings.states[name].cover.wet ?? 0)); return most; }
     /**
      * What drawing reads of the covers (renderSystem.drawLooks's `weather`): `{cover: {state: amount}, tops: {state:
      * {cover: weather_cover id, above}}}`, the states with any cover now.
