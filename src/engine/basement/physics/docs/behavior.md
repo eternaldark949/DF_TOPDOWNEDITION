@@ -32,7 +32,7 @@ Fixed-orientation translation uses direct convex/rounded-boundary sweeps; rotati
 
 Projectile contacts are ordered along the travelled segment. Owner/repeated targets are ignored, sensors do not consume penetration, physical impacts use shared mass/locks, and lifetime truncates travel. The engine emits impact information; it does not read HP, alliances or weapon damage. Express collision alliances as masks/profiles in the game adapter.
 
-Uncontrolled quiet bodies sleep after the configured delay. Motion/impulse requests wake them. Motor/joint island sleeping and continuous resting-contact warm starting remain future optimizations. Solver iteration budgets and candidate counters are observable, not hidden in gameplay.
+Uncontrolled quiet bodies sleep after the configured delay. Motion/impulse requests wake them. A vehicle sleeps too while nothing drives it (no path, no throttle, no scripted motion, its wheel where it is held), its brakes on or off; any control, path or contact that pushes it wakes it. A sleeper does not look for contacts itself: what moves finds it. It looks again when a still body (scenery or another sleeper) is added, moved or changed anywhere, and every step while it touches something, so sensors it lies in keep reporting it. Character-motor and joint island sleeping and continuous resting-contact warm starting remain future optimizations. Solver iteration budgets and candidate counters are observable, not hidden in gameplay.
 
 ## Paths and spatial limits
 

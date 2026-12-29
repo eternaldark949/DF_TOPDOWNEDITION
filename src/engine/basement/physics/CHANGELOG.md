@@ -1,5 +1,9 @@
 # Changelog
 
+## Parked cars sleep — 2026-12-29
+- A vehicle nothing drives now sleeps like any quiet body (it never did: anything with a motor was kept awake, and its motor's own zero push restarted its sleep timer). Controls, a path or a push wake it.
+- Sleeping bodies no longer gather contact pairs themselves, only when something still changed or while they touch something. Contacts, events and positions are the same: 60 random worlds of 900 steps ran identically before and after, with a third of the grid queries.
+
 ## Left-turn lanes and left turns together — 2026-12-18
 - Streets (`maps/streets.mjs`): on a way in of two lanes or more that has left turns, the inside lane is for turning left only, and the lane beside it goes straight on into either lane past the junction. Where two ways in face each other, their left turns get a green of their own together (a left light, `signal_id` ending in `L`, with `turn: 'left'` in `signals`), then their straight on and right turns go together. On a one-lane way in, a left turn may also go on the straight-on green in a gap. New settings: `left_lanes`, `opposite_together`, `left_in_gap`, `turn_room` .6, `left_head` 24.
 - Traffic: a signal stop can give `box` (turns of the same green that cross this one: wait while a car is on one) and `gap` (the other green this stop may go on, the turns to give way to, and the lanes coming the other way: wait while a car on one moving at 20 or more would reach the junction within 3 seconds).
