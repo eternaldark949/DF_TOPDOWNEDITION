@@ -652,10 +652,10 @@ export class renderSystem {
      * anything that opens a pass of its own over the world (the night), so the looks over them still cover them.
      * Returns how many packets it drew.
      */
-    drawParticles({lights=[],carried=true,margin=32,blend=1,phase=null,layered=null}={}){
+    drawParticles({lights=[],carried=true,margin=32,blend=1,phase=null,layered=null,lit_by=null}={}){
         this.#live();if(!this.#collecting)throw new Error('Draw the particles inside an open render frame');
         const systems=this.#world.readParticleSystems?.()??[];if(!systems.some(s=>s.look&&s.count))return 0;
-        const v=this.#camera.getView(blend),bounds=this.#camera.getVisibleBounds({blend,margin}),all=systems.some(s=>s.look?.lit)?[...(carried?this.visibleLights(blend):[]),...lights]:[];
+        const v=this.#camera.getView(blend),bounds=this.#camera.getVisibleBounds({blend,margin}),all=systems.some(s=>s.look?.lit)?[...(carried?this.visibleLights(blend):[]),...lights].filter(l=>!lit_by||lit_by(l)):[];
         const groups=new Map();for(const s of systems){if(!s.look||!s.count)continue;const own=particleLayer(s.look);if(layered!==null&&(own!==null)!==layered)continue;const layer=own??OVER_ALL;let group=groups.get(layer);if(!group)groups.set(layer,group=[]);group.push(s);}
         let drawn=0;for(const [layer,group] of groups){const packets=particlePackets(group,{bounds,blend,view:this.heightViewAt(blend),camera:v.position,zoom:v.zoom,lights:all,phase});for(const packet of packets)this.#frame.submit({...packet,layer});drawn+=packets.length;}
         return drawn;

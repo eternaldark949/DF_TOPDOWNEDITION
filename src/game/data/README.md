@@ -1085,6 +1085,11 @@ Death, Moon City) or `swing_metal` (Torque Auto, Neural Systems), each `_open` a
 with no light of their own (a map puts its light where they stand); `libraries/kitchen.json` holds the apartment's kitchen.
 The workbench's scanline is a layer's `drift`, its ember and its tablet's glow are `pulse`s.
 
+### Rooms she is not in, and roofs
+A map's `room_look` (ROOM_LOOK: the rendering README, *Rooms unseen*) says how its other rooms are shown; left out, the classic's veil
+(.45, lifted by an open door). A map with an `outdoor` room puts its roof on while she stands in one, and the world's weather
+falls there. `roof` is that roof's look: the penthouse suite's edged in gold, the palace's oxblood, the House of Death's slate laid across;
+the Silver Queen takes the engine's own. The colours are made up: classic only dimmed the rooms.
 ### Rain indoors
 `weather:city_weather`'s rain has `indoors`: `sounds:rain_indoors` (its low bed) and `sounds:rain_glass` (taps on the panes), after
 classic's rain-on-the-roof layer but heard through the windows. Any wall panel or object with `drops` is a window it comes

@@ -60,7 +60,7 @@
 //                size (1 = the body's), and `scale` multiplies single numbers of the body (a curvy build's
 //                hip_width).
 import { plain } from './values.mjs';
-import { DRAWING, MATERIAL, readWeatherCover, readEmits, readReflect, readLightGrid, readNight, readDay, readParticleLook, placeGrade, effectStack, validateEffectsPreset } from '../basement/rendering/index.mjs';
+import { DRAWING, MATERIAL, readWeatherCover, readEmits, readReflect, readLightGrid, readNight, readDay, readParticleLook, readRoomLook, placeGrade, effectStack, validateEffectsPreset } from '../basement/rendering/index.mjs';
 import { readParticleSystem } from '../basement/physics/index.mjs';
 import { readWorldClock } from '../basement/timers/index.mjs';
 import { readWorldWeather } from '../basement/weather/index.mjs';
@@ -331,6 +331,7 @@ export function validateMap(map, where = 'map') {
     if (map.height_view !== undefined && !(plain(map.height_view) && Object.keys(map.height_view).every(k => k === 'eye' || k === 'lean') && Number.isFinite(map.height_view.eye) && map.height_view.eye > 0 && (map.height_view.lean === undefined || (Number.isFinite(map.height_view.lean) && map.height_view.lean >= 0)))) fail(where, 'height_view is { eye: world units above the ground (> 0), lean: how far walls lean (>= 0, default 1) }');
     if (map.audio !== undefined) { try { readMapAudio(map.audio); } catch (error) { fail(where, error.message); } }
     if (map.light_grid !== undefined) { try { readLightGrid(map.light_grid); } catch (error) { fail(where, error.message); } }
+    if (map.room_look !== undefined) { try { readRoomLook(map.room_look); } catch (error) { fail(where, error.message); } }
     if (map.day !== undefined) { try { readDay(map.day); } catch (error) { fail(where, error.message); } }
     if (map.night !== undefined) { try { readNight(map.night); } catch (error) { fail(where, error.message); } }
     if (map.grade !== undefined) { try { const own = placeGrade(map.grade); if (Array.isArray(own)) effectStack(own); } catch (error) { fail(where, `grade: ${error.message}`); } }
