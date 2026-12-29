@@ -341,7 +341,7 @@ real elapsed seconds to `updateState(seconds, real_seconds = seconds)` so the pu
 
 ## Public renderSystem API
 
-`drawLooks(blend=1, {covers, faces = false, time = 0})` draws every visible entity's look into the open frame and returns how many it drew (see Materials, textures and looks). `time` is the seconds of play that pulsing layers follow (the loop passes `lobby.played`). With `covers` (a height, leaning) it also keeps what stands over the light for the night (`nightOver`, see The night).
+`drawLooks(blend=1, {covers, faces = false, time = 0, weather, glass})` draws every visible entity's look into the open frame and returns how many it drew (see Materials, textures and looks). `time` is the seconds of play that pulsing layers follow (the loop passes `lobby.played`). With `covers` (a height, leaning) it also keeps what stands over the light for the night (`nightOver`, see The night).
 
 In the height view, generated world solids share an occlusion order across authored layers. Posed joint parts provide their footprint and height span, and held drawings use their interpolated attachment plane. Both backends use the resulting packet order. A layer effect still separates its layer into a pass. Intersecting shapes that cannot be ordered as a whole keep their authored order.
 
@@ -498,6 +498,14 @@ render.endFrame();
 - **In order.** `nightOver()` gives covers and shines as `[{packet, over: 'cover' | 'shine'}]` in the order the frame draws them (a part's cover goes at its base, before its own windows and glowing steps), so a nearer roof hides a farther window as the scene does. The light layer calls take it as `over` and draw it last.
 - **Lights aloft.** A light marked `over: true` (a searchlight on a crown, a rooftop sign) is drawn after `over`, so no roof covers it, and is never cached.
 - **Cost.** Night tiles span 256 world units, doubling to 512 when the light layer has at most half a pixel per world unit. An explicit `tile_size` overrides this choice. `drawNight` draws the layer at `scale` .5 of the frame by default (the light is soft; a quarter of the pixels). Shines are cut at that size too, so a lit window's edge is soft. Stretched alone, that half-size layer shows its pixels as steps along every light's edge, the more so at a low resolution; `soft` (the night's, 1 by default) blurs it in its own pixels first, edges repeated, as classic box-blurred its half-size layer (two passes of three taps). The dark itself is one plain fill over the extent; the tiles of `tile_size` world units hold only what is cut out of it (painted once as pictures while nothing in them changes, stamped with `destination-out`), so no seam shows where tiles meet, and a tile with nothing cut is no picture at all.
+
+## Rain on windows (`drops.mjs`)
+
+A facade panel with `drops` is a window the weather wets. `drawLooks(blend, {glass: {left, falling}, time})` draws the drops over its panes: `left` (by weather, 0 to 1: its cover) is how much of its beads it wears, `falling` (by weather: its amount) how many run and how big. So a window is dry in clear weather, fills as the rain sets in, and dries off after it, with its runs gone first.
+
+- **The art** is flat, as the game's (`DROPS` holds the defaults, `readDrops(drops)` checks a panel's): a body, a dark lower side, a bright point and the streak behind, one fill of each to a pane. `drops` changes any of it: `fill`, `shade`, `glint`, `trail` (colours), `size` and `run` (`[least, most]` radius of a bead and of a drop that runs), `density` (beads on 1000 square units), `runners` (runs at once on 100 units' width at the normal intensity), `fall` (`[least, most]` seconds down the pane), `state` (the weather).
+- **The panes** are the glass between the bars, `[[x, y, width, height]]` in the panel's frame (x from its middle, y down from its top); without them, the whole panel cut at its `bars`. No drop crosses out of its pane. `arch: [x, y, radius]` rounds the head off.
+- **Nothing is kept or stepped.** `dropShapes(w, h, drops, {wet, falling, time, seed, at, px})` works every drop out from the time and its own number, so a pause holds them and the same moment always draws the same glass. The wall under them stays a kept picture (`wetted` lays the drops over it each frame), a pane off the screen is left out, and a drop has as many points as its size in pixels needs. A pane costs about 0.05 ms to work out; the preview's worst room (Silver Queen, a wall of windows) takes about a tenth longer a frame while it rains, and nothing when dry.
 
 ## Weather covers (`covers.mjs`)
 

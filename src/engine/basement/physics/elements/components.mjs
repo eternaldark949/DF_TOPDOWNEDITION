@@ -23,7 +23,7 @@ const SWITCH = /^!?[a-z_][a-z0-9_]*$/i;
 const FACADE = Object.freeze({
     facade: ['storeys', 'bays', 'panels', 'piers', 'bands', 'seed'],
     storeys: 'from height count'.split(' '), bays: ['width', 'margin'],
-    panels: ['width', 'height', 'at', 'fill', 'stroke', 'line_width', 'bars', 'bar_width', 'bar_fill', 'lit', 'lit_fill', 'emits', 'storeys', 'steps', 'lit_steps', 'detail', 'glint_travel', 'faces', 'bays', 'spots'],
+    panels: ['width', 'height', 'at', 'fill', 'stroke', 'line_width', 'bars', 'bar_width', 'bar_fill', 'lit', 'lit_fill', 'emits', 'storeys', 'steps', 'lit_steps', 'detail', 'glint_travel', 'faces', 'bays', 'spots', 'drops'],
     piers: 'width from to fill edge edge_width faces'.split(' '), bands: 'from to fill lit faces'.split(' ')
 });
 const SAFE = value => typeof value === 'string' && value && !['__proto__', 'prototype', 'constructor'].includes(value);
@@ -90,6 +90,7 @@ function readFacade(facade, where) {
             if (key === 'panels' && item.bays !== undefined && !(Array.isArray(item.bays) && item.bays.every(Number.isInteger))) throw new TypeError(`${it}'s bays are a list of bay numbers along each wall (from 0; -1 is the last)`);
             if (key === 'panels' && item.spots !== undefined && !lookOr(item.spots, spots => Array.isArray(spots) && spots.length && spots.every(q => Array.isArray(q) && q.length === 2 && q.every(Number.isFinite)))) throw new TypeError(`${it}'s spots are where it hangs, [[x, y], ...] in its thing's own frame: one on the nearest wall to each (on both faces of a wall it is midway through), not in bays, or a "$look" value`);
             if (key === 'panels' && item.spots !== undefined && item.bays !== undefined) throw new TypeError(`${it} hangs at its spots or in bays, not both`);
+            if (item.drops !== undefined && !plain(item.drops)) throw new TypeError(`${it}'s drops are the rain on its glass: {state, density, size, runners, run, fall, fill, shade, glint, trail, panes} (the rendering README)`);
             if (item.storeys !== undefined && !(Array.isArray(item.storeys) && item.storeys.every(Number.isInteger))) throw new TypeError(`${it}'s storeys are a list of storey numbers (from 0 at the bottom; -1 is the top one)`);
         });
     }

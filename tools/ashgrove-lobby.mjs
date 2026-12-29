@@ -66,7 +66,7 @@ function hallRug() {
     for (const sx of [-1, 1]) for (const sy of [-1, 1]) out.push(...stone([...leaf(sx * 146, sy * 72, 44, Math.atan2(-sy * .45, -sx), .34, sx * sy), ...leaf(sx * 146, sy * 72, 34, Math.atan2(-sy, -sx * .35), .34, -sx * sy)], leafy));
     return out;
 }
-export const hall = { templates, resources: { get hall_window() { return { kind: 'part', ...hung(92, 100, 22, LIME_HI, arched()) }; }, leather: { kind: 'material', fill: LEATHER }, leather_trim: { kind: 'material', fill: '#4a2716' }, leather_dark: { kind: 'material', fill: '#2f180c' }, brass: { kind: 'material', fill: BRASS }, oak: { kind: 'material', fill: OAK } } };
+export const hall = { templates, resources: { get hall_window() { return { kind: 'part', ...hung(92, 100, 22, LIME_HI, arched()), drops: { panes: [-37, 1.4].flatMap(x => [[x, 12, 35.6, 35.6], [x, 50.4, 35.6, 23.4], [x, 76, 35.6, 23]]), arch: [0, 49, 37] } }; }, leather: { kind: 'material', fill: LEATHER }, leather_trim: { kind: 'material', fill: '#4a2716' }, leather_dark: { kind: 'material', fill: '#2f180c' }, brass: { kind: 'material', fill: BRASS }, oak: { kind: 'material', fill: OAK } } };
 
 // ----- The room -----
 const W = 1240, H = 880, [X0, Y0, X1, Y1] = [40, 80, 1200, 840], AXIS = 720, LIFTS = [150, 350];
@@ -96,9 +96,9 @@ function floors() {
     return [rect(0, 0, W, H, '#140d08'), rect(X0, Y0, X1 - X0, Y1 - Y0, pattern('ashgrove_lobby:parquet')), { shape: 'group', x: 0, y: 0, steps: [...slabs, ...inner] }, rect(AXIS - 80, Y1, 160, 40, LIME_LO), { shape: 'group', x: 0, y: 0, steps: runner() }, { shape: 'group', x: 0, y: 0, steps: medallion(AXIS, 600) },
         dusk(X0, Y0, X1 - X0, 16, [0, Y0], [0, Y0 + 16]), dusk(X0, Y0, 14, Y1 - Y0, [X0, 0], [X0 + 14, 0]), dusk(X1 - 14, Y0, 14, Y1 - Y0, [X1, 0], [X1 - 14, 0])];
 }
-// What hangs on the walls (drawn up the wall: y from the panel's foot)
-export const hung = (width, height, at, fill, steps, lit = steps) => ({ width, height, at, fill, detail: 6, steps, lit_steps: lit, lit: 1, lit_fill: fill });
 const upright = (steps, top) => steps.map(s => ({ ...s, ...(s.points ? { points: s.points.map(([x, y]) => [x, top - y]) } : {}), ...(s.y !== undefined ? { y: s.height !== undefined ? top - s.y - s.height : top - s.y } : {}) }));
+// What hangs on the walls (drawn here up the wall, y from the panel's foot; a panel's own steps run down from its top)
+export const hung = (width, height, at, fill, steps, lit = steps) => ({ width, height, at, fill, detail: 6, steps: upright(steps, height), lit_steps: upright(lit, height), lit: 1, lit_fill: fill });
 function mailboxes() { const out = [rect(-86, 0, 172, 60, OAK_DK), rect(-84, 2, 168, 56, OAK)]; for (let r = 0; r < 4; r++) for (let c = 0; c < 9; c++) { const x = -81 + c * 18.1, y = 4 + r * 13.2; out.push(rect(x, y, 16.6, 11.8, BRASS), rect(x + 1.2, y + 1.2, 14.2, 9.4, BRASS_LO), rect(x + 5, y + 6.6, 6.6, 1.8, OAK_DK), circle(x + 8.3, y + 3.4, 1, BRASS_HI)); } return out; }
 function toLet() {
     const out = [rect(-88, 0, 176, 66, BRASS_LO), rect(-86, 2, 172, 62, GREEN_LO), rect(-40, 53, 80, 8, BRASS)];

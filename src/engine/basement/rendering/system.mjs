@@ -205,7 +205,7 @@ export class renderSystem {
         return name=>{if(seen.has(name))return seen.get(name);const id=world.findCloth(entity,name),points=id===null?null:world.getClothPoints?world.getClothPoints(id,blend):world.getClothState(id,[],blend).map(state=>state.position);seen.set(name,points);return points;};
     }
     /** Draws every visible entity's look (a `drawing` asset) and its components into the open frame, at its `look.layer` and `look.depth`; a component layer's depth adds its height, so higher parts draw over lower ones. `time` (seconds of play) sets where pulsing layers are in their pulse, and with `beat` (the music's beats, audio.musicBeat(), or null) where animated lights are (setLightClock). With `weather` ({cover: {state: 0..1}, tops: {state: weather_cover id}}, the world's weather's covers: worldWeather.covers()) the covers are laid: each covered material's (`covers`) stages over its shapes, and `tops` over every walled part's top (covers.mjs). Returns how many entities it drew. */
-    drawLooks(blend=1,{covers=null,faces=false,time=0,beat=null,weather=null}={}){
+    drawLooks(blend=1,{covers=null,faces=false,time=0,beat=null,weather=null,glass=null}={}){
         this.#live();if(!this.#collecting)throw new Error('Draw looks inside an open render frame');this.setLightClock({time,beat});
         const source=this.#world.elements.asset_library,view=this.#height?new heightView({camera:this.#camera.getView(blend).position,...this.#height}):null;let drawn=0,shown=null,grounded=false;this.#over=[];this.#bodyBuilds=0;this.#halos=new Map();if(covers!==null&&!(Number.isFinite(covers)))throw new TypeError('covers is the height (world units) a part stands over to cover the light under it');
         const profiler=this.#world.profiler?.recording?this.#world.profiler:null;
@@ -253,7 +253,7 @@ export class renderSystem {
                     this.#stampPose(sample.cached,sample,put,layer,depth);
                     drawn++;continue;
                 }
-                const options={joints,meshes,view,pictures:pictures&&!sample,screen,shines:night&&lit,covers:night?covers:null,faces:!!(night&&faces),time,weather,profiler};
+                const options={joints,meshes,view,pictures:pictures&&!sample,screen,shines:night&&lit,covers:night?covers:null,faces:!!(night&&faces),time,weather,glass,profiler};
                 // a rigid body standing still (a parked car) is one stamp of its whole look, walls and all, while it holds still
                 if(pictures&&screen&&!ring&&!sample&&look.solid_body===true){
                     const stamped=profiler?profiler.measure('rendering.looks.stamps',()=>this.#stampBody(entity,look,source,view,blend,options,put,layer,depth)):this.#stampBody(entity,look,source,view,blend,options,put,layer,depth);
