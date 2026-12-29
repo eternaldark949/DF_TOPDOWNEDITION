@@ -1,12 +1,12 @@
 // ===== LV1 LOBBY =====
 import { gameLevel } from './game-level.mjs';
-import { mapInstance, streetNetwork } from '../../basement/maps/index.mjs';
+import { mapInstance, streetNetwork, mapGlass } from '../../basement/maps/index.mjs';
 import { mapView } from '../../basement/views/index.mjs';
 import { agentSystem } from '../../basement/agents/index.mjs';
-import { aheadOf, viewAhead, lightGridSystem, readNight, readDay, nightAreas, placeGrade, mixColors } from '../../basement/rendering/index.mjs';
+import { aheadOf, viewAhead, lightGridSystem, readNight, readDay, nightAreas, placeGrade, mixColors, DROPS } from '../../basement/rendering/index.mjs';
 import { readParticleSystem } from '../../basement/physics/index.mjs';
 import { readMapAudio, readFootsteps, musicMix, floorAt } from '../../basement/audio/index.mjs';
-import { weatherSound } from '../../basement/weather/index.mjs';
+import { weatherSound, heardThrough } from '../../basement/weather/index.mjs';
 
 /**
  * A level that is one Basement map. A subclass says which map with `mapDefinition`; the level builds
@@ -390,11 +390,16 @@ export class mapLevel extends gameLevel {
         this.door_voices = new Map((definition.doors ?? []).flatMap((d, i) => { const sounds = this.sound?.doors[d.type ?? 'plain']; return sounds ? [[`door_${i}`, { sounds, rooms: d.rooms ?? [], voice: null }]] : []; }));
         this.listener_room = undefined; this.exposure = null;
         const rooms = this.map.rooms;
+        // The world's weather as it is heard: under the sky (the `weather` switch, or an outdoor room) as each state sounds,
+        // and under a roof as its `indoors` sounds, through the windows and on the map's own `roof`.
+        const weather = context.lobby?.weather;
+        this.sky_rooms = rooms.rooms.filter(r => r.type === 'outdoor').map(r => r.id);
+        this.glass = this.weathered ? [] : mapGlass(definition, { rooms: rooms.rooms, source: assets, state: DROPS.state }); this.heard_room = null;
+        const under_sky = this.weathered || this.sky_rooms.length > 0, under_roof = !this.weathered && (this.glass.length > 0 || this.sound?.roof > 0);
+        this.weather_sounds = Object.entries(weather?.settings.states ?? {}).filter(([, s]) => s.sound).map(([state, s]) => ({ state, indoors: s.sound.indoors,
+            glass: this.glass.filter(g => g.state === state), sound: under_sky ? new weatherSound(audio, s.sound) : null, inside: under_roof && s.sound.indoors ? new weatherSound(audio, s.sound.indoors) : null }));
         // How muffled a point is from the listener: nothing between in the same room (or where either stands in no room),
         // else as shut as the most open way through the doors between.
-        // With its `weather` switch, what each state of the world's weather sounds like, heard as there is of it.
-        const weather = this.weathered ? context.lobby?.weather : null;
-        this.weather_sounds = Object.entries(weather?.settings.states ?? {}).filter(([, s]) => s.sound).map(([state, s]) => ({ state, sound: new weatherSound(audio, s.sound) }));
         audio.setHearing(at => {
             const here = this.listener_room, there = rooms.roomAt(at)?.id ?? null;
             if (!here || !there || here === there) return 0;
@@ -416,8 +421,22 @@ export class mapLevel extends gameLevel {
         audio.music(musicMix(this.sound.music, { position, room: room?.id ?? null, outdoor: room?.type === 'outdoor',
             openness: target => { this.exposure ??= rooms.exposure(room.id); return this.exposure.get(target) ?? 0; } }));
     }
-    /** Moves on what the weather sounds like, round the listener. */
-    followWeatherSound(context, seconds) { for (const { state, sound } of this.weather_sounds ?? []) sound.updateState(seconds, { amount: context.lobby.weather.amount(state), at: context.basement.audio.listener }); }
+    /**
+     * Moves on what the weather sounds like where the listener is: all of it under the sky; in a room, as much as the
+     * open doors let in from an outdoor one, and the rest as it sounds through the glass (heardThrough) or on the roof.
+     */
+    followWeatherSound(context, seconds) {
+        if (!this.weather_sounds?.length) return;
+        const at = context.basement.audio.listener, here = this.heard_room = this.listener_room ?? this.heard_room;   // (a doorway belongs to no room: still the one she left)
+        const openness = room => { if (!here || !room || room === here) return 1; this.exposure ??= this.map.rooms.exposure(here); return this.exposure.get(room) ?? 0; };
+        for (const { state, sound, inside, indoors, glass } of this.weather_sounds) {
+            const amount = context.lobby.weather.amount(state);
+            if (!(amount > .001)) { sound?.stop(); inside?.stop(); continue; }
+            const sky = this.weathered ? 1 : here ? Math.max(0, ...this.sky_rooms.map(openness)) : 0;
+            sound?.updateState(seconds, { amount, at, share: sky, ...(sky < 1 ? { panes: [] } : {}) });
+            if (inside) { const { share, panes } = heardThrough(glass, at, { ...indoors, openness }); inside.updateState(seconds, { amount, at, share: Math.max(share, this.sound?.roof ?? 0) * (1 - sky), panes }); }
+        }
+    }
     /**
      * The doors that began to move this frame (`map.updateState`'s list), each heard from its opening. A door stands in
      * both its rooms, so from either it is clear, and from another as muffled as the more open way to one of them. One
@@ -452,7 +471,7 @@ export class mapLevel extends gameLevel {
     }
     /** How loud a walker's steps are (0 silent): its `step_volume` property (1 by default). A game's level may turn them all down (a footsteps setting). */
     footstepVolume(context, entity) { return entity.get('step_volume') ?? 1; }
-    leave(context) { context.basement.render?.setEffects(null, { slot: 'grade', keep_slot: true }); if (this.day) context.basement.render?.setEffects(null, { slot: 'day', keep_slot: true }); this.views = null; const audio = context.basement.audio; if (audio) { audio.setHearing(null); audio.music(null); audio.setRoom(null); } for (const w of this.weather_sounds ?? []) w.sound.stop(); this.weather_sounds = null; this.sound = null; this.footsteps = null; this.door_voices = null; this.agents?.dispose(); this.agents = null; for (const name of this.light_groups ?? []) context.basement.render?.setLightGroup(name, true); this.light_groups = null; for (const p of this.particles ?? []) context.basement.physics.removeParticleSystem(p.id); this.particles = []; this.weathered = false; if (this.night_on) this.setNight(context, false); if (this.lighting) context.basement.render?.setLightShadows(null); this.lighting = false; this.night = null; if (this.map) { this.map.destroy(); memoryOf(context).set(this.level_id, this.map.saveState().memory); } this.map = null; this.light_grid = null; if (this.height_view) context.basement.render?.setHeightView(null); this.height_view = null; }
+    leave(context) { context.basement.render?.setEffects(null, { slot: 'grade', keep_slot: true }); if (this.day) context.basement.render?.setEffects(null, { slot: 'day', keep_slot: true }); this.views = null; const audio = context.basement.audio; if (audio) { audio.setHearing(null); audio.music(null); audio.setRoom(null); } for (const w of this.weather_sounds ?? []) { w.sound?.stop(); w.inside?.stop(); } this.weather_sounds = null; this.sound = null; this.footsteps = null; this.door_voices = null; this.agents?.dispose(); this.agents = null; for (const name of this.light_groups ?? []) context.basement.render?.setLightGroup(name, true); this.light_groups = null; for (const p of this.particles ?? []) context.basement.physics.removeParticleSystem(p.id); this.particles = []; this.weathered = false; if (this.night_on) this.setNight(context, false); if (this.lighting) context.basement.render?.setLightShadows(null); this.lighting = false; this.night = null; if (this.map) { this.map.destroy(); memoryOf(context).set(this.level_id, this.map.saveState().memory); } this.map = null; this.light_grid = null; if (this.height_view) context.basement.render?.setHeightView(null); this.height_view = null; }
     /**
      * Who counts as standing on an exit (its `occupied` property, which a marker's look switches on): by default
      * every active character. A level overrides it for the player alone.

@@ -41,7 +41,7 @@ of `white`, `pink` or `brown` is noise going round, at `ratio` times its own spe
 A **reverb** is `{decay (s), predelay (ms), damp (Hz), wet, echo? (s), feedback?, echo_level?}`. A **footstep table** is
 `{floors: {<floor>: {sound, soft?}}, shoes?: {<shoe>: sound}, shoe?, volume?}`: each floor's own sound, and the shoe's
 through it as far as `soft` lets it (carpet hushes a heel). A **map's audio** (`readMapAudio`) is
-`{reverb?, rooms?: {<room>: {reverb?, floor?}}, floor?, floors?: [{x, y, w, h, floor}], footsteps?, doors?: {<door type>: {open, shut}}, music?: [{track, room?, area?, fade?, volume?, lowpass?, bpm?, beat0?}]}`: `doors` names
+`{reverb?, rooms?: {<room>: {reverb?, floor?}}, floor?, floors?: [{x, y, w, h, floor}], footsteps?, doors?: {<door type>: {open, shut}}, music?: [{track, room?, area?, fade?, volume?, lowpass?, bpm?, beat0?}], roof?}`: `roof` (0..1, 0) is how much the world's weather drums on it, heard anywhere inside (a van), `doors` names
 the sounds its `sliding` (or `plain`) doors make as they start to open and to shut, and its `hinged` ones as they leave their frame and as they fall home.
 
 ## The audio system (`system.mjs`)
