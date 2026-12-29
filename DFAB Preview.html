@@ -10983,7 +10983,7 @@ const slide = (u, p, q) => u + .55 * (Math.sin(TAU * 2 * u + p) - Math.sin(p)) /
  * seen small has fewer points, and one of a few pixels no dark side.
  */
 function dropShapes(w, h, drops, { wet = 1, falling = 1, time = 0, seed = 0, at = [0, 0], px = 30 } = {}) {
-    const out = { trail: [], fill: [], shade: [], glint: [] }, runs = [], arch = drops.arch, points = r => Math.round(3 + 1.7 * Math.sqrt(r * px));   // (to an outline that size)
+    const out = { trail: [], fill: [], shade: [], glint: [] }, runs = [], arch = drops.arch, points = r => Math.min(28, Math.round(3 + 1.1 * Math.sqrt(r * px) + .3 * r * px));   // (to an outline that size)
     const low = r => { const n = Math.max(2, Math.round(points(r) / 2)); return Array.from({ length: n + 1 }, (_, i) => .15 + i * 2.5 / n); };   // (the angles of its lower side)
     // how much room there is to the round head at a point (all of it below the head, and in a square window)
     const room = (x, y) => arch && y + at[1] < arch[1] ? arch[2] - Math.hypot(x + at[0] - arch[0], y + at[1] - arch[1]) : Infinity;
@@ -16892,6 +16892,7 @@ __from(__exports, __req("src/engine/basement/rendering/glare.mjs"), [["GLARE","G
 __from(__exports, __req("src/engine/basement/rendering/particles.mjs"), [["PARTICLE_LOOK","PARTICLE_LOOK"],["readParticleLook","readParticleLook"],["particlePackets","particlePackets"]]);
 __from(__exports, __req("src/engine/basement/rendering/night.mjs"), [["NIGHT","NIGHT"],["readNight","readNight"],["DAY","DAY"],["readDay","readDay"],["nightAreas","nightAreas"]]);
 __from(__exports, __req("src/engine/basement/rendering/covers.mjs"), [["WEATHER_COVER","WEATHER_COVER"],["COVER_STEPS","COVER_STEPS"],["readWeatherCover","readWeatherCover"],["coverStep","coverStep"],["coverAmounts","coverAmounts"],["stageShown","stageShown"],["shownStages","shownStages"]]);
+__from(__exports, __req("src/engine/basement/rendering/drops.mjs"), [["DROPS","DROPS"],["readDrops","readDrops"],["dropShapes","dropShapes"]]);
 __from(__exports, __req("src/engine/basement/rendering/depth.mjs"), [["depthBatches","depthBatches"],["occlusionOrder","occlusionOrder"],["canHide","canHide"],["orderLooks","orderLooks"]]);
 __from(__exports, __req("src/engine/basement/rendering/looks.mjs"), [["BOUNDS","BOUNDS"],["fitBounds","fitBounds"],["drawingReach","drawingReach"],["drawingOutline","drawingOutline"],["drawingEmitters","drawingEmitters"],["facadeEmitters","facadeEmitters"],["drawLook","drawLook"],["drawComponents","drawComponents"],["componentCovers","componentCovers"],["pulseAt","pulseAt"],["shownNow","shownNow"],["leaningView","leaningView"],["componentSteps","componentSteps"],["foreshorten","foreshorten"],["qualifyResource","qualifyResource"],["FLOOR_TILE","FLOOR_TILE"],["FLOOR_DENSITY","FLOOR_DENSITY"]]);
 __from(__exports, __req("src/engine/basement/rendering/light-grid.mjs"), [["lightGridSystem","lightGridSystem"],["entityEmitters","entityEmitters"],["entityBlockers","entityBlockers"]]);
