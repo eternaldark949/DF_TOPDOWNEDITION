@@ -54,7 +54,7 @@ Each level below lists what it is, what it owns, what it may import, what it mus
 - Rigs and keyframe animation (`basement/physics/animation/`).
 - Attachments and snapshots. The Basement *uses* data from the Directory's registry, which it is handed as an object (for example `new physicsSystem({asset_library})`); it never imports the Directory.
 - The map system and room graph (`basement/maps/`), rendering (`basement/rendering/`), controls (`basement/controls/`) and maths.
-- Services that are still missing are Basement work too: the audio service (channels, mixing, reverb, through-door muffling), lighting, decals and the game-wide save envelope. See `docs/migration/README.md`. Data loading is not one of them: it is the Directory's job.
+- The shared services: the audio service (`basement/audio/`: channels, mixing, reverb, through-door muffling), lighting (in `basement/rendering/`), decals (`basement/decals/`) and the game-wide save envelope (`basement/saves/`). A service still missing is Basement work too. Data loading is not one of them: it is the Directory's job.
 
 **It may import:** only other Basement code. Each package should depend on as few of its neighbours as it can. For example, `maps` imports only `physics`.
 
@@ -260,7 +260,7 @@ A file that seems to fit two answers is really two files. Split it. Example: `di
 
 ## 8. Folder structure
 
-ETERNAL's layout (2026-11-12, classic code moved out 2026-11-15, the old `src/game/` cut 2026-11-16): `src/` holds `engine/` and the game's content, `game/data/` (added 2026-11-18 with ETERNAL's permission), and nothing else until the game's mechanics are written on the engine. Classic code is in `reference/classic/` (section 7). Entries marked *(to build)* do not exist yet.
+ETERNAL's layout (2026-11-12, classic code moved out 2026-11-15, the old `src/game/` cut 2026-11-16): `src/` holds `engine/`, the game's content, `game/data/` (added 2026-11-18 with ETERNAL's permission), and the game's own code written on the engine, `game/mechanics/`, and nothing else. Classic code is in `reference/classic/` (section 7). Entries marked *(to build)* do not exist yet.
 
 ```
 src/
@@ -273,7 +273,7 @@ src/
       controls/                   input devices, bindings and input contexts
       ui/                         the UI overlay: screens as data on a stack, focus, menu actions, live values
       timers/ weather/ agents/    the world's clock, its weather, and street life
-      audio/ lighting/ saves/     (to build) the services the migration still lacks
+      audio/ saves/ decals/       the sound service, the save envelope, and marks that fade (lighting is in rendering/)
     lobby/                        LV1  level-lobby.mjs (the clock)
       runtime/                         gameEngine and gameLevel: the coordinator that runs the phases
     directory/                    LV2  the data layer: registry.mjs, structures.mjs, loading.mjs (to build: defaults)
@@ -285,6 +285,7 @@ src/
       maps/                       one library per map (<id>.json), its `map` resource and what only it uses
       libraries/                  libraries any map may use (surfaces.json: plaster, stone, marble, parquet, tiles)
       tests/                      every map validates, builds and draws
+    mechanics/                    the game's code (.mjs), written on the engine: its README and tests/
 reference/
   classic/                        read-only classic code at its original paths (section 7), and the classic GAME_DB (game-db/)
 ```
@@ -316,7 +317,7 @@ In CI (`.github/workflows/build.yml`):
   - a file in `src/engine/` imports outside `src/engine/`, or imports a level that section 3 forbids;
   - a `.mjs` file in `src/engine/` lacks its level banner on the first line, or names the game (`df_`, `apartment`, `GAME_DB`, `DFNative` and so on) outside its tests.
 
-`src/` holds `engine/` and `game/data/`, which holds only data, so the engine's tests still run with no game present. The layout check allows `game/data/` only `.json` and `.md` files and `tests/*.test.mjs`, and CI runs `src/game/data/tests/` as well.
+`src/` holds `engine/`, `game/data/` (only data) and `game/mechanics/` (the game's code), and the engine imports neither, so its tests still run with no game present. The layout check allows `game/data/` only `.json` and `.md` files and `tests/*.test.mjs`, and `game/mechanics/` only `.mjs` and `.md` files. CI runs `src/game/data/tests/` and `src/game/mechanics/tests/` as well.
 
 ---
 
