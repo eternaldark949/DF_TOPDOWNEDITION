@@ -741,7 +741,7 @@ engine.weather.cover('snow');                  // how much snow has settled, 0 t
 
 | Call | What it does |
 |---|---|
-| `weather.configure(record)` | Takes a weather record (`world_weather`: `{states: {name: {particles: [{system, area, at, margin}], sound?, cover?: {build, fade, tops?, above?}}}, intensities: {name: scale}, start: {state, intensity}, fade}`) and starts its `start` weather at once |
+| `weather.configure(record)` | Takes a weather record (`world_weather`: `{states: {name: {particles: [{system, area, at, margin}], sound?, cover?: {build, fade, tops?, above?, wet?}}}, intensities: {name: scale}, start: {state, intensity}, fade}`) and starts its `start` weather at once |
 | `weather.state`, `weather.intensity`, `weather.changing` | The weather it is (or is turning into), and whether it is still fading |
 | `weather.set(state, intensity, {fade})` | Changes it; tells the `change` listeners |
 | `weather.amount(state)` / `weather.amounts()` | How much of a state there is now (0 while it is another; its intensity's scale when it is fully in) |
@@ -752,7 +752,7 @@ engine.weather.cover('snow');                  // how much snow has settled, 0 t
 
 The intensities default to the Python's four: `light` .35, `normal` 1, `heavy` 1.8, `hellish` 3. A map with `switches: {weather: true}` makes every state's particle systems on entry and sets their rates from the weather after each step (see [Map levels](#map-levels)), and draws what the weather has left.
 
-**Outdoor rooms.** On an indoor map a room of `type: 'outdoor'` (a veranda, a courtyard) takes the weather's falling particles with no switch: seen from indoors they fall on it alone, and from out there on everything in view, the roof included.
+**Outdoor rooms.** On an indoor map a room of `type: 'outdoor'` (a veranda, a courtyard) takes the weather's falling particles with no switch: seen from indoors they fall on it alone, and from out there on everything in view, the roof included. What the weather leaves lies on its floors as on a street's: a floor step whose `material` has `covers` (beside its own `fill`) takes snow, a damp sheen or puddles; and as wet as the ground is (`engine.weather.wetness()`, from each state's `cover.wet`), a light that says `reflect` (0..1) shimmers in the floor at its foot (`wetShine`).
 
 **Rooms she is not in.** A map of several rooms dims the ones the first focus is not in, less as the doors between open, and from an outdoor room lays a roof over the building, coming in and going as she steps through the door. `room_look` in the map (`{veil, away, spill, feather, rate, roof: {fill, rim, edge, ...} | null, roof_rate, peek}`, or `false`) changes it. Reference: [Rendering README](basement/rendering/README.md), *Rooms unseen*.
 

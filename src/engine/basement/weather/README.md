@@ -15,7 +15,7 @@ after physics each fixed step. The engine holds one as `engine.weather`; see `sr
 | `start` | `{state: 'clear', intensity: 'normal'}` | The weather at the start |
 | `fade` | 6 | Seconds of play a change takes (0: at once) |
 
-A state's `cover` is `{build, fade, tops?, above = 50}`: how much it has left on the world (snow settled, puddles
+A state's `cover` is `{build, fade, tops?, above = 50, wet = 0}` (`wet`, 0 to 1: how wet the ground is under all of it, which `wetness()` gives): how much it has left on the world (snow settled, puddles
 gathered) builds from none toward as much of the state as there is (`amount(state)`, at most 1) over `build` seconds of
 play, faster as it falls harder, and goes again over `fade` seconds once the state is gone. `tops` names the
 `weather_cover` laid over the tops of walled parts standing over `above` world units (snow on roofs); which surfaces
@@ -43,7 +43,7 @@ this record.
 
 `state`, `intensity`, `changing`, `set(state, intensity, {fade})`, `amount(state)` (its share of the weather, fading in
 or out, times the intensity's scale), `amounts()`, `cover(state)`, `covers()` (what drawing reads: `{cover: {state:
-amount}, tops: {state: {cover, above}}}`), `setCover(state, amount)`, `on('change', fn)`, `save()` / `restore(saved)`
+amount}, tops: {state: {cover, above}}}`), `wetness()` (0 dry to 1 soaked), `setCover(state, amount)`, `on('change', fn)`, `save()` / `restore(saved)`
 (with the covers), `configure(record)`.
 
 Tests: `tests/weather.test.mjs`.

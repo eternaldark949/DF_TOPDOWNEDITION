@@ -3,7 +3,7 @@ import { gameLevel } from './game-level.mjs';
 import { mapInstance, streetNetwork, mapGlass } from '../../basement/maps/index.mjs';
 import { mapView } from '../../basement/views/index.mjs';
 import { agentSystem } from '../../basement/agents/index.mjs';
-import { aheadOf, viewAhead, lightGridSystem, readNight, readDay, nightAreas, placeGrade, mixColors, DROPS, readRoomLook, roofShape, underRoof, easeRooms, roomCoverPackets } from '../../basement/rendering/index.mjs';
+import { aheadOf, viewAhead, lightGridSystem, readNight, readDay, nightAreas, placeGrade, mixColors, DROPS, readRoomLook, roofShape, wetShine, underRoof, easeRooms, roomCoverPackets } from '../../basement/rendering/index.mjs';
 import { readParticleSystem } from '../../basement/physics/index.mjs';
 import { readMapAudio, readFootsteps, musicMix, floorAt } from '../../basement/audio/index.mjs';
 import { weatherSound, heardThrough } from '../../basement/weather/index.mjs';
@@ -97,7 +97,7 @@ export class mapLevel extends gameLevel {
         // With the map's `weather` switch, every state of the world's weather brings its particle systems here, each born
         // at its systems' own rates times how much of that state there is (none while the weather is another).
         this.open_sky = false;
-        this.weathered = !!prepared.definition.switches?.weather; if (this.weathered) this.makeWeather(context); else if (this.map.rooms?.rooms.some(r => r.type === 'outdoor')) this.open_sky = true, this.makeWeather(context, this.map.rooms.rooms.filter(r => r.type === 'outdoor').flatMap(r => r.rects));
+        this.weathered = !!prepared.definition.switches?.weather; if (this.weathered) this.makeWeather(context); else if (this.map.rooms?.rooms.some(r => r.type === 'outdoor')) this.open_sky = true, this.makeWeather(context, this.sky_floors = this.map.rooms.rooms.filter(r => r.type === 'outdoor').flatMap(r => r.rects));
         this.coverRooms(context, prepared.definition);
         this.followWeather(context);
         this.followView(context);
@@ -265,6 +265,8 @@ export class mapLevel extends gameLevel {
     lookOptions(context, blend) {
         const out = this.night_on ? { covers: this.night.covers, ...(this.night.wall_light > 0 ? { faces: true } : {}) } : {};
         const weather = context.lobby?.weather; if (this.weathered && weather) out.weather = weather.covers();
+        // (an indoor map's outdoor rooms take it on the floors whose materials say so; its walls' tops are under the roof)
+        else if (this.open_sky && weather) out.weather = { cover: weather.covers().cover };
         if (weather) out.glass = { left: weather.covers().cover, falling: weather.amounts() };   // (indoors too: the rain on the windows)
         return out;
     }
@@ -299,6 +301,12 @@ export class mapLevel extends gameLevel {
     #environment(context, render, blend, phase, frame) {
         phase?.('rendering.level.views');
         const views = this.#views(context, render, blend, frame);
+        // the lamps in the wet floors of an indoor map's outdoor rooms, under what stands on them
+        const wet = this.open_sky ? context.lobby.weather.wetness() : 0;
+        if (wet > .01) {
+            const time = context.lobby.time, dark = time?.settings.phases.length ? time.darkness : 1, camera = context.basement.camera?.getView?.(blend)?.position;
+            if (camera) for (const packet of wetShine(render.visibleLights(blend), this.sky_floors, { camera, wet, dark, time: context.lobby.played })) frame?.submit({ ...packet, layer: -50 });
+        }
         // Particles drawn among the looks (a car's tyre spray, under the cars) go before the night: the night is a pass
         // of its own, and what is submitted after it is drawn over the whole world.
         phase?.('rendering.level.particles');

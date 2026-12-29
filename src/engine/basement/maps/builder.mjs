@@ -62,6 +62,8 @@ export function declaredLight(light, { shadows = 'dynamic' } = {}) {
     const out = { ...shape, position: light.position ? [...light.position] : [light.dx ?? 0, light.dy ?? 0], color: light.color ?? null, intensity: light.intensity ?? null, glow: light.glow ?? null, height: finite(light.height ?? 0, 'light height'), look: light.look ?? null, shadows: shade, animation };
     // A ground light (`ground`: the look layer it lies at) is coloured light on the floor, under whoever stands on it.
     if (light.ground !== undefined && light.ground !== null) out.ground = finite(light.ground, 'light ground layer');
+    // How strongly a wet floor shows it (`reflect`, 0..1: a light with a bulb to show; none unless it says).
+    if (light.reflect !== undefined && light.reflect !== null) out.reflect = finite(light.reflect, 'light reflect');
     // How its light falls off, when it says (the light layer's own fields): a point light's `inner_radius`, and the
     // `cut` ([[offset, alpha]]: how much of the dark it lifts out from its middle) and `glow_stops` ([[offset, colour]]).
     if (light.inner_radius !== undefined && light.inner_radius !== null) out.inner_radius = finite(light.inner_radius, 'light inner_radius');

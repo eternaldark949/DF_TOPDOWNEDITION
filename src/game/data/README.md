@@ -1090,6 +1090,12 @@ A map's `room_look` (ROOM_LOOK: the rendering README, *Rooms unseen*) says how i
 (.45, lifted by an open door). A map with an `outdoor` room puts its roof on while she stands in one, and the world's weather
 falls there. `roof` is that roof's look: the penthouse suite's edged in gold, the palace's oxblood, the House of Death's slate laid across;
 the Silver Queen takes the engine's own. The colours are made up: classic only dimmed the rooms.
+### Wet outdoor floors
+The floors of outdoor rooms name a material for what lies on them, beside their own fill: `weather:open_floor` (teak, travertine, flags) or
+`weather:open_soil` (the Blood Garden's loam). Rain leaves `weather:damp` (a darker film, then slivers of sheen) and `weather:deck_puddles`
+(the street's puddles, smaller); snow leaves `weather:open_snow`, thinner than the street's, since these maps' lamps would burn a whole white out. The twin sconces and the courtyard's statue lamps say `reflect`, so they shimmer in it. All
+of it is new: classic wet only the city. A test holds every outdoor room to it.
+
 ### Rain indoors
 `weather:city_weather`'s rain has `indoors`: `sounds:rain_indoors` (its low bed) and `sounds:rain_glass` (taps on the panes), after
 classic's rain-on-the-roof layer but heard through the windows. Any wall panel or object with `drops` is a window it comes

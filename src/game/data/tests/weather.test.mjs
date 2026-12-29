@@ -89,3 +89,14 @@ test('rain is heard in every room it runs down the windows of, and on the van\'s
         { const found = glass(id); assert.equal(found.length, windows, id); assert.deepEqual([...new Set(found.map(g => g.room))].sort(), rooms, id); }
     assert.ok(read(new URL('../maps/van_interior.json', import.meta.url)).resources.map.audio.roof > 0);
 });
+
+test('the floors of every outdoor room take the weather: rain and snow both lie on them', () => {
+    let seen = 0; const flat = steps => steps.flatMap(s => s.shape === 'group' ? flat(s.steps) : [s]);
+    assert.equal(weather.city_weather.states.rain.cover.wet, 1);
+    for (const map of maps) for (const [id, room] of Object.entries(map?.rooms ?? {})) if (room.type === 'outdoor') for (const r of room.rects ?? [room]) {
+        seen++; const x = r.x + r.w / 2, y = r.y + r.h * .4, under = flat(map.floors).filter(s => s.shape === 'rectangle' && s.material?.startsWith('weather:') && s.x <= x && s.x + s.width >= x && s.y <= y && s.y + s.height >= y);
+        assert.ok(under.length, `${map.label}'s ${id} stays dry`);
+        for (const state of ['rain', 'snow']) assert.ok(weather[under[0].material.slice(8)].covers.some(c => weather[c.slice(8)].state === state), `${id}: ${state}`);
+    }
+    assert.ok(seen >= 4, `${seen}`);
+});

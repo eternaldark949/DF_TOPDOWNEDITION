@@ -512,6 +512,10 @@ What lies over the rooms of a map she is not in, after the classic's veil. `ROOM
 
 `roofShape(rooms, {size})` is what a roof covers: the indoor rooms and the walls round them, as `{strips, loops, rooms}`, or null with no outdoor room. `easeRooms(state, rooms, {here, openness, look, hidden, seconds})` moves `{veil, roof}` a step; `underRoof(shape, view, point, {height, look})` says when the leaning roof would be drawn over a point. `roomCoverPackets({view, rooms, state, shape, look, height, night, cover})` draws them, at the height of the walls' tops: after the night, before the weather, so rain falls on the roof. A map level does all of it. `drawParticles({lit_by})` keeps the lamps under a roof from lighting the rain over it.
 
+## Wet shine (`shine.mjs`)
+
+`wetShine(lights, rects, {camera, wet, dark, time, look})` draws the lamps in the wet floors `rects`: for each light that says `reflect` (0 to 1: one with a bulb to show; most say nothing and show none) a soft streak of its colour, out from the wall it hangs on and a little toward the camera, and thin slivers where the ripples catch it, coming and going with `time`. It is cut to the floor. `SHINE` holds the defaults (`strength`, `day`, `length`, `width`, `ripples`, `sway`, `beyond`). A map level draws it in an indoor map's outdoor rooms; the full mirror, with bodies and signs, is the reflection pass's.
+
 ## Rain on windows (`drops.mjs`)
 
 A facade panel with `drops` is a window the weather wets. `drawLooks(blend, {glass: {left, falling}, time})` draws the drops over its panes: `left` (by weather, 0 to 1: its cover) is how much of its beads it wears, `falling` (by weather: its amount) how many run and how big. So a window is dry in clear weather, fills as the rain sets in, and dries off after it, with its runs gone first.

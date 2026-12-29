@@ -53,3 +53,9 @@ test('a cover builds while its weather lasts, faster as it falls harder, goes on
     assert.throws(() => readWorldWeather({ states: { snow: { cover: { build: 0, fade: 5 } } }, start: { state: 'snow' } }), /build/);
     assert.equal(new worldWeather(RECORD).save().cover, undefined, 'a weather without covers saves as it did');
 });
+
+test('the ground is as wet as the wettest of what the weather has left', () => {
+    const weather = new worldWeather({ states: { clear: {}, rain: { cover: { build: 10, fade: 10, wet: .8 } }, snow: { cover: { build: 10, fade: 10 } } } });
+    assert.equal(weather.wetness(), 0); weather.setCover('snow', 1); assert.equal(weather.wetness(), 0, 'snow is not wet'); weather.setCover('rain', .5); assert.equal(weather.wetness(), .4);
+    assert.throws(() => new worldWeather({ states: { clear: {}, rain: { cover: { build: 1, fade: 1, wet: 2 } } } }), /wet is 0/);
+});
