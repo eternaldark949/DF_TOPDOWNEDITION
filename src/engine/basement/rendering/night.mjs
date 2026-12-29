@@ -23,8 +23,11 @@ import {readColor} from './colors.mjs';
  * - wall_light: the share (0 to 1) of a lamp's light that the walls' faces turned toward it take back from the night
  *   (drawNight's `wall_light`, with drawLooks' `faces`): 0, the default, keeps every wall over `covers` dark but for
  *   lights above its top (roofs over a lit street); indoors, a lamp lights the walls and doors of its room.
+ * - top_light: {count, height} or null (the default): each thing lower than `height` also takes on its top the light of the
+ *   strongest lamps on the floor where it stands, `count` at most, as if they shone from `height` (drawNight's `top_light`).
+ *   So furniture is lit wherever it is moved, and the lamps stay kept in the tiles.
  */
-export const NIGHT=Object.freeze({tint:'rgba(10,8,30,.86)',scale:.5,soft:1,effects:null,grade:null,glare:null,covers:24,wall_light:0,max_lights:[40,18,10]});   // max_lights: live lights drawn at near, mid and far zoom (classic's lamp budget)
+export const NIGHT=Object.freeze({tint:'rgba(10,8,30,.86)',scale:.5,soft:1,effects:null,grade:null,glare:null,covers:24,wall_light:0,top_light:null,max_lights:[40,18,10]});   // max_lights: live lights drawn at near, mid and far zoom (classic's lamp budget)
 /** A night record checked and filled in from the defaults. Unknown fields are refused. */
 export function readNight(night,where='night'){
     if(!night||typeof night!=='object'||Array.isArray(night))throw new TypeError(`${where} is {${Object.keys(NIGHT).join(', ')}}`);
@@ -41,6 +44,7 @@ export function readNight(night,where='night'){
     if(!(Array.isArray(out.max_lights)&&out.max_lights.length===3&&out.max_lights.every(n=>Number.isInteger(n)&&n>=0)))throw new RangeError(`${where}.max_lights is [near, mid, far]: how many live lights at each zoom, whole numbers`);
     if(!(Number.isFinite(out.covers)&&out.covers>=0))throw new RangeError(`${where}.covers is a height, 0 or more`);
     if(!(Number.isFinite(out.wall_light)&&out.wall_light>=0&&out.wall_light<=1))throw new RangeError(`${where}.wall_light is the share of a lamp's light the walls facing it take, 0 to 1`);
+    if(out.top_light!==null){const t=out.top_light;if(!t||typeof t!=='object'||Object.keys(t).some(k=>k!=='count'&&k!=='height')||!(Number.isInteger(t.count)&&t.count>0)||!(Number.isFinite(t.height)&&t.height>0))throw new TypeError(`${where}.top_light is {count: lamps a thing, height: what they shine from} or null`);out.top_light=Object.freeze({...t});}
     if(out.glare!==null&&out.glare!==false)out.glare=readGlare(out.glare,undefined,`${where}.glare`);else out.glare=null;
     return Object.freeze(out);
 }

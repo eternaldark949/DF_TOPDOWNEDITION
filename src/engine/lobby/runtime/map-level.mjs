@@ -345,7 +345,7 @@ export class mapLevel extends gameLevel {
             while (lod > 0 && zoom > [.74, .54][lod - 1]) lod--;
             this.light_lod = lod;
             render.drawNight({ tint: this.night.tint, scale: this.night.scale, soft: this.night.soft, glare: this.night.glare,
-                grade: this.night.grade, amount, grids, lights, areas, cuts, margin, blend, phase, max_lights: bands[lod], fade_seconds: .2, wall_light: this.night.wall_light });
+                grade: this.night.grade, amount, grids, lights, areas, cuts, margin, blend, phase, max_lights: bands[lod], fade_seconds: .2, wall_light: this.night.wall_light, top_light: this.night.top_light });
             // what shines in its views through the dark (lit windows), over the night
             // (and only where the window is open: laid over the night, it would shine on a floor standing over the view)
             if (amount > .001) for (const { view, at, opacity } of views) for (const window of view.open) { const packet = view.picture(at, { part: 'night', window, resolve: packets => render.picturePackets(packets), opacity: opacity * amount }); if (packet) frame?.submit(packet); }

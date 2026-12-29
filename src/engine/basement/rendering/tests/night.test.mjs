@@ -128,6 +128,27 @@ test('only lights above a cover relight its silhouette',()=>{
  }
 });
 
+test('with top_light, a low thing takes the strongest lamps on the floor, and a wall takes none',()=>{
+ const bounds={left:0,top:0,right:200,bottom:200},tint='rgba(0,0,10,.9)';
+ const packet={type:'shape',geometry:{type:'path',commands:[['move',90,90],['line',110,90],['line',110,110],['line',90,110],['close']]},material:{fill:'#fff'}};
+ const lamp=(x,color,more)=>({position:[x,100],radius:100,color,glow:.5,intensity:1,still:true,...more});
+ const near_one=lamp(90,'#f00'),second=lamp(70,'#0f0'),far=lamp(30,'#00f');
+ const lit=(lights,{height=40,count=2,on=true}={})=>[createLightLayer({bounds,tint,lights,over:[{packet,over:'cover',height,at:[100,100]}],...(on?{top_light:{count,height:75}}:{})}),
+  createLightLayerParts({extent:bounds,tint,lights,tile_size:64,over:[{packet,over:'cover',height,at:[100,100]}],...(on?{top_light:{count,height:75}}:{})})]
+  .map(parts=>parts.slice(parts.findLastIndex(p=>p.material?.fill===tint)+1).filter(p=>p.blend==='add').map(p=>p.material.fill.stops[0][1]));
+ for(const c of lit([far,second,near_one]))assert.deepEqual(c,['#f00','#0f0'],'the two strongest where it stands');
+ for(const c of lit([far,second,near_one],{on:false}))assert.deepEqual(c,[],'off, a lamp on the floor leaves its top dark');
+ for(const c of lit([near_one],{height:120}))assert.deepEqual(c,[],'a wall stands over them');
+ for(const c of lit([lamp(90,'#f00',{shadows:'none'})]))assert.deepEqual(c,[],'a pool of light on the floor is not a lamp');
+ for(const c of lit([lamp(90,'#f00',{polygon:[[0,0],[50,0],[50,200],[0,200]]})]))assert.deepEqual(c,[],'nor one behind a wall');
+ for(const c of lit([lamp(90,'#f00',{height:75}),second,far]))assert.deepEqual(c,['#f00','#0f0'],'one really above it is lit once, and counted');
+ // two lamps level for the last place share it, half each
+ for(const parts of [createLightLayer({bounds,tint,lights:[near_one,lamp(70,'#0f0'),lamp(130,'#00f')],over:[{packet,over:'cover',height:40,at:[100,100]}],top_light:{count:2,height:75}})])
+  assert.deepEqual(parts.slice(parts.findLastIndex(p=>p.material?.fill===tint)+1).filter(p=>p.blend==='destination-out').map(p=>+(p.opacity??1).toFixed(2)),[.94,.5,.5]);
+ assert.equal(readNight({}).top_light,null);assert.deepEqual(readNight({top_light:{count:3,height:75}}).top_light,{count:3,height:75});
+ assert.throws(()=>readNight({top_light:{count:0,height:75}}),/top_light/);
+});
+
 test('with wall_light, a lamp lights the faces of a cover turned toward it, and not those turned away',()=>{
  const bounds={left:0,top:0,right:200,bottom:200},tint='rgba(0,0,10,.9)';
  const packet={type:'shape',geometry:{type:'path',commands:[['move',90,0],['line',110,0],['line',110,200],['line',90,200],['close']]},material:{fill:'#fff'}};

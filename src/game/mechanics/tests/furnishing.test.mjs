@@ -243,6 +243,11 @@ test('she puts a piece away and brings it out into her hands, its light with it;
     assert.ok(engine.basement.physics.isPlacementClear(her, her.position, { include_ghosts: false }));
 });
 
+test('every home lights the tops of what she moves, wherever it stands', () => {
+    const homes = folder('maps').flatMap(l => Object.values(l.resources ?? {})).filter(r => r.kind === 'map' && r.home); assert.ok(homes.length >= 2);
+    for (const m of homes) { assert.ok(m.night?.top_light?.count > 0, `${m.home} has a night.top_light`); assert.ok(m.night.top_light.height > 41, `${m.home}: it shines over a sofa`); }
+});
+
 test('with no room she keeps it stored, and away from home it cannot come out', async () => {
     const { hands, said, run, stand, engine } = await flat([344, 838], { bought: () => ({ 'furniture:bed_noir': 1 }) });
     run(.1); assert.ok(hands.place('furniture:bed_noir')); run(.8);
