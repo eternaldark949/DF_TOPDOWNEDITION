@@ -110,9 +110,11 @@ const JOINED=new WeakMap();
  */
 export function joinedArt(packets){
     let art=JOINED.get(packets);
-    if(!art)JOINED.set(packets,art={packets:batchShapes(packets).map(unmarked),shines:batchShapes(packets.filter(p=>p.shine),{mask:true}).map(unmarked)});
+    if(!art)JOINED.set(packets,art={packets:batchShapes(packets).map(unmarked),shines:joinedShines(packets)});
     return art;
 }
+/** What the glowing steps among `packets` cut out of the night, joined. */
+export const joinedShines=packets=>batchShapes(packets.filter(p=>p.shine),{mask:true}).map(unmarked);
 const unmarked=({shine,...packet})=>packet.type==='shape'?{...packet,geometry:retainPath(packet.geometry)}:packet;
 /** The same packets, seen through `matrix`. */
 export const throughPlane=(packets,matrix)=>matrix?packets.map(packet=>({...packet,matrix:multiply(matrix,packet.matrix??IDENTITY)})):packets;

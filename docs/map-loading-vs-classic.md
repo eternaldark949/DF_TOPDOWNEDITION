@@ -313,3 +313,19 @@ nothing new on screen. Four and a half minutes in that spot, on the build of the
 shapes, pictures, memory and particles hold level, and the work a frame does not rise. Opening the panel's rows adds 1 to 3 ms.
 Slowing the processor on purpose (1.8 times) makes every row grow together (2.0 to 2.4 times), as the phone's did. So the likely
 cause is the phone running slower, not the game doing more. The profiler could not show that; its **Device speed** row now does.
+
+## Grounds with lights in them (2026-12-29)
+
+The front of the Double Nights Hotel drew about 5,900 shapes a frame at night, some 4,000 of them off the screen: 2,832 were
+grass blades of its lawns. The grounds are one layer of 5,893 steps, 488 of which glow, and a single glowing step kept the
+whole layer from being stamped as tiles.
+
+- **The plain part is tiled, the lights stay shapes.** Only grounds too big for a still picture; a light under something plain is
+  painted in the tile, so nothing changes places (rendering README, Picture storage and reuse).
+- **A tile paints only what reaches it.** Each tile used to draw every shape of its floor, clipped: 5,400 a tile here, again at
+  every step of rain or snow. This one helps every tiled floor.
+
+At 22:00 before the hotel (844 x 390, software Canvas, two cores, medians of four runs a build in turn): drawing 89 to 64 ms a frame
+standing, 100 to 75 walking (one run each); shapes 5,929 to 1,835; about 11 MB more tiles. A tile of the grounds paints 269
+of the 5,893 shapes on average, 1,081 at most, and comes out the same to the pixel. The club's front and a plain street are
+unchanged within the noise.

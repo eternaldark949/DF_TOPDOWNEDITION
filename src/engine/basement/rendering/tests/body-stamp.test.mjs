@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cameraSystem,renderSystem,recordingRenderer,pictureDensity,FLOOR_TILE} from '../index.mjs';
 import {physicsSystem} from '../../physics/index.mjs';
+import {tileShapes} from '../looks.mjs';
 
 const rect=(x,y,w,h,fill)=>({shape:'rectangle',x,y,width:w,height:h,fill});
 const round={shape:'ellipse',x:0,y:0,radius_x:40,radius_y:18,fill:'#345'};
@@ -90,6 +91,42 @@ test('a floor of a few shapes is drawn as its shapes',async()=>{
  const packets=frame();
  assert.equal(packets.filter(p=>p.picture?.key.startsWith('floor:')).length,0);
  assert.equal(packets.filter(p=>p.material?.fill==='#343').length,1);
+});
+
+// A lawn, two lamps on it, and a path laid over a corner of the second lamp.
+const lawn=size=>[...Array.from({length:8},(_,i)=>rect(-size/2+i*size/8,-size/2,size/8-10,size,'#3'+i+'3')),
+ {shape:'circle',x:0,y:0,radius:20,fill:'#ffe6a0',emits:{reach:90}},{shape:'circle',x:200,y:0,radius:20,fill:'#a0e6ff',emits:{reach:90}},rect(210,-40,60,80,'#765')];
+const atNight=async size=>{
+ const {world,render}=await scene({camera:[1000,1000],size:1000}),paint=[];
+ world.elements.createEntity({kind:'static',position:[1000,1000],look:{layer:-100},components:[{name:'floor',layers:[{layer:0,height:0,thickness:0,solid:false,steps:lawn(size)}]}]});
+ class Live extends recordingRenderer{render(frame){paint.length=0;paint.push(...frame.passes.flatMap(p=>p.packets));}}
+ render.registerRenderer('live',Live);await render.setRenderer('live',{surface:null});
+ render.beginFrame();render.drawLooks(1,{covers:24});const shines=render.nightOver().filter(o=>o.over==='shine');render.endFrame();
+ return {packets:paint.map(p=>({...p,build:p.build})),shines};
+};
+
+test('a big ground with glowing steps is stamped as tiles at night too, its lamps drawn sharp over them and cut out of the night',async()=>{
+ const {packets,shines}=await atNight(3000),tiles=packets.filter(p=>p.picture?.key.startsWith('floor:')),shapes=packets.filter(p=>p.type==='shape');
+ assert.ok(tiles.length>=4);
+ assert.deepEqual(shapes.map(fill),['#ffe6a0'],'only the lamp nothing lies over is a shape');
+ assert.ok(packets.indexOf(shapes[0])>Math.max(...tiles.filter(t=>!t.prepare).map(t=>packets.indexOf(t))),'over the ground it lies on');
+ const middle=tiles.find(t=>{const [x,y,w,h]=t.picture.bounds;return x<1205&&x+w>1215&&y<1000&&y+h>1000;}),inside=middle.build().map(fill);
+ assert.ok(inside.includes('#a0e6ff')&&inside.indexOf('#a0e6ff')<inside.indexOf('#765'),'the lamp under the path stays under it, in the tile');
+ assert.ok(!inside.includes('#ffe6a0'),'the other is not painted twice');
+ const cut=shines.flatMap(o=>o.packet.geometry.commands.filter(c=>c[0]==='move'));
+ assert.equal(cut.length,2,'both lamps shine through the night');
+});
+
+test('a small thing with glowing steps is not made into ground tiles: it stays sharp',async()=>{
+ const {packets,shines}=await atNight(600);
+ assert.equal(packets.filter(p=>p.picture?.key.startsWith('floor:')).length,0);
+ assert.ok(packets.filter(p=>p.type==='shape').length>=8);assert.ok(shines.length>0);
+});
+
+test('a floor\'s tile is painted from the shapes that reach it, in their order, a sharp corner\'s stroke included',()=>{
+ const shape=(x,material={})=>({type:'shape',geometry:{type:'rect',size:[10,10]},matrix:[1,0,0,1,x,0],material:{fill:'#fff',stroke:null,...material}});
+ const packets=[shape(0),shape(500),shape(60,{stroke:'#000',stroke_width:12}),shape(900,{blur:4}),shape(20)],boxes=packets.map(p=>[p.matrix[4]-6,-6,p.matrix[4]+6,6]);boxes[4]=null;
+ assert.deepEqual(tileShapes({packets,boxes},[-20,-20,40,40]),[packets[0],packets[2],packets[3]]);
 });
 
 test('a picture\'s max_density caps the density it is painted at, however far the view zooms in',()=>{

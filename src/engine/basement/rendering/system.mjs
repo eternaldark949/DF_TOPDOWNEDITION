@@ -9,7 +9,7 @@ import {effect,effectStack,effectsAt,effectNeeds,effectTargets} from './effects.
 import {color,finite,identifier,freezeData,CAPABILITIES} from './values.mjs';
 import {readColor} from './colors.mjs';
 import {artScene} from './art.mjs';
-import {drawLook,drawComponents,componentCovers,carriedLookSolid,entityLeaningView,fallen,bodyFingerprint,bodyStamp,floorTiles,FLOOR_TILE,FLOOR_DENSITY} from './looks.mjs';
+import {drawLook,drawComponents,componentCovers,carriedLookSolid,entityLeaningView,fallen,bodyFingerprint,bodyStamp,floorTiles,tileShapes,FLOOR_TILE,FLOOR_DENSITY} from './looks.mjs';
 import {heightView} from './height.mjs';
 import {occlusionOrder,orderLooks} from './depth.mjs';
 import {createLightLayerParts,entityLights,reach,lightGroupOf,groundLightPackets} from './lighting.mjs';
@@ -76,7 +76,7 @@ const methods=['initialize','resize','render','registerResource','releaseResourc
 export class renderSystem {
     #pictureLimit=null;#picturePlace=null;
     #poses=new Map();#outfits=new WeakMap();#outfitSerial=0;
-    #createSurface=null;#sink=null;#only=null;#lean=null;#still=true;#floorBuilds=new WeakMap();#floorKeys=new WeakMap();#bodies=new Map();#bodySerial=0;#bodyBuilds=0;#textures=new Map();#texturesWanted=[];#textureChain=Promise.resolve();#world;#camera;#frame=new renderFrame();#renderers=new Map();#resources=new Map();#backend=null;#backendId=null;#surface=null;
+    #createSurface=null;#sink=null;#only=null;#lean=null;#still=true;#floorKeys=new WeakMap();#bodies=new Map();#bodySerial=0;#bodyBuilds=0;#textures=new Map();#texturesWanted=[];#textureChain=Promise.resolve();#world;#camera;#frame=new renderFrame();#renderers=new Map();#resources=new Map();#backend=null;#backendId=null;#surface=null;
     #nightFade=null;
     #background='transparent';#effects=Object.freeze([]);#slots=new Map();#layerEffects=new Map();#collecting=false;#busy=false;#disposed=false;#generation=0;#last=null;#surfaceListeners=new Set();#frameListeners=new Set();#requirements=[];#visible=[];#over=[];#halos=new Map();#haloMemo=null;#lightsMemo=null;#clock={time:0,beat:null};#groupsOff=new Set();#shadows=null;#shadowCache=new WeakMap();
     constructor({physics_system,camera,create_surface=null}={}){if(create_surface!==null&&typeof create_surface!=='function')throw new TypeError('create_surface makes a surface for a renderer id');this.#createSurface=create_surface;if(!physics_system?.queryEntitiesInBounds||!camera?.getView)throw new TypeError('renderSystem requires native world and camera');this.#world=physics_system;this.#camera=camera;}
@@ -268,11 +268,11 @@ export class renderSystem {
                     for(const part of parts){
                         if(part.cover)this.#over.push({packet:part.cover,over:part.cover_low?'veil':'cover',height:part.peak,layer,depth:depth+part.depth,solid:part.cover_solid??null,...(part.faces?{faces:part.faces}:{})});   // (at its base, before its own: under its walls' windows and its glowing steps, over what stands lower)
                         for(const packet of part.sides){if(packet.shine){this.#over.push({packet,over:'shine',layer,depth:depth+part.depth+packet.depth,solid:packet.solid??null});continue;}put({...packet,layer,depth:depth+part.depth+packet.depth});}
+                        if(part.floor)this.#stampFloor(part.floor,put,ring,screen,view,layer,depth+part.top,part.solid??null);   // (before its glowing shapes, which lie on it)
                         for(const packet of part.packets){put({...packet,layer,depth:depth+part.top,solid:part.solid??null});if(packet.shine)this.#over.push({packet,over:'shine',layer,depth:depth+part.top,solid:part.solid??null});}
                         for(const packet of part.shines??[])this.#over.push({packet,over:'shine',layer,depth:depth+part.top,solid:part.solid??null});   // (a kept drawing's, joined)
                         if(part.picture){const {key,bounds,matrix,build}=part.picture;
                             put({type:'picture',picture:{key,bounds,matrix,layered:true,build:()=>this.#picturePackets(build())},layer,depth:depth+part.top,solid:part.solid??null});}
-                        if(part.floor)this.#stampFloor(part.floor,put,ring,screen,view,layer,depth+part.top,part.solid??null);
                         for(const packet of part.tops??[])put({...packet,layer,depth:depth+part.top,solid:part.solid??null});   // (the weather's cover on its top, after the top)
                         drew=true;}
                 };
@@ -366,15 +366,13 @@ export class renderSystem {
         // Its shapes were drawn anew (a step of rain or snow): the tiles of the ones before will never be asked for again.
         const before=this.#floorKeys.get(floor.slot);
         if(before!==floor.key){if(before)this.#backend?.retirePictures?.(before);this.#floorKeys.set(floor.slot,floor.key);}
-        let build=this.#floorBuilds.get(floor.packets);
-        if(!build)this.#floorBuilds.set(floor.packets,build=()=>this.#picturePackets(floor.packets));
         // Double the ground tile width only when its interior still fits in 512 pixels.
         // Raised floors have their own projection and must stay separate.
         const flat=floor.k===1&&solid?.z0===0&&solid.z1===0;
         const size=flat&&screen.zoom*screen.pixel_ratio<=.5?FLOOR_TILE*2:FLOOR_TILE;
         const shown=new Set();
         const emit=(tile,prepare)=>put({type:'picture',prepare,[groundCell]:flat?tile.cell:undefined,picture:{key:tile.key,bounds:tile.bounds,source:tile.bounds,
-            matrix:floor.matrix,max_density:FLOOR_DENSITY,build},layer,depth,solid:prepare?null:solid});
+            matrix:floor.matrix,max_density:FLOOR_DENSITY,build:()=>this.#picturePackets(tileShapes(floor,tile.bounds))},layer,depth,solid:prepare?null:solid});
         for(const tile of floorTiles(floor,screen.bounds,view.camera,0,size)){
             shown.add(tile.key);emit(tile,false);
         }
