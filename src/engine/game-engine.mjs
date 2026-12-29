@@ -119,6 +119,9 @@ export class gameEngine {
     pause(...args) { const result = this.#loop.pause(...args); return result === this.#loop ? this : result; }
     /** Slow motion (the loop's `slowTime`): returns its `end(ramp_out)`. */
     slowTime(...args) { return this.#loop.slowTime(...args); }
+    /** Steps a second the game is simulated in (the loop's `setStepRate`, 20 to 120): fewer cost less and nothing changes speed. */
+    setStepRate(rate) { this.#loop.setStepRate(rate); return this; }
+    get step_rate() { return this.#loop.step_rate; }
     /** How fast the game runs now: 1, or less in a slow motion. */
     get time_scale() { return this.#loop.time_scale; }
     updateState(...args) { const result = this.#loop.updateState(...args); return result === this.#loop ? this : result; }

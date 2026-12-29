@@ -58,7 +58,7 @@ export class characterMotor {
         characterMotor._validateOrbit(options);
         const prior=this.intent?{...this.intent}:null;if(prior)delete prior.orbit_time;
         if(world._canReuseMotorRequest()&&sameRequest(prior,'orbit',target,options))return this;
-        return this._request(()=>{this.intent={...clone(options),mode:'orbit',target,orbit_time:world.simulation_tick*world.config.fixed_step};this.path=null;this.replan=0;});
+        return this._request(()=>{this.intent={...clone(options),mode:'orbit',target,orbit_time:world.simulation_seconds};this.path=null;this.replan=0;});
     }
     fleeTarget(target, options = {}) {const world=bodyRecord(this.body).world;referencePosition(world,target);if(world._canReuseMotorRequest()&&sameRequest(this.intent,'flee',target,options))return this;return this._request(()=>{this.intent={...clone(options),mode:'flee',target};});}
     lookAtTarget(target, options = {}) { referencePosition(bodyRecord(this.body).world, target); return this._request(() => { this.facing = { ...clone(options), target }; }); }

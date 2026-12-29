@@ -102,7 +102,7 @@ export function noise({ engine, her, hear = null, setting = () => 'mirage', reco
             const camera = context.basement.camera, steps = [];
             for (const r of rings) {
                 // (a step's worth ahead of the last, blended, so a ring glides at any frame rate)
-                const t = Math.min(1, r.age + (engine.paused ? 0 : blend) / 60 / R.seconds);
+                const t = Math.min(1, r.age + (engine.paused ? 0 : blend) / engine.step_rate / R.seconds);
                 if (camera?.boundsInView && !camera.boundsInView({ left: r.at[0] - r.reach, top: r.at[1] - r.reach, right: r.at[0] + r.reach, bottom: r.at[1] + r.reach }, { blend })) continue;
                 steps.push(...band(r, t, look === 'simple'));
             }

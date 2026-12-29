@@ -101,6 +101,7 @@ Levels and systems get a **context** with the same jacks (`context.basement`, `c
 | `engine.registerSystem(id, system)` / `engine.removeSystem(id)` | Adds or removes a system that runs every tick (see [Systems](#systems)) |
 | `engine.start()` / `engine.stop()` | Starts or stops the loop |
 | `const resume = engine.pause(reason)` | Pauses for a reason; call `resume()` to release it (see [The clock and pausing](#the-clock-and-pausing)) |
+| `engine.setStepRate(rate)` / `engine.step_rate` | How many steps a second the game is simulated in, 20 to 120 (60): fewer cost less, and nothing changes speed (see [The clock and pausing](#the-clock-and-pausing)) |
 | `const end = engine.slowTime(scale, {seconds, ramp_in, ramp_out, slot})` / `engine.time_scale` | Slow motion, and how fast the game runs now (see [The clock and pausing](#the-clock-and-pausing)) |
 | `engine.createObject(record, at, overrides, {lifetime})` | Makes any object from a catalog record (a template id or a record) at `at`; it leaves with the level unless `lifetime` is `session` (see [Objects](#objects)) |
 | `engine.createEntity(packet, {lifetime})` | Makes an entity outside a context from a raw packet |
@@ -693,6 +694,12 @@ resume();
 ```js
 const end = engine.slowTime(.25, { seconds: 2.2, ramp_in: .15, ramp_out: .6 });   // a finisher's beat
 end(.25);                                                                       // cut short
+```
+
+`engine.setStepRate(rate)` is how many steps a second the game is simulated in, 20 to 120 (60 unless changed; `engine.step_rate` reads it). Nothing changes speed: at 30 a step is twice as long and there are half as many, still drawn smoothly between, so the game costs less to run, while hits, turns and searches answer up to a thirtieth of a second later instead of a sixtieth. Call it between steps, from a menu; it holds from the next step, and a save made at one rate loads at any other. A mechanic takes the `seconds` it is handed and never counts steps as time.
+
+```js
+engine.setStepRate(30);    // half the steps, each twice as long
 ```
 
 ### The world's clock: time of day

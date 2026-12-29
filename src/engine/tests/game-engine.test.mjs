@@ -756,3 +756,15 @@ test('a map level shows its views onto other maps: drawn a share a frame, kept f
     assert.ok(e.active_level.views[0].view.lights([400, 0]).length === 1);
     e.dispose();
 });
+
+test('the step rate changes between steps: the loop and the world keep to one step length, and nothing changes speed',async()=>{
+ const e=await ready();e.start();const got=[];e.registerSystem('probe',{beforePhysics(c,seconds){got.push(seconds);}});
+ assert.equal(e.step_rate,60);const own=e.lobby.clock.loop_config.STEP_MS;
+ assert.equal(e.setStepRate(30),e);assert.equal(e.step_rate,30);
+ assert.equal(e.basement.physics.config.fixed_step,1/30);assert.equal(e.lobby.clock.loop_config.STEP_MS,1/30*1000);
+ e.updateState();assert.deepEqual(got,[1/30],'systems are handed the longer step');
+ e.setStepRate(60);assert.equal(e.lobby.clock.loop_config.STEP_MS,own);
+ for(const bad of [0,19,121,30.5,'30'])assert.throws(()=>e.setStepRate(bad),RangeError);assert.equal(e.step_rate,60);
+ let refused;e.removeSystem('probe');e.registerSystem('inside',{beforePhysics(){try{e.setStepRate(30);}catch(error){refused=error;}}});e.updateState();
+ assert.match(refused.message,/boundary/,'not from inside a step');e.dispose();
+});

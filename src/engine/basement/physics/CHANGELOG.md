@@ -1,5 +1,8 @@
 # Changelog
 
+## The step's length can change while the world runs — 2026-12-29
+- `setFixedStep(seconds)` changes the fixed step between steps, and `simulation_seconds` counts the seconds run across the change (what sways cloth and turns orbits, so neither jumps). A save loads into a world with another `fixed_step` and goes on at that world's.
+
 ## Hair and cloth go along when their owner is put somewhere else — 2026-12-29
 - A body put 40 units or more away at once (`setPosition`, `moveTo`, `teleportTo`, `updateBody` with a position, which is how a map change places her) takes along the cloth and the physical chains it and what is mounted on it wear, hanging as they did, at its own velocity. Only their anchors went before, so a ponytail stayed about 2,100 units behind on a map change and was hauled across for a second. A shorter hop is still trailed, as a step is.
 

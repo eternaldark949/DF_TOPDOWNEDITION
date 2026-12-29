@@ -46,15 +46,16 @@ export class physicsSystem {
     #stillEpoch=0; #stillSeen=-1; #touching=new Set();
     #queries; #particles; #attachments; #projectilePolicies=new Set(); #lightChanges;
     #stats = { steps: 0, narrow_checks: 0, candidate_pairs: 0, active_movers: 0, spatial_sync_requests: 0, spatial_sync_skips: 0, bounds_calculations: 0, swept_bounds_calculations: 0, attachment_placements: 0, broadphase_builds: 0, broadphase_reuses: 0 };
+    #config; #clock = { tick: 0, seconds: 0 };   // (the clock's last change of step: the tick it came at, and the seconds run by then)
     #profiler;
     get profiler() { return this.#profiler; }
     constructor({ cell_size = 128, fixed_step = 1 / 60, gravity = [0, 0], floor = 0, solver_iterations = 6, sleep_speed = 0.05, sleep_delay = 0.5, asset_library, step_authority, navigation, profiler } = {}) {
         this.#profiler = profiler;
         if (step_authority !== undefined && typeof step_authority !== 'symbol') throw new TypeError('step_authority must be a private Symbol');
         this.#stepAuthority = step_authority;
-        Object.defineProperty(this, 'config', { value: freeze({ cell_size: number(cell_size, 'cell_size', 1), fixed_step: number(fixed_step, 'fixed_step', EPS, 0.1), gravity: gravityVector(gravity),
+        this.#config = freeze({ cell_size: number(cell_size, 'cell_size', 1), fixed_step: number(fixed_step, 'fixed_step', EPS, 0.1), gravity: gravityVector(gravity),
             floor: floor === null ? null : number(floor, 'floor', -Infinity),
-            solver_iterations: number(solver_iterations, 'solver_iterations', 1, 32), sleep_speed: number(sleep_speed, 'sleep_speed', 0), sleep_delay: number(sleep_delay, 'sleep_delay', 0) }), enumerable: true });
+            solver_iterations: number(solver_iterations, 'solver_iterations', 1, 32), sleep_speed: number(sleep_speed, 'sleep_speed', 0), sleep_delay: number(sleep_delay, 'sleep_delay', 0) });
         if (!Number.isInteger(solver_iterations)) throw new TypeError('solver_iterations must be integral');
         Object.defineProperty(this, 'spatial_grid', { value: new spatialGrid({ cell_size }), enumerable: true });
         this.#lightChanges = new changeCounters({ cell_size: cell_size * 2 });
@@ -67,6 +68,21 @@ export class physicsSystem {
         this.#attachments = new attachmentManager(this); this.#queries = new physicsQueries(this); this.#particles = new particlePhysics(this);
     }
     get simulation_tick() { return this.#tick; }
+    /** What the world was made with (frozen). `fixed_step` is the one thing that can change: see `setFixedStep`. */
+    get config() { return this.#config; }
+    /** Seconds this world has run, in steps of `fixed_step`; it runs on unbroken when the step's length changes. */
+    get simulation_seconds() { return this.#clock.seconds + (this.#tick - this.#clock.tick) * this.#config.fixed_step; }
+    /**
+     * Makes every step from here on `seconds` long (up to 0.1), between steps. Longer steps are fewer of them, so the world
+     * costs less and moves in coarser strides. A loop driving this world must space its steps to match (`engine.setStepRate`).
+     */
+    setFixedStep(seconds) {
+        number(seconds, 'fixed_step', EPS, 0.1);
+        if (this.#stepping || this.#dispatching) throw new Error('Change the fixed step between steps');
+        if (seconds === this.#config.fixed_step) return this;
+        this.#clock = { tick: this.#tick, seconds: this.simulation_seconds }; this.#config = freeze({ ...this.#config, fixed_step: seconds });
+        return this;
+    }
     _record(value) {
         const b = typeof value === 'number' ? this.#bodies.get(value)?.handle : referenceBody(value);
         const r = bodyRecord(b);
@@ -887,7 +903,7 @@ export class physicsSystem {
     // Versioned exchange; validate a replacement before changing the live registry.
     _exportState() {
         if (this.#stepping || this.#dispatching || this.#committing || this.#queue.length) throw new Error('Save physics between steps with no pending commands');
-        return { format_version: 2, config: clone(this.config), simulation_tick: this.simulation_tick, entities: this.elements._saveState(),
+        return { format_version: 2, config: clone(this.config), simulation_tick: this.simulation_tick, ...(this.#clock.tick || this.#clock.seconds ? { simulation_seconds: this.simulation_seconds } : {}), entities: this.elements._saveState(),
             attachments: this.#attachments._saveState(), rigs:this.rigs._saveState(),
             bodies: [...this.#bodies.values()].map(r => ({ ...snapshot(r), active: r.config.active, force: [...r.force], torque: r.torque, sleep_time: r.sleep_time, motor: this._saveMotor(r.motor) })),
             constraints: [...this.#constraints.values()].map(c => c.getState()), particles: this.#particles._saveState(), traffic: this.traffic._saveState(), motion: this.motion._saveState(), tweens: this.tweens._saveState(),
@@ -918,7 +934,8 @@ export class physicsSystem {
         const saved = clone(packet);
         if (this.#stepping || this.#dispatching || this.#committing || this.#queue.length) throw new Error('Load physics between steps with no pending commands');
         // Validate the whole exchange in a disposable independent world before replacing this one.
-        if (JSON.stringify(saved.config) !== JSON.stringify(this.config)) throw new TypeError('Load into a physicsSystem constructed with the saved config');
+        // (the step's length is this world's own: a game saved at one rate plays on at another)
+        if (JSON.stringify({ ...saved.config, fixed_step: 0 }) !== JSON.stringify({ ...this.config, fixed_step: 0 })) throw new TypeError('Load into a physicsSystem constructed with the saved config');
         const trial = new physicsSystem({ ...saved.config, asset_library: this.elements.asset_library });
         this.elements._copyKindsTo(trial.elements); trial._importState(saved);
         this.clearWorld(); this._importState(saved);
@@ -961,6 +978,9 @@ export class physicsSystem {
         this.#nextId = number(saved.next_body_id, 'next_body_id', Math.max(0, ...ids) + 1);
         this.#nextConstraint = number(saved.next_constraint_id, 'next_constraint_id', Math.max(0, ...constraintIds) + 1);
         this.#tick = number(saved.simulation_tick, 'simulation_tick', 0);
+        // At the save's own rate from its first step, its clock is only counted; else it goes on from the seconds it had run.
+        const ran = saved.simulation_seconds === undefined ? this.#tick * saved.config.fixed_step : number(saved.simulation_seconds, 'simulation_seconds', 0);
+        this.#clock = saved.simulation_seconds === undefined && saved.config.fixed_step === this.config.fixed_step ? { tick: 0, seconds: 0 } : { tick: this.#tick, seconds: ran };
         if (![this.#nextId, this.#nextConstraint, this.#tick].every(Number.isSafeInteger)) throw new TypeError('Saved counters must be safe integers');
         this.#particles._loadState(saved.particles);
         for (const e of saved.spatial_instances ?? []) this.registerSpatialInstance(e.value.instance_id, e.bounds, e.value);

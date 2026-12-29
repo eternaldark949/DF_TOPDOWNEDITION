@@ -606,6 +606,7 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
 - Menus come in by `flow`, never by each item's own delay: every pause page, the main menu and the phone's apps name one on their column, so a new
   item takes its turn by itself (`tests/screens.test.mjs` refuses a hand-timed one). Music and Sound FX (`options.music_volume`, `options.sfx_volume`, 0 to
   100, kept between plays) set those audio channels' levels; Sound turns all of it off.
+- In `pause.settings`, Simulation (`options.step_rate`) is Full, 60 steps a second, or Half, 30 (`engine.setStepRate`): Half is lighter on a slow phone and nothing changes speed. It starts at Full, and the preview remembers the choice on the device, outside saves.
 - In `pause.settings`, Display starts Base Zoom at 100% (1×). Picture Cache (`options.picture_cache`) selects Auto or a 64, 96 or 192 MiB ceiling. Auto uses the renderer default of 96 MiB with a device memory hint of 4 GiB or more and 64 MiB otherwise. The preview remembers this choice in local storage when available. The profiler shows cache hit rate, used MiB against the limit and idle MiB over 60 rendered frames.
 - The HUD profiler in `libraries/screens.json` binds `profile_rows` to `timings.rows`.
   Each category supplies a stable `id` and a list of `children` for its arrow.
