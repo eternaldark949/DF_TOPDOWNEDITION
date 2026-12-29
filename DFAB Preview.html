@@ -2830,8 +2830,13 @@ class vehicleMotor {
     }
     getSpeed() { const r = bodyRecord(this.body); return dot(r.velocity, [Math.cos(r.rotation), Math.sin(r.rotation)]); }
     getVehicleState(result = {}) { return Object.assign(result, { speed: this.getSpeed(), steering: this.steering, following_path: !!this.path_controller.path, axles: clone(this.axles), surface: clone(this.surface), ...this.body.getState() }); }
+    /** Whether nothing drives it: no way to follow, no throttle, no scripted motion, its wheel where it is held. Standing still like that it may sleep, as a body without a motor does. */
+    _resting() {
+        return !this.path_controller.path && !this.inputs.throttle && Math.abs(this.inputs.steer * this.lock - this.steering) < 1e-6 && !bodyRecord(this.body).prescribed_step;
+    }
     _update(dt) {
         const r = bodyRecord(this.body), c = this.config, input = { ...this.inputs, ...this.path_controller._controls(this) };
+        const still = r.sleep_time;   // (its own motor holding it is no push from outside: how long it has stood still counts on)
         const f = [Math.cos(r.rotation), Math.sin(r.rotation)], side = [-f[1], f[0]];
         let speed = dot(r.velocity, f), lateral = dot(r.velocity, side);
         // Report the applied controls, including the path controller and handbrake.
@@ -2858,6 +2863,7 @@ class vehicleMotor {
             changeAngularSpeed(r, ownInertia(r) * inverseInertia(r) * (yaw - r.angular_velocity) * (1 - Math.exp(-grip * dt)));
         }
         if (c.tyre_model === 'two_axle') this._tyres(dt, input, f);
+        r.sleep_time = still;
     }
     _tyres(dt, input, forward) {
         const r = bodyRecord(this.body), c = this.config, half = c.wheel_base / 2;
@@ -6492,6 +6498,8 @@ class physicsSystem {
     #stepping = false; #dispatching = false; #committing = false;
     #tick = 0; #motionEnvelope = null;
     #stepAuthority; #broadphaseEpoch=0; #candidateCache=null;
+    // Sleepers look for contacts only when they could have a new one: when something still (scenery, a sleeper) changed since they last looked, or while they touch something.
+    #stillEpoch=0; #stillSeen=-1; #touching=new Set();
     #queries; #particles; #attachments; #projectilePolicies=new Set(); #lightChanges;
     #stats = { steps: 0, narrow_checks: 0, candidate_pairs: 0, active_movers: 0, spatial_sync_requests: 0, spatial_sync_skips: 0, bounds_calculations: 0, swept_bounds_calculations: 0, attachment_placements: 0, broadphase_builds: 0, broadphase_reuses: 0 };
     #profiler;
@@ -6559,16 +6567,18 @@ class physicsSystem {
         if (bounds) this.#lightChanges.touch(bounds);
         r.light_bounds = bounds;
     }
+    /** Its place, shape or masks changed: the pairs found so far no longer stand, and what sleeps by something still looks again. */
+    #poseChanged(r) { this.#broadphaseEpoch++; if (r.sleeping || r.config.physics_type === 'static') this.#stillEpoch++; }
     #sync(r, swept = false) {
         this.#motionEnvelope=null;this.#stats.spatial_sync_requests++;
         if(r.removed)return;
         const configChanged=r.light_config!==r.config;r.light_config=r.config;
         const elevation=worldElevation(r);
-        if(r.broadphase_elevation!==elevation){if(r.broadphase_elevation!==undefined&&r.config.height_span)this.#broadphaseEpoch++;r.broadphase_elevation=elevation;}
+        if(r.broadphase_elevation!==elevation){if(r.broadphase_elevation!==undefined&&r.config.height_span)this.#poseChanged(r);r.broadphase_elevation=elevation;}
         if(r.broadphase_config!==r.config||r.broadphase_mount!==r.parent_mount){
             const old=r.broadphase_config,next=r.config;
             if(!old||old.physics_type!==next.physics_type||old.active!==next.active||old.collision_group!==next.collision_group||old.collision_mask!==next.collision_mask
-                ||old.collision_exclusions!==next.collision_exclusions||old.height_span?.[0]!==next.height_span?.[0]||old.height_span?.[1]!==next.height_span?.[1]||r.broadphase_mount!==r.parent_mount)this.#broadphaseEpoch++;
+                ||old.collision_exclusions!==next.collision_exclusions||old.height_span?.[0]!==next.height_span?.[0]||old.height_span?.[1]!==next.height_span?.[1]||r.broadphase_mount!==r.parent_mount)this.#poseChanged(r);
             r.broadphase_config=next;r.broadphase_mount=r.parent_mount;
         }
         this.navigation._bodySynced(r);
@@ -6588,7 +6598,7 @@ class physicsSystem {
         // the collision pose/sweep as well as the shared grid's revision.
         const has_mask = r.config.collision_mask !== 0;
         if(has_mask && (!cache||cache.x!==x||cache.y!==y||cache.rotation!==rotation||cache.shape!==r.shape||cache.swept!==swept
-            ||swept&&(cache.px!==px||cache.py!==py||cache.previous_rotation!==r.previous_rotation)))this.#broadphaseEpoch++;
+            ||swept&&(cache.px!==px||cache.py!==py||cache.previous_rotation!==r.previous_rotation)))this.#poseChanged(r);
         const group=r.config.collision_group;
         if(r.indexed&&r.grid_group===group&&cache&&cache.x===x&&cache.y===y&&cache.rotation===rotation&&cache.shape===r.shape&&cache.render===render&&cache.light===light
             &&cache.swept===swept&&(!swept||cache.px===px&&cache.py===py&&cache.previous_rotation===r.previous_rotation)){
@@ -6947,9 +6957,15 @@ class physicsSystem {
     #resolveContacts(moving, iteration, endpoints) {
         let candidates;
         const revision=this.spatial_grid.revision,cache=this.#candidateCache;
-        if(cache&&cache.revision===revision&&cache.epoch===this.#broadphaseEpoch){candidates=cache.pairs;this.#stats.broadphase_reuses++;}
+        if(cache&&cache.revision===revision&&cache.epoch===this.#broadphaseEpoch&&cache.skipped.every(r=>r.sleeping)){candidates=cache.pairs;this.#stats.broadphase_reuses++;}
         else{
-            const sources=moving.filter(r=>physical(r)&&r.config.collision_mask&&!(r.motor instanceof projectileMotor));
+            // A pair is found from either side, so whatever moves finds the sleepers it meets: they need not look themselves.
+            const look=this.#stillSeen!==this.#stillEpoch,skipped=[];this.#stillSeen=this.#stillEpoch;
+            const sources=moving.filter(r=>{
+                if(!physical(r)||!r.config.collision_mask||r.motor instanceof projectileMotor)return false;
+                if(look||!r.sleeping||this.#touching.has(r.id))return true;
+                skipped.push(r);return false;
+            });
             // Only the buckets some source's mask can meet are walked.
             let wanted=0;for(const r of sources)wanted|=r.config.collision_mask;
             candidates = this.spatial_grid.collectCandidatePairs(sources.map(r => ({ id: r.id, bounds: this.#collisionBounds(r) })), [], (ha, hb) => {
@@ -6958,7 +6974,7 @@ class physicsSystem {
                 const a = this._record(ha);
                 return boundsMeet(this.#collisionBounds(a), this.#collisionBounds(b)) && this.#meets(a, b);
             }, { groups: wanted });
-            this.#candidateCache={revision,epoch:this.#broadphaseEpoch,pairs:candidates};this.#stats.broadphase_builds++;
+            this.#candidateCache={revision,epoch:this.#broadphaseEpoch,pairs:candidates,skipped};this.#stats.broadphase_builds++;
         }
         this.#stats.candidate_pairs += candidates.length;
         const contacts = [];
@@ -7122,7 +7138,7 @@ class physicsSystem {
             for (const r of moving) {
                 if (!r.config.active || r.removed) continue;
                 enforceLocks(r);
-                if (!r.motor && r.config.sleep_enabled && length(r.velocity) < this.config.sleep_speed && Math.abs(r.angular_velocity) < this.config.sleep_speed && !r.vertical_velocity && (r.grounded || !this.config.gravity[2] || !r.config.gravity_scale)) {
+                if ((!r.motor || r.motor._resting?.()) && r.config.sleep_enabled && length(r.velocity) < this.config.sleep_speed && Math.abs(r.angular_velocity) < this.config.sleep_speed && !r.vertical_velocity && (r.grounded || !this.config.gravity[2] || !r.config.gravity_scale)) {
                     r.sleep_time += step_seconds;
                     if (r.sleep_time >= this.config.sleep_delay) { r.sleeping = true; r.velocity = [0, 0]; r.angular_velocity = 0; }
                 } else r.sleep_time = 0;
@@ -7135,7 +7151,8 @@ class physicsSystem {
             else this.#particles._update(step_seconds);
             for (const [key, packet] of this.#stepContacts) this._emit(this.#contacts.has(key) ? 'contactStay' : 'contactBegin', packet);
             for (const [key, packet] of this.#contacts) if (!this.#stepContacts.has(key)) this._emit('contactEnd', packet);
-            this.#contacts = new Map(this.#stepContacts);
+            this.#contacts = new Map(this.#stepContacts); this.#touching.clear();
+            for (const packet of this.#contacts.values()) this.#touching.add(packet.body_a.body_id).add(packet.body_b.body_id);
         } finally { this.#stepping = false; }
         this.#dispatching = true;
         const errors = [], events = this.#events; this.#events = [];
@@ -7307,7 +7324,7 @@ class physicsSystem {
     getChainState(chain, result) { return this.#particles.getChainState(chain, result); }
     removeChain(chain) { return this.#particles.removeChain(chain); }
     clearWorld() {
-        this._mutate(() => { for (const r of this.#bodies.values()) r.removed = true; this.#bodies.clear(); this.#moving.clear(); this.#constraints.clear(); this.#contacts.clear(); this.#stepContacts.clear();
+        this._mutate(() => { for (const r of this.#bodies.values()) r.removed = true; this.#bodies.clear(); this.#moving.clear(); this.#constraints.clear(); this.#contacts.clear(); this.#stepContacts.clear(); this.#touching.clear(); this.#stillEpoch++;
             this.#attachments._clear(); this.rigs._clear(); this.elements._clear(); this.traffic._clear(); this.motion._clear(); this.tweens._clear(); this.spatial_grid.clear(); this.navigation._clear(); this.#particles._clear(); this.#events = []; this.#nextId = 1; this.#nextConstraint = 1; this.#tick = 0; this.#motionEnvelope = null;this.#candidateCache=null;this.#broadphaseEpoch++; });
     }
     // Versioned exchange; validate a replacement before changing the live registry.

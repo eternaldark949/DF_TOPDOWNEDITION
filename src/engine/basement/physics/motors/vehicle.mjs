@@ -132,8 +132,13 @@ export class vehicleMotor {
     }
     getSpeed() { const r = bodyRecord(this.body); return dot(r.velocity, [Math.cos(r.rotation), Math.sin(r.rotation)]); }
     getVehicleState(result = {}) { return Object.assign(result, { speed: this.getSpeed(), steering: this.steering, following_path: !!this.path_controller.path, axles: clone(this.axles), surface: clone(this.surface), ...this.body.getState() }); }
+    /** Whether nothing drives it: no way to follow, no throttle, no scripted motion, its wheel where it is held. Standing still like that it may sleep, as a body without a motor does. */
+    _resting() {
+        return !this.path_controller.path && !this.inputs.throttle && Math.abs(this.inputs.steer * this.lock - this.steering) < 1e-6 && !bodyRecord(this.body).prescribed_step;
+    }
     _update(dt) {
         const r = bodyRecord(this.body), c = this.config, input = { ...this.inputs, ...this.path_controller._controls(this) };
+        const still = r.sleep_time;   // (its own motor holding it is no push from outside: how long it has stood still counts on)
         const f = [Math.cos(r.rotation), Math.sin(r.rotation)], side = [-f[1], f[0]];
         let speed = dot(r.velocity, f), lateral = dot(r.velocity, side);
         // Report the applied controls, including the path controller and handbrake.
@@ -160,6 +165,7 @@ export class vehicleMotor {
             changeAngularSpeed(r, ownInertia(r) * inverseInertia(r) * (yaw - r.angular_velocity) * (1 - Math.exp(-grip * dt)));
         }
         if (c.tyre_model === 'two_axle') this._tyres(dt, input, f);
+        r.sleep_time = still;
     }
     _tyres(dt, input, forward) {
         const r = bodyRecord(this.body), c = this.config, half = c.wheel_base / 2;

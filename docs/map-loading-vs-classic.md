@@ -329,3 +329,14 @@ At 22:00 before the hotel (844 x 390, software Canvas, two cores, medians of fou
 standing, 100 to 75 walking (one run each); shapes 5,929 to 1,835; about 11 MB more tiles. A tile of the grounds paints 269
 of the 5,893 shapes on average, 1,081 at most, and comes out the same to the pixel. The club's front and a plain street are
 unchanged within the noise.
+
+## Parked cars (2026-12-29)
+
+At the Ashgrove 104 of the 108 people and cars simulated are off the screen. Taken out of a scratch build one group at a time, in the
+rain, the off-screen ones were 54 to 65% of a step: about 10 moving cars 22 to 39%, about 44 walkers 10 to 35%, about 55 parked
+cars 12 to 19%.
+
+- **Parked cars never slept.** They do now (physics CHANGELOG): all 58 there are asleep, a step makes 179 grid queries, not 291, and
+  takes 4.7 ms, not 5.1 (means of four runs a build in turn, two cores). That is about 8%, less than taking the cars out suggested;
+  profiled, what sleeping cars still cost is within the noise.
+- Still to do: far-off moving cars, then walkers, stepped less often.
