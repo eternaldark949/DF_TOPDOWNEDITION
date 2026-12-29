@@ -92,7 +92,7 @@ test('WebGL draws the same frame as Canvas: shapes, gradients, dashes, text, spr
         }
         assert.equal(!!operations['rendering.backend.webgl'], i === 1);
     }
-    assert.ok(capabilities.includes('layer') && capabilities.includes('blur') && !capabilities.includes('blend:overlay'), 'the WebGL backend is live with its own capabilities');
+    assert.ok(capabilities.includes('layer') && capabilities.includes('blur') && capabilities.includes('blend:soft-light'), 'the WebGL backend is live with its own capabilities');
     assert.equal(switches, 3, 'each switch drew on a fresh surface');
     assert.deepEqual(again, canvas, 'switching back to Canvas draws exactly what it drew before');
     let total = 0, far = 0; const at = (image, x, y) => image.slice((y * W + x) * 4, (y * W + x) * 4 + 4);
@@ -377,4 +377,70 @@ test('WebGL keeps only the resolved picture, reuses its texture and frees it on 
     assert.equal(result[4].idle, 4096);
     assert.equal(result[5].textures, 2);
     assert.equal(result[5].stats.bytes, 4096);
+});
+
+// Every blend a packet or a layer can ask for, on the screen (opaque) and on a see-through target and layer.
+const blends = async ({ pixel_ratio = 1, zoom = 1, blend }) => {
+    const R = await import('/src/engine/basement/rendering/index.mjs'), { physicsSystem } = await import('/src/engine/basement/physics/index.mjs');
+    const W = 160 * pixel_ratio, H = 120 * pixel_ratio, surfaces = [];
+    const camera = new R.cameraSystem({ position: [80, 60], zoom, viewport: { width: 160, height: 120, pixel_ratio } });
+    const render = new R.renderSystem({ physics_system: new physicsSystem(), camera, create_surface: () => { const c = Object.assign(document.createElement('canvas'), { width: W, height: H }); surfaces.push(c); return c; } });
+    render.registerRenderer('canvas', R.canvasRenderer).registerRenderer('webgl', R.webglRenderer);
+    await render.setRenderer('canvas');
+    const pixels = []; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) pixels.push(...(x < 4 ? [230, 90, 40, 255] : [40, 120, 230, 160]));
+    await render.registerResource('image', { type: 'image', width: 8, height: 8, pixels });
+    await render.registerResource('open', { type: 'target', width: W, height: H });
+    const rect = (x, y, w, h, material, more = {}) => ({ type: 'shape', geometry: { type: 'rect', size: [w, h] }, position: [x, y], material, ...more });
+    const ground = (frame, alpha) => { for (let i = 0; i < 8; i++) frame.submit(rect(10 + i * 20, 60, 20, 120, { fill: `rgba(${i * 36},${200 - i * 22},${(i * 90) % 256},${alpha === 1 ? 1 : i / 7})` })); };
+    // cuts wipe all there is inside their clip, so each piece keeps to its own cell
+    const cell = (x, y, w, h) => [{ geometry: { type: 'rect', size: [w, h] }, transform: [1, 0, 0, 1, x, y] }];
+    const pieces = frame => {
+        frame.submit(rect(40, 22, 50, 24, { fill: 'rgba(255,200,60,0.8)', stroke: '#3050ff', stroke_width: 4 }, { blend, clips: cell(0, 0, 70, 38) }));
+        frame.submit({ type: 'shape', geometry: { type: 'ellipse', radii: [24, 12] }, position: [120, 22], opacity: .7, blend, clips: cell(0, 0, 70, 38), material: { fill: { type: 'linear', from: [-24, 0], to: [24, 0], stops: [[0, '#ffffff'], [1, 'rgba(0,0,0,0.5)']] } } });
+        frame.submit({ type: 'sprite', resource_id: 'image', position: [40, 62], size: [50, 24], blend, clips: cell(0, 0, 70, 36) });
+        frame.submit({ type: 'picture', position: [120, 62], blend, clips: cell(0, 0, 70, 36), picture: { key: 'badge', bounds: [-25, -12, 50, 24], build: () => [rect(0, 0, 50, 24, { fill: '#c08050' }), rect(0, 0, 20, 12, { fill: '#40e0a0' })] } });
+        frame.submit(rect(40, 100, 40, 16, { fill: '#e0e060', blur: 3 }, { blend, clips: cell(0, 0, 70, 34) }));
+        frame.submit({ type: 'text', text: 'BLEND', position: [120, 100], font: { size: 20, weight: 700 }, align: 'center', baseline: 'middle', blend, clips: cell(0, 0, 70, 34), material: { fill: '#ff8040' } });
+    };
+    const scenes = {
+        screen: frame => { frame.clear('#506070'); ground(frame, 1); pieces(frame); },
+        target: frame => { frame.clear('#506070'); frame.beginPass({ target_id: 'open', viewport: { width: 160, height: 120 }, clear_color: 'rgba(0,0,0,0)' }); ground(frame, 0); pieces(frame); frame.endPass(); frame.submit({ type: 'sprite', space: 'screen', resource_id: 'open', position: [80, 60], size: [160, 120] }); },
+        layer: frame => { frame.clear('#506070'); ground(frame, 1); frame.beginPass({ layer: { scale: 1, blend, opacity: .8 }, clear_color: 'rgba(0,0,0,0)' }); frame.submit(rect(60, 50, 70, 60, { fill: '#e0a040' })); frame.submit(rect(110, 70, 60, 60, { fill: 'rgba(60,90,220,0.6)' })); frame.endPass(); },
+    };
+    const grab = () => { const c = surfaces.at(-1), out = Object.assign(document.createElement('canvas'), { width: W, height: H }), ctx = out.getContext('2d'); ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, W, H); ctx.drawImage(c, 0, 0); return [...ctx.getImageData(0, 0, W, H).data]; };   // over grey: a cut leaves the screen see-through, where a colour alone says nothing
+    const all = () => Object.fromEntries(Object.entries(scenes).map(([name, scene]) => { const frame = render.beginFrame(); scene(frame); render.endFrame(); return [name, grab()]; }));
+    const canvas = all(); await render.setRenderer('webgl'); all(); const webgl = all(); render.dispose();
+    return Object.fromEntries(Object.keys(scenes).map(name => [name, { W, H, canvas: canvas[name], webgl: webgl[name] }]));
+};
+
+test('WebGL mixes every blend as Canvas does: each kind of packet and a layer, over an opaque surface and a see-through one', { skip: !chromium && 'Playwright is not installed' }, async () => {
+    const { BLENDS } = await import('../src/engine/basement/rendering/values.mjs'), wrong = [];
+    for (const blend of BLENDS) for (const options of [{ blend }, { blend, pixel_ratio: 2, zoom: 1.2 }]) {
+        for (const [name, images] of Object.entries(await inBrowser(blends, options))) {
+            const { mean, share, worst } = compare(images);
+            if (process.env.SHOW_BLENDS) console.log(blend, options.pixel_ratio ?? 1, name, mean.toFixed(2), (share * 100).toFixed(2) + '%', worst);
+            if (!(mean < 2.5 && share < .02)) wrong.push(`${blend} on ${name}: mean ${mean.toFixed(2)}, ${(share * 100).toFixed(2)}% far off, worst ${worst} (${JSON.stringify(options)})`);
+        }
+    }
+    assert.deepEqual(wrong, []);
+});
+
+// Text filled and outlined with patterns, blended and clipped.
+const patternText = async () => {
+    const R = await import('/src/engine/basement/rendering/index.mjs'), { physicsSystem } = await import('/src/engine/basement/physics/index.mjs');
+    const W = 160, H = 120, surfaces = [], camera = new R.cameraSystem({ position: [80, 60], viewport: { width: W, height: H } });
+    const render = new R.renderSystem({ physics_system: new physicsSystem(), camera, create_surface: () => { const c = Object.assign(document.createElement('canvas'), { width: W, height: H }); surfaces.push(c); return c; } });
+    render.registerRenderer('canvas', R.canvasRenderer).registerRenderer('webgl', R.webglRenderer); await render.setRenderer('canvas');
+    const pixels = []; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) pixels.push(...(x < 4 ? [255, 60, 60, 255] : [60, 220, 255, 255]));
+    await render.registerResource('stripes', { type: 'image', width: 8, height: 8, pixels });
+    const stripes = { type: 'pattern', image: 'stripes', repeat: 'repeat' }, text = (y, material, more = {}) => ({ type: 'text', text: 'DFAB', position: [80, y], font: { size: 40, weight: 900 }, align: 'center', baseline: 'middle', material, ...more });
+    const draw = () => { const frame = render.beginFrame(); frame.clear('#303848'); frame.submit(text(24, { fill: stripes })); frame.submit(text(60, { fill: '#ffffff', stroke: stripes, stroke_width: 5 }, { opacity: .7 })); frame.submit(text(98, { fill: stripes }, { blend: 'overlay', clips: [{ geometry: { type: 'rect', size: [70, 60] } }] })); render.endFrame(); };
+    const grab = () => { const c = surfaces.at(-1), out = Object.assign(document.createElement('canvas'), { width: W, height: H }), ctx = out.getContext('2d'); ctx.drawImage(c, 0, 0); return [...ctx.getImageData(0, 0, W, H).data]; };
+    draw(); const canvas = grab(); await render.setRenderer('webgl'); draw(); const webgl = grab(); render.dispose();
+    return { W, H, canvas, webgl };
+};
+
+test('WebGL fills and outlines text with a pattern as Canvas does', { skip: !chromium && 'Playwright is not installed' }, async () => {
+    const { mean, share, worst } = compare(await inBrowser(patternText));
+    assert.ok(mean < 4 && share < .05, `mean ${mean.toFixed(2)}, ${(share * 100).toFixed(2)}% far off, worst ${worst}`);
 });
