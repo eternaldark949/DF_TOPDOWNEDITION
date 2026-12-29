@@ -190,7 +190,7 @@
     "pool_rim": {"kind": "material", "fill": "#3a3240", "surface": {"footstep": "stone"}, "covers": ["weather:snow_paving"]},
     "pool_water": {"kind": "material", "reflect": {"strength": 0.6, "plane": true}, "fill": "#1a1540", "surface": {"footstep": "water"}},
     "street_light": {"kind": "part", "shape": "point", "radius": 575, "color": "$lamp", "intensity": 1, "shows": 1.9, "glow": 0.42, "cut": [[0, 1], [0.1, 0.92], [0.22, 0.55], [0.36, 0.2], [0.55, 0.05], [1, 0]], "glow_stops": [[0, "$lamp_hot"], [0.1, "$lamp_glass", 0.85], [0.25, "$lamp_glass", 0.42], [0.45, "$lamp", 0.1], [0.66, "$lamp", 0]]},
-    "street_bulb": {"kind": "part", "shape": "point", "radius": 3, "color": "$lamp", "intensity": 0.9, "glow": 0, "glare": {"fog": 0}},
+    "street_bulb": {"kind": "part", "shape": "point", "radius": 3, "color": "$lamp", "intensity": 0.9, "glow": 0, "reflect": 0.7, "glare": {"fog": 0}},
     "lamp_amber": {"kind": "part", "lamp": "#ffaa00", "lamp_glass": "#ffbd39", "lamp_hot": "#ffd889"},
     "lamp_rose": {"kind": "part", "lamp": "#ffcfae", "lamp_glass": "#ffd9bc", "lamp_hot": "#ffe6ce"},
     "lamp_violet": {"kind": "part", "lamp": "#8142ff", "lamp_glass": "#a06ff8", "lamp_hot": "#cdaeef"},

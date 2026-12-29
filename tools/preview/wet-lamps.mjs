@@ -21,7 +21,8 @@ export function wetLamps(render, frame, blend, wet, darkness) {
     if (!(strength > .002)) return;
     const { left, top, right, bottom } = render.getVisibleBounds(blend, 96);
     for (const light of render.visibleLights(blend)) {
-        if (!light.reflect) continue;
+        // (a car's: what hangs higher, a street lamp, the level itself shows in the wet ground)
+        if (!light.reflect || light.height >= 24) continue;
         const [x, y] = light.position;
         if (x < left || x > right || y < top || y > bottom) continue;
         // On the floor, underneath tyres, people and bodywork.

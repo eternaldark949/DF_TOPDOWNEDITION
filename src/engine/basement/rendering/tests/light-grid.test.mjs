@@ -143,3 +143,11 @@ test('a mover whose layers read its look values is probed with them: a person in
     assert.equal(movers.length,1,'its glowing badge makes it a mover, and reading $shirt does not throw');
     assert.ok(movers[0].emitters.length>=1);
 });
+
+test('the signs wet ground shows are the still glowing shapes that say so, touching ones of a colour as one', () => {
+    const step = (x, more = {}, fill = '#ff2f8e') => ({ shape: 'rectangle', x, y: 0, width: 20, height: 4, fill, emits: { strength: .3, reflect: .5, ...more } });
+    const packet = { kind: 'decoration', position: [100, 100], components: [{ name: 's', layers: [{ layer: 0, height: 50, thickness: 0, steps: [step(0), step(21), step(80), step(200, { reflect: 0 }), step(120, {}, '#00f3ff')] }] }] };
+    const grid = new lightGridSystem({}).attach({ region_size: 1000, packets: () => [packet], addTier() {} }), all = grid.signs({ left: 0, top: 0, right: 900, bottom: 900 });
+    assert.deepEqual(all.map(s => [s.color, s.bounds[2] - s.bounds[0]]).sort(), [['#00f3ff', 20], ['#ff2f8e', 20], ['#ff2f8e', 41]]);
+    assert.equal(grid.signs({ left: 0, top: 0, right: 90, bottom: 90 }).length, 0, 'none out of view');
+});

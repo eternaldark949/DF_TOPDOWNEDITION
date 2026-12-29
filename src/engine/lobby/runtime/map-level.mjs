@@ -301,11 +301,15 @@ export class mapLevel extends gameLevel {
     #environment(context, render, blend, phase, frame) {
         phase?.('rendering.level.views');
         const views = this.#views(context, render, blend, frame);
-        // the lamps in the wet floors of an indoor map's outdoor rooms, under what stands on them
-        const wet = this.open_sky ? context.lobby.weather.wetness() : 0;
-        if (wet > .01) {
-            const time = context.lobby.time, dark = time?.settings.phases.length ? time.darkness : 1, camera = context.basement.camera?.getView?.(blend)?.position;
-            if (camera) for (const packet of wetShine(render.visibleLights(blend), this.sky_floors, { camera, wet, dark, time: context.lobby.played })) frame?.submit({ ...packet, layer: -50 });
+        // the lamps and signs in the wet ground (a weathered map's, or an indoor map's outdoor rooms), under what stands on it
+        const wet = this.weathered || this.open_sky ? context.lobby.weather?.wetness() ?? 0 : 0, camera = wet > .01 ? context.basement.camera?.getView?.(blend)?.position : null;
+        let cuts = [];
+        if (camera) {
+            const time = context.lobby.time, dark = time?.settings.phases.length ? time.darkness : 1;
+            // (a street's low lights are its cars', whose own streaks the game draws)
+            const signs = this.weathered ? this.light_grid?.signs(render.getVisibleBounds(blend, 260)) ?? [] : [];
+            const shine = { camera, signs, wet, dark, time: context.lobby.played }; if (signs.length && this.night_on) cuts = wetShine([], null, { ...shine, cuts: true });
+            for (const packet of wetShine(render.visibleLights(blend).filter(l => !this.weathered || l.height >= 24), this.weathered ? null : this.sky_floors, shine)) frame?.submit({ ...packet, layer: this.weathered ? -2 : -50 });
         }
         // Particles drawn among the looks (a car's tyre spray, under the cars) go before the night: the night is a pass
         // of its own, and what is submitted after it is drawn over the whole world.
@@ -341,7 +345,7 @@ export class mapLevel extends gameLevel {
             while (lod > 0 && zoom > [.74, .54][lod - 1]) lod--;
             this.light_lod = lod;
             render.drawNight({ tint: this.night.tint, scale: this.night.scale, soft: this.night.soft, glare: this.night.glare,
-                grade: this.night.grade, amount, grids, lights, areas, margin, blend, phase, max_lights: bands[lod], fade_seconds: .2, wall_light: this.night.wall_light });
+                grade: this.night.grade, amount, grids, lights, areas, cuts, margin, blend, phase, max_lights: bands[lod], fade_seconds: .2, wall_light: this.night.wall_light });
             // what shines in its views through the dark (lit windows), over the night
             // (and only where the window is open: laid over the night, it would shine on a floor standing over the view)
             if (amount > .001) for (const { view, at, opacity } of views) for (const window of view.open) { const packet = view.picture(at, { part: 'night', window, resolve: packets => render.picturePackets(packets), opacity: opacity * amount }); if (packet) frame?.submit(packet); }

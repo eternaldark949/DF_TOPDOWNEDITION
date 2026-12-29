@@ -305,7 +305,7 @@ export function readReflect(reflect,where='reflect'){
     for(const key of ['wet','plane'])if(typeof out[key]!=='boolean')throw new TypeError(`${where}.${key} is true or false`);
     return out;
 }
-export const EMITS=Object.freeze({strength:1,reach:96,color:null,height:0,burn:1});
+export const EMITS=Object.freeze({strength:1,reach:96,color:null,height:0,burn:1,reflect:0});
 const linearOf=v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4,shownOf=v=>v<=.0031308?v*12.92:1.055*v**(1/2.4)-.055;
 const BURNT=new Map();
 /**
@@ -349,6 +349,7 @@ export function readEmits(emits,where='emits'){
     if(!(Number.isFinite(out.reach)&&out.reach>0))throw new TypeError(`${where}.reach is a positive number of world units`);
     if(!(Number.isFinite(out.burn)&&out.burn>=0&&out.burn<=64))throw new TypeError(`${where}.burn is a number from 0 to 64`);
     if(!(Number.isFinite(out.height)&&out.height>=0))throw new TypeError(`${where}.height is a number of 0 or more`);
+    if(!(Number.isFinite(out.reflect)&&out.reflect>=0&&out.reflect<=1))throw new TypeError(`${where}.reflect is how strongly wet ground shows it, 0 to 1`);
     if(out.color!==null&&!(typeof out.color==='string'&&/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(out.color)))throw new TypeError(`${where}.color is '#rrggbb' or '#rgb'`);
     return out;
 }
