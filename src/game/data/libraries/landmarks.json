@@ -59544,7 +59544,7 @@
            "strength": 0.12,
            "reach": 70,
            "color": "#ffba60"
-          , "reflect": 0.45}
+          }
          },
          {
           "width": 56,
@@ -59704,7 +59704,7 @@
            "strength": 0.12,
            "reach": 70,
            "color": "#ffba60"
-          , "reflect": 0.45}
+          }
          },
          {
           "width": 28,
@@ -60685,7 +60685,7 @@
            "strength": 0.15,
            "reach": 50,
            "color": "#ffc878"
-          , "reflect": 0.55}
+          }
          },
          {
           "width": 104,
@@ -60809,7 +60809,7 @@
            "strength": 0.2,
            "reach": 60,
            "color": "#ffbf4d"
-          , "reflect": 0.6}
+          }
          }
         ],
         "bands": [
@@ -67464,7 +67464,7 @@
            "strength": 0.3,
            "reach": 90,
            "color": "#ffa040"
-          , "reflect": 0.7}
+          }
          }
         ],
         "bands": [
@@ -73285,7 +73285,7 @@
            "strength": 0.06,
            "reach": 50,
            "color": "#c8fff8"
-          , "reflect": 0.4}
+          }
          },
          {
           "width": 12,
@@ -73389,7 +73389,7 @@
            "strength": 0.1,
            "reach": 40,
            "color": "#00f3ff"
-          , "reflect": 0.8}
+          }
          }
         ],
         "bands": [
@@ -76106,7 +76106,7 @@
            "strength": 0.1,
            "reach": 90,
            "color": "#cfe2ff"
-          , "reflect": 0.4}
+          }
          },
          {
           "width": 120,
@@ -76399,7 +76399,7 @@
            "strength": 0.1,
            "reach": 90,
            "color": "#cfe2ff"
-          , "reflect": 0.4}
+          }
          },
          {
           "width": 120,
@@ -76571,7 +76571,7 @@
            "strength": 0.1,
            "reach": 90,
            "color": "#cfe2ff"
-          , "reflect": 0.4}
+          }
          }
         ]
        }
@@ -85449,7 +85449,7 @@
            "strength": 0.12,
            "reach": 110,
            "color": "#ffb060"
-          , "reflect": 0.45},
+          },
           "faces": [
            "east",
            "west",
@@ -85775,7 +85775,7 @@
            "strength": 0.12,
            "reach": 110,
            "color": "#ffb060"
-          , "reflect": 0.45},
+          },
           "faces": [
            "south"
           ]
@@ -86100,7 +86100,7 @@
            "strength": 0.12,
            "reach": 110,
            "color": "#ffb060"
-          , "reflect": 0.45},
+          },
           "faces": [
            "east",
            "west",
@@ -86424,7 +86424,7 @@
            "strength": 0.12,
            "reach": 110,
            "color": "#ffb060"
-          , "reflect": 0.45},
+          },
           "faces": [
            "south"
           ]
@@ -86749,7 +86749,7 @@
            "strength": 0.12,
            "reach": 110,
            "color": "#ffb060"
-          , "reflect": 0.45},
+          },
           "faces": [
            "east",
            "west",
@@ -87075,7 +87075,7 @@
            "strength": 0.12,
            "reach": 110,
            "color": "#ffb060"
-          , "reflect": 0.45},
+          },
           "faces": [
            "south"
           ]

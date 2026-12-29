@@ -1092,8 +1092,8 @@ falls there. `roof` is that roof's look: the penthouse suite's edged in gold, th
 the Silver Queen takes the engine's own. The colours are made up: classic only dimmed the rooms.
 ### Lights in wet streets
 In the rain the city's lamps, shop windows and signs shimmer in the ground (new: classic did it for cars alone). Every street lamp has it from
-the one `city:street_bulb` part; the shops from `street:shop_window` and their own front panels (`emits.reflect` .45, their gold sign lines .7); Cozy
-Cafe, Torque, Dr. Yin's, Neural Systems and Enni Cole from their front panels. The Double Nights and Moon City have theirs painted in their grounds already.
+the one `city:street_bulb` part; the shops from `street:shop_window` and their own front panels (`emits.reflect` .45, their gold sign lines .7).
+The landmarks have none: their forecourts are drawn over the wet ground, and the Double Nights and Moon City paint their own.
 
 ### Wet outdoor floors
 The floors of outdoor rooms name a material for what lies on them, beside their own fill: `weather:open_floor` (teak, travertine, flags) or
