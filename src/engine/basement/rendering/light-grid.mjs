@@ -100,7 +100,7 @@ export function entityEmitters(body,source,{pose=null}={}){
  *  liveLights({view})      moving emitters whose light reaches the optional world bounds
  */
 export class lightGridSystem{
-    #settings;#source;#map=null;#size=0;#still=new Map();#walls=new Map();#grids=new Map();#loaded=new Set();#queue=[];#queued=new Map();#movers=new Map();#groupsOff=new Set();
+    #settings;#source;#map=null;#size=0;#still=new Map();#walls=new Map();#grids=new Map();#loaded=new Set();#queue=[];#queued=new Map();#movers=new Map();#groupsOff=new Set();#signs=new Map();
     #stats={bakes:0,patches:0,bake_ms:0,last_bake_ms:0,max_bake_ms:0};
     constructor({settings={},source=null}={}){this.#settings=readLightGrid(settings);this.#source=source;}
     get settings(){return this.#settings;}
@@ -196,6 +196,28 @@ export class lightGridSystem{
     }
     grids(view=null){const out=[];for(const g of this.#grids.values())if(!view||(g.left<view.right&&g.right>view.left&&g.top<view.bottom&&g.bottom>view.top))out.push(g);return out;}
     sample(x,y){const g=this.#grids.get(`${Math.floor(x/this.#size)},${Math.floor(y/this.#size)}`);return g?g.sample(x,y):[0,0,0];}
+    /**
+     * The map's still glowing shapes in `view` that wet ground shows (their `emits.reflect`: signs, shop windows), those of
+     * one colour touching as one: `[{position, color, height, bounds, reflect, group}]`. A region's are found once.
+     */
+    signs(view){
+        const out=[];
+        for(const key of this.#keysOf([view.left,view.top,view.right,view.bottom],0)){
+            let list=this.#signs.get(key);if(!list)this.#signs.set(key,list=this.#findSigns(key));
+            for(const s of this.#lit(list))if(s.bounds[2]>=view.left&&s.bounds[0]<=view.right&&s.bounds[3]>=view.top&&s.bounds[1]<=view.bottom)out.push(s);
+        }
+        return out;
+    }
+    #findSigns(key,gap=2){
+        const area=this.#bounds(key);let list=[];
+        for(const e of this.#still.get(key)??[]){
+            if(!(e.reflect>0))continue;const [l,t,r,b]=e.bounds,x=(l+r)/2,y=(t+b)/2;if(x<area.left||x>=area.right||y<area.top||y>=area.bottom)continue;
+            const one={color:e.color,group:e.group,height:e.height,reflect:e.reflect,bounds:[l,t,r,b]},joins=list.filter(s=>s.color===e.color&&s.group===e.group&&l<=s.bounds[2]+gap&&r>=s.bounds[0]-gap&&t<=s.bounds[3]+gap&&b>=s.bounds[1]-gap);
+            for(const s of joins){one.bounds=[Math.min(one.bounds[0],s.bounds[0]),Math.min(one.bounds[1],s.bounds[1]),Math.max(one.bounds[2],s.bounds[2]),Math.max(one.bounds[3],s.bounds[3])];one.height=Math.min(one.height,s.height);one.reflect=Math.max(one.reflect,s.reflect);}
+            if(joins.length)list=list.filter(s=>!joins.includes(s));list.push(one);
+        }
+        return list.map(s=>({...s,position:[(s.bounds[0]+s.bounds[2])/2,(s.bounds[1]+s.bounds[3])/2]}));
+    }
     liveLights({radius=.5,glow=.35,intensity=.2,view=null}={}){
         const out=[];
         for(const [id,m] of this.#movers)for(const [index,e] of m.emitters.entries()){

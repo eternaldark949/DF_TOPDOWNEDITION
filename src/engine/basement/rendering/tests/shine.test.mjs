@@ -15,3 +15,14 @@ test('it is fainter by day, and holds still while time does', () => {
     const draw = more => JSON.stringify(wetShine([lamp()], floor, { ...at, time: 3, ...more }));
     assert.equal(draw(), draw()); assert.notEqual(draw(), draw({ time: 4 })); assert.notEqual(draw(), draw({ dark: 0 }));
 });
+
+test('in the open a lamp needs no floor, and hangs higher to show longer', () => {
+    const reach = height => Math.max(...wetShine([lamp({ height })], null, at).flatMap(p => p.geometry.commands.filter(c => c[0] === 'ellipse').map(c => p.matrix[3] * c[2] + p.matrix[1] * c[1] + p.matrix[5])));
+    assert.ok(reach(250) > reach(72) + 30, `${reach(250)} and ${reach(72)}`);
+});
+test('a sign shines out from its wall, on the side the camera is', () => {
+    const sign = { position: [200, 300], bounds: [150, 299, 250, 301], color: '#ff2f8e', height: 100, reflect: .5 }, mid = camera => { const p = wetShine([], null, { camera, signs: [sign] })[0]; return p.matrix[5]; };
+    assert.ok(mid([200, 600]) > 300); assert.ok(mid([200, 0]) < 300);
+    const cuts = wetShine([], null, { ...at, signs: [sign], cuts: true }); assert.equal(cuts.length, 1); assert.equal(cuts[0].blend, 'normal');
+    assert.equal(wetShine([lamp()], null, { ...at, cuts: true }).length, 0, 'a lamp has light of its own');
+});

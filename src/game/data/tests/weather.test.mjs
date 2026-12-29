@@ -100,3 +100,11 @@ test('the floors of every outdoor room take the weather: rain and snow both lie 
     }
     assert.ok(seen >= 4, `${seen}`);
 });
+
+test('every street lamp and every shop front shines in a wet street', () => {
+    const library = name => read(new URL(`../libraries/${name}.json`, import.meta.url)), city = library('city'), street = library('street');
+    assert.ok(city.resources.street_bulb.reflect > 0); const lamps = Object.entries(city.templates).filter(([id]) => id.startsWith('street_lamp'));
+    const lit = t => t.data?.lights ?? t.lights ?? (t.extends ? lit(city.templates[t.extends.split(':').at(-1)]) : null);
+    assert.ok(lamps.length > 20); for (const [id, t] of lamps) { const lights = lit(t); if (lights) assert.ok(lights.some(l => l.use?.endsWith('street_bulb')), id); }
+    const fronts = { ...street.resources, ...street.templates }; for (const id of ['shop_window', 'boutique', 'arcade']) assert.match(JSON.stringify(fronts[id]), /"reflect":0?\.45/, id);
+});

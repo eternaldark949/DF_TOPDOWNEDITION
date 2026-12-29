@@ -83,7 +83,7 @@ export function drawingEmitters(steps,{at=[0,0],rotation=0,scale=1,values={},mat
             const local=outline(step),points=(open||shape==='polygon'||shape==='curve'?local:convexHull(local)).map(p=>apply(m,p));
             const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),width=open?(step.line_width??record?.line_width??1)*k:0;
             out.push({outline:points,open,width,bounds:[Math.min(...xs)-width/2,Math.min(...ys)-width/2,Math.max(...xs)+width/2,Math.max(...ys)+width/2],
-                color:hex(emits.color)??hex(fill)??hex(stroke)??'#ffffff',strength:emits.strength*burnCast(emits.burn),reach:emits.reach*k,height:emits.height+elevation});
+                color:hex(emits.color)??hex(fill)??hex(stroke)??'#ffffff',strength:emits.strength*burnCast(emits.burn),reach:emits.reach*k,height:emits.height+elevation,...(emits.reflect>0?{reflect:emits.reflect}:{})});
         }
     };
     walk(steps,[c0*sx0,s0*sx0,-s0*sy0,c0*sy0,at[0],at[1]]);
@@ -128,7 +128,7 @@ export function facadeEmitters(steps,facade,{at=[0,0],rotation=0,scale=1}={},val
                     const half=Math.min(panel.width,only===null?W.bay:Infinity)/2,[ax,ay,nx,ny]=onWall(W,mid-half),[bx,by,mx,my]=onWall(W,mid+half),o=1.5;
                     const outline=[[ax+nx*o,ay+ny*o],[bx+mx*o,by+my*o]],width=1;
                     out.push({outline,open:true,width,bounds:[Math.min(outline[0][0],outline[1][0])-width/2,Math.min(outline[0][1],outline[1][1])-width/2,Math.max(outline[0][0],outline[1][0])+width/2,Math.max(outline[0][1],outline[1][1])+width/2],
-                        color:hex(emits.color)??hex(panel.lit_fill)??'#ffffff',strength:emits.strength*burnCast(emits.burn)*lit,reach:emits.reach,height:emits.height+z0+zs/lit});
+                        color:hex(emits.color)??hex(panel.lit_fill)??'#ffffff',strength:emits.strength*burnCast(emits.burn)*lit,reach:emits.reach,height:emits.height+z0+zs/lit,...(emits.reflect>0?{reflect:emits.reflect}:{})});
                 }
             }
         }
