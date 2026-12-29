@@ -1,7 +1,7 @@
 // ===== LV0 BASEMENT =====
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bakeLightGrid,readLightGrid,LIGHT_GRID,createLightLayerParts,lightGridPackets,lightGridSystem,drawingEmitters} from '../index.mjs';
+import {bakeLightGrid,readLightGrid,LIGHT_GRID,createLightLayerParts,lightGridPackets,lightGridSystem,drawingEmitters,entityEmitters,entityBlockers} from '../index.mjs';
 import {physicsSystem} from '../../physics/index.mjs';
 import {mapInstance} from '../../maps/index.mjs';
 
@@ -150,4 +150,14 @@ test('the signs wet ground shows are the still glowing shapes that say so, touch
     const grid = new lightGridSystem({}).attach({ region_size: 1000, packets: () => [packet], addTier() {} }), all = grid.signs({ left: 0, top: 0, right: 900, bottom: 900 });
     assert.deepEqual(all.map(s => [s.color, s.bounds[2] - s.bounds[0]]).sort(), [['#00f3ff', 20], ['#ff2f8e', 20], ['#ff2f8e', 41]]);
     assert.equal(grid.signs({ left: 0, top: 0, right: 90, bottom: 90 }).length, 0, 'none out of view');
+});
+
+test('a thing drawn at a scale glows and stops light where it is drawn, and reaches as far as its data says', () => {
+    const layer = { layer: 0, height: 10, thickness: 5, sides: '#222222', steps: [{ shape: 'rectangle', x: 10, y: 20, width: 20, height: 4, fill: '#ff8800', emits: { reach: 120 } }] };
+    for (const frozen of [false, true]) {
+        const steps = frozen ? Object.freeze(layer.steps) : [...layer.steps], packet = { kind: 'building', position: [100, 200], scale: [2.5, 2.5, 2], blocks_light: true, components: [{ name: 'a', at: [4, 0], layers: [{ ...layer, steps }] }] };
+        const glow = entityEmitters(packet, null)[0], xs = glow.outline.map(p => p[0]), ys = glow.outline.map(p => p[1]);
+        assert.deepEqual([Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], [135, 185, 250, 260]); assert.equal(glow.height, 20); assert.equal(glow.reach, 120);
+        const wall = entityBlockers(packet)[0].outline; assert.deepEqual([Math.min(...wall.map(p => p[0])), Math.max(...wall.map(p => p[1]))], [135, 260]);
+    }
 });
