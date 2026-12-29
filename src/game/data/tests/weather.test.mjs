@@ -108,3 +108,15 @@ test('every street lamp and every shop front shines in a wet street', () => {
     assert.ok(lamps.length > 20); for (const [id, t] of lamps) { const lights = lit(t); if (lights) assert.ok(lights.some(l => l.use?.endsWith('street_bulb')), id); }
     const fronts = { ...street.resources, ...street.templates }; for (const id of ['shop_window', 'boutique', 'arcade']) assert.match(JSON.stringify(fronts[id]), /"reflect":0?\.45/, id);
 });
+
+test('every landmark shines its own neon on its forecourt in the rain, and the forecourt gets wet', () => {
+    const { templates } = read(new URL('../libraries/landmarks.json', import.meta.url)), grounds = Object.entries(templates).filter(([id]) => /_(grounds|forecourt)$/.test(id));
+    const own = ['double_nights_grounds', 'moon_city_grounds', 'biggs_park_grounds'], tiny = ['cozy_cafe_grounds'];   // (they paint their own reflections, or have no neon front; a doorstep is too small to pool)
+    const step = (t, name) => t.components.find(c => c.name === name)?.layers[0]; assert.ok(grounds.length >= 9);
+    for (const [id, t] of grounds) {
+        if (!own.includes(id)) { const { emits } = step(t, 'neon').steps[0]; assert.ok(emits.reflect > 0 && emits.strength <= .01, id); }
+        if (tiny.includes(id)) continue;
+        const wet = step(t, 'wet'), under = Math.max(...t.components.filter(c => ['ground', 'court', 'apron', 'entry', 'plaza', 'forecourt'].includes(c.name)).flatMap(c => c.layers).map(l => l.height + l.thickness).filter(h => h < 4));
+        assert.ok(wet.height >= under, `${id}: its wet lies on its paving`); for (const s of wet.steps) assert.ok(weather[s.material.split(':')[1]].covers.length, id);
+    }
+});

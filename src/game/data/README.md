@@ -1093,7 +1093,12 @@ the Silver Queen takes the engine's own. The colours are made up: classic only d
 ### Lights in wet streets
 In the rain the city's lamps, shop windows and signs shimmer in the ground (new: classic did it for cars alone). Every street lamp has it from
 the one `city:street_bulb` part; the shops from `street:shop_window` and their own front panels (`emits.reflect` .45, their gold sign lines .7).
-The landmarks have none: their forecourts are drawn over the wet ground, and the Double Nights and Moon City paint their own.
+Each landmark's grounds have a `neon` component: an unseen thin line on the forecourt, clear of its awnings, whose `emits` is its sign's
+colour (Torque Auto orange, the Cozy Cafe gold, Dr. Yin's cyan, Neural Systems blue, Enni Cole pink, the Silver Queen violet) with
+`reflect` .9 and next to no `strength`, so it adds nothing to a dry night. The Double Nights and Moon City paint their own reflections.
+A paved forecourt also has a `wet` component, a clear rectangle just above its paving that names `weather:open_floor`, or `weather:open_forecourt`
+(the same made 2.5 times finer) where the grounds are drawn at 2.5 times. The Silver Queen's two lawns name `weather:open_lawn`, snow only, as the city's grass does not darken in rain. It is its own component, so a change of weather redraws it and
+not the paving. A new landmark needs both; a test holds them to it.
 
 ### Wet outdoor floors
 The floors of outdoor rooms name a material for what lies on them, beside their own fill: `weather:open_floor` (teak, travertine, flags) or
