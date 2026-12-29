@@ -17,8 +17,12 @@ What the engine is meant to become is in [READ-FIRST/ENGINE-API.md](../../READ-F
   - [Maps](#maps)
   - [Rendering](#rendering)
   - [Camera](#camera)
+  - [Agents: street life](#agents-street-life)
   - [Controls](#controls)
+  - [Frame profiler](#frame-profiler)
   - [UI](#ui)
+  - [Audio](#audio)
+  - [Damage](#damage)
   - [Saves](#saves)
   - [Scenes and story flags](#scenes-and-story-flags)
   - [Inventory and status effects](#inventory-and-status-effects)
@@ -31,6 +35,7 @@ What the engine is meant to become is in [READ-FIRST/ENGINE-API.md](../../READ-F
   - [Travel](#travel)
 - [Directory (LV2)](#directory-lv2)
 - [Penthouse (LV3)](#penthouse-lv3)
+  - [Objects](#objects)
 
 ---
 
@@ -70,10 +75,10 @@ Each level plugs in through one jack. Every jack is frozen.
 
 | Jack | What it holds |
 |---|---|
-| `engine.basement` | The running systems: `physics`, `elements`, `rigs`, `motion`, `traffic`, `controls`, `camera`, `render`, `ui`, `audio`, `damage`, `decals`, `saves`, and `units` (`engine.ui` is `basement.ui`, `engine.audio` is `basement.audio`, `engine.damage` is `basement.damage`, `engine.decals` is `basement.decals`) |
+| `engine.basement` | The running systems: `physics`, `elements`, `rigs`, `motion`, `traffic`, `controls`, `camera`, `render`, `ui`, `audio`, `damage`, `decals`, `saves`, `scenes`, `profiler`, and `units` (`engine.ui` is `basement.ui`, `engine.audio` is `basement.audio`, `engine.damage` is `basement.damage`, `engine.decals` is `basement.decals`) |
 | `engine.lobby` | The game loop: levels, systems, pausing and the clock (`lobby.clock`) |
-| `engine.directory` | The data functions (`assetLibrary`, `validateMapLayout`, `resolvePlacement`, …) plus `assets`, this engine's registry |
-| `engine.penthouse` | The prefabs: `createObject`, `objectPacket`, `humanoid`, `bodyValues`, `carrier` |
+| `engine.directory` | Data functions (`assetLibrary`, `validateMapLayout`, `resolvePlacement`, …) plus `assets`, this engine's registry. Not every one is on the jack: import the rest from `engine/directory/index.mjs` (see [Directory](#directory-lv2)) |
+| `engine.penthouse` | The prefabs `createObject`, `objectPacket` and `humanoid`. `carrier` and `bodyValues` are imported from `engine/penthouse/index.mjs` |
 | `engine.game` | The services your game passes in as `services` |
 
 Levels and systems get a **context** with the same jacks (`context.basement`, `context.lobby`, `context.directory`, `context.penthouse`, `context.game`), plus:
@@ -108,7 +113,9 @@ Levels and systems get a **context** with the same jacks (`context.basement`, `c
 | `engine.retainEntity(entity)` / `engine.releaseEntity(entity)` | Keeps an entity across level changes, or lets it go |
 | `engine.updateState()` / `engine.render(blend)` | Runs one tick or one frame by hand (the loop does this for you) |
 | `engine.dispose()` | Shuts everything down |
-| `engine.active_level`, `engine.running`, `engine.paused`, `engine.pause_reasons`, `engine.phase` | Read the state |
+| `engine.active_level`, `engine.running`, `engine.loading`, `engine.paused`, `engine.pause_reasons`, `engine.phase`, `engine.destroyed` | Read the state |
+| `engine.listLevels()` / `engine.listSystems()` | The registered ids, systems in the order they run |
+| `engine.lobby.played` | Seconds of play stepped so far, not counting pauses |
 
 ### Systems
 
@@ -119,6 +126,7 @@ A system is any object with some of these hooks. Each receives its context first
 | `attach(context)` / `detach(context)` | When it is registered or removed |
 | `levelEntered(context, level)` / `levelLeaving(context, level)` | Around each level change |
 | `beforePhysics(context, seconds)` / `afterPhysics(context, seconds)` | Every tick, around the physics step |
+| `afterSteps(context, steps)` | Once a frame, after its `steps` steps: work that only has to be current when the frame is drawn (streaming, baking) |
 | `render(context, blend, frame)` | Every frame |
 | `gameplayPaused(context)` | When the game pauses |
 
@@ -236,6 +244,12 @@ The world has one vertical axis, z, in the same world units as x and y (50 to a 
 - **Things rise and fall.** Give the world a gravity with a z part (`gravity: [0, 0, -490]` is 9.8 m/s²) and an entity in the air falls and lands on the floor or on the top of a solid under it, and is `grounded`; `bodyLanded` reports the landing. `entity.setVerticalVelocity(vz)` is a jump; a projectile made with a `vertical_velocity` arcs. A body's `gravity_scale` (0 floats) and the world's `floor` (null for none) are data. By default gravity's z is 0 and a flat world stays flat.
 - **Not yet**: tilting a whole body (pitch and roll) and IK reaching a point at a height (it solves on the ground).
 
+#### Scale
+
+`entity.scaleTo(2)` sets its scale against the record it was made from; `entity.scaleBy(2)` multiplies the scale it has. Either takes a positive number or `[x, y, height]`. Collision, render and light shapes, height, look, components and rig follow, and so do attached children, whose offsets stretch with it. `entity.scale` is its own scale and `entity.world_scale` includes its parent's.
+
+A stretched circle or capsule collides as the convex polygon it turns into. Mass stays the same unless the record's `mass_scales` says `'area'` (x × y) or `'volume'` (x × y × height). Each change fires `entityScaled`.
+
 #### Components
 
 An entity is made of components, each a list of layers with a base `height` and a `thickness`: a couch is a frame, a seat and a back; a building is one entity with a component per wing and a layer per floor (template `engine:building`). Leaning, a layer with `sides` shows its walls, standing on each shape's true outline; `cover: false` on one (a post, a pole) keeps the night from being laid back over it, and `cover: true` (a car's body) hides any glowing ground it stands over at night, however low it is. A layer's `pulse: {period, low}` makes it swell and fade over `period` seconds of play (with `on: [start, end]`, shares of the period, it blinks instead: full from start to end, `low` the rest, so lamps given later starts light one after another, a sweeping turn signal), its `drift: {by: [x, y], period}` slides a flat layer that far in its component's frame over `period` seconds and starts it again (a scanline down a screen), and `shown_when: "occupied"` (or `"!occupied"`) shows it only while that property of its entity is set (or not), so one switch in data swaps a look; such a layer does not light the light grid. A step with `mesh: {name, vertices}` draws through a live cloth its entity carries (a garment's train): its points are those vertices where the cloth lies now, and its own `points` (the rest shape) where there is none. A step placed at a spot (an ellipse, a group) moves to its one vertex (a curl that bounces), or midway between its two, turned along them (a plait on a braid). A layer's `slope: [across, down]` tilts its top (an awning falling to the street: `[0, -0.5]`; a house's roof is one such plane a side, with `cover: true` to keep the light under it from showing through, on a `look.solid_body` thing so its planes, gables and chimney keep their height order), and a look's `lean` makes the whole thing lean that many times as hard as the street, as the classic leaned its shops and houses so their fronts read from across the road. Its `facade` puts windows, doors, piers and bands on those walls, all as data:
@@ -280,7 +294,7 @@ Everything in the world sits on one shared spatial grid, so asking what is aroun
 | `physics.tweens` / `entity.tween(property, to, {duration, easing, delay, repeat, yoyo})` | Eases any value over time: a size, a height, a colour in the look, any number in the entity's data. Easings are data: a name (`smooth`, `ease_out`, `back_out`, `bounce_out`…), a bezier `[x1, y1, x2, y2]` or `{steps}` |
 | `basement.traffic` | Runs vehicles on a road network, with lane occupancy; cars pinned across each other back off and try again |
 
-Reference: [navigation](basement/physics/docs/navigation.md). The API spec merges cars and walkers into one agent system on one network; that section of this guide is written when it is built.
+Reference: [navigation](basement/physics/docs/navigation.md). Cars and people on foot who live on a map's streets are [agents](#agents-street-life).
 
 ### Animation rigs
 
@@ -306,6 +320,28 @@ A map is data: size, walls, placements, lights, triggers, rooms, doors and cloth
 Usually you don't call this yourself: a [map level](#map-levels) does it for you.
 
 Reference: [maps README](basement/maps/README.md).
+
+### Agents: street life
+
+Cars and people on foot are one kind of thing, an **agent**, on one street network whose lanes say which profiles may use them. A [map level](#map-levels) with the `traffic` or `walkers` switch and an `agents` record makes the system for you, as `level.agents`, and runs it round the player. You only call it to take someone out of the street life, put someone in, or send a car somewhere.
+
+| Call | What it does |
+|---|---|
+| `agents.agents` / `agents.getStatistics()` | Everyone now, `[{name, entity, state}]`, and the counts |
+| `agents.getSignal(id)` / `agents.getLight(id)` / `agents.getWalk(id)` | A light as traffic obeys it (`go`, `stop`), as it shows (`go`, `amber`, `stop`), and a crossing's walk light (`walk`, `flash`, `wait`) |
+| `agents.has(entity)` / `agents.hold(entity, seconds)` | Whether the street drives this car; stops it where it is that long |
+| `agents.release(entity)` | Hands one over, such as a car the player takes: out of traffic and never removed by it. Its handle, or null |
+| `agents.create(profile, pose)` | Makes one of a profile's people for you to keep |
+| `agents.join(profile, handle, {wait, speed, seconds, from})` | Puts someone on foot into the street life where they stand: they run for the pavement, round any cars, and walk on as anyone does. False when no way leads on |
+| `agents.visiting` | The cars standing at a lot they called in at |
+| `agents.driveRoute(entity, route, {speed, gap})` | Sends your own car along a road route (see below) |
+| `agents.travelSeconds(route, {speed, signal_wait})` | A planning estimate: each span at its lane's limit or `speed`, whichever is lower, plus `signal_wait` (0) for each light. It does not read live queues |
+
+**One vehicle trip.** Get a route from `physics.navigation.roads.findRoute`, or a wandering one from `physics.navigation.roads.cruiseRoute(start, {profile, recent, random})`, where `start` is a `snapToLane` hit and `recent` lane ids are less likely to be turned into; it returns null when no through route is available. `driveRoute` returns null for a degenerate route, otherwise a handle: `state()` gives traffic progress, `{finished: true}` on arrival, or null if interrupted. Call `release()` on every way out, so the route and its listener are freed.
+
+**Brakes.** After physics, `vehicle.motor.braking` says whether the last step applied the brake or handbrake, path-following cars included (they hold it while their target speed is within 0.5 world units a second of zero).
+
+Reference: [agents README](basement/agents/README.md).
 
 ### Rendering
 
@@ -372,6 +408,8 @@ The calls are `drawRectangle`, `drawCircle`, `drawEllipse`, `drawCapsule`, `draw
 The light layer (`createLightLayer`) draws lights and shadows. Unless given an explicit `tile_size`, `drawNight` uses 512 world units per tile at half a layer pixel per unit or less and 256 otherwise. A night is one call after `drawLooks(1, {covers: 24})`: `renderSystem.drawNight({tint, grids, cuts})` lays the dark over the frame with the lights every visible thing carries (a template's `lights`, in its own frame, placed and turned with it, a `"$name"` colour, `intensity`, `glow` or `radius` read from its look values, and one whose `"$name"` intensity reads 0 with no glow left out, as a car with no underglow; a light marked `over: true` stands above the roofs; a template's `light_group` puts its lights and glow in a group `render.setLightGroup(name, on)` turns off and on, as the world clock's windows do for street lamps), keeps the night on roofs that lean over the light on the ground, and lets lit windows and glowing steps shine through. A template marked `blocks_light: true` (a building) stops the glow of its own windows at its walls. Glowing art lights its surroundings through the light grid: `bakeLightGrid` bakes one region's grid from `emits` shapes (cell 16 or 32, walls stop it), `createLightLayerParts({grids})` draws it into the light tiles as a cut and a colour, and `lightGridSystem` keeps a map's grids current per region (a map's `light_grid: {cell, spread, strength, regions}` settings, moving emitters re-baking what they reach). See the rendering README's Light grid section. Floors shine through `reflect` on a material or floor step (`{strength, wet, plane}`), and a `reflectionPass` lays the reflection on the ground each frame (give `drawNight` its `darknessCut()` as `cuts` so it shows through the night): lights' mirrored glows, glowing shapes, baked probes, bodies (screen-space reflection on WebGL, silhouettes on Canvas) and reflection planes in full art; see the rendering README's Reflections section. A map light's `height` sets where its reflection falls. **Glare and particles.** A light with `glare: true` (or `{reach, ...}`) gets the lens's star and fog over it when the night is drawn with `drawNight({..., glare})`, or with `render.drawGlare({settings})`; `render.drawParticles({blend})` draws every physics particle system that has a `look` (`streak`, `dot` or `ring`, leaning with the height view, near lights in their colour, twinkling and glinting with `twinkle` and `glint` on each particle's own `seed`; `readParticleLook` checks a look). The glare's `rays` (how many long rays, a short one between each two), `hot` and `hot_reach` (the white-hot core and how far along a ray the light's colour takes over) and `color` (for a light with none) are data like its reach; a look's `band_count`, `band_alpha` and `band_width` (its height bands) and `lit_color`, `lit_alpha` and `lit_width` (how it takes a light) too. `lightAt(point, lights, {clear, weights})` says how much lights lift the dark at a point (each one's cut there, by its shape and intensity; a shadow `polygon` or a `clear` test for what stands between), for a game's sense of how lit someone is. `drawNight({amount})` lays the night at a strength (0 to 1). `drawNight({grade})` grades the picture only where the dark lies, as deeply as it lies (the layer pass's `grade`), so what the lights cut out keeps its colours. `drawNight({soft})` blurs the half-size light layer by that many of its own pixels before it is stretched, so a light's edge is soft rather than stepped (classic box-blurred its light layer the same way). A map's `night: {tint, scale, soft, effects, grade, glare, covers}` holds the night as data (`readNight`, `readGlare` check it); see the rendering README's Glare, particles and night settings section. Colour helpers: `rgba`, `mix`, `shade`, `hexToRgb`.
 
 Reference: [rendering README](basement/rendering/README.md).
+
+**Night light transitions.** `drawNight({fade_seconds})` eases live light intensity and glow when the camera or zoom changes which lights qualify under `max_lights`. The default is zero; map levels use 0.2 seconds of play time from `drawLooks`. Fading lamps can briefly exceed the off-screen limit, and a reversal continues from the current phase. Still tiles and source changes such as braking remain immediate. When you pass extra lights directly, reuse the same light object across frames so its fade carries on.
 
 ### Camera
 
@@ -543,7 +581,7 @@ engine.audio.setLevel('music', .7);
 | `audio.holdSound(hum, {at, volume, pitch, open, lift, muffle, dry})` | Holds a `hum` record or its id (a motor, a machine) until `stop(fade?)`; `set({at, volume, pitch, open, lift})` glides it while it plays. Placed, it is heard from the listener as it moves |
 | `audio.listen(position)` / `audio.setHearing(fn)` | Where the ears are; how muffled a point is (a map level sets both) |
 | `audio.setRoom(reverb)` / `audio.music(spec)` | The room's reverb; the music `{track, level, cutoff, bpm}` |
-| `audio.setLevel(name, v)` / `audio.duck(on)` / `audio.musicBeat()` | Levels (`master`, `dialogue`, `music`, `sfx`), the music lowered, the track's beat |
+| `audio.setLevel(name, v)` / `audio.getLevel(name)` / `audio.duck(on)` / `audio.ducking` / `audio.musicBeat()` | Levels (`master`, `dialogue`, `music`, `sfx`), the music lowered and whether it is now (dialogue lowers it too), the track's beat |
 
 A map level plays its map's `audio` section for you, its doors' sounds (`doors: {sliding: {open, shut}, hinged: {open, shut}}`) included (see [Map levels](#map-levels)). Reference: [Audio README](basement/audio/README.md).
 
@@ -561,6 +599,15 @@ engine.damage.damage(enemy, { amount: 28, kind: 'cut', from: player, at: point, 
 engine.damage.afflict(enemy, { kind: 'bleed', dps: 6, seconds: 3, from: player });
 physics.createEntity({ kind: 'projectile', position, direction, speed: 1400, lifetime: 1, owner_id, data: { damage: 10, team: 'hostile' } });
 ```
+
+| Call | What it does |
+| --- | --- |
+| `damage.damage(target, {amount, kind, from, at, direction, push, grace, crit})` | Hurts it: `{amount, health, killed}`, or null when it did not land |
+| `damage.afflict(target, {kind, dps, seconds, from, tick, stack})` / `woundsOf(target)` / `cure(target, kind)` | Opens a wound, reads its wounds, ends them |
+| `damage.heal(target, amount)` / `damage.revive(target, health)` | Gives health back, never past `max_health`; brings back the dead |
+| `damage.alive(target)` / `damage.graceOf(target)` | Whether it can be hurt; its grace left |
+| `damage.guard(fn)` / `damage.adjust(fn)` | Stops or multiplies hits; each returns the call that takes it away |
+| `damage.on('hit' \| 'death' \| 'blocked', fn)` | Hears each one as it happens |
 
 `engine.decals` leaves the marks a fight (or a skid) leaves: still decorations drawn from steps that fade out on
 the game's clock, the oldest going past 200.
@@ -776,6 +823,8 @@ A level is a `gameLevel` subclass. It holds content and policy; it never owns th
 | `async prepare({ assets }, options)` | Loads what the level needs. The only hook that may be asynchronous |
 | `enter(context, prepared)` / `leave(context)` | Builds and tears down the level |
 | `beforePhysics(context, seconds)` / `afterPhysics(context, seconds)` | Runs each tick |
+| `afterSteps(context, steps)` | Once a frame, after its steps |
+| `lookOptions(context, blend)` | Options the loop hands `render.drawLooks` this frame (a map level gives its covers, weather and glass) |
 | `render(context, blend, frame)` | Draws each frame |
 | `disposePrepared(prepared)` | Frees what `prepare` loaded |
 
@@ -810,7 +859,7 @@ The data layer, through `engine.directory`. It defines what each kind of data lo
 | `assets.registerLibrary(library)` | Adds a library of templates and resources |
 | `assets.getTemplate(id)` / `assets.getResource(id)` / `assets.listTemplates()` | Finds data by id |
 | `extends` on a resource, `{use: <part id>, ...}` anywhere in a record | What records share, written once: a resource extends another like a template; a `part` resource stands in for any object that `use`s it, under that object's own fields (see the [Directory README](directory/README.md#registry-assetlibrary)) |
-| `directory.validateMapLayout(layout)`, `validatePropCatalog`, `validateSkeleton`, `validateGarment`, `validateDrawing`, `validateMaterial`, … | Checks data against its structure (a library is checked when it is registered) |
+| `directory.validateMapLayout(layout)`, `validatePropCatalog`, `validateSkeleton`, `validateDrawing`, `validateMaterial`, … | Checks data against its structure (a library is checked when it is registered). `validateGarment`, `validateBody`, `validateBodyBuild`, `validateCarry`, `validateScreen`, `validateItem`, `validateStatusEffect`, `scenesOf`, `filmGrainOf` and `baseGradeOf` are not on the jack: import them from `engine/directory/index.mjs` |
 | `directory.resolvePlacement`, `resolveLayout`, `resolvePropLook` | Turns layout data into what the map builder reads |
 | a `body` / `body_build` resource | A humanoid's proportions (`{ shoulder, shoulder_back, chest, hip_width, leg, thigh, … }`, checked by `validateBody`) and a build that changes them (`{ width, depth, head, scale }`, `validateBodyBuild`); made with `new humanoid(physics, {body, build})` |
 | a `garment` resource | Something a humanoid wears: `{ slot, components, values?, chain?, cloth?, hides? }`, its parts standing in for the body's of the same names and the parts it `hides` left out while it is worn (a hood hides the hair's `crown`) (checked by `validateGarment`), put on with `humanoid.wear(id, {values})`; a `cloth` (points around the body, edges, anchors) trails behind it, drawn by steps with `mesh`; a cloth with `joint` rides that joint (loose hair on the head) and may `wiggle` and `fall` |
@@ -824,7 +873,7 @@ Reference: [Directory README](directory/README.md).
 
 ## Penthouse (LV3)
 
-Prefabs built only from the levels below, through `engine.penthouse`.
+Prefabs built only from the levels below. `engine.penthouse` holds `createObject`, `objectPacket` and `humanoid`; import `carrier` and `bodyValues` from `engine/penthouse/index.mjs`.
 
 | Prefab | What it is |
 |---|---|
@@ -871,40 +920,3 @@ const lamp = context.engine.createObject('yard:lamp', [100, 50]);   // drawn eve
 A drawing step is solid when it says `solid: true`; when no step says so, every shape but glows, ground shadows, text and lines is. Bounds are fitted once, from the drawing at rest, so an animation never changes the hitbox.
 
 Reference: [Penthouse README](penthouse/README.md).
-
-### One vehicle trip
-
-`agents.create(name, pose)` makes one of a street profile's people for you to keep, and `agents.join(name, handle, {wait, speed, seconds, from})`
-takes them into the street life where they stand: they run for the pavement, round any cars, and walk on as anyone does.
-`agents.has(entity)` is whether the street drives a car, `agents.hold(entity, seconds)` stops one where it is. `agents.visiting` lists the cars standing at a lot they called in at.
-
-`agents.driveRoute(entity, route, { speed, gap })` sends a caller-owned vehicle along a
-road route from `physics.navigation.roads.findRoute`. It returns null for a degenerate
-route. Read the handle's `state()` for traffic progress, `{finished: true}` on arrival,
-or null if interrupted. Call `release()` on every exit to free the route and listener.
-
-### Cruising
-
-`physics.navigation.roads.cruiseRoute(start, {profile, recent, random})` takes a
-`snapToLane` hit and returns a connected trip with points, lane spans and length
-for `agents.driveRoute`, or null if no through route is available. Recent lane
-ids lower the priority of a turn. Supply a unit-interval random source for tests.
-
-### Road travel estimates
-
-`agents.travelSeconds(route, { speed, signal_wait })` totals the time to travel
-each span at its lane speed limit capped by the supplied vehicle speed in world
-units per second. Each signal adds `signal_wait` seconds (default zero).
-This is a planning estimate and does not sample live queues.
-
-### Vehicle brake state
-
-After physics, `vehicle.motor.braking` reports whether the last motor step applied the brake or handbrake, including path-following controls. It starts false. Path followers hold the brake while the target speed is within 0.5 world units per second of zero and release it when the route permits acceleration.
-
-### Night light transitions
-
-`drawNight({fade_seconds})` eases live light intensity and glow when the camera or zoom changes
-which lights qualify under `max_lights`. The default is zero. Map levels use 0.2 seconds of play
-time from `drawLooks`. Fading lamps can briefly exceed the off-screen limit. A reversal continues
-from the current phase. Still tiles and source changes such as braking remain immediate.
-For additional lights passed directly, reuse the same light object across frames for continuity.

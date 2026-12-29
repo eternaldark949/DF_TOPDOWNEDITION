@@ -60,7 +60,7 @@ An object is like Blender's `KX_GameObject`: a name, an id, a position, a rotati
 | `object.scaleTo(s)` / `object.scale` / `object.world_scale` | Resizes it whole, like `KX_GameObject.localScale` and `worldScale`: collision, look, components, height, rig and children together; mass only under the record's `mass_scales` switch | have |
 | `object.attach(child, at)` | Parents one object to another at a local offset | have: `gameEntity.attach`, `detach`, `parent`, `children` |
 | `object.toWorld(p)` / `toLocal(p)` / `distanceTo(t)` / `directionTo(t)` | Frame and distance helpers | have |
-| `object.on(event, fn)` | Runs `fn` on touch, use, enter, leave, hit, death | partly: triggers and interactions, not one event list |
+| `object.on(event, fn)` | Runs `fn` on touch, use, enter, leave, hit, death | partly: `gameEntity.on` hears contacts, `hit`, `death`, `pointerHit`, `pointerEnter`, `pointerLeave` and `propertyChanged`; there is no `use` event |
 | `findObjects({near, radius, kind, property})` | Asks the spatial grid what is around | have: grid awareness and lookups |
 | `removeObject(object)` | Takes it out of the world and every system | have |
 
@@ -68,25 +68,25 @@ An object is like Blender's `KX_GameObject`: a name, an id, a position, a rotati
 
 | Call | What it does | Today |
 | --- | --- | --- |
-| `createObject({light: {type, radius, color, intensity, shadows, animation}})` | Any light is a light object; `type` is point, cone, area or ambient | partly: point lights, stutter animation, neon as colour-only lights |
-| `light.set('on', false)` | Switches it like any property | partly |
+| `createObject({light: {type, radius, color, intensity, shadows, animation}})` | Any light is a light object; `type` is point, cone, area or ambient | partly: a record's `lights` with shapes `point`, `area` and `beam` (the cone), shadows, and eight animations (`flicker`, `pulse`, `stutter`, `beat`, `show`, `sweep`, `orbit`, `steady`); glowing art lights its surroundings (`emits`). A light is a field of an object, not an object of its own, and there is no `ambient` type: the dark is the map's night |
+| `light.set('on', false)` | Switches it like any property | partly: a light's intensity can read a `"$name"` look value (0 is off), and `render.setLightGroup(name, on)` switches a group |
 
 ### Maps
 
 | Call | What it does | Today |
 | --- | --- | --- |
-| `loadMap(id)` | Loads any map the same way, turning on its switched systems | have: `GameMapLevel` loads all 21 maps |
-| `switches: {traffic, walkers, ground, buildings, plants, lighting, …}` | True/false per system in the map's layout file | have for six systems |
-| `travel(exit)` | Moves the player through an exit to another map | have |
-| `spawn(record, at)` on load | Places the map's characters and props | partly: layout NPCs are not spawned natively |
-| One map drawer | Ground, buildings, plants and interiors drawn by one drawer | partly: every map is a `map` resource in `src/game/data/maps/` with its floors, walls, rooms, doors and exits; the apartment's floor art and furniture are data, the other maps' art is still to be built, and the city drawers still carry city names |
+| `loadMap(id)` | Loads any map the same way, turning on its switched systems | have: `engine.loadLevel(id)` with one `mapLevel` class; all 26 maps load through it. `loadMap` itself is not a call yet |
+| `switches: {traffic, walkers, ground, buildings, plants, lighting, …}` | True/false per system in the map's layout file | have for `lighting`, `light_grid`, `day_night`, `weather`, `traffic` and `walkers` |
+| `travel(exit)` | Moves the player through an exit to another map | have: `travelSystem.travel(target)` |
+| `spawn(record, at)` on load | Places the map's characters and props | partly: the map builder places props; characters are placed by the game's own mechanics from each map's `people` and enemy data |
+| One map drawer | Ground, buildings, plants and interiors drawn by one drawer | partly: every map is a `map` resource in `src/game/data/maps/` with its floors, walls, rooms, doors and exits, all drawn by `mapLevel` and the render system, the city's streets and building rows (`rows`) included; a map's special pieces are its `landmarks` |
 
 ### Agents and navigation
 
 | Call | What it does | Today |
 | --- | --- | --- |
-| `createAgent(record, at)` | An object with a profile and a behaviour table | partly: `agentSystem` makes cars and people on foot round the focus from profiles, through the game's `spawn` hook; there is no call for one agent yet |
-| `agent.goTo(place)` | Plans a route on the network and follows it | partly: agents plan their own trips on the one network; no call to send one somewhere |
+| `createAgent(record, at)` | An object with a profile and a behaviour table | partly: `agentSystem` makes cars and people on foot round the focus from profiles, through the game's `spawn` hook; `agents.create(profile, pose)` makes one to keep and `agents.join` puts one into the street life |
+| `agent.goTo(place)` | Plans a route on the network and follows it | partly: `agents.driveRoute(car, route)` sends a car along a road route; the game's named people have their own `goTo(place)`; no one call for both |
 | `profile: {network: 'foot' or 'car', speed, gap, …}` | What a car or a walker is, as data | have: `AGENT_PROFILE`, from a map's `agents` record |
 | `signals: {green, clear, walk, hold, flash}` and `looks: {head, bar, strip}` | Junction lights and how they are drawn, as data | have: lights per junction, drawn from templates through the `place` hook |
 | `rules: [{when, do}]` | The behaviour table: sense, decide, act | missing as data; the one loop is written in code |
@@ -95,16 +95,16 @@ An object is like Blender's `KX_GameObject`: a name, an id, a position, a rotati
 
 | Call | What it does | Today |
 | --- | --- | --- |
-| `playSound(name, {at, volume, loop})` | A sound, placed in the world if `at` is given | missing natively |
-| `save(slot)` / `load(slot)` | The whole game's state | missing: only partial saves |
-| `engine.after(seconds, fn)` / `engine.every(seconds, fn)` | Timers on the game clock (see the Lobby) | missing |
+| `playSound(name, {at, volume, loop})` | A sound, placed in the world if `at` is given | have: `engine.audio.playSound(sound, {at, volume, pan, rate, muffle})`; what loops is held with `holdSound`; music and room reverb too |
+| `save(slot)` / `load(slot)` | The whole game's state | have: `engine.saves.save(slot)` and `load(slot)`, one envelope of the sections each system registers |
+| `engine.after(seconds, fn)` / `engine.every(seconds, fn)` | Timers on the game clock (see the Lobby) | missing; `engine.time.on('hour', …)` follows the world's clock |
 
 ### Debugging
 
 | Call | What it does | Today |
 | --- | --- | --- |
 | `debug.show(layer)` | Draws the grid, network, colliders or agent state over the game | partly |
-| `measure(name)` | Times a system per frame | have: the map bench |
+| `measure(name)` | Times a system per frame | have: `basement.profiler.measure(name, fn)` and the profiler in the HUD |
 
 Controls, drawing and UI have their own sections below.
 
@@ -135,18 +135,18 @@ The Lobby owns time. It runs every system in a fixed order each tick, and knows 
 | `engine.start()` / `engine.stop()` | Starts or stops the loop | have |
 | `const resume = engine.pause(reason)` | Pauses for a reason (menu, focus lost, cutscene) and returns its own resume; the game runs again only when every reason is released | have |
 | `engine.paused` / `engine.running` | Reads the state | have |
-| `engine.setTimeScale(k)` | Slow motion or fast forward for the game clock; UI keeps real time | missing |
-| `engine.step(ticks)` | Advances a paused game by hand, for debugging | missing |
-| `engine.registerSystem(id, system, {phase, pausable})` | Adds a system to a phase; `pausable: false` keeps it running while paused | partly: no `pausable` switch, so nothing runs during a pause |
-| `engine.loadMap(id)` / `engine.travel(exit)` | Loads a map or moves through an exit | have |
+| `engine.setTimeScale(k)` | Slow motion or fast forward for the game clock; UI keeps real time | partly: `engine.slowTime(scale, {seconds, ramp_in, ramp_out, slot})` slows it (0.05 to 1); no fast forward |
+| `engine.step(ticks)` | Advances a paused game by hand, for debugging | missing: `engine.updateState()` runs one step by hand, but not while paused |
+| `engine.registerSystem(id, system, {phase, pausable})` | Adds a system to a phase; `pausable: false` keeps it running while paused | partly: `registerSystem(id, system)`, its phases being the hooks it has; no `pausable` switch, so during a pause only input, UI and audio run |
+| `engine.loadMap(id)` / `engine.travel(exit)` | Loads a map or moves through an exit | have, as `engine.loadLevel(id)` and `travelSystem.travel()` |
 | `engine.after(seconds, fn)` / `engine.every(seconds, fn)` | Timers on the game clock: they pause and scale with it | missing |
-| `engine.on('paused' or 'resumed' or 'map_loaded', fn)` | Engine events | partly: systems get hooks, nothing else can listen |
+| `engine.on('paused' or 'resumed' or 'map_loaded', fn)` | Engine events | partly: systems get hooks (`gameplayPaused`, `levelEntered`, …); the clock, weather, saves, scenes and damage each have their own `on`; the engine has none |
 
 ## Controls
 
 One API for every input type, as in ETERNAL's Python control system (`docs/engine-reference/`): each device (keyboard, mouse, gamepad, touch) is an instance with `input_active`, `input_just_activated`, `input_just_released` and a ghost image of the last frame, and a timing monitor classifies presses into tap, double tap and held and puts them on a queue. Game code only ever asks about **actions**, never keys.
 
-The Basement `controlSystem` already works this way. What is left is input contexts, chords, rumble as data, and moving the classic game's hard-coded key handling onto it.
+The Basement `controlSystem` already works this way. What is left is chords, rumble as data, and saved rebinding.
 
 | Call | What it does | Today |
 | --- | --- | --- |
@@ -162,7 +162,7 @@ The Basement `controlSystem` already works this way. What is left is input conte
 
 ## Drawing backend
 
-One drawing contract in the Basement, with Canvas as its first backend and WebGL to follow: switching is one call, `setRenderer(id)`, and no caller knows which backend draws. It draws the essential shapes, and a **drawing** is a list of those shapes as data, around the object's origin. A thing's **look** is the values its drawing reads (`"$body"`), so one drawing serves every variant. Nobody writes canvas code to add a prop, a character or an effect.
+One drawing contract in the Basement, with two backends, Canvas and WebGL: switching is one call, `setRenderer(id)`, and no caller knows which backend draws. It draws the essential shapes, and a **drawing** is a list of those shapes as data, around the object's origin. A thing's **look** is the values its drawing reads (`"$body"`), so one drawing serves every variant. Nobody writes canvas code to add a prop, a character or an effect.
 
 **A drawing as data:**
 
@@ -179,7 +179,7 @@ One drawing contract in the Basement, with Canvas as its first backend and WebGL
 | `drawRectangle({x, y, width, height, radius, fill, stroke})` | A box, rounded when `radius` is set | have |
 | `drawCircle`, `drawEllipse`, `drawCapsule` | Round shapes | have |
 | `drawLine`, `drawPolygon`, `drawCurve` | Lines and outlines | have |
-| `drawText`, `drawImage` | Words and pictures | have `drawText`; `drawImage` missing |
+| `drawText`, `drawImage` | Words and pictures | have `drawText`; `drawImage` missing (a picture is a `pattern` fill) |
 | `fill` and `stroke`: a colour or a gradient (`linear`, `radial`) | How a shape is painted | have |
 | `shadow`, `blur`, `alpha`, `blend` on a step; `glow` and `ground_shadow` steps | Shadow, see-through, blending, light | have |
 | `cover: true` on a look layer | At night the layer hides the glow of anything drawn under it (a car over a lit stop bar), so ground light never shows through what stands on it | have |
@@ -236,14 +236,14 @@ Pages are contexts too: "Settings" in the pause menu is `{"open": "pause.setting
 
 Each step makes later steps smaller. A step is done when the game uses the new call and the old path is deleted.
 
-1. **Lobby.** `pausable` systems, time scale, `step`, timers and engine events.
+1. **Lobby.** `pausable` systems, time scale, `step`, timers and engine events. (Slow motion and the step rate are done; the rest is open.)
 2. **Controls as data.** Input contexts, chords and rumble templates, with every binding in one file.
 3. **Drawing backend.** The readable drawing calls and drawings as data in local space (done); then prop drawings move out of code into the catalog, one family at a time.
-4. **UI system.** The overlay with items, states, styles and transitions; then the main menu, pause and its pages, and the HUD as data. (Done 2026-11-22: `basement/ui`, and the game's `screens.json`. Next: dialogue and the phone as screens.)
+4. **UI system.** The overlay with items, states, styles and transitions; then the main menu, pause and its pages, and the HUD as data. (Done 2026-11-22: `basement/ui`, and the game's `screens.json`. The phone is screens now too. Next: dialogue as a screen.)
 5. **Objects.** One `createObject` from a catalog record, with parts switched on by data (done: look, materials, fitted bounds, surface). Next, every placement, light and character goes through it.
 6. **One map drawer.** Ground, buildings, plants and interiors drawn by one drawer that reads the map's sections and switches. Drop the city names. Spawn layout characters on load.
 7. **Agents and one network.** Merge the walker network into the navigation network with profiles. Run cars and walkers on one agent loop with behaviour tables. (Done 2026-11-22: one network with lane profiles, one loop, junction lights and their looks as data. Next: the behaviour table as data, and `createAgent` and `goTo` for single agents.)
-8. **Audio and saves.** Built once each, on the game clock and the object properties.
+8. **Audio and saves.** Built once each, on the game clock and the object properties. (Done: `basement/audio` and `basement/saves`.)
 9. **Delete the classic path** in `reference/classic/` for each part as its native replacement ships.
 
 ## Open questions
