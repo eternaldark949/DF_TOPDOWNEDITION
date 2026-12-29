@@ -542,6 +542,20 @@ test('rain is heard indoors through the windows: near the glass, not past a shut
     assert.equal(e.audio.held, 0, 'nothing left held'); e.dispose();
 });
 
+test('an indoor map\'s outdoor room takes the weather: on it alone from indoors, on all in view with the roof on', async () => {
+    const { mapLevel } = await import('../lobby/runtime/map-level.mjs');
+    const rain = { kind: 'particle_system', capacity: 4000, density: 40, height: [100, 101], velocity: [[0, 0], [0, 0], [-1000, -1000]], life: [1, 1], land: 'die' };
+    const weather = { states: { clear: {}, rain: { particles: [{ system: rain, area: 'view', margin: 0 }] } }, start: { state: 'rain', intensity: 'normal' }, fade: 0 };
+    const rooms = { porch: { x: 20, y: 20, w: 560, h: 180, type: 'outdoor' }, den: { x: 20, y: 210, w: 560, h: 370 } }, maps = { house: { map_id: 'house', size: [600, 600], rooms }, hut: { map_id: 'hut', size: [600, 600], rooms: { den: rooms.den } } };
+    class Place extends mapLevel { mapDefinition() { return { definition: maps[this.level_id] }; } }
+    const e = new gameEngine({ asset_library: createEngineRegistry({ libraries: [] }), schedule_frame: null, weather, camera: { position: [300, 300], viewport: { width: 1000, height: 1000 } } }); for (const id of Object.keys(maps)) e.registerLevel(id, Place);
+    const walker = e.createEntity({ kind: 'character', position: [300, 400] }, { lifetime: 'session' }); await e.loadLevel('house'); e.start();
+    const drops = at => { walker.moveTo(at); for (let i = 0; i < 240; i++) e.updateState(); const [s] = e.basement.physics.readParticleSystems(); return Array.from({ length: s.count }, (_, i) => [s.x[i], s.y[i]]); };
+    const inside = drops([300, 400]); assert.ok(inside.length > 10, `${inside.length}`); assert.ok(inside.every(([x, y]) => x >= 20 && x <= 580 && y >= 20 && y <= 200), 'on the porch alone'); assert.equal(e.active_level.room_state.roof, 0);
+    const out = drops([300, 100]); assert.equal(e.active_level.room_state.roof, 1); assert.ok(out.some(([, y]) => y > 250), 'on the roof too');
+    await e.loadLevel('hut'); assert.equal(e.basement.physics.readParticleSystems().length, 0, 'no sky, no rain'); e.dispose();
+});
+
 test('a map\'s sliding doors sound as they open and shut: clear from either room, muffled past a shut one, silent when no type is named', async () => {
     const { mapLevel } = await import('../lobby/runtime/map-level.mjs');
     const tone = from => ({ kind: 'sound', steps: [{ shape: 'tone', wave: 'sine', from, amp: .1, decay: .1 }] });

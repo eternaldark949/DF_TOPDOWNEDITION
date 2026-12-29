@@ -3,7 +3,7 @@ import { gameLevel } from './game-level.mjs';
 import { mapInstance, streetNetwork, mapGlass } from '../../basement/maps/index.mjs';
 import { mapView } from '../../basement/views/index.mjs';
 import { agentSystem } from '../../basement/agents/index.mjs';
-import { aheadOf, viewAhead, lightGridSystem, readNight, readDay, nightAreas, placeGrade, mixColors, DROPS } from '../../basement/rendering/index.mjs';
+import { aheadOf, viewAhead, lightGridSystem, readNight, readDay, nightAreas, placeGrade, mixColors, DROPS, readRoomLook, roofShape, underRoof, easeRooms, roomCoverPackets } from '../../basement/rendering/index.mjs';
 import { readParticleSystem } from '../../basement/physics/index.mjs';
 import { readMapAudio, readFootsteps, musicMix, floorAt } from '../../basement/audio/index.mjs';
 import { weatherSound, heardThrough } from '../../basement/weather/index.mjs';
@@ -96,7 +96,9 @@ export class mapLevel extends gameLevel {
         this.particles = (prepared.definition.particles ?? []).map(p => ({ id: context.basement.physics.createParticleSystem(p.system, { ...(Array.isArray(p.area) ? { area: p.area } : {}), ...(p.at ? { at: p.at } : {}) }), view: p.area === 'view', margin: p.margin ?? 96 }));
         // With the map's `weather` switch, every state of the world's weather brings its particle systems here, each born
         // at its systems' own rates times how much of that state there is (none while the weather is another).
-        this.weathered = !!prepared.definition.switches?.weather; if (this.weathered) this.makeWeather(context);
+        this.open_sky = false;
+        this.weathered = !!prepared.definition.switches?.weather; if (this.weathered) this.makeWeather(context); else if (this.map.rooms?.rooms.some(r => r.type === 'outdoor')) this.open_sky = true, this.makeWeather(context, this.map.rooms.rooms.filter(r => r.type === 'outdoor').flatMap(r => r.rects));
+        this.coverRooms(context, prepared.definition);
         this.followWeather(context);
         this.followView(context);
         this.light_grid = prepared.definition.switches?.light_grid ? new lightGridSystem({ settings: prepared.definition.light_grid ?? {}, source: context.assets ?? context.basement.physics.elements?.asset_library ?? null }).attach(this.map, this.lightGridOptions(context)) : null;
@@ -156,7 +158,7 @@ export class mapLevel extends gameLevel {
         return { focus: focus ? [focus[0], focus[1]] : null, view: b ? [b.left, b.top, b.right, b.bottom] : null };
     }
     // Every step: what follows the walk itself (an exit stepped into, a footstep heard).
-    afterPhysics(context, seconds) { this.followExits(context, seconds); this.followSound(context); this.followWeatherSound(context, seconds); for (const v of this.views ?? []) if (v.view.ready) v.view.step(seconds); }
+    afterPhysics(context, seconds) { this.followExits(context, seconds); this.followRooms(context, seconds); this.followSound(context); this.followWeatherSound(context, seconds); for (const v of this.views ?? []) if (v.view.ready) v.view.step(seconds); }
     // Once a frame, however many steps it took: the weather, the view and the clock followed, the map streamed round
     // its focuses, the light grid's movers placed and its regions baked, the streets filled. Each budget is a frame's.
     afterSteps(context, steps) {
@@ -336,9 +338,18 @@ export class mapLevel extends gameLevel {
             // (and only where the window is open: laid over the night, it would shine on a floor standing over the view)
             if (amount > .001) for (const { view, at, opacity } of views) for (const window of view.open) { const packet = view.picture(at, { part: 'night', window, resolve: packets => render.picturePackets(packets), opacity: opacity * amount }); if (packet) frame?.submit(packet); }
         }
+        // the rooms she is not in, under their shadow, or under the roof from outside: over the night, under the rain
+        if (this.room_look) {
+            phase?.('rendering.level.rooms');
+            const view = render.heightViewAt(blend), time = context.lobby?.time, sky = time?.settings.phases.length ? time.darkness : 0;
+            if (view) for (const packet of roomCoverPackets({ view, rooms: this.map.rooms.rooms, state: this.room_state, shape: this.roof_shape, look: this.room_look, height: this.definition.wall_look?.height ?? 0,
+                night: this.night ? { tint: this.night.tint, amount: sky * Math.max(0, Math.min(1, this.night_scale ?? 1)) } : null, cover: context.lobby?.weather?.covers().cover ?? {} })) frame?.submit(packet);
+        }
         // Then the particles over everything, the map's weather and anything else's, day or night.
         phase?.('rendering.level.particles');
-        render.drawParticles({ blend, phase, layered: false });
+        // (the lamps under the roof do not light the rain over it)
+        const roofed = this.roof_shape && this.room_state.roof > .5 ? this.roof_shape.rooms.flatMap(r => r.rects) : null;
+        render.drawParticles({ blend, phase, layered: false, lit_by: roofed && (({ position: [x, y] }) => !roofed.some(r => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h)) });
     }
     /**
      * Where the map's rooms thin its night (nightAreas): an outdoor room down to the sky's darkness on the world's clock
@@ -349,15 +360,39 @@ export class mapLevel extends gameLevel {
         const time = context.lobby?.time, sky = time?.settings.phases.length ? time.darkness : 0;
         return nightAreas(rooms, this.night, { sky });
     }
-    /** Makes the particle systems of every state of the world's weather (born at none until the weather brings them). */
-    makeWeather(context) {
+    /** Sets up how the rooms she is not in are shown: the map's `room_look` over the engine's ROOM_LOOK, on a map of more than one room. */
+    coverRooms(context, definition) {
+        const rooms = this.map.rooms?.rooms ?? [];
+        this.room_look = rooms.length > 1 ? readRoomLook(definition.room_look, `${this.level_id}.room_look`) : null;
+        this.roof_shape = this.room_look?.roof ? roofShape(rooms, { size: definition.size }) : null;
+        this.room_state = { veil: new Map(), roof: undefined }; this.seen_room = null;
+        this.followRooms(context, 100);   // (as it should be from the first frame)
+    }
+    /** The room the first focus stands in (a doorway belongs to none: the one it came from), and each other's shadow eased toward it. */
+    followRooms(context, seconds) {
+        const rooms = this.map?.rooms; if (!this.room_look && !this.open_sky) return;
+        const focus = this.mapFocuses(context)[0]; this.seen_room = rooms.roomAt(focus.position ?? focus)?.id ?? this.seen_room;
+        if (!this.room_look) return; const here = this.seen_room, ways = here ? rooms.exposure(here) : null;
+        const view = this.roof_shape && rooms.room(here)?.type === 'outdoor' ? context.basement.render?.heightViewAt?.(1) : null;
+        const hidden = !!view && underRoof(this.roof_shape, view, focus.position ?? focus, { height: this.definition.wall_look?.height ?? 0, look: this.room_look });
+        easeRooms(this.room_state, rooms.rooms, { here, hidden, openness: id => ways?.get(id) ?? 0, look: this.room_look, seconds });
+    }
+    /**
+     * Makes the particle systems of every state of the world's weather (born at none until the weather brings them). With
+     * `sky`, the rectangles of an indoor map's outdoor rooms, it falls on those alone from indoors, and on all in view
+     * while the roof is on (from one of them).
+     */
+    makeWeather(context, sky = null) {
         const weather = context.lobby?.weather; if (!weather) return;
         const physics = context.basement.physics, source = physics.elements?.asset_library;
         for (const [state, { particles }] of Object.entries(weather.settings.states)) for (const p of particles) {
             const record = readParticleSystem(typeof p.system === 'string' ? source?.getResource(p.system) ?? (() => { throw new TypeError(`Unknown particle system: ${p.system}`); })() : p.system, p.system);
-            const id = physics.createParticleSystem(p.system, { ...(Array.isArray(p.area) ? { area: p.area } : {}), ...(p.at ? { at: p.at } : {}) });
-            physics.setParticleRate(id, { rate: 0, density: 0 });
-            this.particles.push({ id, view: p.area === 'view', margin: p.margin ?? 96, weather: state, rate: record.rate, density: record.density, amount: 0 });
+            if (sky && p.area !== 'view') continue;
+            for (const rect of sky ?? [null]) {
+                const id = physics.createParticleSystem(p.system, { ...(Array.isArray(p.area) ? { area: p.area } : {}), ...(p.at ? { at: p.at } : {}) });
+                physics.setParticleRate(id, { rate: 0, density: 0 });
+                this.particles.push({ id, view: p.area === 'view', sky: rect, first: rect === sky?.[0], margin: p.margin ?? 96, weather: state, rate: record.rate, density: record.density, amount: 0 });
+            }
         }
     }
     /** Sets the weather's particle systems' rates from how much of their state there is now. */
@@ -371,7 +406,14 @@ export class mapLevel extends gameLevel {
     /** Keeps the particle systems marked area 'view' on what the camera sees (with their margin). */
     followView(context) {
         const camera = context.basement.camera; if (!camera) return;
-        for (const p of this.particles ?? []) if (p.view) { const b = camera.getVisibleBounds({ margin: p.margin }); context.basement.physics.setParticleArea(p.id, [b.left, b.top, b.right - b.left, b.bottom - b.top]); }
+        const out = this.open_sky && (this.roof_shape ? this.room_state.roof > .5 : this.map.rooms.room(this.seen_room)?.type === 'outdoor'), [width, height] = this.definition.size;
+        for (const p of this.particles ?? []) if (p.view) {
+            const b = camera.getVisibleBounds({ margin: p.margin }); let { left, top, right, bottom } = b;
+            // (an outdoor room at the map's edge goes on past it: the sky over the city beyond)
+            if (p.sky && !(out && p.first)) { const s = p.sky, l = s.x <= 0 ? left : s.x, t = s.y <= 0 ? top : s.y, r = s.x + s.w >= width ? right : s.x + s.w, d = s.y + s.h >= height ? bottom : s.y + s.h;
+                left = Math.max(left, l); top = Math.max(top, t); right = out ? left : Math.min(right, r); bottom = Math.min(bottom, d); }
+            context.basement.physics.setParticleArea(p.id, [left, top, Math.max(0, right - left), Math.max(0, bottom - top)]);
+        }
     }
     /**
      * The map's sound, from its `audio` section (readMapAudio): the room's reverb (a room's own, else the map's), its
