@@ -262,7 +262,8 @@ export class mapLevel extends gameLevel {
     /** What drawLooks is given: the night's covers while it shows, and on a map with the `weather` switch what the weather has left (snow, puddles). */
     lookOptions(context, blend) {
         const out = this.night_on ? { covers: this.night.covers, ...(this.night.wall_light > 0 ? { faces: true } : {}) } : {};
-        if (this.weathered && context.lobby?.weather) out.weather = context.lobby.weather.covers();
+        const weather = context.lobby?.weather; if (this.weathered && weather) out.weather = weather.covers();
+        if (weather) out.glass = { left: weather.covers().cover, falling: weather.amounts() };   // (indoors too: the rain on the windows)
         return out;
     }
     /**

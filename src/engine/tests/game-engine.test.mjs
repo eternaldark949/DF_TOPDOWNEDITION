@@ -313,11 +313,11 @@ test('the loop draws a map\'s night and particles from its data: covers in drawL
     e.start(); e.updateState(); calls.length = 0; e.render(1);
     assert.deepEqual(calls.map(c => c[0]), ['drawLooks', 'drawParticles', 'drawParticles'], 'by day: the looks and the particles, no night');
     assert.deepEqual(calls.slice(1).map(c => c[2]), [true, false], 'particles with a look layer first (tyre spray under the cars), the rest over everything');
-    assert.deepEqual(calls[0][1], { time: e.lobby.played, beat: null }, 'the seconds played, for pulsing looks, and the music\'s beat (none playing)'); assert.ok(e.lobby.played > 0);
+    assert.deepEqual(calls[0][1], { time: e.lobby.played, beat: null, glass: calls[0][1].glass }, 'the seconds played, for pulsing looks, and the music\'s beat (none playing)'); assert.ok(e.lobby.played > 0);
     level.setNight(context, true); calls.length = 0; e.render(1);
     assert.deepEqual(calls.map(c => c[0]), ['drawLooks', 'drawParticles', 'drawNight', 'drawParticles'], 'at night: layered particles before the night, so its pass doesn\'t put them over the cars, the rest after');
     assert.deepEqual([calls[1][2], calls[3][2]], [true, false]);
-    assert.deepEqual(calls[0][1], { time: e.lobby.played, beat: null, covers: 30 }, 'the looks keep the night\'s covers'); assert.equal(calls[2][1].tint, night.tint); assert.equal(calls[2][1].scale, 0.4); assert.equal(calls[2][1].glare.reach, 40);
+    assert.deepEqual(calls[0][1], { time: e.lobby.played, beat: null, glass: { left: e.weather.covers().cover, falling: e.weather.amounts() }, covers: 30 }, 'the looks keep the night\'s covers'); assert.equal(calls[2][1].tint, night.tint); assert.equal(calls[2][1].scale, 0.4); assert.equal(calls[2][1].glare.reach, 40);
     assert.equal(calls[2][1].amount, 1);
     level.night_scale = .3; calls.length = 0; e.render(1);
     assert.ok(Math.abs(calls[2][1].amount - .3) < 1e-9, 'a game\'s sight thins the dark (night vision)');

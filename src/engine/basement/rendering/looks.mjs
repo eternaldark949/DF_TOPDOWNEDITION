@@ -4,6 +4,7 @@
 // property ({values, scale, layer, depth, visible}). A step's `material` names a material resource
 // ({kind: 'material', fill, stroke, ..., surface}). `fitBounds` turns a drawing into the collision
 // shape that matches it, the way Blender's collision bounds are worked out from a mesh.
+import {dropShapes,readDrops} from './drops.mjs';
 import {artScene,DRAWING,SHOULDER_LIGHT,readValues,readEmits,burnCast,burnPaint,readMesh,beside} from './art.mjs';
 import {heightView} from './height.mjs';
 import {readWeatherCover,coverAmounts,coverKey,shownStages} from './covers.mjs';
@@ -206,7 +207,7 @@ export function componentSteps(components,source,{solid_only=false}={}){
  * camera, parts at one height draw farthest from the camera first, and a component set on the entity above
  * its base (a bottle on a tray) draws whole from that base, so a near bottle covers the foot of a far one.
  */
-export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=null,view=null,mirror=null,pictures=false,screen=null,shines=false,covers=null,faces=false,time=0,weather=null,profiler=null}={}){
+export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=null,view=null,mirror=null,pictures=false,screen=null,shines=false,covers=null,faces=false,time=0,weather=null,glass=null,profiler=null}={}){
     if(!Number.isFinite(time))throw new TypeError('time is the seconds of play a pulsing layer follows');
     if(view!==null&&!(view instanceof heightView))throw new TypeError('A height view is a heightView or null');
     if(mirror!==null&&!(Number.isFinite(mirror)&&mirror>=0))throw new TypeError('A mirror is how far a reflection falls per unit of height, 0 or more');
@@ -223,7 +224,7 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
     // it stands, its look, the view and the screen, the night and the weather): those are kept. A pulsing layer's are
     // kept at full strength and dimmed each frame (`pulsed`), so one blinking window does not draw its whole building anew.
     const kept=mirror===null&&steady(components,source,true)?keptParts(entity,components,source,look,pose,view,screen,pictures,shines,covers===null?null:`${covers}${faces?'f':''}`,amounts,weather?.tops):null;
-    if(kept?.parts)return pulsed(kept.parts,time);
+    if(kept?.parts)return wetted(pulsed(kept.parts,time),glass,time,shines);
     for(const {component:c,layer,order} of listLayers(components)){
         if(layer.shown_when&&!shownNow(entity,layer.shown_when))continue;
         // A joint's world pose carries the rig's scale (a taller rig, a scaled entity) and its height; off a joint the entity's scale and the look's apply.
@@ -275,9 +276,9 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
         const low=layer.cover===true&&!(z1>covers);
         // (what a tilted top fills: from its own height, which orders it in its body, up to its high edge)
         const span=()=>{if(!layer.slope)return [z0,z1];const heights=slopeHeights(steps,values,place,z1,layer.slope,layer.thickness>0?(z1-z0)/layer.thickness:1);return [z0,Math.max(z1,...heights)];};
-        let cover=null,solid=null,whole_solid=null,lit_faces=null;
+        let cover=null,solid=null,whole_solid=null,lit_faces=null;const panes=layer.facade?[]:null;
         const project=()=>{
-            if(view&&layer.sides&&z1>z0){sides=drawSides(steps,place,values,sidesPaint(layer.sides,values,materials),view,z0,z1,{...layer.sides,facade:layer.facade,scale:layer.thickness>0?(z1-z0)/layer.thickness:1,screen,shines,slope:layer.slope??null,solid:rigid?(solid??=bodySolid(steps,values,place,view,...span(),fills,entity.entity_id??entity)):fills});if(whole({c}))for(const packet of sides)packet.depth=0;else top=key+z1-z0;}
+            if(view&&layer.sides&&z1>z0){sides=drawSides(steps,place,values,sidesPaint(layer.sides,values,materials),view,z0,z1,{...layer.sides,facade:layer.facade,panes,scale:layer.thickness>0?(z1-z0)/layer.thickness:1,screen,shines,slope:layer.slope??null,solid:rigid?(solid??=bodySolid(steps,values,place,view,...span(),fills,entity.entity_id??entity)):fills});if(whole({c}))for(const packet of sides)packet.depth=0;else top=key+z1-z0;}
             // with `covers` (a height), a walled part whose top stands over it gives its silhouette too: where the night comes back over the light on the ground
             // (one marked `cover: true` gives it however low it stands, as a veil: only over glowing ground under it, a car on a lit stop bar)
             // (a tilted top with no walls, a house's roof, holds the night only when it says `cover: true`: its own outline)
@@ -321,7 +322,7 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
             const art=profiler?profiler.measure('rendering.looks.artwork',()=>stillArt(steps,values,paint,place.rotation,laid&&covered(steps,materials,values)?laid:null))
                 :stillArt(steps,values,materials,place.rotation,laid&&covered(steps,materials,values)?laid:null);
             if(art){const m=placeMatrix(place),matrix=view?compose(tilt??view.plane(view.k(z1)),m):m;
-                return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),faces:lit_faces,cover_solid:whole_solid,solid,packets:[],tops:on_top,picture:{key:art.key,bounds:art.bounds,matrix,build:art.build}};}
+                return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),faces:lit_faces,cover_solid:whole_solid,solid,...(panes?.length?{panes}:{}),packets:[],tops:on_top,picture:{key:art.key,bounds:art.bounds,matrix,build:art.build}};}
         }
         // A top drawn as shapes (too big for a picture: a floor, a lawn) is the same art wherever the camera stands, only
         // scaled in the plane of its top: its shapes are kept while it holds still, and only that plane is laid over them.
@@ -331,9 +332,9 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
             const plane=view?view.plane(view.k(z1)):null;
             // with pictures, a big busy one (a block's ground, a roof) is stamped as tiles where the screen shows it, as the classic baked its ground
             const floor=pictures&&plane&&!(shines&&glowing(steps,materials,values))?floorOf(own,TOPS.get(entity).get(layer)):null;
-            if(floor)return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),faces:lit_faces,cover_solid:whole_solid,solid,packets:[],tops:on_top,floor:{...floor,matrix:plane,k:view.k(z1)}};
+            if(floor)return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),faces:lit_faces,cover_solid:whole_solid,solid,...(panes?.length?{panes}:{}),packets:[],tops:on_top,floor:{...floor,matrix:plane,k:view.k(z1)}};
             const joined=joinedArt(own);
-            return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),faces:lit_faces,cover_solid:whole_solid,solid,packets:throughPlane(joined.packets,plane),shines:throughPlane(joined.shines,plane),tops:on_top};
+            return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),faces:lit_faces,cover_solid:whole_solid,solid,...(panes?.length?{panes}:{}),packets:throughPlane(joined.packets,plane),shines:throughPlane(joined.shines,plane),tops:on_top};
         }
         if(view)scene.enter({matrix:tilt??view.plane(view.k(z1))});
         else if(mirror!==null)scene.enter({matrix:fallen(below,mirror,z1)});
@@ -343,10 +344,25 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
         if(view||mirror!==null)scene.leave();
         if(layer.pulse&&!kept)scene.leave();
         const packets=scene.finish();
-        return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),faces:lit_faces,cover_solid:whole_solid,solid,packets:aslant?slopeOutlines(packets,tilt,place,view,z1,layer.slope,up_scale):packets,tops:on_top,...(kept&&layer.pulse?{pulse:layer.pulse}:{}),...(layer.drift?{drift:driftOf(layer.drift,place,view?view.k(z1):1)}:{})};
+        return {height:z0,peak:z1,depth:key,top,layer:layer.layer,component:c.name,sides,cover,cover_low:!!(cover&&low),faces:lit_faces,cover_solid:whole_solid,solid,...(panes?.length?{panes}:{}),packets:aslant?slopeOutlines(packets,tilt,place,view,z1,layer.slope,up_scale):packets,tops:on_top,...(kept&&layer.pulse?{pulse:layer.pulse}:{}),...(layer.drift?{drift:driftOf(layer.drift,place,view?view.k(z1):1)}:{})};
     }).filter(Boolean);
-    if(!kept)return drawn.some(p=>p.drift)?pulsed(drawn,time):drawn;
-    kept.keep(drawn);return pulsed(drawn,time);
+    if(!kept)return wetted(drawn.some(p=>p.drift)?pulsed(drawn,time):drawn,glass,time,shines);
+    kept.keep(drawn);return wetted(pulsed(drawn,time),glass,time,shines);
+}
+// The parts with the rain on their windows (drops.mjs): what a facade's panels with `drops` wear now, over their walls. The
+// walls themselves are kept as they were; only the drops are made anew. `glass`: {left: {state: 0..1}, falling: {state: amount}}.
+function wetted(parts,glass,time,shines){
+    if(!glass||!parts.some(p=>p.panes))return parts;
+    return parts.map(part=>{
+        if(!part.panes)return part;const more=[];
+        for(const {drops,x,y,w,h,on,px,seed,depth,solid} of part.panes){
+            const wet=glass.left?.[drops.state]??0,falling=glass.falling?.[drops.state]??0;if(!(wet>0||falling>0))continue;
+            const shapes=dropShapes(w,h,drops,{wet:Math.max(wet,Math.min(1,falling)*.5),falling,time,seed,at:[x,y],px}),scene=new artScene();
+            for(const kind of ['trail','fill','shade','glint']){const path=[];for(const points of shapes[kind]){points.forEach(([px,py],i)=>{const [X,Y]=on(x+px,y+py);path.push([i?'line':'move',X,Y]);});path.push(['close']);}if(path.length)scene.fill(path,drops[kind]);}
+            for(const packet of scene.finish()){more.push({...packet,depth,solid});if(shines)more.push({...packet,depth,solid,shine:true});}
+        }
+        return more.length?{...part,sides:[...part.sides,...more]}:part;
+    });
 }
 // ----- Kept parts ------------------------------------------------------------------------------------
 // Whether a thing's parts can be kept between frames: none on a bone, none pulsing, none with a live mesh (a cloth).
@@ -721,7 +737,7 @@ function sidesPaint(sides,values,materials){if(typeof sides==='string')return re
  * never behind a farther one where they overlap), and over anything flat at the height they stand on (the top of
  * the floor below, a roof they rise from), but under every top above it.
  */
-function drawSides(steps,{at,rotation,scale},values,fill,view,z0,z1,{shade=.35,follow='shapes',facade=null,scale:vs=1,screen=null,shines=false,slope=null,solid=null}={}){
+function drawSides(steps,{at,rotation,scale},values,fill,view,z0,z1,{shade=.35,follow='shapes',facade=null,panes=null,scale:vs=1,screen=null,shines=false,slope=null,solid=null}={}){
     if(z1<=z0)return [];
     const [sx,sy]=typeof scale==='number'?[scale,scale]:scale,c=Math.cos(rotation),s=Math.sin(rotation);
     const place=([x,y])=>{const px=x*sx,py=y*sy;return [at[0]+px*c-py*s,at[1]+px*s+py*c];};
@@ -752,7 +768,7 @@ function drawSides(steps,{at,rotation,scale},values,fill,view,z0,z1,{shade=.35,f
             const i=(start+m)%n;if(!face[i].seen){m++;continue;}
             let len=0;while(len<n-m&&face[(i+len)%n].seen)len++;
             const scene=new artScene();scene.fill(strip(pts,i,i+len),fill);
-            const lit=plan?paintFacade(scene,view,pts,plan,art,i,len,z0,face,screen):null;
+            const glazed=[],lit=plan?paintFacade(scene,view,pts,plan,art,i,len,z0,face,screen,panes?glazed:null):null;
             for(let u=0;u<len;){let v=u;while(v+1<len&&face[(i+v+1)%n].dark===face[(i+u)%n].dark)v++;const dk=face[(i+u)%n].dark;if(dk>.004)scene.fill(strip(pts,i+u,i+v+1),`rgba(0,0,0,${dk})`);u=v+1;}
             if(lit)lit(scene);
             let d=Infinity;for(let q=0;q<len;q++)d=Math.min(d,face[(i+q)%n].d);const depth=1/(d+1000);
@@ -760,6 +776,7 @@ function drawSides(steps,{at,rotation,scale},values,fill,view,z0,z1,{shade=.35,f
             // (a solid already made, with its hulls, is what every run of a rigid body's layer fills: `bodySolid`)
             const fills=solid?.hulls?solid:solid?runSolid(pts,i,len,z0,z1,view,solid):null;
             for(const packet of scene.finish())out.push({...packet,depth,solid:fills});
+            for(const pane of glazed)panes.push({...pane,depth,solid:fills});   // (the windows the weather wets, over this run)
             // with `shines`, the lit windows again, marked: what shows through the night (the light layer's shines)
             if(lit&&shines){const glow=new artScene();lit(glow);for(const packet of batchShapes(glow.finish(),{mask:true}))out.push({...packet,depth,shine:true,solid:fills});}
             m+=len;
@@ -816,6 +833,11 @@ function facadeArt(facade,values,h,v,H){
     const key=`${h},${v},${H},${values&&typeof values==='object'?(VALUES_KEY.get(values)??(VALUES_KEY.set(values,JSON.stringify(values)),VALUES_KEY.get(values))):''}`;
     let art=byKey.get(key);if(!art){if(byKey.size>64)byKey.clear();byKey.set(key,art=readFacade(facade,values,h,v,H));}return art;
 }
+// A panel's drops with the panes they run on: its own, or the whole panel cut at its bars.
+function glassOf(p){
+    const drops=readDrops(p.drops,"A panel's drops");if(drops.panes)return drops;
+    const n=(p.bars??0)+1,bar=n>1?(p.bar_width??1)/2:0,w=p.width/n;return {...drops,panes:Array.from({length:n},(_,i)=>{const a=i?bar:0,b=i<n-1?bar:0;return [-p.width/2+i*w+a,0,w-a-b,p.height];})};
+}
 function readFacade(facade,values,h,v,H){
     const read=o=>o?readValues(o,values):null,up=x=>x===undefined?undefined:x*v,from=(x,d)=>{const z=x===undefined?d:x*v;return z<0?H+z:z;};
     const st=read(facade.storeys)??{},bays=read(facade.bays)??{};
@@ -823,7 +845,7 @@ function readFacade(facade,values,h,v,H){
     return {
         storeys:{base,height,count},seed:facade.seed??0,top:H,
         bays:{width:Math.max(1e-6,(bays.width??H/v)*h),margin:near0(bays.margin)*h},
-        panels:(facade.panels??[]).map(read).map(p=>{const burn=readEmits(p.emits??null)?.burn??1;return {...p,lit_fill:burnPaint(p.lit_fill,burn),shapes:p.steps?panelShapes(p.steps,values,h,v):null,lit_shapes:p.lit_steps?panelShapes(p.lit_steps,values,h,v,burn):null,width:p.width*h,height:up(p.height),at:up(p.at??0),line_width:p.line_width??1,bars:p.bars??0,bar_width:(p.bar_width??1)*h,lit:p.lit??0,storeys:p.storeys??null,detail:p.detail??0,glint_travel:(p.glint_travel??0)*h,plain:!!(p.fill||p.lit_fill),spots:p.spots??null};}),
+        panels:(facade.panels??[]).map(read).map(p=>{const burn=readEmits(p.emits??null)?.burn??1;return {...p,lit_fill:burnPaint(p.lit_fill,burn),shapes:p.steps?panelShapes(p.steps,values,h,v):null,lit_shapes:p.lit_steps?panelShapes(p.lit_steps,values,h,v,burn):null,width:p.width*h,height:up(p.height),at:up(p.at??0),line_width:p.line_width??1,bars:p.bars??0,bar_width:(p.bar_width??1)*h,lit:p.lit??0,storeys:p.storeys??null,detail:p.detail??0,glint_travel:(p.glint_travel??0)*h,plain:!!(p.fill||p.lit_fill),spots:p.spots??null,across:h,upward:v,drops:p.drops?glassOf(p):null};}),
         piers:(facade.piers??[]).map(read).map(p=>({...p,width:p.width*h,from:from(p.from,0),to:from(p.to,H),edge_width:(p.edge_width??1)*h})),
         bands:(facade.bands??[]).map(read).map(b=>({...b,from:from(b.from,0),to:from(b.to,H)}))
     };
@@ -892,7 +914,7 @@ const inBays=(panel,b,W)=>!panel.bays||panel.bays.includes(b)||panel.bays.includ
 // A whole number from a few: which windows are lit is the same every frame and on every machine.
 function hash(...k){let h=2166136261;for(const v of k){h=Math.imul(h^(v|0),16777619);h^=h>>>13;}h=Math.imul(h,0x5bd1e995);h^=h>>>15;return (h>>>0)/4294967296;}
 /** Paints the facade on the run of facets i .. i+len-1 into `scene`; returns a painter for the lit panels (drawn over the shading), or null. */
-function paintFacade(scene,view,pts,plan,art,i,len,z0,face,screen){
+function paintFacade(scene,view,pts,plan,art,i,len,z0,face,screen,glazed=null){
     const n=pts.length,{storeys}=art,paths=new Map(),get=(key)=>{let p=paths.get(key);if(!p)paths.set(key,p=[]);return p;},K=new Map(),kOf=z=>{let k=K.get(z);if(k===undefined)K.set(z,k=view.k(z0+z));return k;};
     // the stretch [a, b] of facet f at heights za .. zb (above the layer's base), as a quad on the wall
     // what the screen shows: a facet wholly off it is not dressed, and a piece thinner on screen than SLIVER px is left out
@@ -949,6 +971,16 @@ function paintFacade(scene,view,pts,plan,art,i,len,z0,face,screen){
                 // drawn as its steps when it stands at least `detail` px tall on screen; smaller, as the plain panel if it has one
                 const small=panel.shapes&&zoom&&(()=>{const za=storeys.base+r*storeys.height+panel.at,H=panel.height??storeys.height-panel.at;return (kOf(za+H)-kOf(za))*face[f].d*zoom<Math.max(SLIVER*3,panel.detail);})();
                 if(panel.shapes&&small&&!panel.plain)continue;
+                // a window the weather wets: each pane of its glass, and where a point of it is drawn (none when it shows too small to see one)
+                if(glazed&&panel.drops&&!small){
+                    const at=W.closed?((mid%W.length)+W.length)%W.length:mid,za=storeys.base+r*storeys.height+panel.at,H=panel.height??storeys.height-panel.at;
+                    if(at>=F.s0&&at<F.s1&&!(zoom&&(kOf(za+H)-kOf(za))*face[f].d*zoom<6))panel.drops.panes.forEach(([x,y,w,h],q)=>{const pane={drops:panel.drops,x,y,w,h,px:zoom?zoom*kOf(za+H)*panel.across:30,seed:Math.floor(hash(W.key,b,r,k*31+q)*1e6),
+                        on:(px,py)=>{let s=mid-px*panel.across;if(!W.closed)s=Math.max(0,Math.min(W.length,s));const list=W.facets;let lo=0,hi=list.length-1;if(W.closed)s=((s%W.length)+W.length)%W.length;while(lo<hi){const m=(lo+hi+1)>>1;if(plan.facet[list[m]].s0<=s)lo=m;else hi=m-1;}
+                            const g=list[lo],G=plan.facet[g],t=(s-G.s0)/((G.s1-G.s0)||1),p=pts[g],e=pts[(g+1)%n];return view.scaled(p[0]+(e[0]-p[0])*t,p[1]+(e[1]-p[1])*t,view.k(z0+za+H-py*panel.upward));}};
+                        // (one the screen does not show is left out)
+                        const seen=[[x,y],[x+w,y],[x,y+h],[x+w,y+h]].map(p=>pane.on(...p));if(B&&(seen.every(p=>p[0]<B.left)||seen.every(p=>p[0]>B.right)||seen.every(p=>p[1]<B.top)||seen.every(p=>p[1]>B.bottom)))return;
+                        glazed.push(pane);});
+                }
                 if(panel.shapes&&!small){
                     // drawn whole, once, from the facet its middle stands on; x runs left to right as seen from outside
                     const at=W.closed?((mid%W.length)+W.length)%W.length:mid;const pad=Math.max(W.bay,panel.width);if(at<F.s0||at>=F.s1||at<v0-pad||at>v1+pad)continue;

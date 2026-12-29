@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { readWorldWeather } from '../../../engine/basement/weather/index.mjs';
-import { heightScale, readWeatherCover } from '../../../engine/basement/rendering/index.mjs';
+import { heightScale, readWeatherCover, readDrops } from '../../../engine/basement/rendering/index.mjs';
 
 const read = url => JSON.parse(readFileSync(url, 'utf8'));
 const weather = read(new URL('../libraries/weather.json', import.meta.url)).resources;
@@ -62,4 +62,17 @@ test('what each state sounds like names a hum and sounds the game has', () => {
         if (s.sound.hum) assert.equal(kind(s.sound.hum), 'hum', `${name}: ${s.sound.hum}`);
         for (const d of s.sound.drops) assert.equal(kind(d.sound), 'sound', `${name}: ${d.sound}`);
     }
+});
+
+test('every window in a room takes the rain: a panel that shows the sky has drops', () => {
+    const libraries = readdirSync(new URL('../libraries/', import.meta.url)).filter(f => f.endsWith('.json')).map(f => read(new URL(`../libraries/${f}`, import.meta.url)));
+    const parts = new Map(libraries.flatMap(l => Object.entries(l.resources ?? {}).filter(([, r]) => r.kind === 'part').map(([id, r]) => [`${l.library_id}:${id}`, r])));
+    let seen = 0;
+    for (const map of maps) for (const [name, own] of Object.entries(map?.wall_look?.panels ?? {})) {
+        const panel = own.use ? { ...parts.get(own.use), ...own } : own;
+        if (!JSON.stringify([panel.fill, panel.lit_fill, panel.steps, panel.lit_steps]).includes('$window_sky')) continue;
+        seen++; assert.ok(panel.drops, `${map.label}'s ${name} stays dry in the rain`); readDrops(panel.drops);
+    }
+    assert.ok(seen >= 4, `the rooms have windows (${seen})`);
+    readDrops(libraries.find(l => l.library_id === 'hotel').templates.city_window.components[0].layers[0].facade.panels[0].drops);
 });
