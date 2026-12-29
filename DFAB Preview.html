@@ -15493,9 +15493,8 @@ Object.defineProperties(__exports, { "webglRenderer": { get: () => webglRenderer
 // ===== LV0 BASEMENT =====
 const { pictureStore, pictureLimit, pendingPaints } = __req("src/engine/basement/rendering/picture-store.mjs");
 // WEBGL: the packet contract drawn with WebGL 2. It takes the same frames as the Canvas backend and
-// declares the part of the vocabulary it draws exactly (WEBGL_CAPABILITIES); the render system refuses a
-// frame that needs anything else before it is drawn, so a missing feature fails loudly and never draws
-// wrong. Complex shapes use stencil-then-cover: its outline's triangles mark the covered pixels in the
+// declares the whole vocabulary (WEBGL_CAPABILITIES): a new word is left out of it until it is drawn here, so the
+// render system refuses a frame that needs it rather than draw it wrong. Complex shapes use stencil-then-cover: its outline's triangles mark the covered pixels in the
 // stencil (by winding, so holes and both fill rules come out as Canvas draws them), then one quad over
 // the shape paints those pixels once with its colour, gradient or pattern. Clips are the stencil's top
 // bit. Offscreen targets, layers and pictures are framebuffers. Text is drawn as a picture of the line,
@@ -15513,7 +15512,7 @@ const { rasterizeCanvasText, measureCanvasText, pictureDensity } = __req("src/en
 /**
  * WebGL's blend functions for each engine blend it draws exactly, as premultiplied colour
  * [source colour, destination colour, source alpha, destination alpha]. `multiply` is exact over an
- * opaque destination (a scene), which is where the engine uses it.
+ * opaque destination (a scene); over a see-through one it is mixed by the shader (MIXES).
  */
 const BLEND_FUNCTIONS=Object.freeze({
     normal:['ONE','ONE_MINUS_SRC_ALPHA','ONE','ONE_MINUS_SRC_ALPHA'],
@@ -15523,16 +15522,19 @@ const BLEND_FUNCTIONS=Object.freeze({
     'source-atop':['DST_ALPHA','ONE_MINUS_SRC_ALPHA','ZERO','ONE'],
     'destination-out':['ZERO','ONE_MINUS_SRC_ALPHA','ZERO','ONE_MINUS_SRC_ALPHA'],
     'destination-over':['ONE_MINUS_DST_ALPHA','ONE','ONE_MINUS_DST_ALPHA','ONE'],
-    // Canvas also clears what lies outside the shape: exact where the shape covers the whole surface (a mask laid over a target).
     'destination-in':['ZERO','SRC_ALPHA','ZERO','SRC_ALPHA'],
+    'source-in':['DST_ALPHA','ZERO','DST_ALPHA','ZERO'],
+    'source-out':['ONE_MINUS_DST_ALPHA','ZERO','ONE_MINUS_DST_ALPHA','ZERO'],
 });
-/**
- * What this backend draws. Not yet: the blends that read the destination
- * per pixel (`overlay`, `soft-light`, `lighten`, `darken`) and the ones Canvas applies to the whole
- * surface outside the shape (`source-in`, `source-out`); `destination-in` only inside it.
- */
+/** The blends whose colour depends on what is under each pixel: MIX_FRAGMENT reads it from a copy (#lay) and lays the result as `normal`. */
+const MIXES=Object.freeze({multiply:0,overlay:1,'soft-light':2,lighten:3,darken:4});
+/** The blends Canvas applies to everything inside the clip, clearing what lies outside the shape (#whole). */
+const WIPES=new Set(['source-in','source-out','destination-in']);
+/** The blends that can leave an opaque surface see-through. */
+const CUTS=new Set([...WIPES,'destination-out']);
 const INLINE_KEEP=256;
-const WEBGL_CAPABILITIES=Object.freeze(['shape','sprite','text','picture','geometry:rect','geometry:ellipse','geometry:path','gradient:linear','gradient:radial','pattern','clip','shadow','blur','dash','target','layer','effect:grade','effect:rolloff','effect:shadows','effect:blur','effect:motion_blur','effect:aberration','effect:vignette','effect:grain','effect:bloom','effect:fog_glow','effect:star_glow','effect:bokeh','effect:halo','effect:reflection',...Object.keys(BLEND_FUNCTIONS).map(name=>`blend:${name}`)]);
+/** What this backend draws. */
+const WEBGL_CAPABILITIES=Object.freeze(['shape','sprite','text','picture','geometry:rect','geometry:ellipse','geometry:path','gradient:linear','gradient:radial','pattern','clip','shadow','blur','dash','target','layer','effect:grade','effect:rolloff','effect:shadows','effect:blur','effect:motion_blur','effect:aberration','effect:vignette','effect:grain','effect:bloom','effect:fog_glow','effect:star_glow','effect:bokeh','effect:halo','effect:reflection',...[...new Set([...Object.keys(BLEND_FUNCTIONS),...Object.keys(MIXES)])].map(name=>`blend:${name}`)]);
 if(WEBGL_CAPABILITIES.some(need=>!CAPABILITIES.includes(need)))throw new Error('WebGL declares a capability the engine does not name');
 
 const VERTEX=`#version 300 es
@@ -15559,6 +15561,20 @@ void main(){
    if(r0+hi*dr>=0.)t=hi;else if(r0+lo*dr>=0.)t=lo;else{color=vec4(0);return;}}
  }
  color=texture(u_texture,vec2(clamp(t,0.,1.)*(255./256.)+.5/256.,.5))*u_opacity;
+}`;
+// The same paint, mixed with what is under it (u_backdrop, a copy of the surface, pixel for pixel) by u_mix, one of MIXES,
+// as Canvas composites it. The part of the colour the destination shows through is left to the `normal` blend, so
+// a shape's edges stay as smooth as any other's.
+const MIX_FRAGMENT=FRAGMENT.replace('void main(){','uniform sampler2D u_backdrop;uniform int u_mix;\nvoid paint(){')+`
+vec3 mixed(vec3 b,vec3 s){
+ if(u_mix==0)return b*s;
+ if(u_mix==1)return mix(2.*b*s,1.-2.*(1.-b)*(1.-s),step(.5,b));
+ if(u_mix==2){vec3 d=mix(sqrt(b),((16.*b-12.)*b+4.)*b,step(b,vec3(.25)));return mix(b-(1.-2.*s)*b*(1.-b),b+(2.*s-1.)*(d-b),step(.5,s));}
+ return u_mix==3?max(b,s):min(b,s);
+}
+void main(){
+ paint();vec4 s=color,b=texelFetch(u_backdrop,ivec2(gl_FragCoord.xy),0);if(s.a<=0.)return;
+ color=vec4(s.rgb*(1.-b.a)+s.a*b.a*mixed(b.a>0.?min(b.rgb/b.a,1.):vec3(0),s.rgb/s.a),s.a);
 }`;
 
 // One direction of a Gaussian blur over the top-left `u_region` pixels of a surface `u_size` big, read with
@@ -15713,7 +15729,7 @@ function sameClips(a,b){
 
 /** WebGL 2 implementation of the packet contract. The context and every GPU handle stay private. */
 class webglRenderer {
-    #surface=null;#gl=null;#viewport=null;#main=null;#program=null;#uniforms={};#buffer=null;#vao=null;#samplers=null;#samples=0;#maxTexture=4096;
+    #surface=null;#gl=null;#viewport=null;#main=null;#program=null;#uniforms={};#plainPaint=null;#mixPaint=null;#backdropCopy=null;#isolated=null;#buffer=null;#vao=null;#samplers=null;#samples=0;#maxTexture=4096;
     #resources=new Map();#ramps=new Map();#texts=new Map();#pictures;#vectorPictures=new Set();#layer=null;#bound=null;
     #decodeImage;#createSurface;#densities;#disposed=false;#generation=0;#blurProgram=null;#blurUniforms={};#scratch=null;#postProgram=null;#postUniforms={};#reflectProgram=null;#reflectUniforms={};#view=null;#post=null;#spare=null;#graded=null;#grain=null;#frames=0;#glows=new Map();
     /**
@@ -15739,9 +15755,13 @@ class webglRenderer {
     }
     #setup(){
         const gl=this.#gl,shader=(type,source)=>{const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(`WebGL shader: ${gl.getShaderInfoLog(s)}`);return s;};
-        const program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,VERTEX));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,FRAGMENT));gl.bindAttribLocation(program,0,'a_position');gl.linkProgram(program);
-        if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(`WebGL program: ${gl.getProgramInfoLog(program)}`);
-        this.#program=program;
+        const painter=(source,names=[])=>{
+            const program=gl.createProgram(),uniforms={};gl.attachShader(program,shader(gl.VERTEX_SHADER,VERTEX));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,source));gl.bindAttribLocation(program,0,'a_position');gl.linkProgram(program);
+            if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(`WebGL program: ${gl.getProgramInfoLog(program)}`);
+            gl.useProgram(program);for(const name of ['u_row0','u_row1','u_mode','u_color','u_points','u_uv','u_pat0','u_pat1','u_radii','u_repeat','u_opacity','u_texture',...names])uniforms[name]=gl.getUniformLocation(program,name);
+            gl.uniform1i(uniforms.u_texture,0);return {program,uniforms};
+        };
+        this.#plainPaint=painter(FRAGMENT);this.#mixPaint=painter(MIX_FRAGMENT,['u_backdrop','u_mix']);gl.uniform1i(this.#mixPaint.uniforms.u_backdrop,1);
         const blur=gl.createProgram();gl.attachShader(blur,shader(gl.VERTEX_SHADER,VERTEX));gl.attachShader(blur,shader(gl.FRAGMENT_SHADER,BLUR_FRAGMENT));gl.bindAttribLocation(blur,0,'a_position');gl.linkProgram(blur);
         if(!gl.getProgramParameter(blur,gl.LINK_STATUS))throw new Error(`WebGL program: ${gl.getProgramInfoLog(blur)}`);
         this.#blurProgram=blur;gl.useProgram(blur);for(const name of ['u_row0','u_row1','u_texture','u_size','u_region','u_dir','u_sigma','u_edge'])this.#blurUniforms[name]=gl.getUniformLocation(blur,name);gl.uniform1i(this.#blurUniforms.u_texture,0);
@@ -15752,15 +15772,13 @@ class webglRenderer {
         if(!gl.getProgramParameter(reflect,gl.LINK_STATUS))throw new Error(`WebGL program: ${gl.getProgramInfoLog(reflect)}`);
         this.#reflectProgram=reflect;gl.useProgram(reflect);for(const name of ['u_row0','u_row1','u_texture','u_height','u_mask','u_probe','u_plane','u_size','u_dir','u_c','u_k','u_a','u_b','u_steps','u_planes'])this.#reflectUniforms[name]=gl.getUniformLocation(reflect,name);
         ['u_texture','u_height','u_mask','u_probe','u_plane'].forEach((name,i)=>gl.uniform1i(this.#reflectUniforms[name],i));
-        gl.useProgram(program);
-        for(const name of ['u_row0','u_row1','u_mode','u_color','u_points','u_uv','u_pat0','u_pat1','u_radii','u_repeat','u_opacity','u_texture'])this.#uniforms[name]=gl.getUniformLocation(program,name);
-        gl.uniform1i(this.#uniforms.u_texture,0);
+        this.#painter(this.#plainPaint);
         this.#vao=gl.createVertexArray();gl.bindVertexArray(this.#vao);this.#buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,this.#buffer);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
         const sampler=wrap=>{const s=gl.createSampler();gl.samplerParameteri(s,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.samplerParameteri(s,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.samplerParameteri(s,gl.TEXTURE_WRAP_S,wrap);gl.samplerParameteri(s,gl.TEXTURE_WRAP_T,wrap);return s;};
         this.#samplers={clamp:sampler(gl.CLAMP_TO_EDGE),repeat:sampler(gl.REPEAT)};
         this.#samples=Math.min(4,gl.getParameter(gl.MAX_SAMPLES)||0);this.#maxTexture=gl.getParameter(gl.MAX_TEXTURE_SIZE)||4096;
         gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.enable(gl.BLEND);gl.enable(gl.STENCIL_TEST);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
-        this.#main={width:1,height:1,fbo:null,flip:false};
+        this.#main={width:1,height:1,fbo:null,flip:false,open:true};
     }
     #live(){if(this.#disposed||!this.#gl)throw new Error('WebGL renderer is not initialized');}
     getSurfaceBounds(){this.#live();const r=this.#surface.getBoundingClientRect?.();return Object.freeze(r?{left:r.left,top:r.top,width:r.width,height:r.height}:{left:0,top:0,width:this.#viewport.width,height:this.#viewport.height});}
@@ -15784,7 +15802,7 @@ class webglRenderer {
         const gl=this.#gl;if(width>this.#maxTexture||height>this.#maxTexture)throw new Error(`Render target larger than ${this.#maxTexture}px`);
         const texture=this.#texture(width,height),resolve=gl.createFramebuffer();
         gl.bindFramebuffer(gl.FRAMEBUFFER,resolve);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0);
-        const target={width,height,texture,resolve,fbo:resolve,color:null,stencil:gl.createRenderbuffer(),flip:true};
+        const target={width,height,texture,resolve,fbo:resolve,color:null,stencil:gl.createRenderbuffer(),flip:true,open:true};   // `open`: it may be see-through somewhere
         if(this.#samples>0){
             target.fbo=gl.createFramebuffer();target.color=gl.createRenderbuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,target.fbo);
             gl.bindRenderbuffer(gl.RENDERBUFFER,target.color);gl.renderbufferStorageMultisample(gl.RENDERBUFFER,this.#samples,gl.RGBA8,width,height);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,target.color);
@@ -15834,7 +15852,58 @@ class webglRenderer {
         gl.drawArrays(gl.TRIANGLES,offsets?offsets.get(vertices):0,vertices.length/2);
     }
     #rows(m){const gl=this.#gl,t=this.#bound,W=t.width,H=t.height;gl.uniform3f(this.#uniforms.u_row0,2*m[0]/W,2*m[2]/W,2*m[4]/W-1);gl.uniform3f(this.#uniforms.u_row1,-2*m[1]/H,-2*m[3]/H,1-2*m[5]/H);}
-    #blend(name){const gl=this.#gl,f=BLEND_FUNCTIONS[name];if(!f)throw new Error(`Renderer capability unavailable: blend:${name}`);gl.blendEquation(gl.FUNC_ADD);gl.blendFuncSeparate(gl[f[0]],gl[f[1]],gl[f[2]],gl[f[3]]);}
+    #painter({program,uniforms}){this.#program=program;this.#uniforms=uniforms;this.#gl.useProgram(program);}
+    #blend(name){const gl=this.#gl,f=BLEND_FUNCTIONS[name]??(name in MIXES?BLEND_FUNCTIONS.normal:null);if(!f)throw new Error(`Renderer capability unavailable: blend:${name}`);if(CUTS.has(name))this.#bound.open=true;gl.blendEquation(gl.FUNC_ADD);gl.blendFuncSeparate(gl[f[0]],gl[f[1]],gl[f[2]],gl[f[3]]);}
+    /**
+     * Paints `vertices` under the matrix `m` by `blend` (its #blend already set): `paint()` sets the colour. A blend
+     * that depends on what is under it first takes a copy of that part of the surface.
+     */
+    #lay(blend,m,vertices,paint,offsets=null,phase=null){
+        const mixed=blend in MIXES&&(blend!=='multiply'||this.#bound.open);
+        if(!mixed){phase?.('rendering.backend.styles');paint();phase?.('rendering.backend.webgl');this.#draw(vertices,offsets);return;}
+        const gl=this.#gl;phase?.('rendering.backend.composite');
+        const under=this.#backdrop(m,vertices);if(!under)return;
+        this.#painter(this.#mixPaint);
+        try{
+            this.#blend('normal');gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,under);gl.activeTexture(gl.TEXTURE0);gl.uniform1i(this.#uniforms.u_mix,MIXES[blend]);
+            this.#rows(m);phase?.('rendering.backend.styles');paint();phase?.('rendering.backend.webgl');this.#draw(vertices,offsets);
+        }finally{   // left bound, it would be a loop when an effect draws into the surface it came from
+            gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);this.#painter(this.#plainPaint);this.#blend(blend);
+        }
+    }
+    // The bound surface as it is now where `vertices` land, as a texture the same size, or null when they all land off it.
+    #backdrop(m,vertices){
+        const gl=this.#gl,target=this.#bound,{width:W,height:H}=target;let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity;
+        for(let i=0;i<vertices.length;i+=2){const x=m[0]*vertices[i]+m[2]*vertices[i+1]+m[4],y=m[1]*vertices[i]+m[3]*vertices[i+1]+m[5];if(x<l)l=x;if(x>r)r=x;if(y<t)t=y;if(y>b)b=y;}
+        const x0=Math.max(0,Math.floor(l)-1),x1=Math.min(W,Math.ceil(r)+1),y0=Math.max(0,H-Math.ceil(b)-1),y1=Math.min(H,H-Math.floor(t)+1);if(!(x1>x0&&y1>y0))return null;
+        if(target.fbo&&target.fbo!==target.resolve){   // its own texture is not what it is drawn into, so it can hold the copy
+            gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,target.resolve);gl.blitFramebuffer(x0,y0,x1,y1,x0,y0,x1,y1,gl.COLOR_BUFFER_BIT,gl.NEAREST);gl.bindFramebuffer(gl.FRAMEBUFFER,target.fbo);return target.texture;
+        }
+        let copy=this.#backdropCopy;gl.activeTexture(gl.TEXTURE1);
+        if(!copy||copy.width<W||copy.height<H){
+            const w=Math.max(W,copy?.width??0),h=Math.max(H,copy?.height??0);if(copy)gl.deleteTexture(copy.texture);
+            copy=this.#backdropCopy={width:w,height:h,texture:this.#texture(w,h)};
+        }else gl.bindTexture(gl.TEXTURE_2D,copy.texture);
+        gl.copyTexSubImage2D(gl.TEXTURE_2D,0,x0,y0,x0,y0,x1-x0,y1-y0);gl.activeTexture(gl.TEXTURE0);return copy.texture;
+    }
+    /**
+     * Runs `draw` on a clear surface the size of the bound one and returns `use(texture surface)` with the first bound
+     * again. The surface is kept; drawing that needs another meanwhile gets its own.
+     */
+    #isolate(draw,use){
+        const back=this.#bound,held=this.#isolated;this.#isolated=null;
+        const surface=this.#sized(held,back.width,back.height,true);
+        try{this.#bind(surface);this.#clear('transparent');draw();this.#resolve(surface);this.#bind(back);use(surface);}
+        finally{this.#bind(back);if(this.#isolated)this.#freeTarget(surface);else this.#isolated=surface;}
+    }
+    // Lays the whole of an isolated surface on the bound one, under its clips.
+    #layIsolated({texture,width:W,height:H},blend,clipped){this.#blend(blend);this.#rows(IDENTITY);this.#direct(clipped);this.#lay(blend,IDENTITY,quad(0,0,W,H),()=>this.#texturePaint(texture,[1/W,-1/H,0,1],1));}
+    // Whether a sprite covers the whole bound surface, so nothing lies outside it (a mask laid over a target).
+    #fills(d,m){
+        if(d.type!=='sprite'||Math.abs(m[1])>1e-6||Math.abs(m[2])>1e-6)return false;
+        const [w,h]=d.size,x=m[4]-w*d.origin[0]*m[0],y=m[5]-h*d.origin[1]*m[3],X=x+w*m[0],Y=y+h*m[3],{width:W,height:H}=this.#bound;
+        return Math.min(x,X)<=.01&&Math.min(y,Y)<=.01&&Math.max(x,X)>=W-.01&&Math.max(y,Y)>=H-.01;
+    }
     #ramp(stops){
         const key=JSON.stringify(stops);let texture=touch(this.#ramps,key);
         if(!texture){texture=this.#texture(256,1,{pixels:gradientRamp(stops,256)});this.#ramps.set(key,texture);if(this.#ramps.size>128){const [first,old]=this.#ramps.entries().next().value;this.#gl.deleteTexture(old);this.#ramps.delete(first);}}
@@ -15913,19 +15982,18 @@ class webglRenderer {
         });
     }
     #clearStencil(){const gl=this.#gl;gl.stencilMask(0xff);gl.clearStencil(0);gl.clear(gl.STENCIL_BUFFER_BIT);}
-    #shape(mesh,rule,m,material,clipped,opacity,phase,offsets=null){
+    #shape(mesh,rule,m,material,clipped,opacity,blend,phase,offsets=null){
         this.#rows(m);
         if(mesh.fill?.length){
             phase?.('rendering.backend.webgl');
             if(mesh.cover){this.#mark(clipped,false,rule);this.#draw(mesh.fill,offsets);this.#cover();}
             else this.#direct(clipped);
-            phase?.('rendering.backend.styles');this.#paint(material.fill,opacity);
-            phase?.('rendering.backend.webgl');this.#draw(mesh.cover??mesh.fill,offsets);
+            this.#lay(blend,m,mesh.cover??mesh.fill,()=>this.#paint(material.fill,opacity),offsets,phase);
         }
         if(mesh.border){
+            this.#rows(m);
             phase?.('rendering.backend.webgl');this.#mark(clipped,true);this.#draw(mesh.stroke,offsets);this.#cover();
-            phase?.('rendering.backend.styles');this.#paint(material.stroke,opacity);
-            phase?.('rendering.backend.webgl');this.#draw(mesh.border,offsets);
+            this.#lay(blend,m,mesh.border,()=>this.#paint(material.stroke,opacity),offsets,phase);
         }
     }
     // One upload for the distinct vertex arrays in a run. Preserve draw order
@@ -15955,7 +16023,7 @@ class webglRenderer {
                     active=clips;if(active.length)this.#clip(active,offsets);
                 }
                 phase?.('rendering.backend.styles');this.#blend(blend);
-                this.#shape(mesh,rule,m,material,clips.length>0,opacity,phase,offsets);
+                this.#shape(mesh,rule,m,material,clips.length>0,opacity,blend,phase,offsets);
             }
         }finally{
             if(active.length){phase?.('rendering.backend.clipping');this.#clearStencil();}
@@ -15973,16 +16041,31 @@ class webglRenderer {
         while(this.#inlined.size>INLINE_KEEP){const [key,old]=this.#inlined.entries().next().value;gl.deleteTexture(old.texture);this.#inlined.delete(key);}
         return entry;
     }
-    #sprite(d,m,clipped,opacity){
+    #sprite(d,m,clipped,opacity,blend){
         const image=d.pixels?this.#inline(d.pixels):this.#resources.get(d.resource_id),[w,h]=d.size,x0=-w*d.origin[0],y0=-h*d.origin[1],[sx,sy,sw,sh]=d.source??[0,0,image.width,image.height];
         let su=sw/(w*image.width),ou=(sx-x0*sw/w)/image.width,sv=sh/(h*image.height),ov=(sy-y0*sh/h)/image.height;if(image.flip){sv=-sv;ov=1-ov;}
-        this.#rows(m);this.#direct(clipped);this.#texturePaint(image.texture,[su,sv,ou,ov],opacity);this.#draw(quad(x0,y0,x0+w,y0+h));
+        this.#rows(m);this.#direct(clipped);this.#lay(blend,m,quad(x0,y0,x0+w,y0+h),()=>this.#texturePaint(image.texture,[su,sv,ou,ov],opacity));
     }
-    #text(d,m,material,clipped,opacity){
+    #text(d,m,material,clipped,opacity,blend){
+        if(material.fill?.type==='pattern'||material.stroke?.type==='pattern'){
+            for(const [part,other] of [['fill','stroke'],['stroke','fill']])if(material[part]!==null&&(part==='fill'||material.stroke_width>0))this.#textPart(d,m,{...material,[other]:null},material[part],clipped,opacity,blend);
+            return;
+        }
         const line=this.#textLine(d,m,material);if(!line)return;
-        this.#rows(m);this.#direct(clipped);this.#texturePaint(line.texture,[1/line.width,1/line.height,-line.x/line.width,-line.y/line.height],opacity);this.#draw(quad(line.x,line.y,line.x+line.width,line.y+line.height));
+        this.#rows(m);this.#direct(clipped);this.#lay(blend,m,quad(line.x,line.y,line.x+line.width,line.y+line.height),()=>this.#texturePaint(line.texture,[1/line.width,1/line.height,-line.x/line.width,-line.y/line.height],opacity));
     }
+    // A line's fill or its outline alone. In a pattern: the line on a surface of its own, the pattern laid where it is.
+    #textPart(d,m,material,paint,clipped,opacity,blend){
+        if(paint.type!=='pattern'){this.#blend(blend);this.#text(d,m,material,clipped,opacity,blend);return;}
+        const line=this.#textLine(d,m,material);if(!line)return;
+        this.#isolate(()=>{
+            this.#blend('normal');this.#text(d,m,{...material,fill:material.fill&&'#fff',stroke:material.stroke&&'#fff'},false,1,'normal');
+            this.#blend('source-in');this.#rows(m);this.#direct(false);this.#paint(paint,opacity);this.#draw(quad(line.x,line.y,line.x+line.width,line.y+line.height));
+        },surface=>this.#layIsolated(surface,blend,clipped));
+    }
+    // (a pattern counts as white here: #text lays it over the line)
     #textLine(d,m,material){
+        if(material.fill?.type==='pattern'||material.stroke?.type==='pattern')material={...material,fill:material.fill?.type==='pattern'?'#fff':material.fill,stroke:material.stroke?.type==='pattern'?'#fff':material.stroke};
         const scale=2**(Math.ceil(Math.log2(scaleOf(m))*4)/4),paint=p=>p===null||typeof p==='string'?p:JSON.stringify(p);
         const key=JSON.stringify([d.text,d.font,d.align,d.baseline,paint(material.fill),paint(material.stroke),material.stroke_width,material.line_cap,material.line_join,material.dash,material.dash_offset,scale]);
         let line=touch(this.#texts,key);
@@ -16029,7 +16112,7 @@ class webglRenderer {
         if(d.prepare)return;
         const x0=Math.max(rx,bx),y0=Math.max(ry,by),x1=Math.min(rx+rw,bx+bw),y1=Math.min(ry+rh,by+bh);if(!(x1>x0&&y1>y0))return;
         if(clips.length)this.#clip(clips);
-        this.#blend(blend??d.blend);this.#rows(local);this.#direct(clips.length>0);this.#texturePaint(entry.image,[1/bw,-1/bh,-bx/bw,1+by/bh],opacity);this.#draw(quad(x0,y0,x1,y1));
+        const laid=blend??d.blend;this.#blend(laid);this.#rows(local);this.#direct(clips.length>0);this.#lay(laid,local,quad(x0,y0,x1,y1),()=>this.#texturePaint(entry.image,[1/bw,-1/bh,-bx/bw,1+by/bh],opacity));
         if(clips.length)this.#clearStencil();
     }
     // Pictures can recurse and effects change the target. Finish the current
@@ -16043,6 +16126,16 @@ class webglRenderer {
             const clips=context.clips.length||d.clips.length?[...context.clips,...d.clips.map(clip=>({...this.#geometry(clip.geometry_id,clip.geometry),matrix:multiply(m,clip.transform),rule:clip.rule}))]:context.clips;
             const opacity=d.opacity*context.opacity,blend=context.blend&&d.blend==='normal'?context.blend:d.blend;
             const material=d.material_id?this.#resources.get(d.material_id).descriptor.material:d.material;
+            if(WIPES.has(blend)&&!d.prepare&&!this.#fills(d,m)){
+                this.#flush(run,phase);bytes=0;phase?.('rendering.backend.composite');
+                // a fill and an outline are two drawings, so each clears what lies outside it, as on Canvas
+                const both=material&&material.fill!==null&&material.stroke!==null&&material.stroke_width>0,parts=both?[{...material,stroke:null},{...material,fill:null}]:[material];
+                for(const part of parts)this.#isolate(()=>this.#one(d,m,part,context,[],opacity,'normal',phase),surface=>{
+                    if(clips.length)this.#clip(clips);
+                    try{this.#layIsolated(surface,blend,clips.length>0);}finally{if(clips.length)this.#clearStencil();}
+                });
+                continue;
+            }
             if(d.type==='shape'&&!material.blur&&!material.shadow){
                 phase?.('rendering.backend.shapes');
                 const {entry,g}=this.#geometry(d.geometry_id,d.geometry),mesh=this.#mesh(entry,g,m,material);
@@ -16057,15 +16150,19 @@ class webglRenderer {
                 continue;
             }
             this.#flush(run,phase);bytes=0;
-            if(d.type==='picture'){
-                phase?.('rendering.backend.pictures');
-                this.#picture(d,m,context,clips,opacity,blend,phase);
-            }else if(material.blur||material.shadow){
-                phase?.('rendering.backend.soft');
-                this.#soft(d,m,material,clips,opacity,blend,context);
-            }else this.#plain(d,m,material,clips,opacity,blend,phase);
+            this.#one(d,m,material,context,clips,opacity,blend,phase);
         }
         this.#flush(run,phase);
+    }
+    // One packet drawn by itself.
+    #one(d,m,material,context,clips,opacity,blend,phase){
+        if(d.type==='picture'){
+            phase?.('rendering.backend.pictures');
+            this.#picture(d,m,context,clips,opacity,blend,phase);
+        }else if(material.blur||material.shadow){
+            phase?.('rendering.backend.soft');
+            this.#soft(d,m,material,clips,opacity,blend,context);
+        }else this.#plain(d,m,material,clips,opacity,blend,phase);
     }
     #plain(d,m,material,clips,opacity,blend,phase=null){
         if(clips.length)phase?.('rendering.backend.clipping');
@@ -16076,10 +16173,10 @@ class webglRenderer {
             phase?.(d.type==='shape'?'rendering.backend.shapes':d.type==='sprite'?'rendering.backend.sprites':'rendering.backend.text');
             if(d.type==='shape'){
                 const {entry,g}=this.#geometry(d.geometry_id,d.geometry);
-                this.#shape(this.#mesh(entry,g,m,material),g.fill_rule,m,material,clipped,opacity,phase);
+                this.#shape(this.#mesh(entry,g,m,material),g.fill_rule,m,material,clipped,opacity,blend,phase);
             }
-            else if(d.type==='sprite')this.#sprite(d,m,clipped,opacity);
-            else this.#text(d,m,material,clipped,opacity);
+            else if(d.type==='sprite')this.#sprite(d,m,clipped,opacity,blend);
+            else this.#text(d,m,material,clipped,opacity,blend);
         }finally{if(clipped){phase?.('rendering.backend.clipping');this.#clearStencil();}}
     }
     // Where a packet draws on the bound surface: [left, top, right, bottom] in its pixels, or null.
@@ -16121,9 +16218,10 @@ class webglRenderer {
                     }
                     const lay=(surface,mode,dx,dy)=>{
                         this.#bind(back);const clipped=clips.length>0;if(clipped)this.#clip(clips);
-                        try{this.#blend(blend);this.#rows([1/s,0,0,1/s,x0+dx,y0+dy]);this.#direct(clipped);this.#texturePaint(surface.texture,[1/surface.width,-1/surface.height,0,1],opacity);
-                            if(mode===5){this.#gl.uniform1i(this.#uniforms.u_mode,5);this.#gl.uniform4fv(this.#uniforms.u_color,premultiplied(shadow.color,opacity));}
-                            this.#draw(quad(0,0,w,h));}
+                        const at=[1/s,0,0,1/s,x0+dx,y0+dy];
+                        try{this.#blend(blend);this.#rows(at);this.#direct(clipped);this.#lay(blend,at,quad(0,0,w,h),()=>{
+                            this.#texturePaint(surface.texture,[1/surface.width,-1/surface.height,0,1],opacity);
+                            if(mode===5){this.#gl.uniform1i(this.#uniforms.u_mode,5);this.#gl.uniform4fv(this.#uniforms.u_color,premultiplied(shadow.color,opacity));}});}
                         finally{if(clipped)this.#clearStencil();}
                     };
                     if(shadow&&premultiplied(shadow.color,1)[3]>0)lay(cast*s>.05?this.#blurred(content,e,w,h,[[[1,0],cast*s],[[0,1],cast*s]]):content,5,ox,oy);
@@ -16297,15 +16395,13 @@ class webglRenderer {
         for(const [out,weight] of spreads){gl.bindTexture(gl.TEXTURE_2D,out.texture);gl.uniform4f(u.u_a,weight,0,0,0);this.#draw(quad(0,0,sw,sh));}
         return [[sum,1]];
     }
-    #clear(color){const gl=this.#gl,[r,g,b,a]=color===false?[0,0,0,0]:premultiplied(color);gl.colorMask(true,true,true,true);gl.stencilMask(0xff);gl.clearColor(r,g,b,a);gl.clearStencil(0);gl.clear(color===false?gl.STENCIL_BUFFER_BIT:gl.COLOR_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);}
+    #clear(color){if(color!==false)this.#bound.open=readColor(color)[3]<1;const gl=this.#gl,[r,g,b,a]=color===false?[0,0,0,0]:premultiplied(color);gl.colorMask(true,true,true,true);gl.stencilMask(0xff);gl.clearColor(r,g,b,a);gl.clearStencil(0);gl.clear(color===false?gl.STENCIL_BUFFER_BIT:gl.COLOR_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);}
     render(frame,phase=null){
         this.#pictures.beginFrame();
         phase?.('rendering.backend.setup');
         this.#live();if(frame.format_version!==1)throw new TypeError('Unsupported render frame version');
-        for(const pass of frame.passes){   // what the render system does not check per packet, checked before anything is drawn
-            if(pass.layer&&!BLEND_FUNCTIONS[pass.layer.blend])throw new Error(`Renderer capability unavailable: blend:${pass.layer.blend}`);
-            for(const d of pass.packets)if(d.type==='text'){const m=d.material_id?this.#resources.get(d.material_id).descriptor.material:d.material;if([m.fill,m.stroke].some(p=>p?.type==='pattern'))throw new Error('WebGL cannot fill text with a pattern');}
-        }
+        // what the render system does not check per packet, checked before anything is drawn
+        for(const {layer} of frame.passes)if(layer&&!WEBGL_CAPABILITIES.includes(`blend:${layer.blend}`))throw new Error(`Renderer capability unavailable: blend:${layer.blend}`);
         const gl=this.#gl;gl.useProgram(this.#program);gl.bindVertexArray(this.#vao);gl.bindBuffer(gl.ARRAY_BUFFER,this.#buffer);this.#bound=null;
         this.#view=frame.view;
         // a layer's grade reads what is under it, so the frame is drawn off screen then (the screen cannot be read)
@@ -16336,7 +16432,7 @@ class webglRenderer {
                 const done=layer.soft>0?this.#blurred(fx,this.#glowTarget('soft',fx.width,fx.height),fx.width,fx.height,[[[1,0],box],[[0,1],box]],this.#glowTarget('soft_between',fx.width,fx.height),0):fx;
                 if(layer.soft>0)phase?.('rendering.backend.composite');
                 this.#bind(into);this.#blend(layer.blend);this.#direct(false);this.#rows(IDENTITY);
-                this.#texturePaint(done.texture,[1/into.width,-1/into.height,0,1],layer.opacity);this.#draw(quad(0,0,into.width,into.height));
+                this.#lay(layer.blend,IDENTITY,quad(0,0,into.width,into.height),()=>this.#texturePaint(done.texture,[1/into.width,-1/into.height,0,1],layer.opacity));
                 if(into!==this.#main)this.#resolve(into);
                 if(layer.grade){
                     phase?.('rendering.backend.grade');
@@ -16359,12 +16455,12 @@ class webglRenderer {
         if(this.#disposed)return;this.#disposed=true;this.#generation++;const gl=this.#gl;
         if(gl){
             for(const entry of this.#resources.values())this.#release(entry);for(const texture of this.#ramps.values())gl.deleteTexture(texture);
-            for(const line of this.#texts.values())if(line)gl.deleteTexture(line.texture);for(const entry of this.#inlined.values())gl.deleteTexture(entry.texture);this.#inlined.clear();this.#pictures.release();if(this.#layer)this.#freeTarget(this.#layer);for(const t of [...this.#scratch??[],this.#post,this.#spare,this.#graded,...this.#glows.values()])if(t)this.#freeTarget(t);if(this.#grain)gl.deleteTexture(this.#grain);gl.deleteProgram(this.#blurProgram);gl.deleteProgram(this.#postProgram);gl.deleteProgram(this.#reflectProgram);
-            gl.deleteBuffer(this.#buffer);gl.deleteVertexArray(this.#vao);gl.deleteProgram(this.#program);for(const sampler of Object.values(this.#samplers??{}))gl.deleteSampler(sampler);
+            for(const line of this.#texts.values())if(line)gl.deleteTexture(line.texture);for(const entry of this.#inlined.values())gl.deleteTexture(entry.texture);this.#inlined.clear();this.#pictures.release();if(this.#layer)this.#freeTarget(this.#layer);for(const t of [...this.#scratch??[],this.#post,this.#spare,this.#graded,this.#isolated,...this.#glows.values()])if(t)this.#freeTarget(t);if(this.#grain)gl.deleteTexture(this.#grain);gl.deleteProgram(this.#blurProgram);gl.deleteProgram(this.#postProgram);gl.deleteProgram(this.#reflectProgram);
+            gl.deleteBuffer(this.#buffer);gl.deleteVertexArray(this.#vao);for(const {program} of [this.#plainPaint,this.#mixPaint])if(program)gl.deleteProgram(program);if(this.#backdropCopy)gl.deleteTexture(this.#backdropCopy.texture);for(const sampler of Object.values(this.#samplers??{}))gl.deleteSampler(sampler);
             gl.getExtension('WEBGL_lose_context')?.loseContext();
         }
         this.#meshes.clear();this.#meshBytes=0;this.#stream=null;
-        this.#resources.clear();this.#ramps.clear();this.#texts.clear();this.#vectorPictures.clear();this.#layer=null;this.#scratch=null;this.#post=null;this.#spare=null;this.#graded=null;this.#grain=null;this.#glows.clear();this.#gl=null;this.#surface=null;this.#bound=null;
+        this.#resources.clear();this.#ramps.clear();this.#texts.clear();this.#vectorPictures.clear();this.#layer=null;this.#scratch=null;this.#post=null;this.#spare=null;this.#graded=null;this.#isolated=null;this.#backdropCopy=null;this.#grain=null;this.#glows.clear();this.#gl=null;this.#surface=null;this.#bound=null;
     }
 }
 

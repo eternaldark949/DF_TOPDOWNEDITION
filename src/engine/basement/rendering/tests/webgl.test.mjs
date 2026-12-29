@@ -62,10 +62,9 @@ test('strokes cover their width with Canvas caps and joins; dashes cut the outli
  assert.equal(dashPaths([{points:[0,0,4,0,4,4,0,4],closed:true}],[2]).length,4,'a closed outline is dashed all the way round');
 });
 
-test('the WebGL backend declares a subset of the engine vocabulary and refuses what it cannot draw',async()=>{
+test('the WebGL backend declares the whole engine vocabulary, and a frame that needs what a backend lacks is refused',async()=>{
  assert.ok(WEBGL_CAPABILITIES.every(need=>CAPABILITIES.includes(need)));
- for(const need of ['shape','sprite','text','picture','clip','target','layer','gradient:radial','pattern','dash','shadow','blur','blend:normal','blend:add','blend:destination-out'])assert.ok(WEBGL_CAPABILITIES.includes(need),need);
- for(const missing of ['blend:overlay','blend:source-in'])assert.ok(!WEBGL_CAPABILITIES.includes(missing),missing);
+ assert.deepEqual(CAPABILITIES.filter(need=>!WEBGL_CAPABILITIES.includes(need)),[],'whatever Canvas draws, WebGL draws');
  const backend=new webglRenderer();assert.equal(backend.capabilities,WEBGL_CAPABILITIES);
  assert.throws(()=>backend.initialize({getContext:()=>null},{viewport:{width:1,height:1,pixel_ratio:1}}),/WebGL 2 context unavailable/);
  assert.throws(()=>new webglRenderer({densities:[2,1]}),/Densities/);
@@ -73,7 +72,7 @@ test('the WebGL backend declares a subset of the engine vocabulary and refuses w
  // through the render system: a frame needing an undeclared capability is refused before the backend sees it,
  // and a backend that cannot start leaves the live one drawing
  const world=new physicsSystem(),camera=new cameraSystem({position:[50,50],viewport:{width:100,height:100}});
- class Subset extends recordingRenderer{constructor(){super({capabilities:WEBGL_CAPABILITIES});}}
+ class Subset extends recordingRenderer{constructor(){super({capabilities:WEBGL_CAPABILITIES.filter(need=>need!=='blend:overlay')});}}
  const render=new renderSystem({physics_system:world,camera,create_surface:id=>({id,getContext:()=>null})}).registerRenderer('subset',Subset).registerRenderer('webgl',webglRenderer);
  await render.setRenderer('subset');
  render.beginFrame().submit({type:'shape',geometry:{type:'rect',size:[4,4]},material:{fill:'#fff'},blend:'overlay'});
