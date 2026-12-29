@@ -104,3 +104,40 @@ test('a joint can create a new contact after a clear first collision pass', () =
     p.updateState();
     assert.equal(hits, 1);
 });
+
+test('put somewhere else at once, a body takes its awake hair along as it hangs: nothing swings, nothing streaks', () => {
+    for (const collide of [false, true]) for (const put of [(p, o, at, r) => p.updateBody(o, { position: at, rotation: r, linear_velocity: [0, 0] }), (p, o, at, r) => { o.body.setRotation(r); o.moveTo(at); }]) {
+        const { p, owner, id } = scene({ wind: [0, 0], fall: [-200, 0], collide });
+        owner.body.setLinearVelocity([90, 0]);
+        for (let i = 0; i < 30; i++) p.updateState();
+        const reach = () => Math.max(...p.getClothState(id).map(v => Math.hypot(v.position[0] - owner.position[0], v.position[1] - owner.position[1]))), before = reach();
+        put(p, owner, [9000, -4000], Math.PI / 2);
+        for (let i = 0; i < 20; i++) {
+            p.updateState();
+            assert.ok(reach() < before + 4, `it stays on its owner (${reach()})`);
+            for (const blend of [0, .5]) for (const v of p.getClothState(id, [], blend)) assert.ok(Math.hypot(v.position[0] - 9000, v.position[1] + 4000) < 60, 'no blend spans the jump');
+        }
+    }
+});
+
+test('a hop too short to be a teleport is trailed by the hair, as a step is', () => {
+    const { p, owner, id } = scene({ wind: [0, 0] }); for (let i = 0; i < 5; i++) p.updateState();
+    const tip = p.getClothState(id)[2].position[0]; owner.moveTo([20, 0]); p.commitCommands();
+    assert.ok(p.getClothState(id)[2].position[0] - tip < 20);
+});
+
+test('put somewhere else at once, a body takes its physical chains along: a ponytail is not dragged over from the old map', () => {
+    for (const put of [(p, o, at, r) => p.updateBody(o, { position: at, rotation: r, linear_velocity: [0, 0] }), (p, o, at, r) => { o.body.setRotation(r); o.moveTo(at); }]) for (const still of [false, true]) {
+        const p = new physicsSystem(), owner = p.createEntity({ kind: 'character', position: [0, 0] });
+        p.rigs.createRig(owner, { definition: { rig_id: 'actor', joints: [{ name: 'root' }, { name: 't0', parent: 'root', position: [-8, 0] }, { name: 't1', parent: 't0', position: [-8, 0] }, { name: 't2', parent: 't1', position: [-8, 0] }] } });
+        p.rigs.createPhysicalChain(owner, { chain_id: 'tail', joints: ['t0', 't1', 't2'], reaction: false });
+        if (!still) owner.body.setLinearVelocity([90, 0]);
+        for (let i = 0; i < 60; i++) p.updateState();
+        put(p, owner, [9000, -4000], Math.PI / 2);
+        const segments = p.rigs.getPhysicalChains(owner)[0].segments;
+        for (let i = 0; i < 30; i++) {
+            p.updateState();
+            for (const id of segments) for (const blend of [0, .5, 1]) { const at = p.fetchBody(id).getRenderState(blend).position; assert.ok(Math.hypot(at[0] - 9000, at[1] + 4000) < 30, `on her (${at})`); }
+        }
+    }
+});

@@ -1,5 +1,8 @@
 # Changelog
 
+## Hair and cloth go along when their owner is put somewhere else — 2026-12-29
+- A body put 40 units or more away at once (`setPosition`, `moveTo`, `teleportTo`, `updateBody` with a position, which is how a map change places her) takes along the cloth and the physical chains it and what is mounted on it wear, hanging as they did, at its own velocity. Only their anchors went before, so a ponytail stayed about 2,100 units behind on a map change and was hauled across for a second. A shorter hop is still trailed, as a step is.
+
 ## Parked cars sleep — 2026-12-29
 - A vehicle nothing drives now sleeps like any quiet body (it never did: anything with a motor was kept awake, and its motor's own zero push restarted its sleep timer). Controls, a path or a push wake it.
 - Sleeping bodies no longer gather contact pairs themselves, only when something still changed or while they touch something. Contacts, events and positions are the same: 60 random worlds of 900 steps ran identically before and after, with a third of the grid queries.

@@ -1995,6 +1995,13 @@ class physicalChain{
         this.segments.forEach((b,k)=>{const r=this.#world._record(b),[x,y,turn]=this.resting[k];r.previous_position=r.position;r.previous_rotation=r.rotation;
             r.position=add(o.position,rotate([x,y],o.rotation));r.rotation=o.rotation+turn;});
     }
+    /** Its owner was put somewhere else at once: every segment goes to its same place on it (`moved`, turned `angle`), at the owner's velocity. */
+    _bringAlong(moved,angle,velocity){
+        for(const b of this.segments){
+            const r=this.#world._record(b);r.position=moved(r.position);r.previous_position=[...r.position];r.previous_rotation=r.rotation+=angle;
+            r.velocity=this.resting?[0,0]:[...velocity];r.angular_velocity=0;this.#world._syncBody(b);
+        }
+    }
     #wake(){this.resting=null;this.still=0;for(const b of this.segments)if(this.#world.fetchBody(b.body_id))this.#world.updateBody(b,{active:true});}
     /** How far hinge k still has to turn to reach its animated pose. */
     #togo(k){
@@ -2179,6 +2186,8 @@ class rigSystem {
             this.#posed(entry);
         }
     }
+    /** `r` was put somewhere else at once (the world's `#bringAlong`): its chains, and those of what is mounted on it, go too. */
+    _bringAlong(r,moved,angle){for(const entry of this.#rigs.values())if(entry.chains.size&&this.#world._ridesOn(entry.record,r))for(const chain of entry.chains.values())chain._bringAlong(moved,angle,r.velocity);}
     _bodyRemoved(id){
         const owned=this.#rigs.get(id);if(owned){this.#rigs.delete(id);for(const chain of owned.chains.values())chain._remove();return;}
         // Losing one segment ends its chain: the rest of the chain goes too and the joints return to their animation.
@@ -5337,6 +5346,29 @@ class particlePhysics {
             }
         });
     }
+    /**
+     * `r` was put somewhere else at once (the world's `#bringAlong`): the cloth and hair it wears, and what is mounted on it
+     * wears, go with it as they hang (`moved` takes an old place to its new one), moving only as it now moves.
+     */
+    _bringAlong(r, moved) {
+        for (const c of this.cloths.values()) {
+            const owner = c.owner_id === null ? null : this.world.fetchBody(c.owner_id);
+            if (!owner || !this.world._ridesOn(this.world._record(owner), r)) continue;
+            if (c.pts) {
+                const { x, p, v, pins } = c.pts;
+                for (let i = 0; i < pins.length; i++) {
+                    const at = moved([x[2 * i], x[2 * i + 1]]); x[2 * i] = p[2 * i] = at[0]; x[2 * i + 1] = p[2 * i + 1] = at[1];
+                    if (!pins[i]) { v[2 * i] = c.resting ? 0 : r.velocity[0]; v[2 * i + 1] = c.resting ? 0 : r.velocity[1]; }
+                }
+                continue;
+            }
+            for (const b of c.bodies) {
+                const q = this.world._record(b); q.position = moved(q.position); q.previous_position = [...q.position];
+                if (q.config.physics_type !== 'static') q.velocity = c.resting ? [0, 0] : [...r.velocity];
+                this.world._syncBody(b);
+            }
+        }
+    }
     _indexCloth(id, c) {
         for (const b of c.bodies) this.cloth_vertices.set(b.body_id, id);
         if (c.owner_id !== null) { let set = this.owner_cloths.get(c.owner_id); if (!set) this.owner_cloths.set(c.owner_id, set = new Set()); set.add(id); }
@@ -6491,6 +6523,8 @@ function gravityVector(v) {
     return [number(v[0], 'gravity'), number(v[1], 'gravity'), number(v[2] ?? 0, 'gravity')];
 }
 const Z_EPS = 1e-3;
+/** Put at least this far away at once (world units), a body takes what hangs from it along (`#bringAlong`). */
+const BRING_FROM = 40;
 class physicsSystem {
     #bodies = new Map(); #moving = new Set(); #constraints = new Map(); #listeners = new Map();
     #queue = []; #events = []; #contacts = new Map(); #stepContacts = new Map();
@@ -6738,9 +6772,21 @@ class physicsSystem {
             if (r.config.collision_mask && (r.previous_position[0] !== r.position[0] || r.previous_position[1] !== r.position[1] || r.previous_rotation !== r.rotation)) this.#broadphaseEpoch++;
             r.previous_position=[...r.position];r.previous_rotation=r.rotation;r.sleeping=false;enforceLocks(r);
             try{this.#sync(r);}catch(error){Object.assign(r,previous);invalidateMass(r);this.#sync(r);throw error;}
-            this.elements._bodyUpdated(r.id, next); this.#attachments._syncDescendants(r, true); this.#wakeRiders(r);
+            this.elements._bodyUpdated(r.id, next); this.#attachments._syncDescendants(r, true); this.#bringAlong(r, previous.position, previous.rotation); this.#wakeRiders(r);
         }); return r.handle;
     }
+    /**
+     * `r` was put somewhere else at once, not moved there (a teleport, a new map): what hangs from it by joints and threads
+     * (cloth, hair, a rig's physical chains), and from what is mounted on it, goes with it as it hangs. Left behind, the
+     * joints would haul it across the gap. A hop shorter than BRING_FROM is a movement, which they trail.
+     */
+    #bringAlong(r, from, turn) {
+        if (Math.hypot(r.position[0] - from[0], r.position[1] - from[1]) < BRING_FROM) return;
+        const angle = r.rotation - turn, moved = at => add(r.position, rotate(sub(at, from), angle));
+        this.#particles._bringAlong(r, moved); this.rigs._bringAlong(r, moved, angle);
+    }
+    /** Is record `r` the body `carrier`, or mounted on it (through any number of mounts)? */
+    _ridesOn(r, carrier) { while (r !== carrier && r.parent_mount) r = r.parent_mount.parent; return r === carrier; }
     activateBody(b) { return this.updateBody(b, { active: true }); }
     deactivateBody(b) { return this.updateBody(b, { active: false }); }
     _readBody(b, result) { Object.assign(result, snapshot(this._record(b))); return result; }
@@ -6783,6 +6829,7 @@ class physicsSystem {
                     if (r.config.collision_mask && (r.previous_position[0] !== r.position[0] || r.previous_position[1] !== r.position[1] || r.previous_rotation !== r.rotation)) this.#broadphaseEpoch++;
                     r.previous_position=[...r.position];r.previous_rotation=r.rotation;
                     try{this.#sync(r);}catch(error){Object.assign(r,previous);this.#sync(r);throw error;}
+                    this.#bringAlong(r,previous.position,previous.rotation);
                     break;
                 }
                 case 'velocity': if (r.config.physics_type !== 'static') r.velocity = local(p.velocity); break;

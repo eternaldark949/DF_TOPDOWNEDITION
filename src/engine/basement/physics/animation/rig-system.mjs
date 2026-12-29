@@ -149,6 +149,8 @@ export class rigSystem {
             this.#posed(entry);
         }
     }
+    /** `r` was put somewhere else at once (the world's `#bringAlong`): its chains, and those of what is mounted on it, go too. */
+    _bringAlong(r,moved,angle){for(const entry of this.#rigs.values())if(entry.chains.size&&this.#world._ridesOn(entry.record,r))for(const chain of entry.chains.values())chain._bringAlong(moved,angle,r.velocity);}
     _bodyRemoved(id){
         const owned=this.#rigs.get(id);if(owned){this.#rigs.delete(id);for(const chain of owned.chains.values())chain._remove();return;}
         // Losing one segment ends its chain: the rest of the chain goes too and the joints return to their animation.

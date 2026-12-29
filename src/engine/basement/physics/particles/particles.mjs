@@ -185,6 +185,29 @@ export class particlePhysics {
             }
         });
     }
+    /**
+     * `r` was put somewhere else at once (the world's `#bringAlong`): the cloth and hair it wears, and what is mounted on it
+     * wears, go with it as they hang (`moved` takes an old place to its new one), moving only as it now moves.
+     */
+    _bringAlong(r, moved) {
+        for (const c of this.cloths.values()) {
+            const owner = c.owner_id === null ? null : this.world.fetchBody(c.owner_id);
+            if (!owner || !this.world._ridesOn(this.world._record(owner), r)) continue;
+            if (c.pts) {
+                const { x, p, v, pins } = c.pts;
+                for (let i = 0; i < pins.length; i++) {
+                    const at = moved([x[2 * i], x[2 * i + 1]]); x[2 * i] = p[2 * i] = at[0]; x[2 * i + 1] = p[2 * i + 1] = at[1];
+                    if (!pins[i]) { v[2 * i] = c.resting ? 0 : r.velocity[0]; v[2 * i + 1] = c.resting ? 0 : r.velocity[1]; }
+                }
+                continue;
+            }
+            for (const b of c.bodies) {
+                const q = this.world._record(b); q.position = moved(q.position); q.previous_position = [...q.position];
+                if (q.config.physics_type !== 'static') q.velocity = c.resting ? [0, 0] : [...r.velocity];
+                this.world._syncBody(b);
+            }
+        }
+    }
     _indexCloth(id, c) {
         for (const b of c.bodies) this.cloth_vertices.set(b.body_id, id);
         if (c.owner_id !== null) { let set = this.owner_cloths.get(c.owner_id); if (!set) this.owner_cloths.set(c.owner_id, set = new Set()); set.add(id); }
