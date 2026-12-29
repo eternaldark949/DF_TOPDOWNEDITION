@@ -33,6 +33,8 @@ function gravityVector(v) {
     return [number(v[0], 'gravity'), number(v[1], 'gravity'), number(v[2] ?? 0, 'gravity')];
 }
 const Z_EPS = 1e-3;
+/** Put at least this far away at once (world units), a body takes what hangs from it along (`#bringAlong`). */
+const BRING_FROM = 40;
 export class physicsSystem {
     #bodies = new Map(); #moving = new Set(); #constraints = new Map(); #listeners = new Map();
     #queue = []; #events = []; #contacts = new Map(); #stepContacts = new Map();
@@ -280,9 +282,21 @@ export class physicsSystem {
             if (r.config.collision_mask && (r.previous_position[0] !== r.position[0] || r.previous_position[1] !== r.position[1] || r.previous_rotation !== r.rotation)) this.#broadphaseEpoch++;
             r.previous_position=[...r.position];r.previous_rotation=r.rotation;r.sleeping=false;enforceLocks(r);
             try{this.#sync(r);}catch(error){Object.assign(r,previous);invalidateMass(r);this.#sync(r);throw error;}
-            this.elements._bodyUpdated(r.id, next); this.#attachments._syncDescendants(r, true); this.#wakeRiders(r);
+            this.elements._bodyUpdated(r.id, next); this.#attachments._syncDescendants(r, true); this.#bringAlong(r, previous.position, previous.rotation); this.#wakeRiders(r);
         }); return r.handle;
     }
+    /**
+     * `r` was put somewhere else at once, not moved there (a teleport, a new map): what hangs from it by joints and threads
+     * (cloth, hair, a rig's physical chains), and from what is mounted on it, goes with it as it hangs. Left behind, the
+     * joints would haul it across the gap. A hop shorter than BRING_FROM is a movement, which they trail.
+     */
+    #bringAlong(r, from, turn) {
+        if (Math.hypot(r.position[0] - from[0], r.position[1] - from[1]) < BRING_FROM) return;
+        const angle = r.rotation - turn, moved = at => add(r.position, rotate(sub(at, from), angle));
+        this.#particles._bringAlong(r, moved); this.rigs._bringAlong(r, moved, angle);
+    }
+    /** Is record `r` the body `carrier`, or mounted on it (through any number of mounts)? */
+    _ridesOn(r, carrier) { while (r !== carrier && r.parent_mount) r = r.parent_mount.parent; return r === carrier; }
     activateBody(b) { return this.updateBody(b, { active: true }); }
     deactivateBody(b) { return this.updateBody(b, { active: false }); }
     _readBody(b, result) { Object.assign(result, snapshot(this._record(b))); return result; }
@@ -325,6 +339,7 @@ export class physicsSystem {
                     if (r.config.collision_mask && (r.previous_position[0] !== r.position[0] || r.previous_position[1] !== r.position[1] || r.previous_rotation !== r.rotation)) this.#broadphaseEpoch++;
                     r.previous_position=[...r.position];r.previous_rotation=r.rotation;
                     try{this.#sync(r);}catch(error){Object.assign(r,previous);this.#sync(r);throw error;}
+                    this.#bringAlong(r,previous.position,previous.rotation);
                     break;
                 }
                 case 'velocity': if (r.config.physics_type !== 'static') r.velocity = local(p.velocity); break;

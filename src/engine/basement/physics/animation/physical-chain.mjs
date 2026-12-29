@@ -99,6 +99,13 @@ export class physicalChain{
         this.segments.forEach((b,k)=>{const r=this.#world._record(b),[x,y,turn]=this.resting[k];r.previous_position=r.position;r.previous_rotation=r.rotation;
             r.position=add(o.position,rotate([x,y],o.rotation));r.rotation=o.rotation+turn;});
     }
+    /** Its owner was put somewhere else at once: every segment goes to its same place on it (`moved`, turned `angle`), at the owner's velocity. */
+    _bringAlong(moved,angle,velocity){
+        for(const b of this.segments){
+            const r=this.#world._record(b);r.position=moved(r.position);r.previous_position=[...r.position];r.previous_rotation=r.rotation+=angle;
+            r.velocity=this.resting?[0,0]:[...velocity];r.angular_velocity=0;this.#world._syncBody(b);
+        }
+    }
     #wake(){this.resting=null;this.still=0;for(const b of this.segments)if(this.#world.fetchBody(b.body_id))this.#world.updateBody(b,{active:true});}
     /** How far hinge k still has to turn to reach its animated pose. */
     #togo(k){
