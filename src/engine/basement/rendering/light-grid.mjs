@@ -25,6 +25,11 @@ function blocksLight(packet){
     if(layers.some(l=>l.blocks_light===false))return false;
     return packet.data?.role==='wall';
 }
+// How big a body is drawn: its world scale (a packet's own `scale`, as physics will give it) and its look's, [across, down, up].
+function sizeOf(body,look){
+    const s=body.world_scale??body.scale??1,[x,y,z]=typeof s==='number'?[s,s,s]:s,k=look?.scale??1;
+    return [x*k,y*k,z??1];
+}
 /**
  * What of a thing marked `blocks_light: true` stops the light grid's glow: the footprint of each of its
  * components' walled layers (a layer with `sides`, the lowest of each component), in the world. A building
@@ -33,13 +38,13 @@ function blocksLight(packet){
 export function entityBlockers(packet,source=null){
     const components=packet.components??[];
     if(!components.length){const outline=boxOutline(packet);return outline?[{outline}]:[];}
-    const at=packet.position,a=packet.rotation??0,c=Math.cos(a),s=Math.sin(a),values=packet.data?.look?.values??{},out=[];
+    const at=packet.position,a=packet.rotation??0,c=Math.cos(a),s=Math.sin(a),values=packet.data?.look?.values??{},[wide,deep]=sizeOf(packet,packet.data?.look),out=[];
     for(const comp of components){
         const layer=(comp.layers??[]).filter(l=>l.sides&&l.blocks_light!==false&&l.thickness>0).sort((x,y)=>x.height-y.height)[0];if(!layer)continue;
         const steps=layer.steps??(layer.drawing&&source?source.getResource(layer.drawing)?.steps:null);if(!steps)continue;
         const [cx,cy]=comp.at??[0,0],r=comp.rotation??0,cr=Math.cos(r),sr=Math.sin(r);
         for(const part of drawingOutline([{shape:'group',steps}],{values}).filter(p=>p.solid&&p.points.length>=3))
-            out.push({outline:part.points.map(([x,y])=>{const u=cx+x*cr-y*sr,v=cy+x*sr+y*cr;return [at[0]+u*c-v*s,at[1]+u*s+v*c];})});
+            out.push({outline:part.points.map(([x,y])=>{const u=(cx+x*cr-y*sr)*wide,v=(cy+x*sr+y*cr)*deep;return [at[0]+u*c-v*s,at[1]+u*s+v*c];})});
     }
     return out;
 }
@@ -48,17 +53,19 @@ export function entityBlockers(packet,source=null){
 // per data source, steps, offset and look values, and moved into place: the light grid gathered the city's glow in
 // 2.1 s before, nearly all of it the same lamps worked out again. Steps that can change in place are worked out each time.
 const ORIGIN=new WeakMap(),NO_SOURCE={};
-function placedEmitters(steps,{x,y,rotation:turn,values,materials,source},{at,rotation,elevation}){
+function placedEmitters(steps,{x,y,rotation:turn,values,materials,source},{at,rotation,elevation,size=[1,1,1]}){
+    const [wide,deep,tall]=size,across=Math.sqrt(Math.abs(wide*deep));
+    // (how far it reaches is world units, whatever the thing's size; its height over its own foot is the thing's)
     const group=[{shape:'group',x,y,rotation:turn,steps}];
-    if(!Object.isFrozen(steps))return drawingEmitters(group,{at,rotation,values,materials,elevation});
+    if(!Object.isFrozen(steps))return drawingEmitters(group,{at,rotation,scale:[wide,deep],values,materials}).map(e=>({...e,reach:e.reach/across,height:e.height*tall+elevation}));
     let bySource=ORIGIN.get(source??NO_SOURCE);if(!bySource)ORIGIN.set(source??NO_SOURCE,bySource=new WeakMap());
     let byKey=bySource.get(steps);if(!byKey)bySource.set(steps,byKey=new Map());
     const key=`${x},${y},${turn},${JSON.stringify(values)}`;
     let local=byKey.get(key);if(!local)byKey.set(key,local=drawingEmitters(group,{values,materials}));
     const c=Math.cos(rotation),s=Math.sin(rotation);
-    return local.map(e=>{const outline=e.outline.map(([u,v])=>[at[0]+u*c-v*s,at[1]+u*s+v*c]),h=e.width/2;let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity;
+    return local.map(e=>{const outline=e.outline.map(([p,q])=>{const u=p*wide,v=q*deep;return [at[0]+u*c-v*s,at[1]+u*s+v*c];}),width=e.width*across,h=width/2;let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity;
         for(const [px,py] of outline){if(px<l)l=px;if(px>r)r=px;if(py<t)t=py;if(py>b)b=py;}
-        return {...e,outline,bounds:[l-h,t-h,r+h,b+h],height:e.height+elevation};});
+        return {...e,outline,width,bounds:[l-h,t-h,r+h,b+h],height:e.height*tall+elevation};});
 }
 /**
  * The glowing shapes of an entity or entity packet, in the world at its pose: its drawing asset's steps
@@ -68,17 +75,17 @@ function placedEmitters(steps,{x,y,rotation:turn,values,materials,source},{at,ro
 export function entityEmitters(body,source,{pose=null}={}){
     const at=pose?.position??body.position,rotation=pose?.rotation??body.rotation??0,elevation=pose?.elevation??body.elevation??0;
     const materials=source?name=>source.getResource(name):null,out=[];
-    const values=(typeof body.get==='function'?body.get('look',{}):body.data?.look)?.values??{};
+    const look=typeof body.get==='function'?body.get('look',{}):body.data?.look,values=look?.values??{},size=sizeOf(body,look),[wide,deep,tall]=size;
     const drawing=body.assets?.drawing;
-    const glows=(steps,x,y,turn,z)=>out.push(...placedEmitters(steps,{x,y,rotation:turn,values,materials,source},{at,rotation,elevation:z}));
+    const glows=(steps,x,y,turn,z)=>out.push(...placedEmitters(steps,{x,y,rotation:turn,values,materials,source},{at,rotation,elevation:z,size}));
     if(drawing&&source){const steps=source.getResource(drawing)?.steps;if(steps)glows(steps,0,0,0,elevation);}
     const components=typeof body.get==='function'?body.get('components')??body.components??[]:body.components??[];
     for(const c of components)for(const layer of c.layers??[]){if(layer.shown_when)continue;   // (a switched layer comes and goes: it does not light the baked grid)
         const steps=layer.steps??(layer.drawing&&source?source.getResource(layer.drawing)?.steps:null);if(!steps)continue;
         const [cx,cy]=c.at??[0,0];
-        glows(steps,cx,cy,c.rotation??0,elevation+(layer.height??0));
-        if(layer.facade&&layer.sides){const cs=Math.cos(rotation),sn=Math.sin(rotation),z0=elevation+(layer.height??0);
-            out.push(...facadeEmitters(steps,layer.facade,{at:[at[0]+cx*cs-cy*sn,at[1]+cx*sn+cy*cs],rotation:rotation+(c.rotation??0),scale:1},values,z0,z0+(layer.thickness??0),{follow:layer.sides.follow}));}
+        glows(steps,cx,cy,c.rotation??0,elevation+(layer.height??0)*tall);
+        if(layer.facade&&layer.sides){const cs=Math.cos(rotation),sn=Math.sin(rotation),z0=elevation+(layer.height??0)*tall,x=cx*wide,y=cy*deep;
+            out.push(...facadeEmitters(steps,layer.facade,{at:[at[0]+x*cs-y*sn,at[1]+x*sn+y*cs],rotation:rotation+(c.rotation??0),scale:[wide,deep]},values,z0,z0+(layer.thickness??0)*tall,{follow:layer.sides.follow,scale:tall}));}
     }
     return out;
 }
@@ -253,7 +260,7 @@ export class lightGridSystem{
     // parts stay the same) and moved there, as a mover's glow is read every step.
     #placed(e,drawing,components,look){
         let c=this.#local.get(e);
-        if(!c||c.drawing!==drawing||c.components!==components||c.look!==look){c={drawing,components,look,emitters:entityEmitters({assets:{drawing},components:components??[],position:[0,0],rotation:0,elevation:0,data:{look}},this.#source)};this.#local.set(e,c);}
+        if(!c||c.drawing!==drawing||c.components!==components||c.look!==look){c={drawing,components,look,emitters:entityEmitters({assets:{drawing},components:components??[],position:[0,0],rotation:0,elevation:0,scale:e.world_scale??1,data:{look}},this.#source)};this.#local.set(e,c);}
         const [x,y]=e.position,r=e.rotation??0,z=e.elevation??0,cs=Math.cos(r),sn=Math.sin(r);
         return c.emitters.map(em=>{
             const outline=em.outline.map(([px,py])=>[x+px*cs-py*sn,y+px*sn+py*cs]),h=em.width/2;

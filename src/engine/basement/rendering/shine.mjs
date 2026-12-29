@@ -29,12 +29,12 @@ export function wetShine(lights, rects, { camera, signs = [], wet = 1, dark = 1,
     // where a streak lies: from (x, y) along (ux, uy), `length` long and `wide` half across
     const shape = ({ at: [x, y], bright: by, height, out = null, span = 0 }) => {
         const dx = camera[0] - x, dy = camera[1] - y, far = Math.hypot(dx, dy) || 1, [wx, wy] = out ?? [0, .6], vx = dx / far * .45 + wx, vy = dy / far * .45 + wy, v = Math.hypot(vx, vy) || 1, ux = vx / v, uy = vy / v;
-        // (the higher it hangs, the longer and wider it shows)
-        const tall = 1 + Math.min(1, Math.max(0, (height - 72) / 180)), [least, most] = look.length, length = (least + (most - least) * Math.min(1, far / 400)) * tall, wide = Math.max(look.width * (.5 + tall / 2), span);
+        // (the higher it hangs, the longer and wider it shows; and a wide sign reaches further than a small one)
+        const tall = 1 + Math.min(1, Math.max(0, (height - 72) / 180)), [least, most] = look.length, length = (least + (most - least) * Math.min(1, far / 400)) * tall * (1 + Math.min(1.4, Math.max(0, span - look.width) / 200)), wide = Math.max(look.width * (.5 + tall / 2), span);
         return { x, y, ux, uy, tall, length, wide, bright: k * Math.min(1, by) };
     };
     // a sign lies along its wall and shows its face to the camera's side of it: that is the side it shines on
-    const facing = ({ position, bounds: [l, t, r, b], color, reflect, height }) => { const flat = r - l >= b - t; return { at: position, color, bright: reflect, height, out: flat ? [0, camera[1] >= position[1] ? 1 : -1] : [camera[0] >= position[0] ? 1 : -1, 0], span: Math.min(90, (flat ? r - l : b - t) / 2), ripples: 5 }; };
+    const facing = ({ position, bounds: [l, t, r, b], color, reflect, height }) => { const flat = r - l >= b - t; return { at: position, color, bright: reflect, height, out: flat ? [0, camera[1] >= position[1] ? 1 : -1] : [camera[0] >= position[0] ? 1 : -1, 0], span: Math.min(480, (flat ? r - l : b - t) / 2), ripples: 5 }; };
     const streak = lamp => {
         const { x, y, ux, uy, tall, length, wide, bright } = shape(lamp), { color, ripples = look.ripples } = lamp, tint = readColor(color), pale = readColor(mixColors(color, '#ffffff', .6)), seed = x * .37 + y * .61;
         // the soft body of it: a long oval of its colour, fading out
@@ -42,7 +42,7 @@ export function wetShine(lights, rects, { camera, signs = [], wet = 1, dark = 1,
         scene.fill(OVAL, { type: 'radial', from: [-.45, 0], inner_radius: 0, to: [0, 0], outer_radius: 1, stops: [[0, rgba(tint, bright * .5)], [.4, rgba(tint, bright * .22)], [1, rgba(tint, 0)]] });
         scene.leave(); scene.leave();
         // and the water's ripples catching it: thin slivers lying across the screen, no two alike, coming and going
-        const n = Math.min(26, Math.round(ripples * tall * Math.max(1, wide / look.width / 1.6)));
+        const n = Math.min(48, Math.round(ripples * tall * Math.max(1, wide / look.width / 1.6)));
         for (let i = 0; i < n; i++) {
             const r = q => { const h = Math.sin((seed + i * 7.13 + q * 3.7) * 12.9898) * 43758.5453; return h - Math.floor(h); }, t = (i + r(1) * .8) / n, along = 4 + length * t, off = (r(2) - .5) * wide * 1.1 + Math.sin(time * 1.3 + i * 2.4 + seed) * look.sway, live = .55 + .45 * Math.sin(time * (1.1 + r(3)) + r(4) * 6.28);
             const half = look.width * Math.sqrt(tall) * (.22 + .5 * r(5)) * (.8 + .2 * live) * (1 - .35 * t), thin = (.6 + .5 * r(6)) * Math.sqrt(tall), cx = x + ux * along - uy * off, cy = y + uy * along + ux * off;

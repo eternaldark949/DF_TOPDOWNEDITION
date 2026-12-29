@@ -23,6 +23,7 @@ test('in the open a lamp needs no floor, and hangs higher to show longer', () =>
 test('a sign shines out from its wall, on the side the camera is', () => {
     const sign = { position: [200, 300], bounds: [150, 299, 250, 301], color: '#ff2f8e', height: 100, reflect: .5 }, mid = camera => { const p = wetShine([], null, { camera, signs: [sign] })[0]; return p.matrix[5]; };
     assert.ok(mid([200, 600]) > 300); assert.ok(mid([200, 0]) < 300);
+    const reach = w => Math.hypot(...wetShine([], null, { ...at, signs: [{ ...sign, bounds: [200 - w, 299, 200 + w, 301] }] })[0].matrix.slice(0, 2)); assert.ok(reach(300) > reach(20) * 1.5, 'a wide sign reaches further');
     const cuts = wetShine([], null, { ...at, signs: [sign], cuts: true }); assert.equal(cuts.length, 1); assert.equal(cuts[0].blend, 'normal');
     assert.equal(wetShine([lamp()], null, { ...at, cuts: true }).length, 0, 'a lamp has light of its own');
 });
