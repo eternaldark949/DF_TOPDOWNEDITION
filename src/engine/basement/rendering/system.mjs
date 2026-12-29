@@ -266,7 +266,7 @@ export class renderSystem {
                 if(on||of!==undefined)for(const part of parts){settle(part.solid);settle(part.cover_solid);for(const packet of part.sides)settle(packet.solid);}
                 const submit=()=>{
                     for(const part of parts){
-                        if(part.cover)this.#over.push({packet:part.cover,over:part.cover_low?'veil':'cover',height:part.peak,layer,depth:depth+part.depth,solid:part.cover_solid??null,...(part.faces?{faces:part.faces}:{})});   // (at its base, before its own: under its walls' windows and its glowing steps, over what stands lower)
+                        if(part.cover)this.#over.push({packet:part.cover,over:part.cover_low?'veil':'cover',height:part.peak,layer,depth:depth+part.depth,solid:part.cover_solid??null,at:entity.position,...(part.faces?{faces:part.faces}:{})});   // (at its base, before its own: under its walls' windows and its glowing steps, over what stands lower)
                         for(const packet of part.sides){if(packet.shine){this.#over.push({packet,over:'shine',layer,depth:depth+part.depth+packet.depth,solid:packet.solid??null});continue;}put({...packet,layer,depth:depth+part.depth+packet.depth});}
                         if(part.floor)this.#stampFloor(part.floor,put,ring,screen,view,layer,depth+part.top,part.solid??null);   // (before its glowing shapes, which lie on it)
                         for(const packet of part.packets){put({...packet,layer,depth:depth+part.top,solid:part.solid??null});if(packet.shine)this.#over.push({packet,over:'shine',layer,depth:depth+part.top,solid:part.solid??null});}
@@ -467,7 +467,7 @@ export class renderSystem {
      * silhouette, leaning as drawn, where the night comes back over the light on the ground) and each lit window
      * as a `shine` (cut out of the night). Empty without a height view, or when drawLooks was not asked.
      */
-    nightOver(){return occlusionOrder(this.#over.sort((a,b)=>a.layer-b.layer||a.depth-b.depth),{group:item=>item.solid?.world?'world':item.layer}).map(({packet,over,height,faces})=>({packet,over,...(height===undefined?{}:{height}),...(faces?{faces}:{})}));}
+    nightOver(){return occlusionOrder(this.#over.sort((a,b)=>a.layer-b.layer||a.depth-b.depth),{group:item=>item.solid?.world?'world':item.layer}).map(({packet,over,height,faces,at})=>({packet,over,...(height===undefined?{}:{height}),...(faces?{faces}:{}),...(at&&over==='cover'?{at}:{})}));}
     /**
      * The lights the visible things carry (their `lights` and `emission`), in the world, leaning with the height view.
      * Inside an open frame they are found once for a blend and margin (the night, its glare and the particles share them).
@@ -583,7 +583,7 @@ export class renderSystem {
      * and the glare are laid at that strength, so a dusk can deepen into the night (0 draws nothing). Returns how
      * many lights it drew.
      */
-    drawNight({tint,lights=[],grids=[],areas=[],cuts=[],carried=true,scale=.5,soft=0,tile_size,margin=64,key='night',blend=1,glare=null,grade=null,amount=1,max_lights=Infinity,fade_seconds=0,wall_light=0,phase=null}={}){
+    drawNight({tint,lights=[],grids=[],areas=[],cuts=[],carried=true,scale=.5,soft=0,tile_size,margin=64,key='night',blend=1,glare=null,grade=null,amount=1,max_lights=Infinity,fade_seconds=0,wall_light=0,top_light=null,phase=null}={}){
         this.#live();if(!this.#collecting)throw new Error('Draw the night inside an open render frame');
         if(!(max_lights>=0))throw new RangeError('max_lights is how many live lights the night draws, 0 or more');
         if(!(amount>=0&&amount<=1))throw new RangeError('Night amount is 0 to 1');if(amount<.001)return 0;
@@ -621,7 +621,7 @@ export class renderSystem {
             extent={left:Math.floor(bounds.left/size)*size,top:Math.floor(bounds.top/size)*size,
                 right:Math.ceil(bounds.right/size)*size,bottom:Math.ceil(bounds.bottom/size)*size};
         }
-        const parts=createLightLayerParts({extent,tint,areas,lights:all,grids,cuts,over,key,tile_size,view,ahead:margin,wall_light,phase});
+        const parts=createLightLayerParts({extent,tint,areas,lights:all,grids,cuts,over,key,tile_size,view,ahead:margin,wall_light,top_light,phase});
         phase?.('rendering.level.submission');
         this.#frame.beginPass({layer:{scale,opacity:amount,grade,soft},clear_color:'transparent'});
         try{for(const part of parts)this.#frame.submit(part.picture&&!part.type?{type:'picture',...part}:part);}finally{this.#frame.endPass();}

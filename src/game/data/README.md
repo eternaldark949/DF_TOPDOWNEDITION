@@ -1126,7 +1126,7 @@ its fullest at `full_speed` 130 px/s (she drags the sofa at about 70 and the bed
 and `tick` (0..1); a floor with no entry takes `other`; `bump` has the knocks on a `wall` and on `furniture`. A map with a `home` name is a home of hers. There every piece with a record that is not `fitted` needs an
 `authored_id`, and a placement's `data.own_lights` names the map lights that go with it (a floor lamp's).
 A light without a `height` shines along the floor, so a low piece near it blocks it and goes dark on top: the lounge's floor lamp and the
-hall's shine from 75, over the furniture between them, wherever she puts it. Give a height to as few as do the job: a light aloft is
+hall's shine from 75, over the furniture between them, wherever she puts it. Her homes' nights have a `top_light` (`{count: 3, height: 75}`), so a piece takes its three strongest lamps on its top wherever it stands, raised or not. Give a height to as few as do the job: a light aloft is
 drawn every frame, not kept (all 22 of the apartment's lamps raised cost a quarter more a frame; the one costs nothing measurable).
 
 ### Veranda
