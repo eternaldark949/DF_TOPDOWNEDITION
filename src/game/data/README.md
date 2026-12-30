@@ -103,7 +103,7 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   (the veranda, the suite's balcony) follow the clock's dark. Written by `port_classic_lights.py` (kept with the project's
   tools) from the classic layouts as they stood before the cut. Still to port: the classic's per-map glow passes
   (chandeliers, candle flames, the palace's sconces' glass), which come with each map's furniture and
-  glowing art; until then the darker maps (`demoness_palace`, `house_of_death`) read darker than the classic did.
+  glowing art; until then `demoness_palace` reads darker than the classic did (the House of Death's rooms are lit through, `fill` .5, until their switches are off).
 - Glowing art (`emits`, lit by the light grid): `moon_city_nightclub` has its dance floor's lit tiles in violet and pink,
   its five spotlight rings and a string of warm and pink bulbs along the bar's front, with `switches.light_grid` on at
   16-unit cells. The other maps' signs, lit windows, the ethereal plane's petals and the city's neon are still to be marked;
@@ -1150,7 +1150,8 @@ Light switches (`src/game/mechanics/light-switches.mjs`): what goes off together
 `<map>/<piece>`, on its map lights and on the placements that glow (sconces, the kitchen's bar lamps). `lamps:wall_switch` is placed with
 `data.light_switch: {group, room}` and works what is built into that room; a lamp with `own_lights` has a group of its own and is its own
 switch. A map's `switches.hiding` (true or false) says whether her being hidden shows there, the HIDDEN meter and the grey (`stealth.mjs`); without it, everywhere
-but in a `home`, where only an encounter brings it on. What has no group stays lit: fires, candles, the stove, the machines. A switch's `data.switch_look` is its look's values `on` and `off`.
+but in a `home`, where only an encounter brings it on. What has no group stays lit: fires, candles, the stove, the machines. A switch's `data.switch_look` is its look's values `on` and `off`; `data.switch_words: {name, off, on}` words its prompt (the
+House of Death's candelabras: Candles, Snuff, Light). A switch with no `room` is a lamp's own. What is off stays off in a `home`; anywhere else it is on again once she leaves.
 A light without a `height` shines along the floor, so a low piece near it blocks it and goes dark on top: the lounge's floor lamp and the
 hall's shine from 75, over the furniture between them, wherever she puts it. Her homes' nights have a `top_light` (`{count: 3, height: 75}`), so a piece takes its three strongest lamps on its top wherever it stands, raised or not. Give a height to as few as do the job: a light aloft is
 drawn every frame, not kept (all 22 of the apartment's lamps raised cost a quarter more a frame; the one costs nothing measurable).

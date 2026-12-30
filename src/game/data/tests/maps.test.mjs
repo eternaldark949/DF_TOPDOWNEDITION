@@ -348,7 +348,7 @@ test('the House of Death is furnished as classic was: nothing stands in anything
     assert.equal(def.wall_panels.length, 8, 'eight portraits');
     const standing = hit => hit.entity ?? hit, solid = e => e && !['trigger', 'decoration', 'ghost_trigger'].includes(e.kind), name = o => o.get('authored_id') ?? o.kind;
     const fitted = new Set(def.placements.filter(q => q.object.startsWith('kitchen:')).map(q => q.authored_id));   // (the counters stand edge to edge)
-    const all = p.elements.getEntities().filter(e => String(e.get('authored_id') ?? '').startsWith('furn_') && solid(e)); assert.equal(all.length, def.placements.length - 4);   // (the crystal and the holograms turn over what they stand on)
+    const all = p.elements.getEntities().filter(e => String(e.get('authored_id') ?? '').startsWith('furn_') && solid(e)); assert.equal(all.length, def.placements.filter(q => q.authored_id.startsWith('furn_')).length - 4);   // (the crystal and the holograms turn over what they stand on)
     for (const e of all) assert.deepEqual(p.queryEntitiesInBounds({ bounds: p.getBodyBounds(e), bounds_type: 'collision' }).map(standing).filter(o => solid(o) && o !== e && !(fitted.has(name(e)) && fitted.has(name(o)))).map(name), [], `${name(e)} stands clear`);
     const clear = (position, radius) => assert.deepEqual(p.overlapShape({ collision_shape: { shape_type: 'circle', radius }, position }).map(standing).filter(o => solid(o) && String(o.get('authored_id') ?? '').startsWith('furn_')).map(name), [], `clear at ${position}`);
     for (const at of [def.spawn, ...waves.fallback, ...waves.groups.flatMap(g => g.points ?? [])]) clear(at, 14);

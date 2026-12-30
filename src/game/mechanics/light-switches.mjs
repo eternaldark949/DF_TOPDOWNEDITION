@@ -10,7 +10,9 @@
 //   lamp        a thing with its own lights (`data.own_lights`) and a `light_group`: it is its own switch, wherever it stands.
 //   near        the nearest of them within `reach` of her, one she faces before one she does not, never through a wall:
 //               only what is in the room she is in.
-//   kept        what is off is hers to find so again: the save section `home.lights`.
+//   words       what working it is called: `data.switch_words: {name, off, on}` ('Candles', 'Snuff', 'Light').
+//   kept        what is off in a home of hers is so when she comes back: the save section `home.lights`. Anywhere else
+//               (a gauntlet's arena) everything is on again once she has left.
 
 const GROUP = /^[a-z0-9_]+\/[a-z0-9_]+$/;
 
@@ -29,9 +31,9 @@ export function readSwitch(record, where = 'data.light_switch') {
  */
 export function lightSwitches({ engine, entity, free = () => true, reach = 34 }) {
     const { physics } = engine.basement, listeners = new Set();
-    let off = new Set(), near = null;
+    let off = new Set(), passing = new Set(), near = null;   // (`passing`: off until she leaves this map)
     const map = () => engine.active_level?.map ?? null;
-    const isOn = group => !off.has(group);
+    const isOn = group => !off.has(group) && !passing.has(group);
     /** What works `e`'s light: its switch's group, or the lamp's own; null for anything else. */
     const groupOf = e => { const s = e?.get('light_switch'); return s ? s.group : e?.get('own_lights')?.length ? e.get('light_group') ?? null : null; };
 
@@ -56,14 +58,14 @@ export function lightSwitches({ engine, entity, free = () => true, reach = 34 })
             if (gap > reach || (e.get('light_switch')?.room ?? rooms.roomAt(e.position)?.id ?? null) !== here) continue;
             const dx = e.position[0] - x, dy = e.position[1] - y, far = Math.hypot(dx, dy) || 1;
             const score = (gap + 6) * (2 - (dx * Math.cos(entity.rotation) + dy * Math.sin(entity.rotation)) / far);
-            if (score < least) { least = score; best = { entity: e, group, lamp: !e.get('light_switch') }; }
+            if (score < least) { least = score; best = { entity: e, group, lamp: !e.get('light_switch')?.room }; }
         }
         return best;
     }
     function set(group, on, { by = null, position = null } = {}) {
         if (!GROUP.test(group ?? '')) throw new TypeError("A switched light group is 'map/name'");
         if (isOn(group) === !!on) return false;
-        if (on) off.delete(group); else off.add(group);
+        if (on) { off.delete(group); passing.delete(group); } else (engine.active_level?.definition?.home ? off : passing).add(group);
         show(group); for (const fn of [...listeners]) fn({ group, on: !!on, by, position });
         return true;
     }
@@ -78,12 +80,12 @@ export function lightSwitches({ engine, entity, free = () => true, reach = 34 })
     engine.registerSystem('light_switches', {
         beforePhysics() { near = free() ? seek() : null; },
         levelEntered() { near = null; for (const g of new Set([...off, ...switches().map(e => e.get('light_switch').group)])) show(g); },
-        levelLeaving() { near = null; }
+        levelLeaving() { near = null; const was = passing; passing = new Set(); for (const g of was) show(g); }
     });
     return {
         get near() { return near; },
         /** What working it would do, for her prompt: '' with none by her. */
-        get label() { return near ? `${near.lamp ? 'Lamp' : 'Lights'} · Turn ${isOn(near.group) ? 'off' : 'on'}` : ''; },
+        get label() { if (!near) return ''; const words = near.entity.get('switch_words'), on = isOn(near.group); return `${words?.name ?? (near.lamp ? 'Lamp' : 'Lights')} · ${on ? words?.off ?? 'Turn off' : words?.on ?? 'Turn on'}`; },
         isOn, set,
         press() { if (!near || near.entity.destroyed) return false; return set(near.group, !isOn(near.group), { by: entity, position: [...near.entity.position] }); },
         on(event, fn) { if (event !== 'switched') throw new TypeError(`Light switches have no ${event} event`); listeners.add(fn); return () => listeners.delete(fn); }

@@ -845,7 +845,7 @@ export async function bootPreview({ libraries, hud }) {
     function showSecond(label = '') {
         if (second.label === label) return; second.label = label; if (!label) return;
         const home = /^home\b/i.test(label), split = label.indexOf(' ');
-        second.icon = /^(lamp|lights)\b/i.test(label) ? 'light' : home ? 'home' : /^(leave|exit|return|down)\b/i.test(label) ? 'leave' : 'enter';
+        second.icon = /^(lamp|lights|candles)\b/i.test(label) ? 'light' : home ? 'home' : /^(leave|exit|return|down)\b/i.test(label) ? 'leave' : 'enter';
         second.caption = split < 0 ? label : label.slice(0, split) + '\n' + label.slice(split + 1).replace(/^· /, '');
     }
     /** On to the seat by her: a dance ends for it, and she slows from a run. */

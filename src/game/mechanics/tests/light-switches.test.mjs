@@ -12,7 +12,7 @@ import { stealth } from '../stealth.mjs';
 
 const folder = name => readdirSync(new URL(`../../data/${name}/`, import.meta.url)).filter(f => f.endsWith('.json')).map(f => JSON.parse(readFileSync(new URL(`../../data/${name}/${f}`, import.meta.url), 'utf8')));
 const cart = JSON.parse(readFileSync(new URL('../../../engine/penthouse/examples/bar-cart.json', import.meta.url), 'utf8'));
-const maps = folder('maps'), libraries = [cart, ...folder('libraries'), ...maps.filter(m => m.library_id === 'apt_949')];
+const maps = folder('maps'), libraries = [cart, ...folder('libraries'), ...maps.filter(m => m.library_id === 'house_of_death'), ...maps.filter(m => m.library_id === 'apt_949')];
 const map = libraries.at(-1).resources.map;
 
 async function flat(at, options = {}) {
@@ -32,7 +32,8 @@ test('on every map with switches: each switch works a group with lights in it, a
     let switches = 0;
     for (const m of maps.flatMap(l => Object.values(l.resources ?? {})).filter(r => r.kind === 'map' && r.placements?.some(p => p.data?.light_switch))) {
         const groups = new Map(); for (const l of m.lights) if (l.data?.light_group) groups.set(l.data.light_group, [...(groups.get(l.data.light_group) ?? []), l.authored_id]);
-        const works = new Set(m.placements.map(p => p.data?.light_switch).filter(Boolean).map(s => { readSwitch(s); assert.ok(m.rooms[s.room], s.room); assert.ok(groups.get(s.group)?.length, `${s.group} has lights`); switches++; return s.group; }));
+        for (const p of m.placements) if (p.data?.lights && p.data.light_group) groups.set(p.data.light_group, [...(groups.get(p.data.light_group) ?? []), p.authored_id]);   // (a piece that carries its light)
+        const works = new Set(m.placements.map(p => p.data?.light_switch).filter(Boolean).map(s => { readSwitch(s); if (s.room) assert.ok(m.rooms[s.room], s.room); assert.ok(groups.get(s.group)?.length, `${s.group} has lights`); switches++; return s.group; }));
         for (const p of m.placements.filter(p => p.data?.own_lights)) {
             assert.ok(p.data.light_group && !works.has(p.data.light_group), `${p.authored_id} is not on a wall switch`);
             assert.deepEqual([...groups.get(p.data.light_group)].sort(), [...p.data.own_lights].sort(), `${p.authored_id}'s lights go with it`); works.add(p.data.light_group);
@@ -86,4 +87,23 @@ test('in her home being hidden does not show, unless there is an encounter, the 
     level.definition = { ...was, home: undefined }; assert.equal(seen.shown, true, 'everywhere that is not hers'); level.definition = was;
     seen.show(true); engine.unloadLevel(); await engine.loadLevel('apt_949'); assert.equal(seen.shown, false, 'asked for by hand, it lasts until she leaves');
     assert.throws(() => seen.show('yes'), /true, false/);
+});
+
+test("the House of Death: something sinks every room into shadow, candles are snuffed, and all of it lit again once she leaves", async () => {
+    const { engine, lamps, stand, run } = await flat([700, 640]); const registry = engine.directory.assets;
+    engine.registerLevel('house_of_death', class extends mapLevel { mapDefinition() { return { definition: { ...mapDefinition(registry, 'house_of_death:map'), views: undefined }, map_options: { door_kinds: doorKindsOf(registry), make_object: (r, p, o) => objectPacket(registry, r, p, o) } }; } });
+    await engine.loadLevel('house_of_death'); run(.1);
+    const { map: def } = maps.find(m => m.library_id === 'house_of_death').resources, step = 24;
+    for (const p of def.placements.filter(p => p.object === 'lamps:wall_switch')) {
+        stand([p.at[0] + Math.cos(p.rotation) * step, p.at[1] + Math.sin(p.rotation) * step], p.rotation + Math.PI);
+        assert.equal(lamps.near?.entity.get('authored_id'), p.authored_id);
+        lamps.press(); assert.ok(engine.active_level.map.rooms.getFlag(p.data.light_switch.room, 'lights_off'));
+    }
+    assert.deepEqual(Object.keys(def.rooms).filter(r => !def.placements.some(p => p.data?.light_switch?.room === r)), [], 'every room can be darkened');
+    for (const r of Object.values(def.rooms)) if (r.type === 'indoor') assert.ok(1 - r.fill * 1.3 > .3, 'and lit, she is seen in it (player:stealth)');
+    stand([280, 700], -Math.PI / 2); assert.equal(lamps.label, 'Candles · Snuff', 'the dining room by its table');
+    stand([101, 145], -Math.PI / 2); assert.equal(lamps.label, 'Candles · Snuff'); lamps.press(); assert.equal(lamps.label, 'Candles · Light');
+    stand([440, 490], -Math.PI / 2); assert.equal(lamps.label, 'Lamp · Turn off');
+    assert.deepEqual(engine.saves.capture().sections['home.lights'].data ?? engine.saves.capture().sections['home.lights'], { off: [] });
+    await engine.loadLevel('apt_949'); run(.1); assert.ok(lamps.isOn('house_of_death/library') && lamps.isOn('house_of_death/furn_candelabra_1'));
 });
