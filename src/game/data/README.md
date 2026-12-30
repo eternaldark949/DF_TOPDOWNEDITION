@@ -171,11 +171,13 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   at its own height, so it leans true. Ours: the canvas rises to its lantern (classic's was flat), the walls are of a height people
   fit under, and the axle stands at 740 (classic 600), so the lowest gondola clears the ground.
 - `libraries/cozy-cup.json`: the Cozy Cafe's roof sign, a coffee cup tucked up in bed with CC on its blanket, from ETERNAL's
-  drawing, written by `tools/cozy-cup.mjs` (run it after a change there; never edit the file by hand). The outlines are the
-  sketch's own, traced in its pixels; the cup lies on its side, so its round is built of six layers, the blanket's hem and the
-  drawing's pencil lines climbing over it. `sign` stands at the cafe's own spot on the map, its heights starting at the roof (349).
-  It glows, or the city's night grade would turn it crimson, and so its layers set `cover` false: cutting each out of
-  the night cost more than drawing them. It is scenery: nothing collides with it.
+  drawing, written by `tools/cozy-cup.mjs` (run it after a change there; never edit the file by hand). It is a solid: the cup is a
+  tapered cylinder lying on its side, widest at its lid, its head raised on a puffed pillow, and the blanket is a sheet that falls
+  over it. Every face is a component with one layer in its own tilted plane (`slope`, no steeper than the engine's 10), so the
+  height view projects it as it stands; `height` only gives the order they are drawn in. Faces are shaded by the way they face, in
+  flat bands: 400 gradient fills cost five times as much on WebGL. `sign` stands at the cafe's own spot on the map, above the roof
+  (349). It glows (`burn` .62, so its shading still shows), or the city's night grade would turn it crimson, and its layers set
+  `cover` false: cutting each out of the night cost more than drawing them. It is scenery: nothing collides with it.
 - `libraries/jjs.json`: JJ's, the lemonade and coffee bar on Crimson Blvd (block_2_6, between the Cozy Cafe and Torque Auto),
   ours, written by `tools/jjs.mjs` (run it after a change there; never edit the file by hand). Classic only had its billboard, whose
   gold, orange and auburn these are. `building` is one storey under a roof meant to be read from above: five stripes run in, round a
