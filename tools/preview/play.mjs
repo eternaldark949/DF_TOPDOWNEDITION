@@ -55,6 +55,7 @@ import { garage as herGarage } from '../../src/game/mechanics/garage.mjs';
 import { carMe } from '../../src/game/mechanics/car-me.mjs';
 import { carPicture } from './car-picture.mjs';
 import { objectPicture } from './object-picture.mjs';
+import { equipHands } from '../../src/game/mechanics/equip-hands.mjs';
 import { store } from '../../src/game/mechanics/store.mjs';
 import { heldItems } from './held-items.mjs';
 import { deliveries } from '../../src/game/mechanics/deliveries.mjs';
@@ -614,6 +615,10 @@ export async function bootPreview({ libraries, hud }) {
         // (the wheel has her dances, so DANCE is on the paw while it is not, or to shut its picker)
         dance: !drive.driving && !home?.holding && (!emoting() || dances.open_now)
     }));
+    // What is in her hands (equip-hands.mjs), the HUD's two slots; each weapon's own art is drawn once, wide for one that takes both
+    const slotArt = objectPicture(registry, { width: 58, height: 58, trim: true }), wideArt = objectPicture(registry, { width: 123, height: 58, trim: true }), pictures = new Map();
+    const pictureOf = ({ id, data }) => { if (!pictures.has(id)) pictures.set(id, (data.two_hands ? wideArt : slotArt)('weapons:' + id)); return pictures.get(id); };
+    ui.provide('hands', () => { const weapon = weapons.weapon; return { shown: !drive.driving, ...equipHands({ weapon, pair: weapons.pair, away: weapons.hands.stage === 'holstered', picture: weapon ? pictureOf(weapon) : '' }) }; });
     // her gatling's overheat meter (barrel-heat.mjs): shown while it is in hand, red and locked once it overheats
     ui.provide('overheat', () => { const h = weapons.heat; return { shown: !!h, share: h?.heat ?? 0, state: h?.overheated ? 'locked' : (h?.heat ?? 0) > .7 ? 'hot' : 'warm' }; });
     globalThis.previewEnemies = { ...foes, hazards, tryHazard, bringHere: (distance, id, options) => foes.bring(person.entity, distance, id, options) };   // (for the preview's tests and the console)

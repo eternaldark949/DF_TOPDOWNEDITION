@@ -271,6 +271,8 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
         /** Her gun winding up to fire: `{winding, wound, brace}`, or null for a gun without `wind_up`. */
         get windUp() { const w = winds.get(selection); return w ? { winding: w.winding, wound: w.wound, brace: w.brace } : null; },
         /** A gun that fires rounds in hand (not a blade, not the knuckles): what a quick draw needs. */
+        /** What she holds, for the equip panel: {id, data} (null for fists), and whether it is one in each hand. */
+        get weapon() { return held ? { id: selection, data: held.data } : null; }, get pair() { return heldItems.length > 1; },
         get gun() { return !!held && !melee(); },
         /** A sniper in hand, drawn: what the scope needs. */
         get sniper() { return !!held && /^sniper/.test(selection) && hands.inHand; },

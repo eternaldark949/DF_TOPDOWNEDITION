@@ -2079,6 +2079,30 @@ test('the music player and the lists come out over the running game: its station
     } finally { await browser.close(); }
 });
 
+test('the equip panel shows every weapon\'s own art in her hands, both slots as one for a long gun, clear of the minimap and the waves\' readout, upright and on its side', { skip: !chromium, timeout: 180000 }, async () => {
+    const { readFileSync } = await import('node:fs');
+    const own = Object.entries(JSON.parse(readFileSync(join(root, 'src/game/data/libraries/items.json'), 'utf8')).resources).filter(([, item]) => item.slot === 'weapon').map(([id]) => id);
+    const browser = await chromium.launch();
+    try {
+        for (const viewport of [{ width: 844, height: 390 }, { width: 390, height: 844 }]) {
+            const page = await browser.newPage({ viewport, isMobile: true, hasTouch: true }), errors = []; page.on('pageerror', error => errors.push(error.message));
+            await page.goto(pathToFileURL(join(root, 'DFAB Preview.html')).href + '?nomenu#demoness_palace');
+            await page.waitForFunction(() => globalThis.previewWaves?.active && preview.active_level?.level_id === 'demoness_palace', null, { timeout: 60000 });
+            const box = id => page.locator(`[data-ui="hud"] [data-ui-item="${id}"]`).boundingBox();
+            for (const id of own) {
+                await page.evaluate(id => preview.ui.setValue('preview_weapon', id), id);
+                await page.waitForFunction(id => preview.ui.getValue('hands').main.id === id, id, { timeout: 10000 });
+                const drawn = await page.evaluate(async () => { const image = new Image(); image.src = preview.ui.getValue('hands').main.picture; await image.decode(); const c = document.createElement('canvas'); c.width = image.width; c.height = image.height; const g = c.getContext('2d'); g.drawImage(image, 0, 0); const { data } = g.getImageData(0, 0, c.width, c.height); let n = 0; for (let i = 3; i < data.length; i += 4) if (data[i] > 40) n++; return n / (c.width * c.height); });
+                assert.ok(drawn > .02, `${id} is drawn in its slot (${drawn})`);
+            }
+            await page.evaluate(() => preview.ui.setValue('preview_weapon', 'pistol_fpx')); await page.waitForFunction(() => !preview.ui.getValue('hands').both && preview.ui.getValue('hands').main.held);
+            const hands = await box('equip_hands'), apart = (a, b) => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+            for (const id of ['mini_map', 'wave', 'stats', 'attunement']) assert.ok(apart(hands, await box(id)), `clear of ${id} at ${viewport.width} wide`);
+            assert.deepEqual(errors, []); await page.close();
+        }
+    } finally { await browser.close(); }
+});
+
 test('her weapon put away, the emote stick takes the fire stick\'s place: a short drag makes a face, a long one a dance, the middle nothing; drawn, the fire stick is back, and it stays away onto the next map', { skip: !chromium, timeout: 150000 }, async () => {
     const browser = await chromium.launch();
     try {
