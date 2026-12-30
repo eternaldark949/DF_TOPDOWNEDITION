@@ -7,6 +7,9 @@ import { carrier } from '../../src/engine/penthouse/index.mjs';
 import { makePerson } from '../../src/game/mechanics/person.mjs';
 import { enemyForces } from '../../src/game/mechanics/enemies.mjs';
 import { enemyDress } from '../../src/game/mechanics/enemy-wear.mjs';
+import { catWhip, showTools } from '../../src/game/mechanics/cat-whip.mjs';
+import { tellMarks, tellPoses } from '../../src/game/mechanics/tells.mjs';
+import { wingShow, wearWings } from '../../src/game/mechanics/wings.mjs';
 import { barrelHeat, barrelSpin, showHeat } from '../../src/game/mechanics/barrel-heat.mjs';
 import { handlingOf } from './weapons.mjs';
 
@@ -19,7 +22,7 @@ const HIT_SOUNDS = { shot: 'sounds:crunch', blunt: 'sounds:crunch', cut: 'sounds
 
 export function previewEnemies(engine, registry, { target, blocks_sight = null, hazards = null }) {
     const physics = engine.basement.physics;
-    const clips = registry.getResource('wardrobe:preview_combat_clips').clips;
+    const clips = registry.getResource('wardrobe:preview_combat_clips').clips, tellClips = registry.getResource('wardrobe:hunter_tells').clips;
     function makeBody(kind, at, rotation, values, weapon, variant) {
         // the record says which body: `body: 'drone'` a hovering shell, else a humanoid, `body_scale` times her size (a
         // warden: twice hers, in its variant's mantle and trim, steel where skin would be: its record's looks)
@@ -33,14 +36,22 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
         if (kind.body_scale) person.entity.scaleTo(kind.body_scale);
         const rig = physics.rigs.getRig(person.entity);
         for (const clip of clips) rig.addClip(clip);
+        if (kind.tells) for (const clip of tellClips) rig.addClip(clip);
+        const arms = kind.tells ? tellPoses(rig, tellClips) : null;
         const hands = new carrier(physics, person, { kit: KIT }), data = registry.getTemplate(weapon).data;
-        const items = registry.getResource(KIT).places[data.holster].hands.map(() => engine.createEntity({ template: weapon }));
-        hands.equip(items, handlingOf(data));
+        const items = kind.unarmed ? [] : registry.getResource(KIT).places[data.holster].hands.map(() => engine.createEntity({ template: weapon }));   // (Lilitu carries no gun)
+        if (items.length) hands.equip(items, handlingOf(data));
         const line = engine.createEntity({ template: 'engine:decoration', position: at, look: { layer: 4 } });
         let dead = false, drawn = false, dropped = [], faded = 0, laid = 0;
         // a gun with `barrel_heat` glows molten as it fires (classic's Gatling Gunner), and cools after, on the floor too
         // and with `barrel_spin` its barrels spin, winding up as it lines up a shot (its telegraph) and running down after
         const barrels = data.barrel_heat ? barrelHeat(data.barrel_heat) : null, spin = data.barrel_spin ? barrelSpin(data.barrel_spin) : null;
+        const wings = kind.wings ? wingShow(kind.wings) : null;   // folded away until a move opens them
+        // her cat o' nine tails: at her hip, or in her left hand while it winds up and cracks
+        const cat = kind.cat ? catWhip(kind.cat, kind.whip.far, kind.tells.whip) : null, lash = cat ? engine.createEntity({ template: 'engine:decoration', position: at, look: { layer: 5 } }) : null;
+        let lashed = false;
+        const showLash = steps => { if (steps.length || lashed) lash.set('components', readComponents(steps.length ? [{ name: 'lash', layers: [{ layer: 0, solid: false, steps }] }] : [])); lashed = steps.length > 0; };
+        if (cat) showTools(person.entity, null, false);
         let sinceShot = Infinity;
         const cool = (seconds, enemy) => {
             if (!barrels && !spin) return;
@@ -68,9 +79,10 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
             entity: person.entity, turn_speed: person.turn_speed ?? 8,
             get wearing() { return person.wearing; },   // (slot to garment: what its dress put on it)
             heated: () => [person.entity, ...items],   // (in night vision it burns white-hot with its guns: night-heat.mjs)
-            muzzle: () => items[0].toWorld(data.muzzle),
-            muzzleElevation: () => items[0].world_elevation ?? 0,
-            fired: () => { sinceShot = 0; hands.fired(); },
+            // (with no gun, her bolts start before her, at the height of her hands)
+            muzzle: () => items.length ? items[0].toWorld(data.muzzle) : person.entity.toWorld([kind.radius + 8, 0]),
+            muzzleElevation: () => items.length ? items[0].world_elevation ?? 0 : physics.rigs.getAnchor(person.entity, 'hand_r').height,
+            fired: () => { sinceShot = 0; if (items.length) hands.fired(); },
             /** How hot its gun's barrels are (0 to 1), or null for a gun without `barrel_heat`. */
             get heat() { return barrels ? barrels.heat : null; },
             /** How fast its gun's barrels spin (radians a second), or null for a gun without `barrel_spin`. */
@@ -81,16 +93,17 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
             // hand and it goes down on its back (`die_back`: a jolt from the hit, the knees go, the arms fly out); then it
             // lies there, fading as the forces say (`enemy.fading`), its gun with it
             die(packet) {
-                dead = true; hands.aim(false); line.set('components', readComponents([]));
+                dead = true; if (items.length) hands.aim(false); line.set('components', readComponents([])); if (cat) { showLash([]); showTools(person.entity, null, false); }
                 const d = packet?.direction, facing = d ? Math.atan2(-d[1], -d[0]) : person.entity.rotation;
                 person.entity.motor?.clearFacing?.();
                 physics.updateBody(person.entity, { rotation: facing });
-                dropped = hands.unequip(); hands.clear();
+                if (items.length) dropped = hands.unequip(); hands.clear();
                 layDown();
                 person.perform('die_back', { fade: .06 });
             },
             updateState(seconds, enemy) {
                 cool(seconds, enemy);
+                if (wings) wearWings(person.entity, wings.updateState(seconds, dead ? null : enemy?.brain?.pose));
                 if (dead) {
                     person.updateState();
                     if ((enemy?.dead_for ?? 0) < SETTLE || laid < dropped.length) layDown();   // (the gun stays beside the body while the hit slides it, and lands once let go)
@@ -101,11 +114,20 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
                 }
                 const fighting = enemy.brain.state === 'alert' || enemy.brain.state === 'suppressing' || enemy.brain.state === 'fighting';
                 // (a body the map has not streamed in yet has its gun's attachment still pending: it draws once that lands)
-                if (fighting && (hands.stage === 'holstered' || hands.stage === 'stowing') && physics.getAttachmentState(items[0])) hands.draw();
-                hands.aim(fighting);
-                hands.update(seconds, { turn: () => (enemy.brain.telegraph?.angle ?? person.entity.rotation) - physics.rigs.getAnchor(person.entity, 'hand_r').rotation });
+                if (items.length) {
+                    if (fighting && (hands.stage === 'holstered' || hands.stage === 'stowing') && physics.getAttachmentState(items[0])) hands.draw();
+                    hands.aim(fighting);
+                    hands.update(seconds, { turn: () => (enemy.brain.telegraph?.angle ?? person.entity.rotation) - physics.rigs.getAnchor(person.entity, 'hand_r').rotation });
+                }
+                arms?.updateState(seconds, enemy.brain.pose);
                 // (after the carrier: a hand-over from holster to hand must not queue behind the body's own requests)
                 person.updateState();
+                if (cat) {
+                    cat.updateState(seconds, enemy.brain); showTools(person.entity, enemy.brain.pose, cat.out);
+                    const hand = physics.rigs.getAnchor(person.entity, 'hand_l');
+                    if (cat.out) physics.updateBody(lash, { position: hand.position, rotation: 0, elevation: hand.height });
+                    showLash(cat.steps(person.entity.position, hand.position));
+                }
                 const t = enemy.brain.telegraph, wind = enemy.brain.winding, steps = [];
                 let from = person.entity.position;
                 if (t && hands.ready) {
@@ -119,19 +141,12 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
                     steps.push({ shape: 'ellipse', x: o[0], y: o[1], radius_x: kind.radius * (2.6 - 1.4 * wind.share), radius_y: kind.radius * (2.6 - 1.4 * wind.share), stroke: glow, line_width: 1.5 + 2 * wind.share, blend: 'add' });
                     if (wind.kind === 'hook') steps.push({ shape: 'line', points: [o, [o[0] + Math.cos(wind.angle) * 420 * wind.share, o[1] + Math.sin(wind.angle) * 420 * wind.share]], stroke: glow, line_width: 1, blend: 'add' });
                 }
-                // a hunter's crimson dash trail, and Lilitu's tells: the bolts gathering, the Shadow Step's two flares, the gale's cone
-                const b = enemy.brain, o = [person.entity.position[0] - from[0], person.entity.position[1] - from[1]];
-                if (b.dash && b.dash.age < .35) {
+                // a hunter's crimson dash trail, or the quiet marks of one with `tells` (Lilitu: tells.mjs)
+                const b = enemy.brain;
+                if (kind.tells) { if (from === person.entity.position || !steps.length) { from = person.entity.position; steps.push(...tellMarks(b, kind)); } }
+                else if (b.dash && b.dash.age < .35) {
                     const k = 1 - b.dash.age / .35;
                     steps.push({ shape: 'line', points: [[b.dash.from[0] - from[0], b.dash.from[1] - from[1]], [b.dash.to[0] - from[0], b.dash.to[1] - from[1]]], stroke: `rgba(200, 20, 50, ${(.7 * k).toFixed(2)})`, line_width: 10 * k, blend: 'add' });
-                }
-                const tell = b.tell;
-                if (tell?.kind === 'bolts') steps.push({ shape: 'ellipse', x: o[0], y: o[1], radius_x: 30 - 18 * tell.share, radius_y: 30 - 18 * tell.share, stroke: `rgba(255, 90, 26, ${(.4 + .5 * tell.share).toFixed(2)})`, line_width: 2, blend: 'add' });
-                if (tell?.kind === 'step') for (const p of [person.entity.position, tell.to]) steps.push({ shape: 'ellipse', x: p[0] - from[0], y: p[1] - from[1], radius_x: 22, radius_y: 22, fill: `rgba(200, 10, 40, ${(.2 + .5 * tell.share).toFixed(2)})`, blend: 'add' });
-                if (tell?.kind === 'gale') {
-                    const D = kind.duel, pts = [o];
-                    for (let i = 0; i <= 8; i++) { const a = tell.angle - D.gale_spread + 2 * D.gale_spread * i / 8; pts.push([o[0] + Math.cos(a) * D.gale_reach, o[1] + Math.sin(a) * D.gale_reach]); }
-                    steps.push({ shape: 'polygon', points: pts, fill: `rgba(255, 220, 230, ${(.08 + .22 * tell.share).toFixed(2)})`, stroke: `rgba(255, 220, 230, ${(.3 + .5 * tell.share).toFixed(2)})`, line_width: 1 });
                 }
                 if (steps.length || drawn) {
                     physics.updateBody(line, { position: from, rotation: 0 });
@@ -139,7 +154,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
                     drawn = steps.length > 0;
                 }
             },
-            remove() { hands.clear(); for (const item of items) if (!item.destroyed) item.destroy(); line.destroy(); person.remove(); }
+            remove() { hands.clear(); for (const item of items) if (!item.destroyed) item.destroy(); line.destroy(); lash?.destroy(); person.remove(); }
         };
     }
     // A drone (drones.mjs): a black armoured bell with a violet eye at its front, cable tendrils trailing under it and

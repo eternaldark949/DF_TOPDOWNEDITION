@@ -1195,7 +1195,7 @@ test("enemies wear classic's looks: a ganger in pink over maroon, a hooded hunte
         assert.equal(worn.ganger?.top, '#ff0055', `the gang's pink (${JSON.stringify(worn)})`);
         assert.equal(worn.hunter?.wearing.hat, 'wardrobe:hood_up', 'a hunter has its hood up');
         assert.equal(worn.lilitu?.skin, '#8a0707', 'crimson skin');
-        for (const [slot, garment] of Object.entries({ horns: 'wardrobe:demon_horns', wings: 'wardrobe:demon_wings', hair: 'wardrobe:hair_demon_dancer', train: 'wardrobe:crimson_train' }))
+        for (const [slot, garment] of Object.entries({ horns: 'wardrobe:lilitu_horns', wings: 'wardrobe:lilitu_wings', hair: 'wardrobe:lilitu_hair', train: 'wardrobe:lilitu_train' }))
             assert.equal(worn.lilitu.wearing[slot], garment, `Lilitu wears ${garment}`);
         assert.deepEqual(errors, []);
     } finally { await browser.close(); }

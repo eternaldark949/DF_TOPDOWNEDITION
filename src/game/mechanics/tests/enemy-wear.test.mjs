@@ -8,6 +8,7 @@ import { createEngineRegistry } from '../../../engine/directory/index.mjs';
 import { readEnemyDress, enemyDress, withShades } from '../enemy-wear.mjs';
 import { readEnemy } from '../enemies.mjs';
 import { makePerson } from '../person.mjs';
+import { wingShow, wearWings } from '../wings.mjs';
 import { drawComponents } from '../../../engine/basement/rendering/index.mjs';
 
 const read = path => JSON.parse(readFileSync(new URL(`../../data/${path}.json`, import.meta.url), 'utf8'));
@@ -63,11 +64,14 @@ test("gangers vary as classic's did: always pink over maroon, and hair, caps, sh
 test('the hunters\' eyes burn ember, as classic drew them over the dark; the Demoness wears horns, wings, her gown and train on a tall, curvy body, and the body made wears them', () => {
     const { dress } = enemy('lilitu'), look = enemyDress(dress, dice(3));
     assert.equal(look.body, 'engine:body_female'); assert.equal(look.build, 'engine:build_curvy'); assert.equal(look.height, 1.14);
-    assert.deepEqual(look.wear.map(w => w.garment).sort(), ['wardrobe:crimson_train', 'wardrobe:demon_horns', 'wardrobe:demon_wings', 'wardrobe:ember_eyes', 'wardrobe:hair_demon_dancer', 'wardrobe:heels', 'wardrobe:long_skirt', 'wardrobe:sleeved_crop']);
+    assert.deepEqual(look.wear.map(w => w.garment).sort(), ['ember_eyes', 'heels', 'lilitu_claws', 'lilitu_gown', 'lilitu_hair', 'lilitu_horns', 'lilitu_train', 'lilitu_whip', 'lilitu_wings', 'long_skirt'].map(g => 'wardrobe:' + g).sort(), 'Lilitu has a look of her own');
+    const plain = enemyDress(enemy('demoness').dress, dice(3)).wear.map(w => w.garment), mirror = enemyDress(enemy('lilitu_mirror').dress, dice(3)).wear.map(w => w.garment);
+    for (const g of ['crimson_train', 'demon_horns', 'demon_wings', 'hair_demon_dancer', 'sleeved_crop']) assert.ok(plain.includes('wardrobe:' + g), `the Demoness keeps her ${g}`);
+    assert.deepEqual(mirror.sort(), look.wear.map(w => w.garment).filter(g => g !== 'wardrobe:ember_eyes').sort(), 'a Blood Mirror looks just like her but for the eyes');
     assert.equal(enemy('lilitu').looks[0].skin, '#8a0707', 'crimson skin');
     const engine = new gameEngine({ asset_library: registry, schedule_frame: null, ui: false });
     const her = makePerson(engine, { template: 'wardrobe:preview_walker', record: { values: enemy('lilitu').looks[0], ...look } });
-    assert.deepEqual(Object.keys(her.wearing).sort(), ['bottom', 'eyes', 'hair', 'horns', 'shoes', 'top', 'train', 'wings']);
+    assert.deepEqual(Object.keys(her.wearing).sort(), ['bottom', 'claws', 'eyes', 'hair', 'horns', 'shoes', 'top', 'train', 'whip', 'wings']);
     assert.deepEqual(her.body, { body: 'engine:body_female', build: 'engine:build_curvy' });
     const hunter = enemyDress(enemy('hunter').dress, dice(5));
     assert.deepEqual(hunter.wear.map(w => w.garment), ['wardrobe:coat', 'wardrobe:leggings', 'wardrobe:boots', 'wardrobe:hood_up', 'wardrobe:ember_eyes']);
@@ -80,12 +84,27 @@ test('every enemy look draws: each dressed body, in each of its garments, horns 
     for (const id of ['ganger', 'hunter', 'hunter_alpha', 'lilitu']) for (let i = 0; i < 12; i++) {
         const kind = enemy(id), look = enemyDress(kind.dress, roll);
         const body = makePerson(engine, { template: 'wardrobe:preview_walker', record: { values: kind.looks[i % kind.looks.length], ...look } });
+        if (kind.wings) wearWings(body.entity, wingShow(kind.wings).updateState(kind.wings.open, 'bolts'));
         engine.updateState(1 / 60);
         const pose = physics.rigs.getPose(body.entity, { world_space: true }).joints;
         const drawn = drawComponents(body.entity, registry, 1, { joints: name => pose[name] });   // (a colour it lacks throws)
         for (const name of id === 'lilitu' ? ['horns', 'wings', 'eyes'] : id === 'ganger' ? [] : ['eyes']) assert.ok(drawn.some(part => part.component === name && part.packets.length), `${id} draws its ${name}`);
         body.remove();
     }
+});
+
+test("Lilitu's wings stay folded out of sight, take a pose for each great move and fold away after; a claw or whip leaves them shut", () => {
+    const { wings } = enemy('lilitu'), show = wingShow(wings), step = (seconds, pose) => { let out; for (let i = 0; i < Math.round(seconds * 60); i++) out = show.updateState(1 / 60, pose); return out; };
+    const near = (pose, [size, swing]) => Math.abs(pose.spread - size) < .03 && Math.abs(pose.turn - swing) < .05;
+    for (const pose of [null, 'whip', 'whip_go', 'claw', 'claw_go']) assert.equal(step(1, pose).out, false, `${pose}: none`);
+    for (const [name, pose] of Object.entries(wings.poses)) { const at = step(wings.open * 1.6, name); assert.ok(at.out && near(at, pose), name); }
+    assert.equal(step(wings.hold - .1, null).out, true, 'held a moment');
+    assert.equal(step(wings.close + .3, null).out, false, 'then folded away');
+    assert.deepEqual(enemy('lilitu_mirror').wings, wings, "a Blood Mirror's do as hers do");
+    for (const field of ['tells', 'cat', 'unarmed', 'noise_shot']) assert.deepEqual(enemy('lilitu_mirror')[field], enemy('lilitu')[field], `${field}: both on lilitu_form`);
+    for (const id of ['lilitu', 'lilitu_mirror']) assert.equal(read('libraries/enemies').resources[id].extends, 'lilitu_form');
+    assert.equal(enemy('demoness').wings, undefined, "the Demoness's are always out");
+    assert.throws(() => wingShow({ ...wings, open: 0 }), /above 0/);
 });
 
 test('a wave brought in on a step when something was struck comes dressed, hair and all', async () => {

@@ -84,7 +84,7 @@ export class gunnerBrain {
         if (this.staggered > 0) { this.staggered = Math.max(0, this.staggered - seconds); this.seeing = false; this.motor?.stopMovement(); return; }
         const k = this.#k, me = this.#entity, target = this.#target();
         this.#interrupt = Math.max(0, this.#interrupt - seconds); this.#resist = Math.max(0, this.#resist - seconds);
-        const interrupted = this.#interrupt > 0;
+        const interrupted = this.#interrupt > 0 || !!k.unarmed;   // (one with no gun never lines up a shot)
         let canSee = false, seen = null;
         if (target && !target.destroyed && !target.get('dead')) {
             const v = k.vision, range = v.range * (target.get('detection_range') ?? 1);

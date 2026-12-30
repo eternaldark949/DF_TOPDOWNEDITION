@@ -347,7 +347,12 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   `demon_horns` (slot `horns`: two black horns sweeping back from the brow, gilt tips that glow, classic's path) and
   `demon_wings` (slot `wings`, on the torso under the body: classic's two bat wings with gilt ribs, held still at their
   rest angle where classic flapped them); the hunters' `ember_eyes` (slot `eyes`: two ember dots at the front of the
-  head, each in a soft halo, glowing `#ff5a28`). `crimson_train`
+  head, each in a soft halo, glowing `#ff5a28`). Lilitu's own
+  pieces: `lilitu_gown` (slot `top`: a strapless bodice, collar, shoulders and back bare, `$gold` chains over them), `lilitu_horns` (the
+  Demoness's `brow_horns` and a gold-banded pair curving out past the shoulders), `lilitu_hair` (parted, six loose locks, a `cloth` of 78
+  points on the head: each lock two rows of points and its tip, drawn as one `curve` through them), `lilitu_train` (slot `train`: two pointed
+  blades split below the back, a `cloth` of 22 points, `$train` edged in `$train_edge`) and `lilitu_wings` (classic's wings, drawn only while
+  the body's `wings_out` is set, at its look's `wings_spread` and `wings_turn`). `crimson_train`
   (slot `train`): classic's five chains dragging from the back of the hips, a `cloth` of 25 points (each chain 4 segments
   where classic had 6, so it costs about 0.4 ms a step; it `collide`s, so it piles against walls), drawn through it in
   `$train` under classic's washes, with a seam down the second and fourth chain, over the skirt's waist as classic laid it.
@@ -467,10 +472,19 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   near-black `coat` with a crimson lining, `leggings`, `boots` and its `hood_up`, its `ember_eyes` burning (classic's
   palace-art.js drew them over the dark, night vision's tell), bleeding `ink`. `hunter_alpha`: health
   133 (1.9 times), chase 126, two dashes every 3 s, a claw of 18, broad and 1.08 tall in a crimson coat and hood. The
-  Demoness (`demoness`, and so `lilitu` and her Blood Mirrors) wears classic's Demoness.look(): crimson skin, a curvy
+  Demoness (`demoness`) wears classic's Demoness.look(): crimson skin, a curvy
   body 1.14 tall, `hair_demon_dancer`, `demon_horns`, `demon_wings`, a black `sleeved_crop` and `long_skirt`, a
-  `crimson_train` in dark wine, black `heels` and the ember eyes; a Blood Mirror looks just like her but for the eyes,
-  which are dead (classic: only she has her eyes).
+  `crimson_train` in dark wine, black `heels` and the ember eyes. `lilitu` has a look of her own (made with ETERNAL, not
+  classic's), on the same skin and body: `lilitu_hair`, `lilitu_horns`, `lilitu_gown`, `long_skirt`, `lilitu_train`, `heels`, the
+  ember eyes, and `lilitu_wings`, folded out of sight until she attacks: her `wings` (`src/game/mechanics/wings.mjs`) are `open`,
+  `hold` and `close` seconds, `folded` and a pose for each great move in `poses` (`gale` as it winds up, `gale_go` as it lands), each
+  `[size, swing]` (radians back; below 0 out to the sides, then forward). Her `tells` (made with ETERNAL: `src/game/mechanics/tells.mjs`)
+  wind up her `dash` 0.3 s, `claw` 0.22 s and `whip` 0.34 s, aimed where 949 stood as they began, `claw_spread` 0.95 rad either side and
+  `whip_width` 44 across; one move at a time with `rest` 0.4 s between, a thin pale mark for each and her arm drawn back
+  (`wardrobe:hunter_tells`); She is `unarmed`: no pistol, only her
+  ember bolts; `noise_shot` 90 keeps their sound rings small. Her `whip` is a cat o' nine tails (`cat`: 9 `tails` that `rest` 44 long and
+  `spread` 0.17 rad at full reach, `whip.far`: `src/game/mechanics/cat-whip.mjs`), coiled at her left hip (`lilitu_whip`, slot `whip`, drawn while
+  the body's `whip_on_hip` is set) until it winds up; her talons (`lilitu_claws`, slot `claws`) lengthen while `claws_out` is. What the two share is on `lilitu_form`, which `lilitu` and `lilitu_mirror` extend. A Blood Mirror looks just like her but for the eyes, which are dead (classic: only she has her eyes).
   `demoness` (the gauntlet's Demoness, health 1000 as classic's base): 640 sight, chase 126, search 121.8, two dashes
   every 2.5 s, a claw of 22 within 50, a 0.5 s telegraph, `boss` (a haymaker staggers it less; it cannot be executed), `no_execute`, and a `whip` (`damage` 18 at `near` 55 to
   `far` 120 with a clear line, every 1.25 s, the first after 1 s; lost, she dashes to what she heard `search_near` 160 to
@@ -487,7 +501,7 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   (`mirror`, `enemies:lilitu_mirror`); the `rite` (`combat:rite`) every `rite_every` 20 s in phase III, with dashes every
   `dash_every_3` 1.58 s, the whip twice (`whip_twice` 0.16 s apart) and bolts and steps `quicker_3` 0.75 as far
   apart; `first` says when each is first due. `lilitu_mirror`: one hit (health 1), her claw 6 and whip 5, gone after
-  `expires` 9 s. The Demoness's and Lilitu's look is a crimson gown (made up).
+  `expires` 9 s. 
 - `libraries/weapons.json`, what a shot shows (read by `src/game/mechanics/gunfire.mjs`, after classic's muzzle flashes and spent
   brass): `gunfire` (`kind: gunfire`): a flash's light reaches `light_reach` 272 times its gun's `effect_scale` (classic's
   flash radius, 170 times the scale, times 1.6). The `flash` template carries that light (`lights`, its `radius`, `fade` and

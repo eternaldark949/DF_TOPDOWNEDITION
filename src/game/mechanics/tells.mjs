@@ -1,0 +1,62 @@
+// TELLS: how a hunter with a `tells` record (Lilitu, her Blood Mirrors) shows what she is about to do. Quiet on purpose:
+// one move winds up at a time (hunters.mjs), her body says it first (an arm drawn back here, her wings in wings.mjs), and
+// one thin pale mark on the floor says where it will land. Nothing is filled and nothing glows over the fight.
+//
+//   dash, step   a small ring closing where she will arrive      whip    a line growing along the way it will crack
+//   claw         an arc drawing itself across her claw's reach   bolts   three short strokes along the fan
+//   gale         an arc rolling out between the cone's two edges
+//
+// `tellMarks(brain, kind)` gives those marks (and the brief streak a dash or claw leaves) as drawing steps in world
+// units from her. `tellPoses(rig, clips)` plays the clips named for a move (`tell_whip`, then `tell_whip_go` as it lands).
+
+const PALE = '255, 248, 228', WINE = '210, 24, 58', DARK = '12, 2, 6';
+const LASH = .16, TRAIL = .22, LAYER = 'tell', ORDER = 5, FADE = .12;
+const at = (a, r, o = [0, 0]) => [o[0] + Math.cos(a) * r, o[1] + Math.sin(a) * r];
+const arc = (from, to, r, o) => Array.from({ length: 29 }, (_, i) => at(from + (to - from) * i / 28, r, o));
+
+/** A thin line over a darker one, so it reads on a red carpet, gold trim and black stone alike; just
+ * lit enough (`emits`, no reach to speak of) that the dark does not swallow it. */
+function mark(points, alpha, width = 1.7, rgb = PALE) {
+    const line = (stroke, line_width) => ({ shape: 'line', points, stroke, line_width, line_cap: 'round', line_join: 'round' });
+    return [line(`rgba(${DARK}, ${(alpha * .6).toFixed(2)})`, width + 2), { ...line(`rgba(${rgb}, ${alpha.toFixed(2)})`, width), emits: { strength: +(alpha * .5).toFixed(2), reach: 1 } }];
+}
+
+export function tellMarks(brain, kind) {
+    const steps = [], here = brain.entity.position, local = p => [p[0] - here[0], p[1] - here[1]], { tell, strike, dash } = brain, T = kind.tells;
+    if (dash && dash.age < TRAIL) steps.push(...mark([local(dash.from), local(dash.to)], .6 * (1 - dash.age / TRAIL), 2.6 * (1 - dash.age / TRAIL) + .4, WINE));
+    if (strike && strike.age < LASH) {
+        const k = 1 - strike.age / LASH, a = strike.angle;
+        if (strike.kind === 'claw') for (const r of [-9, -3, 3, 9])   // (the whip's own tails show its crack: cat-whip.mjs)
+            steps.push(...mark(arc(a - .75, a + .75, kind.hunter.claw_reach + r), .8 * k, 1.1));
+    }
+    if (tell) {
+        const s = tell.share, alpha = .3 + .6 * s * s, a = tell.angle;   // (faint as it starts, plain just before it lands)
+        if (tell.kind === 'dash' || tell.kind === 'step') steps.push(...mark(arc(0, Math.PI * 2, 27 - 12 * s, local(tell.to)), alpha));
+        else if (tell.kind === 'whip') steps.push(...mark([at(a, 20), at(a, 20 + (kind.whip.far - 20) * (.25 + .75 * s))], alpha));
+        else if (tell.kind === 'claw') steps.push(...mark(arc(a - T.claw_spread, a - T.claw_spread + 2 * T.claw_spread * Math.max(.08, s), kind.hunter.claw_reach + kind.radius), alpha));
+        else if (tell.kind === 'bolts') for (let i = 0; i < kind.duel.bolt_fan; i++) { const b = a + (i - (kind.duel.bolt_fan - 1) / 2) * kind.duel.bolt_spread; steps.push(...mark([at(b, 34), at(b, 38 + 44 * s)], alpha)); }
+        else if (tell.kind === 'gale') {
+            const D = kind.duel, r = D.gale_reach * (.3 + .7 * s);
+            for (const side of [-1, 1]) steps.push(...mark([at(a + side * D.gale_spread, 34), at(a + side * D.gale_spread, D.gale_reach)], alpha * .55, 1));
+            steps.push(...mark(arc(a - D.gale_spread, a + D.gale_spread, r), alpha));
+        }
+    }
+    return steps;
+}
+
+/** Plays a move's clips over the gun hold: `updateState(seconds, pose)` each step, `pose` the brain's (`whip`, `whip_go`, null). */
+export function tellPoses(rig, clips) {
+    const joints = new Map(clips.map(c => [c.clip_id, [...new Set(c.tracks.map(t => t.joint))]]));
+    let playing = null, left = 0;
+    return {
+        get playing() { return playing; },
+        updateState(seconds, pose) {
+            const clip = pose ? 'tell_' + pose : null;
+            if (clip && joints.has(clip)) {
+                if (clip !== playing) { rig.play(clip, { layer: LAYER, mask: joints.get(clip), order: ORDER, fade: clip.endsWith('_go') ? .04 : FADE, restart: true }); playing = clip; }
+                rig.setLayerWeight(LAYER, 1); left = clip.endsWith('_go') ? .3 : FADE;
+            } else if (playing && (left -= seconds) <= 0) { rig.stop(LAYER); playing = null; }
+            else if (playing && left < FADE) rig.setLayerWeight(LAYER, left / FADE);
+        }
+    };
+}
