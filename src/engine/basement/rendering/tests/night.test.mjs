@@ -303,6 +303,12 @@ test('a look\'s lean makes a thing lean that many times as hard as the view, so 
  assert.throws(()=>drawComponents(make({lean:-1}),null,1,{view}),/lean/);
 });
 
+test('a layer marked stamp: false is drawn as its shapes, never as a kept picture',()=>{
+ const world=new physicsSystem({gravity:[0,0]}),steps=[{shape:'rectangle',x:-10,y:-10,width:20,height:20,fill:'#444'}],view=new heightView({camera:[0,0],eye:700});
+ const part=more=>{const e=world.elements.createEntity({kind:'static',position:[0,-100],components:[{name:'a',layers:[{layer:0,height:14,solid:false,slope:[0,-.5],steps,...more}]}]});return drawComponents(e,world.elements.data_source??null,1,{view,pictures:true})[0];};
+ assert.ok(part({}).picture);const plain=part({stamp:false});assert.equal(plain.picture,undefined);assert.equal(plain.packets.length,1);
+ assert.throws(()=>part({stamp:'no'}),/stamp/);
+});
 test('a sloped layer (an awning) draws its top in its own tilted plane, and its walls rise to it corner by corner',()=>{
  const world=new physicsSystem(),aw={shape:'rectangle',x:-20,y:0,width:40,height:16,fill:'#e2902c'};
  const e=world.elements.createEntity({kind:'static',position:[0,-100],components:[{name:'a',layers:[{layer:0,height:14,thickness:1,solid:false,slope:[0,-.5],sides:'#c07020',steps:[aw]}]}]});

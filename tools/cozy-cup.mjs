@@ -1,85 +1,178 @@
 // THE COZY CAFE'S SIGN: writes src/game/data/libraries/cozy-cup.json, the coffee cup tucked up in bed on the cafe's roof.
-// ETERNAL's own drawing, traced: every outline below is in the sketch's pixels, the CC on the blanket included. The heights
-// are worked out from it: the cup lies on its side, so it is as tall as it is round, and the blanket drapes over it.
-// Placed at the cafe's own spot on the map; its heights start at the roof. Run: node tools/cozy-cup.mjs
+// A solid worked out from ETERNAL's drawing: where the cup, the pillow and the blanket lie, the way they turn and the CC are
+// the sketch's (in its pixels; the blanket is squared up to the cup); their round is built here. The cup is a true tapered cylinder, widest at its lid, its head
+// raised on the pillow; the blanket is a sheet that falls over it. Every face is a layer lying in its own tilted plane
+// (`slope`), so the height view projects it as it stands, and is shaded by the way it faces. Run: node tools/cozy-cup.mjs
 import { writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { line, poly } from './carving.mjs';
+import { poly } from './carving.mjs';
 
 const FILE = join(dirname(fileURLToPath(import.meta.url)), '..', 'src/game/data/libraries/cozy-cup.json');
-const tidy = v => typeof v === 'number' ? Math.round(v * 100) / 100 : Array.isArray(v) ? v.map(tidy) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, tidy(x)])) : v;
+const K = .36, AT = [1046, 990], ROOF = 349;   // world units a sketch pixel, the pixel over the middle of the house, the roof's height
+// Each part in three flat tones, [in shadow, turned aside, in the light], as the game's roofs, parasols and trees are; `cuts` are where one gives way to the next.
+const TONES = {
+    pillow: ['#8f5a3a', '#b98358', '#d3a479'], cup: ['#a98058', '#d3b283', '#ecd6ac'], rim: ['#4a2216', '#6d3420', '#8f4a2b'], crown: ['#4a2216', '#5f2d1b', '#7d3f26'],
+    face: '#5f2d1b', top: '#6d3420', blanket: ['#96420f', '#bd5f12', '#d57a1b'], hem: ['#bf8a4a', '#dcb578', '#f0d7a4']
+}, CUTS = { pillow: [.42, .66], cup: [.4, .7], rim: [.34, .62], crown: [.34, .62], blanket: [.43, .67], hem: [.42, .68] };
+const LINE = { dark: '#43201a', light: '#ffe9a8', letter: '#ffe27a', well: '#33160e' };
+const NEON = { strength: 0, reach: 40, color: '#ffc02a', burn: 1 };   // what is lit at night: the lines and the letters, never the body (over 1 each piece grows a halo of its own, 16 ms a frame of them; the bloom does it)
 
-// ----- The drawing -----
-const LID_BACK = [[625, 510], [660, 455], [720, 400], [800, 360], [870, 330], [920, 318], [1000, 335], [1070, 370], [1112, 430]];
-const LID_EDGE = [[635, 590], [700, 505], [770, 445], [850, 395], [930, 362], [1000, 352], [1060, 375], [1112, 430]];
-const LID_LIP = [[690, 750], [692, 690], [725, 610], [780, 545], [850, 490], [920, 450], [1000, 425], [1060, 428], [1095, 470], [1125, 530]];
-const HEM_TOP = [[535, 898], [620, 870], [690, 845], [760, 790], [850, 700], [950, 620], [1050, 570], [1120, 548], [1200, 535], [1260, 555], [1305, 605]];
-const HEM_LOW = [[600, 1000], [650, 970], [720, 935], [800, 895], [870, 830], [950, 745], [1050, 670], [1150, 630], [1250, 615], [1312, 625]];
-const back = list => [...list].reverse();
-const PILLOW = [[480, 615], [545, 555], [590, 520], [640, 505], [760, 430], [900, 335], [1000, 330], [1090, 310], [1150, 390], [1200, 470], [1220, 540], [1150, 640], [900, 780], [700, 860], [650, 850], [615, 740], [540, 690]];
-const CAP = [...LID_BACK, ...back(LID_EDGE)], RIM = [...LID_EDGE, ...back(LID_LIP), [665, 740], [625, 660]], BODY = [...LID_LIP, [1160, 640], [1000, 740], [800, 860], [745, 790]];
-const HEM = [...HEM_TOP, ...back(HEM_LOW), [560, 950]], FLAP = [[1295, 625], [1395, 632], [1435, 695], [1400, 712], [1320, 695]];
-const BLANKET = [...HEM_LOW, [1420, 700], [1470, 780], [1520, 860], [1545, 935], [1612, 992], [1590, 1040], [1500, 1085], [1400, 1125], [1290, 1155], [1200, 1190], [1130, 1235], [1080, 1290], [1030, 1355], [960, 1395], [910, 1405], [885, 1370], [865, 1300], [820, 1230], [770, 1165], [700, 1110], [650, 1070]];
-const FOLD = [[1320, 690], [1400, 705], [1470, 780], [1520, 860], [1545, 935], [1612, 992], [1590, 1040], [1510, 1052], [1480, 980], [1460, 900], [1420, 820], [1380, 770]];
-const CREASES = [[[1218, 905], [1130, 950], [1105, 1010], [1097, 1060]], [[700, 1040], [790, 1110], [860, 1200]], [[1010, 1290], [1090, 1190], [1200, 1130]]];
-const CC = [[1156,764.6], [1150,766.8], [1144,769.4], [1138,771.8], [1132.1,775], [1128,780], [1126.9,786], [1125.6,792], [1121.7,797.2], [1116,799.2], [1110.4,795.9], [1105.5,790], [1101.9,784], [1097.8,778.5], [1092,773.1], [1086,768.5], [1080,766], [1074,765.1], [1068,765.2], [1062,765.9], [1056,767.2], [1050.3,769.9], [1048.6,774.7], [1052.5,780.2], [1055.9,786], [1054.4,791.2], [1049,794.3], [1043,796.8], [1037,799.6], [1031,801.7], [1025,803.5], [1019,806], [1013,809.1], [1007,812.9], [1001,816.3], [995,819.6], [989.1,824.3], [984.5,830], [982.2,836], [980.9,842], [979.5,848], [979.6,854], [981.8,860], [984.5,866], [987.2,872], [991.3,878], [996.4,884], [1001.4,890], [1007,895.3], [1013,899.3], [1019,902.1], [1025,903.8], [1031,904.7], [1037,905.5], [1043,906.8], [1049,907.8], [1055,908], [1061,907.3], [1067,905.6], [1073,903.2], [1079,900.1], [1085,896.8], [1091,893.7], [1097,891.5], [1103,892.5], [1109,897], [1115,901.9], [1121,904.9], [1127,906.9], [1133,908.5], [1139,908.6], [1145,907.5], [1151,907], [1157,907], [1163,907], [1169,907], [1175,907], [1181,906.7], [1187,904.9], [1193,901.3], [1199,896.8], [1205,893.6], [1211,893], [1217,892.7], [1222.1,890.3], [1223.5,885], [1223.1,879], [1223.6,873], [1224,867], [1224,861], [1223.6,855], [1221.6,849], [1218,843], [1213,838.1], [1207,836.5], [1201,838], [1195,841.5], [1189,846.4], [1183,851.4], [1177,855.2], [1171,858.5], [1165,860.3], [1159,858.7], [1154.1,854], [1152.5,848], [1153.6,842], [1156.3,836], [1159.9,830.2], [1165,825.2], [1171,820.9], [1176.7,816.5], [1181.7,811], [1186,805], [1187,799], [1184.5,793], [1181.6,787], [1178.5,781], [1174.6,775], [1169.8,769.5], [1164,765.5], [1158,764.4]];
-const CC_EYE = [[1112,821.6], [1117.4,823], [1119.2,828], [1117.3,834], [1112.9,838.5], [1107,840.5], [1101,842.5], [1095,845.9], [1089,849.2], [1083,851.6], [1077,853.5], [1071,854.7], [1065,855.4], [1059,856.3], [1053,856.9], [1047.2,855.5], [1043.9,851], [1046.3,845.4], [1052,840.9], [1058,836.3], [1064,832.7], [1070,832], [1076,831.6], [1082,831.1], [1088,830.7], [1094,829], [1100,825.5], [1106,822.8]];
+// ----- Vectors, and a colour in the light -----
+const add = (a, b, k = 1) => a.map((v, i) => v + b[i] * k), sub = (a, b) => add(a, b, -1), dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), SUN = unit([-.72, -.42, .74]);
+/** How bright a face turned to `n` is (0..1), `shut` the share of the sky kept from it. */
+const bright = (n, shut = 0) => clamp((.1 + .95 * clamp(dot(n, SUN) * .5 + .5) ** 2.3) * (1 - shut));
 
-// ----- From the sketch to the roof -----
-const K = .385, AT = [1046, 1040], ROOF = 349, RISE = 88;   // world units a pixel, the pixel over the middle of the house, the roof, the cup's height as it lies
-const put = ([x, y]) => [(x - AT[0]) * K, (y - AT[1]) * K], lay = list => list.map(put);
-const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
-const COLOR = { cap: '#74432a', rim: '#54301d', body: '#cbb283', hem: '#e3b05c', blanket: '#dc8618', deep: '#b05c12', pillow: '#b98d62', ink: '#2e140c' };
-const GLOW = { emits: { strength: 0, reach: 30, color: '#ffb52a' } };   // it is a sign: lit, or the night's grade would turn it crimson
+// ----- The cup: a tapered cylinder along the drawing's axis, its lid end up on the pillow -----
+const LID = [872, 452], U = unit([.435, .9]), V = [U[1], -U[0]], TILT = 15 * Math.PI / 180, LENGTH = 620, MATTRESS = 16;
+const RIM = 250, CROWN = 222, MOUTH = 226, FOOT = 152, AXIS = [U[0] * Math.cos(TILT), U[1] * Math.cos(TILT), -Math.sin(TILT)], OVER = [U[0] * Math.sin(TILT), U[1] * Math.sin(TILT), Math.cos(TILT)];
+const HEAD = [...LID, MATTRESS + FOOT + LENGTH * Math.sin(TILT)];
+const middle = a => add(HEAD, AXIS, a), radius = a => MOUTH + (FOOT - MOUTH) * a / LENGTH, facing = f => add([...V, 0].map(v => v * Math.sin(f)), OVER, Math.cos(f));
+const round = (a, r, f) => add(middle(a), facing(f), r);
 
-// The cup under it all: its middle line runs from the lid down to the foot of the hump the blanket makes
-const AXIS = { from: [872, 440], dir: [.435, .9], tuck: 500 };
-const HUMP = [...LID_BACK, [1165, 530], [1290, 670], [1345, 800], [1335, 910], [1270, 1005], [1180, 1065], [1100, 1085], [1020, 1065], [950, 1020], [890, 960], [835, 870], [665, 740], [625, 660]];
-// The hump's outline at a share of its height: round across, and round again at its foot, but upright at the lid
-function ring(share) {
-    const k = Math.sqrt(Math.max(0, 1 - share * share)), [dx, dy] = AXIS.dir;
-    return hull(HUMP.map(([x, y]) => { const u = x - AXIS.from[0], v = y - AXIS.from[1]; let along = u * dx + v * dy; const over = u * dy - v * dx; if (along > AXIS.tuck - 240) along = AXIS.tuck - 240 + (along - AXIS.tuck + 240) * k; return [AXIS.from[0] + dx * along + dy * over * k, AXIS.from[1] + dy * along - dx * over * k]; }));
+const faces = [];   // {points: [[x, y, z], ...] in the sketch's pixels, group (its tones), light: [each point's], color (one flat tone instead), edges: [[i, width, colour, lit]] lines along its side from point i to the next, decals}
+const REACH = 108 * Math.PI / 180;
+/** A ring of the cup from `a0` (radius r0) to `a1` (r1): `n` staves round it, each one tone, so its light runs clean along it. */
+function ring(a0, r0, a1, r1, group, { shut = 0, n = 20, edges = [] } = {}) {
+    const flare = (r0 - r1) / (a1 - a0), turn = i => -REACH + 2 * REACH * i / n;
+    for (let i = 0; i < n; i++) {
+        const [f, g] = [turn(i), turn(i + 1)], normal = unit(add(facing(turn(i + .5)), AXIS, flare)), points = [round(a0, r0, f), round(a0, r0, g), round(a1, r1, g), round(a1, r1, f)];
+        faces.push({ group, points, light: points.map(() => bright(normal, shut)), edges });
+    }
 }
-function hull(points) {
-    const p = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]), turn = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-    const half = list => { const out = []; for (const q of list) { while (out.length > 1 && turn(out.at(-2), out.at(-1), q) <= 0) out.pop(); out.push(q); } return out.slice(0, -1); };
-    return [...half(p), ...half(back(p))];
+/** A flat round face square to the cup, at `a` along it. */
+function disc(a, r, color, group, { at = 0, squash = 1, edges = [] } = {}) {
+    const n = 40, points = Array.from({ length: n }, (_, i) => { const f = Math.PI * 2 * i / n; return add(add(middle(a), [...V, 0], Math.sin(f) * r), OVER, at + Math.cos(f) * r * squash); });
+    faces.push({ group, points, light: points.map(() => 1), color, edges: edges.flatMap(([width, fill, lit]) => points.map((_, i) => [i, width, fill, lit && Math.cos(Math.PI * 2 * i / n) > -.3])) });
 }
-// What of an outline lies inside a ring
+
+// ----- The blanket: a sheet over the cup, held to it on top and falling away down its sides -----
+const FLOOR = 14, HOLD = .72, EDGE = 120, FOOT_U = LENGTH * Math.cos(TILT);
+const along = ([x, y]) => [(x - LID[0]) * U[0] + (y - LID[1]) * U[1], (x - LID[0]) * V[0] + (y - LID[1]) * V[1]];
+function drape(p) {
+    const [u, s] = along(p), a = clamp(u / Math.cos(TILT), 0, LENGTH), r = radius(a) + 9, crest = middle(a)[2] + r, e = Math.max(0, u - FOOT_U + EDGE) / (EDGE + 45), q = Math.hypot(s / r, e);
+    const h = Math.sqrt(1 - HOLD * HOLD), fall = q < HOLD ? Math.sqrt(1 - q * q) : h * Math.exp(-HOLD / (h * h) * (q - HOLD) * 1.05);
+    return FLOOR + (crest - FLOOR) * fall;
+}
+const SHEET = { top: 304, foot: 862, half: 432, bow: 44, round: 34 };   // the blanket: square to the cup and centred on it, its turned-down end bowing up over it, its corners at the foot rounded
+function sheet(a, b) {
+    const { top, foot, half, bow, round } = SHEET, x = 2 * a - 1, u0 = top - bow * (1 - x * x), corner = Math.max(0, Math.abs(x) * half - (half - round)), u = u0 + (foot - round + Math.sqrt(Math.max(0, round * round - corner * corner)) - u0) * b, s = x * half;
+    return [LID[0] + U[0] * u + V[0] * s, LID[1] + U[1] * u + V[1] * s];
+}
+const steep = (h, p, d = 4) => unit([(h([p[0] - d, p[1]]) - h([p[0] + d, p[1]])) / (2 * d), (h([p[0], p[1] - d]) - h([p[0], p[1] + d])) / (2 * d), 1]);
+/** A cloth as faces: `grid(a, b)` where its points lie, `height(p)` how high; two triangles a square, or one face where it is flat. */
+function cloth(as, bs, grid, height, group, { shut = () => 0, decals = null, borders = [] } = {}) {
+    const points = bs.map(b => as.map(a => { const p = grid(a, b); return { p: [...p, height(p)], light: bright(steep(height, p), shut(p, a, b)) }; }));
+    for (let j = 0; j + 1 < bs.length; j++) for (let i = 0; i + 1 < as.length; i++) {
+        const [a, b, c, d] = [points[j][i], points[j][i + 1], points[j + 1][i + 1], points[j + 1][i]], n = unit(cross(sub(b.p, a.p), sub(d.p, a.p))), off = Math.abs(dot(n, sub(c.p, a.p)));
+        const cut = off < 3 && Math.abs(a.light + c.light - b.light - d.light) < .05 ? [[a, b, c, d]] : Math.abs(a.p[2] - c.p[2]) < Math.abs(b.p[2] - d.p[2]) ? [[a, b, c], [a, c, d]] : [[a, b, d], [b, c, d]];
+        const rows = [[a, b, j === 0], [b, c, i + 2 === as.length], [c, d, j + 2 === bs.length], [d, a, i === 0]];   // (the square's sides, and whether each is the cloth's own edge: top, right, foot, left)
+        for (const f of cut) faces.push({ group, points: f.map(v => v.p), light: f.map(v => v.light), decals, edges: f.flatMap((v, k) => { const side = rows.findIndex(([p, q, on]) => on && p === v && q === f[(k + 1) % f.length]); return side >= 0 && borders[side] ? [[k, ...borders[side]]] : []; }) });
+    }
+}
+const steps = (n, ease = x => x) => Array.from({ length: n + 1 }, (_, i) => ease(i / n));
+
+// ----- The pillow: puffed, pinched at its corners, pressed down where the cup lies on it -----
+const CASE = [[425, 610], [1105, 256], [1262, 560], [610, 905]];
+function puff(a, b) { const [p, q, r, s] = CASE, pinch = (t, o) => 26 * Math.sin(Math.PI * o) * (1 - 2 * t), at = i => (p[i] * (1 - a) + q[i] * a) * (1 - b) + (s[i] * (1 - a) + r[i] * a) * b; return [at(0) + V[0] * pinch(a, b) + U[0] * pinch(b, a), at(1) + V[1] * pinch(a, b) + U[1] * pinch(b, a)]; }
+const inside = p => { const [u, s] = along(p); return [clamp((s + 385) / 770), clamp((u + 205) / 390)]; };
+function stuffed(p) {
+    const [a, b] = inside(p), dome = Math.sqrt((1 - (2 * a - 1) ** 4) * (1 - (2 * b - 1) ** 4)), [u, s] = along(p), under = Math.abs(s) < RIM && u > -30 ? HEAD[2] - Math.sqrt(RIM * RIM - s * s) : Infinity;
+    return Math.min(6 + 118 * dome, Math.max(8, under));
+}
+
+// ----- The CC, as drawn: two fat curled letters (traced in the sketch's crop at four to a pixel, the second set a little clear of the first) -----
+const letter = (list, dx = 0) => smooth(list.map(([x, y]) => [1112 + (x + dx - 620) / 3.1, 946 + (y - 420) / 3.1]));
+function smooth(list, times = 2) { let out = list; for (let t = 0; t < times; t++) out = out.flatMap((p, i) => { const q = out[(i + 1) % out.length]; return [[p[0] * .75 + q[0] * .25, p[1] * .75 + q[1] * .25], [p[0] * .25 + q[0] * .75, p[1] * .25 + q[1] * .75]]; }); return out; }
+const CC = [
+    letter([[370, 180], [440, 138], [545, 130], [612, 205], [650, 285], [600, 345], [540, 372], [440, 378], [350, 432], [352, 510], [430, 545], [530, 520], [605, 490], [645, 540], [630, 615], [560, 665], [440, 715], [320, 705], [210, 640], [135, 560], [112, 470], [150, 385], [260, 300], [430, 255], [425, 210]], -45),
+    letter([[700, 200], [760, 160], [835, 125], [905, 170], [940, 245], [970, 290], [900, 350], [835, 415], [815, 475], [850, 520], [920, 505], [975, 450], [1035, 420], [1100, 490], [1105, 600], [1040, 650], [930, 690], [800, 722], [690, 690], [625, 600], [610, 480], [635, 345], [700, 275]], 45)
+];
+// ----- The blanket's folds and seam: flat marks laid on it, each the same on both sides of the cup -----
+const on = ([u, s]) => [LID[0] + U[0] * u + V[0] * s, LID[1] + U[1] * u + V[1] * s];
+/** A crease from one [along, aside] to another, `wide` at its middle and running out to nothing, bent a little by `bend`. */
+function crease(from, to, wide, bend) {
+    const d = [to[0] - from[0], to[1] - from[1]], l = Math.hypot(...d), side = [-d[1] / l, d[0] / l], at = (t, w) => [0, 1].map(k => from[k] + d[k] * t + side[k] * (bend * 4 * t * (1 - t) + w * Math.sin(Math.PI * t) / 2)), ts = steps(8);
+    return [...ts.map(t => at(t, wide)), ...ts.slice(1, -1).reverse().map(t => at(t, -wide))];
+}
+const mirrored = list => [list, list.map(([u, s]) => [u, -s])], INSET = 30, { foot: END, half: SIDE } = SHEET;
+const FOLDS = [crease([610, 178], [806, 372], 17, 14), crease([668, 92], [812, 188], 12, 8), crease([470, 232], [560, 372], 12, 8)].flatMap(mirrored);
+const SEAM = [...mirrored([[330, SIDE - INSET], [END - INSET, SIDE - INSET], [END - INSET, SIDE - INSET - 6], [330, SIDE - INSET - 6]]), [[END - INSET, -SIDE + INSET], [END - INSET, SIDE - INSET], [END - INSET - 6, SIDE - INSET], [END - INSET - 6, -SIDE + INSET]]];
+const LETTERS = [...[...FOLDS, ...SEAM].map(l => ({ shape: l.map(on), fill: TONES.blanket[0] })), ...CC.map(l => ({ shape: spread(l, 9), fill: LINE.dark })), ...CC.map(l => ({ shape: l, fill: LINE.letter, glows: true }))];
+/** What of an outline lies within a face (convex, seen from above). */
 function within(shape, outline) {
-    let out = shape;
-    for (let i = 0; i < outline.length && out.length; i++) {
-        const a = outline[i], b = outline[(i + 1) % outline.length], side = p => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]), next = [];
+    const area = outline.reduce((s, p, i) => { const q = outline[(i + 1) % outline.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0), ring = area < 0 ? [...outline].reverse() : outline; let out = shape;
+    for (let i = 0; i < ring.length && out.length; i++) {
+        const a = ring[i], b = ring[(i + 1) % ring.length], side = p => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]), next = [];
         out.forEach((p, j) => { const q = out[(j + 1) % out.length], s = side(p), t = side(q); if (s >= 0) next.push(p); if (s >= 0 !== t >= 0) next.push([p[0] + (q[0] - p[0]) * s / (s - t), p[1] + (q[1] - p[1]) * s / (s - t)]); });
         out = next;
     }
     return out;
 }
-const shrunk = (list, k) => { const c = [0, 1].map(i => list.reduce((s, p) => s + p[i], 0) / list.length); return list.map(p => [c[0] + (p[0] - c[0]) * k, c[1] + (p[1] - c[1]) * k]); };
-const layer = (n, height, thickness, sides, steps) => ({ layer: n, height, thickness, solid: false, cover: false, sides, steps });   // (it all shines, so nothing under it has to be kept out of the night)
-const paint = (list, fill, more = {}) => poly(lay(list), fill, { ...GLOW, ...more });
-// The pencil's line along an edge, as a shape of its own, so it climbs the cup with what it borders
-const stroke = (list, w) => { const side = s => list.map((p, i) => { const a = list[Math.max(0, i - 1)], b = list[Math.min(list.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] - (b[1] - a[1]) / l * w / 2 * s, p[1] + (b[0] - a[0]) / l * w / 2 * s]; }); return [...side(1), ...back(side(-1))]; };
-const ink = (list, width, color = COLOR.ink) => line(lay(list), color, width, { line_cap: 'round', line_join: 'round' });
 
-const BASE = 20, STEPS = 6;
-function humps(parts, side) {
-    return Array.from({ length: STEPS }, (_, i) => {
-        const z = i / STEPS, shape = ring(z), shade = .5 * (1 - z) ** 1.5;
-        return layer(i, ROOF + BASE + RISE * z, RISE / STEPS, side, parts.map(([list, color]) => [within(list, shape), color]).filter(([list]) => list.length > 2).map(([list, color]) => paint(list, mix(color, '#6b2e0c', shade))));
-    }).filter(l => l.steps.length);
+// ----- All of it -----
+const seam = [7, LINE.dark], piping = [10, LINE.light, true];
+cloth(steps(8), steps(6), puff, stuffed, 'pillow', { borders: [seam, seam, seam, seam], shut: p => { const [u, s] = along(p); return .55 * clamp(1.25 - Math.hypot(Math.max(0, Math.abs(s) - 190) / 90, Math.max(0, -u - 20) / 70)); } });
+ring(44, radius(44), 66, radius(66), 'cup', { shut: .6 }); ring(66, radius(66), 372, radius(372), 'cup', { n: 34 });   // (in the lid's shadow, then out of it)
+ring(0, RIM, 46, RIM + 3, 'rim', { edges: [[2, 6, LINE.dark]] });
+disc(0, RIM, TONES.face, 'face', { edges: [[12, LINE.light, true]] }); ring(-34, CROWN - 10, 0, CROWN, 'crown');
+disc(-34, CROWN - 10, TONES.rim[2], 'top'); disc(-34, CROWN - 18, TONES.top, 'top'); disc(-34, CROWN - 40, TONES.face, 'top'); disc(-34, 30, LINE.well, 'top', { at: 118, squash: .55 });
+const HEM = .19, across = [0, .035, .1, .17, .24, .3, .36, .43, .5, .57, .64, .7, .76, .83, .9, .965, 1];
+cloth(across, steps(13).map(x => HEM - .03 + x * (1 - HEM + .03)), sheet, drape, 'blanket', { shut: (p, a, b) => b < HEM + .02 ? .45 : 0, decals: LETTERS, borders: [null, seam, seam, seam] });
+cloth(across, [0, HEM * .5, HEM], (a, b) => sheet(a, b), p => drape(p) + 13, 'hem', { borders: [piping, null, piping, null] });
+
+// ----- From the sketch to the roof: each face a layer in its own plane, lowest first within its group -----
+const put = ([x, y]) => [(x - AT[0]) * K, (y - AT[1]) * K], tidy = v => typeof v === 'number' ? Math.round(v * 100) / 100 : Array.isArray(v) ? v.map(tidy) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, tidy(x)])) : v;
+const GROUPS = ['pillow', 'cup', 'rim', 'face', 'crown', 'top', 'blanket', 'ink', 'hem'];
+/** An outline moved out by `by` on every side (a corner no farther than twice that). */
+function spread(list, by) {
+    const turn = Math.sign(list.reduce((s, p, i) => { const q = list[(i + 1) % list.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0)) || 1, out = (p, q) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[1] - p[1]) / l * turn, (p[0] - q[0]) / l * turn]; };
+    return list.map((p, i) => { const a = out(list.at(i - 1), p), b = out(p, list[(i + 1) % list.length]), k = by / Math.max(.5, (1 + a[0] * b[0] + a[1] * b[1])); return [p[0] + (a[0] + b[0]) * k, p[1] + (a[1] + b[1]) * k]; });
 }
-const top = share => ROOF + BASE + RISE * share + .5, bare = (name, height, steps) => ({ name, at: [0, 0], layers: [{ layer: 0, height, thickness: .5, solid: false, cover: false, steps }] });
-const components = [
-    { name: 'shade', at: [0, 0], layers: [{ layer: 0, height: ROOF - .4, thickness: .3, solid: false, cover: false, steps: [PILLOW, BLANKET].map(l => poly(lay(l.map(([x, y]) => [x + 26, y + 30])), 'rgba(20,6,2,0.42)')) }] },
-    { name: 'pillow', at: [0, 0], layers: [[1, 0], [.9, 14]].map(([k, z], i) => layer(i, ROOF + z, 14, '#c9a26a', [paint(shrunk(PILLOW, k), mix(COLOR.pillow, '#6b2e0c', .24 - i * .2)), ...(i ? [] : [ink([...PILLOW, PILLOW[0]], 5)])])) },
-    { name: 'blanket', at: [0, 0], layers: [layer(0, ROOF, BASE - 6, COLOR.deep, [paint(BLANKET, COLOR.deep), paint(HEM, mix(COLOR.hem, '#6b2e0c', .3))]), layer(1, ROOF + BASE - 6, 6, COLOR.deep, [paint(BLANKET, mix(COLOR.blanket, '#6b2e0c', .2)), paint(FOLD, COLOR.deep), paint(HEM, mix(COLOR.hem, '#6b2e0c', .16)), paint(FLAP, COLOR.hem), ...CREASES.slice(1).map(c => ink(c, 2.6, COLOR.deep)), ink([...BLANKET, BLANKET[0]], 5), ink([...HEM, HEM[0]], 5), ink([...FLAP, FLAP[0]], 4), ink(FOLD.slice(7), 4)])] },
-    { name: 'cup', at: [0, 0], layers: humps([[BODY, COLOR.body], [RIM, COLOR.rim], [CAP, COLOR.cap], ...[LID_BACK, LID_EDGE, LID_LIP].map(l => [stroke(l, 13), COLOR.ink])], COLOR.ink) },
-    { name: 'drape', at: [0, 0], layers: humps([[[...HEM_LOW, [1420, 700], [1500, 1085], [900, 1300], [650, 1070]], COLOR.blanket], [HEM, COLOR.hem], ...[HEM_TOP, HEM_LOW].map(l => [stroke(l, 13), COLOR.ink])], COLOR.deep) },
-    bare('stitches', top(1), [paint(CC, COLOR.ink, { emits: undefined }), paint(CC_EYE, COLOR.blanket)])
-];
-const library = { library_id: 'cozy_cup', description: "The Cozy Cafe's roof sign: a coffee cup tucked up in bed, from ETERNAL's drawing. Written by tools/cozy-cup.mjs: change it there, never here.", resources: {},
+const mean3 = list => [0, 1, 2].map(k => mean(list.map(p => p[k]))), mean = list => list.reduce((s, v) => s + v, 0) / list.length, order = f => GROUPS.indexOf(f.group) * 1e5 + (f.line ? 5e4 : 0) + mean(f.points.map(p => p[2]));
+/**
+ * A face in its part's flat tones, `[[points, colour], ...]`, cut where the light across it (the straight run that best fits
+ * its points) crosses CUTS. Neighbours share their points' light, so a tone's edge runs on from face to face as one line.
+ */
+function tones(face, points, { light, color, group }) {
+    if (color) return [[face, color]];
+    const [lo, hi] = CUTS[group], pick = v => TONES[group][v < lo ? 0 : v < hi ? 1 : 2], c = [0, 1].map(k => mean(points.map(p => p[k]))), m = mean(light); let xx = 0, xy = 0, yy = 0, xv = 0, yv = 0;
+    points.forEach(([x, y], i) => { const dx = x - c[0], dy = y - c[1], d = light[i] - m; xx += dx * dx; xy += dx * dy; yy += dy * dy; xv += dx * d; yv += dy * d; });
+    const det = xx * yy - xy * xy, g = [(xv * yy - yv * xy) / det, (yv * xx - xv * xy) / det], size = Math.hypot(...g); if (!(Math.abs(det) > 1e-3) || !(size > 1e-6)) return [[face, pick(m)]];
+    const dir = g.map(k => k / size), side = [-dir[1], dir[0]], far = 1e3, spot = (t, s) => [dir[0] * t + side[0] * s, dir[1] * t + side[1] * s], at = v => clamp((v - m) / size, -far, far), ends = [-Infinity, lo, hi, Infinity];
+    const run = face.map(p => m + size * (p[0] * dir[0] + p[1] * dir[1])), least = Math.min(...run), most = Math.max(...run), out = [];
+    for (let k = 0; k < 3; k++) if (ends[k] < most && ends[k + 1] > least) { const a = at(ends[k]) - (k ? .5 : 0), b = at(ends[k + 1]); out.push([within(face, [spot(a, -far), spot(b, -far), spot(b, far), spot(a, far)]), TONES[group][k]]); }   // (a tone reaches a hair under the next, never the whole way: a darker one below would show as a line where faces meet)
+    return out.filter(([shape]) => shape.length > 2);
+}
+/** The line along a face's side from point i, `width` sketch pixels wide, inside it. */
+function border(face, points, [i, width, fill, glows]) {
+    if (face.length > 4) { const j = (i + 1) % face.length, k = 1 - width / RIM; return paint([face[i], face[j], face[j].map(v => v * k), face[i].map(v => v * k)], fill, glows); }   // (round a disc: toward its middle)
+    const n = face.length, j = (i + 1) % n, a = (i + n - 1) % n, b = (j + 1) % n, toward = (p, q) => { const k = Math.min(.9, width * K / (Math.hypot(...sub(points[q], points[p])) || 1)); return [face[p][0] + (face[q][0] - face[p][0]) * k, face[p][1] + (face[q][1] - face[p][1]) * k]; };
+    return paint([face[i], face[j], toward(j, b), toward(i, a)], fill, glows);
+}
+const paint = (points, fill, glows) => poly(points, fill, glows ? { emits: NEON } : {});
+for (const f of faces.filter(f => f.decals)) faces.push({ ...f, group: 'ink', edges: [] });   // (the letters go on when the whole blanket is laid, so no seam cuts them)
+const buried = f => f.group === 'pillow' && f.points.every(p => { const [u, s] = along(p); return u > 20 && Math.abs(s) < 170; });   // (pillow the cup lies on: never seen)
+for (let i = faces.length; i--;) if (buried(faces[i])) faces.splice(i, 1);
+for (const f of faces.filter(f => f.edges?.length)) faces.push({ ...f, line: true });   // (and a part's lines when that part is)
+faces.sort((a, b) => order(a) - order(b));
+const parts = faces.map((f, i) => {
+    const world = f.points.map(p => [...put(p), p[2] * K]), c = [0, 1, 2].map(k => mean(world.map(p => p[k])));
+    let n = [0, 0, 0]; world.forEach((p, k) => { n = add(n, cross(sub(p, c), sub(world[(k + 1) % world.length], c))); }); n = unit(n);
+    if (Math.abs(n[2]) < .025) return null;   // edge on from above: nothing to see (and the engine tilts a layer no steeper than 10)
+    const rise = [-n[0] / n[2], -n[1] / n[2]], slope = rise.map(v => v * Math.min(1, 9.9 / Math.hypot(...rise))), grown = spread(world.map(p => [p[0] - c[0], p[1] - c[1]]), 1.2);   // (each a hair over its neighbours, so no roof shows between)
+    const base = i * .012, top = Math.max(c[2], base + .02), own = f.points.map(p => add(p, sub(p, mean3(f.points)), .05));
+    const letters = f.group === 'ink' ? f.decals.map(d => [within(d.shape, own), d]).filter(([d]) => d.length > 2).map(([d, { fill, glows }]) => paint(d.map(p => { const [x, y] = put(p); return [x - c[0], y - c[1]]; }), fill, glows)) : null;
+    return { name: `${f.group}_${i}`, at: [c[0], c[1]], layers: [{ layer: i, height: ROOF + base, thickness: top - base, slope, solid: false, cover: false, stamp: false, steps: letters ?? (f.line ? f.edges.map(e => border(grown, world, e)) : tones(grown, world, f).map(([shape, fill]) => paint(shape, fill))) }] };
+}).filter(p => p?.layers[0].steps.length);
+const cast = (list, k) => poly(list.map(([x, y]) => put([x + 30 * k, y + 34 * k])), 'rgba(20,6,2,0.4)');
+const edge = [...steps(12).map(a => sheet(a, 0)), ...steps(8).map(b => sheet(1, b)), ...steps(12).map(a => sheet(1 - a, 1)), ...steps(8).map(b => sheet(0, 1 - b))], cased = [...steps(6).map(a => puff(a, 0)), ...steps(4).map(b => puff(1, b)), ...steps(6).map(a => puff(1 - a, 1)), ...steps(4).map(b => puff(0, 1 - b))];
+const components = [{ name: 'shade', at: [0, 0], layers: [{ layer: 0, height: ROOF - .4, thickness: .3, solid: false, cover: false, steps: [cast(cased, 1), cast(edge, .8)] }] },
+    { name: 'bed', at: [0, 0], layers: [{ layer: 0, height: ROOF - .2, thickness: .1 + FLOOR * K, slope: [0, 0], solid: false, cover: true, steps: [poly(edge.map(put), TONES.blanket[0])] }] },   // (the blanket's whole outline: keeps the skylights under it from shining through at night)
+    ...parts];
+const library = { library_id: 'cozy_cup', description: "The Cozy Cafe's roof sign: a coffee cup tucked up in bed, a solid from ETERNAL's drawing. Written by tools/cozy-cup.mjs: change it there, never here.", resources: {},
     templates: { sign: { kind: 'decoration', look: { layer: 1, lean: 1.5 }, components } } };
 writeFileSync(FILE, JSON.stringify(tidy(library)) + '\n');
-console.log(`cozy-cup.json: ${Math.round(JSON.stringify(tidy(library)).length / 1024)} KB`);
+console.log(`cozy-cup.json: ${parts.length} faces, ${Math.round(JSON.stringify(tidy(library)).length / 1024)} KB`);
