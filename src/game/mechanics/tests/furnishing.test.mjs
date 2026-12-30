@@ -38,7 +38,7 @@ test('every piece in her home is a record, every record is a real object, and ba
     for (const r of records) { readFurniture(r); for (const object of [r.object, ...(r.also ?? [])]) assert.ok(templates.has(object), object); }
     const known = new Map(records.flatMap(r => [r.object, ...(r.also ?? [])].map(object => [object, r])));
     // what stands in her home on the floor and can be used or sat on is on the list, so nothing new is left out of it
-    for (const p of map.placements) if (/^(furniture|lamps:floor|kitchen):?/.test(p.object) && !/rug|crest|plant/.test(p.object)) assert.ok(known.has(p.object), `${p.object} has a furniture record`);
+    for (const p of map.placements) if (/^(furniture|apartment|lamps:floor|kitchen):?/.test(p.object) && !/rug|crest|plant/.test(p.object)) assert.ok(known.has(p.object), `${p.object} has a furniture record`);
     for (const p of map.placements.filter(p => known.has(p.object))) {
         if (!known.get(p.object).fitted) assert.ok(p.authored_id, `${p.object} at ${p.at} has an authored_id`);
         for (const id of p.data?.own_lights ?? []) assert.ok(map.lights.some(l => l.authored_id === id), `${id} is a light of the map`);
@@ -125,6 +125,16 @@ test('every piece she can move stands clear where it was built, so it can go bac
     }
 });
 
+test('nothing built into her flat stands in anything else, and she can walk to every room', async () => {
+    const { engine, her, piece } = await flat([700, 640]), { physics } = engine.basement;
+    for (const p of map.placements.filter(p => p.authored_id?.startsWith('furn_'))) { const e = piece(p.authored_id); assert.ok(physics.isPlacementClear(e, e.position, { rotation: e.rotation, include_ghosts: false, ignore_body: [her, e] }), `${p.authored_id} stands clear`); }
+    // a flood over the floor in steps of 10, her own size, the doors taken as open
+    const doors = map.doors.map(d => [d.x - 14, d.y - 14, d.x + d.w + 14, d.y + d.h + 14]), door = ([x, y]) => doors.some(([l, u, r, b]) => x > l && x < r && y > u && y < b);
+    const clear = at => door(at) || physics.isPlacementClear(her, at, { include_ghosts: false }), seen = new Set(['700,640']), queue = [[700, 640]];
+    while (queue.length) { const [x, y] = queue.shift(); for (const at of [[x + 10, y], [x - 10, y], [x, y + 10], [x, y - 10]]) { const k = `${at}`; if (at[0] < 0 || at[1] < 0 || at[0] > 1400 || at[1] > 900 || seen.has(k) || !clear(at)) continue; seen.add(k); queue.push(at); } }
+    for (const [what, at] of Object.entries({ spawn: [1050, 370], lift: [700, 850], bar: [340, 700], kitchen: [350, 810], minispree: [200, 590], bookshelf: [390, 260], piano: [720, 610], tub: [1240, 680], shower: [1270, 830], basins: [1030, 820], fire_bowl: [630, 150], telescope: [780, 80], loungers: [430, 90], wardrobe: [1330, 370], vanity: [1310, 420] })) assert.ok(seen.has(`${at}`), `she can get to the ${what}`);
+});
+
 test('the bed comes out from between its nightstands and goes back in, even lined up a little off', async () => {
     for (const off of [0, 8, -10]) {
         const { hands, run, piece } = await flat([1052, 340]); run(.05); hands.press(); run(.7);
@@ -153,6 +163,7 @@ test('it sounds and feels like what it is dragged over, as heavy as it is, and k
     assert.ok(lamp.went / .6 > sofa.went / .9 && sofa.went / .9 > bed.went, 'the heavier the slower');
     assert.ok(Math.max(...lamp.ticks.map(t => t[1])) < Math.max(...sofa.ticks.map(t => t[1])), 'and the stronger in her hands');
     // into the wall: one knock, not one each step, and a deep one
+    for (const id of ['furn_coffee_table', 'furn_bookshelf', 'furn_side_l', 'furn_side_r', 'furn_fireplace']) sofa.engine.active_level.map.remove(id);   // (what stands between it and the wall)
     const before = sofa.knocks.length; sofa.run(9, [0, -1]); const wall = sofa.knocks.slice(before); assert.ok(wall.length >= 1 && wall.length <= 4, `${wall.length} knocks`); assert.equal(wall.at(-1).what, 'wall'); assert.ok(wall.at(-1).speed > 40);
     sofa.ticks.length = 0; sofa.hands.press(); assert.ok(sofa.ticks[0][1] > .5, 'set down with a thump'); assert.equal(sofa.engine.basement.audio.held, 0);
 });
@@ -226,7 +237,7 @@ test('she puts a piece away and brings it out into her hands, its light with it;
     assert.deepEqual(piece('lamp_12').position.map(Math.round), piece('furn_lamp_hall').position.map(Math.round)); hands.press(); run(.05);
     assert.deepEqual(rows('STORED'), ['Nightstand 1']); assert.equal(hands.place('lamps:floor_lamp'), false, 'none left');
     // a bought one is a new piece of the home
-    stand([500, 480]); assert.ok(hands.place('furniture:nightstand')); run(.8); assert.equal(hands.holding?.name, 'Nightstand');
+    stand([700, 380]); assert.ok(hands.place('furniture:nightstand')); run(.8); assert.equal(hands.holding?.name, 'Nightstand');
     const id = hands.entity.get('authored_id'); assert.equal(id, 'own_1'); hands.press(); run(.05); const at = piece(id).position.map(Math.round);
     assert.deepEqual(piece('own_1_light_0').position.map(Math.round), at, 'its lamp shines from it'); assert.deepEqual(rows('STORED'), []);
     assert.equal(hands.place('furniture:nightstand'), false);
