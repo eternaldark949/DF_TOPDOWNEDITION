@@ -7,6 +7,8 @@ export const ENEMY_STATES = ['idle', 'suspicious', 'alert', 'suppressing', 'sear
 const TAU = Math.PI * 2;
 /** A round's speed when its template gives none. */
 export const FALLBACK_SPEED = 780;
+/** How near its spot an errand is done from. */
+const ERRAND_REACH = 14;
 const angleTo = (from, to) => Math.atan2(to[1] - from[1], to[0] - from[0]);
 const distance = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
@@ -20,7 +22,7 @@ export class gunnerBrain {
     state = 'idle'; suspicion = 0; telegraph = null; investigate = null; seeing = false; staggered = 0;
     #k; #physics; #entity; #target; #shoot; #random; #turn;
     #hold = 0; #cooldown = 0; #suppress = 0; #look = 0; #bumped = false; #interrupt = 0; #resist = 0;
-    #home; #wander = null; #wander_wait = 0; #flank = null; #progress = null; #aim = null; #burst = 0; #gap = 0; #blocks;
+    #errand = null; #home; #wander = null; #wander_wait = 0; #flank = null; #progress = null; #aim = null; #burst = 0; #gap = 0; #blocks;
 
     constructor({ physics, entity, kind, target, shoot, random = Math.random, turn_speed = 8, blocks_sight = null }) {
         this.#blocks = blocks_sight; this.#k = kind; this.#physics = physics; this.#entity = entity; this.#target = target; this.#shoot = shoot; this.#random = random; this.#turn = turn_speed;
@@ -41,15 +43,34 @@ export class gunnerBrain {
         if (this.state === 'dead') return;
         this.suspicion = 100; this.#hold = this.#k.suspicion.hold;
         if (from && !from.destroyed) this.investigate = [...from.position];
-        this.state = 'alert';
+        this.#errand = null; this.state = 'alert';
     }
     /** A noise at `at` (0..1 `strength`): unless already fighting, it goes to look, as classic's `hearNoise`. */
     hear(at, strength = 1) {
         if (this.state === 'dead' || this.state === 'alert' || this.state === 'suppressing') return false;
         this.suspicion = Math.min(99, Math.max(this.suspicion, 45) + 35 * strength);
-        this.#hold = this.#k.suspicion.bump_hold; this.investigate = [...at]; this.state = 'searching'; this.#progress = null; this.#look = 0;
+        this.#hold = this.#k.suspicion.bump_hold; this.investigate = [...at]; this.state = 'searching'; this.#progress = null; this.#look = 0; this.#errand = null;
         return true;
     }
+    /** Something is not right (a room gone dark): out of an idle walk it stops and grows suspicious. */
+    wary() {
+        if (this.state !== 'idle') return false;
+        this.suspicion = Math.max(this.suspicion, 50); this.#hold = this.#k.suspicion.bump_hold;
+        return true;
+    }
+    /**
+     * Something to do: it goes to `at`, turns to `face`, takes `seconds` over it and calls `done()`, then looks round.
+     * What it sees, hears, bumps into or is hurt by comes first, and the errand is dropped. False when it has more on its mind.
+     */
+    errand({ at, face, seconds, done }) {
+        if (!this.free) return false;
+        this.#errand = { face: [...face], left: seconds, done }; this.investigate = [...at];
+        this.suspicion = Math.max(this.suspicion, 50); this.#hold = this.#k.suspicion.bump_hold; this.state = 'searching'; this.#progress = null; this.#look = 0;
+        return true;
+    }
+    /** Whether it is on an errand, and whether it could take one: not fighting, not seeing her, not staggered. */
+    get busy() { return this.#errand !== null; }
+    get free() { return !this.#errand && !this.seeing && this.staggered <= 0 && ['idle', 'suspicious', 'searching'].includes(this.state); }
     /** A haymaker (or an execution's grip): nothing for `seconds`, and the shot it was lining up is lost, as classic's `_staggerUntil`. */
     stagger(seconds) {
         if (this.state === 'dead') return;
@@ -75,7 +96,7 @@ export class gunnerBrain {
             const sneaking = seen.behind && (target.get('sneaking') || (!night && target.get('hidden')) || (speed < 50 && visibility < .75));
             // bumped into from any side, in any light: he startles round to face it
             if (seen.touching && visible && !this.#bumped) {
-                this.#bumped = true; this.investigate = seen.position; this.suspicion = Math.max(this.suspicion, 70); this.#hold = k.suspicion.bump_hold;
+                this.#bumped = true; this.#errand = null; this.investigate = seen.position; this.suspicion = Math.max(this.suspicion, 70); this.#hold = k.suspicion.bump_hold;
                 this.motor?.lookAtTarget(seen.position, { turn_speed: this.#turn * 2 });
             } else if (!seen.touching) this.#bumped = false;
             // smoke between (the game's `blocks_sight(from, to)`) hides her like a wall; revealed (a hymn), it sees her anywhere in range
@@ -87,7 +108,7 @@ export class gunnerBrain {
                 const detect = Math.max(.1, (1 - seen.distance / range) * visibility * 2);
                 this.suspicion += k.suspicion.sight * detect * seconds; this.#hold = k.suspicion.hold;
             }
-            if (canSee) { this.investigate = seen.position; this.#flank = null; }
+            if (canSee) { this.investigate = seen.position; this.#flank = null; this.#errand = null; }
         }
         this.seeing = canSee;
         if (!canSee && this.state !== 'suppressing') {
@@ -102,7 +123,7 @@ export class gunnerBrain {
         else if (this.state !== 'searching' && this.state !== 'suppressing') this.state = 'idle';
         if (old === 'alert' && !canSee && this.#hold > 0 && this.investigate) { this.state = 'suppressing'; this.#suppress = k.suspicion.suppress; this.#flank = null; }
         if (this.state === 'alert' && old !== 'alert') this.#cooldown = Math.max(this.#cooldown, k.gun.telegraph + .1);   // (classic fired the instant it turned: a first shot is telegraphed too)
-        if (this.state !== old) { this.telegraph = null; this.#wander = null; this.#progress = null; this.#look = 0; }
+        if (this.state !== old) { this.telegraph = null; this.#wander = null; this.#progress = null; this.#look = 0; if (this.state !== 'searching') this.#errand = null; }
 
         if (this.state === 'alert') this.#alert(seconds, seen, canSee, interrupted);
         else if (this.state === 'suppressing') this.#suppressing(seconds, interrupted);
@@ -163,8 +184,14 @@ export class gunnerBrain {
         const d = distance(me.position, T);
         // no headway for 5 s (a jam in a doorway): it gives up on the spot
         if (!this.#progress || d < this.#progress.best - 4) this.#progress = { best: d, since: 0 };
-        else if ((this.#progress.since += seconds) > 5 && d > k.ranges.arrive) { this.state = 'idle'; this.investigate = null; motor?.stopMovement(); return; }
-        if (d > k.ranges.arrive) { motor?.moveTo(T, { speed: k.speeds.search, face_movement: true, turn_speed: this.#turn }); return; }
+        else if ((this.#progress.since += seconds) > 5 && d > k.ranges.arrive) { this.state = 'idle'; this.investigate = null; this.#errand = null; motor?.stopMovement(); return; }
+        const job = this.#errand;
+        if (job && d <= ERRAND_REACH) {
+            motor?.stopMovement(); motor?.lookAtTarget(job.face, { turn_speed: this.#turn });
+            if ((job.left -= seconds) <= 0) { this.#errand = null; this.#look = 0; job.done(); }
+            return;
+        }
+        if (job || d > k.ranges.arrive) { motor?.moveTo(T, { speed: k.speeds.search, face_movement: true, turn_speed: this.#turn, ...(job ? { arrival_distance: ERRAND_REACH * .6 } : {}) }); return; }
         motor?.stopMovement();
         // nothing here: it looks round, and its suspicion runs out
         this.#look += seconds;

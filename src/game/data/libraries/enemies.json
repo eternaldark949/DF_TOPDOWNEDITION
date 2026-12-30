@@ -17,6 +17,7 @@
    "ranges": {"close_in": 150, "back_off": 80, "arrive": 40, "wander": 200},
    "gun": {"interval": 0.75, "jitter": 0.333333, "spread": 0.15, "telegraph": 0.15, "suppress_interval": 0.25},
    "suspicion": {"close": 300, "sight": 150, "hold": 2, "bump_hold": 3, "drain": 30, "search_drain": 6, "suppress": 1.5, "look": 0.75, "give_up": 60},
+   "relight": {"range": 320, "notice": 1, "work": 0.5, "retry": 4},
    "looks": [
     {"shirt": "#ff0055", "trousers": "#550022", "shoes": "#111111", "hair": "#0a0a0a", "skin": "#3d2b1f"},
     {"shirt": "#ff0055", "trousers": "#550022", "shoes": "#111111", "hair": "#0a0a0a", "skin": "#6b3a2a"},
