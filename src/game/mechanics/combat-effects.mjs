@@ -49,7 +49,11 @@ export function doorStrikes({ physics, audio, noise, profile }) {
     };
 }
 
-export function stealthGrey({ render, enabled, visibility, inScene }) {
+/**
+ * The grey of the dark: colour drains as her `visibility()` falls, and comes back over about a second. While an enemy has her (`spotted()`,
+ * enemies.mjs) she is not hidden, whatever the light: full colour until it loses her.
+ */
+export function stealthGrey({ render, enabled, visibility, inScene, spotted = () => false }) {
     const grade = [{ type: 'grade', saturation: 0 }];
     let amount = 0, applied = 0;
     function paint(value) {
@@ -61,7 +65,7 @@ export function stealthGrey({ render, enabled, visibility, inScene }) {
     return {
         afterPhysics(_, seconds) {
             if (!enabled() || inScene()) return paint(0);
-            const next = amount + (1 - visibility() - amount) * (1 - .95 ** (seconds * 60));
+            const next = amount + ((spotted() ? 0 : 1 - visibility()) - amount) * (1 - .95 ** (seconds * 60));
             paint(next < .005 ? 0 : next);
         },
         levelLeaving() { paint(0); }

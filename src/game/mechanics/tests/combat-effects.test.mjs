@@ -68,3 +68,11 @@ test('grey fades with visibility and clears for scenes or the setting', () => {
     scene = true; tick(); assert.equal(amount, 0);
     scene = false; tick(); enabled = false; tick(); assert.equal(amount, 0);
 });
+
+test('while an enemy has her the colour comes back, however dark it is, and drains again once it loses her', () => {
+    let amount = 0, spotted = false;
+    const system = stealthGrey({ visibility: () => 0, enabled: () => true, inScene: () => false, spotted: () => spotted, render: { setEffects(_, options) { amount = options.amount; } } });
+    const run = seconds => { for (let i = 0; i < seconds * 60; i++) system.afterPhysics(null, 1 / 60); };
+    run(3); assert.ok(amount > .95); spotted = true; run(1); assert.ok(amount < .06, 'back within a second'); run(2); assert.equal(amount, 0);
+    spotted = false; run(3); assert.ok(amount > .95);
+});

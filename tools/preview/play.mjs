@@ -598,7 +598,7 @@ export async function bootPreview({ libraries, hud }) {
     engine.registerSystem('combat_drops', combatDrops({ physics, forces: foes.forces, player, walker: person.entity, moves,
         notify: words => loot.notify(words), profile: registry.getResource('combat:drops') }));
     engine.registerSystem('stealth_grey', stealthGrey({ render, visibility: () => seen.shown ? seen.visibility : 1,
-        enabled: () => ui.getValue('options.stealth_grey'), inScene: () => story.holdsControls }));
+        enabled: () => ui.getValue('options.stealth_grey'), inScene: () => story.holdsControls, spotted: () => foes.forces.spotted() }));
     const takedowns = previewTakedowns(engine, { entity: person.entity, forces: foes.forces, weapons, noise: (at, radius) => sound.emit(at, radius), notify: words => loot.notify(words) });
     globalThis.previewTakedowns = takedowns;
     // The finisher (finisher.mjs): a boss's death or a stylish kill of hers slows time while the camera goes to the body, then to her.

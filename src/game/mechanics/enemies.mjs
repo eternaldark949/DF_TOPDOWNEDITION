@@ -274,6 +274,8 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
             }
             return best;
         },
+        /** Whether any of them has her: sees her this step, is alert to her, or (the machines) has a line on her. */
+        spotted: () => [...enemies].some(e => e.brain.state !== 'dead' && (e.brain.state === 'alert' || !!e.brain.seeing || !!e.brain.on_her)),
         /** Wakes every dormant warden (the Sanctum's intro): they move at once and open fire `hold` s later, staggered. */
         wake(hold) { for (const e of enemies) if (e.brain.state === 'dormant') e.brain.wake(hold); },
         /** A noise at `at` heard by every enemy within `radius`, louder nearer. */

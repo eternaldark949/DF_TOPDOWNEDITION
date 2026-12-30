@@ -88,3 +88,12 @@ test('the meter says HIDDEN only when nothing near sees in the dark: DIM by a hu
     forces.spawn('enemies:drone', [x - 200, y]); assert.equal(meter().hidden, false); assert.ok(seen.hidden, 'the dark itself is unchanged');
     forces.clear(); run(.1); assert.equal(meter().word, 'HIDDEN');
 });
+
+test('spotted: nobody has her until one sees her; a hunter does in the dark, a ganger does not, a drone by a clear line', async () => {
+    const { engine, her, forces, run } = await house(), [x, y] = her.position, back = () => { forces.clear(); engine.basement.physics.updateBody(her, { position: [x, y], linear_velocity: [0, 0] }); };
+    assert.equal(forces.spotted(), false);
+    forces.spawn('enemies:ganger', [x - 120, y], { rotation: 0 }); assert.equal(run(2, () => forces.spotted()), null, 'she is hidden from him');
+    back(); forces.spawn('enemies:hunter', [x - 120, y], { rotation: 0 }); assert.notEqual(run(1, () => forces.spotted()), null);
+    back(); assert.equal(forces.spotted(), false); const drone = forces.spawn('enemies:drone', [x - 120, y]); assert.equal(forces.spotted(), false, 'not while it comes down');
+    assert.notEqual(run(4, () => forces.spotted()), null); drone.brain.state = 'dead'; assert.equal(forces.spotted(), false);
+});
