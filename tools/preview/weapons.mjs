@@ -10,6 +10,7 @@ import { meleeStrike } from '../../src/game/mechanics/melee.mjs';
 import { critOf } from '../../src/game/mechanics/hit-feedback.mjs';
 import { knockbackOf, shotPush } from '../../src/game/mechanics/knockback.mjs';
 import { overheat, barrelSpin, barrelWhine, showHeat } from '../../src/game/mechanics/barrel-heat.mjs';
+import { steadyHands } from '../../src/game/mechanics/stability.mjs';
 import { windUp } from '../../src/game/mechanics/wind-up.mjs';
 import { penetratingRound } from '../../src/game/mechanics/penetration.mjs';
 
@@ -70,6 +71,8 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
     const whines = new Map();   // (and one with `barrel_whine` whines as they turn)
     let heldItems = [];
     const heatOf = () => heats.get(selection) ?? null;
+    const steady = steadyHands(registry.getResource('weapons:stability'));   // (how steady she is with each: stability.mjs)
+    const steadyOf = () => steady.of(selection, held?.data ?? null), used = () => steadyOf()?.use() ?? { power: 1, stray: 0 };
     let triggered = false;
     const showGun = () => { if (heatOf() || spins.has(selection)) showHeat(heldItems, heatOf()?.heat ?? 0, spins.get(selection)?.turn ?? 0); };
     let attack = null;
@@ -144,7 +147,7 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
             sincePunch = 0;
             hands.strike(attack, { fade: .025 });
             fists?.punch(FISTS, facingNow());
-            landing = { left: LANDS, weapon: FISTS, haymaker: false };
+            landing = { left: LANDS, weapon: FISTS, haymaker: false, went: used() };
             return;
         }
         // a weapon with a combo throws its punches in turn (starting over after a pause of `combo_reset` s); a blade swings left and right
@@ -168,7 +171,7 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
         hands.strike(attack, { fade: ease, ease });
         // the hit lands a moment in; every `haymaker_every`-th punch of a fist weapon is a haymaker (knuckles.mjs, which steps her in too)
         const data = held.data, haymaker = fists ? fists.punch(data, facingNow()).haymaker : false;
-        landing = { left: LANDS + ease, weapon: data, haymaker };
+        landing = { left: LANDS + ease, weapon: data, haymaker, went: used() };
         if (blade) engine.audio.playSound('sounds:slash', { at: walker.position });   // a blade through the air
         cooldown = (held?.get('fire_interval', .25) ?? .25) * rate();
         activeTrace = meleeTrace(engine, walker, physics.rigs.getAnchor(walker, hand), profile);
@@ -183,18 +186,19 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
         // (overheated, or full, it will not fire: it waits until it has cooled)
         if (heatOf() && !heatOf().shot()) return;
         const { muzzle, projectile, color, trail, core, trail_color, streak_length } = held.data;
+        const went = used();   // (a tired hand's shot goes astray and lands softer)
         hands.fired();   // (its kick rocks the body back, as far as the weapon's `kick`)
         onFired?.();
         const quickShot = angle !== null;
         const position = quickShot ? [walker.position[0] + Math.cos(angle) * 20, walker.position[1] + Math.sin(angle) * 20] : held.toWorld(muzzle);
-        const rotation = assist(position, quickShot ? angle : held.rotation), elevation = held.world_elevation;
+        const rotation = assist(position, quickShot ? angle : held.rotation) + went.stray, elevation = held.world_elevation;
         if (projectile) onShot?.(held.get('shake', null));   // (its shake as it fires: classic's per-gun recoil)
         engine.audio.playSound(held.get('shot_sound', 'sounds:shoot'), { at: position });
         const look = { values: { color, core } };
         gunfire?.shot(held.data, { at: position, rotation, elevation, casing: true });
         if (held.get('noise')) heard?.(position, held.get('noise'));
         if (!projectile) return;
-        const damage = held.get('damage', 0) * (drawn.fresh ? firstShot(drawn.since) : 1);
+        const damage = held.get('damage', 0) * went.power * (drawn.fresh ? firstShot(drawn.since) : 1);
         // (Sara's and the SR-86's rounds go on through walls, doors and bodies: penetration.mjs)
         const through = penetratingRound(held.data);
         const round = engine.createEntity({
@@ -266,6 +270,12 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
         },
         /** Her gun's heat when it overheats (the gatling): `{heat, overheated}` (0 to 1), or null for any other weapon. */
         get heat() { const h = heatOf(); return h ? { heat: h.heat, overheated: h.overheated } : null; },
+        /** How steady her hands are with what she holds: `{share, state}`, 1 to 0, `steady`, `tired` once it tells, or a hot
+         *  gun's `hot` and `locked` (an overheating gun's share is the heat it has left). */
+        get stability() {
+            const h = heatOf(); if (h) return { share: 1 - h.heat, state: h.overheated ? 'locked' : h.heat > .7 ? 'tired' : 'steady' };
+            const s = steadyOf(); return s ? { share: s.share, state: s.tired > 0 ? 'tired' : 'steady' } : { share: 1, state: 'steady' };
+        },
         /** How fast her gun's barrels spin (radians a second), or null for a gun without `barrel_spin`. */
         get spin() { return spins.get(selection)?.speed ?? null; },
         /** Her gun winding up to fire: `{winding, wound, brace}`, or null for a gun without `wind_up`. */
@@ -337,14 +347,15 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
         afterPhysics(context, seconds) {
             sincePunch += seconds;
             if (landing && (landing.left -= seconds) <= 0) {
-                const facing = facingNow(), { haymaker } = landing;
-                strike(landing.weapon, { haymaker }, weapon => fists ? fists.land(weapon, { facing, haymaker })
+                const { haymaker, went } = landing, facing = facingNow() + went.stray;
+                strike(went.power < 1 ? { ...landing.weapon, damage: landing.weapon.damage * went.power } : landing.weapon, { haymaker }, weapon => fists ? fists.land(weapon, { facing, haymaker })
                     : meleeStrike(engine, walker, weapon, { facing, multiplier: haymaker ? weapon.haymaker ?? 1 : 1 }));
                 landing = null;
             }
             const direction = aimDirection(), aiming = direction.some(Boolean);
             cooldown = Math.max(0, cooldown - seconds);
             for (const heat of heats.values()) heat.update(seconds);
+            steady.update(seconds);
             for (const [id, spin] of spins) spin.update(seconds, id === selection && triggered && (heatOf()?.ready ?? true) ? 1 : 0);
             showGun();
             triggered = false;
