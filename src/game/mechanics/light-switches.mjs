@@ -26,8 +26,8 @@ export function readSwitch(record, where = 'data.light_switch') {
 /**
  * The lights that can be switched on `engine`. `entity` is her, `free()` whether her hands are free, `reach` how far she
  * can stand from one. Registers the system `light_switches` and the save section `home.lights`. Returns
- * `{near, label, isOn(group), set(group, on, {by}), press(), on('switched', fn)}`: `near` is `{entity, group, lamp}` or null,
- * `press()` works it, `set` works any (anyone may: `by` says who), and `switched` is told `{group, on, by, position}`.
+ * `{near, label, isOn(group), set(group, on, {by}), press(), works(group), on('switched', fn)}`: `near` is `{entity, group, lamp}` or null,
+ * `press()` works it, `works` is the thing that works a group (its switch or the lamp itself, or null), `set` works any (anyone may: `by` says who), and `switched` is told `{group, on, by, position}`.
  */
 export function lightSwitches({ engine, entity, free = () => true, reach = 34 }) {
     const { physics } = engine.basement, listeners = new Set();
@@ -87,6 +87,7 @@ export function lightSwitches({ engine, entity, free = () => true, reach = 34 })
         /** What working it would do, for her prompt: '' with none by her. */
         get label() { if (!near) return ''; const words = near.entity.get('switch_words'), on = isOn(near.group); return `${words?.name ?? (near.lamp ? 'Lamp' : 'Lights')} · ${on ? words?.off ?? 'Turn off' : words?.on ?? 'Turn on'}`; },
         isOn, set,
+        works: group => (map()?.entities(undefined, { section: 'placements' }) ?? []).find(e => e && !e.destroyed && groupOf(e) === group) ?? null,
         press() { if (!near || near.entity.destroyed) return false; return set(near.group, !isOn(near.group), { by: entity, position: [...near.entity.position] }); },
         on(event, fn) { if (event !== 'switched') throw new TypeError(`Light switches have no ${event} event`); listeners.add(fn); return () => listeners.delete(fn); }
     };

@@ -88,6 +88,7 @@ import { gear as herGear } from '../../src/game/mechanics/gear.mjs';
 import { residences } from '../../src/game/mechanics/residences.mjs';
 import { furnishing } from '../../src/game/mechanics/furnishing.mjs';
 import { lightSwitches } from '../../src/game/mechanics/light-switches.mjs';
+import { relight } from '../../src/game/mechanics/relight.mjs';
 import { furnitureFeel } from '../../src/game/mechanics/furniture-feel.mjs';
 import { crafting } from '../../src/game/mechanics/crafting.mjs';
 import { dyer as clothingDyer, readDyer } from '../../src/game/mechanics/dyer.mjs';
@@ -444,7 +445,7 @@ export async function bootPreview({ libraries, hud }) {
     const lamps = globalThis.previewLights = lightSwitches({ engine, entity: person.entity,
         free: () => !busy && !story.holdsControls && !drive.driving && !drive.approaching && !fallen.active && !engine.paused && !home.holding && !sits.active && !travel.exit?.available });
     const lamp_line = { prompt: '', place: '' }; ui.provide('lights', lamp_line);
-    lamps.on('switched', ({ position }) => { engine.audio?.playSound('sounds:light_switch', position ? { at: position } : {}); tap(10); });
+    lamps.on('switched', ({ by, position }) => { engine.audio?.playSound('sounds:light_switch', position ? { at: position } : {}); if (by === person.entity) tap(10); });
     ui.on('switch_light', () => { lamps.press(); });
     ui.on('furnish', () => { if (!engine.paused) home.press(); });
     // Neural Systems' counter (store.mjs again): Prisma sells the cosmetics, as classic's counter did; what she buys is
@@ -500,6 +501,7 @@ export async function bootPreview({ libraries, hud }) {
     });
     foes = previewEnemies(engine, registry, { target: () => person.entity, hazards, blocks_sight: (a, b) => hazards.blocksSight(a, b) });
     // in night vision the hostiles burn white-hot, as classic drew them (night-heat.mjs); civilians and the crew do not
+    globalThis.previewRelight = relight({ engine, forces: foes.forces, lamps });   // (gangers notice what she puts out, and light it again)
     globalThis.previewHeat = nightHeat({ engine, forces: foes.forces, intensity: () => sights?.nv.intensity ?? 0 });
     // What a hit says on screen (hit-feedback.mjs, classic's combat-fx): numbers off every hit, a foe's bar once it is
     // hit (a boss's with its name), the flinch, a crit's gold number and sparks; drawn over the map by hit-overlay.mjs.
