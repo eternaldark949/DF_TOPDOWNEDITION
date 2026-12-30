@@ -19,3 +19,9 @@ test('the cup is a solid: its staves turn round it, each in its own tilted plane
     assert.ok(staves.length > 30 && new Set(staves.map(l => l.slope.join())).size > 30, 'no two staves lie alike'); assert.ok(wide('rim_') > wide('cup_'), 'the lid is wider than the cup');
     for (const c of sign.components) for (const l of c.layers) if (l.slope) assert.ok(l.slope.every(v => Math.abs(v) <= 10) && l.thickness > 0, c.name);
 });
+
+test('it is painted as the game is: few flat tones, no gradients, and at night only its lines and letters are lit', () => {
+    const { sign } = read('libraries/cozy-cup.json').templates, steps = sign.components.flatMap(c => c.layers.flatMap(l => l.steps.map(s => [c.name.split('_')[0], s])));
+    assert.ok(steps.every(([, s]) => typeof s.fill === 'string')); for (const part of ['cup', 'pillow']) assert.ok(new Set(steps.filter(([p]) => p === part).map(([, s]) => s.fill)).size <= 4, part);
+    assert.deepEqual([...new Set(steps.filter(([, s]) => s.emits).map(([p]) => p))].sort(), ['face', 'hem', 'ink']); assert.equal(sign.components.find(c => c.name === 'bed').layers[0].cover, true);
+});

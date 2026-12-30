@@ -316,7 +316,7 @@ export function drawComponents(entity,source,blend=1,{joints=()=>null,meshes=nul
             const overlay=()=>topCover(steps,values,layer.sides.follow??'shapes',place,tilt??(view?view.plane(view.k(z1)):null),tops,laid,z1);
             on_top=profiler?profiler.measure('rendering.looks.effects',overlay):overlay();
         }
-        if(pictures&&!aslant&&!live&&!layer.pulse&&!layer.drift&&mirror===null&&fore===1&&!lean&&!(shines&&glowing(steps,materials,values))){
+        if(pictures&&layer.stamp!==false&&!aslant&&!live&&!layer.pulse&&!layer.drift&&mirror===null&&fore===1&&!lean&&!(shines&&glowing(steps,materials,values))){
             // The cached builder can run later in the backend. Never capture a frame's profiler there.
             const paint=profiler?lookMaterials(source,library,null):materials;
             const art=profiler?profiler.measure('rendering.looks.artwork',()=>stillArt(steps,values,paint,place.rotation,laid&&covered(steps,materials,values)?laid:null))

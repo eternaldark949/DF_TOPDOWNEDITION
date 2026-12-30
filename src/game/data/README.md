@@ -174,10 +174,12 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   drawing, written by `tools/cozy-cup.mjs` (run it after a change there; never edit the file by hand). It is a solid: the cup is a
   tapered cylinder lying on its side, widest at its lid, its head raised on a puffed pillow, and the blanket is a sheet that falls
   over it. Every face is a component with one layer in its own tilted plane (`slope`, no steeper than the engine's 10), so the
-  height view projects it as it stands; `height` only gives the order they are drawn in. Faces are shaded by the way they face, in
-  flat bands: 400 gradient fills cost five times as much on WebGL. `sign` stands at the cafe's own spot on the map, above the roof
-  (349). It glows (`burn` .62, so its shading still shows), or the city's night grade would turn it crimson, and its layers set
-  `cover` false: cutting each out of the night cost more than drawing them. It is scenery: nothing collides with it.
+  height view projects it as it stands; `height` only gives the order they are drawn in. Each part is painted in three flat
+  tones by the way it faces, as the game's roofs and trees are, with lines along its edges; a tone's border runs on from face to
+  face. The layers set `stamp: false`: hundreds of small flat faces share one batch, where a kept picture each cost 33 ms a frame.
+  `sign` stands at the cafe's own spot on the map, above the roof (349). At night its body goes dark with the roof, and only the CC,
+  the hem's piping and the lid's rim are lit (`burn` 1: over 1 each piece grows its own halo, 16 ms a frame). `bed`, the blanket's
+  outline with `cover: true`, keeps the skylights under it from shining through. It is scenery: nothing collides with it.
 - `libraries/jjs.json`: JJ's, the lemonade and coffee bar on Crimson Blvd (block_2_6, between the Cozy Cafe and Torque Auto),
   ours, written by `tools/jjs.mjs` (run it after a change there; never edit the file by hand). Classic only had its billboard, whose
   gold, orange and auburn these are. `building` is one storey under a roof meant to be read from above: five stripes run in, round a
