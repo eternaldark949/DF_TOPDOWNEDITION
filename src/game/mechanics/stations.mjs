@@ -4,7 +4,7 @@ export function stations({ engine, player, moves, team, missions, picture, notif
     const stock = ['items:bubble_tea', 'items:jean_soda', 'items:stellar_lemonade'];
     const labels = { vend: 'Buy · minispree', refill: 'Refill · Stims', craft: 'Craft · Workbench', dye: 'Dye · Clothing Dyer', rest: 'Rest · Bed' };
     const pictures = new Map();
-    const menu = { cabinet: '', prompt: '', balance: '', note: '' };
+    const menu = { cabinet: '', prompt: '', place: '', balance: '', note: '' };
     const unlocked = item => !item.vend_bounties || missions.count('missions.bounties') >= item.vend_bounties;
     for (const id of stock) {
         const item = player.inventory.item(id);
@@ -60,7 +60,7 @@ export function stations({ engine, player, moves, team, missions, picture, notif
     });
     return {
         nearby, use,
-        show(kind) { menu.prompt = labels[kind] ?? ''; },
+        show(kind, place = '') { menu.prompt = labels[kind] ?? ''; menu.place = place; },
         label: kind => labels[kind]
     };
 }

@@ -1145,6 +1145,10 @@ that catches on a corner slides to get by), and `reset_hold` 0.9 to put every pi
 its fullest at `full_speed` 130 px/s (she drags the sofa at about 70 and the bed at 52; a swing goes past it); each of `floors` has its `drag` (a hum), `down` (its sound set down), `grain` (px between ticks)
 and `tick` (0..1); a floor with no entry takes `other`; `bump` has the knocks on a `wall` and on `furniture`. A piece she can move needs a box for its foot (`bounds: box` or a box `collision_shape`), round to look at or not: her hands take it by a side. A map with a `home` name is a home of hers. There every piece with a record that is not `fitted` needs an
 `authored_id`, and a placement's `data.own_lights` names the map lights that go with it (a floor lamp's).
+Light switches (`src/game/mechanics/light-switches.mjs`): what goes off together shares a `data.light_group`, named `<map>/<room>` or
+`<map>/<piece>`, on its map lights and on the placements that glow (sconces, the kitchen's bar lamps). `lamps:wall_switch` is placed with
+`data.light_switch: {group, room}` and works what is built into that room; a lamp with `own_lights` has a group of its own and is its own
+switch. What has no group stays lit: fires, candles, the stove, the machines. A switch's `data.switch_look` is its look's values `on` and `off`.
 A light without a `height` shines along the floor, so a low piece near it blocks it and goes dark on top: the lounge's floor lamp and the
 hall's shine from 75, over the furniture between them, wherever she puts it. Her homes' nights have a `top_light` (`{count: 3, height: 75}`), so a piece takes its three strongest lamps on its top wherever it stands, raised or not. Give a height to as few as do the job: a light aloft is
 drawn every frame, not kept (all 22 of the apartment's lamps raised cost a quarter more a frame; the one costs nothing measurable).

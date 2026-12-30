@@ -86,6 +86,7 @@ import { mountEmoteWheel } from './emote-wheel.mjs';
 import { gear as herGear } from '../../src/game/mechanics/gear.mjs';
 import { residences } from '../../src/game/mechanics/residences.mjs';
 import { furnishing } from '../../src/game/mechanics/furnishing.mjs';
+import { lightSwitches } from '../../src/game/mechanics/light-switches.mjs';
 import { furnitureFeel } from '../../src/game/mechanics/furniture-feel.mjs';
 import { crafting } from '../../src/game/mechanics/crafting.mjs';
 import { dyer as clothingDyer, readDyer } from '../../src/game/mechanics/dyer.mjs';
@@ -437,6 +438,13 @@ export async function bootPreview({ libraries, hud }) {
     home.on('settled', () => tap(10));
     // What it sounds and feels like over each floor (furniture-feel.mjs).
     globalThis.previewFeel = furnitureFeel({ engine, home, rumble: impactHaptics(controls.gamepad, navigator, { by_strength: true }) });
+    // Light switches (light-switches.mjs): on the wall for what is built into a room, on the lamp for one that stands by itself.
+    // E works the one by her; where E is something else's (a bed, a seat, a machine), X does.
+    const lamps = globalThis.previewLights = lightSwitches({ engine, entity: person.entity,
+        free: () => !busy && !story.holdsControls && !drive.driving && !drive.approaching && !fallen.active && !engine.paused && !home.holding && !sits.active && !travel.exit?.available });
+    const lamp_line = { prompt: '', place: '' }; ui.provide('lights', lamp_line);
+    lamps.on('switched', ({ position }) => { engine.audio?.playSound('sounds:light_switch', position ? { at: position } : {}); tap(10); });
+    ui.on('switch_light', () => { lamps.press(); });
     ui.on('furnish', () => { if (!engine.paused) home.press(); });
     // Neural Systems' counter (store.mjs again): Prisma sells the cosmetics, as classic's counter did; what she buys is
     // kept by the wardrobe (wardrobe.mjs), so NEU.ME lists it and the save keeps it.
@@ -815,8 +823,10 @@ export async function bootPreview({ libraries, hud }) {
     ui.provide('interaction', dock);
     const second = { label: '', icon: '', caption: '' };   // (a door's second way, beside the first)
     ui.provide('interaction_also', second);
+    let dock_kind = '';   // (what E does by her now)
     function showAction(kind = '', label = '') {
-        cabinets.show(kind);
+        dock_kind = label ? kind : '';
+        cabinets.show(kind, home.near ? 'above' : '');   // (over her furniture's prompt, as the seat's is)
         if (dock.kind === kind && dock.label === label) return;
         dock.kind = kind;
         dock.label = label;
@@ -832,7 +842,7 @@ export async function bootPreview({ libraries, hud }) {
     function showSecond(label = '') {
         if (second.label === label) return; second.label = label; if (!label) return;
         const home = /^home\b/i.test(label), split = label.indexOf(' ');
-        second.icon = home ? 'home' : /^(leave|exit|return|down)\b/i.test(label) ? 'leave' : 'enter';
+        second.icon = /^(lamp|lights)\b/i.test(label) ? 'light' : home ? 'home' : /^(leave|exit|return|down)\b/i.test(label) ? 'leave' : 'enter';
         second.caption = split < 0 ? label : label.slice(0, split) + '\n' + label.slice(split + 1).replace(/^· /, '');
     }
     /** On to the seat by her: a dance ends for it, and she slows from a run. */
@@ -845,8 +855,13 @@ export async function bootPreview({ libraries, hud }) {
     /** What E does for a seat, when nothing else by her has it: 'Sit', 'Stand up' or ''. */
     let sit_word = '';
     function sayOf(word = '') { sit_word = word; seat_line.prompt = word && 'E  ·  ' + word; seat_line.place = home.near ? 'above' : ''; }
+    let lamp_key = '';   // (the button that works the lamp by her: 'E', 'X', or '' with none)
     function updateAction() {
         sayOf(prompted());
+        const label = lamps.label, taken = !!dock_kind || !!sit_word || !!ui.getValue('driving.prompt') || !!ui.getValue('loot.prompt') || !!folk.talkable(person.entity) || !!waysHere();
+        lamp_key = !label ? '' : taken ? 'X' : 'E';
+        lamp_line.prompt = lamp_key && `${lamp_key}  ·  ${label}`; lamp_line.place = ['', 'above', 'higher'][(home.near ? 1 : 0) + (taken ? 1 : 0)];   // (over what E and G say)
+        if (lamp_key === 'E') showAction('light', label); else if (lamp_key === 'X') showSecond(label);
     }
     /** Shows what E or the paw does now; returns the seat's word when that is what it is. */
     function prompted() {
@@ -969,11 +984,12 @@ export async function bootPreview({ libraries, hud }) {
             if (aiming) motor.lookInDirection(aim, { turn_speed: home.step ? 14 : 60 });
             else if (motor.facing) motor.clearFacing();
             person.updateState();
-            const also = controls.justActivated('interact_also') && !busy && !home.holding && !drive.driving && takeWay(true);
+            const also = controls.justActivated('interact_also') && !busy && !home.holding && !drive.driving && (takeWay(true) || (lamp_key === 'X' && lamps.press()));
             if (controls.justActivated('interact') && !busy && !home.holding && !also) {
                 const station = cabinets.nearby();
                 if (dock.kind === 'execute' && weapons.execute()) { /* (taken from behind) */ }
                 else if (waysHere()) takeWay();
+                else if (lamp_key === 'E') lamps.press();
                 else if (station) cabinets.use(station);
                 else if (!drive.driving && talkTo()) { /* (a conversation) */ }
                 else if (drive.approach()) { /* (to a car's door) */ }
