@@ -6,7 +6,7 @@
 //   claw         an arc drawing itself across her claw's reach   bolts   three short strokes along the fan
 //   gale         an arc rolling out between the cone's two edges
 //
-// `tellMarks(brain, kind)` gives those marks (and the brief streak a dash, claw or whip leaves) as drawing steps in world
+// `tellMarks(brain, kind)` gives those marks (and the brief streak a dash or claw leaves) as drawing steps in world
 // units from her. `tellPoses(rig, clips)` plays the clips named for a move (`tell_whip`, then `tell_whip_go` as it lands).
 
 const PALE = '255, 248, 228', WINE = '210, 24, 58', DARK = '12, 2, 6';
@@ -26,8 +26,8 @@ export function tellMarks(brain, kind) {
     if (dash && dash.age < TRAIL) steps.push(...mark([local(dash.from), local(dash.to)], .6 * (1 - dash.age / TRAIL), 2.6 * (1 - dash.age / TRAIL) + .4, WINE));
     if (strike && strike.age < LASH) {
         const k = 1 - strike.age / LASH, a = strike.angle;
-        if (strike.kind === 'whip') steps.push(...mark(Array.from({ length: 13 }, (_, i) => { const t = i / 12; return at(a + Math.sin(t * Math.PI) * .22 * k, 14 + (kind.whip.far - 14) * t); }), .9 * k, 2));
-        else for (const r of [-7, 0, 7]) steps.push(...mark(arc(a - .75, a + .75, kind.hunter.claw_reach + r), .8 * k, 1.1));
+        if (strike.kind === 'claw') for (const r of [-9, -3, 3, 9])   // (the whip's own tails show its crack: cat-whip.mjs)
+            steps.push(...mark(arc(a - .75, a + .75, kind.hunter.claw_reach + r), .8 * k, 1.1));
     }
     if (tell) {
         const s = tell.share, alpha = .3 + .6 * s * s, a = tell.angle;   // (faint as it starts, plain just before it lands)

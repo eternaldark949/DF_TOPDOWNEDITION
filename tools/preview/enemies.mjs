@@ -7,6 +7,7 @@ import { carrier } from '../../src/engine/penthouse/index.mjs';
 import { makePerson } from '../../src/game/mechanics/person.mjs';
 import { enemyForces } from '../../src/game/mechanics/enemies.mjs';
 import { enemyDress } from '../../src/game/mechanics/enemy-wear.mjs';
+import { catWhip, showTools } from '../../src/game/mechanics/cat-whip.mjs';
 import { tellMarks, tellPoses } from '../../src/game/mechanics/tells.mjs';
 import { wingShow, wearWings } from '../../src/game/mechanics/wings.mjs';
 import { barrelHeat, barrelSpin, showHeat } from '../../src/game/mechanics/barrel-heat.mjs';
@@ -46,6 +47,11 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
         // and with `barrel_spin` its barrels spin, winding up as it lines up a shot (its telegraph) and running down after
         const barrels = data.barrel_heat ? barrelHeat(data.barrel_heat) : null, spin = data.barrel_spin ? barrelSpin(data.barrel_spin) : null;
         const wings = kind.wings ? wingShow(kind.wings) : null;   // folded away until a move opens them
+        // her cat o' nine tails: at her hip, or in her left hand while it winds up and cracks
+        const cat = kind.cat ? catWhip(kind.cat, kind.whip.far, kind.tells.whip) : null, lash = cat ? engine.createEntity({ template: 'engine:decoration', position: at, look: { layer: 5 } }) : null;
+        let lashed = false;
+        const showLash = steps => { if (steps.length || lashed) lash.set('components', readComponents(steps.length ? [{ name: 'lash', layers: [{ layer: 0, solid: false, steps }] }] : [])); lashed = steps.length > 0; };
+        if (cat) showTools(person.entity, null, false);
         let sinceShot = Infinity;
         const cool = (seconds, enemy) => {
             if (!barrels && !spin) return;
@@ -86,7 +92,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
             // hand and it goes down on its back (`die_back`: a jolt from the hit, the knees go, the arms fly out); then it
             // lies there, fading as the forces say (`enemy.fading`), its gun with it
             die(packet) {
-                dead = true; hands.aim(false); line.set('components', readComponents([]));
+                dead = true; hands.aim(false); line.set('components', readComponents([])); if (cat) { showLash([]); showTools(person.entity, null, false); }
                 const d = packet?.direction, facing = d ? Math.atan2(-d[1], -d[0]) : person.entity.rotation;
                 person.entity.motor?.clearFacing?.();
                 physics.updateBody(person.entity, { rotation: facing });
@@ -113,6 +119,12 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
                 arms?.update(seconds, enemy.brain.pose);
                 // (after the carrier: a hand-over from holster to hand must not queue behind the body's own requests)
                 person.updateState();
+                if (cat) {
+                    cat.update(seconds, enemy.brain); showTools(person.entity, enemy.brain.pose, cat.out);
+                    const hand = physics.rigs.getAnchor(person.entity, 'hand_l');
+                    if (cat.out) physics.updateBody(lash, { position: hand.position, rotation: 0, elevation: hand.height });
+                    showLash(cat.steps(person.entity.position, hand.position));
+                }
                 const t = enemy.brain.telegraph, wind = enemy.brain.winding, steps = [];
                 let from = person.entity.position;
                 if (t && hands.ready) {
@@ -139,7 +151,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
                     drawn = steps.length > 0;
                 }
             },
-            remove() { hands.clear(); for (const item of items) if (!item.destroyed) item.destroy(); line.destroy(); person.remove(); }
+            remove() { hands.clear(); for (const item of items) if (!item.destroyed) item.destroy(); line.destroy(); lash?.destroy(); person.remove(); }
         };
     }
     // A drone (drones.mjs): a black armoured bell with a violet eye at its front, cable tendrils trailing under it and

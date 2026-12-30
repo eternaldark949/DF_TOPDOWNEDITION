@@ -64,14 +64,14 @@ test("gangers vary as classic's did: always pink over maroon, and hair, caps, sh
 test('the hunters\' eyes burn ember, as classic drew them over the dark; the Demoness wears horns, wings, her gown and train on a tall, curvy body, and the body made wears them', () => {
     const { dress } = enemy('lilitu'), look = enemyDress(dress, dice(3));
     assert.equal(look.body, 'engine:body_female'); assert.equal(look.build, 'engine:build_curvy'); assert.equal(look.height, 1.14);
-    assert.deepEqual(look.wear.map(w => w.garment).sort(), ['ember_eyes', 'heels', 'lilitu_gown', 'lilitu_hair', 'lilitu_horns', 'lilitu_train', 'lilitu_wings', 'long_skirt'].map(g => 'wardrobe:' + g).sort(), 'Lilitu has a look of her own');
+    assert.deepEqual(look.wear.map(w => w.garment).sort(), ['ember_eyes', 'heels', 'lilitu_claws', 'lilitu_gown', 'lilitu_hair', 'lilitu_horns', 'lilitu_train', 'lilitu_whip', 'lilitu_wings', 'long_skirt'].map(g => 'wardrobe:' + g).sort(), 'Lilitu has a look of her own');
     const plain = enemyDress(enemy('demoness').dress, dice(3)).wear.map(w => w.garment), mirror = enemyDress(enemy('lilitu_mirror').dress, dice(3)).wear.map(w => w.garment);
     for (const g of ['crimson_train', 'demon_horns', 'demon_wings', 'hair_demon_dancer', 'sleeved_crop']) assert.ok(plain.includes('wardrobe:' + g), `the Demoness keeps her ${g}`);
     assert.deepEqual(mirror.sort(), look.wear.map(w => w.garment).filter(g => g !== 'wardrobe:ember_eyes').sort(), 'a Blood Mirror looks just like her but for the eyes');
     assert.equal(enemy('lilitu').looks[0].skin, '#8a0707', 'crimson skin');
     const engine = new gameEngine({ asset_library: registry, schedule_frame: null, ui: false });
     const her = makePerson(engine, { template: 'wardrobe:preview_walker', record: { values: enemy('lilitu').looks[0], ...look } });
-    assert.deepEqual(Object.keys(her.wearing).sort(), ['bottom', 'eyes', 'hair', 'horns', 'shoes', 'top', 'train', 'wings']);
+    assert.deepEqual(Object.keys(her.wearing).sort(), ['bottom', 'claws', 'eyes', 'hair', 'horns', 'shoes', 'top', 'train', 'whip', 'wings']);
     assert.deepEqual(her.body, { body: 'engine:body_female', build: 'engine:build_curvy' });
     const hunter = enemyDress(enemy('hunter').dress, dice(5));
     assert.deepEqual(hunter.wear.map(w => w.garment), ['wardrobe:coat', 'wardrobe:leggings', 'wardrobe:boots', 'wardrobe:hood_up', 'wardrobe:ember_eyes']);

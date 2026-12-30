@@ -10,6 +10,7 @@ import { gameLevel } from '../../../engine/lobby/runtime/game-level.mjs';
 import { enemyForces } from '../enemies.mjs';
 import { hazardField } from '../hazards.mjs';
 import { tellMarks } from '../tells.mjs';
+import { catWhip, showTools } from '../cat-whip.mjs';
 
 const read = name => JSON.parse(readFileSync(new URL(`../../data/libraries/${name}.json`, import.meta.url), 'utf8'));
 async function arena(at = [200, 0]) {
@@ -117,5 +118,20 @@ test('the marks are thin lines, never fills or glows, and there are none while n
         for (const s of steps) assert.ok(s.shape === 'line' && !s.fill && !s.blend && s.line_width < 4, move);
     }
     assert.deepEqual(marks({ strike: { kind: 'whip', angle: 0, age: .3 }, dash: { from: [0, 0], to: [50, 0], age: .3 } }), [], 'and what a move leaves is soon gone');
+    engine.dispose();
+});
+
+test("Lilitu's cat o' nine tails leaves her hip as its blow winds up, reaches as far as the blow does as it lands, and goes back", async () => {
+    const { engine, forces } = await arena([200, 0]), { entity, kind } = forces.spawn('enemies:lilitu', [0, 0], { rotation: 0 });
+    const reach = kind.whip.far, cat = catWhip(kind.cat, reach, kind.tells.whip), hand = [18, -14], step = 1 / 60;
+    const tips = () => cat.steps([0, 0], hand).filter(s => s.shape === 'circle' && s.fill === '#f0c878').map(s => [s.x + hand[0], s.y + hand[1]]);
+    cat.update(step, {}); assert.equal(cat.out, false); assert.deepEqual(cat.steps([0, 0], hand), []);
+    for (let t = 0; t < kind.tells.whip * .6; t += step) cat.update(step, { tell: { kind: 'whip', share: t / kind.tells.whip, angle: 0 } });
+    assert.equal(tips().length, 9, 'nine tails'); assert.ok(tips().every(([x]) => x < hand[0]), 'trailing behind her');
+    for (let age = 0; age < .08; age += step) cat.update(step, { strike: { kind: 'whip', angle: 0, age } });
+    assert.ok(Math.max(...tips().map(([x]) => x)) > reach * .95 && tips().every(([x, y]) => x < reach + 12 && Math.abs(y) < kind.tells.whip_width / 2 + 15), 'out as far as its blow, about as wide');
+    showTools(entity, 'whip_go', cat.out); assert.equal(entity.get('whip_on_hip'), false);
+    cat.update(step, { strike: { kind: 'whip', angle: 0, age: .5 } }); assert.equal(cat.out, false);
+    showTools(entity, 'claw', cat.out); assert.ok(entity.get('whip_on_hip') && entity.get('claws_out'), 'at her hip, and her talons out for a claw');
     engine.dispose();
 });
