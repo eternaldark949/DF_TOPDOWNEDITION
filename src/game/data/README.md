@@ -177,7 +177,8 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   height view projects it as it stands; `height` only gives the order they are drawn in. Each part is painted in three flat
   tones by the way it faces, as the game's roofs and trees are, with lines along its edges; a tone's border runs on from face to
   face. The layers set `stamp: false`: hundreds of small flat faces share one batch, where a kept picture each cost 33 ms a frame.
-  `sign` stands at the cafe's own spot on the map, above the roof (349). At night its body goes dark with the roof, and only the CC,
+  `sign` stands at the cafe's own spot on the map, above the roof (349). The blanket lies square to the cup, its creases and seam flat marks
+  mirrored about it. At night its body goes dark with the roof, and only the CC,
   the hem's piping and the lid's rim are lit (`burn` 1: over 1 each piece grows its own halo, 16 ms a frame). `bed`, the blanket's
   outline with `cover: true`, keeps the skylights under it from shining through. It is scenery: nothing collides with it.
 - `libraries/jjs.json`: JJ's, the lemonade and coffee bar on Crimson Blvd (block_2_6, between the Cozy Cafe and Torque Auto),

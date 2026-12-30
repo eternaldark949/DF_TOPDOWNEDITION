@@ -1,6 +1,6 @@
 // THE COZY CAFE'S SIGN: writes src/game/data/libraries/cozy-cup.json, the coffee cup tucked up in bed on the cafe's roof.
 // A solid worked out from ETERNAL's drawing: where the cup, the pillow and the blanket lie, the way they turn and the CC are
-// the sketch's (in its pixels); their round is built here. The cup is a true tapered cylinder, widest at its lid, its head
+// the sketch's (in its pixels; the blanket is squared up to the cup); their round is built here. The cup is a true tapered cylinder, widest at its lid, its head
 // raised on the pillow; the blanket is a sheet that falls over it. Every face is a layer lying in its own tilted plane
 // (`slope`), so the height view projects it as it stands, and is shaded by the way it faces. Run: node tools/cozy-cup.mjs
 import { writeFileSync } from 'node:fs';
@@ -54,14 +54,12 @@ const along = ([x, y]) => [(x - LID[0]) * U[0] + (y - LID[1]) * U[1], (x - LID[0
 function drape(p) {
     const [u, s] = along(p), a = clamp(u / Math.cos(TILT), 0, LENGTH), r = radius(a) + 9, crest = middle(a)[2] + r, e = Math.max(0, u - FOOT_U + EDGE) / (EDGE + 45), q = Math.hypot(s / r, e);
     const h = Math.sqrt(1 - HOLD * HOLD), fall = q < HOLD ? Math.sqrt(1 - q * q) : h * Math.exp(-HOLD / (h * h) * (q - HOLD) * 1.05);
-    const turn = Math.atan2(s / r, e + .25), fold = 15 * Math.sin(turn * 7 + s * .006) * clamp((q - .95) / .7) * clamp((3.6 - q) / 1.6);   // folds run out from the cup's foot
-    return FLOOR + (crest - FLOOR) * fall + Math.max(-FLOOR + 4, fold);
+    return FLOOR + (crest - FLOOR) * fall;
 }
-const SHEET = [[540, 905], [1440, 668], [1606, 1010], [905, 1400]];   // the drawing's corners: the turned-down end, then the foot
+const SHEET = { top: 304, foot: 862, half: 432, bow: 44, round: 34 };   // the blanket: square to the cup and centred on it, its turned-down end bowing up over it, its corners at the foot rounded
 function sheet(a, b) {
-    const [p, q, r, s] = SHEET, x = i => (p[i] * (1 - a) + q[i] * a) * (1 - b) + (s[i] * (1 - a) + r[i] * a) * b, rim = Math.sin(a * 9.5 + 1) * 13 * b * b, side = Math.sin(b * 7) * 12 * (Math.abs(a - .5) * 2) ** 4;
-    const bow = 58 * (1 - (2 * a - 1) ** 2) * (1 - b);   // the turned-down end bows up over the cup, as drawn
-    return [x(0) + U[0] * (rim - bow) + V[0] * side, x(1) + U[1] * (rim - bow) + V[1] * side];
+    const { top, foot, half, bow, round } = SHEET, x = 2 * a - 1, u0 = top - bow * (1 - x * x), corner = Math.max(0, Math.abs(x) * half - (half - round)), u = u0 + (foot - round + Math.sqrt(Math.max(0, round * round - corner * corner)) - u0) * b, s = x * half;
+    return [LID[0] + U[0] * u + V[0] * s, LID[1] + U[1] * u + V[1] * s];
 }
 const steep = (h, p, d = 4) => unit([(h([p[0] - d, p[1]]) - h([p[0] + d, p[1]])) / (2 * d), (h([p[0], p[1] - d]) - h([p[0], p[1] + d])) / (2 * d), 1]);
 /** A cloth as faces: `grid(a, b)` where its points lie, `height(p)` how high; two triangles a square, or one face where it is flat. */
@@ -86,13 +84,23 @@ function stuffed(p) {
 }
 
 // ----- The CC, as drawn: two fat curled letters (traced in the sketch's crop at four to a pixel, the second set a little clear of the first) -----
-const letter = (list, dx = 0) => smooth(list.map(([x, y]) => [1172 + (x + dx - 620) / 3.1, 905 + (y - 420) / 3.1]));
+const letter = (list, dx = 0) => smooth(list.map(([x, y]) => [1112 + (x + dx - 620) / 3.1, 946 + (y - 420) / 3.1]));
 function smooth(list, times = 2) { let out = list; for (let t = 0; t < times; t++) out = out.flatMap((p, i) => { const q = out[(i + 1) % out.length]; return [[p[0] * .75 + q[0] * .25, p[1] * .75 + q[1] * .25], [p[0] * .25 + q[0] * .75, p[1] * .25 + q[1] * .75]]; }); return out; }
 const CC = [
     letter([[370, 180], [440, 138], [545, 130], [612, 205], [650, 285], [600, 345], [540, 372], [440, 378], [350, 432], [352, 510], [430, 545], [530, 520], [605, 490], [645, 540], [630, 615], [560, 665], [440, 715], [320, 705], [210, 640], [135, 560], [112, 470], [150, 385], [260, 300], [430, 255], [425, 210]], -45),
     letter([[700, 200], [760, 160], [835, 125], [905, 170], [940, 245], [970, 290], [900, 350], [835, 415], [815, 475], [850, 520], [920, 505], [975, 450], [1035, 420], [1100, 490], [1105, 600], [1040, 650], [930, 690], [800, 722], [690, 690], [625, 600], [610, 480], [635, 345], [700, 275]], 45)
 ];
-const LETTERS = [...CC.map(l => ({ shape: spread(l, 9), fill: LINE.dark })), ...CC.map(l => ({ shape: l, fill: LINE.letter, glows: true }))];
+// ----- The blanket's folds and seam: flat marks laid on it, each the same on both sides of the cup -----
+const on = ([u, s]) => [LID[0] + U[0] * u + V[0] * s, LID[1] + U[1] * u + V[1] * s];
+/** A crease from one [along, aside] to another, `wide` at its middle and running out to nothing, bent a little by `bend`. */
+function crease(from, to, wide, bend) {
+    const d = [to[0] - from[0], to[1] - from[1]], l = Math.hypot(...d), side = [-d[1] / l, d[0] / l], at = (t, w) => [0, 1].map(k => from[k] + d[k] * t + side[k] * (bend * 4 * t * (1 - t) + w * Math.sin(Math.PI * t) / 2)), ts = steps(8);
+    return [...ts.map(t => at(t, wide)), ...ts.slice(1, -1).reverse().map(t => at(t, -wide))];
+}
+const mirrored = list => [list, list.map(([u, s]) => [u, -s])], INSET = 30, { foot: END, half: SIDE } = SHEET;
+const FOLDS = [crease([610, 178], [806, 372], 17, 14), crease([668, 92], [812, 188], 12, 8), crease([470, 232], [560, 372], 12, 8)].flatMap(mirrored);
+const SEAM = [...mirrored([[330, SIDE - INSET], [END - INSET, SIDE - INSET], [END - INSET, SIDE - INSET - 6], [330, SIDE - INSET - 6]]), [[END - INSET, -SIDE + INSET], [END - INSET, SIDE - INSET], [END - INSET - 6, SIDE - INSET], [END - INSET - 6, -SIDE + INSET]]];
+const LETTERS = [...[...FOLDS, ...SEAM].map(l => ({ shape: l.map(on), fill: TONES.blanket[0] })), ...CC.map(l => ({ shape: spread(l, 9), fill: LINE.dark })), ...CC.map(l => ({ shape: l, fill: LINE.letter, glows: true }))];
 /** What of an outline lies within a face (convex, seen from above). */
 function within(shape, outline) {
     const area = outline.reduce((s, p, i) => { const q = outline[(i + 1) % outline.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0), ring = area < 0 ? [...outline].reverse() : outline; let out = shape;
@@ -107,12 +115,12 @@ function within(shape, outline) {
 // ----- All of it -----
 const seam = [7, LINE.dark], piping = [10, LINE.light, true];
 cloth(steps(8), steps(6), puff, stuffed, 'pillow', { borders: [seam, seam, seam, seam], shut: p => { const [u, s] = along(p); return .55 * clamp(1.25 - Math.hypot(Math.max(0, Math.abs(s) - 190) / 90, Math.max(0, -u - 20) / 70)); } });
-ring(44, radius(44), 66, radius(66), 'cup', { shut: .6 }); ring(66, radius(66), 330, radius(330), 'cup', { n: 34 });   // (in the lid's shadow, then out of it)
+ring(44, radius(44), 66, radius(66), 'cup', { shut: .6 }); ring(66, radius(66), 372, radius(372), 'cup', { n: 34 });   // (in the lid's shadow, then out of it)
 ring(0, RIM, 46, RIM + 3, 'rim', { edges: [[2, 6, LINE.dark]] });
 disc(0, RIM, TONES.face, 'face', { edges: [[12, LINE.light, true]] }); ring(-34, CROWN - 10, 0, CROWN, 'crown');
 disc(-34, CROWN - 10, TONES.rim[2], 'top'); disc(-34, CROWN - 18, TONES.top, 'top'); disc(-34, CROWN - 40, TONES.face, 'top'); disc(-34, 30, LINE.well, 'top', { at: 118, squash: .55 });
-const HEM = .19, across = steps(15, x => x + Math.sin(x * 2 * Math.PI) * .045);
-cloth(across, steps(10).map(x => HEM - .03 + x * (1 - HEM + .03)), sheet, drape, 'blanket', { shut: (p, a, b) => b < HEM + .02 ? .45 : 0, decals: LETTERS, borders: [null, seam, seam, seam] });
+const HEM = .19, across = [0, .035, .1, .17, .24, .3, .36, .43, .5, .57, .64, .7, .76, .83, .9, .965, 1];
+cloth(across, steps(13).map(x => HEM - .03 + x * (1 - HEM + .03)), sheet, drape, 'blanket', { shut: (p, a, b) => b < HEM + .02 ? .45 : 0, decals: LETTERS, borders: [null, seam, seam, seam] });
 cloth(across, [0, HEM * .5, HEM], (a, b) => sheet(a, b), p => drape(p) + 13, 'hem', { borders: [piping, null, piping, null] });
 
 // ----- From the sketch to the roof: each face a layer in its own plane, lowest first within its group -----
