@@ -356,6 +356,22 @@ test('the House of Death is furnished as classic was: nothing stands in anything
     map.destroy();
 });
 
+test('the Demoness Palace is furnished as classic was: every piece stands, nothing stands in anything else, and the waves\' places, the doors and the garden\'s paths are clear', () => {
+    const p = world(), map = build(p, 'demoness_palace:map'), { map: def } = maps.find(m => m.library_id === 'demoness_palace').resources, waves = libraries.find(l => l.library_id === 'waves').resources.demoness_palace;
+    const count = {}; for (const { object } of def.placements) count[object.split(':')[1]] = (count[object.split(':')[1]] ?? 0) + 1;
+    for (const [piece, n] of Object.entries({ throne: 1, pool: 1, pillar: 4, brazier: 6, tribute: 1, fountain: 1, roses: 3, roses_west: 1, roses_east: 1, roses_long: 1, roses_short: 1, bench: 1, bench_short: 1, altar: 1, crystal: 1, statue: 8, embers: 1, mirror: 1, vanity: 1, wardrobe: 1, cage: 4, sconce: 10, ember_lamp: 10, lantern: 4, corner_stone: 4 })) assert.equal(count[piece], n, piece);
+    const standing = hit => hit.entity ?? hit, solid = e => e && !['trigger', 'decoration', 'ghost_trigger'].includes(e.kind), name = o => o.get('authored_id') ?? o.kind;
+    const all = p.elements.getEntities().filter(e => String(e.get('authored_id') ?? '').startsWith('furn_') && solid(e));
+    assert.equal(all.length, def.placements.filter(q => !/:(petals|pillar_band|jets|crystal|sconce|ember_lamp)$/.test(q.object)).length);
+    for (const e of all) { assert.ok(e.height >= 14, `${name(e)} has height`); assert.deepEqual(p.queryEntitiesInBounds({ bounds: p.getBodyBounds(e), bounds_type: 'collision' }).map(standing).filter(o => solid(o) && o !== e).map(name), [], `${name(e)} stands clear`); }
+    for (const q of def.placements) for (const id of q.data?.own_lights ?? []) assert.ok(def.lights.some(l => l.authored_id === id && l.height > 0), `${id} burns at ${q.authored_id}'s height`);
+    const clear = (position, radius) => assert.deepEqual(p.overlapShape({ collision_shape: { shape_type: 'circle', radius }, position }).map(standing).filter(o => solid(o) && String(o.get('authored_id') ?? '').startsWith('furn_')).map(name), [], `clear at ${position}`);
+    for (const at of [def.spawn, ...waves.fallback, ...waves.groups.flatMap(g => g.points ?? [])]) clear(at, 14);
+    for (const d of def.doors) for (const s of [-1, 0, 1]) clear(d.orientation === 'H' ? [d.x + d.w / 2, d.y + d.h / 2 + s * 40] : [d.x + d.w / 2 + s * 40, d.y + d.h / 2], 22);
+    for (const at of [[716, 305], [692, 288], [646, 270], [560, 240], [331, 310], [735, 180]]) clear(at, 14);   // (down the middle of the garden's paths)
+    map.destroy();
+});
+
 test('the Clothing Dyer, once crafted, stands clear in her bedroom where classic put it', () => {
     const p = world(), assets = p.elements.asset_library, rules = assets.getResource('shops:clothing_dyer');
     const def = mapDefinition(assets, rules.station.map + ':map');
