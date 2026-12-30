@@ -12,7 +12,7 @@ import { stealth } from '../stealth.mjs';
 
 const folder = name => readdirSync(new URL(`../../data/${name}/`, import.meta.url)).filter(f => f.endsWith('.json')).map(f => JSON.parse(readFileSync(new URL(`../../data/${name}/${f}`, import.meta.url), 'utf8')));
 const cart = JSON.parse(readFileSync(new URL('../../../engine/penthouse/examples/bar-cart.json', import.meta.url), 'utf8'));
-const maps = folder('maps'), libraries = [cart, ...folder('libraries'), ...maps.filter(m => m.library_id === 'house_of_death'), ...maps.filter(m => m.library_id === 'apt_949')];
+const maps = folder('maps'), libraries = [cart, ...folder('libraries'), ...maps.filter(m => ['house_of_death', 'demoness_palace'].includes(m.library_id)), ...maps.filter(m => m.library_id === 'apt_949')];
 const map = libraries.at(-1).resources.map;
 
 async function flat(at, options = {}) {
@@ -106,4 +106,20 @@ test("the House of Death: something sinks every room into shadow, candles are sn
     stand([440, 490], -Math.PI / 2); assert.equal(lamps.label, 'Lamp · Turn off');
     assert.deepEqual(engine.saves.capture().sections['home.lights'].data ?? engine.saves.capture().sections['home.lights'], { off: [] });
     await engine.loadLevel('apt_949'); run(.1); assert.ok(lamps.isOn('house_of_death/library') && lamps.isOn('house_of_death/furn_candelabra_1'));
+});
+
+test("the Demoness Palace: every room but the ember bath can be darkened, and each brazier is smothered on its own", async () => {
+    const { engine, lamps, stand, run } = await flat([700, 640]); const registry = engine.directory.assets;
+    engine.registerLevel('demoness_palace', class extends mapLevel { mapDefinition() { return { definition: { ...mapDefinition(registry, 'demoness_palace:map'), views: undefined }, map_options: { door_kinds: doorKindsOf(registry), make_object: (r, p, o) => objectPacket(registry, r, p, o) } }; } });
+    await engine.loadLevel('demoness_palace'); run(.1);
+    const { map: def } = maps.find(m => m.library_id === 'demoness_palace').resources, step = 24;
+    for (const p of def.placements.filter(p => p.object === 'lamps:wall_switch')) {
+        stand([p.at[0] + Math.cos(p.rotation) * step, p.at[1] + Math.sin(p.rotation) * step], p.rotation + Math.PI);
+        assert.equal(lamps.near?.entity.get('authored_id'), p.authored_id);
+        lamps.press(); assert.ok(engine.active_level.map.rooms.getFlag(p.data.light_switch.room, 'lights_off'));
+    }
+    assert.deepEqual(Object.keys(def.rooms).filter(r => !def.placements.some(p => p.data?.light_switch?.room === r)), ['bath']);
+    const braziers = def.placements.filter(p => p.object === 'palace:brazier'); assert.equal(braziers.length, 6);
+    for (const b of braziers) { stand([b.at[0], b.at[1] - 40], Math.PI / 2); assert.equal(lamps.label, 'Brazier · Smother'); lamps.press(); assert.equal(lamps.label, 'Brazier · Light'); }
+    await engine.loadLevel('apt_949'); run(.1); assert.ok(lamps.isOn('demoness_palace/throne') && lamps.isOn('demoness_palace/furn_brazier_1'));
 });
