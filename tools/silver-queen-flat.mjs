@@ -163,6 +163,15 @@ const planter = prop('planter', [shade(-27, -7, 60, 24, 4), { ...body(0, 20, [re
     ...[['#2f5a3e', 26, 7.4], ['#4a8a5e', 32, 5]].map(([c, z, r], k) => flat(z, Array.from({ length: 9 }, (_, i) => poly(oval(-24 + i * 6, (i % 2 ? 4 : -3) * (k ? -1 : 1), r, r * .52, i * 1.3 + k, 9), c)))),
     flat(36, [-18, -5, 8, 20].flatMap((x, i) => posy(x, i % 2 ? 3 : -3, 1.8)))], { blocks_light: false });
 
+// The festoon along the railing: eight swags of nine bulbs between brass stems that rise from the rail, each bulb shimmering
+const festoon = (() => {
+    const swag = 170, swags = 8, w = swag * swags, z = 66, sag = u => 15 * Math.sin(u * pi), at = Array.from({ length: swags * 8 + 1 }, (_, i) => [-w / 2 + i * swag / 8, sag(i % 8 / 8)]);
+    const wire = Array.from({ length: swags * 10 + 1 }, (_, i) => [-w / 2 + i * swag / 10, sag(i % 10 / 10)]), stems = Array.from({ length: swags + 1 }, (_, i) => -w / 2 + i * swag);
+    const bulbs = (k, period) => flat(z - 2, at.filter((_, i) => i % 2 === k).flatMap(([x, y]) => [circle(x, y, 9, 'rgba(255,196,130,0.16)', still), circle(x, y, 5, 'rgba(255,214,160,0.34)', still), circle(x, y, 2.7, '#fff0d7', still)]), { pulse: { period, low: .65 } });
+    return { kind: 'decoration', physics_type: 'static', collision_group: 0, collision_mask: 0, query_mask: 0, look: { layer: 11, values: {} }, components: [{ name: 'festoon', layers: [
+        body(55, z - 55, stems.map(x => rect(x - .9, -.9, 1.8, 1.8, BRASS)), BRASS_LO), flat(z, [line(wire, '#1c120c', 1.3), ...stems.map(x => circle(x, 0, 1.7, BRASS_HI))]), bulbs(0, 4.8), bulbs(1, 3.9)].map((l, layer) => ({ layer, cover: false, ...l, solid: false })) }] };
+})();
+
 const coals = Array.from({ length: 13 }, (_, i) => { const d = 13 * Math.sqrt((i + .5) / 13), a = i * 2.4; return circle(Math.cos(a) * d, Math.sin(a) * d, 2.5, i % 2 ? '#ff7a2a' : '#5a2a16', i % 2 ? still : {}); });
 const licks = (places, period) => flat(24, places.flatMap(([x, y, k]) => [flame(x, y, 10 * k, 15 * k, 'rgba(255,112,30,0.82)', still), flame(x + .5, y, 5.6 * k, 9.5 * k, '#ffb84e', still)]), { pulse: { period, low: .45 } });
 const fire_bowl = prop('fire_bowl', [shade(-20, -18, 50, 50, 25), body(0, 20, [circle(0, 0, 24, '#cdbfae')], '#a3937f'),
@@ -172,7 +181,7 @@ const fire_bowl = prop('fire_bowl', [shade(-20, -18, 50, 50, 25), body(0, 20, [c
 const templates = { armchair, coffee_table, side_table, bookshelf, media_console, glass_fireplace,
     plant: plant(9, 19, 17, 5), plant_tall: plant(11, 23, 20, 12), plant_small: plant(7.5, 15, 13, 8), dining_set,
     piano_bench: bench(40, 18, 24, WINE, WINE, WINE_LO, 4, [], null)   /* (she comes to it from behind, and goes on facing the keys) */, bed_bench: bench(86, 18, 23, BLUSH, BLUSH_HI, BLUSH_DK, 6, [rect(13, -8, 22, 16, '#e9dcc8', { radius: 3 }), ...[-4, 0, 4].map(y => line([[15, y], [33, y]], 'rgba(150,120,100,0.4)', .8))]),
-    bar_stool, chaise, wardrobe, vanity, vanity_stool, bathtub, bath_vanity, towel_rail, lounger, bistro_set, telescope, planter, fire_bowl };
+    bar_stool, chaise, wardrobe, vanity, vanity_stool, bathtub, bath_vanity, towel_rail, lounger, bistro_set, telescope, planter, festoon, fire_bowl };
 
 const FILE = join(dirname(fileURLToPath(import.meta.url)), '..', 'src/game/data/libraries/apartment.json');
 const text = `{\n  "library_id": "apartment",\n  "description": "Apartment 949's furniture: classic's wine, blush, cream, walnut and brass at real heights. Written by tools/silver-queen-flat.mjs.",\n  "templates": {\n${Object.entries(templates).map(([id, t]) => `    "${id}": ${JSON.stringify(tidy(t))}`).join(',\n')}\n  }\n}\n`;

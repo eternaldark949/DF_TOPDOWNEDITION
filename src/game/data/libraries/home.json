@@ -43,6 +43,7 @@
     "bistro": {"kind": "furniture", "object": "apartment:bistro_set", "name": "Bistro Set", "weight": 24, "icon": "◯", "description": "Veranda bistro table and its two chairs."},
     "telescope": {"kind": "furniture", "object": "apartment:telescope", "name": "Telescope", "weight": 9, "icon": "◬", "description": "Brass telescope on a tripod, for watching the city."},
     "planter": {"kind": "furniture", "object": "apartment:planter", "name": "Planter", "weight": 40, "icon": "♣", "description": "Planted trough for the veranda railing."},
+    "string_lights": {"kind": "furniture", "object": "apartment:festoon", "name": "String Lights", "icon": "✧", "description": "Warm bulbs strung along the veranda railing on brass stems.", "fitted": true},
     "fire_bowl": {"kind": "furniture", "object": "apartment:fire_bowl", "name": "Fire Bowl", "icon": "♨", "description": "Travertine fire bowl with a bed of embers.", "fitted": true},
     "sage_loveseat": {"kind": "furniture", "object": "furniture:sage_loveseat", "name": "Sage Loveseat", "icon": "▰", "weight": 52, "description": "A small sage two-seat sofa, soft and rounded."},
     "cream_sofa": {"kind": "furniture", "object": "furniture:cream_sofa", "name": "Cream Sofa", "icon": "▰", "weight": 66, "description": "A deep cream sofa for slow mornings."},
