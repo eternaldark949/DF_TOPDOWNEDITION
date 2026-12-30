@@ -7,6 +7,7 @@ import { carrier } from '../../src/engine/penthouse/index.mjs';
 import { makePerson } from '../../src/game/mechanics/person.mjs';
 import { enemyForces } from '../../src/game/mechanics/enemies.mjs';
 import { enemyDress } from '../../src/game/mechanics/enemy-wear.mjs';
+import { wingShow, wearWings } from '../../src/game/mechanics/wings.mjs';
 import { barrelHeat, barrelSpin, showHeat } from '../../src/game/mechanics/barrel-heat.mjs';
 import { handlingOf } from './weapons.mjs';
 
@@ -41,6 +42,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
         // a gun with `barrel_heat` glows molten as it fires (classic's Gatling Gunner), and cools after, on the floor too
         // and with `barrel_spin` its barrels spin, winding up as it lines up a shot (its telegraph) and running down after
         const barrels = data.barrel_heat ? barrelHeat(data.barrel_heat) : null, spin = data.barrel_spin ? barrelSpin(data.barrel_spin) : null;
+        const wings = kind.wings ? wingShow(kind.wings) : null;   // folded away until it attacks
         let sinceShot = Infinity;
         const cool = (seconds, enemy) => {
             if (!barrels && !spin) return;
@@ -91,6 +93,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
             },
             updateState(seconds, enemy) {
                 cool(seconds, enemy);
+                if (wings) wearWings(person.entity, wings.update(seconds, !dead && !!enemy?.brain?.attacking));
                 if (dead) {
                     person.updateState();
                     if ((enemy?.dead_for ?? 0) < SETTLE || laid < dropped.length) layDown();   // (the gun stays beside the body while the hit slides it, and lands once let go)

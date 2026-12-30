@@ -42,6 +42,7 @@ test('a hunter dashes across the room at her and claws up close', async () => {
     const at = hunter.entity.position;
     engine.registerSystem('close', { beforePhysics() { engine.basement.physics.updateBody(her, { position: [at[0] + 40, at[1]] }); } });
     assert.ok(run(4, () => told.includes('claw')), told.join());
+    assert.ok(hunter.brain.attacking && hunter.brain.strike.kind === 'claw', 'attacking, as it strikes');
     assert.ok(her.get('health') < 1e5);
     engine.dispose();
 });

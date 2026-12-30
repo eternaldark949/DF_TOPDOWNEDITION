@@ -18,7 +18,7 @@
 import { BODY_GROUP } from '../../engine/basement/physics/index.mjs';
 import { gunnerBrain } from './gunner.mjs';
 
-const TAU = Math.PI * 2;
+const TAU = Math.PI * 2, FRESH = .1;   // seconds a dash or a strike counts as just made
 const number = (value, where) => { if (!(Number.isFinite(value) && value >= 0)) throw new TypeError(`${where} is a number >= 0`); return value; };
 const angleTo = (from, to) => Math.atan2(to[1] - from[1], to[0] - from[0]);
 const distance = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -49,12 +49,13 @@ export function readHunter(record, where = 'enemy') {
 /**
  * One hunter, the Demoness or Lilitu: the ganger's brain and, after it, its dash, claw and whip and (with `duel`) her
  * duel. Besides the gunner's fields: `phase` (1..3, the duel), `tell` (`{kind, share, at?, to?}` while a duel move
- * winds up), `dash` (`{from, to, age}`, the last dash, for its trail), `staggered`, `expired` (a mirror's time is up).
+ * winds up), `dash` (`{from, to, age}`, the last dash, for its trail), `strike` (`{kind, age}`, the last claw or whip), `attacking`
+ * (a move winding up, or a dash or strike just made: what opens Lilitu's wings, wings.mjs), `staggered`, `expired` (a mirror's time is up).
  * `told(event, packet)` hears `dash`, `claw`, `whip`, `phase`, `sigils`, `bolts`, `step`, `gale`, `guard_broken`, `mirror`, `rite`.
  * `spawn(id, at, options)` brings the mirror's decoys; `noise(at, radius)` is a dash heard by others.
  */
 export class hunterBrain extends gunnerBrain {
-    phase = 1; tell = null; dash = null; staggered = 0; expired = false;
+    phase = 1; tell = null; dash = null; strike = null; staggered = 0; expired = false;
     #k; #h; #physics; #damage; #target; #random; #told; #hazards; #spawn; #noise; #shoot;
     #t = 0; #dash_cd; #chain = 0; #claw_cd = 0; #whip_cd; #hit = false; #heard = null; #duel = null; #whip2 = 0; #dash_every;
 
@@ -69,6 +70,8 @@ export class hunterBrain extends gunnerBrain {
         if (kind.duel) { const f = kind.duel.first; this.#duel = { ...f }; }
     }
 
+    get attacking() { return this.state !== 'dead' && !this.staggered && !!(this.tell || this.dash?.age < FRESH || this.strike?.age < FRESH); }
+
     /** A haymaker (or a spill): nothing for `seconds`, and whatever she was winding up is lost. */
     stagger(seconds) { super.stagger(seconds); this.tell = null; }
     struck(from) { super.struck(from); this.#hit = true; }
@@ -79,6 +82,7 @@ export class hunterBrain extends gunnerBrain {
         if (this.state === 'dead') return;
         this.#t += seconds;
         if (this.dash) this.dash.age += seconds;
+        if (this.strike) this.strike.age += seconds;
         if (this.#k.expires !== undefined && this.#t >= this.#k.expires) { this.expired = true; return; }
         if (this.staggered > 0) { this.staggered = Math.max(0, this.staggered - seconds); this.motor?.stopMovement(); return; }
         super.think(seconds);
@@ -249,6 +253,7 @@ export class hunterBrain extends gunnerBrain {
     #clear(at) { return !this.#blocked(this.entity.position, at); }
     #strike(her, amount, kind) {
         const me = this.entity, a = angleTo(me.position, her.position);
+        this.strike = { kind, age: 0 };
         const landed = this.#damage.damage(her, { amount, kind: 'cut', from: me, at: [...her.position], direction: [Math.cos(a), Math.sin(a)], push: 30 });
         this.#told(kind, { landed: !!landed });
         return landed;
