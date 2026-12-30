@@ -13,7 +13,8 @@
 //
 // A haymaker's `stagger` stops everything she does for a moment and loses whatever she was winding up. `enemyForces`
 // plays one when an enemy record's `brain` is `hunter`; its numbers are the record's `hunter`, `whip` and `duel` blocks
-// (`readHunter`).
+// (`readHunter`). With a `tells` block her dash, claw and whip wind up first too, aimed where she stood as they began (step
+// aside and they miss); one move winds up at a time, and she stands still and holds her fire for it (tells.mjs draws it).
 
 import { BODY_GROUP } from '../../engine/basement/physics/index.mjs';
 import { gunnerBrain } from './gunner.mjs';
@@ -28,6 +29,7 @@ const wrap = a => { a = (a + Math.PI) % TAU; return (a < 0 ? a + TAU : a) - Math
 export function readHunter(record, where = 'enemy') {
     const groups = {
         hunter: ['dashes', 'dash_every', 'dash_first', 'dash_near', 'dash_far', 'dash_short', 'chain_gap', 'retry', 'sidestep_chance', 'sidestep', 'sidestep_ready', 'sidestep_rest', 'noise', 'claw', 'claw_reach', 'claw_every'],
+        tells: ['dash', 'claw', 'whip', 'rest', 'claw_spread', 'whip_width'],
         whip: ['damage', 'near', 'far', 'every', 'first', 'search_near', 'search_far'],
         duel: ['p2', 'p3', 'sigil_spread', 'sigil_reach', 'heard', 'bolt_every', 'bolt_tell', 'bolt_fan', 'bolt_spread', 'bolt_near', 'bolt_far', 'step_every', 'step_tell', 'step_behind', 'step_near', 'step_far', 'step_claw', 'gale_every', 'gale_tell', 'gale_reach', 'gale_spread', 'gale_push', 'gale_hit', 'guard_break', 'mirror_every', 'mirror_spread', 'rite_every', 'dash_every_3', 'whip_twice', 'quicker_3']
     };
@@ -49,15 +51,15 @@ export function readHunter(record, where = 'enemy') {
 /**
  * One hunter, the Demoness or Lilitu: the ganger's brain and, after it, its dash, claw and whip and (with `duel`) her
  * duel. Besides the gunner's fields: `phase` (1..3, the duel), `tell` (`{kind, share, at?, to?}` while a duel move
- * winds up), `dash` (`{from, to, age}`, the last dash, for its trail), `strike` (`{kind, age}`, the last claw or whip), `attacking`
- * (a move winding up, or a dash or strike just made: what opens Lilitu's wings, wings.mjs), `staggered`, `expired` (a mirror's time is up).
- * `told(event, packet)` hears `dash`, `claw`, `whip`, `phase`, `sigils`, `bolts`, `step`, `gale`, `guard_broken`, `mirror`, `rite`.
+ * winds up), `dash` (`{from, to, age}`, the last dash, for its trail), `strike` (`{kind, angle, age}`, the last claw or whip), `pose`
+ * (the move winding up, or with `_go` the one just made: what her wings and arms follow, wings.mjs and tells.mjs), `staggered`, `expired` (a mirror's time is up).
+ * `told(event, packet)` hears `tell` (a move starting to wind up), `dash`, `claw`, `whip`, `phase`, `sigils`, `bolts`, `step`, `gale`, `guard_broken`, `mirror`, `rite`.
  * `spawn(id, at, options)` brings the mirror's decoys; `noise(at, radius)` is a dash heard by others.
  */
 export class hunterBrain extends gunnerBrain {
     phase = 1; tell = null; dash = null; strike = null; staggered = 0; expired = false;
     #k; #h; #physics; #damage; #target; #random; #told; #hazards; #spawn; #noise; #shoot;
-    #t = 0; #dash_cd; #chain = 0; #claw_cd = 0; #whip_cd; #hit = false; #heard = null; #duel = null; #whip2 = 0; #dash_every;
+    #t = 0; #dash_cd; #chain = 0; #claw_cd = 0; #whip_cd; #hit = false; #heard = null; #duel = null; #whip2 = 0; #dash_every; #made = null; #rested = 0;
 
     constructor(options) {
         super(options);
@@ -70,7 +72,7 @@ export class hunterBrain extends gunnerBrain {
         if (kind.duel) { const f = kind.duel.first; this.#duel = { ...f }; }
     }
 
-    get attacking() { return this.state !== 'dead' && !this.staggered && !!(this.tell || this.dash?.age < FRESH || this.strike?.age < FRESH); }
+    get pose() { return this.state === 'dead' || this.staggered ? null : this.tell ? this.tell.kind : this.#made?.age < FRESH ? this.#made.kind + '_go' : null; }
 
     /** A haymaker (or a spill): nothing for `seconds`, and whatever she was winding up is lost. */
     stagger(seconds) { super.stagger(seconds); this.tell = null; }
@@ -83,38 +85,50 @@ export class hunterBrain extends gunnerBrain {
         this.#t += seconds;
         if (this.dash) this.dash.age += seconds;
         if (this.strike) this.strike.age += seconds;
+        if (this.#made) this.#made.age += seconds;
         if (this.#k.expires !== undefined && this.#t >= this.#k.expires) { this.expired = true; return; }
         if (this.staggered > 0) { this.staggered = Math.max(0, this.staggered - seconds); this.motor?.stopMovement(); return; }
-        super.think(seconds);
+        // (a hunter with `tells` stands and faces it while a move winds up, and holds her fire)
+        const still = this.#k.tells && this.tell;
+        if (still) { this.telegraph = null; this.motor?.stopMovement(); const [x, y] = this.entity.position, a = this.tell.angle; this.motor?.lookAtTarget([x + Math.cos(a) * 100, y + Math.sin(a) * 100], { turn_speed: 14 }); }
+        else super.think(seconds);
         if (this.state === 'dead') return;
         const h = this.#h, me = this.entity, target = this.#target();
         const her = target && !target.destroyed && !target.get('dead') ? target : null;
         this.#dash_cd -= seconds; this.#claw_cd -= seconds; this.#whip_cd -= seconds;
         const hit = this.#hit; this.#hit = false;
         const engaged = this.state === 'alert' || this.state === 'suppressing';
-        if (!her) return;
+        if (!her) { this.tell = null; return; }
+        const tells = this.#k.tells;
         const at = her.position, d = distance(me.position, at), toHer = angleTo(me.position, at);
+        this.#wind(her);
+        // (with `tells`, a move waits for the one winding up, `rest` seconds after it, and for a shot being lined up)
+        const free = !tells || (!this.tell && !this.telegraph && this.#t >= this.#rested);
+        if (tells && this.#k.duel) this.#duelStep(her, d, engaged, free);   // (her great moves have first pick of a free moment)
         // a dash at her from across the room (an alpha's second hard on the first)
-        if (engaged && this.#dash_cd <= 0 && d > h.dash_near && d < h.dash_far) {
-            if (this.#dashTo([at[0] - Math.cos(toHer) * h.dash_short, at[1] - Math.sin(toHer) * h.dash_short])) {
-                this.#chain++;
-                this.#dash_cd = this.#chain < h.dashes ? h.chain_gap : this.#dash_every * (.8 + this.#random() * .4);
-                if (this.#chain >= h.dashes) this.#chain = 0;
-            } else this.#dash_cd = h.retry;
+        if (free && !(tells && this.tell) && engaged && this.#dash_cd <= 0 && d > h.dash_near && d < h.dash_far) {
+            const to = [at[0] - Math.cos(toHer) * h.dash_short, at[1] - Math.sin(toHer) * h.dash_short];
+            if (!tells) this.#dashed(this.#dashTo(to));
+            else if (this.#blocked(me.position, to)) this.#dash_cd = h.retry;
+            else this.#begin('dash', tells.dash, { to, angle: toHer });
         }
         // hit: a sidestep out of the line of fire, now and then
-        if (hit && this.#dash_cd > h.sidestep_ready && this.#dash_cd < this.#dash_every && this.#random() < h.sidestep_chance) {
+        if (hit && !still && this.#dash_cd > h.sidestep_ready && this.#dash_cd < this.#dash_every && this.#random() < h.sidestep_chance) {
             const side = this.#random() < .5 ? 1 : -1, ux = Math.cos(toHer), uy = Math.sin(toHer);
             if (this.#dashTo([me.position[0] - uy * h.sidestep * side, me.position[1] + ux * h.sidestep * side])) this.#dash_cd = Math.max(this.#dash_cd, h.sidestep_rest);
         }
         // a claw up close
-        if (engaged && d < h.claw_reach + this.#k.radius && this.#claw_cd <= 0) { this.#claw_cd = h.claw_every; this.#strike(her, h.claw, 'claw'); }
+        if (free && !this.tell && engaged && d < h.claw_reach + this.#k.radius && this.#claw_cd <= 0) {
+            this.#claw_cd = h.claw_every;
+            if (tells) this.#begin('claw', tells.claw, { angle: toHer }); else this.#strike(her, h.claw, 'claw');
+        }
         const w = this.#k.whip;
         if (w) {
             // the whip-claw at reach
-            if (engaged && this.#whip_cd <= 0 && d > w.near && d < w.far && this.#clear(at)) {
-                this.#whip_cd = w.every; this.#strike(her, w.damage, 'whip');
-                if (this.#k.duel && this.phase >= 3) this.#whip2 = this.#k.duel.whip_twice;
+            if (free && !(tells && this.tell) && engaged && this.#whip_cd <= 0 && d > w.near && d < w.far && this.#clear(at)) {
+                this.#whip_cd = w.every;
+                if (tells) this.#begin('whip', tells.whip, { angle: toHer }); else this.#strike(her, w.damage, 'whip');
+                if (this.#k.duel && this.phase >= 3) this.#whip2 = this.#k.duel.whip_twice + (tells?.whip ?? 0);
             }
             // lost her: she is gone to the noise
             if (this.state === 'searching' && this.investigate && this.#dash_cd <= 0) {
@@ -122,12 +136,44 @@ export class hunterBrain extends gunnerBrain {
                 if (dd > w.search_near && dd < w.search_far && this.#dashTo(this.investigate)) this.#dash_cd = this.#dash_every;
             }
         }
-        if (this.#whip2 > 0 && (this.#whip2 -= seconds) <= 0) { this.#whip2 = 0; if (d < w.far + 10 && this.#clear(at)) this.#strike(her, w.damage, 'whip'); }
-        if (this.#k.duel) this.#duelStep(her, d, engaged);
+        if (this.#whip2 > 0 && (this.#whip2 -= seconds) <= 0) {
+            this.#whip2 = 0;
+            if (d < w.far + 10 && this.#clear(at)) { if (!tells) this.#strike(her, w.damage, 'whip'); else if (!this.tell) this.#begin('whip', tells.whip * .75, { angle: toHer }); }
+        }
+        if (this.#k.duel && !tells) this.#duelStep(her, d, engaged, free);
+    }
+
+    #begin(kind, seconds, more) { this.telegraph = null; this.tell = { kind, from: this.#t, at: this.#t + seconds, share: 0, ...more }; this.#told('tell', { kind }); }
+    /** What is winding up: when it is due, the move happens, where it was aimed. */
+    #wind(her) {
+        const tl = this.tell; if (!tl) return;
+        tl.share = Math.min(1, (this.#t - tl.from) / (tl.at - tl.from));
+        if (tl.kind === 'bolts') tl.angle = angleTo(this.entity.position, her.position);
+        if (this.#t < tl.at) return;
+        this.tell = null; this.#made = { kind: tl.kind, age: 0 }; this.#rested = this.#t + (this.#k.tells?.rest ?? 0);
+        if (tl.kind === 'bolts') this.#bolts(her);
+        else if (tl.kind === 'step') this.#step(her, tl.to);
+        else if (tl.kind === 'gale') this.#gale(her, tl.angle);
+        else if (tl.kind === 'dash') this.#dashed(this.#dashTo(tl.to));
+        else {
+            const T = this.#k.tells, h = this.#h, me = this.entity.position, d = distance(me, her.position), off = Math.abs(wrap(angleTo(me, her.position) - tl.angle));
+            const hits = tl.kind === 'claw' ? d < h.claw_reach + this.#k.radius && off < T.claw_spread
+                : d < this.#k.whip.far + 10 && off < Math.PI / 2 && Math.sin(off) * d < T.whip_width / 2 && this.#clear(her.position);
+            if (hits) this.#strike(her, tl.kind === 'claw' ? h.claw : this.#k.whip.damage, tl.kind, tl.angle);
+            else { this.strike = { kind: tl.kind, angle: tl.angle, age: 0 }; this.#told(tl.kind, { landed: false }); }
+        }
+    }
+    /** After a dash at her: the next (an alpha's second hard on the first), or a moment before it tries again. */
+    #dashed(there) {
+        const h = this.#h;
+        if (!there) { this.#dash_cd = h.retry; return; }
+        this.#chain++;
+        this.#dash_cd = this.#chain < h.dashes ? h.chain_gap : this.#dash_every * (.8 + this.#random() * .4);
+        if (this.#chain >= h.dashes) this.#chain = 0;
     }
 
     /** Lilitu's duel: her phase from her blood, then at most one tell at a time. */
-    #duelStep(her, d, engaged) {
+    #duelStep(her, d, engaged, free) {
         const D = this.#k.duel, T = this.#duel, me = this.entity, now = this.#t, at = her.position;
         const share = me.get('health') / (me.get('max_health') || 1), phase = share > D.p2 ? 1 : share > D.p3 ? 2 : 3;
         if (phase > this.phase) {
@@ -137,17 +183,7 @@ export class hunterBrain extends gunnerBrain {
             if (phase === 2) { T.mirror = now + 1.5; T.step = now + 3; }
             if (phase === 3) { T.rite = now + 1; this.#dash_every = D.dash_every_3; this.#dash_cd = Math.min(this.#dash_cd, .5); }
         }
-        // a tell running: when it is due, the move happens
-        const tl = this.tell;
-        if (tl) {
-            tl.share = Math.min(1, (now - tl.from) / (tl.at - tl.from));
-            if (now < tl.at) return;
-            this.tell = null;
-            if (tl.kind === 'bolts') this.#bolts(her);
-            else if (tl.kind === 'step') this.#step(her, tl.to);
-            else if (tl.kind === 'gale') this.#gale(her, tl.angle);
-            return;
-        }
+        if (this.tell) return;
         const clear = this.#clear(at), quick = this.phase >= 3 ? D.quicker_3 : 1;
         // Ember Sigils where she last saw or heard her, and round it
         if (now >= T.sigil) {
@@ -166,19 +202,20 @@ export class hunterBrain extends gunnerBrain {
         }
         // the Infernal Rite (III): the safe circle round where she stands
         if (this.phase >= 3 && now >= T.rite && this.#hazards) { T.rite = now + D.rite_every; this.#hazards.lay(D.rite, [...at], { owner: me }); this.#told('rite', {}); }
+        if (!free) return;
         // Blood Mirror (II+): two decoys, and she may be any of the three
         if (this.phase >= 2 && now >= T.mirror && engaged) { T.mirror = now + D.mirror_every; this.#mirror(); return; }
         // Wing Gale (II+) up close
         if (this.phase >= 2 && now >= T.gale && d < D.gale_reach * .85 && clear) {
-            T.gale = now + D.gale_every; this.tell = { kind: 'gale', from: now, at: now + D.gale_tell, angle: angleTo(me.position, at), share: 0 }; return;
+            T.gale = now + D.gale_every; this.#begin('gale', D.gale_tell, { angle: angleTo(me.position, at) }); return;
         }
         // Shadow Step (II+): a flare where she is and where she will be
         if (this.phase >= 2 && now >= T.step && d > D.step_near && d < D.step_far && engaged) {
             const spot = this.#behind(her);
-            if (spot) { T.step = now + D.step_every * (this.phase >= 3 ? .7 : 1); this.tell = { kind: 'step', from: now, at: now + D.step_tell, to: spot, share: 0 }; return; }
+            if (spot) { T.step = now + D.step_every * (this.phase >= 3 ? .7 : 1); this.#begin('step', D.step_tell, { to: spot, angle: angleTo(me.position, at) }); return; }
         }
         // ember bolts at range, with a clear line
-        if (now >= T.bolt && engaged && clear && d > D.bolt_near && d < D.bolt_far) { T.bolt = now + D.bolt_every * quick; this.tell = { kind: 'bolts', from: now, at: now + D.bolt_tell, share: 0 }; }
+        if (now >= T.bolt && engaged && clear && d > D.bolt_near && d < D.bolt_far) { T.bolt = now + D.bolt_every * quick; this.#begin('bolts', D.bolt_tell, { angle: angleTo(me.position, at) }); }
     }
 
     #bolts(her) {
@@ -251,9 +288,9 @@ export class hunterBrain extends gunnerBrain {
     }
     #blocked(a, b) { return !!this.#physics.raycast({ from: a, to: b, include_groups: BODY_GROUP.STATIC | BODY_GROUP.PROP, include_ghosts: false }); }
     #clear(at) { return !this.#blocked(this.entity.position, at); }
-    #strike(her, amount, kind) {
+    #strike(her, amount, kind, angle = null) {
         const me = this.entity, a = angleTo(me.position, her.position);
-        this.strike = { kind, age: 0 };
+        this.strike = { kind, angle: angle ?? a, age: 0 };
         const landed = this.#damage.damage(her, { amount, kind: 'cut', from: me, at: [...her.position], direction: [Math.cos(a), Math.sin(a)], push: 30 });
         this.#told(kind, { landed: !!landed });
         return landed;

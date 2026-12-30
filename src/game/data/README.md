@@ -477,8 +477,11 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   `crimson_train` in dark wine, black `heels` and the ember eyes. `lilitu` has a look of her own (made with ETERNAL, not
   classic's), on the same skin and body: `lilitu_hair`, `lilitu_horns`, `lilitu_gown`, `long_skirt`, `lilitu_train`, `heels`, the
   ember eyes, and `lilitu_wings`, folded out of sight until she attacks: her `wings` (`src/game/mechanics/wings.mjs`) are `open`,
-  `hold` and `close` seconds, and `spread` and `turn`, each `[folded, open]`: their size and how far they swing back (radians; below
-  0 out to the sides). A Blood Mirror looks just like her but for the eyes, which are dead (classic: only she has her eyes).
+  `hold` and `close` seconds, `folded` and a pose for each great move in `poses` (`gale` as it winds up, `gale_go` as it lands), each
+  `[size, swing]` (radians back; below 0 out to the sides, then forward). Her `tells` (made with ETERNAL: `src/game/mechanics/tells.mjs`)
+  wind up her `dash` 0.3 s, `claw` 0.22 s and `whip` 0.34 s, aimed where 949 stood as they began, `claw_spread` 0.95 rad either side and
+  `whip_width` 44 across; one move at a time with `rest` 0.4 s between, a thin pale mark for each and her arm drawn back
+  (`wardrobe:hunter_tells`); `noise_shot` 90 keeps her shots' sound rings small. A Blood Mirror looks just like her but for the eyes, which are dead (classic: only she has her eyes).
   `demoness` (the gauntlet's Demoness, health 1000 as classic's base): 640 sight, chase 126, search 121.8, two dashes
   every 2.5 s, a claw of 22 within 50, a 0.5 s telegraph, `boss` (a haymaker staggers it less; it cannot be executed), `no_execute`, and a `whip` (`damage` 18 at `near` 55 to
   `far` 120 with a clear line, every 1.25 s, the first after 1 s; lost, she dashes to what she heard `search_near` 160 to

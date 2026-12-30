@@ -84,7 +84,7 @@ test('every enemy look draws: each dressed body, in each of its garments, horns 
     for (const id of ['ganger', 'hunter', 'hunter_alpha', 'lilitu']) for (let i = 0; i < 12; i++) {
         const kind = enemy(id), look = enemyDress(kind.dress, roll);
         const body = makePerson(engine, { template: 'wardrobe:preview_walker', record: { values: kind.looks[i % kind.looks.length], ...look } });
-        if (kind.wings) wearWings(body.entity, wingShow(kind.wings).update(kind.wings.open, true));
+        if (kind.wings) wearWings(body.entity, wingShow(kind.wings).update(kind.wings.open, 'bolts'));
         engine.updateState(1 / 60);
         const pose = physics.rigs.getPose(body.entity, { world_space: true }).joints;
         const drawn = drawComponents(body.entity, registry, 1, { joints: name => pose[name] });   // (a colour it lacks throws)
@@ -93,13 +93,15 @@ test('every enemy look draws: each dressed body, in each of its garments, horns 
     }
 });
 
-test("Lilitu's wings stay folded out of sight, snap open as she attacks and fold away after", () => {
-    const { wings } = enemy('lilitu'), show = wingShow(wings), step = (seconds, attacking) => { let pose; for (let i = 0; i < Math.round(seconds * 60); i++) pose = show.update(1 / 60, attacking); return pose; };
-    assert.equal(step(1, false).out, false, 'at rest: none');
-    const open = step(wings.open + .05, true); assert.ok(open.out && Math.abs(open.spread - wings.spread[1]) < 1e-6 && Math.abs(open.turn - wings.turn[1]) < 1e-6, 'open, full size');
-    assert.equal(step(wings.hold - .1, false).spread, open.spread, 'held open a moment');
-    assert.equal(step(wings.close + .2, false).out, false, 'then folded away');
-    assert.deepEqual(enemy('lilitu_mirror').wings, wings, "a Blood Mirror's open as hers do");
+test("Lilitu's wings stay folded out of sight, take a pose for each great move and fold away after; a claw or whip leaves them shut", () => {
+    const { wings } = enemy('lilitu'), show = wingShow(wings), step = (seconds, pose) => { let out; for (let i = 0; i < Math.round(seconds * 60); i++) out = show.update(1 / 60, pose); return out; };
+    const near = (pose, [size, swing]) => Math.abs(pose.spread - size) < .03 && Math.abs(pose.turn - swing) < .05;
+    for (const pose of [null, 'whip', 'whip_go', 'claw', 'claw_go']) assert.equal(step(1, pose).out, false, `${pose}: none`);
+    for (const [name, pose] of Object.entries(wings.poses)) { const at = step(wings.open * 1.6, name); assert.ok(at.out && near(at, pose), name); }
+    assert.equal(step(wings.hold - .1, null).out, true, 'held a moment');
+    assert.equal(step(wings.close + .3, null).out, false, 'then folded away');
+    assert.deepEqual(enemy('lilitu_mirror').wings, wings, "a Blood Mirror's do as hers do");
+    assert.deepEqual(enemy('lilitu_mirror').tells, enemy('lilitu').tells);
     assert.equal(enemy('demoness').wings, undefined, "the Demoness's are always out");
     assert.throws(() => wingShow({ ...wings, open: 0 }), /above 0/);
 });

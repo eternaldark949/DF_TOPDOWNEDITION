@@ -58,7 +58,8 @@ export function readEnemy(record, where = 'enemy') {
     if (record.brain === 'hunter') readHunter(record, where);
     if (record.relight != null) readRelight(record.relight, `${where}.relight`);   // it minds the lights (relight.mjs); without it, or null, the dark is nothing to it
     if (record.looks !== undefined && !(Array.isArray(record.looks) && record.looks.every(l => l && typeof l === 'object'))) throw new TypeError(`${where}.looks is a list of look values`);
-    if (record.wings != null) readWings(record.wings, `${where}.wings`);   // it opens its wings as it attacks (wings.mjs)
+    if (record.wings != null) readWings(record.wings, `${where}.wings`);   // it opens its wings for its moves (wings.mjs)
+    if (record.noise_shot !== undefined) atLeast0(record.noise_shot, `${where}.noise_shot`);   // how far its shots' sound ring reaches, for one whose moves show themselves
     if (record.dress != null) readEnemyDress(record.dress, `${where}.dress`);   // what it wears (enemy-wear.mjs); null: none
     return record;
 }

@@ -9,6 +9,7 @@ import { createEngineRegistry } from '../../../engine/directory/index.mjs';
 import { gameLevel } from '../../../engine/lobby/runtime/game-level.mjs';
 import { enemyForces } from '../enemies.mjs';
 import { hazardField } from '../hazards.mjs';
+import { tellMarks } from '../tells.mjs';
 
 const read = name => JSON.parse(readFileSync(new URL(`../../data/libraries/${name}.json`, import.meta.url), 'utf8'));
 async function arena(at = [200, 0]) {
@@ -42,7 +43,8 @@ test('a hunter dashes across the room at her and claws up close', async () => {
     const at = hunter.entity.position;
     engine.registerSystem('close', { beforePhysics() { engine.basement.physics.updateBody(her, { position: [at[0] + 40, at[1]] }); } });
     assert.ok(run(4, () => told.includes('claw')), told.join());
-    assert.ok(hunter.brain.attacking && hunter.brain.strike.kind === 'claw', 'attacking, as it strikes');
+    assert.equal(hunter.brain.strike.kind, 'claw');
+    assert.ok(!told.includes('tell'), 'one with no `tells` strikes at once, as classic did');
     assert.ok(her.get('health') < 1e5);
     engine.dispose();
 });
@@ -76,5 +78,44 @@ test('the Wing Gale throws her back; a stagger stops Lilitu and loses her wind-u
     run(.9); assert.ok(!told.includes('gale'), 'nothing while staggered');
     engine.basement.physics.updateBody(her, { position: [110, 0] });
     assert.ok(run(10, () => told.includes('guard_broken')), told.join());
+    engine.dispose();
+});
+
+test("every dash, claw and whip of Lilitu's is shown first, one at a time, and misses her if she steps out of its way", async () => {
+    const { engine, her, forces, run, told } = await arena([95, 0]);
+    const lilitu = forces.spawn('enemies:lilitu', [0, 0], { rotation: 0 }), brain = lilitu.brain, T = lilitu.kind.tells, seen = [];
+    forces.on('hunter', e => { if (e.event === 'tell') { assert.equal(brain.telegraph, null, 'no shot lined up over it'); seen.push({ kind: e.kind, t: engine.clock?.time ?? 0 }); } });
+    const hold = at => engine.basement.physics.updateBody(her, { position: at });
+    // held in reach: it lands where it was shown
+    let still = true; engine.registerSystem('hold', { beforePhysics() { if (still) hold([lilitu.entity.position[0] + 95, lilitu.entity.position[1]]); } });
+    assert.ok(run(8, () => brain.tell?.kind === 'whip'), told.join());
+    let steps = 0; const health = her.get('health');
+    assert.ok(run(1, () => { steps++; return brain.strike?.age < .05; }), 'it cracks');
+    assert.ok(Math.abs(steps / 60 - T.whip) < .06, `after ${T.whip} s of warning (${steps / 60})`);
+    assert.ok(her.get('health') < health, 'stood still, she is caught');
+    assert.equal(brain.pose, 'whip_go');
+    // she steps aside as the next winds up
+    assert.ok(run(8, () => brain.tell?.kind === 'whip'), told.join());
+    still = false; const [x, y] = lilitu.entity.position, a = brain.tell.angle; hold([x + Math.cos(a) * 95 - Math.sin(a) * 60, y + Math.sin(a) * 95 + Math.cos(a) * 60]);
+    const before = her.get('health'); run(T.whip + .05);
+    assert.equal(brain.strike.kind, 'whip'); assert.equal(her.get('health'), before, 'stepped aside, it misses');
+    // across the room: the ring shows where she will be
+    hold([lilitu.entity.position[0] + 330, lilitu.entity.position[1]]);
+    assert.ok(run(8, () => brain.tell?.kind === 'dash'), told.join());
+    const to = brain.tell.to; assert.ok(run(1, () => brain.dash?.age < .05));
+    assert.ok(Math.hypot(lilitu.entity.position[0] - to[0], lilitu.entity.position[1] - to[1]) < 21, 'and she lands on it');
+    engine.dispose();
+});
+
+test('the marks are thin lines, never fills or glows, and there are none while nothing winds up', async () => {
+    const { engine, forces } = await arena([200, 0]), { entity, kind } = forces.spawn('enemies:lilitu', [10, 20], { rotation: 0 });
+    const marks = brain => tellMarks({ entity, tell: null, strike: null, dash: null, ...brain }, kind);
+    assert.deepEqual(marks({}), []);
+    for (const move of ['dash', 'step', 'claw', 'whip', 'bolts', 'gale']) for (const share of [0, .5, 1]) {
+        const steps = marks({ tell: { kind: move, share, angle: 1, to: [80, 40] } });
+        assert.ok(steps.length >= 2 && steps.length <= 6, `${move}: ${steps.length} lines`);
+        for (const s of steps) assert.ok(s.shape === 'line' && !s.fill && !s.blend && s.line_width < 4, move);
+    }
+    assert.deepEqual(marks({ strike: { kind: 'whip', angle: 0, age: .3 }, dash: { from: [0, 0], to: [50, 0], age: .3 } }), [], 'and what a move leaves is soon gone');
     engine.dispose();
 });
