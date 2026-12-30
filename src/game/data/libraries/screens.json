@@ -6062,7 +6062,7 @@
        "id": "stealth_word",
        "type": "label",
        "class": "st-word",
-       "text": "HIDDEN"
+       "text": "{stealth.word}"
       },
       {
        "id": "stealth_bar",

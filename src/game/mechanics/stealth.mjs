@@ -22,6 +22,10 @@
 //           encounter shows it wherever it is, and `show(true | false | null)` says so by hand until she leaves the map.
 //           It changes nothing about how well she is seen: enemies read `visibility` either way.
 //
+//   eyes    the dark hides her only from eyes that need light. With one near that sees in it (`eyes()`, 0 to 1: how well
+//           the best of them makes her out in the dark; enemies.mjs), the meter says DIM and counts only what the dark still
+//           takes off its sight; near one that shadow is nothing to (1) there is no meter. `hidden` itself is unchanged.
+//
 // The lights are read as the frame draws them (`render` hook) and her visibility worked out from them on the next
 // step, at most every `every` seconds (sooner after a shot near her, whose flash lasts a twentieth of a second).
 import { lightAt } from '../../engine/basement/rendering/index.mjs';
@@ -36,18 +40,19 @@ export function readStealth(record, where = 'stealth') {
 
 /**
  * Her visibility on `engine`, for `entity` (her), from the `stealth` record `record`. Registers the system `stealth`
- * and provides the UI value `stealth` ({hidden, hidden_share, percent}: the HUD's HIDDEN meter, its bar and its number). Returns:
+ * and provides the UI value `stealth` ({hidden, word, hidden_share, percent}: the HUD's meter, HIDDEN or DIM, its bar and its number). Returns:
  *   visibility, hidden, dark   what was worked out last (her `visibility` and `hidden` properties too)
  *   sense(lights)              works it out now from these light records (the frame's; the system does this itself)
  *   refresh()                  works it out again on the next step (a flash near her)
  *   shown, show(on)            whether being hidden shows here, and saying so by hand: true, false, or null for the map's own
  *   on('hidden', fn)           fn({hidden}) when she slips into the dark or out of it
- * `encounter()` says whether anyone is after her here (none by default): then it always shows.
+ * `encounter()` says whether anyone is after her here (none by default): then it always shows. `eyes()` says how well the best
+ * eyes near her see in the dark, 0 (none, by default) to 1.
  */
-export function stealth({ engine, entity, record = 'player:stealth', encounter = () => false }) {
+export function stealth({ engine, entity, record = 'player:stealth', encounter = () => false, eyes = () => 0 }) {
     const R = readStealth(engine.directory.assets.getResource(record), record), physics = engine.basement.physics;
     const weights = { point: R.lamp, beam: R.beam, area: R.area }, listeners = new Set();
-    let near = [], since = Infinity, visibility = 1, hidden = false, dark = 0, percent = '', by_hand = null;
+    let near = [], since = Infinity, visibility = 1, hidden = false, dark = 0, share = 0, watched = 0, by_hand = null;
     const shows = () => { if (by_hand !== null) return by_hand; const map = engine.active_level?.definition; return map?.switches?.hiding ?? (!map?.home || !!encounter()); };
 
     // How dark the map is where she stands (0 by day or with no night).
@@ -85,7 +90,8 @@ export function stealth({ engine, entity, record = 'player:stealth', encounter =
         hidden = shown < R.hidden_below;
         entity.set('visibility', +visibility.toFixed(3));
         entity.set('hidden', hidden);
-        percent = hidden ? `${Math.round((1 - shown) * 100)}%` : '';
+        watched = hidden ? Math.max(0, Math.min(1, eyes())) : 0;
+        share = hidden ? 1 - Math.max(shown, watched) : 0;
         if (hidden !== was) for (const fn of listeners) fn({ hidden });
         since = 0;
         return visibility;
@@ -110,7 +116,7 @@ export function stealth({ engine, entity, record = 'player:stealth', encounter =
         },
         levelLeaving() { near = []; since = Infinity; by_hand = null; }
     });
-    engine.ui?.provide?.('stealth', () => ({ hidden: hidden && shows(), hidden_share: hidden ? 1 - visibility * (entity.get('visibility_scale') ?? 1) : 0, percent }));
+    engine.ui?.provide?.('stealth', () => ({ hidden: hidden && watched < 1 && shows(), word: watched > 0 ? 'DIM' : 'HIDDEN', hidden_share: share, percent: hidden ? `${Math.round(share * 100)}%` : '' }));
 
     return {
         get visibility() { return visibility; }, get hidden() { return hidden; }, get dark() { return dark; },

@@ -9,6 +9,7 @@ import { objectPacket } from '../../../engine/penthouse/index.mjs';
 import { enemyForces, readEnemy } from '../enemies.mjs';
 import { lightSwitches } from '../light-switches.mjs';
 import { readRelight, relight } from '../relight.mjs';
+import { stealth } from '../stealth.mjs';
 
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 const libraries = [read('../../../engine/penthouse/examples/bar-cart.json'), ...readdirSync(new URL('../../data/libraries/', import.meta.url)).filter(f => f.endsWith('.json')).map(f => read(`../../data/libraries/${f}`)), read('../../data/maps/house_of_death.json')];
@@ -74,4 +75,16 @@ test('nobody minds a light out of sight in another room, nor a hunter any; what 
     forces.spawn('enemies:ganger', [300, 1300], { rotation: Math.PI }); lamps.set(M + 'bath', false); run(6); assert.ok(!lamps.isOn(M + 'bath'));
     forces.clear(); forces.spawn('enemies:hunter', [1680, 200], { rotation: 0 }); run(8); assert.ok(!lamps.isOn(M + 'bath'));
     assert.equal(minds.out().length, 1); engine.unloadLevel(); assert.equal(minds.out().length, 0);
+});
+
+test('the meter says HIDDEN only when nothing near sees in the dark: DIM by a hunter, nothing by a drone', async () => {
+    const { engine, her, forces, run } = await house(), said = []; Object.defineProperty(engine, 'ui', { value: { provide: (name, read) => { said[name] = read; } } });
+    const seen = stealth({ engine, entity: her, eyes: () => forces.eyes(her) }); seen.useLight(() => 0); her.set('visibility_scale', 0);
+    const meter = () => { seen.sense([]); return said.stealth(); };
+    assert.equal(seen.hidden, false); assert.deepEqual([meter().hidden, meter().word, meter().percent], [true, 'HIDDEN', '100%']);
+    const [x, y] = her.position; forces.spawn('enemies:ganger', [x - 100, y]); assert.equal(meter().word, 'HIDDEN', 'a ganger needs light');
+    const hunter = forces.spawn('enemies:hunter', [x - 200, y]); assert.deepEqual([meter().word, meter().percent], ['DIM', '45%']);
+    engine.basement.physics.updateBody(hunter.entity, { position: [x - 600, y] }); assert.equal(meter().word, 'HIDDEN', 'out of its sight\'s range');
+    forces.spawn('enemies:drone', [x - 200, y]); assert.equal(meter().hidden, false); assert.ok(seen.hidden, 'the dark itself is unchanged');
+    forces.clear(); run(.1); assert.equal(meter().word, 'HIDDEN');
 });

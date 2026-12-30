@@ -336,7 +336,7 @@ export async function bootPreview({ libraries, hud }) {
     // she stands, and HIDDEN on the HUD in the dark (stealth.mjs); what gives her away, and the rings that show it (noise.mjs:
     // her shots, steps, flits, punches and takedowns are heard by the enemies near; theirs reach her as ember rings).
     const shots = makeGunfire({ engine });
-    const seen = makeStealth({ engine, entity: person.entity, encounter: () => !!foes?.forces.list().some(f => f.brain.state !== 'dead') });
+    const seen = makeStealth({ engine, entity: person.entity, encounter: () => !!foes?.forces.list().some(f => f.brain.state !== 'dead'), eyes: () => foes?.forces.eyes(person.entity) ?? 0 });
     let foes = null, talk = null;
     const sound = makeNoise({ engine, her: () => person.entity, hear: (at, reach) => { foes?.forces.hear(at, { radius: reach }); talk?.hear(at, reach); }, setting: () => ui.getValue('options.sound_rings') ?? 'mirage' });
     shots.on('shot', ({ at }) => { if (Math.hypot(at[0] - person.entity.position[0], at[1] - person.entity.position[1]) < 300) seen.refresh(); });
