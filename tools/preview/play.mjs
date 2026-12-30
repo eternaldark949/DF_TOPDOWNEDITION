@@ -540,7 +540,7 @@ export async function bootPreview({ libraries, hud }) {
     globalThis.previewBanner = banner;
     foes.forces.on('shot', ({ enemy, gun, position, angle, elevation }) => {
         shots.shot(gun, { at: position, rotation: angle, elevation });
-        sound.emit(position, gun.noise ?? registry.getResource('combat:sound_rings').enemy_shot, { theirs: true, source: enemy });
+        sound.emit(position, enemy.kind.noise_shot ?? gun.noise ?? registry.getResource('combat:sound_rings').enemy_shot, { theirs: true, source: enemy });
     });
     const HAZARD_TRIES = ['sigil', 'censer', 'hymn', 'rite'], ELITES = [null, null, 'armored', null, null, 'swift', null, null, 'warded'];
     let hazardTry = 0, brought = 0, drones = 0;
