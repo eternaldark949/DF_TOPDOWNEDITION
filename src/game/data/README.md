@@ -170,6 +170,13 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   An angle goes the short way between two keys, so a whole turn is keyed in quarters. A long bone is cut into short ones, each
   at its own height, so it leans true. Ours: the canvas rises to its lantern (classic's was flat), the walls are of a height people
   fit under, and the axle stands at 740 (classic 600), so the lowest gondola clears the ground.
+- `libraries/jjs.json`: JJ's, the lemonade and coffee bar on Crimson Blvd (block_2_6, between the Cozy Cafe and Torque Auto),
+  ours, written by `tools/jjs.mjs` (run it after a change there; never edit the file by hand). Classic only had its billboard, whose
+  gold, orange and auburn these are. `building` is one storey under a roof meant to be read from above: five stripes run in, round a
+  glowing lemon slice with a four-pointed star and out again, framing the name, drawn as strokes; an awning with bulbs that run round
+  its edge, and three tables under lemon slices. What glows is kept in layers of its own, apart from the still art, and the stripes
+  glow because the city's night grade turns unlit amber crimson. `grounds` is its terrace, placed at the same spot. No door yet: it
+  gets one with its interior.
 - `libraries/ashgrove.json`: the Ashgrove, the mansion block on Foundry Rd (block_14_8), after classic's, written by
   `tools/ashgrove.mjs` (run it after a change there; never edit the file by hand). `building` is a seven-floor pale brick
   tower between two four-floor wings under slate attics, a carved teal bay out of its front, oriels, roof terraces under
