@@ -13,7 +13,7 @@ test('every weapon she can own shows in her hands: long guns in both, the knuckl
     const own = Object.entries(read('items').resources).filter(([, item]) => item.slot === 'weapon').map(([id]) => id), two = [], pairs = [];
     for (const id of own) {
         const w = weapon(id), h = equipHands({ weapon: w, pair: pair(w), picture: 'p' });
-        assert.equal(h.main.name, w.data.label); assert.equal(h.main.count, w.data.projectile ? '∞' : '--'); assert.equal(h.main.wear, 1);
+        assert.equal(h.main.name, w.data.label); assert.equal(h.main.count, w.data.projectile ? '∞' : '--'); assert.equal(h.main.steady, 1);
         if (h.both) two.push(id); if (h.support.held) pairs.push(id);
         assert.ok(!(h.both && h.support.held), 'one weapon in both hands leaves no second one');
     }
@@ -31,5 +31,10 @@ test('rounds, once a gun counts them, show as a number, a share and a warning; b
     const gun = weapon('pistol_fpx'), at = loaded => handSlot(gun, { rounds: { loaded, capacity: 250 } });
     assert.deepEqual([at(250).count, at(250).fill, at(250).low], ['250', 1, false]);
     assert.deepEqual([at(50).count, at(50).low], ['50', true]);
-    assert.throws(() => at(251), /capacity/); assert.throws(() => handSlot(gun, { wear: 2 }), /wear/);
+    assert.throws(() => at(251), /capacity/); assert.throws(() => handSlot(gun, { stability: { share: 2 } }), /share/);
+});
+
+test('hands that work together tire together; a one-handed weapon leaves the support hand steady', () => {
+    const stability = { share: .4, state: 'tired' }, support = (id, more) => equipHands({ weapon: id && weapon(id), stability, ...more }).support.steady;
+    assert.deepEqual([support('pistol_fpx'), support('blood_pact'), support('golden_retribution', { pair: true }), support(null)], [1, .4, .4, .4]);
 });
