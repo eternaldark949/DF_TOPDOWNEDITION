@@ -17,6 +17,11 @@
 //           headlights .9, glowing machines .6, a muzzle flash 1). A sneak's crouch scales it again where the guards
 //           read it (`visibility_scale`, moves.mjs); she is hidden while the two together are under `hidden_below`.
 //
+//   shown   whether being hidden shows: the HIDDEN meter, and the grey of combat-effects.mjs. A map's `switches.hiding` says
+//           (true or false); without it, everywhere but in a home of hers, where a dark room is only a dark room. An
+//           encounter shows it wherever it is, and `show(true | false | null)` says so by hand until she leaves the map.
+//           It changes nothing about how well she is seen: enemies read `visibility` either way.
+//
 // The lights are read as the frame draws them (`render` hook) and her visibility worked out from them on the next
 // step, at most every `every` seconds (sooner after a shot near her, whose flash lasts a twentieth of a second).
 import { lightAt } from '../../engine/basement/rendering/index.mjs';
@@ -35,12 +40,15 @@ export function readStealth(record, where = 'stealth') {
  *   visibility, hidden, dark   what was worked out last (her `visibility` and `hidden` properties too)
  *   sense(lights)              works it out now from these light records (the frame's; the system does this itself)
  *   refresh()                  works it out again on the next step (a flash near her)
+ *   shown, show(on)            whether being hidden shows here, and saying so by hand: true, false, or null for the map's own
  *   on('hidden', fn)           fn({hidden}) when she slips into the dark or out of it
+ * `encounter()` says whether anyone is after her here (none by default): then it always shows.
  */
-export function stealth({ engine, entity, record = 'player:stealth' }) {
+export function stealth({ engine, entity, record = 'player:stealth', encounter = () => false }) {
     const R = readStealth(engine.directory.assets.getResource(record), record), physics = engine.basement.physics;
     const weights = { point: R.lamp, beam: R.beam, area: R.area }, listeners = new Set();
-    let near = [], since = Infinity, visibility = 1, hidden = false, dark = 0, percent = '';
+    let near = [], since = Infinity, visibility = 1, hidden = false, dark = 0, percent = '', by_hand = null;
+    const shows = () => { if (by_hand !== null) return by_hand; const map = engine.active_level?.definition; return map?.switches?.hiding ?? (!map?.home || !!encounter()); };
 
     // How dark the map is where she stands (0 by day or with no night).
     function darkness(at) {
@@ -100,12 +108,14 @@ export function stealth({ engine, entity, record = 'player:stealth' }) {
             for (const l of level.light_grid?.liveLights?.() ?? []) if (reaches(l, x, y)) out.push(l);
             near = out;
         },
-        levelLeaving() { near = []; since = Infinity; }
+        levelLeaving() { near = []; since = Infinity; by_hand = null; }
     });
-    engine.ui?.provide?.('stealth', () => ({ hidden, hidden_share: hidden ? 1 - visibility * (entity.get('visibility_scale') ?? 1) : 0, percent }));
+    engine.ui?.provide?.('stealth', () => ({ hidden: hidden && shows(), hidden_share: hidden ? 1 - visibility * (entity.get('visibility_scale') ?? 1) : 0, percent }));
 
     return {
         get visibility() { return visibility; }, get hidden() { return hidden; }, get dark() { return dark; },
+        get shown() { return shows(); },
+        show(on) { if (on !== null && typeof on !== 'boolean') throw new TypeError('show(on) is true, false, or null for the map\'s own'); by_hand = on; },
         sense, refresh() { since = Infinity; },
         on(event, fn) { if (event !== 'hidden') throw new TypeError(`stealth has no ${event} event`); listeners.add(fn); return () => listeners.delete(fn); },
         /** (tests) Another way to read the light: `fn(lights, at)`. */

@@ -8,6 +8,7 @@ import { createEngineRegistry, mapDefinition, doorKindsOf } from '../../../engin
 import { objectPacket } from '../../../engine/penthouse/index.mjs';
 import { furnishing } from '../furnishing.mjs';
 import { lightSwitches, readSwitch } from '../light-switches.mjs';
+import { stealth } from '../stealth.mjs';
 
 const folder = name => readdirSync(new URL(`../../data/${name}/`, import.meta.url)).filter(f => f.endsWith('.json')).map(f => JSON.parse(readFileSync(new URL(`../../data/${name}/${f}`, import.meta.url), 'utf8')));
 const cart = JSON.parse(readFileSync(new URL('../../../engine/penthouse/examples/bar-cart.json', import.meta.url), 'utf8'));
@@ -75,4 +76,14 @@ test('a lamp carried to another room, or bought and brought out, is still its ow
     engine.active_level.map.move('furn_lamp_hall', { position: [1200, 700] }); stand([1200, 730], -Math.PI / 2); assert.equal(lamps.near.group, 'apt_949/furn_lamp_hall');
     stand([700, 380]); assert.ok(hands.place('furniture:nightstand')); run(.8); hands.press(); run(.05);
     assert.equal(lamps.near?.group, 'apt_949/own_1'); assert.equal(piece('own_1_light_0').get('light_group'), 'apt_949/own_1'); lamps.press(); assert.ok(!lamps.isOn('apt_949/own_1'));
+});
+
+test('in her home being hidden does not show, unless there is an encounter, the map says so, or it is asked for', async () => {
+    const { engine, her, run } = await flat([700, 640]); let foe = false; const seen = stealth({ engine, entity: her, encounter: () => foe }); run(.2);
+    assert.equal(seen.shown, false); foe = true; assert.equal(seen.shown, true); foe = false;
+    seen.show(true); assert.equal(seen.shown, true); seen.show(null); assert.equal(seen.shown, false);
+    const level = engine.active_level, was = level.definition; level.definition = { ...was, switches: { ...was.switches, hiding: true } }; assert.equal(seen.shown, true, 'the map says so');
+    level.definition = { ...was, home: undefined }; assert.equal(seen.shown, true, 'everywhere that is not hers'); level.definition = was;
+    seen.show(true); engine.unloadLevel(); await engine.loadLevel('apt_949'); assert.equal(seen.shown, false, 'asked for by hand, it lasts until she leaves');
+    assert.throws(() => seen.show('yes'), /true, false/);
 });
