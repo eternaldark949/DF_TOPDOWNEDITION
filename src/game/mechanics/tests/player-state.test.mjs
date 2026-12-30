@@ -59,8 +59,8 @@ test('money buys a drink, and the drink is a status effect that runs on the worl
     player.on('status_ended', e => ended.push(e.id));
     assert.ok(player.buy('items:bubble_tea')); assert.equal(player.money, 70);
     assert.ok(player.use('items:bubble_tea')); assert.equal(player.inventory.count('items:bubble_tea'), 0);
-    assert.ok(Math.abs(player.value('speed', 70) - 84) < 1e-9, 'Neon Rush: 1.2 times as fast');
-    assert.deepEqual(engine.ui.getValue('player').effects.map(e => [e.label, e.left]), [['NEON RUSH ACTIVE', '2h 00m']]);
+    assert.ok(Math.abs(player.value('speed', 70) - 84) < 1e-9, 'Bubble Fever: 1.2 times as fast');
+    assert.deepEqual(engine.ui.getValue('player').effects.map(e => [e.label, e.left]), [['BUBBLE FEVER ACTIVE', '2h 00m']]);
     // It lasts two hours of the world's clock: with the clock run at an hour a second of play, two seconds of steps.
     engine.registerLevel('room', gameLevel); await engine.loadLevel('room'); engine.start(); engine.time.setSpeed(3600);
     const steps = seconds => { for (let i = 0; i < Math.round(seconds / engine.basement.physics.config.fixed_step); i++) engine.updateState(); };

@@ -300,7 +300,7 @@ test('the preview boots, loads every map and travels between the apartment and t
         assert.deepEqual(await page.evaluate(() => preview.saves.capture().sections['inventory.order']?.data?.slice(0, 2) ?? null), [weapons[1], weapons[0]]);
         assert.equal(await page.evaluate(() => preview.ui.getValue('inventory.sections').some(s => s.items.some(item => item.open))), false);
         await page.keyboard.press('Escape'); await until(() => !preview.ui.isOpen('pause.inventory'));
-        assert.match(await page.evaluate(() => document.querySelector('[data-ui-item="effects.0"]').textContent), /NEON RUSH ACTIVE · 2h 00m/);
+        assert.match(await page.evaluate(() => document.querySelector('[data-ui-item="effects.0"]').textContent), /BUBBLE FEVER ACTIVE · 2h 00m/);
         // What she wears goes in the save too.
         await page.evaluate(() => { preview.ui.setValue('wardrobe.outfit', 'outfit_gold'); preview.ui.setValue('wardrobe.wig', 'wig_ponytail_black'); });
         await page.click('[data-ui="pause"] [data-ui-item="save"]'); await until(() => preview.ui.isOpen('pause.save'));
@@ -1281,7 +1281,7 @@ test('in night vision the hostiles burn white-hot: a hooded hunter reads dark by
     } finally { await browser.close(); }
 });
 
-test("the Gatling Gunner's barrels glow molten as it fires, as classic's did, and her own gatling shows its overheat meter in hand", { skip: !chromium, timeout: 120000 }, async () => {
+test("the Gatling Gunner's barrels glow molten as it fires, as classic's did, and her own gatling shows the heat it has left on its hand\'s bar", { skip: !chromium, timeout: 120000 }, async () => {
     const browser = await chromium.launch(), errors = [];
     try {
         const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
@@ -1299,10 +1299,9 @@ test("the Gatling Gunner's barrels glow molten as it fires, as classic's did, an
         assert.ok(glow.values.length > 0 && glow.values.every(v => v.heat_glow > 0 && Object.keys(v).some(k => /^heat_\d_\d$/.test(k) && v[k] > 0)), `its barrels drawn molten (${JSON.stringify(glow)})`);
         assert.ok(glow.spin > 10, `its barrels spin as it fires (${glow.spin} rad/s)`);
         await page.evaluate(() => previewEnemies.forces.clear());
-        // hers: equipped from the inventory, the meter shows in hand
+        // hers: equipped from the inventory, what heat it has left is on its hand's bar in the equip panel
         await page.evaluate(() => { previewPlayer.toggleEquipment('items:gatling'); });
-        await page.waitForFunction(() => preview.ui.getValue('overheat')?.shown === true, null, { timeout: 20000 });
-        await page.waitForFunction(() => { const el = document.querySelector('[data-ui-item="overheat"]'); return el && !el.hidden; }, null, { timeout: 10000 });   // (the overheat meter on the HUD)
+        await page.waitForFunction(() => previewWeapons.heat && preview.ui.getValue('hands').main.id === 'gatling' && preview.ui.getValue('hands').main.steady === 1, null, { timeout: 20000 });
         assert.deepEqual(errors, []);
     } finally { await browser.close(); }
 });
@@ -2100,6 +2099,26 @@ test('the equip panel shows every weapon\'s own art in her hands, both slots as 
             for (const id of ['mini_map', 'wave', 'stats', 'attunement']) assert.ok(apart(hands, await box(id)), `clear of ${id} at ${viewport.width} wide`);
             assert.deepEqual(errors, []); await page.close();
         }
+    } finally { await browser.close(); }
+});
+
+test('held on, her rifle and her blade tire: the hand\'s bar falls and turns amber, and a rest brings it back', { skip: !chromium, timeout: 120000 }, async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true }), errors = []; page.on('pageerror', error => errors.push(error.message));
+        await page.goto(pathToFileURL(join(root, 'DFAB Preview.html')).href + '?nomenu#moon_city_nightclub');
+        await page.waitForFunction(() => globalThis.preview?.running && globalThis.previewWeapons && preview.active_level?.level_id === 'moon_city_nightclub', null, { timeout: 60000 });
+        const cdp = await page.context().newCDPSession(page), touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ id: 1, x, y }] });
+        for (const id of ['rifle_rb98', 'blood_pact']) {
+            await page.evaluate(id => preview.ui.setValue('preview_weapon', id), id);
+            await page.waitForFunction(id => preview.ui.getValue('hands').main.id === id && previewWeapons.hands.ready, id, { timeout: 15000 });
+            const box = await page.locator('[data-ui="hud"] [data-ui-item="touch_aim"]').boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
+            await touch('touchStart', x, y); await touch('touchMove', x + 20, y); await touch('touchMove', x - 85, y);   // (out to the ring, where it fires)
+            await page.waitForFunction(() => { const { main, support } = preview.ui.getValue('hands'); return main.state === 'tired' && main.steady < .5 && support.steady === main.steady && document.querySelector('[data-ui-item="steady_main"]').classList.contains('hand-tired'); }, null, { timeout: 30000 });
+            await touch('touchEnd');
+            await page.waitForFunction(() => preview.ui.getValue('hands').main.steady === 1, null, { timeout: 20000 });
+        }
+        assert.deepEqual(errors, []);
     } finally { await browser.close(); }
 });
 

@@ -369,6 +369,18 @@
    "kind": "weapon_catalog",
    "entries": ["gatling_gunner","gatling","pistol_fpx","pistol_anavia","pistol_ganger","rifle_rb98","sniper_sara","sniper_sr86","golden_child","maiden_kukri","blood_pact","empg","golden_retribution"]
   },
+  "stability": {
+   "kind": "stability",
+   "fists": "fists",
+   "kinds": {
+    "pistol": {"per_use": 0.09, "free": 0.35, "delay": 0.45, "recover": 0.9, "sway": 0.12, "power": 0.8},
+    "automatic": {"per_use": 0.022, "free": 0.35, "delay": 0.3, "recover": 0.6, "sway": 0.16, "power": 0.75},
+    "sniper": {"per_use": 0.3, "free": 0.35, "delay": 0.5, "recover": 0.6, "sway": 0.07, "power": 0.8},
+    "light_blade": {"per_use": 0.1, "free": 0.35, "delay": 0.4, "recover": 1.1, "sway": 0.25, "power": 0.65},
+    "heavy_blade": {"per_use": 0.16, "free": 0.35, "delay": 0.65, "recover": 0.8, "sway": 0.25, "power": 0.6},
+    "fists": {"per_use": 0.08, "free": 0.4, "delay": 0.5, "recover": 1.0, "sway": 0.2, "power": 0.7}
+   }
+  },
   "carry": {
    "kind": "carry",
    "strike_body": "_hips",
@@ -471,6 +483,7 @@
     "layer": 5
    },
    "data": {
+    "stability": "pistol",
     "shake": 10,
     "fire_interval": 0.366667,
     "damage": 35,
@@ -504,6 +517,7 @@
     "layer": 5
    },
    "data": {
+    "stability": "automatic",
     "shake": 3,
     "fire_interval": 0.066667,
     "damage": 8,
@@ -535,6 +549,7 @@
     "layer": 5
    },
    "data": {
+    "stability": "automatic",
     "fire_interval": 0.2,
     "damage": 10,
     "label": "Ganger Pistol",
@@ -622,6 +637,7 @@
     "layer": 5
    },
    "data": {
+    "stability": "automatic",
     "shake": 4,
     "fire_interval": 0.1,
     "damage": 12,
@@ -657,6 +673,7 @@
     "layer": 5
    },
    "data": {
+    "stability": "sniper",
     "shake": 20,
     "landing_shake": 15,
     "penetrating": {"count": 12, "door_loss": 0.5},
@@ -697,6 +714,7 @@
     "layer": 5
    },
    "data": {
+    "stability": "sniper",
     "shake": 15,
     "landing_shake": 15,
     "penetrating": {"count": 12, "door_loss": 0.5},
@@ -737,6 +755,7 @@
     "layer": 5
    },
    "data": {
+    "stability": "pistol",
     "shake": 6,
     "fire_interval": 0.633333,
     "damage": 18,
@@ -770,6 +789,7 @@
     "layer": 5
    },
    "data": {
+    "stability": "light_blade",
     "fire_interval": 0.266667,
     "damage": 28,
     "damage_kind": "cut",
@@ -796,6 +816,7 @@
     "layer": 5
    },
    "data": {
+    "stability": "heavy_blade",
     "fire_interval": 0.533333,
     "damage": 45,
     "damage_kind": "cut",
@@ -825,6 +846,7 @@
     "layer": 5
    },
    "data": {
+    "stability": "automatic",
     "fire_interval": 0.2,
     "damage": 8,
     "label": "EMP Blaster",
@@ -855,6 +877,7 @@
     "layer": 5
    },
    "data": {
+    "stability": "fists",
     "fire_interval": 0.25,
     "damage": 16,
     "damage_kind": "blunt",
