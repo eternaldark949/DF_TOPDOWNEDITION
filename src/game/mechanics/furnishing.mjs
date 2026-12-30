@@ -81,9 +81,11 @@ export function furnishing({ engine, entity, free = () => true, bought = () => (
     const map = () => engine.active_level?.map ?? null;
     const home = () => homes.find(h => h.map === (map()?.map_id ?? null)) ?? null;
     const awayOf = h => away[h.map] ?? [], entries = new Map();
+    /** The light group of a lamp she brings in, as a home's own lamps have theirs: it is switched by itself (light-switches.mjs). */
+    const groupOf = id => `${home()?.map.split(':')[0] ?? 'home'}/${id}`;
     /** A brought-in piece as a home's own is listed: where it stands is the layout's. */
     const entryOf = ({ id, object }) => {
-        if (entries.get(id)?.object !== object) { const lit = (pieces.get(object)?.lights ?? []).map((l, i) => ({ ...l, authored_id: `${id}_light_${i}` })); entries.set(id, { id, object, position: [0, 0], rotation: 0, added: true, lit, lights: lit.map(l => l.authored_id) }); }
+        if (entries.get(id)?.object !== object) { const group = groupOf(id), lit = (pieces.get(object)?.lights ?? []).map((l, i) => ({ ...l, authored_id: `${id}_light_${i}`, data: { light_group: group } })); entries.set(id, { id, object, group, position: [0, 0], rotation: 0, added: true, lit, lights: lit.map(l => l.authored_id) }); }
         return entries.get(id);
     };
     /** What stands in a home now: its own that are not put away, and what she brought in. */
@@ -96,7 +98,7 @@ export function furnishing({ engine, entity, free = () => true, bought = () => (
         return new Map([...counts].filter(([, n]) => n > 0));
     }
     function put(p, at) {
-        map().place(p.made ? { ...p.made, at: [...at.position], rotation: at.rotation } : { object: p.object, authored_id: p.id, at: [...at.position], rotation: at.rotation });
+        map().place(p.made ? { ...p.made, at: [...at.position], rotation: at.rotation } : { object: p.object, authored_id: p.id, at: [...at.position], rotation: at.rotation, ...(p.lights.length ? { data: { own_lights: p.lights, light_group: p.group } } : {}) });
         for (const l of p.lit) if (!map().has(l.authored_id)) map().place({ ...l, position: [...at.position] }, { part: 'lights' });
         if (p.added) out.set(p.id, p);
     }
