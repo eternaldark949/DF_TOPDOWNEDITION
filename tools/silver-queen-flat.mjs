@@ -96,7 +96,7 @@ const dining_set = prop('dining_set', [shade(-46, -44, 100, 100, 50),
     square(96, sits(places.map(a => { const [[x, y]] = turn([[1, 0]], a, OUT); return [x, y, Math.atan2(-y, -x)]; }))));
 
 const tufts = (n, x0, dx, y, c) => Array.from({ length: n }, (_, i) => circle(x0 + i * dx, y, 1, c));
-const bench = (w, d, z, c, hi, dk, n, more = []) => prop('bench', [shade(-w / 2 + 3, -d / 2 + 4, w, d, 5), legs(w / 2 - 4, d / 2 - 3, z - 7), body(z - 7, 7, [rect(-w / 2, -d / 2, w, d, c, { radius: 5 })], dk), flat(z, [...pad(-w / 2, -d / 2, w, d, hi, dk), ...tufts(n - 1, -w / 2 + w / n, w / n, 0, dk), ...more])], sits(w > 60 ? [[-22, 1], [22, 1]] : [[0, 1]]));
+const bench = (w, d, z, c, hi, dk, n, more = [], facing = half) => prop('bench', [shade(-w / 2 + 3, -d / 2 + 4, w, d, 5), legs(w / 2 - 4, d / 2 - 3, z - 7), body(z - 7, 7, [rect(-w / 2, -d / 2, w, d, c, { radius: 5 })], dk), flat(z, [...pad(-w / 2, -d / 2, w, d, hi, dk), ...tufts(n - 1, -w / 2 + w / n, w / n, 0, dk), ...more])], sits(w > 60 ? [[-22, 1], [22, 1]] : [[0, 1]], facing));
 
 // ----- The bar -----
 const bar_stool = prop('bar_stool', [shade(-7, -5, 18, 18, 9), body(0, 1.5, [circle(0, 0, 7.5, BRASS)], BRASS_LO), body(1.5, 29, [circle(0, 0, 1.8, BRASS)], BRASS_LO), { ...flat(11, [circle(0, 0, 6, null, { stroke: BRASS, line_width: 1.3 })]) },
@@ -171,7 +171,7 @@ const fire_bowl = prop('fire_bowl', [shade(-20, -18, 50, 50, 25), body(0, 20, [c
 
 const templates = { armchair, coffee_table, side_table, bookshelf, media_console, glass_fireplace,
     plant: plant(9, 19, 17, 5), plant_tall: plant(11, 23, 20, 12), plant_small: plant(7.5, 15, 13, 8), dining_set,
-    piano_bench: bench(40, 18, 24, WINE, WINE, WINE_LO, 4), bed_bench: bench(86, 18, 23, BLUSH, BLUSH_HI, BLUSH_DK, 6, [rect(13, -8, 22, 16, '#e9dcc8', { radius: 3 }), ...[-4, 0, 4].map(y => line([[15, y], [33, y]], 'rgba(150,120,100,0.4)', .8))]),
+    piano_bench: bench(40, 18, 24, WINE, WINE, WINE_LO, 4, [], null)   /* (she comes to it from behind, and goes on facing the keys) */, bed_bench: bench(86, 18, 23, BLUSH, BLUSH_HI, BLUSH_DK, 6, [rect(13, -8, 22, 16, '#e9dcc8', { radius: 3 }), ...[-4, 0, 4].map(y => line([[15, y], [33, y]], 'rgba(150,120,100,0.4)', .8))]),
     bar_stool, chaise, wardrobe, vanity, vanity_stool, bathtub, bath_vanity, towel_rail, lounger, bistro_set, telescope, planter, fire_bowl };
 
 const FILE = join(dirname(fileURLToPath(import.meta.url)), '..', 'src/game/data/libraries/apartment.json');
