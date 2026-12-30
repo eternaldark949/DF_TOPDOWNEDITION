@@ -5,7 +5,7 @@
 // An enemy record's `cat` is `{tails, rest, spread}`: how many, how long they trail (world units), and how far the outer
 // ones lie from the middle at full reach (radians). They reach as far as the record's `whip.far`, where its blow does.
 //
-// `catWhip(record, reach, wind)` follows the brain: `update(seconds, brain)` each step, `out` while it is in her hand, and
+// `catWhip(record, reach, wind)` follows the brain: `updateState(seconds, brain)` each step, `out` while it is in her hand, and
 // `steps(body, hand, scale)` its drawing in world units from the hand. `showTools(entity, pose, out)` sets what the garments
 // draw by: `whip_on_hip` while it hangs there, `claws_out` while a claw winds up and lands (longer talons).
 
@@ -22,7 +22,7 @@ export function catWhip(record, reach, wind) {
     const cat = readCat(record); let clock = null, angle = 0, age = 0;   // `clock`: seconds from the blow, below 0 before it
     return {
         get out() { return clock !== null; },
-        update(seconds, { tell, strike }) {
+        updateState(seconds, { tell, strike }) {
             age += seconds;
             if (tell?.kind === 'whip') { clock = (tell.share - 1) * wind; angle = tell.angle; if (tell.share < .1) age = 0; }
             else if (strike?.kind === 'whip' && strike.age < HELD + FALL) { clock = strike.age; angle = strike.angle; }

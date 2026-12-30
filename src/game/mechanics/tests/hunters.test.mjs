@@ -56,6 +56,7 @@ test("Lilitu lays sigils and fans ember bolts, then sheds her grace as she bleed
     const lilitu = forces.spawn('enemies:lilitu', [0, 0], { rotation: 0 });
     assert.ok(run(8, () => told.includes('bolts') && laid.includes('combat:sigil')), told.join());
     const fan = shots.filter(s => s.round.get('damage') === 12);
+    assert.equal(fan.length, shots.length, 'she carries no gun: her bolts are all she fires');
     assert.ok(fan.length >= 3, 'a fan of three ember bolts');
     engine.damage.damage(lilitu.entity, { amount: 1100, grace: false });
     assert.ok(run(.2, () => told.includes('phase')) && lilitu.brain.phase === 2);
@@ -125,13 +126,13 @@ test("Lilitu's cat o' nine tails leaves her hip as its blow winds up, reaches as
     const { engine, forces } = await arena([200, 0]), { entity, kind } = forces.spawn('enemies:lilitu', [0, 0], { rotation: 0 });
     const reach = kind.whip.far, cat = catWhip(kind.cat, reach, kind.tells.whip), hand = [18, -14], step = 1 / 60;
     const tips = () => cat.steps([0, 0], hand).filter(s => s.shape === 'circle' && s.fill === '#f0c878').map(s => [s.x + hand[0], s.y + hand[1]]);
-    cat.update(step, {}); assert.equal(cat.out, false); assert.deepEqual(cat.steps([0, 0], hand), []);
-    for (let t = 0; t < kind.tells.whip * .6; t += step) cat.update(step, { tell: { kind: 'whip', share: t / kind.tells.whip, angle: 0 } });
+    cat.updateState(step, {}); assert.equal(cat.out, false); assert.deepEqual(cat.steps([0, 0], hand), []);
+    for (let t = 0; t < kind.tells.whip * .6; t += step) cat.updateState(step, { tell: { kind: 'whip', share: t / kind.tells.whip, angle: 0 } });
     assert.equal(tips().length, 9, 'nine tails'); assert.ok(tips().every(([x]) => x < hand[0]), 'trailing behind her');
-    for (let age = 0; age < .08; age += step) cat.update(step, { strike: { kind: 'whip', angle: 0, age } });
+    for (let age = 0; age < .08; age += step) cat.updateState(step, { strike: { kind: 'whip', angle: 0, age } });
     assert.ok(Math.max(...tips().map(([x]) => x)) > reach * .95 && tips().every(([x, y]) => x < reach + 12 && Math.abs(y) < kind.tells.whip_width / 2 + 15), 'out as far as its blow, about as wide');
     showTools(entity, 'whip_go', cat.out); assert.equal(entity.get('whip_on_hip'), false);
-    cat.update(step, { strike: { kind: 'whip', angle: 0, age: .5 } }); assert.equal(cat.out, false);
+    cat.updateState(step, { strike: { kind: 'whip', angle: 0, age: .5 } }); assert.equal(cat.out, false);
     showTools(entity, 'claw', cat.out); assert.ok(entity.get('whip_on_hip') && entity.get('claws_out'), 'at her hip, and her talons out for a claw');
     engine.dispose();
 });

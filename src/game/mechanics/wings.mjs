@@ -6,7 +6,7 @@
 //                         drawn (radians; below 0 out to the sides, then forward). `folded` is out of sight; `poses` are
 //                         by move: `gale` as it winds up, `gale_go` as it lands. A move with none leaves them as they are
 //
-// `wingShow(record)` follows it: `update(seconds, pose)` gives `{out, spread, turn}`, and `wearWings(entity, pose)` puts
+// `wingShow(record)` follows it: `updateState(seconds, pose)` gives `{out, spread, turn}`, and `wearWings(entity, pose)` puts
 // that on the body for a wings garment to draw: the property `wings_out` (its layer's `shown_when`) and the look values
 // `wings_spread` and `wings_turn` (its steps' scale and rotation).
 
@@ -22,7 +22,7 @@ export function readWings(record, where = 'wings') {
 export function wingShow(record) {
     const w = readWings(record); let goal = null, held = 0, out = false, [spread, turn] = w.folded;
     return {
-        update(seconds, pose) {
+        updateState(seconds, pose) {
             const next = w.poses[pose];
             if (next) { goal = next; held = w.hold; } else if (goal && (held -= seconds) <= 0) goal = null;
             const to = goal ?? w.folded, k = 1 - Math.exp(-seconds * 4 / (goal ? w.open : w.close));   // (all but there in `open` seconds)

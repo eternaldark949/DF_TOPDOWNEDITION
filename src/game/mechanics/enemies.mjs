@@ -61,6 +61,7 @@ export function readEnemy(record, where = 'enemy') {
     if (record.looks !== undefined && !(Array.isArray(record.looks) && record.looks.every(l => l && typeof l === 'object'))) throw new TypeError(`${where}.looks is a list of look values`);
     if (record.wings != null) readWings(record.wings, `${where}.wings`);   // it opens its wings for its moves (wings.mjs)
     if (record.cat != null) { readCat(record.cat, `${where}.cat`); if (!record.whip || !record.tells) throw new TypeError(`${where}.cat needs a whip and tells`); }   // the whip its `whip` cracks (cat-whip.mjs)
+    if (record.unarmed !== undefined && typeof record.unarmed !== 'boolean') throw new TypeError(`${where}.unarmed is true or false`);   // it carries no gun and fires no shots of its own (Lilitu: only her bolts)
     if (record.noise_shot !== undefined) atLeast0(record.noise_shot, `${where}.noise_shot`);   // how far its shots' sound ring reaches, for one whose moves show themselves
     if (record.dress != null) readEnemyDress(record.dress, `${where}.dress`);   // what it wears (enemy-wear.mjs); null: none
     return record;

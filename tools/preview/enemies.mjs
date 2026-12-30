@@ -39,8 +39,8 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
         if (kind.tells) for (const clip of tellClips) rig.addClip(clip);
         const arms = kind.tells ? tellPoses(rig, tellClips) : null;
         const hands = new carrier(physics, person, { kit: KIT }), data = registry.getTemplate(weapon).data;
-        const items = registry.getResource(KIT).places[data.holster].hands.map(() => engine.createEntity({ template: weapon }));
-        hands.equip(items, handlingOf(data));
+        const items = kind.unarmed ? [] : registry.getResource(KIT).places[data.holster].hands.map(() => engine.createEntity({ template: weapon }));   // (Lilitu carries no gun)
+        if (items.length) hands.equip(items, handlingOf(data));
         const line = engine.createEntity({ template: 'engine:decoration', position: at, look: { layer: 4 } });
         let dead = false, drawn = false, dropped = [], faded = 0, laid = 0;
         // a gun with `barrel_heat` glows molten as it fires (classic's Gatling Gunner), and cools after, on the floor too
@@ -79,9 +79,10 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
             entity: person.entity, turn_speed: person.turn_speed ?? 8,
             get wearing() { return person.wearing; },   // (slot to garment: what its dress put on it)
             heated: () => [person.entity, ...items],   // (in night vision it burns white-hot with its guns: night-heat.mjs)
-            muzzle: () => items[0].toWorld(data.muzzle),
-            muzzleElevation: () => items[0].world_elevation ?? 0,
-            fired: () => { sinceShot = 0; hands.fired(); },
+            // (with no gun, her bolts start before her, at the height of her hands)
+            muzzle: () => items.length ? items[0].toWorld(data.muzzle) : person.entity.toWorld([kind.radius + 8, 0]),
+            muzzleElevation: () => items.length ? items[0].world_elevation ?? 0 : physics.rigs.getAnchor(person.entity, 'hand_r').height,
+            fired: () => { sinceShot = 0; if (items.length) hands.fired(); },
             /** How hot its gun's barrels are (0 to 1), or null for a gun without `barrel_heat`. */
             get heat() { return barrels ? barrels.heat : null; },
             /** How fast its gun's barrels spin (radians a second), or null for a gun without `barrel_spin`. */
@@ -92,17 +93,17 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
             // hand and it goes down on its back (`die_back`: a jolt from the hit, the knees go, the arms fly out); then it
             // lies there, fading as the forces say (`enemy.fading`), its gun with it
             die(packet) {
-                dead = true; hands.aim(false); line.set('components', readComponents([])); if (cat) { showLash([]); showTools(person.entity, null, false); }
+                dead = true; if (items.length) hands.aim(false); line.set('components', readComponents([])); if (cat) { showLash([]); showTools(person.entity, null, false); }
                 const d = packet?.direction, facing = d ? Math.atan2(-d[1], -d[0]) : person.entity.rotation;
                 person.entity.motor?.clearFacing?.();
                 physics.updateBody(person.entity, { rotation: facing });
-                dropped = hands.unequip(); hands.clear();
+                if (items.length) dropped = hands.unequip(); hands.clear();
                 layDown();
                 person.perform('die_back', { fade: .06 });
             },
             updateState(seconds, enemy) {
                 cool(seconds, enemy);
-                if (wings) wearWings(person.entity, wings.update(seconds, dead ? null : enemy?.brain?.pose));
+                if (wings) wearWings(person.entity, wings.updateState(seconds, dead ? null : enemy?.brain?.pose));
                 if (dead) {
                     person.updateState();
                     if ((enemy?.dead_for ?? 0) < SETTLE || laid < dropped.length) layDown();   // (the gun stays beside the body while the hit slides it, and lands once let go)
@@ -113,14 +114,16 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
                 }
                 const fighting = enemy.brain.state === 'alert' || enemy.brain.state === 'suppressing' || enemy.brain.state === 'fighting';
                 // (a body the map has not streamed in yet has its gun's attachment still pending: it draws once that lands)
-                if (fighting && (hands.stage === 'holstered' || hands.stage === 'stowing') && physics.getAttachmentState(items[0])) hands.draw();
-                hands.aim(fighting);
-                hands.update(seconds, { turn: () => (enemy.brain.telegraph?.angle ?? person.entity.rotation) - physics.rigs.getAnchor(person.entity, 'hand_r').rotation });
-                arms?.update(seconds, enemy.brain.pose);
+                if (items.length) {
+                    if (fighting && (hands.stage === 'holstered' || hands.stage === 'stowing') && physics.getAttachmentState(items[0])) hands.draw();
+                    hands.aim(fighting);
+                    hands.update(seconds, { turn: () => (enemy.brain.telegraph?.angle ?? person.entity.rotation) - physics.rigs.getAnchor(person.entity, 'hand_r').rotation });
+                }
+                arms?.updateState(seconds, enemy.brain.pose);
                 // (after the carrier: a hand-over from holster to hand must not queue behind the body's own requests)
                 person.updateState();
                 if (cat) {
-                    cat.update(seconds, enemy.brain); showTools(person.entity, enemy.brain.pose, cat.out);
+                    cat.updateState(seconds, enemy.brain); showTools(person.entity, enemy.brain.pose, cat.out);
                     const hand = physics.rigs.getAnchor(person.entity, 'hand_l');
                     if (cat.out) physics.updateBody(lash, { position: hand.position, rotation: 0, elevation: hand.height });
                     showLash(cat.steps(person.entity.position, hand.position));

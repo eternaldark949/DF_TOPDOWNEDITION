@@ -44,13 +44,13 @@ export function tellMarks(brain, kind) {
     return steps;
 }
 
-/** Plays a move's clips over the gun hold: `update(seconds, pose)` each step, `pose` the brain's (`whip`, `whip_go`, null). */
+/** Plays a move's clips over the gun hold: `updateState(seconds, pose)` each step, `pose` the brain's (`whip`, `whip_go`, null). */
 export function tellPoses(rig, clips) {
     const joints = new Map(clips.map(c => [c.clip_id, [...new Set(c.tracks.map(t => t.joint))]]));
     let playing = null, left = 0;
     return {
         get playing() { return playing; },
-        update(seconds, pose) {
+        updateState(seconds, pose) {
             const clip = pose ? 'tell_' + pose : null;
             if (clip && joints.has(clip)) {
                 if (clip !== playing) { rig.play(clip, { layer: LAYER, mask: joints.get(clip), order: ORDER, fade: clip.endsWith('_go') ? .04 : FADE, restart: true }); playing = clip; }
