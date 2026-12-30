@@ -15,7 +15,7 @@
 // `health`. The body is the caller's (`makeBody`): by default a plain character circle, in the preview a humanoid with
 // the gun in its hand.
 
-import { readComponents } from '../../engine/basement/physics/index.mjs';
+import { BODY_GROUP, readComponents } from '../../engine/basement/physics/index.mjs';
 import { droneBrain, readDrone } from './drones.mjs';
 import { readWarden, wardenBrain } from './wardens.mjs';
 import { ENEMY_STATES, FALLBACK_SPEED, gunnerBrain } from './gunner.mjs';
@@ -89,6 +89,9 @@ function plainBody(engine, kind, at, rotation) {
     return { entity, remove: () => entity.destroy() };
 }
 
+
+/** How far `eyes` asks the grid (the Demoness sees farthest, 640), and how far the machines' eyes count: a drone's bolt. */
+const EYES_REACH = 700, MACHINE_SIGHT = 500;
 
 /**
  * The game's enemies on `engine`, fighting `target()` (the player's entity). Registers the system `enemies`, which
@@ -258,6 +261,19 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
         list: () => [...enemies],
         /** The enemy whose body is `entity`, or null. */
         of: entity => byEntity.get(entity) ?? null,
+        /**
+         * How well the best eyes near `target` make it out in the dark, 0 to 1: a hunter's `vision.night` within its sight's range,
+         * 1 for the machines, whose sight asks nothing of the light (within `MACHINE_SIGHT`). Through walls: it is what is about, not what sees it.
+         */
+        eyes(target) {
+            const [x, y] = target.position, more = target.get('detection_range') ?? 1, r = EYES_REACH * more; let best = 0;
+            for (const { entity } of physics.queryEntitiesInBounds({ bounds: { left: x - r, right: x + r, top: y - r, bottom: y + r }, bounds_type: 'collision', include_groups: BODY_GROUP.CHARACTER, sort_by: 'none' })) {
+                const enemy = byEntity.get(entity); if (!enemy || ['dead', 'dormant'].includes(enemy.brain.state)) continue;
+                const v = enemy.kind.vision, sees = v ? v.night ?? 0 : 1;
+                if (sees > best && distance(entity.position, target.position) <= (v?.range ?? MACHINE_SIGHT) * more) best = sees;
+            }
+            return best;
+        },
         /** Wakes every dormant warden (the Sanctum's intro): they move at once and open fire `hold` s later, staggered. */
         wake(hold) { for (const e of enemies) if (e.brain.state === 'dormant') e.brain.wake(hold); },
         /** A noise at `at` heard by every enemy within `radius`, louder nearer. */
