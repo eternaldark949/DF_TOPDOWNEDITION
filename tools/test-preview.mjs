@@ -665,7 +665,7 @@ test('every menu fits the visible box on a phone with its browser bars showing',
     const dir = mkdtempSync(join(tmpdir(), 'preview-')), out = join(dir, 'preview.html');
     execFileSync(process.execPath, [join(root, 'tools/build-preview.mjs'), '--check', '--out', out]);
     const browser = await chromium.launch();
-    const EXITS = { main: 'exit', 'main.story': 'story_back', pause: 'quit', 'pause.settings': 'back', 'pause.saves': 'back', 'pause.save': 'back', 'pause.inventory': 'back', gauntlet: 'close', colour_grade: 'close' };
+    const EXITS = { main: 'exit', 'main.story': 'story_back', pause: 'quit', 'pause.settings': 'back', 'pause.saves': 'back', 'pause.save': 'back', 'pause.inventory': 'back', gauntlet: 'close', boss_replay: 'close', colour_grade: 'close' };
     try {
         for (const [width, height, visible] of [[390, 844, 664], [844, 390, 300], [900, 415, 415]]) {
             const page = await browser.newPage({ viewport: { width, height }, isMobile: true, hasTouch: true });
@@ -978,6 +978,37 @@ test('Grum\'s talk opens his menu, an arena\'s waves start with their readout, a
         const at = await her();
         assert.ok(Math.hypot(at[0] - 30660, at[1] - 26960) < 40, `beside Grum (${at})`);
         assert.equal(await page.evaluate(() => previewWaves.active), false, 'leaving ended the run');
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
+
+test('Grum sends her back to Lilitu at the wave she names, and a save there keeps that fight', { skip: !chromium, timeout: 150000 }, async () => {
+    const browser = await chromium.launch(), errors = [];
+    try {
+        const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+        page.on('pageerror', e => errors.push(e.message));
+        await page.route('http://localhost/replay?nomenu', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.goto('http://localhost/replay?nomenu#sdc');
+        await page.waitForFunction(() => window.preview?.running && preview.active_level?.level_id === 'sdc' && !!previewPeople.find('grum_north'), null, { timeout: 60000 });
+        await page.evaluate(() => previewScenes.scenes.play('scenes:grum_talk', { data: { with: 'grum_north' } }));
+        await page.waitForFunction(() => { previewScenes.tap(); return preview.ui.getValue('scene.choices')?.length === 3; }, null, { polling: 250, timeout: 30000 });
+        await page.evaluate(() => previewScenes.pick(1));
+        await page.waitForFunction(() => preview.ui.isOpen('boss_replay') && !preview.ui.isOpen('scene'), null, { timeout: 10000 });
+        const cards = () => page.evaluate(() => [...document.querySelectorAll('[data-ui="boss_replay"] .gt-arena')].map(el => [el.querySelector('.gt-name').textContent, el.querySelector('.gt-best').textContent]));
+        await page.waitForFunction(() => document.querySelectorAll('[data-ui="boss_replay"] .gt-arena').length === 3, null, { timeout: 10000 });
+        assert.deepEqual(await cards(), [['The Triumvirate', '1,950 HEALTH EACH'], ['The Demoness', '1,800 HEALTH'], ['Lilitu', '4,000 HEALTH']]);
+        await page.evaluate(() => preview.ui.setValue('replay.wave', 20));
+        await page.waitForFunction(() => /5,000/.test(document.querySelectorAll('[data-ui="boss_replay"] .gt-arena')[2].textContent), null, { timeout: 10000 });
+        await page.locator('[data-ui="boss_replay"] .gt-arena').nth(2).click();
+        await page.waitForFunction(() => preview.active_level?.level_id === 'demoness_palace' && previewWaves.id === 'lilitu_replay' && previewWaves.remaining === 1 && previewEnemies.forces.list().length > 0, null, { timeout: 60000 });
+        const foes = () => page.evaluate(() => previewEnemies.forces.list().filter(e => e.id !== 'enemies:lilitu_mirror').map(e => [e.id, e.entity.get('max_health')]));
+        assert.deepEqual(await foes(), [['enemies:lilitu', 5000]]);
+        assert.equal(await page.evaluate(() => preview.scenes.flags.get('gauntlet.best', 0)), 0, 'a replay sets no record');
+        // Loaded, the Palace's own waves give way to her
+        assert.equal(await page.evaluate(() => previewFlow.load(previewFlow.save())), true);
+        await page.waitForFunction(() => !previewFlow.busy && previewWaves.id === 'lilitu_replay' && previewWaves.remaining === 1, null, { timeout: 60000 });
+        assert.deepEqual(await foes(), [['enemies:lilitu', 5000]]);
+        await page.waitForFunction(() => /Replay · Wave 20/i.test(document.querySelector('.wave-hud')?.textContent ?? ''), null, { timeout: 5000 });
         assert.deepEqual(errors, []);
     } finally { await browser.close(); }
 });

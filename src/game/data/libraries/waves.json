@@ -1,6 +1,6 @@
 {
  "library_id": "waves",
- "description": "Wave encounters (the Gauntlet's arenas, the Sanctum's replay) and Grum's menu of arenas. Read by src/game/mechanics/waves.mjs.",
+ "description": "Wave encounters (the Gauntlet's arenas, the Sanctum's replay) and Grum's menu of arenas and boss replays. Read by src/game/mechanics/waves.mjs.",
  "resources": {
   "gauntlet": {
    "kind": "gauntlet",
@@ -25,6 +25,30 @@
      "label": "Sealed",
      "blurb": "Coming soon.",
      "locked": true
+    }
+   ],
+   "replay_waves": {"most": 100, "first": 10},
+   "bosses": [
+    {
+     "id": "sanctum_replay",
+     "encounter": "waves:sanctum_replay",
+     "enemy": "enemies:warden",
+     "label": "The Triumvirate",
+     "blurb": "Vesper, Matins and Compline, all three, back in the Sanctum."
+    },
+    {
+     "id": "demoness_replay",
+     "encounter": "waves:demoness_palace",
+     "enemy": "enemies:demoness",
+     "label": "The Demoness",
+     "blurb": "The Huntress without her hunters. In the Palace she comes on wave 5."
+    },
+    {
+     "id": "lilitu_replay",
+     "encounter": "waves:demoness_palace",
+     "enemy": "enemies:lilitu",
+     "label": "Lilitu",
+     "blurb": "The Palace is hers. She comes for you there on wave 10."
     }
    ]
   },
@@ -414,9 +438,9 @@
    "lead_error": 120,
    "stall_seconds": 20,
    "stall_error": 120,
-   "scale_after": 1000,
+   "scale_after": 15,
    "health_factor": 1,
-   "damage_step": 0,
+   "damage_step": 0.02,
    "fallback": [
     [
      600,
@@ -426,6 +450,9 @@
    "groups": [
     {
      "enemy": "enemies:warden",
+     "health": 1450,
+     "growth": 50,
+     "health_scales": false,
      "members": [
       {
        "at": [

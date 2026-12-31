@@ -7069,6 +7069,134 @@
     ".ui-root .gt-page { align-items: center; justify-content: center; padding: max(10px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom)); background: rgba(14, 4, 18, .95); }\n.ui-root .gt-frame { width: min(500px, 100%); max-height: 100%; padding: 16px; overflow: hidden; font-family: var(--font-ui); color: #ddd; }\n.ui-root .gt-title { flex: none; font: 700 1.1rem var(--font-tech); letter-spacing: 4px; color: #e8c27a; text-shadow: 0 0 14px rgba(232, 194, 122, .45); }\n.ui-root .gt-sub { flex: none; margin-bottom: 14px; font-size: .55rem; letter-spacing: 2px; color: #8a7a92; white-space: normal; }\n.ui-root .gt-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; }\n.ui-root .gt-arena { flex: none; padding: 12px 14px; border-radius: 5px; cursor: pointer; touch-action: pan-y; background: linear-gradient(90deg, rgba(122, 77, 216, .16), rgba(138, 31, 53, .14)); border: 1px solid rgba(232, 194, 122, .35); color: #eee; }\n.ui-root .gt-arena:is(.is-hover, .is-focused, :focus-visible) { border-color: #e8c27a; box-shadow: 0 0 12px rgba(232, 194, 122, .25); }\n.ui-root .gt-arena.is-pressed { background: linear-gradient(90deg, rgba(122, 77, 216, .3), rgba(138, 31, 53, .28)); }\n.ui-root .gt-arena.is-inactive { cursor: default; background: rgba(255, 255, 255, .02); border-color: rgba(255, 255, 255, .06); color: #555; box-shadow: none; }\n.ui-root .gt-head { justify-content: space-between; }\n.ui-root .gt-name { flex: 1 1 auto; font: 700 .78rem var(--font-tech); letter-spacing: 1.5px; text-transform: uppercase; color: #e8c27a; white-space: normal; }\n.ui-root .gt-arena.is-inactive .gt-name { color: #555; }\n.ui-root .gt-best { flex: none; font-size: .55rem; letter-spacing: 1px; color: #b48cff; white-space: nowrap; }\n.ui-root .gt-blurb { font-size: .62rem; line-height: 1.35; color: #a99ab4; white-space: normal; }\n.ui-root .gt-arena.is-inactive .gt-blurb { color: #444; }\n.ui-root .gt-close { flex: none; width: 100%; margin-top: 14px; padding: 10px 24px; min-height: 44px; font: 600 .6rem var(--font-tech); letter-spacing: 2px; background: transparent !important; border: 1px solid rgba(255, 255, 255, .12); color: #888; }\n.ui-root .gt-close.is-focus, .ui-root .gt-close.is-hover { color: #ddd; border-color: rgba(232, 194, 122, .45); }\n@container (max-height: 400px) { .ui-root .gt-frame { padding: 8px 12px; } .ui-root .gt-sub { margin-bottom: 8px; } .ui-root .gt-arena { padding: 8px 12px; } .ui-root .gt-close { margin-top: 8px; } }"
    ]
   },
+  "boss_replay": {
+   "kind": "screen",
+   "name": "boss_replay",
+   "modal": true,
+   "pauses_game": true,
+   "controls": "menu",
+   "class": "gt-page",
+   "layer": 2,
+   "transition": {
+    "in": {
+     "kind": "fade",
+     "seconds": 0.2
+    },
+    "out": {
+     "kind": "fade",
+     "seconds": 0.15
+    }
+   },
+   "items": [
+    {
+     "id": "frame",
+     "type": "panel",
+     "class": "gt-frame",
+     "layout": {
+      "kind": "list",
+      "align": "stretch"
+     },
+     "items": [
+      {
+       "id": "title",
+       "type": "label",
+       "class": "gt-title",
+       "text": "BOSS REPLAY"
+      },
+      {
+       "id": "sub",
+       "type": "label",
+       "class": "gt-sub",
+       "text": "GRUM NORTH — PICK A WAVE, THEN WHO YOU FACE"
+      },
+      {
+       "id": "wave",
+       "type": "slider",
+       "class": "gt-wave",
+       "text": "Strength of wave",
+       "min": 1,
+       "max": 100,
+       "step": 1,
+       "precise": 1,
+       "value": "{replay.wave}"
+      },
+      {
+       "id": "bosses",
+       "type": "list",
+       "class": "gt-list",
+       "from": "{boss_replay.bosses}",
+       "layout": {
+        "kind": "list",
+        "spacing": 7,
+        "align": "stretch"
+       },
+       "template": {
+        "type": "panel",
+        "class": "gt-arena",
+        "focusable": true,
+        "layout": {
+         "kind": "list",
+         "align": "stretch",
+         "spacing": 4
+        },
+        "on_click": {
+         "event": "boss_replay_start",
+         "data": {
+          "id": "{item.id}"
+         }
+        },
+        "items": [
+         {
+          "id": "head",
+          "type": "panel",
+          "class": "gt-head",
+          "layout": {
+           "kind": "list",
+           "direction": "row",
+           "align": "centre",
+           "spacing": 10
+          },
+          "items": [
+           {
+            "id": "name",
+            "type": "label",
+            "class": "gt-name",
+            "text": "{item.label}"
+           },
+           {
+            "id": "health",
+            "type": "label",
+            "class": "gt-best",
+            "text": "{item.health}"
+           }
+          ]
+         },
+         {
+          "id": "blurb",
+          "type": "label",
+          "class": "gt-blurb",
+          "text": "{item.blurb}"
+         }
+        ]
+       }
+      },
+      {
+       "id": "close",
+       "type": "button",
+       "class": "gt-close",
+       "text": "LEAVE",
+       "on_click": {
+        "back": true
+       }
+      }
+     ]
+    }
+   ],
+   "css": [
+    ".ui-root .gt-page { align-items: center; justify-content: center; padding: max(10px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom)); background: rgba(14, 4, 18, .95); }\n.ui-root .gt-frame { width: min(500px, 100%); max-height: 100%; padding: 16px; overflow: hidden; font-family: var(--font-ui); color: #ddd; }\n.ui-root .gt-title { flex: none; font: 700 1.1rem var(--font-tech); letter-spacing: 4px; color: #e8c27a; text-shadow: 0 0 14px rgba(232, 194, 122, .45); }\n.ui-root .gt-sub { flex: none; margin-bottom: 14px; font-size: .55rem; letter-spacing: 2px; color: #8a7a92; white-space: normal; }\n.ui-root .gt-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; }\n.ui-root .gt-arena { flex: none; padding: 12px 14px; border-radius: 5px; cursor: pointer; touch-action: pan-y; background: linear-gradient(90deg, rgba(122, 77, 216, .16), rgba(138, 31, 53, .14)); border: 1px solid rgba(232, 194, 122, .35); color: #eee; }\n.ui-root .gt-arena:is(.is-hover, .is-focused, :focus-visible) { border-color: #e8c27a; box-shadow: 0 0 12px rgba(232, 194, 122, .25); }\n.ui-root .gt-arena.is-pressed { background: linear-gradient(90deg, rgba(122, 77, 216, .3), rgba(138, 31, 53, .28)); }\n.ui-root .gt-arena.is-inactive { cursor: default; background: rgba(255, 255, 255, .02); border-color: rgba(255, 255, 255, .06); color: #555; box-shadow: none; }\n.ui-root .gt-head { justify-content: space-between; }\n.ui-root .gt-name { flex: 1 1 auto; font: 700 .78rem var(--font-tech); letter-spacing: 1.5px; text-transform: uppercase; color: #e8c27a; white-space: normal; }\n.ui-root .gt-arena.is-inactive .gt-name { color: #555; }\n.ui-root .gt-best { flex: none; font-size: .55rem; letter-spacing: 1px; color: #b48cff; white-space: nowrap; }\n.ui-root .gt-blurb { font-size: .62rem; line-height: 1.35; color: #a99ab4; white-space: normal; }\n.ui-root .gt-arena.is-inactive .gt-blurb { color: #444; }\n.ui-root .gt-close { flex: none; width: 100%; margin-top: 14px; padding: 10px 24px; min-height: 44px; font: 600 .6rem var(--font-tech); letter-spacing: 2px; background: transparent !important; border: 1px solid rgba(255, 255, 255, .12); color: #888; }\n.ui-root .gt-close.is-focus, .ui-root .gt-close.is-hover { color: #ddd; border-color: rgba(232, 194, 122, .45); }\n@container (max-height: 400px) { .ui-root .gt-frame { padding: 8px 12px; } .ui-root .gt-sub { margin-bottom: 8px; } .ui-root .gt-arena { padding: 8px 12px; } .ui-root .gt-close { margin-top: 8px; } }",
+    "/* The wave they are as strong as: its words, - track + and the number (which a press lets her type) */\n.ui-root .gt-wave { flex: none; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; column-gap: 6px; padding: 0 0 4px; margin-bottom: 10px; background: none !important; color: #e8c27a; }\n.ui-root .gt-wave .ui-label { grid-column: 1 / 3; grid-row: 1; font: 700 .6rem var(--font-tech); letter-spacing: 1.5px; text-transform: uppercase; color: #a99ab4; }\n.ui-root .gt-wave .ui-value { grid-column: 3; grid-row: 1; font: 700 .95rem var(--font-tech); text-align: center; font-variant-numeric: tabular-nums; }\n.ui-root .gt-wave .ui-nudge { grid-row: 2; min-height: 40px; display: grid; place-items: center; color: #e8c27a; border: 1px solid rgba(232, 194, 122, .35); border-radius: 5px; padding: 0; }\n.ui-root .gt-wave .ui-nudge:first-of-type { grid-column: 1; }\n.ui-root .gt-wave .ui-track { grid-column: 2; grid-row: 2; width: auto; margin: 0 8px; touch-action: none; cursor: ew-resize; }\n.ui-root .gt-wave .ui-track::before { content: \"\"; position: absolute; inset: -18px -4px; }\n.ui-root .gt-wave.is-focus .ui-label { color: #e8c27a; }\n@container (max-height: 400px) { .ui-root .gt-wave { margin-bottom: 6px; } .ui-root .gt-wave .ui-nudge { min-height: 32px; } }"
+   ]
+  },
   "phone_carme": {
    "kind": "screen",
    "name": "phone.carme",

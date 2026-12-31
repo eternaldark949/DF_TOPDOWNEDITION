@@ -2,7 +2,7 @@ import { stations } from '../../src/game/mechanics/stations.mjs';
 import { doorStrikes, stealthGrey, combatDrops } from '../../src/game/mechanics/combat-effects.mjs';
 import { colourGrade } from './grade.mjs';
 import { rideService } from '../../src/game/mechanics/rides.mjs';
-import { waveEncounter, readGauntlet } from '../../src/game/mechanics/waves.mjs';
+import { waveEncounter, readGauntlet, bossReplay, wavePlan } from '../../src/game/mechanics/waves.mjs';
 // THE ENGINE PREVIEW: explore the native maps, try combat presentation, and search lost property.
 // It is built into one page by tools/build-preview.mjs, which hands it every library as `libraries`.
 import { gameEngine } from '../../src/engine/game-engine.mjs';
@@ -650,16 +650,19 @@ export async function bootPreview({ libraries, hud }) {
     const encounters = registry.listResources({ kind: 'wave_encounter' });
     const arenaOf = id => registry.getResource(id).map ?? id.slice(id.indexOf(':') + 1), keyOf = id => id.slice(id.indexOf(':') + 1);
     const gauntlet = readGauntlet(registry.getResource('waves:gauntlet'), 'waves:gauntlet');
-    let asked = null;   // the encounter Grum sent her to: it starts when its map is the one entered
-    /** The encounter to run on entering `level`: the one she was sent to, else one that starts on entry there. */
+    // every fight there is, by its key in a save: the arenas, and the bosses Grum sends her back to
+    const fights = new Map(encounters.map(id => [keyOf(id), { key: keyOf(id), map: arenaOf(id), record: registry.getResource(id) }]));
+    for (const boss of gauntlet.bosses) fights.set(boss.id, { key: boss.id, map: arenaOf(boss.encounter), record: bossReplay(boss, registry.getResource(boss.encounter)) });
+    let asked = null;   // the fight Grum sent her to (with the `power` she named): it starts when its map is the one entered
+    /** The fight to run on entering `level`: the one she was sent to, else one that starts on entry there. */
     function encounterOn(level) {
-        const id = asked && arenaOf(asked) === level ? asked : encounters.find(e => arenaOf(e) === level && registry.getResource(e).start !== 'asked') ?? null;
-        asked = null; return id;
+        const fight = asked?.map === level ? asked : [...fights.values()].find(f => f.map === level && f.record.start !== 'asked') ?? null;
+        asked = null; return fight;
     }
-    async function startEncounter(id) {
-        if (!encounters.includes(id) || busy) return false;
-        asked = id;
-        const ok = await go(arenaOf(id));
+    async function startFight(key, power = null) {
+        const fight = fights.get(key); if (!fight || busy) return false;
+        asked = { ...fight, power };
+        const ok = await go(fight.map);
         if (!ok) asked = null;
         return ok;
     }
@@ -675,8 +678,23 @@ export async function bootPreview({ libraries, hud }) {
         return { arenas: arenaRows };
     });
     story.on('gauntlet_menu', () => ui.open('gauntlet'));
-    story.on('boss_replay', ({ data }) => { if (data?.encounter) startEncounter(data.encounter); });
-    ui.on('gauntlet_start', ({ data }) => { if (!encounters.includes(data?.id)) return; ui.close('gauntlet'); startEncounter(data.id); });
+    ui.on('gauntlet_start', ({ data }) => { if (!encounters.includes(data?.id)) return; ui.close('gauntlet'); startFight(keyOf(data.id)); });
+    // His menu of bosses: the wave she names sets how strong they are, each card saying the health that gives them
+    const { most, first } = gauntlet.replay_waves, bossRows = gauntlet.bosses.map(b => ({ id: b.id, label: b.label, blurb: b.blurb, health: '' }));
+    const replayWave = () => Math.min(most, Math.max(1, Math.round(Number(ui.getValue('replay.wave')) || first)));
+    let shownWave = 0;
+    ui.setValue('replay.wave', first);
+    ui.provide('boss_replay', () => {
+        const wave = replayWave();
+        if (wave !== shownWave) for (const row of bossRows) {
+            const plan = wavePlan(fights.get(row.id).record, 1, Math.random, wave);
+            row.health = `${plan[0].options.health.toLocaleString('en-US')} HEALTH${plan.length > 1 ? ' EACH' : ''}`;
+        }
+        shownWave = wave;
+        return { bosses: bossRows };
+    });
+    story.on('boss_replay', () => ui.open('boss_replay'));
+    ui.on('boss_replay_start', ({ data }) => { if (!bossRows.some(b => b.id === data?.id)) return; ui.close('boss_replay'); startFight(data.id, replayWave()); });
     let bringOnEntry = 0;
     // Her death (downed.mjs, classic's respawnPlayer): she falls, the screen goes to OFFLINE, she wakes at Dr. Yin's
     // clinic with her health, stims and drinks' effects set back, and the screen lifts warm amber with ONLINE.
@@ -734,11 +752,12 @@ export async function bootPreview({ libraries, hud }) {
     // What a save keeps besides the engine's clock and weather, her state and where she is (game-flow.mjs): the lost property searched.
     saves.section('crew', { capture: () => team.state(), check: state => team.check(state), restore: state => team.restore(state), reset: () => team.restore(null) });
     saves.section('lost_property', { capture: () => loot.state(), check: checkLostProperty, restore: state => loot.restore(state), reset: () => loot.restore(null) });
-    // a run saved in an arena goes on where it stood (the map has loaded by now); a fight Grum started (the Sanctum's replay) too
+    // a run saved in an arena goes on where it stood (the map has loaded by now); a boss Grum sent her back to too, in place of the
+    // waves that start on entering that map
     saves.section('gauntlet', { capture: () => waves.state(), check: state => state === null || typeof state === 'object',
         restore: state => {
-            const run = state?.run, id = run && encounters.find(e => keyOf(e) === run.id);
-            if (id && !waves.active && arenaOf(id) === engine.active_level?.level_id) waves.enter(registry.getResource(id), keyOf(id));
+            const fight = fights.get(state?.run?.id);
+            if (fight && waves.id !== fight.key && fight.map === engine.active_level?.level_id) waves.enter(fight.record, fight.key);
             waves.restore(state);
         },
         reset: () => {} });   // (a save from before runs were kept, made in an arena, keeps the fresh run its map started, as classic's did)
@@ -812,7 +831,7 @@ export async function bootPreview({ libraries, hud }) {
             place = this.definition.label ?? this.level_id;
             hud.arrived(this.level_id, place);
             const encounter = encounterOn(this.level_id);
-            waves.enter(encounter ? registry.getResource(encounter) : null, encounter ? keyOf(encounter) : null);
+            waves.enter(encounter?.record ?? null, encounter?.key ?? null, { power: encounter?.power ?? null });
             bringOnEntry = crowd;
         }
     }

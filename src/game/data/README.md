@@ -925,8 +925,8 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   ticks are written as seconds (ticks / 60). `prologue` and `van` are classic's story/scenes/prologue.js and van.js with
   the novel's lines; `new_game` plays both (`player:start`'s `scene`); `bartender_talk` is one of classic's Bartender
   talks with a topic; `grum_talk` is classic's Grum North (story/npc-dialogue.js): his line, his record (`{flag:gauntlet.best}` in a line
-  reads a flag), and Gauntlet (the `gauntlet` screen, his menu of arenas), Boss replay (the Sanctum's Triumvirate,
-  `waves:sanctum_replay`) or Leave, each told to the game as an `event` once the talk ends. Flags they set: `mirabel_favor`, `mirabel_deposit`, `bond.<crew id>` (made up: classic changed
+  reads a flag), and Gauntlet (the `gauntlet` screen, his menu of arenas), Boss replay (the `boss_replay`
+  screen, his menu of bosses) or Leave, each told to the game as an `event` once the talk ends. Flags they set: `mirabel_favor`, `mirabel_deposit`, `bond.<crew id>` (made up: classic changed
   each crew member's relationship), `talk.bartender.name`. The `scene` screen (lines with the speaker's name in their
   colour and a placeholder portrait, choices, the timer, title cards, the place marker, the letterbox, fades, Pause and
   Skip, tapped twice) reads the UI value `scene`; `pause.scenes` lists every scene to play from its start.
@@ -1096,15 +1096,25 @@ from 8, a gatling gunner from wave 5 and one more every 3), `demoness_palace` (h
 3 + wave to 10 at 55 + 8 a wave, an alpha from wave 3 and one more every 4 at 1.9 times
 a hunter's health, the Demoness every fifth wave at 1000 + 80 a wave at classic's
 [900, 480], and every tenth Lilitu alone at 3000 + 100 a wave), `sanctum_replay`
-(classic's BOSS REPLAY: the Triumvirate at classic's places in the Sanctum). The
+(classic's BOSS REPLAY: the Triumvirate at classic's places in the Sanctum; 1500 health
+each at wave 1, their own, and 50 more a wave, made up). The
 `gauntlet` record is Grum's menu (`arenas`: each names its `encounter`, `label` and
-`blurb`, classic's; sealed ones are `locked`). An arena's exit to the city carries
+`blurb`, classic's; sealed ones are `locked`) and his boss replays (new: classic had the
+Triumvirate's alone): `bosses` each name an `id` (the run's key in a save, never renamed),
+the `encounter` and the `enemy` in it, a `label` and a `blurb`; `replay_waves` is the last
+wave she may name (`most`, the screen's slider ends there) and the one shown `first`. A
+boss's numbers are never written twice: the fight is made from the encounter's own group,
+at the strength of the wave she names, alone and once. A replay (any `asked` fight) pays
+nothing for the wave, gives no prize, and counts for no record and no `won` flag. An `asked`
+fight on an arena's map takes the place of the waves that start there. An arena's exit to the city carries
 `arrive` ([30660, 26960], facing north), so she comes out beside Grum: the arenas have
 no door in the city. In `screens.json`, the HUD's `wave` panel (classic's #ui-wave: top
 centre, the stealth word stepping down beneath it) reads the UI value `waves.hud`
 (`show`, `title`, `sub`, `chips`, `tag`, `spoils`, `secured`, `share`, `between`), and the
 `gauntlet` screen (Grum's menu, classic's look) lists `gauntlet.arenas` (`id`, `label`,
-`blurb`, `best`, `open`) and sends `gauntlet_start` with the arena's encounter id.
+`blurb`, `best`, `open`) and sends `gauntlet_start` with the arena's encounter id. The
+`boss_replay` screen lists `boss_replay.bosses` (`id`, `label`, `blurb`, `health` at that wave),
+its slider writes `replay.wave`, and a card sends `boss_replay_start` with the boss's `id`.
 
 ### Rides
 
