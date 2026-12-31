@@ -53,6 +53,12 @@ test('the beam burns its fuel, goes out dry until a fifth is back, and a lit bra
     hand.lit = true; run(1.5); assert.ok(light.fuel > .6 && !light.dry);
     hand.held = false; run(.1); assert.equal(light.held, false); engine.dispose();
 });
+test('the beam passes over a table and not through a pillar', async () => {
+    const { engine, hand, run, foe, lost } = await arena(), demon = foe('hunter', [160, 0], Math.PI);
+    const stand = height => engine.createEntity({ kind: 'prop', position: [80, 0], collision_shape: { shape_type: 'circle', radius: 15 }, physics_type: 'static', height_span: [0, height] });
+    const pillar = stand(200); hand.aim = 0; run(1.2); assert.equal(lost(demon), 0);
+    pillar.destroy(); stand(20); run(1.2); assert.ok(lost(demon) > 0); engine.dispose();
+});
 test('a torch shows in the support hand only beside a one-handed weapon', () => {
     const registry = createEngineRegistry({ libraries: [read('weapons')] }), carried = { id: 'luminary_torch', name: 'Luminary Torch', count: '100', fill: 1, rounds: true };
     const support = (id, pair = false) => equipHands({ weapon: id && { id, data: registry.getTemplate('weapons:' + id).data }, pair, carried }).support.id;

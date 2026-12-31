@@ -4,7 +4,7 @@
 // by itself and quickly by a lit brazier. All of it is the `torch` record (weapons.json):
 //
 //   carry   {radius, color, intensity, glow, height, shadows?}          the light round her, a point light's fields
-//   beam    {length, width, near_width, color, intensity, glow, height, shadows?, cut?, cone}   the beam's, and (cone: radians either side that it reaches)
+//   beam    {length, width, near_width, color, intensity, glow, height, shadows?, cut?, held, cone}   the beam's, held: how high it passes over things, and (cone: radians either side that it reaches)
 //   fuel    {burn, recover, refill, reach}                    shares of it a second; reach: how near a source fills it (an entity whose data says `kindles`)
 //   eyes    {nature, cone, forget, flinch_after, flinch, rest, burn: [first, most], ramp, every}
 //           nature: whose eyes it hurts; cone: how far off facing it (radians) an eye still has it; forget: how fast what it has
@@ -13,8 +13,10 @@
 //   boss    {flinch_after, flinch, rest, burn}                a boss only winces; burn is the share of it a boss takes
 //
 // An enemy record's `glare` is how many times as long that kind stands it before the flinch (an alpha's 2.5).
+import { BODY_GROUP } from '../../engine/basement/physics/index.mjs';
+
 const TAU = Math.PI * 2, off = (a, b) => { const d = Math.abs(a - b) % TAU; return d > Math.PI ? TAU - d : d; };
-const SHAPE = { carry: ['radius', 'intensity', 'glow', 'height'], beam: ['length', 'width', 'near_width', 'intensity', 'glow', 'height', 'cone'], fuel: ['burn', 'recover', 'refill', 'reach'],
+const SHAPE = { carry: ['radius', 'intensity', 'glow', 'height'], beam: ['length', 'width', 'near_width', 'intensity', 'glow', 'height', 'held', 'cone'], fuel: ['burn', 'recover', 'refill', 'reach'],
     eyes: ['cone', 'forget', 'flinch_after', 'flinch', 'rest', 'ramp', 'every'], boss: ['flinch_after', 'flinch', 'rest', 'burn'] };
 
 /** Checks a `torch` record and returns it. */
@@ -33,7 +35,7 @@ export function readTorch(record, where = 'torch') {
 export function torch({ engine, entity, record, forces, inHand, aim, flame, lit = () => true }) {
     const R = readTorch(record), { physics } = engine.basement, seen = new Map(), listeners = new Set();
     let fuel = 1, dry = false, light = null, mode = '', beaming = false, held = false, due = 0;
-    const point = { ...R.carry, shape: 'point', position: [0, 0] }, { cone, ...ray } = R.beam;
+    const point = { ...R.carry, shape: 'point', position: [0, 0] }, { cone, held: _, ...ray } = R.beam;
     const lights = { carry: [point], beam: [{ ...ray, shape: 'beam', position: [0, 0] }, { ...point, radius: R.carry.radius * .6 }] };
     const drop = () => { if (light && !light.destroyed) light.destroy(); light = null; mode = ''; };
     function shine(want, at, angle) {
@@ -52,7 +54,8 @@ export function torch({ engine, entity, record, forces, inHand, aim, flame, lit 
             if (!foe || foe.get('nature') !== E.nature || !engine.damage.alive(foe)) continue;
             const dx = foe.position[0] - at[0], dy = foe.position[1] - at[1], toFoe = Math.atan2(dy, dx);
             if (Math.hypot(dx, dy) > R.beam.length || off(toFoe, angle) > cone || off(foe.rotation, toFoe + Math.PI) > E.cone) continue;
-            if (physics.observeTarget(entity, foe, { near_range: R.beam.length + 40 }).line_clear) inIt.add(foe);
+            // (at the height she holds it: over a table, not through a pillar)
+            if (!physics.raycast({ from: entity.position, to: foe.position, include_groups: BODY_GROUP.STATIC | BODY_GROUP.PROP | BODY_GROUP.VEHICLE, include_ghosts: false, ignore_body: [entity, foe], at_height: R.beam.held })) inIt.add(foe);
         }
         for (const foe of inIt) if (!seen.has(foe)) seen.set(foe, { time: 0, rest: 0, owed: 0 });
         due += seconds; const pay = due >= E.every; if (pay) due = 0;

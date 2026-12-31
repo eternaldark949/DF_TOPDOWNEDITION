@@ -372,7 +372,7 @@
   "luminary": {
    "kind": "torch",
    "carry": {"radius": 150, "color": "#ffd9a0", "intensity": 0.85, "glow": 0.3, "height": 60, "shadows": "static"},
-   "beam": {"length": 300, "width": 84, "near_width": 7, "color": "#ffe9b8", "intensity": 1, "glow": 0.62, "height": 60, "shadows": "static", "cone": 0.27, "cut": [[0, 1], [0.5, 0.9], [0.8, 0.45], [1, 0]]},
+   "beam": {"length": 300, "width": 84, "near_width": 7, "color": "#ffe9b8", "intensity": 1, "glow": 0.62, "height": 60, "shadows": "static", "held": 50, "cone": 0.27, "cut": [[0, 1], [0.5, 0.9], [0.8, 0.45], [1, 0]]},
    "fuel": {"burn": 0.14, "recover": 0.02, "refill": 0.5, "reach": 75},
    "eyes": {"nature": "demon", "cone": 1.05, "forget": 1.5, "flinch_after": 0.3, "flinch": 0.5, "rest": 2.6, "burn": [8, 26], "ramp": 2, "every": 0.25},
    "boss": {"flinch_after": 0.9, "flinch": 0.15, "rest": 5, "burn": 0.4}
