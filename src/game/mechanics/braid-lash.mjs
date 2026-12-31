@@ -13,7 +13,8 @@
 // part: the brain (hunters.mjs) turns her and cuts by it. `braidLash(record, reach)` follows the brain:
 // `updateState(seconds, brain, {body, root, back, hang, scale})` each step (`root` the back of her head, `back` the way it
 // faces, `hang` where her hair's own braid lies, root to tip), `out` while the braid is out, `steps()` its drawing in
-// world units from `root`. `showBraid(entity, out)` sets what the garment draws by: `braid_out`; `layCloth` straightens her hair's own.
+// world units from `root`. `showBraid(entity, out)` sets what the garment draws by: `braid_out`.
+// A spin that fast knots her hair's own braid, unseen, under the rope: her `layCloth('hair')` straightens it before it shows.
 
 import { curved, swungRope } from './rope.mjs';
 
@@ -87,14 +88,6 @@ export function braidLash(record, reach) {
             return steps;
         }
     };
-}
-
-/** Lays a garment's `cloth` out afresh behind its wearer: a spin as fast as the lash knots a braid, unseen, under the rope, and
- * one who steps out of the air facing another way would wear her hair and train down her front. */
-export function layCloth(physics, entity, cloth) {
-    const knotted = physics.findCloth(entity, cloth.name);
-    if (knotted !== null) physics.removeCloth(knotted);
-    return physics.createCloth({ ...structuredClone(cloth), owner: entity });
 }
 
 /** What her hair draws by; written only as it changes. */

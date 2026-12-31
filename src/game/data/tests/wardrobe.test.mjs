@@ -134,6 +134,23 @@ test('a coat tail or train fans out again after its wearer spins right round as 
     }
 });
 
+test('a garment\'s cloth can be laid out afresh, however much else is changing in the same step', () => {
+    const physics = new physicsSystem({ asset_library: registry }), person = new humanoid(physics, { template: 'wardrobe:preview_walker', position: [0, 0] }).wear('wardrobe:demoness_hair').wear('wardrobe:demoness_tails');
+    const step = () => { physics.updateState(); person.updateState(); };
+    for (let i = 0; i < 30; i++) step();
+    const old = physics.findCloth(person.entity, 'hair'); person.layCloth('hair'); assert.notEqual(physics.findCloth(person.entity, 'hair'), old, 'at once, when nothing waits');
+    // a hit in the same step leaves a change waiting: the old cloth is still there when it is asked for
+    const [a, b] = [0, 60].map(x => physics.createBody({ body_type: 'dynamic', position: [600 + x, 0], shape: { type: 'circle', radius: 8 } })), before = ['hair', 'train'].map(name => physics.findCloth(person.entity, name));
+    let hit = 0; physics.on('contactBegin', () => { hit++; a.setLinearVelocity([0, 0]); }); a.setLinearVelocity([400, 0]);
+    for (let i = 0; i < 60 && !hit; i++) physics.updateState();
+    assert.ok(hit); const hair = physics.findCloth(person.entity, 'hair');
+    physics.removeCloth(hair); assert.equal(physics.findCloth(person.entity, 'hair'), hair, 'put off, as in a busy wave');
+    person.layCloth('hair').layCloth('train').layCloth('hair').layCloth('nothing');
+    for (let i = 0; i < 4; i++) step();
+    ['hair', 'train'].forEach((name, i) => { const now = physics.findCloth(person.entity, name); assert.ok(now !== null && now !== before[i], `${name} hangs again, a new one`); });
+    person.layCloth('hair').takeOff('hair'); step(); assert.equal(physics.findCloth(person.entity, 'hair'), null, 'and not once it is taken off');
+});
+
 test('loose hair rides the head: its strands turn with the head and fall down her back, and the demon dancer\'s tendrils never settle', () => {
     const physics = new physicsSystem({ asset_library: registry });
     for (const style of ['long', 'braids', 'demon_dancer', 'afro']) {

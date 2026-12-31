@@ -118,6 +118,23 @@ export function takeOff(s, slot) {
     if (mesh !== null) s.physics.removeCloth(mesh);
     s.worn.delete(slot); dress(s);
 }
+/** Takes the cloth of what fills `slot` off, to hang afresh once it is gone (see the humanoid's `layCloth`): a change made
+ * while others wait is itself put off, so the old one may still be there, and a body carries one cloth of a name. */
+export function layCloth(s, slot) {
+    const { cloth } = s.worn.has(slot) ? garment(s, s.worn.get(slot).garment) : {};
+    if (!cloth) return;
+    const mesh = s.physics.findCloth(s.entity, cloth.name);
+    if (mesh !== null) s.physics.removeCloth(mesh);
+    s.bare.add(slot); rehang(s);
+}
+/** Hangs the cloths taken off by `layCloth` whose old ones are gone. */
+export function rehang(s) {
+    for (const slot of s.bare) {
+        const record = s.worn.has(slot) ? garment(s, s.worn.get(slot).garment) : null;
+        if (record?.cloth && s.physics.findCloth(s.entity, record.cloth.name) !== null) continue;
+        s.bare.delete(slot); if (record?.cloth) hang(s, record);
+    }
+}
 /** Sets values of its own look, under whatever it wears. */
 export function setLook(s, values) {
     if (values === null || typeof values !== 'object' || Array.isArray(values)) throw new TypeError('Look values are { name: value }');
