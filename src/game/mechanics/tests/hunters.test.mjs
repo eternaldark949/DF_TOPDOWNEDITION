@@ -10,7 +10,7 @@ import { gameLevel } from '../../../engine/lobby/runtime/game-level.mjs';
 import { enemyForces } from '../enemies.mjs';
 import { hazardField } from '../hazards.mjs';
 import { tellMarks } from '../tells.mjs';
-import { catWhip, showTools, whipFlow } from '../cat-whip.mjs';
+import { catWhip, clawFlow, showTools, whipFlow } from '../cat-whip.mjs';
 import { braidLash, lashFlow, showBraid } from '../braid-lash.mjs';
 
 const read = name => JSON.parse(readFileSync(new URL(`../../data/libraries/${name}.json`, import.meta.url), 'utf8'));
@@ -210,6 +210,29 @@ test("Lilitu's cat o' nine tails leaves her hip as its blow winds up, trails, cr
     // stopped as it winds up, or another move wants her hand: put away in a moment, and no crack
     for (const next of [{}, { tell: { kind: 'claw', share: .1, from: 0, at: .2, angle: 0 } }]) { windUp(.3); let s = 0; while (cat.out && s < 1) { cat.updateState(step, next, before); s += step; } assert.ok(s < .2, `${s.toFixed(2)} s`); }
     showTools(entity, 'claw', cat.out); assert.ok(entity.get('whip_on_hip') && entity.get('claws_out'), 'at her hip, and her talons out for a claw');
+    showTools(entity, null, false, .2); assert.ok(entity.get('claws_out'), 'and while it follows through'); showTools(entity, null, false, .6); assert.ok(!entity.get('claws_out'));
+    engine.dispose();
+});
+
+test("Lilitu's claw rolls from her shoulder to her talons, its four cuts follow them across, and it swings out of a Shadow Step too", async () => {
+    const { clips } = read('wardrobe').resources.hunter_tells, find = id => clips.find(c => c.clip_id === id), keys = (id, joint) => find(id).tracks.find(t => t.joint === joint && t.channel === 'rotation').keys;
+    assert.equal(find('tell_claw').duration, read('enemies').resources.lilitu_form.tells.claw);
+    // across the blow, when each is swinging fastest
+    const peak = joint => { const all = [...keys('tell_claw', joint).map(k => [k.time - .22, k.value]), ...keys('tell_claw_go', joint).slice(1).map(k => [k.time, k.value])]; let best = [0, 0]; for (let i = 1; i < all.length; i++) { const v = (all[i][1] - all[i - 1][1]) / (all[i][0] - all[i - 1][0]); if (v > best[0]) best = [v, (all[i][0] + all[i - 1][0]) / 2]; } return best[1]; };
+    assert.ok(peak('torso') < peak('shoulder_l') + .001 && peak('shoulder_l') < peak('hand_l'), 'shoulders, arm, wrist');
+    for (const joint of ['pelvis', 'torso', 'head', 'shoulder_l', 'elbow_l', 'hand_l', 'shoulder_r', 'elbow_r']) assert.ok(Math.abs(keys('tell_claw', joint).at(-1).value - keys('tell_claw_go', joint)[0].value) < .06, joint);
+    assert.ok(clawFlow(.55) < -.3 && clawFlow(1) > .25);
+    const { engine, her, forces, run, told } = await arena([200, 0]), lilitu = forces.spawn('enemies:lilitu', [0, 0], { rotation: 0 }), { entity, kind, brain } = lilitu, [ox, oy] = entity.position;
+    const cuts = age => tellMarks({ entity, tell: null, dash: null, strike: { kind: 'claw', angle: 0, age } }, kind).flatMap(m => m.points), reach = kind.hunter.claw_reach + kind.radius;
+    const middle = age => { const all = cuts(age).map(([x, y]) => Math.atan2(y, x)); return all.reduce((a, b) => a + b) / all.length; };
+    assert.ok(middle(.02) < -.2 && middle(.02) < middle(.08) && middle(.08) < middle(.16), 'they cross with her hand');
+    for (const age of [.02, .08, .16]) for (const p of cuts(age)) assert.ok(Math.hypot(...p) < reach + 12 && Math.abs(Math.atan2(p[1], p[0])) <= kind.tells.claw_spread + .01, 'where the blow lands');
+    assert.deepEqual(cuts(.3), []);
+    // behind her in a blink, and her arm swings though her wings are the step's
+    entity.set('health', entity.get('max_health') * .6);
+    assert.ok(run(20, () => told.includes('step') && brain.strike?.kind === 'claw' && brain.strike.age < .05 && brain.pose === 'step_go'), told.join()); assert.equal(brain.arms, 'claw_go');
+    const [mx, my] = entity.position, toHer = Math.atan2(her.position[1] - my, her.position[0] - mx) - entity.rotation; assert.ok(Math.abs(Math.atan2(Math.sin(toHer), Math.cos(toHer))) < .2, 'facing her as she arrives');
+    run(.3); if (!brain.tell) assert.notEqual(brain.arms, 'claw_go', 'once');
     engine.dispose();
 });
 

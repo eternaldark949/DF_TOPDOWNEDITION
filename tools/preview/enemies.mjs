@@ -8,7 +8,7 @@ import { makePerson } from '../../src/game/mechanics/person.mjs';
 import { enemyForces } from '../../src/game/mechanics/enemies.mjs';
 import { enemyDress } from '../../src/game/mechanics/enemy-wear.mjs';
 import { catWhip, showTools } from '../../src/game/mechanics/cat-whip.mjs';
-import { braidLash, layBraid, showBraid } from '../../src/game/mechanics/braid-lash.mjs';
+import { braidLash, layCloth, showBraid } from '../../src/game/mechanics/braid-lash.mjs';
 import { tellMarks, tellPoses } from '../../src/game/mechanics/tells.mjs';
 import { wingShow, wearWings } from '../../src/game/mechanics/wings.mjs';
 import { barrelHeat, barrelSpin, showHeat } from '../../src/game/mechanics/barrel-heat.mjs';
@@ -51,7 +51,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
         const wings = kind.wings ? wingShow(kind.wings) : null;   // folded away until a move opens them
         // her cat o' nine tails: at her hip, or in her left hand while it winds up and cracks
         const cat = kind.cat ? catWhip(kind.cat, kind.whip.far, kind.tells.whip) : null, braid = kind.lash ? braidLash(kind.lash, kind.whip.far) : null, lash = cat || braid ? engine.createEntity({ template: 'engine:decoration', position: at, look: { layer: 5, lean: person.entity.get('look').lean ?? 1 } }) : null;   // (leaning as her body does, so it stays in her hand, or on her head)
-        let blowing = false, lashed = false, sweeping = false, laidOut = true;
+        let blowing = false, stepped = false, lashed = false, sweeping = false, laidOut = true;
         const showLash = steps => { if (steps.length || lashed) lash.set('components', readComponents(steps.length ? [{ name: 'lash', layers: [{ layer: 0, solid: false, steps }] }] : [])); lashed = steps.length > 0; };
         if (cat) showTools(person.entity, null, false);
         let sinceShot = Infinity;
@@ -121,13 +121,13 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
                     hands.aim(fighting && !braid?.out);   // (her arms are the braid's while it swings)
                     hands.update(seconds, { turn: () => (enemy.brain.telegraph?.angle ?? person.entity.rotation) - physics.rigs.getAnchor(person.entity, 'hand_r').rotation });
                 }
-                arms?.updateState(seconds, enemy.brain.pose, enemy.brain.tell ? enemy.brain.tell.at - enemy.brain.tell.from : null);
+                arms?.updateState(seconds, enemy.brain.arms, enemy.brain.tell ? enemy.brain.tell.at - enemy.brain.tell.from : null);
                 // (after the carrier: a hand-over from holster to hand must not queue behind the body's own requests)
                 person.updateState();
                 if (cat) {
                     // (the tails leave the end of her grip)
                     const hand = physics.rigs.getAnchor(person.entity, 'hand_l'), reach = 9 * Math.abs(person.entity.world_scale[1]), end = [hand.position[0] + Math.cos(hand.rotation) * reach, hand.position[1] + Math.sin(hand.rotation) * reach];
-                    cat.updateState(seconds, enemy.brain, { body: person.entity.position, hand: end }); showTools(person.entity, enemy.brain.pose, cat.out);
+                    cat.updateState(seconds, enemy.brain, { body: person.entity.position, hand: end }); showTools(person.entity, enemy.brain.pose, cat.out, enemy.brain.strike?.kind === 'claw' ? enemy.brain.strike.age : Infinity);
                     if (cat.out) physics.updateBody(lash, { position: end, rotation: 0, elevation: hand.height });
                     showLash(cat.steps());
                 }
@@ -137,7 +137,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
                     const root = [head.position[0] + Math.cos(back) * 7.5 * scale, head.position[1] + Math.sin(back) * 7.5 * scale];
                     const lashing = enemy.brain.lash || enemy.brain.tell?.kind === 'lash', swing = enemy.brain.lash;
                     if (swing?.kind === 'sweep') laidOut = false;
-                    else if (!laidOut && !(swing && swing.share < .6)) { laidOut = true; layBraid(physics, person.entity, registry.getResource(person.wearing.hair).cloth); }   // (her hair's own, straight again before it is seen)
+                    else if (!laidOut && !(swing && swing.share < .6)) { laidOut = true; layCloth(physics, person.entity, registry.getResource(person.wearing.hair).cloth); }   // (her hair's own, straight again before it is seen)
                     const cloth = lashing ? physics.findCloth(person.entity, 'hair') : null;
                     const hang = cloth ? physics.getClothPoints(cloth).filter((p, i, all) => i % 3 === 1 || i === all.length - 1) : null;   // (down the middle of her hair's braid, to its tip)
                     braid.updateState(seconds, enemy.brain, { body: person.entity.position, root, back, hang, scale }); showBraid(person.entity, braid.out);
@@ -164,6 +164,10 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
                 }
                 // a hunter's crimson dash trail, or the quiet marks of one with `tells` (Lilitu: tells.mjs)
                 const b = enemy.brain;
+                // (out of a Shadow Step she faces another way: her hair and train hang behind her as she arrives)
+                const stepping = b.pose === 'step_go';
+                if (stepping && !stepped) for (const garment of Object.values(person.wearing)) { const { cloth } = registry.getResource(garment); if (cloth) layCloth(physics, person.entity, cloth); }
+                stepped = stepping;
                 // (her own gale catches her hair and train)
                 const blown = b.gust && b.gust.age < GALE_BLOWS;
                 if (blown || blowing) { blowing = !!blown; for (const name of ['hair', 'train']) { const cloth = physics.findCloth(person.entity, name); if (cloth !== null) physics.setClothWind(cloth, blown ? [Math.cos(b.gust.angle) * GALE_WIND, Math.sin(b.gust.angle) * GALE_WIND] : [0, 0]); } }

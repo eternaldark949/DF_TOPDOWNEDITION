@@ -21,7 +21,7 @@
 import { BODY_GROUP } from '../../engine/basement/physics/index.mjs';
 import { gunnerBrain } from './gunner.mjs';
 import { lashFlow, readLash } from './braid-lash.mjs';
-import { whipFlow } from './cat-whip.mjs';
+import { clawFlow, whipFlow } from './cat-whip.mjs';
 
 const TAU = Math.PI * 2, FRESH = .1;   // seconds a dash or a strike counts as just made
 const number = (value, where) => { if (!(Number.isFinite(value) && value >= 0)) throw new TypeError(`${where} is a number >= 0`); return value; };
@@ -57,7 +57,7 @@ export function readHunter(record, where = 'enemy') {
 /**
  * One hunter, the Demoness or Lilitu: the ganger's brain and, after it, its dash, claw and whip and (with `duel`) her
  * duel. Besides the gunner's fields: `phase` (1..3, the duel), `tell` (`{kind, share, at?, to?}` while a duel move
- * winds up), `lash` (`{kind: 'sweep' | 'rest', share, angle, turn}` while a braid sweeps or drags: `angle` where its blade is, `turn` the way it goes, 1 or -1), `dash` (`{from, to, age}`, the last dash, for its trail), `strike` (`{kind, angle, age}`, the last claw or whip), `gust` (`{angle, age}`, the last Wing Gale's wind), `pose`
+ * winds up), `lash` (`{kind: 'sweep' | 'rest', share, angle, turn}` while a braid sweeps or drags: `angle` where its blade is, `turn` the way it goes, 1 or -1), `dash` (`{from, to, age}`, the last dash, for its trail), `strike` (`{kind, angle, age}`, the last claw or whip), `gust` (`{angle, age}`, the last Wing Gale's wind), `arms` (the clip her arms play) and `pose`
  * (the move winding up, or with `_go` the one just made: what her wings and arms follow, wings.mjs and tells.mjs), `staggered`, `expired` (a mirror's time is up).
  * `told(event, packet)` hears `tell` (a move starting to wind up), `lash` (it starts to sweep), `dash`, `claw`, `whip`, `phase`, `sigils`, `bolts`, `step`, `gale`, `guard_broken`, `mirror`, `rite`.
  * `spawn(id, at, options)` brings the mirror's decoys; `noise(at, radius)` is a dash heard by others.
@@ -80,6 +80,9 @@ export class hunterBrain extends gunnerBrain {
 
     get pose() { return this.state === 'dead' || this.staggered ? null : this.tell ? this.tell.kind + (this.tell.kind === 'lash' ? side(this.tell.turn) : '') : this.lash ? `lash_${this.lash.kind}${side(this.lash.turn)}` : this.#made?.age < FRESH ? this.#made.kind + '_go' : null; }
 
+    /** The same for her arms: a claw out of a Shadow Step swings them, though her wings are still the step's. */
+    get arms() { return !this.tell && this.strike?.kind === 'claw' && this.strike.age < FRESH && this.pose ? 'claw_go' : this.pose; }
+
     /** A haymaker (or a spill): nothing for `seconds`, and whatever she was winding up is lost. */
     stagger(seconds) { super.stagger(seconds); this.tell = this.lash = null; }
     struck(from) { super.struck(from); this.#hit = true; }
@@ -99,7 +102,7 @@ export class hunterBrain extends gunnerBrain {
         // (one whose braid is swinging or dragging turns with it, and does nothing else)
         const still = this.lash || (this.tell && (this.#k.tells || this.tell.kind === 'lash'));
         if (this.lash) this.#swing(seconds);
-        else if (still) { this.telegraph = null; this.motor?.stopMovement(); const [x, y] = this.entity.position, a = this.tell.angle + (this.tell.kind === 'lash' ? this.tell.turn * lashFlow('wind', this.tell.share).body : this.tell.kind === 'whip' && this.#k.cat ? whipFlow(this.tell.share) : 0); this.motor?.lookAtTarget([x + Math.cos(a) * 100, y + Math.sin(a) * 100], { turn_speed: 14 }); }
+        else if (still) { this.telegraph = null; this.motor?.stopMovement(); const [x, y] = this.entity.position, a = this.tell.angle + (this.tell.kind === 'lash' ? this.tell.turn * lashFlow('wind', this.tell.share).body : this.#k.cat && this.tell.kind === 'whip' ? whipFlow(this.tell.share) : this.#k.cat && this.tell.kind === 'claw' ? clawFlow(this.tell.share) : 0); this.motor?.lookAtTarget([x + Math.cos(a) * 100, y + Math.sin(a) * 100], { turn_speed: 14 }); }
         else super.think(seconds);
         if (this.state === 'dead') return;
         const h = this.#h, me = this.entity, target = this.#target();
@@ -259,6 +262,7 @@ export class hunterBrain extends gunnerBrain {
         const from = [...this.entity.position];
         if (!this.#teleport(to)) return;
         this.dash = { from, to: [...this.entity.position], age: 0 };
+        this.#physics.updateBody(this.entity, { rotation: angleTo(this.entity.position, her.position) });   // (she comes out of it facing her, or her claw would swing at nothing)
         this.motor?.lookAtTarget(her.position, { turn_speed: 30 });
         this.#noise?.(this.entity.position, this.#h.noise);
         this.#told('step', { from, to });
