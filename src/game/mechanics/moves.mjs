@@ -8,7 +8,7 @@
 //            and when she may (moving, not aiming or striking).
 //   flit     a blink a fixed distance the way she is moving (or facing), through what is between (as classic's) but
 //            landing clear, from a pool of attunement
-//            that refills; for a moment after it she is `dodging` (out of reach of hazards, tethers and hooks), and it
+//            that refills; for a moment after it she is `dodging` (out of reach of hazards, tethers, hooks and the hunters' claws, whips and braid), and it
 //            puts out a burn. It is heard close by. Her status effects stretch it (`flit_distance`) and cheapen it
 //            (`flit_cooldown`).
 //   booster  a stim from a small supply: health back, refilled at a clinic.
