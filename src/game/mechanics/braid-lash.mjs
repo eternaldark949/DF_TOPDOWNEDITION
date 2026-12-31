@@ -15,15 +15,15 @@
 // faces, `hang` where her hair's own braid lies, root to tip), `out` while the braid is out, `steps()` its drawing in
 // world units from `root`. `showBraid(entity, out)` sets what the garment draws by: `braid_out`; `layBraid` straightens her hair's own.
 
+import { curved, swungRope } from './rope.mjs';
+
 const TAU = Math.PI * 2, COIL = .5, CARRY = .45;   // radians she turns away first, and past where she began
-const NODES = 15, PASSES = 12, SUBSTEPS = 2;
+const NODES = 15;
 const PULL = .7, OUT = .4;                         // share of its length it is pulled in to, and of the sweep it takes to fly out
 const FALL = 6500, DRAG = 3, HOME = .82;         // units a second squared it falls back behind her, how fast it slows, and the share of the rest after which it settles on the cloth
 const TRAIL = .13, GLINT = [.42, .8];
 const ease = v => { const k = Math.max(0, Math.min(1, v)); return k * k * (3 - 2 * k); };
 const mix = (a, b, k) => a + (b - a) * k;
-/** A line through `points` with its corners rounded off (each cut twice). */
-const curved = points => { for (let n = 0; n < 2 && points.length > 2; n++) points = [points[0], ...points.slice(1).flatMap((b, i) => { const a = points[i]; return [.25, .75].map(k => [mix(a[0], b[0], k), mix(a[1], b[1], k)]); }), points.at(-1)]; return points; };
 const round = p => [+p[0].toFixed(2), +p[1].toFixed(2)];
 
 export function readLash(record, where = 'lash') {
@@ -38,58 +38,36 @@ export function lashFlow(kind, share) {
 }
 
 export function braidLash(record, reach) {
-    const lash = readLash(record); let now = null, rope = null, last = null, origin = [0, 0], trail = [], size = 1;
-    const line = (from, angle, length) => Array.from({ length: NODES }, (_, i) => [from[0] + Math.cos(angle) * length * i / (NODES - 1), from[1] + Math.sin(angle) * length * i / (NODES - 1)]);
-    // the cloth's braid, root to tip, at as many points as the rope has
-    const lie = (hang, root, back, length) => !hang ? line(root, back, length) : Array.from({ length: NODES }, (_, i) => { const t = i / (NODES - 1) * (hang.length - 1), n = Math.min(hang.length - 2, Math.floor(t)); return [mix(hang[n][0], hang[n + 1][0], t - n), mix(hang[n][1], hang[n + 1][1], t - n)]; });
-    function move(seconds, root, tip, length, back, loose) {
-        const dt = seconds / SUBSTEPS, each = length / (NODES - 1), slow = Math.exp(-(loose ? DRAG : 9) * dt), pull = loose ? FALL * dt * dt : 0, end = NODES - 1;
-        for (let s = 1; s <= SUBSTEPS; s++) {
-            const was = rope.map(p => [...p]);
-            rope.forEach((p, i) => { p[0] += (p[0] - last[i][0]) * slow + Math.cos(back) * pull; p[1] += (p[1] - last[i][1]) * slow + Math.sin(back) * pull; });
-            last = was;
-            for (let n = 0; n < PASSES; n++) {
-                rope[0] = [mix(origin[0], root[0], s / SUBSTEPS), mix(origin[1], root[1], s / SUBSTEPS)];
-                if (tip) rope[end] = [mix(was[end][0], tip[0], 1 / (SUBSTEPS + 1 - s)), mix(was[end][1], tip[1], 1 / (SUBSTEPS + 1 - s))];
-                for (const [gap, least] of [[1, 1], [2, 1.75]]) for (let i = 0; i + gap < NODES; i++) {   // (its links keep their length; it bends, and never folds)
-                    const a = rope[i], b = rope[i + gap], dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1e-6, want = each * least;
-                    if (gap === 2 && d >= want) continue;
-                    const k = (d - want) / d / 2, x = dx * k, y = dy * k;
-                    a[0] += x; a[1] += y; b[0] -= x; b[1] -= y;
-                }
-            }
-            rope[0] = [mix(origin[0], root[0], s / SUBSTEPS), mix(origin[1], root[1], s / SUBSTEPS)];
-            if (tip) rope[end] = [mix(was[end][0], tip[0], 1 / (SUBSTEPS + 1 - s)), mix(was[end][1], tip[1], 1 / (SUBSTEPS + 1 - s))];
-        }
-        origin = [...root];
-    }
+    const lash = readLash(record); let now = null, rope = null, trail = [], size = 1;
+    // where it hangs: the cloth's braid, root to tip, or straight down her back
+    const lie = (hang, root, back, length) => hang ? rope.along(hang) : rope.line(root, back, length);
     return {
         get out() { return now !== null; },
         /** Where it lies now, root to tip, in the world. */
-        get points() { return now ? rope.map(p => [...p]) : []; },
+        get points() { return now ? rope.points.map(p => [...p]) : []; },
         updateState(seconds, { tell, lash: swing, state }, { body, root, back, hang = null, scale = 1 } = {}) {
             now = state === 'dead' ? null : tell?.kind === 'lash' ? { kind: 'wind', share: tell.share, turn: tell.turn } : swing ? { ...swing } : null;
             if (!now) { rope = null; trail = []; return; }
             const { kind, share, turn } = now, length = lash.length * scale; size = scale;
-            if (!rope) { rope = lie(hang, root, back, length); last = rope.map(p => [...p]); origin = [...root]; }
+            if (!rope) { rope = new swungRope(NODES); rope.lay(lie(hang, root, back, length)); }
             if (kind === 'wind') {
                 const k = ease(share * 1.3), a = back - turn * .5 * k, far = length * mix(1, PULL, k);
-                move(seconds, root, [root[0] + Math.cos(a) * far, root[1] + Math.sin(a) * far], length * mix(1, PULL * 1.15, k), back, false);
+                rope.updateState(seconds, { root, tip: [root[0] + Math.cos(a) * far, root[1] + Math.sin(a) * far], length: length * mix(1, PULL * 1.15, k), drag: 9 });
             } else if (kind === 'sweep') {
                 const far = mix(length * PULL, reach, ease(share / OUT)), tip = [body[0] + Math.cos(now.angle) * far, body[1] + Math.sin(now.angle) * far];
-                move(seconds, root, tip, Math.max(length * PULL, Math.hypot(tip[0] - root[0], tip[1] - root[1]) * 1.1), back, false);
+                rope.updateState(seconds, { root, tip, length: Math.max(length * PULL, Math.hypot(tip[0] - root[0], tip[1] - root[1]) * 1.1), drag: 9 });
             } else {
-                move(seconds, root, null, mix(reach * .92, length, ease((share - .1) / .8)), back, true);
+                rope.updateState(seconds, { root, length: mix(reach * .92, length, ease((share - .1) / .8)), pull: [Math.cos(back) * FALL, Math.sin(back) * FALL], drag: DRAG });
                 const home = ease((share - HOME) / (1 - HOME));
-                if (home > 0) { const rest = lie(hang, root, back, length); rope.forEach((p, i) => { for (const at of [0, 1]) { const by = (rest[i][at] - p[at]) * home; p[at] += by; last[i][at] += by; } }); }
+                if (home > 0) rope.settle(lie(hang, root, back, length), home);
             }
             for (const t of trail) t.age += seconds;
             trail = trail.filter(t => t.age < TRAIL);
-            if (kind === 'sweep' && share > .16) trail.push({ age: 0, at: [...rope.at(-1)] });   // (only while it cuts)
+            if (kind === 'sweep' && share > .16) trail.push({ age: 0, at: [...rope.points.at(-1)] });   // (only while it cuts)
         },
         steps() {
             if (!now) return [];
-            const { kind, share } = now, local = p => [p[0] - origin[0], p[1] - origin[1]], line = rope.map(local), end = NODES - 1, steps = [];
+            const { kind, share } = now, origin = rope.held, local = p => [p[0] - origin[0], p[1] - origin[1]], line = rope.points.map(local), end = NODES - 1, steps = [];
             const stroke = (points, colour, width, more) => ({ shape: 'line', points: points.map(round), stroke: colour, line_width: width, line_cap: 'round', line_join: 'round', ...more });
             const way = i => { const p = line[Math.max(0, i - 1)], q = line[Math.min(end, i + 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; };
             // the cut its blade leaves in the air: thin, and gone as it passes

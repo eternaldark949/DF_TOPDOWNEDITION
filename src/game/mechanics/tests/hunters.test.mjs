@@ -10,7 +10,7 @@ import { gameLevel } from '../../../engine/lobby/runtime/game-level.mjs';
 import { enemyForces } from '../enemies.mjs';
 import { hazardField } from '../hazards.mjs';
 import { tellMarks } from '../tells.mjs';
-import { catWhip, showTools } from '../cat-whip.mjs';
+import { catWhip, showTools, whipFlow } from '../cat-whip.mjs';
 import { braidLash, lashFlow, showBraid } from '../braid-lash.mjs';
 
 const read = name => JSON.parse(readFileSync(new URL(`../../data/libraries/${name}.json`, import.meta.url), 'utf8'));
@@ -185,17 +185,33 @@ test('the marks are thin lines, never fills or glows, and there are none while n
     engine.dispose();
 });
 
-test("Lilitu's cat o' nine tails leaves her hip as its blow winds up, reaches as far as the blow does as it lands, and goes back", async () => {
+test("Lilitu's cat o' nine tails leaves her hip as its blow winds up, trails, cracks as far as the blow does, then slides home; put away at once if she is stopped", async () => {
     const { engine, forces } = await arena([200, 0]), { entity, kind } = forces.spawn('enemies:lilitu', [0, 0], { rotation: 0 });
-    const reach = kind.whip.far, cat = catWhip(kind.cat, reach, kind.tells.whip), hand = [18, -14], step = 1 / 60;
-    const tips = () => cat.steps([0, 0], hand).filter(s => s.shape === 'circle' && s.fill === '#f0c878').map(s => [s.x + hand[0], s.y + hand[1]]);
-    cat.updateState(step, {}); assert.equal(cat.out, false); assert.deepEqual(cat.steps([0, 0], hand), []);
-    for (let t = 0; t < kind.tells.whip * .6; t += step) cat.updateState(step, { tell: { kind: 'whip', share: t / kind.tells.whip, angle: 0 } });
-    assert.equal(tips().length, 9, 'nine tails'); assert.ok(tips().every(([x]) => x < hand[0]), 'trailing behind her');
-    for (let age = 0; age < .08; age += step) cat.updateState(step, { strike: { kind: 'whip', angle: 0, age } });
-    assert.ok(Math.max(...tips().map(([x]) => x)) > reach * .95 && tips().every(([x, y]) => x < reach + 12 && Math.abs(y) < kind.tells.whip_width / 2 + 15), 'out as far as its blow, about as wide');
+    const reach = kind.whip.far, wind = kind.tells.whip, step = 1 / 60, at = (body, hand) => ({ body, hand });
+    // (her hand behind her as it winds up, round to before her as it lands)
+    const cat = catWhip(kind.cat, reach, wind), behind = at([0, 0], [-20, -18]), before = at([0, 0], [30, -4]);
+    const windUp = (seconds = wind) => { for (let t = 0; t < seconds - 1e-6; t += step) cat.updateState(step, { tell: { kind: 'whip', share: t / seconds, from: 0, at: seconds, angle: 0 } }, t < seconds - .1 ? behind : before); };
+    cat.updateState(step, {}); assert.equal(cat.out, false); assert.deepEqual(cat.steps(), []); assert.deepEqual(cat.tips, []);
+    for (let t = 0; t < wind * .55; t += step) cat.updateState(step, { tell: { kind: 'whip', share: t / wind, from: 0, at: wind, angle: 0 } }, behind);
+    assert.equal(cat.tips.length, 9, 'nine tails'); assert.ok(cat.tips.every(([x]) => x < 0), 'trailing behind her');
+    windUp(); let furthest = 0;
+    for (let age = 0; age < .08; age += step) { cat.updateState(step, { strike: { kind: 'whip', angle: 0, age } }, before); furthest = Math.max(furthest, ...cat.tips.map(([x]) => x)); }
+    assert.ok(furthest > reach * .93 && furthest < reach + 14, `out as far as its blow (${furthest.toFixed(0)})`);
+    assert.ok(cat.tips.every(([, y]) => Math.abs(y) < kind.tells.whip_width / 2 + 25), 'about as wide');
     showTools(entity, 'whip_go', cat.out); assert.equal(entity.get('whip_on_hip'), false);
-    cat.updateState(step, { strike: { kind: 'whip', angle: 0, age: .5 } }); assert.equal(cat.out, false);
+    let out = 0; while (cat.out && out < 2) { out += step; for (const s of cat.steps()) for (const p of s.points ?? [[s.x, s.y]]) assert.ok(p.every(Number.isFinite)); cat.updateState(step, { strike: { kind: 'whip', angle: 0, age: .08 + out } }, before); }
+    assert.ok(out > .4 && out < .9, `slides home (${out.toFixed(2)} s)`);
+    // stopped as it winds up, or another move wants her hand: put away in a moment, and no crack
+    for (const next of [{}, { tell: { kind: 'claw', share: .1, from: 0, at: .2, angle: 0 } }]) { windUp(.3); let s = 0; while (cat.out && s < 1) { cat.updateState(step, next, before); s += step; } assert.ok(s < .2, `${s.toFixed(2)} s`); }
     showTools(entity, 'claw', cat.out); assert.ok(entity.get('whip_on_hip') && entity.get('claws_out'), 'at her hip, and her talons out for a claw');
     engine.dispose();
+});
+
+test("Lilitu's whip rolls up through her: hips, shoulders, arm, then the tails, and its clips last as long as its blow winds up", () => {
+    const { clips } = read('wardrobe').resources.hunter_tells, find = id => clips.find(c => c.clip_id === id), { tells } = read('enemies').resources.lilitu_form;
+    assert.equal(find('tell_whip').duration, tells.whip);
+    const turned = joint => { const keys = find('tell_whip').tracks.find(t => t.joint === joint && t.channel === 'rotation').keys; return keys.reduce((low, k) => k.value < low.value ? k : low).time; };   // when it stops drawing back
+    assert.ok(turned('pelvis') < turned('torso') && turned('torso') < turned('shoulder_l') && turned('shoulder_l') < turned('hand_l'), 'hips, shoulders, arm, wrist');
+    for (const joint of ['pelvis', 'torso', 'head', 'shoulder_l', 'elbow_l', 'hand_l', 'shoulder_r', 'elbow_r']) { const of = id => find(id).tracks.find(t => t.joint === joint && t.channel === 'rotation').keys; assert.ok(Math.abs(of('tell_whip').at(-1).value - of('tell_whip_go')[0].value) < .06, `${joint} carries on through the blow`); }
+    assert.ok(whipFlow(.6) < -.4 && whipFlow(1) > .3, 'she turns away, then through it');
 });

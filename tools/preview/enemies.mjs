@@ -120,14 +120,15 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
                     hands.aim(fighting && !braid?.out);   // (her arms are the braid's while it swings)
                     hands.update(seconds, { turn: () => (enemy.brain.telegraph?.angle ?? person.entity.rotation) - physics.rigs.getAnchor(person.entity, 'hand_r').rotation });
                 }
-                arms?.updateState(seconds, enemy.brain.pose);
+                arms?.updateState(seconds, enemy.brain.pose, enemy.brain.tell ? enemy.brain.tell.at - enemy.brain.tell.from : null);
                 // (after the carrier: a hand-over from holster to hand must not queue behind the body's own requests)
                 person.updateState();
                 if (cat) {
-                    cat.updateState(seconds, enemy.brain); showTools(person.entity, enemy.brain.pose, cat.out);
-                    const hand = physics.rigs.getAnchor(person.entity, 'hand_l');
-                    if (cat.out) physics.updateBody(lash, { position: hand.position, rotation: 0, elevation: hand.height });
-                    showLash(cat.steps(person.entity.position, hand.position));
+                    // (the tails leave the end of her grip)
+                    const hand = physics.rigs.getAnchor(person.entity, 'hand_l'), reach = 9 * Math.abs(person.entity.world_scale[1]), end = [hand.position[0] + Math.cos(hand.rotation) * reach, hand.position[1] + Math.sin(hand.rotation) * reach];
+                    cat.updateState(seconds, enemy.brain, { body: person.entity.position, hand: end }); showTools(person.entity, enemy.brain.pose, cat.out);
+                    if (cat.out) physics.updateBody(lash, { position: end, rotation: 0, elevation: hand.height });
+                    showLash(cat.steps());
                 }
                 if (braid) {
                     // (her braid is drawn from the back of her head while it swings, over the cloth it stands in for)

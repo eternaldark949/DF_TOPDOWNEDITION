@@ -21,6 +21,7 @@
 import { BODY_GROUP } from '../../engine/basement/physics/index.mjs';
 import { gunnerBrain } from './gunner.mjs';
 import { lashFlow, readLash } from './braid-lash.mjs';
+import { whipFlow } from './cat-whip.mjs';
 
 const TAU = Math.PI * 2, FRESH = .1;   // seconds a dash or a strike counts as just made
 const number = (value, where) => { if (!(Number.isFinite(value) && value >= 0)) throw new TypeError(`${where} is a number >= 0`); return value; };
@@ -97,7 +98,7 @@ export class hunterBrain extends gunnerBrain {
         // (one whose braid is swinging or dragging turns with it, and does nothing else)
         const still = this.lash || (this.tell && (this.#k.tells || this.tell.kind === 'lash'));
         if (this.lash) this.#swing(seconds);
-        else if (still) { this.telegraph = null; this.motor?.stopMovement(); const [x, y] = this.entity.position, a = this.tell.angle + (this.tell.kind === 'lash' ? this.tell.turn * lashFlow('wind', this.tell.share).body : 0); this.motor?.lookAtTarget([x + Math.cos(a) * 100, y + Math.sin(a) * 100], { turn_speed: 14 }); }
+        else if (still) { this.telegraph = null; this.motor?.stopMovement(); const [x, y] = this.entity.position, a = this.tell.angle + (this.tell.kind === 'lash' ? this.tell.turn * lashFlow('wind', this.tell.share).body : this.tell.kind === 'whip' && this.#k.cat ? whipFlow(this.tell.share) : 0); this.motor?.lookAtTarget([x + Math.cos(a) * 100, y + Math.sin(a) * 100], { turn_speed: 14 }); }
         else super.think(seconds);
         if (this.state === 'dead') return;
         const h = this.#h, me = this.entity, target = this.#target();
