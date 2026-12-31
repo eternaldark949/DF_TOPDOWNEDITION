@@ -1110,7 +1110,7 @@ fight on an arena's map takes the place of the waves that start there. An arena'
 `arrive` ([30660, 26960], facing north), so she comes out beside Grum: the arenas have
 no door in the city. In `screens.json`, the HUD's `wave` panel (classic's #ui-wave: top
 centre, the stealth word stepping down beneath it) reads the UI value `waves.hud`
-(`show`, `title`, `sub`, `chips`, `tag`, `spoils`, `secured`, `share`, `between`), and the
+(`show`, `title`, `sub`, `chips`, `bosses` (each `{name, share}`, a health bar hung under the readout, which names it in place of its group's chip), `tag`, `spoils`, `secured`, `share`, `between`), and the
 `gauntlet` screen (Grum's menu, classic's look) lists `gauntlet.arenas` (`id`, `label`,
 `blurb`, `best`, `open`) and sends `gauntlet_start` with the arena's encounter id. The
 `boss_replay` screen lists `boss_replay.bosses` (`id`, `label`, `blurb`, `health` at that wave),

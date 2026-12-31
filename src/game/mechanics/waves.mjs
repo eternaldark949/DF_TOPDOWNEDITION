@@ -8,6 +8,8 @@
 // (`state()` / `restore(state)`); the best wave on each arena is a story flag (`gauntlet.best.<id>`, and `gauntlet.best`
 // for the best of all), so a talk can say it.
 
+import { bossName } from './enemies.mjs';
+
 const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const point = (p, where) => { if (!Array.isArray(p) || p.length !== 2 || !p.every(Number.isFinite)) throw new TypeError(`${where} is [x, y]`); return p; };
 const count = (value, where) => { if (!(Number.isFinite(value) && value >= 0)) throw new TypeError(`${where} is a number >= 0`); return value; };
@@ -215,19 +217,27 @@ export function waveEncounter({ forces, place, player, notify, earn = null, flag
         delay = record.intermission;
     }
 
-    /** The wave readout (classic's #ui-wave), for the HUD: `{show, title, sub, chips, tag, spoils, secured, share, between}`. */
+    // the bosses standing, `[{name, share}]` (`share` of their health): one list, its rows read again in place until who stands changes
+    let bossRows = [], bossOf = [];
+    function bosses() {
+        const now = [...members.keys()].filter(enemy => bossName(enemy) !== null);
+        if (now.length !== bossOf.length || now.some((enemy, i) => enemy !== bossOf[i])) { bossOf = now; bossRows = now.map(enemy => ({ name: bossName(enemy), share: 1 })); }
+        now.forEach(({ entity }, i) => { bossRows[i].share = Math.max(0, Math.min(1, entity.get('health') / (entity.get('max_health') || 1))); });
+        return bossRows;
+    }
+    /** The wave readout (classic's #ui-wave), for the HUD: `{show, title, sub, chips, bosses, tag, spoils, secured, share, between}`. */
     function view() {
         if (!record) {
-            if (!summary) return { show: false, chips: [] };
-            return { show: true, title: `${summary.name} over`, sub: (summary.one ? '' : `Wave ${summary.wave} · `) + `${summary.kills} kill${summary.kills === 1 ? '' : 's'}`, chips: [], tag: '', spoils: '', secured: false, share: 0, between: true };
+            if (!summary) return { show: false, chips: [], bosses: bosses() };
+            return { show: true, title: `${summary.name} over`, sub: (summary.one ? '' : `Wave ${summary.wave} · `) + `${summary.kills} kill${summary.kills === 1 ? '' : 's'}`, chips: [], bosses: bosses(), tag: '', spoils: '', secured: false, share: 0, between: true };
         }
         if (delay > 0 || wave === 0) {
             const n = Math.max(1, Math.ceil(delay)), cleared = wave > 0;
-            return { show: true, title: cleared ? `Wave ${wave} cleared` : record.last_wave === 1 ? titled() ?? 'Wave 1' : 'Wave 1', sub: cleared ? `Next in ${n}` : `In ${n}`, chips: [],
+            return { show: true, title: cleared ? `Wave ${wave} cleared` : record.last_wave === 1 ? titled() ?? 'Wave 1' : 'Wave 1', sub: cleared ? `Next in ${n}` : `In ${n}`, chips: [], bosses: bosses(),
                 tag: cleared && secured?.length ? 'Secured' : '', spoils: cleared && secured ? secured.join(' · ') : '', secured: true, share: 0, between: true };
         }
         const live = new Map(), chips = [];
-        for (const g of members.values()) live.set(g, (live.get(g) ?? 0) + 1);
+        for (const [enemy, g] of members) if (bossName(enemy) === null) live.set(g, (live.get(g) ?? 0) + 1);   // (a boss's bar names it)
         for (const p of pending) live.set(p.group, (live.get(p.group) ?? 0) + 1);
         record.groups.forEach((g, i) => {
             const n = live.get(i) ?? 0; if (!n || !g.chip) return;
@@ -235,7 +245,7 @@ export function waveEncounter({ forces, place, player, notify, earn = null, flag
         });
         const left = members.size + pending.length, pay = wavePay(record, wave);
         const pays = [pay.money ? `${pay.money} PP` : null, pay.scrap ? `${pay.scrap} scrap` : null].filter(Boolean);
-        return { show: true, title: record.last_wave === 1 ? titled() ?? `Wave ${wave}` : `Wave ${wave}`, sub: `${left} left`, chips, tag: pays.length ? 'Pays' : '', spoils: pays.join(' · '), secured: false,
+        return { show: true, title: record.last_wave === 1 ? titled() ?? `Wave ${wave}` : `Wave ${wave}`, sub: `${left} left`, chips, bosses: bosses(), tag: pays.length ? 'Pays' : '', spoils: pays.join(' · '), secured: false,
             share: size ? left / size : 0, between: false };
     }
 
