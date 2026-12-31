@@ -7,11 +7,11 @@
 //   lash         a ring drawing itself right round her, as far out as its blade will pass
 //   gale         an arc rolling out between the cone's two edges; then its gust, three broken fronts of wind blown out the same way
 //
-// `tellMarks(brain, kind)` gives those marks (and the brief streak a dash leaves, a claw's four cuts, a gale's wind) as drawing steps in world
+// `tellMarks(brain, kind)` gives those marks (and the strands she melts into as she dashes, a claw's four cuts, a gale's wind) as drawing steps in world
 // units from her. `tellPoses(rig, clips)` plays the clips named for a move (`tell_whip`, then `tell_whip_go` as it lands).
 
 const PALE = '255, 248, 228', WINE = '210, 24, 58', DARK = '12, 2, 6';
-const SLASH = .24, TALON = [-13, -4.5, 4, 12], TRAIL = .22, GUST = .42, LAYER = 'tell', ORDER = 5, FADE = .12;
+const HAIR = '20, 4, 10', SLASH = .24, TALON = [-13, -4.5, 4, 12], SMEAR = .29, STRANDS = 9, FORM = .16, GUST = .42, LAYER = 'tell', ORDER = 5, FADE = .12;
 const SWIFT = /_go$|_lash_(sweep|rest)_[lr]$/;   // clips that carry on from the one before, so barely fade in
 const at = (a, r, o = [0, 0]) => [o[0] + Math.cos(a) * r, o[1] + Math.sin(a) * r];
 const arc = (from, to, r, o) => Array.from({ length: 29 }, (_, i) => at(from + (to - from) * i / 28, r, o));
@@ -25,7 +25,16 @@ function mark(points, alpha, width = 1.7, rgb = PALE) {
 
 export function tellMarks(brain, kind) {
     const steps = [], here = brain.entity.position, local = p => [p[0] - here[0], p[1] - here[1]], { tell, strike, dash, gust } = brain, T = kind.tells;
-    if (dash && dash.age < TRAIL) steps.push(...mark([local(dash.from), local(dash.to)], .6 * (1 - dash.age / TRAIL), 2.6 * (1 - dash.age / TRAIL) + .4, WINE));
+    if (dash && dash.age < SMEAR) {
+        // she melts across: strands of hair and wine run from where she stood, their ends drawn in after her
+        const k = dash.age / SMEAR, start = local(dash.from), d = Math.hypot(...start) || 1, ux = start[0] / d, uy = start[1] / d, end = 1 - .97 * k ** 1.7;   // (how much of the way they still reach back)
+        for (let i = 0; i < STRANDS; i++) {
+            const side = i - (STRANDS - 1) / 2, back = end * (1 - .13 * ((i * 5) % 4)), alpha = .9 * (1 - k ** 3);
+            const points = Array.from({ length: 21 }, (_, n) => { const t = n / 20, r = d * back * t, off = side * 5 * (.3 + .7 * Math.sin(Math.PI * Math.min(1, t * .9 + .08))) + Math.sin(t * 7 + i * 1.7 - dash.age * 18) * 6 * t; return [ux * r - uy * off, uy * r + ux * off]; });
+            // (three lengths, each thinner than the one nearer her: a strand comes to a point)
+            for (const [a, b, width] of [[0, 8, 7.5], [7, 14, 5], [13, 21, 2.2]]) steps.push(i % 2 ? { shape: 'line', points: points.slice(a, b), stroke: `rgba(${HAIR}, ${alpha.toFixed(2)})`, line_width: width, line_cap: 'round', line_join: 'round' } : mark(points.slice(a, b), alpha * .85, width * .6, WINE)[1]);
+        }
+    }
     if (strike?.kind === 'claw' && strike.age < SLASH) {   // (the whip's own tails show its crack: cat-whip.mjs)
         // four cuts drawn behind her talons as they cross, one a hair after another, thinning from the start as they go
         const quick = (from, seconds) => { const k = Math.max(0, Math.min(1, (strike.age - from) / seconds)); return 1 - (1 - k) ** 2; };
@@ -57,6 +66,13 @@ export function tellMarks(brain, kind) {
         }
     }
     return steps;
+}
+
+/** How solid she is, 0 to 1: she thins as a dash or Shadow Step is about to go, and forms again as its strands reach her. */
+export function meltShare({ tell, dash }) {
+    const ease = v => { const k = Math.max(0, Math.min(1, v)); return k * k * (3 - 2 * k); };
+    if (tell?.kind === 'dash' || tell?.kind === 'step') return 1 - .6 * ease((tell.share - .65) / .35);
+    return dash && dash.age < FORM ? .2 + .8 * ease(dash.age / FORM) : 1;
 }
 
 /** Plays a move's clips over the gun hold: `updateState(seconds, pose)` each step, `pose` the brain's (`whip`, `whip_go`, null), `wind`

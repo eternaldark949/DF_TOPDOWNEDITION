@@ -9,13 +9,13 @@ import { enemyForces } from '../../src/game/mechanics/enemies.mjs';
 import { enemyDress } from '../../src/game/mechanics/enemy-wear.mjs';
 import { catWhip, showTools } from '../../src/game/mechanics/cat-whip.mjs';
 import { braidLash, showBraid } from '../../src/game/mechanics/braid-lash.mjs';
-import { tellMarks, tellPoses } from '../../src/game/mechanics/tells.mjs';
+import { meltShare, tellMarks, tellPoses } from '../../src/game/mechanics/tells.mjs';
 import { wingShow, wearWings } from '../../src/game/mechanics/wings.mjs';
 import { barrelHeat, barrelSpin, showHeat } from '../../src/game/mechanics/barrel-heat.mjs';
 import { handlingOf } from './weapons.mjs';
 
 const KIT = 'weapons:carry';
-const GALE_WIND = 34, GALE_BLOWS = .16;   // how hard her Wing Gale blows her own hair and train, and for how many seconds
+const GALE_WIND = 34, GALE_BLOWS = .16, DASH_BLOWS = .2;   // how hard her Wing Gale blows her own hair and train, and for how many seconds
 const FIRING = .35;   // seconds after a shot a gun with `barrel_heat` counts as still firing (the Gatling Gunner's, a shot every .2)
 const DROP = [[-12, 22], [-12, -22]];   // where a fallen body's guns land, in its own frame (beside its right hand, then its left)
 const SETTLE = .7;   // seconds a fallen body may still slide from the killing hit: its guns follow it till then
@@ -51,7 +51,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
         const wings = kind.wings ? wingShow(kind.wings) : null;   // folded away until a move opens them
         // her cat o' nine tails: at her hip, or in her left hand while it winds up and cracks
         const cat = kind.cat ? catWhip(kind.cat, kind.whip.far, kind.tells.whip) : null, braid = kind.lash ? braidLash(kind.lash, kind.whip.far) : null, lash = cat || braid ? engine.createEntity({ template: 'engine:decoration', position: at, look: { layer: 5, lean: person.entity.get('look').lean ?? 1 } }) : null;   // (leaning as her body does, so it stays in her hand, or on her head)
-        let blowing = false, stepped = false, lashed = false, sweeping = false, laidOut = true;
+        let blowing = false, melted = 1, stepped = false, lashed = false, sweeping = false, laidOut = true;
         const showLash = steps => { if (steps.length || lashed) lash.set('components', readComponents(steps.length ? [{ name: 'lash', layers: [{ layer: 0, solid: false, steps }] }] : [])); lashed = steps.length > 0; };
         if (cat) showTools(person.entity, null, false);
         let sinceShot = Infinity;
@@ -95,7 +95,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
             // hand and it goes down on its back (`die_back`: a jolt from the hit, the knees go, the arms fly out); then it
             // lies there, fading as the forces say (`enemy.fading`), its gun with it
             die(packet) {
-                dead = true; if (items.length) hands.aim(false); line.set('components', readComponents([])); if (cat) { showLash([]); showTools(person.entity, null, false); } if (braid) { showLash([]); showBraid(person.entity, false); }
+                dead = true; if (items.length) hands.aim(false); if (melted !== 1) { person.entity.set('look', { ...person.entity.get('look'), opacity: 1 }); melted = 1; } line.set('components', readComponents([])); if (cat) { showLash([]); showTools(person.entity, null, false); } if (braid) { showLash([]); showBraid(person.entity, false); }
                 const d = packet?.direction, facing = d ? Math.atan2(-d[1], -d[0]) : person.entity.rotation;
                 person.entity.motor?.clearFacing?.();
                 physics.updateBody(person.entity, { rotation: facing });
@@ -169,8 +169,13 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
                 if (stepping && !stepped) { person.releaseFeet(); for (const slot of ['hair', 'train']) person.layCloth(slot); }
                 stepped = stepping;
                 // (her own gale catches her hair and train)
-                const blown = b.gust && b.gust.age < GALE_BLOWS;
-                if (blown || blowing) { blowing = !!blown; for (const name of ['hair', 'train']) { const cloth = physics.findCloth(person.entity, name); if (cloth !== null) physics.setClothWind(cloth, blown ? [Math.cos(b.gust.angle) * GALE_WIND, Math.sin(b.gust.angle) * GALE_WIND] : [0, 0]); } }
+                // (and a dash leaves them streaming the way she came)
+                const gale = b.gust && b.gust.age < GALE_BLOWS ? b.gust.angle : kind.tells && b.dash && b.dash.age < DASH_BLOWS ? Math.atan2(b.dash.from[1] - b.dash.to[1], b.dash.from[0] - b.dash.to[0]) : null, blown = gale !== null;
+                if (blown || blowing) { blowing = blown; for (const name of ['hair', 'train']) { const cloth = physics.findCloth(person.entity, name); if (cloth !== null) physics.setClothWind(cloth, blown ? [Math.cos(gale) * GALE_WIND, Math.sin(gale) * GALE_WIND] : [0, 0]); } }
+                if (kind.tells) {
+                    const solid = +meltShare(b).toFixed(2), look = person.entity.get('look');
+                    if (solid !== melted) { person.entity.set('look', { ...look, opacity: solid }); melted = solid; }
+                }
                 if (kind.tells || b.tell) { if (from === person.entity.position || !steps.length) { from = person.entity.position; steps.push(...tellMarks(b, kind)); } }
                 else if (b.dash && b.dash.age < .35) {
                     const k = 1 - b.dash.age / .35;

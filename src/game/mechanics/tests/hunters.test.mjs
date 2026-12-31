@@ -9,7 +9,7 @@ import { createEngineRegistry } from '../../../engine/directory/index.mjs';
 import { gameLevel } from '../../../engine/lobby/runtime/game-level.mjs';
 import { enemyForces } from '../enemies.mjs';
 import { hazardField } from '../hazards.mjs';
-import { tellMarks } from '../tells.mjs';
+import { meltShare, tellMarks } from '../tells.mjs';
 import { catWhip, clawFlow, showTools, whipFlow } from '../cat-whip.mjs';
 import { braidLash, lashFlow, showBraid } from '../braid-lash.mjs';
 
@@ -211,6 +211,18 @@ test("Lilitu's cat o' nine tails leaves her hip as its blow winds up, trails, cr
     for (const next of [{}, { tell: { kind: 'claw', share: .1, from: 0, at: .2, angle: 0 } }]) { windUp(.3); let s = 0; while (cat.out && s < 1) { cat.updateState(step, next, before); s += step; } assert.ok(s < .2, `${s.toFixed(2)} s`); }
     showTools(entity, 'claw', cat.out); assert.ok(entity.get('whip_on_hip') && entity.get('claws_out'), 'at her hip, and her talons out for a claw');
     showTools(entity, null, false, .2); assert.ok(entity.get('claws_out'), 'and while it follows through'); showTools(entity, null, false, .6); assert.ok(!entity.get('claws_out'));
+    engine.dispose();
+});
+
+test('Lilitu melts across a dash: she thins as it goes, her strands are drawn in after her, and she is whole again', async () => {
+    const { engine, forces } = await arena([600, 0]), { entity, kind } = forces.spawn('enemies:lilitu', [0, 0], { rotation: 0 }), [x, y] = entity.position, from = [x - 200, y];
+    const at = share => meltShare({ tell: { kind: 'dash', share } }), after = age => meltShare({ tell: null, dash: { age } });
+    assert.equal(at(.4), 1); assert.ok(at(.85) < 1 && at(1) < .5 && at(1) > .2, 'still to be seen as she goes');
+    assert.ok(after(0) < .3 && after(.08) > after(.02) && after(.2) === 1); assert.equal(meltShare({ tell: { kind: 'claw', share: 1 }, dash: null }), 1);
+    const strands = age => tellMarks({ entity, tell: null, strike: null, dash: { from, to: [x, y], age } }, kind), back = age => Math.max(0, ...strands(age).flatMap(s => s.points).map(([px]) => -px));
+    assert.ok(back(.01) > 180 && back(.01) <= 201 && back(.1) > back(.2), 'from where she stood, then after her'); assert.deepEqual(strands(.3), []);
+    for (const s of strands(.1)) for (const [px, py] of s.points) assert.ok(px < 12 && Math.abs(py) < 32, 'along the way she came');
+    const { clips } = read('wardrobe').resources.hunter_tells; assert.equal(clips.find(c => c.clip_id === 'tell_dash').duration, kind.tells.dash);
     engine.dispose();
 });
 
