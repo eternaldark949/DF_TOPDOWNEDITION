@@ -36,12 +36,13 @@ const PORTED = [...TOPS, ...BOTTOMS, ...SHOES, ...LEGWEAR, ...HAIR, ...HATS, ...
 // the part each one is sure to draw
 const DRAWS = piece => HATS.includes(piece) ? 'hat' : JEWELRY[piece] ?? (piece === 'crimson_train' ? 'crimson_train' : HAIR.includes(piece) ? 'head' : TOPS.includes(piece) ? 'torso' : BOTTOMS.includes(piece) ? 'pelvis' : SHOES.includes(piece) ? 'foot_l' : piece === 'thigh_bands' ? 'band_l' : 'hose_thigh_l');
 
+const RETOLD = ['acc_mirror_glass'];   // (does more here than in classic, blunting blows too, so its words are its own)
 test('the catalog holds every classic cosmetic, with its name, category and price, and the ones made since', () => {
     createEngineRegistry({ libraries: [wardrobe, cosmetics] });   // (validates both as resolved)
     assert.deepEqual(Object.keys(items).sort(), [...Object.keys(classic), ...NEW].sort());
     for (const [id, item] of Object.entries(classic)) {
         assert.equal(items[id].name, item.name, id); assert.equal(items[id].category, item.category, id); assert.equal(items[id].price, item.price, id);
-        assert.equal(items[id].description, item.desc, id);
+        if (!RETOLD.includes(id)) assert.equal(items[id].description, item.desc, id);
     }
 });
 

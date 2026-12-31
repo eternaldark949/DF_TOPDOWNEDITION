@@ -335,10 +335,11 @@
      "name": "Mirrored Glass",
      "icon": "◎",
      "scrap": 650,
-     "description": "Silver the Crystal Glass. All damage +35%, and it turns up to 90 damage of shots back before it recharges (3 s).",
+     "description": "Silver the Crystal Glass. All damage +35%. It turns shots back, stops 40% of a blow and returns it, up to 90 damage before it breaks (whole again in 3 s).",
      "chips": [
       "All damage ×1.35",
-      "Shield 90 · 3 s recharge"
+      "Shield 90 · 3 s recharge",
+      "Blows −40%, returned"
      ]
     },
     {

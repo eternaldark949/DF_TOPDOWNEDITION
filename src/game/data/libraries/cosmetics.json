@@ -277,7 +277,7 @@
     "acc_mirror_glass": {
      "category": "accessory",
      "name": "Mirrored Glass",
-     "description": "The Crystal Glass, silvered. All damage +35%; turns 90 damage of shots back, then recharges.",
+     "description": "The Crystal Glass, silvered. All damage +35%; turns shots back and blunts blows, returning what it stops, until it breaks; then it mends.",
      "price": 0,
      "crafted": true,
      "options": {"drink": "champagne"},
