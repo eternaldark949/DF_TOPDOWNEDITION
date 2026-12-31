@@ -8,6 +8,7 @@ import { makePerson } from '../../src/game/mechanics/person.mjs';
 import { enemyForces } from '../../src/game/mechanics/enemies.mjs';
 import { enemyDress } from '../../src/game/mechanics/enemy-wear.mjs';
 import { catWhip, showTools } from '../../src/game/mechanics/cat-whip.mjs';
+import { braidLash, showBraid } from '../../src/game/mechanics/braid-lash.mjs';
 import { tellMarks, tellPoses } from '../../src/game/mechanics/tells.mjs';
 import { wingShow, wearWings } from '../../src/game/mechanics/wings.mjs';
 import { barrelHeat, barrelSpin, showHeat } from '../../src/game/mechanics/barrel-heat.mjs';
@@ -48,8 +49,8 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
         const barrels = data.barrel_heat ? barrelHeat(data.barrel_heat) : null, spin = data.barrel_spin ? barrelSpin(data.barrel_spin) : null;
         const wings = kind.wings ? wingShow(kind.wings) : null;   // folded away until a move opens them
         // her cat o' nine tails: at her hip, or in her left hand while it winds up and cracks
-        const cat = kind.cat ? catWhip(kind.cat, kind.whip.far, kind.tells.whip) : null, lash = cat ? engine.createEntity({ template: 'engine:decoration', position: at, look: { layer: 5 } }) : null;
-        let lashed = false;
+        const cat = kind.cat ? catWhip(kind.cat, kind.whip.far, kind.tells.whip) : null, braid = kind.lash ? braidLash(kind.lash, kind.whip.far) : null, lash = cat || braid ? engine.createEntity({ template: 'engine:decoration', position: at, look: { layer: 5, lean: person.entity.get('look').lean ?? 1 } }) : null;   // (leaning as her body does, so it stays in her hand, or on her head)
+        let lashed = false, sweeping = false;
         const showLash = steps => { if (steps.length || lashed) lash.set('components', readComponents(steps.length ? [{ name: 'lash', layers: [{ layer: 0, solid: false, steps }] }] : [])); lashed = steps.length > 0; };
         if (cat) showTools(person.entity, null, false);
         let sinceShot = Infinity;
@@ -93,7 +94,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
             // hand and it goes down on its back (`die_back`: a jolt from the hit, the knees go, the arms fly out); then it
             // lies there, fading as the forces say (`enemy.fading`), its gun with it
             die(packet) {
-                dead = true; if (items.length) hands.aim(false); line.set('components', readComponents([])); if (cat) { showLash([]); showTools(person.entity, null, false); }
+                dead = true; if (items.length) hands.aim(false); line.set('components', readComponents([])); if (cat) { showLash([]); showTools(person.entity, null, false); } if (braid) { showLash([]); showBraid(person.entity, false); }
                 const d = packet?.direction, facing = d ? Math.atan2(-d[1], -d[0]) : person.entity.rotation;
                 person.entity.motor?.clearFacing?.();
                 physics.updateBody(person.entity, { rotation: facing });
@@ -128,6 +129,19 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
                     if (cat.out) physics.updateBody(lash, { position: hand.position, rotation: 0, elevation: hand.height });
                     showLash(cat.steps(person.entity.position, hand.position));
                 }
+                if (braid) {
+                    // (her braid is drawn from the back of her head while it swings, over the cloth it stands in for)
+                    braid.updateState(seconds, enemy.brain); showBraid(person.entity, braid.out);
+                    const swept = enemy.brain.lash?.kind === 'sweep';
+                    if (swept && !sweeping) engine.audio?.playSound('sounds:slash', { at: person.entity.position });
+                    sweeping = swept;
+                    if (braid.out) {
+                        const head = physics.rigs.getAnchor(person.entity, 'head'), scale = Math.abs(person.entity.world_scale[1]), back = person.entity.rotation + Math.PI;
+                        const root = [head.position[0] + Math.cos(back) * 7.5 * scale, head.position[1] + Math.sin(back) * 7.5 * scale];
+                        physics.updateBody(lash, { position: root, rotation: 0, elevation: head.height });
+                        showLash(braid.steps(person.entity.position, root, back, scale));
+                    } else showLash([]);
+                }
                 const t = enemy.brain.telegraph, wind = enemy.brain.winding, steps = [];
                 let from = person.entity.position;
                 if (t && hands.ready) {
@@ -143,7 +157,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
                 }
                 // a hunter's crimson dash trail, or the quiet marks of one with `tells` (Lilitu: tells.mjs)
                 const b = enemy.brain;
-                if (kind.tells) { if (from === person.entity.position || !steps.length) { from = person.entity.position; steps.push(...tellMarks(b, kind)); } }
+                if (kind.tells || b.tell) { if (from === person.entity.position || !steps.length) { from = person.entity.position; steps.push(...tellMarks(b, kind)); } }
                 else if (b.dash && b.dash.age < .35) {
                     const k = 1 - b.dash.age / .35;
                     steps.push({ shape: 'line', points: [[b.dash.from[0] - from[0], b.dash.from[1] - from[1]], [b.dash.to[0] - from[0], b.dash.to[1] - from[1]]], stroke: `rgba(200, 20, 50, ${(.7 * k).toFixed(2)})`, line_width: 10 * k, blend: 'add' });

@@ -490,7 +490,10 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   `demoness` (the gauntlet's Demoness, health 1000 as classic's base): 640 sight, chase 126, search 121.8, two dashes
   every 2.5 s, a claw of 22 within 50, a 0.5 s telegraph, `boss` (a haymaker staggers it less; it cannot be executed), `no_execute`, and a `whip` (`damage` 18 at `near` 55 to
   `far` 120 with a clear line, every 1.25 s, the first after 1 s; lost, she dashes to what she heard `search_near` 160 to
-  `search_far` 460 away). `lilitu` (her duel, a `boss`; health 3000, classic's SOLO_HP before the waves add to it): the
+  `search_far` 460 away). Her whip is a `lash` (made with ETERNAL: `src/game/mechanics/braid-lash.mjs`): her bladed
+  braid winds up `wind` 0.5 s, sweeps once right round her in `sweep` 0.36 s, cutting between `inner` 62 (closer in it goes over)
+  and `whip.far`, and drags for `rest` 0.8 s while she stands open; `whip.every` counts from the end of that. It hangs `length` 54
+  long, and her hair's own braid is not drawn while the body's `braid_out` is set. `lilitu_form` has none (`lash: null`). `lilitu` (her duel, a `boss`; health 3000, classic's SOLO_HP before the waves add to it): the
   Demoness and a `duel`: phases at `p2` 0.66 and `p3` 0.33 of her health; `sigil` (`combat:sigil`) `sigils` 1, 2, 3
   each `sigil_every` 4.5, 3.8, 3.2 s by phase, round where she saw her or heard her in the last `heard` 6 s, within
   `sigil_reach` 700, spread `sigil_spread` 95; `bolt_weapon` `weapons:ember_bolt` (12 a bolt, #ff5a1a) in a fan of

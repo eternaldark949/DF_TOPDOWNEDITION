@@ -4237,7 +4237,7 @@
           {"shape": "line", "points": [[5.24, 5.6], [0, 6.272], [-8.6, 1.9599999999999997]], "stroke": "$hair_lift", "line_width": 0.4, "line_cap": "round", "line_join": "round", "alpha": 0.6},
           {"shape": "line", "points": [[5.24, -5.6], [0, -6.272], [-8.6, -1.9599999999999997]], "stroke": "$hair_lift", "line_width": 0.4, "line_cap": "round", "line_join": "round", "alpha": 0.6}
         ]}]},
-    {"name": "hair", "joint": "head", "layers": [{"layer": 0, "height": "-3 cm", "thickness": "6 cm", "steps": [
+    {"name": "hair", "joint": "head", "layers": [{"layer": 0, "shown_when": "!braid_out", "height": "-3 cm", "thickness": "6 cm", "steps": [
           {"shape": "polygon", "points": [[-7.5, 3.3], [-14.07, 3.088], [-20.64, 2.876], [-27.21, 2.664], [-33.78, 2.451], [-40.35, 2.239], [-46.92, 2.027], [-53.49, 1.815], [-63.06, 0], [-53.49, -1.815], [-46.92, -2.027], [-40.35, -2.239], [-33.78, -2.451], [-27.21, -2.664], [-20.64, -2.876], [-14.07, -3.088], [-7.5, -3.3]], "fill": "$hair", "stroke": "$hair", "line_width": 1.1, "line_join": "round", "mesh": {"name": "hair", "vertices": [0, 3, 6, 9, 12, 15, 18, 21, 24, 23, 20, 17, 14, 11, 8, 5, 2]}},
           {"shape": "curve", "points": [[-46.92, 0], [-46.92, 2.027], [-53.49, 1.815], [-53.49, 0]], "fill": "$hair", "stroke": "$hair_mid", "line_width": 0.5, "mesh": {"name": "hair", "vertices": [19, 18, 21, 22]}},
           {"shape": "line", "points": [[-46.92, 2.027], [-53.49, 0]], "stroke": "$hair_lift", "line_width": 0.55, "line_cap": "round", "line_join": "round", "alpha": 0.75, "mesh": {"name": "hair", "vertices": [18, 22]}},

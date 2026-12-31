@@ -4,6 +4,7 @@
 //
 //   dash, step   a small ring closing where she will arrive      whip    a line growing along the way it will crack
 //   claw         an arc drawing itself across her claw's reach   bolts   three short strokes along the fan
+//   lash         a ring drawing itself right round her, as far out as its blade will pass
 //   gale         an arc rolling out between the cone's two edges
 //
 // `tellMarks(brain, kind)` gives those marks (and the brief streak a dash or claw leaves) as drawing steps in world
@@ -33,6 +34,7 @@ export function tellMarks(brain, kind) {
         const s = tell.share, alpha = .3 + .6 * s * s, a = tell.angle;   // (faint as it starts, plain just before it lands)
         if (tell.kind === 'dash' || tell.kind === 'step') steps.push(...mark(arc(0, Math.PI * 2, 27 - 12 * s, local(tell.to)), alpha));
         else if (tell.kind === 'whip') steps.push(...mark([at(a, 20), at(a, 20 + (kind.whip.far - 20) * (.25 + .75 * s))], alpha));
+        else if (tell.kind === 'lash') steps.push(...mark(arc(a + Math.PI, a + Math.PI + tell.turn * Math.PI * 2 * Math.max(.04, s), kind.whip.far), alpha * .8, 1.4));
         else if (tell.kind === 'claw') steps.push(...mark(arc(a - T.claw_spread, a - T.claw_spread + 2 * T.claw_spread * Math.max(.08, s), kind.hunter.claw_reach + kind.radius), alpha));
         else if (tell.kind === 'bolts') for (let i = 0; i < kind.duel.bolt_fan; i++) { const b = a + (i - (kind.duel.bolt_fan - 1) / 2) * kind.duel.bolt_spread; steps.push(...mark([at(b, 34), at(b, 38 + 44 * s)], alpha)); }
         else if (tell.kind === 'gale') {

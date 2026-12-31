@@ -1201,6 +1201,28 @@ test("enemies wear classic's looks: a ganger in pink over maroon, a hooded hunte
     } finally { await browser.close(); }
 });
 
+test("the Demoness's braid takes over from her hair while it lashes, on her head, and gives it back", { skip: !chromium, timeout: 120000 }, async () => {
+    const browser = await chromium.launch(), errors = [];
+    try {
+        const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+        page.on('pageerror', e => errors.push(e.message));
+        await page.route('http://localhost/lash?nomenu', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.goto('http://localhost/lash?nomenu#sdc');
+        await page.waitForFunction(() => window.preview?.running && preview.active_level?.level_id === 'sdc', null, { timeout: 60000 });
+        const seen = await page.evaluate(async () => {
+            const her = previewPlayer.entity, [x, y] = her.position, foe = previewEnemies.forces.spawn('enemies:demoness', [x + 90, y], { rotation: Math.PI }), { brain, entity } = foe, out = {};
+            const show = async (name, state) => { brain.think = () => Object.assign(brain, { tell: null, lash: null, ...state }); await new Promise(done => setTimeout(done, 400)); out[name] = entity.get('braid_out') ?? false; };
+            await show('before', {});
+            await show('wind', { tell: { kind: 'lash', share: .6, angle: Math.PI, turn: 1 } });
+            await show('sweep', { lash: { kind: 'sweep', share: .5, angle: Math.PI, turn: 1 } });
+            await show('after', {});
+            return out;
+        });
+        assert.deepEqual(seen, { before: false, wind: true, sweep: true, after: false });
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
+
 test("the action button offers classic's Execute at an unaware back, and a press takes them", { skip: !chromium, timeout: 120000 }, async () => {
     const browser = await chromium.launch(), errors = [];
     try {
