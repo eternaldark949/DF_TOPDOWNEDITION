@@ -31234,7 +31234,7 @@ function previewWeapons(engine, registry, person, { onShot, blocked = () => fals
     function aimedAt(angle) {
         const [x, y] = walker.position, c = Math.cos(angle), s = Math.sin(angle); let far = LINE_FAR;
         for (const { entity: e } of physics.peruseNearbyEntities(walker, { near_range: LINE_FAR })) {
-            if (!e || !engine.damage.alive(e) || e.get('team') === walker.get('team')) continue;
+            if (!(e?.get('health') > 0) || e.get('dead') || e.get('team') === walker.get('team')) continue;
             const dx = e.position[0] - x, dy = e.position[1] - y, d = dx * c + dy * s;
             if (d > 0 && d < far && Math.abs(dy * c - dx * s) < ON_LINE) far = d;
         }
