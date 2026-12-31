@@ -82,6 +82,14 @@
    "category": "weapon",
    "slot": "weapon"
   },
+  "luminary_torch": {
+   "kind": "item",
+   "name": "Luminary Torch",
+   "description": "Held in the support hand. Lights her way; aimed, it narrows to a beam no demon can look into. Refills at a lit brazier.",
+   "icon": "🔦",
+   "category": "weapon",
+   "slot": "support"
+  },
   "blood_pact": {
    "kind": "item",
    "name": "Blood Pact",
@@ -160,6 +168,16 @@
    "stack": 9,
    "price": 30,
    "status": "status:neon_rush"
+  },
+  "hot_coffee": {
+   "kind": "item",
+   "name": "Hot Coffee",
+   "description": "Adrenaline. Faster with every cup, and harder to hold still.",
+   "icon": "☕",
+   "category": "consumable",
+   "stack": 9,
+   "price": 15,
+   "status": "status:adrenaline"
   },
   "jean_soda": {
    "kind": "item",

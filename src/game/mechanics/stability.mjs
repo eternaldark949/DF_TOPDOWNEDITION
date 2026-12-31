@@ -20,7 +20,8 @@ export function readStability(record, where = 'stability') {
     return record;
 }
 
-/** One weapon's steadiness: `share` 1 (steady) to 0. `use()` spends a shot or swing and returns how that one goes,
+/** One weapon's steadiness: `share` 1 (steady) to 0. `use(strain)` spends a shot or swing (`strain` times as much:
+ *  coffee) and returns how that one goes,
  *  `{power, stray}` (its damage's multiplier, the radians it goes astray); `update(seconds)` rests. */
 export function stability(record, { random = Math.random } = {}) {
     const R = readStability(record);
@@ -29,9 +30,9 @@ export function stability(record, { random = Math.random } = {}) {
     return {
         get share() { return share; },
         get tired() { return tired(); },
-        use() {
+        use(strain = 1) {
             const t = tired(), went = { power: 1 - (1 - R.power) * t, stray: (random() * 2 - 1) * R.sway * t };
-            share = Math.max(0, share - R.per_use); since = 0;
+            share = Math.max(0, share - R.per_use * strain); since = 0;
             return went;
         },
         update(seconds) {

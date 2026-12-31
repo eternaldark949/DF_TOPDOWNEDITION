@@ -273,7 +273,7 @@ test('the preview boots, loads every map and travels between the apartment and t
         // slot's Load brings both back, and the main menu's Load lists it.
         // Her state: 100 PP and the loadout at the start; a bubble tea bought and drunk from the inventory page shows its
         // effect on the HUD and quickens her step.
-        assert.deepEqual(await page.evaluate(() => [previewPlayer.health, previewPlayer.money, previewPlayer.inventory.entries({ category: 'weapon' }).length]), [100, 100, 8]);
+        assert.deepEqual(await page.evaluate(() => [previewPlayer.health, previewPlayer.money, previewPlayer.inventory.entries({ category: 'weapon' }).length]), [100, 100, 9]);
         assert.ok(await page.evaluate(() => previewPlayer.buy('items:bubble_tea')));
         await page.evaluate(() => preview.ui.open('pause')); await until(() => preview.ui.isOpen('pause'));
         await page.click('[data-ui="pause"] [data-ui-item="inventory"]'); await until(() => preview.ui.isOpen('pause.inventory'));
@@ -1221,10 +1221,12 @@ test("the Demoness's braid takes over from her hair while it lashes, on her head
             await show('wind', { tell: { kind: 'lash', share: .6, angle: Math.PI, turn: 1 } });
             await show('sweep', { lash: { kind: 'sweep', share: .5, angle: Math.PI, turn: 1 } });
             await show('after', {});
-            return out;
+            // (if it ever sticks: what the game was doing)
+            const now = JSON.stringify({ level: preview.active_level?.level_id, paused: preview.paused, running: preview.running, foe_gone: entity.destroyed, foe: brain.state, listed: previewEnemies.forces.list().includes(foe), her_down: !!her.get('dead'), health: her.get('health') });
+            return { out, now };
         });
-        assert.deepEqual(seen, { before: false, wind: true, sweep: true, after: false });
         assert.deepEqual(errors, []);
+        assert.deepEqual(seen.out, { before: false, wind: true, sweep: true, after: false }, `the braid, before, winding, sweeping and after: ${JSON.stringify(seen.out)}, with ${seen.now}`);
     } finally { await browser.close(); }
 });
 
@@ -1329,6 +1331,48 @@ test("the Gatling Gunner's barrels glow molten as it fires, as classic's did, an
         // hers: equipped from the inventory, what heat it has left is on its hand's bar in the equip panel
         await page.evaluate(() => { previewPlayer.toggleEquipment('items:gatling'); });
         await page.waitForFunction(() => previewWeapons.heat && preview.ui.getValue('hands').main.id === 'gatling' && preview.ui.getValue('hands').main.steady === 1, null, { timeout: 20000 });
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
+
+test('her fast guns meet what she points at, close and far, and her torch, in her other hand, burns a demon facing her', { skip: !chromium, timeout: 240000 }, async () => {
+    const browser = await chromium.launch(), errors = [];
+    try {
+        const page = await (await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true })).newPage(), cdp = await page.context().newCDPSession(page);
+        page.on('pageerror', e => errors.push(e.message));
+        const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ id: 1, x, y }] });
+        await page.route('http://localhost/guns?nomenu&map=moon_city_nightclub', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.goto('http://localhost/guns?nomenu&map=moon_city_nightclub');
+        await page.waitForFunction(() => window.preview?.running && preview.active_level?.level_id === 'moon_city_nightclub' && window.previewTorch, null, { timeout: 90000 });
+        const stick = async (push, until) => {
+            const q = await page.locator('[data-ui="hud"] [data-ui-item="touch_aim"]').boundingBox(), x = q.x + q.width / 2, y = q.y + q.height / 2;
+            await touch('touchStart', x, y); await touch('touchMove', x + 20, y); await touch('touchMove', x + push, y);
+            await page.waitForFunction(until, null, { timeout: 30000 }); await touch('touchEnd');
+        };
+        // she and a target, both held where they are; every round of hers counted, and every hit
+        await page.evaluate(() => {
+            const P = preview.basement.physics, her = previewPlayer.entity, at = [...her.position], T = window.T = { gap: 40, fired: 0, hits: 0, rounds: [] };
+            const foe = T.foe = preview.createEntity({ template: 'engine:character', position: [at[0] + 40, at[1]], data: { team: 'hostile', nature: 'demon', health: 1e6, max_health: 1e6 } });
+            preview.damage.on('hit', h => { if (h.target === foe) { if (h.kind === 'burn') T.burnt = true; else T.hits++; } });
+            const make = preview.createEntity; preview.createEntity = function (d, ...rest) { const e = make.call(this, d, ...rest); if (d.owner_id === her.entity_id && d.direction) { T.fired++; T.rounds.push(e); } return e; };
+            preview.registerSystem('hold_range', { beforePhysics() { P.updateBody(her, { position: at, linear_velocity: [0, 0] }); P.updateBody(foe, { position: [at[0] + T.gap, at[1]], linear_velocity: [0, 0] }); foe.rotateTo(Math.PI);
+                // (a guest who walks into the lane would take the round, as they should: they are kept out of it)
+                for (const { entity: e } of P.queryEntitiesInBounds({ bounds: { left: at[0] - 30, right: at[0] + 200, top: at[1] - 40, bottom: at[1] + 40 }, bounds_type: 'collision' })) if (e?.kind === 'character' && e !== her && e !== foe) e.moveTo([at[0], at[1] - 400]);
+            } });
+        });
+        for (const id of ['rifle_rb98', 'gatling', 'pistol_anavia']) for (const gap of [35, 160]) {
+            await page.evaluate(id => preview.ui.setValue('preview_weapon', id), id);
+            await page.waitForFunction(id => preview.ui.getValue('hands').main.id === id && previewWeapons.hands.ready && preview.ui.getValue('hands').main.steady === 1, id, { timeout: 30000 });
+            await page.evaluate(gap => Object.assign(T, { gap, fired: 0, hits: 0, rounds: [] }), gap);
+            await stick(85, () => T.fired >= 8); await page.waitForFunction(() => T.rounds.every(r => r.destroyed), null, { timeout: 20000 });
+            const { fired, hits } = await page.evaluate(() => ({ fired: T.fired, hits: T.hits }));
+            assert.ok(hits >= fired * .8, `${id} at ${gap}: ${hits} of ${fired} landed`);
+        }
+        await page.evaluate(() => { T.gap = 120; previewPlayer.toggleEquipment('items:luminary_torch'); });
+        await page.waitForFunction(() => preview.ui.getValue('hands').support.id === 'luminary_torch' && previewTorch.held, null, { timeout: 30000 });
+        await stick(42, () => previewTorch.beaming && T.burnt);
+        await page.evaluate(() => preview.ui.setValue('preview_weapon', 'rifle_rb98'));
+        await page.waitForFunction(() => preview.ui.getValue('hands').both && !previewTorch.held, null, { timeout: 15000 });
         assert.deepEqual(errors, []);
     } finally { await browser.close(); }
 });

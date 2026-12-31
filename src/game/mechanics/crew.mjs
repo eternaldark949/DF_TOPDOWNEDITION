@@ -21,6 +21,7 @@
 
 import { BODY_GROUP } from '../../engine/basement/physics/index.mjs';
 import { knockbackOf, shotPush } from './knockback.mjs';
+import { muzzleLine } from './muzzle-line.mjs';
 
 const number = (value, where, min = 0) => { if (!(Number.isFinite(value) && value >= min)) throw new TypeError(`${where} is a number >= ${min}`); return value; };
 const angleTo = (from, to) => Math.atan2(to[1] - from[1], to[0] - from[0]);
@@ -111,9 +112,10 @@ export function crew({ engine, leader, drive = null, record = 'crew:crew', makeB
         for (const hit of physics.peruseNearbyEntities(m.entity, { near_range: G.enemy_near })) if (hostile(physics.elements.getEntityForBody(hit.body))) return true;
         return false;
     }
-    function fire(m, angle) {
-        const gun = m.gun, spread = (gun.spread ?? G.spread) * m.M.spread_share, fired = angle + (random() - .5) * spread, direction = [Math.cos(fired), Math.sin(fired)];
-        const position = m.body.muzzle?.() ?? [m.entity.position[0] + direction[0] * (H.radius + 6), m.entity.position[1] + direction[1] * (H.radius + 6)];
+    function fire(m, angle, target) {
+        const gun = m.gun, spread = (gun.spread ?? G.spread) * m.M.spread_share, went = angle + (random() - .5) * spread, muzzle = m.body.muzzle?.();
+        const [position, fired] = muzzle ? muzzleLine(m.entity.position, went, muzzle, distance(m.entity.position, target.position))   // (a rifle at the hip is off their line)
+            : [[m.entity.position[0] + Math.cos(went) * (H.radius + 6), m.entity.position[1] + Math.sin(went) * (H.radius + 6)], went], direction = [Math.cos(fired), Math.sin(fired)];
         engine.audio?.playSound(gun.shot_sound ?? 'sounds:shoot', { at: position });
         let round = null;
         if (gun.projectile) round = engine.createEntity({ template: gun.projectile, position, elevation: m.body.muzzleElevation?.() ?? 0, rotation: fired, owner_id: m.entity.entity_id, direction, look: { values: { color: gun.color, core: gun.core } },
@@ -149,7 +151,7 @@ export function crew({ engine, leader, drive = null, record = 'crew:crew', makeB
         if (m.cooldown > 0 || (m.look_t -= seconds) > 0) return;
         const target = targetFor(m, false); if (!target) { m.look_t = LOOK_EVERY; return; }
         m.aim = angleTo(m.entity.position, target.position); m.hold = G.hold_facing; m.body.aim?.(m.aim);
-        fire(m, m.aim);
+        fire(m, m.aim, target);
     }
     function fightFromSeat(m, seconds) {
         m.cooldown -= seconds; m.hold -= seconds;
@@ -158,7 +160,7 @@ export function crew({ engine, leader, drive = null, record = 'crew:crew', makeB
         if (target) { m.aim = angleTo(m.entity.position, target.position); m.hold = G.hold_facing; }
         if (m.hold <= 0) { if (m.aim !== null) { drive.aimCrew(m.entity, null); m.body.aim?.(null); m.aim = null; } return; }
         const out = drive.aimCrew(m.entity, m.aim); m.body.aim?.(out.angle);
-        if (target && out.ready && m.cooldown <= 0) fire(m, out.angle);
+        if (target && out.ready && m.cooldown <= 0) fire(m, out.angle, target);
     }
     function heal(m, amount) {
         const h = Math.min(H.health, m.entity.get('health') + amount); m.entity.set('health', h); m.health = h;

@@ -369,6 +369,14 @@
    "kind": "weapon_catalog",
    "entries": ["gatling_gunner","gatling","pistol_fpx","pistol_anavia","pistol_ganger","rifle_rb98","sniper_sara","sniper_sr86","golden_child","maiden_kukri","maiden_kukris","blood_pact","empg","golden_retribution"]
   },
+  "luminary": {
+   "kind": "torch",
+   "carry": {"radius": 150, "color": "#ffd9a0", "intensity": 0.85, "glow": 0.3, "height": 60, "shadows": "static"},
+   "beam": {"length": 300, "width": 84, "near_width": 7, "color": "#ffe9b8", "intensity": 1, "glow": 0.62, "height": 60, "shadows": "static", "held": 50, "cone": 0.27, "cut": [[0, 1], [0.5, 0.9], [0.8, 0.45], [1, 0]]},
+   "fuel": {"burn": 0.14, "recover": 0.02, "refill": 0.5, "reach": 75},
+   "eyes": {"nature": "demon", "cone": 1.05, "forget": 1.5, "flinch_after": 0.3, "flinch": 0.5, "rest": 2.6, "burn": [8, 26], "ramp": 2, "every": 0.25},
+   "boss": {"flinch_after": 0.9, "flinch": 0.15, "rest": 5, "burn": 0.4}
+  },
   "stability": {
    "kind": "stability",
    "fists": "fists",
@@ -397,6 +405,18 @@
   }
  },
  "templates": {
+  "luminary_torch": {"extends": "engine:decoration", "look": {"layer": 5}, "components": [{"name": "torch", "layers": [{"layer": 0, "solid": false, "steps": [
+    {"shape": "glow", "x": 14.5, "y": 0, "radius": 9, "color": "#ffd98a", "alpha": 0.6},
+    {"shape": "rectangle", "x": -6, "y": -1.5, "width": 14, "height": 3, "radius": 1.2, "fill": "#3a2430"},
+    {"shape": "rectangle", "x": -6, "y": -1.5, "width": 14, "height": 1, "radius": 0.6, "fill": "#6a4a58"},
+    {"shape": "rectangle", "x": -7, "y": -1.9, "width": 2, "height": 3.8, "radius": 0.8, "fill": "#d9a441"},
+    {"shape": "rectangle", "x": 2, "y": -1.8, "width": 1.2, "height": 3.6, "radius": 0.4, "fill": "#d9a441"},
+    {"shape": "polygon", "points": [[7, -2], [10, -4.6], [11.2, -4.2], [9.4, 0], [11.2, 4.2], [10, 4.6], [7, 2]], "fill": "#d9a441"},
+    {"shape": "polygon", "points": [[9.4, 0], [12, -3.4], [17.4, -2.2], [19.4, 0], [17.4, 2.2], [12, 3.4]], "fill": "#ffe9b8"},
+    {"shape": "polygon", "points": [[9.4, 0], [12, -3.4], [17.4, -2.2], [19.4, 0]], "fill": "#fffbe8"},
+    {"shape": "circle", "x": 14.6, "y": 0, "radius": 1.6, "fill": "#ffffff"}
+  
+  ]}]}]},
   "gatling_body": {
    "extends": "engine:decoration",
    "assets": {
@@ -835,6 +855,7 @@
    "data": {
     "stability": "heavy_blade",
     "lifesteal": 0.1,
+    "bane": {"angel": 1.4},
     "fire_interval": 0.533333,
     "damage": 45,
     "damage_kind": "cut",

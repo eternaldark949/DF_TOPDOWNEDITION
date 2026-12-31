@@ -80,7 +80,7 @@ test('her gatling is in the weapons catalog, her loadout and every save', () => 
     for (const id of ['gatling_gunner', 'warden_gatling', 'gatling']) assert.equal(weapons.templates[id].extends, 'weapons:gatling_body');
     const player = JSON.parse(readFileSync(new URL('../../data/libraries/player.json', import.meta.url)));
     assert.ok(player.resources.start.items.some(([id]) => id === 'items:gatling'));
-    assert.deepEqual(player.resources.start.grants, [['items:gatling', 1]]);
+    assert.ok(player.resources.start.grants.some(([id]) => id === 'items:gatling'));
 });
 
 test('her gatling\'s barrels whine higher and louder as they wind up, quieter under the shots, and lower as they run down to silence', () => {

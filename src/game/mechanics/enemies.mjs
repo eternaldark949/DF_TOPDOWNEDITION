@@ -41,6 +41,7 @@ export function readEnemy(record, where = 'enemy') {
     if (!BRAINS.includes(record.brain)) throw new TypeError(`${where}.brain: the brains are ${BRAINS.map(b => `'${b}'`).join(', ')}`);
     if (typeof record.team !== 'string' || !record.team) throw new TypeError(`${where}.team is a name`);
     positive(record.health, `${where}.health`); positive(record.radius, `${where}.radius`); atLeast0(record.hit_grace ?? 0, `${where}.hit_grace`);
+    if (record.glare !== undefined && !(Number.isFinite(record.glare) && record.glare > 0)) throw new TypeError(`${where}.glare is a number > 0`);
     if (record.nature !== undefined && !(typeof record.nature === 'string' && record.nature)) throw new TypeError(`${where}.nature is what it is by nature (demon), a weapon's bane`);
     if (record.poise !== undefined && !(record.poise >= 0 && record.poise <= 1)) throw new TypeError(`${where}.poise is between 0 and 1`);
     if (record.blood !== undefined && typeof record.blood !== 'string') throw new TypeError(`${where}.blood names a blood kind`);
