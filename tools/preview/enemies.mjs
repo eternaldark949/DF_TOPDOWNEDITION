@@ -8,7 +8,7 @@ import { makePerson } from '../../src/game/mechanics/person.mjs';
 import { enemyForces } from '../../src/game/mechanics/enemies.mjs';
 import { enemyDress } from '../../src/game/mechanics/enemy-wear.mjs';
 import { catWhip, showTools } from '../../src/game/mechanics/cat-whip.mjs';
-import { braidLash, layBraid, showBraid } from '../../src/game/mechanics/braid-lash.mjs';
+import { braidLash, showBraid } from '../../src/game/mechanics/braid-lash.mjs';
 import { tellMarks, tellPoses } from '../../src/game/mechanics/tells.mjs';
 import { wingShow, wearWings } from '../../src/game/mechanics/wings.mjs';
 import { barrelHeat, barrelSpin, showHeat } from '../../src/game/mechanics/barrel-heat.mjs';
@@ -137,7 +137,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
                     const root = [head.position[0] + Math.cos(back) * 7.5 * scale, head.position[1] + Math.sin(back) * 7.5 * scale];
                     const lashing = enemy.brain.lash || enemy.brain.tell?.kind === 'lash', swing = enemy.brain.lash;
                     if (swing?.kind === 'sweep') laidOut = false;
-                    else if (!laidOut && !(swing && swing.share < .6)) { laidOut = true; layBraid(physics, person.entity, registry.getResource(person.wearing.hair).cloth); }   // (her hair's own, straight again before it is seen)
+                    else if (!laidOut && !(swing && swing.share < .6)) { laidOut = true; person.layCloth('hair'); }   // (her hair's own, straight again before it is seen)
                     const cloth = lashing ? physics.findCloth(person.entity, 'hair') : null;
                     const hang = cloth ? physics.getClothPoints(cloth).filter((p, i, all) => i % 3 === 1 || i === all.length - 1) : null;   // (down the middle of her hair's braid, to its tip)
                     braid.updateState(seconds, enemy.brain, { body: person.entity.position, root, back, hang, scale }); showBraid(person.entity, braid.out);

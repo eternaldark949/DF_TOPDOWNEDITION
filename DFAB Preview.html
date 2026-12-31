@@ -28077,7 +28077,7 @@ __from(__exports, __req("src/engine/directory/loading.mjs"), [["resolvePlacement
 
 };
 __defs["src/engine/penthouse/humanoid/body.mjs"] = function (__exports, __req) {
-Object.defineProperties(__exports, { "bodyValues": { get: () => bodyValues, enumerable: true }, "shapeSkeleton": { get: () => shapeSkeleton, enumerable: true }, "dressOwn": { get: () => dressOwn, enumerable: true }, "wear": { get: () => wear, enumerable: true }, "takeOff": { get: () => takeOff, enumerable: true }, "setLook": { get: () => setLook, enumerable: true }, "WARDROBE": { get: () => WARDROBE, enumerable: true }, "BODY": { get: () => BODY, enumerable: true } });
+Object.defineProperties(__exports, { "bodyValues": { get: () => bodyValues, enumerable: true }, "shapeSkeleton": { get: () => shapeSkeleton, enumerable: true }, "dressOwn": { get: () => dressOwn, enumerable: true }, "wear": { get: () => wear, enumerable: true }, "takeOff": { get: () => takeOff, enumerable: true }, "layCloth": { get: () => layCloth, enumerable: true }, "rehang": { get: () => rehang, enumerable: true }, "setLook": { get: () => setLook, enumerable: true }, "WARDROBE": { get: () => WARDROBE, enumerable: true }, "BODY": { get: () => BODY, enumerable: true } });
 // ===== LV3 PENTHOUSE =====
 // THE HUMANOID'S BODY AND WARDROBE: its shape (a Directory `body` changed by a `build`: the numbers its drawing reads,
 // and where its shoulder and hip joints sit across) and what it wears (`garment` resources laid over its own parts and
@@ -28197,6 +28197,23 @@ function takeOff(s, slot) {
     const mesh = cloth ? s.physics.findCloth(s.entity, cloth.name) : null;
     if (mesh !== null) s.physics.removeCloth(mesh);
     s.worn.delete(slot); dress(s);
+}
+/** Takes the cloth of what fills `slot` off, to hang afresh once it is gone (see the humanoid's `layCloth`): a change made
+ * while others wait is itself put off, so the old one may still be there, and a body carries one cloth of a name. */
+function layCloth(s, slot) {
+    const { cloth } = s.worn.has(slot) ? garment(s, s.worn.get(slot).garment) : {};
+    if (!cloth) return;
+    const mesh = s.physics.findCloth(s.entity, cloth.name);
+    if (mesh !== null) s.physics.removeCloth(mesh);
+    s.bare.add(slot); rehang(s);
+}
+/** Hangs the cloths taken off by `layCloth` whose old ones are gone. */
+function rehang(s) {
+    for (const slot of s.bare) {
+        const record = s.worn.has(slot) ? garment(s, s.worn.get(slot).garment) : null;
+        if (record?.cloth && s.physics.findCloth(s.entity, record.cloth.name) !== null) continue;
+        s.bare.delete(slot); if (record?.cloth) hang(s, record);
+    }
 }
 /** Sets values of its own look, under whatever it wears. */
 function setLook(s, values) {
@@ -28745,7 +28762,7 @@ class humanoid {
     // (steer); its stance and planted feet (feet).
     #s = {
         physics: null, entity: null, rig: null, order: ORDER,
-        own: null, worn: new Map(),
+        own: null, worn: new Map(), bare: new Set(),
         arms: new Set(), raised: { reach: new Set(), physical: new Set() }, lifts: new Set(),
         kit: null, tempo: null, clock: null,
         directional: false, stepAxis: null, stepWeight: 0, steer: null,
@@ -28803,6 +28820,7 @@ class humanoid {
      */
     updateState() {
         const s = this.#s;
+        if (s.bare.size) bodywork.rehang(s);
         // Out of sight its rig rests (the physics rigs' view): nothing here would be seen, so its feet let go and it waits.
         if (s.physics.rigs.isResting(s.entity)) { feet.letGo(s); return this; }
         // Far off (its rig plain: past the rigs' detail radius) it walks on, its clips steered and paced, but its feet do not
@@ -28867,6 +28885,8 @@ class humanoid {
     wear(garment, { values = {} } = {}) { bodywork.wear(this.#s, garment, values); return this; }
     /** Takes off whatever fills `slot`; the body's own parts come back where the garment stood in for them. */
     takeOff(slot) { bodywork.takeOff(this.#s, slot); return this; }
+    /** Lays the cloth of what fills `slot` (hair, a train) out afresh as it hangs at rest: after a spin that knots it, or a jump that turns its wearer round. In place at once, or by the next `updateState` if the world is mid-change. */
+    layCloth(slot) { bodywork.layCloth(this.#s, slot); return this; }
     /** Its body and build: { body, build } (resource ids; build null), or null when it has none. */
     get body() { const kept = this.entity.get(bodywork.BODY); return kept ? { ...kept } : null; }
     /** What it wears: { slot: garment id }, in the order it put them on. */
@@ -32413,7 +32433,7 @@ function curved(points, times = 2) {
 
 };
 __defs["src/game/mechanics/braid-lash.mjs"] = function (__exports, __req) {
-Object.defineProperties(__exports, { "readLash": { get: () => readLash, enumerable: true }, "lashFlow": { get: () => lashFlow, enumerable: true }, "braidLash": { get: () => braidLash, enumerable: true }, "layBraid": { get: () => layBraid, enumerable: true }, "showBraid": { get: () => showBraid, enumerable: true } });
+Object.defineProperties(__exports, { "readLash": { get: () => readLash, enumerable: true }, "lashFlow": { get: () => lashFlow, enumerable: true }, "braidLash": { get: () => braidLash, enumerable: true }, "showBraid": { get: () => showBraid, enumerable: true } });
 // LASH: the Demoness's bladed braid while she swings it, and how the swing runs through her: her arms go first, her
 // shoulders after them, her hips, then her head whips round (its clips are `tell_lash_*` in `wardrobe:hunter_tells`), and
 // the braid comes last. Her hair is a cloth (her `demoness_hair` garment); while the lash is on, the braid is a rope here
@@ -32429,7 +32449,8 @@ Object.defineProperties(__exports, { "readLash": { get: () => readLash, enumerab
 // part: the brain (hunters.mjs) turns her and cuts by it. `braidLash(record, reach)` follows the brain:
 // `updateState(seconds, brain, {body, root, back, hang, scale})` each step (`root` the back of her head, `back` the way it
 // faces, `hang` where her hair's own braid lies, root to tip), `out` while the braid is out, `steps()` its drawing in
-// world units from `root`. `showBraid(entity, out)` sets what the garment draws by: `braid_out`; `layBraid` straightens her hair's own.
+// world units from `root`. `showBraid(entity, out)` sets what the garment draws by: `braid_out`.
+// A spin that fast knots her hair's own braid, unseen, under the rope: her `layCloth('hair')` straightens it before it shows.
 const { curved, swungRope } = __req("src/game/mechanics/rope.mjs");
 
 const TAU = Math.PI * 2, COIL = .5, CARRY = .45;   // radians she turns away first, and past where she began
@@ -32502,13 +32523,6 @@ function braidLash(record, reach) {
             return steps;
         }
     };
-}
-
-/** Lays her hair's own braid (`cloth`, its garment's) out afresh behind her: a spin that fast knots it, unseen, under the rope. */
-function layBraid(physics, entity, cloth) {
-    const knotted = physics.findCloth(entity, cloth.name);
-    if (knotted !== null) physics.removeCloth(knotted);
-    return physics.createCloth({ ...structuredClone(cloth), owner: entity });
 }
 
 /** What her hair draws by; written only as it changes. */
@@ -33563,7 +33577,7 @@ const { makePerson } = __req("src/game/mechanics/person.mjs");
 const { enemyForces } = __req("src/game/mechanics/enemies.mjs");
 const { enemyDress } = __req("src/game/mechanics/enemy-wear.mjs");
 const { catWhip, showTools } = __req("src/game/mechanics/cat-whip.mjs");
-const { braidLash, layBraid, showBraid } = __req("src/game/mechanics/braid-lash.mjs");
+const { braidLash, showBraid } = __req("src/game/mechanics/braid-lash.mjs");
 const { tellMarks, tellPoses } = __req("src/game/mechanics/tells.mjs");
 const { wingShow, wearWings } = __req("src/game/mechanics/wings.mjs");
 const { barrelHeat, barrelSpin, showHeat } = __req("src/game/mechanics/barrel-heat.mjs");
@@ -33692,7 +33706,7 @@ function previewEnemies(engine, registry, { target, blocks_sight = null, hazards
                     const root = [head.position[0] + Math.cos(back) * 7.5 * scale, head.position[1] + Math.sin(back) * 7.5 * scale];
                     const lashing = enemy.brain.lash || enemy.brain.tell?.kind === 'lash', swing = enemy.brain.lash;
                     if (swing?.kind === 'sweep') laidOut = false;
-                    else if (!laidOut && !(swing && swing.share < .6)) { laidOut = true; layBraid(physics, person.entity, registry.getResource(person.wearing.hair).cloth); }   // (her hair's own, straight again before it is seen)
+                    else if (!laidOut && !(swing && swing.share < .6)) { laidOut = true; person.layCloth('hair'); }   // (her hair's own, straight again before it is seen)
                     const cloth = lashing ? physics.findCloth(person.entity, 'hair') : null;
                     const hang = cloth ? physics.getClothPoints(cloth).filter((p, i, all) => i % 3 === 1 || i === all.length - 1) : null;   // (down the middle of her hair's braid, to its tip)
                     braid.updateState(seconds, enemy.brain, { body: person.entity.position, root, back, hang, scale }); showBraid(person.entity, braid.out);
