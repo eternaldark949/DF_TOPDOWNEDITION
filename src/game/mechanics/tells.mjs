@@ -7,11 +7,11 @@
 //   lash         a ring drawing itself right round her, as far out as its blade will pass
 //   gale         an arc rolling out between the cone's two edges; then its gust, three broken fronts of wind blown out the same way
 //
-// `tellMarks(brain, kind)` gives those marks (and the brief streak a dash or claw leaves) as drawing steps in world
+// `tellMarks(brain, kind)` gives those marks (and the brief streak a dash leaves, a claw's four cuts, a gale's wind) as drawing steps in world
 // units from her. `tellPoses(rig, clips)` plays the clips named for a move (`tell_whip`, then `tell_whip_go` as it lands).
 
 const PALE = '255, 248, 228', WINE = '210, 24, 58', DARK = '12, 2, 6';
-const LASH = .16, TRAIL = .22, GUST = .42, LAYER = 'tell', ORDER = 5, FADE = .12;
+const SLASH = .24, TALON = [-13, -4.5, 4, 12], TRAIL = .22, GUST = .42, LAYER = 'tell', ORDER = 5, FADE = .12;
 const SWIFT = /_go$|_lash_(sweep|rest)_[lr]$/;   // clips that carry on from the one before, so barely fade in
 const at = (a, r, o = [0, 0]) => [o[0] + Math.cos(a) * r, o[1] + Math.sin(a) * r];
 const arc = (from, to, r, o) => Array.from({ length: 29 }, (_, i) => at(from + (to - from) * i / 28, r, o));
@@ -26,10 +26,14 @@ function mark(points, alpha, width = 1.7, rgb = PALE) {
 export function tellMarks(brain, kind) {
     const steps = [], here = brain.entity.position, local = p => [p[0] - here[0], p[1] - here[1]], { tell, strike, dash, gust } = brain, T = kind.tells;
     if (dash && dash.age < TRAIL) steps.push(...mark([local(dash.from), local(dash.to)], .6 * (1 - dash.age / TRAIL), 2.6 * (1 - dash.age / TRAIL) + .4, WINE));
-    if (strike && strike.age < LASH) {
-        const k = 1 - strike.age / LASH, a = strike.angle;
-        if (strike.kind === 'claw') for (const r of [-9, -3, 3, 9])   // (the whip's own tails show its crack: cat-whip.mjs)
-            steps.push(...mark(arc(a - .75, a + .75, kind.hunter.claw_reach + r), .8 * k, 1.1));
+    if (strike?.kind === 'claw' && strike.age < SLASH) {   // (the whip's own tails show its crack: cat-whip.mjs)
+        // four cuts drawn behind her talons as they cross, one a hair after another, thinning from the start as they go
+        const quick = (from, seconds) => { const k = Math.max(0, Math.min(1, (strike.age - from) / seconds)); return 1 - (1 - k) ** 2; };
+        TALON.forEach((r, i) => {
+            const head = quick(-.02 + i * .008, .09), tail = quick(.06 + i * .008, .15), a = strike.angle, wide = .95 - Math.abs(i - 1.5) * .08; if (head - tail < .04) return;
+            const cut = (from, to) => Array.from({ length: 17 }, (_, n) => { const k = from + (to - from) * n / 16; return at(a - wide + 2 * wide * k, kind.hunter.claw_reach + r + 9 * Math.sin(k * Math.PI)); });
+            steps.push(...mark(cut(tail, head), .75 * (1 - strike.age / SLASH), 1), ...mark(cut(Math.max(tail, head - .4), head), .9 * (1 - strike.age / SLASH), 2));
+        });
     }
     if (gust && gust.age < GUST) {
         const D = kind.duel, a = gust.angle;

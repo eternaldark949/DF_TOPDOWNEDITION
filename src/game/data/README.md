@@ -498,7 +498,8 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   ember bolts; `noise_shot` 90 keeps their sound rings small. Her `whip` is a cat o' nine tails (`cat`: 9 `tails` that `rest` 44 long and
   `spread` 0.17 rad at full reach, `whip.far`: `src/game/mechanics/cat-whip.mjs`), coiled at her left hip (`lilitu_whip`, slot `whip`, drawn while
   the body's `whip_on_hip` is set, and its grip in her left hand while it is not) until it winds up; the blow rolls up through her, hips, shoulders,
-  arm, wrist and then the tails (`tell_whip`, as long as `tells.whip`, and `tell_whip_go`); her talons (`lilitu_claws`, slot `claws`) lengthen while `claws_out` is. What the two share is on `lilitu_form`, which `lilitu` and `lilitu_mirror` extend. A Blood Mirror looks just like her but for the eyes, which are dead (classic: only she has her eyes).
+  arm, wrist and then the tails (`tell_whip`, as long as `tells.whip`, and `tell_whip_go`); her talons (`lilitu_claws`, slot `claws`) lengthen while `claws_out` is; her claw rolls
+  from her shoulders to them (`tell_claw`, as long as `tells.claw`, and `tell_claw_go`, which a Shadow Step's claw plays too). What the two share is on `lilitu_form`, which `lilitu` and `lilitu_mirror` extend. A Blood Mirror looks just like her but for the eyes, which are dead (classic: only she has her eyes).
   `demoness` (the gauntlet's Demoness, health 1000 as classic's base): 640 sight, chase 126, search 121.8, two dashes
   every 2.5 s, a claw of 22 within 50, a 0.5 s telegraph, `boss` (a haymaker staggers it less; it cannot be executed), `no_execute`, and a `whip` (`damage` 18 at `near` 55 to
   `far` 120 with a clear line, every 1.25 s, the first after 1 s; lost, she dashes to what she heard `search_near` 160 to

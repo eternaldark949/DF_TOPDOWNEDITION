@@ -11,12 +11,13 @@
 // garment),
 // `out` while it is in her hand, `tips` where its tails end, and `steps()` its tails in world units from the grip.
 // `whipFlow(share)` is how far she turns as it winds up (radians: away from the blow, then through it), for the brain to
-// turn her by. `showTools(entity, pose, out)` sets what the garments draw by: `whip_on_hip` while it hangs there, `claws_out` while a
+// turn her by. `clawFlow` is the same for her claw. `showTools(entity, pose, out, slashed)` sets what the garments draw by: `whip_on_hip` while it hangs there, `claws_out` while a
 // claw winds up and lands (longer talons).
 
 import { curved, swungRope } from './rope.mjs';
 
 const PULL = .15, LAG = .075, LET_GO = .09, FALL = .62, STOW = .12, GRIP = .1, BACK = 2.7;   // seconds from the blow (stow and grip: how long each takes), and radians behind her
+const TALONS = .4;   // seconds her talons stay long after a claw
 const EARLY = .045, COIL = .55, THROUGH = .4;   // seconds the tails run ahead, so the blow lands as they do, and radians she turns
 const NODES = 9, SLIDE = 900, DRAG = 4.2, CRACK = .1;
 const ease = v => { const k = Math.max(0, Math.min(1, v)); return k * k * (3 - 2 * k); };
@@ -82,9 +83,12 @@ export function catWhip(record, reach, wind) {
     };
 }
 
-/** What her garments draw by; written only as it changes. */
-export function showTools(entity, pose, out) {
-    const claws = pose === 'claw' || pose === 'claw_go';
+/** The same for her claw: a short coil, and round behind it. */
+export const clawFlow = share => share < .6 ? -.35 * ease(share / .58) : mix(-.35, .3, ease((share - .6) / .4));
+
+/** What her garments draw by; written only as it changes. `slashed`: seconds since her claw last cut (her talons stay long while it follows through). */
+export function showTools(entity, pose, out, slashed = Infinity) {
+    const claws = pose === 'claw' || pose === 'claw_go' || !out && slashed < TALONS;
     if (entity.get('whip_on_hip') !== !out) entity.set('whip_on_hip', !out);
     if (!!entity.get('claws_out') !== claws) entity.set('claws_out', claws);
 }
