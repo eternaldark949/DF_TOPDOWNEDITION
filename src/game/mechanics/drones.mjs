@@ -86,7 +86,9 @@ export class droneBrain {
     /** Where its eye is. */
     eye() { const me = this.#entity, f = this.#d.shell.eye_forward; return [me.position[0] + Math.cos(me.rotation) * f, me.position[1] + Math.sin(me.rotation) * f]; }
 
-    #set(state) { this.state = state; this.#since = this.#t; }
+    /** Whether it has a line on her: found as it hovers, kept through a move, gone while it is in the air. */
+    on_her = false;
+    #set(state) { this.state = state; this.#since = this.#t; if (state === 'rise' || state === 'descend') this.on_her = false; }
 
     // ---- a hit on it ----
     /** Up there, nothing reaches it. */
@@ -179,10 +181,11 @@ export class droneBrain {
 
     #hover(seconds, here, her, dist, toHer) {
         const d = this.#d, me = this.#entity, motor = this.motor, keep = this.#k.variants[this.variant].keep;
-        if (!her) { motor?.stopMovement(); this.telegraph = null; return; }
+        if (!her) { motor?.stopMovement(); this.telegraph = null; this.on_her = false; return; }
         motor?.lookAtTarget(her, { turn_speed: 7 });
         // (walls only: it hovers over furniture)
         const los = !this.#physics.raycast({ from: me.position, to: her, include_groups: BODY_GROUP.STATIC, include_ghosts: false });
+        this.on_her = los;
         if (los) this.#lost = null; else if (this.#lost === null) this.#lost = this.#t;
         const ahead = [Math.cos(toHer), Math.sin(toHer)], side = [-ahead[1] * this.#strafe, ahead[0] * this.#strafe];
         if (!los) {

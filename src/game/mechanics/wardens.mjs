@@ -99,6 +99,9 @@ export class wardenBrain {
         for (const other of this.#squad()) if (other !== this && other.state !== 'dead') other.enrage();
     }
 
+    /** Whether it has her now: a line on her, or a hymn's reveal. */
+    get on_her() { return this.state === 'fighting' && this.seen?.t === this.#t; }
+
     think(seconds) {
         if (this.state !== 'fighting') return;
         this.#t += seconds; this.#hold = Math.max(0, this.#hold - seconds);

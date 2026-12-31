@@ -7575,7 +7575,11 @@ function doorStrikes({ physics, audio, noise, profile }) {
     };
 }
 
-function stealthGrey({ render, enabled, visibility, inScene }) {
+/**
+ * The grey of the dark: colour drains as her `visibility()` falls, and comes back over about a second. While an enemy has her (`spotted()`,
+ * enemies.mjs) she is not hidden, whatever the light: full colour until it loses her.
+ */
+function stealthGrey({ render, enabled, visibility, inScene, spotted = () => false }) {
     const grade = [{ type: 'grade', saturation: 0 }];
     let amount = 0, applied = 0;
     function paint(value) {
@@ -7587,7 +7591,7 @@ function stealthGrey({ render, enabled, visibility, inScene }) {
     return {
         afterPhysics(_, seconds) {
             if (!enabled() || inScene()) return paint(0);
-            const next = amount + (1 - visibility() - amount) * (1 - .95 ** (seconds * 60));
+            const next = amount + ((spotted() ? 0 : 1 - visibility()) - amount) * (1 - .95 ** (seconds * 60));
             paint(next < .005 ? 0 : next);
         },
         levelLeaving() { paint(0); }
@@ -31633,7 +31637,9 @@ class droneBrain {
     /** Where its eye is. */
     eye() { const me = this.#entity, f = this.#d.shell.eye_forward; return [me.position[0] + Math.cos(me.rotation) * f, me.position[1] + Math.sin(me.rotation) * f]; }
 
-    #set(state) { this.state = state; this.#since = this.#t; }
+    /** Whether it has a line on her: found as it hovers, kept through a move, gone while it is in the air. */
+    on_her = false;
+    #set(state) { this.state = state; this.#since = this.#t; if (state === 'rise' || state === 'descend') this.on_her = false; }
 
     // ---- a hit on it ----
     /** Up there, nothing reaches it. */
@@ -31726,10 +31732,11 @@ class droneBrain {
 
     #hover(seconds, here, her, dist, toHer) {
         const d = this.#d, me = this.#entity, motor = this.motor, keep = this.#k.variants[this.variant].keep;
-        if (!her) { motor?.stopMovement(); this.telegraph = null; return; }
+        if (!her) { motor?.stopMovement(); this.telegraph = null; this.on_her = false; return; }
         motor?.lookAtTarget(her, { turn_speed: 7 });
         // (walls only: it hovers over furniture)
         const los = !this.#physics.raycast({ from: me.position, to: her, include_groups: BODY_GROUP.STATIC, include_ghosts: false });
+        this.on_her = los;
         if (los) this.#lost = null; else if (this.#lost === null) this.#lost = this.#t;
         const ahead = [Math.cos(toHer), Math.sin(toHer)], side = [-ahead[1] * this.#strafe, ahead[0] * this.#strafe];
         if (!los) {
@@ -31958,6 +31965,9 @@ class wardenBrain {
         if (this.#shared.flanker === this) this.#shared.flanker = null;
         for (const other of this.#squad()) if (other !== this && other.state !== 'dead') other.enrage();
     }
+
+    /** Whether it has her now: a line on her, or a hymn's reveal. */
+    get on_her() { return this.state === 'fighting' && this.seen?.t === this.#t; }
 
     think(seconds) {
         if (this.state !== 'fighting') return;
@@ -33176,6 +33186,8 @@ function enemyForces({ engine, target, makeBody = null, random = Math.random, co
             }
             return best;
         },
+        /** Whether any of them has her: sees her this step, is alert to her, or (the machines) has a line on her. */
+        spotted: () => [...enemies].some(e => e.brain.state !== 'dead' && (e.brain.state === 'alert' || !!e.brain.seeing || !!e.brain.on_her)),
         /** Wakes every dormant warden (the Sanctum's intro): they move at once and open fire `hold` s later, staggered. */
         wake(hold) { for (const e of enemies) if (e.brain.state === 'dormant') e.brain.wake(hold); },
         /** A noise at `at` heard by every enemy within `radius`, louder nearer. */
@@ -45750,7 +45762,7 @@ async function bootPreview({ libraries, hud }) {
     engine.registerSystem('combat_drops', combatDrops({ physics, forces: foes.forces, player, walker: person.entity, moves,
         notify: words => loot.notify(words), profile: registry.getResource('combat:drops') }));
     engine.registerSystem('stealth_grey', stealthGrey({ render, visibility: () => seen.shown ? seen.visibility : 1,
-        enabled: () => ui.getValue('options.stealth_grey'), inScene: () => story.holdsControls }));
+        enabled: () => ui.getValue('options.stealth_grey'), inScene: () => story.holdsControls, spotted: () => foes.forces.spotted() }));
     const takedowns = previewTakedowns(engine, { entity: person.entity, forces: foes.forces, weapons, noise: (at, radius) => sound.emit(at, radius), notify: words => loot.notify(words) });
     globalThis.previewTakedowns = takedowns;
     // The finisher (finisher.mjs): a boss's death or a stylish kill of hers slows time while the camera goes to the body, then to her.
