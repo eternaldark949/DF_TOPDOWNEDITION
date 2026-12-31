@@ -122,6 +122,18 @@ test('every top, bottom, shoe, legwear, wig, hat, piece of jewelry and the train
     }
 });
 
+test('a coat tail or train fans out again after its wearer spins right round as fast as a lash does', () => {
+    for (const garment of ['demoness_tails', 'lilitu_train', 'crimson_train']) {
+        const physics = new physicsSystem({ asset_library: registry }), person = new humanoid(physics, { template: 'wardrobe:preview_walker', position: [0, 0] }).wear('wardrobe:' + garment);
+        const lies = () => { const f = person.entity.rotation; return physics.getClothPoints(physics.findCloth(person.entity, 'train')).map(([x, y]) => [x * Math.cos(f) + y * Math.sin(f), y * Math.cos(f) - x * Math.sin(f)]); };
+        for (let i = 0; i < 90; i++) physics.updateState();
+        const before = lies();
+        for (const way of [1, -1]) { for (let i = 1; i <= 30; i++) { person.entity.rotateTo(way * i / 30 * Math.PI * 2); physics.updateState(); } for (let i = 0; i < 90; i++) physics.updateState(); }
+        const off = Math.max(...lies().map((p, i) => Math.hypot(p[0] - before[i][0], p[1] - before[i][1])));
+        assert.ok(off < 6, `${garment}: ${off.toFixed(1)} px from where it lay`);
+    }
+});
+
 test('loose hair rides the head: its strands turn with the head and fall down her back, and the demon dancer\'s tendrils never settle', () => {
     const physics = new physicsSystem({ asset_library: registry });
     for (const style of ['long', 'braids', 'demon_dancer', 'afro']) {
