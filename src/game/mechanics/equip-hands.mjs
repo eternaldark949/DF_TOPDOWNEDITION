@@ -23,8 +23,8 @@ export function handSlot(weapon, { picture = '', rounds = null, stability = { sh
 
 /** Both hands: `weapon` {id, data} or null (fists), `pair` one in each hand (the knuckles), `away` put away. The rest is
  *  handSlot's. Returns {main, support, both, away}; with `both` the one weapon spans the two slots. Two hands at work
- *  (a long weapon, a pair, her fists) tire together; the support hand beside a one-handed weapon stays steady. */
+ *  (a long weapon, a pair, her fists) tire together, unless `stability.support` says how the left one is (a pair of blades); the support hand beside a one-handed weapon stays steady. */
 export function equipHands({ weapon = null, pair = false, away = false, ...slot } = {}) {
     const main = handSlot(weapon, slot), both = Boolean(weapon?.data.two_hands);
-    return { main, support: weapon && pair && !both ? { ...main } : both || !weapon ? { ...EMPTY, steady: main.steady, state: main.state } : { ...EMPTY }, both, away: Boolean(weapon) && away };
+    return { main, support: weapon && pair && !both ? { ...main, ...(slot.stability?.support ? { steady: slot.stability.support.share, state: slot.stability.support.state } : {}) } : both || !weapon ? { ...EMPTY, steady: main.steady, state: main.state } : { ...EMPTY }, both, away: Boolean(weapon) && away };
 }

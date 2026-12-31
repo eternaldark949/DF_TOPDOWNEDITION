@@ -321,6 +321,7 @@
      1300
     ]
    ],
+   "prizes": [{"wave": 20, "item": "items:maiden_kukris", "words": "LILITU FALLS — HER SISTER BLADE IS YOURS"}],
    "groups": [
     {
      "enemy": "enemies:hunter",

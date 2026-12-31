@@ -18,7 +18,7 @@ test('every weapon she can own shows in her hands: long guns in both, the knuckl
         assert.ok(!(h.both && h.support.held), 'one weapon in both hands leaves no second one');
     }
     assert.deepEqual(two.sort(), ['blood_pact', 'gatling', 'rifle_rb98', 'sniper_sara', 'sniper_sr86']);
-    assert.deepEqual(pairs, ['golden_retribution']);
+    assert.deepEqual(pairs.sort(), ['golden_retribution', 'maiden_kukris']);
 });
 
 test('fists are two empty slots, and only a weapon can be put away', () => {
@@ -37,4 +37,6 @@ test('rounds, once a gun counts them, show as a number, a share and a warning; b
 test('hands that work together tire together; a one-handed weapon leaves the support hand steady', () => {
     const stability = { share: .4, state: 'tired' }, support = (id, more) => equipHands({ weapon: id && weapon(id), stability, ...more }).support.steady;
     assert.deepEqual([support('pistol_fpx'), support('blood_pact'), support('golden_retribution', { pair: true }), support(null)], [1, .4, .4, .4]);
+    const twin = equipHands({ weapon: weapon('maiden_kukris'), pair: true, stability: { share: .4, state: 'tired', support: { share: .9, state: 'steady' } } });
+    assert.deepEqual([twin.main.steady, twin.support.steady, twin.support.state], [.4, .9, 'steady'], 'a pair of blades tires a hand at a time');
 });

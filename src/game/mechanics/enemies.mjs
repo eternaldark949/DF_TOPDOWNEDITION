@@ -41,6 +41,7 @@ export function readEnemy(record, where = 'enemy') {
     if (!BRAINS.includes(record.brain)) throw new TypeError(`${where}.brain: the brains are ${BRAINS.map(b => `'${b}'`).join(', ')}`);
     if (typeof record.team !== 'string' || !record.team) throw new TypeError(`${where}.team is a name`);
     positive(record.health, `${where}.health`); positive(record.radius, `${where}.radius`); atLeast0(record.hit_grace ?? 0, `${where}.hit_grace`);
+    if (record.nature !== undefined && !(typeof record.nature === 'string' && record.nature)) throw new TypeError(`${where}.nature is what it is by nature (demon), a weapon's bane`);
     if (record.poise !== undefined && !(record.poise >= 0 && record.poise <= 1)) throw new TypeError(`${where}.poise is between 0 and 1`);
     if (record.blood !== undefined && typeof record.blood !== 'string') throw new TypeError(`${where}.blood names a blood kind`);
     if (typeof record.weapon !== 'string') throw new TypeError(`${where}.weapon is a weapon template id`);
@@ -152,7 +153,7 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
         const values = chosen && kind.variants[chosen].look ? { ...(look ?? {}), ...kind.variants[chosen].look } : look;
         const body = (makeBody ?? ((k, a, r) => plainBody(engine, k, a, r)))(kind, at, rotation, values, weapon_id, chosen);
         const entity = body.entity;
-        for (const [name, value] of Object.entries({ team: kind.team, max_health: health ?? kind.health, health: health ?? kind.health, hit_grace: kind.hit_grace ?? 0, blood: kind.blood ?? 'red', enemy: id, poise: kind.poise ?? 0 })) entity.set(name, value);
+        for (const [name, value] of Object.entries({ team: kind.team, max_health: health ?? kind.health, health: health ?? kind.health, hit_grace: kind.hit_grace ?? 0, nature: kind.nature ?? 'mortal', blood: kind.blood ?? 'red', enemy: id, poise: kind.poise ?? 0 })) entity.set(name, value);
         if (mark) {
             entity.set('elite', elite);
             if (mark.resist) entity.set('resist', { ...(entity.get('resist') ?? {}), ...mark.resist });   // armored: burns and bleeds do half
