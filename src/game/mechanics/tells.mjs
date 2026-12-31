@@ -47,17 +47,18 @@ export function tellMarks(brain, kind) {
     return steps;
 }
 
-/** Plays a move's clips over the gun hold: `updateState(seconds, pose)` each step, `pose` the brain's (`whip`, `whip_go`, null). */
+/** Plays a move's clips over the gun hold: `updateState(seconds, pose)` each step, `pose` the brain's (`whip`, `whip_go`, null), `wind`
+ * the seconds the move winds up, if it is (a second whip hard on the first is quicker, and so is its clip). What follows a blow plays to its end. */
 export function tellPoses(rig, clips) {
-    const joints = new Map(clips.map(c => [c.clip_id, [...new Set(c.tracks.map(t => t.joint))]]));
+    const joints = new Map(clips.map(c => [c.clip_id, [...new Set(c.tracks.map(t => t.joint))]])), lasts = new Map(clips.map(c => [c.clip_id, c.duration]));
     let playing = null, left = 0;
     return {
         get playing() { return playing; },
-        updateState(seconds, pose) {
+        updateState(seconds, pose, wind = null) {
             const clip = pose ? 'tell_' + pose : null;
             if (clip && joints.has(clip)) {
-                if (clip !== playing) { rig.play(clip, { layer: LAYER, mask: joints.get(clip), order: ORDER, fade: SWIFT.test(clip) ? .04 : FADE, restart: true }); playing = clip; }
-                rig.setLayerWeight(LAYER, 1); left = clip.endsWith('_go') ? .3 : FADE;
+                if (clip !== playing) { rig.play(clip, { layer: LAYER, mask: joints.get(clip), order: ORDER, speed: wind ? lasts.get(clip) / wind : 1, fade: SWIFT.test(clip) ? .04 : FADE, restart: true }); playing = clip; }
+                rig.setLayerWeight(LAYER, 1); left = clip.endsWith('_go') ? lasts.get(clip) : FADE;
             } else if (playing && (left -= seconds) <= 0) { rig.stop(LAYER); playing = null; }
             else if (playing && left < FADE) rig.setLayerWeight(LAYER, left / FADE);
         }
