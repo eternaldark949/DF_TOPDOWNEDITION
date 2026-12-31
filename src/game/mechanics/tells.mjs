@@ -4,6 +4,7 @@
 //
 //   dash, step   a small ring closing where she will arrive      whip    a line growing along the way it will crack
 //   claw         an arc drawing itself across her claw's reach   bolts   three short strokes along the fan
+//   lash         a ring drawing itself right round her, as far out as its blade will pass
 //   gale         an arc rolling out between the cone's two edges
 //
 // `tellMarks(brain, kind)` gives those marks (and the brief streak a dash or claw leaves) as drawing steps in world
@@ -11,6 +12,7 @@
 
 const PALE = '255, 248, 228', WINE = '210, 24, 58', DARK = '12, 2, 6';
 const LASH = .16, TRAIL = .22, LAYER = 'tell', ORDER = 5, FADE = .12;
+const SWIFT = /_go$|_lash_(sweep|rest)_[lr]$/;   // clips that carry on from the one before, so barely fade in
 const at = (a, r, o = [0, 0]) => [o[0] + Math.cos(a) * r, o[1] + Math.sin(a) * r];
 const arc = (from, to, r, o) => Array.from({ length: 29 }, (_, i) => at(from + (to - from) * i / 28, r, o));
 
@@ -33,6 +35,7 @@ export function tellMarks(brain, kind) {
         const s = tell.share, alpha = .3 + .6 * s * s, a = tell.angle;   // (faint as it starts, plain just before it lands)
         if (tell.kind === 'dash' || tell.kind === 'step') steps.push(...mark(arc(0, Math.PI * 2, 27 - 12 * s, local(tell.to)), alpha));
         else if (tell.kind === 'whip') steps.push(...mark([at(a, 20), at(a, 20 + (kind.whip.far - 20) * (.25 + .75 * s))], alpha));
+        else if (tell.kind === 'lash') steps.push(...mark(arc(a + Math.PI, a + Math.PI + tell.turn * Math.PI * 2 * Math.max(.04, s), kind.whip.far), alpha * .8, 1.4));
         else if (tell.kind === 'claw') steps.push(...mark(arc(a - T.claw_spread, a - T.claw_spread + 2 * T.claw_spread * Math.max(.08, s), kind.hunter.claw_reach + kind.radius), alpha));
         else if (tell.kind === 'bolts') for (let i = 0; i < kind.duel.bolt_fan; i++) { const b = a + (i - (kind.duel.bolt_fan - 1) / 2) * kind.duel.bolt_spread; steps.push(...mark([at(b, 34), at(b, 38 + 44 * s)], alpha)); }
         else if (tell.kind === 'gale') {
@@ -53,7 +56,7 @@ export function tellPoses(rig, clips) {
         updateState(seconds, pose) {
             const clip = pose ? 'tell_' + pose : null;
             if (clip && joints.has(clip)) {
-                if (clip !== playing) { rig.play(clip, { layer: LAYER, mask: joints.get(clip), order: ORDER, fade: clip.endsWith('_go') ? .04 : FADE, restart: true }); playing = clip; }
+                if (clip !== playing) { rig.play(clip, { layer: LAYER, mask: joints.get(clip), order: ORDER, fade: SWIFT.test(clip) ? .04 : FADE, restart: true }); playing = clip; }
                 rig.setLayerWeight(LAYER, 1); left = clip.endsWith('_go') ? .3 : FADE;
             } else if (playing && (left -= seconds) <= 0) { rig.stop(LAYER); playing = null; }
             else if (playing && left < FADE) rig.setLayerWeight(LAYER, left / FADE);

@@ -11,6 +11,7 @@ import { enemyForces } from '../enemies.mjs';
 import { hazardField } from '../hazards.mjs';
 import { tellMarks } from '../tells.mjs';
 import { catWhip, showTools } from '../cat-whip.mjs';
+import { braidLash, lashFlow, showBraid } from '../braid-lash.mjs';
 
 const read = name => JSON.parse(readFileSync(new URL(`../../data/libraries/${name}.json`, import.meta.url), 'utf8'));
 async function arena(at = [200, 0]) {
@@ -107,6 +108,68 @@ test("every dash, claw and whip of Lilitu's is shown first, one at a time, and m
     const to = brain.tell.to; assert.ok(run(1, () => brain.dash?.age < .05));
     assert.ok(Math.hypot(lilitu.entity.position[0] - to[0], lilitu.entity.position[1] - to[1]) < 21, 'and she lands on it');
     engine.dispose();
+});
+
+test("the Demoness's braid is shown first, then sweeps right round her: round the side is no escape, close in or out of reach is", async () => {
+    const { engine, her, forces, run, told, shots } = await arena([95, 0]);
+    const demoness = forces.spawn('enemies:demoness', [0, 0], { rotation: 0 }), { brain, kind } = demoness, L = kind.lash, me = demoness.entity;
+    let cuts = 0; forces.on('hunter', e => { if (e.event === 'whip' && e.landed) cuts++; });   // (a round she fired before it may still land)
+    let away = 95, round = 0; const place = () => engine.basement.physics.updateBody(her, { position: [me.position[0] + Math.cos(round) * away, me.position[1] + Math.sin(round) * away] });
+    engine.registerSystem('hold', { beforePhysics() { place(); } });
+    const lash = then => { round = 0; away = 95; assert.ok(run(20, () => brain.tell?.kind === 'lash'), told.join()); then?.(); const before = cuts, fired = shots.length, at = me.position; let steps = 0;
+        assert.ok(run(L.wind + .1, () => { steps++; return brain.lash?.kind === 'sweep'; })); assert.ok(Math.abs(steps / 60 - L.wind) < .05, `${L.wind} s of warning`);
+        assert.ok(run(L.sweep + .1, () => brain.lash?.kind === 'rest')); const lost = cuts - before;
+        steps = 0; assert.ok(run(L.rest + .1, () => { steps++; return !brain.lash; })); assert.ok(Math.abs(steps / 60 - L.rest) < .05, 'then open while it drags');
+        assert.equal(shots.length, fired, 'and no shot in any of it'); assert.ok(Math.hypot(me.position[0] - at[0], me.position[1] - at[1]) < 3, 'nor a step'); assert.equal(brain.tell, null); return lost; };
+    assert.equal(lash(), 1, 'stood still: cut once');
+    assert.equal(lash(() => { round = 2; }), 1, 'round the side: cut all the same');
+    assert.equal(lash(() => { away = L.inner - 6; }), 0, 'close in, only the braid goes over her');
+    assert.equal(lash(() => { away = kind.whip.far + 25; }), 0, 'out of reach');
+    assert.equal(lash(() => her.set('dodging', true)), 0, 'and a flit takes her through it'); her.set('dodging', false);
+    assert.ok(told.filter(t => t === 'lash').length === 5 && !told.includes('phase'));
+    away = 95; assert.ok(run(20, () => brain.tell?.kind === 'lash')); run(.1); brain.stagger(.5); assert.equal(brain.tell, null); assert.equal(brain.pose, null, 'a haymaker stops it');
+    for (const id of ['lilitu', 'lilitu_mirror', 'hunter', 'hunter_alpha']) assert.ok(!forces.spawn(`enemies:${id}`, [900, 900]).kind.lash, `${id} has no braid to swing`);
+    engine.dispose();
+});
+
+test("the lash runs through her: her body goes ahead of the blade, the braid trails her head, then swings past, back and to rest as hair does", async () => {
+    const { engine, forces } = await arena([200, 0]), { entity, kind } = forces.spawn('enemies:demoness', [0, 0], { rotation: 0 }), L = kind.lash, far = kind.whip.far, step = 1 / 60;
+    const ends = (a, b) => Math.abs(a - b) < 1e-9;
+    assert.ok(ends(lashFlow('wind', 1).body, lashFlow('sweep', 0).body) && ends(lashFlow('sweep', 1).body, lashFlow('rest', 0).body), 'each part takes over where the last left her');
+    assert.ok(lashFlow('wind', 1).body < 0 && lashFlow('sweep', 0).blade === 0 && ends(lashFlow('sweep', 1).blade, Math.PI * 2));
+    for (let k = .1, was = 0; k < 1; k += .1) { const { body, blade } = lashFlow('sweep', k); assert.ok(body > blade - .5 && blade >= was, 'her body first, the blade after and never back'); was = blade; }
+    for (const turn of [1, -1]) {
+        const braid = braidLash(L, far), from = Math.PI, swung = []; let face = 0;
+        const run = (part, share) => {
+            const flow = lashFlow(part, share); face = turn * flow.body; const back = face + Math.PI, root = [Math.cos(back) * 8, Math.sin(back) * 8];
+            braid.updateState(step, part === 'wind' ? { tell: { kind: 'lash', share, angle: 0, turn } } : { lash: { kind: part, share, angle: from + turn * flow.blade, turn } }, { body: [0, 0], root, back });
+            for (const s of braid.steps()) for (const p of s.points) assert.ok(p.every(Number.isFinite));
+            const [x, y] = braid.points.at(-1); return { out: Math.hypot(x, y), off: Math.atan2(Math.sin(Math.atan2(y, x) - back), Math.cos(Math.atan2(y, x) - back)) * turn, at: Math.atan2(y, x) };
+        };
+        const through = (part, seconds, seen) => { const n = Math.round(seconds * 60); for (let i = 1; i <= n; i++) seen(run(part, i / n), i / n); };
+        braid.updateState(step, {}); assert.equal(braid.out, false); assert.deepEqual(braid.steps(), []);
+        through('wind', L.wind, ({ out }, k) => { if (k === 1) assert.ok(out < L.length, 'coiled in close'); });
+        through('sweep', L.sweep, ({ out, at }, k) => { if (k < .45) return; assert.ok(Math.abs(out - far) < 3, 'its blade out at its reach'); assert.ok(Math.abs(Math.sin((at - from - turn * lashFlow('sweep', k).blade) / 2)) < .03, 'where the blow is'); });
+        through('rest', L.rest, ({ off, out }) => { swung.push(off); assert.ok(out < far + 12, 'never past the reach it was shown to have'); });
+        const past = Math.max(...swung), back = Math.min(...swung.slice(swung.indexOf(past)));
+        assert.ok(past > .6 && past < 2.2, `it carries on past her (${past.toFixed(2)}), not round to whoever she faces`);
+        assert.ok(back < -.2, `swings back (${back.toFixed(2)})`); assert.ok(Math.abs(swung.at(-1)) < .15, 'and hangs behind her');
+        braid.updateState(step, {}); assert.equal(braid.out, false);
+    }
+    showBraid(entity, true); assert.equal(entity.get('braid_out'), true); showBraid(entity, false); assert.equal(entity.get('braid_out'), false);
+    engine.dispose();
+});
+
+test("her arms, shoulders and head have a clip for each part of the lash, either way round, as long as that part", () => {
+    const { clips } = read('wardrobe').resources.hunter_tells, { lash } = read('enemies').resources.demoness, find = id => clips.find(c => c.clip_id === id);
+    for (const [part, id] of [['wind', 'tell_lash'], ['sweep', 'tell_lash_sweep'], ['rest', 'tell_lash_rest']]) {
+        const [r, l] = ['_r', '_l'].map(way => find(id + way)); assert.equal(r.duration, lash[part], id); assert.equal(l.duration, lash[part], id);
+        const track = (c, joint) => c.tracks.find(t => t.joint === joint && t.channel === 'rotation').keys.map(k => k.value);
+        for (const [a, b] of [['torso', 'torso'], ['head', 'head'], ['shoulder_l', 'shoulder_r'], ['elbow_r', 'elbow_l']]) assert.deepEqual(track(r, a), track(l, b).map(v => 0 - v), `${id} ${a}: a mirror`);
+    }
+    // arms first, then shoulders, then head: when each is moving fastest the way she turns
+    const peak = joint => { const keys = find('tell_lash_sweep_r').tracks.find(t => t.joint === joint && t.channel === 'rotation').keys; let best = [0, 0]; keys.slice(1).forEach((k, i) => { const v = (k.value - keys[i].value) / (k.time - keys[i].time); if (v > best[0]) best = [v, (k.time + keys[i].time) / 2]; }); return best[1]; };
+    assert.ok(peak('shoulder_r') < peak('torso') && peak('torso') < peak('head'), 'arms, shoulders, head');
 });
 
 test('the marks are thin lines, never fills or glows, and there are none while nothing winds up', async () => {
