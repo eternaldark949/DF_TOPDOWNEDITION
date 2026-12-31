@@ -1,6 +1,7 @@
 // THE GAUNTLET: waves of hostiles on an arena map (classic's HordeGauntlet, reference/classic/entities/enemies.js), as
 // data (`waves.json`). A `wave_encounter` record is one arena (or one fight, the Sanctum's replay): who comes in each
-// wave, where, how strong, what a cleared wave pays. Grum's menu (the `gauntlet` record) lists the arenas.
+// wave, where, how strong, what a cleared wave pays. Grum's menu (the `gauntlet` record) lists the arenas, and the
+// bosses he sends her back to (`bossReplay`), each as strong as on the wave she names.
 //
 // The level owns the bodies: `forces` (enemies.mjs) spawns and clears them. Only deaths of this run's members count.
 // A run keeps its wave, its countdown, its kills and every living member (and those still to come in) for the save
@@ -45,10 +46,11 @@ const comesIn = (group, wave) => wave >= (group.from ?? 1) && !(group.only_every
 
 /**
  * Who comes in on `wave`: `[{id, points, options, group}]`, `group` the index of the record's group. A group's count is
- * `initial` and one more every `every` waves past `from`, up to `cap`; or its `members`, each at its own spot.
+ * `initial` and one more every `every` waves past `from`, up to `cap`; or its `members`, each at its own spot. `power`
+ * is the wave they are as strong as (their health and damage), `wave` itself unless a replay names another.
  */
-export function wavePlan(record, wave, random = Math.random) {
-    const extra = Math.max(0, wave - record.scale_after), plan = [];
+export function wavePlan(record, wave, random = Math.random, power = wave) {
+    const extra = Math.max(0, power - record.scale_after), plan = [];
     record.groups.forEach((group, index) => {
         if (!comesIn(group, wave)) return;
         const fixed = group.members ?? null;
@@ -59,7 +61,7 @@ export function wavePlan(record, wave, random = Math.random) {
             const elite = group.elites && wave >= record.elite_from && random() < 1 / record.elite_every
                 ? group.elites[Math.floor(random() * group.elites.length)] : null;
             const health = group.health === undefined || group.health === null ? null
-                : Math.round((group.health + (group.growth ?? 0) * wave) * (scales ? record.health_factor ** extra : 1));
+                : Math.round((group.health + (group.growth ?? 0) * power) * (scales ? record.health_factor ** extra : 1));
             const options = { health, damage_scale: 1 + record.damage_step * extra, weapon, elite };
             if (fixed?.[i].variant) options.variant = fixed[i].variant;
             if (Number.isInteger(fixed?.[i].slot)) options.slot = fixed[i].slot;
@@ -92,12 +94,12 @@ export function waveCall(record, plan, wave) {
 /**
  * A run of waves. `forces` the enemies (enemies.mjs), `place(at)` whether a body fits there, `player` her wallet and
  * inventory (`earn(n)`, `inventory.add(id, n)`, `entity`), `notify(words)`, `earn(n, tags)` her Resonance (optional),
- * `flags` the story's flags (optional: the best waves are kept there). Returns `{enter(record, id), end(), update(seconds),
+ * `flags` the story's flags (optional: the best waves are kept there). Returns `{enter(record, id, {power}), end(), update(seconds),
  * view(), state(), restore(state), best(id), wave, kills, remaining, active, id, on}`; `on` hears `wave` ({wave}),
  * `cleared` ({wave, pay, won}: `won` the flag a lone group's win counted in, or null) and `ended` ({id, wave, kills}).
  */
 export function waveEncounter({ forces, place, player, notify, earn = null, flags = null, random = Math.random }) {
-    let record = null, id = null, wave = 0, delay = 0, pending = [], stall = 0, kills = 0, retry = 0, size = 0, secured = null, summary = null, won = null;
+    let record = null, id = null, wave = 0, delay = 0, pending = [], stall = 0, kills = 0, retry = 0, size = 0, secured = null, summary = null, won = null, power = null;
     const members = new Map();                         // enemy → its group's index
     const listeners = new Map(), emit = (name, e) => { for (const fn of listeners.get(name) ?? []) fn(e); };
     const bests = new Map();                           // (with no story flags to keep them)
@@ -111,25 +113,31 @@ export function waveEncounter({ forces, place, player, notify, earn = null, flag
         if (n > (Number(flags.get('gauntlet.best', 0)) || 0)) flags.set('gauntlet.best', n);
     }
 
-    /** Starts a fresh run of `data` (`key` its id, for the records and the save), ending any run on. null only ends it. */
-    function enter(data, key = null) {
+    /**
+     * Starts a fresh run of `data` (`key` its id, for the records and the save), ending any run on. null only ends it.
+     * `power` holds every wave of it at that wave's strength (a boss replay); left out, each wave is as strong as its number.
+     */
+    function enter(data, key = null, { power: strength = null } = {}) {
+        if (strength !== null && !(Number.isInteger(strength) && strength > 0)) throw new TypeError('power is a wave number');
         end();
         members.clear();
         record = data ? readWaveEncounter(data, key ?? 'wave_encounter') : null;
         id = record ? key ?? record.map ?? 'arena' : null;
-        wave = kills = stall = size = retry = 0;
+        wave = kills = stall = size = retry = 0; power = strength;
         delay = record?.initial_delay ?? 0;
         pending = []; secured = null;
         if (record) summary = null;
     }
+    /** What a one-fight record is called: "Replay", and the strength she asked for: "Replay · Wave 20". */
+    const titled = () => record.name && power ? `${record.name} · Wave ${power}` : record.name;
     /** Ends the run on (she left, or fell); its summary stays on the readout for 6 s. Returns `{id, wave, kills}`, or null. */
     function end() {
         if (!record) return null;
-        const done = { id, wave, kills }, name = record.name ?? 'Gauntlet', one = record.last_wave === 1;
+        const done = { id, wave, kills }, name = titled() ?? 'Gauntlet', one = record.last_wave === 1;
         record = null; members.clear(); pending = [];
         if (done.wave > 0) {
             summary = { ...done, name, one, left: 6 };
-            notify(`${name.toUpperCase()} OVER — ${one ? '' : `WAVE ${done.wave} — `}${done.kills} KILLS`);
+            notify(`${name.toUpperCase()} OVER — ${one ? '' : `WAVE ${done.wave} — `}${done.kills} KILL${done.kills === 1 ? '' : 'S'}`);
         }
         emit('ended', done);
         return done;
@@ -144,11 +152,11 @@ export function waveEncounter({ forces, place, player, notify, earn = null, flag
         return only?.alone && only.won ? only.won : null;
     }
     function startWave() {
-        pending = wavePlan(record, ++wave, random);
+        pending = wavePlan(record, ++wave, random, power ?? wave);
         size = pending.length; secured = null;
         won = lone(pending.map(p => p.group));
-        recordBest(id, wave);
-        notify(waveCall(record, pending, wave));
+        if (record.start !== 'asked') recordBest(id, wave);   // (a fight she asked for is no record)
+        notify(waveCall(record, pending, power ?? wave));
         stall = retry = 0;
         emit('wave', { wave });
     }
@@ -211,11 +219,11 @@ export function waveEncounter({ forces, place, player, notify, earn = null, flag
     function view() {
         if (!record) {
             if (!summary) return { show: false, chips: [] };
-            return { show: true, title: `${summary.name} over`, sub: (summary.one ? '' : `Wave ${summary.wave} · `) + `${summary.kills} kills`, chips: [], tag: '', spoils: '', secured: false, share: 0, between: true };
+            return { show: true, title: `${summary.name} over`, sub: (summary.one ? '' : `Wave ${summary.wave} · `) + `${summary.kills} kill${summary.kills === 1 ? '' : 's'}`, chips: [], tag: '', spoils: '', secured: false, share: 0, between: true };
         }
         if (delay > 0 || wave === 0) {
             const n = Math.max(1, Math.ceil(delay)), cleared = wave > 0;
-            return { show: true, title: cleared ? `Wave ${wave} cleared` : record.last_wave === 1 ? record.name ?? 'Wave 1' : 'Wave 1', sub: cleared ? `Next in ${n}` : `In ${n}`, chips: [],
+            return { show: true, title: cleared ? `Wave ${wave} cleared` : record.last_wave === 1 ? titled() ?? 'Wave 1' : 'Wave 1', sub: cleared ? `Next in ${n}` : `In ${n}`, chips: [],
                 tag: cleared && secured?.length ? 'Secured' : '', spoils: cleared && secured ? secured.join(' · ') : '', secured: true, share: 0, between: true };
         }
         const live = new Map(), chips = [];
@@ -227,7 +235,7 @@ export function waveEncounter({ forces, place, player, notify, earn = null, flag
         });
         const left = members.size + pending.length, pay = wavePay(record, wave);
         const pays = [pay.money ? `${pay.money} PP` : null, pay.scrap ? `${pay.scrap} scrap` : null].filter(Boolean);
-        return { show: true, title: record.last_wave === 1 ? record.name ?? `Wave ${wave}` : `Wave ${wave}`, sub: `${left} left`, chips, tag: pays.length ? 'Pays' : '', spoils: pays.join(' · '), secured: false,
+        return { show: true, title: record.last_wave === 1 ? titled() ?? `Wave ${wave}` : `Wave ${wave}`, sub: `${left} left`, chips, tag: pays.length ? 'Pays' : '', spoils: pays.join(' · '), secured: false,
             share: size ? left / size : 0, between: false };
     }
 
@@ -243,7 +251,7 @@ export function waveEncounter({ forces, place, player, notify, earn = null, flag
             if (Number.isFinite(e.get('ward'))) row.ward = e.get('ward');
             return row;
         });
-        return { run: { id, wave, delay: Math.max(0, delay), kills, size, members: living,
+        return { run: { id, wave, ...(power ? { power } : {}), delay: Math.max(0, delay), kills, size, members: living,
             pending: pending.map(p => ({ ...p, points: p.points === record.fallback ? null : p.points })) }, ...kept };
     }
     /**
@@ -256,6 +264,7 @@ export function waveEncounter({ forces, place, player, notify, earn = null, flag
         if (!record || !plain(run) || run.id !== id) return false;
         members.clear();
         wave = Math.max(0, Math.floor(run.wave || 0)); delay = Math.max(0, run.delay || 0); kills = Math.max(0, Math.floor(run.kills || 0));
+        power = Number.isInteger(run.power) && run.power > 0 ? run.power : null;
         size = Math.max(0, Math.floor(run.size || 0)); stall = retry = 0; secured = null;
         pending = (run.pending ?? []).filter(p => record.groups[p.group]).map(p => ({ ...p, points: p.points ?? record.fallback }));
         for (const row of run.members ?? []) {
@@ -282,7 +291,24 @@ export function waveEncounter({ forces, place, player, notify, earn = null, flag
     };
 }
 
-/** Checks the `gauntlet` record (Grum's menu: `arenas`, each `{encounter, label, blurb}`, or `{label, blurb, locked: true}`). */
+/**
+ * The fight a `bosses` row of Grum's menu asks for, made from its encounter's own record so that a change to the boss there
+ * is a change here: her group alone (`enemy`), once, with nothing paid, no prize and no win counted. An encounter that is
+ * already `asked` for (the Sanctum's three) is the fight as it stands.
+ */
+export function bossReplay(boss, record) {
+    if (record.start === 'asked') return record;
+    const group = record.groups.find(g => g.enemy === boss.enemy);
+    if (!group) throw new TypeError(`${boss.id}: ${boss.encounter} has no ${boss.enemy}`);
+    const { only_every, not_every, every, cap, won, ...her } = group, { reward, prizes, ...arena } = record;
+    return { ...arena, name: 'Replay', start: 'asked', last_wave: 1, groups: [{ ...her, from: 1, initial: 1 }] };
+}
+
+/**
+ * Checks the `gauntlet` record (Grum's menu: `arenas`, each `{encounter, label, blurb}`, or `{label, blurb, locked: true}`;
+ * `bosses`, each `{id, encounter, enemy, label, blurb}`; `replay_waves`, `{most, first}`: the last wave she may name and
+ * the one shown first).
+ */
 export function readGauntlet(record, where = 'gauntlet') {
     if (!plain(record) || record.kind !== 'gauntlet') throw new TypeError(`${where} is not a gauntlet record`);
     if (!Array.isArray(record.arenas) || !record.arenas.length) throw new TypeError(`${where}.arenas lists the arenas`);
@@ -290,5 +316,11 @@ export function readGauntlet(record, where = 'gauntlet') {
         if (typeof a.label !== 'string' || typeof a.blurb !== 'string') throw new TypeError(`${where}.arenas[${i}] has a label and a blurb`);
         if (!a.locked && typeof a.encounter !== 'string') throw new TypeError(`${where}.arenas[${i}].encounter names its wave_encounter`);
     });
+    if (record.bosses !== undefined) {
+        if (!Array.isArray(record.bosses) || !record.bosses.length) throw new TypeError(`${where}.bosses lists the bosses`);
+        record.bosses.forEach((b, i) => { for (const name of ['id', 'encounter', 'enemy', 'label', 'blurb']) if (typeof b[name] !== 'string') throw new TypeError(`${where}.bosses[${i}].${name} is words`); });
+        const { most, first } = record.replay_waves ?? {};
+        if (!(Number.isInteger(most) && Number.isInteger(first) && first >= 1 && first <= most)) throw new TypeError(`${where}.replay_waves is {most, first}, wave numbers`);
+    }
     return record;
 }

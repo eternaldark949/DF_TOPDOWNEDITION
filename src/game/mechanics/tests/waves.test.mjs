@@ -50,7 +50,7 @@ test('blocked spawns wait, only members count, intermission pays once, leaving c
     assert.deepEqual([run.wave, run.kills, money], [0, 0, 60]);
 });
 
-import { wavePay, waveCall, readWaveEncounter, readGauntlet } from '../waves.mjs';
+import { wavePay, waveCall, readWaveEncounter, readGauntlet, bossReplay } from '../waves.mjs';
 const palace = library.resources.demoness_palace, replay = library.resources.sanctum_replay;
 const ids = plan => plan.reduce((n, p) => ({ ...n, [p.id]: (n[p.id] ?? 0) + 1 }), {});
 
@@ -142,7 +142,7 @@ test('the Sanctum\'s replay: the three wardens at their places, one wave, no pay
     run.enter(replay, 'sanctum_replay');
     run.update(.6);
     assert.deepEqual(spawned.map(e => [e.options.variant, e.options.slot, e.entity.position]), [['vesper', 0, [360, 330]], ['matins', 1, [600, 290]], ['compline', 2, [840, 330]]]);
-    assert.equal(spawned[0].options.health, null, 'their own health');
+    assert.equal(spawned[0].options.health, 1500, 'as strong as wave 1: their own record\'s health');
     assert.equal(said.at(-1), 'WAVE 1 — THE TRIUMVIRATE AWAKENS (REPLAY)');
     assert.deepEqual([run.view().title, run.view().chips], ['Replay', [{ text: 'The Triumvirate' }]]);
     for (const e of spawned) kill(e);
@@ -188,4 +188,42 @@ test('the palace\'s twentieth wave gives the Maiden\'s Kukris, once, and no othe
     const won = clear(21); assert.deepEqual(won.given, ['items:maiden_kukris']); assert.ok(won.said.includes(palace.prizes[0].words));
     assert.deepEqual(clear(20, new Set(['items:maiden_kukris'])).given, [], 'she has them already');
     assert.throws(() => readWaveEncounter({ ...palace, prizes: [{ wave: 0 }] }), /prizes/);
+});
+
+test('a boss replay is that boss alone, as strong as on the wave she names, for no pay, prize, win or record', () => {
+    const menu = readGauntlet(library.resources.gauntlet), rows = Object.fromEntries(menu.bosses.map(b => [b.id, b]));
+    assert.deepEqual(Object.keys(rows), ['sanctum_replay', 'demoness_replay', 'lilitu_replay']);
+    const fightOf = id => bossReplay(rows[id], library.resources[rows[id].encounter.split(':')[1]]);
+    for (const [id, enemy] of [['demoness_replay', 'enemies:demoness'], ['lilitu_replay', 'enemies:lilitu']]) {
+        const fight = readWaveEncounter(fightOf(id), id);
+        for (const wave of [10, 20, 30, 45]) {
+            // (the Demoness never comes on a tenth wave herself, so hers is read off the wave's own sums)
+            const group = palace.groups.find(g => g.enemy === enemy), [her, ...rest] = wavePlan(fight, 1, () => .5, wave);
+            assert.deepEqual([her.id, rest.length, her.options.health, her.points], [enemy, 0, group.health + group.growth * wave, group.points]);
+            assert.equal(her.options.damage_scale, 1 + palace.damage_step * Math.max(0, wave - palace.scale_after));
+        }
+    }
+    const inPalace = wavePlan(palace, 20)[0], replayed = wavePlan(fightOf('lilitu_replay'), 1, Math.random, 20)[0];
+    assert.deepEqual(replayed.options, inPalace.options, 'the very Lilitu of wave 20');
+
+    const { forces, spawned, kill } = fakeForces(), flags = flagsOf(), said = [], given = [];
+    const player = { entity: { position: [900, 1320] }, earn: n => given.push(n), inventory: { add: id => given.push(id), has: () => false, item: id => ({ name: id }) } };
+    const make = f => waveEncounter({ forces: f, player, flags, place: () => true, notify: w => said.push(w), earn: n => given.push(n), random: () => .5 });
+    const run = make(forces);
+    run.enter(fightOf('lilitu_replay'), 'lilitu_replay', { power: 20 }); run.update(1.6);
+    assert.equal(said.at(-1), 'WAVE 20 — LILITU HUNTS YOU ALONE');
+    assert.equal(run.view().title, 'Replay · Wave 20');
+    // a save keeps the strength she named
+    const saved = JSON.parse(JSON.stringify(run.state())), after = fakeForces(), again = make(after.forces);
+    assert.equal(saved.run.power, 20);
+    again.enter(fightOf('lilitu_replay'), 'lilitu_replay');
+    assert.equal(again.restore(saved), true);
+    assert.deepEqual([again.view().title, after.spawned[0].entity.get('max_health')], ['Replay · Wave 20', 5000]);
+    kill(spawned[0]); run.update(.1);
+    assert.deepEqual([run.active, said.at(-1), given, [...flags.m]], [false, 'REPLAY · WAVE 20 OVER — 1 KILL', [], []]);
+    assert.throws(() => run.enter(palace, 'x', { power: 0 }), /power/);
+    assert.throws(() => bossReplay({ ...rows.lilitu_replay, enemy: 'enemies:ganger' }, palace), /has no/);
+    // the arenas' own waves are untouched by it
+    run.enter(palace, 'demoness_palace'); run.update(1.6);
+    assert.equal(flags.get('gauntlet.best.demoness_palace'), 1);
 });

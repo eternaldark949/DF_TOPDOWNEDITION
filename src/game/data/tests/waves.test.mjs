@@ -29,6 +29,12 @@ test('every wave encounter names a map, enemies that exist and spawn points on t
     }
     const menu = registry.getResource('waves:gauntlet');
     for (const arena of menu.arenas) if (!arena.locked) assert.ok(encounters.includes(arena.encounter), arena.encounter);
+    // every boss that comes in the gauntlet can be asked for again, and the menu's slider spans the waves she may name
+    const asked = new Set(menu.bosses.map(b => `${b.encounter} ${b.enemy}`));
+    for (const id of encounters) for (const g of registry.getResource(id).groups) if (registry.getResource(g.enemy).boss) assert.ok(asked.has(`${id} ${g.enemy}`), `${g.enemy} of ${id} is in the replays`);
+    assert.equal(asked.size, menu.bosses.length);
+    const slider = registry.getResource('screens:boss_replay').items[0].items.find(i => i.id === 'wave');
+    assert.deepEqual([slider.min, slider.max], [1, menu.replay_waves.most]);
 });
 
 test('a fixed spot (the Demoness\'s, each warden\'s) has room for its body on the built map', () => {
