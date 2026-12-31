@@ -120,7 +120,7 @@ export function playerState({ engine, entity, start = 'player:start', money = 'i
     });
 
     /** The status effects as the HUD shows them: those with a label, and how long each has left on the world's clock. */
-    const shown = () => status.active(HOLDER).filter(e => e.effect.label).map(e => ({ id: e.id, label: e.effect.label, color: e.effect.color ?? '#ffffff', icon: e.effect.icon, stacks: e.stacks,
+    const shown = () => status.active(HOLDER).filter(e => e.effect.label).map(e => ({ id: e.id, label: e.stacks > 1 ? `${e.effect.label} ×${e.stacks}` : e.effect.label, color: e.effect.color ?? '#ffffff', icon: e.effect.icon, stacks: e.stacks,
         left: e.left === null ? '' : clockLeft(e.left) }));
     /** What she carries as the inventory page lists it: money first, then the rest in the order picked up. */
     const carried = () => bag.entries().filter(e => e.id !== money).map(({ id, count, item }) => {

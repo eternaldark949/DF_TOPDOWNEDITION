@@ -409,6 +409,15 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   the gun that fired them, and a gun's `wound` too: Golden Child's orbs (`wound` `{kind: burn, dps 48, seconds 2, stack 4}`
   and `sticks`, classic's sticky orbs: `dotDamage` 8 every sixth of a second for 12 ticks, up to `maxOrbs` 4) burn on
   what they hit, a stack an orb, each drawn stuck where it struck (src/game/mechanics/gear.mjs).
+  `bane` `{nature: times}`: how much harder a weapon lands on one of that `nature` (an enemy record's): the maiden's kukris
+  on a `demon`, Blood Pact on an `angel` (no enemy is one yet).
+- `luminary` (kind `torch`, read by `src/game/mechanics/torch.mjs`, every field told there): the Luminary Torch
+  (ETERNAL's design; its numbers made up here). `carry` and `beam` are light records, `fuel` shares of it a second, `eyes` what
+  the beam does to a demon looking into it, `boss` how a boss only winces. Its item (`items:luminary_torch`) goes in the
+  `support` slot. An enemy's `glare` is how many times as long that kind stands it (an alpha's 2.5); a template whose data says
+  `kindles` (the palace's brazier) refills it while lit.
+- Hot Coffee (`items:hot_coffee`, `status:adrenaline`) stacks to five cups, each `speed` × 1.1, `strain` × 1.25 (how fast her
+  hands tire) and `slide` + 0.07 s (how far her steps lag, drift.mjs); a placement's `station: "coffee"` sells it (the Cozy Cafe's side counter).
 - `libraries/enemies.json`: the enemies (`kind: enemy`, read by `src/game/mechanics/enemies.mjs`), after classic's
   `game-db/enemies.json` kinds and its ganger code; `bounty_mark` and `salvage_guard` (a bounty's mark, health 200 and vision 450, and a salvage job's
   guard, 150 and 350, classic's; each job rolls its own health) extend `ganger`. `ganger`: brain `gunner`, team `hostile`, `health` 40, `hit_grace`
@@ -1214,7 +1223,7 @@ does not set its own. The travel prompt responds immediately.
 ### Street and indoor stations
 
 `stations.json` supplies static cabinet templates. `stations:double_nights` inherits `stations:minispree`
-and changes its case, rim and wordmark plate. The `station` value in template data selects `vend`, `refill`, `craft` (the workbench) or `dye` (the Clothing Dyer).
+and changes its case, rim and wordmark plate. The `station` value in template data selects `vend`, `refill`, `coffee` (a cup to go, no screen), `craft` (the workbench) or `dye` (the Clothing Dyer).
 Each south-facing minispree has three map beams at the glass edge (local y = 22).
 Cold, hot and ambient use separate colours and fan outward. The lobby beams stop before the wall.
 The stim station keeps a circular pool. The street pairs fit along the inside edge

@@ -2,7 +2,7 @@
 export function stations({ engine, player, moves, team, missions, picture, notify, bench = 'workbench', dyes = 'dyer' }) {
     const { physics } = engine.basement, { ui } = engine;
     const stock = ['items:bubble_tea', 'items:jean_soda', 'items:stellar_lemonade'];
-    const labels = { vend: 'Buy · minispree', refill: 'Refill · Stims', craft: 'Craft · Workbench', dye: 'Dye · Clothing Dyer', rest: 'Rest · Bed' };
+    const labels = { vend: 'Buy · minispree', coffee: `Buy · Hot Coffee · ${player.inventory.item('items:hot_coffee').price} PP`, refill: 'Refill · Stims', craft: 'Craft · Workbench', dye: 'Dye · Clothing Dyer', rest: 'Rest · Bed' };
     const pictures = new Map();
     const menu = { cabinet: '', prompt: '', place: '', balance: '', note: '' };
     const unlocked = item => !item.vend_bounties || missions.count('missions.bounties') >= item.vend_bounties;
@@ -41,6 +41,9 @@ export function stations({ engine, player, moves, team, missions, picture, notif
             menu.balance = player.money + ' PP';
             menu.note = 'Drinks go in your bag, to have when you want one';
             ui.open('minispree');
+        } else if (kind === 'coffee') {   // (the Cozy Cafe's side counter: a cup to go, no screen)
+            const cup = 'items:hot_coffee', item = player.inventory.item(cup);
+            notify(player.buy(cup) ? `${item.name} · in your bag (${player.inventory.count(cup)})` : player.money < item.price ? 'Not enough Personics' : 'She can carry no more coffee');
         } else if (kind === 'craft') ui.open(bench);   // (the workbench: crafting.mjs fills its screen as it opens)
         else if (kind === 'dye') ui.open(dyes);   // (the Clothing Dyer: dyer.mjs)
         else if (kind === 'rest') ui.open('rest');   // (a bed: rest.mjs)
