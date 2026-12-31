@@ -32,7 +32,7 @@ export class humanoid {
     // (steer); its stance and planted feet (feet).
     #s = {
         physics: null, entity: null, rig: null, order: ORDER,
-        own: null, worn: new Map(),
+        own: null, worn: new Map(), bare: new Set(),
         arms: new Set(), raised: { reach: new Set(), physical: new Set() }, lifts: new Set(),
         kit: null, tempo: null, clock: null,
         directional: false, stepAxis: null, stepWeight: 0, steer: null,
@@ -90,6 +90,7 @@ export class humanoid {
      */
     updateState() {
         const s = this.#s;
+        if (s.bare.size) bodywork.rehang(s);
         // Out of sight its rig rests (the physics rigs' view): nothing here would be seen, so its feet let go and it waits.
         if (s.physics.rigs.isResting(s.entity)) { feet.letGo(s); return this; }
         // Far off (its rig plain: past the rigs' detail radius) it walks on, its clips steered and paced, but its feet do not
@@ -154,6 +155,8 @@ export class humanoid {
     wear(garment, { values = {} } = {}) { bodywork.wear(this.#s, garment, values); return this; }
     /** Takes off whatever fills `slot`; the body's own parts come back where the garment stood in for them. */
     takeOff(slot) { bodywork.takeOff(this.#s, slot); return this; }
+    /** Lays the cloth of what fills `slot` (hair, a train) out afresh as it hangs at rest: after a spin that knots it, or a jump that turns its wearer round. In place at once, or by the next `updateState` if the world is mid-change. */
+    layCloth(slot) { bodywork.layCloth(this.#s, slot); return this; }
     /** Its body and build: { body, build } (resource ids; build null), or null when it has none. */
     get body() { const kept = this.entity.get(bodywork.BODY); return kept ? { ...kept } : null; }
     /** What it wears: { slot: garment id }, in the order it put them on. */
