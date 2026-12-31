@@ -125,7 +125,8 @@ test("the Demoness's braid is shown first, then sweeps right round her: round th
     assert.equal(lash(() => { round = 2; }), 1, 'round the side: cut all the same');
     assert.equal(lash(() => { away = L.inner - 6; }), 0, 'close in, only the braid goes over her');
     assert.equal(lash(() => { away = kind.whip.far + 25; }), 0, 'out of reach');
-    assert.ok(told.filter(t => t === 'lash').length === 4 && !told.includes('phase'));
+    assert.equal(lash(() => her.set('dodging', true)), 0, 'and a flit takes her through it'); her.set('dodging', false);
+    assert.ok(told.filter(t => t === 'lash').length === 5 && !told.includes('phase'));
     away = 95; assert.ok(run(20, () => brain.tell?.kind === 'lash')); run(.1); brain.stagger(.5); assert.equal(brain.tell, null); assert.equal(brain.pose, null, 'a haymaker stops it');
     for (const id of ['lilitu', 'lilitu_mirror', 'hunter', 'hunter_alpha']) assert.ok(!forces.spawn(`enemies:${id}`, [900, 900]).kind.lash, `${id} has no braid to swing`);
     engine.dispose();

@@ -172,3 +172,20 @@ test('Lilitu\'s duel, a wave she comes to alone, counts a win in its flag once i
     assert.equal(flags.get('gauntlet.lilitu_alone'), 2);
     assert.throws(() => readWaveEncounter({ ...palace, groups: [{ ...palace.groups[0], won: 'x' }] }), /comes alone/);
 });
+
+test('the palace\'s twentieth wave gives the Maiden\'s Kukris, once, and no other wave does', () => {
+    assert.deepEqual(palace.prizes.map(p => [p.wave, p.item]), [[20, 'items:maiden_kukris']]);
+    const lilitu = palace.groups.find(g => g.enemy === 'enemies:lilitu');
+    const clear = (at, owned = new Set()) => {
+        const { forces, spawned, kill } = fakeForces(), given = [], said = [];
+        const player = { entity: { position: [900, 1320] }, earn() {}, inventory: { add: id => { if (id !== 'items:scrap') { given.push(id); owned.add(id); } }, has: id => owned.has(id), item: id => ({ name: id }) } };
+        const run = waveEncounter({ forces, player, place: () => true, notify: words => said.push(words), random: () => .5 });
+        run.enter({ ...palace, groups: [{ ...lilitu, from: 1, only_every: undefined }] }, 'palace');
+        for (let wave = 1; wave <= at; wave++) { run.update(5); kill(spawned.at(-1)); run.update(.1); assert.equal(run.wave, wave); }
+        return { given, said };
+    };
+    assert.deepEqual(clear(19).given, []);
+    const won = clear(21); assert.deepEqual(won.given, ['items:maiden_kukris']); assert.ok(won.said.includes(palace.prizes[0].words));
+    assert.deepEqual(clear(20, new Set(['items:maiden_kukris'])).given, [], 'she has them already');
+    assert.throws(() => readWaveEncounter({ ...palace, prizes: [{ wave: 0 }] }), /prizes/);
+});

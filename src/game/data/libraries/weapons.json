@@ -367,7 +367,7 @@
   "gunfire": {"kind": "gunfire", "light_reach": 272},
   "catalog": {
    "kind": "weapon_catalog",
-   "entries": ["gatling_gunner","gatling","pistol_fpx","pistol_anavia","pistol_ganger","rifle_rb98","sniper_sara","sniper_sr86","golden_child","maiden_kukri","blood_pact","empg","golden_retribution"]
+   "entries": ["gatling_gunner","gatling","pistol_fpx","pistol_anavia","pistol_ganger","rifle_rb98","sniper_sara","sniper_sr86","golden_child","maiden_kukri","maiden_kukris","blood_pact","empg","golden_retribution"]
   },
   "stability": {
    "kind": "stability",
@@ -376,6 +376,7 @@
     "pistol": {"per_use": 0.09, "free": 0.35, "delay": 0.45, "recover": 0.9, "sway": 0.12, "power": 0.8},
     "automatic": {"per_use": 0.022, "free": 0.35, "delay": 0.3, "recover": 0.6, "sway": 0.16, "power": 0.75},
     "sniper": {"per_use": 0.3, "free": 0.35, "delay": 0.5, "recover": 0.6, "sway": 0.07, "power": 0.8},
+    "twin_blade": {"per_use": 0.1, "free": 0.35, "delay": 0.25, "recover": 0.45, "sway": 0.25, "power": 0.65},
     "light_blade": {"per_use": 0.1, "free": 0.35, "delay": 0.4, "recover": 1.1, "sway": 0.25, "power": 0.65},
     "heavy_blade": {"per_use": 0.16, "free": 0.35, "delay": 0.65, "recover": 0.8, "sway": 0.25, "power": 0.6},
     "fists": {"per_use": 0.08, "free": 0.4, "delay": 0.5, "recover": 1.0, "sway": 0.2, "power": 0.7}
@@ -390,6 +391,7 @@
     "hip_r": {"hands": ["r"], "spots": [{"rig_anchor": "seat", "at": [-2.1, 14.1], "rotation": 0.2, "elevation": -1.7}], "reach": "reach_hip_r", "reach_time": 0.14, "draw_time": 0.2},
     "back": {"hands": ["r"], "spots": [{"rig_anchor": "back", "at": [4.3, 14.5], "rotation": -2, "elevation": 10.2}], "reach": "reach_back", "reach_time": 0.22, "draw_time": 0.3},
     "hip_l": {"hands": ["r"], "spots": [{"rig_anchor": "seat", "at": [0.5, -11], "rotation": 3.1, "elevation": 7}], "reach": "reach_hip_l", "reach_time": 0.16, "draw_time": 0.2},
+    "hips": {"hands": ["r", "l"], "spots": [{"rig_anchor": "seat", "at": [0.5, 11], "rotation": -3.1, "elevation": 7}, {"rig_anchor": "seat", "at": [0.5, -11], "rotation": 3.1, "elevation": 7}], "reach": "reach_belt", "reach_time": 0.16, "draw_time": 0.2},
     "belt": {"hands": ["r", "l"], "spots": [{"rig_anchor": "seat", "at": [-0.2, 13.8], "rotation": 0, "elevation": -1.5}, {"rig_anchor": "seat", "at": [-0.2, -13.8], "rotation": 0, "elevation": -1.5}], "reach": "reach_belt", "reach_time": 0.14, "draw_time": 0.16}
    }
   }
@@ -790,6 +792,8 @@
    },
    "data": {
     "stability": "light_blade",
+    "lifesteal": 0.06,
+    "bane": {"demon": 1.4},
     "fire_interval": 0.266667,
     "damage": 28,
     "damage_kind": "cut",
@@ -807,6 +811,19 @@
     "color": "#ffdc8f"
    }
   },
+  "maiden_kukris": {
+   "extends": "weapons:maiden_kukri",
+   "data": {
+    "stability": "twin_blade",
+    "lifesteal": 0.03,
+    "label": "Maiden's Kukris",
+    "holster": "hips",
+    "fire_interval": 0.2,
+    "hold_clip": "twin_slash_guard",
+    "combo": [{"clip": "slash_right", "hand": "r"}, {"clip": "slash_right_l", "hand": "l"}, {"clip": "slash_left", "hand": "r"}, {"clip": "slash_left_l", "hand": "l"}],
+    "combo_reset": 1.2
+   }
+  },
   "blood_pact": {
    "extends": "engine:decoration",
    "assets": {
@@ -817,6 +834,7 @@
    },
    "data": {
     "stability": "heavy_blade",
+    "lifesteal": 0.1,
     "fire_interval": 0.533333,
     "damage": 45,
     "damage_kind": "cut",

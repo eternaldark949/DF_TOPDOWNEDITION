@@ -16,7 +16,7 @@
 // (`readHunter`). With a `tells` block her dash, claw and whip wind up first too, aimed where she stood as they began (step
 // aside and they miss); one move winds up at a time, and she stands still and holds her fire for it (tells.mjs draws it).
 // With a `lash` block the whip is a braid with a blade at its end: it winds up, then sweeps once right round her, cutting
-// whoever its blade passes between `inner` and `whip.far` (nearer in it goes over them), then drags while she stands open.
+// whoever its blade passes between `inner` and `whip.far` (nearer in it goes over them, and a flit takes them through it), then drags while she stands open.
 
 import { BODY_GROUP } from '../../engine/basement/physics/index.mjs';
 import { gunnerBrain } from './gunner.mjs';
@@ -181,10 +181,10 @@ export class hunterBrain extends gunnerBrain {
             const face = s.angle + Math.PI + s.turn * .5;
             this.motor?.lookAtTarget([me.position[0] + Math.cos(face) * 100, me.position[1] + Math.sin(face) * 100], { turn_speed: 40 });
             if (her && !her.destroyed && !her.get('dead')) {
-                // how far round from where it began she stands: cut as the blade passes her, once
+                // how far round from where it began she stands: cut as the blade passes her, once (a flit, `dodging`, takes her through it)
                 let on = (s.turn * (angleTo(me.position, her.position) - s.from)) % TAU; if (on < 0) on += TAU;
                 const d = distance(me.position, her.position);
-                if (on >= was && on < now && d >= L.inner && d < w.far + 10 && this.#clear(her.position)) this.#strike(her, w.damage, 'whip');
+                if (on >= was && on < now && !her.get('dodging') && d >= L.inner && d < w.far + 10 && this.#clear(her.position)) this.#strike(her, w.damage, 'whip');
             }
         }
         if (s.share < 1) return;
