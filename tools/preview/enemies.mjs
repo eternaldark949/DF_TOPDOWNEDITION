@@ -15,6 +15,7 @@ import { barrelHeat, barrelSpin, showHeat } from '../../src/game/mechanics/barre
 import { handlingOf } from './weapons.mjs';
 
 const KIT = 'weapons:carry';
+const GALE_WIND = 34, GALE_BLOWS = .16;   // how hard her Wing Gale blows her own hair and train, and for how many seconds
 const FIRING = .35;   // seconds after a shot a gun with `barrel_heat` counts as still firing (the Gatling Gunner's, a shot every .2)
 const DROP = [[-12, 22], [-12, -22]];   // where a fallen body's guns land, in its own frame (beside its right hand, then its left)
 const SETTLE = .7;   // seconds a fallen body may still slide from the killing hit: its guns follow it till then
@@ -50,7 +51,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
         const wings = kind.wings ? wingShow(kind.wings) : null;   // folded away until a move opens them
         // her cat o' nine tails: at her hip, or in her left hand while it winds up and cracks
         const cat = kind.cat ? catWhip(kind.cat, kind.whip.far, kind.tells.whip) : null, braid = kind.lash ? braidLash(kind.lash, kind.whip.far) : null, lash = cat || braid ? engine.createEntity({ template: 'engine:decoration', position: at, look: { layer: 5, lean: person.entity.get('look').lean ?? 1 } }) : null;   // (leaning as her body does, so it stays in her hand, or on her head)
-        let lashed = false, sweeping = false, laidOut = true;
+        let blowing = false, lashed = false, sweeping = false, laidOut = true;
         const showLash = steps => { if (steps.length || lashed) lash.set('components', readComponents(steps.length ? [{ name: 'lash', layers: [{ layer: 0, solid: false, steps }] }] : [])); lashed = steps.length > 0; };
         if (cat) showTools(person.entity, null, false);
         let sinceShot = Infinity;
@@ -104,7 +105,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
             },
             updateState(seconds, enemy) {
                 cool(seconds, enemy);
-                if (wings) wearWings(person.entity, wings.updateState(seconds, dead ? null : enemy?.brain?.pose));
+                if (wings) wearWings(person.entity, wings.updateState(seconds, dead ? null : enemy?.brain?.pose, enemy?.brain?.tell ? (enemy.brain.tell.at - enemy.brain.tell.from) * (1 - enemy.brain.tell.share) : Infinity));
                 if (dead) {
                     person.updateState();
                     if ((enemy?.dead_for ?? 0) < SETTLE || laid < dropped.length) layDown();   // (the gun stays beside the body while the hit slides it, and lands once let go)
@@ -163,6 +164,9 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
                 }
                 // a hunter's crimson dash trail, or the quiet marks of one with `tells` (Lilitu: tells.mjs)
                 const b = enemy.brain;
+                // (her own gale catches her hair and train)
+                const blown = b.gust && b.gust.age < GALE_BLOWS;
+                if (blown || blowing) { blowing = !!blown; for (const name of ['hair', 'train']) { const cloth = physics.findCloth(person.entity, name); if (cloth !== null) physics.setClothWind(cloth, blown ? [Math.cos(b.gust.angle) * GALE_WIND, Math.sin(b.gust.angle) * GALE_WIND] : [0, 0]); } }
                 if (kind.tells || b.tell) { if (from === person.entity.position || !steps.length) { from = person.entity.position; steps.push(...tellMarks(b, kind)); } }
                 else if (b.dash && b.dash.age < .35) {
                     const k = 1 - b.dash.age / .35;

@@ -98,7 +98,7 @@ test("Lilitu's wings stay folded out of sight, take a pose for each great move a
     const { wings } = enemy('lilitu'), show = wingShow(wings), step = (seconds, pose) => { let out; for (let i = 0; i < Math.round(seconds * 60); i++) out = show.updateState(1 / 60, pose); return out; };
     const near = (pose, [size, swing]) => Math.abs(pose.spread - size) < .03 && Math.abs(pose.turn - swing) < .05;
     for (const pose of [null, 'whip', 'whip_go', 'claw', 'claw_go']) assert.equal(step(1, pose).out, false, `${pose}: none`);
-    for (const [name, pose] of Object.entries(wings.poses)) { const at = step(wings.open * 1.6, name); assert.ok(at.out && near(at, pose), name); }
+    for (const [name, pose] of Object.entries(wings.poses)) { const at = step((pose[2] ?? wings.open) * 1.6, name); assert.ok(at.out && near(at, pose), name); }
     assert.equal(step(wings.hold - .1, null).out, true, 'held a moment');
     assert.equal(step(wings.close + .3, null).out, false, 'then folded away');
     assert.deepEqual(enemy('lilitu_mirror').wings, wings, "a Blood Mirror's do as hers do");
@@ -106,6 +106,13 @@ test("Lilitu's wings stay folded out of sight, take a pose for each great move a
     for (const id of ['lilitu', 'lilitu_mirror']) assert.equal(read('libraries/enemies').resources[id].extends, 'lilitu_form');
     assert.equal(enemy('demoness').wings, undefined, "the Demoness's are always out");
     assert.throws(() => wingShow({ ...wings, open: 0 }), /above 0/);
+    // the Gale: they gather, beat before it lands, and the panels behind the leading edge trail it, then catch up
+    const beat = wingShow(wings), { gale, gale_go } = wings.poses, lead = wings.leads.gale, seen = [];
+    for (let left = .5; left > -.4; left -= 1 / 60) seen.push({ left, ...(left > 0 ? beat.updateState(1 / 60, 'gale', left) : beat.updateState(1 / 60, left > -.1 ? 'gale_go' : null)) });
+    const when = left => seen.reduce((a, b) => Math.abs(b.left - left) < Math.abs(a.left - left) ? b : a);
+    assert.ok(Math.abs(when(lead + .02).turn - gale[1]) < .1, 'gathered'); assert.ok(when(.01).turn < (gale[1] + gale_go[1]) / 2, 'well into the beat as it lands');
+    assert.ok(Math.max(...seen.map(s => s.lag)) > .2 && seen.every(s => Math.abs(s.lag) <= .5), 'the rear panels trail'); assert.ok(Math.abs(when(-.25).lag) < .08, 'and catch up');
+    assert.throws(() => wingShow({ ...wings, leads: { claw: .1 } }), /leads.claw/); assert.throws(() => wingShow({ ...wings, poses: { gale: [1, 0, 0] } }), /gale is/);
 });
 
 test('a wave brought in on a step when something was struck comes dressed, hair and all', async () => {
