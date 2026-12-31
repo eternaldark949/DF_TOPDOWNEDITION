@@ -1211,7 +1211,12 @@ test("the Demoness's braid takes over from her hair while it lashes, on her head
         await page.waitForFunction(() => window.preview?.running && preview.active_level?.level_id === 'sdc', null, { timeout: 60000 });
         const seen = await page.evaluate(async () => {
             const her = previewPlayer.entity, [x, y] = her.position, foe = previewEnemies.forces.spawn('enemies:demoness', [x + 90, y], { rotation: Math.PI }), { brain, entity } = foe, out = {};
-            const show = async (name, state) => { brain.think = () => Object.assign(brain, { tell: null, lash: null, ...state }); await new Promise(done => setTimeout(done, 400)); out[name] = entity.get('braid_out') ?? false; };
+            const show = async (name, state) => {   // (watched for, not timed: a slow machine's frames are long)
+                brain.think = () => Object.assign(brain, { tell: null, lash: null, ...state });
+                const due = name === 'wind' || name === 'sweep', now = () => entity.get('braid_out') ?? false;
+                for (const until = performance.now() + 8000; performance.now() < until && now() !== due;) await new Promise(requestAnimationFrame);
+                await new Promise(done => setTimeout(done, 200)); out[name] = now();
+            };
             await show('before', {});
             await show('wind', { tell: { kind: 'lash', share: .6, angle: Math.PI, turn: 1 } });
             await show('sweep', { lash: { kind: 'sweep', share: .5, angle: Math.PI, turn: 1 } });
