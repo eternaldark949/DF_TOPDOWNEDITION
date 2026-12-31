@@ -400,7 +400,7 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   Gunner 8 and the EMP Blaster 8 are made up, classic gave them none), and for the melee weapons `damage_kind` (`cut` for the
   blades, `blunt` for the knuckles), `reach` (px from her edge) and `arc` (radians ahead: the kukri 38 and 1.5, Blood Pact 76
   and 2.1, the knuckles 30 and 1.2), `wound` (`{kind, dps, seconds}` a hit leaves: the kukri bleeds 6 a second for 3 s,
-  Blood Pact 8), `crit_chance` (Blood Pact 0.2, a crit doubles the hit), and `haymaker_every` and `haymaker` (the
+  Blood Pact 8), `crit_chance` (Blood Pact 0.2; without one, the hit feedback's 0.1; a crit doubles the hit), and `haymaker_every` and `haymaker` (the
   knuckles: every third punch lands 2.5 times as hard), and the knuckles' `knuckles` block (read by
   `src/game/mechanics/knuckles.mjs`, classic's knuckles.js KNUCKLES): a haymaker shoves `haymaker_push` 3 times as hard,
   staggers for `stagger` 0.5 s (`boss_stagger` 0.3 on a boss, then not again for `boss_resist` 1.5 s), and a body it drives
@@ -572,7 +572,7 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   0.6 s, `width` 28 by `height` 3.5, `above` 30 (a boss's 56 by 4.5, its name over it), green over half, yellow over a
   quarter, red under, on `#333333`. `flinch`: the `flinch_left` and `flinch_right` clips (wardrobe's combat clips: the torso
   twists 0.32 and the hips 0.12 away from the blow, knocked back 1.6, over 0.18 s, classic's hit flinch) on rig layer
-  `hit_flinch`. `crit`: her shots crit at `chance` 0.1 (a gun's own `crit_chance` first) for `multiplier` 2, as classic's
+  `hit_flinch`. `crit`: her shots, her punches and her blades crit at `chance` 0.1 (a weapon's own `crit_chance` first) for `multiplier` 2, as classic's
   did, and a crit throws `count` 10 of `sparks` (`crit_sparks`, gold streaks out of the hit).
   `impact_feedback` (`kind: impact_feedback`, read by `src/game/mechanics/impact-feedback.mjs`, classic's triggerShake
   sizes in px): one strength drives the camera's shake and the controller's or phone's vibration, a full one `amplitude`

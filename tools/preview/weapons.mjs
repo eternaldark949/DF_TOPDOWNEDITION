@@ -366,12 +366,14 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
             sincePunch += seconds;
             if (landing && (landing.left -= seconds) <= 0) {
                 const { haymaker, went } = landing, facing = facingNow() + went.stray;
-                strike(went.power < 1 ? { ...landing.weapon, damage: landing.weapon.damage * went.power } : landing.weapon, { haymaker }, weapon => fists ? fists.land(weapon, { facing, haymaker })
+                // (her fists and blades crit as her shots do, as classic's did: the weapon's own `crit_chance`, or the hit feedback's)
+                strike({ ...(CRIT ? { crit_chance: CRIT.chance } : {}), ...landing.weapon, damage: landing.weapon.damage * went.power }, { haymaker }, weapon => fists ? fists.land(weapon, { facing, haymaker })
                     : meleeStrike(engine, walker, weapon, { facing, multiplier: haymaker ? weapon.haymaker ?? 1 : 1, grace: false }));
                 landing = null;
             }
             const direction = aimDirection(), aiming = direction.some(Boolean);
-            cooldown = Math.max(0, cooldown - seconds);
+            // (a hair left over is none: the data's intervals are rounded, and would else cost every shot a whole step)
+            cooldown = cooldown - seconds < 1e-5 ? 0 : cooldown - seconds;
             for (const heat of heats.values()) heat.update(seconds);
             steady.update(seconds);
             for (const [id, spin] of spins) spin.update(seconds, id === selection && triggered && (heatOf()?.ready ?? true) ? 1 : 0);

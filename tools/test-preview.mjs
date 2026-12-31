@@ -533,6 +533,36 @@ test('a drawn weapon stands the legs in its stance, a strike turns the hips with
     }
 });
 
+test('her guns fire as often as their data says, not a step late, and her fists and every blade crit as her shots do', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { physicsSystem } = await import('../src/engine/basement/physics/index.mjs');
+    const { createEngineRegistry } = await import('../src/engine/directory/index.mjs');
+    const { humanoid } = await import('../src/engine/penthouse/index.mjs');
+    const { previewWeapons } = await import('./preview/weapons.mjs');
+    const { audioSystem } = await import('../src/engine/basement/audio/index.mjs');
+    const lib = name => JSON.parse(readFileSync(join(root, 'src/game/data/libraries', name + '.json'), 'utf8'));
+    const libraries = ['wardrobe', 'weapons', 'sounds', 'combat'].map(lib);
+    const fists = [['none', .1], ['golden_retribution', .1], ['maiden_kukri', .1], ['maiden_kukris', .1], ['blood_pact', .2]];
+    for (const [id, crit] of [['pistol_fpx'], ['pistol_anavia'], ['rifle_rb98'], ['pistol_ganger'], ['golden_child'], ...fists]) {
+        const registry = createEngineRegistry({ libraries }), physics = new physicsSystem({ asset_library: registry });
+        const person = new humanoid(physics, { template: 'wardrobe:preview_walker', position: [0, 0], rotation: 0 });
+        const input = { fire: false }, gun = crit === undefined;
+        const controls = { direction: name => name === 'aim' && gun ? [1, 0] : [0, 0], justActivated: () => false, active: name => (name === 'preview_fire' || name === 'aim_fire') && input.fire, gamepad: { isActive: () => input.fire } };
+        const audio = new audioSystem({ source: registry });
+        const engine = { audio, slowTime: () => () => {}, basement: { physics, controls, audio }, ui: { on: () => () => {}, getValue: () => id }, createEntity: packet => physics.elements.createEntity(packet) };
+        const shots = [], struck = []; let n = 0;
+        const weapons = previewWeapons(engine, registry, person, { onShot: () => shots.push(n), strike: data => { struck.push(data.crit_chance); return []; } }), context = { defer() {}, engine };
+        weapons.attach(context);
+        const step = () => { n++; weapons.beforePhysics(context, 1 / 60); person.updateState(); physics.updateState(1 / 60); weapons.afterPhysics(context, 1 / 60); };
+        for (let i = 0; i < 90; i++) step();
+        input.fire = true; for (let i = 0; i < 150; i++) step();
+        if (gun) {
+            const want = Math.round(registry.getTemplate('weapons:' + id).data.fire_interval * 60), gaps = shots.slice(1).map((at, i) => at - shots[i]);
+            assert.ok(gaps.length > 2 && gaps.every(gap => gap === want), `${id} fires every ${want} steps (${gaps})`);
+        } else assert.ok(struck.length > 2 && struck.every(chance => chance === crit), `${id} crits at ${crit} (${struck})`);
+    }
+});
+
 test('her gatling glows molten as it fires, overheats when full and never fires then, and fires again only once it has cooled', async () => {
     const { readFileSync } = await import('node:fs');
     const { physicsSystem } = await import('../src/engine/basement/physics/index.mjs');

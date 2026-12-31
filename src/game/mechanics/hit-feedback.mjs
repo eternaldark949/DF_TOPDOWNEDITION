@@ -10,7 +10,7 @@
 //   flinch    a body with a rig twists away from the hit for a moment (the `flinch` clips, played additive on a
 //             layer of their own): the side the blow came from picks the clip.
 //   crit      sparks off the target (a particle system); the sound and the screen's shake are the page's and impact
-//             feedback's. Her shots crit at `crit.chance` (or the gun's `crit_chance`) for `multiplier` times the damage.
+//             feedback's. Her shots, punches and blades crit at `crit.chance` (or the weapon's `crit_chance`) for `multiplier` times the damage.
 //
 // The game keeps the numbers and bars; a page draws them (`numbers()`, `bars()`: world positions, text, colours,
 // sizes, alpha), over the night, as classic drew them after its darkness. A `hit_feedback` record holds the numbers.
