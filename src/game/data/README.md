@@ -343,13 +343,15 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   `hoops` (`earrings`, under the head, seen edge-on from above), `sunglasses` (`glasses`, over the hair, under a hat),
   `necklace` (`necklace`, on the torso round where the head sits, its drop at the front) and `bangles` (`wrists`, two
   bands round each forearm near the hand, the far half shaded). Their stones and glints (the tiara's stone, the drop, a
-  glint on each hoop and bangle, the lenses' shine) `emit` a small glow, so they shine through the night. The Demoness's
-  `demon_horns` (slot `horns`: two black horns sweeping back from the brow, gilt tips that glow, classic's path) and
-  `demon_wings` (slot `wings`, on the torso under the body: classic's two bat wings with gilt ribs, held still at their
-  rest angle where classic flapped them); the hunters' `ember_eyes` (slot `eyes`: two ember dots at the front of the
+  glint on each hoop and bangle, the lenses' shine) `emit` a small glow, so they shine through the night. The Demoness's own
+  pieces: `demoness_horns` (slot `horns`: two long blades arcing out past the shoulders and back, `$horns_tip` silver),
+  `demoness_hair` (slicked back into one braid, a `cloth` of 25 points on the head: eight rows of three and the tip, a `$silver`
+  blade), `demoness_coat` (slot `top`: a sleeved leather coat with a tall `$collar`, trimmed in `$piping`), `demoness_tails` (slot
+  `train`: the coat's four pointed tails, a `cloth` of 28 points, the outer two in `$lining`) and `demoness_wings` (slot `wings`, on the
+  torso under the body: small, ragged and folded, always shown); the hunters' `ember_eyes` (slot `eyes`: two ember dots at the front of the
   head, each in a soft halo, glowing `#ff5a28`). Lilitu's own
-  pieces: `lilitu_gown` (slot `top`: a strapless bodice, collar, shoulders and back bare, `$gold` chains over them), `lilitu_horns` (the
-  Demoness's `brow_horns` and a gold-banded pair curving out past the shoulders), `lilitu_hair` (parted, six loose locks, a `cloth` of 78
+  pieces: `lilitu_gown` (slot `top`: a strapless bodice, collar, shoulders and back bare, `$gold` chains over them), `lilitu_horns` (classic's
+  `brow_horns` and a gold-banded pair curving out past the shoulders), `lilitu_hair` (parted, six loose locks, a `cloth` of 78
   points on the head: each lock two rows of points and its tip, drawn as one `curve` through them), `lilitu_train` (slot `train`: two pointed
   blades split below the back, a `cloth` of 22 points, `$train` edged in `$train_edge`) and `lilitu_wings` (classic's wings, drawn only while
   the body's `wings_out` is set, at its look's `wings_spread` and `wings_turn`). `crimson_train`
@@ -472,9 +474,9 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   near-black `coat` with a crimson lining, `leggings`, `boots` and its `hood_up`, its `ember_eyes` burning (classic's
   palace-art.js drew them over the dark, night vision's tell), bleeding `ink`. `hunter_alpha`: health
   133 (1.9 times), chase 126, two dashes every 3 s, a claw of 18, broad and 1.08 tall in a crimson coat and hood. The
-  Demoness (`demoness`) wears classic's Demoness.look(): crimson skin, a curvy
-  body 1.14 tall, `hair_demon_dancer`, `demon_horns`, `demon_wings`, a black `sleeved_crop` and `long_skirt`, a
-  `crimson_train` in dark wine, black `heels` and the ember eyes. `lilitu` has a look of her own (made with ETERNAL, not
+  Demoness (`demoness`) keeps the crimson skin and curvy body 1.14 tall of classic's Demoness.look(), dressed as the huntress who leads them (made
+  with ETERNAL, not classic's, so she and Lilitu are told apart at a glance): `demoness_hair`, `demoness_horns`, `demoness_coat`, a black
+  `long_skirt`, `demoness_tails`, black `heels`, `demoness_wings` and the ember eyes, trimmed in silver; gold is Lilitu's alone. `lilitu` has a look of her own (made with ETERNAL, not
   classic's), on the same skin and body: `lilitu_hair`, `lilitu_horns`, `lilitu_gown`, `long_skirt`, `lilitu_train`, `heels`, the
   ember eyes, and `lilitu_wings`, folded out of sight until she attacks: her `wings` (`src/game/mechanics/wings.mjs`) are `open`,
   `hold` and `close` seconds, `folded` and a pose for each great move in `poses` (`gale` as it winds up, `gale_go` as it lands), each
