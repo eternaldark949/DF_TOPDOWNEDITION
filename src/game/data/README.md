@@ -490,12 +490,13 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   ember eyes, and `lilitu_wings`, folded out of sight until she attacks: her `wings` (`src/game/mechanics/wings.mjs`) are `open`,
   `hold` and `close` seconds, `folded` and a pose for each great move in `poses` (`gale` as it winds up, `gale_go` as it lands), each
   `[size, swing]` (radians back; below 0 out to the sides, then forward). Her `tells` (made with ETERNAL: `src/game/mechanics/tells.mjs`)
-  wind up her `dash` 0.3 s, `claw` 0.22 s and `whip` 0.34 s, aimed where 949 stood as they began, `claw_spread` 0.95 rad either side and
+  wind up her `dash` 0.3 s, `claw` 0.22 s and `whip` 0.46 s, aimed where 949 stood as they began, `claw_spread` 0.95 rad either side and
   `whip_width` 44 across; one move at a time with `rest` 0.4 s between, a thin pale mark for each and her arm drawn back
   (`wardrobe:hunter_tells`); She is `unarmed`: no pistol, only her
   ember bolts; `noise_shot` 90 keeps their sound rings small. Her `whip` is a cat o' nine tails (`cat`: 9 `tails` that `rest` 44 long and
   `spread` 0.17 rad at full reach, `whip.far`: `src/game/mechanics/cat-whip.mjs`), coiled at her left hip (`lilitu_whip`, slot `whip`, drawn while
-  the body's `whip_on_hip` is set) until it winds up; her talons (`lilitu_claws`, slot `claws`) lengthen while `claws_out` is. What the two share is on `lilitu_form`, which `lilitu` and `lilitu_mirror` extend. A Blood Mirror looks just like her but for the eyes, which are dead (classic: only she has her eyes).
+  the body's `whip_on_hip` is set, and its grip in her left hand while it is not) until it winds up; the blow rolls up through her, hips, shoulders,
+  arm, wrist and then the tails (`tell_whip`, as long as `tells.whip`, and `tell_whip_go`); her talons (`lilitu_claws`, slot `claws`) lengthen while `claws_out` is. What the two share is on `lilitu_form`, which `lilitu` and `lilitu_mirror` extend. A Blood Mirror looks just like her but for the eyes, which are dead (classic: only she has her eyes).
   `demoness` (the gauntlet's Demoness, health 1000 as classic's base): 640 sight, chase 126, search 121.8, two dashes
   every 2.5 s, a claw of 22 within 50, a 0.5 s telegraph, `boss` (a haymaker staggers it less; it cannot be executed), `no_execute`, and a `whip` (`damage` 18 at `near` 55 to
   `far` 120 with a clear line, every 1.25 s, the first after 1 s; lost, she dashes to what she heard `search_near` 160 to

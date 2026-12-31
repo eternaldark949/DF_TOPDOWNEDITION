@@ -1333,7 +1333,7 @@ test("the Gatling Gunner's barrels glow molten as it fires, as classic's did, an
     } finally { await browser.close(); }
 });
 
-test('her fast guns meet what she points at, close and far, and her torch, in her other hand, burns a demon facing her', { skip: !chromium, timeout: 180000 }, async () => {
+test('her fast guns meet what she points at, close and far, and her torch, in her other hand, burns a demon facing her', { skip: !chromium, timeout: 240000 }, async () => {
     const browser = await chromium.launch(), errors = [];
     try {
         const page = await (await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true })).newPage(), cdp = await page.context().newCDPSession(page);
@@ -1349,22 +1349,25 @@ test('her fast guns meet what she points at, close and far, and her torch, in he
         };
         // she and a target, both held where they are; every round of hers counted, and every hit
         await page.evaluate(() => {
-            const P = preview.basement.physics, her = previewPlayer.entity, at = [...her.position], T = window.T = { gap: 40, fired: 0, hits: 0 };
+            const P = preview.basement.physics, her = previewPlayer.entity, at = [...her.position], T = window.T = { gap: 40, fired: 0, hits: 0, rounds: [] };
             const foe = T.foe = preview.createEntity({ template: 'engine:character', position: [at[0] + 40, at[1]], data: { team: 'hostile', nature: 'demon', health: 1e6, max_health: 1e6 } });
             preview.damage.on('hit', h => { if (h.target === foe) { if (h.kind === 'burn') T.burnt = true; else T.hits++; } });
-            const make = preview.createEntity; preview.createEntity = function (d, ...rest) { if (d.owner_id === her.entity_id && d.direction) T.fired++; return make.call(this, d, ...rest); };
-            preview.registerSystem('hold_range', { beforePhysics() { P.updateBody(her, { position: at, linear_velocity: [0, 0] }); P.updateBody(foe, { position: [at[0] + T.gap, at[1]], linear_velocity: [0, 0] }); foe.rotateTo(Math.PI); } });
+            const make = preview.createEntity; preview.createEntity = function (d, ...rest) { const e = make.call(this, d, ...rest); if (d.owner_id === her.entity_id && d.direction) { T.fired++; T.rounds.push(e); } return e; };
+            preview.registerSystem('hold_range', { beforePhysics() { P.updateBody(her, { position: at, linear_velocity: [0, 0] }); P.updateBody(foe, { position: [at[0] + T.gap, at[1]], linear_velocity: [0, 0] }); foe.rotateTo(Math.PI);
+                // (a guest who walks into the lane would take the round, as they should: they are kept out of it)
+                for (const { entity: e } of P.queryEntitiesInBounds({ bounds: { left: at[0] - 30, right: at[0] + 200, top: at[1] - 40, bottom: at[1] + 40 }, bounds_type: 'collision' })) if (e?.kind === 'character' && e !== her && e !== foe) e.moveTo([at[0], at[1] - 400]);
+            } });
         });
         for (const id of ['rifle_rb98', 'gatling', 'pistol_anavia']) for (const gap of [35, 160]) {
             await page.evaluate(id => preview.ui.setValue('preview_weapon', id), id);
             await page.waitForFunction(id => preview.ui.getValue('hands').main.id === id && previewWeapons.hands.ready && preview.ui.getValue('hands').main.steady === 1, id, { timeout: 30000 });
-            await page.evaluate(gap => Object.assign(T, { gap, fired: 0, hits: 0 }), gap);
-            await stick(85, () => T.fired >= 8); await page.waitForTimeout(500);
+            await page.evaluate(gap => Object.assign(T, { gap, fired: 0, hits: 0, rounds: [] }), gap);
+            await stick(85, () => T.fired >= 8); await page.waitForFunction(() => T.rounds.every(r => r.destroyed), null, { timeout: 20000 });
             const { fired, hits } = await page.evaluate(() => ({ fired: T.fired, hits: T.hits }));
             assert.ok(hits >= fired * .8, `${id} at ${gap}: ${hits} of ${fired} landed`);
         }
         await page.evaluate(() => { T.gap = 120; previewPlayer.toggleEquipment('items:luminary_torch'); });
-        await page.waitForFunction(() => preview.ui.getValue('hands').support.id === 'luminary_torch' && previewTorch.held, null, { timeout: 10000 });
+        await page.waitForFunction(() => preview.ui.getValue('hands').support.id === 'luminary_torch' && previewTorch.held, null, { timeout: 30000 });
         await stick(42, () => previewTorch.beaming && T.burnt);
         await page.evaluate(() => preview.ui.setValue('preview_weapon', 'rifle_rb98'));
         await page.waitForFunction(() => preview.ui.getValue('hands').both && !previewTorch.held, null, { timeout: 15000 });
