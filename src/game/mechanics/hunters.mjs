@@ -78,6 +78,9 @@ export class hunterBrain extends gunnerBrain {
         if (kind.duel) { const f = kind.duel.first; this.#duel = { ...f }; }
     }
 
+    /** How hard her blows land: 1, and more on a late wave. */
+    get #power() { return this.entity.get('damage_scale') ?? 1; }
+
     get pose() { return this.state === 'dead' || this.staggered ? null : this.tell ? this.tell.kind + (this.tell.kind === 'lash' ? side(this.tell.turn) : '') : this.lash ? `lash_${this.lash.kind}${side(this.lash.turn)}` : this.#made?.age < FRESH ? this.#made.kind + '_go' : null; }
 
     /** The same for her arms: a claw out of a Shadow Step swings them, though her wings are still the step's. */
@@ -275,7 +278,7 @@ export class hunterBrain extends gunnerBrain {
         this.#told('gale', { angle, caught: null });
         if (d > D.gale_reach || Math.abs(wrap(angleTo(me.position, at) - angle)) > D.gale_spread) return;
         const a = angleTo(me.position, at);
-        if (!this.#damage.damage(her, { amount: D.gale_hit, kind: 'blunt', from: me, at: [...at], direction: [Math.cos(a), Math.sin(a)], grace: false })) return;
+        if (!this.#damage.damage(her, { amount: D.gale_hit * this.#power, kind: 'blunt', from: me, at: [...at], direction: [Math.cos(a), Math.sin(a)], grace: false })) return;
         // (thrown: her own feet give for a quarter second while the gale carries her)
         her.motor?.suspendMovement(.25);
         her.body.setLinearVelocity([Math.cos(a) * D.gale_push, Math.sin(a) * D.gale_push]);
@@ -328,7 +331,7 @@ export class hunterBrain extends gunnerBrain {
         const me = this.entity, a = angleTo(me.position, her.position);
         this.strike = { kind, angle: angle ?? a, age: 0 };
         // (a flit, `dodging`, takes her through it: the blow is made and meets nothing, as with the braid and the hazards)
-        const landed = her.get('dodging') ? null : this.#damage.damage(her, { amount, kind: 'cut', from: me, at: [...her.position], direction: [Math.cos(a), Math.sin(a)], push: 30 });
+        const landed = her.get('dodging') ? null : this.#damage.damage(her, { amount: amount * this.#power, kind: 'cut', from: me, at: [...her.position], direction: [Math.cos(a), Math.sin(a)], push: 30 });
         this.#told(kind, { landed: !!landed });
         return landed;
     }

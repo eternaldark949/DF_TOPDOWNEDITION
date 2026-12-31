@@ -43,7 +43,8 @@ function segmentDistanceSq(p, a, b) {
 
 /**
  * The hazards on `engine`. Registers the system `hazards` (they work after each step and are cleared when the level
- * is left). Returns its calls: `lay(id, at, {owner, from, radius, angle})` (a thrown one flies `from` → `at`, a hook
+ * is left). Returns its calls: `lay(id, at, {owner, from, radius, angle, power})` (`power` multiplies its hit and its burn,
+ * by default its owner's `damage_scale`, and passes to what it leaves behind; a thrown one flies `from` → `at`, a hook
  * flies out from `at` along `angle`),
  * `blocksSight(a, b)` (smoke between two points), `list()`, `clear(owner?)`, `on('laid' | 'burst' | 'hit' | 'caught', fn)`.
  */
@@ -53,10 +54,10 @@ export function hazardField({ engine, random = Math.random }) {
     const emit = (event, packet) => { for (const fn of [...(listeners.get(event) ?? [])]) fn(packet); };
     const recordOf = id => readHazard(registry.getResource(id), id);
 
-    function lay(id, at, { owner = null, from = null, radius = null, angle = 0 } = {}) {
+    function lay(id, at, { owner = null, from = null, radius = null, angle = 0, power = owner?.get('damage_scale') ?? 1 } = {}) {
         const record = recordOf(id), r = radius ?? record.radius;
         const look = physics.createEntity({ kind: 'decoration', physics_type: 'static', collision_group: 0, collision_mask: 0, query_mask: 0, position: [...at], look: { layer: -30 } });
-        const h = { id, record, at: [...at], from: from ? [...from] : null, owner, radius: r, age: 0, life: record.arm ?? record.seconds, look, redraw: 0, hit: new Set(), done: false, ...(record.shape === 'hook' ? { angle, tip: [...at], state: 'out', caught: null } : {}) };
+        const h = { id, record, at: [...at], from: from ? [...from] : null, owner, power, radius: r, age: 0, life: record.arm ?? record.seconds, look, redraw: 0, hit: new Set(), done: false, ...(record.shape === 'hook' ? { angle, tip: [...at], state: 'out', caught: null } : {}) };
         live.add(h); draw(h); emit('laid', { hazard: h });
         return h;
     }
@@ -76,8 +77,8 @@ export function hazardField({ engine, random = Math.random }) {
         return out;
     }
     const from = h => h.owner && !h.owner.destroyed ? h.owner : null;
-    function hurt(h, entity, amount) { const landed = damage.damage(entity, { amount, kind: 'blast', from: from(h), at: h.at, grace: false }); if (landed) emit('hit', { hazard: h, target: entity, ...landed }); }
-    function burn(h, entity) { const b = h.record.burn; damage.afflict(entity, { kind: 'burn', dps: b.dps, seconds: b.seconds, from: from(h) }); }
+    function hurt(h, entity, amount) { const landed = damage.damage(entity, { amount: amount * h.power, kind: 'blast', from: from(h), at: h.at, grace: false }); if (landed) emit('hit', { hazard: h, target: entity, ...landed }); }
+    function burn(h, entity) { const b = h.record.burn; damage.afflict(entity, { kind: 'burn', dps: b.dps * h.power, seconds: b.seconds, from: from(h) }); }
 
     // the radius it reaches now: a ring grows out, a rite's circle shrinks after its warning
     function reach(h) {
@@ -95,7 +96,7 @@ export function hazardField({ engine, random = Math.random }) {
             if (h.age < k.arm) return;
             // it bursts (or lands): a hit on whoever is inside, its burn on them, and what it leaves behind
             for (const { entity } of near(h, r)) { if (k.hit) hurt(h, entity, k.hit); if (k.burn) burn(h, entity); }
-            for (const next of k.then ?? []) lay(next.hazard, h.at, { owner: h.owner, radius: next.radius ?? null });
+            for (const next of k.then ?? []) lay(next.hazard, h.at, { owner: h.owner, radius: next.radius ?? null, power: h.power });
             emit('burst', { hazard: h }); h.done = true; return;
         }
         if (shape === 'hook') { hook(h, seconds); return; }

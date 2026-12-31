@@ -279,3 +279,25 @@ test("Lilitu's whip rolls up through her: hips, shoulders, arm, then the tails, 
     for (const joint of ['pelvis', 'torso', 'head', 'shoulder_l', 'elbow_l', 'hand_l', 'shoulder_r', 'elbow_r']) { const of = id => find(id).tracks.find(t => t.joint === joint && t.channel === 'rotation').keys; assert.ok(Math.abs(of('tell_whip').at(-1).value - of('tell_whip_go')[0].value) < .06, `${joint} carries on through the blow`); }
     assert.ok(whipFlow(.6) < -.4 && whipFlow(1) > .3, 'she turns away, then through it');
 });
+
+test('on a late wave everything a hunter, the Demoness and Lilitu do hits harder: claw, whip, braid, gale, sigils, their fire, and her decoys', async () => {
+    // the hits she takes from `id`, by kind, at a wave's strength and at none
+    const taken = async (id, away, damage_scale, { bleed = 1, seconds = 20 } = {}) => {
+        const { engine, her, forces, run } = await arena([away, 0]), hits = {};
+        const foe = forces.spawn(id, [0, 0], { rotation: 0, damage_scale });
+        foe.entity.set('health', foe.entity.get('max_health') * bleed);
+        engine.damage.on('hit', ({ target, from, kind, amount }) => { if (target === her && from === foe.entity) (hits[kind] ??= new Set()).add(+amount.toFixed(3)); });
+        engine.registerSystem('hold', { beforePhysics() { engine.basement.physics.updateBody(her, { position: [foe.entity.position[0] + away, foe.entity.position[1]] }); } });
+        run(seconds);
+        const decoys = forces.list().filter(e => e.id === 'enemies:lilitu_mirror').map(e => e.damage_scale);
+        engine.dispose(); return { hits: Object.fromEntries(Object.entries(hits).map(([k, v]) => [k, [...v].sort((a, b) => a - b)])), decoys };
+    };
+    for (const [id, away, kinds, options] of [['enemies:hunter', 40, ['cut']], ['enemies:demoness', 90, ['cut']], ['enemies:lilitu', 95, ['cut']], ['enemies:lilitu', 50, ['cut', 'blunt', 'blast', 'burn'], { bleed: .5 }]]) {
+        const plain = await taken(id, away, 1, options), late = await taken(id, away, 1.5, options);
+        for (const kind of kinds) {
+            assert.ok(plain.hits[kind]?.length, `${id} lands a ${kind}`);
+            assert.deepEqual(late.hits[kind], plain.hits[kind].map(n => +(n * 1.5).toFixed(3)), `${id}'s ${kind}`);
+        }
+        if (options) assert.ok(late.decoys.every(n => n === 1.5), 'her decoys are as strong');
+    }
+});
