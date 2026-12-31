@@ -1221,10 +1221,12 @@ test("the Demoness's braid takes over from her hair while it lashes, on her head
             await show('wind', { tell: { kind: 'lash', share: .6, angle: Math.PI, turn: 1 } });
             await show('sweep', { lash: { kind: 'sweep', share: .5, angle: Math.PI, turn: 1 } });
             await show('after', {});
-            return out;
+            // (if it ever sticks: what the game was doing)
+            const now = JSON.stringify({ level: preview.active_level?.level_id, paused: preview.paused, running: preview.running, foe_gone: entity.destroyed, foe: brain.state, listed: previewEnemies.forces.list().includes(foe), her_down: !!her.get('dead'), health: her.get('health') });
+            return { out, now };
         });
-        assert.deepEqual(seen, { before: false, wind: true, sweep: true, after: false });
         assert.deepEqual(errors, []);
+        assert.deepEqual(seen.out, { before: false, wind: true, sweep: true, after: false }, `the braid, before, winding, sweeping and after: ${JSON.stringify(seen.out)}, with ${seen.now}`);
     } finally { await browser.close(); }
 });
 
