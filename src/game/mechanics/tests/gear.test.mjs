@@ -7,7 +7,8 @@ import { gameEngine } from '../../../engine/game-engine.mjs';
 import { createEngineRegistry } from '../../../engine/directory/index.mjs';
 import { gameLevel } from '../../../engine/lobby/runtime/game-level.mjs';
 import { playerState } from '../player-state.mjs';
-import { gear, readAttachment } from '../gear.mjs';
+import { gear, readAttachment, readMirror } from '../gear.mjs';
+import { glassShow } from '../mirror-glass.mjs';
 import { meleeStrike } from '../melee.mjs';
 
 const read = name => JSON.parse(readFileSync(new URL(`../../data/libraries/${name}.json`, import.meta.url), 'utf8'));
@@ -133,6 +134,40 @@ test('the Mirrored Glass: all she deals is 35% harder, and its shield turns 90 o
     run(3);
     assert.deepEqual([kit.shield().spent, kit.shield().charge, said.at(-1)], [false, 90, 'MIRRORED GLASS — RESTORED']);
     engine.dispose();
+});
+
+test('the Mirrored Glass blunts a blow by hand: 40% stopped and given back, out of the same shield, until it breaks', async () => {
+    const heard = [];
+    const { engine, her, kit, run } = await arena({ mirrored: () => true }), hunter = foe(engine, [40, 0], 2000), far = foe(engine, [400, 0]);
+    her.set('max_health', 5000); her.set('health', 5000); kit.on('glass', e => heard.push(e.what));
+    const blow = (from, more = {}) => engine.damage.damage(her, { amount: 50, kind: 'cut', from, direction: [-1, 0], grace: false, ...more }).amount;
+    assert.equal(blow(hunter), 30, '40% stopped');
+    assert.equal(Math.round(hunter.get('health')), 1980, 'and given back, no harder for her +35%');
+    assert.deepEqual([kit.shield().charge, kit.shield().showing, heard], [70, 'hit', ['blow']]);
+    assert.equal(blow(hunter, { kind: 'blunt' }), 30, 'blunt blows too');
+    assert.equal(blow(far), 50, 'not a claim from across the room');
+    assert.equal(blow(hunter, { kind: 'burn' }), 50, 'nor a burn'); assert.equal(blow(null), 50, 'nor a hit from nobody');
+    assert.equal(kit.shield().charge, 50);
+    blow(hunter); blow(hunter); assert.equal(blow(hunter), 30, 'the blow that breaks it is still blunted');
+    assert.deepEqual([kit.shield().spent, kit.shield().showing, heard.at(-1)], [true, 'broke', 'broke']);
+    const left = hunter.get('health'); assert.equal(blow(hunter), 50, 'broken, it lands whole'); assert.equal(hunter.get('health'), left);
+    run(3.1); assert.deepEqual([kit.shield().spent, kit.shield().showing, heard.at(-1)], [false, 'whole', 'broke'], 'whole again: its line is being drawn');
+    run(.4); assert.deepEqual([kit.shield().showing, heard.at(-1)], ['whole', 'whole'], 'and it clinks as the ends meet');
+    run(1); assert.equal(kit.shield().showing, null, 'then nothing shows');
+    blow(hunter); run(1.8); assert.deepEqual([kit.shield().charge, kit.shield().showing, heard.at(-1)], [90, 'topped', 'blow'], 'only worn: a quiet light, no clink');
+    // a blow whose answer kills whoever struck
+    const weak = foe(engine, [30, 0], 5); blow(weak); assert.ok(weak.destroyed || weak.get('dead') || weak.get('health') <= 0);
+    engine.dispose();
+});
+
+test('the glass shows each thing for a moment, more cracks the more it is worn, then nothing', () => {
+    const show = glassShow('220, 240, 255');
+    assert.deepEqual(show.steps(), []);
+    const drawn = (what, how) => { show.show(what, how); show.updateState(.1); return show.steps().length; };
+    assert.ok(drawn('hit', { worn: .9 }) > drawn('hit', { worn: .1 }));
+    for (const what of ['hit', 'broke', 'whole', 'topped']) { assert.ok(drawn(what) > 0, what); show.updateState(1); assert.deepEqual([show.showing, show.steps()], [null, []]); }
+    assert.throws(() => show.show('smoke'), /The glass shows/);
+    assert.throws(() => readMirror({ kind: 'mirror', glass: { damage: 1, shield: 1, recharge: 1, delay: 0, melee: 1, near: 1 } }), /melee/);
 });
 
 test('the Mirror Blade turns a round her cut meets back at whoever fired it; without a cut it lands', async () => {

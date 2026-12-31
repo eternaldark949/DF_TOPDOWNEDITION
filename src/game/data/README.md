@@ -630,9 +630,11 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   with the scope down, easing back over the last `fade` 0.6 of it. `mirror` (`kind: mirror`, read by
   `src/game/mechanics/gear.mjs`, classic's COMBAT_RULES.mirror and deflectShots): the Mirrored Glass's `glass` (all she
   deals `damage` 1.35 times as hard; a `shield` of 90 that turns hostile shots back at their shooters, refilling over
-  `recharge` 3 s once `delay` 1 s has passed since it last turned one, made up as classic's was not kept, or at once
-  when spent), the Mirror Blade's `blade.pad` (6 px more reach on her cut), the turned rounds' `color` and `core`
-  (silver) and the glass's silver `ring` round her as it turns one (`seconds` 0.3). `quick_draw` (`kind: quick_draw`, read by
+  `recharge` 3 s once `delay` 1 s has passed since it was last struck, made up as classic's was not kept, or at once
+  when spent; a blow by hand, `cut` or `blunt`, from within `near` 150 px it blunts instead: it stops the share `melee`
+  0.4 of it and gives that much back to whoever struck, out of the same shield, ours, not classic's), the Mirror Blade's `blade.pad` (6 px more reach on her cut), the turned rounds' `color` and `core`
+  (silver) and the `color` of the glass's silver `ring` (drawn by `mirror-glass.mjs`; `sounds:glass_ting`, `glass_blow`,
+  `glass_break` and `glass_whole` are its voice). `quick_draw` (`kind: quick_draw`, read by
   `src/game/mechanics/quick-draw.mjs`, classic's quick-draw.js): the shot `draw` 0.117 s after the release (7 frames),
   holstered again `shot` 0.167 s after it (10 frames), and no release taken for `recover` 0.6 s (36 frames) or the gun's
   own wait and `recover_add` 0.3 s (18 frames).

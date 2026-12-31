@@ -358,6 +358,8 @@ export async function bootPreview({ libraries, hud }) {
     // The Mirror Blade turns rounds her cut meets; the Mirrored Glass (NEU.ME's) turns shots, and all she deals is harder.
     const kit = herGear({ engine, player, aim: () => weapons.gun && weapons.hands.inHand ? weapons.shot() : null, cut: () => weapons.cut,
         mirrored: () => wardrobe.mirrored, driving: () => !!drive?.driving, notify: words => loot.notify(words) });
+    // the glass's voice: a ting as it is struck, a duller one under a blow, a crack as it breaks, a clink as it is whole again
+    kit.on('glass', ({ what }) => engine.audio?.playSound({ shot: 'sounds:glass_ting', blow: 'sounds:glass_blow', broke: 'sounds:glass_break', whole: 'sounds:glass_whole' }[what], { at: person.entity.position }));
     globalThis.previewGear = kit;
     // Her driving (driving.mjs): E or USE beside a car walks her to its nearer front door and gets her in, the stick or keys
     // drive, Space or HAND BRAKE locks the rear. A parked car's engine is off until she starts it (engines.mjs).
