@@ -12,6 +12,7 @@
 
 const PALE = '255, 248, 228', WINE = '210, 24, 58', DARK = '12, 2, 6';
 const LASH = .16, TRAIL = .22, LAYER = 'tell', ORDER = 5, FADE = .12;
+const SWIFT = /_go$|_lash_(sweep|rest)_[lr]$/;   // clips that carry on from the one before, so barely fade in
 const at = (a, r, o = [0, 0]) => [o[0] + Math.cos(a) * r, o[1] + Math.sin(a) * r];
 const arc = (from, to, r, o) => Array.from({ length: 29 }, (_, i) => at(from + (to - from) * i / 28, r, o));
 
@@ -55,7 +56,7 @@ export function tellPoses(rig, clips) {
         updateState(seconds, pose) {
             const clip = pose ? 'tell_' + pose : null;
             if (clip && joints.has(clip)) {
-                if (clip !== playing) { rig.play(clip, { layer: LAYER, mask: joints.get(clip), order: ORDER, fade: clip.endsWith('_go') ? .04 : FADE, restart: true }); playing = clip; }
+                if (clip !== playing) { rig.play(clip, { layer: LAYER, mask: joints.get(clip), order: ORDER, fade: SWIFT.test(clip) ? .04 : FADE, restart: true }); playing = clip; }
                 rig.setLayerWeight(LAYER, 1); left = clip.endsWith('_go') ? .3 : FADE;
             } else if (playing && (left -= seconds) <= 0) { rig.stop(LAYER); playing = null; }
             else if (playing && left < FADE) rig.setLayerWeight(LAYER, left / FADE);

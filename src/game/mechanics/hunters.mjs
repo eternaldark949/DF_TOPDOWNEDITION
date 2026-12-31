@@ -20,12 +20,13 @@
 
 import { BODY_GROUP } from '../../engine/basement/physics/index.mjs';
 import { gunnerBrain } from './gunner.mjs';
-import { readLash } from './braid-lash.mjs';
+import { lashFlow, readLash } from './braid-lash.mjs';
 
 const TAU = Math.PI * 2, FRESH = .1;   // seconds a dash or a strike counts as just made
 const number = (value, where) => { if (!(Number.isFinite(value) && value >= 0)) throw new TypeError(`${where} is a number >= 0`); return value; };
 const angleTo = (from, to) => Math.atan2(to[1] - from[1], to[0] - from[0]);
 const distance = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+const side = turn => turn > 0 ? '_r' : '_l';   // (which way a lash goes round: its clips are named for it)
 const wrap = a => { a = (a + Math.PI) % TAU; return (a < 0 ? a + TAU : a) - Math.PI; };
 
 /** Checks a hunter enemy record's `hunter` block (and its `whip` and `duel`, if it has them), and returns the record. */
@@ -76,7 +77,7 @@ export class hunterBrain extends gunnerBrain {
         if (kind.duel) { const f = kind.duel.first; this.#duel = { ...f }; }
     }
 
-    get pose() { return this.state === 'dead' || this.staggered ? null : this.tell ? this.tell.kind : this.lash ? 'lash_' + this.lash.kind : this.#made?.age < FRESH ? this.#made.kind + '_go' : null; }
+    get pose() { return this.state === 'dead' || this.staggered ? null : this.tell ? this.tell.kind + (this.tell.kind === 'lash' ? side(this.tell.turn) : '') : this.lash ? `lash_${this.lash.kind}${side(this.lash.turn)}` : this.#made?.age < FRESH ? this.#made.kind + '_go' : null; }
 
     /** A haymaker (or a spill): nothing for `seconds`, and whatever she was winding up is lost. */
     stagger(seconds) { super.stagger(seconds); this.tell = this.lash = null; }
@@ -96,7 +97,7 @@ export class hunterBrain extends gunnerBrain {
         // (one whose braid is swinging or dragging turns with it, and does nothing else)
         const still = this.lash || (this.tell && (this.#k.tells || this.tell.kind === 'lash'));
         if (this.lash) this.#swing(seconds);
-        else if (still) { this.telegraph = null; this.motor?.stopMovement(); const [x, y] = this.entity.position, a = this.tell.angle; this.motor?.lookAtTarget([x + Math.cos(a) * 100, y + Math.sin(a) * 100], { turn_speed: 14 }); }
+        else if (still) { this.telegraph = null; this.motor?.stopMovement(); const [x, y] = this.entity.position, a = this.tell.angle + (this.tell.kind === 'lash' ? this.tell.turn * lashFlow('wind', this.tell.share).body : 0); this.motor?.lookAtTarget([x + Math.cos(a) * 100, y + Math.sin(a) * 100], { turn_speed: 14 }); }
         else super.think(seconds);
         if (this.state === 'dead') return;
         const h = this.#h, me = this.entity, target = this.#target();
@@ -162,7 +163,7 @@ export class hunterBrain extends gunnerBrain {
         else if (tl.kind === 'step') this.#step(her, tl.to);
         else if (tl.kind === 'gale') this.#gale(her, tl.angle);
         else if (tl.kind === 'dash') this.#dashed(this.#dashTo(tl.to));
-        else if (tl.kind === 'lash') { this.lash = { kind: 'sweep', share: 0, age: 0, from: tl.angle + Math.PI, angle: tl.angle + Math.PI, turn: tl.turn }; this.#told('lash', { turn: tl.turn }); }
+        else if (tl.kind === 'lash') { this.lash = { kind: 'sweep', share: 0, age: 0, aim: tl.angle, round: 0, from: tl.angle + Math.PI, angle: tl.angle + Math.PI, turn: tl.turn }; this.#told('lash', { turn: tl.turn }); }
         else {
             const T = this.#k.tells, h = this.#h, me = this.entity.position, d = distance(me, her.position), off = Math.abs(wrap(angleTo(me, her.position) - tl.angle));
             const hits = tl.kind === 'claw' ? d < h.claw_reach + this.#k.radius && off < T.claw_spread
@@ -171,15 +172,15 @@ export class hunterBrain extends gunnerBrain {
             else { this.strike = { kind: tl.kind, angle: tl.angle, age: 0 }; this.#told(tl.kind, { landed: false }); }
         }
     }
-    /** The braid's sweep, once round from behind her, and its drag after: her body turns with it, then stands open. */
+    /** The braid's sweep, once round from behind her, and its swing after: her body goes ahead of it (`lashFlow`), then stands open. */
     #swing(seconds) {
         const s = this.lash, L = this.#k.lash, w = this.#k.whip, me = this.entity, her = this.#target();
         this.motor?.stopMovement(); this.telegraph = null; s.age += seconds;
-        const was = s.share * TAU; s.share = Math.min(1, s.age / L[s.kind]);
+        const was = s.round; s.share = Math.min(1, s.age / L[s.kind]);
+        const flow = lashFlow(s.kind, s.share), face = s.aim + s.turn * flow.body;
+        this.motor?.lookAtTarget([me.position[0] + Math.cos(face) * 100, me.position[1] + Math.sin(face) * 100], { turn_speed: 40 });
         if (s.kind === 'sweep') {
-            const now = s.share * TAU; s.angle = s.from + s.turn * now;
-            const face = s.angle + Math.PI + s.turn * .5;
-            this.motor?.lookAtTarget([me.position[0] + Math.cos(face) * 100, me.position[1] + Math.sin(face) * 100], { turn_speed: 40 });
+            const now = s.round = flow.blade; s.angle = s.from + s.turn * now;
             if (her && !her.destroyed && !her.get('dead')) {
                 // how far round from where it began she stands: cut as the blade passes her, once (a flit, `dodging`, takes her through it)
                 let on = (s.turn * (angleTo(me.position, her.position) - s.from)) % TAU; if (on < 0) on += TAU;
