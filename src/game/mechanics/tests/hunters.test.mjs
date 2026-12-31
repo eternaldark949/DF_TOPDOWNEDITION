@@ -51,6 +51,22 @@ test('a hunter dashes across the room at her and claws up close', async () => {
     engine.dispose();
 });
 
+test("a flit takes her through a hunter's claw, the Demoness's and Lilitu's whip: the blow is made and meets nothing", async () => {
+    for (const [id, away, blow] of [['enemies:hunter', 40, 'claw'], ['enemies:lilitu', 50, 'claw'], ['enemies:lilitu', 95, 'whip']]) {
+        const { engine, her, forces, run } = await arena([away, 0]);
+        const blows = []; forces.on('hunter', e => { if (e.event === blow && 'landed' in e) blows.push(e.landed); });
+        const cuts = []; engine.damage.on('hit', ({ target, kind }) => { if (target === her && kind === 'cut') cuts.push(kind); });
+        const foe = forces.spawn(id, [0, 0], { rotation: 0 });
+        engine.registerSystem('hold', { beforePhysics() { engine.basement.physics.updateBody(her, { position: [foe.entity.position[0] + away, foe.entity.position[1]] }); } });
+        her.set('dodging', true);
+        assert.ok(run(12, () => blows.length >= 2), `${id} made its ${blow}`);
+        assert.deepEqual([blows.includes(true), cuts.length], [false, 0], `${id}'s ${blow} meets nothing mid-flit`);
+        her.set('dodging', false); blows.length = 0;
+        assert.ok(run(12, () => blows.includes(true)), `${id}'s ${blow} lands once the flit is over`);
+        engine.dispose();
+    }
+});
+
 test("Lilitu lays sigils and fans ember bolts, then sheds her grace as she bleeds and brings her mirror", async () => {
     const { engine, her, forces, hazards, run, told, shots } = await arena([300, 0]);
     const laid = []; hazards.on('laid', ({ hazard }) => laid.push(hazard.id));

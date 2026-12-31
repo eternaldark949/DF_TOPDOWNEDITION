@@ -32956,7 +32956,8 @@ class hunterBrain extends gunnerBrain {
     #strike(her, amount, kind, angle = null) {
         const me = this.entity, a = angleTo(me.position, her.position);
         this.strike = { kind, angle: angle ?? a, age: 0 };
-        const landed = this.#damage.damage(her, { amount, kind: 'cut', from: me, at: [...her.position], direction: [Math.cos(a), Math.sin(a)], push: 30 });
+        // (a flit, `dodging`, takes her through it: the blow is made and meets nothing, as with the braid and the hazards)
+        const landed = her.get('dodging') ? null : this.#damage.damage(her, { amount, kind: 'cut', from: me, at: [...her.position], direction: [Math.cos(a), Math.sin(a)], push: 30 });
         this.#told(kind, { landed: !!landed });
         return landed;
     }
@@ -33877,7 +33878,7 @@ Object.defineProperties(__exports, { "readMoves": { get: () => readMoves, enumer
 //            and when she may (moving, not aiming or striking).
 //   flit     a blink a fixed distance the way she is moving (or facing), through what is between (as classic's) but
 //            landing clear, from a pool of attunement
-//            that refills; for a moment after it she is `dodging` (out of reach of hazards, tethers and hooks), and it
+//            that refills; for a moment after it she is `dodging` (out of reach of hazards, tethers, hooks and the hunters' claws, whips and braid), and it
 //            puts out a burn. It is heard close by. Her status effects stretch it (`flit_distance`) and cheapen it
 //            (`flit_cooldown`).
 //   booster  a stim from a small supply: health back, refilled at a clinic.

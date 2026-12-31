@@ -327,7 +327,8 @@ export class hunterBrain extends gunnerBrain {
     #strike(her, amount, kind, angle = null) {
         const me = this.entity, a = angleTo(me.position, her.position);
         this.strike = { kind, angle: angle ?? a, age: 0 };
-        const landed = this.#damage.damage(her, { amount, kind: 'cut', from: me, at: [...her.position], direction: [Math.cos(a), Math.sin(a)], push: 30 });
+        // (a flit, `dodging`, takes her through it: the blow is made and meets nothing, as with the braid and the hazards)
+        const landed = her.get('dodging') ? null : this.#damage.damage(her, { amount, kind: 'cut', from: me, at: [...her.position], direction: [Math.cos(a), Math.sin(a)], push: 30 });
         this.#told(kind, { landed: !!landed });
         return landed;
     }
