@@ -57,13 +57,13 @@ export function readHunter(record, where = 'enemy') {
 /**
  * One hunter, the Demoness or Lilitu: the ganger's brain and, after it, its dash, claw and whip and (with `duel`) her
  * duel. Besides the gunner's fields: `phase` (1..3, the duel), `tell` (`{kind, share, at?, to?}` while a duel move
- * winds up), `lash` (`{kind: 'sweep' | 'rest', share, angle, turn}` while a braid sweeps or drags: `angle` where its blade is, `turn` the way it goes, 1 or -1), `dash` (`{from, to, age}`, the last dash, for its trail), `strike` (`{kind, angle, age}`, the last claw or whip), `pose`
+ * winds up), `lash` (`{kind: 'sweep' | 'rest', share, angle, turn}` while a braid sweeps or drags: `angle` where its blade is, `turn` the way it goes, 1 or -1), `dash` (`{from, to, age}`, the last dash, for its trail), `strike` (`{kind, angle, age}`, the last claw or whip), `gust` (`{angle, age}`, the last Wing Gale's wind), `pose`
  * (the move winding up, or with `_go` the one just made: what her wings and arms follow, wings.mjs and tells.mjs), `staggered`, `expired` (a mirror's time is up).
  * `told(event, packet)` hears `tell` (a move starting to wind up), `lash` (it starts to sweep), `dash`, `claw`, `whip`, `phase`, `sigils`, `bolts`, `step`, `gale`, `guard_broken`, `mirror`, `rite`.
  * `spawn(id, at, options)` brings the mirror's decoys; `noise(at, radius)` is a dash heard by others.
  */
 export class hunterBrain extends gunnerBrain {
-    phase = 1; tell = null; lash = null; dash = null; strike = null; staggered = 0; expired = false;
+    phase = 1; tell = null; lash = null; dash = null; strike = null; gust = null; staggered = 0; expired = false;
     #k; #h; #physics; #damage; #target; #random; #told; #hazards; #spawn; #noise; #shoot;
     #t = 0; #dash_cd; #chain = 0; #claw_cd = 0; #whip_cd; #hit = false; #heard = null; #duel = null; #whip2 = 0; #dash_every; #made = null; #rested = 0;
 
@@ -91,6 +91,7 @@ export class hunterBrain extends gunnerBrain {
         this.#t += seconds;
         if (this.dash) this.dash.age += seconds;
         if (this.strike) this.strike.age += seconds;
+        if (this.gust) this.gust.age += seconds;
         if (this.#made) this.#made.age += seconds;
         if (this.#k.expires !== undefined && this.#t >= this.#k.expires) { this.expired = true; return; }
         if (this.staggered > 0) { this.staggered = Math.max(0, this.staggered - seconds); this.motor?.stopMovement(); return; }
@@ -266,6 +267,7 @@ export class hunterBrain extends gunnerBrain {
     /** Wing Gale: a cone of wind before her; caught, she is thrown back and her blade's guard broken. */
     #gale(her, angle) {
         const D = this.#k.duel, me = this.entity, at = her.position, d = distance(me.position, at);
+        this.gust = { angle, age: 0 };
         this.#told('gale', { angle, caught: null });
         if (d > D.gale_reach || Math.abs(wrap(angleTo(me.position, at) - angle)) > D.gale_spread) return;
         const a = angleTo(me.position, at);

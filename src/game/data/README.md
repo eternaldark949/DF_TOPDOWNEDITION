@@ -354,7 +354,8 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   `brow_horns` and a gold-banded pair curving out past the shoulders), `lilitu_hair` (parted, six loose locks, a `cloth` of 78
   points on the head: each lock two rows of points and its tip, drawn as one `curve` through them), `lilitu_train` (slot `train`: two pointed
   blades split below the back, a `cloth` of 22 points, `$train` edged in `$train_edge`) and `lilitu_wings` (classic's wings, drawn only while
-  the body's `wings_out` is set, at its look's `wings_spread` and `wings_turn`). `crimson_train`
+  the body's `wings_out` is set, at its look's `wings_spread`: three panels a side, the leading edge at `wings_turn` and those behind it at
+  `wings_mid` and `wings_rear`, which trail it). `crimson_train`
   (slot `train`): classic's five chains dragging from the back of the hips, a `cloth` of 25 points (each chain 4 segments
   where classic had 6, so it costs about 0.4 ms a step; it `collide`s, so it piles against walls), drawn through it in
   `$train` under classic's washes, with a seam down the second and fourth chain, over the skirt's waist as classic laid it.
@@ -489,7 +490,8 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   classic's), on the same skin and body: `lilitu_hair`, `lilitu_horns`, `lilitu_gown`, `long_skirt`, `lilitu_train`, `heels`, the
   ember eyes, and `lilitu_wings`, folded out of sight until she attacks: her `wings` (`src/game/mechanics/wings.mjs`) are `open`,
   `hold` and `close` seconds, `folded` and a pose for each great move in `poses` (`gale` as it winds up, `gale_go` as it lands), each
-  `[size, swing]` (radians back; below 0 out to the sides, then forward). Her `tells` (made with ETERNAL: `src/game/mechanics/tells.mjs`)
+  `[size, swing]` (radians back; below 0 out to the sides, then forward) and, if it is not `open`, the seconds it takes; `leads` says how long
+  before a move lands they beat (`gale` 0.11 s: wings first, then her body and arms, `tell_gale` as long as `duel.gale_tell` and `tell_gale_go`). Her `tells` (made with ETERNAL: `src/game/mechanics/tells.mjs`)
   wind up her `dash` 0.3 s, `claw` 0.22 s and `whip` 0.46 s, aimed where 949 stood as they began, `claw_spread` 0.95 rad either side and
   `whip_width` 44 across; one move at a time with `rest` 0.4 s between, a thin pale mark for each and her arm drawn back
   (`wardrobe:hunter_tells`); She is `unarmed`: no pistol, only her

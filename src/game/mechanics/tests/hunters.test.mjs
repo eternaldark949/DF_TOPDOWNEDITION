@@ -81,6 +81,12 @@ test('the Wing Gale throws her back; a stagger stops Lilitu and loses her wind-u
     run(.9); assert.ok(!told.includes('gale'), 'nothing while staggered');
     engine.basement.physics.updateBody(her, { position: [110, 0] });
     assert.ok(run(10, () => told.includes('guard_broken')), told.join());
+    // its wind is seen blowing out where it blew, inside its reach, and is soon gone
+    const { gust } = lilitu.brain, D = lilitu.kind.duel, seen = age => tellMarks({ entity: lilitu.entity, tell: null, strike: null, dash: null, gust: { ...gust, age } }, lilitu.kind);
+    assert.ok(gust.age < .05); const far = age => Math.max(...seen(age).flatMap(m => m.points).map(p => Math.hypot(...p)));
+    assert.ok(far(.05) < far(.2) && far(.38) < D.gale_reach + 4, 'rolling out, no further than it reaches');
+    for (const m of seen(.2)) for (const [x, y] of m.points) { const off = Math.atan2(y, x) - gust.angle; assert.ok(Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < D.gale_spread + .02, 'inside its cone'); }
+    assert.deepEqual(seen(.5), []);
     engine.dispose();
 });
 
@@ -205,6 +211,13 @@ test("Lilitu's cat o' nine tails leaves her hip as its blow winds up, trails, cr
     for (const next of [{}, { tell: { kind: 'claw', share: .1, from: 0, at: .2, angle: 0 } }]) { windUp(.3); let s = 0; while (cat.out && s < 1) { cat.updateState(step, next, before); s += step; } assert.ok(s < .2, `${s.toFixed(2)} s`); }
     showTools(entity, 'claw', cat.out); assert.ok(entity.get('whip_on_hip') && entity.get('claws_out'), 'at her hip, and her talons out for a claw');
     engine.dispose();
+});
+
+test("the Wing Gale's clips last as long as it winds up, and carry on through the blow, one arm the mirror of the other", () => {
+    const { clips } = read('wardrobe').resources.hunter_tells, find = id => clips.find(c => c.clip_id === id), of = (id, joint) => find(id).tracks.find(t => t.joint === joint && t.channel === 'rotation').keys.map(k => k.value);
+    assert.equal(find('tell_gale').duration, read('enemies').resources.lilitu.duel.gale_tell);
+    for (const id of ['tell_gale', 'tell_gale_go']) for (const joint of ['shoulder', 'elbow', 'hand']) assert.deepEqual(of(id, joint + '_l'), of(id, joint + '_r').map(v => 0 - v), `${id} ${joint}`);
+    for (const joint of ['pelvis', 'torso', 'head', 'shoulder_l', 'elbow_l', 'hand_l']) assert.ok(Math.abs(of('tell_gale', joint).at(-1) - of('tell_gale_go', joint)[0]) < .06, joint);
 });
 
 test("Lilitu's whip rolls up through her: hips, shoulders, arm, then the tails, and its clips last as long as its blow winds up", () => {
