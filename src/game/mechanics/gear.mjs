@@ -13,6 +13,9 @@
 //   mirror_blade        true: a hostile round her blade meets mid-cut flies back at whoever fired it (the Mirror
 //                       Blade), as classic's deflectShots turned it
 //
+// A weapon's own data adds two of the same: `lifesteal`, the share of a blade's cut she heals (its bleed heals nothing),
+// and `bane` `{nature: times}`, how much harder its strikes land on one of that `nature` (an enemy record's: demon).
+//
 // Two worn multiply; a stack depth is the deepest worn. Also here: the orbs a round that `sticks` leaves on what it
 // hits (Golden Child's), burning on it as long as its wound does, one orb a stack; and the Mirrored Glass, a wardrobe
 // piece (`mirrored()`), with the `mirror` record's `glass`: all she deals `damage` times as hard, and a shield of
@@ -66,6 +69,7 @@ export function readMirror(record, where = 'mirror') {
 export function gear({ engine, player, aim = () => null, cut = () => null, mirrored = () => false, driving = () => false, notify = () => {}, record = 'combat:mirror', round = 'weapons:round' }) {
     const damage = engine.damage, physics = engine.basement.physics, her = () => player.entity;
     const M = readMirror(engine.directory.assets.getResource(record), record);
+    let landing = null;   // (the strike of hers that is landing: {haymaker, weapon})
     const listeners = new Map(), emit = (event, packet) => { for (const fn of [...(listeners.get(event) ?? [])]) fn(packet); };
     const checked = new Map();
     const blockOf = id => {
@@ -80,7 +84,7 @@ export function gear({ engine, player, aim = () => null, cut = () => null, mirro
     // her rounds and her blades, harder (bleeds and burns tick as they were opened); the Mirrored Glass, all she deals
     const stopAdjust = damage.adjust(({ from, target, kind }) => {
         if (from !== her() || target === her()) return 1;
-        const glass = mirrored() ? M.glass.damage : 1;
+        const glass = (mirrored() ? M.glass.damage : 1) * (landing?.weapon.bane?.[target.get('nature')] ?? 1);   // (and a weapon that is their bane: a maiden's blade on a demon)
         return glass * (kind === 'shot' ? value('gun_damage') : kind === 'cut' ? value('blade_damage') : 1);
     });
 
@@ -134,10 +138,11 @@ export function gear({ engine, player, aim = () => null, cut = () => null, mirro
             { shape: 'ellipse', x: 0, y: 0, radius_x: r, radius_y: r, stroke: `rgba(${M.ring.color}, ${(.3 * k).toFixed(2)})`, line_width: 5 },
             { shape: 'ellipse', x: 0, y: 0, radius_x: r, radius_y: r, stroke: `rgba(${M.ring.color}, ${(.7 * k).toFixed(2)})`, line_width: 2 }] }] }]));
     }
-    // her punches, while a strike of hers lands: Vampiric Fists drink
-    let landing = null;
+    // while a strike of hers lands: her blade drinks (its own `lifesteal`), and Vampiric Fists do on her punches
     const stopHits = damage.on('hit', ({ from, target, kind, amount, killed }) => {
-        if (!landing || from !== her() || target === her() || kind !== 'blunt') return;
+        if (!landing || from !== her() || target === her()) return;
+        if (kind === 'cut' && landing.weapon.lifesteal) damage.heal(her(), Math.max(1, Math.round(amount * landing.weapon.lifesteal)));
+        if (kind !== 'blunt') return;
         const share = landing.haymaker ? first('haymaker_lifesteal') ?? first('lifesteal') : first('lifesteal');
         if (share) damage.heal(her(), Math.max(1, Math.round(amount * share)));
         const bleed = landing.haymaker ? first('haymaker_bleed') : null;
@@ -146,7 +151,7 @@ export function gear({ engine, player, aim = () => null, cut = () => null, mirro
     function strike(data, { haymaker = false } = {}, land) {
         const stack = deepest('bleed_stacks');
         const weapon = data.wound && (data.damage_kind ?? 'blunt') === 'cut' && stack > 1 ? { ...data, wound: { ...data.wound, stack } } : data;
-        landing = { haymaker };
+        landing = { haymaker, weapon };
         try { return land(weapon); } finally { landing = null; }
     }
 

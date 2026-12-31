@@ -8,6 +8,7 @@ import { createEngineRegistry } from '../../../engine/directory/index.mjs';
 import { gameLevel } from '../../../engine/lobby/runtime/game-level.mjs';
 import { playerState } from '../player-state.mjs';
 import { gear, readAttachment } from '../gear.mjs';
+import { meleeStrike } from '../melee.mjs';
 
 const read = name => JSON.parse(readFileSync(new URL(`../../data/libraries/${name}.json`, import.meta.url), 'utf8'));
 async function arena({ aim = () => null, ...options } = {}) {
@@ -148,5 +149,29 @@ test('the Mirror Blade turns a round her cut meets back at whoever fired it; wit
     swing = { facing: Math.PI, reach: 38, arc: 1.5 };
     shoot(engine, ganger, her.position); run(1);
     assert.equal(her.get('health'), 60, 'a cut the other way meets nothing');
+    engine.dispose();
+});
+
+test('every cut of a quick blade lands on a hunter, inside the last one\'s grace too; a swarm\'s blows on her still wait for hers', async () => {
+    const { engine, her, run } = await arena(), hunter = foe(engine, [30, 0], 4000), grace = read('enemies').resources.hunter.hit_grace;
+    for (const id of ['maiden_kukri', 'maiden_kukris', 'golden_retribution']) {
+        const weapon = engine.directory.assets.getTemplate('weapons:' + id).data; assert.ok(weapon.fire_interval < grace, `${id} is quicker than the grace`);
+        hunter.set('hit_grace', grace); let landed = 0;
+        for (let i = 0; i < 6; i++) { landed += meleeStrike(engine, her, { ...weapon, push: 0 }, { facing: 0, grace: false }).length; run(weapon.fire_interval); }
+        assert.equal(landed, 6, id);
+    }
+    her.set('hit_grace', .5); const claw = { damage: 5, reach: 40, push: 0 };
+    assert.deepEqual([meleeStrike(engine, hunter, claw, { facing: Math.PI }).length, meleeStrike(engine, hunter, claw, { facing: Math.PI }).length], [1, 0]);
+    engine.dispose();
+});
+
+test('a maiden\'s blade cuts demons 40% harder and her blades drink from their cuts; punches and bleeds do neither', async () => {
+    const { engine, her, kit } = await arena(), demon = foe(engine), ganger = foe(engine); demon.set('nature', 'demon');
+    const weapon = id => engine.directory.assets.getTemplate('weapons:' + id).data;
+    const land = (id, target) => { her.set('health', 50); let amount; kit.strike(weapon(id), {}, w => { amount = engine.damage.damage(target, { amount: w.damage, kind: w.damage_kind, from: her, grace: false }).amount; }); return [amount, her.get('health') - 50]; };
+    assert.deepEqual([land('maiden_kukri', ganger), land('maiden_kukri', demon)].map(([a, h]) => [Math.round(a * 10) / 10, h]), [[28, 2], [39.2, 2]]);
+    assert.deepEqual(land('maiden_kukris', ganger), [28, 1]); assert.deepEqual(land('blood_pact', demon), [45, 5]); assert.deepEqual(land('golden_retribution', demon), [16, 0]);
+    her.set('health', 50); engine.damage.damage(demon, { amount: 20, kind: 'cut', from: her, grace: false }); assert.equal(her.get('health'), 50, 'only a strike of hers drinks');
+    const enemies = read('enemies').resources; assert.equal(enemies.hunter.nature, 'demon');
     engine.dispose();
 });

@@ -74,6 +74,14 @@
    "category": "weapon",
    "slot": "weapon"
   },
+  "maiden_kukris": {
+   "kind": "item",
+   "name": "Maiden's Kukris",
+   "description": "The Kukri and its sister, won from Lilitu. One in each hand: while one cuts, the other rests.",
+   "icon": "🗡",
+   "category": "weapon",
+   "slot": "weapon"
+  },
   "blood_pact": {
    "kind": "item",
    "name": "Blood Pact",

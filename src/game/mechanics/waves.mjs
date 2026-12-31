@@ -23,6 +23,7 @@ export function readWaveEncounter(record, where = 'wave_encounter') {
     if (!Array.isArray(record.fallback) || !record.fallback.length) throw new TypeError(`${where}.fallback lists spawn points`);
     record.fallback.forEach((p, i) => point(p, `${where}.fallback[${i}]`));
     if (record.reward !== undefined) for (const name of ['base', 'per_wave', 'scrap', 'every', 'bonus']) count(record.reward[name], `${where}.reward.${name}`);
+    if (record.prizes !== undefined && !(Array.isArray(record.prizes) && record.prizes.every(p => Number.isInteger(p?.wave) && p.wave > 0 && typeof p.item === 'string' && typeof p.words === 'string'))) throw new TypeError(`${where}.prizes is [{wave, item, words}]`);
     if (!Array.isArray(record.groups) || !record.groups.length) throw new TypeError(`${where}.groups lists who comes`);
     record.groups.forEach((g, i) => {
         const at = `${where}.groups[${i}]`;
@@ -158,6 +159,9 @@ export function waveEncounter({ forces, place, player, notify, earn = null, flag
         if (pay.resonance) earn?.(pay.resonance, ['wave']);
         secured = [pay.money ? `+${pay.money} PP` : null, pay.scrap ? `+${pay.scrap} scrap` : null].filter(Boolean);
         if (secured.length) notify(`WAVE ${wave} CLEARED — ${secured.join(', ').toUpperCase()}`);
+        for (const prize of record.prizes ?? []) if (prize.wave === wave && !player.inventory.has(prize.item)) {   // (once: a wave's own prize, hers to keep)
+            player.inventory.add(prize.item, 1); secured.push(player.inventory.item(prize.item).name); notify(prize.words);
+        }
         if (won) flags?.set(won, (Number(flags.get(won, 0)) || 0) + 1);
         emit('cleared', { wave, pay, won });
     }
