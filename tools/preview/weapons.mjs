@@ -2,6 +2,7 @@
 // (carrying, drawing, holds, stances, strikes moving the hips, kicks, the swing) is the engine's `carrier`; this
 // decides when, and makes the shots and trails; the flash, its light and the spent brass are the game's gunfire
 // (gunfire.mjs), and a shot is heard as far as the gun's `noise` (`heard(at, reach)`, noise.mjs).
+import { muzzleLine } from '../../src/game/mechanics/muzzle-line.mjs';
 import { readComponents } from '../../src/engine/basement/physics/index.mjs';
 import { carrier } from '../../src/engine/penthouse/index.mjs';
 import { shotSteps } from './shot-effects.mjs';
@@ -39,15 +40,18 @@ export function handlingOf(data) {
     return Object.fromEntries(Object.entries({ holster, hold_clip, aim_clip, hold_fade, aim_fade, stance, brace_clip, kick, sway }).filter(([, value]) => value !== undefined));
 }
 
+const LINE_FAR = 420, ON_LINE = 15;   // (how far she looks for the one she points at, and how near her line they stand)
+
 // `blocked(aiming)`: true while her hands are elsewhere (at the wheel); `steer(direction)` turns the aim into the one she
 // can shoot along (out of her car's window); `holdFire()`: true while a shot must wait (not yet out of the window).
 // `rate()` scales the time between shots and strikes (an augment's `fire_cooldown`); `assist(from, angle)` is the angle a
 // round leaves at (an augment's `aim_assist` bends it toward a hostile in her line of fire); `firstShot(seconds)` multiplies
 // the damage of the first round after a draw, by how long the gun has been out (a resonance's `quick_draw`).
 // `strike(data, {haymaker}, land)` lands a melee strike: it calls `land(data)` with the weapon as her gear makes it
-// (gear.mjs: a blade's wound stacking, Vampiric Fists hearing her punches).
+// (gear.mjs: a blade's wound stacking, Vampiric Fists hearing her punches). `strain()` is how many times as fast her
+// hands tire (coffee's).
 // `gunfire` (gunfire.mjs) makes each shot's flash and brass; `heard(at, reach)` is how far a shot carries (noise.mjs).
-export function previewWeapons(engine, registry, person, { onShot, blocked = () => false, steer = direction => direction, holdFire = () => false, rate = () => 1, assist = (from, angle) => angle, firstShot = () => 1, gunfire = null, heard = null, strike = (data, how, land) => land(data) } = {}) {
+export function previewWeapons(engine, registry, person, { onShot, blocked = () => false, steer = direction => direction, holdFire = () => false, rate = () => 1, assist = (from, angle) => angle, firstShot = () => 1, gunfire = null, heard = null, strike = (data, how, land) => land(data), strain = () => 1 } = {}) {
     const { physics, controls } = engine.basement;
     const { ui } = engine;
     const walker = person.entity, rig = physics.rigs.getRig(walker), knock = knockbackOf(registry);
@@ -72,7 +76,7 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
     let heldItems = [];
     const heatOf = () => heats.get(selection) ?? null;
     const steady = steadyHands(registry.getResource('weapons:stability'));   // (how steady she is with each: stability.mjs)
-    const steadyOf = () => steady.of(selection, held?.data ?? null), used = (hand = '') => (hand === 'l' && twin() ? steadyLeft() : steadyOf())?.use() ?? { power: 1, stray: 0 };
+    const steadyOf = () => steady.of(selection, held?.data ?? null), used = (hand = '') => (hand === 'l' && twin() ? steadyLeft() : steadyOf())?.use(strain()) ?? { power: 1, stray: 0 };
     // (a pair of blades tires a hand at a time: the left has a steadiness of its own)
     const twin = () => heldItems.length > 1 && Boolean(bladeClip()), steadyLeft = () => steady.of(selection + ':l', held.data);
     let triggered = false;
@@ -183,6 +187,17 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
         meleeTraces.add(activeTrace);
     }
 
+    /** How far along `angle` the nearest one she could hit is (LINE_FAR with nobody there): what a gun off her line aims at (muzzle-line.mjs). */
+    function aimedAt(angle) {
+        const [x, y] = walker.position, c = Math.cos(angle), s = Math.sin(angle); let far = LINE_FAR;
+        for (const { entity: e } of physics.peruseNearbyEntities(walker, { near_range: LINE_FAR })) {
+            if (!e || !engine.damage.alive(e) || e.get('team') === walker.get('team')) continue;
+            const dx = e.position[0] - x, dy = e.position[1] - y, d = dx * c + dy * s;
+            if (d > 0 && d < far && Math.abs(dy * c - dx * s) < ON_LINE) far = d;
+        }
+        return far;
+    }
+
     // (a quick draw fires along its release before the gun is up: from just ahead of her, that way)
     function fire(angle = null) {
         // (overheated, or full, it will not fire: it waits until it has cooled)
@@ -192,8 +207,8 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
         hands.fired();   // (its kick rocks the body back, as far as the weapon's `kick`)
         onFired?.();
         const quickShot = angle !== null;
-        const position = quickShot ? [walker.position[0] + Math.cos(angle) * 20, walker.position[1] + Math.sin(angle) * 20] : held.toWorld(muzzle);
-        const rotation = assist(position, quickShot ? angle : held.rotation) + went.stray, elevation = held.world_elevation;
+        const [position, along] = quickShot ? [[walker.position[0] + Math.cos(angle) * 20, walker.position[1] + Math.sin(angle) * 20], angle] : muzzleLine(walker.position, held.rotation, held.toWorld(muzzle), () => aimedAt(held.rotation));
+        const rotation = assist(position, along) + went.stray, elevation = held.world_elevation;
         if (projectile) onShot?.(held.get('shake', null));   // (its shake as it fires: classic's per-gun recoil)
         engine.audio.playSound(held.get('shot_sound', 'sounds:shoot'), { at: position });
         const look = { values: { color, core } };

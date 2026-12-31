@@ -55,6 +55,9 @@ import { garage as herGarage } from '../../src/game/mechanics/garage.mjs';
 import { carMe } from '../../src/game/mechanics/car-me.mjs';
 import { carPicture } from './car-picture.mjs';
 import { objectPicture } from './object-picture.mjs';
+import { torch as luminaryTorch } from '../../src/game/mechanics/torch.mjs';
+import { drift } from '../../src/game/mechanics/drift.mjs';
+import { torchHold } from './torch-hold.mjs';
 import { equipHands } from '../../src/game/mechanics/equip-hands.mjs';
 import { store } from '../../src/game/mechanics/store.mjs';
 import { heldItems } from './held-items.mjs';
@@ -220,6 +223,7 @@ export async function bootPreview({ libraries, hud }) {
     globalThis.previewFading = fading({ engine, seconds: people_settings.fade });   // (everyone else fades in and out of sight: made before whatever makes them)
     let zoom = ZOOMS.indexOf(1), place = '';
     const ATTACK_WALK = .6;   // striking or shooting, it walks this much slower: a shorter, steadier step
+    const footing = drift();   // (her steps lag behind when she has had too much coffee: drift.mjs)
     const WALK = 70;   // px/s: a 1.4 m/s walk; the touch stick pushed all the way jogs 2.5 times as fast (175 px/s)
     const TOUCH_PACE = 2.5;   // a sprint (moves.mjs, Shift or the stick held at its rim) runs at twice that: 350 px/s
     let sticks = null;   // the touch sticks (sticks.mjs): mounted once the HUD is open
@@ -342,7 +346,7 @@ export async function bootPreview({ libraries, hud }) {
     shots.on('shot', ({ at }) => { if (Math.hypot(at[0] - person.entity.position[0], at[1] - person.entity.position[1]) < 300) seen.refresh(); });
     globalThis.previewStealth = { gunfire: shots, stealth: seen, noise: sound };
     // at the wheel she shoots out of her window (driving.mjs): aiming leans her out, held inside her side's arc, and a shot waits until she is out
-    const weapons = previewWeapons(engine, registry, person, { onShot: feedback.recoil, rate: () => player.value('fire_cooldown', 1), assist: aimAssist,
+    const weapons = previewWeapons(engine, registry, person, { onShot: feedback.recoil, rate: () => player.value('fire_cooldown', 1), strain: () => player.value('strain', 1), assist: aimAssist,
         gunfire: shots, heard: (at, reach) => sound.emit(at, reach),
         firstShot: since => since <= player.value('quick_draw_window', 0) ? 1 + player.value('quick_draw', 0) : 1,
         blocked: aiming => !!home?.holding || amber.progress > 0 || (!!drive?.driving && (!!drive.car.get('saddle') || (!aiming && !drive.leaning))),
@@ -617,10 +621,20 @@ export async function bootPreview({ libraries, hud }) {
         // (the wheel has her dances, so DANCE is on the paw while it is not, or to shut its picker)
         dance: !drive.driving && !home?.holding && (!emoting() || dances.open_now)
     }));
+    // Her Luminary Torch (torch.mjs), in her left hand while a one-handed weapon, or none, leaves it free
+    const TORCH = 'items:luminary_torch';
+    const torchInHand = () => player.inventory.equipped('support') === TORCH && !drive.driving && !home.holding && !sits.active
+        && (!weapons.weapon || weapons.hands.stage === 'holstered' || (!weapons.weapon.data.two_hands && !weapons.pair));
+    const torchArm = torchHold({ engine, her: person.entity, template: 'weapons:luminary_torch', state: () => !torchInHand() ? null : torch.beaming ? 'beam' : 'carry' });
+    const torch = luminaryTorch({ engine, entity: person.entity, record: registry.getResource('weapons:luminary'), forces: () => foes?.forces ?? null, inHand: torchInHand, flame: torchArm.tip,
+        aim: () => { const way = weapons.aimDirection(); return way.some(Boolean) ? Math.atan2(way[1], way[0]) : null; },
+        lit: source => { const group = source.get('light_group'); return !group || lamps.isOn(group); } });
+    globalThis.previewTorch = torch;
     // What is in her hands (equip-hands.mjs), the HUD's two slots; each weapon's own art is drawn once, wide for one that takes both
     const slotArt = objectPicture(registry, { width: 58, height: 58, trim: true }), wideArt = objectPicture(registry, { width: 123, height: 58, trim: true }), pictures = new Map();
     const pictureOf = ({ id, data }) => { if (!pictures.has(id)) pictures.set(id, (data.two_hands ? wideArt : slotArt)('weapons:' + id)); return pictures.get(id); };
-    ui.provide('hands', () => { const weapon = weapons.weapon; return { shown: !drive.driving, ...equipHands({ weapon, stability: weapons.stability, pair: weapons.pair, away: weapons.hands.stage === 'holstered', picture: weapon ? pictureOf(weapon) : '' }) }; });
+    const torchSlot = () => player.inventory.equipped('support') === TORCH ? { id: 'luminary_torch', name: 'Luminary Torch', picture: pictureOf({ id: 'luminary_torch', data: {} }), count: `${Math.round(torch.fuel * 100)}`, fill: torch.fuel, rounds: true, low: torch.dry || torch.fuel <= .2 } : null;
+    ui.provide('hands', () => { const weapon = weapons.weapon; return { shown: !drive.driving, jitters: player.value('slide', 0) > .2, ...equipHands({ weapon, carried: torchSlot(), stability: weapons.stability, pair: weapons.pair, away: weapons.hands.stage === 'holstered', picture: weapon ? pictureOf(weapon) : '' }) }; });
     globalThis.previewEnemies = { ...foes, hazards, tryHazard, bringHere: (distance, id, options) => foes.bring(person.entity, distance, id, options) };   // (for the preview's tests and the console)
     const crowd = Math.min(12, Number(new URLSearchParams(location.search).get('enemies')) || 0);
     // The Gauntlet (waves.mjs): Grum North by the Scrapyard talks (scenes:grum_talk), his menu (`gauntlet`) sends her to an
@@ -985,7 +999,7 @@ export async function bootPreview({ libraries, hud }) {
             // a sprint while she is moving and neither aiming nor striking: Shift, or the move stick held at its rim
             moves.sprint((x || y) && !fallen.active && !home.holding && !aiming && !weapons.attacking && (controls.active('run') || (onWheel && sticks?.sprinting())));
             const fast = moves.sprinting ? 1 : onWheel ? TOUCH_PACE : 1;
-            motor.setMovement([x, y], { speed: player.value('speed', WALK) * fast * moves.pace() * home.pace * (weapons.attacking ? ATTACK_WALK : 1), face_movement: !aiming, turn_speed: person.turn_speed });
+            motor.setMovement(footing.move([x, y], player.value('slide', 0), seconds), { speed: player.value('speed', WALK) * fast * moves.pace() * home.pace * (weapons.attacking ? ATTACK_WALK : 1), face_movement: !aiming, turn_speed: person.turn_speed });
             if (aiming) motor.lookInDirection(aim, { turn_speed: home.step ? 14 : 60 });
             else if (motor.facing) motor.clearFacing();
             person.updateState();

@@ -67,7 +67,7 @@ const brazier = prop('brazier', [shade(-13, -11, 32, 32, 16), ...[[0, 15], [8, 1
     body(12, 2, [poly([0, 1, 2].map(i => { const a = i * 2.094 + .5; return [Math.cos(a) * 12, Math.sin(a) * 12]; }), GOLD_DK)], GOLD_DK),
     ...[[22, 7], [26, 10], [30, 13]].map(([z, r]) => body(z, 4, [circle(0, 0, r, '#5a2412')], r === 13 ? GOLD_DK : '#4a1c10')),
     flat(34, [circle(0, 0, 13, '#2a0a06', { stroke: GOLD, line_width: 2 }), circle(0, 0, 10, '#8a1a08'), ...Array.from({ length: 7 }, (_, i) => circle(Math.cos(i * .9) * (5 + i % 2 * 3), Math.sin(i * .9) * (5 + i % 2 * 3), 2.1, i % 2 ? '#d2480f' : '#3a0e06'))]),
-    ...fire(35, 8)], round(15));
+    ...fire(35, 8)], round(15, { data: { kindles: true } }));   // (`kindles`: her torch refills by it, torch.mjs)
 
 /** The tribute chest: black lacquer bound in gold, a crimson gem in its lock; open and bare once she has been through it. */
 const LID = [rect(-15, -11, 30, 22, '#1e0a12', { stroke: GOLD, line_width: 1 }), rect(-9, -11, 2, 22, GOLD_DK), rect(7, -11, 2, 22, GOLD_DK)];

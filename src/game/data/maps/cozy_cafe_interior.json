@@ -57,7 +57,7 @@
         {"object": "cozy_cafe_interior:doormat", "at": [600, 873]},
         {"authored_id": "furn_fireplace", "object": "cafe:fireplace", "at": [75, 535], "rotation": -1.570796},
         {"authored_id": "furn_counter", "object": "cafe:counter", "at": [270, 260]},
-        {"authored_id": "furn_counter_side", "object": "cafe:counter_side", "at": [409, 168.5], "rotation": -1.570796},
+        {"authored_id": "furn_counter_side", "object": "cafe:counter_side", "at": [409, 168.5], "rotation": -1.570796, "data": {"station": "coffee"}},
         {"authored_id": "furn_back_bar", "object": "cafe:back_bar", "at": [260, 68]},
         {"authored_id": "furn_stove", "object": "cafe:stove", "at": [785, 74]},
         {"authored_id": "furn_sink", "object": "cafe:sink", "at": [945, 68]},
