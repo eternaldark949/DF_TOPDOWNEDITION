@@ -16,6 +16,7 @@ test('the slit flares as it lines up a shot and dies with it; its other look val
     assert.equal(run(1), .3); brain.telegraph = { share: 1 }; assert.equal(run(1), 1);
     const sets = entity.sets; run(1); assert.equal(entity.sets, sets, 'nothing new to show, nothing redrawn');
     brain.telegraph = null; brain.state = 'dormant'; assert.equal(run(1), 0);
+    assert.equal(entity.data.look.values.lit, 1); brain.state = 'dead'; run(1); assert.equal(entity.data.look.values.lit, 0, 'fallen, its light goes out');
     assert.equal(entity.data.look.values.mantle, '#111111'); assert.equal(entity.data.look.values.halo_turn, undefined, 'no halo, no turn');
 });
 

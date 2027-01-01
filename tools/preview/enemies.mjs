@@ -109,6 +109,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
                 cool(seconds, enemy);
                 if (wings) wearWings(person.entity, wings.updateState(seconds, dead ? null : enemy?.brain?.pose, enemy?.brain?.tell ? (enemy.brain.tell.at - enemy.brain.tell.from) * (1 - enemy.brain.tell.share) : Infinity));
                 if (dead) {
+                    if (kind.brain === 'warden') regalia.updateState(seconds, enemy.brain);
                     person.updateState();
                     if ((enemy?.dead_for ?? 0) < SETTLE || laid < dropped.length) layDown();   // (the gun stays beside the body while the hit slides it, and lands once let go)
                     // (its look and its gun's are set only when the fade has moved)

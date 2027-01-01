@@ -466,7 +466,7 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   with none of them seeing her one goes to a spot `flank_near` 140 to `flank_far` 420 from where she was. `warden.solo`:
   the last one backs off inside `near` 180, closes beyond `far` 300 and strafes between, turning about `flip` 0.6 times a
   second. `warden.speeds` (px/s, classic's px a frame scaled like the walkers): `formation` 63, `solo` 84, `flank` 101.
-  `variants`: `vesper`, `matins`, `compline`, each with its `name`, colours (`accent`, `trim`, `mantle`, `eye`), its `look` (humanoid look values over the record's `looks`; `eye_flare`, and `halo_turn` on the one with a halo, are moved by `src/game/mechanics/warden-regalia.mjs`), its `dress` (as an enemy record's own, and over it), its
+  `variants`: `vesper`, `matins`, `compline`, each with its `name`, colours (`accent`, `trim`, `mantle`, `eye`), its `look` (humanoid look values over the record's `looks`; `eye_flare`, `lit`, and `halo_turn` on the one with a halo, are moved by `src/game/mechanics/warden-regalia.mjs`), its `dress` (as an enemy record's own, and over it), its
   `move` and the `hazard` it lays, `every` s between moves, a `wind` s wind-up and the `range` it will use it in: Vesper's
   `censer` every 7 s (0.5 s, within 640, at her or where she hid in the last 4 s), Matins' `hymn` every 6 s (0.6 s),
   Compline's `hook` every 8 s (0.7 s, within 420, its gun quiet while it winds).
