@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { gameEngine } from '../../../engine/game-engine.mjs';
 import { createEngineRegistry } from '../../../engine/directory/index.mjs';
 import { gameLevel } from '../../../engine/lobby/runtime/game-level.mjs';
+import { BODY_GROUP } from '../../../engine/basement/physics/index.mjs';
 import { hazardField, readHazard } from '../hazards.mjs';
 
 const read = name => JSON.parse(readFileSync(new URL(`../../data/libraries/${name}.json`, import.meta.url), 'utf8'));
@@ -120,4 +121,21 @@ test('a ring that comes back catches her going out and again coming home, never 
     const { engine, field, body, run } = await arena(), edge = body([519, 0]), past = body([0, 570]); field.lay('combat:response', [0, 0], { owner: body([0, 0], { team: 'hostile' }) });
     run(2.8); assert.equal(past.get('health'), 100, 'past its edge she is safe'); assert.ok(edge.get('health') >= 80); engine.dispose();
     assert.throws(() => readHazard({ kind: 'hazard', radius: 9, seconds: 1, back: 1, turn: 1, color: '1, 2, 3' }), /ring/);
+});
+
+test('a chain is swept round its owner: once over whoever is in its way, none behind it or flitting, short of a wall, and slack if its owner falls', async () => {
+    const set = async (side = 1) => {
+        const A = await arena(), boss = A.body([0, 0], { team: 'hostile' }), at = (a, d) => [Math.cos(a) * d, Math.sin(a) * d];
+        const who = { early: A.body(at(-.9 * side, 250)), late: A.body(at(1.0 * side, 250)), near: A.body(at(0, 60)), behind: A.body([-200, 0]), past: A.body(at(0, 440)), flits: A.body(at(.3, 300), { dodging: true }) };
+        A.field.lay('combat:penance', [0, 0], { owner: boss, angle: 0, side }); return { ...A, boss, who, health: () => Object.fromEntries(Object.entries(who).map(([n, e]) => [n, e.get('health')])) };
+    };
+    for (const side of [1, -1]) {
+        const { run, health, field, engine } = await set(side);
+        run(.9); assert.deepEqual([health().early, health().late], [86, 100], 'it goes round from one side to the other');
+        run(1.4); assert.deepEqual(health(), { early: 86, late: 86, near: 86, behind: 100, past: 100, flits: 100 }); assert.equal(field.list().length, 0); engine.dispose();
+    }
+    const fell = await set(); fell.run(.9); fell.engine.damage.damage(fell.boss, { amount: 1e6, grace: false }); fell.run(1); assert.equal(fell.health().late, 100); assert.equal(fell.field.list().length, 0); fell.engine.dispose();
+    const walled = await set();
+    walled.engine.createEntity({ kind: 'static', physics_type: 'static', collision_group: BODY_GROUP.STATIC, position: [0, 150], collision_shape: { shape_type: 'box', dimensions: [700, 16] } });
+    walled.run(2); assert.equal(walled.health().late, 100, 'a wall between'); assert.equal(walled.health().early, 86); walled.engine.dispose();
 });
