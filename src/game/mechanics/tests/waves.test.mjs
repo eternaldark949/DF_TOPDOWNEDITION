@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { waveEncounter, wavePlan } from '../waves.mjs';
 import library from '../../data/libraries/waves.json' with { type: 'json' };
 
@@ -80,12 +81,14 @@ test('the palace: hunters (3 + wave, up to 10), an alpha from wave 3, the Demone
     assert.equal(waveCall(library.resources.house_of_death, wavePlan(library.resources.house_of_death, 5, () => .9), 5), 'WAVE 5 — 10 GANGERS + 1 GUNNER');
 });
 
+const enemyRecords = JSON.parse(readFileSync(new URL('../../data/libraries/enemies.json', import.meta.url), 'utf8')).resources;
 /** Forces that spawn plain enemies with the entity calls a run uses. */
 function fakeForces() {
     let death; const spawned = [];
     const forces = { on(event, fn) { death = fn; }, spawn(id, at, options) {
         const props = new Map([['health', options.health ?? 100], ['max_health', options.health ?? 100]]);
         const enemy = { id, damage_scale: options.damage_scale, weapon: options.weapon, elite: options.elite, variant: options.variant ?? null, options,
+            kind: enemyRecords[id.split(':')[1]],
             brain: { state: 'idle', slot: options.slot, heard: [], hear(p) { this.heard.push(p); } },
             entity: { position: [...at], rotation: options.rotation ?? 0, destroyed: false, get: k => props.get(k), set: (k, v) => props.set(k, v) } };
         spawned.push(enemy); return enemy;
@@ -144,7 +147,7 @@ test('the Sanctum\'s replay: the three wardens at their places, one wave, no pay
     assert.deepEqual(spawned.map(e => [e.options.variant, e.options.slot, e.entity.position]), [['vesper', 0, [360, 330]], ['matins', 1, [600, 290]], ['compline', 2, [840, 330]]]);
     assert.equal(spawned[0].options.health, 1500, 'as strong as wave 1: their own record\'s health');
     assert.equal(said.at(-1), 'WAVE 1 — THE TRIUMVIRATE AWAKENS (REPLAY)');
-    assert.deepEqual([run.view().title, run.view().chips], ['Replay', [{ text: 'The Triumvirate' }]]);
+    assert.deepEqual([run.view().title, run.view().chips], ['Replay', []]);
     for (const e of spawned) kill(e);
     run.update(.1);
     assert.equal(run.active, false);
@@ -226,4 +229,20 @@ test('a boss replay is that boss alone, as strong as on the wave she names, for 
     // the arenas' own waves are untouched by it
     run.enter(palace, 'demoness_palace'); run.update(1.6);
     assert.equal(flags.get('gauntlet.best.demoness_palace'), 1);
+});
+
+test('each boss standing has a health bar in the readout, by its own name, until it falls; no one else has', () => {
+    const { forces, spawned, kill } = fakeForces(), player = { entity: { position: [600, 1250] }, earn() {}, inventory: { add() {} } };
+    const run = waveEncounter({ forces, player, place: () => true, notify() {}, random: () => .5 });
+    assert.deepEqual(run.view().bosses, []);
+    run.enter(replay, 'sanctum_replay', { power: 20 }); assert.deepEqual(run.view().bosses, []);
+    run.update(.6);
+    const rows = run.view().bosses;
+    assert.deepEqual(rows, [{ name: 'Vesper, the Censer', share: 1 }, { name: 'Matins, the Choir', share: 1 }, { name: 'Compline, the Penitent', share: 1 }]);
+    spawned[1].entity.set('health', spawned[1].entity.get('max_health') / 4);
+    assert.equal(run.view().bosses, rows, 'the same list, so its bars slide rather than being built again');
+    assert.deepEqual(rows.map(r => r.share), [1, .25, 1]);
+    kill(spawned[0]); assert.deepEqual(run.view().bosses.map(r => r.name), ['Matins, the Choir', 'Compline, the Penitent']);
+    run.enter(palace, 'demoness_palace'); run.update(1.6);
+    assert.deepEqual([run.remaining, run.view().bosses], [4, []], 'hunters have none');
 });

@@ -1,5 +1,5 @@
 // A gun held off its owner's line of aim (the RB-98 at the hip, 14 units out; the gatling) would send its rounds along
-// beside that line, past the shoulder of whoever is aimed at. Hers (preview weapons.mjs) and the crew's (crew.mjs) leave for a
+// beside that line, past the shoulder of whoever is aimed at. Hers (preview weapons.mjs), the crew's (crew.mjs) and every enemy's (enemies.mjs) leave for a
 // point on it instead: what is aimed at, `far` along.
 const OFF_LINE = 6, BODY = 15;
 

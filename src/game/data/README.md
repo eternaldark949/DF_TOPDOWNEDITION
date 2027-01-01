@@ -371,10 +371,9 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   at the look values `barrel_y_<n>` and its other `barrel_*` values (drawn back to front, the near ones lit brighter), so
   they turn as classic's did; over them an orange glow, three strips over each barrel (classic's deep red, orange and
   white-hot gradients with their glints, added) and a white-hot tip, their alphas `heat_<n>_<stage>`, `heat_glow`,
-  `heat_radius` and `heat_tip` (all from `gunValues(heat, turn)`; cold and unturned in `gatling_body`, the template all three gatlings extend). The Gatling Gunner's
-  gun and hers have `barrel_spin` `{speed 19.2, spin_up 43.2, spin_down 14.4}` (classic's `_barrelSpeed`: 0.32 rad a frame,
-  up 0.012 and down 0.004 a frame): the Gunner's wind up as it lines up a shot and spin while it fires, hers while the
-  trigger is held, both running down slowly after; the wardens' stay still (classic's personas did). The Gatling Gunner's gun has `barrel_heat`
+  `heat_radius` and `heat_tip` (all from `gunValues(heat, turn)`; cold and unturned in `gatling_body`, the template all three gatlings extend: it holds all they share, each its own `label`, `damage` and what sets it apart; the wardens' extends the Gunner's). All have `barrel_spin` `{speed 19.2, spin_up 43.2, spin_down 14.4}` (classic's `_barrelSpeed`: 0.32 rad a frame,
+  up 0.012 and down 0.004 a frame): the Gunner's and the wardens' wind up as they line up a shot and spin while they fire, hers while the
+  trigger is held, all running down slowly after (classic's personas' stood still). The Gunner's and the wardens' have `barrel_heat`
   `{rise 1.11, cool 0.42}` a second (classic's 0.0185 and 0.007 a frame): it heats while it fires and cools after, in hand
   and on the floor once it falls (classic drew no heat on the dead: my call). Her own `gatling` (item `items:gatling`, in the
   catalog, her loadout and, by the player start's `grants`, every older save) is the same gun, faster (`fire_interval` 0.08,
@@ -1085,8 +1084,8 @@ its `variant` and `slot` (the wardens), not kept away from her. Group points tak
 priority over the shared fallback pool. List weapon thresholds in ascending order.
 Health is base plus growth per wave (`health: null`: the enemy record's own),
 multiplied by `health_factor` once per wave past `scale_after` unless
-`health_scales: false` (the Demoness and Lilitu, as classic). Projectile damage gains
-`damage_step` of its base per extra wave. Eligible groups roll one chance in
+`health_scales: false` (the Demoness and Lilitu, as classic). All an enemy does to her
+(rounds, claws, whips, hazards, burns) gains `damage_step` of its base per extra wave, as classic's. Eligible groups roll one chance in
 `elite_every` starting at `elite_from`. A cleared wave pays once after the last death:
 `reward.base` + `per_wave` × wave in PP, `scrap` × wave and `bonus` more every
 `every`th wave, and `resonance` × wave of Resonance (classic's 40); a record with no
@@ -1115,7 +1114,7 @@ fight on an arena's map takes the place of the waves that start there. An arena'
 `arrive` ([30660, 26960], facing north), so she comes out beside Grum: the arenas have
 no door in the city. In `screens.json`, the HUD's `wave` panel (classic's #ui-wave: top
 centre, the stealth word stepping down beneath it) reads the UI value `waves.hud`
-(`show`, `title`, `sub`, `chips`, `tag`, `spoils`, `secured`, `share`, `between`), and the
+(`show`, `title`, `sub`, `chips`, `bosses` (each `{name, share}`, a health bar hung under the readout, which names it in place of its group's chip), `tag`, `spoils`, `secured`, `share`, `between`), and the
 `gauntlet` screen (Grum's menu, classic's look) lists `gauntlet.arenas` (`id`, `label`,
 `blurb`, `best`, `open`) and sends `gauntlet_start` with the arena's encounter id. The
 `boss_replay` screen lists `boss_replay.bosses` (`id`, `label`, `blurb`, `health` at that wave),

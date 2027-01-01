@@ -74,3 +74,19 @@ test('a rite burns only outside its circle, after its warning', async () => {
     run(4); assert.equal(safe.get('health'), 100); assert.ok(out.get('health') < 100);
     engine.dispose();
 });
+
+test('every hazard hits and burns as hard as its owner is strong, and so does what it leaves behind, even once the owner is gone', async () => {
+    const hurtBy = async (id, damage_scale) => {
+        const { engine, field, body, run } = await arena(), record = readHazard(createEngineRegistry({ libraries: [read('combat')] }).getResource(id), id);
+        const outside = record.shape === 'outside', her = body([outside ? 600 : record.shape === 'ring' ? 200 : 20, 0], { health: 1e5, max_health: 1e5 }), boss = body([-900, 0], { team: 'hostile', damage_scale });
+        const hits = []; engine.damage.on('hit', ({ target, amount }) => { if (target === her) hits.push(+amount.toFixed(3)); });
+        field.lay(id, [0, 0], { owner: boss, from: [-300, 0], angle: 0 });
+        run(.2); if (record.shape !== 'hook') { boss.destroy(); assert.ok(boss.destroyed); }
+        run(5); engine.dispose(); return hits;
+    };
+    for (const id of ['sigil', 'fire', 'censer', 'censer_fire', 'hymn', 'hook', 'rite'].map(n => `combat:${n}`)) {
+        const plain = await hurtBy(id, 1), late = await hurtBy(id, 1.3);
+        assert.ok(plain.length, `${id} hurts her`);
+        assert.deepEqual(late, plain.map(n => +(n * 1.3).toFixed(3)), id);
+    }
+});

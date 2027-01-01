@@ -1004,6 +1004,12 @@ test('Grum sends her back to Lilitu at the wave she names, and a save there keep
         const foes = () => page.evaluate(() => previewEnemies.forces.list().filter(e => e.id !== 'enemies:lilitu_mirror').map(e => [e.id, e.entity.get('max_health')]));
         assert.deepEqual(await foes(), [['enemies:lilitu', 5000]]);
         assert.equal(await page.evaluate(() => preview.scenes.flags.get('gauntlet.best', 0)), 0, 'a replay sets no record');
+        // Her health hangs under the readout and falls as she is hurt
+        await page.evaluate(() => { const e = previewEnemies.forces.list().find(f => f.id === 'enemies:lilitu').entity; e.set('health', e.get('max_health') * .8); });
+        await page.waitForFunction(() => {
+            const bars = [...document.querySelectorAll('.wave-hud .w-boss')], pill = document.querySelector('.wave-hud')?.getBoundingClientRect(); if (bars.length !== 1) return false;
+            return /Lilitu/.test(bars[0].textContent) && bars[0].querySelector('.ui-fill').style.width === '80%' && bars[0].getBoundingClientRect().top >= pill.bottom;
+        }, null, { timeout: 5000 });
         // Loaded, the Palace's own waves give way to her
         assert.equal(await page.evaluate(() => previewFlow.load(previewFlow.save())), true);
         await page.waitForFunction(() => !previewFlow.busy && previewWaves.id === 'lilitu_replay' && previewWaves.remaining === 1, null, { timeout: 60000 });
