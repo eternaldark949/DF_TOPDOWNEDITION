@@ -7,6 +7,7 @@
 // and burns go through the engine's damage system from the hazard's owner (so a boss's hazards spare its side);
 // whoever has `dodging` set (a flit) is out of reach. Who is inside is the spatial grid's answer.
 import { BODY_GROUP, readComponents } from '../../engine/basement/physics/index.mjs';
+import { HAZARD_SOUNDS } from './hazard-sounds.mjs';
 
 const SHAPES = ['circle', 'ring', 'outside', 'hook', 'wall', 'sweep'], TAU = Math.PI * 2;
 const REEL = .35;   // s a swept chain takes to be hauled in
@@ -15,7 +16,7 @@ const positive = (v, where) => { if (!(Number.isFinite(v) && v > 0)) throw new T
 
 /**
  * Checks a `hazard` record and returns it: `{radius, shape = 'circle', seconds?, arm?, thrown?, hit?, burn?: {dps,
- * seconds}, then?: [{hazard, radius?}], blocks_sight?, reveal?, band?, radius_to?, warn?, color}` (a hazard with
+ * seconds}, then?: [{hazard, radius?}], blocks_sight?, reveal?, band?, radius_to?, warn?, sounds?, color}` (`sounds`: hazard-sounds.mjs; a hazard with
  * `arm` lasts that long and bursts at its end; one without lasts `seconds`). A `hook` also has `speed`, `range`, `pull`
  * (px/s), `hold` (s) and `stop` (its `radius` is how near it catches). A `ring` with
  * `back` turns at its `radius` for `turn` s and comes home in `back` s, hitting again on the way (in `color_back`). A `wall` is a circle of fire `band` either side of
@@ -36,6 +37,7 @@ export function readHazard(record, where = 'hazard') {
     if (shape === 'sweep') for (const name of ['band', 'arc']) positive(record[name], `${where}.${name}`);
     if (shape === 'hook') for (const name of ['speed', 'range', 'pull', 'hold', 'stop']) positive(record[name], `${where}.${name}`);
     if (record.then !== undefined && !(Array.isArray(record.then) && record.then.every(t => typeof t?.hazard === 'string'))) throw new TypeError(`${where}.then is a list of {hazard}`);
+    for (const [event, sound] of Object.entries(record.sounds ?? {})) if (!HAZARD_SOUNDS.includes(event) || typeof sound !== 'string') throw new TypeError(`${where}.sounds is {${HAZARD_SOUNDS.join(', ')}}, each a sound's id`);
     if (!/^\d+, \d+, \d+$/.test(record.color ?? '')) throw new TypeError(`${where}.color is "r, g, b"`);
     return record;
 }

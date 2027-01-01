@@ -104,7 +104,7 @@ const EYES_REACH = 700, MACHINE_SIGHT = 500;
  * by default a character circle. A fallen one lies a while (`enemy.fading`, 0 to 1, as it goes: the body fades by it), a ghost on the floor. Returns its calls: `spawn(id, at, {rotation, weapon, elite, variant, slot, dormant, health, fallen})`, `list()`, `hear(at,
  * {radius, strength})`, `clear()`, `on('spawned' | 'shot' | 'state' | 'death' | 'vanished' | 'hunter' | 'drone' | 'warden', fn)` (`drone`: `{enemy, event, ...}`,
  * a drone's `landed`, `lance`, `impaled`, `grapple`, `grappled`, `broke_free`, `beam` or `rose`; `warden`: a warden's
- * `woke`, `move`, `enraged` or `last_rites`; `hunter`: a hunter's `dash`, `claw`, `whip`, and Lilitu's `phase`, `sigils`, `bolts`, `step`,
+ * `woke`, `winding` (a move begins its wind-up), `move`, `enraged` or `last_rites`; `hunter`: a hunter's `dash`, `claw`, `whip`, and Lilitu's `phase`, `sigils`, `bolts`, `step`,
  * `gale`, `mirror`, `rite`; `vanished`: a mirror decoy's time ran out). `hazards` (a hazardField) is where the wardens lay their moves; `flame()` whether the light she carries burns (Lilitu snuffs it).
  */
 export function enemyForces({ engine, target, makeBody = null, random = Math.random, corpse_seconds = null, blocks_sight = null, elites = 'enemies:elites', hazards = null, flame = () => false }) {

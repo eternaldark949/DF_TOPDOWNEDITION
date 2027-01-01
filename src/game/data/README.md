@@ -1211,6 +1211,13 @@ through, so a new one needs nothing more; a room with none is quiet. The van's `
 noise and a short click are judged as they are heard. `node tools/sound-levels.mjs` scores every one (`--music` measures the music anew);
 a browser test fails for a sound out of its range or in no group, so a new sound joins one.
 
+### What the bosses sound like
+Every `hazard` names its `sounds` by what happens to it (`laid`, `burst`, `hit`, `caught`, `turned`, and `hold`, a hum for as long as it
+lasts), and each warden's move the `sound` of its wind-up; `warden.last_rites_sound` is the rites'. Classic had one blast for all of them,
+kept for the sigil; the rest are new. The Triumvirate's bells and choir are tuned to their track (B flat minor): Vesper chain, brass
+and fire, Matins bell and voices (the call rises, the answer falls), Compline chain. `sounds:levels` holds tells at 10 dB over the
+music, attacks at 13 and fires at 3, under the guns' 16.
+
 ### Her furniture
 `libraries/home.json` holds her furniture as records she keeps from home to home, each `kind: furniture`: `object` (the template it is),
 `also` (the same piece in other sizes), `name`, `icon`, `description`, `front` (degrees, the way it faces at rotation 0; 90, down the
