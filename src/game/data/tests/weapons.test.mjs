@@ -44,3 +44,9 @@ test('the weapon catalog includes all Classic gear weapons and every model and e
         }
     }
 });
+
+test('every place a weapon is carried in names another for a second weapon, with as many hands', () => {
+    const { places } = JSON.parse(readFileSync(new URL('../libraries/weapons.json', import.meta.url), 'utf8')).resources.carry;
+    for (const [name, place] of Object.entries(places)) if (place.second !== undefined) assert.equal(places[place.second]?.hands.length, place.hands.length, `${name} → ${place.second}`);
+    for (const name of ['hip_r', 'hip_l', 'hips', 'back', 'belt']) assert.ok(places[name].second, name);
+});

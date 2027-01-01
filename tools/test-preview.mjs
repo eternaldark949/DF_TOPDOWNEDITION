@@ -1504,6 +1504,27 @@ test('in bubble fever her guns fire pearls that come off a wall, and a flit thro
     } finally { await browser.close(); }
 });
 
+test('her second weapon rides on her body, clear of the one in hand, and a tap on the equip panel or Tab swaps them', { skip: !chromium, timeout: 180000 }, async () => {
+    const browser = await chromium.launch(), errors = [];
+    try {
+        const page = await (await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true })).newPage();
+        page.on('pageerror', e => errors.push(e.message));
+        await page.route('http://localhost/swap?nomenu&map=moon_city_nightclub', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.goto('http://localhost/swap?nomenu&map=moon_city_nightclub');
+        await page.waitForFunction(() => window.preview?.running && preview.active_level?.level_id === 'moon_city_nightclub' && window.previewWeapons, null, { timeout: 90000 });
+        const inHand = (main, second) => page.waitForFunction(([m, s]) => { const h = preview.ui.getValue('hands'); return h.main.id === m && h.second.id === s && previewWeapons.hands.ready; }, [main, second], { timeout: 30000 });
+        const worn = id => page.evaluate(id => [...previewPlayer.entity.children].filter(e => e.template === 'weapons:' + id || e.data?.label === preview.directory.assets.getTemplate('weapons:' + id).data.label).length, id);
+        // (every weapon she starts with, each second to the next, so every place on her body is tried)
+        const all = await page.evaluate(() => { previewPlayer.inventory.add('items:maiden_kukris', 1); previewPlayer.inventory.add('items:golden_retribution', 1); return previewPlayer.inventory.entries({ category: 'weapon' }).filter(e => e.item.slot === 'weapon').map(e => e.id.slice(6)); });
+        await page.evaluate(id => previewPlayer.toggleEquipment('items:' + id), all[0]);
+        for (let i = 1; i < all.length; i++) { await page.evaluate(id => previewPlayer.toggleEquipment('items:' + id), all[i]); await inHand(all[i], all[i - 1]); assert.ok(await worn(all[i - 1]) >= 1, `${all[i - 1]} is on her body`); }
+        const box = await page.locator('[data-ui-item="hands_swap"]').boundingBox(); assert.ok(box.width >= 44 && box.height >= 44);
+        await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2); await inHand(all.at(-2), all.at(-1));
+        await page.keyboard.press('Tab'); await inHand(all.at(-1), all.at(-2));
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
+
 test("her death plays classic's return: she falls, OFFLINE on black, and she wakes at Dr. Yin's clinic with ONLINE on amber", { skip: !chromium, timeout: 120000 }, async () => {
     const browser = await chromium.launch(), errors = [];
     try {

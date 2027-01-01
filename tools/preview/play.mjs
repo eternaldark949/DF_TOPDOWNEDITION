@@ -109,7 +109,7 @@ const KEYMAP = {
     grab: ['touchGrab', 'gamepadLTrigger'], put_back: ['Backspace', 'touchPutBack', 'gamepadDLeft'], store_piece: ['Delete', 'touchStore', 'gamepadRBumper'], turn_left: [','], turn_right: ['.'],
     preview_fire: ['f'], preview_spawn: ['g'], preview_heavy: ['b'], preview_hazard: ['j'], preview_drone: ['n'], preview_wardens: ['m'], preview_hunters: ['k'],
     sneak: ['c', 'gamepadLStickButton', 'touchSneak'], flit: ['q', 'gamepadLBumper', 'touchFlit'], booster: ['r', 'gamepadDLeft', 'touchBooster'],
-    holster: ['h', 'gamepadX'], touch_holster: ['touchHolster'], night_vision: ['v', 'gamepadDRight', 'touchNightVision'], scope: ['x'],
+    holster: ['h', 'gamepadX'], swap_weapon: ['Tab', 'gamepadB'], touch_holster: ['touchHolster'], night_vision: ['v', 'gamepadDRight', 'touchNightVision'], scope: ['x'],
     quick_draw: ['z', 'gamepadRStickButton'], aim_fire: ['touchAimFire', 'gamepadRTrigger'],
     interact: ['e', 'Enter', 'space', 'gamepadA', 'gamepadY', 'touchInteract'],
     // a door that leads two ways: X takes the second (home, past the lobby)
@@ -353,7 +353,7 @@ export async function bootPreview({ libraries, hud }) {
     shots.on('shot', ({ at }) => { if (Math.hypot(at[0] - person.entity.position[0], at[1] - person.entity.position[1]) < 300) seen.refresh(); });
     globalThis.previewStealth = { gunfire: shots, stealth: seen, noise: sound };
     // at the wheel she shoots out of her window (driving.mjs): aiming leans her out, held inside her side's arc, and a shot waits until she is out
-    const weapons = previewWeapons(engine, registry, person, { onShot: feedback.recoil, rate: () => player.value('fire_cooldown', 1), strain: () => player.value('strain', 1), pearls: () => player.value('pearls', 0) > 0, assist: aimAssist,
+    const weapons = previewWeapons(engine, registry, person, { onShot: feedback.recoil, rate: () => player.value('fire_cooldown', 1), strain: () => player.value('strain', 1), pearls: () => player.value('pearls', 0) > 0, second: () => player.second?.slice('items:'.length) ?? null, assist: aimAssist,
         gunfire: shots, heard: (at, reach) => sound.emit(at, reach),
         firstShot: since => since <= player.value('quick_draw_window', 0) ? 1 + player.value('quick_draw', 0) : 1,
         blocked: aiming => !!home?.holding || amber.progress > 0 || (!!drive?.driving && (!!drive.car.get('saddle') || (!aiming && !drive.leaning))),
@@ -659,7 +659,12 @@ export async function bootPreview({ libraries, hud }) {
     const slotArt = objectPicture(registry, { width: 58, height: 58, trim: true }), wideArt = objectPicture(registry, { width: 123, height: 58, trim: true }), pictures = new Map();
     const pictureOf = ({ id, data }) => { if (!pictures.has(id)) pictures.set(id, (data.two_hands ? wideArt : slotArt)('weapons:' + id)); return pictures.get(id); };
     const torchSlot = () => player.inventory.equipped('support') === TORCH ? { id: 'luminary_torch', name: 'Luminary Torch', picture: pictureOf({ id: 'luminary_torch', data: {} }), count: torch.out ? 'OUT' : `${Math.round(torch.fuel * 100)}`, fill: torch.out ? 0 : torch.fuel, rounds: true, low: torch.out || torch.dry || torch.fuel <= .2 } : null;
-    ui.provide('hands', () => { const weapon = weapons.weapon; return { shown: !drive.driving, jitters: player.value('slide', 0) > .2, ...equipHands({ weapon, carried: torchSlot(), stability: weapons.stability, pair: weapons.pair, away: weapons.hands.stage === 'holstered', picture: weapon ? pictureOf(weapon) : '' }) }; });
+    // Her second weapon, and the quick swap: Tab, B on a pad, or a tap on the panel
+    const secondSlot = () => { const id = player.second?.slice('items:'.length); if (!id) return { id: '', name: '', picture: '' }; const { data } = registry.getTemplate('weapons:' + id); return { id, name: data.label, picture: pictureOf({ id, data }) }; };
+    const swapWeapon = () => { if (drive.driving || home.holding || person.entity.get('dead')) return; if (player.swap()) tap(15); else loot.notify('NO SECOND WEAPON · EQUIP ANOTHER FROM YOUR BAG'); };
+    ui.on('swap_weapon', swapWeapon);
+    addEventListener('keydown', event => { if (event.key === 'Tab' && ui.stack.at(-1) === 'hud') event.preventDefault(); });   // (it is the swap in play, not the page's focus)
+    ui.provide('hands', () => { const weapon = weapons.weapon; return { second: secondSlot(), shown: !drive.driving, jitters: player.value('slide', 0) > .2, ...equipHands({ weapon, carried: torchSlot(), stability: weapons.stability, pair: weapons.pair, away: weapons.hands.stage === 'holstered', picture: weapon ? pictureOf(weapon) : '' }) }; });
     globalThis.previewEnemies = { ...foes, hazards, tryHazard, bringHere: (distance, id, options) => foes.bring(person.entity, distance, id, options) };   // (for the preview's tests and the console)
     const crowd = Math.min(12, Number(new URLSearchParams(location.search).get('enemies')) || 0);
     // The Gauntlet (waves.mjs): Grum North by the Scrapyard talks (scenes:grum_talk), his menu (`gauntlet`) sends her to an
@@ -1039,6 +1044,7 @@ export async function bootPreview({ libraries, hud }) {
                 if (controls.justActivated('sneak')) moves.sneak();
                 if (controls.justActivated('flit')) moves.flit(x || y ? Math.atan2(y, x) : person.entity.rotation);
                 if (controls.justActivated('booster')) moves.booster();
+                if (controls.justActivated('swap_weapon')) swapWeapon();
             }
             const aim = home.holding ? home.facing : weapons.aimDirection(), aiming = aim.some(Boolean);
             // Dancing: DANCE (Y) opens and shuts the picker, U dances the next move. Walking, aiming or a strike ends a

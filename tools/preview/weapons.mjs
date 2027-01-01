@@ -50,8 +50,9 @@ const LINE_FAR = 420, ON_LINE = 15;   // (how far she looks for the one she poin
 // `strike(data, {haymaker}, land)` lands a melee strike: it calls `land(data)` with the weapon as her gear makes it
 // (gear.mjs: a blade's wound stacking, Vampiric Fists hearing her punches). `strain()` is how many times as fast her
 // hands tire (coffee's).
+// `second()` is the weapon she keeps second (its id, or null), worn on her body.
 // `gunfire` (gunfire.mjs) makes each shot's flash and brass; `heard(at, reach)` is how far a shot carries (noise.mjs).
-export function previewWeapons(engine, registry, person, { onShot, blocked = () => false, steer = direction => direction, holdFire = () => false, rate = () => 1, assist = (from, angle) => angle, firstShot = () => 1, gunfire = null, heard = null, strike = (data, how, land) => land(data), strain = () => 1, pearls = () => false } = {}) {
+export function previewWeapons(engine, registry, person, { onShot, blocked = () => false, steer = direction => direction, holdFire = () => false, rate = () => 1, assist = (from, angle) => angle, firstShot = () => 1, gunfire = null, heard = null, strike = (data, how, land) => land(data), strain = () => 1, pearls = () => false, second = () => null } = {}) {
     const { physics, controls } = engine.basement;
     const { ui } = engine;
     const walker = person.entity, rig = physics.rigs.getRig(walker), knock = knockbackOf(registry);
@@ -60,6 +61,19 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
     for (const clip of registry.getResource('wardrobe:preview_combat_clips').clips) rig.addClip(clip);
     const hands = new carrier(physics, person, { kit: KIT });
     const places = registry.getResource(KIT).places;
+    // Her second weapon rides on her body where it is carried, or, where the one in hand has that place, on its other side (a
+    // place's `second`), else over her other shoulder.
+    const spare_hands = new carrier(physics, person, { kit: KIT }); let shown_second = '';
+    const clash = (a, b) => a.spots.some(s => b.spots.some(o => o.rig_anchor === s.rig_anchor && Math.hypot(o.at[0] - s.at[0], o.at[1] - s.at[1]) < 8));
+    function wearSecond() {
+        const id = second(), want = id && id !== selection ? `${id}|${selection}` : '';
+        if (want === shown_second && (!want || spare_hands.items.every(item => !item.destroyed))) return;
+        for (const item of spare_hands.unequip()) if (!item.destroyed) item.destroy();
+        shown_second = want; if (!want) return;
+        const own = registry.getTemplate('weapons:' + id).data.holster, main = held ? places[held.data.holster] : null;
+        const place = [own, places[own].second, 'back_l'].find(name => name && places[name].hands.length === places[own].hands.length && !(main && clash(places[name], main))) ?? own;
+        spare_hands.equip(places[place].hands.map(() => engine.createEntity({ template: 'weapons:' + id })), { holster: place });
+    }
     const projectiles = new Map(), off = [], PEARL = (() => { const { kind, ...pearl } = registry.getResource('weapons:pearl'); return pearl; })();   // (off: pearls that struck a wall this step)
     const meleeTraces = new Set();
     let held = null;
@@ -343,7 +357,8 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
             const stage = hands.stage;
             if (wanted !== selection) {
                 quick?.cancel();
-                if (stage !== 'holstered' && stage !== 'empty') hands.stow();
+                // (the new one is reached for as soon as the old is on her body, not once her arm has come back)
+                if (stage !== 'holstered' && stage !== 'empty' && stage !== 'releasing') hands.stow();
                 else equip(wanted);
             }
             if (held && wanted === selection && (controls.justActivated('holster') || toggle)) { away = stage === 'drawn' || stage === 'drawing' || stage === 'reaching'; away ? hands.stow() : hands.draw(); }
@@ -386,6 +401,7 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
             spare = cooldown > 0 && seconds - cooldown > 1e-5 ? seconds - cooldown : 0;
             cooldown = cooldown - seconds < 1e-5 ? 0 : cooldown - seconds;
             for (const heat of heats.values()) heat.update(seconds);
+            if (wanted === selection) wearSecond();
             steady.update(seconds);
             for (const [id, spin] of spins) spin.update(seconds, id === selection && triggered && (heatOf()?.ready ?? true) ? 1 : 0);
             showGun();
@@ -425,7 +441,7 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
         levelLeaving() {
             for (const wind of winds.values()) wind.stop(0);
             for (const whine of whines.values()) whine.stop();
-            hands.clear();
+            hands.clear(); spare_hands.clear(); shown_second = '';
             if (rig.getClock(GUARD)) rig.stop(GUARD);
             person.stand(null);
             attack = null;

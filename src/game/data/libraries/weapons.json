@@ -398,11 +398,15 @@
    "kick": {"clip": "shot_kick", "full": 3},
    "sway": {"clip": "carry_sway", "full_speed": 110, "fade": 0.2, "settle": 0.3},
    "places": {
-    "hip_r": {"hands": ["r"], "spots": [{"rig_anchor": "seat", "at": [-2.1, 14.1], "rotation": 0.2, "elevation": -1.7}], "reach": "reach_hip_r", "reach_time": 0.14, "draw_time": 0.2},
-    "back": {"hands": ["r"], "spots": [{"rig_anchor": "back", "at": [4.3, 14.5], "rotation": -2, "elevation": 10.2}], "reach": "reach_back", "reach_time": 0.22, "draw_time": 0.3},
-    "hip_l": {"hands": ["r"], "spots": [{"rig_anchor": "seat", "at": [0.5, -11], "rotation": 3.1, "elevation": 7}], "reach": "reach_hip_l", "reach_time": 0.16, "draw_time": 0.2},
-    "hips": {"hands": ["r", "l"], "spots": [{"rig_anchor": "seat", "at": [0.5, 11], "rotation": -3.1, "elevation": 7}, {"rig_anchor": "seat", "at": [0.5, -11], "rotation": 3.1, "elevation": 7}], "reach": "reach_belt", "reach_time": 0.16, "draw_time": 0.2},
-    "belt": {"hands": ["r", "l"], "spots": [{"rig_anchor": "seat", "at": [-0.2, 13.8], "rotation": 0, "elevation": -1.5}, {"rig_anchor": "seat", "at": [-0.2, -13.8], "rotation": 0, "elevation": -1.5}], "reach": "reach_belt", "reach_time": 0.14, "draw_time": 0.16}
+    "hip_r": {"second": "hip_l_gun", "hands": ["r"], "spots": [{"rig_anchor": "seat", "at": [-2.1, 14.1], "rotation": 0.2, "elevation": -1.7}], "reach": "reach_hip_r", "reach_time": 0.14, "draw_time": 0.2},
+    "back": {"second": "back_l", "hands": ["r"], "spots": [{"rig_anchor": "back", "at": [4.3, 14.5], "rotation": -2, "elevation": 10.2}], "reach": "reach_back", "reach_time": 0.22, "draw_time": 0.3},
+    "hip_l": {"second": "hip_r_blade", "hands": ["r"], "spots": [{"rig_anchor": "seat", "at": [0.5, -11], "rotation": 3.1, "elevation": 7}], "reach": "reach_hip_l", "reach_time": 0.16, "draw_time": 0.2},
+    "hips": {"second": "back_pair", "hands": ["r", "l"], "spots": [{"rig_anchor": "seat", "at": [0.5, 11], "rotation": -3.1, "elevation": 7}, {"rig_anchor": "seat", "at": [0.5, -11], "rotation": 3.1, "elevation": 7}], "reach": "reach_belt", "reach_time": 0.16, "draw_time": 0.2},
+    "hip_l_gun": {"hands": ["r"], "spots": [{"rig_anchor": "seat", "at": [-2.1, -14.1], "rotation": -0.2, "elevation": -1.7}], "reach": "reach_hip_l", "reach_time": 0.14, "draw_time": 0.2},
+    "hip_r_blade": {"hands": ["r"], "spots": [{"rig_anchor": "seat", "at": [0.5, 11], "rotation": -3.1, "elevation": 7}], "reach": "reach_hip_r", "reach_time": 0.16, "draw_time": 0.2},
+    "back_l": {"hands": ["r"], "spots": [{"rig_anchor": "back", "at": [4.3, -14.5], "rotation": 2, "elevation": 11.5}], "reach": "reach_back", "reach_time": 0.22, "draw_time": 0.3},
+    "back_pair": {"hands": ["r", "l"], "spots": [{"rig_anchor": "back", "at": [-1, 6], "rotation": -2.4, "elevation": 11}, {"rig_anchor": "back", "at": [-1, -6], "rotation": 2.4, "elevation": 11}], "reach": "reach_back", "reach_time": 0.2, "draw_time": 0.25},
+    "belt": {"second": "back_pair", "hands": ["r", "l"], "spots": [{"rig_anchor": "seat", "at": [-0.2, 13.8], "rotation": 0, "elevation": -1.5}, {"rig_anchor": "seat", "at": [-0.2, -13.8], "rotation": 0, "elevation": -1.5}], "reach": "reach_belt", "reach_time": 0.14, "draw_time": 0.16}
    }
   }
  },
