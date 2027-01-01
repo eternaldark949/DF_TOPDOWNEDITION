@@ -420,6 +420,10 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
 - Hot Coffee (`items:hot_coffee`, `status:adrenaline`) stacks to five cups, each `speed` × 1.1, `fire_cooldown` × 0.94 (her
   shots and swings come faster), `strain` × 1.25 (how fast her hands tire) and `slide` + 0.07 s (how far her steps lag, drift.mjs); a placement's `station: "coffee"` sells it (the Cozy Cafe's side counter).
   A stacking status with a `full` line is refused, and the item kept, once it is at `max_stacks`.
+- A status's `choices` (`[{id, status, text}]`) are what she picks from as she uses its item (the `mix` screen): the picked one's
+  `status` runs beside it until it ends. Bubble Fever's are `bubble_trail` and `bubble_shield`, whose numbers are `combat:bubble_fever`
+  (bubble-fever.mjs tells every field). Its `pearls` turn every round of hers into `weapons:pearl`: the `projectile`, colours and trail
+  they take, and `bounces`, the walls one comes off (not a round that goes through things or sticks).
 - `libraries/enemies.json`: the enemies (`kind: enemy`, read by `src/game/mechanics/enemies.mjs`), after classic's
   `game-db/enemies.json` kinds and its ganger code; `bounty_mark` and `salvage_guard` (a bounty's mark, health 200 and vision 450, and a salvage job's
   guard, 150 and 350, classic's; each job rolls its own health) extend `ganger`. `ganger`: brain `gunner`, team `hostile`, `health` 40, `hit_grace`

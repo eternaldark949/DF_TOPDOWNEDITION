@@ -51,7 +51,7 @@ const LINE_FAR = 420, ON_LINE = 15;   // (how far she looks for the one she poin
 // (gear.mjs: a blade's wound stacking, Vampiric Fists hearing her punches). `strain()` is how many times as fast her
 // hands tire (coffee's).
 // `gunfire` (gunfire.mjs) makes each shot's flash and brass; `heard(at, reach)` is how far a shot carries (noise.mjs).
-export function previewWeapons(engine, registry, person, { onShot, blocked = () => false, steer = direction => direction, holdFire = () => false, rate = () => 1, assist = (from, angle) => angle, firstShot = () => 1, gunfire = null, heard = null, strike = (data, how, land) => land(data), strain = () => 1 } = {}) {
+export function previewWeapons(engine, registry, person, { onShot, blocked = () => false, steer = direction => direction, holdFire = () => false, rate = () => 1, assist = (from, angle) => angle, firstShot = () => 1, gunfire = null, heard = null, strike = (data, how, land) => land(data), strain = () => 1, pearls = () => false } = {}) {
     const { physics, controls } = engine.basement;
     const { ui } = engine;
     const walker = person.entity, rig = physics.rigs.getRig(walker), knock = knockbackOf(registry);
@@ -60,7 +60,7 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
     for (const clip of registry.getResource('wardrobe:preview_combat_clips').clips) rig.addClip(clip);
     const hands = new carrier(physics, person, { kit: KIT });
     const places = registry.getResource(KIT).places;
-    const projectiles = new Map();
+    const projectiles = new Map(), off = [], PEARL = (() => { const { kind, ...pearl } = registry.getResource('weapons:pearl'); return pearl; })();   // (off: pearls that struck a wall this step)
     const meleeTraces = new Set();
     let held = null;
     let selection = 'none';
@@ -204,7 +204,8 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
     function fire(angle = null) {
         // (overheated, or full, it will not fire: it waits until it has cooled)
         if (heatOf() && !heatOf().shot()) return;
-        const { muzzle, projectile, color, trail, core, trail_color, streak_length } = held.data;
+        // (in Bubble Fever every gun fires tapioca pearls: what it fires, as pearls look and bounce)
+        const pearl = held.data.projectile && pearls() ? PEARL : null, { muzzle, projectile, color, trail, core, trail_color, streak_length } = pearl ? { ...held.data, ...pearl } : held.data;
         const went = used();   // (a tired hand's shot goes astray and lands softer)
         hands.fired();   // (its kick rocks the body back, as far as the weapon's `kick`)
         onFired?.();
@@ -220,19 +221,24 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
         const damage = held.get('damage', 0) * went.power * (drawn.fresh ? firstShot(drawn.since) : 1);
         // (Sara's and the SR-86's rounds go on through walls, doors and bodies: penetration.mjs)
         const through = penetratingRound(held.data);
-        const round = engine.createEntity({
+        const bounces = pearl && !held.data.sticks && !Object.keys(through.data).length ? pearl.bounces : 0;
+        launch({
             template: projectile, position, rotation, elevation, look, ...through.packet,
             owner_id: walker.entity_id, direction: [Math.cos(rotation), Math.sin(rotation)],
             // (a gun whose rounds burn on where they strike, Golden Child, gives each its `wound` and `sticks`)
             data: { damage, push: shotPush(knock, held.data, damage), team: walker.get('team') ?? 'player', ...(held.data.landing_shake ? { landing_shake: held.data.landing_shake } : {}), ...through.data,
                 ...(held.data.wound ? { wound: held.data.wound } : {}), ...(held.data.sticks ? { sticks: true } : {}),
                 ...(CRIT && Math.random() < (held.get('crit_chance', null) ?? CRIT.chance) ? { crit: CRIT.multiplier } : {}) }
-        });
+        }, { trail, color, core, trail_color, streak_length, bounces });
         drawn.fresh = false;
+    }
+    /** A round of hers on its way, and its trail. `bounces`: how many walls it comes off before it is spent. */
+    function launch(packet, seen) {
+        const { template: projectile, position, elevation } = packet, { trail, color, core, trail_color, streak_length, bounces } = seen, round = engine.createEntity(packet);
         const trace = engine.createEntity({ template: 'engine:decoration', position, elevation, look: { layer: 4 } });
         const style = registry.getResource(trail);
         projectiles.set(round.entity_id, {
-            round, trace, points: [[0, 0]], style, color, core, trail_color, streak_length,
+            packet, seen, bounces, round, trace, points: [[0, 0]], style, color, core, trail_color, streak_length,
             hit: null, age: 0, seed: round.entity_id, remaining: style.fade,
             lifetime: registry.getTemplate(projectile).lifetime, puffs: [], next_puff: style.sample_interval
         });
@@ -322,9 +328,11 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
         get cut() { return attack && held && bladeClip() ? { facing: facingNow(), reach: held.get('reach', 30), arc: held.get('arc', 1.2) } : null; },
         attach(context) {
             context.defer(ui.on('preview_fire', () => { requested = true; }));
-            context.defer(physics.on('projectileHit', ({ body, world_point, sensor_only }) => {
+            context.defer(physics.on('projectileHit', ({ body, world_point, sensor_only, target_body, normal, incoming_direction }) => {
                 const shot = projectiles.get(body.body_id);
                 if (shot && !sensor_only) shot.hit = world_point;
+                // (a pearl comes off a wall, or anything that cannot be hurt, once)
+                if (shot?.bounces && !sensor_only && !engine.damage?.alive(physics.elements.getEntityForBody(target_body))) { const n = normal, k = 2 * (incoming_direction[0] * n[0] + incoming_direction[1] * n[1]), way = [k * n[0] - incoming_direction[0], k * n[1] - incoming_direction[1]], out = Math.sign(way[0] * n[0] + way[1] * n[1]) || 1; off.push({ shot, way, at: [world_point[0] + n[0] * out * 2, world_point[1] + n[1] * out * 2] }); }
             }));
         },
         beforePhysics() {
@@ -406,6 +414,7 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
             }
             requested = false;
             released = null;
+            for (const { shot, way, at } of off.splice(0)) launch({ ...shot.packet, position: at, rotation: Math.atan2(way[1], way[0]), direction: way }, { ...shot.seen, bounces: shot.bounces - 1 });
             for (const [id, shot] of projectiles) {
                 if (updateTrail(shot, seconds)) continue;
                 shot.trace.destroy();
