@@ -11,6 +11,8 @@
 // `warden` block and each warden's `variants` entry (`readWarden`). The moves lay hazards (hazards.mjs) through the
 // forces' `hazards`.
 
+import { readEnemyDress } from './enemy-wear.mjs';
+
 export const WARDEN_STATES = ['dormant', 'fighting', 'dead'];
 export const WARDEN_MOVES = ['censer', 'hymn', 'hook'];
 const TAU = Math.PI * 2;
@@ -37,6 +39,7 @@ export function readWarden(record, where = 'enemy') {
         if (!WARDEN_MOVES.includes(v.move)) throw new TypeError(`${where}.variants.${name}.move is one of ${WARDEN_MOVES.join(', ')}`);
         for (const field of ['every', 'wind', 'range']) number(v[field], `${where}.variants.${name}.${field}`);
         if (typeof v.hazard !== 'string') throw new TypeError(`${where}.variants.${name}.hazard is a hazard record id`);
+        if (v.dress !== undefined) readEnemyDress(v.dress, `${where}.variants.${name}.dress`);   // (what it wears over its record's own)
         if (typeof v.name !== 'string') throw new TypeError(`${where}.variants.${name}.name is its name`);
     }
     return record;

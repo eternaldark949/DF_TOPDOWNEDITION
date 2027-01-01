@@ -77,7 +77,7 @@ export function augments({ engine, player, clinic = 'augments:clinic', notify = 
         reset: () => { state.owned = []; state.equipped = []; refit(); }
     });
     // the clinic's list as the screens show it (one array, its rows changed in place: a new list would rebuild the rows under a finger)
-    let ownedRows = [], fittedRows = [];
+    let ownedRows = [], fittedRows = [], slots = [];
     const rows = C.augments.map(a => ({ id: a.id, icon: a.icon, name: a.name, desc: a.desc, slot: `Slot · ${a.slot}`, slot_name: a.slot, price: a.price }));
     engine.ui?.provide('augments', () => {
         const money = player.money;
@@ -90,8 +90,11 @@ export function augments({ engine, player, clinic = 'augments:clinic', notify = 
         const ids = rows.filter(r => r.owned);
         if (ids.length !== ownedRows.length || ids.some((r, i) => r !== ownedRows[i])) ownedRows = ids;
         const inHer = rows.filter(r => r.fitted);
-        if (inHer.length !== fittedRows.length || inHer.some((r, i) => r !== fittedRows[i])) fittedRows = inHer;
-        return { label: C.label, catalog: rows, owned: ownedRows, fitted: fittedRows, owned_count: state.owned.length, fitted_count: state.equipped.length, max_equipped: C.max_equipped,
+        if (!slots.length || inHer.length !== fittedRows.length || inHer.some((r, i) => r !== fittedRows[i])) {
+            fittedRows = inHer;   // (`slots`: each place she has for one, those still open last)
+            slots = [...inHer, ...Array.from({ length: C.max_equipped - inHer.length }, (_, i) => ({ id: `open_${i}`, icon: '', name: 'Empty', slot_name: '', fitted: false }))];
+        }
+        return { label: C.label, catalog: rows, owned: ownedRows, slots, owned_count: state.owned.length, fitted_count: state.equipped.length, max_equipped: C.max_equipped,
             fitted_text: `${state.equipped.length} / ${C.max_equipped} fitted`, money_text: `${money.toLocaleString()} PP` };
     });
     engine.ui?.on?.('augment_pick', ({ data }) => { if (byId.has(data?.id)) toggle(data.id); });

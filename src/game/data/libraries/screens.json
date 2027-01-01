@@ -9190,7 +9190,7 @@
     }
    },
    "css": [
-    "/* The Character page, after classic's dossier cards (styles/dossier.css): dotted lavender cards, champagne labels, lavender values */\n.ui-root .cs-body { width: min(720px, 100%); display: flex; flex-direction: column; gap: 0; padding: 0 2px 12px; box-sizing: border-box; container-type: inline-size; }\n.ui-root .cs-section { flex: none; margin: 14px 0 8px; padding-bottom: 5px; font: 600 calc(.66rem - 1px) var(--font-ui); letter-spacing: 4px; text-transform: uppercase; color: var(--cream); border-bottom: 1px solid transparent; border-image: linear-gradient(90deg, transparent, rgba(216, 198, 162, .55) 12%, rgba(255, 255, 255, .55) 50%, rgba(216, 198, 162, .55) 88%, transparent) 1; }\n.ui-root .cs-section:first-child { margin-top: 0; }\n.ui-root .cs-card { flex: none; display: flex; flex-direction: column; gap: 0; align-items: stretch; box-sizing: border-box; padding: 12px 18px; border: 2px dotted rgba(202, 176, 250, .4); border-radius: 22px; background: linear-gradient(100deg, rgba(4, 1, 6, .92) 0%, rgba(22, 6, 46, .86) 60%, rgba(40, 12, 96, .72) 100%); transition: border-color .25s, box-shadow .25s; }\n.ui-root .cs-card.is-focus { border-color: rgba(202, 176, 250, .75); box-shadow: inset 0 0 18px rgba(142, 85, 245, .28); }\n.ui-root .cs-name { font: 400 1.5rem/1.2 var(--font-script); color: var(--lavender-pale); text-shadow: 0 0 12px rgba(202, 176, 250, .45); }\n.ui-root .cs-line { font: 600 calc(.56rem - 1px) var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: var(--champagne); margin: 2px 0 8px; }\n.ui-root .cs-chips { display: flex; flex-direction: row; flex-wrap: wrap; gap: 6px; }\n.ui-root .cs-chip { padding: 3px 10px; border-radius: 999px; border: 1px solid rgba(185, 174, 196, .5); font: 600 calc(.55rem - 1px) var(--font-ui); letter-spacing: 1.5px; text-transform: uppercase; color: var(--lilac-grey); white-space: nowrap; }\n.ui-root .cs-chip.gold { border-color: rgba(255, 194, 72, .7); color: var(--gold); }\n.ui-root .cs-chip.good { border-color: rgba(120, 220, 205, .7); color: #9be8dc; }\n.ui-root .cs-chip.bad { border-color: rgba(208, 16, 28, .75); color: #ff8a92; }\n.ui-root .cs-chip.lit { background: var(--lavender-pale); border-color: #fff; color: #1b0d2e; }\n.ui-root .cs-rows { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 26px; row-gap: 0; margin-top: 6px; }\n.ui-root .cs-rows + .cs-rows { margin-top: 0; }\n@container (max-width: 480px) { .ui-root .cs-rows { grid-template-columns: minmax(0, 1fr); } .ui-root .cs-card { padding: 10px 13px; border-radius: 18px; } }\n.ui-root .cs-row, .ui-root .cs-vitals, .ui-root .cs-head { display: flex; flex-direction: row; justify-content: space-between; align-items: baseline; gap: 12px; }\n.ui-root .cs-row { padding: 6px 0; border-bottom: 1px dotted rgba(202, 176, 250, .16); }\n.ui-root .cs-k { flex: none; font: 600 calc(.55rem - 1px) var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: var(--champagne); }\n.ui-root .cs-v { min-width: 0; font: 400 .68rem/1.35 var(--font-ui); color: var(--lavender-pale); text-align: right; white-space: normal; overflow-wrap: anywhere; }\n.ui-root .cs-v.good { color: #9be8dc; } .ui-root .cs-v.bad { color: #ff8a92; }\n.ui-root .cs-now { min-width: 0; display: flex; flex-direction: row; align-items: baseline; gap: 5px; }\n.ui-root .cs-was { font: 400 .6rem var(--font-ui); color: var(--lilac-grey); text-decoration: line-through; }\n.ui-root .cs-unit { font: 400 .55rem var(--font-ui); color: var(--lilac-grey); white-space: nowrap; }\n.ui-root .cs-mark { font-size: .45rem; color: var(--gold); }\n.ui-root .cs-bar { width: 100%; height: 6px; margin-top: 5px; border-radius: 3px; background: rgba(202, 176, 250, .14); }\n.ui-root .cs-bar .ui-fill { border-radius: 3px; background: linear-gradient(90deg, #4a0410, #a10c22 55%, #ff4a5e); }\n.ui-root .cs-list { flex: none; display: flex; flex-direction: column; gap: 8px; }\n.ui-root .cs-buff { border-left: 3px solid; }\n.ui-root .cs-head { align-items: center; margin-bottom: 8px; }\n.ui-root .cs-title { font: 600 .68rem var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: var(--lavender); }\n.ui-root .cs-body .ui-empty { width: 100%; padding: 8px 0; text-align: center; font: italic 400 .65rem var(--font-ui); color: rgba(185, 174, 196, .7); }"
+    "/* The Character page, after ETERNAL's Story mock-up: who she is on its wine side panel, her numbers on the ink one. A buff is his mission band\n   (its name on a bar of light in its own colour, the time left beneath), an augment his equip slot. No capsule here: those are the inventory's. */\n.ui-root .fl-body.cs-body { width: min(860px, 100%); flex: 0 1 auto; container-type: inline-size; display: grid; grid-template-columns: minmax(190px, 30%) minmax(0, 1fr); gap: 14px; align-items: start; box-sizing: border-box; }\n.ui-root .cs-who { display: flex; flex-direction: column; gap: 0; align-items: stretch; align-self: stretch; box-sizing: border-box; padding: 14px 18px 16px; text-align: center; background: radial-gradient(ellipse 90% 34% at 50% 4%, rgba(122, 8, 72, .55), transparent 75%), linear-gradient(180deg, #2b0017, #1c000f 55%, #240013); }\n.ui-root .cs-id { display: flex; flex-direction: column; gap: 0; align-items: stretch; }\n.ui-root :is(.cs-id, .cs-stats, .cs-buff, .cs-slot):is(.is-focus, .is-hover) { outline: 0; }\n.ui-root .cs-stats.is-focus { box-shadow: inset 0 0 0 1px rgba(216, 198, 162, .22); }\n.ui-root .cs-slot.is-focus .cs-frame { box-shadow: 0 0 16px rgba(236, 201, 174, .45); }\n.ui-root .mo-caps.cs-line { margin: 9px 0 6px; color: #e6d3c4; letter-spacing: 1.4px; font-size: 8.5px; white-space: nowrap; }\n.ui-root .mo-fine.cs-place { color: #a98a80; }\n.ui-root .cs-wears { display: flex; flex-direction: column; gap: 9px; margin-top: 16px; }\n.ui-root .cs-wear { display: flex; flex-direction: column; gap: 1px; align-items: center; }\n.ui-root .cs-who .mo-caps.cs-k { color: #c08f86; font-size: 8px; }\n.ui-root .cs-who .cs-v { text-align: center; color: #f6e4d6; }\n.ui-root .cs-main { min-width: 0; display: flex; flex-direction: column; gap: 0; align-items: stretch; }\n.ui-root .cs-stats { display: flex; flex-direction: column; gap: 0; align-items: stretch; box-sizing: border-box; padding: 12px 18px 10px; background: radial-gradient(ellipse 60% 80% at 62% 30%, rgba(70, 14, 62, .5), transparent 75%), #11031a; }\n.ui-root .cs-row { display: flex; flex-direction: row; justify-content: space-between; align-items: baseline; gap: 10px; padding: 5px 0; }\n.ui-root .cs-numbers { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 30px; margin-top: 8px; align-items: start; }\n.ui-root .cs-rows { display: flex; flex-direction: column; gap: 0; }\n.ui-root .mo-caps.cs-k { flex: none; font-size: 9px; letter-spacing: 2px; }\n.ui-root .cs-v { min-width: 0; font: 400 11px/1.35 var(--font-ui); color: #f4eef7; text-align: right; white-space: normal; overflow-wrap: anywhere; }\n.ui-root .cs-v.good { color: #ffe0a0; text-shadow: 0 0 8px rgba(255, 184, 74, .45); } .ui-root .cs-v.bad { color: #ff7f8c; }\n.ui-root .cs-now { min-width: 0; display: flex; flex-direction: row; align-items: baseline; gap: 5px; }\n.ui-root .cs-was { font: 400 10px var(--font-ui); color: #85778f; text-decoration: line-through; }\n.ui-root .cs-unit { font: 400 9px var(--font-ui); color: #9a8ca6; white-space: nowrap; }\n/* her health as his HUD has it: a thin crimson line, square at its ends */\n.ui-root .cs-bar { width: 100%; height: 4px; border-radius: 0; background: rgba(120, 10, 20, .3); }\n.ui-root .cs-bar .ui-fill { border-radius: 0; background: linear-gradient(90deg, #5a0008, #a8101c); box-shadow: 0 0 8px rgba(200, 20, 30, .45); }\n.ui-root .mo-caps.cs-section { margin: 16px 0 10px; padding-bottom: 5px; font-size: 9px; letter-spacing: 4px; color: #e6d3c4; }\n.ui-root .cs-buffs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 26px; }\n.ui-root .cs-buff { min-width: 0; display: flex; flex-direction: column; gap: 0; align-items: stretch; }\n.ui-root .cs-buff.is-focus { outline: 0; } .ui-root .cs-buff.is-focus .cs-band::before { filter: drop-shadow(0 0 13px var(--halo)) brightness(1.08); }\n.ui-root .mo-bar.cs-band { --lit: color-mix(in srgb, var(--c) 10%, #fffdfb); --edge: color-mix(in srgb, var(--c) 62%, #1a0418); --halo: color-mix(in srgb, var(--c) 45%, transparent); --feather: 16%; height: 28px; display: flex; align-items: center; justify-content: center; }\n.ui-root .mo-bar.cs-band::before { inset: 50% 0 auto; border-radius: 3px; }\n.ui-root .cs-buff-name { font: 600 10.5px/1 var(--font-menu); letter-spacing: 1px; text-transform: uppercase; color: #14050f; white-space: nowrap; }\n.ui-root .cs-under { display: flex; flex-direction: column; gap: 3px; align-items: center; padding-top: 5px; }\n.ui-root .mo-caps.cs-left { font-size: 9px; letter-spacing: 3px; color: #cfc2df; }\n.ui-root .cs-does { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 1px 12px; }\n.ui-root .cs-do { font: 400 10px/1.4 var(--font-ui); color: #ffe0a0; white-space: nowrap; } .ui-root .cs-do.bad { color: #ff7f8c; }\n/* his equip slots: an oxblood tile in a split, stitched champagne rim */\n.ui-root .cs-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }\n.ui-root .cs-slot { min-width: 0; display: flex; flex-direction: column; gap: 1px; align-items: center; text-align: center; }\n.ui-root .cs-frame { width: 46px; height: 46px; margin-bottom: 6px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 1px dashed rgba(224, 186, 160, .4); border-radius: 14px; background: radial-gradient(circle at 50% 45%, #2c0414, #120106); }\n.ui-root .cs-slot.is-active .cs-frame { border-color: #ecc9ae; box-shadow: 0 0 16px rgba(150, 10, 80, .55); }\n.ui-root .cs-icon { font: 400 19px/1 var(--font-ui); color: #ffd9b8; }\n.ui-root .mo-caps.cs-slot-name { font-size: 9px; letter-spacing: 1.5px; } .ui-root .cs-slot:not(.is-active) .mo-caps.cs-slot-name { color: #75677f; }\n.ui-root .cs-body .ui-empty { grid-column: 1 / -1; padding: 2px 0; text-align: center; font: 400 11px var(--font-menu-body); color: #9a8ca6; }\n@container (max-width: 560px) { .ui-root .cs-buffs { grid-template-columns: minmax(0, 1fr); } }\n@media (max-width: 700px) { .ui-root .fl-body.cs-body { grid-template-columns: minmax(0, 1fr); } .ui-root .cs-wears { display: grid; grid-template-columns: 1fr 1fr; } .ui-root .cs-numbers { grid-template-columns: minmax(0, 1fr); margin-top: 4px; } .ui-root .cs-buffs { grid-template-columns: minmax(0, 1fr); } }"
    ],
    "items": [
     {
@@ -9210,61 +9210,55 @@
        "class": "fl-body cs-body",
        "items": [
         {
-         "id": "identity_title",
-         "type": "label",
-         "class": "cs-section",
-         "text": "Identity"
-        },
-        {
          "id": "identity",
          "type": "panel",
-         "class": "cs-card",
-         "focusable": true,
+         "class": "cs-who",
          "items": [
           {
-           "id": "name",
-           "type": "label",
-           "class": "cs-name",
-           "text": "{character.name}"
-          },
-          {
-           "id": "line",
-           "type": "label",
-           "class": "cs-line",
-           "text": "{character.line}"
-          },
-          {
-           "id": "places",
+           "id": "who",
            "type": "panel",
-           "class": "cs-chips",
+           "class": "cs-id",
            "items": [
+            {
+             "id": "name",
+             "type": "label",
+             "class": "mo-script mo-rule cs-name",
+             "text": "{character.name}"
+            },
+            {
+             "id": "line",
+             "type": "label",
+             "class": "mo-caps cs-line",
+             "text": "{character.line}"
+            },
             {
              "id": "home",
              "type": "label",
-             "class": "cs-chip gold",
+             "class": "mo-fine cs-place",
              "text": "{character.home}"
             },
             {
              "id": "city",
              "type": "label",
-             "class": "cs-chip",
+             "class": "mo-fine cs-place",
              "text": "{character.city}"
             }
-           ]
+           ],
+           "focusable": true
           },
           {
            "id": "wears",
            "type": "list",
-           "class": "cs-rows",
+           "class": "cs-wears",
            "from": "{character.wears}",
            "template": {
             "type": "panel",
-            "class": "cs-row",
+            "class": "cs-wear",
             "items": [
              {
               "id": "wears_k",
               "type": "label",
-              "class": "cs-k",
+              "class": "mo-caps cs-k",
               "text": "{item.label}"
              },
              {
@@ -9279,89 +9273,188 @@
          ]
         },
         {
-         "id": "stats_title",
-         "type": "label",
-         "class": "cs-section",
-         "text": "Stats"
-        },
-        {
-         "id": "stats",
+         "id": "main",
          "type": "panel",
-         "class": "cs-card",
-         "focusable": true,
+         "class": "cs-main",
          "items": [
           {
-           "id": "vitals",
+           "id": "stats",
            "type": "panel",
-           "class": "cs-vitals",
+           "class": "cs-stats",
            "items": [
             {
-             "id": "vitals_label",
-             "type": "label",
-             "class": "cs-k",
-             "text": "Vitals"
+             "id": "vitals",
+             "type": "panel",
+             "class": "cs-row cs-vitals",
+             "items": [
+              {
+               "id": "vitals_label",
+               "type": "label",
+               "class": "mo-caps cs-k",
+               "text": "Vitals"
+              },
+              {
+               "id": "vitals_value",
+               "type": "label",
+               "class": "cs-v",
+               "text": "{character.health_text}"
+              }
+             ]
             },
             {
-             "id": "vitals_value",
-             "type": "label",
-             "class": "cs-v",
-             "text": "{character.health_text}"
+             "id": "vitals_bar",
+             "type": "bar",
+             "class": "cs-bar",
+             "value": "{player.health_share}",
+             "max": 1
+            },
+            {
+             "id": "numbers",
+             "type": "panel",
+             "class": "cs-numbers",
+             "items": [
+              {
+               "id": "stat_rows",
+               "type": "list",
+               "class": "cs-rows",
+               "from": "{character.stats}",
+               "template": {
+                "type": "panel",
+                "class": "cs-row",
+                "items": [
+                 {
+                  "id": "stat_rows_k",
+                  "type": "label",
+                  "class": "mo-caps cs-k",
+                  "text": "{item.label}"
+                 },
+                 {
+                  "id": "stat_rows_now",
+                  "type": "panel",
+                  "class": "cs-now",
+                  "items": [
+                   {
+                    "id": "stat_rows_was",
+                    "type": "label",
+                    "class": "cs-was",
+                    "text": "{item.was}",
+                    "visible": "{item.changed}"
+                   },
+                   {
+                    "id": "stat_rows_v",
+                    "type": "label",
+                    "class": "cs-v {item.tone}",
+                    "text": "{item.value}"
+                   },
+                   {
+                    "id": "stat_rows_unit",
+                    "type": "label",
+                    "class": "cs-unit",
+                    "text": "{item.unit}",
+                    "visible": "{item.unit}"
+                   }
+                  ]
+                 }
+                ]
+               }
+              },
+              {
+               "id": "gear_rows",
+               "type": "list",
+               "class": "cs-rows",
+               "from": "{character.gear}",
+               "template": {
+                "type": "panel",
+                "class": "cs-row",
+                "items": [
+                 {
+                  "id": "gear_rows_k",
+                  "type": "label",
+                  "class": "mo-caps cs-k",
+                  "text": "{item.label}"
+                 },
+                 {
+                  "id": "gear_rows_now",
+                  "type": "panel",
+                  "class": "cs-now",
+                  "items": [
+                   {
+                    "id": "gear_rows_v",
+                    "type": "label",
+                    "class": "cs-v",
+                    "text": "{item.value}"
+                   },
+                   {
+                    "id": "gear_rows_unit",
+                    "type": "label",
+                    "class": "cs-unit",
+                    "text": "{item.unit}",
+                    "visible": "{item.unit}"
+                   }
+                  ]
+                 }
+                ]
+               }
+              }
+             ]
             }
-           ]
+           ],
+           "focusable": true
           },
           {
-           "id": "vitals_bar",
-           "type": "bar",
-           "class": "cs-bar",
-           "value": "{player.health_share}",
-           "max": 1
+           "id": "buffs_heading",
+           "type": "label",
+           "class": "mo-caps mo-rule cs-section",
+           "text": "Active buffs"
           },
           {
-           "id": "stat_rows",
+           "id": "buffs",
            "type": "list",
-           "class": "cs-rows",
-           "from": "{character.stats}",
+           "class": "cs-buffs",
+           "from": "{character.buffs}",
+           "empty": "No active buffs.",
            "template": {
             "type": "panel",
-            "class": "cs-row",
+            "class": "cs-buff",
+            "focusable": true,
+            "style": {
+             "--c": "{item.color}"
+            },
             "items": [
              {
-              "id": "stat_rows_k",
-              "type": "label",
-              "class": "cs-k",
-              "text": "{item.label}"
-             },
-             {
-              "id": "stat_rows_now",
+              "id": "buffs_band",
               "type": "panel",
-              "class": "cs-now",
+              "class": "mo-bar mo-lit cs-band",
               "items": [
                {
-                "id": "stat_rows_was",
+                "id": "buffs_name",
                 "type": "label",
-                "class": "cs-was",
-                "text": "{item.was}",
-                "visible": "{item.changed}"
+                "class": "cs-buff-name",
+                "text": "{item.icon}  {item.name}"
+               }
+              ]
+             },
+             {
+              "id": "buffs_under",
+              "type": "panel",
+              "class": "cs-under",
+              "items": [
+               {
+                "id": "buffs_left",
+                "type": "label",
+                "class": "mo-caps cs-left",
+                "text": "{item.left}"
                },
                {
-                "id": "stat_rows_v",
-                "type": "label",
-                "class": "cs-v {item.tone}",
-                "text": "{item.value}"
-               },
-               {
-                "id": "stat_rows_unit",
-                "type": "label",
-                "class": "cs-unit",
-                "text": "{item.unit}",
-                "visible": "{item.unit}"
-               },
-               {
-                "id": "stat_rows_mark",
-                "type": "label",
-                "class": "cs-mark",
-                "text": "◆",
-                "visible": "{item.changed}"
+                "id": "buffs_chips",
+                "type": "list",
+                "class": "cs-does",
+                "from": "{item.chips}",
+                "template": {
+                 "type": "label",
+                 "class": "cs-do {item.tone}",
+                 "text": "{item.text}"
+                }
                }
               ]
              }
@@ -9369,115 +9462,51 @@
            }
           },
           {
-           "id": "gear_rows",
+           "id": "augments_title",
+           "type": "label",
+           "class": "mo-caps mo-rule cs-section",
+           "text": "Augments"
+          },
+          {
+           "id": "augs",
            "type": "list",
-           "class": "cs-rows",
-           "from": "{character.gear}",
+           "class": "cs-slots",
+           "from": "{augments.slots}",
            "template": {
             "type": "panel",
-            "class": "cs-row",
+            "class": "cs-slot",
+            "focusable": true,
+            "active": "{item.fitted}",
             "items": [
              {
-              "id": "gear_rows_k",
-              "type": "label",
-              "class": "cs-k",
-              "text": "{item.label}"
-             },
-             {
-              "id": "gear_rows_now",
+              "id": "augs_frame",
               "type": "panel",
-              "class": "cs-now",
+              "class": "cs-frame",
               "items": [
                {
-                "id": "gear_rows_v",
+                "id": "augs_icon",
                 "type": "label",
-                "class": "cs-v",
-                "text": "{item.value}"
-               },
-               {
-                "id": "gear_rows_unit",
-                "type": "label",
-                "class": "cs-unit",
-                "text": "{item.unit}",
-                "visible": "{item.unit}"
+                "class": "cs-icon",
+                "text": "{item.icon}"
                }
               ]
+             },
+             {
+              "id": "augs_name",
+              "type": "label",
+              "class": "mo-caps cs-slot-name",
+              "text": "{item.name}"
+             },
+             {
+              "id": "augs_where",
+              "type": "label",
+              "class": "mo-fine",
+              "text": "{item.slot_name}"
              }
             ]
            }
           }
          ]
-        },
-        {
-         "id": "buffs_heading",
-         "type": "label",
-         "class": "cs-section",
-         "text": "Active buffs"
-        },
-        {
-         "id": "buffs",
-         "type": "list",
-         "class": "cs-list",
-         "from": "{character.buffs}",
-         "empty": "No active buffs.",
-         "template": {
-          "type": "panel",
-          "class": "cs-card cs-buff",
-          "focusable": true,
-          "style": {
-           "border-left-color": "{item.color}"
-          },
-          "items": [
-           {
-            "id": "buffs_head",
-            "type": "panel",
-            "class": "cs-head",
-            "items": [
-             {
-              "id": "buffs_name",
-              "type": "label",
-              "class": "cs-title",
-              "text": "{item.icon} {item.name}"
-             },
-             {
-              "id": "buffs_left",
-              "type": "label",
-              "class": "cs-chip",
-              "text": "{item.left}"
-             }
-            ]
-           },
-           {
-            "id": "buffs_chips",
-            "type": "list",
-            "class": "cs-chips",
-            "from": "{item.chips}",
-            "template": {
-             "type": "label",
-             "class": "cs-chip {item.tone}",
-             "text": "{item.text}"
-            }
-           }
-          ]
-         }
-        },
-        {
-         "id": "augments_title",
-         "type": "label",
-         "class": "cs-section",
-         "text": "Augments"
-        },
-        {
-         "id": "augs",
-         "type": "list",
-         "class": "cs-chips cs-augs",
-         "from": "{augments.fitted}",
-         "empty": "No augments fitted.",
-         "template": {
-          "type": "label",
-          "class": "cs-chip lit",
-          "text": "{item.icon} {item.name} · {item.slot_name}"
-         }
         }
        ],
        "flow": true

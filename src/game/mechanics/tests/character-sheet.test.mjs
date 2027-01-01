@@ -7,6 +7,7 @@ import { createEngineRegistry, validateLibrary } from '../../../engine/directory
 import { gameLevel } from '../../../engine/lobby/runtime/game-level.mjs';
 import { playerState } from '../player-state.mjs';
 import { playerMoves } from '../moves.mjs';
+import { augments } from '../augments.mjs';
 import { characterSheet, readSheet } from '../character-sheet.mjs';
 
 const read = name => JSON.parse(readFileSync(new URL(`../../data/libraries/${name}.json`, import.meta.url), 'utf8'));
@@ -63,4 +64,12 @@ test('what she wears and holds is named', async () => {
     assert.equal(wears('outfit'), 'Own clothes'); assert.equal(gear('weapon'), 'Unarmed'); assert.equal(gear('attachments'), 'None');
     on.worn = { outfit: ['Periwinkle Silk'], jewelry: ['A', 'B'] }; on.weapon = 'RB-98'; player.inventory.add('items:scrap', 1200);
     assert.deepEqual([wears('outfit'), wears('jewelry'), gear('weapon'), gear('scrap')], ['Periwinkle Silk', 'A, B', 'RB-98', '1,200']);
+});
+
+test('the page shows each place she has for an augment, the open ones last', async () => {
+    const { engine, player } = await boot(), fitted = augments({ engine, player }), slots = () => engine.ui.getValue('augments').slots;
+    assert.deepEqual(slots().map(s => s.name), ['Empty', 'Empty', 'Empty']);
+    player.earn(3000); fitted.buy('augments:flit_ext'); fitted.fit('augments:flit_ext');
+    assert.deepEqual(slots().map(s => [s.name, s.fitted]), [['PHASE WIRE', true], ['Empty', false], ['Empty', false]]);
+    assert.equal(slots(), slots(), 'the same list while the same ones are fitted');
 });
