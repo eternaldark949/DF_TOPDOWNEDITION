@@ -181,6 +181,9 @@ export function playerState({ engine, entity, start = 'player:start', money = 'i
         use(item) {
             const { status: effect } = bag.item(item);
             if (!effect || !bag.has(item)) return null;
+            // (one that says so when it is `full` is not wasted on her: five cups of coffee)
+            const now = status.active(HOLDER).find(e => e.id === effect);
+            if (now?.effect.full && now.stacks >= now.effect.max_stacks) { emit('status_full', { id: effect, effect: now.effect }); return null; }
             bag.remove(item);
             const entry = status.apply(HOLDER, effect);
             emit('status_started', { id: effect, effect: status.effect(effect) });
@@ -194,7 +197,7 @@ export function playerState({ engine, entity, start = 'player:start', money = 'i
         setHealth(hp) { entity.set('health', Math.max(0, Math.min(max_health(), hp))); },
         /** Puts everything back as a new game starts (the save service's newGame does this too). */
         reset,
-        /** Hears `status_started` and `status_ended` (`{id, effect}`). Returns the call that stops listening. */
+        /** Hears `status_started`, `status_ended` and `status_full` (one more refused, and its item kept), each `{id, effect}`. Returns the call that stops listening. */
         on(event, fn) { if (!listeners.has(event)) listeners.set(event, new Set()); listeners.get(event).add(fn); return () => listeners.get(event).delete(fn); }
     };
 }

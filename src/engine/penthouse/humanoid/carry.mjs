@@ -95,14 +95,15 @@ export class carrier {
     /**
      * Strikes with `clip` (over the joints it has tracks for), and adds its lower body (the clip named with the
      * kit's `strike_body` suffix, if there is one). `fade` eases it in; `ease` s eases it back out when it ends.
+     * `speed` plays it that many times as fast.
      */
-    strike(clip, { fade = 0, ease = 0 } = {}) {
+    strike(clip, { fade = 0, ease = 0, speed = 1 } = {}) {
         const { duration } = this.#clip(clip);
-        this.#play(LAYER.strike, clip, { fade, order: ORDER.strike, restart: true });
+        this.#play(LAYER.strike, clip, { fade, speed, order: ORDER.strike, restart: true });
         this.#rig.setLayerWeight(LAYER.strike, 1);
         if (this.#rig.getClock(LAYER.body)) this.#rig.stop(LAYER.body);
         const body = this.#kit.strike_body && clip + this.#kit.strike_body;
-        if (body && this.#has(body)) this.#play(LAYER.body, body, { additive: true, order: ORDER.body });
+        if (body && this.#has(body)) this.#play(LAYER.body, body, { additive: true, speed, order: ORDER.body });
         this.#strike = { clip, duration, ease, easing: 0 };
         return this;
     }

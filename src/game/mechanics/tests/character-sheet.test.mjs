@@ -47,7 +47,7 @@ test('every timed effect is a buff, and one with no end is not', async () => {
     player.status.apply('player', 'status:adrenaline'); player.status.apply('player', 'status:adrenaline');
     const [buff] = page().buffs;
     assert.deepEqual([buff.name, buff.left], ['Adrenaline ×2', '1h 30m left']);
-    assert.deepEqual(buff.chips.map(c => [c.text, c.tone]), [['▲ Speed ×1.21', 'good'], ['▲ Weapon strain ×1.56', 'bad'], ['▲ Slide +0.14', 'bad']]);
+    assert.deepEqual(buff.chips.map(c => [c.text, c.tone]), [['▲ Speed ×1.21', 'good'], ['▼ Attack wait ×0.88', 'good'], ['▲ Weapon strain ×1.56', 'bad'], ['▲ Slide +0.14', 'bad']]);
     assert.equal(page().buffs, page().buffs, 'the same list while the same effects are on her');
 });
 

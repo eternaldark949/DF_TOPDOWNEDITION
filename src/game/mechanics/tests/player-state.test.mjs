@@ -112,3 +112,11 @@ test("her health comes back by itself as classic's did: 5 HP a second, once 10 s
     run(20); assert.equal(player.health, 100, 'never past her max');
     engine.dispose();
 });
+
+test('coffee: each cup quickens her hands and feet, and a sixth is refused and kept', () => {
+    const { engine, player } = boot(), full = [], coffee = 'items:hot_coffee'; player.on('status_full', ({ effect }) => full.push(effect.full));
+    player.inventory.add(coffee, 6); let wait = 1, speed = 1;
+    for (let cup = 1; cup <= 5; cup++) { assert.ok(player.use(coffee)); const now = [player.value('fire_cooldown', 1), player.value('speed', 1)]; assert.ok(now[0] < wait && now[1] > speed, `cup ${cup}`); [wait, speed] = now; }
+    assert.equal(player.use(coffee), null); assert.equal(player.inventory.count(coffee), 1); assert.equal(full.length, 1); assert.equal(player.value('fire_cooldown', 1), wait);
+    engine.dispose();
+});
