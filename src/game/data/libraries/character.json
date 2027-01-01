@@ -61,6 +61,10 @@
      "label": "Detection",
      "low": true
     },
+    "fire_cooldown": {
+     "label": "Attack wait",
+     "low": true
+    },
     "strain": {
      "label": "Weapon strain",
      "low": true

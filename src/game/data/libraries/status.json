@@ -33,9 +33,11 @@
    "max_stacks": 5,
    "modifiers": [
     {"property": "speed", "multiply": 1.1},
+    {"property": "fire_cooldown", "multiply": 0.94},
     {"property": "strain", "multiply": 1.25},
     {"property": "slide", "add": 0.07}
    ],
+   "full": "HER HANDS ARE SHAKING ENOUGH",
    "ends": "ADRENALINE CRASH"
   },
   "jean_charm": {

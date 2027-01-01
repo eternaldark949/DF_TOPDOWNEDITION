@@ -172,7 +172,7 @@
   "hot_coffee": {
    "kind": "item",
    "name": "Hot Coffee",
-   "description": "Adrenaline. Faster with every cup, and harder to hold still.",
+   "description": "Adrenaline. Faster feet and hands with every cup, and harder to hold still. Five cups is plenty.",
    "icon": "☕",
    "category": "consumable",
    "stack": 9,
