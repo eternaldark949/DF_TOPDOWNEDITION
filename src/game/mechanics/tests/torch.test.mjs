@@ -7,6 +7,8 @@ import { createEngineRegistry } from '../../../engine/directory/index.mjs';
 import { gameLevel } from '../../../engine/lobby/runtime/game-level.mjs';
 import { enemyForces } from '../enemies.mjs';
 import { torch, readTorch } from '../torch.mjs';
+import { scorch } from '../scorch.mjs';
+import { flares } from '../flares.mjs';
 import { drift } from '../drift.mjs';
 import { equipHands } from '../equip-hands.mjs';
 import { stability } from '../stability.mjs';
@@ -52,6 +54,31 @@ test('the beam burns its fuel, goes out dry until a fifth is back, and a lit bra
     hand.aim = null; hand.lit = false; const low = light.fuel; run(1); assert.ok(light.fuel - low < .05);
     hand.lit = true; run(1.5); assert.ok(light.fuel > .6 && !light.dry);
     hand.held = false; run(.1); assert.equal(light.held, false); engine.dispose();
+});
+test('a demon covers its eyes as it flinches, burns hotter the longer it looks, and lowers its arm once it cools', async () => {
+    const { engine, registry, her, hand, run, foe } = await arena(), forces_of = foe('hunter', [150, 0], Math.PI);
+    const eyes = scorch({ engine, record: registry.getResource('combat:eye_scorch') }); engine.unregisterSystem?.('torch');
+    eyes.dazzle(forces_of, .5, her.position); eyes.sear(forces_of, .4); run(.1); const early = forces_of.eyes.heat; assert.ok(forces_of.eyes.cover > 0 && early > 0 && early < .4);
+    eyes.sear(forces_of, 1); assert.equal(forces_of.eyes.heat, 1); hand.aim = null; run(2); assert.deepEqual([forces_of.eyes.cover, forces_of.eyes.heat], [0, 0]); engine.dispose();
+});
+test('snuffed, the torch gives no light and no beam until she brings it to a brazier that burns', async () => {
+    const { engine, hand, light, run } = await arena(), said = []; for (const e of ['snuffed', 'relit']) light.on(e, () => said.push(e));
+    hand.aim = 0; run(.2); assert.ok(light.beaming && light.snuff() && !light.snuff()); run(1); assert.ok(light.out && !light.beaming);
+    engine.createEntity({ template: 'engine:decoration', position: [40, 0], collision_shape: { shape_type: 'circle', radius: 10 }, physics_type: 'static', data: { kindles: true } });
+    hand.lit = false; run(.5); assert.ok(light.out, 'a cold one does not light it'); hand.lit = true; run(.2); assert.ok(!light.out && light.beaming); assert.deepEqual(said, ['snuffed', 'relit']); engine.dispose();
+});
+test('a brazier flares once: every demon near with a clear line is blinded, even with its back to it, then it is out and too cold to light', async () => {
+    const { engine, registry, her, light, run, foe, lost } = await arena(), group = 'palace/brazier', on = { lit: true };
+    const source = engine.createEntity({ template: 'engine:decoration', position: [30, 0], collision_shape: { shape_type: 'circle', radius: 10 }, physics_type: 'static', data: { kindles: true, switch_words: { name: 'Brazier' } } });
+    const lamps = { near: { entity: source, group }, isOn: () => on.lit, set: (_g, lit) => { on.lit = lit; } }, forces = new Map(), record = registry.getResource('combat:flare');
+    const turned = foe('hunter', [160, 30], 0), far = foe('hunter', [500, 0], Math.PI), walled = foe('hunter', [30, 150], 0), alpha = foe('hunter_alpha', [120, -90], 0);
+    for (const e of [turned, far, walled, alpha]) forces.set(e.entity, e);
+    engine.createEntity({ kind: 'prop', position: [30, 80], collision_shape: { shape_type: 'box', dimensions: [80, 10] }, physics_type: 'static', height_span: [0, 200] });
+    const fire = flares({ engine, entity: her, record, lamps, forces: () => ({ of: e => forces.get(e) }), torch: light }); run(.1);
+    assert.equal(fire.label, 'Brazier · Flare'); assert.ok(fire.press());
+    assert.ok(turned.brain.staggered > alpha.brain.staggered && alpha.brain.staggered > 0); assert.ok(lost(turned) > 0); assert.deepEqual([far, walled].map(lost), [0, 0]);
+    assert.ok(!on.lit && fire.label === 'Brazier · Too cold to light' && fire.press()); assert.ok(!on.lit, 'pressing it cold does nothing');
+    run(record.cold + .1); assert.equal(fire.label, '', 'then it is a lamp again, to be lit'); assert.equal(fire.press(), false); engine.dispose();
 });
 test('the beam passes over a table and not through a pillar', async () => {
     const { engine, hand, run, foe, lost } = await arena(), demon = foe('hunter', [160, 0], Math.PI);

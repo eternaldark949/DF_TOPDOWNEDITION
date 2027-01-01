@@ -7,7 +7,8 @@
 //   I   (to `p2` of her health)  Ember Sigils where she last saw or heard her; a fan of ember bolts
 //   II  (to `p3`)                + Shadow Step (a flare where she is and where she will be, then behind her and a claw);
 //                                  Wing Gale (a cone that throws her back and breaks a blade's guard); Blood Mirror
-//                                  (two one-hit decoys, and she may be any of the three)
+//                                  (two one-hit decoys, and she may be any of the three); and only in II, Snuff: she draws the
+//                                  dark in round a flame held against her and puts it out (`flame`; a wall between, a flit, or the flame in her eyes saves it)
 //   III                          + Infernal Rite (the edges burn, the safe circle shrinks); quicker dashes; the whip
 //                                  strikes twice
 //
@@ -36,7 +37,7 @@ export function readHunter(record, where = 'enemy') {
         hunter: ['dashes', 'dash_every', 'dash_first', 'dash_near', 'dash_far', 'dash_short', 'chain_gap', 'retry', 'sidestep_chance', 'sidestep', 'sidestep_ready', 'sidestep_rest', 'noise', 'claw', 'claw_reach', 'claw_every'],
         tells: ['dash', 'claw', 'whip', 'rest', 'claw_spread', 'whip_width'],
         whip: ['damage', 'near', 'far', 'every', 'first', 'search_near', 'search_far'],
-        duel: ['p2', 'p3', 'sigil_spread', 'sigil_reach', 'heard', 'bolt_every', 'bolt_tell', 'bolt_fan', 'bolt_spread', 'bolt_near', 'bolt_far', 'step_every', 'step_tell', 'step_behind', 'step_near', 'step_far', 'step_claw', 'gale_every', 'gale_tell', 'gale_reach', 'gale_spread', 'gale_push', 'gale_hit', 'guard_break', 'mirror_every', 'mirror_spread', 'rite_every', 'dash_every_3', 'whip_twice', 'quicker_3']
+        duel: ['p2', 'p3', 'sigil_spread', 'sigil_reach', 'heard', 'bolt_every', 'bolt_tell', 'bolt_fan', 'bolt_spread', 'bolt_near', 'bolt_far', 'step_every', 'step_tell', 'step_behind', 'step_near', 'step_far', 'step_claw', 'gale_every', 'gale_tell', 'gale_reach', 'gale_spread', 'gale_push', 'gale_hit', 'guard_break', 'mirror_every', 'mirror_spread', 'rite_every', 'snuff_every', 'snuff_tell', 'snuff_reach', 'dash_every_3', 'whip_twice', 'quicker_3']
     };
     if (!record.hunter) throw new TypeError(`${where}.hunter is missing`);
     for (const [group, names] of Object.entries(groups)) {
@@ -59,19 +60,20 @@ export function readHunter(record, where = 'enemy') {
  * duel. Besides the gunner's fields: `phase` (1..3, the duel), `tell` (`{kind, share, at?, to?}` while a duel move
  * winds up), `lash` (`{kind: 'sweep' | 'rest', share, angle, turn}` while a braid sweeps or drags: `angle` where its blade is, `turn` the way it goes, 1 or -1), `dash` (`{from, to, age}`, the last dash, for its trail), `strike` (`{kind, angle, age}`, the last claw or whip), `gust` (`{angle, age}`, the last Wing Gale's wind), `arms` (the clip her arms play) and `pose`
  * (the move winding up, or with `_go` the one just made: what her wings and arms follow, wings.mjs and tells.mjs), `staggered`, `expired` (a mirror's time is up).
- * `told(event, packet)` hears `tell` (a move starting to wind up), `lash` (it starts to sweep), `dash`, `claw`, `whip`, `phase`, `sigils`, `bolts`, `step`, `gale`, `guard_broken`, `mirror`, `rite`.
+ * `told(event, packet)` hears `tell` (a move starting to wind up), `lash` (it starts to sweep), `dash`, `claw`, `whip`, `phase`, `sigils`, `bolts`, `step`, `gale`, `guard_broken`, `mirror`, `rite`, `snuff` (`{landed}`).
+ * `flame()` is whether the light she carries burns (Lilitu's Snuff).
  * `spawn(id, at, options)` brings the mirror's decoys; `noise(at, radius)` is a dash heard by others.
  */
 export class hunterBrain extends gunnerBrain {
     phase = 1; tell = null; lash = null; dash = null; strike = null; gust = null; staggered = 0; expired = false;
-    #k; #h; #physics; #damage; #target; #random; #told; #hazards; #spawn; #noise; #shoot;
+    #k; #h; #physics; #damage; #target; #random; #told; #hazards; #spawn; #noise; #shoot; #flame;
     #t = 0; #dash_cd; #chain = 0; #claw_cd = 0; #whip_cd; #hit = false; #heard = null; #duel = null; #whip2 = 0; #dash_every; #made = null; #rested = 0;
 
     constructor(options) {
         super(options);
-        const { physics, damage, kind, target, random = Math.random, told = () => {}, hazards = null, spawn = null, noise = null, shoot } = options;
+        const { physics, damage, kind, target, random = Math.random, told = () => {}, hazards = null, spawn = null, noise = null, shoot, flame = () => false } = options;
         this.#k = kind; this.#h = kind.hunter; this.#physics = physics; this.#damage = damage; this.#target = target; this.#random = random; this.#told = told;
-        this.#hazards = hazards; this.#spawn = spawn; this.#noise = noise; this.#shoot = shoot;
+        this.#hazards = hazards; this.#spawn = spawn; this.#noise = noise; this.#shoot = shoot; this.#flame = flame;
         this.#dash_every = this.#h.dash_every;
         this.#dash_cd = this.#h.dash_first * (1 + random() * 1.33);
         this.#whip_cd = kind.whip?.first ?? 0;
@@ -164,12 +166,14 @@ export class hunterBrain extends gunnerBrain {
     #wind(her) {
         const tl = this.tell; if (!tl) return;
         tl.share = Math.min(1, (this.#t - tl.from) / (tl.at - tl.from));
-        if (tl.kind === 'bolts') tl.angle = angleTo(this.entity.position, her.position);
+        if (tl.kind === 'bolts' || tl.kind === 'snuff') tl.angle = angleTo(this.entity.position, her.position);
+        if (tl.kind === 'snuff') tl.to = [...her.position];   // (it closes on her, wherever she goes)
         if (this.#t < tl.at) return;
         this.tell = null; this.#made = { kind: tl.kind, age: 0 }; this.#rested = this.#t + (this.#k.tells?.rest ?? 0);
         if (tl.kind === 'bolts') this.#bolts(her);
         else if (tl.kind === 'step') this.#step(her, tl.to);
         else if (tl.kind === 'gale') this.#gale(her, tl.angle);
+        else if (tl.kind === 'snuff') this.#told('snuff', { landed: !her.get('dodging') && distance(this.entity.position, her.position) < this.#k.duel.snuff_reach * 1.25 && this.#clear(her.position) });
         else if (tl.kind === 'dash') this.#dashed(this.#dashTo(tl.to));
         else if (tl.kind === 'lash') { this.lash = { kind: 'sweep', share: 0, age: 0, aim: tl.angle, round: 0, from: tl.angle + Math.PI, angle: tl.angle + Math.PI, turn: tl.turn }; this.#told('lash', { turn: tl.turn }); }
         else {
@@ -217,7 +221,7 @@ export class hunterBrain extends gunnerBrain {
             // she sheds her grace
             this.phase = phase; this.tell = null;
             this.#told('phase', { phase });
-            if (phase === 2) { T.mirror = now + 1.5; T.step = now + 3; }
+            if (phase === 2) { T.mirror = now + 1.5; T.step = now + 3; T.snuff = now + 2; }
             if (phase === 3) { T.rite = now + 1; this.#dash_every = D.dash_every_3; this.#dash_cd = Math.min(this.#dash_cd, .5); }
         }
         if (this.tell) return;
@@ -242,6 +246,10 @@ export class hunterBrain extends gunnerBrain {
         if (!free) return;
         // Blood Mirror (II+): two decoys, and she may be any of the three
         if (this.phase >= 2 && now >= T.mirror && engaged) { T.mirror = now + D.mirror_every; this.#mirror(); return; }
+        // Snuff (II alone): the dark drawn in round the flame she carries
+        if (this.phase === 2 && now >= T.snuff && engaged && clear && d < D.snuff_reach && this.#flame()) {
+            T.snuff = now + D.snuff_every; this.#begin('snuff', D.snuff_tell, { to: [...at], angle: angleTo(me.position, at) }); return;
+        }
         // Wing Gale (II+) up close
         if (this.phase >= 2 && now >= T.gale && d < D.gale_reach * .85 && clear) {
             T.gale = now + D.gale_every; this.#begin('gale', D.gale_tell, { angle: angleTo(me.position, at) }); return;

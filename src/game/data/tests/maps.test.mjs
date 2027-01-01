@@ -356,10 +356,10 @@ test('the House of Death is furnished as classic was: nothing stands in anything
     map.destroy();
 });
 
-test('the Demoness Palace is furnished as classic was: every piece stands, nothing stands in anything else, and the waves\' places, the doors and the garden\'s paths are clear', () => {
+test('the Demoness Palace is furnished as classic was, with ten more pillars for cover: every piece stands, nothing stands in anything else, and the waves\' places, the doors and the garden\'s paths are clear', () => {
     const p = world(), map = build(p, 'demoness_palace:map'), { map: def } = maps.find(m => m.library_id === 'demoness_palace').resources, waves = libraries.find(l => l.library_id === 'waves').resources.demoness_palace;
     const count = {}; for (const { object } of def.placements) count[object.split(':')[1]] = (count[object.split(':')[1]] ?? 0) + 1;
-    for (const [piece, n] of Object.entries({ throne: 1, pool: 1, pillar: 4, brazier: 6, tribute: 1, fountain: 1, roses: 3, roses_west: 1, roses_east: 1, roses_long: 1, roses_short: 1, bench: 1, bench_short: 1, altar: 1, crystal: 1, statue: 8, embers: 1, mirror: 1, vanity: 1, wardrobe: 1, cage: 4, sconce: 10, ember_lamp: 10, lantern: 4, corner_stone: 4 })) assert.equal(count[piece], n, piece);
+    for (const [piece, n] of Object.entries({ throne: 1, pool: 1, pillar: 14, brazier: 6, tribute: 1, fountain: 1, roses: 3, roses_west: 1, roses_east: 1, roses_long: 1, roses_short: 1, bench: 1, bench_short: 1, altar: 1, crystal: 1, statue: 8, embers: 1, mirror: 1, vanity: 1, wardrobe: 1, cage: 4, sconce: 10, ember_lamp: 10, lantern: 4, corner_stone: 4 })) assert.equal(count[piece], n, piece);
     const standing = hit => hit.entity ?? hit, solid = e => e && !['trigger', 'decoration', 'ghost_trigger'].includes(e.kind), name = o => o.get('authored_id') ?? o.kind;
     const all = p.elements.getEntities().filter(e => String(e.get('authored_id') ?? '').startsWith('furn_') && solid(e));
     assert.equal(all.length, def.placements.filter(q => !/:(petals|pillar_band|jets|crystal|sconce|ember_lamp|wall_switch)$/.test(q.object)).length);

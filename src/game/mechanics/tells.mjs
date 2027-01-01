@@ -5,6 +5,7 @@
 //   dash, step   a small ring closing where she will arrive      whip    a line growing along the way it will crack
 //   claw         an arc drawing itself across her claw's reach   bolts   three short strokes along the fan
 //   lash         a ring drawing itself right round her, as far out as its blade will pass
+//   snuff        a dark ring closing round her and the flame she carries
 //   gale         an arc rolling out between the cone's two edges; then its gust, three broken fronts of wind blown out the same way
 //
 // `tellMarks(brain, kind)` gives those marks (and the strands she melts into as she dashes, a claw's four cuts, a gale's wind) as drawing steps in world
@@ -55,6 +56,7 @@ export function tellMarks(brain, kind) {
     if (tell) {
         const s = tell.share, alpha = .3 + .6 * s * s, a = tell.angle;   // (faint as it starts, plain just before it lands)
         if (tell.kind === 'dash' || tell.kind === 'step') steps.push(...mark(arc(0, Math.PI * 2, 27 - 12 * s, local(tell.to)), alpha));
+        else if (tell.kind === 'snuff') { const o = local(tell.to); for (const [turn, r] of [[0, 74], [2.1, 88], [4.2, 102]]) steps.push(...mark(arc(turn + s * 5, turn + s * 5 + 2.3, 15 + (r - 15) * (1 - s), o), Math.min(1, alpha + .2), 2.4)); }
         else if (tell.kind === 'whip') steps.push(...mark([at(a, 20), at(a, 20 + (kind.whip.far - 20) * (.25 + .75 * s))], alpha));
         else if (tell.kind === 'lash') steps.push(...mark(arc(a + Math.PI, a + Math.PI + tell.turn * Math.PI * 2 * Math.max(.04, s), kind.whip.far), alpha * .8, 1.4));
         else if (tell.kind === 'claw') steps.push(...mark(arc(a - T.claw_spread, a - T.claw_spread + 2 * T.claw_spread * Math.max(.08, s), kind.hunter.claw_reach + kind.radius), alpha));

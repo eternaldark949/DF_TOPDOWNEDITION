@@ -14,13 +14,13 @@ import { catWhip, clawFlow, showTools, whipFlow } from '../cat-whip.mjs';
 import { braidLash, lashFlow, showBraid } from '../braid-lash.mjs';
 
 const read = name => JSON.parse(readFileSync(new URL(`../../data/libraries/${name}.json`, import.meta.url), 'utf8'));
-async function arena(at = [200, 0]) {
+async function arena(at = [200, 0], flame = () => false) {
     const registry = createEngineRegistry({ libraries: ['enemies', 'weapons', 'sounds', 'time', 'combat'].map(read) });
     const engine = new gameEngine({ asset_library: registry, time: registry.getResource('time:city_clock'), schedule_frame: null, ui: false });
     engine.registerLevel('arena', class extends gameLevel {}); await engine.loadLevel('arena'); engine.start();
     const her = engine.createEntity({ template: 'engine:character', position: at, data: { team: 'player', health: 1e5, max_health: 1e5 } }, { lifetime: 'session' });
     const hazards = hazardField({ engine, random: () => .5 });
-    const forces = enemyForces({ engine, target: () => her, random: () => .5, hazards });
+    const forces = enemyForces({ engine, target: () => her, random: () => .5, hazards, flame });
     const told = [], shots = []; forces.on('hunter', ({ event }) => told.push(event)); forces.on('shot', s => shots.push(s));
     const run = (seconds, until = null) => { for (let i = 0; i < Math.round(seconds * 60); i++) { engine.updateState(); if (until?.()) return true; } return false; };
     return { engine, registry, her, forces, hazards, run, told, shots };
@@ -300,4 +300,17 @@ test('on a late wave everything a hunter, the Demoness and Lilitu do hits harder
         }
         if (options) assert.ok(late.decoys.every(n => n === 1.5), 'her decoys are as strong');
     }
+});
+
+test('Lilitu snuffs the flame she carries, in her second phase alone, and a wall between or her own flinch saves it', async () => {
+    const carried = { lit: true }, { engine, her, forces, run } = await arena([260, 0], () => carried.lit), snuffs = [];
+    forces.on('hunter', e => { if (e.event === 'snuff') snuffs.push(e.landed); });
+    const lilitu = forces.spawn('enemies:lilitu', [0, 0], { rotation: 0, health: 3000 }), most = lilitu.entity.get('max_health'), D = lilitu.kind.duel;
+    const winding = () => lilitu.brain.tell?.kind === 'snuff', pin = () => { engine.basement.physics.updateBody(lilitu.entity, { position: [0, 0], linear_velocity: [0, 0] }); engine.basement.physics.updateBody(her, { position: [260, 0], linear_velocity: [0, 0] }); return false; };   // (her gale would throw them apart)
+    assert.ok(!run(8, () => pin() || winding()), 'not in her first');
+    lilitu.entity.set('health', most * .5); assert.ok(run(25, () => pin() || winding()), 'in her second she does'); assert.ok(run(D.snuff_tell + .1, () => snuffs.length)); assert.deepEqual(snuffs, [true]);
+    assert.ok(run(40, () => pin() || winding())); lilitu.brain.stagger(.15); run(D.snuff_tell + .2); assert.equal(snuffs.length, 1, 'a flinch loses it');
+    assert.ok(run(60, () => pin() || winding())); engine.createEntity({ kind: 'prop', position: [(lilitu.entity.position[0] + her.position[0]) / 2, (lilitu.entity.position[1] + her.position[1]) / 2], collision_shape: { shape_type: 'circle', radius: 20 }, physics_type: 'static' });
+    assert.ok(run(D.snuff_tell + .1, () => snuffs.length > 1)); assert.equal(snuffs.at(-1), false, 'behind a pillar it is safe');
+    engine.dispose();
 });
