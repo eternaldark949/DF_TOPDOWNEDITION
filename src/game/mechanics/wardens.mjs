@@ -47,6 +47,7 @@ export function readWarden(record, where = 'enemy') {
             if (!WARDEN_MOVES.includes(m.move)) throw new TypeError(`${at}.move is one of ${WARDEN_MOVES.join(', ')}`);
             for (const field of ['every', 'wind', 'range', ...(m === v ? [] : ['first']), ...(m.stand === undefined ? [] : ['stand'])]) number(m[field], `${at}.${field}`);
             if (typeof m.hazard !== 'string') throw new TypeError(`${at}.hazard is a hazard record id`);
+            if (m.sound !== undefined && typeof m.sound !== 'string') throw new TypeError(`${at}.sound is the sound of its wind-up`);
         }
         if (v.dress !== undefined) readEnemyDress(v.dress, `${where}.variants.${name}.dress`);   // (what it wears over its record's own)
         if (typeof v.name !== 'string') throw new TypeError(`${where}.variants.${name}.name is its name`);
@@ -288,6 +289,7 @@ export class wardenBrain {
             else if (m.move === 'response' && far > m.range || m.move === 'penance' && (far > m.range || !knows)) continue;   // (past its edge it would never reach her)
             this.#due = this.#due.map((due, j) => j === i ? this.#t + m.every : Math.max(due, this.#t + m.wind + APART));
             this.#tell = { m, from: this.#t, side: m.move === 'penance' ? this.#random() < .5 ? -1 : 1 : 0, angle: angleTo(me.position, knows ? her : this.seen?.at ?? her) };
+            this.#told('winding', { move: m.move, sound: m.sound });
             return;
         }
     }
