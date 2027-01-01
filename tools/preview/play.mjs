@@ -648,7 +648,7 @@ export async function bootPreview({ libraries, hud }) {
     torch.on('relit', () => loot.notify('TORCH LIT'));
     const flare = globalThis.previewFlares = brazierFlares({ engine, entity: person.entity, record: registry.getResource('combat:flare'), lamps, forces: () => foes?.forces ?? null, torch, scorch: scorched });
     let flare_sparks = null;
-    flare.on('flare', ({ at }) => { engine.audio.playSound('sounds:fire_roar', { at }); tap(40); flare_sparks ??= engine.basement.physics.createParticleSystem(registry.getResource('combat:flare_burst'));
+    flare.on('flare', ({ at }) => { engine.audio.playSound('sounds:ash_rise', { at }); tap(40); flare_sparks ??= engine.basement.physics.createParticleSystem(registry.getResource('combat:flare_burst'));
         for (let i = 0; i < 44; i++) engine.basement.physics.burstParticles(flare_sparks, 1, { at, turn: i * 2.4 }); });
     // What is in her hands (equip-hands.mjs), the HUD's two slots; each weapon's own art is drawn once, wide for one that takes both
     const slotArt = objectPicture(registry, { width: 58, height: 58, trim: true }), wideArt = objectPicture(registry, { width: 123, height: 58, trim: true }), pictures = new Map();

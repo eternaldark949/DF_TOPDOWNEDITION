@@ -1448,6 +1448,33 @@ test('her fast guns meet what she points at, close and far, and her torch, in he
     } finally { await browser.close(); }
 });
 
+test('in the palace a brazier flares in the demons\' eyes and burns out, and Lilitu snuffs her torch until a brazier lights it', { skip: !chromium, timeout: 180000 }, async () => {
+    const browser = await chromium.launch(), errors = [];
+    try {
+        const page = await browser.newPage({ viewport: { width: 844, height: 390 } });
+        page.on('pageerror', e => errors.push(e.message));
+        await page.route('http://localhost/flare?nomenu&map=demoness_palace', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.goto('http://localhost/flare?nomenu&map=demoness_palace');
+        await page.waitForFunction(() => window.preview?.running && preview.active_level?.level_id === 'demoness_palace' && window.previewFlares, null, { timeout: 90000 });
+        // she stands by a brazier; only the foes brought in here live
+        await page.evaluate(() => {
+            const P = preview.basement.physics, her = previewPlayer.entity, T = window.T = { at: [1030, 800], keep: new Set(), said: [] };
+            preview.registerSystem('hold_palace', { beforePhysics() { her.set('health', 100); P.updateBody(her, { position: T.at, linear_velocity: [0, 0] }); for (const f of previewEnemies.forces.list()) if (!T.keep.has(f) && f.brain.state !== 'dead' && !f.kind.label.includes('Mirror')) { f.entity.set('health', 0); f.brain.die(); } } });
+            previewEnemies.forces.on('hunter', e => T.said.push(e.event)); previewPlayer.toggleEquipment('items:luminary_torch'); preview.ui.setValue('preview_weapon', 'pistol_anavia');
+        });
+        await page.waitForFunction(() => previewTorch.held && preview.ui.getValue('lights').prompt.includes('Flare'), null, { timeout: 30000 });
+        await page.evaluate(() => { T.foe = previewEnemies.forces.spawn('enemies:hunter', [1150, 900], { rotation: 0, health: 1e4 }); T.keep.add(T.foe); });
+        await page.waitForTimeout(300); await page.evaluate(() => previewFlares.press());
+        const after = await page.evaluate(() => ({ lit: previewLights.isOn('demoness_palace/furn_brazier_4'), label: previewFlares.label, stunned: T.foe.brain.staggered > 0, arm: T.foe.eyes?.cover > 0, hurt: T.foe.entity.get('health') < 1e4 }));
+        assert.deepEqual(after, { lit: false, label: 'Brazier · Too cold to light', stunned: true, arm: true, hurt: true });
+        await page.evaluate(() => { T.keep.clear(); T.at = [900, 900]; const L = previewEnemies.forces.spawn('enemies:lilitu', [760, 880], { rotation: 0 }); T.keep.add(L); L.entity.set('health', L.entity.get('max_health') * .5); });
+        await page.waitForFunction(() => previewTorch.out && preview.ui.getValue('hands').support.count === 'OUT', null, { timeout: 60000 });
+        await page.evaluate(() => { T.keep.clear(); T.at = [1027, 1270]; });
+        await page.waitForFunction(() => !previewTorch.out && previewTorch.held, null, { timeout: 20000 });
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
+
 test("her death plays classic's return: she falls, OFFLINE on black, and she wakes at Dr. Yin's clinic with ONLINE on amber", { skip: !chromium, timeout: 120000 }, async () => {
     const browser = await chromium.launch(), errors = [];
     try {
