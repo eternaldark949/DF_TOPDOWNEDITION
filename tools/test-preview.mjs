@@ -665,7 +665,7 @@ test('every menu fits the visible box on a phone with its browser bars showing',
     const dir = mkdtempSync(join(tmpdir(), 'preview-')), out = join(dir, 'preview.html');
     execFileSync(process.execPath, [join(root, 'tools/build-preview.mjs'), '--check', '--out', out]);
     const browser = await chromium.launch();
-    const EXITS = { main: 'exit', 'main.story': 'story_back', pause: 'quit', 'pause.settings': 'back', 'pause.saves': 'back', 'pause.save': 'back', 'pause.inventory': 'back', gauntlet: 'close', boss_replay: 'close', colour_grade: 'close' };
+    const EXITS = { main: 'exit', 'main.story': 'story_back', pause: 'quit', 'pause.settings': 'back', 'pause.saves': 'back', 'pause.save': 'back', 'pause.inventory': 'back', 'pause.character': 'back', gauntlet: 'close', boss_replay: 'close', colour_grade: 'close' };
     try {
         for (const [width, height, visible] of [[390, 844, 664], [844, 390, 300], [900, 415, 415]]) {
             const page = await browser.newPage({ viewport: { width, height }, isMobile: true, hasTouch: true });

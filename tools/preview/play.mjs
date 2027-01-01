@@ -38,6 +38,7 @@ import { previewWardrobe } from './wardrobe.mjs';
 import { mountMap } from './map.mjs';
 import { mountZibMap, rideIcons } from './zib-map.mjs';
 import { mountMenu } from './menu.mjs';
+import { characterSheet } from '../../src/game/mechanics/character-sheet.mjs';
 import { mountAppLaunch } from './app-launch.mjs';
 import { mapGuidance } from '../../src/game/mechanics/map-guidance.mjs';
 import { webAudioBackend } from '../../src/engine/basement/audio/index.mjs';
@@ -598,6 +599,8 @@ export async function bootPreview({ libraries, hud }) {
     if (crewAsked) for (const id of crewAsked === 'all' ? team.members().map(m => m.id) : crewAsked.split(',')) if (team.members().some(m => m.id === id)) team.recruit(id);
     const moves = previewMoves(engine, { entity: person.entity, player, noise: (at, radius) => sound.emit(at, radius), notify: words => loot.notify(words) });
     globalThis.previewMoves = moves;
+    // The menu's Character page (character-sheet.mjs): what she wears, her stats and what is on her
+    characterSheet({ engine, player, bases: { walk: WALK }, worn: () => wardrobe.worn_names, weapon: () => weapons.weapon ? weapons.weapon.data.label ?? weapons.weapon.id : null });
     // her Resonance (resonance.mjs): kills pay it, Dr. Yin's tuning screen settles it, its ranks are status effects on her
     globalThis.previewResonance = resonance({ engine, entity: person.entity, player, moves, notify: words => loot.notify(words) });
     // Golden Retribution's haymakers and slams (knuckles.mjs), and executions from behind (executions.mjs): F does both.

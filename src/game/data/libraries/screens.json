@@ -9137,6 +9137,334 @@
     }
    ]
   },
+  "pause_character": {
+   "kind": "screen",
+   "name": "pause.character",
+   "modal": true,
+   "controls": "menu",
+   "layer": 3,
+   "class": "fl-page",
+   "transition": {
+    "in": {
+     "kind": "fade",
+     "seconds": 0.26
+    },
+    "out": {
+     "kind": "fade",
+     "seconds": 0.2
+    }
+   },
+   "css": [
+    "/* The Character page, after classic's dossier cards (styles/dossier.css): dotted lavender cards, champagne labels, lavender values */\n.ui-root .cs-body { width: min(720px, 100%); display: flex; flex-direction: column; gap: 0; padding: 0 2px 12px; box-sizing: border-box; container-type: inline-size; }\n.ui-root .cs-section { flex: none; margin: 14px 0 8px; padding-bottom: 5px; font: 600 calc(.66rem - 1px) var(--font-ui); letter-spacing: 4px; text-transform: uppercase; color: var(--cream); border-bottom: 1px solid transparent; border-image: linear-gradient(90deg, transparent, rgba(216, 198, 162, .55) 12%, rgba(255, 255, 255, .55) 50%, rgba(216, 198, 162, .55) 88%, transparent) 1; }\n.ui-root .cs-section:first-child { margin-top: 0; }\n.ui-root .cs-card { flex: none; display: flex; flex-direction: column; gap: 0; align-items: stretch; box-sizing: border-box; padding: 12px 18px; border: 2px dotted rgba(202, 176, 250, .4); border-radius: 22px; background: linear-gradient(100deg, rgba(4, 1, 6, .92) 0%, rgba(22, 6, 46, .86) 60%, rgba(40, 12, 96, .72) 100%); transition: border-color .25s, box-shadow .25s; }\n.ui-root .cs-card.is-focus { border-color: rgba(202, 176, 250, .75); box-shadow: inset 0 0 18px rgba(142, 85, 245, .28); }\n.ui-root .cs-name { font: 400 1.5rem/1.2 var(--font-script); color: var(--lavender-pale); text-shadow: 0 0 12px rgba(202, 176, 250, .45); }\n.ui-root .cs-line { font: 600 calc(.56rem - 1px) var(--font-ui); letter-spacing: 3px; text-transform: uppercase; color: var(--champagne); margin: 2px 0 8px; }\n.ui-root .cs-chips { display: flex; flex-direction: row; flex-wrap: wrap; gap: 6px; }\n.ui-root .cs-chip { padding: 3px 10px; border-radius: 999px; border: 1px solid rgba(185, 174, 196, .5); font: 600 calc(.55rem - 1px) var(--font-ui); letter-spacing: 1.5px; text-transform: uppercase; color: var(--lilac-grey); white-space: nowrap; }\n.ui-root .cs-chip.gold { border-color: rgba(255, 194, 72, .7); color: var(--gold); }\n.ui-root .cs-chip.good { border-color: rgba(120, 220, 205, .7); color: #9be8dc; }\n.ui-root .cs-chip.bad { border-color: rgba(208, 16, 28, .75); color: #ff8a92; }\n.ui-root .cs-chip.lit { background: var(--lavender-pale); border-color: #fff; color: #1b0d2e; }\n.ui-root .cs-rows { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 26px; row-gap: 0; margin-top: 6px; }\n.ui-root .cs-rows + .cs-rows { margin-top: 0; }\n@container (max-width: 480px) { .ui-root .cs-rows { grid-template-columns: minmax(0, 1fr); } .ui-root .cs-card { padding: 10px 13px; border-radius: 18px; } }\n.ui-root .cs-row, .ui-root .cs-vitals, .ui-root .cs-head { display: flex; flex-direction: row; justify-content: space-between; align-items: baseline; gap: 12px; }\n.ui-root .cs-row { padding: 6px 0; border-bottom: 1px dotted rgba(202, 176, 250, .16); }\n.ui-root .cs-k { flex: none; font: 600 calc(.55rem - 1px) var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: var(--champagne); }\n.ui-root .cs-v { min-width: 0; font: 400 .68rem/1.35 var(--font-ui); color: var(--lavender-pale); text-align: right; white-space: normal; overflow-wrap: anywhere; }\n.ui-root .cs-v.good { color: #9be8dc; } .ui-root .cs-v.bad { color: #ff8a92; }\n.ui-root .cs-now { min-width: 0; display: flex; flex-direction: row; align-items: baseline; gap: 5px; }\n.ui-root .cs-was { font: 400 .6rem var(--font-ui); color: var(--lilac-grey); text-decoration: line-through; }\n.ui-root .cs-unit { font: 400 .55rem var(--font-ui); color: var(--lilac-grey); white-space: nowrap; }\n.ui-root .cs-mark { font-size: .45rem; color: var(--gold); }\n.ui-root .cs-bar { width: 100%; height: 6px; margin-top: 5px; border-radius: 3px; background: rgba(202, 176, 250, .14); }\n.ui-root .cs-bar .ui-fill { border-radius: 3px; background: linear-gradient(90deg, #4a0410, #a10c22 55%, #ff4a5e); }\n.ui-root .cs-list { flex: none; display: flex; flex-direction: column; gap: 8px; }\n.ui-root .cs-buff { border-left: 3px solid; }\n.ui-root .cs-head { align-items: center; margin-bottom: 8px; }\n.ui-root .cs-title { font: 600 .68rem var(--font-ui); letter-spacing: 2px; text-transform: uppercase; color: var(--lavender); }\n.ui-root .cs-body .ui-empty { width: 100%; padding: 8px 0; text-align: center; font: italic 400 .65rem var(--font-ui); color: rgba(185, 174, 196, .7); }"
+   ],
+   "items": [
+    {
+     "id": "centre",
+     "type": "panel",
+     "class": "fl-centre",
+     "items": [
+      {
+       "id": "title",
+       "type": "label",
+       "class": "fl-title",
+       "text": "Character"
+      },
+      {
+       "id": "body",
+       "type": "panel",
+       "class": "fl-body cs-body",
+       "items": [
+        {
+         "id": "identity_title",
+         "type": "label",
+         "class": "cs-section",
+         "text": "Identity"
+        },
+        {
+         "id": "identity",
+         "type": "panel",
+         "class": "cs-card",
+         "focusable": true,
+         "items": [
+          {
+           "id": "name",
+           "type": "label",
+           "class": "cs-name",
+           "text": "{character.name}"
+          },
+          {
+           "id": "line",
+           "type": "label",
+           "class": "cs-line",
+           "text": "{character.line}"
+          },
+          {
+           "id": "places",
+           "type": "panel",
+           "class": "cs-chips",
+           "items": [
+            {
+             "id": "home",
+             "type": "label",
+             "class": "cs-chip gold",
+             "text": "{character.home}"
+            },
+            {
+             "id": "city",
+             "type": "label",
+             "class": "cs-chip",
+             "text": "{character.city}"
+            }
+           ]
+          },
+          {
+           "id": "wears",
+           "type": "list",
+           "class": "cs-rows",
+           "from": "{character.wears}",
+           "template": {
+            "type": "panel",
+            "class": "cs-row",
+            "items": [
+             {
+              "id": "wears_k",
+              "type": "label",
+              "class": "cs-k",
+              "text": "{item.label}"
+             },
+             {
+              "id": "wears_v",
+              "type": "label",
+              "class": "cs-v",
+              "text": "{item.value}"
+             }
+            ]
+           }
+          }
+         ]
+        },
+        {
+         "id": "stats_title",
+         "type": "label",
+         "class": "cs-section",
+         "text": "Stats"
+        },
+        {
+         "id": "stats",
+         "type": "panel",
+         "class": "cs-card",
+         "focusable": true,
+         "items": [
+          {
+           "id": "vitals",
+           "type": "panel",
+           "class": "cs-vitals",
+           "items": [
+            {
+             "id": "vitals_label",
+             "type": "label",
+             "class": "cs-k",
+             "text": "Vitals"
+            },
+            {
+             "id": "vitals_value",
+             "type": "label",
+             "class": "cs-v",
+             "text": "{character.health_text}"
+            }
+           ]
+          },
+          {
+           "id": "vitals_bar",
+           "type": "bar",
+           "class": "cs-bar",
+           "value": "{player.health_share}",
+           "max": 1
+          },
+          {
+           "id": "stat_rows",
+           "type": "list",
+           "class": "cs-rows",
+           "from": "{character.stats}",
+           "template": {
+            "type": "panel",
+            "class": "cs-row",
+            "items": [
+             {
+              "id": "stat_rows_k",
+              "type": "label",
+              "class": "cs-k",
+              "text": "{item.label}"
+             },
+             {
+              "id": "stat_rows_now",
+              "type": "panel",
+              "class": "cs-now",
+              "items": [
+               {
+                "id": "stat_rows_was",
+                "type": "label",
+                "class": "cs-was",
+                "text": "{item.was}",
+                "visible": "{item.changed}"
+               },
+               {
+                "id": "stat_rows_v",
+                "type": "label",
+                "class": "cs-v {item.tone}",
+                "text": "{item.value}"
+               },
+               {
+                "id": "stat_rows_unit",
+                "type": "label",
+                "class": "cs-unit",
+                "text": "{item.unit}",
+                "visible": "{item.unit}"
+               },
+               {
+                "id": "stat_rows_mark",
+                "type": "label",
+                "class": "cs-mark",
+                "text": "◆",
+                "visible": "{item.changed}"
+               }
+              ]
+             }
+            ]
+           }
+          },
+          {
+           "id": "gear_rows",
+           "type": "list",
+           "class": "cs-rows",
+           "from": "{character.gear}",
+           "template": {
+            "type": "panel",
+            "class": "cs-row",
+            "items": [
+             {
+              "id": "gear_rows_k",
+              "type": "label",
+              "class": "cs-k",
+              "text": "{item.label}"
+             },
+             {
+              "id": "gear_rows_now",
+              "type": "panel",
+              "class": "cs-now",
+              "items": [
+               {
+                "id": "gear_rows_v",
+                "type": "label",
+                "class": "cs-v",
+                "text": "{item.value}"
+               },
+               {
+                "id": "gear_rows_unit",
+                "type": "label",
+                "class": "cs-unit",
+                "text": "{item.unit}",
+                "visible": "{item.unit}"
+               }
+              ]
+             }
+            ]
+           }
+          }
+         ]
+        },
+        {
+         "id": "buffs_heading",
+         "type": "label",
+         "class": "cs-section",
+         "text": "Active buffs"
+        },
+        {
+         "id": "buffs",
+         "type": "list",
+         "class": "cs-list",
+         "from": "{character.buffs}",
+         "empty": "No active buffs.",
+         "template": {
+          "type": "panel",
+          "class": "cs-card cs-buff",
+          "focusable": true,
+          "style": {
+           "border-left-color": "{item.color}"
+          },
+          "items": [
+           {
+            "id": "buffs_head",
+            "type": "panel",
+            "class": "cs-head",
+            "items": [
+             {
+              "id": "buffs_name",
+              "type": "label",
+              "class": "cs-title",
+              "text": "{item.icon} {item.name}"
+             },
+             {
+              "id": "buffs_left",
+              "type": "label",
+              "class": "cs-chip",
+              "text": "{item.left}"
+             }
+            ]
+           },
+           {
+            "id": "buffs_chips",
+            "type": "list",
+            "class": "cs-chips",
+            "from": "{item.chips}",
+            "template": {
+             "type": "label",
+             "class": "cs-chip {item.tone}",
+             "text": "{item.text}"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "id": "augments_title",
+         "type": "label",
+         "class": "cs-section",
+         "text": "Augments"
+        },
+        {
+         "id": "augs",
+         "type": "list",
+         "class": "cs-chips cs-augs",
+         "from": "{augments.fitted}",
+         "empty": "No augments fitted.",
+         "template": {
+          "type": "label",
+          "class": "cs-chip lit",
+          "text": "{item.icon} {item.name} · {item.slot_name}"
+         }
+        }
+       ],
+       "flow": true
+      }
+     ],
+     "flow": {
+      "name": "slide_up",
+      "seconds": 0.3,
+      "stagger": 0.03
+     }
+    },
+    {
+     "use": "freelancer_menu:sidebar"
+    },
+    {
+     "use": "freelancer_menu:back"
+    },
+    {
+     "use": "freelancer_menu:handle_left"
+    }
+   ]
+  },
   "pause_skills": {
    "kind": "screen",
    "name": "pause.skills",

@@ -77,8 +77,8 @@ export function augments({ engine, player, clinic = 'augments:clinic', notify = 
         reset: () => { state.owned = []; state.equipped = []; refit(); }
     });
     // the clinic's list as the screens show it (one array, its rows changed in place: a new list would rebuild the rows under a finger)
-    let ownedRows = [];
-    const rows = C.augments.map(a => ({ id: a.id, icon: a.icon, name: a.name, desc: a.desc, slot: `Slot · ${a.slot}`, price: a.price }));
+    let ownedRows = [], fittedRows = [];
+    const rows = C.augments.map(a => ({ id: a.id, icon: a.icon, name: a.name, desc: a.desc, slot: `Slot · ${a.slot}`, slot_name: a.slot, price: a.price }));
     engine.ui?.provide('augments', () => {
         const money = player.money;
         for (const row of rows) {
@@ -89,7 +89,9 @@ export function augments({ engine, player, clinic = 'augments:clinic', notify = 
         // (her owned rows: the same array while she owns the same ones, so the list is not rebuilt each look)
         const ids = rows.filter(r => r.owned);
         if (ids.length !== ownedRows.length || ids.some((r, i) => r !== ownedRows[i])) ownedRows = ids;
-        return { label: C.label, catalog: rows, owned: ownedRows, owned_count: state.owned.length, fitted_count: state.equipped.length, max_equipped: C.max_equipped,
+        const inHer = rows.filter(r => r.fitted);
+        if (inHer.length !== fittedRows.length || inHer.some((r, i) => r !== fittedRows[i])) fittedRows = inHer;
+        return { label: C.label, catalog: rows, owned: ownedRows, fitted: fittedRows, owned_count: state.owned.length, fitted_count: state.equipped.length, max_equipped: C.max_equipped,
             fitted_text: `${state.equipped.length} / ${C.max_equipped} fitted`, money_text: `${money.toLocaleString()} PP` };
     });
     engine.ui?.on?.('augment_pick', ({ data }) => { if (byId.has(data?.id)) toggle(data.id); });
