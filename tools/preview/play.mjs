@@ -546,7 +546,7 @@ export async function bootPreview({ libraries, hud }) {
         shots.shot(gun, { at: position, rotation: angle, elevation });
         sound.emit(position, enemy.kind.noise_shot ?? gun.noise ?? registry.getResource('combat:sound_rings').enemy_shot, { theirs: true, source: enemy });
     });
-    const HAZARD_TRIES = ['sigil', 'censer', 'hymn', 'rite'], ELITES = [null, null, 'armored', null, null, 'swift', null, null, 'warded'];
+    const HAZARD_TRIES = ['sigil', 'censer', 'hymn', 'rite', 'ash_wall'], ELITES = [null, null, 'armored', null, null, 'swift', null, null, 'warded'];
     let hazardTry = 0, brought = 0, drones = 0;
     const DRONES = ['lancer', 'grappler', 'seer'], HUNTERS = ['enemies:hunter', 'enemies:hunter_alpha', 'enemies:demoness', 'enemies:lilitu'];
     let hunters = 0;

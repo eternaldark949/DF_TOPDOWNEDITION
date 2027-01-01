@@ -6,7 +6,7 @@ import { readComponents } from '../../src/engine/basement/physics/index.mjs';
 import { carrier } from '../../src/engine/penthouse/index.mjs';
 import { makePerson } from '../../src/game/mechanics/person.mjs';
 import { enemyForces } from '../../src/game/mechanics/enemies.mjs';
-import { wardenRegalia } from '../../src/game/mechanics/warden-regalia.mjs';
+import { censerSwing, wardenRegalia } from '../../src/game/mechanics/warden-regalia.mjs';
 import { enemyDress } from '../../src/game/mechanics/enemy-wear.mjs';
 import { catWhip, showTools } from '../../src/game/mechanics/cat-whip.mjs';
 import { braidLash, showBraid } from '../../src/game/mechanics/braid-lash.mjs';
@@ -25,7 +25,7 @@ const HIT_SOUNDS = { shot: 'sounds:crunch', blunt: 'sounds:crunch', cut: 'sounds
 
 export function previewEnemies(engine, registry, { target, blocks_sight = null, hazards = null }) {
     const physics = engine.basement.physics;
-    const clips = registry.getResource('wardrobe:preview_combat_clips').clips, tellClips = registry.getResource('wardrobe:hunter_tells').clips;
+    const clips = registry.getResource('wardrobe:preview_combat_clips').clips, hunterTells = registry.getResource('wardrobe:hunter_tells').clips;
     function makeBody(kind, at, rotation, values, weapon, variant) {
         // the record says which body: `body: 'drone'` a hovering shell, else a humanoid, `body_scale` times her size (a
         // warden: twice hers, in its variant's mantle and trim, steel where skin would be: its record's looks)
@@ -39,8 +39,9 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
         if (kind.body_scale) person.entity.scaleTo(kind.body_scale);
         const rig = physics.rigs.getRig(person.entity);
         for (const clip of clips) rig.addClip(clip);
-        if (kind.tells || kind.lash) for (const clip of tellClips) rig.addClip(clip);
-        const arms = kind.tells || kind.lash ? tellPoses(rig, tellClips) : null;
+        const tellClips = kind.warden ? registry.getResource(kind.warden.clips).clips : kind.tells || kind.lash ? hunterTells : null;
+        for (const clip of tellClips ?? []) rig.addClip(clip);
+        const arms = tellClips ? tellPoses(rig, tellClips) : null;
         const hands = new carrier(physics, person, { kit: KIT }), data = registry.getTemplate(weapon).data;
         const items = kind.unarmed ? [] : registry.getResource(KIT).places[data.holster].hands.map(() => engine.createEntity({ template: weapon }));   // (Lilitu carries no gun)
         if (items.length) hands.equip(items, handlingOf(data));
@@ -164,6 +165,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
                     // a warden's move winding up: a ring in its eyes' colour closing on it (and the hook's line, for Compline)
                     const glow = `rgba(${guise.eye}, ${(.3 + .6 * wind.share).toFixed(2)})`, o = [person.entity.position[0] - from[0], person.entity.position[1] - from[1]];
                     steps.push({ shape: 'ellipse', x: o[0], y: o[1], radius_x: kind.radius * (2.6 - 1.4 * wind.share), radius_y: kind.radius * (2.6 - 1.4 * wind.share), stroke: glow, line_width: 1.5 + 2 * wind.share, blend: 'add' });
+                    if (wind.kind === 'ash') steps.push(...censerSwing(wind.share, physics.rigs.getAnchor(person.entity, 'hand_l').position, from));
                     if (wind.kind === 'hook') steps.push({ shape: 'line', points: [o, [o[0] + Math.cos(wind.angle) * 420 * wind.share, o[1] + Math.sin(wind.angle) * 420 * wind.share]], stroke: glow, line_width: 1, blend: 'add' });
                 }
                 // a hunter's crimson dash trail, or the quiet marks of one with `tells` (Lilitu: tells.mjs)

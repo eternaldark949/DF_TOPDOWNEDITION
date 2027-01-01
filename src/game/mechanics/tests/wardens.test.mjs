@@ -106,3 +106,32 @@ test('their rounds reach her: held at their hip twice her height up, they come i
     assert.ok(hits >= shots.length * .5, `${hits} of ${shots.length} landed`);
     engine.dispose();
 });
+
+test("Vesper swings its censer round her: a wall of fire with one way out, its gun quiet while it winds up", async () => {
+    const { engine, her, forces, hazards, run, told, shots } = await arena([0, 0]);
+    const vesper = forces.spawn('enemies:warden', [0, -250], { variant: 'vesper', slot: 0, rotation: Math.PI / 2 }), arms = new Set();
+    engine.registerSystem('watch', { afterPhysics() { if (vesper.brain.arms) arms.add(vesper.brain.arms); } });
+    assert.ok(run(12, () => vesper.brain.winding?.kind === 'ash'), 'it winds up');
+    const fired = shots.length; assert.ok(run(2, () => told.includes('vesper:move:ash'))); assert.equal(shots.length, fired, 'both hands on the chain');
+    const wall = hazards.list().find(h => h.id === 'combat:ash_wall');
+    assert.ok(wall && Math.hypot(wall.at[0] - her.position[0], wall.at[1] - her.position[1]) < 20, 'round where she stands');
+    const way = Math.atan2(wall.at[1] - vesper.entity.position[1], wall.at[0] - vesper.entity.position[0]), off = Math.abs(Math.atan2(Math.sin(wall.angle - way), Math.cos(wall.angle - way)));
+    assert.ok(off > 1 && off < 2.1, `the way out is to one side of her (${off.toFixed(2)})`);
+    run(.3); assert.ok(arms.has('ash') && arms.has('ash_go'), [...arms].join());
+    engine.dispose();
+});
+
+test('the three leave her a lull: all quiet at once again and again, and none fires again sooner than its reload', async () => {
+    const { engine, run, shots, forces } = await arena([0, 0]), wardens = three(forces); forces.wake(0);
+    let t = 0, last = null; const lulls = [], own = new Map(), rests = [];
+    engine.registerSystem('clock', { afterPhysics(context, seconds) { t += seconds; } });
+    forces.on('shot', ({ enemy }) => {
+        if (last !== null && t - last > .5) lulls.push(t - last);
+        const mine = own.get(enemy); if (mine !== undefined && t - mine > .5) rests.push(t - mine);
+        last = t; own.set(enemy, t);
+    });
+    run(40);
+    assert.ok(shots.length > 100 && wardens.every(w => own.has(w)));
+    assert.ok(lulls.length >= 6, `${lulls.length} lulls in 40 s`); assert.ok(Math.min(...rests) > 2.5, `${Math.min(...rests).toFixed(2)} s`);
+    engine.dispose();
+});

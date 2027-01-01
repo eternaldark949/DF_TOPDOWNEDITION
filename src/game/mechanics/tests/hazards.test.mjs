@@ -90,3 +90,18 @@ test('every hazard hits and burns as hard as its owner is strong, and so does wh
         assert.deepEqual(late, plain.map(n => +(n * 1.3).toFixed(3)), id);
     }
 });
+
+test('a wall of fire warns, is drawn round, burns on its line only, and leaves its way out open', async () => {
+    const at = a => [Math.cos(a) * 150, Math.sin(a) * 150], half = Math.PI;
+    const { engine, field, body, run } = await arena(), boss = body([900, 0], { team: 'hostile' });
+    const middle = body([0, 0]), out = body(at(0)), early = body(at(.6)), late = body(at(-.6)), outside = body([0, 200]), flits = body(at(half), { dodging: true });
+    field.lay('combat:ash_wall', [0, 0], { owner: boss, angle: 0 });
+    run(.5); assert.equal(early.get('health'), 100, 'only outlined yet');
+    run(.25); assert.ok(early.get('health') < 100, 'the fire starts at one side of the way out'); assert.equal(late.get('health'), 100, 'and comes round to the other');
+    run(1); assert.ok(late.get('health') < 100);
+    const lights = field.list()[0].look.get('components')[0].layers[0].steps.filter(s => s.emits);
+    assert.ok(lights.length && lights.every(s => /^#[0-9a-f]{6}$/.test(s.emits.color)), 'the light it gives is a colour the renderer takes');
+    run(1); for (const [name, who] of Object.entries({ middle, out, outside, flits })) assert.equal(who.get('health'), 100, name);
+    run(5); assert.equal(field.list().length, 0); engine.dispose();
+    assert.throws(() => readHazard({ kind: 'hazard', shape: 'wall', radius: 9, seconds: 1, band: 2, warn: 1, sweep: 1, gap: 7, color: '1, 2, 3' }), /gap/);
+});

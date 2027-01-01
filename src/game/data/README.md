@@ -458,18 +458,22 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   `warden` (brain `warden`, read by `src/game/mechanics/wardens.mjs`; classic's `warden`, `wardens` and the boss mode of
   its GatlingGunner): health 1500, radius 30 (twice hers), `body_scale` 2 (drawn twice her size), `hit_grace` 1/6 s, `steady`, `boss`, `blood` `oil`, `weapon`
   `weapons:warden_gatling` (the Gatling Gunner's gun in classic's #ffaa00, 10 a round). `warden.gun`: `burst` 10 rounds `gap`
-  0.1 s apart, `reload` 2 s, `telegraph` 0.5 s, `spread` 0.15 rad, `extend` 4 rounds more (at most `extend_times` 2) when
-  its burst ends while the others reload, `cover_fire` 0.5 s at her cover after she slips behind it, `stagger` 2/3 s
+  0.1 s apart, `reload` 2.8 s (classic's 2), `telegraph` 0.5 s, `spread` 0.15 rad, `extend` 4 rounds more (at most `extend_times`, 0: classic's 2
+  left no moment without fire, and with these the three are all quiet for about a second every three) when its burst ends while the others reload, `cover_fire` 0.5 s at her cover after she slips behind it, `stagger` 2/3 s
   between the squad's first bursts after a `wake_hold` 1 s. `warden.enrage` when one falls: the gap 1/60 s shorter
-  (`gap_less`, down to `gap_min` 0.05), the reload `reload_times` 0.75 (down to `reload_min` 1 s), `burst_more` 3.
+  (`gap_less`, down to `gap_min` 0.05), the reload `reload_times` 0.8 (down to `reload_min` 1.8 s; classic's 0.75 and 1), `burst_more` 3.
+  `warden.clips` names what their bodies play for a move (`wardrobe:warden_tells`: `tell_<move>` as it winds up, `tell_<move>_go` after).
   `warden.squad`: a triangle `range` 280 round her turning `spin` 0.5 rad/s, `separation` 90, and after `flank_after` 2 s
   with none of them seeing her one goes to a spot `flank_near` 140 to `flank_far` 420 from where she was. `warden.solo`:
   the last one backs off inside `near` 180, closes beyond `far` 300 and strafes between, turning about `flip` 0.6 times a
   second. `warden.speeds` (px/s, classic's px a frame scaled like the walkers): `formation` 63, `solo` 84, `flank` 101.
-  `variants`: `vesper`, `matins`, `compline`, each with its `name`, colours (`accent`, `trim`, `mantle`, `eye`), its `look` (humanoid look values over the record's `looks`; `eye_flare`, `lit`, and `halo_turn` on the one with a halo, are moved by `src/game/mechanics/warden-regalia.mjs`), its `dress` (as an enemy record's own, and over it), its
+  `variants`: `vesper`, `matins`, `compline`, each with its `name`, colours (`accent`, `trim`, `mantle`, `eye`), its `look` (humanoid look values over the record's `looks`; `eye_flare`, `lit`, `carried` (the thurible on Vesper's back), and `halo_turn` on the one with a halo, are moved by `src/game/mechanics/warden-regalia.mjs`), its `dress` (as an enemy record's own, and over it), its
   `move` and the `hazard` it lays, `every` s between moves, a `wind` s wind-up and the `range` it will use it in: Vesper's
   `censer` every 7 s (0.5 s, within 640, at her or where she hid in the last 4 s), Matins' `hymn` every 6 s (0.6 s),
   Compline's `hook` every 8 s (0.7 s, within 420, its gun quiet while it winds).
+  `also` is a list of further moves, each with the same fields and the seconds before its `first`; two are never nearer than 2.5 s apart.
+  Vesper's `ash` (Ash Wednesday, new: 15 s apart, 0.8 s wound up, within 560) swings the censer off its back on its chain, its gun
+  quiet, and lays `combat:ash_wall` round where she stands or was last seen, the way out to one side of her.
   They wear classic's `_drawWarden` (gatling-gunner.js) made into garments: `warden_plate` (slot `top`: black iron, `$trim` filigree,
   pauldrons in three lames edged in `$accent`), a cape of cloth (slot `train`, the `mantle_cloth` weave; it does not collide, which cost
   30 ms a frame for the three): Vesper's `warden_mantle`, three points like a flame, Matins' `warden_cope`, wide and round, Compline's
@@ -596,7 +600,9 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   burning 14 a second), `hook` (Compline's chain, shape `hook`: it flies out at `speed` 714 px/s, classic's 17 a frame
   scaled, past cover but not walls for `range` 430, catches whoever comes within `radius` 20 for `hit` 8, and drags them
   to its owner at `pull` 330 px/s for up to `hold` 0.6 s or until within `stop` 80; a flit breaks it; `seconds` 3 is the
-  longest its chain is ever out).
+  longest its chain is ever out), `ash_wall` (Ash Wednesday, shape `wall`, new: a circle of fire at `radius` 150, `band` 16 either side,
+  outlined for `warn` 0.55 s, then drawn round in `sweep` 0.9 s but for a `gap` of 0.8 rad, standing till `seconds` 6; 10 to whoever first
+  touches it and a burn of 9 a second; a flit goes through).
   `execution` (`kind: execution`, read by `src/game/mechanics/executions.mjs`, classic's executions.js): she can take
   someone unaware within `reach` 56 (`blade_reach` 66 with a blade) when she is at its back (within `behind` 1.22 rad of
   straight behind) and quiet (sneaking, or under `quiet_speed` 96.6 px/s, classic's 2.3 a frame, with her visibility
