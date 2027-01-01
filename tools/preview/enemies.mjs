@@ -6,6 +6,7 @@ import { readComponents } from '../../src/engine/basement/physics/index.mjs';
 import { carrier } from '../../src/engine/penthouse/index.mjs';
 import { makePerson } from '../../src/game/mechanics/person.mjs';
 import { enemyForces } from '../../src/game/mechanics/enemies.mjs';
+import { wardenRegalia } from '../../src/game/mechanics/warden-regalia.mjs';
 import { enemyDress } from '../../src/game/mechanics/enemy-wear.mjs';
 import { catWhip, showTools } from '../../src/game/mechanics/cat-whip.mjs';
 import { braidLash, showBraid } from '../../src/game/mechanics/braid-lash.mjs';
@@ -32,7 +33,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
         const guise = variant ? kind.variants?.[variant] ?? null : null;
         // dressed as its record's `dress` says (classic's looks: enemy-wear.mjs), on the walker's body (its skeleton
         // carries hair, hats and horns); a record with none keeps the plain humanoid in its look's colours
-        const dress = kind.dress ? enemyDress(kind.dress) : null;
+        const worn = guise?.dress ?? kind.dress, dress = worn ? enemyDress(worn) : null;
         const person = makePerson(engine, { template: dress ? 'wardrobe:preview_walker' : 'engine:humanoid', at, face: rotation, name: 'enemy',
             record: { values: values ?? {}, ...(dress ?? {}) } });
         if (kind.body_scale) person.entity.scaleTo(kind.body_scale);
@@ -44,6 +45,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
         const items = kind.unarmed ? [] : registry.getResource(KIT).places[data.holster].hands.map(() => engine.createEntity({ template: weapon }));   // (Lilitu carries no gun)
         if (items.length) hands.equip(items, handlingOf(data));
         const line = engine.createEntity({ template: 'engine:decoration', position: at, look: { layer: 4 } });
+        const regalia = wardenRegalia(person.entity);
         let dead = false, drawn = false, dropped = [], faded = 0, laid = 0;
         // a gun with `barrel_heat` glows molten as it fires (classic's Gatling Gunner), and cools after, on the floor too
         // and with `barrel_spin` its barrels spin, winding up as it lines up a shot (its telegraph) and running down after
@@ -107,6 +109,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
                 cool(seconds, enemy);
                 if (wings) wearWings(person.entity, wings.updateState(seconds, dead ? null : enemy?.brain?.pose, enemy?.brain?.tell ? (enemy.brain.tell.at - enemy.brain.tell.from) * (1 - enemy.brain.tell.share) : Infinity));
                 if (dead) {
+                    if (kind.brain === 'warden') regalia.updateState(seconds, enemy.brain);
                     person.updateState();
                     if ((enemy?.dead_for ?? 0) < SETTLE || laid < dropped.length) layDown();   // (the gun stays beside the body while the hit slides it, and lands once let go)
                     // (its look and its gun's are set only when the fade has moved)
@@ -121,6 +124,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
                     hands.aim(fighting && !braid?.out);   // (her arms are the braid's while it swings)
                     hands.update(seconds, { turn: () => (enemy.brain.telegraph?.angle ?? person.entity.rotation) - physics.rigs.getAnchor(person.entity, 'hand_r').rotation });
                 }
+                if (kind.brain === 'warden') regalia.updateState(seconds, enemy.brain);
                 arms?.updateState(seconds, enemy.brain.arms, enemy.brain.tell ? enemy.brain.tell.at - enemy.brain.tell.from : null);
                 // (after the carrier: a hand-over from holster to hand must not queue behind the body's own requests)
                 person.updateState();
