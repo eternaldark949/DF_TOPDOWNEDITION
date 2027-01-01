@@ -3,12 +3,13 @@
 // censer is thrown and lands as fire and smoke, fire burns whoever stands in it, smoke hides them from sight, a hymn
 // rings out through walls and reveals whoever it catches, a rite burns everything outside a shrinking circle, a hook
 // flies out past cover (not walls) and drags whoever it catches back to its owner, a wall of fire is drawn round a
-// circle but for one way out. Hits
+// circle but for one way out, a chain is swept across the floor round its owner. Hits
 // and burns go through the engine's damage system from the hazard's owner (so a boss's hazards spare its side);
 // whoever has `dodging` set (a flit) is out of reach. Who is inside is the spatial grid's answer.
 import { BODY_GROUP, readComponents } from '../../engine/basement/physics/index.mjs';
 
-const SHAPES = ['circle', 'ring', 'outside', 'hook', 'wall'], TAU = Math.PI * 2;
+const SHAPES = ['circle', 'ring', 'outside', 'hook', 'wall', 'sweep'], TAU = Math.PI * 2;
+const REEL = .35;   // s a swept chain takes to be hauled in
 const REDRAW = 1 / 15;   // s between redraws of a hazard's look
 const positive = (v, where) => { if (!(Number.isFinite(v) && v > 0)) throw new TypeError(`${where} is a number above 0`); return v; };
 
@@ -19,6 +20,7 @@ const positive = (v, where) => { if (!(Number.isFinite(v) && v > 0)) throw new T
  * (px/s), `hold` (s) and `stop` (its `radius` is how near it catches). A `ring` with
  * `back` turns at its `radius` for `turn` s and comes home in `back` s, hitting again on the way (in `color_back`). A `wall` is a circle of fire `band` either side of
  * its line: outlined for `warn` s, then drawn round in `sweep` s from one side of its `gap` (radians left open) to the other.
+ * A `sweep` is a chain `radius` long swung round its owner through `arc` radians in `seconds`, `band` either side of its links.
  */
 export function readHazard(record, where = 'hazard') {
     if (!record || record.kind !== 'hazard') throw new TypeError(`${where} is not a hazard record`);
@@ -31,6 +33,7 @@ export function readHazard(record, where = 'hazard') {
     if (shape === 'ring') positive(record.band, `${where}.band`);
     if (record.back !== undefined) { if (shape !== 'ring') throw new TypeError(`${where}.back is a ring's`); positive(record.back, `${where}.back`); positive(record.turn, `${where}.turn`); }
     if (shape === 'wall') { for (const name of ['band', 'warn', 'sweep', 'gap']) positive(record[name], `${where}.${name}`); if (!(record.gap < TAU)) throw new TypeError(`${where}.gap is less than a whole turn`); }
+    if (shape === 'sweep') for (const name of ['band', 'arc']) positive(record[name], `${where}.${name}`);
     if (shape === 'hook') for (const name of ['speed', 'range', 'pull', 'hold', 'stop']) positive(record[name], `${where}.${name}`);
     if (record.then !== undefined && !(Array.isArray(record.then) && record.then.every(t => typeof t?.hazard === 'string'))) throw new TypeError(`${where}.then is a list of {hazard}`);
     if (!/^\d+, \d+, \d+$/.test(record.color ?? '')) throw new TypeError(`${where}.color is "r, g, b"`);
@@ -47,11 +50,26 @@ function segmentDistanceSq(p, a, b) {
     const x = a[0] + dx * t - p[0], y = a[1] + dy * t - p[1]; return x * x + y * y;
 }
 
+/** Compline's chain along `points`: links turned on edge by turns, and the hook on its end, glowing in `color`. */
+export function chainSteps(points, color) {
+    const steps = [{ shape: 'line', points, stroke: 'rgba(8, 4, 14, .7)', line_width: 9, line_cap: 'round', line_join: 'round' }, { shape: 'line', points, stroke: rgba(color, .55), line_width: 5, line_cap: 'round', line_join: 'round', blend: 'add', emits: { strength: .5, reach: 16, color: hex(color) } }];
+    let left = 6, turned = false;
+    for (let i = 1; i < points.length; i++) {
+        const [a, b] = [points[i - 1], points[i]], d = Math.hypot(b[0] - a[0], b[1] - a[1]), way = Math.atan2(b[1] - a[1], b[0] - a[0]);
+        for (; left < d; left += 10, turned = !turned) steps.push({ shape: 'group', x: a[0] + (b[0] - a[0]) * left / d, y: a[1] + (b[1] - a[1]) * left / d, rotation: way, steps: [turned ? { shape: 'line', points: [[-5, 0], [5, 0]], stroke: '#f2ebdf', line_width: 2, line_cap: 'round' } : { shape: 'ellipse', x: 0, y: 0, radius_x: 5.6, radius_y: 3, stroke: '#d8cfe2', line_width: 1.7 }] });
+        left -= d;
+    }
+    const end = points.at(-1), last = points.at(-2) ?? [end[0] - 1, end[1]], way = Math.atan2(end[1] - last[1], end[0] - last[0]);
+    steps.push({ shape: 'group', x: end[0], y: end[1], rotation: way, steps: [{ ...disc(16, rgba(color, .35)), blend: 'add' }, { shape: 'line', points: [[0, 0], [9, 0], [17, -4], [20, -12], [15, -19], [7, -19]], stroke: '#e6ddd0', line_width: 4, line_cap: 'round', line_join: 'round' }, { shape: 'line', points: [[0, 0], [9, 0], [17, -4], [20, -12], [15, -19], [7, -19]], stroke: rgba(color, .9), line_width: 1.4, line_cap: 'round', line_join: 'round' }] });
+    return steps;
+}
+
 /**
  * The hazards on `engine`. Registers the system `hazards` (they work after each step and are cleared when the level
- * is left). Returns its calls: `lay(id, at, {owner, from, radius, angle, power})` (`power` multiplies its hit and its burn,
+ * is left). Returns its calls: `lay(id, at, {owner, from, radius, angle, side, power})` (`power` multiplies its hit and its burn,
  * by default its owner's `damage_scale`, and passes to what it leaves behind; a thrown one flies `from` → `at`, a hook
- * flies out from `at` along `angle`, a wall's way out is at `angle`),
+ * flies out from `at` along `angle`, a wall's way out is at `angle`, a sweep is
+ * centred on `angle` and goes round to `side`, 1 or -1),
  * `blocksSight(a, b)` (smoke between two points), `list()`, `clear(owner?)`, `on('laid' | 'burst' | 'hit' | 'caught' | 'turned', fn)`.
  */
 export function hazardField({ engine, random = Math.random }) {
@@ -60,10 +78,10 @@ export function hazardField({ engine, random = Math.random }) {
     const emit = (event, packet) => { for (const fn of [...(listeners.get(event) ?? [])]) fn(packet); };
     const recordOf = id => readHazard(registry.getResource(id), id);
 
-    function lay(id, at, { owner = null, from = null, radius = null, angle = 0, power = owner?.get('damage_scale') ?? 1 } = {}) {
+    function lay(id, at, { owner = null, from = null, radius = null, angle = 0, side = 1, power = owner?.get('damage_scale') ?? 1 } = {}) {
         const record = recordOf(id), r = radius ?? record.radius;
         const look = physics.createEntity({ kind: 'decoration', physics_type: 'static', collision_group: 0, collision_mask: 0, query_mask: 0, position: [...at], look: { layer: -30 } });
-        const h = { id, record, at: [...at], from: from ? [...from] : null, owner, power, radius: r, age: 0, life: record.arm ?? record.seconds, look, redraw: 0, hit: new Set(), done: false, ...(record.shape === 'wall' ? { angle } : {}), ...(record.shape === 'hook' ? { angle, tip: [...at], state: 'out', caught: null } : {}) };
+        const h = { id, record, at: [...at], from: from ? [...from] : null, owner, power, radius: r, age: 0, life: record.arm ?? record.seconds, look, redraw: 0, hit: new Set(), done: false, ...(record.shape === 'wall' ? { angle } : {}), ...(record.shape === 'sweep' ? { angle, side, base: [...at] } : {}), ...(record.shape === 'hook' ? { angle, tip: [...at], state: 'out', caught: null } : {}) };
         live.add(h); draw(h); emit('laid', { hazard: h });
         return h;
     }
@@ -89,6 +107,17 @@ export function hazardField({ engine, random = Math.random }) {
     // how far round its circle a wall of fire has been drawn, in radians from the near side of its way out
     const drawn = h => (TAU - h.record.gap) * Math.min(1, Math.max(0, (h.age - h.record.warn) / h.record.sweep));
 
+    // a sweep's chain as it lies now, points from its owner out: it starts slowly, its far end trails, and a wall stops it short
+    function chainAt(h, age = h.age) {
+        const k = h.record, t = Math.min(1, age / k.seconds), round = t * .45 + .55 * t * t * (3 - 2 * t), a = h.angle + h.side * k.arc * (round - .5), lag = h.side * .5 * Math.sin(Math.PI * t), points = [];
+        for (let i = 0; i <= 14; i++) { const q = i / 14, r = 26 + (h.long - 26) * q, b = a - lag * (r / h.radius) ** 2; points.push([h.base[0] + Math.cos(b) * r, h.base[1] + Math.sin(b) * r]); }
+        return points;
+    }
+    function clip(h) {
+        h.long = h.radius; const points = chainAt(h);
+        for (let i = 1; i < points.length; i++) { const wall = physics.raycast({ from: points[i - 1], to: points[i], include_groups: BODY_GROUP.STATIC, include_ghosts: false }); if (wall) { h.long = Math.max(40, 26 + (h.radius - 26) * (i - 1) / 14); return; } }
+    }
+
     // the radius it reaches now: a ring grows out, a rite's circle shrinks after its warning
     function reach(h) {
         const k = h.record;
@@ -109,6 +138,18 @@ export function hazardField({ engine, random = Math.random }) {
             emit('burst', { hazard: h }); h.done = true; return;
         }
         if (shape === 'hook') { hook(h, seconds); return; }
+        if (shape === 'sweep') {
+            const owner = from(h);
+            if (h.age >= k.seconds + REEL || !owner || !damage.alive(owner)) { h.done = true; return; }   // (it falls slack with whoever swings it)
+            h.base = [...owner.position]; clip(h);
+            if (h.age >= k.seconds) { h.long = 26 + (h.long - 26) * (1 - ((h.age - k.seconds) / REEL) ** 2); return; }   // (hauled in: it touches no one)
+            const points = chainAt(h);
+            for (const { entity } of near({ ...h, at: h.base }, h.long + k.band)) {
+                if (h.hit.has(entity) || !points.some((p, i) => i && segmentDistanceSq(entity.position, points[i - 1], p) < (k.band + 8) ** 2)) continue;
+                h.hit.add(entity); hurt(h, entity, k.hit);
+            }
+            return;
+        }
         if (h.age >= k.seconds + (k.back ? k.turn + k.back : shape === 'ring' ? .25 : 0)) { h.done = true; return; }
         if (shape === 'circle') { if (k.burn) for (const { entity } of near(h, r)) burn(h, entity); }
         else if (shape === 'ring') {
@@ -217,6 +258,14 @@ export function hazardField({ engine, random = Math.random }) {
                     line(arc(round, 1.5), rgba('255, 232, 180', .8 * fade), k.band * .16, { blend: 'add', emits: { strength: +(.7 * fade).toFixed(2), reach: 34, color: hex(c) } }));
             }
             if (round > 0 && round < whole) { const t = from + round, x = Math.cos(t) * r, y = Math.sin(t) * r; steps.push({ ...disc(20, rgba(c, .4), { blend: 'add' }), x, y }, { ...disc(8, '#e8c27a'), x, y }, { ...disc(4.5, rgba('255, 240, 200', 1)), x, y }); }
+        } else if (shape === 'sweep') {
+            // the scrape it leaves, fading behind it, then the chain itself with the hook at its end, striking sparks off the floor
+            position = h.base; if (h.long === undefined) clip(h);
+            const local = points => points.map(([x, y]) => [+(x - h.base[0]).toFixed(1), +(y - h.base[1]).toFixed(1)]), now = local(chainAt(h)), tail = Math.min(1, h.age / .25);
+            for (let i = 1; i <= 5; i++) { const age = h.age - i * .05; if (age <= 0) break; const then = local(chainAt(h, age)), last = i === 1 ? now : local(chainAt(h, age + .05)); steps.push({ shape: 'polygon', points: [...last.slice(3), ...then.slice(3).reverse()], fill: rgba(c, .3 * (1 - i / 6) * tail), blend: 'add' }); }
+            steps.push(...chainSteps(now, c));
+            const end = now.at(-1), before = now.at(-2), way = Math.atan2(end[1] - before[1], end[0] - before[0]) - h.side * Math.PI / 2;
+            for (let i = 0; i < 9; i++) { const p = now[14 - (i % 5) * 2], a = way + (random() - .5) * 1.3, d = 8 + random() * 24; steps.push({ shape: 'line', points: [[p[0] + Math.cos(a) * 5, p[1] + Math.sin(a) * 5], [p[0] + Math.cos(a) * d, p[1] + Math.sin(a) * d]], stroke: rgba(i % 3 ? '255, 226, 170' : c, .55 + .4 * random()), line_width: 1.3, blend: 'add' }); }
         } else if (shape === 'hook') {
             // the chain from its owner to the hook's tip
             const owner = from(h), base = owner ? owner.position : h.at; position = base;
@@ -241,8 +290,8 @@ export function hazardField({ engine, random = Math.random }) {
                 if (h.look.destroyed) { live.delete(h); continue; }
                 work(h, seconds);
                 if (h.done) { end(h); continue; }
-                // (a hook's chain, a wall's censer and a ring that comes back move fast: they are redrawn every step)
-                if ((h.redraw -= seconds) <= 0 || h.record.shape === 'hook' || h.record.back || h.record.shape === 'wall' && h.age < h.record.warn + h.record.sweep) { h.redraw = REDRAW; draw(h); }
+                // (a hook's chain, a sweep's, a wall's censer and a ring that comes back move fast: they are redrawn every step)
+                if ((h.redraw -= seconds) <= 0 || h.record.shape === 'hook' || h.record.back || h.record.shape === 'sweep' || h.record.shape === 'wall' && h.age < h.record.warn + h.record.sweep) { h.redraw = REDRAW; draw(h); }
             }
             for (const [e, left] of revealed) { const next = left - seconds; if (next > 0 && !e.destroyed) revealed.set(e, next); else { revealed.delete(e); if (!e.destroyed) e.set('revealed', false); } }
         },
