@@ -5,7 +5,7 @@ import { barrelSpin } from '../barrel-heat.mjs';
 import { readWindUp, windUp } from '../wind-up.mjs';
 
 const lib = name => JSON.parse(readFileSync(new URL(`../../data/libraries/${name}.json`, import.meta.url)));
-const data = lib('weapons').templates.gatling.data, STEP = 1 / 60;
+const guns = lib('weapons').templates, data = { ...guns.gatling_body.data, ...guns.gatling.data }, STEP = 1 / 60;
 function gun() {
     const slows = [], engine = { slowTime: (scale, options) => { const slow = { scale, ...options, ended: null }; slows.push(slow); return ramp => { slow.ended ??= ramp; }; } };
     const spin = barrelSpin(data.barrel_spin), wind = windUp({ engine, record: data.wind_up, spin, top: data.barrel_spin.speed });

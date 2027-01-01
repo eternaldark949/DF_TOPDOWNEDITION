@@ -4,6 +4,9 @@ import { readFileSync } from 'node:fs';
 import { barrelHeat, barrelSpin, barrelWhine, readBarrelWhine, overheat, gunValues, readBarrelHeat, readBarrelSpin, readOverheat, showHeat } from '../barrel-heat.mjs';
 
 const weapons = JSON.parse(readFileSync(new URL('../../data/libraries/weapons.json', import.meta.url)));
+// (the three gatlings share `gatling_body`: a template's data over its parents', as the registry reads it)
+const family = id => { const t = weapons.templates[id]; return t ? [...family(t.extends?.split(':')[1]), id] : []; };
+const gunData = id => Object.assign({}, ...family(id).map(name => weapons.templates[name].data));
 
 test('a cold barrel draws no glow; classic\'s three strips climb from deep red to white-hot', () => {
     const cold = gunValues(0), strips = (v, n) => Math.max(...[0, 1, 2, 3, 4, 5].map(s => v[`heat_${s}_${n}`]));
@@ -29,7 +32,7 @@ test('the six barrels turn round the cylinder as classic\'s did: back ones drawn
 });
 
 test('the barrels spin up to classic\'s speed, and run down slowly after', () => {
-    const spin = barrelSpin(weapons.templates.gatling_gunner.data.barrel_spin);
+    const spin = barrelSpin(gunData('gatling_gunner').barrel_spin);
     spin.update(.2, 1); assert.ok(spin.speed > 8 && spin.speed < 19.2, 'winding up');
     for (let i = 0; i < 60; i++) spin.update(1 / 60, 1);
     assert.equal(spin.speed, 19.2);
@@ -77,14 +80,21 @@ test('the drawing shows the heat only where it changed', () => {
 test('her gatling is in the weapons catalog, her loadout and every save', () => {
     assert.ok(weapons.resources.catalog.entries.includes('gatling'));
     assert.deepEqual(weapons.templates.gatling_body.look.values, gunValues(0));
-    for (const id of ['gatling_gunner', 'warden_gatling', 'gatling']) assert.equal(weapons.templates[id].extends, 'weapons:gatling_body');
+    // one gun three ways: what they share is the base's alone, so the wardens' turns and glows as the Gunner's does
+    const shared = Object.keys(weapons.templates.gatling_body.data);
+    for (const id of ['gatling_gunner', 'warden_gatling', 'gatling']) {
+        assert.ok(family(id).includes('gatling_body'), id);
+        assert.ok(shared.every(name => gunData(id)[name] !== undefined));
+        assert.deepEqual(readBarrelSpin(gunData(id).barrel_spin), weapons.templates.gatling_body.data.barrel_spin, `${id}'s barrels turn`);
+    }
+    assert.deepEqual(readBarrelHeat(gunData('warden_gatling').barrel_heat), gunData('gatling_gunner').barrel_heat);
     const player = JSON.parse(readFileSync(new URL('../../data/libraries/player.json', import.meta.url)));
     assert.ok(player.resources.start.items.some(([id]) => id === 'items:gatling'));
     assert.ok(player.resources.start.grants.some(([id]) => id === 'items:gatling'));
 });
 
 test('her gatling\'s barrels whine higher and louder as they wind up, quieter under the shots, and lower as they run down to silence', () => {
-    const data = weapons.templates.gatling.data, sounds = JSON.parse(readFileSync(new URL('../../data/libraries/sounds.json', import.meta.url)));
+    const data = gunData('gatling'), sounds = JSON.parse(readFileSync(new URL('../../data/libraries/sounds.json', import.meta.url)));
     assert.equal(sounds.resources[data.barrel_whine.hum.split(':')[1]].kind, 'hum');
     let now = null, held = 0, stopped = 0;
     const audio = { holdSound: (hum, sound) => { held++; now = sound; return { set: s => { now = s; }, stop: () => { stopped++; now = null; } }; } };

@@ -425,16 +425,9 @@
    "look": {
     "layer": 5,
     "values": {"barrel_y_0":5.3,"barrel_end_0":8.5,"barrel_glint_0":5.7,"barrel_lit_0":"#74787f","barrel_body_0":"#2a2a2d","heat_0_0":0,"heat_0_1":0,"heat_0_2":0,"barrel_y_1":-1.6,"barrel_end_1":1.6,"barrel_glint_1":-1.2,"barrel_lit_1":"#696d73","barrel_body_1":"#262629","heat_1_0":0,"heat_1_1":0,"heat_1_2":0,"barrel_y_2":5.3,"barrel_end_2":8.5,"barrel_glint_2":5.7,"barrel_lit_2":"#8b8f98","barrel_body_2":"#323236","heat_2_0":0,"heat_2_1":0,"heat_2_2":0,"barrel_y_3":-8.5,"barrel_end_3":-5.3,"barrel_glint_3":-8.1,"barrel_lit_3":"#74787f","barrel_body_3":"#2a2a2d","heat_3_0":0,"heat_3_1":0,"heat_3_2":0,"barrel_y_4":-1.6,"barrel_end_4":1.6,"barrel_glint_4":-1.2,"barrel_lit_4":"#969ba4","barrel_body_4":"#36363a","heat_4_0":0,"heat_4_1":0,"heat_4_2":0,"barrel_y_5":-8.5,"barrel_end_5":-5.3,"barrel_glint_5":-8.1,"barrel_lit_5":"#8b8f98","barrel_body_5":"#323236","heat_5_0":0,"heat_5_1":0,"heat_5_2":0,"heat_glow":0,"heat_radius":22,"heat_tip":0}
-   }
-  },
-  "gatling_gunner": {
-   "extends": "weapons:gatling_body",
+   },
    "data": {
-    "barrel_heat": {"rise": 1.11, "cool": 0.42},
-    "barrel_spin": {"speed": 19.2, "spin_up": 43.2, "spin_down": 14.4},
     "fire_interval": 0.2,
-    "damage": 8,
-    "label": "Gatling Gunner",
     "holster": "back",
     "two_hands": true,
     "hold_clip": "gatling_hold",
@@ -442,37 +435,7 @@
     "sway": true,
     "stance": "stance_braced",
     "kick": 0.6,
-    "muzzle": [35,0],
-    "effect_scale": 0.294118,
-    "noise": 800,
-    "casing": "weapons:casing_gatling_gunner",
-    "casing_back": 8,
-    "effect": "flash",
-    "color": "#ffbd79",
-    "trail_color": "#ffbd79",
-    "streak_length": 12.0,
-    "projectile": "weapons:round",
-    "trail": "weapons:trail_tracer",
-    "core": "#fff5dc"
-   }
-  },
-  "gatling": {
-   "extends": "weapons:gatling_body",
-   "data": {
-    "fire_interval": 0.08,
-    "damage": 7,
-    "label": "Gatling",
-    "holster": "back",
-    "two_hands": true,
-    "hold_clip": "gatling_hold",
-    "aim_clip": "gatling_aim",
-    "sway": true,
-    "stance": "stance_braced",
-    "kick": 0.6,
-    "muzzle": [
-     35,
-     0
-    ],
+    "muzzle": [35, 0],
     "effect_scale": 0.294118,
     "noise": 800,
     "casing": "weapons:casing_gatling_gunner",
@@ -484,7 +447,23 @@
     "projectile": "weapons:round",
     "trail": "weapons:trail_tracer",
     "core": "#fff5dc",
-    "barrel_spin": {"speed": 19.2, "spin_up": 43.2, "spin_down": 14.4},
+    "barrel_spin": {"speed": 19.2, "spin_up": 43.2, "spin_down": 14.4}
+   }
+  },
+  "gatling_gunner": {
+   "extends": "weapons:gatling_body",
+   "data": {
+    "label": "Gatling Gunner",
+    "damage": 8,
+    "barrel_heat": {"rise": 1.11, "cool": 0.42}
+   }
+  },
+  "gatling": {
+   "extends": "weapons:gatling_body",
+   "data": {
+    "label": "Gatling",
+    "fire_interval": 0.08,
+    "damage": 7,
     "wind_up": {"ready": 0.6, "slow": 0.35, "ramp_in": 0.1, "ramp_out": 0.3, "settle": 0.15},
     "brace_clip": "gatling_windup",
     "barrel_whine": {"hum": "sounds:gatling_whine", "low": 0.2, "firing": 0.85},
@@ -596,30 +575,12 @@
    }
   },
   "warden_gatling": {
-   "extends": "weapons:gatling_body",
+   "extends": "weapons:gatling_gunner",
    "data": {
-    "fire_interval": 0.2,
-    "damage": 10,
     "label": "Warden Gatling",
-    "holster": "back",
-    "hold_clip": "gatling_hold",
-    "aim_clip": "gatling_aim",
-    "sway": true,
-    "stance": "stance_braced",
-    "kick": 0.6,
-    "muzzle": [
-     35,
-     0
-    ],
-    "effect_scale": 0.294118,
-    "noise": 800,
-    "effect": "flash",
+    "damage": 10,
     "color": "#ffaa00",
-    "trail_color": "#ffaa00",
-    "streak_length": 12.0,
-    "projectile": "weapons:round",
-    "trail": "weapons:trail_tracer",
-    "core": "#fff5dc"
+    "trail_color": "#ffaa00"
    }
   },
   "ember_bolt": {
