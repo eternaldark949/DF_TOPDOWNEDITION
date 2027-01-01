@@ -35,6 +35,8 @@ test('impact haptics use the phone without a rumble-capable controller and cance
 
 const root = join(fileURLToPath(import.meta.url), '../..');
 let chromium = null; try { ({ chromium } = createRequire(import.meta.url)('playwright')); } catch {}
+// The page the tests play is built here, from the source as it stands: it is never committed.
+if (chromium) execFileSync(process.execPath, [join(root, 'tools/build-preview.mjs'), '--check']);
 // A key press on a menu, pressed again until `until` holds (up to four times): a press that waits through a frame longer than
 // the controls' queue_wait_time (0.8 s, as a loaded CI runner can take while a menu opens) is dropped, so the step would never come.
 const pressUntil = async (page, key, until, arg) => {

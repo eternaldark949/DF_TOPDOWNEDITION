@@ -27,8 +27,11 @@ to: general systems, everything else data and true/false switches. Follow it wha
   [docs/map-loading-vs-classic.md](docs/map-loading-vs-classic.md): how classic did it, why its city ran fast, and
   what the one-path loader costs. Add what you learn there.
 - **Before you push**, merge the branch's latest and run only the checks that touch what you changed. GitHub does
-  the one complete run (`.github/workflows/build.yml`), so nothing is run twice. If `DFAB Preview.html` conflicts,
-  take theirs and rebuild it with `node tools/build-preview.mjs`.
+  the one complete run (`.github/workflows/build.yml`), so nothing is run twice.
+- **`DFAB Preview.html` is built, never committed** (it is in `.gitignore`): every PR that held it conflicted with every
+  other. Build it with `node tools/build-preview.mjs` (a second) to play or send it; the browser tests build their own.
+  GitHub puts the latest one in the `preview` release after each merge (`.github/workflows/preview.yml`). A branch that
+  still has it: merge the latest 180 and `git rm --cached "DFAB Preview.html"`.
 
 # Two rules learned the hard way
 

@@ -3,6 +3,7 @@
 // noise and a short click of the same loudness score differently, as they are heard differently: the music hides the wash.
 //   node tools/sound-levels.mjs            every sound against its group in `sounds:levels`
 //   node tools/sound-levels.mjs --music    the music's own level in each band, for `sounds:levels`.music
+import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { createRequire } from 'node:module';
@@ -63,6 +64,7 @@ export function outOfBalance(levels, scores, wander = 1) {   // (`wander`: what 
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+    execFileSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'build-preview.mjs')]);   // (the page is built, never committed)
     const { chromium } = createRequire(import.meta.url)('playwright'), browser = await chromium.launch({ executablePath: process.env.CHROME ?? undefined, args: ['--no-sandbox', '--use-angle=swiftshader'] });
     try {
         const page = await browser.newPage(); await page.goto(pathToFileURL(join(dirname(fileURLToPath(import.meta.url)), '..', 'DFAB Preview.html')).href + '?nomenu#apt_949');
