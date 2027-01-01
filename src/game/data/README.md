@@ -1080,8 +1080,8 @@ its `variant` and `slot` (the wardens), not kept away from her. Group points tak
 priority over the shared fallback pool. List weapon thresholds in ascending order.
 Health is base plus growth per wave (`health: null`: the enemy record's own),
 multiplied by `health_factor` once per wave past `scale_after` unless
-`health_scales: false` (the Demoness and Lilitu, as classic). Projectile damage gains
-`damage_step` of its base per extra wave. Eligible groups roll one chance in
+`health_scales: false` (the Demoness and Lilitu, as classic). All an enemy does to her
+(rounds, claws, whips, hazards, burns) gains `damage_step` of its base per extra wave, as classic's. Eligible groups roll one chance in
 `elite_every` starting at `elite_from`. A cleared wave pays once after the last death:
 `reward.base` + `per_wave` × wave in PP, `scrap` × wave and `bonus` more every
 `every`th wave, and `resonance` × wave of Resonance (classic's 40); a record with no

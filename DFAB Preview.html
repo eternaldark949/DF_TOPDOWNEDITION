@@ -31806,7 +31806,7 @@ class droneBrain {
                 if (here && !D.impaled && dist < this.#k.radius + 16) {
                     D.impaled = true;
                     if (this.#hurt(here, { amount: L.hit, kind: 'pierce', angle: D.angle, push: L.push })) {
-                        this.#damage.afflict(here, { kind: 'burn', dps: L.burn_dps, seconds: L.burn_seconds, from: me });
+                        this.#damage.afflict(here, { kind: 'burn', dps: L.burn_dps * this.#power, seconds: L.burn_seconds, from: me });
                         this.#told('impaled', { target: here });
                     }
                 }
@@ -31893,7 +31893,7 @@ class droneBrain {
             this.beam = { from, to, share: 0 };
             this.#set('beam'); this.#told('beam', { from, to });
             if (here && segmentDistance(here.position, from, to) < d.beam.width && this.#hurt(here, { amount: d.beam.hit, kind: 'burn', angle: M.angle, at: [...here.position] }))
-                this.#damage.afflict(here, { kind: 'burn', dps: d.beam.burn_dps, seconds: d.beam.burn_seconds, from: me });
+                this.#damage.afflict(here, { kind: 'burn', dps: d.beam.burn_dps * this.#power, seconds: d.beam.burn_seconds, from: me });
         }
     }
 
@@ -31941,8 +31941,10 @@ class droneBrain {
         if (held && !held.destroyed) { held.body.setLinearVelocity([0, 0]); held.motor?.suspendMovement(0); }
     }
 
+    /** How hard it hits: 1, and more on a late wave. */
+    get #power() { return this.#entity.get('damage_scale') ?? 1; }
     #hurt(target, { amount, kind, angle, push = 0, at = null, grace = true }) {
-        return this.#damage.damage(target, { amount, kind, from: this.#entity, at: at ?? target.position, direction: [Math.cos(angle), Math.sin(angle)], push, grace });
+        return this.#damage.damage(target, { amount: amount * this.#power, kind, from: this.#entity, at: at ?? target.position, direction: [Math.cos(angle), Math.sin(angle)], push, grace });
     }
 
     /** A clear spot `drop_near`..`drop_far` from her to come down on. */
@@ -32741,6 +32743,9 @@ class hunterBrain extends gunnerBrain {
         if (kind.duel) { const f = kind.duel.first; this.#duel = { ...f }; }
     }
 
+    /** How hard her blows land: 1, and more on a late wave. */
+    get #power() { return this.entity.get('damage_scale') ?? 1; }
+
     get pose() { return this.state === 'dead' || this.staggered ? null : this.tell ? this.tell.kind + (this.tell.kind === 'lash' ? side(this.tell.turn) : '') : this.lash ? `lash_${this.lash.kind}${side(this.lash.turn)}` : this.#made?.age < FRESH ? this.#made.kind + '_go' : null; }
 
     /** The same for her arms: a claw out of a Shadow Step swings them, though her wings are still the step's. */
@@ -32938,7 +32943,7 @@ class hunterBrain extends gunnerBrain {
         this.#told('gale', { angle, caught: null });
         if (d > D.gale_reach || Math.abs(wrap(angleTo(me.position, at) - angle)) > D.gale_spread) return;
         const a = angleTo(me.position, at);
-        if (!this.#damage.damage(her, { amount: D.gale_hit, kind: 'blunt', from: me, at: [...at], direction: [Math.cos(a), Math.sin(a)], grace: false })) return;
+        if (!this.#damage.damage(her, { amount: D.gale_hit * this.#power, kind: 'blunt', from: me, at: [...at], direction: [Math.cos(a), Math.sin(a)], grace: false })) return;
         // (thrown: her own feet give for a quarter second while the gale carries her)
         her.motor?.suspendMovement(.25);
         her.body.setLinearVelocity([Math.cos(a) * D.gale_push, Math.sin(a) * D.gale_push]);
@@ -32991,7 +32996,7 @@ class hunterBrain extends gunnerBrain {
         const me = this.entity, a = angleTo(me.position, her.position);
         this.strike = { kind, angle: angle ?? a, age: 0 };
         // (a flit, `dodging`, takes her through it: the blow is made and meets nothing, as with the braid and the hazards)
-        const landed = her.get('dodging') ? null : this.#damage.damage(her, { amount, kind: 'cut', from: me, at: [...her.position], direction: [Math.cos(a), Math.sin(a)], push: 30 });
+        const landed = her.get('dodging') ? null : this.#damage.damage(her, { amount: amount * this.#power, kind: 'cut', from: me, at: [...her.position], direction: [Math.cos(a), Math.sin(a)], push: 30 });
         this.#told(kind, { landed: !!landed });
         return landed;
     }
@@ -33377,6 +33382,7 @@ function enemyForces({ engine, target, makeBody = null, random = Math.random, co
     const squad = () => [...enemies].filter(e => e.kind.brain === 'warden' && e.brain.state !== 'dead').sort((a, b) => a.brain.slot - b.brain.slot).map(e => e.brain);
 
     function spawn(id, at, { rotation = random() * TAU, weapon = null, elite = null, variant = null, slot = null, dormant = false, damage_scale = 1, health = null } = {}) {
+        // (`damage_scale` is on its body, for all it does to read: its rounds, its blows, the hazards it lays, the burns they leave)
         let kind = kindOf(id);
         const mark = elite ? eliteKinds?.marks[elite] : null;
         if (elite && !mark) throw new TypeError(`No elite ${elite}`);
@@ -33395,7 +33401,7 @@ function enemyForces({ engine, target, makeBody = null, random = Math.random, co
         const values = chosen && kind.variants[chosen].look ? { ...(look ?? {}), ...kind.variants[chosen].look } : look;
         const body = (makeBody ?? ((k, a, r) => plainBody(engine, k, a, r)))(kind, at, rotation, values, weapon_id, chosen);
         const entity = body.entity;
-        for (const [name, value] of Object.entries({ team: kind.team, max_health: health ?? kind.health, health: health ?? kind.health, hit_grace: kind.hit_grace ?? 0, nature: kind.nature ?? 'mortal', blood: kind.blood ?? 'red', enemy: id, poise: kind.poise ?? 0 })) entity.set(name, value);
+        for (const [name, value] of Object.entries({ team: kind.team, max_health: health ?? kind.health, health: health ?? kind.health, hit_grace: kind.hit_grace ?? 0, nature: kind.nature ?? 'mortal', blood: kind.blood ?? 'red', enemy: id, poise: kind.poise ?? 0, damage_scale })) entity.set(name, value);
         if (mark) {
             entity.set('elite', elite);
             if (mark.resist) entity.set('resist', { ...(entity.get('resist') ?? {}), ...mark.resist });   // armored: burns and bleeds do half
@@ -33417,7 +33423,7 @@ function enemyForces({ engine, target, makeBody = null, random = Math.random, co
             enemy.brain = new droneBrain({ physics, damage, entity, kind, variant: enemy.variant, random, target: focus, shoot: fire, told: (event, packet) => emit('drone', { enemy, event, ...packet }) });
         } else if (kind.brain === 'hunter') {
             enemy.brain = new hunterBrain({ physics, damage, entity, kind, random, blocks_sight, hazards, target: focus, turn_speed: body.turn_speed ?? 8, shoot: fire,
-                spawn: (decoy, spot, options) => spawn(decoy, spot, options), noise: (spot, radius) => hear(spot, { radius, except: enemy }),
+                spawn: (decoy, spot, options) => spawn(decoy, spot, { damage_scale, ...options }), noise: (spot, radius) => hear(spot, { radius, except: enemy }),
                 told: (event, packet) => emit('hunter', { enemy, event, ...packet }) });
         } else enemy.brain = new gunnerBrain({ physics, entity, kind, random, blocks_sight, target: focus, turn_speed: body.turn_speed ?? 8, shoot: fire });
         byEntity.set(entity, enemy);
@@ -35915,7 +35921,8 @@ function segmentDistanceSq(p, a, b) {
 
 /**
  * The hazards on `engine`. Registers the system `hazards` (they work after each step and are cleared when the level
- * is left). Returns its calls: `lay(id, at, {owner, from, radius, angle})` (a thrown one flies `from` → `at`, a hook
+ * is left). Returns its calls: `lay(id, at, {owner, from, radius, angle, power})` (`power` multiplies its hit and its burn,
+ * by default its owner's `damage_scale`, and passes to what it leaves behind; a thrown one flies `from` → `at`, a hook
  * flies out from `at` along `angle`),
  * `blocksSight(a, b)` (smoke between two points), `list()`, `clear(owner?)`, `on('laid' | 'burst' | 'hit' | 'caught', fn)`.
  */
@@ -35925,10 +35932,10 @@ function hazardField({ engine, random = Math.random }) {
     const emit = (event, packet) => { for (const fn of [...(listeners.get(event) ?? [])]) fn(packet); };
     const recordOf = id => readHazard(registry.getResource(id), id);
 
-    function lay(id, at, { owner = null, from = null, radius = null, angle = 0 } = {}) {
+    function lay(id, at, { owner = null, from = null, radius = null, angle = 0, power = owner?.get('damage_scale') ?? 1 } = {}) {
         const record = recordOf(id), r = radius ?? record.radius;
         const look = physics.createEntity({ kind: 'decoration', physics_type: 'static', collision_group: 0, collision_mask: 0, query_mask: 0, position: [...at], look: { layer: -30 } });
-        const h = { id, record, at: [...at], from: from ? [...from] : null, owner, radius: r, age: 0, life: record.arm ?? record.seconds, look, redraw: 0, hit: new Set(), done: false, ...(record.shape === 'hook' ? { angle, tip: [...at], state: 'out', caught: null } : {}) };
+        const h = { id, record, at: [...at], from: from ? [...from] : null, owner, power, radius: r, age: 0, life: record.arm ?? record.seconds, look, redraw: 0, hit: new Set(), done: false, ...(record.shape === 'hook' ? { angle, tip: [...at], state: 'out', caught: null } : {}) };
         live.add(h); draw(h); emit('laid', { hazard: h });
         return h;
     }
@@ -35948,8 +35955,8 @@ function hazardField({ engine, random = Math.random }) {
         return out;
     }
     const from = h => h.owner && !h.owner.destroyed ? h.owner : null;
-    function hurt(h, entity, amount) { const landed = damage.damage(entity, { amount, kind: 'blast', from: from(h), at: h.at, grace: false }); if (landed) emit('hit', { hazard: h, target: entity, ...landed }); }
-    function burn(h, entity) { const b = h.record.burn; damage.afflict(entity, { kind: 'burn', dps: b.dps, seconds: b.seconds, from: from(h) }); }
+    function hurt(h, entity, amount) { const landed = damage.damage(entity, { amount: amount * h.power, kind: 'blast', from: from(h), at: h.at, grace: false }); if (landed) emit('hit', { hazard: h, target: entity, ...landed }); }
+    function burn(h, entity) { const b = h.record.burn; damage.afflict(entity, { kind: 'burn', dps: b.dps * h.power, seconds: b.seconds, from: from(h) }); }
 
     // the radius it reaches now: a ring grows out, a rite's circle shrinks after its warning
     function reach(h) {
@@ -35967,7 +35974,7 @@ function hazardField({ engine, random = Math.random }) {
             if (h.age < k.arm) return;
             // it bursts (or lands): a hit on whoever is inside, its burn on them, and what it leaves behind
             for (const { entity } of near(h, r)) { if (k.hit) hurt(h, entity, k.hit); if (k.burn) burn(h, entity); }
-            for (const next of k.then ?? []) lay(next.hazard, h.at, { owner: h.owner, radius: next.radius ?? null });
+            for (const next of k.then ?? []) lay(next.hazard, h.at, { owner: h.owner, radius: next.radius ?? null, power: h.power });
             emit('burst', { hazard: h }); h.done = true; return;
         }
         if (shape === 'hook') { hook(h, seconds); return; }

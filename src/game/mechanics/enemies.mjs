@@ -136,6 +136,7 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
     const squad = () => [...enemies].filter(e => e.kind.brain === 'warden' && e.brain.state !== 'dead').sort((a, b) => a.brain.slot - b.brain.slot).map(e => e.brain);
 
     function spawn(id, at, { rotation = random() * TAU, weapon = null, elite = null, variant = null, slot = null, dormant = false, damage_scale = 1, health = null } = {}) {
+        // (`damage_scale` is on its body, for all it does to read: its rounds, its blows, the hazards it lays, the burns they leave)
         let kind = kindOf(id);
         const mark = elite ? eliteKinds?.marks[elite] : null;
         if (elite && !mark) throw new TypeError(`No elite ${elite}`);
@@ -154,7 +155,7 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
         const values = chosen && kind.variants[chosen].look ? { ...(look ?? {}), ...kind.variants[chosen].look } : look;
         const body = (makeBody ?? ((k, a, r) => plainBody(engine, k, a, r)))(kind, at, rotation, values, weapon_id, chosen);
         const entity = body.entity;
-        for (const [name, value] of Object.entries({ team: kind.team, max_health: health ?? kind.health, health: health ?? kind.health, hit_grace: kind.hit_grace ?? 0, nature: kind.nature ?? 'mortal', blood: kind.blood ?? 'red', enemy: id, poise: kind.poise ?? 0 })) entity.set(name, value);
+        for (const [name, value] of Object.entries({ team: kind.team, max_health: health ?? kind.health, health: health ?? kind.health, hit_grace: kind.hit_grace ?? 0, nature: kind.nature ?? 'mortal', blood: kind.blood ?? 'red', enemy: id, poise: kind.poise ?? 0, damage_scale })) entity.set(name, value);
         if (mark) {
             entity.set('elite', elite);
             if (mark.resist) entity.set('resist', { ...(entity.get('resist') ?? {}), ...mark.resist });   // armored: burns and bleeds do half
@@ -176,7 +177,7 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
             enemy.brain = new droneBrain({ physics, damage, entity, kind, variant: enemy.variant, random, target: focus, shoot: fire, told: (event, packet) => emit('drone', { enemy, event, ...packet }) });
         } else if (kind.brain === 'hunter') {
             enemy.brain = new hunterBrain({ physics, damage, entity, kind, random, blocks_sight, hazards, target: focus, turn_speed: body.turn_speed ?? 8, shoot: fire,
-                spawn: (decoy, spot, options) => spawn(decoy, spot, options), noise: (spot, radius) => hear(spot, { radius, except: enemy }),
+                spawn: (decoy, spot, options) => spawn(decoy, spot, { damage_scale, ...options }), noise: (spot, radius) => hear(spot, { radius, except: enemy }),
                 told: (event, packet) => emit('hunter', { enemy, event, ...packet }) });
         } else enemy.brain = new gunnerBrain({ physics, entity, kind, random, blocks_sight, target: focus, turn_speed: body.turn_speed ?? 8, shoot: fire });
         byEntity.set(entity, enemy);

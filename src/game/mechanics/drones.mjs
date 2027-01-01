@@ -157,7 +157,7 @@ export class droneBrain {
                 if (here && !D.impaled && dist < this.#k.radius + 16) {
                     D.impaled = true;
                     if (this.#hurt(here, { amount: L.hit, kind: 'pierce', angle: D.angle, push: L.push })) {
-                        this.#damage.afflict(here, { kind: 'burn', dps: L.burn_dps, seconds: L.burn_seconds, from: me });
+                        this.#damage.afflict(here, { kind: 'burn', dps: L.burn_dps * this.#power, seconds: L.burn_seconds, from: me });
                         this.#told('impaled', { target: here });
                     }
                 }
@@ -244,7 +244,7 @@ export class droneBrain {
             this.beam = { from, to, share: 0 };
             this.#set('beam'); this.#told('beam', { from, to });
             if (here && segmentDistance(here.position, from, to) < d.beam.width && this.#hurt(here, { amount: d.beam.hit, kind: 'burn', angle: M.angle, at: [...here.position] }))
-                this.#damage.afflict(here, { kind: 'burn', dps: d.beam.burn_dps, seconds: d.beam.burn_seconds, from: me });
+                this.#damage.afflict(here, { kind: 'burn', dps: d.beam.burn_dps * this.#power, seconds: d.beam.burn_seconds, from: me });
         }
     }
 
@@ -292,8 +292,10 @@ export class droneBrain {
         if (held && !held.destroyed) { held.body.setLinearVelocity([0, 0]); held.motor?.suspendMovement(0); }
     }
 
+    /** How hard it hits: 1, and more on a late wave. */
+    get #power() { return this.#entity.get('damage_scale') ?? 1; }
     #hurt(target, { amount, kind, angle, push = 0, at = null, grace = true }) {
-        return this.#damage.damage(target, { amount, kind, from: this.#entity, at: at ?? target.position, direction: [Math.cos(angle), Math.sin(angle)], push, grace });
+        return this.#damage.damage(target, { amount: amount * this.#power, kind, from: this.#entity, at: at ?? target.position, direction: [Math.cos(angle), Math.sin(angle)], push, grace });
     }
 
     /** A clear spot `drop_near`..`drop_far` from her to come down on. */
