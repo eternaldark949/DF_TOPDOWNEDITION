@@ -31,7 +31,7 @@ export { ENEMY_STATES, gunnerBrain };
 
 /** The brains an enemy record can name: classic's ganger (`gunner`), its hunters (`hunter`, hunters.mjs), its drones (`drone`, drones.mjs) and the Sanctum's wardens (`warden`, wardens.mjs). */
 export const BRAINS = ['gunner', 'hunter', 'drone', 'warden'];
-const CHEST = .6;   // how far up whoever they fire at their rounds come in at most, a share of its height
+const SHOULDERS = .85;   // where a round that would pass over the head of whoever they fire at comes in instead, a share of its height
 const TAU = Math.PI * 2;
 
 const positive = (value, where) => { if (!(Number.isFinite(value) && value > 0)) throw new TypeError(`${where} is a number above 0`); return value; };
@@ -215,10 +215,10 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
         engine.audio?.playSound(gun.shot_sound ?? 'sounds:shoot', { at: position });
         if (!gun.projectile) return null;
         // (the round flies at the muzzle's height: one at the floor's would pass under anyone whose body starts above it, her in heels;
-        // and no higher than her chest, or a warden's, twice her size, would pass over her head)
-        const muzzle_height = body.muzzleElevation?.() ?? 0, chest = her?.height > 0 ? (her.world_elevation ?? 0) + her.height * CHEST : Infinity;
+        // one that would pass over her head, a warden's held twice as high, comes in at her shoulders)
+        const muzzle_height = body.muzzleElevation?.() ?? 0, stands = her?.world_elevation ?? 0, top = her?.height > 0 ? stands + her.height : Infinity;
         const round = engine.createEntity({
-            template: gun.projectile, position, elevation: Math.min(muzzle_height, chest), rotation: went, owner_id: entity.entity_id, direction, look: { values: { color: gun.color, core: gun.core } },
+            template: gun.projectile, position, elevation: muzzle_height < top ? muzzle_height : stands + her.height * SHOULDERS, rotation: went, owner_id: entity.entity_id, direction, look: { values: { color: gun.color, core: gun.core } },
             data: { damage: (gun.damage ?? 0) * enemy.damage_scale, push: shotPush(knock, gun, (gun.damage ?? 0) * enemy.damage_scale), team: enemy.kind.team, ...(gun.damage_kind ? { damage_kind: gun.damage_kind } : {}) }
         });
         body.fired?.(round, { angle: went, at });

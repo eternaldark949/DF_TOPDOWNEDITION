@@ -86,7 +86,7 @@ test('a fallen warden makes the others fire faster; the one left alone circles h
     engine.dispose();
 });
 
-test('their rounds reach her: held at their hip twice her height up, they come in at her chest and along their aim', async () => {
+test('their rounds reach her: held at their hip twice her height up, they come in at her shoulders and along their aim', async () => {
     const registry = createEngineRegistry({ libraries: ['enemies', 'weapons', 'sounds', 'time', 'combat'].map(read) });
     const engine = new gameEngine({ asset_library: registry, time: registry.getResource('time:city_clock'), schedule_frame: null, ui: false });
     engine.registerLevel('arena', class extends gameLevel {}); await engine.loadLevel('arena'); engine.start();
