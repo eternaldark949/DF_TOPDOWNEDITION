@@ -741,6 +741,11 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   (`title`, `detail`, `can_browse`, `can_clear`) and raises `map_prev`, `map_next`, `map_here`, `map_zoom_in`,
   `map_zoom_out` (one split rounded rectangle, − then +), `map_me` (the round locate button: back to her), `map_pin` and `map_clear`.
   `src/game/mechanics/map-guidance.mjs` keeps what she has charted and her pin.
+- `libraries/character.json` (library `character`): `sheet` (`kind: character_sheet`, read by `src/game/mechanics/character-sheet.mjs`), what
+  the menu's Character page (`pause.character` in `screens.json`) lists, after classic's Character screen: `name`, `line`, `home` and `city`;
+  `wears` (`category` of the wardrobe, its `label`, and the word for `none`); `scrap`, the item counted; `properties`, the words for what a
+  status effect changes (`label`, `low: true` when less is better for her), which every timed effect's modifiers need; and `stats` (a
+  `property`, its `base`: a number, `{resource, field}` or a name the game hands over such as `walk`, `per` units shown as one, and `unit`).
 - `libraries/freelancer-menu.json` (library `freelancer_menu`): classic's #freelancer-menu frame, which `pause.map`,
   `pause.inventory` and `pause.team` share. `menu_style` (`kind: screen_style`, added once for every screen with
   `ui.addStyles`) is its look: the sidebars, nav, portrait, Back pill, handles and filter panel moved out of the map's
@@ -1139,7 +1144,9 @@ does not pause the game, but `phone.neume` does (its dressing room holds the cam
 `mo-rule` the hairline under it; `mo-caps`, `mo-fine` and `mo-gold` are the small wide capitals, the line beneath and money;
 `mo-bar` is the bar of light behind whatever is focused (`mo-lit` keeps it on, `mo-bar-gold` and `mo-bar-rose` colour it for
 going ahead and for trouble); `mo-stitch` is the stitched capsule for a thing you hold (`mo-pale` for its lilac form), ended
-by a `mo-diamond`. A screen's own CSS only places them. `phone.zib` is the first built from it. On the HUD, Personics and
+by a `mo-diamond`. The violet capsule is the inventory's own pill, not a general one (ETERNAL, 2026-12-31): another page takes
+another of his designs and colours, as `pause.character` does (the Story mock-up's wine and ink panels, a mission band in each
+buff's colour, his equip slots for her augments). A screen's own CSS only places them. `phone.zib` is the first built from it. On the HUD, Personics and
 Resonance are set at the clock's size or near it, so they read at a glance.
 
 ### Vehicle lighting
