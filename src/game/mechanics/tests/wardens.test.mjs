@@ -90,7 +90,7 @@ test('their rounds reach her: held at their hip twice her height up, they come i
     const registry = createEngineRegistry({ libraries: ['enemies', 'weapons', 'sounds', 'time', 'combat'].map(read) });
     const engine = new gameEngine({ asset_library: registry, time: registry.getResource('time:city_clock'), schedule_frame: null, ui: false });
     engine.registerLevel('arena', class extends gameLevel {}); await engine.loadLevel('arena'); engine.start();
-    const her = engine.createEntity({ template: 'engine:character', position: [0, 0], height_span: [1.7, 87.5], data: { team: 'player', health: 1e5, max_health: 1e5 } }, { lifetime: 'session' });
+    const her = engine.createEntity({ template: 'engine:character', position: [0, 0], height_span: [1.7, 87.5], components: [{ name: 'body', layers: [{ layer: 0, height: 1.7, thickness: 85.8, solid: false, steps: [{ shape: 'ellipse', x: 0, y: 0, radius_x: 10, radius_y: 10, fill: '#000000' }] }] }], data: { team: 'player', health: 1e5, max_health: 1e5 } }, { lifetime: 'session' });
     // (a body as tall as the game's: its gun's end 40 before it, 21 to its right and 97 up, as measured in the built game)
     const makeBody = (kind, at, rotation) => {
         const entity = engine.createEntity({ template: 'engine:character', position: at, rotation, collision_shape: { shape_type: 'circle', radius: kind.radius } });
