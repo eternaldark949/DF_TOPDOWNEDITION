@@ -59,6 +59,8 @@ test('a strike adds its lower body and ends with its clip; a shot kicks and coun
     step(15); assert.ok(!hands.striking); assert.equal(person.rig.getClock('carry_strike'), null); assert.equal(person.rig.getClock('carry_body'), null);
     hands.strike('jab', { fade: .05, ease: .06 }); step(14); assert.ok(!hands.striking && person.rig.getClock('carry_strike'), 'with an ease it fades back out');
     step(6); assert.equal(person.rig.getClock('carry_strike'), null);
+    const lasts = speed => { hands.strike('jab', { speed }); let n = 0; while (hands.striking && n < 99) { step(); n++; } return n; }, usual = lasts(1), quick = lasts(2);
+    assert.ok(quick <= usual / 2 + 1, `at twice the speed it is over in half the time (${quick} of ${usual})`);
     hands.fired(); step(); assert.ok(hands.attacking); assert.equal(person.rig.getState().layers.carry_kick.weight, .5, 'kicked by its kick over the kit\'s full');
     step(30); assert.ok(!hands.attacking); assert.equal(person.rig.getClock('carry_kick'), null);
 });

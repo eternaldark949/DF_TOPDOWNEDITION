@@ -781,6 +781,7 @@ export async function bootPreview({ libraries, hud }) {
         else if (item.slot) player.toggleEquipment(id);
         else if (player.use(id)) loot.notify(item.name.toUpperCase());
     });
+    player.on('status_full', ({ effect }) => loot.notify(effect.full));
     player.on('status_ended', ({ effect }) => { if (effect.ends) loot.notify(effect.ends); });
     // The title screen, New Game, the save cards and the autosave (the game's flow); maps load through the page's fade.
     const flow = gameFlow({ engine, entity: person.entity, maps: maps.map(map => map.id), stands: () => sits.from ?? person.entity.position, travel: (level, snapshot) => go(level, snapshot),

@@ -44,7 +44,7 @@ const LINE_FAR = 420, ON_LINE = 15;   // (how far she looks for the one she poin
 
 // `blocked(aiming)`: true while her hands are elsewhere (at the wheel); `steer(direction)` turns the aim into the one she
 // can shoot along (out of her car's window); `holdFire()`: true while a shot must wait (not yet out of the window).
-// `rate()` scales the time between shots and strikes (an augment's `fire_cooldown`); `assist(from, angle)` is the angle a
+// `rate()` scales the time between shots and strikes, and a strike's own (`fire_cooldown`: an augment's, coffee's); `assist(from, angle)` is the angle a
 // round leaves at (an augment's `aim_assist` bends it toward a hostile in her line of fire); `firstShot(seconds)` multiplies
 // the damage of the first round after a draw, by how long the gun has been out (a resonance's `quick_draw`).
 // `strike(data, {haymaker}, land)` lands a melee strike: it calls `land(data)` with the weapon as her gear makes it
@@ -68,7 +68,8 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
     let wanted = 'none';   // the weapon picked: put the one in hand away first, then draw it
     let requested = false;
     let released = null;
-    let cooldown = 0;
+    let cooldown = 0, spare = 0;   // (spare: how much of the step in which the wait ended was left over. The next wait starts from there, or each would be rounded up to whole steps and a few percent quicker would be no quicker at all)
+    const waitFor = seconds => { const left = Math.max(0, seconds - spare); spare = 0; return left; };
     // a gun with `overheat` (her gatling) keeps its heat while it is put away or swapped out, and cools all the same
     const heats = new Map(), spins = new Map();   // (and one with `barrel_spin` spins its barrels while the trigger is held)
     const winds = new Map();   // (and one with `wind_up` fires only once they are up to speed: wind-up.mjs)
@@ -145,15 +146,16 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
 
     function startAttack() {
         if (tryExecution()) return;
+        const pace = 1 / rate();   // (hands that hurry swing faster too, or the swing itself would be the wait)
         if (!held) {
             if (sincePunch > COMBO_WINDOW) comboStep = 0;
             attack = UNARMED_COMBO[comboStep];
             comboStep = (comboStep + 1) % UNARMED_COMBO.length;
             queuedPunch = false;
             sincePunch = 0;
-            hands.strike(attack, { fade: .025 });
+            hands.strike(attack, { fade: .025, speed: pace });
             fists?.punch(FISTS, facingNow());
-            landing = { left: LANDS, weapon: FISTS, haymaker: false, went: used() };
+            landing = { left: LANDS / pace, weapon: FISTS, haymaker: false, went: used() };
             return;
         }
         // a weapon with a combo throws its punches in turn (starting over after a pause of `combo_reset` s); a blade swings left and right
@@ -173,13 +175,13 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
             profile = blade ? held.get('swing_trail') : JAB_TRAIL;
         }
         // from a guard like the knuckles' the punch eases in from it and back out (`strike_ease` s)
-        const ease = held.get('strike_ease', 0);
-        hands.strike(attack, { fade: ease, ease });
+        const ease = held.get('strike_ease', 0) / pace;
+        hands.strike(attack, { fade: ease, ease, speed: pace });
         // the hit lands a moment in; every `haymaker_every`-th punch of a fist weapon is a haymaker (knuckles.mjs, which steps her in too)
         const data = held.data, haymaker = fists ? fists.punch(data, facingNow()).haymaker : false;
-        landing = { left: LANDS + ease, weapon: data, haymaker, went: used(hand.at(-1)) };
+        landing = { left: LANDS / pace + ease, weapon: data, haymaker, went: used(hand.at(-1)) };
         if (blade) engine.audio.playSound('sounds:slash', { at: walker.position });   // a blade through the air
-        cooldown = (held?.get('fire_interval', .25) ?? .25) * rate();
+        cooldown = waitFor((held?.get('fire_interval', .25) ?? .25) * rate());
         activeTrace = meleeTrace(engine, walker, physics.rigs.getAnchor(walker, hand), profile);
         activeTrace.source = blade
             ? () => (hand === 'hand_l' ? heldItems[1] : held).toWorld(profile.edge.map(value => value * .95))
@@ -373,6 +375,7 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
             }
             const direction = aimDirection(), aiming = direction.some(Boolean);
             // (a hair left over is none: the data's intervals are rounded, and would else cost every shot a whole step)
+            spare = cooldown > 0 && seconds - cooldown > 1e-5 ? seconds - cooldown : 0;
             cooldown = cooldown - seconds < 1e-5 ? 0 : cooldown - seconds;
             for (const heat of heats.values()) heat.update(seconds);
             steady.update(seconds);
@@ -392,7 +395,7 @@ export function previewWeapons(engine, registry, person, { onShot, blocked = () 
                 triggered = wind ? wind.update(seconds, { trigger: firing, press: requested, able }) : firing || requested;
                 if (able && (wind?.wound ?? true) && (requested || wind?.asked || ((released || firing) && cooldown === 0))) {
                     fire(); wind?.fired();
-                    cooldown = held.get('fire_interval', .25) * rate();
+                    cooldown = waitFor(held.get('fire_interval', .25) * rate());
                 }
             }
             for (const [id, wind] of winds) if (id !== selection || !hands.inHand) wind.stop();
