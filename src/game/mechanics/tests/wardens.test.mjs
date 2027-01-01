@@ -85,3 +85,24 @@ test('a fallen warden makes the others fire faster; the one left alone circles h
     assert.ok(Math.hypot(wardens[2].entity.position[0] - start[0], wardens[2].entity.position[1] - start[1]) > 60, 'it keeps moving round her');
     engine.dispose();
 });
+
+test('their rounds reach her: held at their hip twice her height up, they come in at her shoulders and along their aim', async () => {
+    const registry = createEngineRegistry({ libraries: ['enemies', 'weapons', 'sounds', 'time', 'combat'].map(read) });
+    const engine = new gameEngine({ asset_library: registry, time: registry.getResource('time:city_clock'), schedule_frame: null, ui: false });
+    engine.registerLevel('arena', class extends gameLevel {}); await engine.loadLevel('arena'); engine.start();
+    const her = engine.createEntity({ template: 'engine:character', position: [0, 0], height_span: [1.7, 87.5], components: [{ name: 'body', layers: [{ layer: 0, height: 1.7, thickness: 85.8, solid: false, steps: [{ shape: 'ellipse', x: 0, y: 0, radius_x: 10, radius_y: 10, fill: '#000000' }] }] }], data: { team: 'player', health: 1e5, max_health: 1e5 } }, { lifetime: 'session' });
+    // (a body as tall as the game's: its gun's end 40 before it, 21 to its right and 97 up, as measured in the built game)
+    const makeBody = (kind, at, rotation) => {
+        const entity = engine.createEntity({ template: 'engine:character', position: at, rotation, collision_shape: { shape_type: 'circle', radius: kind.radius } });
+        return { entity, muzzle: () => entity.toWorld([40, 21]), muzzleElevation: () => 97, remove: () => entity.destroy() };
+    };
+    const forces = enemyForces({ engine, target: () => her, random: () => .5, makeBody }), shots = [];
+    forces.on('shot', s => shots.push({ up: s.round.world_elevation, flash: s.elevation }));
+    let hits = 0; engine.damage.on('hit', ({ target, kind }) => { if (target === her && kind === 'shot') hits++; });
+    forces.spawn('enemies:warden', [280, 0], { variant: 'vesper', slot: 0, rotation: Math.PI });
+    for (let i = 0; i < 360; i++) engine.updateState();
+    assert.ok(shots.length >= 10);
+    assert.ok(shots.every(s => s.up < 87.5 && s.flash === 97), 'the round under her height, its flash at the gun');
+    assert.ok(hits >= shots.length * .5, `${hits} of ${shots.length} landed`);
+    engine.dispose();
+});

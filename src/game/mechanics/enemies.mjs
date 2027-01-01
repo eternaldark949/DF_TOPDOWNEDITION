@@ -15,6 +15,7 @@
 // `health`. The body is the caller's (`makeBody`): by default a plain character circle, in the preview a humanoid with
 // the gun in its hand.
 
+import { muzzleLine } from './muzzle-line.mjs';
 import { BODY_GROUP, readComponents } from '../../engine/basement/physics/index.mjs';
 import { droneBrain, readDrone } from './drones.mjs';
 import { readWarden, wardenBrain } from './wardens.mjs';
@@ -30,6 +31,7 @@ export { ENEMY_STATES, gunnerBrain };
 
 /** The brains an enemy record can name: classic's ganger (`gunner`), its hunters (`hunter`, hunters.mjs), its drones (`drone`, drones.mjs) and the Sanctum's wardens (`warden`, wardens.mjs). */
 export const BRAINS = ['gunner', 'hunter', 'drone', 'warden'];
+const SHOULDERS = .85;   // where a round that would pass over the head of whoever they fire at comes in instead, a share of its height
 const TAU = Math.PI * 2;
 
 const positive = (value, where) => { if (!(Number.isFinite(value) && value > 0)) throw new TypeError(`${where} is a number above 0`); return value; };
@@ -204,17 +206,23 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
     // (`weapon` fires another weapon's rounds than its own: Lilitu's ember bolts)
     function shoot(enemy, angle, { spread = 0, at = null, weapon = null } = {}) {
         const { body, entity } = enemy, gun = weapon ? registry.getTemplate(weapon).data : enemy.gun;
-        const fired = angle + (random() - .5) * spread, direction = [Math.cos(fired), Math.sin(fired)];
-        const position = body.muzzle?.() ?? [entity.position[0] + direction[0] * (enemy.kind.radius + 6), entity.position[1] + direction[1] * (enemy.kind.radius + 6)];
+        const fired = angle + (random() - .5) * spread;
+        // (a gun held off its line of aim, a gatling at the hip, still sends its rounds where it aims: muzzle-line.mjs)
+        const her = focus(), held = body.muzzle?.() ?? null;
+        const [position, went] = held ? muzzleLine(entity.position, fired, held, () => { const to = at ?? her?.position; return to ? distance(entity.position, to) : 300; })
+            : [[entity.position[0] + Math.cos(fired) * (enemy.kind.radius + 6), entity.position[1] + Math.sin(fired) * (enemy.kind.radius + 6)], fired];
+        const direction = [Math.cos(went), Math.sin(went)];
         engine.audio?.playSound(gun.shot_sound ?? 'sounds:shoot', { at: position });
         if (!gun.projectile) return null;
-        // (the round flies at the muzzle's height: one at the floor's would pass under anyone whose body starts above it, her in heels)
+        // (the round flies at the muzzle's height: one at the floor's would pass under anyone whose body starts above it, her in heels;
+        // one that would pass over her head, a warden's held twice as high, comes in at her shoulders)
+        const muzzle_height = body.muzzleElevation?.() ?? 0, stands = her?.world_elevation ?? 0, top = her?.height > 0 ? stands + her.height : Infinity;
         const round = engine.createEntity({
-            template: gun.projectile, position, elevation: body.muzzleElevation?.() ?? 0, rotation: fired, owner_id: entity.entity_id, direction, look: { values: { color: gun.color, core: gun.core } },
+            template: gun.projectile, position, elevation: muzzle_height < top ? muzzle_height : stands + her.height * SHOULDERS, rotation: went, owner_id: entity.entity_id, direction, look: { values: { color: gun.color, core: gun.core } },
             data: { damage: (gun.damage ?? 0) * enemy.damage_scale, push: shotPush(knock, gun, (gun.damage ?? 0) * enemy.damage_scale), team: enemy.kind.team, ...(gun.damage_kind ? { damage_kind: gun.damage_kind } : {}) }
         });
-        body.fired?.(round, { angle: fired, at });
-        emit('shot', { enemy, round, position, angle: fired, at, gun, elevation: body.muzzleElevation?.() ?? 0 });
+        body.fired?.(round, { angle: went, at });
+        emit('shot', { enemy, round, position, angle: went, at, gun, elevation: muzzle_height });
         return round;
     }
 
