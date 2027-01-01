@@ -466,10 +466,16 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   with none of them seeing her one goes to a spot `flank_near` 140 to `flank_far` 420 from where she was. `warden.solo`:
   the last one backs off inside `near` 180, closes beyond `far` 300 and strafes between, turning about `flip` 0.6 times a
   second. `warden.speeds` (px/s, classic's px a frame scaled like the walkers): `formation` 63, `solo` 84, `flank` 101.
-  `variants`: `vesper`, `matins`, `compline`, each with its `name`, colours (`accent`, `trim`, `mantle`, `eye`), its `look` (humanoid look values over the record's `looks`, which give steel skin and black shoes: made up, classic's automaton art is not in the reference), its
+  `variants`: `vesper`, `matins`, `compline`, each with its `name`, colours (`accent`, `trim`, `mantle`, `eye`), its `look` (humanoid look values over the record's `looks`; `eye_flare`, and `halo_turn` on the one with a halo, are moved by `src/game/mechanics/warden-regalia.mjs`), its `dress` (as an enemy record's own, and over it), its
   `move` and the `hazard` it lays, `every` s between moves, a `wind` s wind-up and the `range` it will use it in: Vesper's
   `censer` every 7 s (0.5 s, within 640, at her or where she hid in the last 4 s), Matins' `hymn` every 6 s (0.6 s),
   Compline's `hook` every 8 s (0.7 s, within 420, its gun quiet while it winds).
+  They wear classic's `_drawWarden` (gatling-gunner.js) made into garments: `warden_plate` (slot `top`: black iron, `$trim` filigree,
+  pauldrons in three lames edged in `$accent`), a cape of cloth (slot `train`, the `mantle_cloth` weave; it does not collide, which cost
+  30 ms a frame for the three): Vesper's `warden_mantle`, three points like a flame, Matins' `warden_cope`, wide and round, Compline's
+  `warden_shroud`, long and torn (the three hems made up: classic's were one shape), a hood with a slit that glows (slot `hat`):
+  `warden_hood` with a long peak, `warden_cowl` with a short one; and its own: `matins_halo` (slot `horns`), `vesper_censer` (a thurible
+  on its back, where classic's was a drum on the gun) and `compline_chains` (crossed on the chest, the hook on its back; slot `necklace`).
   The hunters (brain `hunter`, read by `src/game/mechanics/hunters.mjs`; classic's `kinds.hunter`, `kinds.demoness` and
   `duel`): each has the ganger's fields with `vision.night` 0.55 (night vision: shadow does not hide her, and her
   visibility counts as at least that) and a `hunter` block: `dashes` in a row (`chain_gap` 0.37 s apart), then
