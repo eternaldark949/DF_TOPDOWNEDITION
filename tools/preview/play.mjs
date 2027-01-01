@@ -31,6 +31,7 @@ import { stealth as makeStealth } from '../../src/game/mechanics/stealth.mjs';
 import { noise as makeNoise } from '../../src/game/mechanics/noise.mjs';
 import { impactFeedback } from '../../src/game/mechanics/impact-feedback.mjs';
 import { impactHaptics, vibration, tap } from './haptics.mjs';
+import { hazardSounds, wardenSound } from '../../src/game/mechanics/hazard-sounds.mjs';
 import { hazardField } from '../../src/game/mechanics/hazards.mjs';
 import { lostProperty, checkLostProperty } from './lost-property.mjs';
 import { webStorage, memoryStorage } from '../../src/engine/basement/saves/index.mjs';
@@ -494,6 +495,7 @@ export async function bootPreview({ libraries, hud }) {
     // Boss hazards (hazards.mjs): J lays the next one round her, to try them; their smoke hides her from the enemies.
     engine.registerSystem('door_strikes', doorStrikes({ physics, audio: engine.audio, noise: sound, profile: registry.getResource('combat:door_strike') }));
     const hazards = hazardField({ engine });
+    engine.registerSystem('hazard_sounds', hazardSounds({ hazards, audio: engine.audio, listener: () => person.entity.position }));   // (and what each sounds like, from its record)
     engine.registerSystem('impact_feedback', {
         attach(context) {
             context.defer(engine.damage.on('hit', feedback.hit));
@@ -543,7 +545,9 @@ export async function bootPreview({ libraries, hud }) {
     contracts.on('completed', e => banner.show(e.banner, 'completed'));
     amber.on('delivered', e => banner.show(e.banner, 'completed'));
     globalThis.previewBanner = banner;
-    foes.forces.on('warden', ({ enemy, event }) => { if (event === 'last_rites') loot.notify(`LAST RITES — ${bossName(enemy).toUpperCase()} TAKES UP THEIR MOVES`); });
+    foes.forces.on('warden', ({ enemy, event, sound: its }) => {
+        const heard = wardenSound(enemy.kind, { event, sound: its }); if (heard) engine.audio.playSound(heard, { at: enemy.entity.position });
+        if (event === 'last_rites') loot.notify(`LAST RITES — ${bossName(enemy).toUpperCase()} TAKES UP THEIR MOVES`); });
     foes.forces.on('shot', ({ enemy, gun, position, angle, elevation }) => {
         shots.shot(gun, { at: position, rotation: angle, elevation });
         sound.emit(position, enemy.kind.noise_shot ?? gun.noise ?? registry.getResource('combat:sound_rings').enemy_shot, { theirs: true, source: enemy });
