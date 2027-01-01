@@ -257,6 +257,7 @@ export function waveEncounter({ forces, place, player, notify, earn = null, flag
             const e = enemy.entity, row = { id: enemy.id, group, at: [Math.round(e.position[0]), Math.round(e.position[1])], rotation: e.rotation,
                 health: e.get('health'), max_health: e.get('max_health'), damage_scale: enemy.damage_scale ?? 1, weapon: enemy.weapon ?? null, elite: enemy.elite ?? null };
             if (enemy.variant) row.variant = enemy.variant;
+            if (enemy.brain.fallen?.length) row.fallen = enemy.brain.fallen;
             if (Number.isInteger(enemy.brain.slot)) row.slot = enemy.brain.slot;
             if (Number.isFinite(e.get('ward'))) row.ward = e.get('ward');
             return row;
@@ -281,6 +282,7 @@ export function waveEncounter({ forces, place, player, notify, earn = null, flag
             if (!record.groups[row.group] || !Array.isArray(row.at) || !(row.health > 0)) continue;
             const options = { health: row.max_health ?? row.health, damage_scale: row.damage_scale ?? 1, weapon: row.weapon ?? null, elite: row.elite ?? null, rotation: row.rotation ?? 0 };
             if (row.variant) options.variant = row.variant;
+            if (Array.isArray(row.fallen)) options.fallen = row.fallen;
             if (Number.isInteger(row.slot)) options.slot = row.slot;
             const enemy = forces.spawn(row.id, row.at, options);
             enemy.entity.set('health', row.health);

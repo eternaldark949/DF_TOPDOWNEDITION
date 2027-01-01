@@ -97,6 +97,7 @@
     "enrage": {"gap_less": 0.016667, "gap_min": 0.05, "reload_times": 0.8, "reload_min": 1.8, "burst_more": 3},
     "squad": {"range": 280, "spin": 0.5, "separation": 90, "flank_after": 2, "flank_near": 140, "flank_far": 420},
     "solo": {"near": 180, "far": 300, "flip": 0.6},
+    "last_rites": {"stand": 1.8, "power": 0.6, "every_times": 1.5, "first": 3, "apart": 6},
     "clips": "wardrobe:warden_tells",
     "speeds": {"formation": 63, "solo": 84, "flank": 101}
    },

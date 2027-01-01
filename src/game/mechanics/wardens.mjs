@@ -6,7 +6,8 @@
 // triangle round her (a circle strafe when one is left), fire only with a line on her (or on her cover, a moment after
 // she slips behind it; anywhere once a hymn has revealed her) after a long readable telegraph, stagger their bursts
 // so their fire comes in turns with a lull between, send one of them to a spot with a shot on where she went when she has hidden too long,
-// and fire faster each time one falls. They kneel dark until woken (`wake`).
+// and fire faster each time one falls. The last of them stands a moment while the others' light comes to it, and takes up
+// the moves they had `also`, weaker (Last Rites). They kneel dark until woken (`wake`).
 //
 // `enemyForces` (enemies.mjs) plays one when an enemy record's `brain` is `warden`; its numbers are the record's
 // `warden` block and each warden's `variants` entry (`readWarden`). The moves lay hazards (hazards.mjs) through the
@@ -30,13 +31,15 @@ export function readWarden(record, where = 'enemy') {
         enrage: ['gap_less', 'gap_min', 'reload_times', 'reload_min', 'burst_more'],
         squad: ['range', 'spin', 'separation', 'flank_after', 'flank_near', 'flank_far'],
         solo: ['near', 'far', 'flip'],
-        speeds: ['formation', 'solo', 'flank']
+        speeds: ['formation', 'solo', 'flank'],
+        last_rites: ['stand', 'power', 'every_times', 'first', 'apart']
     };
     for (const [group, names] of Object.entries(fields)) {
         if (!w[group] || typeof w[group] !== 'object') throw new TypeError(`${where}.warden.${group} is missing`);
         for (const name of names) number(w[group][name], `${where}.warden.${group}.${name}`);
     }
     if (typeof w.clips !== 'string') throw new TypeError(`${where}.warden.clips names the clips its moves play`);
+    if (!(w.last_rites.power > 0)) throw new TypeError(`${where}.warden.last_rites.power is above 0`);
     if (!record.variants || !Object.keys(record.variants).length) throw new TypeError(`${where}.variants names the wardens`);
     for (const [name, v] of Object.entries(record.variants)) {
         // (its own move, and any it has `also`, each first made `first` s after it wakes)
@@ -56,7 +59,7 @@ const distance = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
 /**
  * One warden. `squad()` is every warden of its squad that still stands (itself among them), `shared` an object the
- * squad keeps together (who flanks). `think(seconds)` each step. Its fields are what a page draws: `state`,
+ * squad keeps together (who flanks, and `fallen`: `{variant, at}` of each that has fallen, `at` null for one from a save). `think(seconds)` each step. Its fields are what a page draws: `state`,
  * `telegraph` (`{kind: 'burst', angle, share}` before a burst), `winding` (`{kind, angle, share}` while its move winds
  * up), `firing` (a burst is on), `rage` (how many of the squad have fallen), `seen` (`{at, t}`, the last place and time
  * it saw her). `told(event, packet)` hears `woke`, `move` and `enraged`.
@@ -65,7 +68,7 @@ export class wardenBrain {
     state = 'fighting'; telegraph = null; winding = null; firing = false; rage = 0; seen = null; variant; move; slot;
     #k; #w; #v; #physics; #entity; #target; #shoot; #random; #told; #blocks; #hazards; #squad; #shared;
     #t = 0; #hold = 0; #cooldown; #fired = 0; #gap = 0; #extended = 0; #burst; #reload; #shot_gap;
-    #moves; #due = []; #tell = null; #made = null; #stand = 0; #facing = 0; #strafe = 1; #flank = null; #flank_at = 0;
+    #moves; #due = []; #tell = null; #made = null; #stand = 0; #facing = 0; #rites = null; #strafe = 1; #flank = null; #flank_at = 0;
     projectile_speed = 780;
 
     constructor({ physics, entity, kind, variant, slot = 0, target, shoot, squad, shared, hazards = null, blocks_sight = null, random = Math.random, told = () => {}, dormant = false }) {
@@ -75,6 +78,7 @@ export class wardenBrain {
         this.variant = variant; this.move = this.#v.move; this.slot = slot;
         const g = this.#w.gun;
         this.#burst = g.burst; this.#reload = g.reload; this.#shot_gap = g.gap; this.#cooldown = g.telegraph + .02;
+        for (const _ of shared.fallen) this.#faster();   // (one brought back by a save burns as hot as it did)
         if (dormant) this.state = 'dormant'; else this.wake();
     }
     get entity() { return this.#entity; }
@@ -91,19 +95,35 @@ export class wardenBrain {
         this.#told('woke', {});
     }
     /** One of its squad has fallen: it fires faster. */
-    enrage() {
+    enrage() { this.#faster(); this.#told('enraged', { rage: this.rage }); }
+    #faster() {
         const e = this.#w.enrage;
         this.#shot_gap = Math.max(e.gap_min, this.#shot_gap - e.gap_less);
         this.#reload = Math.max(e.reload_min, this.#reload * e.reload_times);
         this.#burst += e.burst_more; this.rage++;
-        this.#told('enraged', { rage: this.rage });
     }
+
+    /** LAST RITES: none of its squad but it stands, and it has not yet taken up their moves. */
+    #last() { return !this.#rites && this.#shared.fallen.length > 0 && this.#squad().every(o => o === this); }
+    /** It takes up the moves the fallen had `also`, weaker and further apart, the first `first` s after it has stood for `stand` s. */
+    #takeUp(stand) {
+        const R = this.#w.last_rites, kinds = this.#k.variants, taken = this.#shared.fallen.filter(f => f.variant !== this.variant && kinds[f.variant]);
+        this.#rites = { from: this.#t, stand, fallen: taken.map(f => ({ ...f, name: kinds[f.variant].name, eye: kinds[f.variant].eye })) };
+        const moves = taken.flatMap(f => kinds[f.variant].also ?? []).map(m => ({ ...m, every: m.every * R.every_times, power: R.power }));
+        this.#moves = [...this.#moves, ...moves];
+        this.#due = [...this.#moves.slice(0, -moves.length || undefined).map((m, i) => Math.max(this.#due[i] ?? 0, this.#t + stand + 1)), ...moves.map((m, i) => this.#t + stand + R.first + i * R.apart)];
+    }
+    /** The rites while it stands for them: `{share, fallen: [{variant, at, name, eye}]}` (0 to 1), or null. */
+    get rites() { const R = this.#rites; return R && this.state === 'fighting' && this.#t - R.from < R.stand ? { share: (this.#t - R.from) / R.stand, fallen: R.fallen } : null; }
+    /** The squad's fallen, by variant (for a save). */
+    get fallen() { return this.#shared.fallen.map(f => f.variant); }
 
     /** The move it last made, `{move, t}` (`t` seconds ago), or null. */
     get made() { return this.#made && { move: this.#made.move, t: this.#t - this.#made.t }; }
     /** What its body plays: the move winding up (`ash`), or the one just made (`ash_go`). */
     get arms() {   // (a sweep's by the side it goes to: `penance_l`, `penance_l_go`)
         const way = side => side ? side > 0 ? '_r' : '_l' : '';
+        if (this.rites) return 'rites';
         return this.#tell ? this.#tell.m.move + way(this.#tell.side) : this.#made && this.#t - this.#made.t < .1 ? this.#made.move + way(this.#made.side) + '_go' : null;
     }
 
@@ -114,6 +134,7 @@ export class wardenBrain {
         if (this.state === 'dead') return;
         this.state = 'dead'; this.telegraph = null; this.winding = null; this.firing = false; this.motor?.stopMovement();
         if (this.#shared.flanker === this) this.#shared.flanker = null;
+        this.#shared.fallen.push({ variant: this.variant, at: [...this.#entity.position] });
         for (const other of this.#squad()) if (other !== this && other.state !== 'dead') other.enrage();
     }
 
@@ -133,6 +154,18 @@ export class wardenBrain {
         if (sight || revealed) this.seen = { at: her, t: this.#t };
         const cover = !sight && !!this.seen && (revealed || (this.#fired > 0 && this.#t - this.seen.t < g.cover_fire));
         const aim = sight || revealed ? her : cover ? this.seen.at : her;
+
+        // the last of them: it stands while the others' light comes to it, whatever it was winding up let go
+        // (one a save brought back alone had done so already: it has their moves, and no more is made of it)
+        if (this.#last()) {
+            const now = this.#shared.fallen.some(f => f.at); this.#tell = null; this.winding = null; this.#stand = 0;
+            this.#takeUp(now ? this.#w.last_rites.stand : 0); if (now) this.#told('last_rites', { fallen: this.#rites.fallen });
+        }
+        if (this.rites) {
+            this.telegraph = null; this.firing = false; this.#fired = 0; this.#gap = 0; this.#cooldown = Math.max(g.telegraph + .5, this.#cooldown);
+            motor?.stopMovement(); motor?.lookAtTarget(aim, { turn_speed: 2 });
+            return;
+        }
 
         this.#ownMove(her, sight, revealed);
         if (this.#planted(seconds)) { /* it stands and faces the way it sweeps */ } else this.#steer(her, look, seconds);
@@ -229,22 +262,24 @@ export class wardenBrain {
             this.winding = { kind: move, hazard: v.hazard, side: T.side, angle: T.angle, share: Math.min(1, (this.#t - T.from) / v.wind) };
             if (this.#t < T.from + v.wind) return;
             this.#tell = null; this.winding = null;
+            const power = (me.get('damage_scale') ?? 1) * (v.power ?? 1);   // (a move taken up from the fallen is weaker)
             this.#made = { move, t: this.#t, side: T.side }; this.#stand = v.stand ?? 0; this.#facing = T.angle;
             if (move === 'censer') {
                 const to = knows ? her : this.seen?.at;
-                if (to) hazards.lay(v.hazard, to, { owner: me, from: [...me.position] });
+                if (to) hazards.lay(v.hazard, to, { owner: me, power, from: [...me.position] });
             } else if (move === 'ash') {
                 // (round where she stands, or was last seen; the way out to one side of her, never straight at it or away)
                 const to = knows ? her : this.seen?.at, side = this.#random() < .5 ? -1 : 1;
-                if (to) hazards.lay(v.hazard, to, { owner: me, angle: angleTo(me.position, to) + side * (Math.PI / 2 + (this.#random() - .5) * .8) });
-            } else if (move === 'hymn' || move === 'response') hazards.lay(v.hazard, [...me.position], { owner: me });
-            else hazards.lay(v.hazard, [...me.position], { owner: me, angle: T.angle, side: T.side ?? 1 });
+                if (to) hazards.lay(v.hazard, to, { owner: me, power, angle: angleTo(me.position, to) + side * (Math.PI / 2 + (this.#random() - .5) * .8) });
+            } else if (move === 'hymn' || move === 'response') hazards.lay(v.hazard, [...me.position], { owner: me, power });
+            else hazards.lay(v.hazard, [...me.position], { owner: me, power, angle: T.angle, side: T.side ?? 1 });
             this.#told('move', { move });
             return;
         }
         if (this.#hold > 0) return;
-        for (const [i, m] of this.#moves.entries()) {
-            if (this.#t < this.#due[i]) continue;
+        // (the one that has waited longest goes first, so a quick one never crowds the others out)
+        for (const [i, m] of [...this.#moves.entries()].sort(([a], [b]) => this.#due[a] - this.#due[b])) {
+            if (this.#t < this.#due[i]) return;
             const far = distance(her, me.position);
             if (m.move === 'censer' || m.move === 'ash') {   // (at her, or where it lost her: its own smoke hides her from it)
                 const to = knows ? her : hidden < 4 ? this.seen.at : null;

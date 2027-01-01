@@ -578,7 +578,7 @@
    "extends": "weapons:gatling_gunner",
    "data": {
     "label": "Warden Gatling",
-    "damage": 10,
+    "damage": 7,
     "color": "#ffaa00",
     "trail_color": "#ffaa00"
    }

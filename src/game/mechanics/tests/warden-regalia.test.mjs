@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { wardenRegalia } from '../warden-regalia.mjs';
+import { wardenRegalia, ritesLight } from '../warden-regalia.mjs';
 import { readWarden } from '../wardens.mjs';
 
 const read = name => JSON.parse(readFileSync(new URL(`../../data/libraries/${name}.json`, import.meta.url), 'utf8')).resources;
@@ -34,4 +34,12 @@ test('each of the three wears its own, over the same plate', () => {
     }
     assert.equal(new Set(Object.values(worn).map(String)).size, 3);
     assert.ok(worn.matins.includes('matins_halo') && warden.variants.matins.look.halo_turn === 0);
+});
+
+test('the light of the fallen leaves each body, reaches the last of them and closes round it, each in its own colour; one with no place sends none', () => {
+    const fallen = [{ at: [-300, 0], eye: '255, 0, 0' }, { at: [0, 200], eye: '0, 0, 255' }, { at: null, eye: '0, 255, 0' }], at = share => ritesLight({ share, fallen }, [100, 100], [100, 100], 30);
+    const lines = at(.3).filter(s => s.shape === 'line'); assert.ok(Math.hypot(lines[0].points[0][0] + 400, lines[0].points[0][1] + 100) < 8, 'it starts where it lay');
+    assert.ok(!JSON.stringify(at(.5)).includes('rgba(0, 255, 0')); for (const s of at(.5)) if (s.emits?.color) assert.match(s.emits.color, /^#[0-9a-f]{6}$/);
+    const end = at(.9).filter(s => s.shape === 'line'); assert.ok(end.some(s => s.stroke.includes('255, 0, 0')) && end.some(s => s.stroke.includes('0, 0, 255')));
+    for (const s of end) for (const p of s.points) assert.ok(p.every(Number.isFinite));
 });
