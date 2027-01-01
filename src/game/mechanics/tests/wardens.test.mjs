@@ -13,7 +13,7 @@ import { hazardField } from '../hazards.mjs';
 
 const read = name => JSON.parse(readFileSync(new URL(`../../data/libraries/${name}.json`, import.meta.url), 'utf8'));
 async function arena(at = [0, 0]) {
-    const registry = createEngineRegistry({ libraries: ['enemies', 'weapons', 'sounds', 'time', 'combat'].map(read) });
+    const registry = createEngineRegistry({ libraries: ['enemies', 'weapons', 'sounds', 'time', 'combat', 'wardrobe'].map(read) });
     const engine = new gameEngine({ asset_library: registry, time: registry.getResource('time:city_clock'), schedule_frame: null, ui: false });
     engine.registerLevel('arena', class extends gameLevel {}); await engine.loadLevel('arena'); engine.start();
     const her = engine.createEntity({ template: 'engine:character', position: at, data: { team: 'player', health: 1e5, max_health: 1e5 } }, { lifetime: 'session' });
@@ -133,5 +133,18 @@ test('the three leave her a lull: all quiet at once again and again, and none fi
     run(40);
     assert.ok(shots.length > 100 && wardens.every(w => own.has(w)));
     assert.ok(lulls.length >= 6, `${lulls.length} lulls in 40 s`); assert.ok(Math.min(...rests) > 2.5, `${Math.min(...rests).toFixed(2)} s`);
+    engine.dispose();
+});
+
+test('Matins calls, and the answer comes home to where it called from, its gun quiet as it draws breath; its body plays both moves', async () => {
+    const { engine, forces, hazards, run, told, shots, registry } = await arena([0, 0]), arms = new Set(), rings = new Set();
+    const matins = forces.spawn('enemies:warden', [0, -300], { variant: 'matins', slot: 1, rotation: Math.PI / 2 });
+    engine.registerSystem('watch', { afterPhysics() { if (matins.brain.arms) arms.add(matins.brain.arms); for (const h of hazards.list()) rings.add(h.id); } });
+    assert.ok(run(20, () => matins.brain.winding?.kind === 'response')); const fired = shots.length;
+    assert.ok(run(2, () => told.includes('matins:move:response'))); assert.equal(shots.length, fired);
+    assert.equal(matins.brain.made.move, 'response'); run(.5);
+    assert.deepEqual([...rings].sort(), ['combat:hymn', 'combat:response']);
+    const clips = registry.getResource(matins.kind.warden.clips).clips.map(c => c.clip_id);
+    for (const arm of ['hymn', 'hymn_go', 'response', 'response_go']) { assert.ok(arms.has(arm), arm); assert.ok(clips.includes('tell_' + arm), arm); }
     engine.dispose();
 });

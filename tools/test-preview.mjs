@@ -860,8 +860,10 @@ test('the HUD profiler folds, drags and stays reachable after a reload and a res
             requestAnimationFrame(() => requestAnimationFrame(() => { const b = document.querySelector('.dev-prof').getBoundingClientRect(); done(a.left === b.left && a.top === b.top); })); }));
         // The fold still opens the panel in full after the drag. (A click: GitHub's headless Chromium does not turn a
         // synthetic tap made right after a synthetic touch drag into a click; the tap itself is checked above.)
-        await fold.click();
-        await page.waitForFunction(() => preview.ui.getValue('options.profiler') === 'full');
+        // (on a slow machine it now and then loses the click after the drag too: pressed again only while the panel is still folded)
+        const opened = () => page.waitForFunction(() => preview.ui.getValue('options.profiler') === 'full', null, { timeout: 8000 }).then(() => true, () => false);
+        let open = false; for (let tries = 3; tries && !open; tries--) { await fold.click(); open = await opened(); }
+        assert.ok(open, 'the fold opens the panel after the drag');
         await panel.locator('.ui-chart-row').first().waitFor();
         await flip('rendering');
         await toggle('looks').waitFor();

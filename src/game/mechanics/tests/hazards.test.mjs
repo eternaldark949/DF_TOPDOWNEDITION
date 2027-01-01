@@ -105,3 +105,19 @@ test('a wall of fire warns, is drawn round, burns on its line only, and leaves i
     run(5); assert.equal(field.list().length, 0); engine.dispose();
     assert.throws(() => readHazard({ kind: 'hazard', shape: 'wall', radius: 9, seconds: 1, band: 2, warn: 1, sweep: 1, gap: 7, color: '1, 2, 3' }), /gap/);
 });
+
+test('a ring that comes back catches her going out and again coming home, never while it turns; a flit at each is clean', async () => {
+    for (const [dodge, want] of [[() => false, 2], [near => near, 0]]) {
+        const { engine, field, body, run } = await arena(), boss = body([0, 0], { team: 'hostile' }), her = body([250, 0]), events = [], hits = [];
+        field.on('turned', () => events.push('turned')); field.on('hit', () => { events.push('hit'); hits.push(t); });
+        field.lay('combat:response', [0, 0], { owner: boss }); let t = 0;
+        // (out past her at .48 s; it turns from 1 to 1.45, and is home at 2.55: past her again at 2.02)
+        for (; t < 2.8; t += 1 / 60) { her.set('dodging', dodge(Math.abs(t - .48) < .125 || Math.abs(t - 2.02) < .125)); run(1 / 60); }
+        assert.equal(hits.length, want); assert.equal(field.list().length, 0, 'home, and gone');
+        if (want) { assert.deepEqual(events, ['hit', 'turned', 'hit']); assert.ok(Math.abs(hits[0] - .48) < .08 && Math.abs(hits[1] - 2.02) < .08, hits.join()); }
+        engine.dispose();
+    }
+    const { engine, field, body, run } = await arena(), edge = body([519, 0]), past = body([0, 570]); field.lay('combat:response', [0, 0], { owner: body([0, 0], { team: 'hostile' }) });
+    run(2.8); assert.equal(past.get('health'), 100, 'past its edge she is safe'); assert.ok(edge.get('health') >= 80); engine.dispose();
+    assert.throws(() => readHazard({ kind: 'hazard', radius: 9, seconds: 1, back: 1, turn: 1, color: '1, 2, 3' }), /ring/);
+});

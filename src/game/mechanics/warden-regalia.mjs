@@ -1,6 +1,6 @@
 // WARDEN REGALIA: what moves on a warden's dress (the wardrobe's `warden_*` garments) as it fights, after classic's
 // gatling-gunner.js `_drawWarden`: the slit in its hood flares as it lines up a burst or winds up its move, and the
-// Choir's halo turns over its crown, faster as the hymn gathers.
+// Choir's halo turns over its crown, faster as the hymn gathers, and backwards while the answer comes home.
 //
 //   wardenRegalia(entity)  `updateState(seconds, brain)` each step sets the look values its garments draw by:
 //                          `eye_flare` (0 to 1), `lit` (its slit and halo: 1, going out over `OUT` s once it has fallen)
@@ -10,7 +10,7 @@
 //                          as the swing winds up (`share` 0 to 1): wider and faster, its coals trailing.
 // The values move in steps (the flare by tenths, the halo `TURN_STEP` at a time), so a body is redrawn only when it shows.
 
-const REST = .3, TURN = .8, GATHER = 5, TURN_STEP = .07, EASE = 9, OUT = .9, SWUNG = 1.6;
+const REST = .3, TURN = .8, GATHER = 5, TURN_STEP = .07, EASE = 9, OUT = .9, SWUNG = 1.6, ANSWER = [1.2, 2.55];   // (s after the call: when its ring turns, and is home)
 const TAU = Math.PI * 2;
 
 export function wardenRegalia(entity) {
@@ -22,7 +22,8 @@ export function wardenRegalia(entity) {
             const dead = brain.state === 'dead'; if (dead) lit = Math.max(0, lit - seconds / OUT);
             swung = brain.winding?.kind === 'ash' ? SWUNG : Math.max(0, swung - seconds);
             const look = entity.get('look'), halo = look.values?.halo_turn !== undefined;
-            if (halo && !dead) turn = (turn + seconds * (brain.move === 'hymn' ? TURN + GATHER * winding : TURN)) % TAU;
+            const made = brain.made, answering = made?.move === 'response' && made.t < ANSWER[1];
+            if (halo && !dead) turn = (turn + seconds * (answering ? (made.t < ANSWER[0] ? 1 : -1) * (TURN + GATHER * .6) : brain.move === 'hymn' ? TURN + GATHER * winding : TURN) + TAU) % TAU;
             const values = { eye_flare: +flare.toFixed(1), lit: +lit.toFixed(1), ...(look.values?.carried !== undefined ? { carried: swung > 0 ? 0 : 1 } : {}), ...(halo ? { halo_turn: +(Math.round(turn / TURN_STEP) * TURN_STEP).toFixed(3) } : {}) }, key = `${values.eye_flare} ${values.lit} ${values.carried} ${values.halo_turn}`;
             if (key === shown) return;
             shown = key; entity.set('look', { ...look, values: { ...look.values, ...values } });
