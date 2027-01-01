@@ -70,6 +70,19 @@ export function playerState({ engine, entity, start = 'player:start', money = 'i
     // a save made before something joined her loadout (`grants`: [[id, count]], as her gatling) is given it when it lacks it
     const grant = () => { for (const [id, n] of begin.grants ?? []) if (!bag.has(id)) bag.add(id, n); };
     saves.section('player.inventory', { capture: () => bag.state(), check: state => bag.check(state), restore: state => { bag.restore(state); grant(); }, reset: () => bag.restore({ items: begin.items ?? [], equipped: begin.equipped ?? {} }) });
+    // Her second weapon: the one she last had in hand, kept on her, a quick swap away. Equipping another puts the one she had here.
+    let first = bag.equipped('weapon'), second = null;
+    const weaponHeld = id => typeof id === 'string' && bag.has(id) && bag.item(id).slot === 'weapon';
+    bag.on('change', change => {
+        if (change.restored) { first = bag.equipped('weapon'); second = null; return; }
+        if (change.slot === 'weapon') {
+            const now = change.equipped ? change.id : null;
+            if (now) { if (first && first !== now && bag.has(first)) second = first; else if (second === now) second = null; }
+            first = now;
+        } else if (change.count === 0) { if (second === change.id) second = null; if (first === change.id) first = null; }
+    });
+    saves.section('player.second', { capture: () => second, check: data => { if (data !== null && typeof data !== 'string') throw new TypeError('player.second: is an item id or null'); return data; },
+        restore: id => { second = weaponHeld(id) && id !== bag.equipped('weapon') ? id : null; }, reset: () => { second = null; } });
     saves.section('player.status', { capture: () => status.state(HOLDER), check: state => status.check(state), restore: state => status.restore(HOLDER, state), reset: () => status.restore(HOLDER, []) });
 
     // What an effect of hers can be made to give (a status record's `choices`: [{id, status, text}]), picked as she drinks and hers
@@ -132,7 +145,7 @@ export function playerState({ engine, entity, start = 'player:start', money = 'i
     const carried = () => bag.entries().filter(e => e.id !== money).map(({ id, count, item }) => {
         const worn = item.slot && bag.equipped(item.slot) === id;
         return { id, icon: item.icon, name: item.name, category: item.category, description: item.description ?? '', count, count_text: item.stack === 1 ? '' : ` ×${count}`,
-            note: worn ? ' · equipped' : item.slot ? ' · equip' : item.status ? ' · use' : '',
+            ...(id === second ? { tag: 'SECOND' } : {}), note: worn ? ' · equipped' : item.slot ? ' · equip' : item.status ? ' · use' : '',
             equipped: !!worn, usable: Boolean(item.slot || item.status), slot_item: Boolean(item.slot) };
     });
     const effects_list = steadyList(), items_list = steadyList();
@@ -174,6 +187,10 @@ export function playerState({ engine, entity, start = 'player:start', money = 'i
             bag.equip(id);
             return true;
         },
+        /** The weapon she keeps second (an item id), or null. */
+        get second() { return second; },
+        /** Swaps the weapon in her hand for her second. Returns the one now in hand, or null when she has no second. */
+        swap() { if (!second) return null; const id = second; bag.equip(id); return id; },
         /** The attachments she wears (item ids), in slot order. */
         attachments() { return Object.values(bag.slots()).filter(id => id && bag.item(id).category === ATTACHMENT); },
         /** The most attachments she may wear at once. */

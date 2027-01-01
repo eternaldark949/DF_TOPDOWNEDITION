@@ -130,3 +130,13 @@ test('bubble tea lets her pick one of two, which holds until the fever ends, is 
     const saved = engine.saves.capture(); player.status.clear('player'); assert.deepEqual(player.choices(tea).map(c => c.last), [false, true]); assert.ok(saved.sections['player.choices']);
     engine.dispose();
 });
+
+test('equipping another weapon keeps the one she had as her second, a swap trades them, and the save keeps both', () => {
+    const { engine, player } = boot(), [a, b, c] = ['items:pistol_anavia', 'items:rifle_rb98', 'items:maiden_kukri'], now = () => [player.inventory.equipped('weapon'), player.second];
+    assert.equal(player.swap(), null); player.toggleEquipment(a); assert.deepEqual(now(), [a, null]); player.toggleEquipment(b); assert.deepEqual(now(), [b, a]);
+    assert.equal(player.swap(), a); assert.deepEqual(now(), [a, b]); player.toggleEquipment(c); assert.deepEqual(now(), [c, a]);
+    assert.equal(engine.ui.getValue('player').items.find(i => i.id === a).tag, 'SECOND');
+    const saved = engine.saves.capture(); player.toggleEquipment(c); assert.deepEqual(now(), [null, a], 'her hands empty, her second stays'); player.swap(); assert.deepEqual(now(), [a, null]);
+    engine.saves.restore(saved); assert.deepEqual(now(), [c, a]); player.inventory.remove(a); assert.deepEqual(now(), [c, null], 'one she no longer has is no second');
+    const old = structuredClone(saved); delete old.sections['player.second']; engine.saves.restore(old); assert.deepEqual(now(), [c, null], 'a save from before there was one'); engine.dispose();
+});
