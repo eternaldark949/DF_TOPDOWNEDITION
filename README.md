@@ -11,6 +11,8 @@ On a phone, the easiest download is the whole repo as a ZIP:
 Unzip it with your Files app, then open `DFAB V8.html` in Chrome.
 
 ### The new engine: `DFAB Preview.html`
+It is built, not kept in the repo: download the latest from the [`preview` release](https://github.com/eternaldark949/DF_TOPDOWNEDITION/releases/tag/preview), or run `node tools/build-preview.mjs`.
+
 `DFAB Preview.html` runs the new engine (`src/engine/`) on the game's data (`src/game/data/`). It is not the game yet: no story or combat. It has classic's title menu (Story of 949 starts a new game in her apartment), saves (three cards in the pause menu and a quiet autosave when the page goes to the background), her health, money and an inventory, and the vending drinks' effects on the HUD; the rest is the maps to walk. Pick any of the 21 maps from the bar along the top, walk with **WASD** or the arrows at 1.4 m/s (**Shift** walks fast, 1.8 times as fast; with a weapon picked, **H** puts it away and draws it again, and aiming draws it), and press **E** on an exit's mat to travel through it: the Silver Queen apartment and the city lead to each other. The city's streets are alive: cars keep to their lanes and stop at the lights, and people walk the pavements and cross in the walk. The bar also sets the time of day (☀ ◐ ☾, ⏩ runs the clock fast), the weather, the zoom (**+** and **−**) and the renderer (Canvas or WebGL), and shows the frame rate. A gamepad works (left stick, **A** to use an exit, **RB** to run, **X** to holster or draw), and on a phone the left half of the screen is a stick and **USE** takes an exit. It is one file that works offline, like V8. It is built from `tools/preview/` with `node tools/build-preview.mjs`; rebuild it after changing the engine or the data.
 
 For a smaller offline copy, run `node tools/build-preview.mjs --compact --check`. This writes `DFAB Compact.html` with gzip-compressed libraries and maps. The browser unpacks them once at startup with `DecompressionStream`. Both builds use the same data in play and keep the Ogg audio intact. Use the regular preview on older browsers.
@@ -43,7 +45,7 @@ Plug in or pair any standard controller (Xbox, PlayStation, most Bluetooth pads)
 
 ## How the project is organised
 - `DFAB V8.html` is the **last build of the classic game**, kept as the playable reference. It is frozen: nothing rebuilds it.
-- `DFAB Preview.html` is the new engine walking the game's maps, built from `tools/preview/` by `tools/build-preview.mjs`.
+- `DFAB Preview.html` is the new engine walking the game's maps, built from `tools/preview/` by `tools/build-preview.mjs` (never committed).
 - `src/engine/` is **the new engine**, by level: Basement, Lobby, Directory, Penthouse. Start with the [engine user guide](src/engine/API.md) and the [Engine API spec](READ-FIRST/ENGINE-API.md). The game is written again on it, to its rules.
 - `reference/classic/` is the classic code and its `GAME_DB`, read-only, kept for how things looked and felt.
 - `assets/images` and `assets/audio` hold your own images and sounds.

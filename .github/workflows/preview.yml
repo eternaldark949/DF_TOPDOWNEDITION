@@ -1,0 +1,35 @@
+name: Playable preview
+
+# After each merge, builds "DFAB Preview.html" (it is never committed) and puts it in the `preview` release, in place of the last one.
+on:
+  push:
+    branches: [claude/project-thread-dypwag]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Only the newest matters: a later merge's build replaces one still running.
+concurrency:
+  group: preview
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build it
+        run: node tools/build-preview.mjs --check --out "$RUNNER_TEMP/DFAB-Preview.html"
+
+      - name: Put it in the preview release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view preview >/dev/null 2>&1 || gh release create preview --prerelease --target "$GITHUB_SHA" --title "DFAB Preview, the latest build" --notes ""
+          gh release upload preview "$RUNNER_TEMP/DFAB-Preview.html" --clobber
+          gh release edit preview --notes "Built from ${GITHUB_SHA::7}. Download DFAB-Preview.html and open it in Chrome."
