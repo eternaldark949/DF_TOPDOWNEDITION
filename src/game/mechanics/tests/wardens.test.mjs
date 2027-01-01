@@ -36,7 +36,7 @@ test('they kneel until woken, then telegraph and open fire one after another', a
     run(2);
     const first = new Map(); for (const s of shots) if (!first.has(s.enemy.variant)) first.set(s.enemy.variant, shots.indexOf(s));
     assert.deepEqual([...first.keys()], ['vesper', 'matins', 'compline'], 'staggered by their slots');
-    assert.ok(shots.every(s => s.round.get('damage') === 10));
+    assert.ok(shots.every(s => s.round.get('damage') === 7));
     engine.dispose();
 });
 
@@ -163,5 +163,29 @@ test('Compline stands and sweeps its chain across the floor before it, facing on
     const way = sweep.side > 0 ? 'r' : 'l', clips = registry.getResource(compline.kind.warden.clips).clips.map(c => c.clip_id);
     assert.ok(arms.has(`penance_${way}`) && arms.has(`penance_${way}_go`), [...arms].join()); for (const w of ['r', 'l']) for (const end of ['', '_go']) assert.ok(clips.includes(`tell_penance_${w}${end}`));
     her.set('dodging', false); const moved = [...compline.entity.position]; run(2); assert.ok(Math.hypot(compline.entity.position[0] - moved[0], compline.entity.position[1] - moved[1]) > 20, 'then it moves again');
+    engine.dispose();
+});
+
+test('Last Rites: the last of the three stands while the others\' light comes to it, then makes their moves too, weaker; a lone one from the start does not', async () => {
+    const { engine, her, forces, hazards, run, told, shots, registry } = await arena([0, 0]), wardens = three(forces), R = registry.getResource('enemies:warden').warden.last_rites, laid = new Map(), arms = new Set();
+    hazards.on('laid', ({ hazard }) => laid.set(hazard.id, hazard.power)); forces.wake(0); run(3);
+    const fell = w => engine.damage.damage(w.entity, { amount: 1e6, grace: false }), [vesper, matins, compline] = wardens;
+    fell(vesper); run(.5); assert.ok(!told.some(t => t.endsWith('last_rites')), 'two still stand');
+    fell(compline); const fired = shots.length; run(.3);
+    assert.ok(told.includes('matins:last_rites')); assert.equal(matins.brain.arms, 'rites');
+    assert.deepEqual(matins.brain.rites.fallen.map(f => [f.variant, f.at.length]), [['vesper', 2], ['compline', 2]]);
+    run(R.stand - .4); assert.equal(shots.length, fired, 'it holds its fire for them'); run(.3); assert.equal(matins.brain.rites, null);
+    // (she keeps within its reach: a round's shove would carry her off)
+    engine.registerSystem('near', { beforePhysics() { const w = forces.list().find(e => e.brain.state === 'fighting'); if (w) engine.basement.physics.updateBody(her, { position: [w.entity.position[0] + 240, w.entity.position[1]] }); } });
+    laid.clear(); run(45);
+    assert.equal(laid.get('combat:ash_wall'), R.power); assert.equal(laid.get('combat:penance'), R.power); assert.equal(laid.get('combat:response'), 1, 'its own as strong as ever');
+    assert.ok(!laid.has('combat:censer') && !laid.has('combat:hook'), 'not the moves they had first');
+    assert.equal(told.filter(t => t.endsWith('last_rites')).length, 1); assert.ok(registry.getResource('wardrobe:warden_tells').clips.some(c => c.clip_id === 'tell_rites'));
+    // one brought back by a save had taken them up already: no second rites, and as quick as it was; a fresh one alone has no one to follow
+    assert.deepEqual(matins.brain.fallen, ['vesper', 'compline']); forces.clear(); told.length = 0; laid.clear();
+    const back = forces.spawn('enemies:warden', [0, -280], { variant: 'matins', slot: 1, fallen: ['vesper', 'compline'] }); assert.equal(back.brain.rage, 2); run(30);
+    assert.ok(laid.has('combat:ash_wall') && !told.some(t => t.endsWith('last_rites')));
+    forces.clear(); laid.clear(); const alone = forces.spawn('enemies:warden', [0, -280], { variant: 'matins', slot: 1 }); run(30);
+    assert.equal(alone.brain.rage, 0); assert.deepEqual([...laid.keys()].sort(), ['combat:hymn', 'combat:response']);
     engine.dispose();
 });
