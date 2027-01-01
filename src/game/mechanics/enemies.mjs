@@ -287,4 +287,6 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
     };
 }
 
+/** A boss's name (a warden's own, else its record's label), or null for any other enemy. */
+export const bossName = enemy => !enemy?.kind?.boss ? null : enemy.kind.variants?.[enemy.variant]?.name ?? enemy.kind.label ?? null;
 export { wrap as wrapAngle };

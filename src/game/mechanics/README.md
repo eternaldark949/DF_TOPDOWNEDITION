@@ -106,7 +106,7 @@ given a rough lead on her; a cleared wave pays `wavePay` (PP, scrap, Resonance t
 `earn`), and a wave of one group that comes `alone` with a `won` flag counts the win in it (Lilitu's duel,
 `gauntlet.lilitu_alone`, which unlocks Golden Retribution at the workbench; `cleared` hears it as `won`). `view()` is the wave readout the HUD shows (`waves.hud`): the wave and how many
 are left with a draining bar, a chip per group that names itself (gunners, an alpha,
-the Demoness), the countdown, what the wave pays and, once cleared, what she secured,
+the Demoness), a health bar for each boss standing (`bosses`: `{name, share}`; her decoys have none), the countdown, what the wave pays and, once cleared, what she secured,
 and the run's summary for 6 s after it ends. `state()` / `restore(saved)` are the save
 section `gauntlet`: the run's wave, countdown, kills, each living member where it stood
 with its health, elite and ward, and those still to come in; restore runs after the

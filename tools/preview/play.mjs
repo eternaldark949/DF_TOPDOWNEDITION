@@ -2,6 +2,7 @@ import { stations } from '../../src/game/mechanics/stations.mjs';
 import { doorStrikes, stealthGrey, combatDrops } from '../../src/game/mechanics/combat-effects.mjs';
 import { colourGrade } from './grade.mjs';
 import { rideService } from '../../src/game/mechanics/rides.mjs';
+import { bossName } from '../../src/game/mechanics/enemies.mjs';
 import { waveEncounter, readGauntlet, bossReplay, wavePlan } from '../../src/game/mechanics/waves.mjs';
 // THE ENGINE PREVIEW: explore the native maps, try combat presentation, and search lost property.
 // It is built into one page by tools/build-preview.mjs, which hands it every library as `libraries`.
@@ -511,10 +512,7 @@ export async function bootPreview({ libraries, hud }) {
     globalThis.previewHeat = nightHeat({ engine, forces: foes.forces, intensity: () => sights?.nv.intensity ?? 0 });
     // What a hit says on screen (hit-feedback.mjs, classic's combat-fx): numbers off every hit, a foe's bar once it is
     // hit (a boss's with its name), the flinch, a crit's gold number and sparks; drawn over the map by hit-overlay.mjs.
-    const hits = hitFeedback({ engine, her: () => person.entity, boss: entity => {
-        const foe = foes?.forces.list().find(f => f.entity === entity); if (!foe?.kind.boss) return null;
-        return (foe.variant ? foe.kind.variants?.[foe.variant]?.name : null) ?? foe.kind.label ?? null;
-    } });
+    const hits = hitFeedback({ engine, her: () => person.entity, boss: entity => bossName(foes?.forces.of(entity)) });
     globalThis.previewHits = { feedback: hits, overlay: hitOverlay(engine, hits) };
     // their shots flash at their guns too, and reach her as ember rings
     // Bounties and salvage jobs (missions.mjs): Ask about work in the Bartender's talk at Moon City offers a bounty, Anavia's
