@@ -471,7 +471,8 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   `move` and the `hazard` it lays, `every` s between moves, a `wind` s wind-up and the `range` it will use it in: Vesper's
   `censer` every 7 s (0.5 s, within 640, at her or where she hid in the last 4 s), Matins' `hymn` every 6 s (0.6 s),
   Compline's `hook` every 8 s (0.7 s, within 420, its gun quiet while it winds).
-  `also` is a list of further moves, each with the same fields and the seconds before its `first`; two are never nearer than 2.5 s apart.
+  `also` is a list of further moves, each with the same fields and the seconds before its `first`; two are never nearer than 4 s apart, and its gun rests its `reload` after one that took both hands (not the hook).
+  Matins' `response` (Call and Response, new: 17 s apart, 1 s wound up, within 500, its gun quiet) lays `combat:response`.
   Vesper's `ash` (Ash Wednesday, new: 15 s apart, 0.8 s wound up, within 560) swings the censer off its back on its chain, its gun
   quiet, and lays `combat:ash_wall` round where she stands or was last seen, the way out to one side of her.
   They wear classic's `_drawWarden` (gatling-gunner.js) made into garments: `warden_plate` (slot `top`: black iron, `$trim` filigree,
@@ -602,7 +603,9 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   to its owner at `pull` 330 px/s for up to `hold` 0.6 s or until within `stop` 80; a flit breaks it; `seconds` 3 is the
   longest its chain is ever out), `ash_wall` (Ash Wednesday, shape `wall`, new: a circle of fire at `radius` 150, `band` 16 either side,
   outlined for `warn` 0.55 s, then drawn round in `sweep` 0.9 s but for a `gap` of 0.8 rad, standing till `seconds` 6; 10 to whoever first
-  touches it and a burn of 9 a second; a flit goes through).
+  touches it and a burn of 9 a second; a flit goes through), `response` (Call and
+  Response, a `ring` that comes back, new: out to 520 in 1 s, its edge marked; it turns there for `turn` 0.45 s, touching no one, and is
+  home in `back` 1.1 s in `color_back`; 10 each way, `band` 20, revealing for 1.5 s; past its edge she is safe).
   `execution` (`kind: execution`, read by `src/game/mechanics/executions.mjs`, classic's executions.js): she can take
   someone unaware within `reach` 56 (`blade_reach` 66 with a blade) when she is at its back (within `behind` 1.22 rad of
   straight behind) and quiet (sneaking, or under `quiet_speed` 96.6 px/s, classic's 2.3 a frame, with her visibility

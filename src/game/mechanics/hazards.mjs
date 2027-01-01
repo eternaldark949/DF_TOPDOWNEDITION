@@ -16,7 +16,8 @@ const positive = (v, where) => { if (!(Number.isFinite(v) && v > 0)) throw new T
  * Checks a `hazard` record and returns it: `{radius, shape = 'circle', seconds?, arm?, thrown?, hit?, burn?: {dps,
  * seconds}, then?: [{hazard, radius?}], blocks_sight?, reveal?, band?, radius_to?, warn?, color}` (a hazard with
  * `arm` lasts that long and bursts at its end; one without lasts `seconds`). A `hook` also has `speed`, `range`, `pull`
- * (px/s), `hold` (s) and `stop` (its `radius` is how near it catches). A `wall` is a circle of fire `band` either side of
+ * (px/s), `hold` (s) and `stop` (its `radius` is how near it catches). A `ring` with
+ * `back` turns at its `radius` for `turn` s and comes home in `back` s, hitting again on the way (in `color_back`). A `wall` is a circle of fire `band` either side of
  * its line: outlined for `warn` s, then drawn round in `sweep` s from one side of its `gap` (radians left open) to the other.
  */
 export function readHazard(record, where = 'hazard') {
@@ -28,6 +29,7 @@ export function readHazard(record, where = 'hazard') {
     if (record.hit !== undefined) positive(record.hit, `${where}.hit`);
     if (record.burn !== undefined) { positive(record.burn.dps, `${where}.burn.dps`); positive(record.burn.seconds, `${where}.burn.seconds`); }
     if (shape === 'ring') positive(record.band, `${where}.band`);
+    if (record.back !== undefined) { if (shape !== 'ring') throw new TypeError(`${where}.back is a ring's`); positive(record.back, `${where}.back`); positive(record.turn, `${where}.turn`); }
     if (shape === 'wall') { for (const name of ['band', 'warn', 'sweep', 'gap']) positive(record[name], `${where}.${name}`); if (!(record.gap < TAU)) throw new TypeError(`${where}.gap is less than a whole turn`); }
     if (shape === 'hook') for (const name of ['speed', 'range', 'pull', 'hold', 'stop']) positive(record[name], `${where}.${name}`);
     if (record.then !== undefined && !(Array.isArray(record.then) && record.then.every(t => typeof t?.hazard === 'string'))) throw new TypeError(`${where}.then is a list of {hazard}`);
@@ -50,7 +52,7 @@ function segmentDistanceSq(p, a, b) {
  * is left). Returns its calls: `lay(id, at, {owner, from, radius, angle, power})` (`power` multiplies its hit and its burn,
  * by default its owner's `damage_scale`, and passes to what it leaves behind; a thrown one flies `from` → `at`, a hook
  * flies out from `at` along `angle`, a wall's way out is at `angle`),
- * `blocksSight(a, b)` (smoke between two points), `list()`, `clear(owner?)`, `on('laid' | 'burst' | 'hit' | 'caught', fn)`.
+ * `blocksSight(a, b)` (smoke between two points), `list()`, `clear(owner?)`, `on('laid' | 'burst' | 'hit' | 'caught' | 'turned', fn)`.
  */
 export function hazardField({ engine, random = Math.random }) {
     const physics = engine.basement.physics, registry = engine.directory.assets, damage = engine.damage;
@@ -90,7 +92,7 @@ export function hazardField({ engine, random = Math.random }) {
     // the radius it reaches now: a ring grows out, a rite's circle shrinks after its warning
     function reach(h) {
         const k = h.record;
-        if (k.shape === 'ring') return k.radius * Math.min(1, h.age / k.seconds);
+        if (k.shape === 'ring') { const home = h.age - k.seconds - (k.turn ?? 0); return k.radius * (k.back && home > 0 ? Math.max(0, 1 - home / k.back) : Math.min(1, h.age / k.seconds)); }
         if (k.shape === 'outside' && k.radius_to) { const w = k.warn ?? 0; return h.radius + (k.radius_to - h.radius) * Math.min(1, Math.max(0, (h.age - w) / (k.seconds - w))); }
         return h.radius;
     }
@@ -107,9 +109,11 @@ export function hazardField({ engine, random = Math.random }) {
             emit('burst', { hazard: h }); h.done = true; return;
         }
         if (shape === 'hook') { hook(h, seconds); return; }
-        if (h.age >= k.seconds + (shape === 'ring' ? .25 : 0)) { h.done = true; return; }
+        if (h.age >= k.seconds + (k.back ? k.turn + k.back : shape === 'ring' ? .25 : 0)) { h.done = true; return; }
         if (shape === 'circle') { if (k.burn) for (const { entity } of near(h, r)) burn(h, entity); }
         else if (shape === 'ring') {
+            // (one that comes back: while it turns it touches no one, then whoever it caught going out it may catch again)
+            if (k.back && h.age > k.seconds) { if (h.age < k.seconds + k.turn) return; if (!h.turned) { h.turned = true; h.hit.clear(); emit('turned', { hazard: h }); } }
             for (const { entity, distance } of near(h, r + k.band)) {
                 if (h.hit.has(entity) || Math.abs(distance - r) >= k.band) continue;
                 h.hit.add(entity);
@@ -177,7 +181,19 @@ export function hazardField({ engine, random = Math.random }) {
             const flicker = .8 + .2 * random(), fade = Math.min(1, (k.seconds - h.age) / .4);
             steps.push(disc(r, { type: 'radial', from: [0, 0], inner_radius: 0, to: [0, 0], outer_radius: r, stops: [[0, rgba(c, .75 * flicker * fade)], [.6, rgba(c, .35 * flicker * fade)], [1, rgba(c, 0)]] }, { blend: 'add' }));
         } else if (shape === 'ring') {
-            steps.push(circle(r, rgba(c, .8 * (1 - h.age / (k.seconds + .25))), k.band * .6));
+            if (!k.back) steps.push(circle(r, rgba(c, .8 * (1 - h.age / (k.seconds + .25))), k.band * .6));
+            else {
+                // the call goes out in gold, its beads leading; where it turns it thins and trembles; the answer comes home paler, its points turned in
+                const turning = h.age > k.seconds && h.age < k.seconds + k.turn, back = h.age >= k.seconds + k.turn, tone = back ? k.color_back ?? c : c;
+                const share = turning ? (h.age - k.seconds) / k.turn : 0, d = r + (turning ? Math.sin(h.age * 40) * 3 * (1 - share) : 0), end = back ? Math.min(1, r / 60) : 1;
+                steps.push({ ...circle(d, rgba(tone, .2 * end), k.band * 2.2), blend: 'add' }, { ...circle(d, rgba(tone, (turning ? .35 + .45 * share : .85) * end), turning ? 2.5 + 4 * share : k.band * .5), emits: { strength: .5, reach: 18, color: hex(tone) } });
+                if (d > 30) for (let i = 0; i < 24; i++) {
+                    const a = i * TAU / 24 + h.age * (back ? -.5 : .5), way = back || turning && share > .5 ? -1 : 1, at = (p, q) => [Math.cos(a + q) * p, Math.sin(a + q) * p], wide = Math.min(.05, 7 / d);
+                    steps.push({ shape: 'polygon', points: [at(d + way * 4, -wide), at(d + way * 19, 0), at(d + way * 4, wide)], fill: rgba(tone, .8 * end) });
+                }
+                // (before it turns, its edge is marked, so she can see where it will come back from)
+                if (!back && !turning) steps.push(circle(k.radius, rgba(c, .22), 1.4));
+            }
         } else if (shape === 'wall') {
             // its circle, outlined but for the way out; then the fire after the censer that draws it, tongues of it leaning in the heat
             const round = drawn(h), from = h.angle + k.gap / 2, whole = TAU - k.gap, fade = Math.min(1, (k.seconds - h.age) / .5), warn = Math.min(1, h.age / k.warn);
@@ -225,8 +241,8 @@ export function hazardField({ engine, random = Math.random }) {
                 if (h.look.destroyed) { live.delete(h); continue; }
                 work(h, seconds);
                 if (h.done) { end(h); continue; }
-                // (a hook's chain and a wall's censer move fast: they are redrawn every step)
-                if ((h.redraw -= seconds) <= 0 || h.record.shape === 'hook' || h.record.shape === 'wall' && h.age < h.record.warn + h.record.sweep) { h.redraw = REDRAW; draw(h); }
+                // (a hook's chain, a wall's censer and a ring that comes back move fast: they are redrawn every step)
+                if ((h.redraw -= seconds) <= 0 || h.record.shape === 'hook' || h.record.back || h.record.shape === 'wall' && h.age < h.record.warn + h.record.sweep) { h.redraw = REDRAW; draw(h); }
             }
             for (const [e, left] of revealed) { const next = left - seconds; if (next > 0 && !e.destroyed) revealed.set(e, next); else { revealed.delete(e); if (!e.destroyed) e.set('revealed', false); } }
         },

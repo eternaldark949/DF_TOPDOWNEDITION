@@ -1,7 +1,7 @@
 // WARDENS: the Sanctum's three, the Triumvirate (classic's reference/classic/entities/enemies.js, `GatlingGunner` with a
 // persona). Each is a mantled war automaton twice her size with a gatling, and each has a move of its own, wound up
 // where she can see it coming: Vesper lobs a burning censer over cover (and swings it round her: a wall of fire with one way out), Matins sings a hymn through walls that
-// reveals her, Compline throws its chain hook past cover and drags her out. Together they hold a slowly turning
+// reveals her (or a slower one that turns and comes back to it: she is missed twice or not at all), Compline throws its chain hook past cover and drags her out. Together they hold a slowly turning
 // triangle round her (a circle strafe when one is left), fire only with a line on her (or on her cover, a moment after
 // she slips behind it; anywhere once a hymn has revealed her) after a long readable telegraph, stagger their bursts
 // so their fire comes in turns with a lull between, send one of them to a spot with a shot on where she went when she has hidden too long,
@@ -14,8 +14,8 @@
 import { readEnemyDress } from './enemy-wear.mjs';
 
 export const WARDEN_STATES = ['dormant', 'fighting', 'dead'];
-export const WARDEN_MOVES = ['censer', 'hymn', 'hook', 'ash'];
-const APART = 2.5;   // seconds at least between one's moves, when it has more than one
+export const WARDEN_MOVES = ['censer', 'hymn', 'hook', 'ash', 'response'];
+const APART = 4;   // seconds at least between one's moves, when it has more than one
 const TAU = Math.PI * 2;
 
 const number = (value, where) => { if (!(Number.isFinite(value) && value >= 0)) throw new TypeError(`${where} is a number >= 0`); return value; };
@@ -98,6 +98,8 @@ export class wardenBrain {
         this.#told('enraged', { rage: this.rage });
     }
 
+    /** The move it last made, `{move, t}` (`t` seconds ago), or null. */
+    get made() { return this.#made && { move: this.#made.move, t: this.#t - this.#made.t }; }
     /** What its body plays: the move winding up (`ash`), or the one just made (`ash_go`). */
     get arms() { return this.#tell ? this.#tell.m.move : this.#made && this.#t - this.#made.t < .1 ? this.#made.move + '_go' : null; }
 
@@ -132,9 +134,10 @@ export class wardenBrain {
         this.#steer(her, look, seconds);
 
         // the gatling: no burst begins (or goes on) without a line on her or her cover, in the grace after waking, or
-        // while Compline's hands are on its hook, or Vesper's on its censer's chain; it will telegraph again first
-        const blind = !(sight || cover || revealed), busy = this.#tell?.m.move === 'hook' || this.#tell?.m.move === 'ash';
+        // while Compline's hands are on its hook, Vesper's on its censer's chain, or Matins' raised; it will telegraph again first
+        const blind = !(sight || cover || revealed), busy = ['hook', 'ash', 'response'].includes(this.#tell?.m.move);
         if (this.#hold > 0 || blind || busy) {
+            if (busy && (this.#fired > 0 || this.#tell.m.move !== 'hook')) this.#cooldown = this.#reload;   // (a burst its move cut short is a burst spent; and after a swing or a call it rests, so those are met on their own)
             this.telegraph = null; this.firing = false; this.#fired = 0; this.#gap = 0;
             this.#cooldown = Math.max(this.#cooldown, g.telegraph + seconds);
             motor?.lookAtTarget(aim, { turn_speed: 4 });
@@ -219,7 +222,7 @@ export class wardenBrain {
                 // (round where she stands, or was last seen; the way out to one side of her, never straight at it or away)
                 const to = knows ? her : this.seen?.at, side = this.#random() < .5 ? -1 : 1;
                 if (to) hazards.lay(v.hazard, to, { owner: me, angle: angleTo(me.position, to) + side * (Math.PI / 2 + (this.#random() - .5) * .8) });
-            } else if (move === 'hymn') hazards.lay(v.hazard, [...me.position], { owner: me });
+            } else if (move === 'hymn' || move === 'response') hazards.lay(v.hazard, [...me.position], { owner: me });
             else hazards.lay(v.hazard, [...me.position], { owner: me, angle: T.angle });
             this.#told('move', { move });
             return;
@@ -232,6 +235,7 @@ export class wardenBrain {
                 const to = knows ? her : hidden < 4 ? this.seen.at : null;
                 if (!to || distance(to, me.position) > m.range) continue;
             } else if (m.move === 'hook') { if (far > m.range || !(knows || hidden < 2)) continue; }
+            else if (m.move === 'response' && far > m.range) continue;   // (past its edge it would never reach her)
             this.#due = this.#due.map((due, j) => j === i ? this.#t + m.every : Math.max(due, this.#t + m.wind + APART));
             this.#tell = { m, from: this.#t, angle: angleTo(me.position, knows ? her : this.seen?.at ?? her) };
             return;
