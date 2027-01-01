@@ -283,7 +283,9 @@ test('the preview boots, loads every map and travels between the apartment and t
         const tea = await page.evaluate(pillOf, 'items:bubble_tea');
         await page.click(`[data-ui="pause.inventory"] [data-ui-item="${tea}"]`);
         await page.click(`[data-ui="pause.inventory"] [data-ui-item="${tea}.pill_menu.pill_consume"]`);
-        await until(() => preview.ui.getValue('player.effects').length === 1);
+        // (bubble tea asks what she will let it give her)
+        await until(() => preview.ui.isOpen('mix')); await page.getByText('Bubble Shield').click();
+        await until(() => !preview.ui.isOpen('mix') && preview.ui.getValue('player.effects').length === 1);
         assert.equal(await page.evaluate(() => previewPlayer.value('speed', 70)), 84);
         // A pill dragged by its diamond moves down its shelf, the order is kept, and the press that dragged it opens nothing.
         const weapons = await page.evaluate(() => preview.ui.getValue('inventory.sections').find(s => s.id === 'weapons').items.map(item => item.id));
@@ -302,7 +304,7 @@ test('the preview boots, loads every map and travels between the apartment and t
         assert.deepEqual(await page.evaluate(() => preview.saves.capture().sections['inventory.order']?.data?.slice(0, 2) ?? null), [weapons[1], weapons[0]]);
         assert.equal(await page.evaluate(() => preview.ui.getValue('inventory.sections').some(s => s.items.some(item => item.open))), false);
         await page.keyboard.press('Escape'); await until(() => !preview.ui.isOpen('pause.inventory'));
-        assert.match(await page.evaluate(() => document.querySelector('[data-ui-item="effects.0"]').textContent), /BUBBLE FEVER ACTIVE · 2h 00m/);
+        assert.match(await page.evaluate(() => document.querySelector('[data-ui-item="effects.0"]').textContent), /BUBBLE FEVER · BUBBLE SHIELD · 2h 00m/);
         // What she wears goes in the save too.
         await page.evaluate(() => { preview.ui.setValue('wardrobe.outfit', 'outfit_gold'); preview.ui.setValue('wardrobe.wig', 'wig_ponytail_black'); });
         await page.click('[data-ui="pause"] [data-ui-item="save"]'); await until(() => preview.ui.isOpen('pause.save'));
@@ -1471,6 +1473,33 @@ test('in the palace a brazier flares in the demons\' eyes and burns out, and Lil
         await page.waitForFunction(() => previewTorch.out && preview.ui.getValue('hands').support.count === 'OUT', null, { timeout: 60000 });
         await page.evaluate(() => { T.keep.clear(); T.at = [1027, 1270]; });
         await page.waitForFunction(() => !previewTorch.out && previewTorch.held, null, { timeout: 20000 });
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
+
+test('in bubble fever her guns fire pearls that come off a wall, and a flit through a hunter leaves it slipping with bubble gut', { skip: !chromium, timeout: 180000 }, async () => {
+    const browser = await chromium.launch(), errors = [];
+    try {
+        const page = await (await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true })).newPage(), cdp = await page.context().newCDPSession(page);
+        page.on('pageerror', e => errors.push(e.message));
+        const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ id: 1, x, y }] });
+        await page.route('http://localhost/fever?nomenu&map=demoness_palace', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.goto('http://localhost/fever?nomenu&map=demoness_palace');
+        await page.waitForFunction(() => window.preview?.running && preview.active_level?.level_id === 'demoness_palace' && window.previewFever, null, { timeout: 90000 });
+        await page.evaluate(() => {
+            const P = preview.basement.physics, her = previewPlayer.entity, T = window.T = { at: [330, 640], keep: new Set(), rounds: [] };
+            preview.registerSystem('hold_palace', { beforePhysics() { her.set('health', 100); if (T.at) P.updateBody(her, { position: T.at, linear_velocity: [0, 0] }); for (const f of previewEnemies.forces.list()) if (!T.keep.has(f) && f.brain.state !== 'dead') { f.entity.set('health', 0); f.brain.die(); } } });
+            const make = preview.createEntity; preview.createEntity = function (d, ...rest) { if (d.owner_id === her.entity_id && d.direction) T.rounds.push([d.template, d.direction[0]]); return make.call(this, d, ...rest); };
+            previewPlayer.inventory.add('items:bubble_tea', 1); previewPlayer.use('items:bubble_tea', 'trail'); preview.ui.setValue('preview_weapon', 'pistol_anavia');
+        });
+        await page.waitForFunction(() => preview.ui.getValue('hands').main.id === 'pistol_anavia' && previewWeapons.hands.ready, null, { timeout: 30000 }).catch(() => {});
+        const q = await page.locator('[data-ui="hud"] [data-ui-item="touch_aim"]').boundingBox(), x = q.x + q.width / 2, y = q.y + q.height / 2;
+        await touch('touchStart', x, y); await touch('touchMove', x - 20, y); await touch('touchMove', x - 85, y);
+        await page.waitForFunction(() => T.rounds.some(([, way]) => way < -.9) && T.rounds.some(([, way]) => way > .9), null, { timeout: 30000 }); await touch('touchEnd');
+        assert.ok(await page.evaluate(() => T.rounds.every(([template]) => template === 'weapons:pearl_round')));
+        await page.evaluate(() => { T.at = null; previewPlayer.entity.moveTo([700, 860]); previewPlayer.entity.rotateTo(0); T.foe = previewEnemies.forces.spawn('enemies:hunter', [790, 860], { rotation: Math.PI, health: 1e4 }); T.keep.add(T.foe); });
+        await page.keyboard.press('q');
+        await page.waitForFunction(() => T.foe.gut && T.foe.slipping > 0 && previewFever.trails.length === 1, null, { timeout: 15000 });
         assert.deepEqual(errors, []);
     } finally { await browser.close(); }
 });

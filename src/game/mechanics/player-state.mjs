@@ -72,6 +72,12 @@ export function playerState({ engine, entity, start = 'player:start', money = 'i
     saves.section('player.inventory', { capture: () => bag.state(), check: state => bag.check(state), restore: state => { bag.restore(state); grant(); }, reset: () => bag.restore({ items: begin.items ?? [], equipped: begin.equipped ?? {} }) });
     saves.section('player.status', { capture: () => status.state(HOLDER), check: state => status.check(state), restore: state => status.restore(HOLDER, state), reset: () => status.restore(HOLDER, []) });
 
+    // What an effect of hers can be made to give (a status record's `choices`: [{id, status, text}]), picked as she drinks and hers
+    // until it ends: the picked one's own status runs beside it. Her last pick is kept in the save.
+    const picks = new Map(), choicesOf = effect => status.effect(effect).choices ?? [], chosen = effect => choicesOf(effect).find(c => status.has(HOLDER, c.status)) ?? null;
+    saves.section('player.choices', { capture: () => Object.fromEntries(picks), check: data => { if (!data || typeof data !== 'object' || Array.isArray(data)) throw new TypeError('player.choices: is {effect: choice}'); return data; },
+        restore: data => { picks.clear(); for (const [effect, id] of Object.entries(data)) picks.set(effect, id); }, reset: () => picks.clear() });
+
     status.on('expired', ({ id }) => emit('status_ended', { id, effect: status.effect(id) }));
     // Effects last in world-clock time, as classic's buffs did (its durations were in-game minutes): a step of play
     // moves them as far as it moves the world's clock, so they pause with the game and run fast with a fast clock.
@@ -120,7 +126,7 @@ export function playerState({ engine, entity, start = 'player:start', money = 'i
     });
 
     /** The status effects as the HUD shows them: those with a label, and how long each has left on the world's clock. */
-    const shown = () => status.active(HOLDER).filter(e => e.effect.label).map(e => ({ id: e.id, label: e.stacks > 1 ? `${e.effect.label} ×${e.stacks}` : e.effect.label, color: e.effect.color ?? '#ffffff', icon: e.effect.icon, stacks: e.stacks,
+    const shown = () => status.active(HOLDER).filter(e => e.effect.label).map(e => ({ id: e.id, label: e.stacks > 1 ? `${e.effect.label} ×${e.stacks}` : chosen(e.id) ? `${e.effect.label} · ${status.effect(chosen(e.id).status).name.toUpperCase()}` : e.effect.label, color: e.effect.color ?? '#ffffff', icon: e.effect.icon, stacks: e.stacks,
         left: e.left === null ? '' : clockLeft(e.left) }));
     /** What she carries as the inventory page lists it: money first, then the rest in the order picked up. */
     const carried = () => bag.entries().filter(e => e.id !== money).map(({ id, count, item }) => {
@@ -177,15 +183,21 @@ export function playerState({ engine, entity, start = 'player:start', money = 'i
             const item = bag.item(id);
             return item.category === ATTACHMENT && bag.equipped(item.slot) !== id && this.attachments().length >= this.max_attachments;
         },
-        /** Uses one of `item`: it is taken and its status effect given. Returns the effect's entry, or null if she has none. */
-        use(item) {
+        /** What `item` lets her pick from as she uses it: `[{id, name, icon, text, last}]` (`last`: what she picked before), or null when there is nothing to pick, or what she picked still holds. */
+        choices(item) {
+            const { status: effect } = bag.item(item); if (!effect || !choicesOf(effect).length || (status.has(HOLDER, effect) && chosen(effect))) return null;
+            return choicesOf(effect).map(c => { const { name, icon, color } = status.effect(c.status); return { id: c.id, name, icon, color, text: c.text ?? '', last: picks.get(effect) === c.id }; });
+        },
+        /** Uses one of `item`: it is taken and its status effect given, with the one of its `choices` named `choice` (else the one she has, else none). Returns the effect's entry, or null if she has none. */
+        use(item, choice = null) {
             const { status: effect } = bag.item(item);
             if (!effect || !bag.has(item)) return null;
             // (one that says so when it is `full` is not wasted on her: five cups of coffee)
             const now = status.active(HOLDER).find(e => e.id === effect);
             if (now?.effect.full && now.stacks >= now.effect.max_stacks) { emit('status_full', { id: effect, effect: now.effect }); return null; }
             bag.remove(item);
-            const entry = status.apply(HOLDER, effect);
+            const entry = status.apply(HOLDER, effect), pick = chosen(effect) ?? choicesOf(effect).find(c => c.id === choice);
+            if (pick) { status.apply(HOLDER, pick.status); picks.set(effect, pick.id); }
             emit('status_started', { id: effect, effect: status.effect(effect) });
             return entry;
         },

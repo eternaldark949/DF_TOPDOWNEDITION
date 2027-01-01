@@ -58,6 +58,8 @@ import { garage as herGarage } from '../../src/game/mechanics/garage.mjs';
 import { carMe } from '../../src/game/mechanics/car-me.mjs';
 import { carPicture } from './car-picture.mjs';
 import { objectPicture } from './object-picture.mjs';
+import { bubbleFever } from '../../src/game/mechanics/bubble-fever.mjs';
+import { bubbleShow } from './bubble-show.mjs';
 import { scorch as eyeScorch } from '../../src/game/mechanics/scorch.mjs';
 import { flares as brazierFlares } from '../../src/game/mechanics/flares.mjs';
 import { torch as luminaryTorch } from '../../src/game/mechanics/torch.mjs';
@@ -351,7 +353,7 @@ export async function bootPreview({ libraries, hud }) {
     shots.on('shot', ({ at }) => { if (Math.hypot(at[0] - person.entity.position[0], at[1] - person.entity.position[1]) < 300) seen.refresh(); });
     globalThis.previewStealth = { gunfire: shots, stealth: seen, noise: sound };
     // at the wheel she shoots out of her window (driving.mjs): aiming leans her out, held inside her side's arc, and a shot waits until she is out
-    const weapons = previewWeapons(engine, registry, person, { onShot: feedback.recoil, rate: () => player.value('fire_cooldown', 1), strain: () => player.value('strain', 1), assist: aimAssist,
+    const weapons = previewWeapons(engine, registry, person, { onShot: feedback.recoil, rate: () => player.value('fire_cooldown', 1), strain: () => player.value('strain', 1), pearls: () => player.value('pearls', 0) > 0, assist: aimAssist,
         gunfire: shots, heard: (at, reach) => sound.emit(at, reach),
         firstShot: since => since <= player.value('quick_draw_window', 0) ? 1 + player.value('quick_draw', 0) : 1,
         blocked: aiming => !!home?.holding || amber.progress > 0 || (!!drive?.driving && (!!drive.car.get('saddle') || (!aiming && !drive.leaning))),
@@ -642,6 +644,9 @@ export async function bootPreview({ libraries, hud }) {
         aim: () => { const way = weapons.aimDirection(); return way.some(Boolean) ? Math.atan2(way[1], way[0]) : null; },
         lit: source => { const group = source.get('light_group'); return !group || lamps.isOn(group); } });
     globalThis.previewTorch = torch;
+    // What bubble tea lets her do (bubble-fever.mjs), and how it looks
+    const fever = globalThis.previewFever = bubbleFever({ engine, entity: person.entity, value: (property, base) => player.value(property, base), moves, forces: () => foes?.forces ?? null, record: registry.getResource('combat:bubble_fever') });
+    bubbleShow({ engine, her: person.entity, fever, notify: words => loot.notify(words) });
     // Lilitu puts it out (her Snuff), and a brazier lights it again; with it alight she can set a brazier flaring (flares.mjs)
     foes.forces.on('hunter', ({ event, landed }) => { if (event === 'snuff' && landed) torch.snuff(); });
     torch.on('snuffed', () => { engine.audio.playSound('sounds:smoke_hiss', { at: person.entity.position }); loot.notify('TORCH SNUFFED · LIGHT IT AT A BRAZIER'); });
@@ -796,7 +801,18 @@ export async function bootPreview({ libraries, hud }) {
         const item = player.inventory.item(id);
         if (item.slot && player.full(id)) loot.notify(`ATTACHMENT SLOTS FULL · ${player.max_attachments} WORN`);
         else if (item.slot) player.toggleEquipment(id);
+        else if (player.choices(id)) { mixing = id; ui.open('mix'); }   // (she picks what the drink gives her first)
         else if (player.use(id)) loot.notify(item.name.toUpperCase());
+    });
+    let mixing = null, mix_list = [];
+    ui.provide('mix', () => {
+        const options = mixing && player.inventory.has(mixing) ? player.choices(mixing) ?? [] : [];
+        if (options.length !== mix_list.length || options.some((o, i) => o.id !== mix_list[i].id || o.last !== mix_list[i].last)) mix_list = options.map(o => ({ ...o, words: `${o.icon} ${o.name}${o.last ? ' · last time' : ''}\n${o.text}` })).sort((a, b) => b.last - a.last);
+        return { title: mixing ? `${player.inventory.item(mixing).icon} ${player.inventory.item(mixing).name}` : '', options: mix_list };
+    });
+    ui.on('mix_pick', ({ data }) => {
+        const picked = mix_list.find(o => o.id === data?.id); if (!picked || !mixing) return;
+        ui.close('mix'); if (player.use(mixing, picked.id)) loot.notify(`${player.inventory.item(mixing).name} · ${picked.name}`.toUpperCase()); mixing = null;
     });
     player.on('status_full', ({ effect }) => loot.notify(effect.full));
     player.on('status_ended', ({ effect }) => { if (effect.ends) loot.notify(effect.ends); });

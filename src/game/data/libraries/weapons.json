@@ -329,6 +329,8 @@
     {"shape":"polygon","points":[[0,0],[4,-2],[7,-6],[7,-2],[13,0],[7,2],[7,6],[4,2]],"fill":"$color"}
    ]
   },
+  "pearl_drawing": {"kind": "drawing", "steps": [{"shape": "glow", "x": 0, "y": 0, "radius": 12, "color": "#6a25e8", "alpha": 0.55, "blend": "add"}, {"shape": "circle", "radius": 4.7, "fill": "#8a3dff"}, {"shape": "circle", "radius": 3.5, "fill": "#2a0a26"}, {"shape": "ellipse", "x": 1.1, "y": -1.3, "radius_x": 1.15, "radius_y": 0.65, "fill": "#f1dcff"}]},
+  "pearl": {"kind": "pearl", "projectile": "weapons:pearl_round", "color": "#6a25e8", "core": "#4a1470", "trail": "weapons:trail_tracer", "trail_color": "#43157a", "streak_length": 3, "bounces": 1},
   "trail_tracer": {"kind": "weapon_trail", "fade": 0.065, "samples": 8},
   "trail_sniper": {"kind": "weapon_trail", "fade": 0.13, "samples": 30, "long_tail": 300},
   "trail_crackle": {"kind": "weapon_trail", "fade": 0.12, "samples": 8, "flicker": 0.045, "passes": 1, "amplitude": 2.4},
@@ -931,6 +933,11 @@
     "shape_type": "circle",
     "radius": 0.65
    }
+  },
+  "pearl_round": {
+   "extends": "weapons:round",
+   "assets": {"drawing": "pearl_drawing"},
+   "lights": [{"shape": "point", "position": [0, 0], "radius": 80, "intensity": 0.9, "glow": 0.24, "color": "#8a45ff", "cut": [[0, 1], [0.3, 0.7], [1, 0]]}]
   },
   "slash": {
    "extends": "engine:decoration",

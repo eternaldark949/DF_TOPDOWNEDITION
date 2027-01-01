@@ -60,7 +60,7 @@ test('money buys a drink, and the drink is a status effect that runs on the worl
     assert.ok(player.buy('items:bubble_tea')); assert.equal(player.money, 70);
     assert.ok(player.use('items:bubble_tea')); assert.equal(player.inventory.count('items:bubble_tea'), 0);
     assert.ok(Math.abs(player.value('speed', 70) - 84) < 1e-9, 'Bubble Fever: 1.2 times as fast');
-    assert.deepEqual(engine.ui.getValue('player').effects.map(e => [e.label, e.left]), [['BUBBLE FEVER ACTIVE', '2h 00m']]);
+    assert.deepEqual(engine.ui.getValue('player').effects.map(e => [e.label, e.left]), [['BUBBLE FEVER', '2h 00m']]);
     // It lasts two hours of the world's clock: with the clock run at an hour a second of play, two seconds of steps.
     engine.registerLevel('room', gameLevel); await engine.loadLevel('room'); engine.start(); engine.time.setSpeed(3600);
     const steps = seconds => { for (let i = 0; i < Math.round(seconds / engine.basement.physics.config.fixed_step); i++) engine.updateState(); };
@@ -118,5 +118,15 @@ test('coffee: each cup quickens her hands and feet, and a sixth is refused and k
     player.inventory.add(coffee, 6); let wait = 1, speed = 1;
     for (let cup = 1; cup <= 5; cup++) { assert.ok(player.use(coffee)); const now = [player.value('fire_cooldown', 1), player.value('speed', 1)]; assert.ok(now[0] < wait && now[1] > speed, `cup ${cup}`); [wait, speed] = now; }
     assert.equal(player.use(coffee), null); assert.equal(player.inventory.count(coffee), 1); assert.equal(full.length, 1); assert.equal(player.value('fire_cooldown', 1), wait);
+    engine.dispose();
+});
+
+test('bubble tea lets her pick one of two, which holds until the fever ends, is refreshed by another cup, and is remembered', () => {
+    const { engine, player, steps } = boot(), tea = 'items:bubble_tea'; player.inventory.add(tea, 3);
+    assert.deepEqual(player.choices(tea).map(c => c.id), ['trail', 'shield']); assert.equal(player.choices('items:jean_soda'), null);
+    player.use(tea, 'shield'); assert.deepEqual([player.value('pearls', 0), player.value('bubble_shield', 0), player.value('bubble_trail', 0)], [1, 1, 0]);
+    assert.equal(player.choices(tea), null, 'nothing to pick while it holds'); player.use(tea, 'trail'); assert.deepEqual([player.value('bubble_shield', 0), player.value('bubble_trail', 0)], [1, 0]);
+    assert.match(engine.ui.getValue('player').effects[0].label, /BUBBLE SHIELD/);
+    const saved = engine.saves.capture(); player.status.clear('player'); assert.deepEqual(player.choices(tea).map(c => c.last), [false, true]); assert.ok(saved.sections['player.choices']);
     engine.dispose();
 });

@@ -5,7 +5,7 @@
   "neon_rush": {
    "kind": "status_effect",
    "name": "Bubble Fever",
-   "label": "BUBBLE FEVER ACTIVE",
+   "label": "BUBBLE FEVER",
    "color": "#00f3ff",
    "icon": "🧋",
    "seconds": 7200,
@@ -18,10 +18,20 @@
     {
      "property": "flit_distance",
      "multiply": 2
+    },
+    {
+     "property": "pearls",
+     "add": 1
     }
+   ],
+   "choices": [
+    {"id": "trail", "status": "status:bubble_trail", "text": "Flit through them. Your flit leaves a slick of bubbles they slip and drift on, and whoever you pass through gets bubble gut."},
+    {"id": "shield", "status": "status:bubble_shield", "text": "Hold your ground. A bubble soaks up 30 damage, then bursts. Stay unhurt while it comes back, and 75% of what it took heals you."}
    ],
    "ends": "BUBBLE FEVER BROKE"
   },
+  "bubble_trail": {"kind": "status_effect", "name": "Bubble Trail", "icon": "🫧", "color": "#d6a8ff", "seconds": 7200, "stacking": "refresh", "modifiers": [{"property": "bubble_trail", "add": 1}]},
+  "bubble_shield": {"kind": "status_effect", "name": "Bubble Shield", "icon": "🛡️", "color": "#ff9ae6", "seconds": 7200, "stacking": "refresh", "modifiers": [{"property": "bubble_shield", "add": 1}]},
   "adrenaline": {
    "kind": "status_effect",
    "name": "Adrenaline",

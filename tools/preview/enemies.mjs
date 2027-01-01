@@ -55,7 +55,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
         const wings = kind.wings ? wingShow(kind.wings) : null;   // folded away until a move opens them
         // her cat o' nine tails: at her hip, or in her left hand while it winds up and cracks
         const cat = kind.cat ? catWhip(kind.cat, kind.whip.far, kind.tells.whip) : null, braid = kind.lash ? braidLash(kind.lash, kind.whip.far) : null, lash = cat || braid ? engine.createEntity({ template: 'engine:decoration', position: at, look: { layer: 5, lean: person.entity.get('look').lean ?? 1 } }) : null;   // (leaning as her body does, so it stays in her hand, or on her head)
-        let covering = 0, seared = null;   // (how far its arm is over its eyes: scorch.mjs; and the light on that arm and its face)
+        let cramped = false, covering = 0, seared = null;   // (how far its arm is over its eyes: scorch.mjs; and the light on that arm and its face)
         /** The torch's light caught on a demon's arm and face: a black shape on a dark floor would hide both. `heat` 0 to 1, and gone at no `cover`. */
         const showSeared = (cover, heat) => {
             if (cover <= 0) { if (seared && !seared.destroyed) seared.destroy(); seared = null; return; }
@@ -146,6 +146,8 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
                     else if (want) { if (was < 1) rig.setLayerWeight('eyes', covering = 1); }
                     else if (was) { covering = Math.max(0, was - seconds / .22); if (covering) rig.setLayerWeight('eyes', covering); else rig.stop('eyes'); }
                     if (covering || was) showSeared(covering, enemy.eyes?.heat ?? 0); }
+                // bubble gut (bubble-fever.mjs): doubled over, a hand to its belly, while a cramp has it
+                if ((enemy.gut?.cramp > 0) !== cramped) { cramped = !cramped; if (cramped) rig.play('gut_cramp', { layer: 'gut', mask: EYE_JOINTS, order: 7, fade: .08, restart: true }); else rig.stop('gut'); }
                 if (kind.brain === 'warden') regalia.updateState(seconds, enemy.brain);
                 arms?.updateState(seconds, enemy.brain.arms, enemy.brain.tell ? enemy.brain.tell.at - enemy.brain.tell.from : null);
                 // (after the carrier: a hand-over from holster to hand must not queue behind the body's own requests)

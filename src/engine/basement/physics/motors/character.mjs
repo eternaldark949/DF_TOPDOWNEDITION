@@ -97,6 +97,8 @@ export class characterMotor {
     /** Stops its own walking (a knock it is carried by goes on). */
     stopMovement() { return this._request(() => { this.intent = null; this.path = null; const r = bodyRecord(this.body); if (!r.parent_mount) { this.body.stopMovement(); if (length(this.carried) > EPS) changeVelocity(r, scale(this.carried, massProperties(r).mass)); } }); }
     cancelMovement() {if(!this.intent&&!this.path&&bodyRecord(this.body).world._canReuseMotorRequest())return this;return this._request(() => { this.intent = null; this.path = null; }); }
+    /** The share of every speed asked of it that it moves at (1: all of it), until set again: a wound or a slick that slows it, whoever steers. */
+    setPace(share) { this.pace = number(share, 'share', 0); return this; }
     suspendMovement(seconds) { number(seconds, 'seconds', 0); return this._request(() => { this.suspended_for = seconds; }); }
     evadeBody(threat, { distance = 50, speed = this.config.max_speed * 2, min_distance = 4, teleport = false } = {}) {
         number(distance, 'distance', 0); number(speed, 'speed', EPS); number(min_distance, 'min_distance', 0);
@@ -126,7 +128,7 @@ export class characterMotor {
         let desired = [0, 0], target = null, heading = null;
         const braking = this.config.braking * r.config.mass / massProperties(r).mass;
         if (intent) {
-            const speed = number(intent.speed ?? this.config.max_speed, 'speed', 0);
+            const speed = number(intent.speed ?? this.config.max_speed, 'speed', 0) * (this.pace ?? 1);
             if (intent.mode === 'direction') {
                 const n = length(intent.direction), v = n > 1 ? scale(intent.direction, 1 / n) : intent.direction;
                 const a = intent.space === 'local' ? r.rotation : 0;
