@@ -187,6 +187,8 @@ export function previewWardrobe({ registry, ui, person, own_look, saves = null, 
             const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><clipPath id="c"><circle cx="32" cy="32" r="27"/></clipPath><g clip-path="url(#c)"><rect width="64" height="64" fill="${a}"/><path d="M64 10 L64 64 L10 64 Z" fill="${b}"/></g><circle cx="32" cy="32" r="27" fill="none" stroke="#d8b46a" stroke-width="2.5"/></svg>`;
             return 'data:image/svg+xml,' + encodeURIComponent(svg);
         },
+        /** The names of what is worn, by category. */
+        get worn_names() { return Object.fromEntries([...worn].map(([k, v]) => [k, v.map(id => catalog[id].name)])); },
         /** What is worn, by category. */
         get worn() { return Object.fromEntries([...worn].map(([k, v]) => [k, [...v]])); }
     };
