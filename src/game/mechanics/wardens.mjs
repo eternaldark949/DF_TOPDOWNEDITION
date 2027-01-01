@@ -1,10 +1,10 @@
 // WARDENS: the Sanctum's three, the Triumvirate (classic's reference/classic/entities/enemies.js, `GatlingGunner` with a
 // persona). Each is a mantled war automaton twice her size with a gatling, and each has a move of its own, wound up
-// where she can see it coming: Vesper lobs a burning censer over cover, Matins sings a hymn through walls that
+// where she can see it coming: Vesper lobs a burning censer over cover (and swings it round her: a wall of fire with one way out), Matins sings a hymn through walls that
 // reveals her, Compline throws its chain hook past cover and drags her out. Together they hold a slowly turning
 // triangle round her (a circle strafe when one is left), fire only with a line on her (or on her cover, a moment after
 // she slips behind it; anywhere once a hymn has revealed her) after a long readable telegraph, stagger their bursts
-// so the line is never quiet, send one of them to a spot with a shot on where she went when she has hidden too long,
+// so their fire comes in turns with a lull between, send one of them to a spot with a shot on where she went when she has hidden too long,
 // and fire faster each time one falls. They kneel dark until woken (`wake`).
 //
 // `enemyForces` (enemies.mjs) plays one when an enemy record's `brain` is `warden`; its numbers are the record's
@@ -14,7 +14,8 @@
 import { readEnemyDress } from './enemy-wear.mjs';
 
 export const WARDEN_STATES = ['dormant', 'fighting', 'dead'];
-export const WARDEN_MOVES = ['censer', 'hymn', 'hook'];
+export const WARDEN_MOVES = ['censer', 'hymn', 'hook', 'ash'];
+const APART = 2.5;   // seconds at least between one's moves, when it has more than one
 const TAU = Math.PI * 2;
 
 const number = (value, where) => { if (!(Number.isFinite(value) && value >= 0)) throw new TypeError(`${where} is a number >= 0`); return value; };
@@ -34,11 +35,15 @@ export function readWarden(record, where = 'enemy') {
         if (!w[group] || typeof w[group] !== 'object') throw new TypeError(`${where}.warden.${group} is missing`);
         for (const name of names) number(w[group][name], `${where}.warden.${group}.${name}`);
     }
+    if (typeof w.clips !== 'string') throw new TypeError(`${where}.warden.clips names the clips its moves play`);
     if (!record.variants || !Object.keys(record.variants).length) throw new TypeError(`${where}.variants names the wardens`);
     for (const [name, v] of Object.entries(record.variants)) {
-        if (!WARDEN_MOVES.includes(v.move)) throw new TypeError(`${where}.variants.${name}.move is one of ${WARDEN_MOVES.join(', ')}`);
-        for (const field of ['every', 'wind', 'range']) number(v[field], `${where}.variants.${name}.${field}`);
-        if (typeof v.hazard !== 'string') throw new TypeError(`${where}.variants.${name}.hazard is a hazard record id`);
+        // (its own move, and any it has `also`, each first made `first` s after it wakes)
+        for (const [m, at] of [[v, `${where}.variants.${name}`], ...(v.also ?? []).map((m, i) => [m, `${where}.variants.${name}.also[${i}]`])]) {
+            if (!WARDEN_MOVES.includes(m.move)) throw new TypeError(`${at}.move is one of ${WARDEN_MOVES.join(', ')}`);
+            for (const field of ['every', 'wind', 'range', ...(m === v ? [] : ['first'])]) number(m[field], `${at}.${field}`);
+            if (typeof m.hazard !== 'string') throw new TypeError(`${at}.hazard is a hazard record id`);
+        }
         if (v.dress !== undefined) readEnemyDress(v.dress, `${where}.variants.${name}.dress`);   // (what it wears over its record's own)
         if (typeof v.name !== 'string') throw new TypeError(`${where}.variants.${name}.name is its name`);
     }
@@ -59,12 +64,13 @@ export class wardenBrain {
     state = 'fighting'; telegraph = null; winding = null; firing = false; rage = 0; seen = null; variant; move; slot;
     #k; #w; #v; #physics; #entity; #target; #shoot; #random; #told; #blocks; #hazards; #squad; #shared;
     #t = 0; #hold = 0; #cooldown; #fired = 0; #gap = 0; #extended = 0; #burst; #reload; #shot_gap;
-    #move_at = 0; #tell = null; #strafe = 1; #flank = null; #flank_at = 0;
+    #moves; #due = []; #tell = null; #made = null; #strafe = 1; #flank = null; #flank_at = 0;
     projectile_speed = 780;
 
     constructor({ physics, entity, kind, variant, slot = 0, target, shoot, squad, shared, hazards = null, blocks_sight = null, random = Math.random, told = () => {}, dormant = false }) {
         this.#k = kind; this.#w = kind.warden; this.#v = kind.variants[variant]; this.#physics = physics; this.#entity = entity; this.#target = target; this.#shoot = shoot;
         this.#squad = squad; this.#shared = shared; this.#hazards = hazards; this.#blocks = blocks_sight; this.#random = random; this.#told = told;
+        this.#moves = [this.#v, ...(this.#v.also ?? [])];
         this.variant = variant; this.move = this.#v.move; this.slot = slot;
         const g = this.#w.gun;
         this.#burst = g.burst; this.#reload = g.reload; this.#shot_gap = g.gap; this.#cooldown = g.telegraph + .02;
@@ -80,7 +86,7 @@ export class wardenBrain {
         if (this.state === 'dead') return;
         this.state = 'fighting';
         this.#hold = hold + this.slot * this.#w.gun.stagger;
-        this.#move_at = this.#t + 2 + this.#v.every * (.3 + .25 * this.slot);
+        this.#due = this.#moves.map(m => this.#t + (m.first ?? 2 + m.every * (.3 + .25 * this.slot)));
         this.#told('woke', {});
     }
     /** One of its squad has fallen: it fires faster. */
@@ -91,6 +97,9 @@ export class wardenBrain {
         this.#burst += e.burst_more; this.rage++;
         this.#told('enraged', { rage: this.rage });
     }
+
+    /** What its body plays: the move winding up (`ash`), or the one just made (`ash_go`). */
+    get arms() { return this.#tell ? this.#tell.m.move : this.#made && this.#t - this.#made.t < .1 ? this.#made.move + '_go' : null; }
 
     interrupt() { return false; }
     struck() {}
@@ -123,8 +132,8 @@ export class wardenBrain {
         this.#steer(her, look, seconds);
 
         // the gatling: no burst begins (or goes on) without a line on her or her cover, in the grace after waking, or
-        // while Compline's hands are on its hook; it will telegraph again first
-        const blind = !(sight || cover || revealed), busy = this.move === 'hook' && !!this.#tell;
+        // while Compline's hands are on its hook, or Vesper's on its censer's chain; it will telegraph again first
+        const blind = !(sight || cover || revealed), busy = this.#tell?.m.move === 'hook' || this.#tell?.m.move === 'ash';
         if (this.#hold > 0 || blind || busy) {
             this.telegraph = null; this.firing = false; this.#fired = 0; this.#gap = 0;
             this.#cooldown = Math.max(this.#cooldown, g.telegraph + seconds);
@@ -151,7 +160,7 @@ export class wardenBrain {
             }
             return;
         }
-        // the burst is spent: while the others reload it keeps the line hot a little longer
+        // the burst is spent: while the others reload it may keep the line hot a little longer (`extend_times`, 0: they leave a lull)
         const squad = this.#squad();
         if (squad.length > 1 && this.#extended < g.extend_times && squad.every(o => o === this || o.cooldown > g.telegraph)) { this.#fired -= g.extend; this.#extended++; return; }
         this.#cooldown = this.#reload; this.#fired = 0; this.#gap = 0; this.#extended = 0; this.firing = false;
@@ -193,32 +202,39 @@ export class wardenBrain {
 
     /** Its own move, one at a time: a wind-up that reads, then the censer, the hymn or the hook. */
     #ownMove(her, sight, revealed) {
-        const v = this.#v, me = this.#entity, hazards = this.#hazards;
+        const me = this.#entity, hazards = this.#hazards;
         if (!hazards) return;
         const knows = sight || revealed, hidden = this.seen ? this.#t - this.seen.t : Infinity;
         if (this.#tell) {
-            const T = this.#tell;
-            if (this.move === 'hook' && knows) T.angle = angleTo(me.position, her);   // it tracks her while it winds
-            this.winding = { kind: this.move, angle: T.angle, share: Math.min(1, (this.#t - T.from) / v.wind) };
+            const T = this.#tell, v = T.m, move = v.move;
+            if (move === 'hook' && knows) T.angle = angleTo(me.position, her);   // it tracks her while it winds
+            this.winding = { kind: move, angle: T.angle, share: Math.min(1, (this.#t - T.from) / v.wind) };
             if (this.#t < T.from + v.wind) return;
             this.#tell = null; this.winding = null;
-            if (this.move === 'censer') {
+            this.#made = { move, t: this.#t };
+            if (move === 'censer') {
                 const to = knows ? her : this.seen?.at;
                 if (to) hazards.lay(v.hazard, to, { owner: me, from: [...me.position] });
-            } else if (this.move === 'hymn') hazards.lay(v.hazard, [...me.position], { owner: me });
+            } else if (move === 'ash') {
+                // (round where she stands, or was last seen; the way out to one side of her, never straight at it or away)
+                const to = knows ? her : this.seen?.at, side = this.#random() < .5 ? -1 : 1;
+                if (to) hazards.lay(v.hazard, to, { owner: me, angle: angleTo(me.position, to) + side * (Math.PI / 2 + (this.#random() - .5) * .8) });
+            } else if (move === 'hymn') hazards.lay(v.hazard, [...me.position], { owner: me });
             else hazards.lay(v.hazard, [...me.position], { owner: me, angle: T.angle });
-            this.#told('move', { move: this.move });
+            this.#told('move', { move });
             return;
         }
-        if (this.#t < this.#move_at || this.#hold > 0) return;
-        if (this.move === 'censer') {
-            const to = knows ? her : hidden < 4 ? this.seen.at : null;
-            if (!to || distance(to, me.position) > v.range) return;
-        } else if (this.move === 'hook') {
-            if (distance(her, me.position) > v.range || !(knows || hidden < 2)) return;
+        if (this.#hold > 0) return;
+        for (const [i, m] of this.#moves.entries()) {
+            if (this.#t < this.#due[i]) continue;
+            const far = distance(her, me.position);
+            if (m.move === 'censer' || m.move === 'ash') {   // (at her, or where it lost her: its own smoke hides her from it)
+                const to = knows ? her : hidden < 4 ? this.seen.at : null;
+                if (!to || distance(to, me.position) > m.range) continue;
+            } else if (m.move === 'hook') { if (far > m.range || !(knows || hidden < 2)) continue; }
+            this.#due = this.#due.map((due, j) => j === i ? this.#t + m.every : Math.max(due, this.#t + m.wind + APART));
+            this.#tell = { m, from: this.#t, angle: angleTo(me.position, knows ? her : this.seen?.at ?? her) };
+            return;
         }
-        this.#move_at = this.#t + v.every;
-        const to = knows ? her : this.seen?.at ?? her;
-        this.#tell = { from: this.#t, angle: angleTo(me.position, to) };
     }
 }

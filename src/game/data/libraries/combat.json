@@ -59,6 +59,7 @@
   "fire": {"kind": "hazard", "label": "Fire", "radius": 46, "seconds": 1.6, "burn": {"dps": 8, "seconds": 1.2}, "color": "255, 120, 40"},
   "censer": {"kind": "hazard", "label": "Censer", "radius": 62, "arm": 0.9, "hit": 12, "thrown": true, "then": [{"hazard": "combat:censer_fire"}, {"hazard": "combat:smoke"}], "color": "255, 170, 51"},
   "censer_fire": {"kind": "hazard", "label": "Censer fire", "radius": 62, "seconds": 4, "burn": {"dps": 9, "seconds": 1.2}, "color": "255, 120, 40"},
+  "ash_wall": {"kind": "hazard", "label": "Ash Wednesday", "shape": "wall", "radius": 150, "band": 16, "seconds": 6, "warn": 0.55, "sweep": 0.9, "gap": 0.8, "hit": 10, "burn": {"dps": 9, "seconds": 1.2}, "color": "255, 110, 36"},
   "smoke": {"kind": "hazard", "label": "Incense", "radius": 96, "seconds": 6, "blocks_sight": true, "color": "70, 62, 72"},
   "hymn": {"kind": "hazard", "label": "Hymn", "shape": "ring", "radius": 760, "seconds": 1.1, "band": 22, "hit": 10, "reveal": 2.5, "color": "255, 190, 80"},
   "execution": {"kind": "execution", "label": "Execution", "reach": 56, "blade_reach": 66, "behind": 1.22, "step": 24, "blade_step": 30, "step_seconds": 0.14, "strike": 0.16, "done": 0.45, "heal": 0.15, "noise": 70, "blade_noise": 55, "quiet_speed": 96.6, "quiet_visibility": 0.75, "fall_push": 210},
