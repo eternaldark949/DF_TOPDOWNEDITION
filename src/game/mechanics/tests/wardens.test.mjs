@@ -148,3 +148,20 @@ test('Matins calls, and the answer comes home to where it called from, its gun q
     for (const arm of ['hymn', 'hymn_go', 'response', 'response_go']) { assert.ok(arms.has(arm), arm); assert.ok(clips.includes('tell_' + arm), arm); }
     engine.dispose();
 });
+
+test('Compline stands and sweeps its chain across the floor before it, facing one way, its gun quiet; she flits over it', async () => {
+    const { engine, her, forces, hazards, run, told, shots, registry } = await arena([0, 0]), arms = new Set();
+    const compline = forces.spawn('enemies:warden', [0, -250], { variant: 'compline', slot: 2, rotation: Math.PI / 2 });
+    engine.registerSystem('watch', { afterPhysics() { if (compline.brain.arms) arms.add(compline.brain.arms); } });
+    assert.ok(run(20, () => compline.brain.winding?.kind === 'penance')); run(.7);
+    const at = [...compline.entity.position], fired = shots.length;
+    assert.ok(run(2, () => told.includes('compline:move:penance')));
+    const sweep = hazards.list().find(h => h.id === 'combat:penance'), cuts = []; engine.damage.on('hit', ({ target, kind }) => { if (target === her && kind === 'blast') cuts.push(kind); });
+    her.set('dodging', true); run(1.7);
+    assert.deepEqual([shots.length, cuts.length], [fired, 0]); assert.ok(Math.hypot(compline.entity.position[0] - at[0], compline.entity.position[1] - at[1]) < 12, 'it stood');
+    assert.ok(Math.abs(Math.atan2(Math.sin(compline.entity.rotation - sweep.angle), Math.cos(compline.entity.rotation - sweep.angle))) < .1, 'facing the middle of it');
+    const way = sweep.side > 0 ? 'r' : 'l', clips = registry.getResource(compline.kind.warden.clips).clips.map(c => c.clip_id);
+    assert.ok(arms.has(`penance_${way}`) && arms.has(`penance_${way}_go`), [...arms].join()); for (const w of ['r', 'l']) for (const end of ['', '_go']) assert.ok(clips.includes(`tell_penance_${w}${end}`));
+    her.set('dodging', false); const moved = [...compline.entity.position]; run(2); assert.ok(Math.hypot(compline.entity.position[0] - moved[0], compline.entity.position[1] - moved[1]) > 20, 'then it moves again');
+    engine.dispose();
+});

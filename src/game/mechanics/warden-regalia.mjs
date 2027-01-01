@@ -5,12 +5,16 @@
 //   wardenRegalia(entity)  `updateState(seconds, brain)` each step sets the look values its garments draw by:
 //                          `eye_flare` (0 to 1), `lit` (its slit and halo: 1, going out over `OUT` s once it has fallen)
 //                          and, on one that wears the halo, `halo_turn` (radians).
-//                          Vesper's thurible is off its back (`carried` 0) while it swings it.
+//                          Vesper's thurible and Compline's hook are off their backs (`carried` 0) while they swing or throw them.
+//   chainLaid(winding, record, here, at)  Compline's chain let out along the floor to where its sweep begins, and the edge of what it
+//                          will cross, faint and then plain (`record` the sweep's hazard, `at` its owner).
 //   censerSwing(share, hand, here)  drawing steps, in world units from `here`, of the censer wheeling on its chain from `hand`
 //                          as the swing winds up (`share` 0 to 1): wider and faster, its coals trailing.
 // The values move in steps (the flare by tenths, the halo `TURN_STEP` at a time), so a body is redrawn only when it shows.
 
-const REST = .3, TURN = .8, GATHER = 5, TURN_STEP = .07, EASE = 9, OUT = .9, SWUNG = 1.6, ANSWER = [1.2, 2.55];   // (s after the call: when its ring turns, and is home)
+import { chainSteps } from './hazards.mjs';
+
+const REST = .3, TURN = .8, GATHER = 5, TURN_STEP = .07, EASE = 9, OUT = .9, SWUNG = { ash: 1.6, hook: 1.2, penance: 1.9 }, ANSWER = [1.2, 2.55];   // (s after the call: when its ring turns, and is home)
 const TAU = Math.PI * 2;
 
 export function wardenRegalia(entity) {
@@ -20,7 +24,7 @@ export function wardenRegalia(entity) {
             const winding = brain.winding?.share ?? 0, want = brain.state !== 'fighting' ? 0 : Math.max(REST, brain.telegraph?.share ?? 0, winding, brain.firing ? .8 : 0);
             flare += (want - flare) * Math.min(1, seconds * EASE);
             const dead = brain.state === 'dead'; if (dead) lit = Math.max(0, lit - seconds / OUT);
-            swung = brain.winding?.kind === 'ash' ? SWUNG : Math.max(0, swung - seconds);
+            swung = SWUNG[brain.winding?.kind] ?? Math.max(0, swung - seconds);
             const look = entity.get('look'), halo = look.values?.halo_turn !== undefined;
             const made = brain.made, answering = made?.move === 'response' && made.t < ANSWER[1];
             if (halo && !dead) turn = (turn + seconds * (answering ? (made.t < ANSWER[0] ? 1 : -1) * (TURN + GATHER * .6) : brain.move === 'hymn' ? TURN + GATHER * winding : TURN) + TAU) % TAU;
@@ -42,4 +46,14 @@ export function censerSwing(share, hand, here) {
         { shape: 'ellipse', x: p[0], y: p[1], radius_x: 9, radius_y: 9, fill: '#e8c27a', stroke: '#4a3514', line_width: 1.2 },
         { shape: 'ellipse', x: p[0], y: p[1], radius_x: 5.5, radius_y: 5.5, fill: '#ffb060', emits: { strength: .8, reach: 26, color: '#ff7a30' } });
     return steps;
+}
+
+export function chainLaid({ share, angle, side, }, record, here, at) {
+    const o = [at[0] - here[0], at[1] - here[1]], start = angle - side * record.arc / 2, r = record.radius, out = Math.min(1, share / .8), ease = out * out * (3 - 2 * out), long = 30 + (r - 30) * ease;
+    const point = (a, d) => [+(o[0] + Math.cos(a) * d).toFixed(1), +(o[1] + Math.sin(a) * d).toFixed(1)], faint = `rgba(${record.color}, ${(.12 + .5 * share).toFixed(2)})`, steps = [];
+    steps.push({ shape: 'line', points: Array.from({ length: 41 }, (_, i) => point(start + side * record.arc * share * i / 40, r)), stroke: faint, line_width: 1.6, line_cap: 'round' });
+    if (share > .97) steps.push({ shape: 'line', points: [point(start + side * record.arc, 60), point(start + side * record.arc, r)], stroke: faint, line_width: 1.4, line_cap: 'round' });
+    // (it snakes as it is paid out, and is pulled straight)
+    const points = Array.from({ length: 15 }, (_, i) => { const d = 26 + (long - 26) * i / 14; return point(start + Math.sin(i * .9 + share * 9) * .09 * (1 - share) * (i / 14), d); });
+    return [...steps, ...chainSteps(points, record.color)];
 }

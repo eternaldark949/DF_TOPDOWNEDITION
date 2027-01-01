@@ -474,6 +474,8 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   Compline's `hook` every 8 s (0.7 s, within 420, its gun quiet while it winds).
   `also` is a list of further moves, each with the same fields and the seconds before its `first`; two are never nearer than 4 s apart, and its gun rests its `reload` after one that took both hands (not the hook).
   Matins' `response` (Call and Response, new: 17 s apart, 1 s wound up, within 500, its gun quiet) lays `combat:response`.
+  Compline's `penance` (Penance, new: 14 s apart, 1 s wound up, within 360) lays `combat:penance`, the side it starts from picked at random; it
+  stands for `stand` 1.8 s to do it, facing the middle of the sweep, its gun quiet.
   Vesper's `ash` (Ash Wednesday, new: 15 s apart, 0.8 s wound up, within 560) swings the censer off its back on its chain, its gun
   quiet, and lays `combat:ash_wall` round where she stands or was last seen, the way out to one side of her.
   They wear classic's `_drawWarden` (gatling-gunner.js) made into garments: `warden_plate` (slot `top`: black iron, `$trim` filigree,
@@ -606,7 +608,9 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   outlined for `warn` 0.55 s, then drawn round in `sweep` 0.9 s but for a `gap` of 0.8 rad, standing till `seconds` 6; 10 to whoever first
   touches it and a burn of 9 a second; a flit goes through), `response` (Call and
   Response, a `ring` that comes back, new: out to 520 in 1 s, its edge marked; it turns there for `turn` 0.45 s, touching no one, and is
-  home in `back` 1.1 s in `color_back`; 10 each way, `band` 20, revealing for 1.5 s; past its edge she is safe).
+  home in `back` 1.1 s in `color_back`; 10 each way, `band` 20, revealing for 1.5 s; past its edge she is safe), `penance`
+  (Penance, shape `sweep`, new: Compline's chain, `radius` 400 long, swung through `arc` 2.5 rad round it in 1.8 s, its far end trailing;
+  14 to whoever its links pass over, `band` 13 either side, once each; a flit clears it, a wall stops it short, and it drops with its owner).
   `execution` (`kind: execution`, read by `src/game/mechanics/executions.mjs`, classic's executions.js): she can take
   someone unaware within `reach` 56 (`blade_reach` 66 with a blade) when she is at its back (within `behind` 1.22 rad of
   straight behind) and quiet (sneaking, or under `quiet_speed` 96.6 px/s, classic's 2.3 a frame, with her visibility

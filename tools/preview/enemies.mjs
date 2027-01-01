@@ -6,7 +6,7 @@ import { readComponents } from '../../src/engine/basement/physics/index.mjs';
 import { carrier } from '../../src/engine/penthouse/index.mjs';
 import { makePerson } from '../../src/game/mechanics/person.mjs';
 import { enemyForces } from '../../src/game/mechanics/enemies.mjs';
-import { censerSwing, wardenRegalia } from '../../src/game/mechanics/warden-regalia.mjs';
+import { censerSwing, chainLaid, wardenRegalia } from '../../src/game/mechanics/warden-regalia.mjs';
 import { enemyDress } from '../../src/game/mechanics/enemy-wear.mjs';
 import { catWhip, showTools } from '../../src/game/mechanics/cat-whip.mjs';
 import { braidLash, showBraid } from '../../src/game/mechanics/braid-lash.mjs';
@@ -166,6 +166,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
                     const glow = `rgba(${guise.eye}, ${(.3 + .6 * wind.share).toFixed(2)})`, o = [person.entity.position[0] - from[0], person.entity.position[1] - from[1]];
                     steps.push({ shape: 'ellipse', x: o[0], y: o[1], radius_x: kind.radius * (2.6 - 1.4 * wind.share), radius_y: kind.radius * (2.6 - 1.4 * wind.share), stroke: glow, line_width: 1.5 + 2 * wind.share, blend: 'add' });
                     if (wind.kind === 'ash') steps.push(...censerSwing(wind.share, physics.rigs.getAnchor(person.entity, 'hand_l').position, from));
+                    if (wind.kind === 'penance') steps.push(...chainLaid(wind, registry.getResource(wind.hazard), from, person.entity.position));
                     if (wind.kind === 'hook') steps.push({ shape: 'line', points: [o, [o[0] + Math.cos(wind.angle) * 420 * wind.share, o[1] + Math.sin(wind.angle) * 420 * wind.share]], stroke: glow, line_width: 1, blend: 'add' });
                 }
                 // a hunter's crimson dash trail, or the quiet marks of one with `tells` (Lilitu: tells.mjs)
