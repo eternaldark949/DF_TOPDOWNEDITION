@@ -414,7 +414,9 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   (ETERNAL's design; its numbers made up here). `carry` and `beam` are light records, `fuel` shares of it a second, `eyes` what
   the beam does to a demon looking into it, `boss` how a boss only winces. Its item (`items:luminary_torch`) goes in the
   `support` slot. An enemy's `glare` is how many times as long that kind stands it (an alpha's 2.5); a template whose data says
-  `kindles` (the palace's brazier) refills it while lit.
+  `kindles` (the palace's brazier) refills it while lit, and can be set flaring (`combat:flare`, read by flares.mjs). What
+  light does to a demon's face is `combat:eye_scorch` (scorch.mjs). Lilitu's `duel` `snuff_every`, `snuff_tell` and `snuff_reach` are
+  her putting the torch out, in her second phase only.
 - Hot Coffee (`items:hot_coffee`, `status:adrenaline`) stacks to five cups, each `speed` × 1.1, `fire_cooldown` × 0.94 (her
   shots and swings come faster), `strain` × 1.25 (how fast her hands tire) and `slide` + 0.07 s (how far her steps lag, drift.mjs); a placement's `station: "coffee"` sells it (the Cozy Cafe's side counter).
   A stacking status with a `full` line is refused, and the item kept, once it is at `max_stacks`.

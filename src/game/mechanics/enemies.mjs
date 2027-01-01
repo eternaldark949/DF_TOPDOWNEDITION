@@ -105,9 +105,9 @@ const EYES_REACH = 700, MACHINE_SIGHT = 500;
  * {radius, strength})`, `clear()`, `on('spawned' | 'shot' | 'state' | 'death' | 'vanished' | 'hunter' | 'drone' | 'warden', fn)` (`drone`: `{enemy, event, ...}`,
  * a drone's `landed`, `lance`, `impaled`, `grapple`, `grappled`, `broke_free`, `beam` or `rose`; `warden`: a warden's
  * `woke`, `winding` (a move begins its wind-up), `move`, `enraged` or `last_rites`; `hunter`: a hunter's `dash`, `claw`, `whip`, and Lilitu's `phase`, `sigils`, `bolts`, `step`,
- * `gale`, `mirror`, `rite`; `vanished`: a mirror decoy's time ran out). `hazards` (a hazardField) is where the wardens lay their moves.
+ * `gale`, `mirror`, `rite`; `vanished`: a mirror decoy's time ran out). `hazards` (a hazardField) is where the wardens lay their moves; `flame()` whether the light she carries burns (Lilitu snuffs it).
  */
-export function enemyForces({ engine, target, makeBody = null, random = Math.random, corpse_seconds = null, blocks_sight = null, elites = 'enemies:elites', hazards = null }) {
+export function enemyForces({ engine, target, makeBody = null, random = Math.random, corpse_seconds = null, blocks_sight = null, elites = 'enemies:elites', hazards = null, flame = () => false }) {
     const physics = engine.basement.physics, registry = engine.directory.assets, damage = engine.damage, knock = knockbackOf(registry);
     // the fallen lie `lie` s, then fade over `fade` s (the knockback record's `corpse`), at most `most` at once; `corpse_seconds` given: gone after that, unfaded
     const C = corpse_seconds === null ? knock?.corpse ?? null : null;
@@ -180,7 +180,7 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
         } else if (kind.brain === 'drone') {
             enemy.brain = new droneBrain({ physics, damage, entity, kind, variant: enemy.variant, random, target: focus, shoot: fire, told: (event, packet) => emit('drone', { enemy, event, ...packet }) });
         } else if (kind.brain === 'hunter') {
-            enemy.brain = new hunterBrain({ physics, damage, entity, kind, random, blocks_sight, hazards, target: focus, turn_speed: body.turn_speed ?? 8, shoot: fire,
+            enemy.brain = new hunterBrain({ physics, damage, entity, kind, random, blocks_sight, hazards, flame, target: focus, turn_speed: body.turn_speed ?? 8, shoot: fire,
                 spawn: (decoy, spot, options) => spawn(decoy, spot, { damage_scale, ...options }), noise: (spot, radius) => hear(spot, { radius, except: enemy }),
                 told: (event, packet) => emit('hunter', { enemy, event, ...packet }) });
         } else enemy.brain = new gunnerBrain({ physics, entity, kind, random, blocks_sight, target: focus, turn_speed: body.turn_speed ?? 8, shoot: fire });

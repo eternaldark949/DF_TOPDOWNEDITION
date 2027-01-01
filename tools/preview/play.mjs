@@ -58,6 +58,8 @@ import { garage as herGarage } from '../../src/game/mechanics/garage.mjs';
 import { carMe } from '../../src/game/mechanics/car-me.mjs';
 import { carPicture } from './car-picture.mjs';
 import { objectPicture } from './object-picture.mjs';
+import { scorch as eyeScorch } from '../../src/game/mechanics/scorch.mjs';
+import { flares as brazierFlares } from '../../src/game/mechanics/flares.mjs';
 import { torch as luminaryTorch } from '../../src/game/mechanics/torch.mjs';
 import { drift } from '../../src/game/mechanics/drift.mjs';
 import { torchHold } from './torch-hold.mjs';
@@ -455,7 +457,8 @@ export async function bootPreview({ libraries, hud }) {
         free: () => !busy && !story.holdsControls && !drive.driving && !drive.approaching && !fallen.active && !engine.paused && !home.holding && !sits.active && !travel.exit?.available });
     const lamp_line = { prompt: '', place: '' }; ui.provide('lights', lamp_line);
     lamps.on('switched', ({ by, position }) => { engine.audio?.playSound('sounds:light_switch', position ? { at: position } : {}); if (by === person.entity) tap(10); });
-    ui.on('switch_light', () => { lamps.press(); });
+    const workLamp = () => globalThis.previewFlares?.press() || lamps.press();   // (a brazier by her, her torch alight: it flares)
+    ui.on('switch_light', () => { workLamp(); });
     ui.on('furnish', () => { if (!engine.paused) home.press(); });
     // Neural Systems' counter (store.mjs again): Prisma sells the cosmetics, as classic's counter did; what she buys is
     // kept by the wardrobe (wardrobe.mjs), so NEU.ME lists it and the save keeps it.
@@ -509,7 +512,7 @@ export async function bootPreview({ libraries, hud }) {
         gameplayPaused: feedback.clear,
         levelLeaving: feedback.clear
     });
-    foes = previewEnemies(engine, registry, { target: () => person.entity, hazards, blocks_sight: (a, b) => hazards.blocksSight(a, b) });
+    foes = previewEnemies(engine, registry, { target: () => person.entity, hazards, blocks_sight: (a, b) => hazards.blocksSight(a, b), flame: () => !!globalThis.previewTorch?.held && !previewTorch.out });
     // in night vision the hostiles burn white-hot, as classic drew them (night-heat.mjs); civilians and the crew do not
     globalThis.previewRelight = relight({ engine, forces: foes.forces, lamps });   // (gangers notice what she puts out, and light it again)
     globalThis.previewHeat = nightHeat({ engine, forces: foes.forces, intensity: () => sights?.nv.intensity ?? 0 });
@@ -633,15 +636,24 @@ export async function bootPreview({ libraries, hud }) {
     const TORCH = 'items:luminary_torch';
     const torchInHand = () => player.inventory.equipped('support') === TORCH && !drive.driving && !home.holding && !sits.active
         && (!weapons.weapon || weapons.hands.stage === 'holstered' || (!weapons.weapon.data.two_hands && !weapons.pair));
-    const torchArm = torchHold({ engine, her: person.entity, template: 'weapons:luminary_torch', state: () => !torchInHand() ? null : torch.beaming ? 'beam' : 'carry' });
-    const torch = luminaryTorch({ engine, entity: person.entity, record: registry.getResource('weapons:luminary'), forces: () => foes?.forces ?? null, inHand: torchInHand, flame: torchArm.tip,
+    const torchArm = torchHold({ engine, her: person.entity, template: 'weapons:luminary_torch', out: 'weapons:luminary_torch_out', state: () => !torchInHand() ? null : torch.out ? 'out' : torch.beaming ? 'beam' : 'carry' });
+    const scorched = eyeScorch({ engine, record: registry.getResource('combat:eye_scorch') });
+    const torch = luminaryTorch({ scorch: scorched, engine, entity: person.entity, record: registry.getResource('weapons:luminary'), forces: () => foes?.forces ?? null, inHand: torchInHand, flame: torchArm.tip,
         aim: () => { const way = weapons.aimDirection(); return way.some(Boolean) ? Math.atan2(way[1], way[0]) : null; },
         lit: source => { const group = source.get('light_group'); return !group || lamps.isOn(group); } });
     globalThis.previewTorch = torch;
+    // Lilitu puts it out (her Snuff), and a brazier lights it again; with it alight she can set a brazier flaring (flares.mjs)
+    foes.forces.on('hunter', ({ event, landed }) => { if (event === 'snuff' && landed) torch.snuff(); });
+    torch.on('snuffed', () => { engine.audio.playSound('sounds:smoke_hiss', { at: person.entity.position }); loot.notify('TORCH SNUFFED · LIGHT IT AT A BRAZIER'); });
+    torch.on('relit', () => loot.notify('TORCH LIT'));
+    const flare = globalThis.previewFlares = brazierFlares({ engine, entity: person.entity, record: registry.getResource('combat:flare'), lamps, forces: () => foes?.forces ?? null, torch, scorch: scorched });
+    let flare_sparks = null;
+    flare.on('flare', ({ at }) => { engine.audio.playSound('sounds:ash_rise', { at }); tap(40); flare_sparks ??= engine.basement.physics.createParticleSystem(registry.getResource('combat:flare_burst'));
+        for (let i = 0; i < 44; i++) engine.basement.physics.burstParticles(flare_sparks, 1, { at, turn: i * 2.4 }); });
     // What is in her hands (equip-hands.mjs), the HUD's two slots; each weapon's own art is drawn once, wide for one that takes both
     const slotArt = objectPicture(registry, { width: 58, height: 58, trim: true }), wideArt = objectPicture(registry, { width: 123, height: 58, trim: true }), pictures = new Map();
     const pictureOf = ({ id, data }) => { if (!pictures.has(id)) pictures.set(id, (data.two_hands ? wideArt : slotArt)('weapons:' + id)); return pictures.get(id); };
-    const torchSlot = () => player.inventory.equipped('support') === TORCH ? { id: 'luminary_torch', name: 'Luminary Torch', picture: pictureOf({ id: 'luminary_torch', data: {} }), count: `${Math.round(torch.fuel * 100)}`, fill: torch.fuel, rounds: true, low: torch.dry || torch.fuel <= .2 } : null;
+    const torchSlot = () => player.inventory.equipped('support') === TORCH ? { id: 'luminary_torch', name: 'Luminary Torch', picture: pictureOf({ id: 'luminary_torch', data: {} }), count: torch.out ? 'OUT' : `${Math.round(torch.fuel * 100)}`, fill: torch.out ? 0 : torch.fuel, rounds: true, low: torch.out || torch.dry || torch.fuel <= .2 } : null;
     ui.provide('hands', () => { const weapon = weapons.weapon; return { shown: !drive.driving, jitters: player.value('slide', 0) > .2, ...equipHands({ weapon, carried: torchSlot(), stability: weapons.stability, pair: weapons.pair, away: weapons.hands.stage === 'holstered', picture: weapon ? pictureOf(weapon) : '' }) }; });
     globalThis.previewEnemies = { ...foes, hazards, tryHazard, bringHere: (distance, id, options) => foes.bring(person.entity, distance, id, options) };   // (for the preview's tests and the console)
     const crowd = Math.min(12, Number(new URLSearchParams(location.search).get('enemies')) || 0);
@@ -905,7 +917,7 @@ export async function bootPreview({ libraries, hud }) {
     let lamp_key = '';   // (the button that works the lamp by her: 'E', 'X', or '' with none)
     function updateAction() {
         sayOf(prompted());
-        const label = lamps.label, taken = !!dock_kind || !!sit_word || !!ui.getValue('driving.prompt') || !!ui.getValue('loot.prompt') || !!folk.talkable(person.entity) || !!waysHere();
+        const label = globalThis.previewFlares?.label || lamps.label, taken = !!dock_kind || !!sit_word || !!ui.getValue('driving.prompt') || !!ui.getValue('loot.prompt') || !!folk.talkable(person.entity) || !!waysHere();
         lamp_key = !label ? '' : taken ? 'X' : 'E';
         lamp_line.prompt = lamp_key && `${lamp_key}  ·  ${label}`; lamp_line.place = ['', 'above', 'higher'][(home.near ? 1 : 0) + (taken ? 1 : 0)];   // (over what E and G say)
         if (lamp_key === 'E') showAction('light', label); else if (lamp_key === 'X') showSecond(label);
@@ -1031,12 +1043,12 @@ export async function bootPreview({ libraries, hud }) {
             if (aiming) motor.lookInDirection(aim, { turn_speed: home.step ? 14 : 60 });
             else if (motor.facing) motor.clearFacing();
             person.updateState();
-            const also = controls.justActivated('interact_also') && !busy && !home.holding && !drive.driving && (takeWay(true) || (lamp_key === 'X' && lamps.press()));
+            const also = controls.justActivated('interact_also') && !busy && !home.holding && !drive.driving && (takeWay(true) || (lamp_key === 'X' && workLamp()));
             if (controls.justActivated('interact') && !busy && !home.holding && !also) {
                 const station = cabinets.nearby();
                 if (dock.kind === 'execute' && weapons.execute()) { /* (taken from behind) */ }
                 else if (waysHere()) takeWay();
-                else if (lamp_key === 'E') lamps.press();
+                else if (lamp_key === 'E') workLamp();
                 else if (station) cabinets.use(station);
                 else if (!drive.driving && talkTo()) { /* (a conversation) */ }
                 else if (drive.approach()) { /* (to a car's door) */ }

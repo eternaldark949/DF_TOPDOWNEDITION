@@ -417,6 +417,7 @@
     {"shape": "circle", "x": 14.6, "y": 0, "radius": 1.6, "fill": "#ffffff"}
   
   ]}]}]},
+  "luminary_torch_out": {"extends": "engine:decoration", "look": {"layer": 5}, "components": [{"name": "torch", "layers": [{"layer": 0, "solid": false, "steps": [{"shape": "rectangle", "x": -6, "y": -1.5, "width": 14, "height": 3, "radius": 1.2, "fill": "#3a2430"}, {"shape": "rectangle", "x": -6, "y": -1.5, "width": 14, "height": 1, "radius": 0.6, "fill": "#6a4a58"}, {"shape": "rectangle", "x": -7, "y": -1.9, "width": 2, "height": 3.8, "radius": 0.8, "fill": "#d9a441"}, {"shape": "rectangle", "x": 2, "y": -1.8, "width": 1.2, "height": 3.6, "radius": 0.4, "fill": "#d9a441"}, {"shape": "polygon", "points": [[7, -2], [10, -4.6], [11.2, -4.2], [9.4, 0], [11.2, 4.2], [10, 4.6], [7, 2]], "fill": "#d9a441"}, {"shape": "circle", "x": 12, "y": 0, "radius": 2.2, "fill": "#241820"}]}]}]},
   "gatling_body": {
    "extends": "engine:decoration",
    "assets": {
