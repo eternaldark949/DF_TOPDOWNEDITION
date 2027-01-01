@@ -457,7 +457,7 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   `bolts` (not the seer); a spawn names one or gets one at random.
   `warden` (brain `warden`, read by `src/game/mechanics/wardens.mjs`; classic's `warden`, `wardens` and the boss mode of
   its GatlingGunner): health 1500, radius 30 (twice hers), `body_scale` 2 (drawn twice her size), `hit_grace` 1/6 s, `steady`, `boss`, `blood` `oil`, `weapon`
-  `weapons:warden_gatling` (the Gatling Gunner's gun in classic's #ffaa00, 10 a round). `warden.gun`: `burst` 10 rounds `gap`
+  `weapons:warden_gatling` (the Gatling Gunner's gun in classic's #ffaa00, 7 a round: classic's 10 killed her in 5 s once they hit). `warden.gun`: `burst` 10 rounds `gap`
   0.1 s apart, `reload` 2.8 s (classic's 2), `telegraph` 0.5 s, `spread` 0.15 rad, `extend` 4 rounds more (at most `extend_times`, 0: classic's 2
   left no moment without fire, and with these the three are all quiet for about a second every three) when its burst ends while the others reload, `cover_fire` 0.5 s at her cover after she slips behind it, `stagger` 2/3 s
   between the squad's first bursts after a `wake_hold` 1 s. `warden.enrage` when one falls: the gap 1/60 s shorter
@@ -477,6 +477,9 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   stands for `stand` 1.8 s to do it, facing the middle of the sweep, its gun quiet.
   Vesper's `ash` (Ash Wednesday, new: 15 s apart, 0.8 s wound up, within 560) swings the censer off its back on its chain, its gun
   quiet, and lays `combat:ash_wall` round where she stands or was last seen, the way out to one side of her.
+  `warden.last_rites` (new): the last of the squad stands for `stand` 1.8 s, its fire held, while the others' light comes to it, then
+  makes the moves they had `also` too: their hits and burns `power` 0.6 as strong, `every_times` 1.5 as far apart, the first `first` 3 s
+  after, the next `apart` 6 s later. A save keeps who has `fallen`.
   They wear classic's `_drawWarden` (gatling-gunner.js) made into garments: `warden_plate` (slot `top`: black iron, `$trim` filigree,
   pauldrons in three lames edged in `$accent`), a cape of cloth (slot `train`, the `mantle_cloth` weave; it does not collide, which cost
   30 ms a frame for the three): Vesper's `warden_mantle`, three points like a flame, Matins' `warden_cope`, wide and round, Compline's

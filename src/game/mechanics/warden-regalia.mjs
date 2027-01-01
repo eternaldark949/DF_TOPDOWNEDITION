@@ -8,6 +8,8 @@
 //                          Vesper's thurible and Compline's hook are off their backs (`carried` 0) while they swing or throw them.
 //   chainLaid(winding, record, here, at)  Compline's chain let out along the floor to where its sweep begins, and the edge of what it
 //                          will cross, faint and then plain (`record` the sweep's hazard, `at` its owner).
+//   ritesLight(rites, here, at, radius)  the light of the fallen coming to the last of them, each in its own colour, and the ring
+//                          it closes round it (`rites` the brain's).
 //   censerSwing(share, hand, here)  drawing steps, in world units from `here`, of the censer wheeling on its chain from `hand`
 //                          as the swing winds up (`share` 0 to 1): wider and faster, its coals trailing.
 // The values move in steps (the flare by tenths, the halo `TURN_STEP` at a time), so a body is redrawn only when it shows.
@@ -21,7 +23,7 @@ export function wardenRegalia(entity) {
     let flare = REST, turn = 0, lit = 1, swung = 0, shown = '';
     return {
         updateState(seconds, brain) {
-            const winding = brain.winding?.share ?? 0, want = brain.state !== 'fighting' ? 0 : Math.max(REST, brain.telegraph?.share ?? 0, winding, brain.firing ? .8 : 0);
+            const winding = brain.winding?.share ?? 0, want = brain.state !== 'fighting' ? 0 : Math.max(REST, brain.telegraph?.share ?? 0, brain.rites?.share ?? 0, winding, brain.firing ? .8 : 0);
             flare += (want - flare) * Math.min(1, seconds * EASE);
             const dead = brain.state === 'dead'; if (dead) lit = Math.max(0, lit - seconds / OUT);
             swung = SWUNG[brain.winding?.kind] ?? Math.max(0, swung - seconds);
@@ -56,4 +58,26 @@ export function chainLaid({ share, angle, side, }, record, here, at) {
     // (it snakes as it is paid out, and is pulled straight)
     const points = Array.from({ length: 15 }, (_, i) => { const d = 26 + (long - 26) * i / 14; return point(start + Math.sin(i * .9 + share * 9) * .09 * (1 - share) * (i / 14), d); });
     return [...steps, ...chainSteps(points, record.color)];
+}
+
+export function ritesLight({ share, fallen }, here, at, radius) {
+    const steps = [], ease = v => { const k = Math.max(0, Math.min(1, v)); return k * k * (3 - 2 * k); };
+    const local = p => [p[0] - here[0], p[1] - here[1]], home = local(at), fade = Math.min(1, (1 - share) * 6);
+    fallen.forEach((f, n) => {
+        if (!f.at) return;
+        const from = local(f.at), dx = home[0] - from[0], dy = home[1] - from[1], d = Math.hypot(dx, dy) || 1, bow = (n % 2 ? -1 : 1) * Math.min(90, d * .3);
+        const point = k => { const b = Math.sin(Math.PI * k) * bow + Math.sin(k * 9 + share * 14) * 5; return [+(from[0] + dx * k - dy / d * b).toFixed(1), +(from[1] + dy * k + dx / d * b).toFixed(1)]; };
+        // three strands, one behind another: each leaves the body, then draws in after its head
+        for (let s = 0; s < 3; s++) {
+            const head = ease((share - s * .07) / .6), tail = ease((share - .3 - s * .07) / .6); if (head - tail < .02) continue;
+            const points = Array.from({ length: 19 }, (_, i) => point(tail + (head - tail) * i / 18)), hex = '#' + f.eye.split(', ').map(c => (+c).toString(16).padStart(2, '0')).join('');
+            steps.push({ shape: 'line', points, stroke: `rgba(${f.eye}, ${(.28 * fade).toFixed(2)})`, line_width: 13 - s * 3, line_cap: 'round', line_join: 'round', blend: 'add' },
+                { shape: 'line', points, stroke: `rgba(${f.eye}, ${(.9 * fade).toFixed(2)})`, line_width: 3.2 - s * .8, line_cap: 'round', line_join: 'round', emits: { strength: .6, reach: 22, color: hex } });
+        }
+        // where it lay, its light going out; and its half of the ring that closes round the last
+        const glow = (1 - ease(share / .5)) * .5; if (glow > .02) steps.push({ shape: 'ellipse', x: from[0], y: from[1], radius_x: 46, radius_y: 46, fill: `rgba(${f.eye}, ${glow.toFixed(2)})`, blend: 'add' });
+        const closed = ease((share - .45) / .45), a = n * Math.PI * 2 / fallen.length + share * 2, wide = Math.PI * 2 / fallen.length * closed, r = radius * (3.6 - 1.1 * closed);
+        if (closed > .03) steps.push({ shape: 'line', points: Array.from({ length: 21 }, (_, i) => { const t = a + wide * i / 20; return [home[0] + Math.cos(t) * r, home[1] + Math.sin(t) * r]; }), stroke: `rgba(${f.eye}, ${(.95 * fade).toFixed(2)})`, line_width: 5, line_cap: 'round', blend: 'add', emits: { strength: .5, reach: 18 } });
+    });
+    return steps;
 }

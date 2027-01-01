@@ -101,10 +101,10 @@ const EYES_REACH = 700, MACHINE_SIGHT = 500;
  * The game's enemies on `engine`, fighting `target()` (the player's entity). Registers the system `enemies`, which
  * runs every brain before physics and each body after it, and clears them when the level is left. `makeBody(kind,
  * at, rotation, look, weapon, variant)` makes a body (`{entity, remove, updateState?(seconds, enemy), muzzle?(), fired?(round)}`);
- * by default a character circle. A fallen one lies a while (`enemy.fading`, 0 to 1, as it goes: the body fades by it), a ghost on the floor. Returns its calls: `spawn(id, at, {rotation, weapon, elite, variant, slot, dormant, health})`, `list()`, `hear(at,
+ * by default a character circle. A fallen one lies a while (`enemy.fading`, 0 to 1, as it goes: the body fades by it), a ghost on the floor. Returns its calls: `spawn(id, at, {rotation, weapon, elite, variant, slot, dormant, health, fallen})`, `list()`, `hear(at,
  * {radius, strength})`, `clear()`, `on('spawned' | 'shot' | 'state' | 'death' | 'vanished' | 'hunter' | 'drone' | 'warden', fn)` (`drone`: `{enemy, event, ...}`,
  * a drone's `landed`, `lance`, `impaled`, `grapple`, `grappled`, `broke_free`, `beam` or `rose`; `warden`: a warden's
- * `woke`, `move` or `enraged`; `hunter`: a hunter's `dash`, `claw`, `whip`, and Lilitu's `phase`, `sigils`, `bolts`, `step`,
+ * `woke`, `move`, `enraged` or `last_rites`; `hunter`: a hunter's `dash`, `claw`, `whip`, and Lilitu's `phase`, `sigils`, `bolts`, `step`,
  * `gale`, `mirror`, `rite`; `vanished`: a mirror decoy's time ran out). `hazards` (a hazardField) is where the wardens lay their moves.
  */
 export function enemyForces({ engine, target, makeBody = null, random = Math.random, corpse_seconds = null, blocks_sight = null, elites = 'enemies:elites', hazards = null }) {
@@ -133,11 +133,11 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
     // a brain's own say in a hit on it (a drone's shell and eye)
     const stopAdjust = damage.adjust(hit => byEntity.get(hit.target)?.brain.adjust?.(hit));
 
-    // the wardens fight as one squad: in their slots' order, sharing who flanks
-    const squadShared = { flanker: null };
+    // the wardens fight as one squad: in their slots' order, sharing who flanks and who has fallen
+    const squadShared = { flanker: null, fallen: [] };
     const squad = () => [...enemies].filter(e => e.kind.brain === 'warden' && e.brain.state !== 'dead').sort((a, b) => a.brain.slot - b.brain.slot).map(e => e.brain);
 
-    function spawn(id, at, { rotation = random() * TAU, weapon = null, elite = null, variant = null, slot = null, dormant = false, damage_scale = 1, health = null } = {}) {
+    function spawn(id, at, { rotation = random() * TAU, weapon = null, elite = null, variant = null, slot = null, dormant = false, damage_scale = 1, health = null, fallen = null } = {}) {
         // (`damage_scale` is on its body, for all it does to read: its rounds, its blows, the hazards it lays, the burns they leave)
         let kind = kindOf(id);
         const mark = elite ? eliteKinds?.marks[elite] : null;
@@ -173,6 +173,8 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
         const fire = (angle, options) => shoot(enemy, angle, options);
         enemy.variant = chosen;
         if (kind.brain === 'warden') {
+            // (a squad begins with its first: none of it has fallen, but those a save says had, `fallen` by variant)
+            if (!squad().length) { squadShared.flanker = null; squadShared.fallen = (fallen ?? []).map(name => ({ variant: name, at: null })); }
             enemy.brain = new wardenBrain({ physics, entity, kind, variant: enemy.variant, slot: slot ?? squad().length, dormant, random, blocks_sight, hazards, squad, shared: squadShared, target: focus, shoot: fire,
                 told: (event, packet) => emit('warden', { enemy, event, ...packet }) });
         } else if (kind.brain === 'drone') {

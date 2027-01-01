@@ -6,7 +6,7 @@ import { readComponents } from '../../src/engine/basement/physics/index.mjs';
 import { carrier } from '../../src/engine/penthouse/index.mjs';
 import { makePerson } from '../../src/game/mechanics/person.mjs';
 import { enemyForces } from '../../src/game/mechanics/enemies.mjs';
-import { censerSwing, chainLaid, wardenRegalia } from '../../src/game/mechanics/warden-regalia.mjs';
+import { censerSwing, chainLaid, ritesLight, wardenRegalia } from '../../src/game/mechanics/warden-regalia.mjs';
 import { enemyDress } from '../../src/game/mechanics/enemy-wear.mjs';
 import { catWhip, showTools } from '../../src/game/mechanics/cat-whip.mjs';
 import { braidLash, showBraid } from '../../src/game/mechanics/braid-lash.mjs';
@@ -101,6 +101,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
                 dead = true; if (items.length) hands.aim(false); if (melted !== 1) { person.entity.set('look', { ...person.entity.get('look'), opacity: 1 }); melted = 1; } line.set('components', readComponents([])); if (cat) { showLash([]); showTools(person.entity, null, false); } if (braid) { showLash([]); showBraid(person.entity, false); }
                 const d = packet?.direction, facing = d ? Math.atan2(-d[1], -d[0]) : person.entity.rotation;
                 person.entity.motor?.clearFacing?.();
+                { const look = person.entity.get('look'); person.entity.set('look', { ...look, depth: (look.depth ?? 0) - 1 }); }   // (the fallen lie under whoever stands over them: with a depth of its own, a body's parts sort by their heights)
                 physics.updateBody(person.entity, { rotation: facing });
                 if (items.length) dropped = hands.unequip(); hands.clear();
                 layDown();
@@ -161,6 +162,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
                     const reach = TELEGRAPH_LENGTH * (.35 + .65 * t.share);
                     steps.push({ shape: 'line', points: [[0, 0], [Math.cos(t.angle) * reach, Math.sin(t.angle) * reach]], stroke: data.color ?? '#ff0055', line_width: .6 + t.share, alpha: .25 + .5 * t.share, blend: 'add' });
                 }
+                if (enemy.brain.rites) steps.push(...ritesLight(enemy.brain.rites, from, person.entity.position, kind.radius));
                 if (wind && guise) {
                     // a warden's move winding up: a ring in its eyes' colour closing on it (and the hook's line, for Compline)
                     const glow = `rgba(${guise.eye}, ${(.3 + .6 * wind.share).toFixed(2)})`, o = [person.entity.position[0] - from[0], person.entity.position[1] - from[1]];

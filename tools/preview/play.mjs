@@ -543,6 +543,7 @@ export async function bootPreview({ libraries, hud }) {
     contracts.on('completed', e => banner.show(e.banner, 'completed'));
     amber.on('delivered', e => banner.show(e.banner, 'completed'));
     globalThis.previewBanner = banner;
+    foes.forces.on('warden', ({ enemy, event }) => { if (event === 'last_rites') loot.notify(`LAST RITES — ${bossName(enemy).toUpperCase()} TAKES UP THEIR MOVES`); });
     foes.forces.on('shot', ({ enemy, gun, position, angle, elevation }) => {
         shots.shot(gun, { at: position, rotation: angle, elevation });
         sound.emit(position, enemy.kind.noise_shot ?? gun.noise ?? registry.getResource('combat:sound_rings').enemy_shot, { theirs: true, source: enemy });
