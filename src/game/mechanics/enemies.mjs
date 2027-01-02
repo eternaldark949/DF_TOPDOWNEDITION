@@ -57,11 +57,12 @@ export function readEnemy(record, where = 'enemy') {
     if (record.brain === 'warden') return readWarden(record, where);
     if (record.brain === 'captive') return readCaptive(record, where);
     const fields = { vision: ['range', 'fov', 'personal_space', 'touch'], speeds: ['wander', 'search', 'chase', 'back_off'], ranges: ['close_in', 'back_off', 'arrive', 'wander'],
-        gun: ['interval', 'jitter', 'spread', 'telegraph', 'suppress_interval'], suspicion: ['close', 'sight', 'hold', 'bump_hold', 'drain', 'search_drain', 'suppress', 'look', 'give_up'] };
+        gun: ['interval', 'jitter', 'spread', 'telegraph', 'suppress_interval'], suspicion: ['close', 'sight', 'hold', 'bump_hold', 'drain', 'search_drain', 'suppress', 'look', 'give_up'] };   // (and `listen`, optional)
     for (const [group, names] of Object.entries(fields)) {
         if (!record[group] || typeof record[group] !== 'object') throw new TypeError(`${where}.${group} is missing`);
         for (const name of names) atLeast0(record[group][name], `${where}.${group}.${name}`);
     }
+    atLeast0(record.suspicion.listen ?? 0, `${where}.suspicion.listen`);
     if (record.gun?.burst !== undefined) { positive(record.gun.burst.count, `${where}.gun.burst.count`); positive(record.gun.burst.gap, `${where}.gun.burst.gap`); }
     if (record.brain === 'hunter') readHunter(record, where);
     if (record.relight != null) readRelight(record.relight, `${where}.relight`);   // it minds the lights (relight.mjs); without it, or null, the dark is nothing to it

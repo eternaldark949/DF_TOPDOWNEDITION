@@ -22,7 +22,7 @@ export class gunnerBrain {
     state = 'idle'; suspicion = 0; telegraph = null; investigate = null; seeing = false; staggered = 0;
     #k; #physics; #entity; #target; #shoot; #random; #turn;
     #hold = 0; #cooldown = 0; #suppress = 0; #look = 0; #bumped = false; #interrupt = 0; #resist = 0;
-    #errand = null; #home; #wander = null; #wander_wait = 0; #flank = null; #progress = null; #aim = null; #burst = 0; #gap = 0; #blocks;
+    #errand = null; #home; #wander = null; #wander_wait = 0; #flank = null; #progress = null; #aim = null; #burst = 0; #gap = 0; #blocks; #listen = 0;
 
     constructor({ physics, entity, kind, target, shoot, random = Math.random, turn_speed = 8, blocks_sight = null }) {
         this.#blocks = blocks_sight; this.#k = kind; this.#physics = physics; this.#entity = entity; this.#target = target; this.#shoot = shoot; this.#random = random; this.#turn = turn_speed;
@@ -45,11 +45,12 @@ export class gunnerBrain {
         if (from && !from.destroyed) this.investigate = [...from.position];
         this.#errand = null; this.state = 'alert';
     }
-    /** A noise at `at` (0..1 `strength`): unless already fighting, it goes to look, as classic's `hearNoise`. */
+    /** A noise at `at` (0..1 `strength`): unless already fighting, it stops and turns to it for its `suspicion.listen` s, then goes to look, as classic's `hearNoise`; one already looking only changes its way. */
     hear(at, strength = 1) {
         if (this.state === 'dead' || this.state === 'alert' || this.state === 'suppressing') return false;
         this.suspicion = Math.min(99, Math.max(this.suspicion, 45) + 35 * strength);
-        this.#hold = this.#k.suspicion.bump_hold; this.investigate = [...at]; this.state = 'searching'; this.#progress = null; this.#look = 0; this.#errand = null;
+        if (this.state !== 'searching') this.#listen = this.#k.suspicion.listen ?? 0;
+        this.#hold = this.#k.suspicion.bump_hold + this.#listen; this.investigate = [...at]; this.state = 'searching'; this.#progress = null; this.#look = 0; this.#errand = null;
         return true;
     }
     /** Something is not right (a room gone dark): out of an idle walk it stops and grows suspicious. */
@@ -64,7 +65,7 @@ export class gunnerBrain {
      */
     errand({ at, face, seconds, done }) {
         if (!this.free) return false;
-        this.#errand = { face: [...face], left: seconds, done }; this.investigate = [...at];
+        this.#listen = 0; this.#errand = { face: [...face], left: seconds, done }; this.investigate = [...at];
         this.suspicion = Math.max(this.suspicion, 50); this.#hold = this.#k.suspicion.bump_hold; this.state = 'searching'; this.#progress = null; this.#look = 0;
         return true;
     }
@@ -123,7 +124,7 @@ export class gunnerBrain {
         else if (this.state !== 'searching' && this.state !== 'suppressing') this.state = 'idle';
         if (old === 'alert' && !canSee && this.#hold > 0 && this.investigate) { this.state = 'suppressing'; this.#suppress = k.suspicion.suppress; this.#flank = null; }
         if (this.state === 'alert' && old !== 'alert') this.#cooldown = Math.max(this.#cooldown, k.gun.telegraph + .1);   // (classic fired the instant it turned: a first shot is telegraphed too)
-        if (this.state !== old) { this.telegraph = null; this.#wander = null; this.#progress = null; this.#look = 0; if (this.state !== 'searching') this.#errand = null; }
+        if (this.state !== old) { this.#listen = 0; this.telegraph = null; this.#wander = null; this.#progress = null; this.#look = 0; if (this.state !== 'searching') this.#errand = null; }
 
         if (this.state === 'alert') this.#alert(seconds, seen, canSee, interrupted);
         else if (this.state === 'suppressing') this.#suppressing(seconds, interrupted);
@@ -181,6 +182,7 @@ export class gunnerBrain {
     #searching(seconds) {
         const k = this.#k, me = this.#entity, motor = this.motor, T = this.investigate;
         if (!T) { this.state = 'idle'; return; }
+        if (this.#listen > 0) { this.#listen -= seconds; motor?.stopMovement(); motor?.lookAtTarget(T, { turn_speed: this.#turn }); return; }   // (what was that?)
         const d = distance(me.position, T);
         // no headway for 5 s (a jam in a doorway): it gives up on the spot
         if (!this.#progress || d < this.#progress.best - 4) this.#progress = { best: d, since: 0 };

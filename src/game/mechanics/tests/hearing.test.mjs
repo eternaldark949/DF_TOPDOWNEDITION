@@ -39,6 +39,13 @@ test('a shut door or a wall lets a share of a noise through, an open way all of 
     h.forces.hear([640, 1250], { radius: 700 }); assert.equal(near.brain.state, 'searching', 'near enough to the door, he does');
 });
 
+test('he stops to listen before he goes to look, a hunter barely; a second sound only changes his way, and seeing her ends it', async () => {
+    const h = await house(), a = ganger(h, [760, 1250]), hunter = h.forces.spawn('enemies:hunter', [760, 1100], { rotation: 0 }), pace = e => Math.hypot(...e.entity.linear_velocity);
+    a.brain.hear([1050, 1250]); hunter.brain.hear([1050, 1100]); h.run(.5); assert.ok(pace(a) < 5 && off(a, [1050, 1250]) < .1, 'turned to it, still'); assert.ok(pace(hunter) > 40, 'the hunter is off already');
+    a.brain.hear([1050, 1150]); h.run(.35); assert.ok(pace(a) > 40, 'and then he goes'); assert.deepEqual(a.brain.investigate, [1050, 1150]);
+    const two = await house(), b = ganger(two, [900, 1250]); two.her.set('hidden', false); two.her.set('visibility', 1); two.move([1010, 1250]); b.brain.hear([1050, 1250]); assert.ok(two.run(.6, () => b.brain.state === 'alert') !== null);
+});
+
 test('he turns to a sound and goes to it facing it, after a fight too, and turns to one he cannot reach', async () => {
     const h = await house(), sound = [640, 1250], a = ganger(h, [900, 1250]); a.brain.hear(sound); h.run(.6); assert.ok(off(a, sound) < .1, 'round in half a second');
     const two = await house(), b = ganger(two, [900, 1250]); two.move([1150, 1300]); two.her.set('hidden', false); two.her.set('visibility', 1); assert.ok(two.run(6, () => b.brain.state === 'alert') !== null);
