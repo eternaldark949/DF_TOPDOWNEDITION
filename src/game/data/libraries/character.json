@@ -1,0 +1,111 @@
+{
+ "library_id": "character",
+ "description": "Her Character page's sheet, after classic's Character screen: who she is, the clothes it names, her stats and the words for what changes them. Read by src/game/mechanics/character-sheet.mjs; the page itself is the screen pause.character in screens.json.",
+ "resources": {
+  "sheet": {
+   "kind": "character_sheet",
+   "name": "Stella",
+   "line": "949 · Freelancer · Age 24",
+   "home": "Silver Queen Apartments",
+   "city": "Southern Dimensions City",
+   "scrap": "items:scrap",
+   "wears": [
+    {
+     "category": "outfit",
+     "label": "Outfit",
+     "none": "Own clothes"
+    },
+    {
+     "category": "wig",
+     "label": "W.I.G",
+     "none": "Own hair"
+    },
+    {
+     "category": "skin",
+     "label": "S.K.I.N",
+     "none": "Own skin"
+    },
+    {
+     "category": "vocal",
+     "label": "V.O.C.A.L",
+     "none": "Natural"
+    },
+    {
+     "category": "hat",
+     "label": "H.A.T",
+     "none": "None"
+    },
+    {
+     "category": "jewelry",
+     "label": "J.E.W.E.L.R.Y",
+     "none": "None"
+    },
+    {
+     "category": "legwear",
+     "label": "L.E.G.S",
+     "none": "None"
+    }
+   ],
+   "properties": {
+    "speed": {
+     "label": "Speed"
+    },
+    "flit_distance": {
+     "label": "Flit distance"
+    },
+    "flit_cooldown": {
+     "label": "Flit cost",
+     "low": true
+    },
+    "detection_range": {
+     "label": "Detection",
+     "low": true
+    },
+    "fire_cooldown": {
+     "label": "Attack wait",
+     "low": true
+    },
+    "strain": {
+     "label": "Weapon strain",
+     "low": true
+    },
+    "pearls": {"label": "Tapioca pearls"},
+    "bubble_trail": {"label": "Bubble trail"},
+    "bubble_shield": {"label": "Bubble shield"},
+    "slide": {
+     "label": "Slide",
+     "low": true
+    }
+   },
+   "stats": [
+    {
+     "property": "speed",
+     "base": "walk",
+     "per": 50,
+     "unit": "m/s"
+    },
+    {
+     "property": "flit_distance",
+     "base": {
+      "resource": "player:moves",
+      "field": "flit.distance"
+     },
+     "per": 50,
+     "unit": "m"
+    },
+    {
+     "property": "flit_cooldown",
+     "base": {
+      "resource": "player:moves",
+      "field": "flit.cost"
+     }
+    },
+    {
+     "property": "detection_range",
+     "base": 1,
+     "unit": "×"
+    }
+   ]
+  }
+ }
+}

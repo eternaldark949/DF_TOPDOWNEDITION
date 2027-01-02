@@ -1,0 +1,291 @@
+{
+ "library_id": "lists",
+ "description": "The lists overlay (src/game/mechanics/city-lists.mjs): what she can do, her mission and what there is to see, nearest first, over the running game.",
+ "resources": {
+  "city": {
+   "kind": "city_lists",
+   "map": "sdc",
+   "rows": 4,
+   "refresh": 0.5,
+   "captions": {
+    "activities": "Nearest activity",
+    "job": "Current objective",
+    "story": "Main story",
+    "attractions": "Nearest attraction"
+   },
+   "activities": [
+    {
+     "text": "Purchase Bubble Tea",
+     "object": "stations:minispree"
+    },
+    {
+     "text": "Use a MiniSpree Vendor",
+     "object": "stations:minispree"
+    },
+    {
+     "text": "Dance at Moon City",
+     "exit": "moon_city_nightclub"
+    },
+    {
+     "text": "Browse Enni Cole",
+     "exit": "enni_cole_interior"
+    },
+    {
+     "text": "Repaint a car at Torque Auto",
+     "exit": "auto_shop"
+    },
+    {
+     "text": "Try a new look at Neural Systems",
+     "exit": "neural_sys_interior"
+    },
+    {
+     "text": "Fight in Grum's arenas",
+     "cast": "grum_north"
+    },
+    {
+     "text": "Get coffee at the Cozy Cafe",
+     "exit": "cozy_cafe_interior"
+    }
+   ],
+   "work": [
+    {
+     "text": "Take a bounty at Moon City",
+     "contract": "jobs:bounty",
+     "cast": "bartender",
+     "map": "moon_city_nightclub"
+    },
+    {
+     "text": "Salvage work from Anavia",
+     "contract": "jobs:salvage",
+     "cast": "anavia"
+    },
+    {
+     "text": "Deliver for Barista Ren",
+     "cast": "barista_ren",
+     "map": "cozy_cafe_interior"
+    }
+   ],
+   "attractions": [
+    "attractions",
+    "nightlife",
+    "restaurants",
+    "workshops",
+    "clinics",
+    "corporate"
+   ]
+  },
+  "overlay": {
+   "kind": "part",
+   "id": "lists",
+   "type": "panel",
+   "class": "gl",
+   "focusable": false,
+   "visible": "{lists.open}",
+   "items": [
+    {
+     "id": "lists_ring",
+     "type": "panel",
+     "class": "gl-ring",
+     "focusable": false
+    },
+    {
+     "id": "lists_clock",
+     "type": "panel",
+     "class": "gl-clock",
+     "focusable": false,
+     "items": [
+      {
+       "id": "lists_time",
+       "type": "label",
+       "class": "gl-time",
+       "text": "{lists.time}"
+      },
+      {
+       "id": "lists_half",
+       "type": "label",
+       "class": "gl-half",
+       "text": "{lists.half}"
+      },
+      {
+       "id": "lists_place",
+       "type": "label",
+       "class": "gl-place",
+       "text": "{place}"
+      }
+     ]
+    },
+    {
+     "id": "lists_activities",
+     "type": "panel",
+     "class": "gl-card gl-activities",
+     "focusable": false,
+     "items": [
+      {
+       "id": "lists_activities_title",
+       "type": "label",
+       "class": "gl-title",
+       "text": "Activity List"
+      },
+      {
+       "id": "lists_activities_rows",
+       "type": "list",
+       "class": "gl-rows",
+       "focusable": false,
+       "from": "{lists.activities}",
+       "template": {
+        "type": "panel",
+        "class": "gl-entry",
+        "focusable": false,
+        "active": "{item.first}",
+        "on_click": {
+         "event": "lists_pin",
+         "data": {
+          "list": "activities",
+          "id": "{item.id}"
+         }
+        },
+        "items": [
+         {
+          "id": "activities_text",
+          "type": "label",
+          "class": "gl-row",
+          "text": "{item.text}"
+         },
+         {
+          "id": "activities_caption",
+          "type": "label",
+          "class": "gl-caption",
+          "text": "{item.caption}",
+          "visible": "{item.caption}"
+         },
+         {
+          "id": "activities_pinned",
+          "type": "panel",
+          "class": "gl-pin",
+          "visible": "{item.pinned}"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "lists_missions",
+     "type": "panel",
+     "class": "gl-card gl-missions",
+     "focusable": false,
+     "items": [
+      {
+       "id": "lists_missions_title",
+       "type": "label",
+       "class": "gl-title",
+       "text": "Mission List"
+      },
+      {
+       "id": "lists_missions_rows",
+       "type": "list",
+       "class": "gl-rows",
+       "focusable": false,
+       "from": "{lists.missions}",
+       "template": {
+        "type": "panel",
+        "class": "gl-entry",
+        "focusable": false,
+        "active": "{item.first}",
+        "on_click": {
+         "event": "lists_pin",
+         "data": {
+          "list": "missions",
+          "id": "{item.id}"
+         }
+        },
+        "items": [
+         {
+          "id": "missions_text",
+          "type": "label",
+          "class": "gl-row",
+          "text": "{item.text}"
+         },
+         {
+          "id": "missions_caption",
+          "type": "label",
+          "class": "gl-caption",
+          "text": "{item.caption}",
+          "visible": "{item.caption}"
+         },
+         {
+          "id": "missions_pinned",
+          "type": "panel",
+          "class": "gl-pin",
+          "visible": "{item.pinned}"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "lists_attractions",
+     "type": "panel",
+     "class": "gl-card gl-attractions",
+     "focusable": false,
+     "items": [
+      {
+       "id": "lists_attractions_title",
+       "type": "label",
+       "class": "gl-title",
+       "text": "Attractions List"
+      },
+      {
+       "id": "lists_attractions_rows",
+       "type": "list",
+       "class": "gl-rows",
+       "focusable": false,
+       "from": "{lists.attractions}",
+       "template": {
+        "type": "panel",
+        "class": "gl-entry",
+        "focusable": false,
+        "active": "{item.first}",
+        "on_click": {
+         "event": "lists_pin",
+         "data": {
+          "list": "attractions",
+          "id": "{item.id}"
+         }
+        },
+        "items": [
+         {
+          "id": "attractions_text",
+          "type": "label",
+          "class": "gl-row",
+          "text": "{item.text}"
+         },
+         {
+          "id": "attractions_caption",
+          "type": "label",
+          "class": "gl-caption",
+          "text": "{item.caption}",
+          "visible": "{item.caption}"
+         },
+         {
+          "id": "attractions_pinned",
+          "type": "panel",
+          "class": "gl-pin",
+          "visible": "{item.pinned}"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "style": {
+   "kind": "screen_style",
+   "css": [
+    "/* The lists (city-lists.mjs), after ETERNAL's mockup: three glass cards hung on a dotted ring round her, the clock and the place inside\n   it, over the running game. --u is one of the mockup's pixels. */\n.ui-root .gl { --u: clamp(.84px, min(100cqw / 1280, 100cqh / 820), 1.4px); position: absolute; inset: 0; z-index: 3; display: block; pointer-events: none; }\n.ui-root:not([data-ui-top=hud]) .gl { display: none; }\n.hud:has(.gl:not([hidden])) :is(.mini-map, .hud-stats, .hud-location, .hud-stealth, .df-paw, .df-aim-zone, .loot-prompt, .amb-hud, .dev-prof) { visibility: hidden; }\n.ui-root .gl-ring { position: absolute; left: calc(50% - 298 * var(--u)); top: calc(46% - 318 * var(--u)); width: calc(596 * var(--u)); height: calc(596 * var(--u)); box-sizing: border-box; border: calc(4 * var(--u)) dotted #ffe9c4; border-radius: 50%; filter: drop-shadow(0 0 4px #ffcf8a88); }\n.ui-root .gl-clock { position: absolute; left: calc(50% + 40 * var(--u)); top: calc(46% - 92 * var(--u)); width: calc(224 * var(--u)); display: block; text-align: center; text-shadow: 0 0 6px #000a; }\n.ui-root .gl-time { display: inline; font: 400 calc(42 * var(--u))/1.15 var(--font-menu); color: #fff; }\n.ui-root .gl-half { display: inline; margin-left: calc(5 * var(--u)); font: 400 calc(19 * var(--u))/1 Raleway, var(--font-ui); color: #fff; }\n.ui-root .gl-place { display: block; font: 400 max(10px, calc(12.5 * var(--u)))/1.25 var(--font-ui); letter-spacing: .27em; text-transform: uppercase; color: #ffe9c4; text-shadow: 0 0 7px #ffc56a99, 0 0 4px #000; }\n.ui-root .gl-card { position: absolute; width: calc(365 * var(--u)); min-height: calc(252 * var(--u)); box-sizing: border-box; padding: calc(25 * var(--u)) calc(56 * var(--u)) calc(24 * var(--u)) calc(72 * var(--u)); display: block; isolation: isolate; border: 1px solid var(--line); border-radius: calc(44 * var(--u)); background: linear-gradient(90deg, #24011dc4, #0f0113f5 50%, #24011dc4); box-shadow: 0 0 calc(70 * var(--u)) calc(8 * var(--u)) #5c0730a0; }\n.gl-activities { left: calc(50% - 463 * var(--u)); top: calc(46% - 311 * var(--u)); --c: #d8202a; --line: #8a1024; --row: linear-gradient(90deg, #33010f, #2a0115); --on: #4d0427; --glow: #ff1020; --gem: linear-gradient(#f0a0a0, #a85058); }\n.gl-missions { left: calc(50% - 612 * var(--u)); top: calc(46% + 43 * var(--u)); --c: #c99a70; --line: #5a3a4c; --row: linear-gradient(90deg, #33010f, #2a0115); --on: #4d0427; --glow: #cfc4ff; --gem: linear-gradient(#fff, #a9a2b5); }\n.gl-attractions { left: calc(50% - 58 * var(--u)); top: calc(46% + 61 * var(--u)); --c: #b566e4; --line: #5a2a5c; --row: #3a1650; --on: linear-gradient(90deg, #8a2fc4, #4d1580); --glow: #a03cff; --gem: linear-gradient(#cf7cf5, #7a2bb0); }\n.ui-root .gl-title { display: block; margin-left: calc(-9 * var(--u)); font: 400 max(10px, calc(13 * var(--u)))/1.4 var(--font-ui); letter-spacing: .28em; text-transform: uppercase; color: var(--c); white-space: nowrap; }\n.gl-card::before { content: ''; position: absolute; left: 5%; right: 5%; top: calc(54 * var(--u)); height: 1px; background: repeating-linear-gradient(90deg, var(--c) 0 1.5px, transparent 1.5px 2.5px); mask: linear-gradient(90deg, transparent, #000c 45% 55%, transparent); }\n.gl-card::after { content: ''; position: absolute; right: calc(29 * var(--u)); top: calc(29 * var(--u)); width: 9px; height: 9px; box-sizing: border-box; rotate: 45deg; background: #fff; border: 1px solid #ffc04d; box-shadow: 0 0 8px 3px #ffa51dcc, 0 0 18px 5px #ffa51d55; }\n.ui-root .gl-rows { display: flex; flex-direction: column; gap: calc(11 * var(--u)); margin-top: calc(34 * var(--u)); }\n.ui-root .gl-entry { position: relative; display: block; pointer-events: auto; cursor: pointer; touch-action: manipulation; }\n.ui-root .gl-row { display: block; box-sizing: border-box; min-height: calc(18 * var(--u)); padding: 0 calc(7 * var(--u)); font: 400 max(10.5px, calc(12 * var(--u)))/calc(18 * var(--u)) Raleway, var(--font-ui); color: #f3e6ec; background: var(--row); box-shadow: 3px 3px 5px #0008; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.gl-entry.is-active .gl-row { background: var(--on); }\n.gl-entry:is(.is-hover, .is-pressed) .gl-row { filter: brightness(1.6); }\n.gl-entry.is-active::before { content: ''; position: absolute; left: calc(-33 * var(--u)); top: calc(-7 * var(--u)); width: calc(19 * var(--u)); height: calc(32 * var(--u)); background: var(--gem); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }\n.gl-entry.is-active::after { content: ''; position: absolute; z-index: -1; left: calc(-46 * var(--u)); top: calc(-16 * var(--u)); width: calc(45 * var(--u)); height: calc(50 * var(--u)); background: radial-gradient(closest-side, var(--glow), transparent); opacity: .75; }\n.ui-root .gl-caption { display: block; margin: calc(5 * var(--u)) 0 calc(1 * var(--u)) calc(18 * var(--u)); font: 400 max(8.5px, calc(9.5 * var(--u)))/1.4 var(--font-ui); letter-spacing: .3em; text-transform: uppercase; color: #ddd3e6; text-shadow: 0 0 6px #fffb; white-space: nowrap; }\n.ui-root .gl-pin { position: absolute; right: calc(-19 * var(--u)); top: calc(9 * var(--u) - 4px); width: 8px; height: 8px; min-width: 0; box-sizing: border-box; rotate: 45deg; background: #ffc248; box-shadow: 0 0 7px 2px #ffa51dcc; }\n/* Smaller screens: the same cards one beside the other, or one under the other on a tall phone, the ring behind them. */\n@container (max-width: 999px) or (max-height: 599px) {\n .ui-root .gl { --u: 1px; display: flex; flex-flow: row wrap; gap: 10px; align-content: center; align-items: flex-start; justify-content: center; padding: 8px max(12px, env(safe-area-inset-left)); box-sizing: border-box; }\n .ui-root .gl-ring { left: calc(50% - 65cqmin); top: calc(50% - 65cqmin); width: 130cqmin; height: 130cqmin; border-width: 3px; }\n .ui-root .gl-clock { position: relative; left: auto; top: auto; width: 100%; order: -1; --u: .72px; }\n .ui-root .gl-place { display: inline; margin-left: 12px; }\n .ui-root .gl-card { position: relative; left: auto; top: auto; width: min(31.5%, 300px); min-height: 0; padding: 12px 24px 14px 36px; border-radius: 26px; box-shadow: 0 0 26px 2px #5c073090; }\n .gl-card::before { top: 32px; } .gl-card::after { right: 18px; top: 15px; }\n .ui-root .gl-title { margin-left: 0; letter-spacing: .16em; } .ui-root .gl-rows { margin-top: 16px; gap: 6px; }\n .ui-root .gl-row { min-height: 22px; line-height: 22px; } .ui-root .gl-caption { margin-left: 6px; letter-spacing: .16em; }\n .gl-entry.is-active::before { left: -23px; top: -1px; width: 14px; height: 24px; } .gl-entry.is-active::after { left: -34px; top: -9px; width: 36px; height: 40px; }\n .ui-root .gl-pin { right: -15px; top: 7px; }\n /* (the cards take the readouts' place: the lists' button waits beside the phone's, where nothing covers a row) */\n .hud:has(.gl:not([hidden])) .hud-lists { top: 58px !important; right: 122px !important; } .hud:has(.gl:not([hidden])) .hud-radio { display: none; }\n}\n@container (max-width: 640px) { .hud:has(.gl:not([hidden])) .rd { display: none; } .ui-root .gl-ring { left: 5cqw; top: calc(50% - 45cqw); width: 90cqw; height: 90cqw; } .ui-root .gl-card { width: min(100%, 330px); } .ui-root .gl-row { min-height: 24px; line-height: 24px; } }\n/* Their buttons, under the HUD's readouts: a ring for the lists, the player's gold diamond for the radio. */\n.ui-root .ui-button:is(.hud-lists, .hud-radio) { width: 40px; height: 40px; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: rgba(20, 0, 10, .4); z-index: 4; pointer-events: auto; touch-action: manipulation; }\n.ui-root:not([data-ui-top=hud]) :is(.hud-lists, .hud-radio) { display: none; }\n.hud-lists::before { content: ''; position: absolute; inset: 8px; border: 2px dotted #ffe9c4; border-radius: 50%; }\n.hud-lists::after { content: ''; position: absolute; left: calc(50% - 4px); top: calc(50% - 7px); width: 8px; height: 14px; background: linear-gradient(#cf7cf5, #7a2bb0); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }\n.ui-root .ui-button:is(.hud-lists, .hud-radio).is-active { box-shadow: 0 0 0 1.5px #ffe6b8, 0 0 14px #ffa51d88; }\n@media (orientation: landscape) { .ui-root :is(.hud-lists, .hud-radio) { zoom: var(--hud-scale); } }"
+   ]
+  }
+ }
+}

@@ -1,0 +1,29 @@
+{
+  "library_id": "story",
+  "description": "The story's parts, chapters and missions as the pause menu's Story/Missions page lists them (classic's game-db/story.json parts and its renderStoryScreen): each mission's name, `desc`, its intel (`location`, `location_desc`, `target`, `time`, classic's completionTime) and its `side` content. Display only: the steps each mission runs through are classic's StoryManager, still to be ported. Read by src/game/mechanics/missions.mjs.",
+  "resources": {
+    "part_1": {
+      "kind": "story_part",
+      "part": 1,
+      "name": "Beyond Steel and Synthetics",
+      "chapters": [
+        {
+          "name": "The Awakening",
+          "missions": [
+            {
+              "name": "Old Contacts",
+              "desc": "A call from a woman named Mirabel sends you on a wild chase after infamous killer, the Dark Maker. Will you be able to catch him and stay in one piece?",
+              "location": "Southern Dimensions City",
+              "location_desc": "Melting pot of cultures traveling to this location.",
+              "target": "The Dark Maker",
+              "time": "1 hr",
+              "side": [
+                { "name": "The Sanctum", "desc": "Something waits past the portal in the hotel suite. Defeat the Triumvirate." }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

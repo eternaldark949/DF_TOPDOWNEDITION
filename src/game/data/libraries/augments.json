@@ -1,0 +1,250 @@
+{
+ "library_id": "augments",
+ "description": "Dr. Yin's clinic augments (classic's AUGMENT_CATALOG, game-db/items.json): bought once with PP, up to max_equipped fitted at a time. Each augment's effect is a status effect with no end, held while it is fitted; its modifiers change her properties where the game reads them (src/game/mechanics/augments.mjs).",
+ "resources": {
+  "clinic": {
+   "kind": "augment_clinic",
+   "label": "Dr. Yin's Clinic",
+   "max_equipped": 3,
+   "augments": [
+    "augments:auto_aim",
+    "augments:speed_boost",
+    "augments:armor_plate",
+    "augments:radar_ext",
+    "augments:fast_reload",
+    "augments:flit_ext",
+    "augments:health_regen",
+    "augments:scrap_magnet",
+    "augments:vital_link"
+   ]
+  },
+  "auto_aim": {
+   "kind": "augment",
+   "name": "NEURAL LOCK",
+   "desc": "Soft target-lock on the nearest hostile: your shots bend toward an enemy in your line of fire.",
+   "price": 350,
+   "slot": "optic",
+   "icon": "◎",
+   "effect": "augments:auto_aim_fitted"
+  },
+  "auto_aim_fitted": {
+   "kind": "status_effect",
+   "name": "Neural Lock",
+   "label": null,
+   "color": null,
+   "icon": "◎",
+   "seconds": null,
+   "stacking": "ignore",
+   "modifiers": [
+    {
+     "property": "aim_assist",
+     "add": 0.26
+    }
+   ]
+  },
+  "speed_boost": {
+   "kind": "augment",
+   "name": "ADRENAL SURGE",
+   "desc": "Vehicle top speed increased by 20%. Acceleration boosted by 15%.",
+   "price": 300,
+   "slot": "spine",
+   "icon": "⚡",
+   "effect": "augments:speed_boost_fitted"
+  },
+  "speed_boost_fitted": {
+   "kind": "status_effect",
+   "name": "Adrenal Surge",
+   "label": null,
+   "color": null,
+   "icon": "⚡",
+   "seconds": null,
+   "stacking": "ignore",
+   "modifiers": [
+    {
+     "property": "car_top_speed",
+     "multiply": 1.2
+    },
+    {
+     "property": "car_acceleration",
+     "multiply": 1.15
+    }
+   ]
+  },
+  "armor_plate": {
+   "kind": "augment",
+   "name": "SUBDERMAL MESH",
+   "desc": "Reduces all incoming damage by 20%.",
+   "price": 400,
+   "slot": "torso",
+   "icon": "🛡",
+   "effect": "augments:armor_plate_fitted"
+  },
+  "armor_plate_fitted": {
+   "kind": "status_effect",
+   "name": "Subdermal Mesh",
+   "label": null,
+   "color": null,
+   "icon": "🛡",
+   "seconds": null,
+   "stacking": "ignore",
+   "modifiers": [
+    {
+     "property": "armor",
+     "add": 0.2
+    }
+   ]
+  },
+  "radar_ext": {
+   "kind": "augment",
+   "name": "ECHO PULSE",
+   "desc": "Tactical radar: hostiles within 600 px show on your mini map.",
+   "price": 250,
+   "slot": "cranial",
+   "icon": "◉",
+   "effect": "augments:radar_ext_fitted"
+  },
+  "radar_ext_fitted": {
+   "kind": "status_effect",
+   "name": "Echo Pulse",
+   "label": null,
+   "color": null,
+   "icon": "◉",
+   "seconds": null,
+   "stacking": "ignore",
+   "modifiers": [
+    {
+     "property": "radar",
+     "add": 600
+    }
+   ]
+  },
+  "fast_reload": {
+   "kind": "augment",
+   "name": "REFLEX SYNC",
+   "desc": "Weapon cooldown reduced by 20%. Faster fire rate across all weapons.",
+   "price": 275,
+   "slot": "arms",
+   "icon": "↻",
+   "effect": "augments:fast_reload_fitted"
+  },
+  "fast_reload_fitted": {
+   "kind": "status_effect",
+   "name": "Reflex Sync",
+   "label": null,
+   "color": null,
+   "icon": "↻",
+   "seconds": null,
+   "stacking": "ignore",
+   "modifiers": [
+    {
+     "property": "fire_cooldown",
+     "multiply": 0.8
+    }
+   ]
+  },
+  "flit_ext": {
+   "kind": "augment",
+   "name": "PHASE WIRE",
+   "desc": "FLIT cost reduced by 30%. Dash range extended by 30%.",
+   "price": 500,
+   "slot": "legs",
+   "icon": "⟐",
+   "effect": "augments:flit_ext_fitted"
+  },
+  "flit_ext_fitted": {
+   "kind": "status_effect",
+   "name": "Phase Wire",
+   "label": null,
+   "color": null,
+   "icon": "⟐",
+   "seconds": null,
+   "stacking": "ignore",
+   "modifiers": [
+    {
+     "property": "flit_cooldown",
+     "multiply": 0.7
+    },
+    {
+     "property": "flit_distance",
+     "multiply": 1.3
+    }
+   ]
+  },
+  "health_regen": {
+   "kind": "augment",
+   "name": "NANITE WEAVE",
+   "desc": "Doubles your health regeneration out of combat.",
+   "price": 600,
+   "slot": "torso",
+   "icon": "✦",
+   "effect": "augments:health_regen_fitted"
+  },
+  "health_regen_fitted": {
+   "kind": "status_effect",
+   "name": "Nanite Weave",
+   "label": null,
+   "color": null,
+   "icon": "✦",
+   "seconds": null,
+   "stacking": "ignore",
+   "modifiers": [
+    {
+     "property": "regen",
+     "multiply": 2
+    }
+   ]
+  },
+  "scrap_magnet": {
+   "kind": "augment",
+   "name": "SALVAGE NET",
+   "desc": "Search bodies and caches from twice as far.",
+   "price": 200,
+   "slot": "arms",
+   "icon": "⊕",
+   "effect": "augments:scrap_magnet_fitted"
+  },
+  "scrap_magnet_fitted": {
+   "kind": "status_effect",
+   "name": "Salvage Net",
+   "label": null,
+   "color": null,
+   "icon": "⊕",
+   "seconds": null,
+   "stacking": "ignore",
+   "modifiers": [
+    {
+     "property": "search_reach",
+     "multiply": 2
+    }
+   ]
+  },
+  "vital_link": {
+   "kind": "augment",
+   "name": "VITAL LINK",
+   "desc": "Stim capacity +2. Proximity healing aura for allies boosted by 75%.",
+   "price": 450,
+   "slot": "spine",
+   "icon": "❤",
+   "effect": "augments:vital_link_fitted"
+  },
+  "vital_link_fitted": {
+   "kind": "status_effect",
+   "name": "Vital Link",
+   "label": null,
+   "color": null,
+   "icon": "❤",
+   "seconds": null,
+   "stacking": "ignore",
+   "modifiers": [
+    {
+     "property": "boosters",
+     "add": 2
+    },
+    {
+     "property": "crew_aura",
+     "multiply": 1.75
+    }
+   ]
+  }
+ }
+}

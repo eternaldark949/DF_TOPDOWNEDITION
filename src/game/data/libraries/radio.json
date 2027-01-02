@@ -1,0 +1,176 @@
+{
+ "library_id": "radio",
+ "description": "Her music player: ETERNAL's station capsules on the HUD (src/game/mechanics/radio.mjs). The stations switch and play and pause; they have no music of their own yet.",
+ "resources": {
+  "font_lobster": {
+   "kind": "font",
+   "family": "Lobster",
+   "src": "assets/fonts/Lobster.woff2"
+  },
+  "font_raleway": {
+   "kind": "font",
+   "family": "Raleway",
+   "src": "assets/fonts/Raleway.woff2",
+   "weight": "400"
+  },
+  "stations": {
+   "kind": "radio",
+   "track": "ETERNAL – Night Bridge",
+   "stations": [
+    {
+     "id": "wave",
+     "name": "Wave Radio",
+     "logo": "assets/images/stations/wave.svg",
+     "face": "linear-gradient(90deg, #4e0000, #7a0000 60%)",
+     "play": "#e2901d"
+    },
+    {
+     "id": "mune",
+     "name": "MUNE",
+     "logo": "assets/images/stations/mune.svg",
+     "face": "linear-gradient(90deg, #000000, #040208)",
+     "play": "#7438e0"
+    },
+    {
+     "id": "m",
+     "name": "M",
+     "logo": "assets/images/stations/m.svg",
+     "face": "linear-gradient(90deg, #0a0320, #0d0328)",
+     "play": "#6a28e6"
+    },
+    {
+     "id": "luxe",
+     "name": "LUXE",
+     "logo": "assets/images/stations/luxe.svg",
+     "face": "linear-gradient(90deg, #ffeed0, #c9b397 85%)",
+     "play": "#83704f"
+    },
+    {
+     "id": "sweet_fruit",
+     "name": "Sweet Fruit",
+     "logo": "assets/images/stations/sweet_fruit.svg",
+     "face": "linear-gradient(90deg, #4f0bd4, #4708b6)",
+     "play": "#2a0573"
+    },
+    {
+     "id": "float",
+     "name": "FLOAT",
+     "logo": "assets/images/stations/float.svg",
+     "face": "linear-gradient(180deg, #eca006, #fdab07 30%)",
+     "play": "#994a08"
+    },
+    {
+     "id": "lady",
+     "name": "LADY",
+     "logo": "assets/images/stations/lady.svg",
+     "face": "linear-gradient(90deg, #2b0000, #200002)",
+     "play": "#4e3d13"
+    },
+    {
+     "id": "r",
+     "name": "R",
+     "logo": "assets/images/stations/r.svg",
+     "face": "linear-gradient(90deg, #070118, #1c0850 50%, #0c0218 85%)",
+     "play": "#4c0fd0"
+    },
+    {
+     "id": "gent",
+     "name": "GENT",
+     "logo": "assets/images/stations/gent.svg",
+     "face": "linear-gradient(180deg, #e9e7e6, #ffffff 40%)",
+     "play": "#c0c0c0"
+    },
+    {
+     "id": "love_chem",
+     "name": "Love & Chem",
+     "logo": "assets/images/stations/love_chem.svg",
+     "face": "linear-gradient(90deg, #ffffff, #ffffff)",
+     "play": "#7a0000"
+    },
+    {
+     "id": "cleme",
+     "name": "CLEME",
+     "logo": "assets/images/stations/cleme.svg",
+     "face": "linear-gradient(90deg, #1bd136, #18b22e 50%, #175c12)",
+     "play": "#b08708"
+    }
+   ]
+  },
+  "player": {
+   "kind": "part",
+   "id": "radio",
+   "type": "panel",
+   "class": "rd",
+   "focusable": false,
+   "visible": "{radio.open}",
+   "style": {
+    "--face": "{radio.face}",
+    "--play": "{radio.play}"
+   },
+   "items": [
+    {
+     "id": "radio_station",
+     "type": "panel",
+     "class": "rd-face",
+     "focusable": false,
+     "on_click": {
+      "event": "radio_next"
+     },
+     "items": [
+      {
+       "id": "radio_logo",
+       "type": "image",
+       "class": "rd-logo",
+       "src": "{radio.logo}"
+      }
+     ]
+    },
+    {
+     "id": "radio_play",
+     "type": "button",
+     "class": "rd-go",
+     "text": "",
+     "focusable": false,
+     "on_click": {
+      "event": "radio_play"
+     },
+     "active": "{radio.playing}"
+    },
+    {
+     "id": "radio_now",
+     "type": "label",
+     "class": "rd-now",
+     "text": "Now Playing"
+    },
+    {
+     "id": "radio_track",
+     "type": "label",
+     "class": "rd-track",
+     "text": "{radio.track}"
+    },
+    {
+     "id": "radio_kind",
+     "type": "label",
+     "class": "rd-kind",
+     "text": "Music Player"
+    },
+    {
+     "id": "radio_away",
+     "type": "button",
+     "class": "rd-away",
+     "text": "",
+     "focusable": false,
+     "on_click": {
+      "event": "radio_toggle"
+     }
+    }
+   ]
+  },
+  "style": {
+   "kind": "screen_style",
+   "css": [
+    "/* ETERNAL's music player: a capsule with the station's face, its play tab in the station's own light, what is on, and the gold diamond\n   that puts it away. A design pixel is one of the mockup's (496 by 100); `zoom` brings it to the HUD's size. */\n.ui-root .rd { position: absolute; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); width: 496px; height: 100px; margin-left: -248px; zoom: .72; z-index: 4; display: block; pointer-events: none; border-radius: 50px; background: linear-gradient(90deg, #24000dee, #250733e6 45%, #0b0712dc 92%); box-shadow: 0 0 14px #0009; }\n.ui-root:not([data-ui-top=hud]) .rd { display: none; }\n.rd::before { content: ''; position: absolute; left: 120px; top: 0; width: 110px; height: 100px; background: radial-gradient(closest-side, var(--play), transparent); opacity: .5; pointer-events: none; }\n.ui-root .rd-face { position: absolute; left: 4px; top: 4px; width: 149px; height: 92px; border-radius: 46px 0 0 46px; background: var(--face); overflow: hidden; cursor: pointer; pointer-events: auto; touch-action: manipulation; }\n.rd-face .rd-logo { display: block; width: 149px; height: 92px; pointer-events: none; }\n.rd-face:is(.is-hover, .is-pressed) .rd-logo { filter: brightness(1.15); }\n.ui-root .rd .ui-button.rd-go { position: absolute; left: 153px; top: 4px; width: 35px; height: 92px; min-width: 0; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 0 46px 46px 0 / 0 46px 46px 0; background: var(--play); pointer-events: auto; touch-action: manipulation; }\n.rd-go::before { content: ''; position: absolute; left: 11px; top: 35px; width: 13px; height: 22px; background: #fff; clip-path: polygon(0 0, 100% 50%, 0 100%); }\n.rd-go::after { content: ''; position: absolute; left: -2px; top: 28px; width: 38px; height: 38px; background: radial-gradient(closest-side, #ffffff66, transparent); }\n.rd-go.is-active::before { clip-path: polygon(0 0, 34% 0, 34% 100%, 66% 100%, 66% 0, 100% 0, 100% 100%, 0 100%); }\n.ui-root .rd-now { position: absolute; left: 209px; top: 13px; font: 400 16px/20px Lobster, cursive; color: #ffe3a6; text-shadow: 0 0 7px #ffb84a99; white-space: nowrap; }\n.ui-root .rd-track { position: absolute; left: 219px; top: 39px; max-width: 215px; font: 400 15px/21px Raleway, var(--font-ui); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; -webkit-box-reflect: below -8px linear-gradient(transparent 45%, #fff5); }\n.ui-root .rd-kind { position: absolute; left: 192px; top: 75px; width: 200px; padding-top: 5px; text-align: center; font: 400 12px/14px Raleway, var(--font-ui); color: #e2cda0; }\n.rd-kind::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: repeating-linear-gradient(90deg, #e6bf78 0 1px, transparent 1px 2px); mask: linear-gradient(90deg, transparent, #000 40% 60%, transparent); }\n.ui-root .rd .ui-button.rd-away { position: absolute; right: 3px; top: 14px; width: 62px; height: 72px; min-width: 0; min-height: 0; padding: 0; margin: 0; border: 0; background: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 25 24' fill='none' stroke='%23ffeccb' stroke-width='1.5'%3E%3Cpath d='M6 2Q2 2 2 7V17Q2 22 6 22M9 5H7V19H9M19 2Q23 2 23 7V17Q23 22 19 22M16 5H18V19H16'/%3E%3C/svg%3E\") center 45px / 25px 24px no-repeat; pointer-events: auto; touch-action: manipulation; }\n.rd-away::before, .hud-radio::before { content: ''; position: absolute; left: calc(50% - 4.5px); top: 32px; width: 9px; height: 9px; box-sizing: border-box; rotate: 45deg; background: #fff; border: 1px solid #ffc04d; box-shadow: 0 0 8px 3px #ffa51dcc, 0 0 18px 5px #ffa51d55; }\n.rd-away::before { top: 27px; }\n.hud-radio::before { top: 15.5px; }\n/* Prompts stand over the player while it is out; with Auto Drive's button showing the player stands over that. */\n.hud:has(.rd:not([hidden])) .loot-prompt { bottom: calc(100px + env(safe-area-inset-bottom)); }\n.hud:has(.rd:not([hidden])) .loot-notice { bottom: calc(150px + env(safe-area-inset-bottom)); }\n.hud:has(.hud-auto:not([hidden])) .rd { bottom: 104px; }\n@media (max-height: 520px) { .ui-root .rd { zoom: .56; bottom: max(8px, env(safe-area-inset-bottom)); } }\n/* A tall phone: under the minimap, clear of both thumbs. */\n@media (orientation: portrait) and (max-width: 640px) { .ui-root .rd { zoom: .52; left: calc(max(16px, env(safe-area-inset-left)) / .52); top: 386px; bottom: auto; margin: 0; } .hud:has(.rd:not([hidden])) .loot-notice { bottom: max(82px, calc(env(safe-area-inset-bottom) + 74px)); } }"
+   ]
+  }
+ }
+}
