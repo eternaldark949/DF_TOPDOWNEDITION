@@ -8,7 +8,9 @@ const house = library.resources.house_of_death;
 test('House thresholds, heavy count, cap and post-15 scaling', () => {
     assert.equal(wavePlan(house, 1).length, 6);
     assert.equal(wavePlan(house, 4)[0].options.weapon, 'weapons:rifle_rb98');
-    assert.equal(wavePlan(house, 5).at(-1).id, 'enemies:gatling_gunner');
+    assert.deepEqual(ids(wavePlan(house, 5)), { 'enemies:ganger': 6, 'enemies:gatling_gunner': 1, 'enemies:cultist': 6, 'enemies:captive': 1 }, 'a rite: fewer gangers, and the chapel full');
+    assert.deepEqual(ids(wavePlan(house, 6)), { 'enemies:ganger': 11, 'enemies:gatling_gunner': 1 });
+    assert.equal(wavePlan(house, 10).filter(p => p.id === 'enemies:gatling_gunner').length, 2, 'as many gunners as ever, by the chapel');
     assert.equal(wavePlan(house, 8).length, 15);
     assert.equal(wavePlan(house, 8)[0].options.weapon, 'weapons:sniper_sr86');
     assert.equal(wavePlan(house, 12, () => 0)[0].options.elite, 'swift');
@@ -78,7 +80,7 @@ test('the palace: hunters (3 + wave, up to 10), an alpha from wave 3, the Demone
     assert.equal(late.find(p => p.id === 'enemies:demoness').options.health, 3000, 'her health does not take the late waves\' growth');
     assert.ok(late.find(p => p.id === 'enemies:hunter').options.health > 255, 'the rank and file do');
     assert.deepEqual(wavePay(palace, 5), { money: 140, scrap: 125, resonance: 200 });
-    assert.equal(waveCall(library.resources.house_of_death, wavePlan(library.resources.house_of_death, 5, () => .9), 5), 'WAVE 5 — 10 GANGERS + 1 GUNNER');
+    assert.equal(waveCall(library.resources.house_of_death, wavePlan(library.resources.house_of_death, 5, () => .9), 5), 'WAVE 5 — 6 GANGERS + 1 GUNNER + 6 CHANTERS — THE CHAPEL IS CHANTING');
 });
 
 const enemyRecords = JSON.parse(readFileSync(new URL('../../data/libraries/enemies.json', import.meta.url), 'utf8')).resources;
@@ -195,7 +197,7 @@ test('the palace\'s twentieth wave gives the Maiden\'s Kukris, once, and no othe
 
 test('a boss replay is that boss alone, as strong as on the wave she names, for no pay, prize, win or record', () => {
     const menu = readGauntlet(library.resources.gauntlet), rows = Object.fromEntries(menu.bosses.map(b => [b.id, b]));
-    assert.deepEqual(Object.keys(rows), ['sanctum_replay', 'demoness_replay', 'lilitu_replay']);
+    assert.deepEqual(Object.keys(rows), ['sanctum_replay', 'demoness_replay', 'lilitu_replay', 'captive_replay']);
     const fightOf = id => bossReplay(rows[id], library.resources[rows[id].encounter.split(':')[1]]);
     for (const [id, enemy] of [['demoness_replay', 'enemies:demoness'], ['lilitu_replay', 'enemies:lilitu']]) {
         const fight = readWaveEncounter(fightOf(id), id);

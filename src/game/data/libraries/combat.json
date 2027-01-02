@@ -92,6 +92,7 @@
   "scope": {"kind": "scope", "label": "Scope", "ease_in": 7, "ease_out": 9, "veil": 0.55, "veil_color": "10, 6, 20", "width": 30, "range": 950, "lean": 0.3, "sway": 0.014, "steady": 0.6, "slow": 0.35, "focus": 3, "recharge": 0.6, "fade": 0.6},
   "knockback": {"kind": "knockback", "label": "Knockback", "per_damage": 240, "corpse": {"lie": 12, "fade": 1.5, "most": 24}},
   "quick_draw": {"kind": "quick_draw", "label": "Quick draw", "draw": 0.116667, "shot": 0.166667, "recover": 0.6, "recover_add": 0.3},
+  "grasp": {"kind": "hazard", "label": "The captive's grasp", "shape": "hook", "radius": 20, "seconds": 2.6, "speed": 640, "range": 380, "hit": 10, "pull": 300, "hold": 0.8, "stop": 70, "sounds": {"caught": "sounds:hook_catch"}, "color": "150, 92, 220"},
   "hook": {"kind": "hazard", "label": "Compline's hook", "shape": "hook", "radius": 20, "seconds": 3, "speed": 714, "range": 430, "hit": 8, "pull": 330, "hold": 0.6, "stop": 80, "sounds": {"laid": "sounds:hook_throw", "caught": "sounds:hook_catch"}, "color": "200, 120, 255"},
   "rite": {"kind": "hazard", "label": "Infernal Rite", "shape": "outside", "radius": 430, "radius_to": 140, "seconds": 8, "warn": 1, "burn": {"dps": 14, "seconds": 0.8}, "sounds": {"hold": "sounds:rite_drone"}, "color": "220, 30, 40"},
   "mirror": {"kind": "mirror", "glass": {"damage": 1.35, "shield": 90, "recharge": 3, "delay": 1, "melee": 0.4, "near": 150}, "blade": {"pad": 6}, "color": "#e6f6ff", "core": "#ffffff", "ring": {"color": "220, 240, 255"}}

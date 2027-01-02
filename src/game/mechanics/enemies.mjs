@@ -24,13 +24,14 @@ import { hunterBrain, readHunter } from './hunters.mjs';
 import { knockbackOf, shotPush } from './knockback.mjs';
 import { readEnemyDress } from './enemy-wear.mjs';
 import { readRelight } from './relight.mjs';
+import { captiveBrain, chanterBrain, readCaptive } from './rite.mjs';
 import { readWings } from './wings.mjs';
 import { readCat } from './cat-whip.mjs';
 
 export { ENEMY_STATES, gunnerBrain };
 
-/** The brains an enemy record can name: classic's ganger (`gunner`), its hunters (`hunter`, hunters.mjs), its drones (`drone`, drones.mjs) and the Sanctum's wardens (`warden`, wardens.mjs). */
-export const BRAINS = ['gunner', 'hunter', 'drone', 'warden'];
+/** The brains an enemy record can name: classic's ganger (`gunner`), its hunters (`hunter`, hunters.mjs), its drones (`drone`, drones.mjs) the Sanctum's wardens (`warden`, wardens.mjs), and the House of Death's `captive` (rite.mjs; its chanters are gunners with `chants`). */
+export const BRAINS = ['gunner', 'hunter', 'drone', 'warden', 'captive'];
 const SHOULDERS = .85;   // where a round that would pass over the head of whoever they fire at comes in instead, a share of its height
 const TAU = Math.PI * 2;
 
@@ -48,11 +49,12 @@ export function readEnemy(record, where = 'enemy') {
     if (record.poise !== undefined && !(record.poise >= 0 && record.poise <= 1)) throw new TypeError(`${where}.poise is between 0 and 1`);
     if (record.blood !== undefined && typeof record.blood !== 'string') throw new TypeError(`${where}.blood names a blood kind`);
     if (typeof record.weapon !== 'string') throw new TypeError(`${where}.weapon is a weapon template id`);
-    for (const flag of ['boss', 'boss_when_last', 'no_execute']) if (record[flag] !== undefined && typeof record[flag] !== 'boolean') throw new TypeError(`${where}.${flag} is true or false`);
+    for (const flag of ['boss', 'boss_when_last', 'no_execute', 'chants']) if (record[flag] !== undefined && typeof record[flag] !== 'boolean') throw new TypeError(`${where}.${flag} is true or false`);
     if (record.body !== undefined && (typeof record.body !== 'string' || !record.body)) throw new TypeError(`${where}.body names the body drawn for it`);
     if (record.body_scale !== undefined) positive(record.body_scale, `${where}.body_scale`);
     if (record.brain === 'drone') return readDrone(record, where);
     if (record.brain === 'warden') return readWarden(record, where);
+    if (record.brain === 'captive') return readCaptive(record, where);
     const fields = { vision: ['range', 'fov', 'personal_space', 'touch'], speeds: ['wander', 'search', 'chase', 'back_off'], ranges: ['close_in', 'back_off', 'arrive', 'wander'],
         gun: ['interval', 'jitter', 'spread', 'telegraph', 'suppress_interval'], suspicion: ['close', 'sight', 'hold', 'bump_hold', 'drain', 'search_drain', 'suppress', 'look', 'give_up'] };
     for (const [group, names] of Object.entries(fields)) {
@@ -105,7 +107,7 @@ const EYES_REACH = 700, MACHINE_SIGHT = 500;
  * {radius, strength})`, `clear()`, `on('spawned' | 'shot' | 'state' | 'death' | 'vanished' | 'hunter' | 'drone' | 'warden', fn)` (`drone`: `{enemy, event, ...}`,
  * a drone's `landed`, `lance`, `impaled`, `grapple`, `grappled`, `broke_free`, `beam` or `rose`; `warden`: a warden's
  * `woke`, `winding` (a move begins its wind-up), `move`, `enraged` or `last_rites`; `hunter`: a hunter's `dash`, `claw`, `whip`, and Lilitu's `phase`, `sigils`, `bolts`, `step`,
- * `gale`, `mirror`, `rite`; `vanished`: a mirror decoy's time ran out). `hazards` (a hazardField) is where the wardens lay their moves; `flame()` whether the light she carries burns (Lilitu snuffs it).
+ * `gale`, `mirror`, `rite`; `vanished`: a mirror decoy's time ran out, or the captive went; `captive`: the captive's `rising`, `hunting`, `lash`, `grasp`, `leaving`). `hazards` (a hazardField) is where the wardens lay their moves; `flame()` whether the light she carries burns (Lilitu snuffs it).
  */
 export function enemyForces({ engine, target, makeBody = null, random = Math.random, corpse_seconds = null, blocks_sight = null, elites = 'enemies:elites', hazards = null, flame = () => false }) {
     const physics = engine.basement.physics, registry = engine.directory.assets, damage = engine.damage, knock = knockbackOf(registry);
@@ -137,7 +139,20 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
     const squadShared = { flanker: null, fallen: [] };
     const squad = () => [...enemies].filter(e => e.kind.brain === 'warden' && e.brain.state !== 'dead').sort((a, b) => a.brain.slot - b.brain.slot).map(e => e.brain);
 
-    function spawn(id, at, { rotation = random() * TAU, weapon = null, elite = null, variant = null, slot = null, dormant = false, damage_scale = 1, health = null, fallen = null } = {}) {
+    /** A ring at its feet in `color`, as classic marked its elites. */
+    function markRing(entity, kind, color) {
+        const ring = physics.createEntity({ kind: 'decoration', physics_type: 'static', collision_group: 0, collision_mask: 0, query_mask: 0, position: [...entity.position], look: { layer: -30 },
+            components: readComponents([{ name: 'elite', layers: [{ layer: 0, height: 0, thickness: 1, solid: false, steps: [{ shape: 'ellipse', x: 0, y: 0, radius_x: kind.radius + 6, radius_y: kind.radius + 6, stroke: color, line_width: 1.6, alpha: .8 }] }] }]) });
+        entity.attach(ring); return ring;
+    }
+    // one that fights everyone (the captive, loose: a brain that is `loose`): a gunner aims at whichever is nearer, it or her
+    let rogue = null;
+    const aimOf = enemy => {
+        const her = focus(); if (!rogue || rogue === enemy || rogue.entity.destroyed) return her;
+        const at = enemy.entity.position; return !her || distance(at, rogue.entity.position) < distance(at, her.position) ? rogue.entity : her;
+    };
+
+    function spawn(id, at, { rotation = random() * TAU, weapon = null, elite = null, variant = null, slot = null, dormant = false, damage_scale = 1, health = null, fallen = null, kept = null } = {}) {
         // (`damage_scale` is on its body, for all it does to read: its rounds, its blows, the hazards it lays, the burns they leave)
         let kind = kindOf(id);
         const mark = elite ? eliteKinds?.marks[elite] : null;
@@ -165,11 +180,9 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
             if (mark.ward) { entity.set('ward', Math.round((health ?? kind.health) * mark.ward)); entity.set('ward_max', Math.round((health ?? kind.health) * mark.ward)); entity.set('ward_arc', eliteKinds.ward_arc); }
         }
         // its mark: a ring at its feet in the elite's colour, as classic drew it
-        const ring = mark ? physics.createEntity({ kind: 'decoration', physics_type: 'static', collision_group: 0, collision_mask: 0, query_mask: 0, position: at, look: { layer: -30 },
-            components: readComponents([{ name: 'elite', layers: [{ layer: 0, height: 0, thickness: 1, solid: false, steps: [{ shape: 'ellipse', x: 0, y: 0, radius_x: kind.radius + 6, radius_y: kind.radius + 6, stroke: mark.color, line_width: 1.6, alpha: .8 }] }] }]) }) : null;
-        if (ring) entity.attach(ring);
+        const ring = mark ? markRing(entity, kind, mark.color) : null;
         const round = gun.projectile ? registry.getTemplate(gun.projectile) : null;
-        const enemy = { id, kind, variant: chosen, body, entity, damage_scale, weapon: weapon_id, gun, elite, ring, dead_for: 0, fading: 0, brain: null, stops: [] };
+        const enemy = { id, kind, variant: chosen, body, entity, damage_scale, weapon: weapon_id, gun, elite, ring, dead_for: 0, fading: 0, brain: null, stops: [] }, aim = () => aimOf(enemy);
         const fire = (angle, options) => shoot(enemy, angle, options);
         enemy.variant = chosen;
         if (kind.brain === 'warden') {
@@ -183,7 +196,9 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
             enemy.brain = new hunterBrain({ physics, damage, entity, kind, random, blocks_sight, hazards, flame, target: focus, turn_speed: body.turn_speed ?? 8, shoot: fire,
                 spawn: (decoy, spot, options) => spawn(decoy, spot, { damage_scale, ...options }), noise: (spot, radius) => hear(spot, { radius, except: enemy }),
                 told: (event, packet) => emit('hunter', { enemy, event, ...packet }) });
-        } else enemy.brain = new gunnerBrain({ physics, entity, kind, random, blocks_sight, target: focus, turn_speed: body.turn_speed ?? 8, shoot: fire });
+        } else if (kind.brain === 'captive') {
+            enemy.brain = new captiveBrain({ physics, damage, entity, kind, hazards, kept, target: focus, others: () => [...enemies].filter(e => e !== enemy && e.brain.state !== 'dead').map(e => e.entity), told: (event, packet) => emit('captive', { enemy, event, ...packet }) });
+        } else enemy.brain = new (kind.chants ? chanterBrain : gunnerBrain)({ physics, entity, kind, random, blocks_sight, kept, target: aim, turn_speed: body.turn_speed ?? 8, shoot: fire });
         byEntity.set(entity, enemy);
         enemy.brain.projectile_speed = round?.speed ?? FALLBACK_SPEED;
         enemy.stops.push(damage.on('hit', ({ target: hurt, from, kind: hurt_kind }) => {
@@ -210,7 +225,7 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
         const { body, entity } = enemy, gun = weapon ? registry.getTemplate(weapon).data : enemy.gun;
         const fired = angle + (random() - .5) * spread;
         // (a gun held off its line of aim, a gatling at the hip, still sends its rounds where it aims: muzzle-line.mjs)
-        const her = focus(), held = body.muzzle?.() ?? null;
+        const her = enemy.kind.brain === 'gunner' ? aimOf(enemy) : focus(), held = body.muzzle?.() ?? null;
         const [position, went] = held ? muzzleLine(entity.position, fired, held, () => { const to = at ?? her?.position; return to ? distance(entity.position, to) : 300; })
             : [[entity.position[0] + Math.cos(fired) * (enemy.kind.radius + 6), entity.position[1] + Math.sin(fired) * (enemy.kind.radius + 6)], fired];
         const direction = [Math.cos(went), Math.sin(went)];
@@ -238,6 +253,7 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
 
     engine.registerSystem('enemies', {
         beforePhysics(context, seconds) {
+            rogue = null; for (const enemy of enemies) if (enemy.brain.loose) rogue = enemy;
             for (const enemy of enemies) {
                 const was = enemy.brain.state;
                 enemy.brain.think(seconds);
@@ -260,6 +276,12 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
         levelLeaving() { clear(); }
     });
 
+    /** Makes `enemy` stronger: `damage` added to what its hits do (a share of its base), `mend` the share of its health it gets back, and a ring at its feet in `color` to show it. */
+    function strengthen(enemy, { damage: more = 0, mend = 0, color = '#b070ff' } = {}) {
+        enemy.damage_scale += more; enemy.entity.set('damage_scale', enemy.damage_scale);
+        if (mend) damage.heal(enemy.entity, enemy.entity.get('max_health') * mend);
+        enemy.ring ??= markRing(enemy.entity, enemy.kind, color);
+    }
     function clear() { for (const enemy of [...enemies]) remove(enemy); }
     /** A noise at `at` heard by every enemy within `radius` (but `except`), louder nearer. */
     function hear(at, { radius = 200, strength = 1, except = null } = {}) {
@@ -267,7 +289,7 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
     }
 
     return {
-        spawn, clear,
+        spawn, clear, strengthen,
         /** The elites' marks (`enemies:elites`): `{label, color, ...}` by name. */
         elites: () => eliteKinds?.marks ?? {},
         dispose() { clear(); stopWard(); stopAdjust(); },
@@ -288,7 +310,7 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
             return best;
         },
         /** Whether any of them has her: sees her this step, is alert to her, or (the machines) has a line on her. */
-        spotted: () => [...enemies].some(e => e.brain.state !== 'dead' && (e.brain.state === 'alert' || !!e.brain.seeing || !!e.brain.on_her)),
+        spotted: () => [...enemies].some(e => e.brain.state !== 'dead' && (((e.brain.state === 'alert' || !!e.brain.seeing) && !(rogue && e.kind.brain === 'gunner' && aimOf(e) === rogue.entity)) || !!e.brain.on_her)),
         /** Wakes every dormant warden (the Sanctum's intro): they move at once and open fire `hold` s later, staggered. */
         wake(hold) { for (const e of enemies) if (e.brain.state === 'dormant') e.brain.wake(hold); },
         /** A noise at `at` heard by every enemy within `radius`, louder nearer. */

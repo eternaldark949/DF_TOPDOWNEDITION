@@ -13,6 +13,7 @@ import { braidLash, showBraid } from '../../src/game/mechanics/braid-lash.mjs';
 import { meltShare, tellMarks, tellPoses } from '../../src/game/mechanics/tells.mjs';
 import { wingShow, wearWings } from '../../src/game/mechanics/wings.mjs';
 import { barrelHeat, barrelSpin, showHeat } from '../../src/game/mechanics/barrel-heat.mjs';
+import { captiveBody } from '../../src/game/mechanics/captive-body.mjs';
 import { handlingOf } from './weapons.mjs';
 
 const KIT = 'weapons:carry';
@@ -22,6 +23,7 @@ const DROP = [[-12, 22], [-12, -22]];   // where a fallen body's guns land, in i
 const SETTLE = .7;   // seconds a fallen body may still slide from the killing hit: its guns follow it till then
 const TELEGRAPH_LENGTH = 260;   // world units the aim line reaches at its fullest
 const EYE_JOINTS = ['head', 'torso', 'shoulder_l', 'elbow_l', 'hand_l'];
+const CHANT_JOINTS = [...EYE_JOINTS, 'shoulder_r', 'elbow_r', 'hand_r'];
 const HIT_SOUNDS = { shot: 'sounds:crunch', blunt: 'sounds:crunch', cut: 'sounds:cut' };
 
 export function previewEnemies(engine, registry, { target, blocks_sight = null, hazards = null, flame = () => false }) {
@@ -31,6 +33,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
         // the record says which body: `body: 'drone'` a hovering shell, else a humanoid, `body_scale` times her size (a
         // warden: twice hers, in its variant's mantle and trim, steel where skin would be: its record's looks)
         if (kind.body === 'drone') return droneBody(kind, at, rotation);
+        if (kind.body === 'captive') return captiveBody(engine, kind, at, rotation, target);
         const guise = variant ? kind.variants?.[variant] ?? null : null;
         // dressed as its record's `dress` says (classic's looks: enemy-wear.mjs), on the walker's body (its skeleton
         // carries hair, hats and horns); a record with none keeps the plain humanoid in its look's colours
@@ -55,7 +58,7 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
         const wings = kind.wings ? wingShow(kind.wings) : null;   // folded away until a move opens them
         // her cat o' nine tails: at her hip, or in her left hand while it winds up and cracks
         const cat = kind.cat ? catWhip(kind.cat, kind.whip.far, kind.tells.whip) : null, braid = kind.lash ? braidLash(kind.lash, kind.whip.far) : null, lash = cat || braid ? engine.createEntity({ template: 'engine:decoration', position: at, look: { layer: 5, lean: person.entity.get('look').lean ?? 1 } }) : null;   // (leaning as her body does, so it stays in her hand, or on her head)
-        let cramped = false, covering = 0, seared = null;   // (how far its arm is over its eyes: scorch.mjs; and the light on that arm and its face)
+        let chanting = false, cramped = false, covering = 0, seared = null;   // (how far its arm is over its eyes: scorch.mjs; and the light on that arm and its face)
         /** The torch's light caught on a demon's arm and face: a black shape on a dark floor would hide both. `heat` 0 to 1, and gone at no `cover`. */
         const showSeared = (cover, heat) => {
             if (cover <= 0) { if (seared && !seared.destroyed) seared.destroy(); seared = null; return; }
@@ -146,6 +149,8 @@ export function previewEnemies(engine, registry, { target, blocks_sight = null, 
                     else if (want) { if (was < 1) rig.setLayerWeight('eyes', covering = 1); }
                     else if (was) { covering = Math.max(0, was - seconds / .22); if (covering) rig.setLayerWeight('eyes', covering); else rig.stop('eyes'); }
                     if (covering || was) showSeared(covering, enemy.eyes?.heat ?? 0); }
+                // one of the circle (rite.mjs): its arms raised to the captive, swaying with the chant
+                if (!!enemy.brain.chanting !== chanting) { chanting = !chanting; if (chanting) { rig.play('chant', { layer: 'chant', mask: CHANT_JOINTS, order: 6, fade: .4 }); } else rig.stop('chant'); }
                 // bubble gut (bubble-fever.mjs): doubled over, a hand to its belly, while a cramp has it
                 if ((enemy.gut?.cramp > 0) !== cramped) { cramped = !cramped; if (cramped) rig.play('gut_cramp', { layer: 'gut', mask: EYE_JOINTS, order: 7, fade: .08, restart: true }); else rig.stop('gut'); }
                 if (kind.brain === 'warden') regalia.updateState(seconds, enemy.brain);

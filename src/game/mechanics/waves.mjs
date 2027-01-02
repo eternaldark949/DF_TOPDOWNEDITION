@@ -9,6 +9,7 @@
 // for the best of all), so a talk can say it.
 
 import { bossName } from './enemies.mjs';
+import { readRite } from './rite.mjs';
 
 const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const point = (p, where) => { if (!Array.isArray(p) || p.length !== 2 || !p.every(Number.isFinite)) throw new TypeError(`${where} is [x, y]`); return p; };
@@ -27,12 +28,15 @@ export function readWaveEncounter(record, where = 'wave_encounter') {
     record.fallback.forEach((p, i) => point(p, `${where}.fallback[${i}]`));
     if (record.reward !== undefined) for (const name of ['base', 'per_wave', 'scrap', 'every', 'bonus']) count(record.reward[name], `${where}.reward.${name}`);
     if (record.prizes !== undefined && !(Array.isArray(record.prizes) && record.prizes.every(p => Number.isInteger(p?.wave) && p.wave > 0 && typeof p.item === 'string' && typeof p.words === 'string'))) throw new TypeError(`${where}.prizes is [{wave, item, words}]`);
+    if (record.rite !== undefined) readRite(record.rite, `${where}.rite`);
     if (!Array.isArray(record.groups) || !record.groups.length) throw new TypeError(`${where}.groups lists who comes`);
     record.groups.forEach((g, i) => {
         const at = `${where}.groups[${i}]`;
         if (typeof g.enemy !== 'string') throw new TypeError(`${at}.enemy is an enemy record id`);
         if (!g.members) for (const name of ['from', 'initial']) count(g[name], `${at}.${name}`);
         for (const name of ['every', 'cap', 'only_every', 'not_every', 'growth']) if (g[name] !== undefined) count(g[name], `${at}.${name}`);
+        if (g.holds !== undefined && typeof g.holds !== 'boolean') throw new TypeError(`${at}.holds is true or false`);
+        if (g.fewer !== undefined) for (const name of ['every', 'by']) count(g.fewer?.[name], `${at}.fewer.${name}`);
         if (g.health !== undefined && g.health !== null) count(g.health, `${at}.health`);
         if (g.points) g.points.forEach((p, k) => point(p, `${at}.points[${k}]`));
         if (g.members) g.members.forEach((m, k) => point(m.at, `${at}.members[${k}].at`));
@@ -56,7 +60,8 @@ export function wavePlan(record, wave, random = Math.random, power = wave) {
     record.groups.forEach((group, index) => {
         if (!comesIn(group, wave)) return;
         const fixed = group.members ?? null;
-        const n = fixed ? fixed.length : Math.min(group.cap ?? Infinity, group.initial + Math.floor((wave - group.from) / (group.every ?? Infinity)));
+        const less = group.fewer && wave % group.fewer.every === 0 ? group.fewer.by : 0;   // (fewer of them on a wave that brings something else)
+        const n = fixed ? fixed.length : Math.max(0, Math.min(group.cap ?? Infinity, group.initial + Math.floor((wave - group.from) / (group.every ?? Infinity))) - less);
         const weapon = group.weapons?.filter(t => wave >= t.from).at(-1)?.id;
         const scales = group.health_scales !== false;
         for (let i = 0; i < n; i++) {
@@ -105,6 +110,7 @@ export function waveEncounter({ forces, place, player, notify, earn = null, flag
     const members = new Map();                         // enemy → its group's index
     const listeners = new Map(), emit = (name, e) => { for (const fn of listeners.get(name) ?? []) fn(e); };
     const bests = new Map();                           // (with no story flags to keep them)
+    forces.on('vanished', ({ enemy }) => { members.delete(enemy); });   // (gone, not killed: the captive let be)
     forces.on('death', ({ enemy }) => { if (members.delete(enemy)) kills++; });
 
     const best = key => flags ? Number(flags.get(`gauntlet.best.${key}`, 0)) || 0 : bests.get(key) ?? 0;
@@ -197,7 +203,7 @@ export function waveEncounter({ forces, place, player, notify, earn = null, flag
                     if ((!fixed && Math.hypot(x - at[0], y - at[1]) < record.min_distance) || !place(at)) continue;
                     const enemy = forces.spawn(enemy_id, at, options);
                     members.set(enemy, group);
-                    lead(enemy, record.lead_error);
+                    if (!record.groups[group].holds) lead(enemy, record.lead_error);   // (a guard stays by what it guards)
                     return false;
                 }
                 return true; // retry blocked positions without paying for an empty wave
@@ -206,7 +212,8 @@ export function waveEncounter({ forces, place, player, notify, earn = null, flag
         if (members.size || pending.length) {
             for (const enemy of members.keys()) if (enemy.brain.state === 'alert') { stall = 0; return; }
             if ((stall += seconds) >= record.stall_seconds) {
-                for (const enemy of members.keys()) lead(enemy, record.stall_error);
+                const roaming = [...members].filter(([, g]) => !record.groups[g].holds), due = roaming.length ? roaming : [...members];   // (the guards only once they are all that is left)
+                for (const [enemy] of due) lead(enemy, record.stall_error);
                 stall = 0;
             }
             return;
@@ -260,6 +267,7 @@ export function waveEncounter({ forces, place, player, notify, earn = null, flag
             if (enemy.brain.fallen?.length) row.fallen = enemy.brain.fallen;
             if (Number.isInteger(enemy.brain.slot)) row.slot = enemy.brain.slot;
             if (Number.isFinite(e.get('ward'))) row.ward = e.get('ward');
+            if (enemy.brain.kept) row.kept = { ...enemy.brain.kept };
             return row;
         });
         return { run: { id, wave, ...(power ? { power } : {}), delay: Math.max(0, delay), kills, size, members: living,
@@ -284,11 +292,12 @@ export function waveEncounter({ forces, place, player, notify, earn = null, flag
             if (row.variant) options.variant = row.variant;
             if (Array.isArray(row.fallen)) options.fallen = row.fallen;
             if (Number.isInteger(row.slot)) options.slot = row.slot;
+            if (plain(row.kept)) options.kept = row.kept;
             const enemy = forces.spawn(row.id, row.at, options);
             enemy.entity.set('health', row.health);
             if (Number.isFinite(row.ward)) enemy.entity.set('ward', row.ward);
             members.set(enemy, row.group);
-            lead(enemy, record.lead_error);    // (they come looking round where she is, as at a wave's start)
+            if (!record.groups[row.group].holds) lead(enemy, record.lead_error);    // (they come looking round where she is, as at a wave's start)
         }
         if (!wave && !delay) delay = record.initial_delay;
         won = lone([...pending.map(p => p.group), ...members.values()]);
@@ -298,7 +307,7 @@ export function waveEncounter({ forces, place, player, notify, earn = null, flag
     return {
         enter, end, update, view, state, restore, best,
         get wave() { return wave; }, get kills() { return kills; }, get remaining() { return members.size + pending.length; },
-        get active() { return !!record; }, get id() { return id; },
+        get active() { return !!record; }, get record() { return record; }, get id() { return id; },
         on(name, fn) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(fn); return () => listeners.get(name).delete(fn); }
     };
 }
@@ -312,8 +321,9 @@ export function bossReplay(boss, record) {
     if (record.start === 'asked') return record;
     const group = record.groups.find(g => g.enemy === boss.enemy);
     if (!group) throw new TypeError(`${boss.id}: ${boss.encounter} has no ${boss.enemy}`);
-    const { only_every, not_every, every, cap, won, ...her } = group, { reward, prizes, ...arena } = record;
-    return { ...arena, name: 'Replay', start: 'asked', last_wave: 1, groups: [{ ...her, from: 1, initial: 1 }] };
+    const { reward, prizes, ...arena } = record, once = ({ only_every, not_every, every, cap, won, fewer, ...g }) => ({ ...g, from: 1, initial: 1 });
+    const circle = record.rite?.captive === boss.enemy ? record.groups.filter(g => g.enemy === record.rite.chanter) : [];   // (the captive comes with those who hold it)
+    return { ...arena, name: 'Replay', start: 'asked', last_wave: 1, groups: [...circle, group].map(once) };
 }
 
 /**

@@ -1125,7 +1125,7 @@ YOU ALONE"; with `won`, a story flag that counts the waves she clears against it
 `lilituSoloWins`: `gauntlet.lilitu_alone` unlocks Golden Retribution at the workbench) and `chip` (a name, or `[one, many]`, shown while any of it stands); the
 record's `name` names a one-wave fight ("Replay"). Classic's numbers:
 `house_of_death` (6 gangers and one a wave to 14, rifles from wave 4, sniper rifles
-from 8, a gatling gunner from wave 5 and one more every 3), `demoness_palace` (hunters
+from 8, a gatling gunner from wave 5 and one more every 3; every fifth wave four gangers fewer, its gunners by the chapel, and the rite), `demoness_palace` (hunters
 3 + wave to 10 at 55 + 8 a wave, an alpha from wave 3 and one more every 4 at 1.9 times
 a hunter's health, the Demoness every fifth wave at 1000 + 80 a wave at classic's
 [900, 480], and every tenth Lilitu alone at 3000 + 100 a wave), `sanctum_replay`
@@ -1291,5 +1291,12 @@ unlocked at five completed bounties. The desktop prompt uses E and the touch HUD
 at [750, 750], so centred at [780, 767]): a walnut top at 85 cm on dark sides, a pegboard of tools, a vise, a violet
 tablet, a parts tray, a copper coil and a soldering iron with a lit tip. Using it opens the `workbench` screen
 (`shops:workbench`, below).
+
+A `wave_encounter` may have a `rite` (`src/game/mechanics/rite.mjs`; the House of Death's, every fifth wave, ETERNAL's design, its numbers made up): `chanter` and `captive` the enemy records that
+play it (brought in by the encounter's own groups), `lights` the group put out for it, `candles` the groups it burns by, `fill` seconds for a whole circle with every candle lit to drain it once, `breaks` (the circle
+breaks with fewer chanters), `drain` the share of the captive's health each draining takes, `strength` and `mend` what each gives every hostile (0.2: a fifth more damage; half their health), and `words`
+`{drunk, broken, dry, went}`. Groups also take `holds` (they stay where they come in) and `fewer` `{every, by}` (that many fewer on every such wave). `enemies:cultist` extends the ganger and `chants` (entranced until the circle breaks);
+`enemies:captive` (brain `captive`, body `captive`) has `captive`: `see`, `rise`, `speed`, `near_her` (how near it she must stand for it to turn on her), `patience` (the damage it forgives her), `look` and `sink`
+(the seconds it takes to go), `lash` `{reach, arc, hit, hit_her, tell, every, push}` and `grasp` `{hazard, near, far, tell, every}` (`combat:grasp`, a hook). The story flags `house.captive.went` and `house.captive.dry` count how it ended. Grum's replay of the captive brings its chanters with it.
 
 A `wave_encounter` may have `prizes`, `[{wave, item, words}]`: what clearing that wave gives her once, if she has none (the palace's twentieth, Lilitu's second duel, gives `items:maiden_kukris`).
