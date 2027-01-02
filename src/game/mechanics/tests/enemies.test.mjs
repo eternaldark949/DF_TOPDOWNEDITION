@@ -97,7 +97,7 @@ test('a noise sends a calm ganger to look', async () => {
     const { engine, forces, run } = await arena([5000, 0]);
     const ganger = forces.spawn('enemies:ganger', [0, 0]);
     forces.hear([100, 0], { radius: 300 });
-    assert.equal(ganger.brain.state, 'searching'); run(.5);
+    assert.equal(ganger.brain.state, 'searching'); run(1.2);   // (he listens first)
     assert.ok(ganger.entity.position[0] > 5);
     engine.dispose();
 });
