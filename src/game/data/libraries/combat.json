@@ -42,7 +42,7 @@
    "start": 12, "thickness": 11, "taper": 0.82, "jag": 0.7, "boost_add": 0.25, "boost_most": 0.6, "points": 72,
    "hers": {"color": "#efe4ff", "band": 0.14, "rim": 0.6, "line": 1, "simple": 0.18},
    "theirs": {"color": "#ff9a62", "band": 0.2, "rim": 0.6, "line": 1, "simple": 0.18},
-   "steps": {"heels": 90, "boots": 70, "sneakers": 45, "loafers": 45}, "step_shoe": "loafers"},
+   "steps": {"heels": 90, "boots": 70, "sneakers": 45, "loafers": 45}, "walls": 0.4, "step_shoe": "loafers"},
   "blood_spray": {"kind": "particle_system", "capacity": 600, "full": "oldest", "height": [28, 46], "velocity": [[60, 230], [-55, 55], [-20, 60]], "gravity": [0, 0, -900], "drag": 2.2, "life": [0.5, 0.9], "land": "die", "seed": 77,
    "look": {"shape": "dot", "color": "#8c0a10", "alpha": 0.95, "size": 1.5, "size_end": 1.1, "size_curve": 0.5, "fade": false, "layer": 6}},
   "crit_sparks": {"kind": "particle_system", "capacity": 200, "full": "oldest", "height": [24, 44], "velocity": [[60, 420], [-320, 320], [10, 60]], "drag": 3, "life": [0.12, 0.28], "land": "none", "seed": 23,

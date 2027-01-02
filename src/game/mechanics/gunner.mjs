@@ -191,8 +191,9 @@ export class gunnerBrain {
             if ((job.left -= seconds) <= 0) { this.#errand = null; this.#look = 0; job.done(); }
             return;
         }
-        if (job || d > k.ranges.arrive) { motor?.moveTo(T, { speed: k.speeds.search, face_movement: true, turn_speed: this.#turn, ...(job ? { arrival_distance: ERRAND_REACH * .6 } : {}) }); return; }
-        motor?.stopMovement();
+        // (he faces the way he goes, and where he means to go when he cannot get nearer; what he last aimed at no longer holds his eyes)
+        if (job || d > k.ranges.arrive) { if (Math.hypot(...(me.linear_velocity ?? [0, 0])) < 4) motor?.lookAtTarget(T, { turn_speed: this.#turn }); else this.#unfix(); motor?.moveTo(T, { speed: k.speeds.search, face_movement: true, turn_speed: this.#turn, ...(job ? { arrival_distance: ERRAND_REACH * .6 } : {}) }); return; }
+        motor?.stopMovement(); this.#unfix();
         // nothing here: it looks round, and its suspicion runs out
         this.#look += seconds;
         motor?.setRotation(me.rotation + (this.#look < k.suspicion.look ? 3.6 : 3) * seconds);
@@ -201,6 +202,8 @@ export class gunnerBrain {
             if (this.suspicion <= 0) { this.suspicion = 0; this.state = 'idle'; this.investigate = null; }
         }
     }
+    /** Lets go of what its body was held to face. */
+    #unfix() { if (this.motor?.facing) this.motor.clearFacing(); }
     #idle(seconds) {
         const k = this.#k, me = this.#entity, motor = this.motor;
         this.#wander_wait -= seconds;
@@ -208,7 +211,7 @@ export class gunnerBrain {
             this.#wander_wait = 2 + this.#random() * 3.33;
             const spot = this.#physics.findWanderPlacement(me, { origin: this.#home, near_range: k.ranges.wander, angle_sample: this.#random(), radius_sample: this.#random() });
             this.#wander = spot ? spot.position : null;
-            if (this.#wander) motor?.moveTo(this.#wander, { speed: k.speeds.wander, face_movement: true, turn_speed: this.#turn * .5 });
+            if (this.#wander) this.#unfix(); if (this.#wander) motor?.moveTo(this.#wander, { speed: k.speeds.wander, face_movement: true, turn_speed: this.#turn * .5 });
         }
     }
     /** The speed of the rounds it fires (for the lead); the forces set it from its weapon. */

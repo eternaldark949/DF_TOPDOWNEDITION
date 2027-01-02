@@ -577,7 +577,8 @@ Home to her, and her own door the lobby or the street. A way marked for a unit s
   `band`, its rim's share `rim`, its line width `line` and the simple ring's alpha `simple` (the band's alphas are
   made up higher than classic's 0.04 and 0.09, which tinted a band that also bent the picture under it; that bend
   is not drawn). `steps` is how far her steps carry by her shoes (`heels` 90, `boots` 70, soft shoes 45, classic's)
-  and `step_shoe` the shoes she wears when she says none.
+  and `step_shoe` the shoes she wears when she says none. `walls` 0.4 (made up) is the share of any noise's reach that
+  gets through a wall or a shut door to an enemy; an open door lets through as much more as it is open.
   `knockback` (`kind: knockback`, read by `src/game/mechanics/knockback.mjs`): every round carries a shove (`push`, an
   impulse) of `per_damage` 240 times its damage, unless its gun names its own `push`; the engine knocks a character by it
   over its mass (a person's 15) less its `poise`, easing off as classic's knockback did (0.9 a tick). So a ganger's round

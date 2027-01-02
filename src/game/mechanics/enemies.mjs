@@ -21,6 +21,7 @@ import { droneBrain, readDrone } from './drones.mjs';
 import { readWarden, wardenBrain } from './wardens.mjs';
 import { ENEMY_STATES, FALLBACK_SPEED, gunnerBrain } from './gunner.mjs';
 import { hunterBrain, readHunter } from './hunters.mjs';
+import { carries } from './noise.mjs';
 import { knockbackOf, shotPush } from './knockback.mjs';
 import { readEnemyDress } from './enemy-wear.mjs';
 import { readRelight } from './relight.mjs';
@@ -283,9 +284,12 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
         enemy.ring ??= markRing(enemy.entity, enemy.kind, color);
     }
     function clear() { for (const enemy of [...enemies]) remove(enemy); }
-    /** A noise at `at` heard by every enemy within `radius` (but `except`), louder nearer. */
+    // (the share of a noise's reach that gets through a wall or a shut door: noise.mjs; 1 where the game has no such record)
+    const [rings] = registry.listResources({ kind: 'sound_rings' }), walls = rings ? registry.getResource(rings).walls : 1;
+    /** A noise at `at` heard by every enemy within `radius` (but `except`), louder nearer, and less far through walls and shut doors. */
     function hear(at, { radius = 200, strength = 1, except = null } = {}) {
-        for (const enemy of enemies) { if (enemy === except) continue; const d = distance(enemy.entity.position, at); if (d <= radius) enemy.brain.hear(at, strength * (1 - d / radius)); }
+        const share = carries(engine, at, walls);
+        for (const enemy of enemies) { if (enemy === except) continue; const d = distance(enemy.entity.position, at); if (d > radius) continue; const reach = radius * share(enemy.entity.position); if (d <= reach) enemy.brain.hear(at, strength * (1 - d / reach)); }
     }
 
     return {
@@ -313,7 +317,7 @@ export function enemyForces({ engine, target, makeBody = null, random = Math.ran
         spotted: () => [...enemies].some(e => e.brain.state !== 'dead' && (((e.brain.state === 'alert' || !!e.brain.seeing) && !(rogue && e.kind.brain === 'gunner' && aimOf(e) === rogue.entity)) || !!e.brain.on_her)),
         /** Wakes every dormant warden (the Sanctum's intro): they move at once and open fire `hold` s later, staggered. */
         wake(hold) { for (const e of enemies) if (e.brain.state === 'dormant') e.brain.wake(hold); },
-        /** A noise at `at` heard by every enemy within `radius`, louder nearer. */
+        /** A noise at `at` heard by every enemy within `radius`, louder nearer, and less far through walls and shut doors. */
         hear,
         on(event, fn) { let set = listeners.get(event); if (!set) listeners.set(event, set = new Set()); set.add(fn); return () => set.delete(fn); }
     };
