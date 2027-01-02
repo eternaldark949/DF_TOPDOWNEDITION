@@ -341,10 +341,10 @@ test('the Double Nights lobby is furnished as classic was: nothing stands in any
     map.destroy();
 });
 
-test('the House of Death is furnished as classic was: nothing stands in anything else, and the waves\' places, the doors and the ways between rooms are clear', () => {
+test('the House of Death is furnished as classic was, with two more candelabra for the rite: nothing stands in anything else, and the waves\' places, the doors and the ways between rooms are clear', () => {
     const p = world(), map = build(p, 'house_of_death:map'), { map: def } = maps.find(m => m.library_id === 'house_of_death').resources, waves = libraries.find(l => l.library_id === 'waves').resources.house_of_death;
     const count = {}; for (const { object } of def.placements) count[object.split(':')[1]] = (count[object.split(':')[1]] ?? 0) + 1;
-    for (const [piece, n] of Object.entries({ candelabra: 7, chair: 10, pew: 6, pew_short: 1, organ: 1, altar: 1, crystal: 1, bookcase: 2, bookcase_short: 1, hologram: 3, piano: 1, column: 4, fountain: 1, statue: 4, bust: 4, coffin: 1, reliquary: 2, reliquary_ember: 2, offering_bowl: 1 })) assert.equal(count[piece], n, piece);
+    for (const [piece, n] of Object.entries({ candelabra: 9, chair: 10, pew: 6, pew_short: 1, organ: 1, altar: 1, crystal: 1, bookcase: 2, bookcase_short: 1, hologram: 3, piano: 1, column: 4, fountain: 1, statue: 4, bust: 4, coffin: 1, reliquary: 2, reliquary_ember: 2, offering_bowl: 1 })) assert.equal(count[piece], n, piece);
     assert.equal(def.wall_panels.length, 8, 'eight portraits');
     const standing = hit => hit.entity ?? hit, solid = e => e && !['trigger', 'decoration', 'ghost_trigger'].includes(e.kind), name = o => o.get('authored_id') ?? o.kind;
     const fitted = new Set(def.placements.filter(q => q.object.startsWith('kitchen:')).map(q => q.authored_id));   // (the counters stand edge to edge)

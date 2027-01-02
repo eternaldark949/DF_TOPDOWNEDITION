@@ -49,7 +49,8 @@
      "enemy": "enemies:lilitu",
      "label": "Lilitu",
      "blurb": "The Palace is hers. She comes for you there on wave 10."
-    }
+    },
+    {"id": "captive_replay", "encounter": "waves:house_of_death", "enemy": "enemies:captive", "label": "The Captive", "blurb": "The rite in the House's chapel, without the guard. In the House it comes every fifth wave."}
    ]
   },
   "house_of_death": {
@@ -222,7 +223,11 @@
      "call": [
       "GANGER",
       "GANGERS"
-     ]
+     ],
+     "fewer": {
+      "every": 5,
+      "by": 4
+     }
     },
     {
      "enemy": "enemies:gatling_gunner",
@@ -256,10 +261,140 @@
      "chip": [
       "Gunner",
       "gunners"
+     ],
+     "not_every": 5
+    },
+    {
+     "enemy": "enemies:gatling_gunner",
+     "from": 5,
+     "initial": 1,
+     "every": 5,
+     "health": 150,
+     "growth": 15,
+     "points": [
+      [
+       1110,
+       385
+      ],
+      [
+       690,
+       385
+      ],
+      [
+       1180,
+       160
+      ],
+      [
+       620,
+       160
+      ]
+     ],
+     "call": [
+      "GUNNER",
+      "GUNNERS"
+     ],
+     "chip": [
+      "Gunner",
+      "gunners"
+     ],
+     "only_every": 5,
+     "holds": true
+    },
+    {
+     "enemy": "enemies:cultist",
+     "from": 5,
+     "only_every": 5,
+     "holds": true,
+     "members": [
+      {
+       "at": [
+        961,
+        304
+       ]
+      },
+      {
+       "at": [
+        900,
+        346
+       ]
+      },
+      {
+       "at": [
+        839,
+        304
+       ]
+      },
+      {
+       "at": [
+        839,
+        220
+       ]
+      },
+      {
+       "at": [
+        900,
+        178
+       ]
+      },
+      {
+       "at": [
+        961,
+        220
+       ]
+      }
+     ],
+     "health": 45,
+     "growth": 4,
+     "call": [
+      "CHANTER",
+      "CHANTERS"
+     ],
+     "chip": [
+      "Chanter",
+      "chanters"
      ]
+    },
+    {
+     "enemy": "enemies:captive",
+     "from": 5,
+     "only_every": 5,
+     "holds": true,
+     "members": [
+      {
+       "at": [
+        900,
+        262
+       ]
+      }
+     ],
+     "health": 900,
+     "growth": 60,
+     "then": "THE CHAPEL IS CHANTING"
     }
    ],
-   "map": "house_of_death"
+   "map": "house_of_death",
+   "rite": {
+    "chanter": "enemies:cultist",
+    "captive": "enemies:captive",
+    "lights": "house_of_death/chapel",
+    "candles": [
+     "house_of_death/furn_candelabra_3",
+     "house_of_death/furn_candelabra_4",
+     "house_of_death/furn_candelabra_8",
+     "house_of_death/furn_candelabra_9"
+    ],
+    "fill": 45,
+    "breaks": 3,
+    "drain": 0.34,
+    "strength": 0.2,
+    "mend": 0.5,
+    "words": {
+     "drunk": "THE CULT DRINKS — HOSTILES HIT HARDER",
+     "broken": "THE CIRCLE IS BROKEN — IT IS LOOSE",
+     "dry": "THEY DRANK IT DRY",
+     "went": "IT LOOKED AT YOU, AND WENT"
+    }
+   }
   },
   "demoness_palace": {
    "kind": "wave_encounter",

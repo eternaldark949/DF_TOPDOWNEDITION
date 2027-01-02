@@ -61,6 +61,7 @@ import { objectPicture } from './object-picture.mjs';
 import { bubbleFever } from '../../src/game/mechanics/bubble-fever.mjs';
 import { bubbleShow } from './bubble-show.mjs';
 import { scorch as eyeScorch } from '../../src/game/mechanics/scorch.mjs';
+import { rite } from '../../src/game/mechanics/rite.mjs';
 import { flares as brazierFlares } from '../../src/game/mechanics/flares.mjs';
 import { torch as luminaryTorch } from '../../src/game/mechanics/torch.mjs';
 import { drift } from '../../src/game/mechanics/drift.mjs';
@@ -674,6 +675,12 @@ export async function bootPreview({ libraries, hud }) {
         earn: (n, tags) => globalThis.previewResonance?.earn(n, tags),
         place: at => engine.basement.physics.findClearPlacement({ body: person.entity, from: at, to: at, query_unmounted: true }) });
     globalThis.previewWaves = waves;
+    // The House of Death's rite (rite.mjs): the cult drains what it has caught, until the circle is broken
+    const ritual = globalThis.previewRite = rite({ engine, forces: foes.forces, lamps, record: () => waves.record?.rite ?? null, notify: words => loot.notify(words) });
+    ritual.on('drunk', ({ at }) => { engine.audio.playSound('sounds:hymn_toll', { at }); });
+    for (const [event, sound, shake] of [['broken', 'sounds:last_rites', 14], ['dry', 'sounds:smoke_hiss', 6], ['went', 'sounds:smoke_hiss', 0]]) ritual.on(event, ({ at }) => { engine.audio.playSound(sound, { at }); if (shake && !motion.matches) camera.shake({ amplitude: shake, duration: .5 });
+        if (event !== 'broken') engine.scenes.flags.set(`house.captive.${event}`, (Number(engine.scenes.flags.get(`house.captive.${event}`, 0)) || 0) + 1); });
+    foes.forces.on('captive', ({ event, at }) => { const sound = { lash: 'sounds:penance_sweep', grasp: 'sounds:hook_throw' }[event]; if (sound) engine.audio.playSound(sound, { at }); });
     waves.on('cleared', ({ won }) => { if (won) bench.announce(won); });   // (Lilitu beaten alone: Golden Retribution's schematic)
     const encounters = registry.listResources({ kind: 'wave_encounter' });
     const arenaOf = id => registry.getResource(id).map ?? id.slice(id.indexOf(':') + 1), keyOf = id => id.slice(id.indexOf(':') + 1);
@@ -694,7 +701,7 @@ export async function bootPreview({ libraries, hud }) {
         if (!ok) asked = null;
         return ok;
     }
-    ui.provide('waves', () => ({ hud: waves.view() }));
+    ui.provide('waves', () => { const hud = waves.view(); return { hud: ritual.rows.length ? { ...hud, bosses: [...hud.bosses, ...ritual.rows] } : hud }; });
     waves.on('wave', () => { if (!motion.matches) camera.shake({ amplitude: 8, duration: .3 }); });
     // Grum's menu: one card per arena, its best wave; sealed ones greyed (one list kept, its rows updated in place)
     const arenaRows = gauntlet.arenas.map((a, i) => ({ id: a.encounter ?? `sealed_${i}`, blurb: a.blurb }));
@@ -715,7 +722,7 @@ export async function bootPreview({ libraries, hud }) {
     ui.provide('boss_replay', () => {
         const wave = replayWave();
         if (wave !== shownWave) for (const row of bossRows) {
-            const plan = wavePlan(fights.get(row.id).record, 1, Math.random, wave);
+            const boss = gauntlet.bosses.find(b => b.id === row.id).enemy, plan = wavePlan(fights.get(row.id).record, 1, Math.random, wave).filter(p => p.id === boss);   // (not those who come with it)
             row.health = `${plan[0].options.health.toLocaleString('en-US')} HEALTH${plan.length > 1 ? ' EACH' : ''}`;
         }
         shownWave = wave;

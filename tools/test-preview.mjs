@@ -1001,8 +1001,8 @@ test('Grum sends her back to Lilitu at the wave she names, and a save there keep
         await page.evaluate(() => previewScenes.pick(1));
         await page.waitForFunction(() => preview.ui.isOpen('boss_replay') && !preview.ui.isOpen('scene'), null, { timeout: 10000 });
         const cards = () => page.evaluate(() => [...document.querySelectorAll('[data-ui="boss_replay"] .gt-arena')].map(el => [el.querySelector('.gt-name').textContent, el.querySelector('.gt-best').textContent]));
-        await page.waitForFunction(() => document.querySelectorAll('[data-ui="boss_replay"] .gt-arena').length === 3, null, { timeout: 10000 });
-        assert.deepEqual(await cards(), [['The Triumvirate', '1,950 HEALTH EACH'], ['The Demoness', '1,800 HEALTH'], ['Lilitu', '4,000 HEALTH']]);
+        await page.waitForFunction(() => document.querySelectorAll('[data-ui="boss_replay"] .gt-arena').length === 4, null, { timeout: 10000 });
+        assert.deepEqual(await cards(), [['The Triumvirate', '1,950 HEALTH EACH'], ['The Demoness', '1,800 HEALTH'], ['Lilitu', '4,000 HEALTH'], ['The Captive', '1,500 HEALTH']]);
         await page.evaluate(() => preview.ui.setValue('replay.wave', 20));
         await page.waitForFunction(() => /5,000/.test(document.querySelectorAll('[data-ui="boss_replay"] .gt-arena')[2].textContent), null, { timeout: 10000 });
         await page.locator('[data-ui="boss_replay"] .gt-arena').nth(2).click();
@@ -1446,6 +1446,35 @@ test('her fast guns meet what she points at, close and far, and her torch, in he
         await stick(42, () => previewTorch.beaming && T.burnt);
         await page.evaluate(() => preview.ui.setValue('preview_weapon', 'rifle_rb98'));
         await page.waitForFunction(() => preview.ui.getValue('hands').both && !previewTorch.held, null, { timeout: 15000 });
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+});
+
+test('in the House of Death the cult drains what it holds, and the circle broken, it is loose and then goes', { skip: !chromium, timeout: 240000 }, async () => {
+    const browser = await chromium.launch(), errors = [];
+    try {
+        const page = await browser.newPage({ viewport: { width: 667, height: 375 } });
+        page.on('pageerror', e => errors.push(e.message));
+        await page.route('http://localhost/rite?nomenu&map=house_of_death', route => route.fulfill({ path: join(root, 'DFAB Preview.html'), contentType: 'text/html' }));
+        await page.goto('http://localhost/rite?nomenu&map=house_of_death');
+        await page.waitForFunction(() => window.preview?.running && preview.active_level?.level_id === 'house_of_death' && window.previewRite, null, { timeout: 90000 });
+        // her out of the way in the hall, and only the cult to deal with
+        await page.evaluate(() => {
+            const her = previewPlayer.entity, T = window.T = { heard: [], of: id => previewEnemies.forces.list().filter(e => e.id === 'enemies:' + id && e.brain.state !== 'dead'), kill: e => preview.damage.damage(e.entity, { amount: 1e5, kind: 'x', grace: false }) };
+            for (const e of ['began', 'drunk', 'broken', 'dry', 'went']) previewRite.on(e, () => T.heard.push(e));
+            preview.registerSystem('hold_her', { beforePhysics() { her.set('health', 100); her.set('visible', false); preview.basement.physics.updateBody(her, { position: [900, 620], linear_velocity: [0, 0] }); } });
+            previewWaves.restore({ run: { id: 'house_of_death', wave: 4, delay: .05, kills: 0, size: 0, members: [], pending: [] } });
+        });
+        await page.waitForFunction(() => previewRite.chanting === 6, null, { timeout: 30000 });
+        await page.evaluate(() => { for (const id of ['ganger', 'gatling_gunner']) T.of(id).forEach(T.kill); T.of('captive')[0].brain.kept.drawn = .995; });
+        await page.waitForFunction(() => T.heard.includes('drunk'), null, { timeout: 30000 });
+        const held = await page.evaluate(() => ({ bars: preview.ui.getValue('waves.hud').bosses.map(b => b.name), candles: previewRite.lit, chapel: previewLights.isOn('house_of_death/chapel'), health: Math.round(T.of('captive')[0].entity.get('health')) }));
+        assert.deepEqual(held, { bars: ['The Captive', 'The draining'], candles: 4, chapel: false, health: 792 });
+        await page.evaluate(() => T.of('cultist').slice(0, 5).forEach(T.kill));
+        await page.waitForFunction(() => T.heard.includes('broken') && T.of('captive')[0]?.brain.state === 'hunting', null, { timeout: 30000 });
+        await page.evaluate(() => T.of('cultist').forEach(T.kill));
+        await page.waitForFunction(() => T.heard.includes('went') && previewWaves.view().between, null, { timeout: 90000 });
+        assert.equal(await page.evaluate(() => preview.scenes.flags.get('house.captive.went')), 1, 'the story remembers it was let go');
         assert.deepEqual(errors, []);
     } finally { await browser.close(); }
 });
