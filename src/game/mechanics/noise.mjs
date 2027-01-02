@@ -1,6 +1,6 @@
 // NOISE: the sounds that give her away, and the rings that show them, after classic's engine/noise.js. A noise at a
 // spot carries `reach` world units: every enemy within it hears it (the game's `hear`, enemyForces' hear) and goes to
-// look. Hers leave a ring where they were made, so she learns what gives her away: a pale lavender band that
+// look; through walls and shut doors only a share of the way (`walls`; an open door lets more through). Hers leave a ring where they were made, so she learns what gives her away: a pale lavender band that
 // swells out to its reach with a rippling, jagged edge and fades in half a second (classic's "mirage" rings, which
 // also bent the picture under them like heat shimmer; this draws the tinted band only), or a thin circle (`simple`).
 // Theirs (an enemy's shot) leave an ember ring, at most `theirs_reach` across, when the sound reaches her. Her
@@ -25,10 +25,24 @@ export function readSoundRings(record, where = 'sound_rings') {
         if (!look || !COLOR.test(look.color ?? '')) throw new TypeError(`${where}.${side}.color is '#rrggbb'`);
         for (const name of ['band', 'rim', 'line', 'simple']) number(look[name], `${where}.${side}.${name}`);
     }
+    if (!(number(record.walls, `${where}.walls`) <= 1)) throw new TypeError(`${where}.walls is a share, 0 to 1`);
     if (!record.steps || typeof record.steps !== 'object') throw new TypeError(`${where}.steps is {shoe: reach}`);
     for (const [shoe, reach] of Object.entries(record.steps)) number(reach, `${where}.steps.${shoe}`);
     if (typeof record.step_shoe !== 'string' || !(record.step_shoe in record.steps)) throw new TypeError(`${where}.step_shoe names one of its steps`);
     return record;
+}
+
+/**
+ * How far a noise made at `at` on `engine`'s map carries to another point, as a share of its reach: `share(point)`, 1 in the
+ * same room, in a doorway or where there are no rooms, and behind walls `walls` (a shut way) up to 1, by the most open way
+ * through the doors between (the room graph's `exposure`, as her own ears are muffled).
+ */
+export function carries(engine, at, walls) {
+    const rooms = walls < 1 ? engine.active_level?.map?.rooms : null, from = rooms?.roomAt(at)?.id ?? null; let open = null;
+    return point => {
+        const to = from && (rooms.roomAt(point)?.id ?? null); if (!to || to === from) return 1;
+        open ??= rooms.exposure(from); return walls + (1 - walls) * (open.get(to) ?? 0);
+    };
 }
 
 /**
